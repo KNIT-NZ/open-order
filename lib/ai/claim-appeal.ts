@@ -1,4 +1,4 @@
-import { buildProvisionTree } from "@/lib/citations/grammar";
+import { resolveCitation, buildProvisionTree } from "@/lib/citations/grammar";
 
 /**
  * v36: Independently corroborate a disputed bottom-line entailment finding.
@@ -131,8 +131,12 @@ export function corroborateClaimAppeal(input: {
   if (typeof verdict.reason !== "string" || verdict.reason.trim().length < 15) {
     return { accepted: false, reason: "Missing substantive independent reasoning" };
   }
-  const allowed = new Set(claim.citations.map((c) => key(sourceLabel(c))));
-  if (!allowed.size || allowed.size > 4 || !Array.isArray(verdict.witnesses) || verdict.witnesses.length < allowed.size || verdict.witnesses.length > 8) {
+  const resolvedLabel = (citation: string): string[] => {
+    const resolution = resolveCitation(citation, authorities);
+    return resolution.resolved.map((item) => key(item.citationLabel));
+  };
+  const allowed = new Set(claim.citations.flatMap((citation) => resolvedLabel(citation)));
+  if (!allowed.size || allowed.size > 4 || !Array.isArray(verdict.witnesses) || verdict.witnesses.length === 0 || verdict.witnesses.length > 8) {
     return { accepted: false, reason: "Missing or excessive citation witnesses" };
   }
   const sources = new Map(authorities.map((a) => [key(a.citationLabel), a.sectionContent]));
@@ -141,14 +145,15 @@ export function corroborateClaimAppeal(input: {
     if (!witness || typeof witness.citationLabel !== "string" || typeof witness.exactQuote !== "string") {
       return { accepted: false, reason: "Malformed source witness" };
     }
-    const label = key(sourceLabel(witness.citationLabel));
+    const witnessLabels = resolvedLabel(witness.citationLabel);
+    const label = witnessLabels.find((item) => allowed.has(item)) ?? witnessLabels[0] ?? key(sourceLabel(witness.citationLabel));
     if (!allowed.has(label)) return { accepted: false, reason: "Witness uses uncited authority" };
     const source = sources.get(label);
     const quote = normaliseSourceWhitespace(witness.exactQuote);
     if (!source || quote.length < 24 || quote.length > 500 || !normaliseSourceWhitespace(source).includes(quote)) {
       return { accepted: false, reason: "Source quotation not found verbatim in selected authority" };
     }
-    const pinned = claim.citations.filter((citation) => key(sourceLabel(citation)) === label && pinGroups(citation).length > 0);
+    const pinned = claim.citations.filter((citation) => resolvedLabel(citation).includes(label) && pinGroups(citation).length > 0);
     const insidePin = pinned.length === 0 || pinned.some((citation) => {
       const region = citedSubitemText(source, citation);
       return region !== null && normaliseSourceWhitespace(region).includes(quote);

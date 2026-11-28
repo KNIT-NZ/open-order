@@ -72,7 +72,7 @@ function allowedValue(key: string, value: string): boolean {
     return false;
   }
   if (key === "bottom_line_recovery") {
-    return /^(?:not_needed|attempted_rejected|accepted_after_recheck|unavailable_original_rejection_preserved)$/.test(value);
+    return /^(?:not_needed|attempted_rejected|rejected_unmapped|accepted_after_recheck|unavailable_original_rejection_preserved)$/.test(value);
   }
   if (key === "responsiveness") return /^(?:supported|partial|not_answered|withheld)$/.test(value);
   if (key === "repair") return value === "accepted";
