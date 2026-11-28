@@ -85,6 +85,7 @@ export function extractRulings(text, statusEntries) {
   const lines = text.split("\n");
   const rulings = [];
   const topics = [];
+  const headings = {};
   let current = null;
   let topic = null;
   let topicSpec = null;
@@ -145,21 +146,17 @@ export function extractRulings(text, statusEntries) {
       if (statusEntries && !resolved) throw new Error(`${ruling.label} ref ${label} is not in the status table`);
       appRefs.push({ label, raw: match[0].trim(), editorial: match[0].includes("["), fromRange: false });
     }
-    const headingRefs = (ruling.topicSpec ? headingNumbers(ruling.topicSpec) : []).map((n) => ({
-      label: `SO ${n}`,
-      raw: ruling.topic,
-      editorial: false,
-      fromRange: true,
-      fromHeading: true,
-    }));
-    const linkage = soRefs.length > 0 || appRefs.length > 0 ? "explicit" : headingRefs.length > 0 ? "heading" : "topic_only";
-    out[ruling.label] = {
-      soRefs,
-      ...(appRefs.length > 0 ? { appendixRefs: appRefs } : {}),
-      headingRefs,
-      linkage,
-      ...(ruling.topic ? { topic: ruling.topic } : {}),
-    };
+    const headingSos = ruling.topicSpec ? headingNumbers(ruling.topicSpec) : [];
+    if (ruling.topic && !Object.prototype.hasOwnProperty.call(headings, ruling.topic)) {
+      headings[ruling.topic] = headingSos;
+    }
+    const linkage = soRefs.length > 0 || appRefs.length > 0 ? "explicit" : headingSos.length > 0 ? "heading" : "topic_only";
+    const record = {};
+    if (soRefs.length > 0) record.soRefs = soRefs;
+    if (appRefs.length > 0) record.appendixRefs = appRefs;
+    if (ruling.topic) record.heading = ruling.topic;
+    record.linkage = linkage;
+    out[ruling.label] = record;
   }
   const queue = {
     reason: "topic heading SO range includes an SO revoked in 2026; not a user-facing flag",
@@ -175,7 +172,7 @@ export function extractRulings(text, statusEntries) {
       }];
     }),
   };
-  return { rulings: out, queue };
+  return { rulings: out, headings, queue };
 }
 
 function main() {
@@ -210,6 +207,7 @@ function main() {
       basis: "collection_statement",
       evidence: "sr2023.txt:19-20",
     },
+    headings: extracted.headings,
     rulings: extracted.rulings,
   };
   writeFileSync(refsOut, `${JSON.stringify(refs, null, 2)}\n`);
