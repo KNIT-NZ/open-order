@@ -117,9 +117,10 @@ test("P18, P24, X05 and X10 stay known pending until the v1.4 parser", () => {
   }
 });
 
-test("the official in-force date is a current qualifier and any other as-at date fails closed", () => {
+test("an as-at date does not ground, including the in-force day", () => {
   const official = assessCitations("Noted [SO 39 (as at 2 October 2026)].", authorities(["SO 39"]));
-  assert.equal(official.brackets[0]?.class, "grounded");
+  assert.notEqual(official.brackets[0]?.class, "grounded");
+  assert.equal(official.mentions.some((mention) => mention.status === "grounded" && mention.cpk === "SO 39"), false);
   const other = assessCitations("Noted [SO 39 (as at 1 January 2020)].", authorities(["SO 39"]));
   assert.notEqual(other.reasonCode, "served");
   const bare = assessCitations("Noted [SO 39 (2 October 2026)].", authorities(["SO 39"]));
@@ -269,6 +270,79 @@ test("a comma list with one missing label is citation_not_admitted", () => {
   assert.match(editorial.prunedText, /Standing Orders 2026, SO 39\(2\)/);
   assert.equal(guard("Standing Orders 2026, SO 39(2)", ["SO 39"]).length, 0);
   assert.equal(guard("Speakers' Rulings 2023, 48/2", ["48/2"]).length, 0);
+});
+
+test("a bare ruling beside a standing order is graded on its own", () => {
+  const auths = authorities(["SO 39", "48/2"]);
+  for (const bracket of ["SO 39(2), 48/2", "48/2, SO 39(2)", "SO 39(2); 48/2"]) {
+    const norm = normalizeAnswerCitationLabels({ answerText: `Noted [${bracket}].`, authorities: auths });
+    assert.equal(norm.includes("[SO 39(2)]"), true, bracket);
+    assert.equal(norm.includes("[48/2]"), true, bracket);
+    assert.equal(norm.includes(`[${bracket}]`), false, bracket);
+    const assessed = assessCitations(norm, auths);
+    assert.equal(assessed.brackets.every((item) => item.class === "grounded"), true, bracket);
+    assert.equal(assessed.mentions.some((item) => item.kind === "standing_order" && item.cpk === "SO 39(2)" && item.status === "grounded"), true, bracket);
+    assert.equal(assessed.mentions.some((item) => item.kind === "speakers_ruling" && item.cpk === "R 48/2" && item.status === "grounded"), true, bracket);
+  }
+  const same = assessCitations("Noted [SO 39(1), SO 39(2)].", auths);
+  assert.equal(same.brackets[0]?.class, "grounded");
+  const glued = assessCitations("Noted [SO 39(2), 48/2A].", auths);
+  assert.equal(glued.mentions.some((item) => item.cpk === "R 48/2" && item.status === "grounded"), false);
+});
+
+test("editorial words beside a label are split, and a placeholder mix is rejected", () => {
+  const auths = authorities(["SO 39"]);
+  const editorial = normalizeAnswerCitationLabels({ answerText: "Noted [see, e.g., SO 39].", authorities: auths });
+  assert.equal(editorial.includes("[SO 39]"), true);
+  const graded = assessCitations(editorial, auths);
+  assert.equal(graded.brackets.some((item) => item.class === "grounded"), true);
+  assert.equal(graded.brackets.some((item) => item.class === "ungrounded" || item.class === "partial"), false);
+  const mixed = "SO 39(1), citation not verified";
+  const kept = normalizeAnswerCitationLabels({ answerText: `Noted [${mixed}].`, authorities: auths });
+  assert.equal(kept.includes(`[${mixed}]`), true);
+  assert.equal(validateAnswerCitations({ answerText: `Bottom line:\nThe House sits [${mixed}].`, authorities: auths }).ok, false);
+  const pruned = pruneValidatedAnswerContent({
+    answerText: `Bottom line:\nThe House sits [${mixed}].`,
+    authorities: auths,
+  });
+  assert.equal(pruned.prunedText.includes("The House sits"), false);
+  const appeal = corroborateClaimAppeal({
+    claim: claim(mixed),
+    verdict: {
+      id: "claim-1",
+      supported: true,
+      reason: "The quotation is inside the cited part of the authority.",
+      witnesses: [{ citationLabel: "SO 39", exactQuote: "A leader or whip of a party consisting of more than one member may grant any member of that party permission" }],
+    },
+    authorities: auths,
+  });
+  assert.equal(appeal.accepted, false);
+});
+
+test("a quote in one of two cited pins is inside the appeal region", () => {
+  const quote2 = "A leader or whip of a party consisting of more than one member may grant any member of that party permission";
+  const accepted = corroborateClaimAppeal({
+    claim: { id: "claim-1", text: "The House may sit [SO 39(1)] [SO 39(2)].", citations: ["SO 39(1)", "SO 39(2)"], lineIndex: 1 },
+    verdict: {
+      id: "claim-1",
+      supported: true,
+      reason: "The quotation is inside the cited part of the authority.",
+      witnesses: [{ citationLabel: "SO 39", exactQuote: quote2 }],
+    },
+    authorities: authorities(["SO 39"]),
+  });
+  assert.equal(accepted.accepted, true, accepted.reason);
+  const outside = corroborateClaimAppeal({
+    claim: { id: "claim-1", text: "The House may sit [SO 39(1)].", citations: ["SO 39(1)"], lineIndex: 1 },
+    verdict: {
+      id: "claim-1",
+      supported: true,
+      reason: "The quotation is inside the cited part of the authority.",
+      witnesses: [{ citationLabel: "SO 39", exactQuote: quote2 }],
+    },
+    authorities: authorities(["SO 39"]),
+  });
+  assert.equal(outside.accepted, false);
 });
 
 test("an appeal rejects a citation part it cannot resolve", () => {

@@ -3,11 +3,8 @@ import test from "node:test";
 import { NextRequest } from "next/server";
 import type { AiGenerateJsonRequest, AiStreamTextRequest } from "../lib/ai/types";
 import { runAnswerRoute } from "../lib/open-order/answer-route";
+import { readFileSync } from "node:fs";
 import type { ProceduralSearchResult } from "../lib/procedural-search";
-
-if (!process.env.DATABASE_URL) {
-  process.env.DATABASE_URL = "postgresql://localhost/open_order_route_test?sslmode=disable";
-}
 
 function source(label: string, content: string): ProceduralSearchResult {
   return {
@@ -125,4 +122,38 @@ test("bottom-line recovery normalises a standing-order citation before it is che
   assert.match(String(done.answerText), /\[SO 1\]/);
   assert.equal(String(done.answerText).includes("[Standing Order 1]"), false);
   assert.equal(String(done.answerText).includes("must leave"), false);
+});
+
+const SO39 = (JSON.parse(readFileSync(new URL("./fixtures/so-pack.json", import.meta.url), "utf8")) as {
+  sections: Array<{ citation_label: string; content: string }>;
+}).sections.find((section) => section.citation_label === "SO 39")?.content ?? "";
+const RULING = "The Speaker rules on every point of order raised during debate and states the decision to the House.";
+
+test("M1-M6 a standing order and a ruling in one bracket stay supported", async () => {
+  const authorities = [
+    source("SO 39", SO39),
+    { ...source("48/2", RULING), documentCorpus: "speakers_rulings", documentTitle: "Speakers' Rulings" },
+  ];
+  const cases = [
+    ["M1", "SO 39(2), 48/2", true],
+    ["M2", "48/2, SO 39(2)", true],
+    ["M3", "SO 39(2); 48/2", true],
+    ["M4", "SO 39(1), SO 39(2)", false],
+    ["M5", "SO 39(2) and 48/2", false],
+    ["M6", "SO 39(2), Speakers' ruling 48/2", true],
+  ] as const;
+  for (const [id, bracket, split] of cases) {
+    const done = await ask({
+      draft: `Bottom line:\nA leader may grant a member permission to be absent from the House [${bracket}].\n\nSettlement: supported`,
+      recovery: "",
+      authorities,
+    });
+    assert.equal(done.fallbackCode ?? "none", "none", id);
+    assert.match(String(done.answerText), /permission to be absent/, id);
+    if (split) {
+      assert.equal(String(done.answerText).includes(`[${bracket}]`), false, id);
+      assert.match(String(done.answerText), /\[SO 39\(2\)\]/, id);
+      assert.match(String(done.answerText), /\[48\/2\]|\[Speakers' ruling 48\/2\]/, id);
+    }
+  }
 });
