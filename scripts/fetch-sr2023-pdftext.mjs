@@ -8,7 +8,7 @@
 // reviewer pdftotext sha256: d0c6df5a873a403202bdd7120be57903dc34db2e22036295d9945b88dde84d7b
 // Command: node scripts/fetch-sr2023-pdftext.mjs /tmp/sr2023.txt
 import { createHash } from "node:crypto";
-import { unlinkSync, writeFileSync } from "node:fs";
+import { renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { SR2023_REVIEWER_SHA256, SR2023_SHA256 } from "./gen-sr2023-so-refs.mjs";
 
@@ -41,11 +41,25 @@ export function pinnedPdftotext(pdf) {
   return text;
 }
 
-export function discardStaleOutput(out) {
+export function discardPartial(out) {
   try {
     unlinkSync(out);
   } catch (error) {
     if (!error || error.code !== "ENOENT") throw error;
+  }
+}
+
+/** Replace out only after both checks pass. A rejection leaves an existing file alone. */
+export function publishPinnedText(pdf, out) {
+  const partial = `${out}.${process.pid}.partial`;
+  try {
+    const text = pinnedPdftotext(pdf);
+    writeFileSync(partial, text);
+    renameSync(partial, out);
+    return text;
+  } catch (error) {
+    discardPartial(partial);
+    throw error;
   }
 }
 
@@ -55,11 +69,9 @@ async function main() {
     const response = await fetch(SR2023_URL, { signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) });
     if (!response.ok) throw new Error(`download ${SR2023_URL} failed ${response.status}`);
     const pdf = Buffer.from(await response.arrayBuffer());
-    const text = pinnedPdftotext(pdf);
-    writeFileSync(out, text);
+    const text = publishPinnedText(pdf, out);
     console.log(`${out} ${createHash("sha256").update(text).digest("hex")}`);
   } catch (error) {
-    discardStaleOutput(out);
     console.error(error instanceof Error ? error.message : String(error));
     process.exit(1);
   }
