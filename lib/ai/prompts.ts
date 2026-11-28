@@ -1,6 +1,7 @@
 // lib/ai/prompts.ts
 import type { ProceduralSearchResult } from "@/lib/procedural-search";
 import { sourceLabel } from "@/lib/ai/claim-appeal";
+import { resolveCitation } from "@/lib/citations/grammar";
 import { usableSourceAnchor } from "@/lib/procedural-mechanisms";
 import { buildAuthorityProfile } from "@/lib/procedural-reasoning";
 
@@ -105,7 +106,7 @@ Critical grounding rules:
 - Prefer concise lines; use a compound sentence when needed to state one complete conditional proposition accurately.
 - Mirror the authority's modal force and conditions exactly: preserve distinctions such as "may", "may not", "must", and conditional "if" rules. Never invert a prohibition into a permission or a condition into a general rule.
 - Do not invent procedural steps, powers, discretion, appeal rights, continuation or resumption rules, withdrawal requirements, requests for leave, remedies, or consequences that are not stated or necessarily entailed by the retrieved authority text.
-- Use only the exact citation labels provided in the retrieved authorities, for example [SO NN] or [NN/N].
+- Use only the exact citation labels provided in the retrieved authorities. Cite a Standing Order as [SO NN]. Cite a Speaker's ruling only as [n/m], for example [48/2].
 - Do not invent, transform, shorten, renumber, or generalise citation labels.
 - Do not cite or rely on any authority that is not present in the retrieved authority pack, even if it seems obviously relevant from your background knowledge.
 - Do not cite an authority merely because a retrieved ruling mentions, quotes, paraphrases, or refers to it. If an authority is not itself present in the retrieved pack, treat it as unavailable.
@@ -125,7 +126,7 @@ Answer-responsiveness rules:
 - Permission to use equipment or be present is not authorisation for a separately regulated act. Where the authorising rule for that act is missing, identify the unanswered authorisation instead of answering from a related permission.
 - Keep each provision within the actor class it governs.
 - Describe Standing Orders as House rules, not as a statute.
-- Cite a Speaker's ruling with its instrument label, for example "Speakers' ruling NN/N", not a bare number.
+- Cite a Speaker's ruling only as [n/m], for example [48/2]. Do not add a prefix, a long form, or a year.
 - End with one metadata line "Settlement: supported", "Settlement: partial", or "Settlement: not_answered".
 - When the line is not "Settlement: supported", add one "Unresolved:" line. Separate items with semicolons. Each item is "class:facet".
 - class is one of retrieval_uncertainty, interpretive_uncertainty, authority_conflict, higher_law_tension, facts_incomplete. facet is a short label of at most 48 characters. Do not write corpus_silence or coverage_gap.
@@ -294,18 +295,20 @@ export function buildAnswerClaimValidationPrompt(input: {
   // selected authority, not different authorities. Resolve only a tightly
   // bounded numeric subsection or numeric range suffix; never infer other
   // sources from a citation or presume a subsection claim is supported.
-  const sourceLabelForClaimCitation = (citation: string): string => sourceLabel(citation);
+  const sourceLabelForClaimCitation = (citation: string): string[] => {
+    const resolution = resolveCitation(citation, input.authorities);
+    if (resolution.resolved.length > 0) return resolution.resolved.map((item) => item.citationLabel);
+    return [sourceLabel(citation)];
+  };
   const citedLabels = input.claims.flatMap((claim) => claim.citations);
-  const citedSourceLabels = new Set(
-    citedLabels.map((citation) => sourceLabelForClaimCitation(citation)),
-  );
+  const citedSourceLabels = new Set(citedLabels.flatMap((citation) => sourceLabelForClaimCitation(citation)));
 
   const renderedAuthorities = input.authorities
     .filter((authority) => citedSourceLabels.has(authority.citationLabel))
     .map((authority) => {
       const aliases = [...new Set(citedLabels.filter(
         (citation) => citation !== authority.citationLabel &&
-          sourceLabelForClaimCitation(citation) === authority.citationLabel,
+          sourceLabelForClaimCitation(citation).includes(authority.citationLabel),
       ))];
       const subsectionNote = aliases.length > 0
         ? `Cited subsection references: ${aliases.map((alias) => `[${alias}]`).join(" ")}. These refer to [${authority.citationLabel}] for source lookup only; check the cited subsections and the actual proposition against the text. This mapping does not establish support.`
@@ -526,7 +529,8 @@ Start with a direct grounded answer. If a categorical
 formulation was rejected, express the source's operative condition or defined
 threshold itself rather than repeating the disputed paraphrase. An exception
 for an adjacent practice does not qualify a separate express prohibition. Append at least one citation from the supplied pack.
-Return JSON ONLY with the shape {"bottomLine":"... [SO NN]."}.
+Cite a Standing Order as [SO NN] and a Speaker's ruling only as [n/m], for example [48/2]. Do not add a prefix, a long form, or a year.
+Return JSON ONLY with the shape {"bottomLine":"... [SO NN]."} or {"bottomLine":"... [48/2]."}.
 If no safe direct line can be written, return {"bottomLine":""}.
 `.trim();
 
