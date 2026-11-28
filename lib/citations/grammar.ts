@@ -788,8 +788,15 @@ function readProvisionAt(text: string, index: number, inBracket: boolean, singul
       cursor = endOfQuantity(text, qtyNum.end);
       break;
     }
+    const majority = /^\s*\d+\s*\/\s*\d+\s+majority\b/i.exec(text.slice(after));
+    if (majority) {
+      const start = skipSpace(text, after);
+      items.push(makeItem({ kind: "quantity", ref: "QTY", quantity: true, textStart: start, textEnd: after + majority[0].length }));
+      cursor = after + majority[0].length;
+      break;
+    }
     const bareRuling = /^\s*\d+\s*\/\s*\d+(?![A-Za-z0-9/])/.exec(text.slice(after));
-    if (bareRuling && !/^\s*\d+\s*\/\s*\d+\s+majority\b/i.test(text.slice(after))) {
+    if (bareRuling) {
       const lead = bareRuling[0].length - bareRuling[0].trimStart().length;
       const atRuling = after + lead;
       const ruling = readRuling(text, atRuling, atRuling, inBracket);
@@ -799,7 +806,7 @@ function readProvisionAt(text: string, index: number, inBracket: boolean, singul
         continue;
       }
     }
-    const continuedSlash = /^\s*\d+(?:\([^)]+\))?\/\d+/.exec(text.slice(after));
+    const continuedSlash = /^\s*\d+(?:\([^)]+\))?\/\d+(?!\s*\/)/.exec(text.slice(after));
     if (continuedSlash) {
       const lead = continuedSlash[0].length - continuedSlash[0].trimStart().length;
       const numberAt = after + lead;
@@ -992,6 +999,7 @@ function readRuling(text: string, index: number, numberAt: number, inBracket: bo
 }
 
 function readBare(text: string, index: number, inBracket: boolean): { items: Item[]; end: number; plural: boolean } | null {
+  if (/^\s*\d+\s*\/\s*\d+\s+majority\b/i.test(text.slice(index))) return null;
   const date = readNumericDate(text, index);
   if (date) return { plural: false, end: date.end, items: [dateResidue(text, index, date.end)] };
   if (!inBracket && !/^\d+\s*\//.test(text.slice(index))) return null;
@@ -1192,17 +1200,13 @@ function scanRegion(text: string, from: number, to: number, where: "bracket" | "
       cursor = appendix.end;
       continue;
     }
-    const lowerSo = /^so\b/i.exec(text.slice(cursor));
-    if (lowerSo && text.slice(cursor, cursor + 2).toLowerCase() === "so" && text[cursor] === "s") {
-      const rest = readProvisionAt(text, cursor, where === "bracket", true);
-      const firstNum = rest?.items.find((item) => item.number !== null);
-      if (rest && firstNum && isQuantityTail(text, rest.items[0].textEnd, true, "")) {
-        const qty = readQuantityAt(text, firstNum.textStart);
-        if (qty) {
-          items.push(qty);
-          cursor = qty.textEnd;
-          continue;
-        }
+    const adverb = /^(so)\b/i.exec(text.slice(cursor));
+    if (adverb && (adverb[0] === "so" || adverb[0] === "So")) {
+      const qty = readQuantityAt(text, skipSpace(text, cursor + adverb[0].length));
+      if (qty) {
+        items.push(qty);
+        cursor = qty.textEnd;
+        continue;
       }
     }
     const provision = readProvisionAt(text, cursor, where === "bracket", true);
@@ -1274,12 +1278,19 @@ function scanRegion(text: string, from: number, to: number, where: "bracket" | "
       break;
     }
     if (where === "bracket" && items.length === 0) {
+      const orphan = /^\s*(\((?:\d+[A-Za-z]*|[a-z]{1,2}|[ivxlcdm]+)\))/i.exec(text.slice(cursor));
+      if (orphan && !/^\s*\(\d{4}\)/.test(text.slice(cursor))) {
+        const end = cursor + orphan[0].length;
+        items.push(makeItem({ kind: "unresolvable", ref: orphan[1], residue: true, textStart: cursor, textEnd: end }));
+        cursor = end;
+        continue;
+      }
       const body = text.slice(cursor, to).trim();
       const url = /^https?:\/\/|^www\./i.test(body);
       const backref = /^(?:ibid\.?|op\.?\s*cit\.?|see above|see infra|see supra)$/i.test(body);
-      const orphan = /^\([0-9]+[A-Za-z]*\)$/.test(body) || /^\([a-z]{1,2}\)$/i.test(body) || /^\([ivxlcdm]+\)$/i.test(body);
+      const wholeOrphan = /^\([0-9]+[A-Za-z]*\)$/.test(body) || /^\([a-z]{1,2}\)$/i.test(body) || /^\([ivxlcdm]+\)$/i.test(body);
       const digit = /\d/.test(body) || Boolean(readCardinal(body, 0));
-      const editorial = !backref && !orphan && (!digit || url || body === "..." || body === "?" || body === "-" || body === "");
+      const editorial = !backref && !wholeOrphan && (!digit || url || body === "..." || body === "?" || body === "-" || body === "");
       items.push(makeItem({
         kind: editorial ? "editorial" : "unresolvable",
         ref: body || "blank",
