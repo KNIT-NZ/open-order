@@ -1,4 +1,5 @@
 // lib/procedural-reasoning.ts
+import { OUTAGE_NOTICE_SECTION } from "@/lib/open-order/status-line";
 import type { ProceduralSearchResult } from "@/lib/procedural-search";
 import { cleanQuery } from "@/lib/search-core";
 import { citationTokenMatchesLabel, citationTokensInBrackets, conceptsMatchingLabels, usableSourceAnchor } from "@/lib/procedural-mechanisms";
@@ -2901,6 +2902,14 @@ export function unverifiedQuotedClaimIds(input: {
     if (missing) ids.push(claim.id);
   }
   return ids;
+}
+
+/** One fixed outage section. A second call does not append it again. */
+export function appendOutageNotice(answerText: string): string {
+  const normalized = normalizeAnswerFormatting(answerText);
+  if (!normalized) return OUTAGE_NOTICE_SECTION;
+  if (normalized.includes(OUTAGE_NOTICE_SECTION)) return normalized;
+  return `${normalized}\n\n${OUTAGE_NOTICE_SECTION}`;
 }
 
 export function appendEvidenceGapSection(
