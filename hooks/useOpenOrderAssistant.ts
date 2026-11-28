@@ -3,6 +3,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { buildCanonicalCitationHref, formatAiDebugSnapshot, getAiProgressValue } from "../lib/open-order/format";
+import { statusLineFromEvents, type StatusLine } from "../lib/open-order/status-line";
 import {
   EMPTY_AI_DIAGNOSTICS,
   type AiAuthority,
@@ -24,6 +25,7 @@ export function useOpenOrderAssistant() {
   const activeRequest = useRef(0);
   const [copiedToken, setCopiedToken] = useState<string | null>(null);
   const [diagnostics, setDiagnostics] = useState<AiDiagnostics>(EMPTY_AI_DIAGNOSTICS);
+  const [statusLine, setStatusLine] = useState<StatusLine | null>(null);
 
   useEffect(() => {
     if (!copiedToken) return;
@@ -42,6 +44,7 @@ export function useOpenOrderAssistant() {
     setPlan(null);
     setAuthorities([]);
     setAnswerText("");
+    setStatusLine(null);
     setIsLoading(true);
 
     setDiagnostics({
@@ -225,7 +228,8 @@ export function useOpenOrderAssistant() {
             setStageLabel("Complete");
             setProgressValue(100);
             setIsLoading(false);
-
+            const nextStatus = statusLineFromEvents([{ event: "done", data }]);
+            setStatusLine(nextStatus);
             setDiagnostics((current) => ({
               ...current,
               effectiveCorpus:
@@ -241,6 +245,7 @@ export function useOpenOrderAssistant() {
                 typeof payload.answerText === "string"
                   ? payload.answerText
                   : current.answerText,
+              statusLine: nextStatus,
               stageLabel: "Complete",
               pipelineTrace: payload.trace ?? current.pipelineTrace,
               terminalValidation: {
@@ -325,5 +330,6 @@ export function useOpenOrderAssistant() {
     debugSnapshot,
     hasDebugSnapshot,
     ask,
+    statusLine,
   };
 }
