@@ -2790,10 +2790,15 @@ function isSingleQuoteChar(char: string): boolean {
   return isApostropheCandidate(char) || char === "\u2018" || char === "\u201A" || char === "\u201B" || char === "\u2032" || char === "\uFF07" || char === "\u02BB" || char === "\u02BC" || char === "\u275B" || char === "\u275C";
 }
 
+const CONTRACTION_TAIL = /^(?:t|s|d|m|re|ve|ll)$/i;
+
 function isInternalApostrophe(text: string, index: number): boolean {
   const prev = text[index - 1] ?? "";
   const next = text[index + 1] ?? "";
-  return /[A-Za-z]/.test(prev) && /[A-Za-z]/.test(next);
+  if (!/[A-Za-z]/.test(prev) || !/[A-Za-z]/.test(next)) return false;
+  const tail = text.slice(index + 1).match(/^[A-Za-z]+/)?.[0] ?? "";
+  if (!CONTRACTION_TAIL.test(tail)) return false;
+  return !/[A-Za-z]/.test(text[index + 1 + tail.length] ?? "");
 }
 
 function longApostropheQuote(text: string, index: number): boolean {

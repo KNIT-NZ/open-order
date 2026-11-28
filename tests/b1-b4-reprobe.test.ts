@@ -485,6 +485,15 @@ test("OO-DEF-190 rare quote glyphs and a ruling label in the answer body are che
   }
   assert.equal(quotedSpansIn("The Speaker's rulings bind the House [SO 1]").length, 0);
   assert.equal(quotedSpansIn("the Speaker's decision [SO 1]").length, 0);
+  const gluedClose = "The member says 'the House may sit at any time'the Speaker knows [SO 1]";
+  assert.ok(quotedSpansIn(gluedClose).some((span) => span.includes("at any time")), gluedClose);
+  assert.deepEqual(unverifiedQuotedClaimIds({
+    claims: [{ id: "claim-1", text: gluedClose }],
+    authorities: [PACK[0]],
+  }), ["claim-1"], gluedClose);
+  assert.equal(quotedSpansIn("SO 98's sitting [SO 1]").length, 0);
+  assert.equal(quotedSpansIn("don't suspend the sitting [SO 1]").length, 0);
+  assert.equal(quotedSpansIn("Speakers' rulings guide the Chair [SO 1]").length, 0);
   assert.equal(quotedSpansIn("SO 7's sitting is suspended today' [SO 1]").length, 0);
   assert.equal(quotedSpansIn("[SO 7]'s sitting is suspended today' [SO 1]").length, 0);
   assert.equal(quotedSpansIn("SO 7's [SO 1]").length, 0);
