@@ -4,10 +4,14 @@ import { NextRequest } from "next/server";
 import type { AiGenerateJsonRequest, AiStreamTextRequest } from "../lib/ai/types";
 import { selectV517AuthorityPack } from "../lib/v5-17-semantic-selector.js";
 import { contentFreeSmokeDiagnostics, smokeDiagnosticsEnabled } from "../lib/open-order/smoke-diagnostics";
-import { runAnswerRoute } from "../lib/open-order/answer-route";
 
-if (!process.env.DATABASE_URL) {
-  process.env.DATABASE_URL = "postgresql://localhost/open_order_route_test?sslmode=disable";
+// CI runs with DATABASE_URL unset. The route module must load without a
+// stand-in URL; the stubs never open a connection.
+type RunAnswerRoute = typeof import("../lib/open-order/answer-route").runAnswerRoute;
+let runAnswerRoute: RunAnswerRoute | undefined;
+async function loadAnswerRoute(): Promise<RunAnswerRoute> {
+  runAnswerRoute ??= (await import("../lib/open-order/answer-route")).runAnswerRoute;
+  return runAnswerRoute;
 }
 
 const SECTIONS = [
@@ -149,6 +153,13 @@ test("smoke diagnostics stay content-free and off outside the smoke path", () =>
     selectedLabels: ["SO 22"],
     officeFiltered: [],
   });
+  const noisy = contentFreeSmokeDiagnostics({
+    claimCheckTrace: [],
+    claimRemovalCounts: {},
+    selectedLabels: ["SO 22"],
+    officeFiltered: ["SO 27", "The House appoints a member to be Deputy Speaker."],
+  });
+  assert.deepEqual(noisy.officeFiltered, ["SO 27"]);
   assert.equal(smokeDiagnosticsEnabled({ OPEN_ORDER_SMOKE: "true", NODE_ENV: "test" }), false);
   assert.equal(smokeDiagnosticsEnabled({ OPEN_ORDER_SMOKE: " 1", NODE_ENV: "test" }), false);
   assert.equal(smokeDiagnosticsEnabled({ OPEN_ORDER_SMOKE: "1 ", NODE_ENV: "test" }), false);
@@ -342,7 +353,7 @@ test("the route hides smoke for odd flags and does not cite a lone Deputy Speake
       void request;
       return "Bottom line:\nThe House appoints a Deputy Speaker [SO 27].\n\nSettlement: supported";
     };
-    const response = await runAnswerRoute(
+    const response = await (await loadAnswerRoute())(
       new NextRequest("http://localhost/api/ai/answer", {
         method: "POST",
         body: JSON.stringify({ question: "How is the Speaker elected?" }),
@@ -381,6 +392,8 @@ test("the route hides smoke for odd flags and does not cite a lone Deputy Speake
     setEnv("NODE_ENV", "test");
     const off = await ask();
     assert.equal("smoke" in off, false);
+    const trace = off.trace as { officeRejections?: string[] };
+    assert.ok(trace.officeRejections?.includes("SO 27"));
     assert.equal(String(off.answerText).includes("SO 27"), false);
     assert.equal(JSON.stringify(off.authorities ?? []).includes("SO 27"), false);
     for (const flag of ["true", " 1"]) {
@@ -438,7 +451,7 @@ test("the route smoke field carries the selector labels, the office drops, and t
         responsiveness: { answersUserQuestion: true, reason: "fits", unaddressedParts: [] as string[] },
       } as T;
     };
-    const response = await runAnswerRoute(
+    const response = await (await loadAnswerRoute())(
       new NextRequest("http://localhost/api/ai/answer", {
         method: "POST",
         body: JSON.stringify({ question: "How is the Speaker elected?" }),
@@ -468,10 +481,114 @@ test("the route smoke field carries the selector labels, the office drops, and t
     assert.equal(smoke.selectedLabels.includes("SO 27"), false);
     assert.equal(smoke.officeFiltered.includes("SO 27"), true);
     assert.equal(smoke.claimCheckTrace.includes("no_citation"), true);
+    const trace = done.data.trace as { officeRejections?: string[] };
+    assert.ok(trace.officeRejections?.includes("SO 27"));
   } finally {
     for (const [key, value] of Object.entries(saved)) {
       if (value === undefined) delete process.env[key];
       else process.env[key] = value;
     }
   }
+});
+
+test("a dropped office is rejected with a reason even when smoke is off", async () => {
+  const speaker = result("sec-22", "SO 22", "Election of Speaker", "A member, on being elected by the House, takes the Chair as Speaker.", 0.8);
+  const deputy = result("sec-27", "SO 27", "Deputy Speaker", "The House appoints a member to be Deputy Speaker.", 0.8);
+  const saved = {
+    OPEN_ORDER_SMOKE: process.env.OPEN_ORDER_SMOKE,
+    NODE_ENV: process.env.NODE_ENV,
+    VERCEL_ENV: process.env.VERCEL_ENV,
+  };
+  const run = () => selectV517AuthorityPack({
+    question: "How is the Speaker elected?",
+    plannerRelations: ["rule"],
+    searches: [{ query: "how is the speaker elected", corpus: "standing_orders", provenance: "planner", results: [] }],
+    searchProceduralAuthorities: async () => ({ results: [speaker, deputy], total: 2 }),
+  });
+  try {
+    setEnv("OPEN_ORDER_SMOKE", undefined);
+    setEnv("NODE_ENV", "test");
+    const quiet = await run();
+    assert.equal("officeFiltered" in quiet, false);
+    assert.equal(quiet.rejectedAuthorities?.some((item) => item.citationLabel === "SO 27" && item.reason === "office-mismatch"), true);
+    setEnv("OPEN_ORDER_SMOKE", "1");
+    const traced = await run();
+    assert.equal(traced.officeFiltered?.includes("SO 27"), true);
+    setEnv("NODE_ENV", "production");
+    const production = await run();
+    assert.equal("officeFiltered" in production, false);
+    assert.equal(production.rejectedAuthorities?.some((item) => item.reason === "office-mismatch"), true);
+  } finally {
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+});
+
+test("plural Speakers and a previous speaker are not the same office", async () => {
+  const deputy = result("sec-27", "SO 27", "Deputy Speaker", "The House appoints a member to be Deputy Speaker.", 0.99);
+  const speaker = result("sec-22", "SO 22", "Election of Speaker", "A member, on being elected by the House, takes the Chair as Speaker.", 0.1);
+  const plural = await pack("How are the Speakers appointed?", ["How are the Speakers appointed?"], [deputy, speaker]);
+  assert.deepEqual(plural.selectedLabels, ["SO 22"]);
+  assert.equal(plural.rejectedAuthorities?.some((item) => item.citationLabel === "SO 27" && item.reason === "office-mismatch"), true);
+  const resumed = result("sec-27", "SO 27", "Deputy Speaker", "The Deputy Speaker may resume the chair after the interruption ends and the member sits down.", 0.99);
+  const plain = result("sec-22", "SO 22", "Election of Speaker", "A member takes the Chair as Speaker.", 0.2);
+  const previous = await pack("How does the previous speaker resume?", ["How does the previous speaker resume?"], [resumed, plain]);
+  assert.equal(previous.rejectedAuthorities?.some((item) => item.reason === "office-mismatch"), false);
+});
+
+async function neighbourQueries(question: string, searches: Array<{ query: string; rows: ReturnType<typeof result>[] }>) {
+  const queries: string[] = [];
+  await selectV517AuthorityPack({
+    question,
+    plannerRelations: ["rule"],
+    searches: searches.map((item) => ({ query: item.query, corpus: "standing_orders", provenance: "planner", results: [] })),
+    searchProceduralAuthorities: async ({ q }: { q: string }) => {
+      queries.push(q);
+      const found = searches.find((item) => item.query === q);
+      return { results: found?.rows ?? [], total: found?.rows.length ?? 0 };
+    },
+  });
+  return queries.filter((query) => /^SO \d+$/.test(query));
+}
+
+test("zeroing actor fit on an office mismatch changes which neighbours are seeded", async () => {
+  const shared = "notes the galleries in a short record";
+  const deputy = result("m-deputy", "SO 10", "Deputy Speaker", `The Deputy Speaker ${shared}.`, 0.99);
+  const speaker = result("m-speaker", "SO 20", "Speaker", `The Speaker ${shared}.`, 0.4);
+  const other = result("m-other", "SO 30", "Speaker", `The Speaker ${shared}.`, 0.4);
+  const neighbours = await neighbourQueries("What does the Speaker record about the galleries?", [
+    { query: "speaker galleries", rows: [deputy, speaker, other] },
+  ]);
+  assert.equal(neighbours.includes("SO 19"), true);
+  assert.equal(neighbours.includes("SO 9"), false);
+});
+
+test("neighbour ranking keeps a null in the section id ahead of the same letters", async () => {
+  const body = "A member, on being elected by the House, takes the Chair as Speaker.";
+  const ids: Record<string, string> = { a: "SO 10", "a\u0000b": "SO 20", ab: "SO 30" };
+  const orders = [["a", "a\u0000b", "ab"], ["ab", "a", "a\u0000b"]];
+  const seeded = [];
+  for (const order of orders) {
+    const rows = order.map((id) => result(id, ids[id], "Election of Speaker", body, 0.5));
+    seeded.push(await neighbourQueries("How is the Speaker elected?", [{ query: "elected speaker", rows }]));
+  }
+  for (const neighbours of seeded) {
+    assert.equal(neighbours.includes("SO 19"), true);
+    assert.equal(neighbours.includes("SO 29"), false);
+  }
+});
+
+test("neighbour ranking uses route fit when lexical scores are tied at the ceiling", async () => {
+  const body = "A member, on being elected by the House, takes the Chair as Speaker.";
+  const highRoute = result("r20", "SO 20", "Election of Speaker", body, 0.1);
+  const highRank = result("r30", "SO 30", "Election of Speaker", body, 0.9);
+  const midRank = result("r10", "SO 10", "Election of Speaker", body, 0.8);
+  const neighbours = await neighbourQueries("How is the Speaker elected?", [
+    { query: "how is the speaker elected", rows: [highRoute] },
+    { query: "minerals", rows: [highRank, midRank] },
+  ]);
+  assert.equal(neighbours.includes("SO 19"), true);
+  assert.equal(neighbours.includes("SO 9"), false);
 });

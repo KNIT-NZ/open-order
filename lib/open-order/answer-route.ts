@@ -255,6 +255,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
       const claimRemovalCounts: Record<string, number> = {};
       const claimCheckTrace: string[] = [];
       let smokeSelectedLabels: string[] = [];
+      let officeRejectionTrace: string[] = [];
       let smokeOfficeFiltered: string[] = [];
       const noteClaimRemovals = (codes: readonly string[]) => {
         for (const code of codes) {
@@ -334,6 +335,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           stageTimeline,
           incidentRepair,
           claimRemovalCounts: { ...claimRemovalCounts },
+          officeRejections: officeRejectionTrace.slice(),
           adjudication: {
             nominationCount: adjudicationTrace.nominationCount,
             unavailableNominations: adjudicationTrace.unavailableNominations,
@@ -665,6 +667,11 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           });
           smokeSelectedLabels = v517Selection.selectedLabels.slice();
           smokeOfficeFiltered = Array.isArray(v517Selection.officeFiltered) ? v517Selection.officeFiltered.slice() : [];
+          officeRejectionTrace = (v517Selection.rejectedAuthorities ?? [])
+            .filter((item) => item.reason === "office-mismatch")
+            .map((item) => String(item.citationLabel ?? ""))
+            .filter((label) => label.length > 0 && label.length <= 40 && !/[.!?]/.test(label))
+            .slice(0, 8);
 
           // V40: preserve the established selector for procedure-first queries;
           // for natural incidents, adjudicate actual source-body evidence across
