@@ -14,28 +14,38 @@ export type PlaceholderSpan = { start: number; end: number };
 const CLOSER = /[\s.,;:!?\]\)"'“”‘’—–\-…}*]/;
 const MARKER_BODY = String.raw`o\s*o\s*-\s*r\s*o\s*u\s*t\s*e\s*-\s*p\s*l\s*a\s*c\s*e\s*h\s*o\s*l\s*d\s*e\s*r`;
 const MARKER_BRACKET = new RegExp(`[\\[［〔【]\\s*${MARKER_BODY}\\s*[\\]］〕】]`, "gi");
-const ABBREVIATIONS = new Set(["eg", "ie", "etc", "cf", "cl", "para", "approx", "sch", "pt", "s", "ss", "app", "viz", "hon", "rt", "p", "ch", "art", "no", "dr", "mr", "mrs", "ms", "st", "vs", "al"]);
+const ABBREVIATIONS = new Set(["eg", "ie", "etc", "cf", "cl", "para", "approx", "sch", "pt", "s", "ss", "app", "viz", "hon", "rt", "p", "ch", "art", "no", "nos", "dr", "mr", "mrs", "ms", "st", "vs", "al"]);
 const SUBSTANTIVE_SECTIONS = new Set(["Bottom line:", "What this means:", "Your options:", "Risks or constraints:"]);
 
 const mintedForTests: string[] = [];
+const renderedForTests: string[] = [];
 
 /** A fresh token for this request. Digits are letters so the token cannot look like a provision number. */
 export function mintPlaceholderToken(): string {
   const token = `ph${randomBytes(16).toString("hex").replace(/[0-9]/g, (digit) => "abcdefghij"[Number(digit)])}`;
-  if (process.env.NODE_ENV !== "production") {
-    if (mintedForTests.length >= 20) mintedForTests.shift();
-    mintedForTests.push(token);
-  }
+  rememberTestToken(mintedForTests, token);
   return token;
 }
 
-/** Tokens minted while tests are running. Production does not record them. */
+/** Tokens minted while NODE_ENV is exactly test. The array is a copy. */
 export function placeholderTokensMintedInTests(): readonly string[] {
-  return mintedForTests;
+  return mintedForTests.slice();
+}
+
+/** Tokens passed to renderInsertedPlaceholders while NODE_ENV is exactly test. */
+export function placeholderTokensRenderedInTests(): readonly string[] {
+  return renderedForTests.slice();
 }
 
 export function resetPlaceholderTokensMintedInTests(): void {
   mintedForTests.length = 0;
+  renderedForTests.length = 0;
+}
+
+function rememberTestToken(bucket: string[], token: string): void {
+  if (process.env.NODE_ENV !== "test" || !token) return;
+  if (bucket.length >= 20) bucket.shift();
+  bucket.push(token);
 }
 
 /** A bracketed copy of the old marker becomes an ordinary ungrounded citation. Prose is left as written. */
@@ -67,13 +77,14 @@ export function applyPlaceholderOnlyCap<T extends { settlement: "supported" | "p
 }
 
 export function renderInsertedPlaceholders(text: string, token: string): string {
+  rememberTestToken(renderedForTests, token);
   if (!token) return text;
   return text.split(`[${token}]`).join(PLACEHOLDER_BRACKET);
 }
 
 export function provisionPlaceholder(before: string, after: string, citation = PLACEHOLDER_CITATION): { text: string; consumeBefore: number; consumeAfter: number } {
   const tail = before.slice(-80);
-  const determiner = /(?:^|[^A-Za-z])((?:This|That|These|Those|Its|The|An|A|this|that|these|those|its|the|an|a))\s+$/u.exec(tail);
+  const determiner = /(?:^|[^A-Za-z])((?:This|That|These|Those|Its|The|An|A|His|Each|this|that|these|those|its|the|an|a|his|each))\s+$/u.exec(tail);
   const possessive = /^[\s\u00a0]*['’]s/u.exec(after.slice(0, 8));
   const consumeAfter = possessive?.[0].length ?? 0;
   const mark = possessive?.[0].includes("’") ? "’" : "'";
@@ -84,7 +95,8 @@ export function provisionPlaceholder(before: string, after: string, citation = P
     const at = tail.length - determiner[0].length + (determiner[0].startsWith(word) ? 0 : 1);
     consumeBefore = tail.length - at;
     const article = word.toLowerCase() === "an" ? (word.startsWith("A") ? "A" : "a") : word;
-    phrase = `${article} provision`;
+    const noun = /^(?:these|those)$/i.test(word) ? "provisions" : "provision";
+    phrase = `${article} ${noun}`;
   } else if (isSentenceStart(before)) {
     phrase = "A provision";
   } else {
@@ -131,9 +143,10 @@ function isSentenceStart(before: string): boolean {
   const atLineStart = breakAt >= 0 || before.length === end.length;
   const lead = line.replace(/[\s"'“”‘’(\[]+$/u, "");
   if (lead.length === 0) return atLineStart;
-  if (/^(?:[-*•]|\([A-Za-z0-9]{1,4}\))$/.test(lead)) return true;
+  if (/^(?:[-*•>]|\([A-Za-z0-9]{1,4}\)|[A-Za-z0-9]{1,4}\))$/.test(lead)) return true;
   if (/[!?]$/.test(lead)) return true;
   if (!lead.endsWith(".")) return false;
   const token = (lead.split(/\s+/).pop() ?? "").toLowerCase().replace(/\./g, "");
+  if (token.length <= 1) return false;
   return !ABBREVIATIONS.has(token);
 }
