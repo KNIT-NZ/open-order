@@ -598,3 +598,59 @@ export async function searchProceduralAuthorities(
       : {}),
   };
 }
+
+export async function loadAuthoritiesByLabel(labels: string[]): Promise<ProceduralSearchResult[]> {
+  const wanted = [...new Set(labels.map((label) => label.trim()).filter(Boolean))];
+  if (wanted.length === 0) return [];
+  const result = await db.query<{
+    section_id: string;
+    section_key: string;
+    citation_label: string;
+    heading: string | null;
+    section_content: string;
+    path: string[];
+    document_slug: string;
+    document_title: string;
+    document_corpus: string;
+    source_url: string | null;
+    source_anchor: string | null;
+  }>(
+    `
+    select s.id as section_id, s.section_key, s.citation_label, s.heading, s.content as section_content,
+      s.path, d.slug as document_slug, d.title as document_title, d.corpus as document_corpus,
+      s.source_url, s.source_anchor
+    from sections s
+    join documents d on d.id = s.document_id
+    where d.corpus = 'standing_orders' and s.citation_label = any($1::text[])
+    `,
+    [wanted],
+  );
+  return result.rows.map((row) => ({
+    sectionId: row.section_id,
+    sectionKey: row.section_key,
+    citationLabel: row.citation_label,
+    heading: row.heading,
+    path: row.path ?? [],
+    pathText: (row.path ?? []).join(" > "),
+    documentSlug: row.document_slug,
+    documentTitle: row.document_title,
+    documentCorpus: row.document_corpus,
+    sourceUrl: row.source_url,
+    sourceAnchor: row.source_anchor,
+    rank: 0,
+    sectionRank: 0,
+    pathRank: 0,
+    bodyRank: 0,
+    chunkRank: null,
+    clusterSupportCount: 0,
+    sectionContent: row.section_content,
+    matchSignals: {
+      exactSectionKeyMatch: false,
+      exactCitationMatch: true,
+      exactHeadingMatch: false,
+      headingPhraseMatch: false,
+      bodyPhraseMatch: false,
+      pathPhraseMatch: false,
+    },
+  }));
+}
