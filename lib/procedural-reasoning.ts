@@ -2135,7 +2135,7 @@ function rewriteUnadmittedList(mention: string, allowed: Set<string>, lead: stri
   const pluralLead = /(These|Those|these|those)\s+$/.exec(lead);
   if (pluralLead && /^a provision\b/.test(out)) {
     consumeBefore = pluralLead[0].length;
-    out = `${pluralLead[1]} provision${out.slice("a provision".length)}`;
+    out = `${pluralLead[1]} provisions${out.slice("a provision".length)}`;
   } else if (/^a provision\b/.test(out) && listOpensSentence(lead)) {
     out = `A${out.slice(1)}`;
   }
