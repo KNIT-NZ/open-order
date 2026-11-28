@@ -1,0 +1,179 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { corroborateClaimAppeal } from "../lib/ai/claim-appeal";
+import { ANSWER_BOTTOM_LINE_RECOVERY_SYSTEM_PROMPT, ANSWER_STREAM_SYSTEM_PROMPT } from "../lib/ai/prompts";
+import { findOmittedSourceQualifications } from "../lib/ai/qualification-guard";
+import { assessCitations } from "../lib/citations/grammar";
+
+const pack = JSON.parse(readFileSync(new URL("./fixtures/so-pack.json", import.meta.url), "utf8")) as {
+  sections: Array<{ citation_label: string; content: string }>;
+};
+const RULING = "The Speaker rules on every point of order raised during debate and states the decision to the House.";
+
+function content(label: string): string {
+  if (label === "48/2") return RULING;
+  return pack.sections.find((section) => section.citation_label === label)?.content ?? "";
+}
+
+function authorities(labels: string[]) {
+  return labels.map((citationLabel) => ({ citationLabel, sectionContent: content(citationLabel) }));
+}
+
+const ADMITTED = ["SO 338AB", "SO 39", "SO 212A", "SO 405AA", "Appendix D cl 1", "48/2", "SO 87"];
+
+function claim(bracket: string, text = `The Speaker must decide this [${bracket}].`) {
+  return { id: "claim-1", text, citations: [bracket], lineIndex: 1 };
+}
+
+function guard(bracket: string, labels = ADMITTED, text?: string) {
+  return findOmittedSourceQualifications({
+    claims: [claim(bracket, text)],
+    authorities: authorities(labels),
+  });
+}
+
+function grounded(bracket: string, labels = ADMITTED) {
+  const assessed = assessCitations(`Bottom line:\nThe Speaker must decide this [${bracket}].`, authorities(labels));
+  return assessed.brackets[0]?.class;
+}
+
+test("change 1 keeps grammar-grounded citations out of the qualification veto", () => {
+  const rows = [
+    "SR 48/2",
+    "Speakers' ruling 48/2",
+    "Speakers’ ruling 48/2",
+    "SR 48/2 (2023)",
+    "SO 338AB, Speakers' ruling 48/2",
+    "SO 338AB(2) (2026)",
+    "SO 405AA(2)(g) (2026)",
+    "SO 212\u200bA(4)",
+    "Appendix D clause 1(2)(e)",
+    "Appendix D cl. 1(3)(b)",
+    "SO 338AB(2)(c), SO 39(1)",
+    "SO 338AB(2)(c); Appendix D cl 1(1)",
+  ];
+  for (const bracket of rows) {
+    assert.equal(grounded(bracket), "grounded", bracket);
+    assert.deepEqual(guard(bracket), [], bracket);
+  }
+});
+
+test("change 1 still accepts the forms that already passed", () => {
+  for (const bracket of ["SO 338AB", "SO 338AB(2)(c)", "Standing Order 338AB(2)(c)", "S.O. 39(1)(b)", "Appendix D cl 1(2)", "SO 39(1)", "48/2", "SO 87(2)"]) {
+    assert.equal(guard(bracket).length, 0, bracket);
+  }
+});
+
+test("change 1 keeps a non-resolving citation as unmapped_citation", () => {
+  const neighbour = guard("SO 338A", ["SO 338AB"]);
+  assert.equal(neighbour.length, 1);
+  assert.equal(neighbour[0]?.code, "unmapped_citation");
+  const row = guard("Appendix A table 2 row 11", ["Appendix A table 2 row 10"]);
+  assert.equal(row[0]?.code, "unmapped_citation");
+  assert.equal(row[0]?.citationLabel.includes("row 10"), false);
+});
+
+test("change 1 separates an empty source from an omitted exception", () => {
+  const unmapped = guard("SO 39", ["SO 39"], "The Speaker must decide this [SO 39].");
+  // SO 39 is admitted with real text by default. Rebuild with empty content.
+  const empty = findOmittedSourceQualifications({
+    claims: [claim("SO 39")],
+    authorities: [{ citationLabel: "SO 39", sectionContent: "" }],
+  });
+  assert.equal(grounded("SO 39", ["SO 39"]), "grounded");
+  assert.equal(empty.length, 1);
+  assert.equal(empty[0]?.code, "unmapped_citation");
+  assert.equal(unmapped.length, 0);
+  const omitted = findOmittedSourceQualifications({
+    claims: [{ id: "claim-1", text: "Members must be seated when they are in the Chamber [SO 87(1)].", citations: ["SO 87(1)"] }],
+    authorities: authorities(["SO 87"]),
+  });
+  assert.equal(omitted.length, 1);
+  assert.equal(omitted[0]?.code, "omitted_source_qualification");
+  const stated = findOmittedSourceQualifications({
+    claims: [{
+      id: "claim-1",
+      text: "Members must be seated when they are in the Chamber except when speaking in debate or voting [SO 87(1)].",
+      citations: ["SO 87(1)"],
+    }],
+    authorities: authorities(["SO 87"]),
+  });
+  assert.deepEqual(stated, []);
+});
+
+test("P18, P24, X05 and X10 stay known pending until the v1.4 parser", () => {
+  for (const [id, bracket] of [
+    ["P18", "clause 1(2) of Appendix D"],
+    ["P24", "Appendix A table 2 row 10 (2026)"],
+    ["X05", "Appendix E part 2 row 4 (2026)"],
+    ["X10", "Appendix A note (2026)"],
+  ] as const) {
+    const assessed = assessCitations(`Bottom line:\nThe Speaker must decide this [${bracket}].`, authorities(["Appendix D cl 1", "Appendix A table 2 row 10", "Appendix E part 2 row 4", "Appendix A note"]));
+    assert.notEqual(assessed.reasonCode, "served", `${id} is known pending`);
+    const rejections = guard(bracket, ["Appendix D cl 1", "Appendix A table 2 row 10", "Appendix E part 2 row 4", "Appendix A note"]);
+    if (rejections.length > 0) assert.equal(rejections[0]?.code, "unmapped_citation", id);
+  }
+});
+
+test("the official in-force date is a current qualifier and any other as-at date fails closed", () => {
+  const official = assessCitations("Noted [SO 39 (as at 2 October 2026)].", authorities(["SO 39"]));
+  assert.equal(official.brackets[0]?.class, "grounded");
+  const other = assessCitations("Noted [SO 39 (as at 1 January 2020)].", authorities(["SO 39"]));
+  assert.notEqual(other.reasonCode, "served");
+  const bare = assessCitations("Noted [SO 39 (2 October 2026)].", authorities(["SO 39"]));
+  assert.notEqual(bare.reasonCode, "served");
+});
+
+test("change 1 appeal allowed set matches a ruling by its canonical number", () => {
+  const verdict = {
+    id: "claim-1",
+    supported: true,
+    reason: "The quoted ruling states the Speaker's decision.",
+    witnesses: [{ citationLabel: "48/2", exactQuote: "The Speaker rules on every point of order raised during debate" }],
+  };
+  const accepted = corroborateClaimAppeal({
+    claim: claim("Speakers' ruling 48/2"),
+    verdict,
+    authorities: authorities(["48/2"]),
+  });
+  assert.equal(accepted.accepted, true, accepted.reason);
+  const both = corroborateClaimAppeal({
+    claim: claim("SO 338AB and SO 39"),
+    verdict: {
+      id: "claim-1",
+      supported: true,
+      reason: "Both cited authorities are quoted in the witnesses.",
+      witnesses: [
+        { citationLabel: "SO 338AB", exactQuote: "The Finance and Expenditure Committee has all the functions of a subject select committee" },
+        { citationLabel: "SO 39", exactQuote: "A leader or whip of a party consisting of more than one member may grant any member of that party permission" },
+      ],
+    },
+    authorities: authorities(["SO 338AB", "SO 39"]),
+  });
+  assert.equal(both.accepted, true, both.reason);
+  const one = corroborateClaimAppeal({
+    claim: claim("SO 338AB and SO 39"),
+    verdict: {
+      id: "claim-1",
+      supported: true,
+      reason: "Only one of the two cited authorities is quoted.",
+      witnesses: [
+        { citationLabel: "SO 338AB", exactQuote: "The Finance and Expenditure Committee has all the functions of a subject select committee" },
+      ],
+    },
+    authorities: authorities(["SO 338AB", "SO 39"]),
+  });
+  assert.equal(one.accepted, false);
+  assert.match(one.reason, /Every cited authority/);
+});
+
+test("drafting and recovery prompts name one ruling form", () => {
+  for (const prompt of [ANSWER_STREAM_SYSTEM_PROMPT, ANSWER_BOTTOM_LINE_RECOVERY_SYSTEM_PROMPT]) {
+    assert.match(prompt, /\[n\/m\]/);
+    assert.match(prompt, /\[48\/2\]/);
+    assert.equal(/Speakers' ruling NN\/N/.test(prompt), false);
+    assert.equal(/\bSR NN\/N\b/.test(prompt), false);
+    assert.equal(/\[NN\/N\]/.test(prompt), false);
+  }
+});

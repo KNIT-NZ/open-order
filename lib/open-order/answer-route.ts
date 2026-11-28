@@ -1884,7 +1884,10 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               noteCheckedWithholding();
               noteClaimRemovals(semanticPrune.removedClaims.map((claim) => {
                 if (quoteVetoIds.has(claim.id)) return "unverified_quote";
-                return qualificationVetoIds.has(claim.id) ? "omitted_source_qualification" : "unsupported_by_passage";
+                if (!qualificationVetoIds.has(claim.id)) return "unsupported_by_passage";
+                return qualificationById.get(claim.id)?.code === "unmapped_citation"
+                  ? "unmapped_citation"
+                  : "omitted_source_qualification";
               }));
             } else {
               finalAnswer = removeEmptyAnswerSections(finalAnswer);
@@ -1941,10 +1944,14 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                   const candidateClaims = extractAnswerClaims(`Bottom line:\n${line}`);
                   const citationOK = citeCheck(candidate).ok;
                   const mentionOK = checkMentions(candidate).ok;
-                  const qualificationOK = findOmittedSourceQualifications({
+                  const recoveryRejections = findOmittedSourceQualifications({
                     claims: candidateClaims,
                     authorities: finalAuthorities,
-                  }).length === 0;
+                  });
+                  const qualificationOK = recoveryRejections.length === 0;
+                  if (!qualificationOK && citationOK && mentionOK && recoveryRejections.every((item) => item.code === "unmapped_citation")) {
+                    reconstructionDiagnostic = "rejected_unmapped";
+                  }
                   const quoteOK = unverifiedQuotedClaimIds({
                     claims: candidateClaims,
                     authorities: finalAuthorities,
