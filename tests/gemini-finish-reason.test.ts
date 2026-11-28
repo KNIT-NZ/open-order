@@ -285,6 +285,82 @@ test("a fully blocked chain raises a code and logs no prompt or answer", async (
   assert.deepEqual(stub.models, [PRIMARY, FALLBACK]);
 });
 
+test("each blocked finish falls through JSON, text, and stream with the task config", async () => {
+  const reasons = [FinishReason.MAX_TOKENS, FinishReason.SAFETY, FinishReason.RECITATION, FinishReason.OTHER];
+  const paths = ["json", "text", "stream"] as const;
+  for (const reason of reasons) {
+    for (const path of paths) {
+      const task = path === "json" ? "answer.validate" : "answer.generate";
+      const blocked = finished(path === "json" ? JSON.stringify({ marker: BLOCKED }) : BLOCKED, reason);
+      const served = finished(path === "json" ? JSON.stringify({ marker: SERVED }) : SERVED, FinishReason.STOP);
+      const stub = scripted({
+        [PRIMARY]: path === "stream" ? { stream: [blocked] } : { json: blocked },
+        [FALLBACK]: path === "stream" ? { stream: [served] } : { json: served },
+      });
+      await withoutNetwork(async () => {
+        if (path === "json") {
+          const value = await generateJson<{ marker: string }>({
+            task, systemInstruction: SYSTEM, prompt: PROMPT, contentClient: stub.client,
+          });
+          assert.equal(value.marker, SERVED);
+        } else {
+          const chunks: string[] = [];
+          const value = await streamText({
+            task, systemInstruction: SYSTEM, prompt: PROMPT, contentClient: stub.client,
+            onChunk: path === "stream" ? (text) => chunks.push(text) : undefined,
+          });
+          assert.equal(value, SERVED);
+          if (path === "stream") assert.deepEqual(chunks, [SERVED]);
+        }
+      });
+      assert.equal(stub.models[0]?.replace(/^stream:/, ""), PRIMARY);
+      assert.equal(stub.models.at(-1)?.replace(/^stream:/, ""), FALLBACK);
+      for (const config of stub.configs) {
+        const record = config as { temperature?: unknown; maxOutputTokens?: number; thinkingConfig?: { thinkingLevel?: string } };
+        assert.equal(record.temperature, undefined);
+        assert.equal(record.maxOutputTokens, task === "answer.generate" ? 3072 : 2048);
+        assert.equal(record.thinkingConfig?.thinkingLevel, ThinkingLevel.LOW);
+      }
+    }
+  }
+});
+
+test("a non-final finish is kept when a later chunk has none, and a later block wins", async () => {
+  const kept = scripted({
+    [PRIMARY]: {
+      stream: [
+        finished(BLOCKED, FinishReason.SAFETY),
+        { text: "trailing", candidates: [{}] },
+      ],
+    },
+    [FALLBACK]: { stream: [finished(SERVED, FinishReason.STOP)] },
+  });
+  await withoutNetwork(async () => {
+    const value = await streamText({
+      task: "answer.generate", systemInstruction: SYSTEM, prompt: PROMPT,
+      onChunk: () => undefined, contentClient: kept.client,
+    });
+    assert.equal(value, SERVED);
+  });
+
+  const overruled = scripted({
+    [PRIMARY]: {
+      stream: [
+        { text: "partial", candidates: [{ finishReason: FinishReason.STOP }] },
+        finished("tail", FinishReason.MAX_TOKENS),
+      ],
+    },
+    [FALLBACK]: { stream: [finished(SERVED, FinishReason.STOP)] },
+  });
+  await withoutNetwork(async () => {
+    const value = await streamText({
+      task: "answer.generate", systemInstruction: SYSTEM, prompt: PROMPT,
+      onChunk: () => undefined, contentClient: overruled.client,
+    });
+    assert.equal(value, SERVED);
+  });
+});
+
 test("a STOP candidate is served from the first model", async () => {
   const stub = scripted({
     [PRIMARY]: { json: finished(JSON.stringify({ marker: SERVED }), FinishReason.STOP) },
