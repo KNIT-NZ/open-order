@@ -1,4 +1,4 @@
-// PROPOSED, PENDING BRENDAN'S APPROVAL. Change wording here only; no other file may contain these strings.
+// Change wording here only; no other file may contain these strings.
 import provenance from "@/data/sources/standing-orders-2026.provenance.json";
 
 export const STATUS_LINE_TEMPLATE =
@@ -16,7 +16,7 @@ export const STATUS_TOOLTIPS = {
 export const OUTAGE_NOTICE_SECTION =
   "Evidence gap:\n- The source-applicability check was unavailable, so the authorities below were not judged against your question.";
 export const SR_SEGMENT_EMPTY = "";
-// PROPOSED, PENDING BRENDAN'S APPROVAL.
+// Brendan approved this sentence as worded on 2026-11-29 (NZDT). Do not edit it.
 export const SR_SEGMENT = " · Speakers’ Rulings 2023 (2023 numbering; not itself an authoritative source; copy not pinned)";
 export const FORBIDDEN_STATUS_WORDS = [/\bconfirmed\b/i, /\bofficial\b/i, /(?<!not )\bverified\b/i];
 

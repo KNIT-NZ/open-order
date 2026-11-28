@@ -1,27 +1,73 @@
 import { rulingNumber } from "@/lib/procedural-mechanisms";
 import { pointerBulletFor } from "@/lib/procedural-reasoning";
-import { pointerTargetsFor, srFlags } from "@/lib/authority-instrument";
-import { NOTE_PREFIX_PATTERN } from "@/lib/open-order/authority-strings";
+import { pointerTargetsFor, srFlags, statusEntries } from "@/lib/authority-instrument";
 
 const SUBSTANTIVE = new Set(["Bottom line:", "What this means:", "Your options:", "Risks or constraints:"]);
 const BEST = "Best authorities to inspect or cite:";
-const INVERSION_VERB = String.raw`override|overrides|overrode|prevail(?:s)?\s+over|supersede(?:s)?|take(?:s)?\s+precedence\s+over|trump(?:s)?|(?:is|are)\s+binding\s+over|win(?:s)?\s+over|outrank(?:s)?|control(?:s)?|have\s+precedence\s+over`;
-const INVERSION_B_VERB = String.raw`(?:are|is)\s+subject\s+to|yield(?:s)?\s+to`;
+const INVERSION_VERB = String.raw`override|overrides|overrode|overridden|prevail(?:s|d)?\s+over|supersede(?:s|d)?|take(?:s)?\s+precedence\s+over|took\s+precedence\s+over|have\s+precedence\s+over|has\s+precedence\s+over|trump(?:s|ed)?|(?:is|are)\s+binding\s+over|win(?:s)?\s+over|won\s+over|outrank(?:s|ed)?|have\s+priority\s+over|has\s+priority\s+over|take(?:s)?\s+priority\s+over|took\s+priority\s+over|beat|beats|rank(?:s)?\s+above|(?:is|are)\s+superior\s+to`;
+const INVERSION_B_VERB = String.raw`(?:are|is)\s+subject\s+to|yield(?:s|ed)?\s+to|give(?:s)?\s+way\s+to|(?:are|is|were|was|be)\s+overridden\s+by|(?:are|is|were|was|be)\s+superseded\s+by|(?:are|is|were|was)\s+trumped\s+by`;
 const INVERSION_A_SOURCE = String.raw`\b(?:speakers?[’']?\s+)?rulings?\b[^.\n]{0,80}?\b(?:${INVERSION_VERB})\b[^.\n]{0,60}?\b(?:standing\s+orders?|SO\s*\d)`;
-const INVERSION_B_SOURCE = String.raw`\b(?:standing\s+orders?|SOs?)\b[^.\n]{0,60}?\b(?:${INVERSION_B_VERB})\b[^.\n]{0,40}?\brulings?`;
-const BOUND_NEGATOR = /(?:(?:do|does|did|can|will|may)\s+(?:not|n't)|never|cannot)\s+$/i;
+const INVERSION_B_SOURCE = String.raw`\b(?:standing\s+orders?|SOs?)\b[^.\n]{0,80}?\b(?:${INVERSION_B_VERB})\b[^.\n]{0,40}?\brulings?`;
+const CONTROL_VERB = String.raw`control(?:s)?`;
+const CONTROL_SOURCE = String.raw`\b(?:speakers?[’']?\s+)?rulings?\b[^.\n]{0,40}?\bcontrol(?:s)?\s+(?:the\s+)?(?:standing\s+orders?|SOs?|SO\s*\d)`;
+const BOUND_NEGATOR = /(?:(?:do|does|did|can|will|may|must)\s+not(?:\s+ever)?|can't|don't|doesn't|won't|never|cannot|no\s+rulings?)\s+$/i;
 
-function spanBindsNegator(span: string, verbSource: string): boolean {
+function spanBindsNegator(line: string, matchIndex: number, span: string, verbSource: string): boolean {
   const verb = span.match(new RegExp(String.raw`\b(?:${verbSource})\b`, "i"));
   if (!verb || verb.index === undefined) return false;
-  return BOUND_NEGATOR.test(span.slice(0, verb.index));
+  return BOUND_NEGATOR.test(line.slice(0, matchIndex + verb.index));
+}
+
+function blocksPattern(line: string, source: string, verbSource: string): boolean {
+  return [...line.matchAll(new RegExp(source, "gi"))].some((match) => !spanBindsNegator(line, match.index ?? 0, match[0], verbSource));
 }
 
 function blocksInversion(line: string): boolean {
-  const forward = [...line.matchAll(new RegExp(INVERSION_A_SOURCE, "gi"))];
-  const inverse = [...line.matchAll(new RegExp(INVERSION_B_SOURCE, "gi"))];
-  return forward.some((match) => !spanBindsNegator(match[0], INVERSION_VERB))
-    || inverse.some((match) => !spanBindsNegator(match[0], INVERSION_B_VERB));
+  const folded = line.replace(/[\u2018\u2019\u02BC]/g, "'");
+  return blocksPattern(folded, INVERSION_A_SOURCE, INVERSION_VERB)
+    || blocksPattern(folded, INVERSION_B_SOURCE, INVERSION_B_VERB)
+    || blocksPattern(folded, CONTROL_SOURCE, CONTROL_VERB);
+}
+
+/** List markers, emphasis, case and apostrophes, before a model-note match. */
+export function normaliseModelNote(line: string): string {
+  let text = line.trim().replace(/[\u2018\u2019\u02BC]/g, "'");
+  text = text.replace(/\*\*/g, "");
+  text = text.replace(/(^|\s)_([^_\n]+?)_(?=\s|$)/g, "$1$2");
+  let previous = "";
+  while (text !== previous) {
+    previous = text;
+    text = text.replace(/^(?:[-*•]\s+|\d+\.\s+)/, "").trim();
+  }
+  return text;
+}
+
+let revokedProvisionPatterns: RegExp[] | null = null;
+function mentionsRevokedProvision(text: string): boolean {
+  if (!revokedProvisionPatterns) {
+    revokedProvisionPatterns = [];
+    for (const [label, entry] of Object.entries(statusEntries())) {
+      if (entry.status !== "revoked") continue;
+      const so = label.match(/^SO\s+(\d+[A-Z]*)/i);
+      if (so) {
+        revokedProvisionPatterns.push(new RegExp(String.raw`\b(?:so|s\.?\s*o\.?|standing\s+orders?)\s+${so[1]}\b`, "i"));
+      } else {
+        revokedProvisionPatterns.push(new RegExp(label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i"));
+      }
+    }
+  }
+  return revokedProvisionPatterns.some((pattern) => pattern.test(text));
+}
+
+/** A model line about ruling 111/1, or one that puts a revoked Standing Order back in force. */
+export function isModelNoteToDrop(line: string): boolean {
+  const normalised = normaliseModelNote(line);
+  const prose = normalised.replace(/\[[^\]]*\]/g, " ");
+  if (/\b111\/1\b/.test(prose)) return true;
+  const folded = normalised.toLowerCase();
+  if (/\b(?:not|no longer)\s+(?:still\s+)?(?:in\s+force|applies)\b/.test(folded)) return false;
+  return /\b(?:still\s+in\s+force|is\s+in\s+force|still\s+applies|remains\s+in\s+force)\b/.test(folded)
+    && mentionsRevokedProvision(folded);
 }
 const PARENT_LABEL = /^(SO\s+\d+[A-Z]*|Appendix\s+[A-F]\s+cl\s+\d+[A-Z]*)/i;
 
@@ -31,7 +77,7 @@ export function stripModelNotes(text: string): { text: string; edits: HierarchyE
   const edits: HierarchyEdit[] = [];
   const kept = text.split("\n").filter((line) => {
     const trimmed = line.trim();
-    if (!NOTE_PREFIX_PATTERN.test(trimmed)) return true;
+    if (!isModelNoteToDrop(trimmed)) return true;
     edits.push({ kind: "model_note_removed", line: trimmed });
     return false;
   });
@@ -96,7 +142,7 @@ export function applyHierarchyGuard(input: {
       kept.push(line);
       continue;
     }
-    if (NOTE_PREFIX_PATTERN.test(trimmed)) {
+    if (isModelNoteToDrop(trimmed)) {
       edits.push({ kind: "model_note_removed", line: trimmed });
       continue;
     }
