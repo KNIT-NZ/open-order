@@ -687,6 +687,10 @@ export function formatAiDebugSnapshot(input: AiDiagnostics): string {
     "------",
     input.answerText || "None",
     "",
+    "STATUS LINE",
+    "-----------",
+    input.statusLine?.text || "None",
+    ...(input.pipelineTrace?.editionWarning ? ["", `Edition warning: ${input.pipelineTrace.editionWarning}`] : []),
   ].join("\n");
 }
 

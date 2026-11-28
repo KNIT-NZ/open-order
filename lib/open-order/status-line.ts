@@ -1,0 +1,129 @@
+// PROPOSED, PENDING BRENDAN'S APPROVAL. Change wording here only; no other file may contain these strings.
+import provenance from "@/data/sources/standing-orders-2026.provenance.json";
+
+export const STATUS_LINE_TEMPLATE =
+  "Standing Orders {edition}, in force {inForce} · as at {asAt} · corpus {corpusId} · does not cover later amendments or sessional orders{srSegment} · Status: {status}";
+export const STATUS_LINE_EDITION_UNVERIFIED = "Standing Orders edition not verified · Status: not verified";
+export const STATUS_LINE_CHECKSUM_MISMATCH =
+  "Standing Orders {edition} · corpus {corpusId} does not match the reviewed pack · Status: not verified";
+export const STATUS_LINE_CLIENT_FALLBACK = "Status: not verified";
+export const STATUS_WORDS = { supported: "supported", partial: "partial", not_verified: "not verified" } as const;
+export const STATUS_TOOLTIPS = {
+  supported: "Every substantive line passed the source check.",
+  partial: "Some lines were removed, rewritten or not fully checked.",
+  not_verified: "The source check did not complete. Treat the listed authorities as starting points only.",
+} as const;
+export const OUTAGE_NOTICE_SECTION =
+  "Evidence gap:\n- The source-applicability check was unavailable, so the authorities below were not judged against your question.";
+export const SR_SEGMENT_EMPTY = ""; // B2(d) supplies the SR segment constant.
+export const FORBIDDEN_STATUS_WORDS = [/\bconfirmed\b/i, /\bofficial\b/i, /(?<!not )\bverified\b/i];
+
+export const REVIEWED_SO_PACK = {
+  edition: provenance.edition,
+  inForce: provenance.effectiveDate,
+  sha256: provenance.candidateSha256,
+  loadedAt: provenance.productionLoad.loadedAt,
+} as const;
+
+export type DisplayStatus = keyof typeof STATUS_WORDS;
+
+export type EditionFacts =
+  | { ok: true; edition: string; inForce: string; asAt: string; corpusId: string; warning?: string }
+  | {
+      ok: false;
+      reason: "query_failed" | "no_row" | "edition_missing" | "checksum_mismatch" | "load_date_missing";
+      edition?: string;
+      corpusId?: string;
+    };
+
+export type StatusLine = { text: string; status: DisplayStatus; tooltip: string };
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
+
+/** Calendar date, no timezone shift and no leading zero. */
+export function formatStatusDate(iso: string): string | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso.trim());
+  if (!match) return null;
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+  return `${day} ${MONTHS[month - 1]} ${match[1]}`;
+}
+
+function fill(template: string, values: Record<string, string>): string {
+  return template.replace(/\{(\w+)\}/g, (_match, key: string) => values[key] ?? "");
+}
+
+export function assertStatusVocabulary(text: string): void {
+  for (const pattern of FORBIDDEN_STATUS_WORDS) {
+    if (pattern.test(text)) throw new Error("status line uses a forbidden word");
+  }
+}
+
+export function buildStatusLine(input: {
+  editionFacts: EditionFacts;
+  displayStatus: DisplayStatus;
+  srCited?: boolean;
+  srSegment?: string;
+}): StatusLine {
+  const facts = input.editionFacts;
+  let status: DisplayStatus = input.displayStatus;
+  let text: string;
+  if (!facts.ok && facts.reason === "checksum_mismatch") {
+    status = "not_verified";
+    text = fill(STATUS_LINE_CHECKSUM_MISMATCH, {
+      edition: facts.edition ?? "",
+      corpusId: facts.corpusId ?? "",
+    });
+  } else if (!facts.ok) {
+    status = "not_verified";
+    text = STATUS_LINE_EDITION_UNVERIFIED;
+  } else {
+    text = fill(STATUS_LINE_TEMPLATE, {
+      edition: facts.edition,
+      inForce: facts.inForce,
+      asAt: facts.asAt,
+      corpusId: facts.corpusId,
+      srSegment: input.srSegment ?? SR_SEGMENT_EMPTY,
+      status: STATUS_WORDS[status],
+    });
+  }
+  assertStatusVocabulary(text);
+  assertStatusVocabulary(STATUS_TOOLTIPS[status]);
+  return { text, status, tooltip: STATUS_TOOLTIPS[status] };
+}
+
+export function parseStatusLine(value: unknown): StatusLine {
+  if (value && typeof value === "object") {
+    const record = value as { text?: unknown; status?: unknown; tooltip?: unknown };
+    const status = record.status;
+    if (
+      typeof record.text === "string"
+      && record.text.length > 0
+      && (status === "supported" || status === "partial" || status === "not_verified")
+      && typeof record.tooltip === "string"
+    ) {
+      return { text: record.text, status, tooltip: record.tooltip };
+    }
+  }
+  return {
+    text: STATUS_LINE_CLIENT_FALLBACK,
+    status: "not_verified",
+    tooltip: STATUS_TOOLTIPS.not_verified,
+  };
+}
+
+/** Hook-level stream result. An error, or no done event, leaves the line unset. */
+export function statusLineFromEvents(events: Array<{ event: string; data?: unknown }>): StatusLine | null {
+  let line: StatusLine | null = null;
+  let finished = false;
+  for (const item of events) {
+    if (item.event === "error") return null;
+    if (item.event === "done") {
+      finished = true;
+      const payload = item.data as { statusLine?: unknown } | undefined;
+      line = parseStatusLine(payload?.statusLine);
+    }
+  }
+  return finished ? line : null;
+}
