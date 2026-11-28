@@ -1,11 +1,15 @@
 import { rulingNumber } from "@/lib/procedural-mechanisms";
-import { revokedNotesFor, type SrFlag } from "@/lib/authority-instrument";
+import { pointerBulletFor } from "@/lib/procedural-reasoning";
+import { revokedNotesFor, softNotesFor, type SrFlag } from "@/lib/authority-instrument";
 import {
   AMENDED_NOTES_ENABLED,
   NOTE_AMENDED,
   NOTE_PREFIX_PATTERN,
   NOTE_REVOKED,
   NOTE_REVOKED_NO_POINTER,
+  NOTE_SOFT_AMENDED,
+  SOFT_NOTES_ENABLED,
+  SOFT_NOTE_PATTERN,
   fillAuthorityTemplate,
 } from "@/lib/open-order/authority-strings";
 
@@ -40,12 +44,16 @@ function noteFor(flag: SrFlag, ruling: string): string {
   return fillAuthorityTemplate(template, { ruling, ref: flag.ref, pointerDisplay: flag.pointerDisplay ?? "" });
 }
 
+function softLine(so: string): string {
+  return fillAuthorityTemplate(NOTE_SOFT_AMENDED, { so });
+}
+
 function notesAlreadyFollow(lines: string[], index: number, noteLines: string[]): boolean {
   const following: string[] = [];
   for (let cursor = index + 1; cursor < lines.length; cursor += 1) {
     const line = (lines[cursor] ?? "").trim();
     if (!line) continue;
-    if (NOTE_PREFIX_PATTERN.test(line)) {
+    if (NOTE_PREFIX_PATTERN.test(line) || SOFT_NOTE_PATTERN.test(line)) {
       following.push(lines[cursor] ?? "");
       continue;
     }
@@ -94,10 +102,28 @@ function withRevokedNotes(lines: string[], inserted: B2Insertion[]): string[] {
 }
 
 export function insertServerNotes(text: string, authorities: readonly NoteAuthority[]): { text: string; inserted: B2Insertion[] } {
-  void authorities;
   const inserted: B2Insertion[] = [];
   const lines = text.split("\n");
-  const next = withRevokedNotes(lines, inserted);
+  const rulings = rulingsIn(lines);
+  let next = lines;
+  if (SOFT_NOTES_ENABLED) for (const ruling of rulings) {
+    const notes = softNotesFor(ruling);
+    if (notes.length === 0) continue;
+    const authority = authorities.find((item) => rulingNumber(item.citationLabel) === ruling);
+    const bullet = authority ? pointerBulletFor(authority) : "";
+    const noteLines = notes.map((note) => softLine(note.so));
+    let at = bullet ? next.findIndex((line) => line.trim() === bullet) : -1;
+    if (at === -1) at = next.findIndex((line) => lineCites(line, ruling));
+    if (at === -1) continue;
+    const already = notesAlreadyFollow(next, at, noteLines);
+    if (already) continue;
+    next = [...next.slice(0, at + 1), ...noteLines, ...next.slice(at + 1)];
+    for (const note of notes) {
+      const line = softLine(note.so);
+      inserted.push({ kind: "soft_note", ruling, so: note.so, line });
+    }
+  }
+  next = withRevokedNotes(next, inserted);
   if (AMENDED_NOTES_ENABLED) {
     void NOTE_AMENDED;
   }
