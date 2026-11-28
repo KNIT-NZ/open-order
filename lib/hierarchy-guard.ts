@@ -1,6 +1,7 @@
 import { rulingNumber } from "@/lib/procedural-mechanisms";
 import { pointerBulletFor } from "@/lib/procedural-reasoning";
 import { pointerTargetsFor, srFlags, statusEntries } from "@/lib/authority-instrument";
+import { SOFT_NOTE_PATTERN } from "@/lib/open-order/authority-strings";
 
 const SUBSTANTIVE = new Set(["Bottom line:", "What this means:", "Your options:", "Risks or constraints:"]);
 const BEST = "Best authorities to inspect or cite:";
@@ -77,7 +78,7 @@ export function stripModelNotes(text: string): { text: string; edits: HierarchyE
   const edits: HierarchyEdit[] = [];
   const kept = text.split("\n").filter((line) => {
     const trimmed = line.trim();
-    if (!isModelNoteToDrop(trimmed)) return true;
+    if (!isModelNoteToDrop(trimmed) && !SOFT_NOTE_PATTERN.test(normaliseModelNote(trimmed))) return true;
     edits.push({ kind: "model_note_removed", line: trimmed });
     return false;
   });
@@ -142,7 +143,7 @@ export function applyHierarchyGuard(input: {
       kept.push(line);
       continue;
     }
-    if (isModelNoteToDrop(trimmed)) {
+    if (isModelNoteToDrop(trimmed) || SOFT_NOTE_PATTERN.test(normaliseModelNote(trimmed))) {
       edits.push({ kind: "model_note_removed", line: trimmed });
       continue;
     }

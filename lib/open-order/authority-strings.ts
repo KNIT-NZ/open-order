@@ -1,4 +1,5 @@
-// B2 user-visible wording.
+// B2 user-visible wording. The soft-note sentence is this one constant.
+// Brendan approved this sentence as worded on 2026-11-29 (NZDT). Do not edit it.
 export const SOURCE_TYPE_SO = "Source type: Standing Orders 2026 (in force 2 Oct 2026), governing text";
 export const SOURCE_TYPE_APPENDIX = "Source type: Standing Orders 2026, Appendix {letter} (in force 2 Oct 2026), governing text";
 export const SOURCE_TYPE_SR =
@@ -19,6 +20,13 @@ export const NOTE_REVOKED_NO_POINTER =
 export const NOTE_AMENDED = "Note: Speakers’ ruling {ruling} applied {ref} as worded in 2023; {ref} has since been amended.";
 export const AMENDED_NOTES_ENABLED = false;
 export const NOTE_PREFIX_PATTERN = /^Note: Speakers[’'] ruling\b/;
+
+export const NOTE_SOFT_AMENDED = "This ruling applied the 2023 text of {so}, which has since been amended.";
+export const SOFT_NOTE_PATTERN = /^\s*(?:[-*•]\s*)?This ruling applied the 2023 text of\b/i;
+export let SOFT_NOTES_ENABLED = true;
+export function setSoftNotesEnabled(enabled: boolean): void {
+  SOFT_NOTES_ENABLED = enabled;
+}
 export const SO_CLASSES_SHA256 = "4dc18d7957ce17617440819147dac241ac5e9acc0d74be5825408443bfc631fd";
 
 export const BADGE_REVOKED = "Applies revoked {ref} → {pointerDisplay}";
