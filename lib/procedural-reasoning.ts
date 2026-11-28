@@ -1965,7 +1965,7 @@ const SINGULAR_INTRO = String.raw`(?:standing(?:${WS}-${WS}|${WS1})order\b|s\.?$
 // (?<!\d) does not change a match the all-or-nothing number already takes whole. It stays so a
 // shorter alternative cannot resume on the second digit of "12/9".
 const RULING_NUM = String.raw`(?<!\d)\d{1,6}\/\d{1,6}(?!\d)`;
-const PROVISION_MENTION = String.raw`\b(?:${PLURAL_INTRO}|${SINGULAR_INTRO})${WS}${RULING_NUM}|\b${PLURAL_INTRO}${WS}${LIST_SPAN}|\b${SINGULAR_INTRO}${WS}${SO_NUM}(?:${JOINED})*|\bappendix${WS1}[a-f]${WS1}(?:cl(?:ause)?\.?${WS}\d{1,6}[a-z]{0,4}|(?:table|part)${WS1}\d{1,6}${WS1}row${WS1}\d{1,6}|note)\b|\bspeaker(?:'s|’s|s'|s’|s)?${WS1}rulings?${WS}${RULING_NUM}|\bs\.?${WS}r\.?${WS}${RULING_NUM}|\b${RULING_NUM}\b`;
+const PROVISION_MENTION = String.raw`\b(?:${PLURAL_INTRO}|${SINGULAR_INTRO})${WS}${RULING_NUM}|\b${PLURAL_INTRO}${WS}${LIST_SPAN}|\b${SINGULAR_INTRO}${WS}${SO_NUM}(?:${JOINED})*|\bappendix${WS1}[a-f]${WS1}(?:cl(?:ause)?\.?${WS}\d{1,6}[a-z]{0,4}|(?:table|part)${WS1}\d{1,6}${WS1}row${WS1}\d{1,6}|note)\b|\bspeaker(?:'s|’s|s'|s’|s)?${WS1}rulings?${WS}${RULING_NUM}|\bs\.?${WS}r\.?${WS}${RULING_NUM}|\brulings?${WS}${RULING_NUM}|\b${RULING_NUM}\b`;
 
 let provisionPattern: RegExp | undefined;
 function answerMentionPattern(): RegExp {
@@ -2095,8 +2095,15 @@ function startsSentence(before: string): boolean {
   return lead.length === 0 || /[.!?]$/.test(lead);
 }
 
+function listOpensSentence(before: string): boolean {
+  if (startsSentence(before)) return true;
+  const line = before.slice(before.lastIndexOf("\n") + 1);
+  const marker = line.replace(/[\s"'“”‘’(\[]+$/u, "");
+  return /^(?:[-*•>]|\([A-Za-z0-9]{1,4}\)|[A-Za-z0-9]{1,4}\))$/.test(marker);
+}
+
 /** A plural list is one mention. Replace each missing number on its own, and do not leave the list word in front of a placeholder. */
-function rewriteUnadmittedList(mention: string, allowed: Set<string>, lead: string): string | null {
+function rewriteUnadmittedList(mention: string, allowed: Set<string>, lead: string): { text: string; consumeBefore: number } | null {
   const found = [...mention.matchAll(new RegExp(SO_NUM, "gi"))];
   if (found.length < 2 || /(?:to|through|[-–—])/i.test(mention)) return null;
   let cursor = 0;
@@ -2118,11 +2125,17 @@ function rewriteUnadmittedList(mention: string, allowed: Set<string>, lead: stri
   }
   out += mention.slice(cursor);
   if (replaced === 0) return null;
-  if (replaced === found.length) {
-    out = out.replace(new RegExp(`^(?:${PLURAL_INTRO}|${SINGULAR_INTRO})${WS}`, "i"), "");
-    if (startsSentence(lead)) out = out.replace(/^a provision/, "A provision");
+  const stripped = out.replace(new RegExp(`^(?:${PLURAL_INTRO}|${SINGULAR_INTRO})${WS}`, "i"), "");
+  if (stripped !== out && (replaced === found.length || /^(?:a|A) provision\b/.test(stripped))) out = stripped;
+  let consumeBefore = 0;
+  const pluralLead = /(These|Those|these|those)\s+$/.exec(lead);
+  if (pluralLead && /^a provision\b/.test(out)) {
+    consumeBefore = pluralLead[0].length;
+    out = `${pluralLead[1]} provisions${out.slice("a provision".length)}`;
+  } else if (/^a provision\b/.test(out) && listOpensSentence(lead)) {
+    out = `A${out.slice(1)}`;
   }
-  return out;
+  return { text: out, consumeBefore };
 }
 
 export function rewriteForbiddenAuthorityMentions(input: {
@@ -2144,7 +2157,10 @@ export function rewriteForbiddenAuthorityMentions(input: {
     if (span.admitted) rewritten += span.mention;
     else {
       const listed = rewriteUnadmittedList(span.mention, allowed, rewritten);
-      if (listed !== null) rewritten += listed;
+      if (listed !== null) {
+        if (listed.consumeBefore > 0) rewritten = rewritten.slice(0, -listed.consumeBefore);
+        rewritten += listed.text;
+      }
       else {
         const shaped = provisionPlaceholder(rewritten, input.answerText.slice(span.end, span.end + 8));
         if (shaped.consumeBefore > 0) rewritten = rewritten.slice(0, -shaped.consumeBefore);
