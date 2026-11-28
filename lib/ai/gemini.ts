@@ -1,6 +1,12 @@
 import { reserveTesterModelAttempt } from "./tester-admission";
 // lib/ai/gemini.ts
-import { FinishReason, GoogleGenAI, ThinkingLevel, type GoogleGenAIOptions } from "@google/genai";
+import {
+  FinishReason,
+  GoogleGenAI,
+  ThinkingLevel,
+  type GenerateContentParameters,
+  type GoogleGenAIOptions,
+} from "@google/genai";
 import { AiProviderError } from "./errors";
 import type { AiTask } from "./types";
 
@@ -93,17 +99,72 @@ export function geminiGenerationConfig(
   return { maxOutputTokens, thinkingConfig: { thinkingLevel } };
 }
 
-/** A MAX_TOKENS stop is never served, matching Cloudflare's truncation rule. */
+const NON_SERVABLE_FINISH: Partial<Record<FinishReason, { rawMessage: string; message: string }>> = {
+  [FinishReason.MAX_TOKENS]: {
+    rawMessage: "gemini_truncated",
+    message: "The AI provider response was truncated.",
+  },
+  [FinishReason.SAFETY]: {
+    rawMessage: "gemini_safety",
+    message: "The AI provider stopped for a safety reason.",
+  },
+  [FinishReason.RECITATION]: {
+    rawMessage: "gemini_recitation",
+    message: "The AI provider stopped for a recitation reason.",
+  },
+  [FinishReason.OTHER]: {
+    rawMessage: "gemini_other",
+    message: "The AI provider stopped for an unspecified reason.",
+  },
+};
+
+function geminiNotServable(rawMessage: string, message: string): AiProviderError {
+  return new AiProviderError({
+    message,
+    kind: "parse",
+    retryable: false,
+    provider: "gemini",
+    rawMessage,
+  });
+}
+
+/** A blocked or truncated stop is never served. A parse error falls through the model chain. */
 export function assertGeminiFinished(finishReason: FinishReason | undefined): void {
-  if (finishReason === FinishReason.MAX_TOKENS) {
-    throw new AiProviderError({
-      message: "The AI provider response was truncated.",
-      kind: "parse",
-      retryable: false,
-      provider: "gemini",
-      rawMessage: "gemini_truncated",
-    });
+  const blocked = finishReason ? NON_SERVABLE_FINISH[finishReason] : undefined;
+  if (blocked) throw geminiNotServable(blocked.rawMessage, blocked.message);
+}
+
+/** No candidate is the same class of failure as a blocked finish reason. */
+export function assertGeminiCandidates(
+  candidates: ReadonlyArray<{ finishReason?: FinishReason } | undefined> | null | undefined,
+): void {
+  const candidate = candidates?.[0];
+  if (!candidate) {
+    throw geminiNotServable("gemini_empty_candidates", "The AI provider returned no candidate.");
   }
+  assertGeminiFinished(candidate.finishReason);
+}
+
+export type GeminiModelResponse = {
+  text?: string;
+  candidates?: Array<{ finishReason?: FinishReason } | undefined>;
+};
+
+/** Test seam. Production omits it and constructs the SDK client. */
+export type GeminiContentModels = {
+  generateContent: (params: GenerateContentParameters) => Promise<GeminiModelResponse>;
+  generateContentStream: (
+    params: GenerateContentParameters,
+  ) => Promise<AsyncIterable<GeminiModelResponse>>;
+};
+
+async function contentModels(override?: GeminiContentModels): Promise<GeminiContentModels> {
+  if (override) return override;
+  const gemini = await getClient();
+  return {
+    generateContent: (params) => gemini.models.generateContent(params),
+    generateContentStream: (params) => gemini.models.generateContentStream(params),
+  };
 }
 
 /** See ProviderAttempt in lib/ai/types.ts. `other` is every failure that is not 429, 5xx, or timeout. */
@@ -118,7 +179,7 @@ export function providerAttemptOutcome(error: unknown, signal?: AbortSignal): Pr
 }
 
 // Disable application-managed retries for the zero-billed tester mode.
-// An SDK-level retry audit is still required before live tester authorisation.
+// SDK HTTP retries stay off: geminiSdkClientOptions omits retryOptions.
 const GEMINI_MAX_RETRIES =
   process.env.OPEN_ORDER_INFERENCE_MODE?.trim() === "zero-billed-test" ? 0 : 2;
 const GEMINI_INITIAL_BACKOFF_MS = 700;
@@ -385,6 +446,7 @@ export async function generateJson<T>({
   onProviderAttemptStart,
   signal,
   validate,
+  contentClient,
 }: {
   task?: AiTask;
   systemInstruction: string;
@@ -394,11 +456,12 @@ export async function generateJson<T>({
   onProviderAttemptStart?: (model: string) => void;
   signal?: AbortSignal;
   validate?: (value: unknown) => void;
+  contentClient?: GeminiContentModels;
 }): Promise<T> {
   return runGeminiChain(async (model) => {
-    const gemini = await getClient();
+    const client = await contentModels(contentClient);
 
-    const response = await gemini.models.generateContent({
+    const response = await client.generateContent({
       model,
       contents: prompt,
       config: {
@@ -409,7 +472,7 @@ export async function generateJson<T>({
       },
     });
 
-    assertGeminiFinished(response.candidates?.[0]?.finishReason);
+    assertGeminiCandidates(response.candidates);
     const text = response.text ?? "";
     const jsonText = extractLikelyJson(text);
 
@@ -452,6 +515,7 @@ export async function streamText({
   onProviderAttempt,
   onProviderAttemptStart,
   signal,
+  contentClient,
 }: {
   task?: AiTask;
   systemInstruction: string;
@@ -461,41 +525,48 @@ export async function streamText({
   onProviderAttempt?: (attempt: { model: string; outcome: ProviderAttemptOutcome }) => void;
   onProviderAttemptStart?: (model: string) => void;
   signal?: AbortSignal;
+  contentClient?: GeminiContentModels;
 }): Promise<string> {
   return runGeminiChain(async (model) => {
-    const gemini = await getClient();
+    const client = await contentModels(contentClient);
 
     // The answer route has no onChunk consumer: avoid an unnecessary streaming
     // transport while retaining true streaming for callers that request it.
     if (!onChunk) {
-      const response = await gemini.models.generateContent({
+      const response = await client.generateContent({
         model,
         contents: prompt,
         config: { systemInstruction, abortSignal: signal, ...geminiGenerationConfig(task, model) },
       });
-      assertGeminiFinished(response.candidates?.[0]?.finishReason);
+      assertGeminiCandidates(response.candidates);
       return response.text ?? "";
     }
 
-    const response = await gemini.models.generateContentStream({
+    const response = await client.generateContentStream({
       model,
       contents: prompt,
       config: { systemInstruction, abortSignal: signal, ...geminiGenerationConfig(task, model) },
     });
 
-    let fullText = "";
+    // Hold text until the finish is known. A blocked stream is then not
+    // delivered, and the model chain can fall through without serving it.
     let finishReason: FinishReason | undefined;
+    let sawCandidate = false;
+    const pending: string[] = [];
 
     for await (const chunk of response) {
-      finishReason = chunk.candidates?.[0]?.finishReason ?? finishReason;
+      const candidate = chunk.candidates?.[0];
+      if (candidate) sawCandidate = true;
+      finishReason = candidate?.finishReason ?? finishReason;
       const text = chunk.text ?? "";
-      if (!text) continue;
-
-      fullText += text;
-      onChunk?.(text);
+      if (text) pending.push(text);
     }
 
+    if (!sawCandidate) {
+      throw geminiNotServable("gemini_empty_candidates", "The AI provider returned no candidate.");
+    }
     assertGeminiFinished(finishReason);
-    return fullText;
+    for (const text of pending) onChunk?.(text);
+    return pending.join("");
   }, { onRetry: onProviderRetry, onAttempt: onProviderAttempt, onAttemptStart: onProviderAttemptStart, signal });
 }
