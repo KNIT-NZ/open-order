@@ -194,6 +194,30 @@ test("change 2 leaves pin continuations, editions and appendix clauses intact", 
   }
 });
 
+test("change 3 appeal regions are pin unions and ignore year qualifiers", () => {
+  const reason = "The quotation is inside the cited part of the authority.";
+  const quote2 = "A leader or whip of a party consisting of more than one member may grant any member of that party permission";
+  const quoteB = "to enable the member to attend to public business";
+  const quote338 = "The Finance and Expenditure Committee has all the functions of a subject select committee";
+  const quoteC = "examines economic and fiscal reports";
+  const check = (citation: string, quote: string, labels: string[]) => corroborateClaimAppeal({
+    claim: claim(citation),
+    verdict: { id: "claim-1", supported: true, reason, witnesses: [{ citationLabel: labels[0], exactQuote: quote }] },
+    authorities: authorities(labels),
+  });
+  assert.equal(check("SO 39(1) and (2)", quote2, ["SO 39"]).accepted, true);
+  assert.equal(check("SO 39(1)(a)-(c)", quoteB, ["SO 39"]).accepted, true);
+  assert.equal(check("SO 39(1)(a)-(c)", quote2, ["SO 39"]).accepted, false);
+  assert.equal(check("SO 39(1)(a)–(c)", quoteB, ["SO 39"]).accepted, true);
+  assert.equal(check("SO 39(1)(a) to (c)", quoteB, ["SO 39"]).accepted, true);
+  assert.equal(check("SO 338AB (2026)", quote338, ["SO 338AB"]).accepted, true);
+  assert.equal(check("48/2 (2023)", "The Speaker rules on every point of order raised during debate", ["48/2"]).accepted, true);
+  assert.equal(check("SO 338AB(2)(c)", quoteC, ["SO 338AB"]).accepted, true);
+  assert.equal(check("SO 338AB(2)(c)", quote338, ["SO 338AB"]).accepted, false);
+  assert.equal(check("SO 39(1)(c)-(a)", quoteB, ["SO 39"]).accepted, false);
+  assert.equal(check("SO 39(1)(a)-(d)", quoteB, ["SO 39"]).accepted, false);
+});
+
 test("drafting and recovery prompts name one ruling form", () => {
   for (const prompt of [ANSWER_STREAM_SYSTEM_PROMPT, ANSWER_BOTTOM_LINE_RECOVERY_SYSTEM_PROMPT]) {
     assert.match(prompt, /\[n\/m\]/);
