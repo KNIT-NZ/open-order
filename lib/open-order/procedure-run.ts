@@ -61,10 +61,12 @@ function overlap(left: Set<string>, right: Set<string>): number {
   return hit;
 }
 
-function groupOf(section: ProcedureSection): string {
+function groupKey(section: ProcedureSection): string {
   const path = section.path ?? [];
   const at = path.findIndex((part) => /^SO\s+\d/i.test(part));
-  return at > 0 ? path[at - 1] : path[path.length - 1] ?? "";
+  const group = at > 0 ? path[at - 1] : path[path.length - 1] ?? "";
+  const chapter = at > 1 ? path[at - 2] : "";
+  return `${chapter}\u0000${group}`;
 }
 
 function orders(sections: ProcedureSection[]): ProcedureSection[] {
@@ -76,7 +78,10 @@ function byOrdinal(sections: ProcedureSection[]): ProcedureSection[] {
 }
 
 const STAGE_GROUPS = ["FIRST READING", "SELECT COMMITTEE CONSIDERATION", "SECOND READING", "COMMITTEE STAGE", "THIRD READING AND PASSING"];
-const CAP = 16;
+export const CAP = 16;
+export const PROCEDURE_RUN_MAX_PROMPT_SECTIONS = 10;
+export const PROCEDURE_RUN_MAX_RULINGS = 4;
+export const PROCEDURE_RUN_MAX_SECTION_CHARS = 3000;
 
 function citedOrders(text: string): string[] {
   return [...text.matchAll(/\bstanding orders?\s+(\d+[a-z]?)/gi)].map((match) => `SO ${match[1].toUpperCase()}`);
@@ -103,24 +108,36 @@ export function gatherProcedureRun(input: {
   };
 
   if (detected.shape === "chapter") {
-    const scores = new Map<string, number>();
+    const headingBest = new Map<string, number>();
+    const named = new Map<string, number>();
     for (const section of corpus) {
-      const group = groupOf(section);
-      const score = overlap(topic, words(`${group} ${section.heading}`));
-      scores.set(group, (scores.get(group) ?? 0) + score);
+      const key = groupKey(section);
+      const headingScore = overlap(topic, words(section.heading));
+      headingBest.set(key, Math.max(headingBest.get(key) ?? 0, headingScore));
+      if (!named.has(key)) named.set(key, overlap(topic, words(key.replace("\u0000", " "))));
     }
-    const group = [...scores.entries()].sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0]))[0];
+    const group = [...headingBest.entries()]
+      .map(([key, heading]) => [key, heading * 3 + (named.get(key) ?? 0)] as const)
+      .sort((left, right) => right[1] - left[1] || (left[0] < right[0] ? -1 : left[0] > right[0] ? 1 : 0))[0];
     if (!group || group[1] === 0) return null;
-    const run = corpus.filter((section) => groupOf(section) === group[0]);
+    const run = corpus.filter((section) => groupKey(section) === group[0]);
     const anchor = run.reduce((best, section) => overlap(topic, words(section.heading)) > overlap(topic, words(best.heading)) ? section : best, run[0]);
     let after = false;
+    let sequelGap = false;
     for (const section of run) {
-      if (after) push(section, "sequel");
-      else push(section, "step");
+      if (after) {
+        if (sequelGap || overlap(topic, words(section.heading)) === 0) {
+          sequelGap = true;
+          continue;
+        }
+        push(section, "sequel");
+      } else {
+        push(section, "step");
+      }
       if (section.citation_label === anchor.citation_label) {
-      anchorLabel = anchor.citation_label;
-      after = true;
-    }
+        anchorLabel = anchor.citation_label;
+        after = true;
+      }
     }
   } else {
     const named = corpus.filter((section) => /members?\s+bills?/i.test(`${section.heading} ${(section.path ?? []).join(" ")}`.toLowerCase().replace(/['’]/g, "")));
@@ -138,9 +155,13 @@ export function gatherProcedureRun(input: {
       if (target) push(target, "cross-reference");
     }
   }
+  let rulingsAttached = 0;
   for (const ruling of input.rulings ?? []) {
+    if (rulingsAttached >= PROCEDURE_RUN_MAX_RULINGS) break;
     if (steps.some((step) => step.heading.toLowerCase() === ruling.heading.toLowerCase())) {
+      const before = steps.length;
       push(ruling, "ruling");
+      if (steps.length > before) rulingsAttached += 1;
     }
   }
   const ordinalOf = new Map<string, number>();

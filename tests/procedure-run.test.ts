@@ -43,6 +43,25 @@ test("moving a closure gathers the three closure orders", () => {
   assert.deepEqual(run.steps.map((step) => step.citationLabel), ["SO 137", "SO 138", "SO 139"]);
 });
 
+test("introducing a bill does not gather the opening standing orders", () => {
+  const run = labels("How is a bill introduced?");
+  assert.ok(run);
+  const found = run.steps.map((step) => step.citationLabel);
+  for (const label of ["SO 1", "SO 2", "SO 3", "SO 4", "SO 5", "SO 6", "SO 7"]) {
+    assert.equal(found.includes(label), false, label);
+  }
+  assert.equal(found.includes("SO 284") || found.includes("SO 285"), true);
+});
+
+test("a select committee inquiry does not turn the whole chapter into sequels", () => {
+  const run = labels("How is a select committee inquiry conducted?");
+  assert.ok(run);
+  const sequels = run.steps.filter((step) => step.role === "sequel");
+  assert.equal(sequels.length < 5, true, run.steps.map((step) => step.citationLabel).join(","));
+  assert.equal(run.steps.some((step) => step.citationLabel === "SO 207"), false);
+  assert.equal(run.steps.some((step) => step.citationLabel === "SO 218"), false);
+});
+
 test("a supplied ruling with the same heading is attached, and production stays off", () => {
   const run = gatherProcedureRun({
     question: "How is a closure moved?",
