@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 
 /** Changing the manifest requires editing this constant in the same commit. */
-const MANIFEST_SHA256 = "0e32d1f6a7af9ccd3aa4c06745dc8c963e12aada69bfe081b79362a9b9e5fcc4";
+const MANIFEST_SHA256 = "1a433e0fe1e8f191684f3f4e7c5a6edb75ab54b169a0ee8e33f05d10ed292366";
 
 const manifestBytes = readFileSync(new URL("./fixture-sha256.json", import.meta.url));
 const manifest = JSON.parse(manifestBytes.toString("utf8")) as { files: Record<string, string> };

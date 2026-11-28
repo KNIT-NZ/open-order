@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import test from "node:test";
 import { applyHierarchyGuard, stripModelNotes } from "../lib/hierarchy-guard";
 import { insertServerNotes } from "../lib/b2-insertions";
@@ -8,9 +9,10 @@ import {
   loadVerifiedClasses,
   revokedNotesFor,
   setSrRefOverlay,
+  softNotesFor,
   srFlags,
 } from "../lib/authority-instrument";
-import { SO_CLASSES_SHA256 } from "../lib/open-order/authority-strings";
+import { NOTE_SOFT_AMENDED, SO_CLASSES_SHA256 } from "../lib/open-order/authority-strings";
 import { pointerBulletFor } from "../lib/procedural-reasoning";
 import { rulingNumber } from "../lib/procedural-mechanisms";
 
@@ -18,12 +20,20 @@ const SR2023_SHA256 = "5346ab85fa8fdcdbad0702bafabb773f443fa4a3acbcb3d55e5e682dc
 const SR2023_REVIEWER_SHA256 = "d0c6df5a873a403202bdd7120be57903dc34db2e22036295d9945b88dde84d7b";
 const SO_STATUS_2026_SHA256 = "197772c25744e70a6ee8ca78193a5512d95965b55348188eedbe84e09830459a";
 
-test("OO-DEF-188 ruling labels parse once", () => {
+const JOIN = ["14/2", "82/7", "86/6", "88/1", "91/3", "95/6", "103/4", "107/3", "111/2", "115/2", "132/1", "134/2", "134/3", "134/4", "139/5", "140/1", "185/3"];
+
+test("OO-DEF-188 ruling labels parse once, and 95/6 names SO 94 from its own citation", () => {
   for (const token of ["40/7", "Speakers' ruling 40/7", "Speakers’ ruling 40/7", "Ruling 40/7", "SR 40/7", "S.R. 40/7"]) {
     assert.equal(rulingNumber(token), "40/7", token);
   }
   assert.equal(rulingNumber("111/1") === "1/1", false);
   assert.equal(rulingNumber("SO 2/9"), null);
+  assert.deepEqual(softNotesFor("95/6"), [{ ruling: "95/6", so: "SO 94" }]);
+  assert.deepEqual(softNotesFor("66/3"), []);
+  assert.deepEqual(softNotesFor("1/1"), []);
+  const noted = JOIN.filter((ruling) => softNotesFor(ruling).length > 0);
+  assert.deepEqual(noted, JOIN);
+  assert.equal(NOTE_SOFT_AMENDED, "This ruling applied the 2023 text of {so}, which has since been amended.");
 });
 
 test("OO-DEF-188 counts, 111/1 heading, and both SR input hashes", () => {
@@ -71,6 +81,7 @@ test("OO-DEF-188 a range revoked SO notes and does not drop, and notes are idemp
   try {
     assert.deepEqual(srFlags("902/1"), []);
     assert.equal(revokedNotesFor("902/1").some((flag) => flag.ref === "SO 265" && flag.fromRange), true);
+    assert.deepEqual(softNotesFor("902/1"), [{ ruling: "902/1", so: "SO 94" }]);
     const line = "The House may suspend the sitting [902/1] [SO 1].";
     const guarded = applyHierarchyGuard({
       text: `Bottom line:\n${line}`,
@@ -83,7 +94,7 @@ test("OO-DEF-188 a range revoked SO notes and does not drop, and notes are idemp
     const twice = insertServerNotes(once.text, [{ citationLabel: "902/1", documentCorpus: "speakers_rulings", heading: "Range" }]);
     assert.equal(twice.text, once.text);
     assert.match(once.text, /applied SO 265/);
-    assert.equal(once.text.includes("2023 text of SO 94"), false);
+    assert.match(once.text, /2023 text of SO 94/);
   } finally {
     setSrRefOverlay(null);
   }
@@ -99,7 +110,7 @@ test("OO-DEF-188 notes match the cited ruling exactly, and the inversion span bl
       { citationLabel: "1/1", documentCorpus: "speakers_rulings", heading: "Proclamation" },
     ];
     const placed = insertServerNotes("Best authorities to inspect or cite:\n- [1/1] Proclamation", authorities);
-    assert.equal(placed.text.includes("This ruling applied"), false);
+    assert.match(placed.text, /\[1\/1\] Proclamation\nThis ruling applied the 2023 text of SO 4/);
     assert.equal(placed.text.includes("[111/1]"), false);
     assert.equal(placed.inserted.some((item) => item.ruling === "111/1"), false);
   } finally {
@@ -293,3 +304,18 @@ test("OO-DEF-188 a model copy of 111/1 drops, and a 107/3 note stays", () => {
   assert.match(guarded.text, /107\/3 confirms/);
 });
 
+test("OO-DEF-188 the soft-note sentence lives in one constant", () => {
+  const hits: string[] = [];
+  function walk(dir: string) {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) walk(path);
+      else if (/\.(ts|tsx|js|mjs)$/.test(entry.name)) {
+        const body = readFileSync(path, "utf8");
+        if (body.includes("This ruling applied the 2023 text of") && !path.endsWith("authority-strings.ts")) hits.push(path);
+      }
+    }
+  }
+  for (const root of ["app", "lib", "components", "hooks"]) walk(new URL(`../${root}`, import.meta.url).pathname);
+  assert.deepEqual(hits, []);
+});
