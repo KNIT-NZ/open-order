@@ -3,6 +3,7 @@
  * in the reason codes. Trees come from full section text or, in tests, from
  * the corpus provision_tree.
  */
+import { PLACEHOLDER_CITATION, provisionPlaceholder, shiftPlaceholderSpans, type PlaceholderSpan } from "@/lib/citations/placeholder";
 
 export const RULE_CODES = [
   "grounded",
@@ -118,7 +119,8 @@ function isSlash(cp: number): boolean {
 }
 
 function isDash(cp: number): boolean {
-  return cp === 0x2d || cp === 0x2013 || cp === 0x2014;
+  return cp === 0x2d || cp === 0x2010 || cp === 0x2011 || cp === 0x2012
+    || cp === 0x2013 || cp === 0x2014 || cp === 0x2212;
 }
 
 function isApos(cp: number): boolean {
@@ -176,7 +178,10 @@ function normalizeGrammarTextStable(input: string): Norm {
     }
     let emitted = ch;
     if (isSlash(cp)) emitted = "/";
-    else if (isDash(cp)) emitted = "-";
+    else if (isDash(cp)) {
+      if (out[out.length - 1] === "-") continue;
+      emitted = "-";
+    }
     else if (isApos(cp)) emitted = "'";
     if (emitted === "/" && out[out.length - 1] === " ") {
       out.pop();
@@ -272,6 +277,8 @@ type Item = {
   number: number | null;
   slash: boolean;
   range: boolean;
+  pinRange: boolean;
+  rangeEnd: string | null;
   open: boolean;
   year: number | null;
   yearBound: boolean;
@@ -352,6 +359,7 @@ function isStructuredGroup(body: string): boolean {
 }
 
 function isUnreadablePinGroup(body: string): boolean {
+  if (/^\((?:1[8-9]\d{2}|20\d{2})\s+(?:edition|edn|revision)\)$/i.test(body)) return false;
   if (body.startsWith("(") && (isValidPinGroup(body) || /^\((?:1[8-9]\d{2}|20\d{2})\)$/.test(body) || isStructuredGroup(body))) return false;
   return body.length > 2;
 }
@@ -447,6 +455,8 @@ function makeItem(partial: Partial<Item> & Pick<Item, "kind" | "ref" | "textStar
     number: null,
     slash: false,
     range: false,
+    pinRange: false,
+    rangeEnd: null,
     open: false,
     year: null,
     yearBound: false,
@@ -496,6 +506,103 @@ function joinerAt(text: string, index: number): { end: number; text: string } | 
     return null;
   }
   return { end: index + match[0].length, text: match[0] };
+}
+
+function readEditionPhrase(text: string, index: number): { year: number; end: number } | null {
+  const wrapped = /^\s*\((1[8-9]\d{2}|20\d{2})\s+(?:edition|edn|revision)\)/i.exec(text.slice(index));
+  if (wrapped) return { year: Number(wrapped[1]), end: index + wrapped[0].length };
+  const comma = /^\s*,\s*(1[8-9]\d{2}|20\d{2})\s+(?:edition|edn|revision)\b/i.exec(text.slice(index));
+  if (comma) return { year: Number(comma[1]), end: index + comma[0].length };
+  return null;
+}
+
+function readSameLabelPinRange(text: string, index: number, soNumber: string): { pin: string; end: number } | null {
+  const match = new RegExp(String.raw`^\s*(?:-|to|through)\s*(?:standing\s+orders?|s\.?\s*o\.?|so)\s*${soNumber}(\((?:\d+[A-Z]*|[a-z]{1,2}|[ivxlcdm]+)\))`, "i").exec(text.slice(index));
+  if (!match) return null;
+  return { pin: match[1], end: index + match[0].length };
+}
+
+function readPinRange(text: string, index: number): { pin: string; end: number } | null {
+  const match = /^\s*(?:-|–|—|to|through)\s*(\((?:\d+[A-Z]*|[a-z]{1,2}|[ivxlcdm]+)\))/i.exec(text.slice(index));
+  if (!match) return null;
+  if (/^\((?:1[8-9]\d{2}|20\d{2})\)$/.test(match[1])) return null;
+  return { pin: match[1], end: index + match[0].length };
+}
+
+function pinToken(key: string): string {
+  return (/\(([^()]*)\)$/.exec(key)?.[1] ?? "").toLowerCase();
+}
+
+function siblingTokens(nodes: Set<string>, parent: string): string[] {
+  const prefix = `${parent}(`;
+  const tokens: string[] = [];
+  for (const key of nodes) {
+    if (!key.startsWith(prefix) || !key.endsWith(")")) continue;
+    const inner = key.slice(prefix.length, -1);
+    if (inner.includes("(")) continue;
+    tokens.push(inner.toLowerCase());
+  }
+  return tokens;
+}
+
+function romanSeries(tokens: string[]): boolean {
+  if (tokens[0] !== "i") return false;
+  let previous = 0;
+  for (const token of tokens) {
+    const value = romanValue(token);
+    if (value === null || value !== previous + 1) return false;
+    previous = value;
+  }
+  return previous > 0;
+}
+
+function pinsInOrder(start: string, end: string, roman: boolean): boolean {
+  const left = pinToken(start);
+  const right = pinToken(end);
+  const leftNumber = /^(\d+)([a-z]*)$/i.exec(left);
+  const rightNumber = /^(\d+)([a-z]*)$/i.exec(right);
+  if (leftNumber && rightNumber) {
+    const delta = Number(leftNumber[1]) - Number(rightNumber[1]);
+    if (delta !== 0) return delta < 0;
+    return leftNumber[2].toLowerCase() <= rightNumber[2].toLowerCase();
+  }
+  if (roman) {
+    const leftRoman = romanValue(left);
+    const rightRoman = romanValue(right);
+    if (leftRoman !== null && rightRoman !== null) return leftRoman <= rightRoman;
+  }
+  return left <= right;
+}
+
+/** An edition, or every following parenthetical, after a range endpoint. The span starts at the bracket. */
+function applyRangeTail(text: string, item: Item, cursor: number, currentYear: number): { end: number; residue: Item | null } {
+  const edition = readYear(text, cursor) ?? readEditionPhrase(text, cursor);
+  if (edition) {
+    item.year = edition.year;
+    item.yearBound = edition.year !== currentYear;
+    item.textEnd = edition.end;
+    return { end: edition.end, residue: null };
+  }
+  let end = cursor;
+  let residueStart = -1;
+  for (;;) {
+    const group = /^(\s*)([(\uFF08][^)\uFF09]*[)\uFF09])/.exec(text.slice(end));
+    if (!group) break;
+    if (residueStart < 0) residueStart = end + group[1].length;
+    end += group[0].length;
+  }
+  if (residueStart < 0) return { end: cursor, residue: null };
+  return { end, residue: pinResidue(text, residueStart, end) };
+}
+
+const RANGE_DASH = "--|[‐‑‒–—−-]";
+
+/** Any pin or section range, including a letter range and a unicode dash. */
+export function isNumberRangeBracket(text: string): boolean {
+  const flat = text.replace(new RegExp(RANGE_DASH, "g"), "-").replace(/\s+/g, " ");
+  if (/\([^)]+\)\s*(?:-|to|through)\s*\(/i.test(flat)) return true;
+  if (/\bso\s*\d+[a-z]*\([^)]+\)\s*(?:-|to|through)\s*so\s*\d+/i.test(flat)) return true;
+  return /\d+[A-Za-z]*(?:\s*\/\s*\d+)?\s*(?:-|to|through)\s*\d+/i.test(flat);
 }
 
 function rangeAt(text: string, index: number): { end: number } | null {
@@ -575,7 +682,7 @@ function readProvisionAt(text: string, index: number, inBracket: boolean, singul
       cursor = xref.end;
       break;
     }
-    const year = readYear(text, cursor);
+    const year = readYear(text, cursor) ?? readEditionPhrase(text, cursor);
     if (year && items.length === 1) {
       const item = items[0];
       item.year = year.year;
@@ -591,6 +698,22 @@ function readProvisionAt(text: string, index: number, inBracket: boolean, singul
       const start = items[0]?.textStart ?? cursor + (open[0].length - open[0].trimStart().length);
       items.push(makeItem({ kind: "open_range", ref: "OPEN", open: true, textStart: start, textEnd: end }));
       cursor = end;
+      break;
+    }
+    const continued = items[items.length - 1];
+    const soNumber = /SO\s+(\d+)/i.exec(continued?.cpk ?? "")?.[1] ?? "";
+    const pinRange = continued?.pins
+      ? (readPinRange(text, cursor) ?? (soNumber ? readSameLabelPinRange(text, cursor, soNumber) : null))
+      : null;
+    if (pinRange && continued?.cpk) {
+      const parent = continued.cpk.replace(/\([^()]*\)$/, "");
+      continued.pinRange = true;
+      continued.rangeEnd = `${parent}${pinRange.pin}`;
+      continued.textEnd = pinRange.end;
+      continued.ref = `${continued.cpk}..${pinRange.pin}`;
+      const tail = applyRangeTail(text, continued, pinRange.end, 2026);
+      cursor = tail.end;
+      if (tail.residue) items.push(tail.residue);
       break;
     }
     const range = rangeAt(text, cursor);
@@ -765,6 +888,20 @@ function readRuling(text: string, index: number, numberAt: number, inBracket: bo
     const base = makeItem({ kind: "speakers_ruling", ref: cpk.replace(/^R /, "SR "), cpk, pins: pins.pins, textStart: index, textEnd: end });
     return { plural: false, end: pinTail.end, items: [base, pinResidue(text, pinTail.start, pinTail.end)] };
   }
+  const edition = readEditionPhrase(text, end);
+  if (edition) {
+    const item = makeItem({
+      kind: "speakers_ruling",
+      ref: cpk.replace(/^R /, "SR "),
+      cpk,
+      pins: pins.pins,
+      year: edition.year,
+      yearBound: edition.year !== 2023,
+      textStart: index,
+      textEnd: edition.end,
+    });
+    return { plural: false, end: edition.end, items: [item] };
+  }
   const range = rangeAt(text, end);
   if (range) {
     const next = /^\s*(\d+)\s*\/\s*(\d+)/.exec(text.slice(range.end));
@@ -827,10 +964,33 @@ function readAppendix(text: string, index: number): { items: Item[]; end: number
   if (clause) {
     const pins = readPins(text, index + clause[0].length);
     const cpk = `APP ${clause[1].toUpperCase()} cl ${clause[2]}${pins.pins}`;
-    const tail = unreadablePinTail(text, pins.end);
-    const clauseItems = [makeItem({ kind: "appendix", ref: cpk, cpk, pins: pins.pins, textStart: index, textEnd: pins.end })];
-    if (tail.end > tail.start) clauseItems.push(pinResidue(text, tail.start, tail.end));
-    return { end: tail.end, items: clauseItems };
+    const clauseItem = makeItem({ kind: "appendix", ref: cpk, cpk, pins: pins.pins, textStart: index, textEnd: pins.end });
+    let end = pins.end;
+    const pinRange = pins.pins ? readPinRange(text, end) : null;
+    if (pinRange) {
+      const parent = cpk.replace(/\([^()]*\)$/, "");
+      clauseItem.pinRange = true;
+      clauseItem.rangeEnd = `${parent}${pinRange.pin}`;
+      clauseItem.textEnd = pinRange.end;
+      clauseItem.ref = `${cpk}..${pinRange.pin}`;
+      end = pinRange.end;
+    }
+    const edition = readYear(text, end) ?? readEditionPhrase(text, end);
+    if (edition && !pinRange) {
+      clauseItem.year = edition.year;
+      clauseItem.yearBound = edition.year !== 2026;
+      clauseItem.textEnd = edition.end;
+      end = edition.end;
+    }
+    const clauseItems = [clauseItem];
+    if (pinRange) {
+      const ranged = applyRangeTail(text, clauseItem, end, 2026);
+      if (ranged.residue) clauseItems.push(ranged.residue);
+      return { end: ranged.end, items: clauseItems };
+    }
+    const unread = unreadablePinTail(text, end);
+    if (unread.end > unread.start) clauseItems.push(pinResidue(text, unread.start, unread.end));
+    return { end: unread.end, items: clauseItems };
   }
   const ofApp = /^(?:clauses|clause|cl\.?)\s+(\d+[A-Za-z]*)([\s\S]*?)\s+of\s+appendix\s+([a-f])/i.exec(slice);
   if (ofApp && ofApp[0].length < 120) {
@@ -1067,7 +1227,31 @@ function isRevoked(cpk: string): boolean {
   return false;
 }
 
+function gradePinRange(item: Item, admitted: Set<string>, trees: TreeIndex): { status: PartStatus; code: RuleCode; cpk: string | null } {
+  const start = item.cpk;
+  const end = item.rangeEnd;
+  if (!start || !end) return { status: "ungrounded", code: "ungrounded-range", cpk: start };
+  if (item.yearBound) return { status: "ungrounded", code: "ungrounded-edition", cpk: start };
+  if (isRevoked(start) || isRevoked(end)) return { status: "ungrounded", code: "ungrounded-revoked", cpk: start };
+  const ancestor = ancestorOf(start, admitted);
+  if (!ancestor) return { status: "ungrounded", code: "ungrounded-not-admitted", cpk: start };
+  const parent = start.replace(/\([^()]*\)$/, "");
+  if (trees.unknown.has(ancestor)) return { status: "ungrounded", code: "unknown-tree", cpk: start };
+  const nodes = trees.nodes.get(ancestor);
+  if (!nodes) return { status: "ungrounded", code: "unknown-tree", cpk: start };
+  if (!nodes.has(start) || !nodes.has(end)) {
+    if (AMBIGUOUS_PARENTS.has(parent) || AMBIGUOUS_PARENTS.has(ancestor)) {
+      return { status: "ungrounded", code: "ambiguous-tree", cpk: start };
+    }
+    return { status: "ungrounded", code: "ungrounded-nonexistent", cpk: start };
+  }
+  const roman = romanSeries(siblingTokens(nodes, parent));
+  if (!pinsInOrder(start, end, roman)) return { status: "ungrounded", code: "ungrounded-range", cpk: start };
+  return { status: "grounded", code: "grounded-pinpoint", cpk: start };
+}
+
 function gradeItem(item: Item, admitted: Set<string>, trees: TreeIndex, tags: Set<string>, where: "bracket" | "prose"): { status: PartStatus; code: RuleCode; cpk: string | null } {
+  if (item.pinRange) return gradePinRange(item, admitted, trees);
   if (item.quantity) return { status: "not_citation", code: "quantity", cpk: null };
   if (item.editorial) return { status: "not_citation", code: "neutral", cpk: null };
   if (item.title && !item.superseded) return { status: "not_citation", code: "neutral", cpk: null };
@@ -1485,7 +1669,12 @@ function displayLabel(cpk: string, labels: string[]): string {
   return labels.find((label) => labelToCpk(label) === wanted) ?? cpk;
 }
 
-export function rewriteByGrammar(text: string, assessment: GrammarAssessment): { text: string; removed: number } {
+export function rewriteByGrammar(
+  text: string,
+  assessment: GrammarAssessment,
+  citation = PLACEHOLDER_CITATION,
+  priorSpans: PlaceholderSpan[] = [],
+): { text: string; removed: number; placeholderSpans: PlaceholderSpan[] } {
   type Edit = { start: number; end: number; kind: "rewrite" | "strip" };
   const edits: Edit[] = [
     ...assessment.rewriteSpans.map((span) => ({ start: span.start, end: span.end, kind: "rewrite" as const })),
@@ -1493,7 +1682,9 @@ export function rewriteByGrammar(text: string, assessment: GrammarAssessment): {
   ].sort((a, b) => b.start - a.start || b.end - a.end);
   let next = text;
   let removed = 0;
+  let placeholderSpans = priorSpans.map((span) => ({ ...span }));
   let lastStart = Number.POSITIVE_INFINITY;
+  const bracket = `[${citation}]`;
   for (const edit of edits) {
     if (edit.start === lastStart) continue;
     lastStart = edit.start;
@@ -1502,13 +1693,22 @@ export function rewriteByGrammar(text: string, assessment: GrammarAssessment): {
       const slice = next.slice(edit.start, edit.end);
       const stripped = slice.replace(/\s*\(referred to in[^)]*not retrieved\)/i, "");
       if (stripped === slice) continue;
+      placeholderSpans = shiftPlaceholderSpans(placeholderSpans, edit.start, edit.end, stripped.length - slice.length);
       next = `${next.slice(0, edit.start)}${stripped}${next.slice(edit.end)}`;
       continue;
     }
-    const jammed = edit.start > 0 && !/\s/.test(next[edit.start - 1] ?? "") && /[(\uFF08]/.test(next[edit.start] ?? "");
-    const gap = jammed ? " " : "";
-    next = `${next.slice(0, edit.start)}${gap}a provision that was not retrieved${next.slice(edit.end)}`;
+    const shaped = provisionPlaceholder(next.slice(Math.max(0, edit.start - 80), edit.start), next.slice(edit.end, edit.end + 8), citation);
+    const replaceStart = edit.start - shaped.consumeBefore;
+    const replaceEnd = edit.end + shaped.consumeAfter;
+    if (replaceStart < 0 || replaceEnd > next.length) continue;
+    placeholderSpans = shiftPlaceholderSpans(placeholderSpans, replaceStart, replaceEnd, shaped.text.length - (replaceEnd - replaceStart));
+    const bracketAt = shaped.text.indexOf(bracket);
+    if (bracketAt >= 0) {
+      const at = replaceStart + bracketAt;
+      placeholderSpans.push({ start: at, end: at + bracket.length });
+    }
+    next = `${next.slice(0, replaceStart)}${shaped.text}${next.slice(replaceEnd)}`;
     removed += 1;
   }
-  return { text: next, removed };
+  return { text: next, removed, placeholderSpans };
 }

@@ -22,7 +22,7 @@ import {
 
 const ACT = "has not been confirmed to govern the specific act asked about.";
 const FORUM = "has not been confirmed to be the body the question is about.";
-const PLACEHOLDER = "a provision that was not retrieved";
+const PLACEHOLDER = "[citation not verified]";
 
 function authorities(labels: string[], content = new Map<string, string>()) {
   return labels.map((citationLabel) => ({ citationLabel, sectionContent: content.get(citationLabel) }));
@@ -67,7 +67,8 @@ test("OO-DEF-129 rewrites only the citation span and keeps later text in order",
   const assessed = assessCitations(input, authorities(["SO 1", "SO 2"]), { provisionTree: {} });
   const rewritten = rewriteByGrammar(input, assessed);
   assert.equal(rewritten.text, input);
-  assert.equal(keptOutside(input, assessed.rewriteSpans).split(PLACEHOLDER).join(""), rewritten.text.split(PLACEHOLDER).join(""));
+  const prosePlaceholder = `a provision ${PLACEHOLDER}`;
+  assert.equal(keptOutside(input, assessed.rewriteSpans).split(prosePlaceholder).join(""), rewritten.text.split(prosePlaceholder).join(""));
 
   const mixed = "Standing Orders 98 and 99 and SO 97 apply. The House may sit [SO 1].";
   const mixedAssessment = assessCitations(mixed, authorities(["SO 1"]), { provisionTree: {} });
@@ -75,7 +76,7 @@ test("OO-DEF-129 rewrites only the citation span and keeps later text in order",
   assert.equal(mixedOut.text.includes("[SO 1]"), true);
   assert.equal(mixedOut.text.includes("apply. The House may sit"), true);
   assert.equal(/[A-Za-z]a provision/.test(mixedOut.text), false);
-  assert.equal(keptOutside(mixed, mixedAssessment.rewriteSpans), mixedOut.text.split(PLACEHOLDER).join(""));
+  assert.equal(keptOutside(mixed, mixedAssessment.rewriteSpans), mixedOut.text.replace(/[Aa] provision \[citation not verified\]/g, ""));
 });
 
 test("OO-DEF-129 list and range fuzz loses no citation main kept", () => {
@@ -106,8 +107,8 @@ test("OO-DEF-129 list and range fuzz loses no citation main kept", () => {
     for (const match of main.rewrittenText.matchAll(/\[([^\[\]]+)\]/g)) {
       if (!head.text.includes(`[${match[1]}]`)) lost += 1;
     }
-    if (/[A-Za-z]a provision that was not retrieved/.test(head.text)) glued += 1;
-    if (/not retrieved[A-Za-z0-9\]]/.test(head.text)) glued += 1;
+    if (/[A-Za-z0-9\]]\[citation not verified\]/.test(head.text)) glued += 1;
+    if (/\[citation not verified\][A-Za-z0-9\[]/.test(head.text)) glued += 1;
   }
   console.log(JSON.stringify({ listRangeFuzz: 5000, lostCitations: lost, gluedPlaceholders: glued }));
   assert.equal(lost, 0);
@@ -355,11 +356,15 @@ test("OO-DEF-142 an appendix pinpoint keeps the parent authorities entry", () =>
 test("OO-DEF-143 placeholders keep the separating space", () => {
   const admitted = authorities(["SO 1"]);
   const rewrite = (input: string) => rewriteByGrammar(input, assessCitations(input, admitted, { provisionTree: {} })).text;
-  assert.equal(rewrite("SO 1 et seq. apply [SO 1]."), "a provision that was not retrieved apply [SO 1].");
-  assert.equal(rewrite("SR 2/3 to 5 apply [SO 1]."), "a provision that was not retrieved apply [SO 1].");
-  assert.equal(rewrite("SO 12 /9 lets the House sit late."), "a provision that was not retrieved lets the House sit late.");
-  assert.equal(rewrite("Under SO 12/9 the House may sit late [SO 1]."), "Under a provision that was not retrieved the House may sit late [SO 1].");
-  assert.equal(rewrite("SO 1 and 12/9 apply [SO 1]."), "SO 1 and a provision that was not retrieved apply [SO 1].");
+  assert.equal(rewrite("SO 1 et seq. apply [SO 1]."), "A provision [citation not verified] apply [SO 1].");
+  assert.equal(rewrite("SR 2/3 to 5 apply [SO 1]."), "A provision [citation not verified] apply [SO 1].");
+  assert.equal(rewrite("SO 12 /9 lets the House sit late."), "A provision [citation not verified] lets the House sit late.");
+  assert.equal(rewrite("Under SO 12/9 the House may sit late [SO 1]."), "Under a provision [citation not verified] the House may sit late [SO 1].");
+  assert.equal(rewrite("SO 1 and 12/9 apply [SO 1]."), "SO 1 and a provision [citation not verified] apply [SO 1].");
+  assert.equal(rewrite("The SO 99 procedure applies [SO 1]."), "The provision [citation not verified] procedure applies [SO 1].");
+  assert.equal(rewrite("An SO 99 applies [SO 1]."), "A provision [citation not verified] applies [SO 1].");
+  assert.equal(rewrite("Read SO 99’s notice rule [SO 1]."), "Read a provision’s [citation not verified] notice rule [SO 1].");
+  assert.equal(rewrite("(see SO 99)."), "(see a provision [citation not verified]).");
   assert.equal(rewrite("Standing Order one hundred and forty-six applies [SO 1].").includes("forty-six"), false);
   assert.equal(/[A-Za-z]a provision|anda provision|SO 1a provision/.test(rewrite("SO 1 et seq. apply [SO 1].")), false);
 });
@@ -428,14 +433,459 @@ test("OO-DEF-148 a spaced parenthesis after a label is left intact", () => {
   }
   const parenthetical = "Under SO 1 (and SO 99) the House may sit [SO 1].";
   const parentheticalOut = rewriteByGrammar(parenthetical, assessCitations(parenthetical, labels)).text;
-  assert.equal(parentheticalOut, "Under SO 1 (and a provision that was not retrieved) the House may sit [SO 1].");
+  assert.equal(parentheticalOut, "Under SO 1 (and a provision [citation not verified]) the House may sit [SO 1].");
   const attached = "The Speaker may name a member [SO 7(as amended)].";
   assert.notEqual(assessCitations(attached, labels).reasonCode, "served");
   const prose = "Under SO 7(as amended) the Speaker may name a member [SO 7].";
   const proseOut = rewriteByGrammar(prose, assessCitations(prose, labels)).text;
-  assert.equal(proseOut, "Under SO 7 a provision that was not retrieved the Speaker may name a member [SO 7].");
-  assert.equal(/[A-Za-z0-9]a provision that was not retrieved/.test(proseOut), false);
+  assert.equal(proseOut, "Under SO 7 a provision [citation not verified] the Speaker may name a member [SO 7].");
+  assert.equal(/[A-Za-z0-9\]]\[citation not verified\]/.test(proseOut), false);
   assert.equal(proseOut.includes("SO 7 "), true);
+});
+
+test("C1 a letter range is grounded only when both endpoints exist and are in order", () => {
+  const section = "(a) alpha duty of the member\n(b) beta duty of the member\n(c) gamma duty of the member";
+  const labels = authorities(["SO 7"], new Map([["SO 7", section]]));
+  const nested = "(2) the member must—\n(a) speak once\n(b) sit down\n(c) leave the chamber";
+  const deep = authorities(["SO 7"], new Map([["SO 7", nested]]));
+  const grounded = assessCitations("The member has those duties [SO 7(a) to (c)].", labels);
+  assert.equal(grounded.reasonCode, "served");
+  assert.equal(grounded.mentions.some((mention) => mention.status === "grounded" && mention.cpk === "SO 7(a)"), true);
+  for (const input of ["[SO 7(a) to (z)]", "[SO 7(c) to (a)]", "[SO 7(a)–(z)]"]) {
+    const assessed = assessCitations(`The member has those duties ${input}.`, labels);
+    assert.notEqual(assessed.reasonCode, "served", input);
+    assert.equal(assessed.mentions.some((mention) => mention.status === "ungrounded"), true, input);
+  }
+  const phantom = assessCitations("The member must speak [SO 7(2)(a)–(z)].", deep);
+  assert.notEqual(phantom.reasonCode, "served");
+  assert.equal(phantom.mentions.some((mention) => mention.cpk === "SO 7(2)(z)" || mention.status === "ungrounded"), true);
+});
+
+test("C3 a pin number range is grounded only when both endpoints exist in order", () => {
+  const section = "(1) first duty of the Speaker\n(2) second duty of the Speaker";
+  const labels = authorities(["SO 7"], new Map([["SO 7", section]]));
+  const served = assessCitations("Both duties apply [SO 7(1) to (2)].", labels);
+  assert.equal(served.reasonCode, "served");
+  const dashed = assessCitations("Both duties apply [SO 7(1)–(2)].", labels);
+  assert.equal(dashed.reasonCode, "served");
+  const missing = assessCitations("Both duties apply [SO 7(1) to (9)].", labels);
+  assert.notEqual(missing.reasonCode, "served");
+  const reversed = assessCitations("Both duties apply [SO 7(2) to (1)].", labels);
+  assert.notEqual(reversed.reasonCode, "served");
+  assert.equal(reversed.mentions.some((mention) => mention.code === "ungrounded-range"), true);
+});
+
+test("C2 the guard and the legacy validator accept forms the grammar grounds", () => {
+  const section = "(1) first duty of the Speaker\n(2) second duty of the Speaker";
+  const claims = [
+    { id: "join", text: "A member must sit [SO 7(1) and (2)].", citations: ["SO 7(1) and (2)"] },
+    { id: "long", text: "A member must sit [Standing Order 7(1)].", citations: ["Standing Order 7(1)"] },
+  ];
+  const rejected = findOmittedSourceQualifications({
+    claims,
+    authorities: [{ citationLabel: "SO 7", sectionContent: section }],
+  });
+  assert.deepEqual(rejected, []);
+  assert.equal(sourceLabel("SO 7(1) and (2)"), "SO 7");
+  assert.equal(sourceLabel("Standing Order 7(1)"), "SO 7");
+  assert.equal(sourceLabel("SO 5(abcde)"), "SO 5(abcde)");
+  const legacy = validateAnswerCitations({
+    answerText: "The House may sit [SO 7(1) and (2)]. Also [Standing Order 7(1)].",
+    authorities: [{ citationLabel: "SO 7" }],
+  });
+  assert.deepEqual(legacy, { ok: true });
+});
+
+test("OO-DEF-153 a group or edition after a range endpoint is not swallowed", () => {
+  const section = "(1) first duty of the Speaker\n(2) second duty of the Speaker\n(a) alpha duty\n(b) beta duty\n(c) gamma duty";
+  const labels = authorities(["SO 7"], new Map([["SO 7", section]]));
+  for (const input of ["[SO 7(1)–(2)(c)]", "[SO 7(1) to (2)(z)]", "[SO 7(1)–(2)(abc)]", "[SO 7(1)–(2) (2023)]", "[SO 7(1)–(2), 2023 edition]"]) {
+    const assessed = assessCitations(`The House may sit ${input}.`, labels);
+    assert.notEqual(assessed.reasonCode, "served", input);
+    assert.equal(assessed.mentions.some((mention) => mention.status === "ungrounded"), true, input);
+  }
+  const current = assessCitations("The House may sit [SO 7(1)–(2) (2026 edition)].", labels);
+  assert.equal(current.reasonCode, "served");
+});
+
+test("OO-DEF-155 appendix ranges use the same endpoint checks", () => {
+  const letters = "(1) the member must—\n(a) speak once in the House\n(b) sit down after speaking\n(c) leave the chamber afterwards";
+  const romans = ["i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix"].map((token) => `(${token}) roman duty ${token} of the member`).join("\n");
+  const letterLabels = authorities(["Appendix B cl 1"], new Map([["Appendix B cl 1", letters]]));
+  const romanLabels = authorities(["Appendix B cl 1"], new Map([["Appendix B cl 1", romans]]));
+  const phantom = assessCitations("The member must speak [Appendix B cl 1(1)(a)–(z)].", letterLabels);
+  assert.notEqual(phantom.reasonCode, "served");
+  const ordered = assessCitations("The member must speak [Appendix B cl 1(1)(a) to (c)].", letterLabels);
+  assert.equal(ordered.reasonCode, "served");
+  const reversed = assessCitations("The member must speak [Appendix B cl 1(iv)–(i)].", romanLabels);
+  assert.notEqual(reversed.reasonCode, "served");
+  assert.equal(reversed.mentions.some((mention) => mention.code === "ungrounded-range"), true);
+  const forward = assessCitations("The member must speak [Appendix B cl 1(v) to (ix)].", romanLabels);
+  assert.equal(forward.reasonCode, "served");
+  const romanReversed = assessCitations("The member must speak [Appendix B cl 1(ix)–(v)].", romanLabels);
+  assert.notEqual(romanReversed.reasonCode, "served");
+  const current = assessCitations("The House may sit [Appendix B cl 1 (2026 edition)].", letterLabels);
+  assert.equal(current.reasonCode, "served");
+  const old = assessCitations("The House may sit [Appendix B cl 1 (2023 edition)].", letterLabels);
+  assert.notEqual(old.reasonCode, "served");
+});
+
+test("OO-DEF-153 range fuzz serves no trailing or phantom label", () => {
+  const pack = JSON.parse(readFileSync(new URL("./fixtures/so-pack.json", import.meta.url), "utf8")) as {
+    sections: Array<{ citation_label: string; content: string }>;
+  };
+  const sections = pack.sections.filter((section) => section.citation_label.startsWith("SO ") || / cl \d/.test(section.citation_label));
+  const separators = ["-", "–", "—", " to ", " through "];
+  const badTails = ["(z)", "(abc)", " (2023)", ", 2023 edition"];
+  let servedBad = 0;
+  let checked = 0;
+  for (const section of sections) {
+    const tree = buildProvisionTree(section.citation_label, section.content);
+    if (tree.length === 0) continue;
+    const root = tree.reduce((best, key) => (key.length < best.length ? key : best));
+    const byParent = new Map<string, string[]>();
+    for (const key of tree) {
+      if (key === root) continue;
+      const parent = key.replace(/\([^()]*\)$/, "");
+      const list = byParent.get(parent) ?? [];
+      list.push(key);
+      byParent.set(parent, list);
+    }
+    const suffix = (key: string) => key.slice(root.length);
+    for (const children of byParent.values()) {
+      if (children.length < 1) continue;
+      const start = children[0];
+      const realEnd = children[Math.min(1, children.length - 1)];
+      const forms = separators.flatMap((separator) => badTails.map((tail) => `${suffix(start)}${separator}${suffix(realEnd)}${tail}`));
+      if (start !== realEnd) forms.push(`${suffix(realEnd)} to ${suffix(start)}`);
+      for (const form of forms) {
+        checked += 1;
+        const input = `The House may sit [${section.citation_label}${form}].`;
+        const assessed = assessCitations(input, [{ citationLabel: section.citation_label, sectionContent: section.content }], {
+          provisionTree: { [section.citation_label]: tree },
+        });
+        const reversed = start !== realEnd && form.startsWith(suffix(realEnd));
+        if (reversed && suffix(start).startsWith(suffix(realEnd))) continue;
+        if (assessed.reasonCode === "served") servedBad += 1;
+      }
+    }
+  }
+  console.log(JSON.stringify({ rangeFuzzChecked: checked, servedBad }));
+  assert.equal(servedBad, 0);
+});
+
+test("G2 a qualification named in another sentence does not cover the cited sentence", () => {
+  const section = "(1) A member must not interrupt another member who is speaking unless the Speaker has given leave.";
+  const admitted = [{ citationLabel: "SO 80", sectionContent: section }, { citationLabel: "SO 7", sectionContent: "The Speaker may act." }];
+  const drops = [
+    "The Speaker may act [SO 7]. A member must not interrupt another member who is speaking [SO 80].",
+    "A member must not interrupt another member who is speaking [SO 80]. The Speaker may act [SO 7].",
+    "The Speaker has given leave elsewhere. A member must not interrupt another member who is speaking [SO 80].",
+    "A member must not interrupt another member who is speaking [SO 80]. The Speaker has given leave for a different matter.",
+    "Unless the Speaker has given leave, the House may sit. A member must not interrupt another member who is speaking [SO 80].",
+    "A member must not interrupt another member who is speaking. The Speaker has given leave [SO 80].",
+    "The Speaker may act [SO 7]. A member must not interrupt another member who is speaking [SO 80, 2026 edition].",
+    "The Speaker may act [SO 7]. A member must not interrupt another member who is speaking [SO 80 (2026 edition)].",
+    "The Speaker may act [SO 7]. A member must not interrupt another member who is speaking [SO 80(1)].",
+    "The Speaker may act. A member must not interrupt another member who is speaking [SO 80].",
+    "A member must not interrupt another member who is speaking [SO 80]. Debate then continues.",
+    "The Speaker may act [SO 7]. A member must not interrupt another member who is speaking [SO 80 and SO 7].",
+    "Leave was discussed earlier. A member must not interrupt another member who is speaking [SO 80].",
+    "The Speaker may act [SO 7]. A member must not interrupt another member who is speaking [Standing Order 80].",
+    "A member must not interrupt another member who is speaking [SO 80]. The Speaker may act [SO 7]. A further point follows.",
+    "The Speaker has given leave [SO 7]. A member must not interrupt another member who is speaking [SO 80].",
+    "A member must not interrupt another member who is speaking [SO 80]. Unless the Speaker has given leave, something else applies.",
+    "The Speaker may act [SO 7]. A member must not interrupt another member who is speaking [SO 80(1) and (2)].",
+    "Previously the Speaker acted. A member must not interrupt another member who is speaking [SO 80].",
+    "A member must not interrupt another member who is speaking [SO 80]. The Speaker may act.",
+    "The Speaker may act [SO 7]. A member must not interrupt another member who is speaking [S.O. 80].",
+    "The Speaker may act [SO 7]. A member must not interrupt another member who is speaking [SO 80 (2026 edn)].",
+    "The Speaker may act [SO 7]. A member must not interrupt another member who is speaking [SO 80 (2026 revision)].",
+    "A member must sit [SO 7]. A member must not interrupt another member who is speaking [SO 80].",
+  ];
+  let servedDrops = 0;
+  for (const text of drops) {
+    const rejected = findOmittedSourceQualifications({
+      claims: [{ id: "drop", text, citations: [...text.matchAll(/\[([^\]]+)\]/g)].map((match) => match[1]) }],
+      authorities: admitted,
+    });
+    if (rejected.length === 0) servedDrops += 1;
+  }
+  const faithful = [
+    "A member must not interrupt another member who is speaking unless the Speaker has given leave [SO 80].",
+    "A member must not interrupt another member who is speaking unless the Speaker has given leave [SO 80]. The House may then proceed.",
+    "The Speaker may act [SO 7]. A member must not interrupt another member who is speaking unless the Speaker has given leave [SO 80].",
+    "A member must not interrupt another member who is speaking unless the Speaker has given leave [SO 80, 2026 edition].",
+  ];
+  const nextSentence = [
+    "A member must not interrupt another member who is speaking [SO 80]. However, the Speaker may give leave for an interruption [SO 80].",
+    "A member must not interrupt another member who is speaking [SO 80]. But the Speaker may give leave for an interruption [SO 80].",
+    "A member must not interrupt another member who is speaking [SO 80]. That said, the Speaker may give leave for an interruption [SO 80].",
+    "A member must not interrupt another member who is speaking [SO 80]. Unless the Speaker has given leave for an interruption [SO 80].",
+    "A member must not interrupt another member who is speaking [SO 80]. Except where the Speaker gives leave for an interruption [SO 80].",
+    "A member must not interrupt another member who is speaking [SO 80]. The exception is where the Speaker gives leave for an interruption [SO 80].",
+    "A member must not interrupt another member who is speaking [SO 80]. That rule does not apply where the Speaker has given leave for an interruption [SO 80].",
+    "However, the Speaker may give leave for an interruption [SO 80]. A member must not interrupt another member who is speaking [SO 80].",
+    "A member must not interrupt another member who is speaking [SO 80]. However, the Speaker may give leave for an interruption [SO 80].",
+    "However, the Speaker may give leave for an interruption [SO 80]. A member must not interrupt another member who is speaking [SO 80].",
+    "A member must not interrupt another member who is speaking [SO 80]. But the Speaker may give leave for an interruption [SO 80].",
+    "The exception is where the Speaker gives leave for an interruption [SO 80]. A member must not interrupt another member who is speaking [SO 80].",
+  ];
+  const lookalikes = [
+    "The Speaker has given leave for many things [SO 7]. A member must not interrupt another member who is speaking [SO 80].",
+    "The Speaker has given leave elsewhere. A member must not interrupt another member who is speaking [SO 80].",
+    "The Speaker has given leave for a different matter. A member must not interrupt another member who is speaking [SO 80].",
+    "Unless the Speaker has given leave, the House may sit. A member must not interrupt another member who is speaking [SO 80].",
+    "The Speaker may act [SO 7]. A member must not interrupt another member who is speaking [SO 80].",
+    "A member must not interrupt another member who is speaking [SO 80]. The Speaker may act [SO 7].",
+    "The Speaker has given leave for other matters [SO 7]. A member must not interrupt another member who is speaking [SO 80].",
+    "A member must not interrupt another member who is speaking [SO 80]. The House may sit if the Speaker has given leave for many things.",
+    "Leave was discussed earlier. A member must not interrupt another member who is speaking [SO 80].",
+    "The Speaker may act. A member must not interrupt another member who is speaking [SO 80].",
+    "A member must not interrupt another member who is speaking [SO 80]. Debate then continues.",
+    "Previously the Speaker acted. A member must not interrupt another member who is speaking [SO 80].",
+    "The Speaker has given leave [SO 7]. Something else happens. A member must not interrupt another member who is speaking [SO 80].",
+    "However, the Speaker may give leave for an interruption [SO 80]. The House may sit. A member must not interrupt another member who is speaking [SO 80].",
+    "A member must not interrupt another member who is speaking [SO 80]. The Speaker has given leave for many things [SO 7].",
+    "But the House may sit. A member must not interrupt another member who is speaking [SO 80].",
+    "The Speaker has given leave for an unrelated matter. A member must not interrupt another member who is speaking [SO 80].",
+    "A member must sit [SO 7]. A member must not interrupt another member who is speaking [SO 80].",
+    "That said, the House may sit. A member must not interrupt another member who is speaking [SO 80].",
+    "The exception is where the House may sit. A member must not interrupt another member who is speaking [SO 80].",
+  ];
+  const score = (rows: string[]) => rows.filter((text) => findOmittedSourceQualifications({
+    claims: [{ id: "row", text, citations: [...text.matchAll(/\[([^\]]+)\]/g)].map((match) => match[1]) }],
+    authorities: admitted,
+  }).length === 0).length;
+  const servedFaithful = score(faithful);
+  const servedNext = score(nextSentence);
+  const servedLookalikes = score(lookalikes);
+  console.log(JSON.stringify({
+    qualificationDrops: drops.length,
+    servedDrops,
+    faithful: faithful.length,
+    servedFaithful,
+    nextSentence: nextSentence.length,
+    servedNext,
+    lookalikes: lookalikes.length,
+    servedLookalikes,
+  }));
+  assert.equal(drops.length, 24);
+  assert.equal(servedDrops, 0);
+  assert.equal(servedFaithful, faithful.length);
+  assert.equal(nextSentence.length, 12);
+  // An exception stated only in an adjacent sentence is withheld. The claim is not served.
+  assert.equal(servedNext, 0);
+  assert.equal(lookalikes.length, 20);
+  assert.equal(servedLookalikes, 0);
+});
+
+test("H1 adversarial adjacent sentences do not state the exception", () => {
+  const section = "(1) A member must not interrupt another member who is speaking unless the Speaker has given leave.";
+  const admitted = [{ citationLabel: "SO 80", sectionContent: section }, { citationLabel: "SO 7", sectionContent: "The Speaker may act." }];
+  const rule = "A member must not interrupt another member who is speaking [SO 80].";
+  const categories: Record<string, string[]> = {
+    negated: [
+      `${rule} However, the Speaker may not give leave for an interruption [SO 80].`,
+      `${rule} However, the Speaker cannot give leave for an interruption [SO 80].`,
+      `${rule} However, the Speaker is not permitted to give leave for an interruption [SO 80].`,
+      `${rule} However, a member must not interrupt without the leave of the Speaker [SO 80].`,
+    ],
+    wrongBody: [
+      `${rule} However, the House, not the Speaker, may grant leave for an interruption [SO 80].`,
+      `${rule} However, a person other than the Speaker may give leave for an interruption [SO 80].`,
+      `${rule} However, neither the Speaker nor the Clerk may give leave for an interruption [SO 80].`,
+    ],
+    differentActBefore: [
+      `Unless the Speaker has given leave, a member must not speak twice in a debate [SO 80]. ${rule}`,
+      `However, the Speaker may give leave to move a motion [SO 80]. ${rule}`,
+    ],
+    differentActAfter: [
+      `${rule} However, the Speaker may give leave to move a motion [SO 80].`,
+      `${rule} However, the Speaker may give leave to adjourn the House [SO 80].`,
+    ],
+    speakerWithoutException: [
+      `The Speaker may act [SO 80]. ${rule}`,
+      `${rule} The Speaker may act in the Chair [SO 80].`,
+      `The Speaker was present [SO 80]. ${rule}`,
+      `${rule} However, the Speaker may preside over the debate [SO 80].`,
+    ],
+    broadened: [
+      `${rule} However, the Speaker may give leave for an interruption at any time [SO 80].`,
+      `${rule} However, the Speaker always gives leave for an interruption [SO 80].`,
+      `${rule} However, any member may interrupt if the Speaker has given leave [SO 80].`,
+    ],
+    wrongCondition: [
+      `${rule} However, the Speaker may give a ruling on a point of order during an interruption [SO 80].`,
+    ],
+    missingCitation: [
+      `${rule} However, the Speaker may give leave for an interruption.`,
+      `However, the Speaker may give leave for an interruption. ${rule}`,
+    ],
+  };
+  const served: Record<string, number> = {};
+  for (const [name, rows] of Object.entries(categories)) {
+    served[name] = rows.filter((text) => findOmittedSourceQualifications({
+      claims: [{ id: name, text, citations: [...text.matchAll(/\[([^\]]+)\]/g)].map((match) => match[1]) }],
+      authorities: admitted,
+    }).length === 0).length;
+    assert.equal(served[name], 0, name);
+  }
+  console.log(JSON.stringify({ adversarial: served }));
+});
+
+test("OO-DEF-164 a joined citation is kept only when every label passes", () => {
+  const restricted = "(1) A member must not interrupt another member who is speaking unless the Speaker has given leave.";
+  const plain = "The House may sit.";
+  const authoritiesForGuard = [
+    { citationLabel: "SO 80", sectionContent: restricted },
+    { citationLabel: "SO 7", sectionContent: plain },
+    { citationLabel: "SO 1", sectionContent: plain },
+    { citationLabel: "SO 2", sectionContent: plain },
+    { citationLabel: "SO 3", sectionContent: plain },
+  ];
+  const faithful = "A member must not interrupt another member who is speaking unless the Speaker has given leave [SO 80 and SO 7].";
+  const omitted = "A member must not interrupt another member who is speaking [SO 80 and SO 7].";
+  const kept = findOmittedSourceQualifications({
+    claims: [{ id: "keep", text: faithful, citations: ["SO 80 and SO 7"] }],
+    authorities: authoritiesForGuard,
+  });
+  assert.deepEqual(kept, []);
+  const cut = findOmittedSourceQualifications({
+    claims: [{ id: "cut", text: omitted, citations: ["SO 80 and SO 7"] }],
+    authorities: authoritiesForGuard,
+  });
+  assert.equal(cut.length, 1);
+  const range = findOmittedSourceQualifications({
+    claims: [{ id: "range", text: "A member must attend [SO 1 to 3].", citations: ["SO 1 to 3"] }],
+    authorities: authoritiesForGuard,
+  });
+  assert.deepEqual(range, []);
+  const bare = findOmittedSourceQualifications({
+    claims: [{ id: "bare", text: "A member must not interrupt another member who is speaking [SO 1 and 80].", citations: ["SO 1 and 80"] }],
+    authorities: authoritiesForGuard,
+  });
+  assert.equal(bare.length, 1);
+});
+
+test("OO-DEF-159 letters stay alphabetical unless the sibling list is roman", () => {
+  const letters = "abcdefghijklmnopqrstuvwx".split("").map((letter) => `(${letter}) letter ${letter} duty of the member`).join("\n");
+  const labels = authorities(["SO 418"], new Map([["SO 418", letters]]));
+  const served = ["(c)–(i)", "(c)–(l)", "(c)–(v)", "(c)–(x)", "(d)–(i)", "(l)–(v)", "(l)–(x)"];
+  const withheld = ["(i)–(c)", "(i)–(d)", "(l)–(c)", "(v)–(c)", "(v)–(l)", "(x)–(c)", "(x)–(l)"];
+  for (const pins of served) {
+    const assessed = assessCitations(`The member has that duty [SO 418${pins}].`, labels);
+    assert.equal(assessed.reasonCode, "served", pins);
+  }
+  for (const pins of withheld) {
+    const assessed = assessCitations(`The member has that duty [SO 418${pins}].`, labels);
+    assert.notEqual(assessed.reasonCode, "served", pins);
+    assert.equal(assessed.mentions.some((mention) => mention.code === "ungrounded-range"), true, pins);
+  }
+  const romans = ["i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix"].map((token) => `(${token}) roman duty ${token}`).join("\n");
+  const romanLabels = authorities(["SO 418"], new Map([["SO 418", romans]]));
+  const inserted = assessCitations("The member has that duty [SO 7(c)–(i)].", [{ citationLabel: "SO 7", sectionContent: "(c) one" }], {
+    provisionTree: { "SO 7": ["SO 7", "SO 7(c)", "SO 7(i)", "SO 7(ii)"] },
+  });
+  assert.equal(inserted.reasonCode, "served");
+  const insertedBack = assessCitations("The member has that duty [SO 7(i)–(c)].", [{ citationLabel: "SO 7", sectionContent: "(c) one" }], {
+    provisionTree: { "SO 7": ["SO 7", "SO 7(c)", "SO 7(i)", "SO 7(ii)"] },
+  });
+  assert.notEqual(insertedBack.reasonCode, "served");
+  assert.equal(assessCitations("The member has that duty [SO 418(v)–(ix)].", romanLabels).reasonCode, "served");
+  const backward = assessCitations("The member has that duty [SO 418(ix)–(v)].", romanLabels);
+  assert.notEqual(backward.reasonCode, "served");
+  assert.equal(backward.mentions.some((mention) => mention.code === "ungrounded-range"), true);
+});
+
+test("OO-DEF-158 a current edition still maps, and an unmapped citation is vetoed", () => {
+  const section = "(1) A member must not disclose classified material unless the committee consents in writing.";
+  const authoritiesForGuard = [{ citationLabel: "SO 80", sectionContent: section }, { citationLabel: "Appendix B cl 1", sectionContent: section }];
+  for (const citation of ["SO 80, 2026 edition", "SO 80 , 2026 edition", "SO 80,2026 edition", "SO 80, 2026 Edition", "Appendix B cl 1, 2026 edition", "SO 80 (2026 edition)"]) {
+    assert.equal(sourceLabel(citation).replace(/\s+/g, " "), citation.startsWith("Appendix") ? "Appendix B cl 1" : "SO 80", citation);
+  }
+  const omitted = findOmittedSourceQualifications({
+    claims: [{ id: "omit", text: "A member must not disclose classified material [SO 80, 2026 edition].", citations: ["SO 80, 2026 edition"] }],
+    authorities: authoritiesForGuard,
+  });
+  assert.equal(omitted.length, 1);
+  assert.equal(omitted[0]?.reason.includes("could not be mapped"), false);
+  const kept = findOmittedSourceQualifications({
+    claims: [{ id: "keep", text: "A member must not disclose classified material unless the committee consents in writing [SO 80, 2026 edition].", citations: ["SO 80, 2026 edition"] }],
+    authorities: authoritiesForGuard,
+  });
+  assert.deepEqual(kept, []);
+  const two = findOmittedSourceQualifications({
+    claims: [{ id: "two", text: "A member must not disclose classified material unless the committee consents in writing [SO 80 and SO 7].", citations: ["SO 80 and SO 7"] }],
+    authorities: authoritiesForGuard,
+  });
+  assert.equal(two.length, 1);
+  assert.equal(two[0]?.reason.includes("could not be mapped"), true);
+});
+
+test("a revoked or ambiguous range endpoint keeps its own reason", () => {
+  const revoked = assessCitations("The House may sit [SO 300(3)–(4)].", [{ citationLabel: "SO 300", sectionContent: "(3) one\n(4) two" }], {
+    provisionTree: { "SO 300": ["SO 300", "SO 300(3)", "SO 300(4)"] },
+  });
+  assert.equal(revoked.mentions.some((mention) => mention.code === "ungrounded-revoked"), true);
+  const ambiguous = assessCitations("The House may sit [SO 3(1)(a)–(b)].", [{ citationLabel: "SO 3", sectionContent: "(1) one" }], {
+    provisionTree: { "SO 3": ["SO 3", "SO 3(1)"] },
+  });
+  assert.equal(ambiguous.mentions.some((mention) => mention.code === "ambiguous-tree"), true);
+});
+
+test("OO-DEF-156 a long-form appeal keeps the pin", () => {
+  const section = "(1) first duty of the Speaker in the chamber\n(2) second duty of the Speaker outside";
+  const claim = {
+    id: "claim-1",
+    text: "The Speaker has the first duty [Standing Order 7(1)].",
+    citations: ["Standing Order 7(1)"],
+    lineIndex: 1,
+  };
+  const authoritiesForAppeal = [{ citationLabel: "SO 7", sectionContent: section }];
+  const outside = corroborateClaimAppeal({
+    claim,
+    verdict: {
+      id: "claim-1",
+      supported: true,
+      reason: "The cited sub-item states the duty.",
+      witnesses: [{ citationLabel: "Standing Order 7(1)", exactQuote: "second duty of the Speaker outside" }],
+    },
+    authorities: authoritiesForAppeal,
+  });
+  assert.equal(outside.accepted, false);
+  const inside = corroborateClaimAppeal({
+    claim,
+    verdict: {
+      id: "claim-1",
+      supported: true,
+      reason: "The cited sub-item states the duty.",
+      witnesses: [{ citationLabel: "Standing Order 7(1)", exactQuote: "first duty of the Speaker in the chamber" }],
+    },
+    authorities: authoritiesForAppeal,
+  });
+  assert.equal(inside.accepted, true);
+});
+
+test("OO-DEF-149 a current edition phrase is not a withhold and a superseded year is", () => {
+  const labels = authorities(["SO 7"], new Map([["SO 7", "(1) first duty"]]));
+  for (const input of ["[SO 7 (2026 edition)]", "[SO 7, 2026 edition]", "[SO 7(2026 edition)]", "[SO 7 (2026 edn)]", "[SO 7 (2026 revision)]"]) {
+    const assessed = assessCitations(`The House may sit ${input}.`, labels);
+    assert.equal(assessed.reasonCode, "served", input);
+    assert.equal(assessed.brackets[0]?.class, "grounded", input);
+  }
+  const comma = assessCitations("The House may sit [SO 7, 2026 edition].", labels);
+  assert.equal(comma.reasonCode, "served");
+  const legacy = validateAnswerCitations({
+    answerText: "The House may sit [SO 7, 2026 edition].",
+    authorities: [{ citationLabel: "SO 7" }],
+  });
+  assert.deepEqual(legacy, { ok: true });
+  for (const input of ["[SO 7 (2023)]", "[SO 7 (2023 edition)]", "[SO 7, 2023 edition]"]) {
+    const assessed = assessCitations(`The House may sit ${input}.`, labels);
+    assert.notEqual(assessed.reasonCode, "served", input);
+    assert.equal(assessed.mentions.some((mention) => mention.code === "ungrounded-edition"), true, input);
+  }
 });
 
 test("OO-DEF-146 a quote from another sub-item does not corroborate the cited pin", () => {
