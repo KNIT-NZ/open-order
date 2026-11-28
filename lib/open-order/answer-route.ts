@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { clientCheckNote, forumCountCodes } from "@/lib/open-order/client-check-note";
 import { CLAIM_ID_MAX_LENGTH, COUNT_DIGITS, FORUM_COUNT_WIDTH, boundedCount } from "@/lib/open-order/emitted-widths";
 import { publicScenarioAdjudication } from "@/lib/open-order/public-diagnostics";
+import { contentFreeSmokeDiagnostics, smokeDiagnosticsEnabled } from "@/lib/open-order/smoke-diagnostics";
 import { publicRetrievals } from "@/lib/open-order/public-search";
 import { boundedElapsed, operationalRelease, operationalStage, type OperationalOutcome } from "@/lib/open-order/operational-event";
 import { scheduleOperationalEvent } from "@/lib/open-order/operational-writer";
@@ -252,10 +253,14 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
       let answerEdits: string[] = [];
       let mentionRewrites = 0;
       const claimRemovalCounts: Record<string, number> = {};
+      const claimCheckTrace: string[] = [];
+      let smokeSelectedLabels: string[] = [];
+      let smokeOfficeFiltered: string[] = [];
       const noteClaimRemovals = (codes: readonly string[]) => {
         for (const code of codes) {
           if (!/^[a-z0-9_]{1,40}$/.test(code)) continue;
           claimRemovalCounts[code] = (claimRemovalCounts[code] ?? 0) + 1;
+          if (claimCheckTrace.length < 40) claimCheckTrace.push(code);
         }
       };
       let adjudicationTrace: {
@@ -388,6 +393,14 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             answerEdits,
             ...(exposeFirstDraft && firstDraftRecord ? { firstDraft: firstDraftRecord } : {}),
             trace,
+            ...(smokeDiagnosticsEnabled() ? {
+              smoke: contentFreeSmokeDiagnostics({
+                claimCheckTrace,
+                claimRemovalCounts,
+                selectedLabels: smokeSelectedLabels,
+                officeFiltered: smokeOfficeFiltered,
+              }),
+            } : {}),
           };
         }
         return data;
@@ -650,6 +663,8 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             plannerRelations,
             situation: plan.situation,
           });
+          smokeSelectedLabels = v517Selection.selectedLabels.slice();
+          smokeOfficeFiltered = Array.isArray(v517Selection.officeFiltered) ? v517Selection.officeFiltered.slice() : [];
 
           // V40: preserve the established selector for procedure-first queries;
           // for natural incidents, adjudicate actual source-body evidence across
