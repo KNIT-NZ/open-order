@@ -1511,13 +1511,22 @@ test("the main-path rewrite note saturates at 99", async () => {
 });
 
 test("OO-DEF-169 two answer requests mint different tokens", async () => {
-  resetPlaceholderTokensMintedInTests();
-  await probe("named_admitted_source", { draft: "Bottom line:\nThe House may suspend the sitting [SO 1].\n\nSettlement: supported" });
-  await probe("named_admitted_source", { draft: "Bottom line:\nThe House may suspend the sitting [SO 1].\n\nSettlement: supported" });
-  const minted = placeholderTokensMintedInTests();
-  assert.ok(minted.length >= 2);
-  assert.notEqual(minted.at(-1), minted.at(-2));
-  assert.match(minted.at(-1) ?? "", /^ph[a-j]{32}$/);
+  const previous = process.env.NODE_ENV;
+  const env = process.env as { NODE_ENV?: string };
+  env.NODE_ENV = "test";
+  try {
+    resetPlaceholderTokensMintedInTests();
+    await probe("named_admitted_source", { draft: "Bottom line:\nThe House may suspend the sitting [SO 1].\n\nSettlement: supported" });
+    await probe("named_admitted_source", { draft: "Bottom line:\nThe House may suspend the sitting [SO 1].\n\nSettlement: supported" });
+    const minted = placeholderTokensMintedInTests();
+    assert.ok(minted.length >= 2);
+    assert.notEqual(minted.at(-1), minted.at(-2));
+    assert.match(minted.at(-1) ?? "", /^ph[a-j]{32}$/);
+  } finally {
+    const env = process.env as { NODE_ENV?: string };
+    if (previous === undefined) delete env.NODE_ENV;
+    else env.NODE_ENV = previous;
+  }
 });
 
 test("OO-DEF-169 a bracketed marker is neutralised on the final, repair, and recovery paths", async () => {
