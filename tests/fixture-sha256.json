@@ -27,6 +27,7 @@
     "grammar/v1.3/MUTATION-TESTS.md": "aeca0e2b06c45b1c7d4e337905a2a5f1ac8b82d382392170678f93612417f38c",
     "grammar/v1.3/golden-corpus-v1.3.jsonl": "a76639986d8ac690ac3e1f0544670f94d079d2d5bb0743fb0515c33b97d6205c",
     "guard-cases-60.json": "dc9654d5ff160f191a7186984a28aa846a53cc3ec92c45800f9d0eb1f7fe298d",
+    "model-copy-cases.json": "8c8405b370169fcfd59d5f51e161d685a679208974a60c6b71fcfd0f67d7aa99",
     "pin-regions.json": "77f41613b9667bbb1ca52f27a260406db4c0d6a7920d447d07896647d6a511c0",
     "provision-trees.json": "e7d45f748d00bc65d5b9b3efd5f65838470f7c90c614645c3f64b9cfffd84946",
     "self-match-expected.json": "d8d424aa2c7a7745416d50ecc9123ee03c0a5ec727bf05027d945660af450974",

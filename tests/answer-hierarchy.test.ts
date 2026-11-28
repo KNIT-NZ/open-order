@@ -3,9 +3,10 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { NextRequest } from "next/server";
 import type { AiGenerateJsonRequest, AiStreamTextRequest } from "../lib/ai/types";
+import { setSrRefOverlay } from "../lib/authority-instrument";
 import { pointerBulletFor } from "../lib/procedural-reasoning";
 import type { ProceduralSearchResponse, ProceduralSearchResult } from "../lib/procedural-search";
-import { NOTE_PREFIX_PATTERN, NOTE_REVOKED, fillAuthorityTemplate } from "../lib/open-order/authority-strings";
+import { NOTE_PREFIX_PATTERN, NOTE_REVOKED, NOTE_SOFT_AMENDED, SOFT_NOTE_PATTERN, fillAuthorityTemplate } from "../lib/open-order/authority-strings";
 import type { EditionFacts } from "../lib/open-order/status-line";
 
 if (!process.env.DATABASE_URL) {
@@ -127,6 +128,8 @@ async function ask(
 const SO = authority("SO 1", "standing_orders");
 const SO263 = authority("SO 263A", "standing_orders", QUOTE, "Omnibus bills");
 const R111 = authority("111/1", "speakers_rulings", QUOTE, "Omnibus bills");
+const R95 = authority("95/6", "speakers_rulings", QUOTE, "Suspension");
+const SO94 = authority("SO 94", "standing_orders", QUOTE, "Sitting");
 
 test("E5 nothing assigns the answer between note insertion and the send", () => {
   const route = readFileSync(new URL("../lib/open-order/answer-route.ts", import.meta.url), "utf8");
@@ -148,7 +151,7 @@ test("E1 and C1-neg the revoked note survives a rejected claim, and a dropped li
   ].join("\n"), [R111, SO263, SO]);
   const text = String(kept.done.answerText);
   assert.equal(text.split("Note: Speakers’ ruling 111/1 applied SO 265").length - 1, 1);
-  assert.equal(kept.prompts.some((prompt) => NOTE_PREFIX_PATTERN.test(prompt)), false);
+  assert.equal(kept.prompts.some((prompt) => NOTE_PREFIX_PATTERN.test(prompt) || SOFT_NOTE_PATTERN.test(prompt)), false);
   const inserted = (kept.done.trace as { b2Inserted?: Array<{ kind: string; ruling: string }> }).b2Inserted ?? [];
   assert.ok(inserted.some((item) => item.kind === "revoked_note" && item.ruling === "111/1"));
   assert.equal((kept.done.answerEdits as string[]).some((item) => item.includes("applied SO 265")), false);
@@ -193,6 +196,48 @@ test("E3 a cited model copy of the revoked note is replaced by one server line",
 
 const EDITION: EditionFacts = { ok: true, edition: "2026", inForce: "2 Oct 2026", asAt: "29 Nov 2026", corpusId: "34b59245" };
 
+test("E2 E4 and 95/6 soft notes sit under the ruling and a model copy is not repeated", async () => {
+  const ruling = authority("107/3", "speakers_rulings", QUOTE, "Form of bills");
+  const so264 = authority("SO 264", "standing_orders", QUOTE, "Form");
+  const e2 = await ask([
+    "Bottom line:",
+    `${QUOTE} [SO 264] [107/3].`,
+    "",
+    "What this means:",
+    "REJECTME another claim [SO 264].",
+    "",
+    "Best authorities to inspect or cite:",
+    "- [Speakers’ ruling 107/3] outdated gloss",
+    "",
+    "Settlement: supported",
+  ].join("\n"), [ruling, so264]);
+  const bullet = pointerBulletFor(ruling);
+  const note = NOTE_SOFT_AMENDED.replace("{so}", "SO 264");
+  assert.match(String(e2.done.answerText), new RegExp(`${bullet.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\n${note}`));
+  assert.equal(e2.prompts.some((prompt) => prompt.includes("This ruling applied the 2023 text of")), false);
+  const copy = await ask([
+    "Bottom line:",
+    `${QUOTE} [SO 264] [107/3].`,
+    `${note} [107/3]`,
+    "",
+    "Best authorities to inspect or cite:",
+    `- [107/3] ${note}`,
+    "",
+    "Settlement: supported",
+  ].join("\n"), [ruling, so264]);
+  assert.equal(String(copy.done.answerText).split(note).length - 1, 1);
+  assert.equal(String(copy.done.answerText).includes("["), true);
+  const range = await ask([
+    "Bottom line:",
+    `${QUOTE} [SO 94] [95/6].`,
+    "",
+    "Settlement: supported",
+  ].join("\n"), [R95, SO94]);
+  assert.equal(String(range.done.answerText).split("2023 text of SO 94").length - 1, 1);
+  assert.equal(String(range.done.answerText).includes("2023 text of SO 90"), false);
+  assert.equal(String(range.done.answerText).includes("2023 text of SO 218"), false);
+});
+
 test("D1 the Speakers’ Rulings segment is on the status line and not in the answer", async () => {
   const withRuling = await ask([
     "Bottom line:",
@@ -215,7 +260,25 @@ test("D1 the Speakers’ Rulings segment is on the status line and not in the an
   assert.equal((soOnly.done.statusLine as { text: string }).text.includes("Speakers’ Rulings"), false);
 });
 
-test("A1-R1 and C1-BA", async () => {
+test("F1 A1-R1 and C1-BA", async () => {
+  setSrRefOverlay({
+    "901/4": { soRefs: [{ label: "SO 4", raw: "[Standing Order 4(2)]", editorial: true, fromRange: false }], heading: "Quorum" },
+  });
+  try {
+    const synthetic = authority("901/4", "speakers_rulings", QUOTE, "Quorum");
+    const so4 = authority("SO 4", "standing_orders", "A suspension motion may be moved when more than half of all members of the House are present in the Chamber. (2A) The member moving a suspension motion—", "Quorum");
+    assert.equal(so4.sectionContent.includes("at least 60 members"), false);
+    const f1 = await ask([
+      "Bottom line:",
+      "A suspension motion may be moved without notice only if more than half of all members of the House are present in the Chamber [SO 4] [901/4].",
+      "",
+      "Settlement: supported",
+    ].join("\n"), [synthetic, so4]);
+    const bullet = pointerBulletFor(synthetic);
+    assert.match(String(f1.done.answerText), new RegExp(`${bullet.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\nThis ruling applied the 2023 text of SO 4`));
+  } finally {
+    setSrRefOverlay(null);
+  }
   const so2 = authority("SO 2", "standing_orders", QUOTE, "Naming");
   const ruling = authority("40/7", "speakers_rulings", QUOTE, "Speaker guided by previous rulings");
   const rewritten = await ask([
