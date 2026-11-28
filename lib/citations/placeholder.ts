@@ -95,7 +95,7 @@ export function provisionPlaceholder(before: string, after: string, citation = P
     const at = tail.length - determiner[0].length + (determiner[0].startsWith(word) ? 0 : 1);
     consumeBefore = tail.length - at;
     const article = word.toLowerCase() === "an" ? (word.startsWith("A") ? "A" : "a") : word;
-    const noun = "provision";
+    const noun = /^(?:these|those)$/i.test(word) ? "provisions" : "provision";
     phrase = `${article} ${noun}`;
   } else if (isSentenceStart(before)) {
     phrase = "A provision";
