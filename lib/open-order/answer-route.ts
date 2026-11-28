@@ -1467,7 +1467,9 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
 
             if (!citationValidation.ok) {
               const onlyRanges = citationValidation.invalidCitations.every((item) => isNumberRangeBracket(item));
-              const kept = onlyRanges
+              const mentionsOk = checkMentions(finalAnswer).ok;
+              // A range beside an ungrounded mention is left for the recheck after the mention rewrite.
+              const kept = onlyRanges && mentionsOk
                 ? downgradeNumberRanges(finalAnswer, citationValidation.invalidCitations)
                 : null;
               if (kept) {
@@ -1475,7 +1477,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 routePlaceholderSpans = kept.placeholderSpans;
                 outcomeState.pruned = true;
                 noteCheckedWithholding();
-              } else if (!onlyRanges || checkMentions(finalAnswer).ok) {
+              } else if (!onlyRanges || mentionsOk) {
               outcomeState.fallbackCode = "invalid_citations";
               outcomeState.abstained = true;
               // Count only: the unretrieved labels stay off the client payload.
