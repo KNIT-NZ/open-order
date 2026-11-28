@@ -1523,14 +1523,6 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               }
             }
 
-            const expandedRanges = rewriteByGrammar(
-              finalAnswer,
-              assessCitations(finalAnswer, grammarAuthorities),
-              placeholderToken,
-              routePlaceholderSpans,
-            );
-            finalAnswer = expandedRanges.text;
-            routePlaceholderSpans = expandedRanges.placeholderSpans;
             finalAnswer = renderInsertedPlaceholders(finalAnswer, placeholderToken);
             let answerClaims = extractAnswerClaims(finalAnswer);
 

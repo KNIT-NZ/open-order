@@ -957,8 +957,7 @@ test("G1 a repeated-label range is a range and a following bracket keeps a space
     ].join("\n"),
   });
   assert.equal(valid.abstained, false);
-  assert.match(String(valid.answerText), /SO 80\(1\)/);
-  assert.match(String(valid.answerText), /SO 80\(2\)/);
+  assert.match(String(valid.answerText), /\[SO 80\(1\)–SO 80\(2\)\]/);
   const missing = await probe("named_admitted_source", {
     labels: ["SO 1", "SO 80"],
     bodies,
