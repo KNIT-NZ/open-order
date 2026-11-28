@@ -76,6 +76,8 @@ export type GrammarMention = {
   cpk: string | null;
   start: number;
   end: number;
+  /** Every sibling of a grounded pin range, in tree order. */
+  spanMembers?: string[];
 };
 
 export type GrammarBracket = {
@@ -97,6 +99,8 @@ export type GrammarAssessment = {
   rewriteSpans: Array<{ start: number; end: number }>;
   /** Suffixes on admitted mentions that the route strips. */
   stripSpans: Array<{ start: number; end: number }>;
+  /** Grounded pin ranges rewritten so a text reader sees every member. */
+  pinRangeReadback?: Array<{ start: number; end: number; text: string }>;
 };
 
 export type GrammarOptions = {
@@ -648,11 +652,13 @@ function applyRangeTail(text: string, item: Item, cursor: number, currentYear: n
 
 const RANGE_DASH = "--|[‐‑‒–—−-]";
 
-/** Any pin or section range, including a letter range and a unicode dash. */
+/**
+ * A standing-order number range (`SO 1 to 99`), which the route may replace
+ * with a placeholder. A pin range is not this shape: it fails closed.
+ */
 export function isNumberRangeBracket(text: string): boolean {
   const flat = text.replace(new RegExp(RANGE_DASH, "g"), "-").replace(/\s+/g, " ");
-  if (/\([^)]+\)\s*(?:-|to|through)\s*\(/i.test(flat)) return true;
-  if (/\bso\s*\d+[a-z]*\([^)]+\)\s*(?:-|to|through)\s*so\s*\d+/i.test(flat)) return true;
+  if (/\([^)]+\)\s*(?:-|to|through)/i.test(flat)) return false;
   return /\d+[A-Za-z]*(?:\s*\/\s*\d+)?\s*(?:-|to|through)\s*\d+/i.test(flat);
 }
 
@@ -1441,25 +1447,29 @@ function comparePin(left: string, right: string, kind: "num" | "letter" | "roman
 }
 
 function gradePinRange(item: Item, admitted: Set<string>, trees: TreeIndex): { status: PartStatus; code: RuleCode; cpk: string | null } {
+  // GRAMMAR §4.7: the first matching rule decides. Nothing in a failing span is grounded.
+  if (item.rangeFault === "continuation") return { status: "ungrounded", code: "ungrounded-range", cpk: null };
   if (item.kind === "speakers_ruling") return { status: "ungrounded", code: "deferred-ruling-index", cpk: null };
-  if (item.rangeFault === "continuation" || item.rangeFault === "multi") {
-    return { status: "ungrounded", code: "ungrounded-range", cpk: null };
-  }
+  if (item.rangeFault === "multi") return { status: "ungrounded", code: "ungrounded-range", cpk: null };
   const start = item.cpk;
   const end = item.rangeEnd;
   if (!start || !end) return { status: "ungrounded", code: "ungrounded-range", cpk: null };
-  if (item.yearBound) return { status: "ungrounded", code: "ungrounded-edition", cpk: null };
+  const parent = start.replace(/\([^()]*\)$/, "");
+  const startTok = pinToken(start);
+  const endTok = pinToken(end);
+  const numeric = /^\d+[a-z]*$/i;
+  if (isRevoked(start) || isRevoked(end) || (numeric.test(startTok) && numeric.test(endTok) && revokedIntegerBetween(parent, startTok, endTok))) {
+    return { status: "ungrounded", code: "ungrounded-revoked", cpk: null };
+  }
   const ancestor = ancestorOf(start, admitted);
   if (!ancestor) return { status: "ungrounded", code: "ungrounded-not-admitted", cpk: null };
-  const parent = start.replace(/\([^()]*\)$/, "");
-  if (AMBIGUOUS_PARENTS.has(parent) || AMBIGUOUS_PARENTS.has(ancestor)) {
-    return { status: "ungrounded", code: "ambiguous-tree", cpk: null };
-  }
   if (trees.unknown.has(ancestor)) return { status: "ungrounded", code: "unknown-tree", cpk: null };
   const nodes = trees.nodes.get(ancestor);
   if (!nodes) return { status: "ungrounded", code: "unknown-tree", cpk: null };
-  const startTok = pinToken(start);
-  const endTok = pinToken(end);
+  if (AMBIGUOUS_PARENTS.has(parent) || AMBIGUOUS_PARENTS.has(ancestor)) {
+    return { status: "ungrounded", code: "ambiguous-tree", cpk: null };
+  }
+  if (item.yearBound) return { status: "ungrounded", code: "ungrounded-edition", cpk: null };
   const siblings = siblingTokens(nodes, parent);
   const roman = romanSeries(siblings);
   const leftKind = pinKind(startTok, roman);
@@ -1467,51 +1477,47 @@ function gradePinRange(item: Item, admitted: Set<string>, trees: TreeIndex): { s
   if (leftKind === "other" || leftKind !== rightKind) {
     return { status: "ungrounded", code: "ungrounded-range", cpk: null };
   }
-  if (comparePin(startTok, endTok, leftKind) === 0) {
-    return { status: "ungrounded", code: "ungrounded-range", cpk: null };
+  if (!nodes.has(start) || !nodes.has(end)) {
+    return { status: "ungrounded", code: "ungrounded-nonexistent", cpk: null };
   }
-  if (comparePin(startTok, endTok, leftKind) > 0) {
-    return { status: "ungrounded", code: "ungrounded-range", cpk: null };
-  }
-  if (isRevoked(start) || isRevoked(end)) return { status: "ungrounded", code: "ungrounded-revoked", cpk: null };
+  const order = comparePin(startTok, endTok, leftKind);
+  if (order === 0 || order > 0) return { status: "ungrounded", code: "ungrounded-range", cpk: null };
   if (leftKind === "num") {
     const from = Number(/^(\d+)/.exec(startTok)?.[1] ?? 0);
     const to = Number(/^(\d+)/.exec(endTok)?.[1] ?? 0);
     for (let n = from; n <= to; n += 1) {
-      const key = `${parent}(${n})`;
-      if (isRevoked(key)) return { status: "ungrounded", code: "ungrounded-revoked", cpk: null };
-      if (!nodes.has(key)) return { status: "ungrounded", code: "ungrounded-nonexistent", cpk: null };
+      if (!nodes.has(`${parent}(${n})`)) return { status: "ungrounded", code: "ungrounded-nonexistent", cpk: null };
     }
   } else if (leftKind === "letter" && startTok.length === 1 && endTok.length === 1) {
     for (let code = startTok.charCodeAt(0); code <= endTok.charCodeAt(0); code += 1) {
-      const key = `${parent}(${String.fromCharCode(code)})`;
-      if (isRevoked(key)) return { status: "ungrounded", code: "ungrounded-revoked", cpk: null };
-      if (!nodes.has(key)) return { status: "ungrounded", code: "ungrounded-nonexistent", cpk: null };
+      if (!nodes.has(`${parent}(${String.fromCharCode(code)})`)) return { status: "ungrounded", code: "ungrounded-nonexistent", cpk: null };
     }
   } else if (leftKind === "roman") {
     const from = romanValue(startTok) ?? 0;
     const to = romanValue(endTok) ?? 0;
     for (let n = from; n <= to; n += 1) {
-      const token = canonicalRoman(n);
-      const key = `${parent}(${token})`;
-      if (isRevoked(key)) return { status: "ungrounded", code: "ungrounded-revoked", cpk: null };
-      if (!siblings.includes(token)) return { status: "ungrounded", code: "ungrounded-nonexistent", cpk: null };
+      if (!siblings.includes(canonicalRoman(n))) return { status: "ungrounded", code: "ungrounded-nonexistent", cpk: null };
     }
-  }
-  if (!nodes.has(start) || !nodes.has(end)) {
-    return { status: "ungrounded", code: "ungrounded-nonexistent", cpk: null };
   }
   const members = siblings
     .filter((token) => comparePin(token, startTok, leftKind) >= 0 && comparePin(token, endTok, leftKind) <= 0 && pinKind(token, roman) === leftKind)
     .map((token) => `${parent}(${token})`);
-  for (const key of members) {
-    if (isRevoked(key)) return { status: "ungrounded", code: "ungrounded-revoked", cpk: null };
-  }
   item.spanMembers = members.map((key) => {
     const match = [...nodes].find((node) => node.toLowerCase() === key.toLowerCase());
     return match ?? key;
   });
   return { status: "grounded", code: "grounded-pinpoint", cpk: start };
+}
+
+function revokedIntegerBetween(parent: string, startTok: string, endTok: string): boolean {
+  const from = Number(/^(\d+)/.exec(startTok)?.[1] ?? 0);
+  const to = Number(/^(\d+)/.exec(endTok)?.[1] ?? 0);
+  const low = Math.min(from, to);
+  const high = Math.max(from, to);
+  for (let n = low; n <= high; n += 1) {
+    if (isRevoked(`${parent}(${n})`)) return true;
+  }
+  return false;
 }
 
 function gradeItem(item: Item, admitted: Set<string>, trees: TreeIndex, tags: Set<string>, where: "bracket" | "prose"): { status: PartStatus; code: RuleCode; cpk: string | null } {
@@ -1825,7 +1831,7 @@ export function assessCitations(text: string, authorities: GrammarAuthority[], o
     }
     const klass = bracketClass(parts.map((part) => part.graded));
     brackets.push({
-      text: content,
+      text: expandBracketPins(content, bracket.contentStart, parts),
       class: klass,
       code: klass === "not_citation" ? "neutral-bracket" : null,
       ...origSpan(norm, bracket.start, bracket.end),
@@ -1859,7 +1865,31 @@ export function assessCitations(text: string, authorities: GrammarAuthority[], o
     groundedCpk,
     rewriteSpans: mentions.filter((mention) => mention.where === "prose" && mention.status === "ungrounded").map((mention) => ({ start: mention.start, end: mention.end })),
     stripSpans: mentions.filter((mention) => mention.where === "prose" && mention.status === "grounded" && text.slice(mention.start, mention.end).toLowerCase().includes("referred to in")).map((mention) => ({ start: mention.start, end: mention.end })),
+    pinRangeReadback: mentions
+      .filter((mention) => mention.status === "grounded" && (mention.spanMembers?.length ?? 0) > 1)
+      .map((mention) => ({ start: mention.start, end: mention.end, text: mention.spanMembers!.join(", ") })),
   };
+}
+
+function expandBracketPins(
+  content: string,
+  contentStart: number,
+  parts: Array<{ item: Item; graded: { status: PartStatus } }>,
+): string {
+  const edits = parts
+    .filter((part) => part.graded.status === "grounded" && part.item.pinRange && part.item.spanMembers.length > 1)
+    .map((part) => ({
+      start: part.item.textStart - contentStart,
+      end: part.item.textEnd - contentStart,
+      text: part.item.spanMembers.join(", "),
+    }))
+    .sort((a, b) => b.start - a.start);
+  let text = content;
+  for (const edit of edits) {
+    if (edit.start < 0 || edit.end > text.length || edit.end <= edit.start) continue;
+    text = `${text.slice(0, edit.start)}${edit.text}${text.slice(edit.end)}`;
+  }
+  return text;
 }
 
 export type ResolvedAuthority = {
@@ -1913,6 +1943,7 @@ function toMention(item: Item, graded: { status: PartStatus; code: RuleCode; cpk
     status: graded.status,
     code: graded.code,
     cpk: graded.cpk,
+    ...(item.pinRange && item.spanMembers.length > 1 ? { spanMembers: item.spanMembers } : {}),
     ...origSpan(norm, item.textStart, item.textEnd),
   };
 }
@@ -2009,10 +2040,11 @@ export function rewriteByGrammar(
   citation = PLACEHOLDER_CITATION,
   priorSpans: PlaceholderSpan[] = [],
 ): { text: string; removed: number; placeholderSpans: PlaceholderSpan[] } {
-  type Edit = { start: number; end: number; kind: "rewrite" | "strip" };
+  type Edit = { start: number; end: number; kind: "rewrite" | "strip" | "expand"; text?: string };
   const edits: Edit[] = [
     ...assessment.rewriteSpans.map((span) => ({ start: span.start, end: span.end, kind: "rewrite" as const })),
     ...assessment.stripSpans.map((span) => ({ start: span.start, end: span.end, kind: "strip" as const })),
+    ...(assessment.pinRangeReadback ?? []).map((span) => ({ start: span.start, end: span.end, kind: "expand" as const, text: span.text })),
   ].sort((a, b) => b.start - a.start || b.end - a.end);
   let next = text;
   let removed = 0;
@@ -2023,6 +2055,11 @@ export function rewriteByGrammar(
     if (edit.start === lastStart) continue;
     lastStart = edit.start;
     if (edit.start < 0 || edit.end > next.length || edit.end <= edit.start) continue;
+    if (edit.kind === "expand" && edit.text) {
+      placeholderSpans = shiftPlaceholderSpans(placeholderSpans, edit.start, edit.end, edit.text.length - (edit.end - edit.start));
+      next = `${next.slice(0, edit.start)}${edit.text}${next.slice(edit.end)}`;
+      continue;
+    }
     if (edit.kind === "strip") {
       const slice = next.slice(edit.start, edit.end);
       const stripped = slice.replace(/\s*\(referred to in[^)]*not retrieved\)/i, "");
