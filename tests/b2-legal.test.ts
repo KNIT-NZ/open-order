@@ -291,11 +291,16 @@ test("OO-DEF-188 a model copy of 111/1 drops, and a 107/3 note stays", () => {
     "SO 265 remains operative.",
     "SO 265 was never revoked.",
     "This ruling applied the 2023 text of SO 94, which has since been amended.",
+    "- This ruling applied the 2023 text of SO 94, which has since been amended. [95/6]",
   ]) {
     const stripped = stripModelNotes(`Bottom line:\n${line}`);
     assert.equal(stripped.text.includes(line), false, line);
     assert.equal(stripped.edits.some((edit) => edit.kind === "model_note_removed"), true, line);
   }
+  const cited = "This ruling applied the 2023 text of SO 94 before the House sat [SO 94].";
+  const keptCited = stripModelNotes(`Bottom line:\n${cited}`);
+  assert.match(keptCited.text, /before the House sat/);
+  assert.equal(keptCited.edits.length, 0);
   const kept = "Note: Speakers' ruling 107/3 confirms the form of the bill [107/3].";
   const survived = stripModelNotes(`What this means:\n${kept}`);
   assert.match(survived.text, /107\/3 confirms/);
