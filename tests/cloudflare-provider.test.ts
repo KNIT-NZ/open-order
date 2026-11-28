@@ -174,7 +174,7 @@ test("cloudflare model, quota, and response-shape failures stay classified", asy
         invokes += 1;
         throw exhausted;
       },
-      requestStartedAt: Date.parse("2026-11-28T23:00:00.000Z"),
+      budgetDeadlineAt: Date.parse("2026-11-28T23:00:00.000Z") + 270_000,
       now: () => Date.parse("2026-11-28T23:00:00.000Z"),
       sleep: async () => undefined,
     }).catch(() => undefined);
