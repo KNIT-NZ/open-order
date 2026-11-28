@@ -409,7 +409,7 @@ test("an accepted incident repair caps the done answer at partial", async () => 
 test("dropping an unreferenced authority list entry caps the done answer at partial", async () => {
   const done = doneOf(await ask("answer_edits"));
   assert.equal(done.answerState, "partial");
-  assert.deepEqual(done.answerEdits, ["SO 2"]);
+  assert.deepEqual(done.answerEdits, ["unreferenced_citation"]);
 });
 
 test("a failed adjudication caps the done answer at partial", async () => {

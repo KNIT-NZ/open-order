@@ -1,3 +1,4 @@
+import { instrumentOf } from "@/lib/authority-instrument";
 import { CLOSED_CLASS } from "@/lib/closed-class.js";
 import { dossierDomainStops } from "@/lib/domain-vocabulary-data.js";
 import {
@@ -98,6 +99,7 @@ export type V40Review<T extends V40Authority> = {
   qualifications: string[];
   /** Identifiers only. No adjudicator prose, quotes, or question text. */
   rejectedGoverning: RejectedGoverningNomination[];
+  srGoverningDowngraded: string[];
 };
 
 function words(input: string): Set<string> {
@@ -225,6 +227,16 @@ export function validateV40Proposal<T extends V40Authority>(input: {
   let primaryAdmitted = false;
   let unavailableNominations = 0;
   const seen = new Set<string>();
+  const hasGoverningText = input.candidates.some((candidate) => instrumentOf(candidate) !== "SR");
+  const srGoverningDowngraded: string[] = [];
+  const selected = input.proposal.selected.map((item) => {
+    const src = byLabel.get(item.citationLabel);
+    if (item.role === "governing" && src && instrumentOf(src) === "SR" && hasGoverningText) {
+      srGoverningDowngraded.push(item.citationLabel);
+      return { ...item, role: "implementation" as const };
+    }
+    return item;
+  });
   const noteRejectedGoverning = (item: V40ProposedWitness, source: T | undefined) => {
     if (item.role !== "governing") return;
     const sectionId = source?.sectionId ?? "";
@@ -235,7 +247,7 @@ export function validateV40Proposal<T extends V40Authority>(input: {
     if (!id || rejectedGoverning.some((row) => row.id === id)) return;
     rejectedGoverning.push({ id, inDossier: Boolean(source) });
   };
-  for (const item of input.proposal.selected.slice(0, 12)) {
+  for (const item of selected.slice(0, 12)) {
     const source = byLabel.get(item.citationLabel);
     if (!source) { unavailableNominations += 1; rejected.push("unknown-source:unavailable-or-duplicate"); continue; }
     const rows = dispositions.filter((row) => row.citationLabel === source.citationLabel);
@@ -284,7 +296,7 @@ export function validateV40Proposal<T extends V40Authority>(input: {
     else mark("admitted", "verified_source_witness");
     if (item.role === "governing") primaryAdmitted = true;
   }
-  for (const item of input.proposal.selected) {
+  for (const item of selected) {
     if (item.role !== "governing" || byLabel.has(item.citationLabel)) continue;
     noteRejectedGoverning(item, undefined);
   }
@@ -294,10 +306,10 @@ export function validateV40Proposal<T extends V40Authority>(input: {
     }
     return { authorities: [], accepted: [], rejected: [...rejected, "missing-primary-governing-witness"],
       gaps: input.proposal.remainingUncertainties.slice(0, 5), reason: "v40_no_governing_witness",
-      dispositions, unavailableNominations, qualifications, rejectedGoverning };
+      dispositions, unavailableNominations, qualifications, rejectedGoverning, srGoverningDowngraded };
   }
   return { authorities, accepted, rejected, gaps: input.proposal.remainingUncertainties.slice(0, 5),
-    reason: "v40_quoted_source_adjudication", dispositions, unavailableNominations, qualifications, rejectedGoverning };
+    reason: "v40_quoted_source_adjudication", dispositions, unavailableNominations, qualifications, rejectedGoverning, srGoverningDowngraded };
 }
 
 /** A second review may reconsider omitted or previously non-governing sources,

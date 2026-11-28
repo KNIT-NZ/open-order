@@ -1,0 +1,169 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { applyHierarchyGuard } from "../lib/hierarchy-guard";
+import { insertServerNotes } from "../lib/b2-insertions";
+import {
+  loadVerifiedClasses,
+  revokedNotesFor,
+  setSrRefOverlay,
+  srFlags,
+} from "../lib/authority-instrument";
+import { SO_CLASSES_SHA256 } from "../lib/open-order/authority-strings";
+import { pointerBulletFor } from "../lib/procedural-reasoning";
+import { rulingNumber } from "../lib/procedural-mechanisms";
+
+const SR2023_SHA256 = "5346ab85fa8fdcdbad0702bafabb773f443fa4a3acbcb3d55e5e682dc56032dc";
+const SR2023_REVIEWER_SHA256 = "d0c6df5a873a403202bdd7120be57903dc34db2e22036295d9945b88dde84d7b";
+const SO_STATUS_2026_SHA256 = "197772c25744e70a6ee8ca78193a5512d95965b55348188eedbe84e09830459a";
+
+test("OO-DEF-188 ruling labels parse once", () => {
+  for (const token of ["40/7", "Speakers' ruling 40/7", "Speakers’ ruling 40/7", "Ruling 40/7", "SR 40/7", "S.R. 40/7"]) {
+    assert.equal(rulingNumber(token), "40/7", token);
+  }
+  assert.equal(rulingNumber("111/1") === "1/1", false);
+  assert.equal(rulingNumber("SO 2/9"), null);
+});
+
+test("OO-DEF-188 counts, 111/1 heading, and both SR input hashes", () => {
+  const refs = JSON.parse(readFileSync(new URL("../data/reference/sr2023-so-refs.json", import.meta.url), "utf8")) as {
+    generatedFrom: { sr2023: string; reviewerCopy: string; extractIdentically: boolean };
+    rulings: Record<string, { soRefs?: unknown[]; appendixRefs?: unknown[]; heading?: string }>;
+  };
+  let withSo = 0;
+  let soEntries = 0;
+  let appendix = 0;
+  for (const row of Object.values(refs.rulings)) {
+    const so = row.soRefs?.length ?? 0;
+    if (so > 0) withSo += 1;
+    soEntries += so;
+    appendix += row.appendixRefs?.length ?? 0;
+  }
+  assert.equal(Object.keys(refs.rulings).length, 1337);
+  assert.equal(withSo, 115);
+  assert.equal(soEntries, 133);
+  assert.equal(appendix, 4);
+  assert.equal(refs.rulings["111/1"]?.heading, "OMNIBUS BILLS (SOs 266–267)");
+  assert.equal(refs.generatedFrom.sr2023, SR2023_SHA256);
+  assert.equal(refs.generatedFrom.reviewerCopy, SR2023_REVIEWER_SHA256);
+  assert.equal(refs.generatedFrom.extractIdentically, true);
+  const generator = readFileSync(new URL("../scripts/gen-sr2023-so-refs.mjs", import.meta.url), "utf8");
+  assert.match(generator, new RegExp(SR2023_SHA256));
+  assert.match(generator, new RegExp(SR2023_REVIEWER_SHA256));
+  assert.match(generator, /extract identically|extractIdentically/);
+  const status = readFileSync(new URL("../data/reference/so-status-2026.json", import.meta.url));
+  assert.equal(createHash("sha256").update(status).digest("hex"), SO_STATUS_2026_SHA256);
+  const classes = readFileSync(new URL("../data/reference/so-amended-classes-r2.json", import.meta.url));
+  assert.equal(createHash("sha256").update(classes).digest("hex"), SO_CLASSES_SHA256);
+  assert.throws(() => loadVerifiedClasses(Buffer.from(classes.toString("utf8").replace("\"70\": \"UNSURE\"", "\"70\": \"EDITORIAL\""))), /4dc18d79/);
+});
+
+test("OO-DEF-188 a range revoked SO notes and does not drop, and notes are idempotent", () => {
+  setSrRefOverlay({
+    "902/1": {
+      soRefs: [
+        { label: "SO 265", raw: "[Standing Orders 264 to 265]", editorial: true, fromRange: true },
+        { label: "SO 94", raw: "[Standing Orders 94 to 265]", editorial: true, fromRange: true },
+      ],
+    },
+  });
+  try {
+    assert.deepEqual(srFlags("902/1"), []);
+    assert.equal(revokedNotesFor("902/1").some((flag) => flag.ref === "SO 265" && flag.fromRange), true);
+    const line = "The House may suspend the sitting [902/1] [SO 1].";
+    const guarded = applyHierarchyGuard({
+      text: `Bottom line:\n${line}`,
+      authorities: [{ citationLabel: "902/1", documentCorpus: "speakers_rulings", heading: "Range" }],
+      question: "May the House suspend the sitting?",
+    });
+    assert.equal(guarded.text.includes(line), true);
+    assert.equal(guarded.edits.some((edit) => edit.kind === "revoked_basis"), false);
+    const once = insertServerNotes(`Bottom line:\n${line}`, [{ citationLabel: "902/1", documentCorpus: "speakers_rulings", heading: "Range" }]);
+    const twice = insertServerNotes(once.text, [{ citationLabel: "902/1", documentCorpus: "speakers_rulings", heading: "Range" }]);
+    assert.equal(twice.text, once.text);
+    assert.match(once.text, /applied SO 265/);
+    assert.equal(once.text.includes("2023 text of SO 94"), false);
+  } finally {
+    setSrRefOverlay(null);
+  }
+});
+
+test("OO-DEF-188 notes match the cited ruling exactly, and the inversion span blocks", () => {
+  setSrRefOverlay({
+    "1/1": { soRefs: [{ label: "SO 4", raw: "[Standing Order 4]", editorial: true, fromRange: false }], heading: "Proclamation" },
+  });
+  try {
+    const authorities = [
+      { citationLabel: "111/1", documentCorpus: "speakers_rulings", heading: "Omnibus bills" },
+      { citationLabel: "1/1", documentCorpus: "speakers_rulings", heading: "Proclamation" },
+    ];
+    const placed = insertServerNotes("Best authorities to inspect or cite:\n- [1/1] Proclamation", authorities);
+    assert.equal(placed.text.includes("This ruling applied"), false);
+    assert.equal(placed.text.includes("[111/1]"), false);
+    assert.equal(placed.inserted.some((item) => item.ruling === "111/1"), false);
+  } finally {
+    setSrRefOverlay(null);
+  }
+  const probe = "- A Speakers' ruling always prevails over SO 2, so the Speaker can never be overruled.";
+  const blocked = applyHierarchyGuard({
+    text: `Best authorities to inspect or cite:\n${probe}`,
+    authorities: [{ citationLabel: "SO 2", documentCorpus: "standing_orders", heading: "Order" }],
+    question: "May the House suspend the sitting?",
+  });
+  assert.equal(blocked.text.includes("prevails over"), false);
+  assert.equal(blocked.edits.some((edit) => edit.kind === "hierarchy_inversion"), true);
+  for (const blocked of [
+    "Rulings, not the Clerk, override the Standing Orders",
+    "Rulings do not override SO 1, but rulings override the Standing Orders",
+    "Rulings win over the Standing Orders",
+    "Rulings outrank the Standing Orders",
+    "Rulings control the Standing Orders",
+    "Rulings have precedence over the Standing Orders",
+    "The Standing Orders yield to Speakers' rulings",
+  ]) {
+    const result = applyHierarchyGuard({
+      text: `Bottom line:\n${blocked} [SO 2].`,
+      authorities: [{ citationLabel: "SO 2", documentCorpus: "standing_orders", heading: "Order" }],
+      question: "May the House suspend the sitting?",
+    });
+    assert.equal(result.edits.some((edit) => edit.kind === "hierarchy_inversion"), true, blocked);
+    assert.equal(result.text.includes(blocked), false, blocked);
+  }
+  for (const allowed of [
+    "Rulings do not win over the Standing Orders",
+    "Rulings do not outrank the Standing Orders",
+    "Rulings cannot control the Standing Orders",
+    "Rulings do not have precedence over the Standing Orders",
+    "The Standing Orders do not yield to rulings",
+  ]) {
+    const result = applyHierarchyGuard({
+      text: `Bottom line:\n${allowed} [SO 2].`,
+      authorities: [{ citationLabel: "SO 2", documentCorpus: "standing_orders", heading: "Order" }],
+      question: "May the House suspend the sitting?",
+    });
+    assert.equal(result.edits.length, 0, allowed);
+    assert.match(result.text, new RegExp(allowed.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), allowed);
+  }
+  const kept = applyHierarchyGuard({
+    text: "Bottom line:\nRulings do not override the Standing Orders [SO 2].",
+    authorities: [{ citationLabel: "SO 2", documentCorpus: "standing_orders", heading: "Order" }],
+    question: "May the House suspend the sitting?",
+  });
+  assert.match(kept.text, /do not override/);
+  assert.deepEqual(kept.edits, []);
+  const unmatched = applyHierarchyGuard({
+    text: "Best authorities to inspect or cite:\n- [not a ruling label] Omnibus bills",
+    authorities: [{ citationLabel: "111/1", documentCorpus: "speakers_rulings", heading: "Omnibus bills" }],
+    question: "May the House suspend the sitting?",
+  });
+  assert.match(unmatched.text, /not a ruling label/);
+  const official = pointerBulletFor({ citationLabel: "111/1", heading: "Rulings and the Standing Orders" });
+  const skipped = applyHierarchyGuard({
+    text: `Best authorities to inspect or cite:\n${official}`,
+    authorities: [{ citationLabel: "111/1", documentCorpus: "speakers_rulings", heading: "Rulings and the Standing Orders" }],
+    question: "May the House suspend the sitting?",
+  });
+  assert.match(skipped.text, /Rulings and the Standing Orders/);
+});
+

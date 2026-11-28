@@ -15,7 +15,9 @@ export const STATUS_TOOLTIPS = {
 } as const;
 export const OUTAGE_NOTICE_SECTION =
   "Evidence gap:\n- The source-applicability check was unavailable, so the authorities below were not judged against your question.";
-export const SR_SEGMENT_EMPTY = ""; // B2(d) supplies the SR segment constant.
+export const SR_SEGMENT_EMPTY = "";
+// PROPOSED, PENDING BRENDAN'S APPROVAL.
+export const SR_SEGMENT = " · Speakers’ Rulings 2023 (2023 numbering; not itself an authoritative source; copy not pinned)";
 export const FORBIDDEN_STATUS_WORDS = [/\bconfirmed\b/i, /\bofficial\b/i, /(?<!not )\bverified\b/i];
 
 export const REVIEWED_SO_PACK = {

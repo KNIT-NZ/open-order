@@ -1,3 +1,4 @@
+import { badgeText } from "@/lib/authority-instrument";
 import { usableSourceAnchor } from "@/lib/procedural-mechanisms";
 import type {
   AiDiagnosticTopResult,
@@ -518,7 +519,7 @@ export function formatAiDebugSnapshot(input: AiDiagnostics): string {
         ? authority.path.join(" > ")
         : "None";
       return [
-        `${index + 1}. ${authority.citationLabel}`,
+        `${index + 1}. ${authority.citationLabel}${(authority.flags ?? []).map((flag) => ` [${badgeText(flag)}]`).join("")}`,
         `   corpus: ${authority.documentCorpus}`,
         `   heading: ${authority.heading ?? "None"}`,
         `   sectionKey: ${authority.sectionKey}`,
