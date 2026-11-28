@@ -1358,7 +1358,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               && prePruneCitations.invalidCitations.some((item) => /\((?:1[8-9]\d{2}|20\d{2})\)/.test(item))
               && !prePruneCitations.invalidCitations.every((item) => isNumberRangeBracket(item));
             if (citationValidation.ok && prunedEdition) citationValidation = prePruneCitations;
-            const flatRange = (value: string) => value.replace(/--|[‐‑‒–—−-]/g, "-").replace(/\s+/g, " ").trim();
+            const flatRange = (value: string) => value.replace(/--|[‐‑‒–—−-]/g, "-").replace(/\s*-\s*/g, "-").replace(/\s+/g, " ").trim();
             const downgradeNumberRanges = (answerText: string, invalid: string[]): { text: string; placeholderSpans: PlaceholderSpan[] } | null => {
               if (invalid.length === 0 || !invalid.every((item) => isNumberRangeBracket(item))) return null;
               const wanted = new Set(invalid.map((item) => flatRange(item)));

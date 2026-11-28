@@ -820,7 +820,7 @@ function readProvisionAt(text: string, index: number, inBracket: boolean, singul
       break;
     }
     const qtyNum = readNumberToken(text, after) ?? (readCardinal(text, after) ? { value: readCardinal(text, after)!.value, raw: "", end: readCardinal(text, after)!.end, suffix: "" } : null);
-    if (qtyNum && isQuantityTail(text, qtyNum.end, prefix.singular && !plural, join.text)) {
+    if (qtyNum && !qtyNum.suffix && isQuantityTail(text, qtyNum.end, prefix.singular && !plural, join.text)) {
       items.push(makeItem({ kind: "quantity", ref: "QTY", quantity: true, textStart: after, textEnd: endOfQuantity(text, qtyNum.end) }));
       cursor = endOfQuantity(text, qtyNum.end);
       break;
@@ -901,7 +901,7 @@ function readProvisionAt(text: string, index: number, inBracket: boolean, singul
       }
       break;
     }
-    if (isQuantityTail(text, nextNum.end, prefix.singular && /^\s*,/.test(join.text), join.text)) {
+    if (nextNum.value !== null && isQuantityTail(text, nextNum.end, prefix.singular && /^\s*,/.test(join.text), join.text)) {
       items.push(makeItem({ kind: "quantity", ref: "QTY", quantity: true, textStart: at, textEnd: endOfQuantity(text, nextNum.end) }));
       cursor = endOfQuantity(text, nextNum.end);
       break;
@@ -1200,7 +1200,7 @@ function readQuantityAt(text: string, index: number): Item | null {
     const card = readCardinal(text, index);
     return card ? { value: card.value, raw: String(card.value), end: card.end, suffix: "" } : null;
   })();
-  if (!number) {
+  if (!number || number.suffix) {
     const frac = /^(\d+\s*\/\s*\d+)\s+majority\b/i.exec(text.slice(index));
     if (frac) return makeItem({ kind: "quantity", ref: "QTY", quantity: true, textStart: index, textEnd: index + frac[0].length });
     const spelledFrac = /^(?:two-thirds|one-half|three-quarters)(?:\s+majority)?\b/i.exec(text.slice(index));
@@ -1310,8 +1310,9 @@ function scanRegion(text: string, from: number, to: number, where: "bracket" | "
         cursor = next.end;
         continue;
       }
-      // A joiner that is not followed by a citation leaves the rest of the bracket as residue.
-      if (where === "bracket" && text.slice(join.end, to).trim()) {
+      // A semicolon that is not followed by a citation, or a route marker, leaves the rest as residue.
+      const rest = text.slice(join.end, to);
+      if (where === "bracket" && rest.trim() && (/;/.test(join.text) || /oo-route-placeholder/i.test(rest))) {
         items.push(makeItem({
           kind: "residue",
           ref: text.slice(join.end, to).trim().slice(0, 40),

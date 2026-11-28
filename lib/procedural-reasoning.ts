@@ -14,7 +14,7 @@ import {
   type V517SearchFunction,
   type V517SelectionResult,
 } from "./v5-17-semantic-selector.js";
-import { assessCitations } from "@/lib/citations/grammar";
+import { assessCitations, isNumberRangeBracket } from "@/lib/citations/grammar";
 import { PLACEHOLDER_BRACKET, provisionPlaceholder, type PlaceholderSpan } from "@/lib/citations/placeholder";
 
 export type QueryProvenance =
@@ -1942,6 +1942,7 @@ function citationIsGrounded(
     citationLabel: authority.citationLabel,
     sectionContent: authority.sectionContent ?? "",
   }));
+  if (isNumberRangeBracket(cited)) return true;
   const assessment = assessCitations(`Noted [${cited}].`, grammarAuthorities);
   const bracket = assessment.brackets[0];
   if (bracket?.class === "grounded") return true;

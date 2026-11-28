@@ -320,6 +320,50 @@ test("a grounded pin range leaves the displayed citation byte-identical", async 
   assert.equal(answer.split(citation).length, draft.split(citation).length);
 });
 
+test("a letter suffix is never a count", () => {
+  for (const bracket of ["[40A members]", "[99A bills]", "[12A Speakers]", "[3B parties]", "[12A seats]"]) {
+    const graded = grade(`The House may sit ${bracket}.`, ["SO 1"], {});
+    assert.equal(graded.verdict, "no", bracket);
+    assert.deepEqual(graded.ruleCodes.parts, ["ungrounded-residue"], bracket);
+    assert.equal(graded.reasonCode, "withheld_invalid_citations", bracket);
+  }
+  const count = grade("The House may sit [40 members].", ["SO 1"], {});
+  assert.deepEqual(count.ruleCodes.parts, ["quantity"]);
+  const spelled = grade("The House may sit [forty members].", ["SO 1"], {});
+  assert.deepEqual(spelled.ruleCodes.parts, ["quantity"]);
+});
+
+test("an en dash in a number range is the same range as a hyphen", async () => {
+  const input = "The House may proceed [SO 55(2)-(9), SO 1\u20133].";
+  const tree = { "SO 55": SO55, "SO 1": ["SO 1"], "SO 2": ["SO 2"], "SO 3": ["SO 3"] };
+  const graded = grade(input, ["SO 55", "SO 1", "SO 2", "SO 3"], tree);
+  assert.equal(graded.verdict, "partial");
+  assert.ok(graded.ruleCodes.parts.includes("ungrounded-nonexistent"));
+  assert.deepEqual([...graded.groundedCpk], ["SO 1", "SO 2", "SO 3"]);
+  const done = await ask(
+    [
+      "Bottom line:",
+      "The House may suspend the sitting [SO 1].",
+      "",
+      "What this means:",
+      input,
+      "",
+      "Settlement: supported",
+    ].join("\n"),
+    [
+      source("SO 1", "The House may suspend the sitting."),
+      source("SO 55", SO55_TEXT),
+      source("SO 2", "The House sits."),
+      source("SO 3", "The House sits."),
+    ],
+  );
+  const answer = String(done.answerText);
+  assert.match(answer, /\[citation not verified\]/);
+  assert.equal(answer.includes("SO 1\u20133"), false);
+  assert.equal(answer.includes("SO 1-3"), false);
+  assert.match(answer, /\[SO 1\]/);
+});
+
 test("junk after a citation, including a route marker, is residue and is not served", async () => {
   const marker = "oo-route-placeholder";
   for (const junk of ["banana", marker]) {
