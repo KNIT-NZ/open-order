@@ -1,6 +1,6 @@
 import { reserveTesterModelAttempt } from "./tester-admission";
 // lib/ai/gemini.ts
-import { GoogleGenAI } from "@google/genai";
+import { GoogleGenAI, ThinkingLevel } from "@google/genai";
 import { AiProviderError } from "./errors";
 
 export const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.6-flash";
@@ -291,6 +291,19 @@ export async function runGeminiChain<T>(
   });
 }
 
+export const GEMINI_ANSWER_MAX_TOKENS = 2500;
+export const GEMINI_DRAFT_THINKING_LEVEL = "low" as const;
+
+function draftConfig(input: { systemInstruction: string; temperature: number; signal?: AbortSignal }) {
+  return {
+    systemInstruction: input.systemInstruction,
+    temperature: input.temperature,
+    abortSignal: input.signal,
+    maxOutputTokens: GEMINI_ANSWER_MAX_TOKENS,
+    thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+  };
+}
+
 export async function generateJson<T>({
   systemInstruction,
   prompt,
@@ -385,7 +398,7 @@ export async function streamText({
       const response = await gemini.models.generateContent({
         model,
         contents: prompt,
-        config: { systemInstruction, temperature, abortSignal: signal },
+        config: draftConfig({ systemInstruction, temperature, signal }),
       });
       return response.text ?? "";
     }
@@ -393,7 +406,7 @@ export async function streamText({
     const response = await gemini.models.generateContentStream({
       model,
       contents: prompt,
-      config: { systemInstruction, temperature, abortSignal: signal },
+      config: draftConfig({ systemInstruction, temperature, signal }),
     });
 
     let fullText = "";
