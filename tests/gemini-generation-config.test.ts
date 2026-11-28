@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { FinishReason, GoogleGenAI, ThinkingLevel } from "@google/genai";
 import { AiProviderError } from "../lib/ai/errors";
+import { generateJson as routeJson, streamText as routeText } from "../lib/ai";
 import {
   assertGeminiFinished,
   GEMINI_MAX_OUTPUT_TOKENS,
@@ -50,6 +51,99 @@ test("invalid env values fall back to the defaults", () => {
 
 test("a model without a known level list gets a cap but no thinkingConfig", () => {
   assert.deepEqual(geminiGenerationConfig("query.plan", "gemini-unknown", {}), { maxOutputTokens: 2048 });
+  assert.equal("XHIGH" in ThinkingLevel, false);
+});
+
+test("invalid env overrides warn once by name and never echo the value", () => {
+  const capValue = "SENTINEL-CAP-2k";
+  const levelValue = "SENTINEL-LEVEL-XHIGH";
+  const warnings: string[] = [];
+  const original = console.warn;
+  console.warn = (message?: unknown) => { warnings.push(String(message ?? "")); };
+  try {
+    const env = {
+      GEMINI_MAX_OUTPUT_TOKENS_SCENARIO_ADJUDICATION: capValue,
+      GEMINI_THINKING_LEVEL_SOURCE_RECOVERY: levelValue,
+    };
+    const first = geminiGenerationConfig("scenario.adjudication", "gemini-3.6-flash", env);
+    const second = geminiGenerationConfig("source.recovery", "gemini-3.5-flash-lite", env);
+    geminiGenerationConfig("scenario.adjudication", "gemini-3.6-flash", env);
+    geminiGenerationConfig("source.recovery", "gemini-3.6-flash", env);
+    assert.equal(first.maxOutputTokens, 2048);
+    assert.equal(first.thinkingConfig?.thinkingLevel, ThinkingLevel.LOW);
+    assert.equal(second.thinkingConfig?.thinkingLevel, ThinkingLevel.LOW);
+  } finally {
+    console.warn = original;
+  }
+  assert.deepEqual(warnings.sort(), [
+    "GEMINI_MAX_OUTPUT_TOKENS_SCENARIO_ADJUDICATION is not a valid value; using the default.",
+    "GEMINI_THINKING_LEVEL_SOURCE_RECOVERY is not a valid value; using the default.",
+  ]);
+  const rendered = warnings.join("\n");
+  assert.equal(rendered.includes(capValue), false);
+  assert.equal(rendered.includes(levelValue), false);
+});
+
+function generationConfig(body: string): { maxOutputTokens?: number; temperature?: unknown; thinkingConfig?: { thinkingLevel?: string } } {
+  const parsed = JSON.parse(body) as { generationConfig?: { maxOutputTokens?: number; temperature?: unknown; thinkingConfig?: { thinkingLevel?: string } }; request?: { generationConfig?: { maxOutputTokens?: number; temperature?: unknown; thinkingConfig?: { thinkingLevel?: string } } } };
+  return parsed.generationConfig ?? parsed.request?.generationConfig ?? {};
+}
+
+test("the router forwards the task and the Gemini request has no temperature", async () => {
+  const saved = {
+    key: process.env.GEMINI_API_KEY,
+    mode: process.env.OPEN_ORDER_INFERENCE_MODE,
+    model: process.env.GEMINI_MODEL,
+    cloudflareAccount: process.env.CLOUDFLARE_ACCOUNT_ID,
+    cloudflareToken: process.env.CLOUDFLARE_API_TOKEN,
+    openAiKey: process.env.AI_OPENAI_COMPATIBLE_API_KEY,
+    openAiUrl: process.env.AI_OPENAI_COMPATIBLE_BASE_URL,
+  };
+  process.env.GEMINI_API_KEY = "oo-stub-key";
+  process.env.OPEN_ORDER_INFERENCE_MODE = "";
+  delete process.env.GEMINI_MODEL;
+  delete process.env.CLOUDFLARE_ACCOUNT_ID;
+  delete process.env.CLOUDFLARE_API_TOKEN;
+  delete process.env.AI_OPENAI_COMPATIBLE_API_KEY;
+  delete process.env.AI_OPENAI_COMPATIBLE_BASE_URL;
+  const bodies: string[] = [];
+  const original = globalThis.fetch;
+  globalThis.fetch = async (_input, init) => {
+    bodies.push(String(init?.body ?? ""));
+    return new Response(JSON.stringify({
+      candidates: [{ finishReason: "STOP", content: { parts: [{ text: "{\"ok\":true}" }] } }],
+    }), { status: 200, headers: { "content-type": "application/json" } });
+  };
+  try {
+    await routeJson({ task: "answer.generate", systemInstruction: "sys", prompt: "ping" }).catch(() => undefined);
+    await routeText({ task: "answer.validate", systemInstruction: "sys", prompt: "ping" }).catch(() => undefined);
+  } finally {
+    globalThis.fetch = original;
+    if (saved.key === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = saved.key;
+    if (saved.mode === undefined) delete process.env.OPEN_ORDER_INFERENCE_MODE;
+    else process.env.OPEN_ORDER_INFERENCE_MODE = saved.mode;
+    if (saved.model === undefined) delete process.env.GEMINI_MODEL;
+    else process.env.GEMINI_MODEL = saved.model;
+    if (saved.cloudflareAccount === undefined) delete process.env.CLOUDFLARE_ACCOUNT_ID;
+    else process.env.CLOUDFLARE_ACCOUNT_ID = saved.cloudflareAccount;
+    if (saved.cloudflareToken === undefined) delete process.env.CLOUDFLARE_API_TOKEN;
+    else process.env.CLOUDFLARE_API_TOKEN = saved.cloudflareToken;
+    if (saved.openAiKey === undefined) delete process.env.AI_OPENAI_COMPATIBLE_API_KEY;
+    else process.env.AI_OPENAI_COMPATIBLE_API_KEY = saved.openAiKey;
+    if (saved.openAiUrl === undefined) delete process.env.AI_OPENAI_COMPATIBLE_BASE_URL;
+    else process.env.AI_OPENAI_COMPATIBLE_BASE_URL = saved.openAiUrl;
+  }
+  assert.equal(bodies.length >= 2, true);
+  const jsonConfig = generationConfig(bodies[0] ?? "");
+  const textConfig = generationConfig(bodies[1] ?? "");
+  assert.equal(jsonConfig.maxOutputTokens, 3072);
+  assert.equal(jsonConfig.thinkingConfig?.thinkingLevel, ThinkingLevel.LOW);
+  assert.equal(jsonConfig.temperature, undefined);
+  assert.equal(textConfig.maxOutputTokens, 2048);
+  assert.equal(textConfig.thinkingConfig?.thinkingLevel, ThinkingLevel.LOW);
+  assert.equal(textConfig.temperature, undefined);
+  assert.equal(bodies.some((body) => body.includes("oo-stub-key")), false);
 });
 
 test("a MAX_TOKENS finish is rejected as a non-retryable parse error", () => {
