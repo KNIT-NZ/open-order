@@ -279,6 +279,9 @@ type Item = {
   range: boolean;
   pinRange: boolean;
   rangeEnd: string | null;
+  spanMembers: string[];
+  rangeFault: "multi" | "continuation" | null;
+  continuedPin: boolean;
   open: boolean;
   year: number | null;
   yearBound: boolean;
@@ -487,6 +490,9 @@ function makeItem(partial: Partial<Item> & Pick<Item, "kind" | "ref" | "textStar
     range: false,
     pinRange: false,
     rangeEnd: null,
+    spanMembers: [],
+    rangeFault: null,
+    continuedPin: false,
     open: false,
     year: null,
     yearBound: false,
@@ -546,17 +552,32 @@ function readEditionPhrase(text: string, index: number): { year: number; end: nu
   return null;
 }
 
-function readSameLabelPinRange(text: string, index: number, soNumber: string): { pin: string; end: number } | null {
+function readSameLabelPinRange(text: string, index: number, soNumber: string): { pin: string; end: number; extra: number } | null {
   const match = new RegExp(String.raw`^\s*(?:-|to|through)\s*(?:standing\s+orders?|s\.?\s*o\.?|so)\s*${soNumber}(\((?:\d+[A-Z]*|[a-z]{1,2}|[ivxlcdm]+)\))`, "i").exec(text.slice(index));
   if (!match) return null;
-  return { pin: match[1], end: index + match[0].length };
+  return { pin: match[1], end: index + match[0].length, extra: 0 };
 }
 
-function readPinRange(text: string, index: number): { pin: string; end: number } | null {
-  const match = /^\s*(?:-|–|—|to|through)\s*(\((?:\d+[A-Z]*|[a-z]{1,2}|[ivxlcdm]+)\))/i.exec(text.slice(index));
+function readPinRange(text: string, index: number): { pin: string; end: number; extra: number } | null {
+  const match = /^\s*(?:-|to|through)\s*(\((?:\d+[A-Za-z]*|[a-z]{1,2}|[ivxlcdm]+)\))/i.exec(text.slice(index));
   if (!match) return null;
   if (/^\((?:1[8-9]\d{2}|20\d{2})\)$/.test(match[1])) return null;
-  return { pin: match[1], end: index + match[0].length };
+  let end = index + match[0].length;
+  let extra = 0;
+  for (;;) {
+    const more = /^\([^)]+\)/.exec(text.slice(end));
+    if (!more) break;
+    extra += 1;
+    end += more[0].length;
+  }
+  return { pin: match[1], end, extra };
+}
+
+function readDanglingPinRange(text: string, index: number): { end: number } | null {
+  if (/^\s*(?:-|to|through)\s*\(/i.test(text.slice(index))) return null;
+  const match = /^\s*(?:-|to\b|through\b)/i.exec(text.slice(index));
+  if (!match) return null;
+  return { end: index + match[0].length };
 }
 
 function pinToken(key: string): string {
@@ -751,9 +772,18 @@ function readProvisionAt(text: string, index: number, inBracket: boolean, singul
       continued.rangeEnd = `${parent}${pinRange.pin}`;
       continued.textEnd = pinRange.end;
       continued.ref = `${continued.cpk}..${pinRange.pin}`;
-      const tail = applyRangeTail(text, continued, pinRange.end, 2026);
+      if (continued.continuedPin) continued.rangeFault = "continuation";
+      else if (pinRange.extra > 0) continued.rangeFault = "multi";
+      const tail = continued.rangeFault ? { end: pinRange.end, residue: null } : applyRangeTail(text, continued, pinRange.end, 2026);
       cursor = tail.end;
       if (tail.residue) items.push(tail.residue);
+      break;
+    }
+    const dangling = continued?.pins ? readDanglingPinRange(text, cursor) : null;
+    if (dangling && continued) {
+      continued.open = true;
+      continued.textEnd = dangling.end;
+      cursor = dangling.end;
       break;
     }
     const range = rangeAt(text, cursor);
@@ -837,7 +867,7 @@ function readProvisionAt(text: string, index: number, inBracket: boolean, singul
       const base = (prev.cpk ?? "").replace(/\([^)]*\)$/, "");
       const cpk = `${base}${pinOnly.pins}`;
       const tail = unreadablePinTail(text, pinOnly.end);
-      items.push(makeItem({ kind: "standing_order", ref: cpk, cpk, pins: pinOnly.pins, textStart: skipSpace(text, after), textEnd: pinOnly.end }));
+      items.push(makeItem({ kind: "standing_order", ref: cpk, cpk, pins: pinOnly.pins, continuedPin: true, textStart: skipSpace(text, after), textEnd: pinOnly.end }));
       if (tail.end > tail.start) items.push(pinResidue(text, tail.start, tail.end));
       cursor = tail.end;
       continue;
@@ -959,6 +989,23 @@ function readRuling(text: string, index: number, numberAt: number, inBracket: bo
   const pins = readPins(text, end);
   end = pins.end;
   const cpk = `R ${num[1]}/${num[2]}${pins.pins}`;
+  const rulingPins = pins.pins ? readPinRange(text, end) : null;
+  if (rulingPins) {
+    return {
+      plural: false,
+      end: rulingPins.end,
+      items: [makeItem({
+        kind: "speakers_ruling",
+        ref: `${cpk}..${rulingPins.pin}`,
+        cpk,
+        pins: pins.pins,
+        pinRange: true,
+        rangeEnd: `R ${num[1]}/${num[2]}${rulingPins.pin}`,
+        textStart: index,
+        textEnd: rulingPins.end,
+      })],
+    };
+  }
   const pinTail = unreadablePinTail(text, end);
   if (pinTail.end > pinTail.start) {
     const base = makeItem({ kind: "speakers_ruling", ref: cpk.replace(/^R /, "SR "), cpk, pins: pins.pins, textStart: index, textEnd: end });
@@ -1064,6 +1111,7 @@ function readAppendix(text: string, index: number): { items: Item[]; end: number
       clauseItem.rangeEnd = `${parent}${pinRange.pin}`;
       clauseItem.textEnd = pinRange.end;
       clauseItem.ref = `${cpk}..${pinRange.pin}`;
+      if (pinRange.extra > 0) clauseItem.rangeFault = "multi";
       end = pinRange.end;
     }
     const edition = readYear(text, end) ?? readEditionPhrase(text, end);
@@ -1075,6 +1123,7 @@ function readAppendix(text: string, index: number): { items: Item[]; end: number
     }
     const clauseItems = [clauseItem];
     if (pinRange) {
+      if (clauseItem.rangeFault) return { end, items: clauseItems };
       const ranged = applyRangeTail(text, clauseItem, end, 2026);
       if (ranged.residue) clauseItems.push(ranged.residue);
       return { end: ranged.end, items: clauseItems };
@@ -1246,7 +1295,7 @@ function scanRegion(text: string, from: number, to: number, where: "bracket" | "
         const base = (prev.cpk ?? "").replace(/\([^)]*\)$/, "");
         if (base) {
           const cpk = `${base}${pin.pins}`;
-          items.push(makeItem({ kind: prev.kind, ref: cpk, cpk, pins: pin.pins, textStart: join.end, textEnd: pin.end }));
+          items.push(makeItem({ kind: prev.kind, ref: cpk, cpk, pins: pin.pins, continuedPin: true, textStart: join.end, textEnd: pin.end }));
           cursor = pin.end;
           continue;
         }
@@ -1363,26 +1412,105 @@ function isRevoked(cpk: string): boolean {
   return false;
 }
 
+function pinKind(token: string, roman: boolean): "num" | "letter" | "roman" | "other" {
+  if (/^\d+[a-z]*$/i.test(token)) return "num";
+  if (roman && romanValue(token) !== null) return "roman";
+  if (/^[a-z]{1,2}$/i.test(token)) return "letter";
+  return "other";
+}
+
+function comparePin(left: string, right: string, kind: "num" | "letter" | "roman"): number {
+  if (kind === "num") {
+    const parse = (token: string) => {
+      const match = /^(\d+)([a-z]*)$/i.exec(token);
+      return { n: Number(match?.[1] ?? 0), suf: (match?.[2] ?? "").toLowerCase() };
+    };
+    const a = parse(left);
+    const b = parse(right);
+    if (a.n !== b.n) return a.n - b.n;
+    if (a.suf === b.suf) return 0;
+    if (a.suf === "") return -1;
+    if (b.suf === "") return 1;
+    return a.suf < b.suf ? -1 : 1;
+  }
+  if (kind === "roman") return (romanValue(left) ?? 0) - (romanValue(right) ?? 0);
+  if (left === right) return 0;
+  if (right.startsWith(left)) return -1;
+  if (left.startsWith(right)) return 1;
+  return left < right ? -1 : 1;
+}
+
 function gradePinRange(item: Item, admitted: Set<string>, trees: TreeIndex): { status: PartStatus; code: RuleCode; cpk: string | null } {
+  if (item.kind === "speakers_ruling") return { status: "ungrounded", code: "deferred-ruling-index", cpk: null };
+  if (item.rangeFault === "continuation" || item.rangeFault === "multi") {
+    return { status: "ungrounded", code: "ungrounded-range", cpk: null };
+  }
   const start = item.cpk;
   const end = item.rangeEnd;
-  if (!start || !end) return { status: "ungrounded", code: "ungrounded-range", cpk: start };
-  if (item.yearBound) return { status: "ungrounded", code: "ungrounded-edition", cpk: start };
-  if (isRevoked(start) || isRevoked(end)) return { status: "ungrounded", code: "ungrounded-revoked", cpk: start };
+  if (!start || !end) return { status: "ungrounded", code: "ungrounded-range", cpk: null };
+  if (item.yearBound) return { status: "ungrounded", code: "ungrounded-edition", cpk: null };
   const ancestor = ancestorOf(start, admitted);
-  if (!ancestor) return { status: "ungrounded", code: "ungrounded-not-admitted", cpk: start };
+  if (!ancestor) return { status: "ungrounded", code: "ungrounded-not-admitted", cpk: null };
   const parent = start.replace(/\([^()]*\)$/, "");
-  if (trees.unknown.has(ancestor)) return { status: "ungrounded", code: "unknown-tree", cpk: start };
-  const nodes = trees.nodes.get(ancestor);
-  if (!nodes) return { status: "ungrounded", code: "unknown-tree", cpk: start };
-  if (!nodes.has(start) || !nodes.has(end)) {
-    if (AMBIGUOUS_PARENTS.has(parent) || AMBIGUOUS_PARENTS.has(ancestor)) {
-      return { status: "ungrounded", code: "ambiguous-tree", cpk: start };
-    }
-    return { status: "ungrounded", code: "ungrounded-nonexistent", cpk: start };
+  if (AMBIGUOUS_PARENTS.has(parent) || AMBIGUOUS_PARENTS.has(ancestor)) {
+    return { status: "ungrounded", code: "ambiguous-tree", cpk: null };
   }
-  const roman = romanSeries(siblingTokens(nodes, parent));
-  if (!pinsInOrder(start, end, roman)) return { status: "ungrounded", code: "ungrounded-range", cpk: start };
+  if (trees.unknown.has(ancestor)) return { status: "ungrounded", code: "unknown-tree", cpk: null };
+  const nodes = trees.nodes.get(ancestor);
+  if (!nodes) return { status: "ungrounded", code: "unknown-tree", cpk: null };
+  const startTok = pinToken(start);
+  const endTok = pinToken(end);
+  const siblings = siblingTokens(nodes, parent);
+  const roman = romanSeries(siblings);
+  const leftKind = pinKind(startTok, roman);
+  const rightKind = pinKind(endTok, roman);
+  if (leftKind === "other" || leftKind !== rightKind) {
+    return { status: "ungrounded", code: "ungrounded-range", cpk: null };
+  }
+  if (comparePin(startTok, endTok, leftKind) === 0) {
+    return { status: "ungrounded", code: "ungrounded-range", cpk: null };
+  }
+  if (comparePin(startTok, endTok, leftKind) > 0) {
+    return { status: "ungrounded", code: "ungrounded-range", cpk: null };
+  }
+  if (isRevoked(start) || isRevoked(end)) return { status: "ungrounded", code: "ungrounded-revoked", cpk: null };
+  if (leftKind === "num") {
+    const from = Number(/^(\d+)/.exec(startTok)?.[1] ?? 0);
+    const to = Number(/^(\d+)/.exec(endTok)?.[1] ?? 0);
+    for (let n = from; n <= to; n += 1) {
+      const key = `${parent}(${n})`;
+      if (isRevoked(key)) return { status: "ungrounded", code: "ungrounded-revoked", cpk: null };
+      if (!nodes.has(key)) return { status: "ungrounded", code: "ungrounded-nonexistent", cpk: null };
+    }
+  } else if (leftKind === "letter" && startTok.length === 1 && endTok.length === 1) {
+    for (let code = startTok.charCodeAt(0); code <= endTok.charCodeAt(0); code += 1) {
+      const key = `${parent}(${String.fromCharCode(code)})`;
+      if (isRevoked(key)) return { status: "ungrounded", code: "ungrounded-revoked", cpk: null };
+      if (!nodes.has(key)) return { status: "ungrounded", code: "ungrounded-nonexistent", cpk: null };
+    }
+  } else if (leftKind === "roman") {
+    const from = romanValue(startTok) ?? 0;
+    const to = romanValue(endTok) ?? 0;
+    for (let n = from; n <= to; n += 1) {
+      const token = canonicalRoman(n);
+      const key = `${parent}(${token})`;
+      if (isRevoked(key)) return { status: "ungrounded", code: "ungrounded-revoked", cpk: null };
+      if (!siblings.includes(token)) return { status: "ungrounded", code: "ungrounded-nonexistent", cpk: null };
+    }
+  }
+  if (!nodes.has(start) || !nodes.has(end)) {
+    return { status: "ungrounded", code: "ungrounded-nonexistent", cpk: null };
+  }
+  const members = siblings
+    .filter((token) => comparePin(token, startTok, leftKind) >= 0 && comparePin(token, endTok, leftKind) <= 0 && pinKind(token, roman) === leftKind)
+    .map((token) => `${parent}(${token})`);
+  for (const key of members) {
+    if (isRevoked(key)) return { status: "ungrounded", code: "ungrounded-revoked", cpk: null };
+  }
+  item.spanMembers = members.map((key) => {
+    const match = [...nodes].find((node) => node.toLowerCase() === key.toLowerCase());
+    return match ?? key;
+  });
   return { status: "grounded", code: "grounded-pinpoint", cpk: start };
 }
 
@@ -1404,9 +1532,17 @@ function gradeItem(item: Item, admitted: Set<string>, trees: TreeIndex, tags: Se
     if (span) {
       const from = Number(span[1]);
       const to = Number(span[2]);
+      const members: string[] = [];
       let all = true;
-      for (let n = from; n <= to; n += 1) if (!admitted.has(`SO ${n}`)) all = false;
-      if (all) return { status: "grounded", code: "grounded", cpk: null };
+      for (let n = from; n <= to; n += 1) {
+        const key = `SO ${n}`;
+        if (!admitted.has(key)) all = false;
+        else members.push(key);
+      }
+      if (all) {
+        item.spanMembers = members;
+        return { status: "grounded", code: "grounded", cpk: null };
+      }
       return { status: "ungrounded", code: "ungrounded-not-admitted", cpk: null };
     }
   }
@@ -1639,6 +1775,10 @@ export function assessCitations(text: string, authorities: GrammarAuthority[], o
   }
   const prose = scanRegion(masked.join(""), 0, masked.length, "prose");
   const mentions: GrammarMention[] = [];
+  const extraGrounded: string[] = [];
+  const rememberSpan = (item: Item, graded: { status: PartStatus }) => {
+    if (graded.status === "grounded" && item.spanMembers.length > 0) extraGrounded.push(...item.spanMembers);
+  };
   const brackets: GrammarBracket[] = [];
   const proseItems = prose.items.filter((item) => {
     const inside = bracketsRaw.some((bracket) => item.textStart >= bracket.start && item.textStart < bracket.end);
@@ -1646,6 +1786,7 @@ export function assessCitations(text: string, authorities: GrammarAuthority[], o
   });
   for (const item of proseItems) {
     const graded = gradeItem(item, admitted, trees, tags, "prose");
+    rememberSpan(item, graded);
     if (item.year && !item.yearBound) {
       mentions.push(toMention(item, graded, "prose", norm));
       mentions.push({
@@ -1670,6 +1811,7 @@ export function assessCitations(text: string, authorities: GrammarAuthority[], o
       }));
     }
     const parts = parsed.items.map((item) => ({ item, graded: gradeItem(item, admitted, trees, tags, "bracket") }));
+    for (const part of parts) rememberSpan(part.item, part.graded);
     for (const part of parts) {
       if (part.item.year && !part.item.yearBound && part.graded.status === "grounded") {
         mentions.push(toMention(part.item, part.graded, "bracket", norm));
@@ -1700,7 +1842,10 @@ export function assessCitations(text: string, authorities: GrammarAuthority[], o
     : proseBad || stripped ? "rewritten"
     : grounded ? "served"
     : "served_no_authority";
-  const groundedCpk = [...new Set(mentions.filter((mention) => mention.status === "grounded" && mention.cpk).map((mention) => mention.cpk as string))].sort();
+  const groundedCpk = [...new Set([
+    ...mentions.filter((mention) => mention.status === "grounded" && mention.cpk).map((mention) => mention.cpk as string),
+    ...extraGrounded,
+  ])].sort();
   return {
     mentions,
     brackets,

@@ -794,7 +794,9 @@ test("OO-DEF-159 letters stay alphabetical unless the sibling list is roman", ()
   const inserted = assessCitations("The member has that duty [SO 7(c)–(i)].", [{ citationLabel: "SO 7", sectionContent: "(c) one" }], {
     provisionTree: { "SO 7": ["SO 7", "SO 7(c)", "SO 7(i)", "SO 7(ii)"] },
   });
-  assert.equal(inserted.reasonCode, "served");
+  assert.equal(inserted.reasonCode, "withheld_invalid_citations");
+  assert.equal(inserted.mentions.some((mention) => mention.code === "ungrounded-nonexistent"), true);
+  assert.deepEqual([...inserted.groundedCpk], []);
   const insertedBack = assessCitations("The member has that duty [SO 7(i)–(c)].", [{ citationLabel: "SO 7", sectionContent: "(c) one" }], {
     provisionTree: { "SO 7": ["SO 7", "SO 7(c)", "SO 7(i)", "SO 7(ii)"] },
   });

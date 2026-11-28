@@ -1,0 +1,202 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { readFileSync } from "node:fs";
+import { NextRequest } from "next/server";
+import type { AiGenerateJsonRequest, AiStreamTextRequest } from "../lib/ai/types";
+import { assessCitations, type RuleCode } from "../lib/citations/grammar";
+import { runAnswerRoute } from "../lib/open-order/answer-route";
+import { normalizeAnswerCitationLabels } from "../lib/procedural-reasoning";
+import type { ProceduralSearchResult } from "../lib/procedural-search";
+
+const SO55 = ["SO 55(1)", "SO 55(2)", "SO 55(3)", "SO 55(3)(a)", "SO 55(3)(b)", "SO 55(4)"];
+const SO39 = ["SO 39(1)", "SO 39(1)(a)", "SO 39(1)(b)", "SO 39(1)(c)", "SO 39(2)"];
+
+function grade(input: string, admitted: string[], tree: Record<string, string[]>) {
+  return assessCitations(input, admitted.map((citationLabel) => ({ citationLabel, sectionContent: "" })), { provisionTree: tree });
+}
+
+test("a grounded pin range reports every sibling, and a failing range keeps none of them", () => {
+  const tree = { "SO 55": SO55, "SO 39": SO39 };
+  const spanned = grade("The House may proceed [SO 55(2)-(4)].", ["SO 55"], tree);
+  assert.equal(spanned.verdict, "yes");
+  assert.deepEqual(spanned.ruleCodes.parts, ["grounded-pinpoint"]);
+  assert.deepEqual([...spanned.groundedCpk], ["SO 55(2)", "SO 55(3)", "SO 55(4)"]);
+
+  const missing = grade("The House may proceed [SO 39(2)-(3), 48/2].", ["SO 39", "48/2"], tree);
+  assert.equal(missing.verdict, "partial");
+  assert.deepEqual(missing.ruleCodes.parts, ["ungrounded-nonexistent", "grounded"]);
+  assert.deepEqual([...missing.groundedCpk], ["R 48/2"]);
+
+  const reversed = grade("The House may proceed [48/2, SO 55(4)-(2)].", ["SO 55", "48/2"], tree);
+  assert.equal(reversed.verdict, "partial");
+  assert.deepEqual(reversed.ruleCodes.parts, ["grounded", "ungrounded-range"]);
+  assert.deepEqual([...reversed.groundedCpk], ["R 48/2"]);
+});
+
+test("pin ranges fail closed without crediting the start pin", () => {
+  const tree = { "SO 55": SO55, "SO 3": ["SO 3", "SO 3(1)"], "SO 300": ["SO 300(1)", "SO 300(2)", "SO 300(3)", "SO 300(5)"] };
+  const cases: Array<[string, RuleCode, string[]]> = [
+    ["[SO 55(2)-(2)]", "ungrounded-range", []],
+    ["[SO 55(2)-(b)]", "ungrounded-range", []],
+    ["[SO 55(2)-(3)(a)]", "ungrounded-range", []],
+    ["[SO 55(2)-]", "ungrounded-open-range", []],
+    ["[SO 55(2) to]", "ungrounded-open-range", []],
+    ["[SO 55(1), (3)-(4)]", "grounded-pinpoint", ["SO 55(1)"]],
+    ["[48/2(1)-(2)]", "deferred-ruling-index", []],
+    ["[SO 3(1)(a)-(c)]", "ambiguous-tree", []],
+    ["[SO 300(3)-(5)]", "ungrounded-revoked", []],
+  ];
+  for (const [bracket, code, cpk] of cases) {
+    const admitted = bracket.includes("48/2") ? ["48/2"] : bracket.includes("SO 300") ? ["SO 300"] : bracket.includes("SO 3") ? ["SO 3"] : ["SO 55"];
+    const assessed = grade(`The House may proceed ${bracket}.`, admitted, tree);
+    assert.equal(assessed.ruleCodes.parts.includes(code), true, bracket);
+    assert.deepEqual([...assessed.groundedCpk], cpk, bracket);
+  }
+  const inserted = grade("The House may proceed [SO 35(2)-(3)].", ["SO 35"], {
+    "SO 35": ["SO 35(1)", "SO 35(2)", "SO 35(2A)", "SO 35(3)"],
+  });
+  assert.deepEqual([...inserted.groundedCpk], ["SO 35(2)", "SO 35(2A)", "SO 35(3)"]);
+});
+
+test("a curly Speakers' ruling prefix grounds, and a bare N/M stays a ruling", () => {
+  const speakers = grade("The House may proceed [Speakers\u2019 ruling 40/7].", ["40/7"], {});
+  assert.equal(speakers.verdict, "yes");
+  assert.deepEqual([...speakers.groundedCpk], ["R 40/7"]);
+  const mixed = grade("The House may proceed [SO 39, 48/2].", ["SO 39", "48/2"], { "SO 39": SO39 });
+  assert.deepEqual([...mixed.groundedCpk].sort(), ["R 48/2", "SO 39"]);
+  assert.equal(mixed.groundedCpk.some((cpk) => cpk.startsWith("SO 48")), false);
+});
+
+test("a bare number continues the standing-order list when a ruling shares the bracket", () => {
+  const input = "The House may proceed [SO 39, 40, 48/2].";
+  const authorities = [
+    { citationLabel: "SO 39", sectionContent: "(1) one\n(2) two" },
+    { citationLabel: "SO 40", sectionContent: "The House proceeds." },
+    { citationLabel: "48/2", sectionContent: "The Speaker rules." },
+  ];
+  const normalized = normalizeAnswerCitationLabels({ answerText: input, authorities });
+  assert.match(normalized, /\[SO 39, 40\]/);
+  assert.match(normalized, /\[48\/2\]/);
+  assert.equal(normalized.includes("[40]"), false);
+  const assessed = assessCitations(normalized, authorities);
+  assert.equal(assessed.verdict, "yes");
+  assert.deepEqual([...assessed.groundedCpk].sort(), ["R 48/2", "SO 39", "SO 40"]);
+});
+
+function source(label: string, content: string, corpus: "standing_orders" | "speakers_rulings" = "standing_orders"): ProceduralSearchResult {
+  return {
+    sectionId: label, sectionKey: label, citationLabel: label, heading: label,
+    path: ["Chapter"], pathText: "Chapter", documentSlug: corpus, documentTitle: corpus,
+    documentCorpus: corpus, sourceUrl: null, sourceAnchor: null, rank: 1, sectionRank: 1,
+    pathRank: 0, bodyRank: 0, chunkRank: null, clusterSupportCount: 1, sectionContent: content,
+    matchSignals: {
+      exactSectionKeyMatch: false, exactCitationMatch: false, exactHeadingMatch: false,
+      headingPhraseMatch: false, bodyPhraseMatch: false, pathPhraseMatch: false,
+    },
+  };
+}
+
+async function ask(draft: string, authorities: ProceduralSearchResult[]) {
+  const generateJson = async <T,>(request: AiGenerateJsonRequest): Promise<T> => {
+    if (request.systemInstruction.includes("ONLY planning targeted retrieval")) {
+      const value = {
+        intent: "explain_rule", preferredCorpus: null, searchQueries: ["sitting"],
+        salientTerms: ["house"], notes: "synthetic",
+        situation: {
+          kind: "procedure", actor: "member", setting: "the House", action: "sit",
+          affectedPerson: "", proceduralMoment: "debate", decisionQuestion: "May the House sit?",
+          materialFacts: [], verb: "sit", object: "House",
+        },
+      };
+      request.validate?.(value);
+      return value as T;
+    }
+    if (request.systemInstruction.includes("repair a missing Bottom line")) {
+      return { bottomLine: "" } as T;
+    }
+    if (request.systemInstruction.includes("PROCEDURAL SOURCE adjudicator")) {
+      return { selected: [], remainingUncertainties: [], explanation: "none" } as T;
+    }
+    const found = [...request.prompt.matchAll(/^(claim-\d+)\nClaim: (.+)$/gm)];
+    const value = {
+      claims: found.map((match) => ({ id: match[1], supported: true, reason: "checked" })),
+      responsiveness: { answersUserQuestion: true, reason: "fits", unaddressedParts: [] as string[] },
+    };
+    request.validate?.(value);
+    return value as T;
+  };
+  const streamText = async (_request: AiStreamTextRequest): Promise<string> => draft;
+  const response = await runAnswerRoute(
+    new NextRequest("http://localhost/api/ai/answer", {
+      method: "POST",
+      body: JSON.stringify({ question: "May the House sit?" }),
+    }),
+    {
+      generateJson,
+      streamText,
+      loadHeadings: async () => [],
+      searchProceduralAuthorities: async () => ({
+        query: "sitting", corpus: "standing_orders", limit: 10, offset: 0, total: authorities.length,
+        hasMore: false, results: authorities,
+      }),
+      selectV517ProductionAuthorities: async () => ({
+        finalAuthorities: authorities,
+        prePruneLabels: [], selectedLabels: authorities.map((item) => item.citationLabel),
+        prunedRedundant: [], minObligationCoverage: 1, allObligationsComplete: true,
+        obligationDetails: [{ coverage: 1, complete: true }],
+        candidateCount: authorities.length, evidenceAdmission: "synthetic", rejectedAuthorities: [],
+      }),
+    },
+  );
+  const done = (await response.text()).split("\n\n").map((block) => {
+    let event = "";
+    const data: string[] = [];
+    for (const line of block.split("\n")) {
+      if (line.startsWith("event: ")) event = line.slice(7).trim();
+      else if (line.startsWith("data: ")) data.push(line.slice(6));
+    }
+    return event && data.length ? { event, data: JSON.parse(data.join("\n")) as Record<string, unknown> } : null;
+  }).find((item) => item?.event === "done");
+  assert.ok(done);
+  return done.data;
+}
+
+const SO39_TEXT = (JSON.parse(readFileSync(new URL("./fixtures/so-pack.json", import.meta.url), "utf8")) as {
+  sections: Array<{ citation_label: string; content: string }>;
+}).sections.find((section) => section.citation_label === "SO 39")?.content ?? "";
+const SO55_TEXT = "(1) first duty\n(2) second duty\n(3) third duty\n(4) fourth duty";
+const RULING = "The Speaker rules on the point and states the decision to the House.";
+
+test("a pin range beside a ruling is served in either order", async () => {
+  const authorities = [
+    source("SO 55", SO55_TEXT),
+    source("48/2", RULING, "speakers_rulings"),
+  ];
+  for (const bracket of ["SO 55(2)-(4), 48/2", "48/2, SO 55(2)-(4)"]) {
+    const done = await ask(
+      `Bottom line:\nThe House may proceed in that order [${bracket}].\n\nSettlement: supported`,
+      authorities,
+    );
+    assert.equal(done.fallbackCode ?? "none", "none", bracket);
+    const answer = String(done.answerText);
+    assert.match(answer, /SO 55\(2\)-\(4\)/, bracket);
+    assert.match(answer, /48\/2|Speakers' ruling 48\/2/, bracket);
+    assert.equal(answer.includes("[SO 55(2)]"), false, bracket);
+  }
+});
+
+test("a bare number in a mixed bracket stays on the standing-order list at the route", async () => {
+  const done = await ask(
+    "Bottom line:\nThe House may proceed [SO 39, 40, 48/2].\n\nSettlement: supported",
+    [
+      source("SO 39", SO39_TEXT),
+      source("SO 40", "The House proceeds when the Speaker so decides."),
+      source("48/2", RULING, "speakers_rulings"),
+    ],
+  );
+  const answer = String(done.answerText);
+  assert.equal(done.fallbackCode ?? "none", "none");
+  assert.match(answer, /SO 39, 40|\[SO 40\]/);
+  assert.match(answer, /48\/2|Speakers' ruling 48\/2/);
+  assert.equal(answer.includes("[40]"), false);
+});

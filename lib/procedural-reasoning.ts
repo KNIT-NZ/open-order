@@ -1709,7 +1709,37 @@ export function normalizeAnswerCitationLabels(input: {
         && mentions.some((item) => item.kind === "speakers_ruling");
       const splitParts = () => {
         const parts = trimmed.split(/[;,]/).map((part) => part.trim()).filter(Boolean);
-        const rewritten = parts.map((part) => `[${citationParentLabel(part, allowedLabels) ?? part}]`);
+        // A bare N/M is always a ruling. A bare whole number continues the SO
+        // list, so it stays in that list instead of becoming an orphan residue.
+        const bareWhole = /^\d+[A-Za-z]*$/;
+        const bareRuling = /^\d+\s*\/\s*\d+(?![A-Za-z0-9/])/;
+        const soStart = /^(?:standing\s+orders?|s\.?\s*o\.?s?|sos|so)\b/i;
+        const srStart = /^(?:(?:speakers?|speaker)'?s?\s+rulings?|rulings?|s\.?\s*r\.?|sr)\b/i;
+        const groups: string[][] = [];
+        let open: "so" | "sr" | "other" | null = null;
+        for (const part of parts) {
+          const kind = bareRuling.test(part) || srStart.test(part)
+            ? "sr"
+            : soStart.test(part)
+              ? "so"
+              : bareWhole.test(part)
+                ? "num"
+                : "other";
+          if (kind === "num" && open === "so" && groups.length > 0) {
+            groups[groups.length - 1].push(part);
+            continue;
+          }
+          const next = kind === "num" ? "other" : kind;
+          if (groups.length > 0 && next === open && next !== "other") groups[groups.length - 1].push(part);
+          else {
+            groups.push([part]);
+            open = next;
+          }
+        }
+        const rewritten = groups.map((group) => {
+          const text = group.join(", ");
+          return `[${citationParentLabel(text, allowedLabels) ?? text}]`;
+        });
         return [...new Set(rewritten)].join(" ");
       };
       if (mixedInstruments) return splitParts();
