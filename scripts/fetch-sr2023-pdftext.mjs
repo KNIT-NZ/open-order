@@ -1,16 +1,21 @@
 // Download the official Speakers' Rulings 2023 PDF and check `pdftotext -layout`
-// against the pin in gen-sr2023-so-refs.mjs before the rulings extractor runs.
+// against the two pins in gen-sr2023-so-refs.mjs before the rulings extractor runs.
 // The publication is not committed.
 //
 // URL: https://www3.parliament.nz/media/10672/speakers-rulings-2023.pdf
+// PDF sha256: 65a196bd0776a7989f0b13f63cf8a8a373c0a2a7bd3580fb6023ecbb5db876bd
 // pdftotext sha256: 5346ab85fa8fdcdbad0702bafabb773f443fa4a3acbcb3d55e5e682dc56032dc
+// reviewer pdftotext sha256: d0c6df5a873a403202bdd7120be57903dc34db2e22036295d9945b88dde84d7b
 // Command: node scripts/fetch-sr2023-pdftext.mjs /tmp/sr2023.txt
 import { createHash } from "node:crypto";
-import { writeFileSync } from "node:fs";
+import { unlinkSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
-import { SR2023_SHA256 } from "./gen-sr2023-so-refs.mjs";
+import { SR2023_REVIEWER_SHA256, SR2023_SHA256 } from "./gen-sr2023-so-refs.mjs";
 
 export const SR2023_URL = "https://www3.parliament.nz/media/10672/speakers-rulings-2023.pdf";
+export const SR2023_PDF_SHA256 = "65a196bd0776a7989f0b13f63cf8a8a373c0a2a7bd3580fb6023ecbb5db876bd";
+export const DOWNLOAD_TIMEOUT_MS = 30_000;
+const ACCEPTED_TEXT = new Set([SR2023_SHA256, SR2023_REVIEWER_SHA256]);
 
 export function pdftotextLayout(pdf) {
   const extracted = spawnSync("pdftotext", ["-layout", "-", "-"], {
@@ -24,31 +29,40 @@ export function pdftotextLayout(pdf) {
 }
 
 export function pinnedPdftotext(pdf) {
+  const pdfHash = createHash("sha256").update(pdf).digest("hex");
+  if (pdfHash !== SR2023_PDF_SHA256) {
+    throw new Error(`pdf sha256 ${pdfHash} !== ${SR2023_PDF_SHA256}`);
+  }
   const text = pdftotextLayout(pdf);
   const hash = createHash("sha256").update(text).digest("hex");
-  if (hash !== SR2023_SHA256) {
-    throw new Error(`pdftotext sha256 ${hash} !== ${SR2023_SHA256}`);
+  if (!ACCEPTED_TEXT.has(hash)) {
+    throw new Error(`pdftotext sha256 ${hash} is neither ${SR2023_SHA256} nor ${SR2023_REVIEWER_SHA256}`);
   }
   return text;
 }
 
+export function discardStaleOutput(out) {
+  try {
+    unlinkSync(out);
+  } catch (error) {
+    if (!error || error.code !== "ENOENT") throw error;
+  }
+}
+
 async function main() {
   const out = process.argv[2] ?? "sr2023.txt";
-  const response = await fetch(SR2023_URL);
-  if (!response.ok) {
-    console.error(`download ${SR2023_URL} failed ${response.status}`);
-    process.exit(1);
-  }
-  const pdf = Buffer.from(await response.arrayBuffer());
-  let text;
   try {
-    text = pinnedPdftotext(pdf);
+    const response = await fetch(SR2023_URL, { signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) });
+    if (!response.ok) throw new Error(`download ${SR2023_URL} failed ${response.status}`);
+    const pdf = Buffer.from(await response.arrayBuffer());
+    const text = pinnedPdftotext(pdf);
+    writeFileSync(out, text);
+    console.log(`${out} ${createHash("sha256").update(text).digest("hex")}`);
   } catch (error) {
+    discardStaleOutput(out);
     console.error(error instanceof Error ? error.message : String(error));
     process.exit(1);
   }
-  writeFileSync(out, text);
-  console.log(`${out} ${SR2023_SHA256}`);
 }
 
 if (process.argv[1]?.endsWith("fetch-sr2023-pdftext.mjs")) {
