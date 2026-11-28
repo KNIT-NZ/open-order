@@ -5,6 +5,7 @@ import { AiProviderError } from "../lib/ai/errors";
 import type { AiGenerateJsonRequest, AiStreamTextRequest, AiTask } from "../lib/ai/types";
 import type { ProceduralSearchResponse, ProceduralSearchResult } from "../lib/procedural-search";
 import { ANSWER_STREAM_DEADLINE_MS } from "../lib/open-order/answer-stream";
+import { VALIDATION_RETRY_BACKOFF_MS } from "../lib/ai/provider-resilience";
 
 if (!process.env.DATABASE_URL) {
   process.env.DATABASE_URL = "postgresql://localhost/open_order_route_test?sslmode=disable";
@@ -199,6 +200,8 @@ async function ask(site: Site, mode: "abort" | "deadline" | "retry"): Promise<{ 
       },
     );
     await response.text();
+    // The deadline closes the stream while a dropped signal would still be in the backoff sleep.
+    if (mode === "abort") mock.timers.tick(VALIDATION_RETRY_BACKOFF_MS);
   } finally {
     Date.now = realNow;
     if (mode === "abort") mock.timers.reset();
@@ -211,6 +214,8 @@ test.describe("claim-validation retry wiring", { concurrency: 1 }, () => {
     test(`an abort during ${site} makes exactly one validation call`, async () => {
       const result = await ask(site, "abort");
       assert.equal(result.failures, 1);
+      const calls = site === "adjudication" ? result.counts["scenario.adjudication"] : result.counts["answer.validate"];
+      assert.equal(calls, site === "repair" ? 2 : 1);
     });
 
     test(`a near-deadline failure during ${site} is not retried`, async () => {
