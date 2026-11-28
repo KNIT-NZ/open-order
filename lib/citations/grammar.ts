@@ -396,10 +396,24 @@ function pinResidue(text: string, start: number, end: number): Item {
   });
 }
 
-function readYear(text: string, index: number): { year: number; end: number } | null {
+function readYear(text: string, index: number): { year: number; end: number; forceBound?: boolean } | null {
+  const dated = readAsAtDate(text, index);
+  if (dated) return dated;
   const year = /^\s*\((1[8-9]\d{2}|20\d{2})\)/.exec(text.slice(index));
   if (!year) return null;
   return { year: Number(year[1]), end: index + year[0].length };
+}
+
+/** The current Standing Orders edition is in force as at 2 October 2026. Any other as-at date fails closed. */
+function readAsAtDate(text: string, index: number): { year: number; end: number; forceBound?: boolean } | null {
+  const match = /^\s*\(\s*(?:as\s+at|as\s+of|effective)\s+(\d{1,2})\s+(january|february|march|april|may|june|july|august|september|october|november|december)\s+(1[8-9]\d{2}|20\d{2})\s*\)/i.exec(text.slice(index));
+  if (!match) return null;
+  const official = Number(match[1]) === 2 && match[2].toLowerCase() === "october" && match[3] === "2026";
+  return { year: Number(match[3]), end: index + match[0].length, forceBound: !official };
+}
+
+function editionIsBound(edition: { year: number; forceBound?: boolean }, currentYear: number): boolean {
+  return edition.forceBound === true || edition.year !== currentYear;
 }
 
 function readNumberToken(text: string, index: number): { value: number; raw: string; end: number; suffix: string } | null {
@@ -579,7 +593,7 @@ function applyRangeTail(text: string, item: Item, cursor: number, currentYear: n
   const edition = readYear(text, cursor) ?? readEditionPhrase(text, cursor);
   if (edition) {
     item.year = edition.year;
-    item.yearBound = edition.year !== currentYear;
+    item.yearBound = editionIsBound(edition, currentYear);
     item.textEnd = edition.end;
     return { end: edition.end, residue: null };
   }
@@ -621,10 +635,10 @@ function readXrefSuffix(text: string, index: number): { end: number; innerStart:
 }
 
 function finishYear(text: string, item: Item): Item {
-  const year = readYear(text, item.textEnd);
+  const year = readYear(text, item.textEnd) ?? readEditionPhrase(text, item.textEnd);
   if (!year) return item;
   const current = item.kind === "speakers_ruling" ? 2023 : 2026;
-  if (year.year === current) {
+  if (!editionIsBound(year, current)) {
     item.year = year.year;
     item.textEnd = year.end;
     return item;
@@ -686,7 +700,7 @@ function readProvisionAt(text: string, index: number, inBracket: boolean, singul
     if (year && items.length === 1) {
       const item = items[0];
       item.year = year.year;
-      item.yearBound = year.year !== 2026;
+      item.yearBound = editionIsBound(year, 2026);
       item.textEnd = year.end;
       cursor = year.end;
       if (item.yearBound) break;
@@ -978,7 +992,7 @@ function readAppendix(text: string, index: number): { items: Item[]; end: number
     const edition = readYear(text, end) ?? readEditionPhrase(text, end);
     if (edition && !pinRange) {
       clauseItem.year = edition.year;
-      clauseItem.yearBound = edition.year !== 2026;
+      clauseItem.yearBound = editionIsBound(edition, 2026);
       clauseItem.textEnd = edition.end;
       end = edition.end;
     }
@@ -1569,6 +1583,49 @@ export function assessCitations(text: string, authorities: GrammarAuthority[], o
     rewriteSpans: mentions.filter((mention) => mention.where === "prose" && mention.status === "ungrounded").map((mention) => ({ start: mention.start, end: mention.end })),
     stripSpans: mentions.filter((mention) => mention.where === "prose" && mention.status === "grounded" && text.slice(mention.start, mention.end).toLowerCase().includes("referred to in")).map((mention) => ({ start: mention.start, end: mention.end })),
   };
+}
+
+export type ResolvedAuthority = {
+  citationLabel: string;
+  sectionContent: string;
+  cpk: string;
+};
+
+/** Grounded grammar parts of one citation, matched to admitted authorities. A non-resolving part is unmapped. */
+export function resolveCitation(citation: string, authorities: GrammarAuthority[]): {
+  resolved: ResolvedAuthority[];
+  unmapped: boolean;
+  assessment: GrammarAssessment;
+} {
+  const wrapped = `Noted [${String(citation ?? "").trim()}].`;
+  const assessment = assessCitations(wrapped, authorities);
+  const byCpk = new Map<string, GrammarAuthority>();
+  for (const authority of authorities) {
+    const cpk = labelToCpk(authority.citationLabel);
+    if (cpk) byCpk.set(cpk, authority);
+  }
+  const admitted = new Set(byCpk.keys());
+  const resolved: ResolvedAuthority[] = [];
+  const seen = new Set<string>();
+  let unmapped = false;
+  let sawCitation = false;
+  for (const mention of assessment.mentions) {
+    if (mention.where !== "bracket" || mention.status === "not_citation") continue;
+    sawCitation = true;
+    const parent = mention.cpk ? (ancestorOf(mention.cpk, admitted) ?? (admitted.has(mention.cpk) ? mention.cpk : null)) : null;
+    const authority = parent ? byCpk.get(parent) : null;
+    const content = String(authority?.sectionContent ?? "");
+    if (mention.status !== "grounded" || !mention.cpk || !authority || !content.trim()) {
+      unmapped = true;
+      continue;
+    }
+    if (!seen.has(authority.citationLabel)) {
+      seen.add(authority.citationLabel);
+      resolved.push({ citationLabel: authority.citationLabel, sectionContent: content, cpk: parent as string });
+    }
+  }
+  if (!sawCitation) unmapped = true;
+  return { resolved, unmapped, assessment };
 }
 
 function toMention(item: Item, graded: { status: PartStatus; code: RuleCode; cpk: string | null }, where: "bracket" | "prose", norm: Norm): GrammarMention {

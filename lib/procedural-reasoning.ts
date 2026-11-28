@@ -2144,7 +2144,8 @@ export type ClaimRemovalCode =
   | "no_citation"
   | "citation_not_admitted"
   | "unsupported_by_passage"
-  | "omitted_source_qualification";
+  | "omitted_source_qualification"
+  | "unmapped_citation";
 
 function stripModelCrossReferenceSuffixes(line: string): string {
   return line.replace(/\(\s*referred to in\b[^)]*;\s*not retrieved\s*\)/gi, " ");
