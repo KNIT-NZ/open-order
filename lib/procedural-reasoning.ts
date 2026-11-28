@@ -2329,8 +2329,9 @@ function keepOrRemoveSubstantiveLine(
   placeholderSpans: PlaceholderSpan[],
   placeholderToken?: string,
   attachNamed = true,
+  authorities: Array<{ citationLabel: string; sectionContent?: string }> = [],
 ): { keep: string } | { removeCode: ClaimRemovalCode } {
-  if (lineHasAllowedCitation(rawLine, allowedLabels, allowedForms, lineOffset, placeholderSpans, placeholderToken)) {
+  if (lineHasAllowedCitation(rawLine, allowedLabels, allowedForms, lineOffset, placeholderSpans, placeholderToken, authorities)) {
     return { keep: line };
   }
   const named = attachNamed && extractInlineCitations(trimmed).length === 0
@@ -2548,6 +2549,7 @@ export function pruneValidatedAnswerContent(input: {
           rawLine, line, trimmed, allowedLabels, allowedForms, lineOffset, placeholderSpans,
           input.placeholderToken,
           false,
+          input.authorities,
         );
         if ("keep" in decision) kept.push(decision.keep);
         else {
@@ -2574,6 +2576,7 @@ export function pruneValidatedAnswerContent(input: {
           placeholderSpans,
           input.placeholderToken,
           currentSection !== "Best authorities to inspect or cite:",
+          input.authorities,
         );
         if ("keep" in decision) kept.push(decision.keep);
         else {
