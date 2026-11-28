@@ -487,6 +487,21 @@ test("OO-DEF-190 rare quote glyphs and a ruling label in the answer body are che
   assert.equal(quotedSpansIn("the Speaker's decision [SO 1]").length, 0);
   assert.equal(quotedSpansIn("SO 7's sitting is suspended today' [SO 1]").length, 0);
   assert.equal(quotedSpansIn("[SO 7]'s sitting is suspended today' [SO 1]").length, 0);
+  assert.equal(quotedSpansIn("SO 7's [SO 1]").length, 0);
+  assert.equal(quotedSpansIn("[SO 7]'s [SO 1]").length, 0);
+  const glued = [
+    "Under [SO 7]'the House must sit now'",
+    "Under [SO 7]’the House must sit now’",
+    "Read SO 7'the House must sit now' before the vote",
+    "See 7'the House must sit tonight' in the margin",
+  ];
+  for (const line of glued) {
+    assert.equal(quotedSpansIn(`${line} [SO 1]`).length, 1, line);
+    assert.deepEqual(unverifiedQuotedClaimIds({
+      claims: [{ id: "claim-1", text: `${line} [SO 1]` }],
+      authorities: [PACK[0]],
+    }), ["claim-1"], line);
+  }
   const labels = ["40/7", "SR 40/7"];
   const tokens = [
     "40/7",
