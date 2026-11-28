@@ -63,6 +63,35 @@ test("a retry that would not finish before the deadline margin is skipped", asyn
   assert.equal(h.invokes(), 1);
 });
 
+test("an already-aborted caller does not sleep or report a retry", async () => {
+  const before = new AbortController();
+  before.abort();
+  const h = harness(T0, [1_000, 1_000]);
+  let slept = 0;
+  let retried = 0;
+  await runClaimValidationWithRetry({
+    invoke: h.invoke,
+    budgetDeadlineAt: DEADLINE,
+    signal: before.signal,
+    now: h.now,
+    sleep: async () => { slept += 1; },
+    onRetry: () => { retried += 1; },
+  }).catch(() => undefined);
+  assert.equal(h.invokes(), 1);
+  assert.equal(slept, 0);
+  assert.equal(retried, 0);
+});
+
+test("the five-second call floor is what skips a retry", async () => {
+  // A 4s call that fails with 10s left needs 10.5s with the floor and 9.5s without it.
+  const h = harness(DEADLINE - 14_000, [4_000, 4_000]);
+  const failure = await runClaimValidationWithRetry({
+    invoke: h.invoke, budgetDeadlineAt: DEADLINE, now: h.now, sleep: h.sleep,
+  }).catch((error: unknown) => error);
+  assert.ok(failure instanceof AiOperationFailure);
+  assert.equal(h.invokes(), 1);
+});
+
 test("an aborted caller is never retried, before or during the backoff", async () => {
   const before = new AbortController();
   before.abort();
