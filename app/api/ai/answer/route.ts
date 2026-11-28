@@ -265,6 +265,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
       const claimRemovalCounts: Record<string, number> = {};
       const claimCheckTrace: string[] = [];
       let smokeSelectedLabels: string[] = [];
+      let smokeOfficeFiltered: string[] = [];
       const noteClaimRemovals = (codes: readonly string[]) => {
         for (const code of codes) {
           if (!/^[a-z0-9_]{1,40}$/.test(code)) continue;
@@ -407,6 +408,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 claimCheckTrace,
                 claimRemovalCounts,
                 selectedLabels: smokeSelectedLabels,
+                officeFiltered: smokeOfficeFiltered,
               }),
             } : {}),
           };
@@ -672,6 +674,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             situation: plan.situation,
           });
           smokeSelectedLabels = v517Selection.selectedLabels.slice();
+          smokeOfficeFiltered = Array.isArray(v517Selection.officeFiltered) ? v517Selection.officeFiltered.slice() : [];
 
           // V40: preserve the established selector for procedure-first queries;
           // for natural incidents, adjudicate actual source-body evidence across

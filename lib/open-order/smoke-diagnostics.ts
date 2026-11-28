@@ -21,10 +21,12 @@ export function contentFreeSmokeDiagnostics(input: {
   claimCheckTrace: readonly string[];
   claimRemovalCounts: Readonly<Record<string, number>>;
   selectedLabels: readonly string[];
+  officeFiltered?: readonly string[];
 }): {
   claimCheckTrace: string[];
   claimRemovalCounts: Record<string, number>;
   selectedLabels: string[];
+  officeFiltered: string[];
 } {
   const claimCheckTrace = input.claimCheckTrace.filter((item) => CODE.test(item)).slice(0, 40);
   const claimRemovalCounts: Record<string, number> = {};
@@ -34,5 +36,6 @@ export function contentFreeSmokeDiagnostics(input: {
     if (count > 0) claimRemovalCounts[key] = Math.min(count, 99);
   }
   const selectedLabels = input.selectedLabels.filter((item) => isCitationLabel(item)).slice(0, 8);
-  return { claimCheckTrace, claimRemovalCounts, selectedLabels };
+  const officeFiltered = (input.officeFiltered ?? []).filter((item) => isCitationLabel(item)).slice(0, 8);
+  return { claimCheckTrace, claimRemovalCounts, selectedLabels, officeFiltered };
 }
