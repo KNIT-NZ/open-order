@@ -4,6 +4,7 @@ import { Client } from 'pg';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
+import { assertStartingCorpus, loadOldPackBaseline, PRIOR_EDITION_LABEL } from './so-cutover-start-state.mjs';
 const hash = (value) => createHash('sha256').update(value).digest('hex');
 const assert = (condition, message) => { if (!condition) throw new Error(message); };
 const out = {status:'INCOMPLETE', phase:'arguments'};
@@ -45,6 +46,7 @@ async function main() {
   const provenance=JSON.parse(readFileSync(new URL('../data/sources/standing-orders-2026.provenance.json',import.meta.url),'utf8'));
   const raw=readFileSync(candidatePath);const candidate=JSON.parse(raw.toString('utf8'));
   validateCandidate(candidate,provenance,raw);out.candidateSha256=provenance.candidateSha256;
+  const oldPackBaseline=loadOldPackBaseline();
   out.mode=mode;out.phase='connection';
   const u=new URL(process.env.DATABASE_URL ?? '');
   assert(['postgres:','postgresql:'].includes(u.protocol) && u.hostname && !['localhost','127.0.0.1','::1','[::1]'].includes(u.hostname),'Remote PostgreSQL required');
@@ -68,7 +70,7 @@ async function main() {
   assert(triggers.length===0,'Unexpected non-internal triggers');
   const old=await inventory('standing_orders'), sr=await inventory('speakers_rulings');
   out.before={standingOrders:counts(old),speakersRulings:counts(sr)};
-  assert(old.documents.length===1 && old.documents[0].slug==='standing-orders-2023' && old.documents[0].edition==='2023' && old.sections.length===428 && old.chunks.length===458,'Unexpected active 2023 baseline');
+  assertStartingCorpus(old, oldPackBaseline);
   assert(sr.documents.length===1 && sr.documents[0].edition==='2023' && sr.sections.length===1337 && sr.chunks.length===1341,'Unexpected Speakers Rulings baseline');
   assert((await one('SELECT count(*)::int AS n FROM public.query_logs')).n===0,'Legacy query log no longer empty');
   assert((await one('SELECT count(*)::int AS n FROM public.documents')).n===2,'Unexpected other documents');
@@ -78,11 +80,11 @@ async function main() {
   out.phase='backup';const backup=Buffer.from(JSON.stringify({format:'open-order-corpus-backup-v1',oldCorpusDigest:out.oldCorpusDigest,candidateSha256:out.candidateSha256,...old},null,2)+'\n');
   writeFileSync(backupPath,backup,{mode:0o600,flag:'wx'});assert(hash(readFileSync(backupPath))===hash(backup),'Backup reread mismatch');out.backupSha256=hash(backup);
   out.phase='replace';const documentId=old.documents[0].id;
-  const build=await one("INSERT INTO public.builds(build_type,status,metadata) VALUES ('replace_standing_orders_corpus','running',$1::jsonb) RETURNING id",[JSON.stringify({edition:candidate.edition,candidateSha256:out.candidateSha256,previousEdition:'2023',backupSha256:out.backupSha256})]);
+  const build=await one("INSERT INTO public.builds(build_type,status,metadata) VALUES ('replace_standing_orders_corpus','running',$1::jsonb) RETURNING id",[JSON.stringify({edition:candidate.edition,candidateSha256:out.candidateSha256,previousEdition:PRIOR_EDITION_LABEL,backupSha256:out.backupSha256})]);
   // Reuse active document ID, but give new sections distinct IDs. Never delete the Rulings corpus.
   await q('DELETE FROM public.sections WHERE document_id=$1',[documentId]);
   const doc=provenance.document;
-  await q('UPDATE public.documents SET slug=$2,title=$3,source_type=$4,source_url=$5,source_checksum=$6,edition=$7,published_date=NULL,metadata=$8::jsonb,updated_at=now() WHERE id=$1',[documentId,doc.slug,doc.title,doc.sourceType,doc.sourceUrl,out.candidateSha256,candidate.edition,JSON.stringify({effectiveDate:candidate.officialEffectiveDate,wordSha256:provenance.wordSha256,sourceManifestSha256:provenance.sourceManifestSha256,priorEdition:'2023',candidateSha256:out.candidateSha256})]);
+  await q('UPDATE public.documents SET slug=$2,title=$3,source_type=$4,source_url=$5,source_checksum=$6,edition=$7,published_date=NULL,metadata=$8::jsonb,updated_at=now() WHERE id=$1',[documentId,doc.slug,doc.title,doc.sourceType,doc.sourceUrl,out.candidateSha256,candidate.edition,JSON.stringify({effectiveDate:candidate.officialEffectiveDate,wordSha256:provenance.wordSha256,sourceManifestSha256:provenance.sourceManifestSha256,priorEdition:PRIOR_EDITION_LABEL,candidateSha256:out.candidateSha256})]);
   // Bulk, parameterised inserts keep the transaction bounded and preserve each candidate section exactly.
   await q(`INSERT INTO public.sections(document_id,build_id,section_key,section_type,citation_label,ordinal,path,source_locator,source_url,source_anchor,heading,content,content_markdown,metadata)
     SELECT $1::uuid,$2::uuid,x.section_key,x.section_type,x.citation_label,x.ordinal,x.path,x.source_locator,x.source_url,x.source_anchor,x.heading,x.content,x.content_markdown,x.metadata
