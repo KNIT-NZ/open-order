@@ -15,7 +15,6 @@ import { SR2023_REVIEWER_SHA256, SR2023_SHA256 } from "./gen-sr2023-so-refs.mjs"
 export const SR2023_URL = "https://www3.parliament.nz/media/10672/speakers-rulings-2023.pdf";
 export const SR2023_PDF_SHA256 = "65a196bd0776a7989f0b13f63cf8a8a373c0a2a7bd3580fb6023ecbb5db876bd";
 export const DOWNLOAD_TIMEOUT_MS = 30_000;
-const ACCEPTED_TEXT = new Set([SR2023_SHA256, SR2023_REVIEWER_SHA256]);
 
 export function pdftotextLayout(pdf) {
   const extracted = spawnSync("pdftotext", ["-layout", "-", "-"], {
@@ -28,17 +27,28 @@ export function pdftotextLayout(pdf) {
   return extracted.stdout;
 }
 
-export function pinnedPdftotext(pdf) {
+export function textHashDecision(hash) {
+  return hash === SR2023_SHA256 || hash === SR2023_REVIEWER_SHA256 ? "accepted" : "rejected";
+}
+
+export function pinnedPdftotext(pdf, pdftotextImpl = pdftotextLayout) {
   const pdfHash = createHash("sha256").update(pdf).digest("hex");
   if (pdfHash !== SR2023_PDF_SHA256) {
     throw new Error(`pdf sha256 ${pdfHash} !== ${SR2023_PDF_SHA256}`);
   }
-  const text = pdftotextLayout(pdf);
+  const text = pdftotextImpl(pdf);
   const hash = createHash("sha256").update(text).digest("hex");
-  if (!ACCEPTED_TEXT.has(hash)) {
+  if (textHashDecision(hash) !== "accepted") {
     throw new Error(`pdftotext sha256 ${hash} is neither ${SR2023_SHA256} nor ${SR2023_REVIEWER_SHA256}`);
   }
   return text;
+}
+
+export async function downloadPinnedText({ fetchImpl = fetch, pdftotextImpl = pdftotextLayout } = {}) {
+  const response = await fetchImpl(SR2023_URL, { signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) });
+  if (!response.ok) throw new Error(`download ${SR2023_URL} failed ${response.status}`);
+  const pdf = Buffer.from(await response.arrayBuffer());
+  return pinnedPdftotext(pdf, pdftotextImpl);
 }
 
 export function discardPartial(out) {
