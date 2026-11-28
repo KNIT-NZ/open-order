@@ -34,7 +34,8 @@ export type BaselineDocument = {
   source_type: string;
   source_url: string;
   edition: string;
-  language: string;
+  language?: string;
+  corpus?: string;
   metadata: Record<string, unknown>;
   id?: string;
   source_checksum?: string;
@@ -68,11 +69,14 @@ export type RehearseReceipt = {
 
 export function sameValue(actual: unknown, expected: unknown): boolean;
 export function documentFromProvenance(document: { slug: string; title: string; corpus: string; sourceType: string; sourceUrl: string; edition: string; language: string; metadata: Record<string, unknown> }): BaselineDocument;
+export function loaderDocument(provenance: { edition: string; candidateSha256: string; wordSha256: string; sourceManifestSha256: string; document: { slug: string; title: string; sourceType: string; sourceUrl: string } }, officialEffectiveDate: string, priorEdition?: string): BaselineDocument & { source_checksum: string; published_date: null; metadata: Record<string, unknown> };
+export function applyHistoricalLoader(previous: Record<string, unknown>, provenance: { edition: string; candidateSha256: string; wordSha256: string; sourceManifestSha256: string; document: { slug: string; title: string; sourceType: string; sourceUrl: string } }, pack: { officialEffectiveDate: string }, priorEdition?: string): BaselineDocument & { id?: string; source_checksum: string; published_date: null; language?: string; metadata: Record<string, unknown> & { priorEdition: string } };
+export function compareCorpus(live: LiveCorpus, baseline: OldPackBaseline): { mismatches: Array<{ message: string; key: string | null; actual?: unknown }>; sampleKeys: string[]; counts: Record<string, { expected: number; actual: number }> };
 export function baselineFromPack(pack: { edition: string; sections: Array<OldPackSection & { draftChunks: Array<{ chunkIndex: number; tokenCountEst: number; content: string }> }> }, packSha256: string, packGit?: string | null, document?: BaselineDocument | null): OldPackBaseline;
 export function serialiseBaseline(baseline: OldPackBaseline): string;
 export function loadOldPackBaseline(raw?: Buffer | string): OldPackBaseline;
 export function assertStartingCorpus(live: LiveCorpus, baseline: OldPackBaseline): void;
-export function databaseFingerprint(input: { systemIdentifier: string; database: string; host: string }): DatabaseFingerprint;
+export function databaseFingerprint(row: { system_identifier?: string; database?: string; host?: string; port?: string | number }): DatabaseFingerprint;
 export function assertRehearseInterlock(input: {
   candidateSha256: string;
   receipt: RehearseReceipt | null;

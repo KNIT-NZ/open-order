@@ -4,7 +4,7 @@ import { Client } from 'pg';
 import { mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { dirname, join, resolve } from 'node:path';
-import { assertRehearseInterlock, assertStartingCorpus, baselineFromPack, databaseFingerprint, documentFromProvenance, FIXED_PRIOR_EDITION_LABEL, loadOldPackBaseline, OLD_PACK_GIT, OLD_PACK_SHA256, parseCutoverArgs, PRIOR_EDITION_LABEL, REHEARSE_RECEIPT_NAME, UNREHEARSED_WARNING } from './so-cutover-start-state.mjs';
+import { assertRehearseInterlock, assertStartingCorpus, baselineFromPack, compareCorpus, databaseFingerprint, documentFromProvenance, FIXED_PRIOR_EDITION_LABEL, loadOldPackBaseline, OLD_PACK_GIT, OLD_PACK_SHA256, parseCutoverArgs, PRIOR_EDITION_LABEL, REHEARSE_RECEIPT_NAME, UNREHEARSED_WARNING } from './so-cutover-start-state.mjs';
 const hash = (value) => createHash('sha256').update(value).digest('hex');
 const assert = (condition, message) => { if (!condition) throw new Error(message); };
 const out = {status:'INCOMPLETE', phase:'arguments'};
@@ -74,13 +74,16 @@ async function main() {
   for(const k of allowed)u.searchParams.delete(k);
   client=new Client({connectionString:u.toString(),ssl:{rejectUnauthorized:true},enableChannelBinding,connectionTimeoutMillis:10000,application_name:'open_order_corpus_migration'});
   await client.connect();const socket=client.connection?.stream;assert(socket?.encrypted && socket.authorized===true,'Verified TLS required');out.tls='verified';
-  const fingerprint=databaseFingerprint({...(await one('SELECT system_identifier::text AS system_identifier, current_database() AS database FROM pg_control_system()')),host:u.hostname});
+  const identity=await one('SELECT system_identifier::text AS system_identifier, current_database() AS database FROM pg_control_system()');
+  const fingerprint=databaseFingerprint({system_identifier:identity.system_identifier,database:identity.database,host:u.hostname,port:u.port||'5432'});
   if(mode==='--cutover')assertRehearseInterlock({candidateSha256:candidateSha,receipt,backup:rehearsedBackup,backupSha256:rehearsedBackupSha256,fingerprint,allowUnrehearsed});
   if(mode==='--check'){
     out.phase='read_only_check';await q('BEGIN READ ONLY');transaction=true;
-    await q("SET LOCAL statement_timeout = '60s'");
+    await q("SET LOCAL statement_timeout = '60s'");await q("SET LOCAL lock_timeout = '3s'");
     const current=await inventory('standing_orders'), rulings=await inventory('speakers_rulings');
-    assertStartingCorpus(current, baselineFromPack(candidate,candidateSha,forward?null:OLD_PACK_GIT,appliedDocument(candidate,candidateSha,forward?PRIOR_EDITION_LABEL:FIXED_PRIOR_EDITION_LABEL)));
+    const comparison=compareCorpus(current, baselineFromPack(candidate,candidateSha,forward?null:OLD_PACK_GIT,appliedDocument(candidate,candidateSha,forward?PRIOR_EDITION_LABEL:FIXED_PRIOR_EDITION_LABEL)));
+    out.comparison=comparison;
+    assert(comparison.mismatches.length===0,`Standing Orders comparison failed (${comparison.mismatches.length} mismatches)`);
     assert(rulings.documents.length===1 && rulings.documents[0].edition==='2023' && rulings.sections.length===1337 && rulings.chunks.length===1341,'Unexpected Speakers Rulings baseline');
     assert((await one('SELECT count(*)::int AS n FROM public.query_logs')).n===0,'Legacy query log no longer empty');
     await q('ROLLBACK');transaction=false;out.status='CHECKED';out.before={standingOrders:counts(current),speakersRulings:counts(rulings)};out.phase='complete';return;

@@ -7,9 +7,11 @@ import { describeStandingOrders } from "../lib/sources-edition-label";
 import {
   assertRehearseInterlock,
   assertStartingCorpus,
+  compareCorpus,
   baselineFromPack,
   databaseFingerprint,
-  documentFromProvenance,
+  applyHistoricalLoader,
+  loaderDocument,
   loadOldPackBaseline,
   OLD_PACK_GIT,
   OLD_PACK_SECTIONS_SHA256,
@@ -58,10 +60,45 @@ test("the old 2026 pack file is pinned and is the accepted starting state", () =
     JSON.parse(shown.stdout.toString("utf8")),
     OLD_PACK_SHA256,
     OLD_PACK_GIT,
-    documentFromProvenance(JSON.parse(provenance.stdout.toString("utf8")).document),
+    loaderDocument(JSON.parse(provenance.stdout.toString("utf8")), JSON.parse(shown.stdout.toString("utf8")).officialEffectiveDate),
   ));
   assert.equal(createHash("sha256").update(rebuilt).digest("hex"), OLD_PACK_SECTIONS_SHA256);
   assert.doesNotThrow(() => assertStartingCorpus(liveFromBaseline(), baseline));
+});
+
+test("a 2023 row loaded by the historical script is the forward starting state", () => {
+  const shown = spawnSync("git", ["show", `${OLD_PACK_GIT}:tests/fixtures/so-pack.json`], { maxBuffer: 32 * 1024 * 1024 });
+  const provenanceRaw = spawnSync("git", ["show", `${OLD_PACK_GIT}:data/sources/standing-orders-2026.provenance.json`], { maxBuffer: 1024 * 1024 });
+  const pack = JSON.parse(shown.stdout.toString("utf8"));
+  const provenance = JSON.parse(provenanceRaw.stdout.toString("utf8"));
+  const previous = {
+    id: "doc-2023",
+    slug: "standing-orders-2023",
+    title: "Standing Orders of the House of Representatives 2023",
+    corpus: "standing_orders",
+    source_type: "html",
+    source_url: "https://www.parliament.nz/standing-orders-2023",
+    source_checksum: "2023-corpus",
+    edition: "2023",
+    language: "en",
+    published_date: "2023-09-01",
+    metadata: { edition: "2023" },
+  };
+  const loaded = applyHistoricalLoader(previous, provenance, pack);
+  const fromPack = baselineFromPack(pack, OLD_PACK_SHA256, OLD_PACK_GIT);
+  const sections = fromPack.sections.map((section, index) => ({ ...section, id: `sec-${index}`, document_id: loaded.id, parent_section_id: null }));
+  const idByKey = new Map(sections.map((section) => [section.section_key, section.id]));
+  const live = {
+    documents: [loaded],
+    sections,
+    chunks: fromPack.chunks.map((chunk) => ({ section_id: idByKey.get(chunk.section_key), chunk_index: chunk.chunk_index, token_count_est: chunk.token_count_est, content: chunk.content })),
+  };
+  assert.equal(loaded.language, "en");
+  assert.equal(loaded.metadata.priorEdition, "2023");
+  assert.doesNotThrow(() => assertStartingCorpus(live as LiveCorpus, baseline));
+  const restored = applyHistoricalLoader(previous, provenance, pack, `2026 (${"34b592454f44b03c69159aff140868c6c3c8b0b05faa91266676c21333533a80"})`);
+  assert.doesNotThrow(() => assertStartingCorpus({ ...live, documents: [restored] } as LiveCorpus, baseline));
+  assert.throws(() => applyHistoricalLoader(previous, provenance, { ...pack, officialEffectiveDate: "soon" }), /effectiveDate shape invalid/);
 });
 
 test("a 2023 corpus, a wrong checksum, and a wrong count are refused", () => {
@@ -99,11 +136,23 @@ test("one altered section or chunk aborts the starting-state check", () => {
   const alteredParent = liveFromBaseline();
   alteredParent.sections[0] = { ...alteredParent.sections[0], parent_section_id: "sec-1" };
   assert.throws(() => assertStartingCorpus(alteredParent, baseline), /Section parent mismatch/);
+  const several = liveFromBaseline();
+  several.sections[0] = { ...several.sections[0], heading: "Nope", citation_label: "Nope" };
+  several.chunks[1] = { ...several.chunks[1], content: "nope" };
+  several.documents[0] = { ...several.documents[0], metadata: { priorEdition: "1999" } };
+  const report = compareCorpus(several, baseline);
+  assert.ok(report.mismatches.some((item) => item.message.includes("heading")));
+  assert.ok(report.mismatches.some((item) => item.message.includes("citation_label")));
+  assert.ok(report.mismatches.some((item) => item.message.includes("Chunk text")));
+  assert.ok(report.mismatches.some((item) => item.message === "Document field mismatch metadata" && item.actual));
+  assert.equal(report.counts.chunks.actual, 620);
+  assert.ok(report.sampleKeys.length >= 2);
 });
 
 test("cutover requires a fresh rehearsal receipt for this database", () => {
   const candidateSha256 = "34b592454f44b03c69159aff140868c6c3c8b0b05faa91266676c21333533a80";
-  const fingerprint = databaseFingerprint({ systemIdentifier: "99", database: "open_order", host: "db.example" });
+  const fingerprint = databaseFingerprint({ system_identifier: "99", database: "open_order", host: "db.example", port: "5432" });
+  const sameNameDifferentServer = databaseFingerprint({ system_identifier: "100", database: "open_order", host: "db.example", port: "5432" });
   const receipt = { status: "REHEARSAL_ROLLED_BACK", candidateSha256, backupSha256: "abc", rehearsedAt: new Date().toISOString(), databaseFingerprint: fingerprint };
   const backup = { format: "open-order-corpus-backup-v1", candidateSha256 };
   assert.doesNotThrow(() => assertRehearseInterlock({ candidateSha256, receipt, backup, backupSha256: "abc", fingerprint }));
@@ -113,8 +162,10 @@ test("cutover requires a fresh rehearsal receipt for this database", () => {
     candidateSha256, receipt: { ...receipt, rehearsedAt: new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString() }, backup, backupSha256: "abc", fingerprint,
   }), /expired/);
   assert.throws(() => assertRehearseInterlock({
-    candidateSha256, receipt, backup, backupSha256: "abc", fingerprint: { ...fingerprint, database: "other" },
+    candidateSha256, receipt, backup, backupSha256: "abc", fingerprint: sameNameDifferentServer,
   }), /database does not match/);
+  assert.equal(fingerprint.systemIdentifier, "99");
+  assert.throws(() => databaseFingerprint({ system_identifier: undefined, database: "open_order", host: "db.example", port: "5432" }), /incomplete/);
   assert.doesNotThrow(() => assertRehearseInterlock({ candidateSha256, receipt: null, backup: null, backupSha256: null, allowUnrehearsed: true }));
   assert.throws(() => parseCutoverArgs(["--rehearse", "candidate.json", "backups/rehearse.json", "--allow-unrehearsed"]), /only valid with --cutover/);
   assert.throws(() => parseCutoverArgs(["--check", "candidate.json", "--allow-unrehearsed"]), /only valid with --cutover/);
