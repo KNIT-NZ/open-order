@@ -49,6 +49,15 @@ test("invalid env values fall back to the defaults", () => {
     { maxOutputTokens: 3072, thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } });
 });
 
+test("a level outside the model allowlist keeps the default", () => {
+  assert.deepEqual(geminiGenerationConfig("query.plan", "gemini-3.6-flash", {
+    GEMINI_THINKING_LEVEL_QUERY_PLAN: "THINKING_LEVEL_UNSPECIFIED",
+  }), { maxOutputTokens: 2048, thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } });
+  assert.deepEqual(geminiGenerationConfig("answer.generate", "gemini-3.5-flash-lite", {
+    GEMINI_THINKING_LEVEL_ANSWER_GENERATE: "THINKING_LEVEL_UNSPECIFIED",
+  }), { maxOutputTokens: 3072, thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } });
+});
+
 test("a model without a known level list gets a cap but no thinkingConfig", () => {
   assert.deepEqual(geminiGenerationConfig("query.plan", "gemini-unknown", {}), { maxOutputTokens: 2048 });
   assert.equal("XHIGH" in ThinkingLevel, false);
