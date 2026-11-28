@@ -35,7 +35,7 @@ function rewrite(input: string, labels = ["SO 1"]): string {
 
 test("OO-DEF-207 broken placeholder grammar is repaired without changing the bracket", () => {
   const cases: Array<[string, string, string[]]> = [
-    ["These SO 99 apply.", "These provision [citation not verified] apply.", ["SO 1"]],
+    ["These SO 99 apply.", "These provisions [citation not verified] apply.", ["SO 1"]],
     ["His SO 99 applies.", "His provision [citation not verified] applies.", ["SO 1"]],
     ["Each SO 99 applies.", "Each provision [citation not verified] applies.", ["SO 1"]],
     ["e. g. SO 99 applies.", "e. g. a provision [citation not verified] applies.", ["SO 1"]],
@@ -49,7 +49,7 @@ test("OO-DEF-207 broken placeholder grammar is repaired without changing the bra
     ],
     [
       "These Standing Orders 97 and 99 apply.",
-      "These provision [citation not verified] and a provision [citation not verified] apply.",
+      "These provisions [citation not verified] and a provision [citation not verified] apply.",
       ["SO 1"],
     ],
     [
@@ -64,7 +64,7 @@ test("OO-DEF-207 broken placeholder grammar is repaired without changing the bra
     ],
     [
       "Those SO 99 apply.",
-      "Those provision [citation not verified] apply.",
+      "Those provisions [citation not verified] apply.",
       ["SO 1"],
     ],
     ["Ruling 99/9 applies.", "A provision [citation not verified] applies.", ["SO 1"]],
@@ -274,10 +274,7 @@ test("OO-DEF-169 a marker-only line stays pruned and does not leave a bare headi
   assert.equal(repairText.includes("sitting [citation not verified]"), false);
   assertNoBareHeading(repairText);
   assert.match(repairText, /Bottom line:\n\S/);
-  assert.ok(
-    repaired.fallbackCode === "not_responsive" || repaired.answerState === "not_answered",
-    `fallbackCode=${String(repaired.fallbackCode)} answerState=${String(repaired.answerState)}`,
-  );
+  assert.equal(repaired.fallbackCode, "not_responsive");
 
   const recovered = await ask({
     support: false,
