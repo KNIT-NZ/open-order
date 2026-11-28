@@ -99,7 +99,7 @@ export type GrammarAssessment = {
   rewriteSpans: Array<{ start: number; end: number }>;
   /** Suffixes on admitted mentions that the route strips. */
   stripSpans: Array<{ start: number; end: number }>;
-  /** Grounded pin ranges rewritten so a text reader sees every member. */
+  /** Grounded pin-range members for the verification record. Not written into displayed text. */
   pinRangeReadback?: Array<{ start: number; end: number; text: string }>;
 };
 
@@ -1831,7 +1831,7 @@ export function assessCitations(text: string, authorities: GrammarAuthority[], o
     }
     const klass = bracketClass(parts.map((part) => part.graded));
     brackets.push({
-      text: expandBracketPins(content, bracket.contentStart, parts),
+      text: content,
       class: klass,
       code: klass === "not_citation" ? "neutral-bracket" : null,
       ...origSpan(norm, bracket.start, bracket.end),
@@ -1869,27 +1869,6 @@ export function assessCitations(text: string, authorities: GrammarAuthority[], o
       .filter((mention) => mention.status === "grounded" && (mention.spanMembers?.length ?? 0) > 1)
       .map((mention) => ({ start: mention.start, end: mention.end, text: mention.spanMembers!.join(", ") })),
   };
-}
-
-function expandBracketPins(
-  content: string,
-  contentStart: number,
-  parts: Array<{ item: Item; graded: { status: PartStatus } }>,
-): string {
-  const edits = parts
-    .filter((part) => part.graded.status === "grounded" && part.item.pinRange && part.item.spanMembers.length > 1)
-    .map((part) => ({
-      start: part.item.textStart - contentStart,
-      end: part.item.textEnd - contentStart,
-      text: part.item.spanMembers.join(", "),
-    }))
-    .sort((a, b) => b.start - a.start);
-  let text = content;
-  for (const edit of edits) {
-    if (edit.start < 0 || edit.end > text.length || edit.end <= edit.start) continue;
-    text = `${text.slice(0, edit.start)}${edit.text}${text.slice(edit.end)}`;
-  }
-  return text;
 }
 
 export type ResolvedAuthority = {
@@ -2040,11 +2019,10 @@ export function rewriteByGrammar(
   citation = PLACEHOLDER_CITATION,
   priorSpans: PlaceholderSpan[] = [],
 ): { text: string; removed: number; placeholderSpans: PlaceholderSpan[] } {
-  type Edit = { start: number; end: number; kind: "rewrite" | "strip" | "expand"; text?: string };
+  type Edit = { start: number; end: number; kind: "rewrite" | "strip" };
   const edits: Edit[] = [
     ...assessment.rewriteSpans.map((span) => ({ start: span.start, end: span.end, kind: "rewrite" as const })),
     ...assessment.stripSpans.map((span) => ({ start: span.start, end: span.end, kind: "strip" as const })),
-    ...(assessment.pinRangeReadback ?? []).map((span) => ({ start: span.start, end: span.end, kind: "expand" as const, text: span.text })),
   ].sort((a, b) => b.start - a.start || b.end - a.end);
   let next = text;
   let removed = 0;
@@ -2055,11 +2033,6 @@ export function rewriteByGrammar(
     if (edit.start === lastStart) continue;
     lastStart = edit.start;
     if (edit.start < 0 || edit.end > next.length || edit.end <= edit.start) continue;
-    if (edit.kind === "expand" && edit.text) {
-      placeholderSpans = shiftPlaceholderSpans(placeholderSpans, edit.start, edit.end, edit.text.length - (edit.end - edit.start));
-      next = `${next.slice(0, edit.start)}${edit.text}${next.slice(edit.end)}`;
-      continue;
-    }
     if (edit.kind === "strip") {
       const slice = next.slice(edit.start, edit.end);
       const stripped = slice.replace(/\s*\(referred to in[^)]*not retrieved\)/i, "");

@@ -3,7 +3,7 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 import { NextRequest } from "next/server";
 import type { AiGenerateJsonRequest, AiStreamTextRequest } from "../lib/ai/types";
-import { assessCitations, type RowVerdict, type RuleCode } from "../lib/citations/grammar";
+import { assessCitations, rewriteByGrammar, type RowVerdict, type RuleCode } from "../lib/citations/grammar";
 import { runAnswerRoute } from "../lib/open-order/answer-route";
 import { normalizeAnswerCitationLabels } from "../lib/procedural-reasoning";
 import type { ProceduralSearchResult } from "../lib/procedural-search";
@@ -179,9 +179,8 @@ test("a pin range beside a ruling is served in either order", async () => {
     );
     assert.equal(done.fallbackCode ?? "none", "none", bracket);
     const answer = String(done.answerText);
-    assert.match(answer, /SO 55\(2\)/, bracket);
-    assert.match(answer, /SO 55\(3\)/, bracket);
-    assert.match(answer, /SO 55\(4\)/, bracket);
+    assert.ok(answer.includes("SO 55(2)-(4)"), bracket);
+    assert.equal(answer.includes("SO 55(2), SO 55(3)"), false, bracket);
     assert.match(answer, /48\/2|Speakers' ruling 48\/2/, bracket);
   }
 });
@@ -219,12 +218,17 @@ test("survivor witnesses keep the unmutated pin-range result", () => {
     assert.deepEqual(assessed.ruleCodes.parts, [code], input);
     assert.deepEqual([...assessed.groundedCpk], cpk, input);
   }
-  const readback = grade("The House may proceed [SO 55(2)-(4)].", ["SO 55"], { "SO 55": so55 });
-  assert.equal(readback.brackets[0]?.text, "SO 55(2), SO 55(3), SO 55(4)");
+  const input = "The House may proceed [SO 55(2)-(4)].";
+  const readback = grade(input, ["SO 55"], { "SO 55": so55 });
+  assert.equal(readback.brackets[0]?.text, "SO 55(2)-(4)");
+  assert.deepEqual([...readback.groundedCpk], ["SO 55(2)", "SO 55(3)", "SO 55(4)"]);
+  assert.deepEqual(readback.pinRangeReadback?.map((item) => item.text), ["SO 55(2), SO 55(3), SO 55(4)"]);
+  assert.equal(rewriteByGrammar(input, readback).text, input);
   const inserted = grade("The House may proceed [SO 35(2)-(3)].", ["SO 35"], {
     "SO 35": ["SO 35(1)", "SO 35(2)", "SO 35(2A)", "SO 35(3)"],
   });
-  assert.equal(inserted.brackets[0]?.text, "SO 35(2), SO 35(2A), SO 35(3)");
+  assert.equal(inserted.brackets[0]?.text, "SO 35(2)-(3)");
+  assert.deepEqual([...inserted.groundedCpk], ["SO 35(2)", "SO 35(2A)", "SO 35(3)"]);
 });
 
 test("two faults take the earlier section 4.7 rule", () => {
@@ -270,6 +274,17 @@ test("consecutive standing orders stay one bracket beside a ruling", () => {
   });
   assert.match(second, /\[SO 39, SO 99\]/);
   assert.match(second, /\[Speakers' ruling 48\/2, ruling 48\/3\]/);
+});
+
+test("a grounded pin range leaves the displayed citation byte-identical", async () => {
+  const citation = "[SO 55(2)-(4)]";
+  const draft = `Bottom line:\nThe House may proceed ${citation}.\n\nSettlement: supported`;
+  const done = await ask(draft, [source("SO 55", SO55_TEXT)]);
+  const answer = String(done.answerText);
+  assert.equal(done.fallbackCode ?? "none", "none");
+  assert.ok(answer.includes(citation));
+  assert.equal(answer.includes("SO 55(2), SO 55(3)"), false);
+  assert.equal(answer.split(citation).length, draft.split(citation).length);
 });
 
 test("a failing pin range withholds the answer", async () => {
