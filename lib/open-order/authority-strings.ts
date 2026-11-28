@@ -20,6 +20,12 @@ export const NOTE_AMENDED = "Note: Speakers’ ruling {ruling} applied {ref} as 
 export const AMENDED_NOTES_ENABLED = false;
 export const NOTE_PREFIX_PATTERN = /^Note: Speakers[’'] ruling\b/;
 export const SOFT_NOTE_PATTERN = /(?:^|\n)\s*(?:[-*•]\s*)?This ruling applied the 2023 text of [^,\n]+, which has since been amended\b/i;
+// Brendan approved this sentence as worded on 2026-11-29 (NZDT). Do not edit it.
+export const NOTE_SOFT_AMENDED = "This ruling applied the 2023 text of {so}, which has since been amended.";
+export let SOFT_NOTES_ENABLED = true;
+export function setSoftNotesEnabled(enabled: boolean): void {
+  SOFT_NOTES_ENABLED = enabled;
+}
 export const SO_CLASSES_SHA256 = "4dc18d7957ce17617440819147dac241ac5e9acc0d74be5825408443bfc631fd";
 
 export const BADGE_REVOKED = "Applies revoked {ref} → {pointerDisplay}";
