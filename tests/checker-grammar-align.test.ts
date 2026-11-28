@@ -103,7 +103,7 @@ test("change 1 separates an empty source from an omitted exception", () => {
   assert.deepEqual(stated, []);
 });
 
-test("P18, P24, X05 and X10 stay known pending until the v1.4 parser", () => {
+test("P18, P24, X05 and X10 are grounded once the appendix form is read", () => {
   for (const [id, bracket] of [
     ["P18", "clause 1(2) of Appendix D"],
     ["P24", "Appendix A table 2 row 10 (2026)"],
@@ -111,20 +111,28 @@ test("P18, P24, X05 and X10 stay known pending until the v1.4 parser", () => {
     ["X10", "Appendix A note (2026)"],
   ] as const) {
     const assessed = assessCitations(`Bottom line:\nThe Speaker must decide this [${bracket}].`, authorities(["Appendix D cl 1", "Appendix A table 2 row 10", "Appendix E part 2 row 4", "Appendix A note"]));
-    assert.notEqual(assessed.reasonCode, "served", `${id} is known pending`);
-    const rejections = guard(bracket, ["Appendix D cl 1", "Appendix A table 2 row 10", "Appendix E part 2 row 4", "Appendix A note"]);
-    if (rejections.length > 0) assert.equal(rejections[0]?.code, "unmapped_citation", id);
+    assert.equal(assessed.reasonCode, "served", id);
+    assert.equal(guard(bracket, ["Appendix D cl 1", "Appendix A table 2 row 10", "Appendix E part 2 row 4", "Appendix A note"]).length, 0, id);
   }
+  const stale = assessCitations("Bottom line:\nThe Speaker must decide this [Appendix A note (2023)].", authorities(["Appendix A note"]));
+  assert.equal(stale.verdict, "no");
+  assert.equal(stale.reasonCode, "withheld_invalid_citations");
 });
 
-test("an as-at date does not ground, including the in-force day", () => {
-  const official = assessCitations("Noted [SO 39 (as at 2 October 2026)].", authorities(["SO 39"]));
-  assert.notEqual(official.brackets[0]?.class, "grounded");
-  assert.equal(official.mentions.some((mention) => mention.status === "grounded" && mention.cpk === "SO 39"), false);
+test("the official in-force date is a current qualifier and any other as-at date fails closed", () => {
+  for (const form of ["as at 2 October 2026", "2 October 2026", "as at 2 Oct 2026", "2 Oct. 2026", "effective 02 October 2026"]) {
+    const official = assessCitations(`Noted [SO 39 (${form})].`, authorities(["SO 39"]));
+    assert.equal(official.brackets[0]?.class, "grounded", form);
+  }
   const other = assessCitations("Noted [SO 39 (as at 1 January 2020)].", authorities(["SO 39"]));
+  assert.equal(other.verdict, "partial");
   assert.notEqual(other.reasonCode, "served");
-  const bare = assessCitations("Noted [SO 39 (2 October 2026)].", authorities(["SO 39"]));
-  assert.notEqual(bare.reasonCode, "served");
+  const numeric = assessCitations("Noted [SO 39 (2/10/2026)].", authorities(["SO 39", "2/10"]));
+  assert.equal(numeric.groundedCpk.includes("R 2/10"), false);
+  assert.equal(numeric.verdict, "partial");
+  const ruling = assessCitations("Noted [48/2 (2 October 2026)].", authorities(["48/2"]));
+  assert.equal(ruling.verdict, "no");
+  assert.equal(ruling.groundedCpk.includes("R 48/2"), false);
 });
 
 test("change 1 appeal allowed set matches a ruling by its canonical number", () => {
