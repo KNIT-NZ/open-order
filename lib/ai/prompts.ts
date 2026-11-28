@@ -1,8 +1,10 @@
 // lib/ai/prompts.ts
 import type { ProceduralSearchResult } from "@/lib/procedural-search";
 import { sourceLabel } from "@/lib/ai/claim-appeal";
+import { orderAuthoritiesForPrompt, sourceTypeLine } from "@/lib/authority-instrument";
 import { usableSourceAnchor } from "@/lib/procedural-mechanisms";
 import { buildAuthorityProfile } from "@/lib/procedural-reasoning";
+import { ADJUDICATOR_RULE, DRAFTER_RULE, VALIDATOR_RULE } from "@/lib/open-order/authority-strings";
 
 export const SEARCH_PLANNER_SYSTEM_PROMPT = `
 You are an expert assistant for New Zealand parliamentary procedure.
@@ -126,6 +128,7 @@ Answer-responsiveness rules:
 - Keep each provision within the actor class it governs.
 - Describe Standing Orders as House rules, not as a statute.
 - Cite a Speaker's ruling with its instrument label, for example "Speakers' ruling NN/N", not a bare number.
+${DRAFTER_RULE}
 - End with one metadata line "Settlement: supported", "Settlement: partial", or "Settlement: not_answered".
 - When the line is not "Settlement: supported", add one "Unresolved:" line. Separate items with semicolons. Each item is "class:facet".
 - class is one of retrieval_uncertainty, interpretive_uncertainty, authority_conflict, higher_law_tension, facts_incomplete. facet is a short label of at most 48 characters. Do not write corpus_silence or coverage_gap.
@@ -199,6 +202,7 @@ Where multiple provisions interact, nominate the primary governing rule and
 up to three genuinely necessary qualifications, separately. When source
 coverage is partial, preserve remainingUncertainties; never infer a prohibition
 from missing evidence. Do not pick a source merely to avoid abstention.
+${ADJUDICATOR_RULE}
 
 Return JSON only:
 {
@@ -216,9 +220,10 @@ export function buildV40SourceAdjudicationPrompt(input: {
   candidates: ProceduralSearchResult[];
   legacySelected: ProceduralSearchResult[];
 }): string {
-  const sources = input.candidates.map((source) => ({
+  const sources = orderAuthoritiesForPrompt(input.candidates).map((source) => ({
     citationLabel: source.citationLabel,
     corpus: source.documentCorpus,
+    sourceType: sourceTypeLine(source),
     heading: source.heading,
     path: source.path.join(" > "),
     // Limit model context, not the original source used for proof checking.
@@ -302,7 +307,7 @@ export function buildAnswerClaimValidationPrompt(input: {
     citedLabels.map((citation) => sourceLabelForClaimCitation(citation)),
   );
 
-  const renderedAuthorities = input.authorities
+  const renderedAuthorities = orderAuthoritiesForPrompt(input.authorities)
     .filter((authority) => citedSourceLabels.has(authority.citationLabel))
     .map((authority) => {
       const aliases = [...new Set(citedLabels.filter(
@@ -314,6 +319,7 @@ export function buildAnswerClaimValidationPrompt(input: {
         : "";
       return `
 [${authority.citationLabel}]
+${sourceTypeLine(authority)}
 ${subsectionNote}
 Heading: ${authority.heading ?? "None"}
 Path: ${authority.path.join(" > ")}
@@ -372,7 +378,9 @@ the cited sources. For EACH cited authority, supply a contiguous VERBATIM
 quotation of at least 24 characters from its provided source body. Quote the
 operative language, not a heading. If any side, exception or condition is
 unproven, mark unsupported and do not fabricate quotations. Never use an
-uncited source. Return JSON only, in this shape:
+uncited source.
+${VALIDATOR_RULE}
+Return JSON only, in this shape:
 {"claims":[{"id":"claim-1","supported":false,"reason":"...","witnesses":[{"citationLabel":"SO NN","exactQuote":"..."}]}]}
 `.trim();
 
@@ -385,8 +393,8 @@ export function buildAnswerClaimAppealPrompt(input: {
     return (qualified ? qualified[1] : label).replace(/\s+/g, " ");
   };
   const allowed = new Set(input.claims.flatMap((claim) => claim.citations.map(parentLabel)));
-  const sources = input.authorities.filter((authority) => allowed.has(authority.citationLabel))
-    .map((authority) => `[${authority.citationLabel}]\n${authority.sectionContent}`).join("\n\n");
+  const sources = orderAuthoritiesForPrompt(input.authorities.filter((authority) => allowed.has(authority.citationLabel)))
+    .map((authority) => `[${authority.citationLabel}]\n${sourceTypeLine(authority)}\n${authority.sectionContent}`).join("\n\n");
   const disputes = input.claims.map((claim) =>
     `ID: ${claim.id}\nClaim: ${claim.text}\nCited: ${claim.citations.map((c) => `[${c}]`).join(" ")}\nOriginal rejection reason: ${claim.originalReason}`,
   ).join("\n\n");
@@ -427,18 +435,19 @@ export function buildGroundedAnswerPrompt(input: {
 }): string {
   const renderedSearches = input.searches
     .map((search, searchIndex) => {
+      const orderedResults = orderAuthoritiesForPrompt(search.results);
       const renderedResults =
-        search.results.length === 0
+        orderedResults.length === 0
           ? "No results."
-          : search.results
+          : orderedResults
               .map((result, resultIndex) => {
                 const authorityProfile = buildAuthorityProfile(result);
-
-                return `
+              return `
 [Authority ${searchIndex + 1}.${resultIndex + 1}]
 Citation: ${result.citationLabel}
 Section key: ${result.sectionKey}
 Corpus: ${result.documentCorpus}
+${sourceTypeLine(result)}
 Document title: ${result.documentTitle}
 Heading: ${result.heading ?? "None"}
 Authority class: ${authorityProfile.authorityClass}
@@ -535,7 +544,7 @@ If no safe direct line can be written, return {"bottomLine":""}.
 export function buildBottomLineRecoveryPrompt(input: {
   question: string;
   survivingAnswer: string;
-  authorities: Array<{ citationLabel: string; sectionContent: string }>;
+  authorities: Array<{ citationLabel: string; sectionContent: string; documentCorpus?: string }>;
   rejectedClaims?: Array<{ text: string; reason: string }>;
 }): string {
   return JSON.stringify({
@@ -546,8 +555,15 @@ export function buildBottomLineRecoveryPrompt(input: {
       text: claim.text.slice(0, 500),
       reason: claim.reason.slice(0, 500),
     })),
-    selectedAuthorities: input.authorities.slice(0, 4).map((authority) => ({
+    selectedAuthorities: orderAuthoritiesForPrompt(input.authorities.map((authority) => ({
+      ...authority,
+      documentCorpus: authority.documentCorpus
+        ?? ((/^\d+\/\d+/.test(authority.citationLabel) || /ruling/i.test(authority.citationLabel))
+          ? "speakers_rulings"
+          : "standing_orders"),
+    }))).slice(0, 4).map((authority) => ({
       citationLabel: authority.citationLabel,
+      sourceType: sourceTypeLine(authority),
       sectionContent: authority.sectionContent,
     })),
     output: { bottomLine: "Single direct sentence with citation, or empty string" },

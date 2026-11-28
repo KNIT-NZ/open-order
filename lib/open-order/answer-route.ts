@@ -75,9 +75,12 @@ import {
   type V402Disposition, type V40Situation,
 } from "@/lib/ai/scenario-adjudication";
 import { corroborateClaimAppeal, rejectedBottomLineClaims } from "@/lib/ai/claim-appeal";
-import { buildStatusLine } from "@/lib/open-order/status-line";
+import { buildStatusLine, SR_SEGMENT } from "@/lib/open-order/status-line";
 import { loadEditionFacts, type EditionFacts } from "@/lib/edition-facts";
-import { searchProceduralAuthorities } from "@/lib/procedural-search";
+import { loadAuthoritiesByLabel, searchProceduralAuthorities, type ProceduralSearchResult } from "@/lib/procedural-search";
+import { companionLabelsFor } from "@/lib/authority-instrument";
+import { applyHierarchyGuard, type HierarchyCap, type HierarchyEdit } from "@/lib/hierarchy-guard";
+import { insertServerNotes, type B2Insertion } from "@/lib/b2-insertions";
 import { applyStructuredHedge, assessCitations, isNumberRangeBracket, rewriteByGrammar } from "@/lib/citations/grammar";
 import { applyPlaceholderOnlyCap, mintPlaceholderToken, neutraliseForgedMarkers, realignPlaceholderSpans, renderInsertedPlaceholders, type PlaceholderSpan } from "@/lib/citations/placeholder";
 import {
@@ -171,6 +174,7 @@ type AnswerRouteDeps = {
   selectV517ProductionAuthorities?: typeof selectV517ProductionAuthorities;
   loadHeadings?: () => Promise<string[]>;
   loadEditionFacts?: () => Promise<EditionFacts>;
+  loadAuthoritiesByLabel?: (labels: string[]) => Promise<ProceduralSearchResult[]>;
 };
 
 export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps = {}) {
@@ -259,7 +263,11 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
         adjudicationOutage: false,
       };
       let firstDraftRecord: ReturnType<typeof freezeFirstDraft> | null = null;
-      let answerEdits: string[] = [];
+      let answerEdits: Array<string | HierarchyEdit> = [];
+      let hierarchyCaps: HierarchyCap[] = [];
+      let hierarchyEdits: HierarchyEdit[] = [];
+      let b2Inserted: B2Insertion[] = [];
+      const companionTrace: string[] = [];
       let mentionRewrites = 0;
       const claimRemovalCounts: Record<string, number> = {};
       const noteClaimRemovals = (codes: readonly string[]) => {
@@ -330,8 +338,9 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
         if (!(data && typeof data === "object")) return data;
         const record = data as Record<string, unknown>;
         const shown = event === "done" && Array.isArray(record.authorities)
-          ? record.authorities as Array<{ unconfirmed?: boolean }>
+          ? record.authorities as Array<{ unconfirmed?: boolean; documentCorpus?: string }>
           : [];
+        const srCited = shown.some((authority) => authority.documentCorpus === "speakers_rulings");
         const trace = {
           schemaVersion: 2,
           requestId,
@@ -348,6 +357,8 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             count: shown.length,
             unconfirmed: shown.filter((item) => item?.unconfirmed === true).length,
           },
+          b2Inserted,
+          companions: companionTrace.slice(),
         };
         if (event === "error") {
           const reason = typeof record.reason === "string"
@@ -370,7 +381,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           const displayAnswerState = deriveAnswerState({
             ...outcomeState,
             fallbackReason: outcomeState.fallbackCode,
-            answerEdits,
+            answerEdits: answerEdits.map((item) => typeof item === "string" ? item : item.kind),
           });
           const traceWithEdition = editionFacts.ok && editionFacts.warning
             ? { ...trace, editionWarning: editionFacts.warning }
@@ -401,8 +412,10 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 uncertainty: outcomeState.uncertainty,
                 editionFacts,
                 adjudicationOutage: outcomeState.adjudicationOutage === true,
+                hierarchyCaps,
               }),
-              srCited: false,
+              srCited,
+              srSegment: srCited ? SR_SEGMENT : undefined,
             }),
             uncertainty: outcomeState.uncertainty,
             recoveredAuthorities: outcomeState.recoveredAuthorities,
@@ -743,11 +756,13 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             recovery: { status: string; candidates: string[]; dispositions: V402Disposition[]; unavailableNominations: number; selected: string[]; rejected: string[] };
             qualifications: string[];
             rejectedGoverning: Array<{ id: string; inDossier: boolean }>;
+            srGoverningDowngraded: string[];
           } = {
             status: "not_invoked", candidateCount: 0, selected: [], rejected: [], gaps: [], providerAttempts: 0,
             dossier: [], retrievedOutsideDossier: [], dispositions: [], unavailableNominations: 0,
             qualifications: [],
             rejectedGoverning: [],
+            srGoverningDowngraded: [],
             recovery: { status: "not_needed", candidates: [], dispositions: [], unavailableNominations: 0, selected: [], rejected: [] },
           };
           let recoveryRan = false;
@@ -804,6 +819,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                   unavailableNominations: v40Review.unavailableNominations,
                   qualifications: v40Review.qualifications,
                   rejectedGoverning: v40Review.rejectedGoverning,
+                  srGoverningDowngraded: v40Review.srGoverningDowngraded,
                 };
                 if (v40Review.reason === "v40_no_governing_witness") {
                   const candidates = v402RecoveryCandidates({ question, candidates: dossier, review: v40Review });
@@ -987,7 +1003,33 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             forumKept.push(authority);
           }
           selected = { ...selected, finalAuthorities: forumKept };
-          const finalAuthorities = forumKept;
+          let finalAuthorities = forumKept;
+          const wantedCompanions: Array<{ label: string; ruling: string }> = [];
+          const present = new Set(finalAuthorities.map((authority) => authority.citationLabel));
+          for (const authority of finalAuthorities) {
+            if (authority.documentCorpus !== "speakers_rulings") continue;
+            for (const label of companionLabelsFor(authority.citationLabel)) {
+              if (present.has(label) || wantedCompanions.some((item) => item.label === label)) continue;
+              if (wantedCompanions.length >= 4) break;
+              wantedCompanions.push({ label, ruling: authority.citationLabel });
+            }
+          }
+          if (wantedCompanions.length > 0) {
+            try {
+              const loaded = await (deps.loadAuthoritiesByLabel ?? loadAuthoritiesByLabel)(wantedCompanions.map((item) => item.label));
+              if (loaded.length === 0) companionTrace.push("companion_unavailable");
+              for (const companion of loaded) {
+                if (present.has(companion.citationLabel)) continue;
+                present.add(companion.citationLabel);
+                finalAuthorities = [...finalAuthorities, companion];
+                const ruling = wantedCompanions.find((item) => item.label === companion.citationLabel)?.ruling ?? "";
+                companionTrace.push(`companion_of:${ruling}`);
+                if (outcomeState.adjudicationOutage) outageLabels.add(companion.citationLabel);
+              }
+            } catch {
+              companionTrace.push("companion_unavailable");
+            }
+          }
           const forumCodes = [
             ...forumCountCodes("selector_forum", tallyForumOutcomes(searches.flatMap((search) => search.results), forumSetting)),
             ...forumCountCodes("overlooked_forum", tallyForumOutcomes(overlookedRecords, forumSetting)),
@@ -1992,6 +2034,17 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               noteClaimRemovals(retainedProse.removed.map(() => "unsupported_by_passage"));
             }
 
+            const hierarchy = applyHierarchyGuard({ text: finalAnswer, authorities: finalAuthorities, question });
+            hierarchyCaps = hierarchy.caps;
+            hierarchyEdits = hierarchy.edits;
+            if (hierarchy.edits.length > 0) {
+              finalAnswer = removeEmptyAnswerSections(hierarchy.text);
+              remainingClaims = extractAnswerClaims(finalAnswer);
+              finalCitationValidation = citeCheck(finalAnswer);
+              finalMentionValidation = checkMentions(finalAnswer);
+              hasBottomLine = answerSectionHasContent(finalAnswer, "Bottom line:");
+            }
+
             if (
               remainingClaims.length === 0 ||
               !hasBottomLine ||
@@ -2016,7 +2069,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               outcomeState.fallbackCode = !hasBottomLine ? "bottom_line_lost" : "validation_rejected";
               outcomeState.abstained = true;
               const rejectionEdit = mentionRewriteEdit(mentionRewrites);
-              if (rejectionEdit) answerEdits = [rejectionEdit];
+              answerEdits = [...(rejectionEdit ? [rejectionEdit] : []), ...hierarchyEdits];
               const fallbackReason = !hasBottomLine
                 ? "The AI draft lost its grounded Bottom line during semantic entailment validation."
                 : "The AI draft could not retain a valid set of grounded claims after semantic entailment validation.";
@@ -2087,7 +2140,8 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               forumLabels: [...forumLabels],
             });
             const mentionEdit = mentionRewriteEdit(mentionRewrites);
-            answerEdits = [...cited.dropped, ...(mentionEdit ? [mentionEdit] : [])];
+            ({ text: finalAnswer, inserted: b2Inserted } = insertServerNotes(finalAnswer, finalAuthorities));
+            answerEdits = [...cited.dropped, ...(mentionEdit ? [mentionEdit] : []), ...hierarchyEdits];
             const capped = applyPlaceholderOnlyCap(outcomeState, finalAnswer);
             outcomeState.partial = capped.partial;
             outcomeState.settlement = capped.settlement;

@@ -1,4 +1,5 @@
 // lib/procedural-reasoning.ts
+import { instrumentOf, instrumentRank, srFlags } from "@/lib/authority-instrument";
 import { OUTAGE_NOTICE_SECTION } from "@/lib/open-order/status-line";
 import type { ProceduralSearchResult } from "@/lib/procedural-search";
 import { cleanQuery } from "@/lib/search-core";
@@ -191,6 +192,9 @@ export function buildAuthorityPayload(results: ProceduralSearchResult[]) {
     sourceAnchor: usableSourceAnchor(result.sourceAnchor),
     sourceHref: buildSourceHref(result),
     rank: result.rank,
+    instrument: instrumentOf(result),
+    instrumentRank: instrumentRank[instrumentOf(result)],
+    flags: result.documentCorpus === "speakers_rulings" ? srFlags(result.citationLabel) : [],
   }));
 }
 
@@ -2239,6 +2243,11 @@ function officialAuthorityGloss(authority: GlossSource): string | null {
   if (heading) return heading;
   const last = authority.path?.[authority.path.length - 1]?.trim();
   return last || null;
+}
+
+export function pointerBulletFor(authority: GlossSource): string {
+  const gloss = officialAuthorityGloss(authority);
+  return gloss ? `- [${authority.citationLabel}] ${gloss}` : `- [${authority.citationLabel}]`;
 }
 
 /** Replace model glosses with the cited section heading. One bullet per label. */
