@@ -14,12 +14,12 @@ const sourceRecordPath = resolve(here, "sr-source/SOURCE.json");
 const pdfPath = resolve(here, "sr-source/speakers-rulings-2023.pdf");
 const textPath = resolve(here, "sr-source/speakers-rulings-2023.txt");
 const packPath = resolve(here, "sr-pack.json");
+const recordPath = resolve(here, "SR-PACK-RECORD.json");
 const manifestPath = resolve(here, "SR-PACK-MANIFEST.sha256");
 
 const PDF_URL = "https://www3.parliament.nz/media/10672/speakers-rulings-2023.pdf";
 
 const rulingStart = /^(\d{1,3}\/\d{1,2})\s+(\S.*)$/;
-const topicHeading = /^([A-Z][A-Z0-9 ,’'’:.\-–—]+)\s+\((SOs?\s+[^)]+)\)\s*$/;
 const chapterLine = /^CHAPTER\s+(\d+)$/;
 
 function sha256(bytes) {
@@ -30,10 +30,21 @@ function cleanLine(input) {
   return input.replace(/\s+/g, " ").trim();
 }
 
+function normKey(value) {
+  return value.replace(/[’‘]/g, "'").replace(/[–—]/g, "-").replace(/\s+/g, " ").trim().toLowerCase();
+}
+
 function isCitationStart(text) {
-  const head = text.slice(0, 48);
+  const head = text.slice(0, 80);
   return /\d{4},\s*Vol\./.test(head)
-    || /^(?:\(\d+\)\s+)?(?:Report of |Question of privilege |Final report |Ibid\b)/.test(text);
+    || /^(?:\(\d+\)\s+)?(?:Report of |Question of privilege |Final report |Ibid\b|Special report |Standing Orders Committee\b|Petitions Committee\b|Ruling of Speaker |Review of Standing Orders\b)/.test(text);
+}
+
+/** A running header is the chapter number and title on one line, in either order. */
+function isRunningHeader(raw) {
+  const collapsed = cleanLine(raw.replace(/\f/g, ""));
+  if (/^CHAPTER\s+\d+\s+\S/.test(collapsed)) return true;
+  return /\bCHAPTER\s+\d+$/.test(collapsed) && collapsed.length > "CHAPTER 10".length;
 }
 
 function isPageNumber(line) {
@@ -43,9 +54,11 @@ function isPageNumber(line) {
 }
 
 function isFurniture(line) {
-  const body = line.trimStart();
+  const stripped = line.replace(/\f/g, "");
+  const body = stripped.trimStart();
   if (!body.trim()) return true;
-  if (isPageNumber(line)) return true;
+  if (isRunningHeader(stripped)) return true;
+  if (isPageNumber(stripped)) return true;
   return /\s{10,}/.test(body);
 }
 
@@ -65,50 +78,222 @@ function loadPinnedSources() {
   return { record, text: textBytes.toString("utf8"), pdfSha, textSha };
 }
 
+function tocLevel(indent) {
+  if (indent <= 0) return 0;
+  if (indent <= 6) return 1;
+  return 2;
+}
+
+function stripTocText(raw) {
+  return cleanLine(raw).replace(/\.{2,}\s*\d*\s*$/g, "").replace(/\.+\s*$/g, "").trim();
+}
+
+function parseToc(lines, bodyStart) {
+  const tocStart = lines.findIndex((line) => line.replace(/\f/g, "").trim() === "CONTENTS");
+  const flat = [];
+  let chapter = null;
+  const stack = [];
+  for (let i = tocStart + 1; i < bodyStart; i += 1) {
+    let raw = lines[i].replace(/\f/g, "");
+    const trimmed = raw.trim();
+    if (!trimmed || trimmed === "CONTENTS" || /^SPEAKERS['’] RULINGS$/.test(trimmed)) continue;
+    if (/^[ivxlcdm]+$/i.test(trimmed)) continue;
+    if (/^INDEX\b/.test(trimmed)) break;
+    const indent = raw.length - raw.trimStart().length;
+    if (!/\.{3,}/.test(raw)) {
+      let j = i + 1;
+      while (j < bodyStart && !lines[j].replace(/\f/g, "").trim()) j += 1;
+      if (j < bodyStart) {
+        const next = lines[j].replace(/\f/g, "");
+        const nextTrim = next.trim();
+        if (nextTrim && !/^CHAPTER\s+\d+:/i.test(nextTrim) && !/^INDEX\b/.test(nextTrim)) {
+          raw = `${raw.trimEnd()} ${nextTrim}`;
+          i = j;
+        }
+      }
+    }
+    const text = stripTocText(raw);
+    if (!text || /^INDEX\b/.test(text)) continue;
+    const chapterMatch = text.match(/^CHAPTER\s+(\d+):\s*(.+)$/i);
+    if (chapterMatch) {
+      chapter = chapterMatch[1];
+      stack.length = 0;
+      continue;
+    }
+    if (!chapter) continue;
+    const level = tocLevel(indent);
+    while (stack.length && stack[stack.length - 1].level >= level) stack.pop();
+    const node = {
+      chapter,
+      level,
+      text,
+      bodyText: null,
+      parent: stack[stack.length - 1] ?? null,
+    };
+    stack.push(node);
+    flat.push(node);
+  }
+  return flat;
+}
+
+function ancestorChain(node) {
+  const nodes = [];
+  let current = node;
+  while (current) {
+    nodes.unshift(current);
+    current = current.parent;
+  }
+  return nodes;
+}
+
+function isSoTopic(text) {
+  return /\(SOs?\s/i.test(text);
+}
+
+function parenBalance(text) {
+  return (text.match(/\(/g) ?? []).length - (text.match(/\)/g) ?? []).length;
+}
+
+function findForward(nodes, cursor, text) {
+  const key = normKey(text);
+  for (let i = cursor + 1; i < nodes.length; i += 1) {
+    if (normKey(nodes[i].text) === key) return i;
+  }
+  return -1;
+}
+
+function splitHeadingBlock(rawLines, chapterNodes, cursor) {
+  const texts = rawLines.map((line) => line.trim()).filter(Boolean);
+  const matched = [];
+  let note = null;
+  let i = 0;
+  let searchFrom = cursor;
+  while (i < texts.length) {
+    if (texts[i].startsWith("(")) {
+      const parts = [texts[i]];
+      i += 1;
+      while (i < texts.length && parenBalance(parts.join(" ")) > 0) {
+        parts.push(texts[i]);
+        i += 1;
+      }
+      note = cleanLine(parts.join(" "));
+      continue;
+    }
+    let chosen = null;
+    const maxN = Math.min(3, texts.length - i);
+    for (let n = maxN; n >= 1; n -= 1) {
+      const slice = texts.slice(i, i + n);
+      if (slice.some((part) => part.startsWith("("))) continue;
+      const joined = cleanLine(slice.join(" "));
+      const found = findForward(chapterNodes, searchFrom, joined);
+      if (found >= 0) {
+        chosen = { n, joined, index: found };
+        break;
+      }
+    }
+    if (chosen) {
+      chapterNodes[chosen.index].bodyText = chosen.joined;
+      matched.push(chosen);
+      searchFrom = chosen.index;
+      i += chosen.n;
+      continue;
+    }
+    matched.push({ n: 1, joined: texts[i], index: -1 });
+    i += 1;
+  }
+  return { matched, note, cursor: searchFrom };
+}
+
 function extractRulings(text) {
   const lines = text.split("\n");
   const start = lines.findIndex((line) => line.replace(/\f/g, "").trim() === "CHAPTER 1");
-  const indexAt = lines.findIndex((line, index) => index > start && line.replace(/\f/g, "") === "INDEX");
+  const indexAt = lines.findIndex((line, index) => index > start && line.replace(/\f/g, "").trim() === "INDEX");
   if (start < 0 || indexAt < 0) throw new Error("Could not find the rulings body");
+  const toc = parseToc(lines, start);
 
   const rulings = [];
   const hyphenBreaks = [];
+  const emDashBreaks = [];
   let chapter = null;
   let chapterTitle = null;
   let collectingTitle = false;
-  let topic = null;
-  let topicSpec = null;
-  let plainHeading = null;
+  let chapterNodes = [];
+  let tocCursor = -1;
+  let leaf = null;
+  let editorialNote = null;
   let current = null;
 
-  function pathFor(label) {
-    return dedupe([
-      chapter ? `Chapter ${chapter}` : null,
-      chapterTitle,
+  function activateChapter(number) {
+    chapter = number;
+    chapterTitle = "";
+    collectingTitle = true;
+    chapterNodes = toc.filter((node) => node.chapter === number);
+    tocCursor = -1;
+    leaf = null;
+    editorialNote = null;
+  }
+
+  function applyHeadingBlock(rawLines) {
+    const split = splitHeadingBlock(rawLines, chapterNodes, tocCursor);
+    tocCursor = split.cursor;
+    if (split.matched.length) {
+      const last = split.matched[split.matched.length - 1];
+      if (last.index >= 0) leaf = chapterNodes[last.index];
+      else leaf = { text: last.joined, bodyText: last.joined, parent: leaf };
+      editorialNote = split.note;
+    } else if (split.note) {
+      editorialNote = split.note;
+    }
+  }
+
+  function headingState() {
+    const nodes = leaf ? ancestorChain(leaf) : [];
+    const displays = nodes.map((node) => node.bodyText || node.text);
+    const topicNode = [...nodes].reverse().find((node) => isSoTopic(node.bodyText || node.text));
+    const topic = topicNode ? (topicNode.bodyText || topicNode.text) : null;
+    const topicSpec = topic?.match(/\(SOs?\s+([^)]+)\)/i)?.[1] ?? null;
+    const plainNodes = nodes.filter((node) => !isSoTopic(node.bodyText || node.text));
+    const plainHeadings = plainNodes.map((node) => node.bodyText || node.text);
+    return {
       topic,
-      plainHeading,
-      label,
-    ]);
+      topicSpec,
+      plainHeadings,
+      heading: plainHeadings[plainHeadings.length - 1] ?? topic ?? chapterTitle,
+      displays,
+    };
   }
 
   function flush() {
     if (!current) return;
-    const assembled = assemble(current.lines, current.label, hyphenBreaks);
+    const assembled = assemble(current.lines, current.label, hyphenBreaks, emDashBreaks);
     const label = `SR ${current.label}`;
-    const path = pathFor(label);
+    const state = headingState();
     rulings.push({
       label,
       number: current.label,
       chapter,
       chapterTitle,
-      topic,
-      topicSpec,
-      plainHeadings: plainHeading ? [plainHeading] : [],
-      heading: plainHeading ?? topic ?? chapterTitle,
-      path,
+      topic: state.topic,
+      topicSpec: state.topicSpec,
+      plainHeadings: state.plainHeadings,
+      heading: state.heading,
+      editorialNote,
+      path: dedupe([
+        chapter ? `Chapter ${chapter}` : null,
+        chapterTitle,
+        ...state.displays,
+        label,
+      ]),
       ...assembled,
     });
     current = null;
+  }
+
+  let headingBuffer = [];
+  function flushHeadings() {
+    if (!headingBuffer.length) return;
+    applyHeadingBlock(headingBuffer);
+    headingBuffer = [];
   }
 
   for (let index = start; index < indexAt; index += 1) {
@@ -116,19 +301,17 @@ function extractRulings(text) {
     const trimmed = line.trim();
     if (!trimmed) {
       if (collectingTitle) collectingTitle = false;
+      flushHeadings();
       continue;
     }
+    if (trimmed === "INDEX") break;
     if (isFurniture(line)) continue;
 
     const chapterMatch = trimmed.match(chapterLine);
     if (chapterMatch) {
       flush();
-      chapter = chapterMatch[1];
-      chapterTitle = "";
-      collectingTitle = true;
-      topic = null;
-      topicSpec = null;
-      plainHeading = null;
+      flushHeadings();
+      activateChapter(chapterMatch[1]);
       continue;
     }
     if (collectingTitle) {
@@ -137,37 +320,31 @@ function extractRulings(text) {
     }
     if (chapterTitle && trimmed === chapterTitle) continue;
 
-    const topicMatch = trimmed.match(topicHeading);
-    if (topicMatch) {
-      flush();
-      topic = trimmed;
-      topicSpec = topicMatch[2];
-      plainHeading = null;
-      continue;
-    }
-
     const rulingMatch = line.match(rulingStart);
     if (rulingMatch) {
+      flushHeadings();
       flush();
       current = { label: rulingMatch[1], lines: [rulingMatch[2]] };
       continue;
     }
 
-    // Body lines are indented. A column-0 line is the next heading.
-    if (current && /^\S/.test(line)) flush();
-
+    if (current && /^\S/.test(line)) {
+      flush();
+      headingBuffer.push(line);
+      continue;
+    }
     if (current) {
       current.lines.push(line);
       continue;
     }
-
-    plainHeading = trimmed;
+    if (/^\S/.test(line)) headingBuffer.push(line);
   }
+  flushHeadings();
   flush();
-  return { rulings, hyphenBreaks };
+  return { rulings, hyphenBreaks, emDashBreaks };
 }
 
-function assemble(rawLines, label, hyphenBreaks) {
+function assemble(rawLines, label, hyphenBreaks, emDashBreaks) {
   const body = [];
   const notes = [];
   let mode = "body";
@@ -178,10 +355,26 @@ function assemble(rawLines, label, hyphenBreaks) {
     mode = kind;
   }
 
+  function joinBodyPiece(text) {
+    if (body.length > 0 && /[A-Za-z]-$/.test(body[body.length - 1])) {
+      const broken = body[body.length - 1];
+      body[body.length - 1] = `${broken}${text}`;
+      hyphenBreaks.push({ ruling: `SR ${label}`, join: `${broken.slice(-24)} / ${text.slice(0, 24)}` });
+      return;
+    }
+    if (body.length > 0 && /—$/.test(body[body.length - 1])) {
+      const broken = body[body.length - 1];
+      body[body.length - 1] = `${broken}${text}`;
+      emDashBreaks.push({ ruling: `SR ${label}`, join: `${broken.slice(-24)} / ${text.slice(0, 24)}` });
+      return;
+    }
+    body.push(text);
+  }
+
   for (const raw of rawLines) {
     const indent = raw.length - raw.trimStart().length;
     const text = cleanLine(raw);
-    if (!text) continue;
+    if (!text || text === "INDEX") continue;
     if (/^See also\b/.test(text)) {
       noteIndent = indent;
       pushNote("see", text);
@@ -198,13 +391,7 @@ function assemble(rawLines, label, hyphenBreaks) {
       continue;
     }
     mode = "body";
-    if (body.length > 0 && /[A-Za-z]-$/.test(body[body.length - 1])) {
-      const broken = body[body.length - 1];
-      body[body.length - 1] = `${broken}${text}`;
-      hyphenBreaks.push({ ruling: `SR ${label}`, join: `${broken.slice(-24)} / ${text.slice(0, 24)}` });
-      continue;
-    }
-    body.push(text);
+    joinBodyPiece(text);
   }
 
   const precedents = notes.filter((note) => note.kind === "precedent").map((note) => note.text);
@@ -346,7 +533,7 @@ function chunkSectionText(text) {
 
 function buildPack() {
   const { record, text, pdfSha, textSha } = loadPinnedSources();
-  const { rulings, hyphenBreaks } = extractRulings(text);
+  const { rulings, hyphenBreaks, emDashBreaks } = extractRulings(text);
   if (rulings.length < 1000) throw new Error(`Only ${rulings.length} rulings were parsed`);
   const seen = new Set();
   for (const ruling of rulings) {
@@ -378,6 +565,7 @@ function buildPack() {
         topicHeading: ruling.topic,
         headingSoSpec: ruling.topicSpec,
         plainHeadings: ruling.plainHeadings,
+        ...(ruling.editorialNote ? { editorialNote: ruling.editorialNote } : {}),
         precedents: ruling.precedents,
         seeAlso: ruling.seeAlso,
         contentSha256,
@@ -412,12 +600,25 @@ function buildPack() {
     knownIssues: [
       {
         kind: "page_furniture_omitted",
-        detail: "Running headers, page numbers, and the index are not ruling text and are omitted. The omission is recorded here and the wording is not rewritten.",
+        detail: "Running headers, page numbers, and the index are not ruling text and are omitted. A running header is recognised by the strings CHAPTER n plus the chapter title, in either order, including the chapter-10 header whose gap is only eight spaces. The index stop is the first line whose trimmed text is INDEX, including an indented first index page.",
       },
       {
         kind: "line_break_hyphen_retained",
         detail: "A hyphen at a PDF line break is kept and the next line is joined with no added space. Soft hyphens therefore remain visible; they are not corrected to a dictionary form.",
         joins: hyphenBreaks,
+      },
+      {
+        kind: "em_dash_line_break_closed",
+        detail: "An em dash at the end of a PDF line is joined to the next line with no added space, so the print reads publisher—especially rather than publisher— especially.",
+        joins: emDashBreaks,
+      },
+      {
+        kind: "editorial_note",
+        detail: "The column-0 note under Examples, “(Until 1979 the Speaker was required to determine whether a prima facie breach of privilege had been made out.)”, is metadata.editorialNote. Examples stays the heading. The note is not ruling text.",
+      },
+      {
+        kind: "pdftotext_pin",
+        detail: "The vendored text sha is the pdftotext -layout output of poppler 24.02.0. That pin is the one recorded by the extractor on branch v1-blocker-b2 (scripts/gen-sr2023-so-refs.mjs), not on main. poppler 25.03.0 differs in the CONTENTS dot leaders only (about lines 68–411). The ruling body and the index are byte-identical between those versions.",
       },
     ],
     sections,
@@ -428,26 +629,50 @@ function serialise(pack) {
   return `${JSON.stringify(pack, null, 2)}\n`;
 }
 
-function manifestBody(packBytes) {
+function recordBody(pack) {
+  const pin = pack.knownIssues.find((issue) => issue.kind === "pdftotext_pin");
+  return `${JSON.stringify({
+    edition: pack.edition,
+    rulingCount: pack.rulingCount,
+    chunkCount: pack.chunkCount,
+    sourceUrl: pack.sourceUrl,
+    sourceSha256: pack.sourceSha256,
+    textSha256: pack.textSha256,
+    fetchedAt: pack.fetchedAt,
+    pdftotext: pack.textTool,
+    poppler: pack.poppler,
+    textPin: pin?.detail ?? "",
+  }, null, 2)}\n`;
+}
+
+function manifestBody(packBytes, recordBytes) {
   const files = [
     ["tests/fixtures/sr-source/SOURCE.json", readFileSync(sourceRecordPath)],
     ["tests/fixtures/sr-source/speakers-rulings-2023.pdf", readFileSync(pdfPath)],
     ["tests/fixtures/sr-source/speakers-rulings-2023.txt", readFileSync(textPath)],
     ["tests/fixtures/build-sr-pack.mjs", readFileSync(fileURLToPath(import.meta.url))],
     ["tests/fixtures/sr-pack.json", packBytes],
+    ["tests/fixtures/SR-PACK-RECORD.json", recordBytes],
   ];
   return `${files.map(([name, bytes]) => `${sha256(bytes)}  ${name}`).join("\n")}\n`;
 }
 
 function main() {
   const check = process.argv.includes("--check");
-  const pack = serialise(buildPack());
-  const manifest = manifestBody(Buffer.from(pack, "utf8"));
+  const packObject = buildPack();
+  const pack = serialise(packObject);
+  const record = recordBody(packObject);
+  const manifest = manifestBody(Buffer.from(pack, "utf8"), Buffer.from(record, "utf8"));
   if (check) {
     const existingPack = readFileSync(packPath, "utf8");
+    const existingRecord = readFileSync(recordPath, "utf8");
     const existingManifest = readFileSync(manifestPath, "utf8");
     if (existingPack !== pack) {
       process.stderr.write("sr-pack.json is not a byte-identical rebuild\n");
+      process.exit(1);
+    }
+    if (existingRecord !== record) {
+      process.stderr.write("SR-PACK-RECORD.json is not a byte-identical rebuild\n");
       process.exit(1);
     }
     if (existingManifest !== manifest) {
@@ -457,6 +682,7 @@ function main() {
     return;
   }
   writeFileSync(packPath, pack);
+  writeFileSync(recordPath, record);
   writeFileSync(manifestPath, manifest);
 }
 

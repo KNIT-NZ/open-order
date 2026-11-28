@@ -24,7 +24,14 @@ const pack = JSON.parse(packBytes.toString("utf8")) as {
     content: string;
     content_markdown: string;
     draftChunks: Array<{ chunkIndex: number; content: string; tokenCountEst: number }>;
-    metadata: { rulingNumber: string };
+    heading: string;
+    path: string[];
+    metadata: {
+      rulingNumber: string;
+      plainHeadings: string[];
+      precedents: string[];
+      editorialNote?: string;
+    };
   }>;
 };
 
@@ -108,6 +115,72 @@ test("ruling chunks follow the standing-orders chunk rules", () => {
   assert.equal(chunks, pack.chunkCount);
 });
 
+test("no ruling text, heading, or path contains the index or a running header", () => {
+  const header = /\bINDEX\b|\bCHAPTER\s+\d+\b/;
+  for (const section of pack.sections) {
+    const fields = [section.heading, section.content, ...section.path];
+    for (const field of fields) {
+      assert.equal(header.test(field), false, `${section.citation_label} ${field.slice(0, 80)}`);
+    }
+  }
+  const last = pack.sections.find((section) => section.citation_label === "SR 250/2");
+  assert.ok(last);
+  assert.match(last.content, /p\. 41\.$/);
+  assert.equal(last.metadata.precedents.at(-1)?.endsWith("p. 41."), true);
+});
+
+test("heading paths keep wrapped headings, editorial notes, and parent sub-headings", () => {
+  const byId = new Map(pack.sections.map((section) => [section.citation_label, section]));
+  const amendment = byId.get("SR 2/1");
+  assert.ok(amendment);
+  assert.equal(amendment.heading, "Amendment");
+  assert.ok(amendment.path.includes("Standing Orders"));
+  assert.ok(amendment.path.includes("Amendment"));
+  const suspension = byId.get("SR 2/4");
+  assert.ok(suspension);
+  assert.ok(suspension.path.includes("Standing Orders"));
+  assert.ok(suspension.path.includes("Suspension"));
+  const urgency = byId.get("SR 14/1");
+  assert.ok(urgency);
+  assert.ok(urgency.path.includes("Urgency"));
+  assert.ok(urgency.path.includes("When moved"));
+  const reading = byId.get("SR 53/1");
+  assert.ok(reading);
+  assert.ok(reading.path.includes("Speaking"));
+  assert.ok(reading.path.includes("Reading speeches"));
+  const governments = "Ministerial responsibility—no responsibility for other parties or previous Governments";
+  for (const id of ["SR 180/3", "SR 180/4", "SR 181/1", "SR 181/4"]) {
+    const section = byId.get(id);
+    assert.ok(section);
+    assert.equal(section.heading, governments);
+    assert.ok(section.path.includes(governments));
+  }
+  for (const id of ["SR 235/1", "SR 242/2"]) {
+    const section = byId.get(id);
+    assert.ok(section);
+    assert.equal(section.heading, "Examples");
+    assert.match(section.metadata.editorialNote ?? "", /Until 1979/);
+    assert.equal(section.content.includes("Until 1979"), false);
+    assert.equal(section.path.some((part) => part.includes("privilege had been made out")), false);
+  }
+  for (const id of ["SR 245/1", "SR 245/5"]) {
+    assert.equal(byId.get(id)?.heading, "APPOINTMENTS");
+  }
+  for (const id of ["SR 247/1", "SR 247/4"]) {
+    assert.equal(byId.get(id)?.heading, "ELECTORAL ACT 1993");
+  }
+  const broadcast = byId.get("SR 4/1");
+  assert.ok(broadcast);
+  assert.match(broadcast.content, /publisher—especially/);
+  assert.equal(broadcast.content.includes("publisher— especially"), false);
+  const precedentIds = ["SR 16/1", "SR 99/1", "SR 116/4", "SR 157/5", "SR 158/1", "SR 243/4", "SR 250/1"];
+  for (const id of precedentIds) {
+    const section = byId.get(id);
+    assert.ok(section);
+    assert.ok(section.metadata.precedents.length > 0, id);
+  }
+});
+
 test("the sha manifest covers the source, the script, and the pack", () => {
   const lines = readFileSync(manifestPath, "utf8").trim().split("\n");
   const covered = new Map(lines.map((line) => {
@@ -121,9 +194,10 @@ test("the sha manifest covers the source, the script, and the pack", () => {
     "tests/fixtures/sr-source/speakers-rulings-2023.txt",
     "tests/fixtures/build-sr-pack.mjs",
     "tests/fixtures/sr-pack.json",
+    "tests/fixtures/SR-PACK-RECORD.json",
   ]) {
     const hash = createHash("sha256").update(readFileSync(path)).digest("hex");
     assert.equal(covered.get(path), hash, path);
   }
-  assert.equal(covered.size, 5);
+  assert.equal(covered.size, 6);
 });
