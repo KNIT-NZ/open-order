@@ -25,6 +25,7 @@ import {
   collectRejectionKeys,
   deriveAnswerOutcome,
   deriveAnswerState,
+  deriveDegraded,
   dropUnreferencedCitationEntries,
   errorCorrectionQueries,
   followOperatorChain,
@@ -81,6 +82,7 @@ import {
   answerSectionHasContent,
   mentionRewriteEdit,
   appendEvidenceGapSection,
+  appendOutageNotice,
   buildAuthorityPayload,
   buildAuthorityProfile,
   buildCorpusBridgeSearchRequests,
@@ -251,6 +253,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
         recoveredAuthorities: [] as string[],
         pruned: false,
         rewritten: false,
+        adjudicationOutage: false,
       };
       let firstDraftRecord: ReturnType<typeof freezeFirstDraft> | null = null;
       let answerEdits: string[] = [];
@@ -383,7 +386,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             abstained: outcome.abstained,
             allObligationsComplete: outcome.allObligationsComplete,
             obligationCoverage: outcome.obligationCoverage,
-            degraded: outcome.degraded,
+            degraded: outcomeState.adjudicationOutage === true || outcome.degraded,
             answerState: deriveAnswerState({
               ...outcomeState,
               fallbackReason: outcomeState.fallbackCode,
@@ -415,6 +418,10 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
       let citationList = (_answerText: string): Array<{ citationLabel?: string; unconfirmed?: boolean }> => [];
       const run = async () => {
         const started = startedAt;
+        const releaseDegraded = (gapCount = 0) =>
+          outcomeState.adjudicationOutage === true
+          || gapCount > 0
+          || deriveDegraded(deriveAnswerOutcome({ ...outcomeState, fallbackReason: outcomeState.fallbackCode }));
         const budgetDeadlineAt = started + ANSWER_STREAM_DEADLINE_MS;
         const callJson = <T,>(request: { task: AiTask; systemInstruction: string; prompt: string; temperature?: number; validate?: (value: unknown) => void }) =>
           generate<T>({
@@ -690,6 +697,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           outcomeState.route = v40IncidentGate ? "incident_adjudication" : "semantic_selector";
           const actLabels = new Set<string>();
           const forumLabels = new Set<string>();
+          const outageLabels = new Set<string>();
           const remember = (target: Set<string>, labels: string[]) => {
             for (const label of labels) {
               const text = String(label ?? "").trim();
@@ -713,7 +721,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           const hiddenLabel = (label: string) => {
             const text = String(label ?? "");
             const has = (set: Set<string>) => set.has(text) || [...set].some((item) => item.toLowerCase() === text.toLowerCase());
-            return has(actLabels) || has(forumLabels);
+            return has(actLabels) || has(forumLabels) || has(outageLabels);
           };
           // Every admitted source stays in the citation list. A qualified admission is labelled.
           const listedAuthorities = <T extends { citationLabel?: string }>(list: T[]) =>
@@ -858,6 +866,8 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 v40AuthoritySet = v40AuthoritySet.filter((authority) =>
                   !v40SourceScopeMismatch(question, authority),
                 );
+                for (const authority of v40AuthoritySet) outageLabels.add(authority.citationLabel);
+                outcomeState.adjudicationOutage = true;
                 const failure = failureDiagnostic(adjudicationError, "claim_validation", 1, Date.now() - started);
                 v40Diagnostic.status = `adjudication_unavailable:${failure.kind}`;
                 v40Diagnostic.selected = v40AuthoritySet.map((authority) => authority.citationLabel);
@@ -1170,7 +1180,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
 
             send(markOperationalTerminal("done"), {
               ok: true,
-              degraded: true,
+              degraded: releaseDegraded(),
               question,
               corpus: effectiveCorpus,
               latencyMs: Date.now() - started,
@@ -1254,7 +1264,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
 
               send(markOperationalTerminal("done"), {
                 ok: true,
-                degraded: true,
+                degraded: releaseDegraded(),
                 question,
                 corpus: effectiveCorpus,
                 latencyMs: Date.now() - started,
@@ -1308,7 +1318,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
 
               send(markOperationalTerminal("done"), {
                 ok: true,
-                degraded: true,
+                degraded: releaseDegraded(),
                 question,
                 corpus: effectiveCorpus,
                 latencyMs: Date.now() - started,
@@ -1399,7 +1409,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
 
               send(markOperationalTerminal("done"), {
                 ok: true,
-                degraded: true,
+                degraded: releaseDegraded(),
                 question,
                 corpus: effectiveCorpus,
                 latencyMs: Date.now() - started,
@@ -1477,7 +1487,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
 
                 send(markOperationalTerminal("done"), {
                   ok: true,
-                  degraded: true,
+                  degraded: releaseDegraded(),
                   question,
                   corpus: effectiveCorpus,
                   latencyMs: Date.now() - started,
@@ -1517,7 +1527,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
 
               send(markOperationalTerminal("done"), {
                 ok: true,
-                degraded: true,
+                degraded: releaseDegraded(),
                 question,
                 corpus: effectiveCorpus,
                 latencyMs: Date.now() - started,
@@ -1725,7 +1735,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               });
               send("answer_delta", {text: fallbackAnswer});
               send(markOperationalTerminal("done"), {
-                ok: true, degraded: true, question, corpus: effectiveCorpus,
+                ok: true, degraded: releaseDegraded(), question, corpus: effectiveCorpus,
                 latencyMs: Date.now() - started, answerText: fallbackAnswer,
                 authorities: listedAuthorities(authorityPayload), fallbackReason,
                 claimValidationNote: clientCheckNote([
@@ -2028,7 +2038,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
 
               send(markOperationalTerminal("done"), {
                 ok: true,
-                degraded: true,
+                degraded: releaseDegraded(),
                 question,
                 corpus: effectiveCorpus,
                 latencyMs: Date.now() - started,
@@ -2048,6 +2058,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 evidenceGaps.map((gap) => gap.description),
               );
             }
+            if (outcomeState.adjudicationOutage) finalAnswer = appendOutageNotice(finalAnswer);
 
             if (claimValidationAttempts > 1 &&
                 !(claimValidationNote ?? "").includes("claim_check_attempts=")) {
@@ -2089,7 +2100,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
 
             send(markOperationalTerminal("done"), {
               ok: true,
-              degraded: evidenceGaps.length > 0,
+              degraded: releaseDegraded(evidenceGaps.length),
               question,
               corpus: effectiveCorpus,
               latencyMs: Date.now() - started,
@@ -2135,7 +2146,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             send("answer_delta", { text: fallbackAnswer });
             send(markOperationalTerminal("done"), {
               ok: true,
-              degraded: true,
+              degraded: releaseDegraded(),
               question,
               corpus: effectiveCorpus,
               latencyMs: Date.now() - started,
