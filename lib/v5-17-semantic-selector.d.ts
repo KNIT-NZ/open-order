@@ -49,6 +49,7 @@ export type V517SelectionResult = {
   obligationDetails: V517ObligationDetail[];
   candidateCount: number;
   evidenceAdmission: string;
+  officeFiltered?: string[];
   rejectedAuthorities?: Array<{
     sectionId: string;
     citationLabel: string;
