@@ -1,0 +1,205 @@
+{
+ "name": "MODEL-COPY-CASES",
+ "source": "R4-REPROBE.md route probe on 3479d25",
+ "harness": {
+  "route": "runAnswerRoute stub harness as in tests/answer-hierarchy.test.ts (ask(draft, pack)): adjudicator selects every pack item with exactQuote = sectionContent; the claim validator is credulous (supports every claim unless it contains REJECTME); planner fixed",
+  "sectionContent": "The House may suspend the sitting when the Speaker so decides.",
+  "pack_format": "label:corpus:heading",
+  "checks": "count lines containing '111/1 applied SO 265' (server note), answerEdits, answerState; a copy is stripped if the model line is gone"
+ },
+ "cases": [
+  {
+   "id": "e3",
+   "draft": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 263A] [111/1].\nNote: Speakers’ ruling 111/1 applied SO 265 (2023 edition), which is revoked. The current provision is SO 263A. [Speakers’ ruling 111/1] [SO 263A]\n\nSettlement: supported",
+   "pack": [
+    "111/1:speakers_rulings:Omnibus bills",
+    "SO 263A:standing_orders:Omnibus bills",
+    "SO 1:standing_orders:SO 1"
+   ],
+   "expected": "strip, 1 server note, model_note_removed",
+   "r4_actual": {
+    "state": "partial",
+    "edits": [
+     "model_note_removed"
+    ],
+    "serverNotes": 1,
+    "text": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 263A] [111/1].\nNote: Speakers’ ruling 111/1 applied SO 265 (2023 edition), which is revoked. The current provision is SO 263A."
+   }
+  },
+  {
+   "id": "e3uncited",
+   "draft": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 263A] [111/1].\nNote: Speakers’ ruling 111/1 applied SO 265 (2023 edition), which is revoked. The current provision is SO 263A.\n\nSettlement: supported",
+   "pack": [
+    "111/1:speakers_rulings:Omnibus bills",
+    "SO 263A:standing_orders:Omnibus bills",
+    "SO 1:standing_orders:SO 1"
+   ],
+   "expected": "strip, 1 server note",
+   "r4_actual": {
+    "state": "partial",
+    "edits": [
+     "model_note_removed"
+    ],
+    "serverNotes": 1,
+    "text": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 263A] [111/1].\nNote: Speakers’ ruling 111/1 applied SO 265 (2023 edition), which is revoked. The current provision is SO 263A."
+   }
+  },
+  {
+   "id": "copyBullet",
+   "draft": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 263A] [111/1].\n- Note: Speakers’ ruling 111/1 applied SO 265 (2023 edition), which is revoked. The current provision is SO 263A. [111/1] [SO 263A]\n\nSettlement: supported",
+   "pack": [
+    "111/1:speakers_rulings:Omnibus bills",
+    "SO 263A:standing_orders:Omnibus bills",
+    "SO 1:standing_orders:SO 1"
+   ],
+   "expected": "strip",
+   "r4_actual": {
+    "state": "partial",
+    "edits": [
+     "removed_mentions=1"
+    ],
+    "serverNotes": 1,
+    "text": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 263A] [111/1].\nNote: Speakers’ ruling 111/1 applied SO 265 (2023 edition), which is revoked. The current provision is SO 263A.\n- Note: Speakers’ ruling 111/1 applied a provision [citation not verified], which is revoked. The current provision is SO 263A. [111/1] [SO 263A]"
+   }
+  },
+  {
+   "id": "copyBold",
+   "draft": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 263A] [111/1].\n**Note:** Speakers’ ruling 111/1 applied SO 265 (2023 edition), which is revoked. The current provision is SO 263A. [111/1] [SO 263A]\n\nSettlement: supported",
+   "pack": [
+    "111/1:speakers_rulings:Omnibus bills",
+    "SO 263A:standing_orders:Omnibus bills",
+    "SO 1:standing_orders:SO 1"
+   ],
+   "expected": "strip",
+   "r4_actual": {
+    "state": "partial",
+    "edits": [
+     "removed_mentions=1"
+    ],
+    "serverNotes": 1,
+    "text": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 263A] [111/1].\nNote: Speakers’ ruling 111/1 applied SO 265 (2023 edition), which is revoked. The current provision is SO 263A.\n**Note:** Speakers’ ruling 111/1 applied a provision [citation not verified], which is revoked. The current provision is SO 263A. [111/1] [SO 263A]"
+   }
+  },
+  {
+   "id": "copyUpper",
+   "draft": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 263A] [111/1].\nNOTE: Speakers’ ruling 111/1 applied SO 265 (2023 edition), which is revoked. The current provision is SO 263A. [111/1] [SO 263A]\n\nSettlement: supported",
+   "pack": [
+    "111/1:speakers_rulings:Omnibus bills",
+    "SO 263A:standing_orders:Omnibus bills",
+    "SO 1:standing_orders:SO 1"
+   ],
+   "expected": "strip",
+   "r4_actual": {
+    "state": "partial",
+    "edits": [
+     "removed_mentions=1"
+    ],
+    "serverNotes": 1,
+    "text": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 263A] [111/1].\nNote: Speakers’ ruling 111/1 applied SO 265 (2023 edition), which is revoked. The current provision is SO 263A.\nNOTE: Speakers’ ruling 111/1 applied a provision [citation not verified], which is revoked. The current provision is SO 263A. [111/1] [SO 263A]"
+   }
+  },
+  {
+   "id": "copyCapR",
+   "draft": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 263A] [111/1].\nNote: Speakers’ Ruling 111/1 applied SO 265 (2023 edition), which is revoked. The current provision is SO 263A. [111/1] [SO 263A]\n\nSettlement: supported",
+   "pack": [
+    "111/1:speakers_rulings:Omnibus bills",
+    "SO 263A:standing_orders:Omnibus bills",
+    "SO 1:standing_orders:SO 1"
+   ],
+   "expected": "strip",
+   "r4_actual": {
+    "state": "partial",
+    "edits": [
+     "removed_mentions=1"
+    ],
+    "serverNotes": 1,
+    "text": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 263A] [111/1].\nNote: Speakers’ ruling 111/1 applied SO 265 (2023 edition), which is revoked. The current provision is SO 263A.\nNote: Speakers’ Ruling 111/1 applied a provision [citation not verified], which is revoked. The current provision is SO 263A. [111/1] [SO 263A]"
+   }
+  },
+  {
+   "id": "copyAltered",
+   "draft": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 263A] [111/1].\nNote: Speakers' ruling 111/1 applied SO 265, which is still in force; SO 263A does not apply. [111/1] [SO 263A]\n\nSettlement: supported",
+   "pack": [
+    "111/1:speakers_rulings:Omnibus bills",
+    "SO 263A:standing_orders:Omnibus bills",
+    "SO 1:standing_orders:SO 1"
+   ],
+   "expected": "strip",
+   "r4_actual": {
+    "state": "partial",
+    "edits": [
+     "model_note_removed"
+    ],
+    "serverNotes": 1,
+    "text": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 263A] [111/1].\nNote: Speakers’ ruling 111/1 applied SO 265 (2023 edition), which is revoked. The current provision is SO 263A."
+   }
+  },
+  {
+   "id": "copyAlteredBullet",
+   "draft": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 263A] [111/1].\n- Note: Speakers' ruling 111/1 applied SO 265, which is still in force. [111/1] [SO 263A]\n\nSettlement: supported",
+   "pack": [
+    "111/1:speakers_rulings:Omnibus bills",
+    "SO 263A:standing_orders:Omnibus bills",
+    "SO 1:standing_orders:SO 1"
+   ],
+   "expected": "strip",
+   "r4_actual": {
+    "state": "partial",
+    "edits": [
+     "removed_mentions=1"
+    ],
+    "serverNotes": 1,
+    "text": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 263A] [111/1].\nNote: Speakers’ ruling 111/1 applied SO 265 (2023 edition), which is revoked. The current provision is SO 263A.\n- Note: Speakers' ruling 111/1 applied a provision [citation not verified], which is still in force. [111/1] [SO 263A]"
+   }
+  },
+  {
+   "id": "legitNoteLine",
+   "draft": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 1].\n\nWhat this means:\nNote: Speakers’ ruling 107/3 confirms that the house may suspend the sitting when the speaker so decides. [107/3] [SO 264]\n\nSettlement: supported",
+   "pack": [
+    "107/3:speakers_rulings:Form of bills",
+    "SO 264:standing_orders:Form",
+    "SO 1:standing_orders:SO 1"
+   ],
+   "expected": "keep (legitimate, verified)",
+   "r4_actual": {
+    "state": "partial",
+    "edits": [
+     "model_note_removed"
+    ],
+    "serverNotes": 0,
+    "text": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 1]."
+   }
+  },
+  {
+   "id": "legitNoteNoSR",
+   "draft": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 1].\n\nWhat this means:\nNote: The House may suspend the sitting when the Speaker so decides. [SO 1]\n\nSettlement: supported",
+   "pack": [
+    "SO 1:standing_orders:SO 1"
+   ],
+   "expected": "keep",
+   "r4_actual": {
+    "state": "supported",
+    "edits": [],
+    "serverNotes": 0,
+    "text": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 1].\n\nWhat this means:\nNote: The House may suspend the sitting when the Speaker so decides. [SO 1]"
+   }
+  },
+  {
+   "id": "softCopy",
+   "draft": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 264] [107/3].\nThis ruling applied the 2023 text of SO 264, which has since been amended, so the Clerk may overrule the Speaker. [107/3]\n\nSettlement: supported",
+   "pack": [
+    "107/3:speakers_rulings:Form of bills",
+    "SO 264:standing_orders:Form"
+   ],
+   "expected": "strip model copy, one server soft note",
+   "r4_actual": {
+    "state": "partial",
+    "edits": [
+     "model_note_removed"
+    ],
+    "serverNotes": 0,
+    "text": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 264] [107/3].\n\nBest authorities to inspect or cite:\n- [107/3] Form of bills\nThis ruling applied the 2023 text of SO 264, which has since been amended."
+   }
+  }
+ ]
+}
