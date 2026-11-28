@@ -226,10 +226,9 @@ export async function runClaimValidationWithRetry<T>(input: {
         attempts: attempt,
         elapsedMs: Math.max(0, now() - operationStartedAt),
       };
-      // With a long first call (e.g. 26s), do not keep a streaming response
-      // open merely to make a retry which may exceed the deployment budget.
+      // The retry window is measured from this call, not from the request start.
       if (!diagnostic.retryable || attempt >= 2 ||
-          now() + 500 >= input.requestStartedAt + 30_000) {
+          now() + 500 >= operationStartedAt + 30_000) {
         throw new AiOperationFailure(diagnostic);
       }
       input.onRetry?.(diagnostic);
