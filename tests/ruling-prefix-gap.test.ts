@@ -5,7 +5,7 @@ import { mainValidateAnswerCitations } from "./frozen/main-citation-2ca3449";
 
 /**
  * OO-DEF-187. The frozen main checker still rejects [SR 48/2] for a bare 48/2 label.
- * The B1 matcher accepts the grammar v1.4.3a SR prefixes as that ruling.
+ * The grammar check accepts that long form, and still accepts the bare number.
  */
 test("OO-DEF-187 [SR 48/2] is the admitted ruling 48/2", (t) => {
   const authorities = [{ citationLabel: "48/2" }];

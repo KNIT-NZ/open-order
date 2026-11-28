@@ -1881,7 +1881,26 @@ function citationPartAllowed(part: string, allowedLabels: Set<string>): boolean 
   return false;
 }
 
-function citationIsGrounded(cited: string, allowedLabels: Set<string>, allowedForms: Set<string>): boolean {
+function citationIsGrounded(
+  cited: string,
+  allowedLabels: Set<string>,
+  allowedForms: Set<string>,
+  authorities: Array<{ citationLabel: string; sectionContent?: string }> = [],
+): boolean {
+  const supplied: Array<{ citationLabel: string; sectionContent?: string }> = authorities.length > 0
+    ? authorities
+    : [...allowedLabels].map((citationLabel) => ({ citationLabel }));
+  const grammarAuthorities = supplied.map((authority) => ({
+    citationLabel: authority.citationLabel,
+    sectionContent: authority.sectionContent ?? "",
+  }));
+  const assessment = assessCitations(`Noted [${cited}].`, grammarAuthorities);
+  const bracket = assessment.brackets[0];
+  if (bracket?.class === "grounded") return true;
+  if (bracket && (bracket.class === "ungrounded" || bracket.class === "partial")) {
+    const blocking = assessment.mentions.filter((mention) => mention.where === "bracket" && mention.status === "ungrounded");
+    if (blocking.some((mention) => mention.code !== "unknown-tree")) return false;
+  }
   const normalized = cited
     .replace(/^(?:standing orders?|s\.?\s*o\.?)\s+/i, "SO ")
     .replace(/,?\s*\((?:1[8-9]\d{2}|20\d{2})\s+(?:edition|edn|revision)\)/i, "")
@@ -2167,7 +2186,7 @@ export function validateAnswerCitations(input: {
     ...new Set(
       cited.filter(
         (citation) =>
-          !citationIsGrounded(citation, allowedLabels, allowedForms) ||
+          !citationIsGrounded(citation, allowedLabels, allowedForms, input.authorities) ||
           looksLikeEmbeddedAuthorityReference(citation),
       ),
     ),
@@ -2209,6 +2228,7 @@ function lineHasAllowedCitation(
   lineOffset: number,
   placeholderSpans: PlaceholderSpan[],
   placeholderToken?: string,
+  authorities: Array<{ citationLabel: string; sectionContent?: string }> = [],
 ): boolean {
   const matches = [...line.matchAll(/\[[^\]]+\]/g)];
   if (matches.length === 0) return false;
@@ -2220,7 +2240,7 @@ function lineHasAllowedCitation(
     const position = placeholderSpans.some((span) => span.start === at && span.end === at + bracket.length);
     const recorded = position && (placeholderToken ? bracket === tokenBracket : bracket === PLACEHOLDER_BRACKET);
     if (isDecorativeCitation(cited) || (cited.trim().toLowerCase() === "t" && quoteWrapsBracket(line, match.index ?? 0))) return true;
-    return recorded || citationIsGrounded(cited, allowedLabels, allowedForms);
+    return recorded || citationIsGrounded(cited, allowedLabels, allowedForms, authorities);
   });
 }
 
@@ -2419,13 +2439,16 @@ function admittedLabelsNamedIn(line: string, allowedLabels: Set<string>): string
 export function claimRemovalCode(line: string, allowedLabels: Set<string>): ClaimRemovalCode {
   const citations = extractInlineCitations(line);
   if (citations.length === 0) return "no_citation";
-  if (citations.some((citation) => !isCitationAllowed(citation, allowedLabels))) return "citation_not_admitted";
+  const authorities = [...allowedLabels].map((citationLabel) => ({ citationLabel, sectionContent: "" }));
+  if (citations.some((citation) => !citationIsGrounded(citation, allowedLabels, allowedSet(authorities), authorities))) {
+    return "citation_not_admitted";
+  }
   return "no_citation";
 }
 
 export function pruneValidatedAnswerContent(input: {
   answerText: string;
-  authorities: Array<{ citationLabel: string; heading?: string | null; path?: string[] }>;
+  authorities: Array<{ citationLabel: string; heading?: string | null; path?: string[]; sectionContent?: string }>;
   placeholderSpans?: PlaceholderSpan[];
   placeholderToken?: string;
 }): {

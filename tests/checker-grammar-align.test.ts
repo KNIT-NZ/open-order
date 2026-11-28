@@ -5,7 +5,7 @@ import { corroborateClaimAppeal } from "../lib/ai/claim-appeal";
 import { ANSWER_BOTTOM_LINE_RECOVERY_SYSTEM_PROMPT, ANSWER_STREAM_SYSTEM_PROMPT } from "../lib/ai/prompts";
 import { findOmittedSourceQualifications } from "../lib/ai/qualification-guard";
 import { assessCitations } from "../lib/citations/grammar";
-import { normalizeAnswerCitationLabels } from "../lib/procedural-reasoning";
+import { claimRemovalCode, normalizeAnswerCitationLabels, pruneValidatedAnswerContent, validateAnswerCitations } from "../lib/procedural-reasoning";
 
 const pack = JSON.parse(readFileSync(new URL("./fixtures/so-pack.json", import.meta.url), "utf8")) as {
   sections: Array<{ citation_label: string; content: string }>;
@@ -226,4 +226,64 @@ test("drafting and recovery prompts name one ruling form", () => {
     assert.equal(/\bSR NN\/N\b/.test(prompt), false);
     assert.equal(/\[NN\/N\]/.test(prompt), false);
   }
+});
+
+test("1-E a long-form ruling survives the early prune and the citation check", () => {
+  const auths = authorities(["48/2", "SO 39"]);
+  const kept = ["Speakers' ruling 48/2", "SR 48/2", "SR 48/2 (2023)"];
+  for (const bracket of kept) {
+    const draft = `Bottom line:\nThe Speaker must rule on every point of order raised during the debate [${bracket}].\n\nWhat this means:\nThe Speaker may grant a member permission to be absent from the House [SO 39(1)].`;
+    const pruned = pruneValidatedAnswerContent({ answerText: draft, authorities: auths });
+    assert.match(pruned.prunedText, /Bottom line:/, bracket);
+    assert.match(pruned.prunedText, new RegExp(bracket.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), bracket);
+    assert.equal(validateAnswerCitations({ answerText: pruned.prunedText, authorities: auths }).ok, true, bracket);
+  }
+  const superseded = `Bottom line:\nThe House sits [SO 39 (2023)].`;
+  const dropped = pruneValidatedAnswerContent({ answerText: superseded, authorities: auths });
+  assert.equal(dropped.prunedText.includes("SO 39"), false);
+  assert.equal(dropped.prunedText.includes("The House sits"), false);
+  assert.equal(validateAnswerCitations({ answerText: superseded, authorities: auths }).ok, false);
+  const glued = assessCitations("Bottom line:\nThe Speaker rules [48/2A].", auths);
+  assert.notEqual(glued.brackets[0]?.class, "grounded");
+  assert.equal(glued.mentions.some((mention) => mention.cpk === "R 48/2" && mention.status === "grounded"), false);
+});
+
+test("2-C the draft and recovery citation checks agree on long-form rulings", () => {
+  const auths = authorities(["48/2", "SO 39"]);
+  for (const bracket of ["Speakers' ruling 48/2", "SR 48/2", "SR 48/2 (2023)", "SO 39 (2023)", "48/2A", "Standing Orders 2026, SO 39(2)"]) {
+    const line = `The Speaker must decide this [${bracket}].`;
+    const draft = validateAnswerCitations({ answerText: `Bottom line:\n${line}`, authorities: auths });
+    const normalized = normalizeAnswerCitationLabels({ answerText: line, authorities: auths });
+    const recovery = validateAnswerCitations({ answerText: `Bottom line:\n${normalized}`, authorities: auths });
+    assert.equal(recovery.ok, draft.ok, bracket);
+  }
+});
+
+test("a comma list with one missing label is citation_not_admitted", () => {
+  const code = claimRemovalCode("The House sits [SO 39, SO 99].", new Set(["SO 39"]));
+  assert.equal(code, "citation_not_admitted");
+  const editorial = pruneValidatedAnswerContent({
+    answerText: "Bottom line:\nThe Speaker may grant leave [Standing Orders 2026, SO 39(2)].",
+    authorities: authorities(["SO 39"]),
+  });
+  assert.match(editorial.prunedText, /Standing Orders 2026, SO 39\(2\)/);
+  assert.equal(guard("Standing Orders 2026, SO 39(2)", ["SO 39"]).length, 0);
+  assert.equal(guard("Speakers' Rulings 2023, 48/2", ["48/2"]).length, 0);
+});
+
+test("an appeal rejects a citation part it cannot resolve", () => {
+  const reason = "The quotation is inside the cited part of the authority.";
+  const quote = "A leader or whip of a party consisting of more than one member may grant any member of that party permission";
+  const mixed = corroborateClaimAppeal({
+    claim: claim("SO 39(1), SO 99"),
+    verdict: {
+      id: "claim-1",
+      supported: true,
+      reason,
+      witnesses: [{ citationLabel: "SO 39", exactQuote: quote }],
+    },
+    authorities: authorities(["SO 39"]),
+  });
+  assert.equal(mixed.accepted, false);
+  assert.match(mixed.reason, /could not be resolved/);
 });

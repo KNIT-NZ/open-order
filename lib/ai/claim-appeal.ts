@@ -164,6 +164,12 @@ export function corroborateClaimAppeal(input: {
     const resolution = resolveCitation(citation, authorities);
     return resolution.resolved.map((item) => key(item.citationLabel));
   };
+  for (const citation of claim.citations) {
+    const resolution = resolveCitation(citation, authorities);
+    if (resolution.unmapped) {
+      return { accepted: false, reason: "Citation could not be resolved to an admitted source" };
+    }
+  }
   const allowed = new Set(claim.citations.flatMap((citation) => resolvedLabel(citation)));
   if (!allowed.size || allowed.size > 4 || !Array.isArray(verdict.witnesses) || verdict.witnesses.length === 0 || verdict.witnesses.length > 8) {
     return { accepted: false, reason: "Missing or excessive citation witnesses" };

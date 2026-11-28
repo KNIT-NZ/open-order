@@ -2044,6 +2044,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 `mentions_valid=${finalMentionValidation.ok}`,
                 rejectedIds.length > 0 ? `claim_ids=${rejectedIds.join(",")}` : "claim_ids=none",
                 appealDiagnostic ?? "appeal=not_attempted",
+                reconstructionDiagnostic === "rejected_unmapped" ? "bottom_line_recovery=rejected_unmapped" : null,
               ]);
               outcomeState.fallbackCode = !hasBottomLine ? "bottom_line_lost" : "validation_rejected";
               outcomeState.abstained = true;
