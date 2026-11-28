@@ -736,7 +736,8 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               });
               try {
                 const v40Provider = await runClaimValidationWithRetry({
-                  requestStartedAt: started,
+                  budgetDeadlineAt,
+                  signal: activeSignal,
                   invoke: () => callJson<unknown>({
                     task: "scenario.adjudication",
                     systemInstruction: V40_SOURCE_ADJUDICATION_SYSTEM_PROMPT,
@@ -1508,7 +1509,8 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             // claim validation. A successful draft must never be regenerated.
             activeAiOperation = "claim_validation";
             const validationResult = await runClaimValidationWithRetry({
-              requestStartedAt: started,
+              budgetDeadlineAt,
+              signal: activeSignal,
               invoke: () => callJson<unknown>({
                 task: "answer.validate",
                 systemInstruction: ANSWER_CLAIM_VALIDATOR_SYSTEM_PROMPT,
@@ -1605,7 +1607,8 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                     answerSectionHasContent(repairedAnswer, "Bottom line:")) {
                   repairPhase = "independent_validation";
                   const repairedReview = await runClaimValidationWithRetry({
-                    requestStartedAt: started,
+                    budgetDeadlineAt,
+                    signal: activeSignal,
                     invoke: () => callJson<unknown>({
                       task: "answer.validate",
                       systemInstruction: ANSWER_CLAIM_VALIDATOR_SYSTEM_PROMPT,
