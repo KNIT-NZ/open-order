@@ -265,14 +265,45 @@ function expandIpv6(host) {
   return full.map((part) => part.padStart(4, "0")).join(":");
 }
 
-function ipv4Unusable(host) {
-  const match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
-  if (!match) return null;
-  const octets = match.slice(1).map(Number);
-  if (octets.some((octet) => octet > 255)) return true;
-  if (octets[0] === 0 || octets[0] === 127) return true;
-  if (octets[0] === 169 && octets[1] === 254) return true;
-  return false;
+function parseIpv4Part(part) {
+  if (/^0x[0-9a-f]+$/i.test(part)) {
+    const value = Number.parseInt(part.slice(2), 16);
+    return Number.isInteger(value) ? value : null;
+  }
+  if (part.length > 1 && /^0[0-7]+$/.test(part)) return Number.parseInt(part, 8);
+  if (/^\d+$/.test(part)) return Number(part);
+  return null;
+}
+
+/** inet_aton forms: 1, 2, 3, or 4 parts, each decimal, 0x hex, or leading-zero octal. */
+function ipv4FromHost(host) {
+  if (!/^[0-9a-fx.]+$/i.test(host)) return null;
+  const parts = host.split(".");
+  if (parts.length < 1 || parts.length > 4 || parts.some((part) => part.length === 0)) return null;
+  const values = parts.map(parseIpv4Part);
+  if (values.some((value) => value === null)) return null;
+  const limits = parts.length === 1 ? [0xffffffff]
+    : parts.length === 2 ? [0xff, 0xffffff]
+    : parts.length === 3 ? [0xff, 0xff, 0xffff]
+    : [0xff, 0xff, 0xff, 0xff];
+  if (values.some((value, index) => value < 0 || value > limits[index])) return null;
+  const weights = parts.length === 1 ? [1]
+    : parts.length === 2 ? [2 ** 24, 1]
+    : parts.length === 3 ? [2 ** 24, 2 ** 16, 1]
+    : [2 ** 24, 2 ** 16, 256, 1];
+  return values.reduce((sum, value, index) => (sum + value * weights[index]) >>> 0, 0);
+}
+
+function ipv4AddressUnusable(addr) {
+  const high = (addr >>> 24) & 255;
+  const next = (addr >>> 16) & 255;
+  return high === 0 || high === 127 || (high === 169 && next === 254);
+}
+
+function dottedQuadOutOfRange(host) {
+  const match = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(host);
+  if (!match) return false;
+  return match.slice(1).some((part) => Number(part) > 255);
 }
 
 /** A cutover host must be a real remote address, not a loopback, unspecified, or link-local alias. */
@@ -280,9 +311,10 @@ export function isRemoteDatabaseHost(hostname) {
   const host = String(hostname ?? "").trim().toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
   if (!host || host.includes("%") || LOOPBACK_NAMES.has(host) || host.endsWith(".localhost")) return false;
   const mapped = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/.exec(host);
-  if (mapped) return !ipv4Unusable(mapped[1]);
-  const v4 = ipv4Unusable(host);
-  if (v4 !== null) return !v4;
+  if (mapped) return isRemoteDatabaseHost(mapped[1]);
+  if (dottedQuadOutOfRange(host)) return false;
+  const parsed = ipv4FromHost(host);
+  if (parsed !== null) return !ipv4AddressUnusable(parsed);
   if (host.includes(":")) {
     const full = expandIpv6(host);
     if (!full) return false;
