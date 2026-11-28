@@ -3,7 +3,7 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 import { NextRequest } from "next/server";
 import type { AiGenerateJsonRequest, AiStreamTextRequest } from "../lib/ai/types";
-import { assessCitations, type RuleCode } from "../lib/citations/grammar";
+import { assessCitations, type RowVerdict, type RuleCode } from "../lib/citations/grammar";
 import { runAnswerRoute } from "../lib/open-order/answer-route";
 import { normalizeAnswerCitationLabels } from "../lib/procedural-reasoning";
 import type { ProceduralSearchResult } from "../lib/procedural-search";
@@ -179,9 +179,10 @@ test("a pin range beside a ruling is served in either order", async () => {
     );
     assert.equal(done.fallbackCode ?? "none", "none", bracket);
     const answer = String(done.answerText);
-    assert.match(answer, /SO 55\(2\)-\(4\)/, bracket);
+    assert.match(answer, /SO 55\(2\)/, bracket);
+    assert.match(answer, /SO 55\(3\)/, bracket);
+    assert.match(answer, /SO 55\(4\)/, bracket);
     assert.match(answer, /48\/2|Speakers' ruling 48\/2/, bracket);
-    assert.equal(answer.includes("[SO 55(2)]"), false, bracket);
   }
 });
 
@@ -199,4 +200,86 @@ test("a bare number in a mixed bracket stays on the standing-order list at the r
   assert.match(answer, /SO 39, 40|\[SO 40\]/);
   assert.match(answer, /48\/2|Speakers' ruling 48\/2/);
   assert.equal(answer.includes("[40]"), false);
+});
+
+test("survivor witnesses keep the unmutated pin-range result", () => {
+  const so55 = ["SO 55(1)", "SO 55(2)", "SO 55(3)", "SO 55(3)(a)", "SO 55(3)(b)", "SO 55(4)", "SO 55(5)", "SO 55(6)", "SO 55(7)"];
+  const cases: Array<[string, string[], Record<string, string[]>, RowVerdict, RuleCode, string[]]> = [
+    ["The House may proceed [SO 55(2)-(4) (2019)].", ["SO 55"], { "SO 55": so55 }, "no", "ungrounded-edition", []],
+    ["The House may proceed [SO 80(1)-(4)].", ["SO 80"], { "SO 80": ["SO 80(1)", "SO 80(2)", "SO 80(4)", "SO 80(5)"] }, "no", "ungrounded-nonexistent", []],
+    ["The House may proceed [SO 81(a)-(c)].", ["SO 81"], { "SO 81": ["SO 81(a)", "SO 81(c)", "SO 81(d)"] }, "no", "ungrounded-nonexistent", []],
+    ["The House may proceed [SO 82(2)-(3A)].", ["SO 82"], { "SO 82": ["SO 82(1)", "SO 82(2)", "SO 82(3)"] }, "no", "ungrounded-nonexistent", []],
+    ["The House may proceed [SO 83(a)-(zz)].", ["SO 83"], { "SO 83": ["SO 83(a)", "SO 83(b)"] }, "no", "ungrounded-nonexistent", []],
+    ["The House may proceed [SO 70(b)-(ii)].", ["SO 70"], { "SO 70": ["SO 70(i)", "SO 70(ii)", "SO 70(iii)"] }, "no", "ungrounded-range", []],
+    ["The House may proceed [SO 135(aa)-(ab)].", ["SO 135"], { "SO 135": ["SO 135(1)"] }, "no", "ungrounded-revoked", []],
+  ];
+  for (const [input, admitted, tree, verdict, code, cpk] of cases) {
+    const assessed = grade(input, admitted, tree);
+    assert.equal(assessed.verdict, verdict, input);
+    assert.deepEqual(assessed.ruleCodes.parts, [code], input);
+    assert.deepEqual([...assessed.groundedCpk], cpk, input);
+  }
+  const readback = grade("The House may proceed [SO 55(2)-(4)].", ["SO 55"], { "SO 55": so55 });
+  assert.equal(readback.brackets[0]?.text, "SO 55(2), SO 55(3), SO 55(4)");
+  const inserted = grade("The House may proceed [SO 35(2)-(3)].", ["SO 35"], {
+    "SO 35": ["SO 35(1)", "SO 35(2)", "SO 35(2A)", "SO 35(3)"],
+  });
+  assert.equal(inserted.brackets[0]?.text, "SO 35(2), SO 35(2A), SO 35(3)");
+});
+
+test("two faults take the earlier section 4.7 rule", () => {
+  const so55 = ["SO 55(1)", "SO 55(2)", "SO 55(3)", "SO 55(4)"];
+  const so300 = ["SO 300(1)", "SO 300(2)", "SO 300(3)", "SO 300(5)"];
+  const cases: Array<[string, string[], Record<string, string[]>, RuleCode]> = [
+    ["[SO 300(3)-(5)]", [], { "SO 300": so300 }, "ungrounded-revoked"],
+    ["[SO 300(5)-(3)]", ["SO 300"], { "SO 300": so300 }, "ungrounded-revoked"],
+    ["[SO 300(4)-(4)]", ["SO 300"], { "SO 300": so300 }, "ungrounded-revoked"],
+    ["[SO 300(4)-(b)]", ["SO 300"], { "SO 300": so300 }, "ungrounded-revoked"],
+    ["[SO 55(9)-(2)]", ["SO 55"], { "SO 55": so55 }, "ungrounded-nonexistent"],
+    ["[SO 55(9)-(9)]", ["SO 55"], { "SO 55": so55 }, "ungrounded-nonexistent"],
+    ["[SO 300(3)-(9)]", ["SO 300"], { "SO 300": so300 }, "ungrounded-revoked"],
+  ];
+  for (const [bracket, admitted, tree, code] of cases) {
+    const assessed = grade(`The House may proceed ${bracket}.`, admitted, tree);
+    assert.equal(assessed.verdict, "no", bracket);
+    assert.deepEqual(assessed.ruleCodes.parts, [code], bracket);
+    assert.deepEqual([...assessed.groundedCpk], [], bracket);
+  }
+});
+
+test("consecutive standing orders stay one bracket beside a ruling", () => {
+  const first = normalizeAnswerCitationLabels({
+    answerText: "The House may sit [SO 39, SO 40; Speakers' ruling 48/2].",
+    authorities: [
+      { citationLabel: "SO 39", sectionContent: "The House sits." },
+      { citationLabel: "SO 40", sectionContent: "The House proceeds." },
+      { citationLabel: "48/2", sectionContent: "The Speaker rules." },
+    ],
+  });
+  assert.match(first, /\[SO 39, SO 40\]/);
+  assert.match(first, /\[Speakers' ruling 48\/2\]/);
+  assert.equal(first.includes("[SO 39]"), false);
+  assert.equal(first.includes("[SO 40]"), false);
+  const second = normalizeAnswerCitationLabels({
+    answerText: "The House may sit [SO 39, SO 99, Speakers' ruling 48/2, ruling 48/3].",
+    authorities: [
+      { citationLabel: "SO 39", sectionContent: "The House sits." },
+      { citationLabel: "48/2", sectionContent: "The Speaker rules." },
+      { citationLabel: "48/3", sectionContent: "The Speaker rules again." },
+    ],
+  });
+  assert.match(second, /\[SO 39, SO 99\]/);
+  assert.match(second, /\[Speakers' ruling 48\/2, ruling 48\/3\]/);
+});
+
+test("a failing pin range withholds the answer", async () => {
+  const done = await ask(
+    "Bottom line:\nThe House may proceed [SO 39(2)-(3), 48/2].\n\nSettlement: supported",
+    [
+      source("SO 39", SO39_TEXT),
+      source("48/2", RULING, "speakers_rulings"),
+    ],
+  );
+  assert.equal(done.fallbackCode, "invalid_citations");
+  assert.equal(String(done.answerText).includes("SO 39(2)"), false);
 });

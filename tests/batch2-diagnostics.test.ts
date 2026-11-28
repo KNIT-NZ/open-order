@@ -807,7 +807,7 @@ async function probe(
   return done.data;
 }
 
-test("C3 an unvalidatable number range is the placeholder, and an en dash takes the same path", async () => {
+test("C3 an unvalidatable pin range withholds the answer, and an en dash takes the same path", async () => {
   const bodies = {
     "SO 1": QUOTE,
     "SO 7": "(1) first duty of the Speaker in the House\n(2) second duty of the Speaker in the House",
@@ -828,13 +828,10 @@ test("C3 an unvalidatable number range is the placeholder, and an en dash takes 
       ].join("\n"),
     });
     const text = String(done.answerText);
-    assert.notEqual(done.fallbackCode, "invalid_citations", range);
-    assert.equal(done.abstained, false, range);
-    assert.match(text, /The House may suspend the sitting \[SO 1\]/, range);
-    assert.match(text, /\[SO 7\(1\) to \(2\)\]/, range);
-    assert.match(text, /\[citation not verified\]/, range);
+    assert.equal(done.fallbackCode, "invalid_citations", range);
+    assert.equal(done.abstained, true, range);
     assert.equal(text.includes("(9)"), false, range);
-    assert.equal(/[ \t]{2,}|[ \t][.,]/.test(text), false, range);
+    assert.equal(text.includes("SO 7(1) to (9)"), false, range);
   }
 });
 
@@ -890,7 +887,7 @@ test("OO-DEF-158 a comma edition and a two-label bracket meet the qualification 
   assert.equal(String(two.answerText).includes("must not disclose classified material"), false);
 });
 
-test("a letter range and a glued unicode dash use the placeholder", async () => {
+test("a letter range and a glued unicode dash withhold the answer", async () => {
   const bodies = {
     "SO 1": QUOTE,
     "SO 7": "(a) alpha duty of the member\n(b) beta duty of the member\n(c) gamma duty of the member",
@@ -911,14 +908,11 @@ test("a letter range and a glued unicode dash use the placeholder", async () => 
     ].join("\n"),
   });
   const text = String(done.answerText);
-  assert.equal(done.abstained, false);
-  assert.notEqual(done.fallbackCode, "invalid_citations");
-  assert.match(text, /\[SO 1\]/);
+  assert.equal(done.abstained, true);
+  assert.equal(done.fallbackCode, "invalid_citations");
   assert.equal(text.includes("(z)"), false);
   assert.equal(text.includes("(c)--(a)"), false);
   assert.equal(text.includes("noticea"), false);
-  assert.match(text, /notice \[citation not verified\]/);
-  assert.equal(/[ \t]{2,}|[ \t][.,]/.test(text), false);
   assert.equal(text.includes("SO 99"), false);
 });
 
@@ -963,7 +957,8 @@ test("G1 a repeated-label range is a range and a following bracket keeps a space
     ].join("\n"),
   });
   assert.equal(valid.abstained, false);
-  assert.match(String(valid.answerText), /\[SO 80\(1\)–SO 80\(2\)\]/);
+  assert.match(String(valid.answerText), /SO 80\(1\)/);
+  assert.match(String(valid.answerText), /SO 80\(2\)/);
   const missing = await probe("named_admitted_source", {
     labels: ["SO 1", "SO 80"],
     bodies,
@@ -979,12 +974,9 @@ test("G1 a repeated-label range is a range and a following bracket keeps a space
     ].join("\n"),
   });
   const text = String(missing.answerText);
-  assert.equal(missing.abstained, false);
-  assert.notEqual(missing.fallbackCode, "invalid_citations");
-  assert.match(text, /notice \[citation not verified\]\./);
-  assert.match(text, /\[SO 1\] \[citation not verified\]/);
+  assert.equal(missing.abstained, true);
+  assert.equal(missing.fallbackCode, "invalid_citations");
   assert.equal(text.includes("SO 80(9)"), false);
-  assert.equal(/[A-Za-z0-9\]]\[citation not verified\]/.test(text), false);
 });
 
 test("OO-DEF-149 a comma edition on the current year stays in the answer", async () => {
@@ -1403,7 +1395,7 @@ test("a forged route marker is cut like a model-written placeholder", async () =
   }
 });
 
-test("a route-inserted placeholder stays partial and keeps the supported line", async () => {
+test("a failing pin range withholds instead of inserting a placeholder", async () => {
   const done = await probe("named_admitted_source", {
     labels: ["SO 1", "SO 7"],
     bodies: {
@@ -1422,13 +1414,10 @@ test("a route-inserted placeholder stays partial and keeps the supported line", 
     ].join("\n"),
   });
   const text = String(done.answerText);
-  assert.equal(done.answerState, "partial");
-  assert.match(text, /The House may suspend the sitting \[SO 1\]/);
-  assert.match(text, /\(see \[citation not verified\]\)/);
-  assert.equal(/oo-route-placeholder/i.test(text), false);
-  assert.equal(/\bph[a-j]{16,}\b/.test(text), false);
-  assert.equal(text.includes("[citation not verified] )"), false);
+  assert.equal(done.answerState, "not_answered");
+  assert.equal(done.fallbackCode, "invalid_citations");
   assert.equal(text.includes("(9)"), false);
+  assert.equal(/oo-route-placeholder/i.test(text), false);
 });
 
 test("an exception stated only in the next sentence is withheld and the rest of the answer stays", async () => {
