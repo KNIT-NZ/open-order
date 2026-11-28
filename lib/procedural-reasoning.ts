@@ -2812,8 +2812,10 @@ function longApostropheQuote(text: string, index: number): boolean {
 function skipAsApostrophe(text: string, index: number): boolean {
   if (!isApostropheCandidate(text[index] ?? "")) return false;
   const prev = text[index - 1] ?? "";
-  if (/[0-9\]]/.test(prev)) return true;
-  if (/[A-Za-z]/.test(prev)) return !longApostropheQuote(text, index);
+  const next = text[index + 1] ?? "";
+  const after = text[index + 2] ?? "";
+  if (/[0-9\]]/.test(prev) && next === "s" && !/[A-Za-z]/.test(after)) return true;
+  if (/[0-9\]]/.test(prev) || /[A-Za-z]/.test(prev)) return !longApostropheQuote(text, index);
   return isInternalApostrophe(text, index);
 }
 
