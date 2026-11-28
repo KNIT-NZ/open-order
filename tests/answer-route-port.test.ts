@@ -17,9 +17,17 @@ test("the outage route hunks live in the answer-route module", () => {
     "statusLine: buildStatusLine({",
     "displayStatus: deriveDisplayStatus({",
     "adjudicationOutage: outcomeState.adjudicationOutage === true",
-    "srCited: false",
+    "srCited,",
     "const editionFactsPromise = (deps.loadEditionFacts ?? loadEditionFacts)()",
     "editionFacts = await editionFactsPromise",
+    "placeholderToken,",
+    "for (const label of companionLabelsFor(authority.citationLabel))",
+    "const loaded = await (deps.loadAuthoritiesByLabel ?? loadAuthoritiesByLabel)(",
+    "const hierarchy = applyHierarchyGuard({ text: finalAnswer, authorities: finalAuthorities, question })",
+    "hierarchyCaps,",
+    "({ text: finalAnswer, inserted: b2Inserted } = insertServerNotes(finalAnswer, finalAuthorities))",
+    "srSegment: srCited ? SR_SEGMENT : undefined",
+    "srGoverningDowngraded: v40Review.srGoverningDowngraded",
   ];
   const retainAt = route.indexOf("const retainedProse = retainVerifiedProse(");
   const noticeAt = route.indexOf("if (outcomeState.adjudicationOutage) finalAnswer = appendOutageNotice(finalAnswer)");
