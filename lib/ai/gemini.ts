@@ -1,7 +1,8 @@
 import { reserveTesterModelAttempt } from "./tester-admission";
 // lib/ai/gemini.ts
-import { GoogleGenAI } from "@google/genai";
+import { FinishReason, GoogleGenAI, ThinkingLevel, type GoogleGenAIOptions } from "@google/genai";
 import { AiProviderError } from "./errors";
+import type { AiTask } from "./types";
 
 export const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.6-flash";
 
@@ -28,6 +29,81 @@ export function geminiFreeTierChain(): string[] {
   const chain = allowSet.has(primary) ? [primary] : [];
   for (const model of allowSet) if (!chain.includes(model)) chain.push(model);
   return chain.length > 0 ? chain : ["gemini-3.6-flash", "gemini-3.5-flash-lite"];
+}
+
+/**
+ * Per-task output cap and thinking level. Thinking tokens count toward
+ * maxOutputTokens, so each cap includes thinking headroom.
+ * Env: GEMINI_MAX_OUTPUT_TOKENS_<TASK> and GEMINI_THINKING_LEVEL_<TASK>,
+ * where <TASK> is the task id upper-cased with "." as "_" (e.g. ANSWER_VALIDATE).
+ */
+export const GEMINI_TASK_GENERATION: Record<AiTask, { maxOutputTokens: number; thinkingLevel: ThinkingLevel }> = {
+  "query.plan": { maxOutputTokens: 2048, thinkingLevel: ThinkingLevel.LOW },
+  "scenario.adjudication": { maxOutputTokens: 2048, thinkingLevel: ThinkingLevel.LOW },
+  "source.recovery": { maxOutputTokens: 2048, thinkingLevel: ThinkingLevel.LOW },
+  "answer.generate": { maxOutputTokens: 3072, thinkingLevel: ThinkingLevel.LOW },
+  "answer.validate": { maxOutputTokens: 2048, thinkingLevel: ThinkingLevel.LOW },
+  "answer.repair": { maxOutputTokens: 3072, thinkingLevel: ThinkingLevel.LOW },
+};
+export const GEMINI_MIN_OUTPUT_TOKENS = 256;
+export const GEMINI_MAX_OUTPUT_TOKENS = 65_536;
+
+/** Levels each allowlisted model accepts (Gemini thinking guide, checked 2026-11-29). */
+const GEMINI_THINKING_LEVELS: Record<string, readonly ThinkingLevel[]> = {
+  "gemini-3.6-flash": [ThinkingLevel.MINIMAL, ThinkingLevel.LOW, ThinkingLevel.MEDIUM, ThinkingLevel.HIGH],
+  "gemini-3.5-flash-lite": [ThinkingLevel.MINIMAL, ThinkingLevel.LOW, ThinkingLevel.MEDIUM, ThinkingLevel.HIGH],
+};
+
+const warnedEnv = new Set<string>();
+function warnOnce(name: string): void {
+  if (warnedEnv.has(name)) return;
+  warnedEnv.add(name);
+  console.warn(`${name} is not a valid value; using the default.`);
+}
+
+export function geminiGenerationConfig(
+  task: AiTask,
+  model: string,
+  env: Record<string, string | undefined> = process.env,
+): { maxOutputTokens: number; thinkingConfig?: { thinkingLevel: ThinkingLevel } } {
+  const defaults = GEMINI_TASK_GENERATION[task] ?? GEMINI_TASK_GENERATION["answer.generate"];
+  const key = task.replace(/\./g, "_").toUpperCase();
+  const capName = `GEMINI_MAX_OUTPUT_TOKENS_${key}`;
+  const rawCap = env[capName]?.trim() ?? "";
+  let maxOutputTokens = defaults.maxOutputTokens;
+  if (rawCap) {
+    if (/^\d{1,7}$/.test(rawCap)) {
+      maxOutputTokens = Math.min(GEMINI_MAX_OUTPUT_TOKENS, Math.max(GEMINI_MIN_OUTPUT_TOKENS, Number(rawCap)));
+    } else {
+      warnOnce(capName);
+    }
+  }
+  const supported = GEMINI_THINKING_LEVELS[model];
+  // thinkingConfig on a model without thinking is an API error, so an unknown model gets none.
+  if (!supported) return { maxOutputTokens };
+  const levelName = `GEMINI_THINKING_LEVEL_${key}`;
+  const rawLevel = env[levelName]?.trim().toUpperCase() ?? "";
+  let thinkingLevel = defaults.thinkingLevel;
+  if (rawLevel) {
+    const parsed = (ThinkingLevel as Record<string, string>)[rawLevel] as ThinkingLevel | undefined;
+    if (parsed && supported.includes(parsed)) thinkingLevel = parsed;
+    else warnOnce(levelName);
+  }
+  if (!supported.includes(thinkingLevel)) return { maxOutputTokens };
+  return { maxOutputTokens, thinkingConfig: { thinkingLevel } };
+}
+
+/** A MAX_TOKENS stop is never served, matching Cloudflare's truncation rule. */
+export function assertGeminiFinished(finishReason: FinishReason | undefined): void {
+  if (finishReason === FinishReason.MAX_TOKENS) {
+    throw new AiProviderError({
+      message: "The AI provider response was truncated.",
+      kind: "parse",
+      retryable: false,
+      provider: "gemini",
+      rawMessage: "gemini_truncated",
+    });
+  }
 }
 
 /** See ProviderAttempt in lib/ai/types.ts. `other` is every failure that is not 429, 5xx, or timeout. */
@@ -74,7 +150,16 @@ async function getClient(): Promise<GoogleGenAI> {
   }
   const apiKey = getApiKey();
   await reserveTesterModelAttempt();
-  return new GoogleGenAI({ apiKey });
+  return new GoogleGenAI(geminiSdkClientOptions(apiKey));
+}
+
+/**
+ * SDK 1.48.0 retries only when `httpOptions.retryOptions` is set. Omitting it
+ * keeps a single fetch and preserves the provider ApiError. Passing attempts
+ * of 0 or 1 would switch that call onto p-retry and replace the status code.
+ */
+export function geminiSdkClientOptions(apiKey: string): GoogleGenAIOptions {
+  return { apiKey };
 }
 
 export function isGeminiConfigured(): boolean {
@@ -292,18 +377,18 @@ export async function runGeminiChain<T>(
 }
 
 export async function generateJson<T>({
+  task = "answer.validate",
   systemInstruction,
   prompt,
-  temperature = 0.2,
   onProviderRetry,
   onProviderAttempt,
   onProviderAttemptStart,
   signal,
   validate,
 }: {
+  task?: AiTask;
   systemInstruction: string;
   prompt: string;
-  temperature?: number;
   onProviderRetry?: () => void;
   onProviderAttempt?: (attempt: { model: string; outcome: ProviderAttemptOutcome }) => void;
   onProviderAttemptStart?: (model: string) => void;
@@ -318,12 +403,13 @@ export async function generateJson<T>({
       contents: prompt,
       config: {
         systemInstruction,
-        temperature,
         responseMimeType: "application/json",
         abortSignal: signal,
+        ...geminiGenerationConfig(task, model),
       },
     });
 
+    assertGeminiFinished(response.candidates?.[0]?.finishReason);
     const text = response.text ?? "";
     const jsonText = extractLikelyJson(text);
 
@@ -358,18 +444,18 @@ export async function generateJson<T>({
 }
 
 export async function streamText({
+  task = "answer.generate",
   systemInstruction,
   prompt,
-  temperature = 0.2,
   onChunk,
   onProviderRetry,
   onProviderAttempt,
   onProviderAttemptStart,
   signal,
 }: {
+  task?: AiTask;
   systemInstruction: string;
   prompt: string;
-  temperature?: number;
   onChunk?: (text: string) => void;
   onProviderRetry?: () => void;
   onProviderAttempt?: (attempt: { model: string; outcome: ProviderAttemptOutcome }) => void;
@@ -385,20 +471,23 @@ export async function streamText({
       const response = await gemini.models.generateContent({
         model,
         contents: prompt,
-        config: { systemInstruction, temperature, abortSignal: signal },
+        config: { systemInstruction, abortSignal: signal, ...geminiGenerationConfig(task, model) },
       });
+      assertGeminiFinished(response.candidates?.[0]?.finishReason);
       return response.text ?? "";
     }
 
     const response = await gemini.models.generateContentStream({
       model,
       contents: prompt,
-      config: { systemInstruction, temperature, abortSignal: signal },
+      config: { systemInstruction, abortSignal: signal, ...geminiGenerationConfig(task, model) },
     });
 
     let fullText = "";
+    let finishReason: FinishReason | undefined;
 
     for await (const chunk of response) {
+      finishReason = chunk.candidates?.[0]?.finishReason ?? finishReason;
       const text = chunk.text ?? "";
       if (!text) continue;
 
@@ -406,6 +495,7 @@ export async function streamText({
       onChunk?.(text);
     }
 
+    assertGeminiFinished(finishReason);
     return fullText;
   }, { onRetry: onProviderRetry, onAttempt: onProviderAttempt, onAttemptStart: onProviderAttemptStart, signal });
 }
