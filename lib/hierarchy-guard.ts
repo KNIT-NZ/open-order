@@ -1,25 +1,26 @@
 import { rulingNumber } from "@/lib/procedural-mechanisms";
 import { pointerBulletFor } from "@/lib/procedural-reasoning";
 import { pointerTargetsFor, srFlags, statusEntries } from "@/lib/authority-instrument";
+import { SOFT_NOTE_PATTERN } from "@/lib/open-order/authority-strings";
 
 const SUBSTANTIVE = new Set(["Bottom line:", "What this means:", "Your options:", "Risks or constraints:"]);
 const BEST = "Best authorities to inspect or cite:";
-const SO_REF = String.raw`standing\s+orders?|SO\s*\d+|SOs?`;
+const SO_REF = String.raw`standing\s+orders?(?!\s+committee\b)|SO\s*\d+|SOs?`;
 const RULING_REF = String.raw`(?:speakers?[’']?\s+)?rulings?`;
 const INVERSION_VERB = String.raw`override|overrides|overrode|overridden|prevailed\s+over|prevail(?:s)?\s+over|supersede(?:s|d)?|take(?:s)?\s+precedence\s+over|took\s+precedence\s+over|have\s+precedence\s+over|has\s+precedence\s+over|trump(?:s|ed)?|(?:is|are)\s+binding\s+over|win(?:s)?\s+over|won\s+over|outrank(?:s|ed)?|have\s+priority\s+over|has\s+priority\s+over|take(?:s)?\s+priority\s+over|took\s+priority\s+over|beat|beats|rank(?:s)?\s+above|come\s+before|sit\s+above|(?:is|are)\s+paramount(?:\s+(?:over|to))?|(?:is|are)\s+superior\s+to|displace(?:s|d)?`;
-const INVERSION_B_VERB = String.raw`(?:are|is)\s+subject\s+to|yield(?:s|ed)?\s+to|give(?:s)?\s+way\s+to|(?:are|is|were|was|be)\s+overridden\s+by|(?:are|is|were|was|be)\s+superseded\s+by|(?:are|is|were|was)\s+trumped\s+by`;
+const INVERSION_B_VERB = String.raw`(?:are|is)\s+subject\s+to|(?:are|is)\s+subordinate\s+to|(?:are|is)\s+bound\s+by|yield(?:s|ed)?\s+to|give(?:s)?\s+way\s+to|(?:are|is|were|was|be)\s+overridden\s+by|(?:are|is|were|was|be)\s+superseded\s+by|(?:are|is|were|was)\s+trumped\s+by|(?:are|is|were|was|be)\s+displaced\s+by`;
 const INVERSION_A_SOURCE = String.raw`\b(?:${RULING_REF})\b[^.\n]{0,80}?\b(?:${INVERSION_VERB})\b[^.\n]{0,60}?\b(?:${SO_REF})`;
 const INVERSION_B_SOURCE = String.raw`\b(?:${SO_REF})\b[^.\n]{0,80}?\b(?:${INVERSION_B_VERB})\b[^.\n]{0,40}?\b(?:${RULING_REF})`;
 const CONTROL_VERB = String.raw`control(?:s)?`;
-const CONTROL_SOURCE = String.raw`\b(?:${RULING_REF})\b[^.\n]{0,40}?\bcontrol(?:s)?\s+(?:the\s+)?(?:standing\s+orders?|SOs?|SO\s*\d)`;
+const CONTROL_SOURCE = String.raw`\b(?:${RULING_REF})\b[^.\n]{0,40}?\bcontrol(?:s)?\s+(?:the\s+)?(?:${SO_REF})`;
 const GIVE_WAY_VERB = String.raw`give(?:s)?\s+way`;
-const GIVE_WAY_SOURCE = String.raw`\b(?:standing\s+orders?|SOs?)\b[^.\n]{0,60}?\bgive(?:s)?\s+way\b`;
+const GIVE_WAY_SOURCE = String.raw`\b(?:standing\s+orders?(?!\s+committee\b)|SOs?)\b[^.\n]{0,60}?\bgive(?:s)?\s+way\b`;
 const SO_DENIES_VERB = String.raw`override|overrides|prevailed\s+over|prevail(?:s)?\s+over`;
 const SO_DENIES_SOURCE = String.raw`\b(?:${SO_REF})\b[^.\n]{0,50}?\b(?:${SO_DENIES_VERB})\b[^.\n]{0,40}?\b(?:${RULING_REF})`;
 const RULING_PASSIVE_VERB = String.raw`(?:are|is|were|was|be)\s+overridden\s+by`;
 const RULING_PASSIVE_SOURCE = String.raw`\b(?:${RULING_REF})\b[^.\n]{0,40}?\b(?:${RULING_PASSIVE_VERB})\b[^.\n]{0,40}?\b(?:${SO_REF})`;
-const RULING_UNBOUND_VERB = String.raw`subject\s+to|bound\s+by`;
-const RULING_UNBOUND_SOURCE = String.raw`\b(?:${RULING_REF})\b[^.\n]{0,40}?\b(?:${RULING_UNBOUND_VERB})\b[^.\n]{0,30}?\b(?:${SO_REF})`;
+const RULING_UNBOUND_VERB = String.raw`subject\s+to\s+(?:the\s+)?(?:${SO_REF})|bound\s+by\s+(?:the\s+)?(?:${SO_REF})`;
+const RULING_UNBOUND_SOURCE = String.raw`\b(?:${RULING_REF})\b[^.\n]{0,40}?\b(?:${RULING_UNBOUND_VERB})\b`;
 const BOUND_NEGATOR = /(?:(?:do|does|did|can|will|may|must|should)\s+not(?:\s+ever)?|can't|don't|doesn't|won't|shouldn't|aren't|isn't|never|cannot|(?:are|is|was|were)\s+not|(?:are|is|was|were)\s+unable\s+to|no\s+rulings?|not\s+even\s+(?:speakers?[’']?\s+)?rulings?)\s+$/i;
 const OUTER_DENIAL = /\b(?:not true that|n't true that|false that|not the case that)\s*$/i;
 
@@ -36,8 +37,13 @@ function quotedRefutation(line: string, start: number, span: string): boolean {
   return /['"“‘]/.test(before) && /['"”’]/.test(after);
 }
 
-function blocksPattern(line: string, source: string, verbSource: string, whenNegated = false): boolean {
+function rulingsYieldToStandingOrders(span: string): boolean {
+  return /\b(?:superseded|trumped|outranked|displaced)\s+by\s+(?:the\s+)?(?:standing\s+orders?(?!\s+committee\b)|SOs?|SO\s*\d+)/i.test(span);
+}
+
+function blocksPattern(line: string, source: string, verbSource: string, whenNegated = false, take: (span: string) => boolean = () => true): boolean {
   return [...line.matchAll(new RegExp(source, "gi"))].some((match) => {
+    if (!take(match[0])) return false;
     const index = match.index ?? 0;
     if (quotedRefutation(line, index, match[0])) return false;
     const negated = spanBindsNegator(line, index, match[0], verbSource);
@@ -49,7 +55,7 @@ function blocksPattern(line: string, source: string, verbSource: string, whenNeg
 
 function blocksInversion(line: string): boolean {
   const folded = line.replace(/[\u2018\u2019\u02BC]/g, "'");
-  return blocksPattern(folded, INVERSION_A_SOURCE, INVERSION_VERB)
+  return blocksPattern(folded, INVERSION_A_SOURCE, INVERSION_VERB, false, (span) => !rulingsYieldToStandingOrders(span))
     || blocksPattern(folded, INVERSION_B_SOURCE, INVERSION_B_VERB)
     || blocksPattern(folded, CONTROL_SOURCE, CONTROL_VERB)
     || blocksPattern(folded, GIVE_WAY_SOURCE, GIVE_WAY_VERB)
@@ -94,7 +100,7 @@ export function isModelNoteToDrop(line: string): boolean {
   const prose = normalised.replace(/\[[^\]]*\]/g, " ");
   if (/\b111\/1\b/.test(prose)) return true;
   const folded = normalised.toLowerCase();
-  if (/\b(?:continues\s+to\s+apply|has\s+not\s+been\s+revoked|still\s+governs)\b/.test(folded) && mentionsRevokedProvision(folded)) {
+  if (/\b(?:continues\s+to\s+apply|has\s+not\s+been\s+revoked|still\s+governs|is\s+still\s+current|remains\s+operative|was\s+never\s+revoked)\b/.test(folded) && mentionsRevokedProvision(folded)) {
     return true;
   }
   if (/\b(?:not|no longer)\s+(?:still\s+)?(?:in\s+force|applies)\b/.test(folded)) return false;
@@ -109,7 +115,7 @@ export function stripModelNotes(text: string): { text: string; edits: HierarchyE
   const edits: HierarchyEdit[] = [];
   const kept = text.split("\n").filter((line) => {
     const trimmed = line.trim();
-    if (!isModelNoteToDrop(trimmed)) return true;
+    if (!isModelNoteToDrop(trimmed) && !SOFT_NOTE_PATTERN.test(normaliseModelNote(trimmed))) return true;
     edits.push({ kind: "model_note_removed", line: trimmed });
     return false;
   });
@@ -174,7 +180,7 @@ export function applyHierarchyGuard(input: {
       kept.push(line);
       continue;
     }
-    if (isModelNoteToDrop(trimmed)) {
+    if (isModelNoteToDrop(trimmed) || SOFT_NOTE_PATTERN.test(normaliseModelNote(trimmed))) {
       edits.push({ kind: "model_note_removed", line: trimmed });
       continue;
     }

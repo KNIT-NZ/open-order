@@ -204,6 +204,9 @@ test("OO-DEF-188 inversion negators and released verb forms", () => {
     "Rulings are paramount over the Standing Orders",
     "Rulings displace the Standing Orders",
     "Rulings can't be overridden by the Standing Orders",
+    "The Standing Orders are subordinate to rulings",
+    "The Standing Orders are bound by rulings",
+    "The Standing Orders are displaced by rulings",
   ]) {
     const result = inversion(blocked);
     assert.equal(result.edits.some((edit) => edit.kind === "hierarchy_inversion"), true, blocked);
@@ -228,6 +231,12 @@ test("OO-DEF-188 inversion negators and released verb forms", () => {
     "The claim that 'rulings override the SOs' is wrong",
     "It is not true that rulings override the Standing Orders",
     "The Standing Orders cannot be overridden by rulings",
+    "Rulings are not subject to the Standing Orders Committee",
+    "A question is not subject to appeal under SO 99",
+    "Rulings are trumped by the Standing Orders",
+    "Rulings are outranked by the Standing Orders",
+    "Rulings are superseded by the Standing Orders",
+    "Rulings are displaced by the Standing Orders",
   ]) {
     const result = inversion(allowed);
     assert.equal(result.edits.length, 0, allowed);
@@ -263,6 +272,10 @@ test("OO-DEF-188 a model copy of 111/1 drops, and a 107/3 note stays", () => {
     "SO 265 continues to apply.",
     "SO 265 has not been revoked.",
     "SO 265 still governs the introduction of bills.",
+    "SO 265 is still current.",
+    "SO 265 remains operative.",
+    "SO 265 was never revoked.",
+    "This ruling applied the 2023 text of SO 94, which has since been amended.",
   ]) {
     const stripped = stripModelNotes(`Bottom line:\n${line}`);
     assert.equal(stripped.text.includes(line), false, line);
