@@ -13,7 +13,7 @@ import {
   type V517SearchFunction,
   type V517SelectionResult,
 } from "./v5-17-semantic-selector.js";
-import { provisionPlaceholder, type PlaceholderSpan } from "@/lib/citations/placeholder";
+import { PLACEHOLDER_BRACKET, provisionPlaceholder, type PlaceholderSpan } from "@/lib/citations/placeholder";
 
 export type QueryProvenance =
   | "planner"
@@ -2125,13 +2125,17 @@ function lineHasAllowedCitation(
   allowedForms: Set<string>,
   lineOffset: number,
   placeholderSpans: PlaceholderSpan[],
+  placeholderToken?: string,
 ): boolean {
   const matches = [...line.matchAll(/\[[^\]]+\]/g)];
   if (matches.length === 0) return false;
+  const tokenBracket = placeholderToken ? `[${placeholderToken}]` : "";
   return matches.every((match) => {
-    const cited = (match[0] ?? "").slice(1, -1).trim();
+    const bracket = match[0] ?? "";
+    const cited = bracket.slice(1, -1).trim();
     const at = lineOffset + (match.index ?? 0);
-    const recorded = placeholderSpans.some((span) => span.start === at && span.end === at + (match[0]?.length ?? 0));
+    const position = placeholderSpans.some((span) => span.start === at && span.end === at + bracket.length);
+    const recorded = position && (bracket === PLACEHOLDER_BRACKET || (tokenBracket !== "" && bracket === tokenBracket));
     return recorded || citationIsGrounded(cited, allowedLabels, allowedForms);
   });
 }
@@ -2180,6 +2184,7 @@ export function pruneValidatedAnswerContent(input: {
   answerText: string;
   authorities: Array<{ citationLabel: string }>;
   placeholderSpans?: PlaceholderSpan[];
+  placeholderToken?: string;
 }): {
   prunedText: string;
   removedLines: string[];
@@ -2190,7 +2195,8 @@ export function pruneValidatedAnswerContent(input: {
   );
   const allowedForms = allowedSet(input.authorities);
   const placeholderSpans = input.placeholderSpans ?? [];
-  const lines = normalizeAnswerFormatting(input.answerText).split("\n");
+  const source = placeholderSpans.length > 0 ? input.answerText : normalizeAnswerFormatting(input.answerText);
+  const lines = source.split("\n");
   const kept: string[] = [];
   const removedLines: string[] = [];
   const removalCodes: ClaimRemovalCode[] = [];
@@ -2225,7 +2231,7 @@ export function pruneValidatedAnswerContent(input: {
     }
 
     if (isSubstantiveSection(currentSection)) {
-      if (lineHasAllowedCitation(rawLine, allowedLabels, allowedForms, lineOffset, placeholderSpans)) {
+      if (lineHasAllowedCitation(rawLine, allowedLabels, allowedForms, lineOffset, placeholderSpans, input.placeholderToken)) {
         kept.push(line);
       } else {
         const named = extractInlineCitations(trimmed).length === 0

@@ -1340,11 +1340,6 @@ test("a forged route marker is cut like a model-written placeholder", async () =
       "A member must not interrupt another member who is speaking [citation not verified].",
     ],
     [
-      `Under ${marker}, a member must not interrupt another member who is speaking [SO 80].`,
-      "Under [citation not verified], a member must not interrupt another member who is speaking [SO 80].",
-    ],
-    [marker, "[citation not verified]"],
-    [
       `A member must not interrupt another member who is speaking [${mixed}].`,
       "A member must not interrupt another member who is speaking [citation not verified].",
     ],

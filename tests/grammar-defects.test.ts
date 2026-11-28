@@ -12,10 +12,17 @@ import {
   rewriteByGrammar,
   type GrammarAssessment,
 } from "../lib/citations/grammar";
+import {
+  applyPlaceholderOnlyCap,
+  mintPlaceholderToken,
+  neutraliseForgedMarkers,
+  realignPlaceholderSpans,
+} from "../lib/citations/placeholder";
 import { dropUnreferencedCitationEntries } from "../lib/procedural-mechanisms";
 import {
   attachClaimQualifications,
   normalizeAnswerCitationLabels,
+  pruneValidatedAnswerContent,
   rewriteForbiddenAuthorityMentions,
   validateAnswerCitations,
 } from "../lib/procedural-reasoning";
@@ -1068,4 +1075,98 @@ test("multi-citation prose is not worse than main", () => {
   assert.deepEqual(byClass.false_authority ?? [], []);
   assert.deepEqual(byClass.lost_qualification ?? [], []);
   assert.deepEqual(byClass.deleted_text ?? [], []);
+});
+
+test("OO-DEF-168 a placeholder keeps the sentence and the closer", () => {
+  const admitted = authorities(["SO 1"]);
+  const rewrite = (input: string) => rewriteByGrammar(input, assessCitations(input, admitted, { provisionTree: {} })).text;
+  assert.equal(rewrite("e.g. SO 99 applies [SO 1]."), "e.g. a provision [citation not verified] applies [SO 1].");
+  assert.equal(rewrite("i.e. SO 99 applies [SO 1]."), "i.e. a provision [citation not verified] applies [SO 1].");
+  assert.equal(rewrite("- SO 99 applies [SO 1]."), "- A provision [citation not verified] applies [SO 1].");
+  assert.equal(rewrite("(a) SO 99 applies [SO 1]."), "(a) A provision [citation not verified] applies [SO 1].");
+  assert.equal(rewrite('See SO 99" [SO 1].'), 'See a provision [citation not verified]" [SO 1].');
+  assert.equal(rewrite("See SO 99— [SO 1]."), "See a provision [citation not verified]— [SO 1].");
+  assert.equal(rewrite("This SO 99 applies [SO 1]."), "This provision [citation not verified] applies [SO 1].");
+  assert.equal(rewrite("Its SO 99 applies [SO 1]."), "Its provision [citation not verified] applies [SO 1].");
+});
+
+test("OO-DEF-169 a placeholder token, its realignment, and a placeholder-only cap are pinned", () => {
+  const first = mintPlaceholderToken();
+  const second = mintPlaceholderToken();
+  assert.match(first, /^ph[a-j]{32}$/);
+  assert.notEqual(first, second);
+  const snippet = "[phabcdefghijklmnopqrstuvwxyzabcdef]";
+  const before = `Hello ${snippet} there`;
+  const start = before.indexOf(snippet);
+  const after = `X${before}`;
+  assert.deepEqual(realignPlaceholderSpans(before, after, [{ start, end: start + snippet.length }]), [{ start: start + 1, end: start + 1 + snippet.length }]);
+  assert.deepEqual(realignPlaceholderSpans(before, "gone", [{ start, end: start + snippet.length }]), []);
+  const capped = applyPlaceholderOnlyCap(
+    { settlement: "supported", partial: [] },
+    "Bottom line:\nThe House sits [citation not verified].\n\nWhat this means:\nThe House sits [SO 1].",
+  );
+  assert.equal(capped.settlement, "partial");
+  assert.deepEqual(capped.partial, ["partial"]);
+  const mixed = applyPlaceholderOnlyCap(
+    { settlement: "supported", partial: [] },
+    "Bottom line:\nThe House sits [SO 1] [citation not verified].",
+  );
+  assert.equal(mixed.settlement, "supported");
+  const outside = applyPlaceholderOnlyCap(
+    { settlement: "supported", partial: [] },
+    "Best authorities to inspect or cite:\n- [citation not verified]",
+  );
+  assert.equal(outside.settlement, "supported");
+});
+
+test("OO-DEF-169 a ruling edition year stays 2023", () => {
+  const labels = authorities(["48/2"]);
+  const current = assessCitations("The House may sit [SR 48/2 (2023 edition)].", labels);
+  assert.equal(current.reasonCode, "served");
+  const shifted = assessCitations("The House may sit [SR 48/2 (2026 edition)].", labels);
+  assert.notEqual(shifted.reasonCode, "served");
+  assert.equal(shifted.mentions.some((mention) => mention.code === "ungrounded-edition"), true);
+});
+
+test("OO-DEF-172 only a bracketed marker is neutralised", () => {
+  const marker = "oo-route-placeholder";
+  assert.equal(neutraliseForgedMarkers(`speaking [${marker}].`), "speaking [citation not verified].");
+  assert.equal(neutraliseForgedMarkers(`speaking [ ${marker} ].`), "speaking [citation not verified].");
+  assert.equal(neutraliseForgedMarkers("speaking [oo - route - placeholder]."), "speaking [citation not verified].");
+  assert.equal(neutraliseForgedMarkers(`speaking ［${marker}］.`), "speaking [citation not verified].");
+  assert.equal(neutraliseForgedMarkers(`Under ${marker}, a member sits.`), `Under ${marker}, a member sits.`);
+  assert.equal(neutraliseForgedMarkers("placeholder-like"), "placeholder-like");
+  assert.equal(neutraliseForgedMarkers(`The ${marker}'s text`), `The ${marker}'s text`);
+});
+
+test("OO-DEF-173 a recorded span is trusted only when the bracket is that token", () => {
+  const token = `ph${"b".repeat(32)}`;
+  const bracket = `[${token}]`;
+  const text = `Bottom line:\nThe House sits ${bracket}.`;
+  const start = text.indexOf(bracket);
+  const kept = pruneValidatedAnswerContent({
+    answerText: text,
+    authorities: [{ citationLabel: "SO 1" }],
+    placeholderSpans: [{ start, end: start + bracket.length }],
+    placeholderToken: token,
+  });
+  assert.match(kept.prunedText, new RegExp(bracket.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+  const foreign = `Bottom line:\nThe House sits [SO 99].`;
+  const at = foreign.indexOf("[SO 99]");
+  const refused = pruneValidatedAnswerContent({
+    answerText: foreign,
+    authorities: [{ citationLabel: "SO 1" }],
+    placeholderSpans: [{ start: at, end: at + "[SO 99]".length }],
+    placeholderToken: token,
+  });
+  assert.equal(refused.prunedText.includes("SO 99"), false);
+  const padded = `\n\n${text}`;
+  const paddedStart = padded.indexOf(bracket);
+  const aligned = pruneValidatedAnswerContent({
+    answerText: padded,
+    authorities: [{ citationLabel: "SO 1" }],
+    placeholderSpans: [{ start: paddedStart, end: paddedStart + bracket.length }],
+    placeholderToken: token,
+  });
+  assert.match(aligned.prunedText, new RegExp(bracket.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
 });

@@ -74,9 +74,8 @@ import {
 } from "@/lib/ai/scenario-adjudication";
 import { corroborateClaimAppeal, rejectedBottomLineClaims } from "@/lib/ai/claim-appeal";
 import { searchProceduralAuthorities } from "@/lib/procedural-search";
-import { randomBytes } from "node:crypto";
 import { applyStructuredHedge, assessCitations, isNumberRangeBracket, rewriteByGrammar } from "@/lib/citations/grammar";
-import { neutraliseForgedMarkers, realignPlaceholderSpans, renderInsertedPlaceholders, type PlaceholderSpan } from "@/lib/citations/placeholder";
+import { applyPlaceholderOnlyCap, mintPlaceholderToken, neutraliseForgedMarkers, realignPlaceholderSpans, renderInsertedPlaceholders, type PlaceholderSpan } from "@/lib/citations/placeholder";
 import {
   answerSectionHasContent,
   mentionRewriteEdit,
@@ -1006,7 +1005,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             if (invalid.length === 0 && assessed.stripSpans.length === 0) return { ok: true as const };
             return { ok: false as const, invalidAuthorityMentions: invalid.map((mention) => mention.ref) };
           };
-          const placeholderToken = `ph${randomBytes(16).toString("hex").replace(/[0-9]/g, (digit) => "abcdefghij"[Number(digit)])}`;
+          const placeholderToken = mintPlaceholderToken();
           const rewriteDraft = (answerText: string, priorSpans: PlaceholderSpan[] = []) => {
             const assessed = assessCitations(answerText, grammarAuthorities);
             const rewrite = rewriteByGrammar(answerText, assessed, placeholderToken, priorSpans);
@@ -1410,6 +1409,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 answerText: finalAnswer,
                 authorities: authorityPayload,
                 placeholderSpans: routePlaceholderSpans,
+                placeholderToken,
               });
 
               finalAnswer = removeEmptyAnswerSections(normalizeAnswerFormatting(secondPrune.prunedText));
@@ -2019,23 +2019,9 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             });
             const mentionEdit = mentionRewriteEdit(mentionRewrites);
             answerEdits = [...cited.dropped, ...(mentionEdit ? [mentionEdit] : [])];
-            const substantiveSections = new Set(["Bottom line:", "What this means:", "Your options:", "Risks or constraints:"]);
-            let answerSection: string | null = null;
-            let placeholderOnlyLine = false;
-            for (const rawLine of finalAnswer.split("\n")) {
-              const trimmedLine = rawLine.trim();
-              if (substantiveSections.has(trimmedLine)) {
-                answerSection = trimmedLine;
-                continue;
-              }
-              if (!answerSection || !trimmedLine) continue;
-              const lineCitations = [...trimmedLine.matchAll(/\[([^\]]+)\]/g)].map((match) => match[1]?.trim().toLowerCase() ?? "");
-              if (lineCitations.length > 0 && lineCitations.every((item) => item === "citation not verified")) placeholderOnlyLine = true;
-            }
-            if (placeholderOnlyLine) {
-              if (!outcomeState.partial.includes("partial")) outcomeState.partial.push("partial");
-              if (outcomeState.settlement === "supported") outcomeState.settlement = "partial";
-            }
+            const capped = applyPlaceholderOnlyCap(outcomeState, finalAnswer);
+            outcomeState.partial = capped.partial;
+            outcomeState.settlement = capped.settlement;
             if (answerEdits.length > 0) noteCheckedWithholding();
             if (evidenceGaps.length > 0) outcomeState.partial.push("evidence_gap");
             if (claimValidationAttempts > 1) {
