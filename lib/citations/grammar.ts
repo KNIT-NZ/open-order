@@ -685,6 +685,10 @@ function readProvisionAt(text: string, index: number, inBracket: boolean, singul
     slash.textStart = index;
     return { plural: prefix.plural, end: slash.textEnd, items: [finishYear(text, slash)] };
   }
+  const prefixedDate = readNumericDate(text, cursor);
+  if (prefixedDate) {
+    return { plural: false, end: prefixedDate.end, items: [dateResidue(text, index, prefixedDate.end)] };
+  }
   const first = readSoNumber(text, cursor, true);
   if (!first) {
     if (inBracket) {
@@ -782,6 +786,13 @@ function readProvisionAt(text: string, index: number, inBracket: boolean, singul
     const join = joinerAt(text, cursor);
     if (!join) break;
     const after = join.end;
+    const joinedDate = readNumericDate(text, after);
+    if (joinedDate && joinedDate.end > skipSpace(text, after)) {
+      const start = skipSpace(text, after);
+      items.push(dateResidue(text, start, joinedDate.end));
+      cursor = joinedDate.end;
+      break;
+    }
     const qtyNum = readNumberToken(text, after) ?? (readCardinal(text, after) ? { value: readCardinal(text, after)!.value, raw: "", end: readCardinal(text, after)!.end, suffix: "" } : null);
     if (qtyNum && isQuantityTail(text, qtyNum.end, prefix.singular && !plural, join.text)) {
       items.push(makeItem({ kind: "quantity", ref: "QTY", quantity: true, textStart: after, textEnd: endOfQuantity(text, qtyNum.end) }));
@@ -1208,6 +1219,12 @@ function scanRegion(text: string, from: number, to: number, where: "bracket" | "
         cursor = qty.textEnd;
         continue;
       }
+    }
+    const proseDate = readNumericDate(text, cursor);
+    if (proseDate && proseDate.end > cursor && proseDate.end <= to) {
+      items.push(dateResidue(text, cursor, proseDate.end));
+      cursor = proseDate.end;
+      continue;
     }
     const provision = readProvisionAt(text, cursor, where === "bracket", true);
     if (provision && provision.end <= to && provision.items.length > 0) {
