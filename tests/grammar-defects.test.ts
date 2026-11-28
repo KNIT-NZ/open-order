@@ -1119,6 +1119,27 @@ test("OO-DEF-169 a placeholder token, its realignment, and a placeholder-only ca
   assert.equal(outside.settlement, "supported");
 });
 
+test("OO-DEF-169 a ruling edition year in the appeal canonicaliser stays 2023", () => {
+  assert.equal(sourceLabel("48/2 (2023 edition)"), "48/2");
+  assert.equal(sourceLabel("SR 48/2 (2023 edition)"), "SR 48/2");
+  assert.match(sourceLabel("48/2 (2026 edition)"), /2026/);
+  assert.match(sourceLabel("SR 48/2 (2026 edition)"), /2026/);
+});
+
+test("OO-DEF-186 a supplied token does not trust the public placeholder text", () => {
+  const token = `ph${"c".repeat(32)}`;
+  const text = "Bottom line:\nThe House sits [citation not verified].";
+  const bracket = "[citation not verified]";
+  const start = text.indexOf(bracket);
+  const kept = pruneValidatedAnswerContent({
+    answerText: text,
+    authorities: [{ citationLabel: "SO 1" }],
+    placeholderSpans: [{ start, end: start + bracket.length }],
+    placeholderToken: token,
+  });
+  assert.equal(kept.prunedText.includes("citation not verified"), false);
+});
+
 test("OO-DEF-169 a ruling edition year stays 2023", () => {
   const labels = authorities(["48/2"]);
   const current = assessCitations("The House may sit [SR 48/2 (2023 edition)].", labels);
@@ -1130,6 +1151,7 @@ test("OO-DEF-169 a ruling edition year stays 2023", () => {
 
 test("OO-DEF-172 only a bracketed marker is neutralised", () => {
   const marker = "oo-route-placeholder";
+  assert.equal(neutraliseForgedMarkers(`speaking [${marker.toUpperCase()}].`), "speaking [citation not verified].");
   assert.equal(neutraliseForgedMarkers(`speaking [${marker}].`), "speaking [citation not verified].");
   assert.equal(neutraliseForgedMarkers(`speaking [ ${marker} ].`), "speaking [citation not verified].");
   assert.equal(neutraliseForgedMarkers("speaking [oo - route - placeholder]."), "speaking [citation not verified].");

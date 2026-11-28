@@ -86,4 +86,6 @@ export function assertRehearseInterlock(input: {
   now?: number;
   allowUnrehearsed?: boolean;
 }): void;
+export function isRemoteDatabaseHost(hostname: string): boolean;
+export function documentPriorEditionForCheck(candidateSha: string): string;
 export function parseCutoverArgs(argv: string[]): { mode: string; candidatePath: string; backupPath: string | undefined; allowUnrehearsed: boolean };

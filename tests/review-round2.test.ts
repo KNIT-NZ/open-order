@@ -106,7 +106,7 @@ test("withheld material, a rewrite and an accepted repair cannot be supported", 
 });
 
 test("an accepted bottom-line reconstruction caps the answer state", () => {
-  const route = readFileSync(new URL("../app/api/ai/answer/route.ts", import.meta.url), "utf8");
+  const route = readFileSync(new URL("../lib/open-order/answer-route.ts", import.meta.url), "utf8");
   const at = route.indexOf('reconstructionDiagnostic = "accepted_after_recheck"');
   assert.ok(at > 0);
   const window = route.slice(at, at + 350);

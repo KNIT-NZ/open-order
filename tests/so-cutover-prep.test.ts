@@ -10,6 +10,9 @@ import {
   compareCorpus,
   baselineFromPack,
   databaseFingerprint,
+  documentPriorEditionForCheck,
+  isRemoteDatabaseHost,
+  FIXED_PRIOR_EDITION_LABEL,
   applyHistoricalLoader,
   loaderDocument,
   loadOldPackBaseline,
@@ -169,6 +172,39 @@ test("cutover requires a fresh rehearsal receipt for this database", () => {
   assert.doesNotThrow(() => assertRehearseInterlock({ candidateSha256, receipt: null, backup: null, backupSha256: null, allowUnrehearsed: true }));
   assert.throws(() => parseCutoverArgs(["--rehearse", "candidate.json", "backups/rehearse.json", "--allow-unrehearsed"]), /only valid with --cutover/);
   assert.throws(() => parseCutoverArgs(["--check", "candidate.json", "--allow-unrehearsed"]), /only valid with --cutover/);
+});
+
+test("OO-DEF-178 a cutover host rejects every loopback class", () => {
+  for (const host of ["localhost", "LOCALHOST", "localhost.localdomain", "ip6-localhost", "ip6-loopback", "127.0.0.1", "127.8.8.8", "0.0.0.0", "0.1.2.3", "169.254.1.1", "::1", "::", "fe80::1", "::ffff:127.0.0.1", "::ffff:7f00:1"]) {
+    assert.equal(isRemoteDatabaseHost(host), false, host);
+  }
+  for (const host of ["db.example", "192.0.2.10", "2001:db8::1"]) {
+    assert.equal(isRemoteDatabaseHost(host), true, host);
+  }
+});
+
+test("OO-DEF-185 a pre-cutover check accepts the loader metadata and a rollback", () => {
+  assert.equal(documentPriorEditionForCheck(OLD_PACK_SHA256), "2023");
+  const checkBaseline = {
+    ...baseline,
+    document: baseline.document
+      ? { ...baseline.document, metadata: { ...baseline.document.metadata, priorEdition: documentPriorEditionForCheck(OLD_PACK_SHA256) } }
+      : null,
+  };
+  assert.equal(compareCorpus(liveFromBaseline(), checkBaseline).mismatches.length, 0);
+  const rolled = liveFromBaseline();
+  rolled.documents[0] = {
+    ...rolled.documents[0],
+    metadata: { ...rolled.documents[0].metadata, priorEdition: FIXED_PRIOR_EDITION_LABEL },
+  };
+  assert.equal(compareCorpus(rolled, checkBaseline).mismatches.length, 0);
+});
+
+test("OO-DEF-179 the answer route file exports only its HTTP handler", () => {
+  const source = readFileSync(new URL("../app/api/ai/answer/route.ts", import.meta.url), "utf8");
+  assert.equal(source.includes("export async function runAnswerRoute"), false);
+  assert.equal(source.includes("export async function POST"), true);
+  assert.equal(source.includes("export const maxDuration = 300"), true);
 });
 
 test("the Sources page calls only the fixed pack reconciled", () => {
