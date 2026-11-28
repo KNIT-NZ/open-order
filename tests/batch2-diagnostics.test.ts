@@ -8,6 +8,7 @@ import { ANSWER_STREAM_DEADLINE_MS } from "../lib/open-order/answer-stream";
 import { EMPTY_AI_DIAGNOSTICS } from "../lib/open-order/types";
 import { formatAiDebugSnapshot } from "../lib/open-order/format";
 import { publicFailureReason } from "../lib/ai/provider-resilience";
+import { resetPlaceholderTokensMintedInTests, placeholderTokensMintedInTests } from "../lib/citations/placeholder";
 import {
   attachClaimQualifications,
   firstDraftDebugEnabled,
@@ -454,6 +455,28 @@ test("null answer text throws and empty text follows the qualification section",
   );
 });
 
+test("OO-DEF-168 a plural list, an open range, and a Speaker's ruling stay separate mentions", () => {
+  const admitted = [{ citationLabel: "SO 1" }];
+  const list = rewriteForbiddenAuthorityMentions({
+    answerText: "Standing Orders 98 and 99 apply.",
+    authorities: admitted,
+  });
+  assert.equal(list.rewrittenText, "A provision [citation not verified] and a provision [citation not verified] apply.");
+  assert.equal((list.rewrittenText.match(/\[citation not verified\]/g) ?? []).length, 2);
+  const open = rewriteForbiddenAuthorityMentions({
+    answerText: "SO 99 et seq. apply.",
+    authorities: admitted,
+  });
+  assert.equal(open.rewrittenText.includes("et seq"), false);
+  assert.match(open.rewrittenText, /\[citation not verified\] apply/);
+  const ruling = rewriteForbiddenAuthorityMentions({
+    answerText: "Speaker's ruling 99/9 applies.",
+    authorities: admitted,
+  });
+  assert.equal(ruling.rewrittenText.startsWith("Speaker's ruling a provision"), false);
+  assert.match(ruling.rewrittenText, /^A provision \[citation not verified\] applies\./);
+});
+
 test("removed mentions, wrapped names, abbreviations and quotes stay on main's rewrite", () => {
   const admitted = [{ citationLabel: "SO 1" }];
   const cases: Array<[string, string]> = [
@@ -633,10 +656,10 @@ test("a failed recovery witness is named as recovery, not selection", () => {
   }), "recovery");
 });
 
-type RunAnswerRoute = typeof import("../app/api/ai/answer/route").runAnswerRoute;
+type RunAnswerRoute = typeof import("../lib/open-order/answer-route").runAnswerRoute;
 let runAnswerRoute: RunAnswerRoute | undefined;
 async function loadAnswerRoute(): Promise<RunAnswerRoute> {
-  runAnswerRoute ??= (await import("../app/api/ai/answer/route")).runAnswerRoute;
+  runAnswerRoute ??= (await import("../lib/open-order/answer-route")).runAnswerRoute;
   return runAnswerRoute;
 }
 
@@ -1485,4 +1508,50 @@ test("the main-path rewrite note saturates at 99", async () => {
   assert.match(String(done.rewriteNote), /rewritten_mentions=99/);
   assert.ok((done.answerEdits as string[]).includes("removed_mentions=99"));
   assert.equal(String(done.answerText).includes("Standing Order 1"), false);
+});
+
+test("OO-DEF-169 two answer requests mint different tokens", async () => {
+  resetPlaceholderTokensMintedInTests();
+  await probe("named_admitted_source", { draft: "Bottom line:\nThe House may suspend the sitting [SO 1].\n\nSettlement: supported" });
+  await probe("named_admitted_source", { draft: "Bottom line:\nThe House may suspend the sitting [SO 1].\n\nSettlement: supported" });
+  const minted = placeholderTokensMintedInTests();
+  assert.ok(minted.length >= 2);
+  assert.notEqual(minted.at(-1), minted.at(-2));
+  assert.match(minted.at(-1) ?? "", /^ph[a-j]{32}$/);
+});
+
+test("OO-DEF-169 a bracketed marker is neutralised on the final, repair, and recovery paths", async () => {
+  const marker = "OO-ROUTE-PLACEHOLDER";
+  const finalAnswer = await probe("named_admitted_source", {
+    draft: `Bottom line:\nThe House may suspend the sitting [SO 1] [${marker}].\n\nSettlement: supported`,
+  });
+  assert.equal(String(finalAnswer.answerText).includes(marker), false);
+  assert.match(String(finalAnswer.answerText), /\[SO 1\]/);
+  assert.notEqual(finalAnswer.fallbackCode, "invalid_citations");
+  const repaired = await probe("named_admitted_source", {
+    admit: true,
+    support: false,
+    repairText: `The House may suspend the sitting [SO 1] [${marker}].`,
+    draft: "What this means:\nThe House may suspend the sitting [SO 1].\n\nSettlement: partial",
+  });
+  assert.equal(String(repaired.answerText).includes(marker), false);
+  const recovered = await probe("named_admitted_source", {
+    support: false,
+    bottomLine: `The House may suspend the sitting [SO 1] [${marker}].`,
+    draft: "What this means:\nThe House may suspend the sitting [SO 1].\n\nSettlement: partial",
+  });
+  assert.equal(String(recovered.answerText).includes(marker), false);
+});
+
+test("OO-DEF-169 rewriteDraft keeps the realign call on the formatted text", () => {
+  const source = readFileSync(new URL("../lib/open-order/answer-route.ts", import.meta.url), "utf8");
+  assert.match(source, /placeholderSpans: realignPlaceholderSpans\(rewrite\.text, text, rewrite\.placeholderSpans\)/);
+});
+
+test("OO-DEF-169 the range recheck still replaces a range the first pass could not", () => {
+  const source = readFileSync(new URL("../lib/open-order/answer-route.ts", import.meta.url), "utf8");
+  const recheck = source.indexOf("const recheckCitations = citeCheck(finalAnswer)");
+  const downgrade = source.indexOf("downgradeNumberRanges(finalAnswer, recheckCitations.invalidCitations)");
+  assert.ok(recheck > 0);
+  assert.ok(downgrade > recheck);
 });

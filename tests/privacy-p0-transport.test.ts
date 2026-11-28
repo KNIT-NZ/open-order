@@ -43,5 +43,5 @@ test("source boundary no longer writes query logs or transports ordinary queries
   assert.ok(hook.includes('fetch("/api/search", {'));
   assert.ok(hook.includes('method: "POST"'));
   assert.ok(source("../lib/open-order/url.ts").includes('params.delete("q")'));
-  assert.doesNotMatch(source("../app/api/ai/answer/route.ts"), /"Cache-Control": "no-cache, no-transform"/);
+  assert.doesNotMatch(source("../lib/open-order/answer-route.ts"), /"Cache-Control": "no-cache, no-transform"/);
 });

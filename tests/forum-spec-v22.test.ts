@@ -30,10 +30,10 @@ type SpecRow = {
   informationOnly?: string | null;
 };
 
-type RunAnswerRoute = typeof import("../app/api/ai/answer/route").runAnswerRoute;
+type RunAnswerRoute = typeof import("../lib/open-order/answer-route").runAnswerRoute;
 let runAnswerRoute: RunAnswerRoute | undefined;
 async function loadAnswerRoute(): Promise<RunAnswerRoute> {
-  runAnswerRoute ??= (await import("../app/api/ai/answer/route")).runAnswerRoute;
+  runAnswerRoute ??= (await import("../lib/open-order/answer-route")).runAnswerRoute;
   return runAnswerRoute;
 }
 

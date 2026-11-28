@@ -1914,7 +1914,7 @@ const SINGULAR_INTRO = String.raw`(?:standing(?:${WS}-${WS}|${WS1})order\b|s\.?$
 // (?<!\d) does not change a match the all-or-nothing number already takes whole. It stays so a
 // shorter alternative cannot resume on the second digit of "12/9".
 const RULING_NUM = String.raw`(?<!\d)\d{1,6}\/\d{1,6}(?!\d)`;
-const PROVISION_MENTION = String.raw`\b(?:${PLURAL_INTRO}|${SINGULAR_INTRO})${WS}${RULING_NUM}|\b${PLURAL_INTRO}${WS}${LIST_SPAN}|\b${SINGULAR_INTRO}${WS}${SO_NUM}(?:${JOINED})*|\bappendix${WS1}[a-f]${WS1}(?:cl(?:ause)?\.?${WS}\d{1,6}[a-z]{0,4}|(?:table|part)${WS1}\d{1,6}${WS1}row${WS1}\d{1,6}|note)\b|\bspeakers?'?${WS1}rulings?${WS}${RULING_NUM}|\bs\.?${WS}r\.?${WS}${RULING_NUM}|\b${RULING_NUM}\b`;
+const PROVISION_MENTION = String.raw`\b(?:${PLURAL_INTRO}|${SINGULAR_INTRO})${WS}${RULING_NUM}|\b${PLURAL_INTRO}${WS}${LIST_SPAN}|\b${SINGULAR_INTRO}${WS}${SO_NUM}(?:${JOINED})*|\bappendix${WS1}[a-f]${WS1}(?:cl(?:ause)?\.?${WS}\d{1,6}[a-z]{0,4}|(?:table|part)${WS1}\d{1,6}${WS1}row${WS1}\d{1,6}|note)\b|\bspeaker(?:'s|’s|s'|s’|s)?${WS1}rulings?${WS}${RULING_NUM}|\bs\.?${WS}r\.?${WS}${RULING_NUM}|\b${RULING_NUM}\b`;
 
 let provisionPattern: RegExp | undefined;
 function answerMentionPattern(): RegExp {
@@ -2036,6 +2036,44 @@ export function validateAnswerAuthorityMentions(input: {
   return { ok: true };
 }
 
+const OPEN_TAIL = new RegExp(`^${WS}(?:et${WS}seq\\.?|ff\\.?|and${WS}following)(?![A-Za-z])`, "i");
+
+function startsSentence(before: string): boolean {
+  const line = before.slice(before.lastIndexOf("\n") + 1);
+  const lead = line.replace(/[\s"'“”‘’(\[]+$/u, "");
+  return lead.length === 0 || /[.!?]$/.test(lead);
+}
+
+/** A plural list is one mention. Replace each missing number on its own, and do not leave the list word in front of a placeholder. */
+function rewriteUnadmittedList(mention: string, allowed: Set<string>, lead: string): string | null {
+  const found = [...mention.matchAll(new RegExp(SO_NUM, "gi"))];
+  if (found.length < 2 || /(?:to|through|[-–—])/i.test(mention)) return null;
+  let cursor = 0;
+  let out = "";
+  let replaced = 0;
+  for (const match of found) {
+    const start = match.index ?? 0;
+    const raw = match[0];
+    const token = raw.replace(new RegExp(`[${WS_CLASS}]+`, "g"), "").toLowerCase();
+    out += mention.slice(cursor, start);
+    if (tokenAdmitted(token, allowed)) out += raw;
+    else {
+      const shaped = provisionPlaceholder(lead + out, mention.slice(start + raw.length));
+      if (shaped.consumeBefore > 0) out = out.slice(0, -shaped.consumeBefore);
+      out += shaped.text;
+      replaced += 1;
+    }
+    cursor = start + raw.length;
+  }
+  out += mention.slice(cursor);
+  if (replaced === 0) return null;
+  if (replaced === found.length) {
+    out = out.replace(new RegExp(`^(?:${PLURAL_INTRO}|${SINGULAR_INTRO})${WS}`, "i"), "");
+    if (startsSentence(lead)) out = out.replace(/^a provision/, "A provision");
+  }
+  return out;
+}
+
 export function rewriteForbiddenAuthorityMentions(input: {
   answerText: string;
   authorities: Array<{ citationLabel: string }>;
@@ -2054,13 +2092,18 @@ export function rewriteForbiddenAuthorityMentions(input: {
     let consumed = 0;
     if (span.admitted) rewritten += span.mention;
     else {
-      const shaped = provisionPlaceholder(rewritten, input.answerText.slice(span.end, span.end + 8));
-      if (shaped.consumeBefore > 0) rewritten = rewritten.slice(0, -shaped.consumeBefore);
-      rewritten += shaped.text;
-      consumed = shaped.consumeAfter;
+      const listed = rewriteUnadmittedList(span.mention, allowed, rewritten);
+      if (listed !== null) rewritten += listed;
+      else {
+        const shaped = provisionPlaceholder(rewritten, input.answerText.slice(span.end, span.end + 8));
+        if (shaped.consumeBefore > 0) rewritten = rewritten.slice(0, -shaped.consumeBefore);
+        rewritten += shaped.text;
+        consumed = shaped.consumeAfter;
+      }
     }
     removed.push(span.mention.replace(new RegExp(`[${WS_CLASS}]+`, "g"), " ").trim());
-    cursor = span.end + consumed;
+    const openTail = input.answerText.slice(span.end + consumed).match(OPEN_TAIL);
+    cursor = span.end + consumed + (openTail?.[0].length ?? 0);
   }
   rewritten += input.answerText.slice(cursor);
   return { rewrittenText: rewritten, removedMentions: [...new Set(removed)] };
@@ -2135,7 +2178,7 @@ function lineHasAllowedCitation(
     const cited = bracket.slice(1, -1).trim();
     const at = lineOffset + (match.index ?? 0);
     const position = placeholderSpans.some((span) => span.start === at && span.end === at + bracket.length);
-    const recorded = position && (bracket === PLACEHOLDER_BRACKET || (tokenBracket !== "" && bracket === tokenBracket));
+    const recorded = position && (placeholderToken ? bracket === tokenBracket : bracket === PLACEHOLDER_BRACKET);
     return recorded || citationIsGrounded(cited, allowedLabels, allowedForms);
   });
 }

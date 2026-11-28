@@ -17,9 +17,25 @@ const MARKER_BRACKET = new RegExp(`[\\[［〔【]\\s*${MARKER_BODY}\\s*[\\]］�
 const ABBREVIATIONS = new Set(["eg", "ie", "etc", "cf", "cl", "para", "approx", "sch", "pt", "s", "ss", "app", "viz", "hon", "rt", "p", "ch", "art", "no", "dr", "mr", "mrs", "ms", "st", "vs", "al"]);
 const SUBSTANTIVE_SECTIONS = new Set(["Bottom line:", "What this means:", "Your options:", "Risks or constraints:"]);
 
+const mintedForTests: string[] = [];
+
 /** A fresh token for this request. Digits are letters so the token cannot look like a provision number. */
 export function mintPlaceholderToken(): string {
-  return `ph${randomBytes(16).toString("hex").replace(/[0-9]/g, (digit) => "abcdefghij"[Number(digit)])}`;
+  const token = `ph${randomBytes(16).toString("hex").replace(/[0-9]/g, (digit) => "abcdefghij"[Number(digit)])}`;
+  if (process.env.NODE_ENV !== "production") {
+    if (mintedForTests.length >= 20) mintedForTests.shift();
+    mintedForTests.push(token);
+  }
+  return token;
+}
+
+/** Tokens minted while tests are running. Production does not record them. */
+export function placeholderTokensMintedInTests(): readonly string[] {
+  return mintedForTests;
+}
+
+export function resetPlaceholderTokensMintedInTests(): void {
+  mintedForTests.length = 0;
 }
 
 /** A bracketed copy of the old marker becomes an ordinary ungrounded citation. Prose is left as written. */
