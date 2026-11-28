@@ -319,6 +319,25 @@ test("a grounded pin range leaves the displayed citation byte-identical", async 
   assert.equal(answer.split(citation).length, draft.split(citation).length);
 });
 
+test("junk after a citation, including a route marker, is residue and is not served", async () => {
+  const marker = "oo-route-placeholder";
+  for (const junk of ["banana", marker]) {
+    const graded = grade(`The House may proceed [SO 7; ${junk}].`, ["SO 7"], { "SO 7": ["SO 7(1)"] });
+    assert.equal(graded.verdict, "partial", junk);
+    assert.equal(graded.brackets[0]?.class, "partial", junk);
+    assert.ok(graded.ruleCodes.parts.includes("ungrounded-residue"), junk);
+    assert.deepEqual([...graded.groundedCpk], ["SO 7"], junk);
+    const done = await ask(
+      `Bottom line:\nThe House may proceed [SO 7; ${junk}].\n\nSettlement: supported`,
+      [source("SO 7", "(1) first duty of the Speaker in the House")],
+    );
+    const answer = String(done.answerText);
+    assert.notEqual(done.answerState, "supported", junk);
+    assert.equal(answer.includes(junk), false, junk);
+    assert.equal(answer.includes("banana"), false, junk);
+  }
+});
+
 test("a failing pin range withholds the answer", async () => {
   const done = await ask(
     "Bottom line:\nThe House may proceed [SO 39(2)-(3), 48/2].\n\nSettlement: supported",

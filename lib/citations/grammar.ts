@@ -1330,6 +1330,17 @@ function scanRegion(text: string, from: number, to: number, where: "bracket" | "
         cursor = next.end;
         continue;
       }
+      // A joiner that is not followed by a citation leaves the rest of the bracket as residue.
+      if (where === "bracket" && text.slice(join.end, to).trim()) {
+        items.push(makeItem({
+          kind: "residue",
+          ref: text.slice(join.end, to).trim().slice(0, 40),
+          residue: true,
+          textStart: join.end,
+          textEnd: to,
+        }));
+        break;
+      }
     }
     const numericDate = readNumericDate(text, cursor);
     if (numericDate && numericDate.end > cursor && numericDate.end <= to) {
