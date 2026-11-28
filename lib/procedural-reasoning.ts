@@ -13,7 +13,12 @@ import {
   type V517SearchFunction,
   type V517SelectionResult,
 } from "./v5-17-semantic-selector.js";
+<<<<<<< HEAD
 import { PLACEHOLDER_BRACKET, provisionPlaceholder, type PlaceholderSpan } from "@/lib/citations/placeholder";
+=======
+import { assessCitations } from "@/lib/citations/grammar";
+import { provisionPlaceholder, type PlaceholderSpan } from "@/lib/citations/placeholder";
+>>>>>>> 30ac327 (Keep grammar joiners inside one bracket and normalise recovery the same way.)
 
 export type QueryProvenance =
   | "planner"
@@ -1680,7 +1685,7 @@ function citationParentLabel(
 
 export function normalizeAnswerCitationLabels(input: {
   answerText: string;
-  authorities: Array<{ citationLabel: string }>;
+  authorities: Array<{ citationLabel: string; sectionContent?: string | null }>;
 }): string {
   const allowedLabels = input.authorities.map(
     (authority) => authority.citationLabel,
@@ -1689,24 +1694,18 @@ export function normalizeAnswerCitationLabels(input: {
   return input.answerText.replace(
     /\[([^\]]+)\]/g,
     (match, inner: string) => {
-      const parts = inner
-        .split(/[;,]/)
-        .map((part) => part.trim())
-        .filter(Boolean);
-
-      if (parts.length === 0) return match;
-
-      const withoutEdition = inner
-        .replace(/,?\s*\((?:1[8-9]\d{2}|20\d{2})\s+(?:edition|edn|revision)\)/i, "")
-        .replace(/,\s*(?:1[8-9]\d{2}|20\d{2})\s+(?:edition|edn|revision)\b/i, "")
-        .trim();
-      if (withoutEdition !== inner.trim() && citationParentLabel(withoutEdition, allowedLabels)) return match;
-
-      const rewritten = parts.map((part) => {
-        const parent = citationParentLabel(part, allowedLabels);
-        return `[${parent ?? part}]`;
-      });
-
+      const trimmed = inner.trim();
+      if (!trimmed) return match;
+      if (!/[;,]/.test(trimmed)) {
+        const parent = citationParentLabel(trimmed, allowedLabels);
+        return parent ? `[${parent}]` : match;
+      }
+      // A comma or semicolon is a grammar joiner. Splitting it here made pin
+      // continuations, edition phrases and appendix clause forms into orphans.
+      const assessed = assessCitations(`Noted [${trimmed}].`, input.authorities);
+      if (assessed.brackets[0] && assessed.brackets[0].class !== "not_citation") return `[${trimmed}]`;
+      const parts = trimmed.split(/[;,]/).map((part) => part.trim()).filter(Boolean);
+      const rewritten = parts.map((part) => `[${citationParentLabel(part, allowedLabels) ?? part}]`);
       return [...new Set(rewritten)].join(" ");
     },
   );

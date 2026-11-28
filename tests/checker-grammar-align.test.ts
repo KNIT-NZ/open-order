@@ -5,6 +5,7 @@ import { corroborateClaimAppeal } from "../lib/ai/claim-appeal";
 import { ANSWER_BOTTOM_LINE_RECOVERY_SYSTEM_PROMPT, ANSWER_STREAM_SYSTEM_PROMPT } from "../lib/ai/prompts";
 import { findOmittedSourceQualifications } from "../lib/ai/qualification-guard";
 import { assessCitations } from "../lib/citations/grammar";
+import { normalizeAnswerCitationLabels } from "../lib/procedural-reasoning";
 
 const pack = JSON.parse(readFileSync(new URL("./fixtures/so-pack.json", import.meta.url), "utf8")) as {
   sections: Array<{ citation_label: string; content: string }>;
@@ -166,6 +167,31 @@ test("change 1 appeal allowed set matches a ruling by its canonical number", () 
   });
   assert.equal(one.accepted, false);
   assert.match(one.reason, /Every cited authority/);
+});
+
+test("change 2 leaves pin continuations, editions and appendix clauses intact", () => {
+  const auths = authorities(["SO 338AB", "SO 39", "Appendix D cl 1", "Appendix F cl 2", "48/2"]);
+  const cases: Array<[string, string, string[]]> = [
+    ["SO 338AB(2)(a), (b)", "grounded", ["grounded-pinpoint", "grounded-pinpoint"]],
+    ["SO 338AB(2), 2026 edition", "grounded", ["grounded-pinpoint", "grounded-qualifier"]],
+    ["Appendix D, clause 1(2)(e)", "grounded", ["grounded-pinpoint"]],
+    ["Appendix F, clause 2(a)", "ungrounded", ["ambiguous-tree"]],
+    ["Standing Orders 2026, SO 39(2)", "grounded", ["neutral", "grounded-pinpoint"]],
+    ["Speakers' Rulings 2023, 48/2", "grounded", ["neutral", "grounded"]],
+    ["SO 338AB(2)(c) para 2", "partial", ["grounded-pinpoint", "ungrounded-residue"]],
+    ["SO 338AB (2023)", "ungrounded", ["ungrounded-edition"]],
+  ];
+  for (const [bracket, klass, codes] of cases) {
+    const norm = normalizeAnswerCitationLabels({ answerText: `Noted [${bracket}].`, authorities: auths });
+    assert.equal(norm.includes("[(b)]"), false, bracket);
+    assert.equal(norm.includes("[2026 edition]"), false, bracket);
+    const assessed = assessCitations(norm, auths);
+    assert.equal(assessed.brackets[0]?.class, klass, bracket);
+    assert.deepEqual(assessed.mentions.filter((item) => item.where === "bracket").map((item) => item.code), codes, bracket);
+    const again = normalizeAnswerCitationLabels({ answerText: norm, authorities: auths });
+    const recovered = assessCitations(again, auths);
+    assert.equal(recovered.brackets[0]?.class, assessed.brackets[0]?.class, bracket);
+  }
 });
 
 test("drafting and recovery prompts name one ruling form", () => {
