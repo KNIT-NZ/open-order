@@ -1,3 +1,4 @@
+import { rulingNumber } from "@/lib/procedural-mechanisms";
 import { pointerBulletFor } from "@/lib/procedural-reasoning";
 import { pointerTargetsFor, srFlags } from "@/lib/authority-instrument";
 import { NOTE_PREFIX_PATTERN, SOFT_NOTE_PATTERN } from "@/lib/open-order/authority-strings";
@@ -7,7 +8,6 @@ const BEST = "Best authorities to inspect or cite:";
 const INVERSION_A = /\b(?:speakers?[’']?\s+)?rulings?\b[^.\n]{0,60}?\b(?:override|overrides|overrode|prevail(?:s)?\s+over|supersede(?:s)?|take(?:s)?\s+precedence\s+over|trump(?:s)?|(?:is|are)\s+binding\s+over)\b[^.\n]{0,40}?\b(?:standing\s+orders?|SO\s*\d)/i;
 const INVERSION_B = /\b(?:standing\s+orders?|SOs?)\b[^.\n]{0,40}?\b(?:are|is)\s+subject\s+to\b[^.\n]{0,40}?\brulings?\b/i;
 const NEGATOR = /\b(?:not|never|cannot|can't|does not|do not|no)\b/i;
-const SR_LABEL = /^(?:Speakers[’']\s+ruling\s+)?(\d{1,3}\/\d{1,2})$/i;
 const PARENT_LABEL = /^(SO\s+\d+[A-Z]*|Appendix\s+[A-F]\s+cl\s+\d+[A-Z]*)/i;
 
 export type HierarchyEdit = { kind: "hierarchy_inversion" | "revoked_basis" | "model_note_removed"; line: string };
@@ -22,10 +22,14 @@ function brackets(line: string): string[] {
 function rulingLabels(line: string): string[] {
   const labels: string[] = [];
   for (const token of brackets(line)) {
-    const match = token.match(SR_LABEL);
-    if (match) labels.push(match[1]);
+    const ruling = rulingNumber(token);
+    if (ruling && !labels.includes(ruling)) labels.push(ruling);
   }
   return labels;
+}
+
+function isPointerBullet(line: string): boolean {
+  return /^-\s*\[[^\]]+\]/.test(line.trim());
 }
 
 function citesParent(line: string, target: string): boolean {
@@ -70,14 +74,14 @@ export function applyHierarchyGuard(input: {
       edits.push({ kind: "model_note_removed", line: trimmed });
       continue;
     }
-    const inversion = INVERSION_A.test(line) || INVERSION_B.test(line);
-    if (inversion && !NEGATOR.test(line)) {
+    const inversion = line.match(INVERSION_A)?.[0] ?? line.match(INVERSION_B)?.[0] ?? null;
+    if (inversion && !NEGATOR.test(inversion)) {
       edits.push({ kind: "hierarchy_inversion", line: trimmed });
       if (!caps.includes("hierarchy_inversion")) caps.push("hierarchy_inversion");
       continue;
     }
     const substantive = SUBSTANTIVE.has(section) || section === BEST;
-    if (substantive && section !== "") {
+    if (substantive && section !== "" && !(isPointerBullet(trimmed) && rulingLabels(trimmed).length === 0)) {
       let removed = false;
       for (const ruling of rulingLabels(line)) {
         const flags = srFlags(ruling);

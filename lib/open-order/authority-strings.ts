@@ -1,6 +1,5 @@
 // B2 user-visible wording. The soft-note sentence is this one constant.
-// Brendan approved NOTE_SOFT_AMENDED exactly as worded. Do not edit that sentence.
-// SR_SEGMENT in status-line.ts is still pending his approval.
+// Brendan approved this sentence as worded on 2026-11-29 (NZDT). Do not edit it.
 export const SOURCE_TYPE_SO = "Source type: Standing Orders 2026 (in force 2 Oct 2026), governing text";
 export const SOURCE_TYPE_APPENDIX = "Source type: Standing Orders 2026, Appendix {letter} (in force 2 Oct 2026), governing text";
 export const SOURCE_TYPE_SR =

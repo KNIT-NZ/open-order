@@ -20,6 +20,7 @@ export type SrFlag = {
   ref: string;
   pointer: string[];
   pointerDisplay: string | null;
+  fromRange?: boolean;
 };
 export type SoftNote = { ruling: string; so: string };
 
@@ -114,11 +115,12 @@ function statusOf(label: string): StatusEntry | undefined {
   return statusTable.entries[label] ?? statusTable.entries[parentLabel(label)];
 }
 
-export function srFlags(rulingLabel: string): SrFlag[] {
+function revokedFlags(rulingLabel: string, includeRanges: boolean): SrFlag[] {
   const row = rulingRecord(rulingLabel);
   if (!row) return [];
   const flags: SrFlag[] = [];
   for (const ref of row.soRefs ?? []) {
+    if (!includeRanges && ref.fromRange) continue;
     const exact = statusTable.entries[ref.label] ?? statusTable.entries[parentLabel(ref.label)];
     if (!exact || exact.status !== "revoked") continue;
     const pointer = exact.pointer ?? [];
@@ -127,9 +129,20 @@ export function srFlags(rulingLabel: string): SrFlag[] {
       ref: ref.label,
       pointer,
       pointerDisplay: exact.pointerDisplay ?? null,
+      fromRange: ref.fromRange === true,
     });
   }
   return flags;
+}
+
+/** Explicit revoked citations. A range member does not drop the line or raise the badge. */
+export function srFlags(rulingLabel: string): SrFlag[] {
+  return revokedFlags(rulingLabel, false);
+}
+
+/** Revoked notes, including a revoked SO named inside the ruling's own citation range. */
+export function revokedNotesFor(rulingLabel: string): SrFlag[] {
+  return revokedFlags(rulingLabel, true);
 }
 
 export function pointerTargetsFor(rulingLabel: string): string[] {
@@ -153,8 +166,7 @@ export function softNotesFor(rulingLabel: string): SoftNote[] {
   const row = rulingRecord(rulingLabel);
   if (!row) return [];
   const file = classesFile();
-  const body = row.soRefs ?? [];
-  const sources = body.length > 0 ? body : (row.headingRefs ?? []);
+  const sources = (row.soRefs ?? []).filter((ref) => ref.fromHeading !== true);
   const seen = new Set<string>();
   const notes: SoftNote[] = [];
   for (const ref of sources) {

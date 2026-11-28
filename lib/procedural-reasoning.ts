@@ -194,7 +194,9 @@ export function buildAuthorityPayload(results: ProceduralSearchResult[]) {
     rank: result.rank,
     instrument: instrumentOf(result),
     instrumentRank: instrumentRank[instrumentOf(result)],
-    flags: result.documentCorpus === "speakers_rulings" ? srFlags(result.citationLabel) : [],
+    flags: result.documentCorpus === "speakers_rulings"
+      ? srFlags(result.citationLabel).map(({ kind, ref, pointer, pointerDisplay }) => ({ kind, ref, pointer, pointerDisplay }))
+      : [],
   }));
 }
 
@@ -2309,7 +2311,7 @@ export function rewriteBestAuthorityBullet(
     const match = authorities.find((authority) => citationTokenMatchesLabel(token, authority.citationLabel));
     const gloss = match ? officialAuthorityGloss(match) : null;
     if (!match || !gloss) return null;
-    rendered.push(`- [${match.citationLabel}] ${gloss}`);
+    rendered.push(pointerBulletFor(match));
   }
   return { lines: rendered, replaced: rendered.join("\n") !== trimmed };
 }

@@ -1,12 +1,30 @@
 // Offline generator for sr2023-so-refs.json and sr2023-topic-review-queue.json.
-// The Speakers' Rulings pdftotext pin is the copy this generator was reconciled
-// against. The reviewer's copy hashed d0c6df5a…dde84d7b; this official PDF's
-// `pdftotext -layout` output hashes differently and is not re-pinned to that value.
+// Both pdftotext inputs extract to the same JSON. The committed file is the pin.
+// 5346ab85fa8fdcdbad0702bafabb773f443fa4a3acbcb3d55e5e682dc56032dc (this generator's poppler 24.02.0 text)
+// d0c6df5a873a403202bdd7120be57903dc34db2e22036295d9945b88dde84d7b (reviewer copy; extracts identically)
+//
+// Reproduce the guarded rebuild from the official publication. Do not commit the PDF
+// or the pdftotext. The pin is the sha256 of `pdftotext -layout` (poppler), not the PDF bytes.
+// URL: https://www3.parliament.nz/media/10672/speakers-rulings-2023.pdf
+// pdftotext sha256: 5346ab85fa8fdcdbad0702bafabb773f443fa4a3acbcb3d55e5e682dc56032dc
+// status table sha256: 197772c25744e70a6ee8ca78193a5512d95965b55348188eedbe84e09830459a
+// Command:
+//   node scripts/fetch-sr2023-pdftext.mjs /tmp/sr2023.txt
+//   node scripts/gen-sr2023-so-refs.mjs /tmp/sr2023.txt data/reference/so-status-2026.json data/reference/sr2023-so-refs.json data/reference/sr2023-topic-review-queue.json
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 
 export const SR2023_SHA256 = "5346ab85fa8fdcdbad0702bafabb773f443fa4a3acbcb3d55e5e682dc56032dc";
-const REVIEWER_SR2023_SHA256 = "d0c6df5a";
+export const SR2023_REVIEWER_SHA256 = "d0c6df5a873a403202bdd7120be57903dc34db2e22036295d9945b88dde84d7b";
+export const SO_STATUS_2026_SHA256 = "197772c25744e70a6ee8ca78193a5512d95965b55348188eedbe84e09830459a";
+const ACCEPTED_SR_SHA256 = new Set([SR2023_SHA256, SR2023_REVIEWER_SHA256]);
+const SR2023_URL = "https://www3.parliament.nz/media/10672/speakers-rulings-2023.pdf";
+
+export function assertSha256(bytes, expected, label) {
+  const hash = createHash("sha256").update(bytes).digest("hex");
+  if (hash !== expected) throw new Error(`${label} sha256 ${hash} !== ${expected}`);
+  return hash;
+}
 
 const REVOKED_NUMBERS = new Set(["135", "136", "150", "208", "265", "282", "283"]);
 const rulingRe = /^(\d{1,3}\/\d{1,2})\s+\S/;
@@ -182,12 +200,19 @@ function main() {
     process.exit(1);
   }
   const bytes = readFileSync(srPath);
-  const hash = createHash("sha256").update(bytes).digest("hex");
-  if (hash !== SR2023_SHA256) {
-    console.error(`sr2023 sha256 ${hash} !== ${SR2023_SHA256} (reviewer copy prefix ${REVIEWER_SR2023_SHA256} was not reproduced)`);
+  const srHash = createHash("sha256").update(bytes).digest("hex");
+  if (!ACCEPTED_SR_SHA256.has(srHash)) {
+    console.error(`sr2023 sha256 ${srHash} is neither ${SR2023_SHA256} nor ${SR2023_REVIEWER_SHA256} (source ${SR2023_URL})`);
     process.exit(1);
   }
-  const status = JSON.parse(readFileSync(statusPath, "utf8"));
+  const statusBytes = readFileSync(statusPath);
+  try {
+    assertSha256(statusBytes, SO_STATUS_2026_SHA256, "so-status-2026");
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exit(1);
+  }
+  const status = JSON.parse(statusBytes.toString("utf8"));
   let extracted;
   try {
     extracted = extractRulings(bytes.toString("utf8"), status.entries);
@@ -198,7 +223,9 @@ function main() {
   const refs = {
     generatedFrom: {
       sr2023: SR2023_SHA256,
-      reviewerCopyNotReproduced: "d0c6df5a…dde84d7b",
+      reviewerCopy: SR2023_REVIEWER_SHA256,
+      extractIdentically: true,
+      soStatus2026: SO_STATUS_2026_SHA256,
     },
     collection: "Speakers' Rulings 2023",
     appliedEdition: {

@@ -177,6 +177,10 @@ type AnswerRouteDeps = {
   loadAuthoritiesByLabel?: (labels: string[]) => Promise<ProceduralSearchResult[]>;
 };
 
+function publicAnswerEdits(edits: ReadonlyArray<string | HierarchyEdit>): string[] {
+  return edits.map((item) => typeof item === "string" ? item : item.kind);
+}
+
 export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps = {}) {
   const generate = deps.generateJson ?? generateJson;
   const streamAnswer = deps.streamText ?? streamText;
@@ -381,7 +385,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           const displayAnswerState = deriveAnswerState({
             ...outcomeState,
             fallbackReason: outcomeState.fallbackCode,
-            answerEdits: answerEdits.map((item) => typeof item === "string" ? item : item.kind),
+            answerEdits: publicAnswerEdits(answerEdits),
           });
           const traceWithEdition = editionFacts.ok && editionFacts.warning
             ? { ...trace, editionWarning: editionFacts.warning }
@@ -423,7 +427,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             mixedModels: mixedModels(),
             stageModels: stageModels.slice(),
             providerAttempts,
-            answerEdits,
+            answerEdits: publicAnswerEdits(answerEdits),
             ...(exposeFirstDraft && firstDraftRecord ? { firstDraft: firstDraftRecord } : {}),
             trace: traceWithEdition,
           };
@@ -1049,11 +1053,19 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           const shownAuthorities = listedAuthorities(authorityPayload);
           const shownLabels = new Set(shownAuthorities.map((authority) => authority.citationLabel.toLowerCase()));
           const shownResults = finalAuthorities.filter((authority) => shownLabels.has(authority.citationLabel.toLowerCase()));
+          let citedBeforeGuard = new Set<string>();
           citationList = (answerText: string) => {
             const cited = listedAuthorities(authoritiesReferencedByAnswer(answerText, authorityPayload));
+            const citedLabels = new Set(cited.map((item) => String(item.citationLabel ?? "").toLowerCase()));
+            const badges = listedAuthorities(authorityPayload.filter((item) =>
+              Array.isArray(item.flags) && item.flags.length > 0
+              && citedBeforeGuard.has(String(item.citationLabel ?? "").toLowerCase())
+              && !citedLabels.has(String(item.citationLabel ?? "").toLowerCase())
+            ));
+            const shown = [...cited, ...badges];
             const fallback = String(outcomeState.fallbackCode ?? "none").trim();
             const declined = outcomeState.abstained === true || fallback !== "none";
-            return declined ? cited.filter((item) => !item.unconfirmed) : cited;
+            return declined ? shown.filter((item) => !item.unconfirmed) : shown;
           };
           const grammarAuthorities = finalAuthorities.map((authority) => ({
             citationLabel: authority.citationLabel,
@@ -2034,6 +2046,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               noteClaimRemovals(retainedProse.removed.map(() => "unsupported_by_passage"));
             }
 
+            citedBeforeGuard = new Set(authoritiesReferencedByAnswer(finalAnswer, authorityPayload).map((item) => item.citationLabel.toLowerCase()));
             const hierarchy = applyHierarchyGuard({ text: finalAnswer, authorities: finalAuthorities, question });
             hierarchyCaps = hierarchy.caps;
             hierarchyEdits = hierarchy.edits;
@@ -2134,7 +2147,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             }
             finalAnswer = labelBareRulings(finalAnswer, finalAuthorities);
             const cited = dropUnreferencedCitationEntries(finalAnswer);
-            finalAnswer = cited.text;
+            finalAnswer = removeEmptyAnswerSections(cited.text);
             finalAnswer = applyStructuredHedge(finalAnswer, assessCitations(finalAnswer, grammarAuthorities), {
               actLabels: [...actLabels],
               forumLabels: [...forumLabels],
