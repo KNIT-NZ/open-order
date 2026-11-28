@@ -169,7 +169,8 @@ function splitHeadingBlock(rawLines, chapterNodes, cursor) {
   let i = 0;
   let searchFrom = cursor;
   while (i < texts.length) {
-    if (texts[i].startsWith("(")) {
+    // A '(SOs …)' line is the heading's standing-order spec, not an editorial note.
+    if (texts[i].startsWith("(") && !/^\(SOs?\s/i.test(texts[i])) {
       const parts = [texts[i]];
       i += 1;
       while (i < texts.length && parenBalance(parts.join(" ")) > 0) {
@@ -251,7 +252,7 @@ function extractRulings(text) {
     const displays = nodes.map((node) => node.bodyText || node.text);
     const topicNode = [...nodes].reverse().find((node) => isSoTopic(node.bodyText || node.text));
     const topic = topicNode ? (topicNode.bodyText || topicNode.text) : null;
-    const topicSpec = topic?.match(/\(SOs?\s+([^)]+)\)/i)?.[1] ?? null;
+    const topicSpec = topic?.match(/\(SOs?\s+[^)]+\)/i)?.[0]?.slice(1, -1) ?? null;
     const plainNodes = nodes.filter((node) => !isSoTopic(node.bodyText || node.text));
     const plainHeadings = plainNodes.map((node) => node.bodyText || node.text);
     return {
@@ -614,7 +615,7 @@ function buildPack() {
       },
       {
         kind: "editorial_note",
-        detail: "The column-0 note under Examples, “(Until 1979 the Speaker was required to determine whether a prima facie breach of privilege had been made out.)”, is metadata.editorialNote. Examples stays the heading. The note is not ruling text.",
+        detail: "The column-0 note under Examples, “(Until 1979 the Speaker was required to determine whether a prima facie breach of privilege had been made out.)”, is metadata.editorialNote. Examples stays the heading. The note is not ruling text. A column-0 “(SOs …)” line, including chapter 9 “(SOs Appendix B)”, is a heading standing-order spec, not an editorial note.",
       },
       {
         kind: "pdftotext_pin",

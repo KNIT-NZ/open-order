@@ -30,6 +30,7 @@ const pack = JSON.parse(packBytes.toString("utf8")) as {
       rulingNumber: string;
       plainHeadings: string[];
       precedents: string[];
+      headingSoSpec: string | null;
       editorialNote?: string;
     };
   }>;
@@ -149,25 +150,25 @@ test("heading paths keep wrapped headings, editorial notes, and parent sub-headi
   assert.ok(reading.path.includes("Speaking"));
   assert.ok(reading.path.includes("Reading speeches"));
   const governments = "Ministerial responsibility—no responsibility for other parties or previous Governments";
-  for (const id of ["SR 180/3", "SR 180/4", "SR 181/1", "SR 181/4"]) {
-    const section = byId.get(id);
-    assert.ok(section);
-    assert.equal(section.heading, governments);
-    assert.ok(section.path.includes(governments));
+  const ministerial = pack.sections.filter((section) => inRulingRun(section.citation_label, "180/3", "181/4"));
+  assert.ok(ministerial.length >= 6);
+  for (const section of ministerial) {
+    assert.equal(section.heading, governments, section.citation_label);
+    assert.ok(section.path.includes(governments), section.citation_label);
   }
-  for (const id of ["SR 235/1", "SR 242/2"]) {
-    const section = byId.get(id);
-    assert.ok(section);
-    assert.equal(section.heading, "Examples");
+  const examples = pack.sections.filter((section) => inRulingRun(section.citation_label, "235/1", "242/2"));
+  assert.ok(examples.length >= 8);
+  for (const section of examples) {
+    assert.equal(section.heading, "Examples", section.citation_label);
     assert.match(section.metadata.editorialNote ?? "", /Until 1979/);
     assert.equal(section.content.includes("Until 1979"), false);
     assert.equal(section.path.some((part) => part.includes("privilege had been made out")), false);
   }
-  for (const id of ["SR 245/1", "SR 245/5"]) {
-    assert.equal(byId.get(id)?.heading, "APPOINTMENTS");
+  for (const section of pack.sections.filter((item) => inRulingRun(item.citation_label, "245/1", "245/5"))) {
+    assert.equal(section.heading, "APPOINTMENTS", section.citation_label);
   }
-  for (const id of ["SR 247/1", "SR 247/4"]) {
-    assert.equal(byId.get(id)?.heading, "ELECTORAL ACT 1993");
+  for (const section of pack.sections.filter((item) => inRulingRun(item.citation_label, "247/1", "247/4"))) {
+    assert.equal(section.heading, "ELECTORAL ACT 1993", section.citation_label);
   }
   const broadcast = byId.get("SR 4/1");
   assert.ok(broadcast);
@@ -178,6 +179,29 @@ test("heading paths keep wrapped headings, editorial notes, and parent sub-headi
     const section = byId.get(id);
     assert.ok(section);
     assert.ok(section.metadata.precedents.length > 0, id);
+  }
+});
+
+function inRulingRun(label: string, start: string, end: string): boolean {
+  const order = (id: string) => {
+    const [page, entry] = id.split("/").map(Number);
+    return page * 1000 + entry;
+  };
+  const value = order(label.replace(/^SR /, ""));
+  return value >= order(start) && value <= order(end);
+}
+
+test("chapter 9 '(SOs Appendix B)' is a heading spec, and specs keep the printed SOs prefix", () => {
+  const introduction = pack.sections.find((section) => section.citation_label === "SR 1/1");
+  assert.ok(introduction);
+  assert.equal(introduction.metadata.headingSoSpec, "SOs 1–7");
+  const appendix = pack.sections.filter((section) => inRulingRun(section.citation_label, "243/1", "243/4"));
+  assert.equal(appendix.length, 4);
+  for (const section of appendix) {
+    assert.equal(section.metadata.editorialNote, undefined, section.citation_label);
+    assert.equal(section.metadata.headingSoSpec, "SOs Appendix B", section.citation_label);
+    assert.equal(section.heading, "(SOs Appendix B)");
+    assert.ok(section.path.includes("(SOs Appendix B)"));
   }
 });
 
