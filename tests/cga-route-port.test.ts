@@ -1,0 +1,128 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { NextRequest } from "next/server";
+import type { AiGenerateJsonRequest, AiStreamTextRequest } from "../lib/ai/types";
+import { runAnswerRoute } from "../lib/open-order/answer-route";
+import type { ProceduralSearchResult } from "../lib/procedural-search";
+
+if (!process.env.DATABASE_URL) {
+  process.env.DATABASE_URL = "postgresql://localhost/open_order_route_test?sslmode=disable";
+}
+
+function source(label: string, content: string): ProceduralSearchResult {
+  return {
+    sectionId: label, sectionKey: label, citationLabel: label, heading: label,
+    path: ["Chapter"], pathText: "Chapter", documentSlug: "standing-orders",
+    documentTitle: "Standing Orders", documentCorpus: "standing_orders",
+    sourceUrl: null, sourceAnchor: null, rank: 1, sectionRank: 1, pathRank: 0, bodyRank: 0,
+    chunkRank: null, clusterSupportCount: 1, sectionContent: content,
+    matchSignals: {
+      exactSectionKeyMatch: false, exactCitationMatch: false, exactHeadingMatch: false,
+      headingPhraseMatch: false, bodyPhraseMatch: false, pathPhraseMatch: false,
+    },
+  };
+}
+
+async function ask(input: {
+  draft: string;
+  recovery: string;
+  authorities: ProceduralSearchResult[];
+  support?: (claim: string) => boolean;
+}) {
+  const generateJson = async <T,>(request: AiGenerateJsonRequest): Promise<T> => {
+    if (request.systemInstruction.includes("ONLY planning targeted retrieval")) {
+      const value = {
+        intent: "explain_rule", preferredCorpus: null, searchQueries: ["sitting"],
+        salientTerms: ["house"], notes: "synthetic",
+        situation: {
+          kind: "procedure", actor: "member", setting: "the House", action: "sit",
+          affectedPerson: "", proceduralMoment: "debate", decisionQuestion: "May the House sit?",
+          materialFacts: [], verb: "sit", object: "House",
+        },
+      };
+      request.validate?.(value);
+      return value as T;
+    }
+    if (request.systemInstruction.includes("repair a missing Bottom line")) {
+      const value = { bottomLine: input.recovery };
+      request.validate?.(value);
+      return value as T;
+    }
+    if (request.systemInstruction.includes("PROCEDURAL SOURCE adjudicator")) {
+      return { selected: [], remainingUncertainties: [], explanation: "none" } as T;
+    }
+    const found = [...request.prompt.matchAll(/^(claim-\d+)\nClaim: (.+)$/gm)];
+    const value = {
+      claims: found.map((match) => ({
+        id: match[1],
+        supported: input.support ? input.support(match[2]) : true,
+        reason: "checked",
+      })),
+      responsiveness: { answersUserQuestion: true, reason: "fits", unaddressedParts: [] as string[] },
+    };
+    request.validate?.(value);
+    return value as T;
+  };
+  const streamText = async (_request: AiStreamTextRequest): Promise<string> => input.draft;
+  const response = await runAnswerRoute(
+    new NextRequest("http://localhost/api/ai/answer", {
+      method: "POST",
+      body: JSON.stringify({ question: "May the House sit?" }),
+    }),
+    {
+      generateJson,
+      streamText,
+      loadHeadings: async () => [],
+      searchProceduralAuthorities: async () => ({
+        query: "sitting", corpus: "standing_orders", limit: 10, offset: 0, total: input.authorities.length,
+        hasMore: false, results: input.authorities,
+      }),
+      selectV517ProductionAuthorities: async () => ({
+        finalAuthorities: input.authorities,
+        prePruneLabels: [], selectedLabels: input.authorities.map((item) => item.citationLabel),
+        prunedRedundant: [], minObligationCoverage: 1, allObligationsComplete: true,
+        obligationDetails: [{ coverage: 1, complete: true }],
+        candidateCount: input.authorities.length, evidenceAdmission: "synthetic", rejectedAuthorities: [],
+      }),
+    },
+  );
+  const done = (await response.text()).split("\n\n").map((block) => {
+    let event = "";
+    const data: string[] = [];
+    for (const line of block.split("\n")) {
+      if (line.startsWith("event: ")) event = line.slice(7).trim();
+      else if (line.startsWith("data: ")) data.push(line.slice(6));
+    }
+    return event && data.length ? { event, data: JSON.parse(data.join("\n")) as Record<string, unknown> } : null;
+  }).find((item) => item?.event === "done");
+  assert.ok(done);
+  return done.data;
+}
+
+test("an unmapped veto is counted as unmapped_citation and kept on the recovery fallback", async () => {
+  const done = await ask({
+    draft: "Bottom line:\nThe member must never speak during the division [SO 39].\n\nWhat this means:\nThe House may sit [SO 1].\n\nSettlement: supported",
+    recovery: "The Speaker must decide this point now [SO 39].",
+    authorities: [
+      source("SO 1", "The House may sit when the Speaker so decides in the usual way."),
+      source("SO 39", ""),
+    ],
+    support: () => true,
+  });
+  const trace = done.trace as { claimRemovalCounts?: Record<string, number> };
+  assert.ok((trace.claimRemovalCounts?.unmapped_citation ?? 0) >= 1);
+  assert.match(String(done.claimValidationNote), /bottom_line_recovery=rejected_unmapped/);
+  assert.equal(done.fallbackCode, "bottom_line_lost");
+});
+
+test("bottom-line recovery normalises a standing-order citation before it is checked", async () => {
+  const done = await ask({
+    draft: "Bottom line:\nA member must leave the chamber immediately [SO 1].\n\nWhat this means:\nThe House may sit [SO 1].\n\nSettlement: supported",
+    recovery: "The House may sit when the Speaker decides [Standing Order 1].",
+    authorities: [source("SO 1", "The House may sit when the Speaker so decides in the usual way.")],
+    support: (claim) => !claim.includes("must leave"),
+  });
+  assert.match(String(done.answerText), /\[SO 1\]/);
+  assert.equal(String(done.answerText).includes("[Standing Order 1]"), false);
+  assert.equal(String(done.answerText).includes("must leave"), false);
+});
