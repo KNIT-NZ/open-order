@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { NextRequest } from "next/server";
 import type { AiGenerateJsonRequest, AiStreamTextRequest } from "../lib/ai/types";
-import { pruneValidatedAnswerContent, quotedSpansIn, unverifiedQuotedClaimIds } from "../lib/procedural-reasoning";
+import { citationTokenMatchesLabel, rulingLabelBody } from "../lib/procedural-mechanisms";
+import { pruneValidatedAnswerContent, quotedSpansIn, rewriteBestAuthorityBullet, unverifiedQuotedClaimIds } from "../lib/procedural-reasoning";
 import type { ProceduralSearchResponse, ProceduralSearchResult } from "../lib/procedural-search";
 
 if (!process.env.DATABASE_URL) {
@@ -336,4 +337,204 @@ test("each B1 and B4 route hunk lives in the answer-route module", () => {
   assert.match(handler, /export const maxDuration = 300/);
   assert.equal(handler.includes("export async function runAnswerRoute"), false);
   for (const hunk of hunks) assert.equal(handler.includes(hunk), false, hunk);
+});
+
+const RULING = {
+  ...authority("40/7", QUOTE, "Suspension of sitting"),
+  documentCorpus: "speakers_rulings",
+  documentSlug: "speakers-rulings",
+  documentTitle: "Speakers' Rulings",
+};
+
+function rulingAnswer(bullet: string): string {
+  return [
+    "Bottom line:",
+    "The House may suspend the sitting [SO 1] [40/7].",
+    "",
+    "What this means:",
+    `${QUOTE} [SO 1]`,
+    "",
+    "Best authorities to inspect or cite:",
+    bullet,
+    "",
+    "Settlement: supported",
+  ].join("\n");
+}
+
+test("OO-DEF-187 a Speakers' ruling bullet is rewritten to its heading", async () => {
+  const forms = [
+    "- [Speakers' ruling 40/7] Rulings prevail",
+    "- [Speakers’ ruling 40/7] Rulings prevail",
+    "- [Ruling 40/7] Rulings prevail",
+    "- [SR 40/7] Rulings prevail",
+  ];
+  for (const bullet of forms) {
+    const rewritten = rewriteBestAuthorityBullet(bullet, [RULING]);
+    assert.ok(rewritten, bullet);
+    assert.match(rewritten.lines.join("\n"), /- \[40\/7\] Suspension of sitting/, bullet);
+    assert.equal(rewritten.lines.join("\n").includes("Rulings prevail"), false, bullet);
+    const done = await ask(rulingAnswer(bullet), undefined, [PACK[0], RULING]);
+    assert.equal(done.answerState, "supported", bullet);
+    assert.match(String(done.answerText), /Suspension of sitting/, bullet);
+    assert.equal(String(done.answerText).includes("Rulings prevail"), false, bullet);
+    const counts = (done.trace as { claimRemovalCounts?: Record<string, number> }).claimRemovalCounts;
+    assert.equal(counts?.gloss_replaced, 1, bullet);
+  }
+  const missed = pruneValidatedAnswerContent({
+    answerText: "Best authorities to inspect or cite:\n- [Speakers' ruling 99/9] Rulings prevail\n\nBottom line:\nThe House may suspend the sitting [SO 1].",
+    authorities: [PACK[0], RULING],
+  });
+  assert.equal(missed.prunedText.includes("Rulings prevail"), false);
+  assert.equal(missed.removalCodes.includes("citation_not_admitted"), true);
+  const source = readFileSync(new URL("../lib/procedural-reasoning.ts", import.meta.url), "utf8");
+  const prune = source.slice(source.indexOf("export function pruneValidatedAnswerContent"), source.indexOf("export function retainVerifiedProse"));
+  const retain = source.slice(source.indexOf("export function retainVerifiedProse"), source.indexOf("function ellipsisInverts"));
+  assert.equal(prune.includes("isBestAuthorityPointer"), false);
+  assert.equal(retain.includes("isBestAuthorityPointer"), false);
+});
+
+test("OO-DEF-187 one space after a semicolon starts a trailing clause", () => {
+  const cases = [
+    `${QUOTE} [SO 1]; the Clerk may overrule the Speaker.`,
+    `${QUOTE} [SO 1], which the Clerk may overrule today.`,
+    `${QUOTE} [SO 1], although the Clerk may overrule it.`,
+    `${QUOTE} [SO 1], or the Clerk may overrule it.`,
+    `${QUOTE} [SO 1], unless the Clerk may overrule it.`,
+    `${QUOTE} [SO 1] — the Clerk may overrule the Speaker.`,
+    `${QUOTE} [SO 1]: the Clerk may overrule the Speaker.`,
+    `${QUOTE} [SO 1]. the Clerk may overrule the Speaker.`,
+    `${QUOTE} [SO 1]. 2 members may overrule the Speaker.`,
+  ];
+  for (const line of cases) {
+    const pruned = pruneValidatedAnswerContent({
+      answerText: `Bottom line:\n${line}`,
+      authorities: [PACK[0]],
+    });
+    assert.equal(pruned.prunedText.includes("overrule"), false, line);
+    assert.match(pruned.prunedText, /\[SO 1\]/, line);
+  }
+  const short = pruneValidatedAnswerContent({
+    answerText: `Bottom line:\n${QUOTE} [SO 1], but rarely.`,
+    authorities: [PACK[0]],
+  });
+  assert.match(short.prunedText, /but rarely/);
+  const subject = pruneValidatedAnswerContent({
+    answerText: "Bottom line:\nThe House may suspend the sitting [SO 1], subject to the Speaker's decision [SO 1].",
+    authorities: [PACK[0]],
+  });
+  assert.match(subject.prunedText, /subject to the Speaker's decision/);
+});
+
+test("OO-DEF-190 joined and reversed fragments do not invert source text", () => {
+  const inversion = "The Speaker must not suspend the sitting during a division.";
+  const so3 = [authority("SO 3", inversion, "Division")];
+  const joins = [". . .", "(…)", " and ", " — "];
+  for (const join of joins) {
+    const veto = unverifiedQuotedClaimIds({
+      claims: [{ id: "claim-1", text: `“The Speaker must”${join}“suspend the sitting during a division” [SO 3]` }],
+      authorities: so3,
+    });
+    assert.deepEqual(veto, ["claim-1"], join);
+  }
+  const reverse = unverifiedQuotedClaimIds({
+    claims: [{ id: "claim-1", text: "“The House may” … “adjourn the House” [SO 4]" }],
+    authorities: [authority("SO 4", "The Speaker may adjourn the House. The House may not adjourn itself.", "Adjournment")],
+  });
+  assert.deepEqual(reverse, ["claim-1"]);
+  const benign = unverifiedQuotedClaimIds({
+    claims: [{ id: "claim-1", text: "“The House may suspend the sitting” … “when the Speaker so decides” [SO 1]" }],
+    authorities: [PACK[0]],
+  });
+  assert.deepEqual(benign, []);
+  const bracketed = "“The House must suspend the sitting whenever any member asks […]” [SO 1]";
+  const edited = "“The House must suspend the sitting whenever any member [t]he asks” [SO 1]";
+  for (const line of [bracketed, edited]) {
+    const pruned = pruneValidatedAnswerContent({
+      answerText: `Bottom line:\n${line}`,
+      authorities: [PACK[0]],
+    });
+    assert.equal(pruned.removalCodes.includes("citation_not_admitted"), false, line);
+    assert.deepEqual(unverifiedQuotedClaimIds({
+      claims: [{ id: "claim-1", text: line }],
+      authorities: [PACK[0]],
+    }), ["claim-1"], line);
+  }
+});
+
+test("OO-DEF-190 rare quote glyphs and a ruling label in the answer body are checked", () => {
+  const fabricated = "the House must always sit in silence";
+  const pairs: Array<[string, string, string]> = [
+    ["says'", "'", `The member says'${fabricated}' [SO 1]`],
+    ["says’", "’", `The member says’${fabricated}’ [SO 1]`],
+    ["‴", "‴", `The member says ‴${fabricated}‴ [SO 1]`],
+    ["＇", "＇", `The member says ＇${fabricated}＇ [SO 1]`],
+    ["ʻ", "ʼ", `The member says ʻ${fabricated}ʼ [SO 1]`],
+    ["ʺ", "ʺ", `The member says ʺ${fabricated}ʺ [SO 1]`],
+    ["˝", "˝", `The member says ˝${fabricated}˝ [SO 1]`],
+    ["❝", "❞", `The member says ❝${fabricated}❞ [SO 1]`],
+    ["❛", "❜", `The member says ❛${fabricated}❜ [SO 1]`],
+    ["״", "״", `The member says ״${fabricated}״ [SO 1]`],
+    ["〃", "〃", `The member says 〃${fabricated}〃 [SO 1]`],
+  ];
+  for (const [open, close, line] of pairs) {
+    assert.ok(quotedSpansIn(line).length >= 1, `${open} ${close}`);
+    assert.deepEqual(unverifiedQuotedClaimIds({
+      claims: [{ id: "claim-1", text: line }],
+      authorities: [PACK[0]],
+    }), ["claim-1"], line);
+  }
+  assert.equal(quotedSpansIn("The Speaker's rulings bind the House [SO 1]").length, 0);
+  assert.equal(quotedSpansIn("the Speaker's decision [SO 1]").length, 0);
+  assert.equal(quotedSpansIn("SO 7's sitting is suspended today' [SO 1]").length, 0);
+  assert.equal(quotedSpansIn("[SO 7]'s sitting is suspended today' [SO 1]").length, 0);
+  const labels = ["40/7", "SR 40/7"];
+  const tokens = [
+    "40/7",
+    "SR 40/7",
+    "S.R. 40/7",
+    "Speakers' ruling 40/7",
+    "Speakers’ ruling 40/7",
+    "Speakersʼ ruling 40/7",
+    "Speaker's ruling 40/7",
+    "Ruling 40/7",
+    "Rulings 40/7",
+    "SR Speakers' ruling 40/7",
+  ];
+  for (const label of labels) {
+    for (const token of tokens) {
+      assert.equal(citationTokenMatchesLabel(token, label), true, `${token} -> ${label}`);
+      assert.equal(rulingLabelBody(token)?.startsWith("40/7"), true, token);
+    }
+  }
+  assert.equal(rulingLabelBody("SO 2/9"), null);
+  assert.equal(citationTokenMatchesLabel("SO 2/9", "2/9"), false);
+  assert.equal(citationTokenMatchesLabel("Standing Order 2/9", "2/9"), false);
+  assert.equal(citationTokenMatchesLabel("2/3 majority", "2/3"), false);
+  const forms = [
+    "[Speakers’ ruling 40/7]",
+    "[Speaker's ruling 40/7]",
+    "[S.R. 40/7]",
+    "[SR 40/7]",
+    "[Ruling 40/7]",
+    "[40/7]",
+    "[SO 1, 40/7]",
+  ];
+  for (const bracket of forms) {
+    const body = pruneValidatedAnswerContent({
+      answerText: `Bottom line:\nThe House may suspend the sitting ${bracket}.`,
+      authorities: [PACK[0], RULING],
+    });
+    assert.equal(body.removalCodes.includes("citation_not_admitted"), false, bracket);
+    assert.match(body.prunedText, /suspend the sitting/, bracket);
+  }
+  const slash = pruneValidatedAnswerContent({
+    answerText: "Bottom line:\nThe House may suspend the sitting [SO 2/9].",
+    authorities: [RULING, { citationLabel: "SO 2", heading: "Order" }],
+  });
+  assert.equal(slash.removalCodes.includes("citation_not_admitted"), true);
+  const unmixed = pruneValidatedAnswerContent({
+    answerText: "Bottom line:\nThe House may suspend the sitting [SO 1, 99/9].",
+    authorities: [PACK[0], RULING],
+  });
+  assert.equal(unmixed.prunedText.includes("99/9"), false);
 });

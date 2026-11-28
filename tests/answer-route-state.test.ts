@@ -162,8 +162,11 @@ function draftFor(scenario: Scenario): string {
   if (scenario === "reconstruction" || scenario === "repair") {
     return `${meaning}\n\n${settlement}`;
   }
-  if (scenario === "fallback" || scenario === "qualified_fallback") {
+  if (scenario === "fallback") {
     return `${bottom}\n\n${meaning}\n\nBest authorities to inspect or cite:\n- [SO 99] Not retrieved\n\n${settlement}`;
+  }
+  if (scenario === "qualified_fallback") {
+    return `${bottom.replace("[SO 1]", "[SO 1 (2019)]")}\n\n${meaning}\n\n${settlement}`;
   }
   return `${bottom}\n\n${meaning}\n\n${settlement}`;
 }
@@ -604,7 +607,7 @@ test("withholding paths leave unconfirmed sources out of the authority list", as
   const sites = [
     { code: "no_authority_selected", draft: cited, kind: "procedure" as const, removed: true },
     { code: "empty_draft", draft: " ", kind: "procedure" as const },
-    { code: "invalid_citations", draft: `Bottom line:\n${QUOTE} [SO 1]\n\nWhat this means:\n${QUOTE} [SO 1]\n\nBest authorities to inspect or cite:\n- [SO 99] Not retrieved`, kind: "procedure" as const },
+    { code: "invalid_citations", draft: `Bottom line:\n${QUOTE} [SO 1 (2019)].\n\nWhat this means:\n${QUOTE} [SO 1]\n\nSettlement: supported`, kind: "procedure" as const },
     { code: "no_grounded_claims", draft: "A note outside the answer sections. [SO 1]", kind: "procedure" as const },
     { code: "not_responsive", draft: cited, kind: "incident" as const, responsive: false },
     { code: "bottom_line_lost", draft: cited, kind: "procedure" as const, support: false },
@@ -724,13 +727,13 @@ test("every client authority list is filtered before the flag is set", () => {
   assert.ok((source.match(/listedAuthorities\(/g) ?? []).length >= 10);
 });
 
-test("an unretrieved citation falls back and the done answer is not answered", async () => {
+test("an unretrieved best-authorities bullet is removed and does not withhold the grounded lines", async () => {
   const done = doneOf(await ask("fallback"));
-  assert.equal(done.answerState, "not_answered");
-  assert.equal(done.fallbackCode, "invalid_citations");
-  assert.deepEqual(done.invalidCitations, []);
-  assert.match(String(done.claimValidationNote), /invalid_citations=1/);
-  assert.equal(String(done.claimValidationNote).includes("SO 99"), false);
+  assert.equal(done.answerState, "partial");
+  assert.equal(done.fallbackCode, "none");
+  assert.equal(String(done.answerText).includes("SO 99"), false);
+  assert.equal(String(done.answerText).includes("Not retrieved"), false);
+  assert.match(String(done.answerText), /\[SO 1\]/);
 });
 
 test("planner text does not appear in any streamed event or the debug snapshot", async () => {

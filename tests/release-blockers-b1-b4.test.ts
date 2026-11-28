@@ -418,7 +418,7 @@ test("quoted spans are verbatim in the attributed section, and an apostrophe is 
     `${QUOTE} [SO 1]`,
     "Best authorities to inspect or cite:",
     "- [SO 1] Suspension",
-  ].join("\n"), [`${QUOTE} [SO 1]`]);
+  ].join("\n"), [`${QUOTE} [SO 1]`], [{ citationLabel: "SO 1", heading: "Suspension" }]);
   assert.equal(kept.text.includes(FALSE_STATEMENT), false);
   assert.match(kept.text, /\[SO 1\] Suspension/);
   assert.match(kept.text, new RegExp(QUOTE.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
