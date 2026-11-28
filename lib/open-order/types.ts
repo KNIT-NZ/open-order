@@ -70,6 +70,9 @@ export type AiAuthority = {
   canonicalHref?: string;
   /** True when the source was admitted but the answer is only qualified. */
   unconfirmed?: boolean;
+  instrument?: "SO" | "APPENDIX" | "SR";
+  instrumentRank?: number;
+  flags?: Array<{ kind: "revoked" | "revoked_no_pointer"; ref: string; pointer: string[]; pointerDisplay: string | null }>;
 };
 
 export type AiDiagnosticTopResult = {

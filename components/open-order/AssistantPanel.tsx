@@ -8,6 +8,7 @@ import {
   corpusLabel,
 } from "../../lib/open-order/format";
 import { renderAiAnswerNodes } from "../../lib/open-order/answer-markup";
+import { badgeText } from "../../lib/authority-instrument";
 import { AnswerStatusLine } from "./AnswerStatusLine";
 import type {
   ThemeMode,
@@ -295,6 +296,9 @@ export function AssistantPanel({
                             >
                               {authority.citationLabel}
                             </a>
+                            {(authority.flags ?? []).map((flag) => (
+                              <span key={`${flag.kind}:${flag.ref}`}>{badgeText(flag)}</span>
+                            ))}
                             {authority.heading ? (
                               <span className={styles.aiAuthorityHeading}>
                                 {authority.heading}

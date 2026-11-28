@@ -1,4 +1,6 @@
 // lib/procedural-reasoning.ts
+import { instrumentOf, instrumentRank, srFlags } from "@/lib/authority-instrument";
+import { NOTE_PREFIX_PATTERN } from "@/lib/open-order/authority-strings";
 import { OUTAGE_NOTICE_SECTION } from "@/lib/open-order/status-line";
 import type { ProceduralSearchResult } from "@/lib/procedural-search";
 import { cleanQuery } from "@/lib/search-core";
@@ -191,6 +193,11 @@ export function buildAuthorityPayload(results: ProceduralSearchResult[]) {
     sourceAnchor: usableSourceAnchor(result.sourceAnchor),
     sourceHref: buildSourceHref(result),
     rank: result.rank,
+    instrument: instrumentOf(result),
+    instrumentRank: instrumentRank[instrumentOf(result)],
+    flags: result.documentCorpus === "speakers_rulings"
+      ? srFlags(result.citationLabel).map(({ kind, ref, pointer, pointerDisplay }) => ({ kind, ref, pointer, pointerDisplay }))
+      : [],
   }));
 }
 
@@ -2286,6 +2293,11 @@ function officialAuthorityGloss(authority: GlossSource): string | null {
   return last || null;
 }
 
+export function pointerBulletFor(authority: GlossSource): string {
+  const gloss = officialAuthorityGloss(authority);
+  return gloss ? `- [${authority.citationLabel}] ${gloss}` : `- [${authority.citationLabel}]`;
+}
+
 /** Replace model glosses with the cited section heading. One bullet per label. */
 export function rewriteBestAuthorityBullet(
   line: string,
@@ -2300,7 +2312,7 @@ export function rewriteBestAuthorityBullet(
     const match = authorities.find((authority) => citationTokenMatchesLabel(token, authority.citationLabel));
     const gloss = match ? officialAuthorityGloss(match) : null;
     if (!match || !gloss) return null;
-    rendered.push(`- [${match.citationLabel}] ${gloss}`);
+    rendered.push(pointerBulletFor(match));
   }
   return { lines: rendered, replaced: rendered.join("\n") !== trimmed };
 }
@@ -2724,7 +2736,7 @@ export function retainVerifiedProse(
         continue;
       }
     }
-    if (verified.has(trimmed.normalize("NFC"))) {
+    if (verified.has(trimmed.normalize("NFC")) || NOTE_PREFIX_PATTERN.test(trimmed)) {
       kept.push(rawLine.trimEnd());
       continue;
     }
