@@ -1696,13 +1696,31 @@ export function normalizeAnswerCitationLabels(input: {
         const parent = citationParentLabel(trimmed, allowedLabels);
         return parent ? `[${parent}]` : match;
       }
-      // A comma or semicolon is a grammar joiner. Splitting it here made pin
-      // continuations, edition phrases and appendix clause forms into orphans.
+      // A comma or semicolon is a grammar joiner. Splitting a pin continuation,
+      // an edition phrase, or an appendix clause made the tail an orphan.
+      // A bare ruling number beside a standing order is a different instrument
+      // and is split, as is an editorial list whose pieces each grade cleanly.
+      // A placeholder mixed into the bracket stays whole and fails closed.
+      if (/citation\s+not\s+verified/i.test(trimmed)) return match;
       const assessed = assessCitations(`Noted [${trimmed}].`, input.authorities);
-      if (assessed.brackets[0] && assessed.brackets[0].class !== "not_citation") return `[${trimmed}]`;
-      const parts = trimmed.split(/[;,]/).map((part) => part.trim()).filter(Boolean);
-      const rewritten = parts.map((part) => `[${citationParentLabel(part, allowedLabels) ?? part}]`);
-      return [...new Set(rewritten)].join(" ");
+      const mentions = assessed.mentions.filter((item) => item.where === "bracket");
+      const mixedInstruments = mentions.some((item) => item.kind === "standing_order")
+        && mentions.some((item) => item.kind === "speakers_ruling");
+      const splitParts = () => {
+        const parts = trimmed.split(/[;,]/).map((part) => part.trim()).filter(Boolean);
+        const rewritten = parts.map((part) => `[${citationParentLabel(part, allowedLabels) ?? part}]`);
+        return [...new Set(rewritten)].join(" ");
+      };
+      if (mixedInstruments) return splitParts();
+      const klass = assessed.brackets[0]?.class;
+      if (klass && klass !== "not_citation" && klass !== "ungrounded") return `[${trimmed}]`;
+      const split = splitParts();
+      const again = assessCitations(`Noted ${split}.`, input.authorities);
+      const classes = again.brackets.map((bracket) => bracket.class);
+      if (classes.length > 1 && classes.every((item) => item === "grounded" || item === "not_citation") && classes.includes("grounded")) {
+        return split;
+      }
+      return `[${trimmed}]`;
     },
   );
 }

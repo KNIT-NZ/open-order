@@ -189,10 +189,11 @@ export function corroborateClaimAppeal(input: {
       return { accepted: false, reason: "Source quotation not found verbatim in selected authority" };
     }
     const authorityLabel = authorities.find((item) => key(item.citationLabel) === label)?.citationLabel ?? label;
-    const insidePin = claim.citations.filter((citation) => resolvedLabel(citation).includes(label)).every((citation) => {
-      const region = citedRegion(source, citation, authorityLabel);
-      return region !== null && normaliseSourceWhitespace(region).includes(quote);
-    });
+    const cited = claim.citations.filter((citation) => resolvedLabel(citation).includes(label));
+    const regions = cited.map((citation) => citedRegion(source, citation, authorityLabel));
+    const insidePin = regions.length > 0
+      && regions.every((region) => region !== null)
+      && normaliseSourceWhitespace(regions.join("\n")).includes(quote);
     if (!insidePin) return { accepted: false, reason: "Source quotation is outside the cited sub-item" };
     covered.add(label);
   }

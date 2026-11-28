@@ -404,12 +404,11 @@ function readYear(text: string, index: number): { year: number; end: number; for
   return { year: Number(year[1]), end: index + year[0].length };
 }
 
-/** The current Standing Orders edition is in force as at 2 October 2026. Any other as-at date fails closed. */
+/** An as-at date is not a current-edition qualifier here. Main rejects it, including the in-force day. */
 function readAsAtDate(text: string, index: number): { year: number; end: number; forceBound?: boolean } | null {
   const match = /^\s*\(\s*(?:as\s+at|as\s+of|effective)\s+(\d{1,2})\s+(january|february|march|april|may|june|july|august|september|october|november|december)\s+(1[8-9]\d{2}|20\d{2})\s*\)/i.exec(text.slice(index));
   if (!match) return null;
-  const official = Number(match[1]) === 2 && match[2].toLowerCase() === "october" && match[3] === "2026";
-  return { year: Number(match[3]), end: index + match[0].length, forceBound: !official };
+  return { year: Number(match[3]), end: index + match[0].length, forceBound: true };
 }
 
 function editionIsBound(edition: { year: number; forceBound?: boolean }, currentYear: number): boolean {
@@ -765,6 +764,17 @@ function readProvisionAt(text: string, index: number, inBracket: boolean, singul
       items.push(makeItem({ kind: "quantity", ref: "QTY", quantity: true, textStart: after, textEnd: endOfQuantity(text, qtyNum.end) }));
       cursor = endOfQuantity(text, qtyNum.end);
       break;
+    }
+    const bareRuling = /^\s*\d+\s*\/\s*\d+(?![A-Za-z0-9/])/.exec(text.slice(after));
+    if (bareRuling && !/^\s*\d+\s*\/\s*\d+\s+majority\b/i.test(text.slice(after))) {
+      const lead = bareRuling[0].length - bareRuling[0].trimStart().length;
+      const atRuling = after + lead;
+      const ruling = readRuling(text, atRuling, atRuling, inBracket);
+      if (ruling) {
+        items.push(...ruling.items);
+        cursor = ruling.end;
+        continue;
+      }
     }
     const continuedSlash = /^\s*\d+(?:\([^)]+\))?\/\d+/.exec(text.slice(after));
     if (continuedSlash) {
@@ -1166,6 +1176,12 @@ function scanRegion(text: string, from: number, to: number, where: "bracket" | "
           continue;
         }
       }
+      const next = readProvisionAt(text, skipSpace(text, join.end), where === "bracket", false);
+      if (next && next.items.length > 0 && next.end > join.end && next.end <= to) {
+        items.push(...next.items);
+        cursor = next.end;
+        continue;
+      }
     }
     const wrapped = /^\s*\(\s*/.exec(text.slice(cursor));
     if (wrapped && cursor + wrapped[0].length < to) {
@@ -1548,6 +1564,16 @@ export function assessCitations(text: string, authorities: GrammarAuthority[], o
   bracketsRaw.forEach((bracket) => {
     const content = norm.text.slice(bracket.contentStart, bracket.contentEnd);
     const parsed = scanRegion(norm.text, bracket.contentStart, bracket.contentEnd, "bracket");
+    const besidePlaceholder = content.replace(/citation\s+not\s+verified/ig, "").trim();
+    if (/citation\s+not\s+verified/i.test(content) && besidePlaceholder.length > 0) {
+      parsed.items.push(makeItem({
+        kind: "unresolvable",
+        ref: "citation not verified",
+        residue: true,
+        textStart: bracket.contentStart,
+        textEnd: bracket.contentEnd,
+      }));
+    }
     const parts = parsed.items.map((item) => ({ item, graded: gradeItem(item, admitted, trees, tags, "bracket") }));
     for (const part of parts) {
       if (part.item.year && !part.item.yearBound && part.graded.status === "grounded") {
