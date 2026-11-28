@@ -96,6 +96,8 @@ import {
   normalizeAnswerFormatting,
   pruneUnsupportedAnswerClaims,
   removeEmptyAnswerSections,
+  retainVerifiedProse,
+  unverifiedQuotedClaimIds,
   pruneValidatedAnswerContent,
   selectFinalAuthorities,
   selectV517ProductionAuthorities,
@@ -128,6 +130,7 @@ const claimValidationSchema = z.object({
       id: z.string().min(1),
       supported: z.boolean(),
       reason: z.string(),
+      unsupportedSpan: z.string().max(500).optional(),
     }),
   ),
   responsiveness: z.object({
@@ -1613,17 +1616,22 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 const qualificationVetoes = findOmittedSourceQualifications({
                   claims: repairedClaims, authorities: finalAuthorities,
                 });
+                const repairedQuoteVetoes = unverifiedQuotedClaimIds({
+                  claims: repairedClaims, authorities: finalAuthorities,
+                });
                 const preliminaryRefusals = [
                   !repairedAnswer.trim() && "empty_repair",
                   !repairedClaims.length && "no_claims",
                   !repairedCitations.ok && "invalid_citations",
                   !repairedMentions.ok && "invalid_authority_mentions",
                   qualificationVetoes.length > 0 && "qualification_veto",
+                  repairedQuoteVetoes.length > 0 && "unsupported_claim",
                   !answerSectionHasContent(repairedAnswer, "Bottom line:") && "missing_bottom_line",
                 ].filter(Boolean);
                 v401RepairDiagnostic = preliminaryRefusals.length ? `refused:${preliminaryRefusals.join(",")}` : "independent_review_pending";
                 if (repairedClaims.length > 0 && repairedCitations.ok &&
                     repairedMentions.ok && qualificationVetoes.length === 0 &&
+                    repairedQuoteVetoes.length === 0 &&
                     answerSectionHasContent(repairedAnswer, "Bottom line:")) {
                   repairPhase = "independent_validation";
                   const repairedReview = await runClaimValidationWithRetry({
@@ -1738,13 +1746,25 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             const qualificationById = new Map(
               qualificationRejections.map((rejection) => [rejection.claimId, rejection]),
             );
+            // A quoted span the retrieved section does not contain is unsupported
+            // even when the model checker approved the claim. Appeal cannot restore it.
+            const quoteVetoIds = new Set(unverifiedQuotedClaimIds({
+              claims: answerClaims,
+              authorities: finalAuthorities,
+            }));
             // v36: one bounded, independent source-quotation review ONLY when
             // model rejections would erase the entire Bottom line. A v35
             // deterministic qualification veto is never reconsidered.
-            const initialUnsupported = new Set(answerClaims
-              .filter((claim) => validationById.get(claim.id)?.supported !== true || qualificationById.has(claim.id))
-              .map((claim) => claim.id));
             const qualificationVetoIds = new Set(qualificationRejections.map((item) => item.claimId));
+            const nonAppealableIds = new Set<string>([...qualificationVetoIds, ...quoteVetoIds]);
+            const modelRejected = (id: string) => {
+              const verdict = validationById.get(id);
+              if (verdict?.supported !== true) return true;
+              return typeof verdict.unsupportedSpan === "string" && verdict.unsupportedSpan.trim().length > 0;
+            };
+            const initialUnsupported = new Set(answerClaims
+              .filter((claim) => modelRejected(claim.id) || nonAppealableIds.has(claim.id))
+              .map((claim) => claim.id));
             const initialPruned = pruneUnsupportedAnswerClaims({
               answerText: finalAnswer,
               claims: answerClaims,
@@ -1758,7 +1778,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 answerText: finalAnswer,
                 claims: answerClaims,
                 rejectedIds: initialUnsupported,
-                qualificationVetoIds,
+                qualificationVetoIds: nonAppealableIds,
               }).slice(0, 2);
               if (disputed.length > 0) {
                 send("stage", { key: "validating", label: "Checking disputed source support again" });
@@ -1781,7 +1801,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                   const reviewed = claimAppealSchema.parse(rawAppeal);
                   for (const claim of disputed) {
                     const verdict = reviewed.claims.find((item) => item.id === claim.id);
-                    if (!verdict || qualificationVetoIds.has(claim.id)) continue;
+                    if (!verdict || nonAppealableIds.has(claim.id)) continue;
                     const attestation = corroborateClaimAppeal({
                       claim,
                       verdict,
@@ -1800,8 +1820,8 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               }
             }
             const unsupportedClaimIds = answerClaims
-              .filter((claim) => qualificationVetoIds.has(claim.id) ||
-                (validationById.get(claim.id)?.supported !== true && !acceptedAppeals.has(claim.id)))
+              .filter((claim) => nonAppealableIds.has(claim.id) ||
+                (modelRejected(claim.id) && !acceptedAppeals.has(claim.id)))
               .map((claim) => claim.id);
 
             // v29: diagnostics only. Preserve the exact pre-prune bottom-line state.
@@ -1830,8 +1850,10 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               ]);
               outcomeState.pruned = true;
               noteCheckedWithholding();
-              noteClaimRemovals(semanticPrune.removedClaims.map((claim) =>
-                qualificationVetoIds.has(claim.id) ? "omitted_source_qualification" : "unsupported_by_passage"));
+              noteClaimRemovals(semanticPrune.removedClaims.map((claim) => {
+                if (quoteVetoIds.has(claim.id)) return "unverified_quote";
+                return qualificationVetoIds.has(claim.id) ? "omitted_source_qualification" : "unsupported_by_passage";
+              }));
             } else {
               finalAnswer = removeEmptyAnswerSections(finalAnswer);
               if (appealDiagnostic) claimValidationNote = clientCheckNote([appealDiagnostic]);
@@ -1891,7 +1913,11 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                     claims: candidateClaims,
                     authorities: finalAuthorities,
                   }).length === 0;
-                  if (candidateClaims.length === 1 && citationOK && mentionOK && qualificationOK) {
+                  const quoteOK = unverifiedQuotedClaimIds({
+                    claims: candidateClaims,
+                    authorities: finalAuthorities,
+                  }).length === 0;
+                  if (candidateClaims.length === 1 && citationOK && mentionOK && qualificationOK && quoteOK) {
                     const rawReview = await callJson<unknown>({
                       task: "answer.validate",
                       systemInstruction: ANSWER_CLAIM_VALIDATOR_SYSTEM_PROMPT,
@@ -1935,6 +1961,25 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 claimValidationNote,
                 `bottom_line_recovery=${reconstructionDiagnostic}`,
               ]);
+            }
+
+            const retainedProse = retainVerifiedProse(
+              finalAnswer,
+              remainingClaims.map((claim) => claim.text),
+              finalAuthorities,
+            );
+            if (retainedProse.glossReplacements > 0) {
+              noteClaimRemovals(Array.from({ length: retainedProse.glossReplacements }, () => "gloss_replaced"));
+            }
+            if (retainedProse.removed.length > 0) {
+              finalAnswer = removeEmptyAnswerSections(retainedProse.text);
+              remainingClaims = extractAnswerClaims(finalAnswer);
+              finalCitationValidation = citeCheck(finalAnswer);
+              finalMentionValidation = checkMentions(finalAnswer);
+              hasBottomLine = answerSectionHasContent(finalAnswer, "Bottom line:");
+              outcomeState.pruned = true;
+              noteCheckedWithholding();
+              noteClaimRemovals(retainedProse.removed.map(() => "unsupported_by_passage"));
             }
 
             if (

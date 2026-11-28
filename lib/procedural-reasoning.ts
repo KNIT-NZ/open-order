@@ -1794,9 +1794,45 @@ export function answerSectionHasContent(
   return false;
 }
 
+function isDecorativeCitation(inner: string): boolean {
+  return /^(?:\.{3}|…+|\.\s+\.\s+\.)$/.test(inner.trim());
+}
+
 function extractInlineCitations(answerText: string): string[] {
-  const matches = answerText.match(/\[[^\]]+\]/g) ?? [];
-  return matches.map((match) => match.slice(1, -1).trim()).filter(Boolean);
+  const citations: string[] = [];
+  let quote: "double" | "single" | null = null;
+  for (let index = 0; index < answerText.length; index += 1) {
+    const char = answerText[index] ?? "";
+    if (quote) {
+      if ((quote === "double" && isDoubleQuoteChar(char)) || (quote === "single" && isSingleQuoteChar(char) && !isInternalApostrophe(answerText, index))) {
+        quote = null;
+      }
+      if (char === "[") {
+        const close = answerText.indexOf("]", index);
+        if (close > index) {
+          const inner = answerText.slice(index + 1, close).trim();
+          if (!isDecorativeCitation(inner) && !/^t$/i.test(inner)) citations.push(inner);
+          index = close;
+        }
+      }
+      continue;
+    }
+    if (isDoubleQuoteChar(char)) {
+      quote = "double";
+      continue;
+    }
+    if (isSingleQuoteChar(char) && !skipAsApostrophe(answerText, index)) {
+      quote = "single";
+      continue;
+    }
+    if (char !== "[") continue;
+    const close = answerText.indexOf("]", index);
+    if (close < 0) break;
+    const inner = answerText.slice(index + 1, close).trim();
+    if (inner && !isDecorativeCitation(inner)) citations.push(inner);
+    index = close;
+  }
+  return citations;
 }
 
 function looksLikeEmbeddedAuthorityReference(citation: string): boolean {
@@ -1841,6 +1877,14 @@ function citationCandidates(prefix: string, part: string): string[] {
 }
 
 /** A bare "(2)" or "(a)" continues the previous label. A bare "2" continues its prefix. */
+function citationPartAllowed(part: string, allowedLabels: Set<string>): boolean {
+  if (isCitationAllowed(part, allowedLabels)) return true;
+  for (const label of allowedLabels) {
+    if (citationTokenMatchesLabel(part, label)) return true;
+  }
+  return false;
+}
+
 function citationIsGrounded(cited: string, allowedLabels: Set<string>, allowedForms: Set<string>): boolean {
   const normalized = cited
     .replace(/^(?:standing orders?|s\.?\s*o\.?)\s+/i, "SO ")
@@ -1869,7 +1913,7 @@ function citationIsGrounded(cited: string, allowedLabels: Set<string>, allowedFo
       sawLabel = true;
       continue;
     }
-    if (!isCitationAllowed(part, allowedLabels)) return false;
+    if (!citationPartAllowed(part, allowedLabels)) return false;
     const head = part.match(/^(.*?\d+[a-z]*)/i);
     parent = (head?.[1] ?? part).replace(/\(.*/, "");
     const lead = part.match(/^(.*?)(?=\d)/);
@@ -2179,19 +2223,178 @@ function lineHasAllowedCitation(
     const at = lineOffset + (match.index ?? 0);
     const position = placeholderSpans.some((span) => span.start === at && span.end === at + bracket.length);
     const recorded = position && (placeholderToken ? bracket === tokenBracket : bracket === PLACEHOLDER_BRACKET);
+    if (isDecorativeCitation(cited) || (cited.trim().toLowerCase() === "t" && quoteWrapsBracket(line, match.index ?? 0))) return true;
     return recorded || citationIsGrounded(cited, allowedLabels, allowedForms);
   });
 }
 
-function isLikelyBestAuthorityLine(line: string): boolean {
-  return /^\-\s*\[[^\]]+\]/.test(line.trim()) || /^\-\s*\S+/.test(line.trim());
+function authorityGloss(line: string): string {
+  return line.trim().replace(/^-\s*/, "").replace(/\[[^\]]*\]/g, " ").replace(/\s+/g, " ").trim();
+}
+
+/**
+ * A Best authorities entry is a pointer only when it is citation-led and the
+ * gloss is a short label. A procedural sentence in that list is a claim.
+ */
+function isBestAuthorityPointer(line: string): boolean {
+  const trimmed = line.trim();
+  if (!/^-\s*\[[^\]]+\]/.test(trimmed)) return false;
+  const gloss = authorityGloss(trimmed);
+  if (!gloss) return true;
+  if (/[.?!]/.test(gloss) || /[,;:]/.test(gloss)) return false;
+  if (/["“”«»„‟]|(?:^|\s)['‘’]\S/.test(gloss)) return false;
+  if (/\b(?:may|must|shall|cannot|decides?|overrides?|requires?)\b/i.test(gloss)) return false;
+  return gloss.split(" ").length <= 8;
+}
+
+/** Lines that must take the Bottom line's citation and entailment checks. */
+function lineRequiresClaimVerification(section: string | null, line: string): boolean {
+  const trimmed = line.trim();
+  if (!trimmed || isStructuralHeading(trimmed)) return false;
+  if (section === "Best authorities to inspect or cite:") return !isBestAuthorityPointer(trimmed);
+  return section === null || isSubstantiveSection(section);
+}
+
+function keepOrRemoveSubstantiveLine(
+  rawLine: string,
+  line: string,
+  trimmed: string,
+  allowedLabels: Set<string>,
+  allowedForms: Set<string>,
+  lineOffset: number,
+  placeholderSpans: PlaceholderSpan[],
+  placeholderToken?: string,
+  attachNamed = true,
+): { keep: string } | { removeCode: ClaimRemovalCode } {
+  if (lineHasAllowedCitation(rawLine, allowedLabels, allowedForms, lineOffset, placeholderSpans, placeholderToken)) {
+    return { keep: line };
+  }
+  const named = attachNamed && extractInlineCitations(trimmed).length === 0
+    ? admittedLabelsNamedIn(trimmed, allowedLabels)
+    : [];
+  if (named.length > 0) return { keep: `${line} ${named.map((label) => `[${label}]`).join(" ")}` };
+  return { removeCode: claimRemovalCode(trimmed, allowedLabels) };
+}
+
+type GlossSource = { citationLabel: string; heading?: string | null; path?: string[] };
+
+function officialAuthorityGloss(authority: GlossSource): string | null {
+  const heading = authority.heading?.trim();
+  if (heading) return heading;
+  const last = authority.path?.[authority.path.length - 1]?.trim();
+  return last || null;
+}
+
+/** Replace model glosses with the cited section heading. One bullet per label. */
+export function rewriteBestAuthorityBullet(
+  line: string,
+  authorities: readonly GlossSource[],
+): { lines: string[]; replaced: boolean } | null {
+  const trimmed = line.trim();
+  if (!/^-\s*\[[^\]]+\]/.test(trimmed)) return null;
+  const tokens = citationTokensInBrackets(trimmed);
+  if (tokens.length === 0) return null;
+  const rendered: string[] = [];
+  for (const token of tokens) {
+    const match = authorities.find((authority) => citationTokenMatchesLabel(token, authority.citationLabel));
+    const gloss = match ? officialAuthorityGloss(match) : null;
+    if (!match || !gloss) return null;
+    rendered.push(`- [${match.citationLabel}] ${gloss}`);
+  }
+  return { lines: rendered, replaced: rendered.join("\n") !== trimmed };
+}
+
+/** Sentences, then a trailing clause after the last citation. Uncited pieces are dropped. */
+function verificationUnits(line: string): Array<{ text: string; drop: boolean }> {
+  const sentences = splitSentences(line);
+  if (sentences.length <= 1) {
+    const trailing = splitTrailingClause(line);
+    if (!trailing.dropped) return [{ text: line, drop: false }];
+    return [
+      { text: trailing.kept, drop: false },
+      { text: trailing.dropped, drop: true },
+    ];
+  }
+  let seenCitation = false;
+  const kept: string[] = [];
+  const dropped: string[] = [];
+  for (const sentence of sentences) {
+    const trailing = splitTrailingClause(sentence);
+    const cited = extractInlineCitations(trailing.kept).length > 0;
+    if (!seenCitation || cited) {
+      kept.push(trailing.kept);
+      if (cited) seenCitation = true;
+    } else {
+      dropped.push(trailing.kept);
+    }
+    if (trailing.dropped) dropped.push(trailing.dropped);
+  }
+  const units: Array<{ text: string; drop: boolean }> = [];
+  if (kept.length > 0) units.push({ text: kept.join(" "), drop: false });
+  for (const text of dropped) units.push({ text, drop: true });
+  return units.length > 0 ? units : [{ text: line, drop: false }];
+}
+
+function splitSentences(line: string): string[] {
+  const parts: string[] = [];
+  let start = 0;
+  let depth = 0;
+  let quote: "double" | "single" | null = null;
+  for (let index = 0; index < line.length; index += 1) {
+    const char = line[index] ?? "";
+    if (quote) {
+      if ((quote === "double" && isDoubleQuoteChar(char)) || (quote === "single" && isSingleQuoteChar(char) && !isInternalApostrophe(line, index))) {
+        quote = null;
+      }
+      continue;
+    }
+    if (char === "[") {
+      depth += 1;
+      continue;
+    }
+    if (char === "]" && depth > 0) {
+      depth -= 1;
+      continue;
+    }
+    if (depth > 0) continue;
+    if (isDoubleQuoteChar(char)) {
+      quote = "double";
+      continue;
+    }
+    if (isSingleQuoteChar(char) && !skipAsApostrophe(line, index)) {
+      quote = "single";
+      continue;
+    }
+    if (!/[.?!]/.test(char)) continue;
+    const rest = line.slice(index + 1);
+    if (!/^\s+[A-Za-z0-9]/.test(rest)) continue;
+    parts.push(line.slice(start, index + 1).trim());
+    start = index + 1;
+    while (line[start] === " ") start += 1;
+  }
+  const tail = line.slice(start).trim();
+  if (tail) parts.push(tail);
+  return parts.length > 0 ? parts : [line.trim()].filter(Boolean);
+}
+
+function splitTrailingClause(sentence: string): { kept: string; dropped: string | null } {
+  const last = sentence.lastIndexOf("]");
+  if (last < 0) return { kept: sentence, dropped: null };
+  const after = sentence.slice(last + 1);
+  if (/^\s*;\s*not retrieved\b/i.test(after)) return { kept: sentence, dropped: null };
+  const match = /^(?:,\s*(?:and|but|so|or|which|although|though|unless|while|whereas)\b|;|\s*[—–]|:)\s*([\s\S]+)$/i.exec(after);
+  if (!match) return { kept: sentence, dropped: null };
+  const words = match[1].trim().split(/\s+/).filter(Boolean);
+  if (words.length < 3) return { kept: sentence, dropped: null };
+  return { kept: sentence.slice(0, last + 1).trim(), dropped: after.trim() };
 }
 
 export type ClaimRemovalCode =
   | "no_citation"
   | "citation_not_admitted"
   | "unsupported_by_passage"
-  | "omitted_source_qualification";
+  | "omitted_source_qualification"
+  | "gloss_replaced";
 
 function stripModelCrossReferenceSuffixes(line: string): string {
   return line.replace(/\(\s*referred to in\b[^)]*;\s*not retrieved\s*\)/gi, " ");
@@ -2225,7 +2428,7 @@ export function claimRemovalCode(line: string, allowedLabels: Set<string>): Clai
 
 export function pruneValidatedAnswerContent(input: {
   answerText: string;
-  authorities: Array<{ citationLabel: string }>;
+  authorities: Array<{ citationLabel: string; heading?: string | null; path?: string[] }>;
   placeholderSpans?: PlaceholderSpan[];
   placeholderToken?: string;
 }): {
@@ -2263,35 +2466,56 @@ export function pruneValidatedAnswerContent(input: {
       continue;
     }
 
-    if (currentSection === "Best authorities to inspect or cite:") {
-      if (isLikelyBestAuthorityLine(trimmed)) {
-        kept.push(line);
+    // A short citation pointer is not a claim. Every other sentence — including
+    // prose before "Bottom line:" and a loose authority-list bullet — takes the
+    // same citation gate as a Bottom line. An uncited sentence is removed, which
+    // downgrades an otherwise supported answer.
+    if (currentSection === "Best authorities to inspect or cite:" && /^-\s*\[[^\]]+\]/.test(trimmed)) {
+      const rewritten = rewriteBestAuthorityBullet(trimmed, input.authorities);
+      if (rewritten) {
+        kept.push(...rewritten.lines);
+        if (rewritten.replaced) removalCodes.push("gloss_replaced");
       } else {
-        removedLines.push(line);
-      }
-      lineOffset += rawLine.length + 1;
-      continue;
-    }
-
-    if (isSubstantiveSection(currentSection)) {
-      if (lineHasAllowedCitation(rawLine, allowedLabels, allowedForms, lineOffset, placeholderSpans, input.placeholderToken)) {
-        kept.push(line);
-      } else {
-        const named = extractInlineCitations(trimmed).length === 0
-          ? admittedLabelsNamedIn(trimmed, allowedLabels)
-          : [];
-        if (named.length > 0) {
-          kept.push(`${line} ${named.map((label) => `[${label}]`).join(" ")}`);
-        } else {
+        const decision = keepOrRemoveSubstantiveLine(
+          rawLine, line, trimmed, allowedLabels, allowedForms, lineOffset, placeholderSpans,
+          input.placeholderToken,
+          false,
+        );
+        if ("keep" in decision) kept.push(decision.keep);
+        else {
           removedLines.push(line);
-          removalCodes.push(claimRemovalCode(trimmed, allowedLabels));
+          removalCodes.push(decision.removeCode);
         }
       }
-      lineOffset += rawLine.length + 1;
-      continue;
+    } else if (lineRequiresClaimVerification(currentSection, trimmed)) {
+      const units = verificationUnits(trimmed);
+      for (const unit of units) {
+        if (unit.drop) {
+          removedLines.push(unit.text);
+          removalCodes.push("no_citation");
+          continue;
+        }
+        const within = rawLine.indexOf(unit.text);
+        const decision = keepOrRemoveSubstantiveLine(
+          unit.text,
+          unit.text,
+          unit.text,
+          allowedLabels,
+          allowedForms,
+          lineOffset + (within < 0 ? 0 : within),
+          placeholderSpans,
+          input.placeholderToken,
+          currentSection !== "Best authorities to inspect or cite:",
+        );
+        if ("keep" in decision) kept.push(decision.keep);
+        else {
+          removedLines.push(unit.text);
+          removalCodes.push(decision.removeCode);
+        }
+      }
+    } else {
+      removedLines.push(line);
     }
-
-    kept.push(line);
     lineOffset += rawLine.length + 1;
   }
 
@@ -2386,8 +2610,13 @@ export type AnswerClaim = {
 
 export function extractAnswerClaims(answerText: string): AnswerClaim[] {
   const lines = normalizeAnswerFormatting(answerText).split("\n");
+  // A cited sentence with no Bottom line is not an answer. Leave it for the
+  // existing no-grounded-claims withhold. Once a Bottom line exists, that
+  // sentence is a claim and cannot bypass entailment.
+  const hasBottomLine = lines.some((line) => line.trim() === "Bottom line:");
   const claims: AnswerClaim[] = [];
   let currentSection: string | null = null;
+  let claimNumber = 0;
 
   for (const [lineIndex, rawLine] of lines.entries()) {
     const trimmed = rawLine.trim();
@@ -2398,17 +2627,22 @@ export function extractAnswerClaims(answerText: string): AnswerClaim[] {
       continue;
     }
 
-    if (!isSubstantiveSection(currentSection)) continue;
+    if (currentSection === null && !hasBottomLine) continue;
 
-    const citations = extractInlineCitations(trimmed);
-    if (citations.length === 0) continue;
+    if (!lineRequiresClaimVerification(currentSection, trimmed)) continue;
 
-    claims.push({
-      id: `claim-${lineIndex + 1}`,
-      lineIndex,
-      text: trimmed,
-      citations,
-    });
+    for (const unit of verificationUnits(trimmed)) {
+      if (unit.drop) continue;
+      const citations = extractInlineCitations(unit.text);
+      if (citations.length === 0) continue;
+      claimNumber += 1;
+      claims.push({
+        id: `claim-${claimNumber}`,
+        lineIndex,
+        text: unit.text,
+        citations,
+      });
+    }
   }
 
   return claims;
@@ -2449,6 +2683,290 @@ export function pruneUnsupportedAnswerClaims(input: {
     prunedText,
     removedClaims,
   };
+}
+
+/**
+ * Drop any line that is not a heading, a short authority pointer, or a claim
+ * the entailment check has already accepted. Unverified prose does not ship.
+ */
+export function retainVerifiedProse(
+  answerText: string,
+  verifiedClaimTexts: readonly string[],
+  authorities: readonly GlossSource[] = [],
+): {
+  text: string;
+  removed: string[];
+  glossReplacements: number;
+} {
+  const verified = new Set(verifiedClaimTexts.map((text) => text.normalize("NFC").trim()).filter(Boolean));
+  const lines = normalizeAnswerFormatting(answerText).split("\n");
+  const kept: string[] = [];
+  const removed: string[] = [];
+  let glossReplacements = 0;
+  let section: string | null = null;
+  for (const rawLine of lines) {
+    const trimmed = rawLine.trim();
+    if (!trimmed) {
+      kept.push("");
+      continue;
+    }
+    if (isStructuralHeading(trimmed)) {
+      section = trimmed;
+      kept.push(trimmed);
+      continue;
+    }
+    if (section === "Best authorities to inspect or cite:" && /^-\s*\[[^\]]+\]/.test(trimmed)) {
+      const rewritten = rewriteBestAuthorityBullet(trimmed, authorities);
+      if (rewritten) {
+        kept.push(...rewritten.lines);
+        if (rewritten.replaced) glossReplacements += 1;
+        continue;
+      }
+    }
+    if (verified.has(trimmed.normalize("NFC"))) {
+      kept.push(rawLine.trimEnd());
+      continue;
+    }
+    removed.push(trimmed);
+  }
+  return {
+    text: kept.join("\n").replace(/\n{3,}/g, "\n\n").trim(),
+    removed,
+    glossReplacements,
+  };
+}
+
+/** Whitespace collapses and quote glyphs fold to straight quotes. Comparison folds case separately. */
+export function normaliseAuthorityQuotation(value: string): string {
+  return value
+    .normalize("NFC")
+    .replace(/[\u201C\u201D\u201E\u201F\u2033\u2034\u2036\u00AB\u00BB\uFF02\u301D\u301E\u02BA\u02DD\u275D\u275E\u05F4\u3003]/g, "\"")
+    .replace(/[\u2018\u2019\u201A\u201B\u2032\u2035\u0060\u00B4\uFF07\u02BB\u02BC\u275B\u275C]/g, "'")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function isDoubleQuoteChar(char: string): boolean {
+  return "\"“”«»„‟″‶＂〝〞‹›「」『』`′‵‴ʺ˝❝❞״〃".includes(char);
+}
+
+function isApostropheCandidate(char: string): boolean {
+  return char === "'" || char === "\u2019";
+}
+
+function isSingleQuoteChar(char: string): boolean {
+  return isApostropheCandidate(char) || char === "\u2018" || char === "\u201A" || char === "\u201B" || char === "\u2032" || char === "\uFF07" || char === "\u02BB" || char === "\u02BC" || char === "\u275B" || char === "\u275C";
+}
+
+function isInternalApostrophe(text: string, index: number): boolean {
+  const prev = text[index - 1] ?? "";
+  const next = text[index + 1] ?? "";
+  return /[A-Za-z]/.test(prev) && /[A-Za-z]/.test(next);
+}
+
+function longApostropheQuote(text: string, index: number): boolean {
+  let end = -1;
+  for (let cursor = index + 1; cursor < text.length; cursor += 1) {
+    if (text[cursor] === "\n") break;
+    if ((text[cursor] === "'" || text[cursor] === "\u2019") && !isInternalApostrophe(text, cursor)) {
+      end = cursor;
+      break;
+    }
+  }
+  if (end < 0) return false;
+  return text.slice(index + 1, end).trim().split(/\s+/).filter(Boolean).length >= 3;
+}
+
+function skipAsApostrophe(text: string, index: number): boolean {
+  if (!isApostropheCandidate(text[index] ?? "")) return false;
+  const prev = text[index - 1] ?? "";
+  if (/[0-9\]]/.test(prev)) return true;
+  if (/[A-Za-z]/.test(prev)) return !longApostropheQuote(text, index);
+  return isInternalApostrophe(text, index);
+}
+
+function quoteWrapsBracket(line: string, index: number): boolean {
+  return quoteSpansDetailed(line).some((span) => index > span.start && index < span.end);
+}
+
+type QuoteSpan = { text: string; start: number; end: number; unclosed: boolean };
+
+function quoteSpansDetailed(text: string): QuoteSpan[] {
+  const spans: QuoteSpan[] = [];
+  let depth = 0;
+  for (let index = 0; index < text.length; index += 1) {
+    const char = text[index] ?? "";
+    if (char === "[") {
+      depth += 1;
+      continue;
+    }
+    if (char === "]" && depth > 0) {
+      depth -= 1;
+      continue;
+    }
+    if (depth > 0) continue;
+    const double = isDoubleQuoteChar(char);
+    const single = isSingleQuoteChar(char);
+    if (!double && !single) continue;
+    if (skipAsApostrophe(text, index)) continue;
+    let end = -1;
+    for (let cursor = index + 1; cursor < text.length; cursor += 1) {
+      const next = text[cursor] ?? "";
+      if (next === "\n") break;
+      if (next === "[") {
+        const close = text.indexOf("]", cursor);
+        if (close < 0) break;
+        cursor = close;
+        continue;
+      }
+      if (double && isDoubleQuoteChar(next)) {
+        end = cursor;
+        break;
+      }
+      if (single && isSingleQuoteChar(next) && !isInternalApostrophe(text, cursor)) {
+        end = cursor;
+        break;
+      }
+    }
+    if (end < 0) {
+      spans.push({ text: text.slice(index + 1), start: index, end: text.length, unclosed: true });
+      break;
+    }
+    spans.push({ text: text.slice(index + 1, end), start: index, end, unclosed: false });
+    index = end;
+  }
+  return spans;
+}
+
+/** Closed quotations. An apostrophe inside a word, as in Speaker's, is not one. */
+export function quotedSpansIn(text: string): string[] {
+  return quoteSpansDetailed(text).filter((span) => !span.unclosed).map((span) => span.text);
+}
+
+function sentenceAround(text: string, index: number): { start: number; end: number } {
+  const parts = splitSentences(text);
+  let cursor = 0;
+  for (const part of parts) {
+    const at = text.indexOf(part, cursor);
+    const start = at < 0 ? cursor : at;
+    const end = start + part.length;
+    if (index >= start && index <= end) return { start, end };
+    cursor = end;
+  }
+  return { start: 0, end: text.length };
+}
+
+function soLabelFromName(raw: string): string {
+  const match = /^(?:standing orders?|so)\s+(\d+[a-z]*)$/i.exec(raw.trim());
+  return match ? `SO ${match[1].toUpperCase()}` : raw.trim();
+}
+
+function authorityByLabel<T extends { citationLabel: string }>(label: string, authorities: readonly T[]): T | undefined {
+  const wanted = soLabelFromName(label);
+  return authorities.find((authority) =>
+    citationTokenMatchesLabel(wanted, authority.citationLabel)
+    || citationTokenMatchesLabel(label, authority.citationLabel));
+}
+
+function textsForSpan(
+  line: string,
+  span: QuoteSpan,
+  authorities: Array<{ citationLabel: string; sectionContent?: string | null }>,
+): string[] | null {
+  const sentence = sentenceAround(line, span.start);
+  const before = line.slice(sentence.start, span.start);
+  const named = [...before.matchAll(/\b((?:Standing Orders?|SO)\s+\d+[A-Za-z]*)\s+(?:provides|states|says|reads)\b/gi)];
+  const lastNamed = named[named.length - 1];
+  if (lastNamed) {
+    const match = authorityByLabel(lastNamed[1] ?? "", authorities);
+    if (match) return [String(match.sectionContent ?? "")];
+  }
+  const after = line.slice(span.end, sentence.end);
+  const bracket = /\[([^\]]+)\]/.exec(after);
+  if (bracket) {
+    const token = bracket[1].split(/[;,]/)[0]?.trim() ?? "";
+    const match = authorities.find((authority) => citationTokenMatchesLabel(token, authority.citationLabel));
+    if (match) return [String(match.sectionContent ?? "")];
+  }
+  const tokens = citationTokensInBrackets(line);
+  const matched = authorities.filter((authority) =>
+    tokens.some((token) => citationTokenMatchesLabel(token, authority.citationLabel)));
+  if (matched.length === 0) {
+    const labels = admittedLabelsNamedIn(line, new Set(authorities.map((authority) => authority.citationLabel)));
+    const namedAuthorities = authorities.filter((authority) => labels.includes(authority.citationLabel));
+    if (namedAuthorities.length === 0) return null;
+    return namedAuthorities.map((authority) => String(authority.sectionContent ?? ""));
+  }
+  return matched.map((authority) => String(authority.sectionContent ?? ""));
+}
+
+function quotationOccurs(haystack: string, needle: string): boolean {
+  const fold = (value: string, stripTail: boolean) => {
+    const flat = normaliseAuthorityQuotation(value).replace(/[‐‑‒–—−]/g, "-").toLowerCase();
+    return stripTail ? flat.replace(/[.,;:!?]+$/g, "") : flat;
+  };
+  const left = fold(haystack, false);
+  const right = fold(needle, true);
+  return right.length > 0 && /[0-9a-z]/i.test(right) && left.includes(right);
+}
+
+function ellipsisInverts(line: string, spans: QuoteSpan[], authorities: Array<{ citationLabel: string; sectionContent?: string | null }>): boolean {
+  const closed = spans.filter((span) => !span.unclosed);
+  const fold = (value: string) => normaliseAuthorityQuotation(value).replace(/[‐‑‒–—−]/g, "-").replace(/[.,;:!?]+$/g, "").toLowerCase();
+  for (let left = 0; left < closed.length; left += 1) {
+    for (let right = left + 1; right < closed.length; right += 1) {
+      const previous = closed[left];
+      const current = closed[right];
+      if (!previous || !current) continue;
+      const leftTexts = textsForSpan(line, previous, authorities) ?? [];
+      const rightTexts = textsForSpan(line, current, authorities) ?? [];
+      const shared = leftTexts.filter((text) => rightTexts.includes(text));
+      for (const source of shared) {
+        const hay = fold(source);
+        const first = fold(previous.text);
+        const second = fold(current.text);
+        if (!first || !second) continue;
+        const at = hay.indexOf(first);
+        if (at < 0) continue;
+        const next = hay.indexOf(second, at + first.length);
+        if (next < 0) return true;
+        const gap = hay.slice(at + first.length, next);
+        const words = gap.trim().split(/\s+/).filter(Boolean);
+        if (words.length > 12 || /\b(?:not|no|never|unless|except|without|only|subject to)\b/i.test(gap)) return true;
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * A quoted span must occur in the authority it is bound to.
+ * Binding is the SO named just before the span, otherwise the next citation.
+ */
+export function unverifiedQuotedClaimIds(input: {
+  claims: Array<{ id: string; text: string }>;
+  authorities: Array<{ citationLabel: string; sectionContent?: string | null }>;
+}): string[] {
+  const ids: string[] = [];
+  for (const claim of input.claims) {
+    const spans = quoteSpansDetailed(claim.text);
+    if (spans.some((span) => span.unclosed)) {
+      ids.push(claim.id);
+      continue;
+    }
+    if (spans.length === 0) continue;
+    if (ellipsisInverts(claim.text, spans, input.authorities)) {
+      ids.push(claim.id);
+      continue;
+    }
+    const missing = spans.some((span) => {
+      const texts = textsForSpan(claim.text, span, input.authorities);
+      if (texts === null) return false;
+      return !texts.some((text) => quotationOccurs(text, span.text));
+    });
+    if (missing) ids.push(claim.id);
+  }
+  return ids;
 }
 
 export function appendEvidenceGapSection(

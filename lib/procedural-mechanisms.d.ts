@@ -69,6 +69,7 @@ export function selectOverlookedCandidates<T extends { sectionId?: string; citat
 }): T[];
 export function filterDraftNamedAuthorities<T extends { citationLabel?: string }>(named: T[], admitted: Array<{ citationLabel?: string }>): T[];
 export function citationTokensInBrackets(text: string): string[];
+export function rulingLabelBody(token: string): string | null;
 export function citationTokenMatchesLabel(token: string, label: string): boolean;
 export function authoritiesReferencedByAnswer<T extends { citationLabel?: string }>(answerText: string, authorities: T[]): T[];
 export function resolveServedModel(answerModel: string | null | undefined, lastAttemptedModel: string | null | undefined): string | null;
