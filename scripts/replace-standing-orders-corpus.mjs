@@ -1,10 +1,10 @@
 // Replace only the active Standing Orders edition. No schema or query-log writes.
 // A validated edition candidate is required. All database writes share one client/transaction.
 import { Client } from 'pg';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { dirname, join, resolve } from 'node:path';
-import { assertRehearseInterlock, assertStartingCorpus, baselineFromPack, FIXED_PRIOR_EDITION_LABEL, loadOldPackBaseline, OLD_PACK_GIT, OLD_PACK_SHA256, PRIOR_EDITION_LABEL, REHEARSE_RECEIPT_NAME } from './so-cutover-start-state.mjs';
+import { assertRehearseInterlock, assertStartingCorpus, baselineFromPack, databaseFingerprint, documentFromProvenance, FIXED_PRIOR_EDITION_LABEL, loadOldPackBaseline, OLD_PACK_GIT, OLD_PACK_SHA256, parseCutoverArgs, PRIOR_EDITION_LABEL, REHEARSE_RECEIPT_NAME, UNREHEARSED_WARNING } from './so-cutover-start-state.mjs';
 const hash = (value) => createHash('sha256').update(value).digest('hex');
 const assert = (condition, message) => { if (!condition) throw new Error(message); };
 const out = {status:'INCOMPLETE', phase:'arguments'};
@@ -39,15 +39,13 @@ function validateCandidate(candidate, provenance, raw, expectedSha) {
   assert(chunks===provenance.chunkCount,'Chunk count mismatch');
   for (const key of ['so-338ab','so-405aa','appendix-d-cl-1','appendix-c-cl-4','appendix-a-note']) assert(keys.has(key),'Required coverage absent');
 }
+function receiptPathFor(backupPath){return join(dirname(resolve(backupPath)),REHEARSE_RECEIPT_NAME);}
+function removeReceipt(backupPath){try{unlinkSync(receiptPathFor(backupPath));}catch(error){if(error?.code!=='ENOENT')throw error;}}
 async function main() {
-  const args=process.argv.slice(2);
-  const allowUnrehearsed=args.includes('--allow-unrehearsed');
-  const positional=args.filter((arg)=>arg!=='--allow-unrehearsed');
-  const [mode,candidatePath,backupPath]=positional;
-  assert(['--rehearse','--cutover','--check'].includes(mode),'Expected --rehearse, --cutover, or --check');
-  if(mode==='--check')assert(positional.length===2 && !allowUnrehearsed,'Expected --check and a candidate path');
-  else assert(positional.length===3,'Expected a candidate path and a backup path');
+  const {mode,candidatePath,backupPath,allowUnrehearsed}=parseCutoverArgs(process.argv.slice(2));
+  if(allowUnrehearsed){console.error(UNREHEARSED_WARNING);out.allowUnrehearsed=true;}
   if(backupPath)assert(resolve(candidatePath)!==resolve(backupPath),'Candidate and backup paths collide');
+  if(mode==='--rehearse')removeReceipt(backupPath);
   const provenance=JSON.parse(readFileSync(new URL('../data/sources/standing-orders-2026.provenance.json',import.meta.url),'utf8'));
   const raw=readFileSync(candidatePath);const candidate=JSON.parse(raw.toString('utf8'));
   const candidateSha=hash(raw);
@@ -58,14 +56,13 @@ async function main() {
   const oldPackBaseline=loadOldPackBaseline();
   const fixedPack=JSON.parse(readFileSync(new URL('../tests/fixtures/so-pack.json',import.meta.url),'utf8'));
   assert(hash(readFileSync(new URL('../tests/fixtures/so-pack.json',import.meta.url)))===provenance.candidateSha256,'Fixed pack fixture checksum mismatch');
-  const expectedBaseline=forward?oldPackBaseline:baselineFromPack(fixedPack,provenance.candidateSha256,null);
+  const appliedDocument=(pack,sha,priorLabel)=>({...documentFromProvenance(provenance.document),edition:pack.edition,metadata:{effectiveDate:pack.officialEffectiveDate,wordSha256:provenance.wordSha256,sourceManifestSha256:provenance.sourceManifestSha256,priorEdition:priorLabel,candidateSha256:sha}});
+  const expectedBaseline=forward?oldPackBaseline:baselineFromPack(fixedPack,provenance.candidateSha256,null,appliedDocument(fixedPack,provenance.candidateSha256,PRIOR_EDITION_LABEL));
   const priorEdition=forward?PRIOR_EDITION_LABEL:FIXED_PRIOR_EDITION_LABEL;
+  let receipt=null, rehearsedBackup=null, rehearsedBackupSha256=null;
   if(mode==='--cutover' && !allowUnrehearsed){
-    const receiptPath=join(dirname(resolve(backupPath)),REHEARSE_RECEIPT_NAME);
-    let receipt=null; try{receipt=JSON.parse(readFileSync(receiptPath,'utf8'));}catch{receipt=null;}
-    let backup=null, backupSha256=null;
-    if(receipt?.backupPath){try{const bytes=readFileSync(receipt.backupPath);backupSha256=hash(bytes);backup=JSON.parse(bytes.toString('utf8'));}catch{backup=null;}}
-    assertRehearseInterlock({candidateSha256:candidateSha,receipt,backup,backupSha256,allowUnrehearsed:false});
+    try{receipt=JSON.parse(readFileSync(receiptPathFor(backupPath),'utf8'));}catch{receipt=null;}
+    if(receipt?.backupPath){try{const bytes=readFileSync(receipt.backupPath);rehearsedBackupSha256=hash(bytes);rehearsedBackup=JSON.parse(bytes.toString('utf8'));}catch{rehearsedBackup=null;}}
   }
   out.mode=mode;out.phase='connection';
   const u=new URL(process.env.DATABASE_URL ?? '');
@@ -77,11 +74,13 @@ async function main() {
   for(const k of allowed)u.searchParams.delete(k);
   client=new Client({connectionString:u.toString(),ssl:{rejectUnauthorized:true},enableChannelBinding,connectionTimeoutMillis:10000,application_name:'open_order_corpus_migration'});
   await client.connect();const socket=client.connection?.stream;assert(socket?.encrypted && socket.authorized===true,'Verified TLS required');out.tls='verified';
+  const fingerprint=databaseFingerprint({...(await one('SELECT system_identifier::text AS system_identifier, current_database() AS database FROM pg_control_system()')),host:u.hostname});
+  if(mode==='--cutover')assertRehearseInterlock({candidateSha256:candidateSha,receipt,backup:rehearsedBackup,backupSha256:rehearsedBackupSha256,fingerprint,allowUnrehearsed});
   if(mode==='--check'){
     out.phase='read_only_check';await q('BEGIN READ ONLY');transaction=true;
     await q("SET LOCAL statement_timeout = '60s'");
     const current=await inventory('standing_orders'), rulings=await inventory('speakers_rulings');
-    assertStartingCorpus(current, baselineFromPack(candidate,candidateSha,forward?null:OLD_PACK_GIT));
+    assertStartingCorpus(current, baselineFromPack(candidate,candidateSha,forward?null:OLD_PACK_GIT,appliedDocument(candidate,candidateSha,forward?PRIOR_EDITION_LABEL:FIXED_PRIOR_EDITION_LABEL)));
     assert(rulings.documents.length===1 && rulings.documents[0].edition==='2023' && rulings.sections.length===1337 && rulings.chunks.length===1341,'Unexpected Speakers Rulings baseline');
     assert((await one('SELECT count(*)::int AS n FROM public.query_logs')).n===0,'Legacy query log no longer empty');
     await q('ROLLBACK');transaction=false;out.status='CHECKED';out.before={standingOrders:counts(current),speakersRulings:counts(rulings)};out.phase='complete';return;
@@ -145,15 +144,15 @@ async function main() {
   assert((await one('SELECT count(*)::int AS n FROM public.query_logs')).n===0,'Legacy query log changed');
   await q("UPDATE public.builds SET status='completed',completed_at=now(),metadata=metadata||$2::jsonb WHERE id=$1",[build.id,JSON.stringify({sections:current.sections.length,chunks:current.chunks.length})]);
   out.phase='finish';
-  if(mode==='--rehearse'){
-    await q('ROLLBACK');transaction=false;out.status='REHEARSAL_ROLLED_BACK';
-    writeFileSync(join(dirname(resolve(backupPath)),REHEARSE_RECEIPT_NAME),JSON.stringify({status:'REHEARSAL_ROLLED_BACK',candidateSha256:out.candidateSha256,backupPath:resolve(backupPath),backupSha256:out.backupSha256},null,2)+'\n',{mode:0o600});
-  }
+  if(mode==='--rehearse'){await q('ROLLBACK');transaction=false;out.status='REHEARSAL_ROLLED_BACK';}
   else{committing=true;await q('COMMIT');committed=true;transaction=false;out.status='COMMITTED_PENDING_PRODUCTION_ACCEPTANCE';}
   out.phase='post_transaction';
   const after=await inventory('standing_orders');assert(digest(after)===(committed?digest(current):out.oldCorpusDigest),'Post-transaction corpus mismatch');
   assert(digest(await inventory('speakers_rulings'))===out.speakersRulingsDigest,'Post-transaction Rulings mismatch');
-  assert((await one('SELECT count(*)::int AS n FROM public.query_logs')).n===0,'Post-transaction legacy log changed');out.postTransaction=counts(after);out.phase='complete';
+  assert((await one('SELECT count(*)::int AS n FROM public.query_logs')).n===0,'Post-transaction legacy log changed');out.postTransaction=counts(after);
+  if(mode==='--rehearse')writeFileSync(receiptPathFor(backupPath),JSON.stringify({status:'REHEARSAL_ROLLED_BACK',candidateSha256:out.candidateSha256,backupPath:resolve(backupPath),backupSha256:out.backupSha256,databaseFingerprint:fingerprint,rehearsedAt:new Date().toISOString()},null,2)+'\n',{mode:0o600});
+  if(mode==='--cutover')removeReceipt(backupPath);
+  out.phase='complete';
 }
 try{await main();}catch(error){out.status=committed?'COMMITTED_ACCEPTANCE_INCOMPLETE':committing?'COMMIT_OUTCOME_UNCERTAIN_REVIEW_REQUIRED':'ABORTED';out.error=error instanceof Error && !error.code?error.message:'Database or runtime error; review phase and SQLSTATE';if(error?.code && /^[A-Z0-9]{5}$/.test(error.code))out.sqlstate=error.code;process.exitCode=1;}
 finally{if(transaction&&client){try{await q('ROLLBACK');out.rollback='requested';}catch{out.rollback='unconfirmed';}}if(client){try{await client.end();}catch{out.connectionClose='unconfirmed';}}process.stdout.write(JSON.stringify(out)+'\n');}
