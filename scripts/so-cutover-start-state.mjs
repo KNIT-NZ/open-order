@@ -249,6 +249,59 @@ export function assertRehearseInterlock({ candidateSha256, receipt, backup, back
   assert(fingerprint && sameValue(receipt.databaseFingerprint, fingerprint), "Rehearsal database does not match this connection");
 }
 
+const LOOPBACK_NAMES = new Set(["localhost", "localhost.localdomain", "ip6-localhost", "ip6-loopback"]);
+
+function expandIpv6(host) {
+  const lower = host.toLowerCase();
+  const halves = lower.split("::");
+  if (halves.length > 2) return null;
+  const left = halves[0] ? halves[0].split(":") : [];
+  const right = halves.length === 2 && halves[1] ? halves[1].split(":") : [];
+  if ([...left, ...right].some((part) => !/^[0-9a-f]{1,4}$/.test(part))) return null;
+  const missing = 8 - left.length - right.length;
+  if (missing < 0) return null;
+  const full = halves.length === 1 ? left : [...left, ...Array(missing).fill("0"), ...right];
+  if (full.length !== 8) return null;
+  return full.map((part) => part.padStart(4, "0")).join(":");
+}
+
+function ipv4Unusable(host) {
+  const match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
+  if (!match) return null;
+  const octets = match.slice(1).map(Number);
+  if (octets.some((octet) => octet > 255)) return true;
+  if (octets[0] === 0 || octets[0] === 127) return true;
+  if (octets[0] === 169 && octets[1] === 254) return true;
+  return false;
+}
+
+/** A cutover host must be a real remote address, not a loopback, unspecified, or link-local alias. */
+export function isRemoteDatabaseHost(hostname) {
+  const host = String(hostname ?? "").trim().toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
+  if (!host || host.includes("%") || LOOPBACK_NAMES.has(host) || host.endsWith(".localhost")) return false;
+  const mapped = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/.exec(host);
+  if (mapped) return !ipv4Unusable(mapped[1]);
+  const v4 = ipv4Unusable(host);
+  if (v4 !== null) return !v4;
+  if (host.includes(":")) {
+    const full = expandIpv6(host);
+    if (!full) return false;
+    if (full === "0000:0000:0000:0000:0000:0000:0000:0000") return false;
+    if (full === "0000:0000:0000:0000:0000:0000:0000:0001") return false;
+    if (full.startsWith("fe80:")) return false;
+    if (full.startsWith("0000:0000:0000:0000:0000:ffff:")) {
+      const [hi, lo] = full.split(":").slice(6).map((part) => parseInt(part, 16));
+      return isRemoteDatabaseHost(`${(hi >> 8) & 255}.${hi & 255}.${(lo >> 8) & 255}.${lo & 255}`);
+    }
+    return true;
+  }
+  return true;
+}
+
+export function documentPriorEditionForCheck(candidateSha) {
+  return candidateSha === OLD_PACK_SHA256 ? "2023" : PRIOR_EDITION_LABEL;
+}
+
 export function parseCutoverArgs(argv) {
   const allowUnrehearsed = argv.includes("--allow-unrehearsed");
   const positional = argv.filter((arg) => arg !== "--allow-unrehearsed");

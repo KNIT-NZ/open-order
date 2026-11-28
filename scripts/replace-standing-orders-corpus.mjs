@@ -4,7 +4,7 @@ import { Client } from 'pg';
 import { mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { dirname, join, resolve } from 'node:path';
-import { assertRehearseInterlock, assertStartingCorpus, baselineFromPack, compareCorpus, databaseFingerprint, documentFromProvenance, FIXED_PRIOR_EDITION_LABEL, loadOldPackBaseline, OLD_PACK_GIT, OLD_PACK_SHA256, parseCutoverArgs, PRIOR_EDITION_LABEL, REHEARSE_RECEIPT_NAME, UNREHEARSED_WARNING } from './so-cutover-start-state.mjs';
+import { assertRehearseInterlock, assertStartingCorpus, baselineFromPack, compareCorpus, databaseFingerprint, documentFromProvenance, documentPriorEditionForCheck, FIXED_PRIOR_EDITION_LABEL, isRemoteDatabaseHost, loadOldPackBaseline, OLD_PACK_GIT, OLD_PACK_SHA256, parseCutoverArgs, PRIOR_EDITION_LABEL, REHEARSE_RECEIPT_NAME, UNREHEARSED_WARNING } from './so-cutover-start-state.mjs';
 const hash = (value) => createHash('sha256').update(value).digest('hex');
 const assert = (condition, message) => { if (!condition) throw new Error(message); };
 const out = {status:'INCOMPLETE', phase:'arguments'};
@@ -66,7 +66,7 @@ async function main() {
   }
   out.mode=mode;out.phase='connection';
   const u=new URL(process.env.DATABASE_URL ?? '');
-  assert(['postgres:','postgresql:'].includes(u.protocol) && u.hostname && !['localhost','127.0.0.1','::1','[::1]'].includes(u.hostname),'Remote PostgreSQL required');
+  assert(['postgres:','postgresql:'].includes(u.protocol) && isRemoteDatabaseHost(u.hostname),'Remote PostgreSQL required');
   const allowed=new Set(['sslmode','channel_binding','application_name','connect_timeout']);
   for(const k of u.searchParams.keys())assert(allowed.has(k),'Unsupported connection URL option');
   const sslmode=u.searchParams.get('sslmode');assert(!sslmode || ['require','verify-ca','verify-full'].includes(sslmode),'Non-verifying TLS refused');
@@ -81,7 +81,7 @@ async function main() {
     out.phase='read_only_check';await q('BEGIN READ ONLY');transaction=true;
     await q("SET LOCAL statement_timeout = '60s'");await q("SET LOCAL lock_timeout = '3s'");
     const current=await inventory('standing_orders'), rulings=await inventory('speakers_rulings');
-    const comparison=compareCorpus(current, baselineFromPack(candidate,candidateSha,forward?null:OLD_PACK_GIT,appliedDocument(candidate,candidateSha,forward?PRIOR_EDITION_LABEL:FIXED_PRIOR_EDITION_LABEL)));
+    const comparison=compareCorpus(current, baselineFromPack(candidate,candidateSha,forward?null:OLD_PACK_GIT,appliedDocument(candidate,candidateSha,documentPriorEditionForCheck(candidateSha))));
     out.comparison=comparison;
     assert(comparison.mismatches.length===0,`Standing Orders comparison failed (${comparison.mismatches.length} mismatches)`);
     assert(rulings.documents.length===1 && rulings.documents[0].edition==='2023' && rulings.sections.length===1337 && rulings.chunks.length===1341,'Unexpected Speakers Rulings baseline');
