@@ -335,6 +335,13 @@
   margin-bottom: 12px;
 }
 
+.aiAnswerStatus,
+:global(.aiAnswerStatus) {
+  font-size: 0.78rem;
+  color: var(--oo-text-soft);
+  margin: -6px 0 12px;
+}
+
 .aiAnswerBody {
   display: block;
 }

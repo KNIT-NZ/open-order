@@ -26,6 +26,7 @@ import {
   deriveAnswerOutcome,
   deriveAnswerState,
   deriveDegraded,
+  deriveDisplayStatus,
   dropUnreferencedCitationEntries,
   errorCorrectionQueries,
   followOperatorChain,
@@ -75,6 +76,8 @@ import {
   type V402Disposition, type V40Situation,
 } from "@/lib/ai/scenario-adjudication";
 import { corroborateClaimAppeal, rejectedBottomLineClaims } from "@/lib/ai/claim-appeal";
+import { buildStatusLine } from "@/lib/open-order/status-line";
+import { loadEditionFacts, type EditionFacts } from "@/lib/edition-facts";
 import { searchProceduralAuthorities } from "@/lib/procedural-search";
 import { applyStructuredHedge, assessCitations, isNumberRangeBracket, rewriteByGrammar } from "@/lib/citations/grammar";
 import { applyPlaceholderOnlyCap, mintPlaceholderToken, neutraliseForgedMarkers, realignPlaceholderSpans, renderInsertedPlaceholders, type PlaceholderSpan } from "@/lib/citations/placeholder";
@@ -168,6 +171,7 @@ type AnswerRouteDeps = {
   searchProceduralAuthorities?: typeof searchProceduralAuthorities;
   selectV517ProductionAuthorities?: typeof selectV517ProductionAuthorities;
   loadHeadings?: () => Promise<string[]>;
+  loadEditionFacts?: () => Promise<EditionFacts>;
 };
 
 export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps = {}) {
@@ -370,6 +374,14 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
         }
         if (event === "done") {
           const outcome = deriveAnswerOutcome({ ...outcomeState, fallbackReason: outcomeState.fallbackCode });
+          const displayAnswerState = deriveAnswerState({
+            ...outcomeState,
+            fallbackReason: outcomeState.fallbackCode,
+            answerEdits,
+          });
+          const traceWithEdition = editionFacts.ok && editionFacts.warning
+            ? { ...trace, editionWarning: editionFacts.warning }
+            : trace;
           return {
             ...record,
             route: outcome.route,
@@ -387,10 +399,17 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             allObligationsComplete: outcome.allObligationsComplete,
             obligationCoverage: outcome.obligationCoverage,
             degraded: outcomeState.adjudicationOutage === true || outcome.degraded,
-            answerState: deriveAnswerState({
-              ...outcomeState,
-              fallbackReason: outcomeState.fallbackCode,
-              answerEdits,
+            answerState: displayAnswerState,
+            statusLine: buildStatusLine({
+              editionFacts,
+              displayStatus: deriveDisplayStatus({
+                answerState: displayAnswerState,
+                fallbackCode: outcomeState.fallbackCode,
+                uncertainty: outcomeState.uncertainty,
+                editionFacts,
+                adjudicationOutage: outcomeState.adjudicationOutage === true,
+              }),
+              srCited: false,
             }),
             uncertainty: outcomeState.uncertainty,
             recoveredAuthorities: outcomeState.recoveredAuthorities,
@@ -400,7 +419,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             providerAttempts,
             answerEdits,
             ...(exposeFirstDraft && firstDraftRecord ? { firstDraft: firstDraftRecord } : {}),
-            trace,
+            trace: traceWithEdition,
             ...(smokeDiagnosticsEnabled() ? {
               smoke: contentFreeSmokeDiagnostics({
                 claimCheckTrace,
@@ -416,8 +435,10 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
 
       let send = (_event: string, _data?: unknown) => { void _event; void _data; };
       let citationList = (_answerText: string): Array<{ citationLabel?: string; unconfirmed?: boolean }> => [];
+      let editionFacts: EditionFacts = { ok: false, reason: "query_failed" };
       const run = async () => {
         const started = startedAt;
+        const editionFactsPromise = (deps.loadEditionFacts ?? loadEditionFacts)();
         const releaseDegraded = (gapCount = 0) =>
           outcomeState.adjudicationOutage === true
           || gapCount > 0
@@ -1148,6 +1169,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             })),
             selectedSlotMatches: selected.selectedSlotMatches,
           });
+            editionFacts = await editionFactsPromise;
 
             if (finalAuthorities.length === 0) {
             outcomeState.fallbackCode = "no_authority_selected";
