@@ -1094,6 +1094,8 @@ function scanRegion(text: string, from: number, to: number, where: "bracket" | "
       title.textStart = cursor;
       items.push(title);
       cursor = title.textEnd;
+      const joined = joinerAt(text, cursor);
+      if (joined && joined.end <= to) cursor = joined.end;
       if (/standing orders/i.test(title.ref)) {
         const at = skipSpace(text, cursor);
         const probe = readSoNumber(text, at, false);
