@@ -16,7 +16,7 @@ import {
   type V517SearchFunction,
   type V517SelectionResult,
 } from "./v5-17-semantic-selector.js";
-import { PLACEHOLDER_BRACKET, provisionPlaceholder, type PlaceholderSpan } from "@/lib/citations/placeholder";
+import { PLACEHOLDER_BRACKET, isSentenceStart, provisionPlaceholder, type PlaceholderSpan } from "@/lib/citations/placeholder";
 
 export type QueryProvenance =
   | "planner"
@@ -2091,9 +2091,7 @@ export function validateAnswerAuthorityMentions(input: {
 const OPEN_TAIL = new RegExp(`^${WS}(?:et${WS}seq\\.?|ff\\.?|and${WS}following)(?![A-Za-z])`, "i");
 
 function startsSentence(before: string): boolean {
-  const line = before.slice(before.lastIndexOf("\n") + 1);
-  const lead = line.replace(/[\s"'“”‘’(\[]+$/u, "");
-  return lead.length === 0 || /[.!?]$/.test(lead);
+  return isSentenceStart(before);
 }
 
 function listOpensSentence(before: string): boolean {
@@ -2127,12 +2125,17 @@ function rewriteUnadmittedList(mention: string, allowed: Set<string>, lead: stri
   out += mention.slice(cursor);
   if (replaced === 0) return null;
   const stripped = out.replace(new RegExp(`^(?:${PLURAL_INTRO}|${SINGULAR_INTRO})${WS}`, "i"), "");
-  if (stripped !== out && (replaced === found.length || /^(?:a|A) provision\b/.test(stripped))) out = stripped;
+  if (stripped !== out && (replaced === found.length || /^(?:a|A) provision\b/.test(stripped))) {
+    out = stripped.replace(/(^|[\s,])(\d+[A-Za-z]*)\b/g, (full, prefix: string, number: string, offset: number, source: string) => {
+      if (/SO\s*$/i.test(source.slice(0, offset))) return full;
+      return `${prefix}SO ${number}`;
+    });
+  }
   let consumeBefore = 0;
   const pluralLead = /(These|Those|these|those)\s+$/.exec(lead);
   if (pluralLead && /^a provision\b/.test(out)) {
     consumeBefore = pluralLead[0].length;
-    out = `${pluralLead[1]} provisions${out.slice("a provision".length)}`;
+    out = `${pluralLead[1]} provision${out.slice("a provision".length)}`;
   } else if (/^a provision\b/.test(out) && listOpensSentence(lead)) {
     out = `A${out.slice(1)}`;
   }
