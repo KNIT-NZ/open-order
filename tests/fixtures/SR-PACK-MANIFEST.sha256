@@ -1,0 +1,5 @@
+4d65aee67cf80da562e447a0bb5742e5d79e7130ffb9d7b1394cda7deb4682af  tests/fixtures/sr-source/SOURCE.json
+65a196bd0776a7989f0b13f63cf8a8a373c0a2a7bd3580fb6023ecbb5db876bd  tests/fixtures/sr-source/speakers-rulings-2023.pdf
+5346ab85fa8fdcdbad0702bafabb773f443fa4a3acbcb3d55e5e682dc56032dc  tests/fixtures/sr-source/speakers-rulings-2023.txt
+c6b6193186c7b8c93bab558212d459ba758ed3843d93936890ffe94ce91b6ead  tests/fixtures/build-sr-pack.mjs
+4d7a2ec83e8e3c61532e75ed1f7f6b1e693177aa09d2b8047bfd0cd3b0fb0daf  tests/fixtures/sr-pack.json

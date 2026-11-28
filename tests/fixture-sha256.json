@@ -28,6 +28,12 @@
     "forum-spec-v2.6.json": "48845dea4e3abb66a19a9cf8c7bfd2ac7fc3084387fe1e4e27d0651fb4d112a3",
     "self-match-expected.json": "d8d424aa2c7a7745416d50ecc9123ee03c0a5ec727bf05027d945660af450974",
     "so-pack.json": "34b592454f44b03c69159aff140868c6c3c8b0b05faa91266676c21333533a80",
+    "SR-PACK-MANIFEST.sha256": "528040adeaa96fba6df753d9a8930f629f3ba908ffa8d43c478bb387dc39cdeb",
+    "build-sr-pack.mjs": "c6b6193186c7b8c93bab558212d459ba758ed3843d93936890ffe94ce91b6ead",
+    "sr-pack.json": "4d7a2ec83e8e3c61532e75ed1f7f6b1e693177aa09d2b8047bfd0cd3b0fb0daf",
+    "sr-source/SOURCE.json": "4d65aee67cf80da562e447a0bb5742e5d79e7130ffb9d7b1394cda7deb4682af",
+    "sr-source/speakers-rulings-2023.pdf": "65a196bd0776a7989f0b13f63cf8a8a373c0a2a7bd3580fb6023ecbb5db876bd",
+    "sr-source/speakers-rulings-2023.txt": "5346ab85fa8fdcdbad0702bafabb773f443fa4a3acbcb3d55e5e682dc56032dc",
     "pin-regions.json": "77f41613b9667bbb1ca52f27a260406db4c0d6a7920d447d07896647d6a511c0",
     "provision-trees.json": "e7d45f748d00bc65d5b9b3efd5f65838470f7c90c614645c3f64b9cfffd84946"
   }

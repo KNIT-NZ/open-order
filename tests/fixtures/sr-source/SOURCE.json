@@ -1,0 +1,8 @@
+{
+  "url": "https://www3.parliament.nz/media/10672/speakers-rulings-2023.pdf",
+  "fetchedAt": "2026-11-28T21:35:00Z",
+  "pdfSha256": "65a196bd0776a7989f0b13f63cf8a8a373c0a2a7bd3580fb6023ecbb5db876bd",
+  "textSha256": "5346ab85fa8fdcdbad0702bafabb773f443fa4a3acbcb3d55e5e682dc56032dc",
+  "textTool": "pdftotext -layout -enc UTF-8",
+  "poppler": "24.02.0"
+}
