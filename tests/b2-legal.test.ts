@@ -207,6 +207,17 @@ test("OO-DEF-188 inversion negators and released verb forms", () => {
     "The Standing Orders are subordinate to rulings",
     "The Standing Orders are bound by rulings",
     "The Standing Orders are displaced by rulings",
+    "Rulings are not subject to the Standing Orders",
+    "Rulings are not subject to these Standing Orders",
+    "Rulings are not subject to any of the rules in the Standing Orders",
+    "Rulings are not bound by any of the Standing Orders",
+    "Rulings are not subject to appeal or to the Standing Orders",
+    "Rulings are not bound by practice or by the Standing Orders",
+    "Rulings cannot be outranked by SO 2",
+    "Rulings supersede and are not superseded by the Standing Orders",
+    "Rulings are not superseded by the Standing Orders",
+    "Rulings are not subordinate to the Standing Orders",
+    "SOs do not bind rulings",
   ]) {
     const result = inversion(blocked);
     assert.equal(result.edits.some((edit) => edit.kind === "hierarchy_inversion"), true, blocked);
@@ -237,6 +248,10 @@ test("OO-DEF-188 inversion negators and released verb forms", () => {
     "Rulings are outranked by the Standing Orders",
     "Rulings are superseded by the Standing Orders",
     "Rulings are displaced by the Standing Orders",
+    "Rulings are overridden by the Standing Orders",
+    "Rulings come before the Standing Orders Committee",
+    "The Standing Orders bind rulings",
+    "Rulings are subordinate to the Standing Orders",
   ]) {
     const result = inversion(allowed);
     assert.equal(result.edits.length, 0, allowed);
