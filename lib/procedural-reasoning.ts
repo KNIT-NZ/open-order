@@ -13,12 +13,8 @@ import {
   type V517SearchFunction,
   type V517SelectionResult,
 } from "./v5-17-semantic-selector.js";
-<<<<<<< HEAD
-import { PLACEHOLDER_BRACKET, provisionPlaceholder, type PlaceholderSpan } from "@/lib/citations/placeholder";
-=======
 import { assessCitations } from "@/lib/citations/grammar";
-import { provisionPlaceholder, type PlaceholderSpan } from "@/lib/citations/placeholder";
->>>>>>> 30ac327 (Keep grammar joiners inside one bracket and normalise recovery the same way.)
+import { PLACEHOLDER_BRACKET, provisionPlaceholder, type PlaceholderSpan } from "@/lib/citations/placeholder";
 
 export type QueryProvenance =
   | "planner"
