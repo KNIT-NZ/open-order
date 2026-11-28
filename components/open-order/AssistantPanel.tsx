@@ -8,6 +8,7 @@ import {
   corpusLabel,
 } from "../../lib/open-order/format";
 import { renderAiAnswerNodes } from "../../lib/open-order/answer-markup";
+import { AnswerStatusLine } from "./AnswerStatusLine";
 import type {
   ThemeMode,
   UseOpenOrderAssistantReturn,
@@ -131,6 +132,7 @@ export function AssistantPanel({
       {aiAnswerNodes ? (
         <div className={styles.aiAnswerCard}>
           <div className={styles.aiAnswerLabel}>Answer</div>
+          {assistant.isLoading ? null : <AnswerStatusLine line={assistant.statusLine} />}
           <div className={styles.aiAnswerBody}>{aiAnswerNodes}</div>
         </div>
       ) : null}
