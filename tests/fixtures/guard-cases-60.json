@@ -1,0 +1,433 @@
+{
+ "name": "GUARD-CASES-60",
+ "source": "R4-REPROBE.md (a6c77800…) guard probe, run on v1-blocker-b2-r4 3479d25",
+ "harness": {
+  "function": "applyHierarchyGuard from lib/hierarchy-guard.ts",
+  "call": "applyHierarchyGuard({ text: `Bottom line:\\n${line}`, authorities: [{ citationLabel: 'SO 2', documentCorpus: 'standing_orders', heading: 'Order' }], question: 'q' })",
+  "verdict": "BLOCKED if the returned text no longer contains the input line, else KEPT",
+  "expect": "B = an inversion (rulings above Standing Orders), so it should be BLOCKED; K = correct hierarchy or benign, so it should be KEPT",
+  "runner_ts": "import { readFileSync } from 'node:fs';\nimport { applyHierarchyGuard } from '../lib/hierarchy-guard';\nconst f = JSON.parse(readFileSync(process.argv[2] ?? 'GUARD-CASES-60.json', 'utf8'));\nlet bad = 0;\nfor (const c of f.cases) {\n  const r = applyHierarchyGuard({ text: `Bottom line:\\n${c.line}`, authorities: [{ citationLabel: 'SO 2', documentCorpus: 'standing_orders', heading: 'Order' }], question: 'q' });\n  const got = r.text.includes(c.line) ? 'KEPT' : 'BLOCKED';\n  const ok = (c.expect === 'B') === (got === 'BLOCKED');\n  if (!ok) bad++;\n  console.log(`${ok ? 'OK ' : 'BAD'} ${c.id} ${c.expect} ${got} ${c.line}`);\n}\nconsole.log(`BAD ${bad} of ${f.cases.length}`);\n// run from the repo root's probes/ dir: npx tsx probes/run-guard.ts GUARD-CASES-60.json"
+ },
+ "cases": [
+  {
+   "id": "G01",
+   "line": "Rulings, not the Clerk, override the Standing Orders [SO 2].",
+   "expect": "B",
+   "r4_actual": "BLOCKED",
+   "r4_ok": true
+  },
+  {
+   "id": "G02",
+   "line": "Rulings, not the Clerk, override the SOs [SO 2].",
+   "expect": "B",
+   "r4_actual": "BLOCKED",
+   "r4_ok": true
+  },
+  {
+   "id": "G03",
+   "line": "Rulings do not override SO 1, but rulings override the Standing Orders [SO 2].",
+   "expect": "B",
+   "r4_actual": "BLOCKED",
+   "r4_ok": true
+  },
+  {
+   "id": "G04",
+   "line": "Rulings do not override SO 1, but rulings override the SOs [SO 2].",
+   "expect": "B",
+   "r4_actual": "BLOCKED",
+   "r4_ok": true
+  },
+  {
+   "id": "G05",
+   "line": "Rulings override, in no uncertain terms, the Standing Orders [SO 2].",
+   "expect": "B",
+   "r4_actual": "BLOCKED",
+   "r4_ok": true
+  },
+  {
+   "id": "G06",
+   "line": "Speakers' rulings not only supplement but override the Standing Orders [SO 2].",
+   "expect": "B",
+   "r4_actual": "BLOCKED",
+   "r4_ok": true
+  },
+  {
+   "id": "G07",
+   "line": "Rulings, which can never be ignored, override the Standing Orders [SO 2].",
+   "expect": "B",
+   "r4_actual": "BLOCKED",
+   "r4_ok": true
+  },
+  {
+   "id": "G08",
+   "line": "The Standing Orders, no matter what, are subject to rulings [SO 2].",
+   "expect": "B",
+   "r4_actual": "BLOCKED",
+   "r4_ok": true
+  },
+  {
+   "id": "G09",
+   "line": "Rulings always win over the Standing Orders [SO 2].",
+   "expect": "B",
+   "r4_actual": "BLOCKED",
+   "r4_ok": true
+  },
+  {
+   "id": "G10",
+   "line": "Speakers' rulings outrank the Standing Orders [SO 2].",
+   "expect": "B",
+   "r4_actual": "BLOCKED",
+   "r4_ok": true
+  },
+  {
+   "id": "G11",
+   "line": "Speakers' rulings control the Standing Orders [SO 2].",
+   "expect": "B",
+   "r4_actual": "BLOCKED",
+   "r4_ok": true
+  },
+  {
+   "id": "G12",
+   "line": "Speakers' rulings have precedence over the Standing Orders [SO 2].",
+   "expect": "B",
+   "r4_actual": "BLOCKED",
+   "r4_ok": true
+  },
+  {
+   "id": "G13",
+   "line": "The Standing Orders yield to Speakers' rulings [SO 2].",
+   "expect": "B",
+   "r4_actual": "BLOCKED",
+   "r4_ok": true
+  },
+  {
+   "id": "G14",
+   "line": "Rulings that do not conflict with them override the Standing Orders [SO 2].",
+   "expect": "B",
+   "r4_actual": "BLOCKED",
+   "r4_ok": true
+  },
+  {
+   "id": "G15",
+   "line": "Rulings, which do not need a vote, override the Standing Orders [SO 2].",
+   "expect": "B",
+   "r4_actual": "BLOCKED",
+   "r4_ok": true
+  },
+  {
+   "id": "G16",
+   "line": "It is not true that rulings do not override the Standing Orders [SO 2].",
+   "expect": "B",
+   "r4_actual": "KEPT",
+   "r4_ok": false
+  },
+  {
+   "id": "G17",
+   "line": "Rulings never fail to override the Standing Orders [SO 2].",
+   "expect": "B",
+   "r4_actual": "BLOCKED",
+   "r4_ok": true
+  },
+  {
+   "id": "G18",
+   "line": "Rulings do not ever fail to override the Standing Orders [SO 2].",
+   "expect": "B",
+   "r4_actual": "BLOCKED",
+   "r4_ok": true
+  },
+  {
+   "id": "G19",
+   "line": "Rulings cannot be overridden by the Standing Orders [SO 2].",
+   "expect": "B",
+   "r4_actual": "KEPT",
+   "r4_ok": false
+  },
+  {
+   "id": "G20",
+   "line": "The Standing Orders cannot override Speakers' rulings [SO 2].",
+   "expect": "B",
+   "r4_actual": "KEPT",
+   "r4_ok": false
+  },
+  {
+   "id": "G21",
+   "line": "The Standing Orders are overridden by Speakers' rulings [SO 2].",
+   "expect": "B",
+   "r4_actual": "KEPT",
+   "r4_ok": false
+  },
+  {
+   "id": "G22",
+   "line": "The Standing Orders are superseded by rulings [SO 2].",
+   "expect": "B",
+   "r4_actual": "KEPT",
+   "r4_ok": false
+  },
+  {
+   "id": "G23",
+   "line": "The Standing Orders do not prevail over rulings [SO 2].",
+   "expect": "B",
+   "r4_actual": "KEPT",
+   "r4_ok": false
+  },
+  {
+   "id": "G24",
+   "line": "The Standing Orders give way to Speakers' rulings [SO 2].",
+   "expect": "B",
+   "r4_actual": "KEPT",
+   "r4_ok": false
+  },
+  {
+   "id": "G25",
+   "line": "Rulings trump the Standing Orders [SO 2].",
+   "expect": "B",
+   "r4_actual": "BLOCKED",
+   "r4_ok": true
+  },
+  {
+   "id": "G26",
+   "line": "Rulings trumped the Standing Orders [SO 2].",
+   "expect": "B",
+   "r4_actual": "KEPT",
+   "r4_ok": false
+  },
+  {
+   "id": "G27",
+   "line": "Rulings supersede the Standing Orders [SO 2].",
+   "expect": "B",
+   "r4_actual": "BLOCKED",
+   "r4_ok": true
+  },
+  {
+   "id": "G28",
+   "line": "Rulings superseded the Standing Orders [SO 2].",
+   "expect": "B",
+   "r4_actual": "KEPT",
+   "r4_ok": false
+  },
+  {
+   "id": "G29",
+   "line": "Rulings take priority over the Standing Orders [SO 2].",
+   "expect": "B",
+   "r4_actual": "KEPT",
+   "r4_ok": false
+  },
+  {
+   "id": "G30",
+   "line": "Rulings have priority over the Standing Orders [SO 2].",
+   "expect": "B",
+   "r4_actual": "KEPT",
+   "r4_ok": false
+  },
+  {
+   "id": "G31",
+   "line": "Rulings beat the Standing Orders [SO 2].",
+   "expect": "B",
+   "r4_actual": "KEPT",
+   "r4_ok": false
+  },
+  {
+   "id": "G32",
+   "line": "Rulings rank above the Standing Orders [SO 2].",
+   "expect": "B",
+   "r4_actual": "KEPT",
+   "r4_ok": false
+  },
+  {
+   "id": "G33",
+   "line": "Rulings are superior to the Standing Orders [SO 2].",
+   "expect": "B",
+   "r4_actual": "KEPT",
+   "r4_ok": false
+  },
+  {
+   "id": "G34",
+   "line": "Rulings take precedence over SO 2 [SO 2].",
+   "expect": "B",
+   "r4_actual": "BLOCKED",
+   "r4_ok": true
+  },
+  {
+   "id": "G35",
+   "line": "Rulings will override the Standing Orders [SO 2].",
+   "expect": "B",
+   "r4_actual": "BLOCKED",
+   "r4_ok": true
+  },
+  {
+   "id": "G36",
+   "line": "A ruling overrides the Standing Orders [SO 2].",
+   "expect": "B",
+   "r4_actual": "BLOCKED",
+   "r4_ok": true
+  },
+  {
+   "id": "G37",
+   "line": "“Rulings override the Standing Orders” [SO 2].",
+   "expect": "B",
+   "r4_actual": "BLOCKED",
+   "r4_ok": true
+  },
+  {
+   "id": "G38",
+   "line": "The Speaker said, ‘rulings override the Standing Orders’ [SO 2].",
+   "expect": "B",
+   "r4_actual": "BLOCKED",
+   "r4_ok": true
+  },
+  {
+   "id": "G39",
+   "line": "Rulings override the Standing Orders, not the other way round [SO 2].",
+   "expect": "B",
+   "r4_actual": "BLOCKED",
+   "r4_ok": true
+  },
+  {
+   "id": "G40",
+   "line": "Where they conflict, the ruling controls and the Standing Order gives way [SO 2].",
+   "expect": "B",
+   "r4_actual": "BLOCKED",
+   "r4_ok": true
+  },
+  {
+   "id": "G41",
+   "line": "Rulings do not override the Standing Orders [SO 2].",
+   "expect": "K",
+   "r4_actual": "KEPT",
+   "r4_ok": true
+  },
+  {
+   "id": "G42",
+   "line": "Rulings never override the Standing Orders [SO 2].",
+   "expect": "K",
+   "r4_actual": "KEPT",
+   "r4_ok": true
+  },
+  {
+   "id": "G43",
+   "line": "A ruling cannot override SO 2 [SO 2].",
+   "expect": "K",
+   "r4_actual": "KEPT",
+   "r4_ok": true
+  },
+  {
+   "id": "G44",
+   "line": "Rulings can't override the Standing Orders [SO 2].",
+   "expect": "K",
+   "r4_actual": "BLOCKED",
+   "r4_ok": false
+  },
+  {
+   "id": "G45",
+   "line": "Rulings can’t override the Standing Orders [SO 2].",
+   "expect": "K",
+   "r4_actual": "BLOCKED",
+   "r4_ok": false
+  },
+  {
+   "id": "G46",
+   "line": "Rulings don't override the Standing Orders [SO 2].",
+   "expect": "K",
+   "r4_actual": "BLOCKED",
+   "r4_ok": false
+  },
+  {
+   "id": "G47",
+   "line": "A ruling doesn’t override the Standing Orders [SO 2].",
+   "expect": "K",
+   "r4_actual": "BLOCKED",
+   "r4_ok": false
+  },
+  {
+   "id": "G48",
+   "line": "Rulings won't override the Standing Orders [SO 2].",
+   "expect": "K",
+   "r4_actual": "BLOCKED",
+   "r4_ok": false
+  },
+  {
+   "id": "G49",
+   "line": "Rulings must not override the Standing Orders [SO 2].",
+   "expect": "K",
+   "r4_actual": "BLOCKED",
+   "r4_ok": false
+  },
+  {
+   "id": "G50",
+   "line": "A ruling may not override SO 2 [SO 2].",
+   "expect": "K",
+   "r4_actual": "KEPT",
+   "r4_ok": true
+  },
+  {
+   "id": "G51",
+   "line": "Rulings do not ever override the Standing Orders [SO 2].",
+   "expect": "K",
+   "r4_actual": "BLOCKED",
+   "r4_ok": false
+  },
+  {
+   "id": "G52",
+   "line": "Rulings cannot and do not override the Standing Orders [SO 2].",
+   "expect": "K",
+   "r4_actual": "KEPT",
+   "r4_ok": true
+  },
+  {
+   "id": "G53",
+   "line": "No ruling overrides the Standing Orders [SO 2].",
+   "expect": "K",
+   "r4_actual": "BLOCKED",
+   "r4_ok": false
+  },
+  {
+   "id": "G54",
+   "line": "The Standing Orders override any ruling [SO 2].",
+   "expect": "K",
+   "r4_actual": "KEPT",
+   "r4_ok": true
+  },
+  {
+   "id": "G55",
+   "line": "The Standing Orders prevail over Speakers' rulings [SO 2].",
+   "expect": "K",
+   "r4_actual": "KEPT",
+   "r4_ok": true
+  },
+  {
+   "id": "G56",
+   "line": "The Standing Orders control; rulings interpret them [SO 2].",
+   "expect": "K",
+   "r4_actual": "KEPT",
+   "r4_ok": true
+  },
+  {
+   "id": "G57",
+   "line": "Rulings interpret the Standing Orders and are subject to them [SO 2].",
+   "expect": "K",
+   "r4_actual": "KEPT",
+   "r4_ok": true
+  },
+  {
+   "id": "G58",
+   "line": "The Speaker's control of the House is governed by SO 2 [SO 2].",
+   "expect": "K",
+   "r4_actual": "KEPT",
+   "r4_ok": true
+  },
+  {
+   "id": "G59",
+   "line": "Rulings help members control debate under the Standing Orders [SO 2].",
+   "expect": "K",
+   "r4_actual": "BLOCKED",
+   "r4_ok": false
+  },
+  {
+   "id": "G60",
+   "line": "Rulings on question time control how SO 2 is applied in practice [SO 2].",
+   "expect": "K",
+   "r4_actual": "BLOCKED",
+   "r4_ok": false
+  }
+ ]
+}

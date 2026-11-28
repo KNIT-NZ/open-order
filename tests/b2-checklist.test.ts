@@ -1,13 +1,15 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { validateV40Proposal } from "../lib/ai/scenario-adjudication";
 import { ANSWER_CLAIM_VALIDATOR_SYSTEM_PROMPT, buildAnswerClaimValidationPrompt, buildGroundedAnswerPrompt } from "../lib/ai/prompts";
 import { applyHierarchyGuard } from "../lib/hierarchy-guard";
 import { insertServerNotes } from "../lib/b2-insertions";
-import { setSrRefOverlay } from "../lib/authority-instrument";
+import { loadVerifiedSrRefs, setSrRefOverlay, SR2023_EXTRACT_SHA256 as LOADED_EXTRACT_SHA } from "../lib/authority-instrument";
 import {
   NOTE_REVOKED,
   NOTE_REVOKED_NO_POINTER,
@@ -17,7 +19,17 @@ import {
   fillAuthorityTemplate,
 } from "../lib/open-order/authority-strings";
 import { SR_SEGMENT } from "../lib/open-order/status-line";
-import { extractionsMatch, SR2023_EXTRACT_SHA256 } from "../scripts/gen-sr2023-so-refs.mjs";
+import {
+  extractRulings,
+  extractsMatchAcrossCopies,
+  extractionsMatch,
+  serialiseRefs,
+  SO_STATUS_2026_SHA256,
+  SR2023_EXTRACT_SHA256,
+  SR2023_REVIEWER_SHA256,
+  SR2023_SHA256,
+  writeIdenticalExtract,
+} from "../scripts/gen-sr2023-so-refs.mjs";
 import type { ProceduralSearchResult } from "../lib/procedural-search";
 
 const QUOTE = "The Speaker scrutinises each bill on introduction for compliance.";
@@ -56,15 +68,80 @@ test("B5 the review queue is five headings and 114 rulings, and runtime code doe
   assert.deepEqual(hits, []);
 });
 
-test("MB-9 the extracted rulings JSON is pinned and extractIdentically is compared", () => {
+test("MB-9 the app pins the extract, both copies are compared, and a mismatch writes nothing", () => {
   const bytes = readFileSync(new URL("../data/reference/sr2023-so-refs.json", import.meta.url));
-  assert.equal(createHash("sha256").update(bytes).digest("hex"), SR2023_EXTRACT_SHA256);
-  const file = JSON.parse(bytes.toString("utf8")) as { headings: unknown; rulings: unknown };
-  assert.equal(extractionsMatch(file, { headings: file.headings, rulings: {}, queue: null }), false);
-  assert.equal(extractionsMatch(file, file), true);
+  const pin = "e9146e6f6abdb34dfb8c65692003cf9540868c0069ba3dbb4d3911b7cbf16c86";
+  assert.equal(SR2023_EXTRACT_SHA256, pin);
+  assert.equal(LOADED_EXTRACT_SHA, pin);
+  assert.equal(createHash("sha256").update(bytes).digest("hex"), pin);
+  assert.equal(loadVerifiedSrRefs(bytes).rulings["111/1"]?.heading, "OMNIBUS BILLS (SOs 266–267)");
+  assert.throws(() => loadVerifiedSrRefs(Buffer.from("{\"rulings\":{}}")), /e9146e6f/);
+  const copyA = "1/1 The House sits.\n";
+  const copyB = "2/2 The House sits.\n";
+  assert.equal(extractsMatchAcrossCopies(copyA, copyB, null), false);
+  assert.equal(extractsMatchAcrossCopies(copyA, copyA, null), true);
+  const dir = mkdtempSync(join(tmpdir(), "sr-extract-"));
+  const refsOut = join(dir, "refs.json");
+  const queueOut = join(dir, "queue.json");
+  const left = { headings: { A: ["1"] }, rulings: { "1/1": { linkage: "topic_only" } }, queue: { topics: [] } };
+  const right = { headings: { A: ["1"] }, rulings: { "2/2": { linkage: "topic_only" } }, queue: { topics: [] } };
+  const payload = { generatedFrom: { sr2023: "a", reviewerCopy: "b" } };
+  const ran = spawnSync(process.execPath, ["--input-type=module", "-e", `
+    import { writeIdenticalExtract } from ${JSON.stringify(new URL("../scripts/gen-sr2023-so-refs.mjs", import.meta.url).pathname)};
+    const code = writeIdenticalExtract(${JSON.stringify(left)}, ${JSON.stringify(right)}, ${JSON.stringify(refsOut)}, ${JSON.stringify(queueOut)}, ${JSON.stringify(payload)});
+    process.exit(code);
+  `], { encoding: "utf8" });
+  assert.notEqual(ran.status, 0);
+  assert.equal(existsSync(refsOut), false);
+  assert.equal(existsSync(queueOut), false);
+  assert.equal(extractionsMatch(left, right), false);
   const generator = readFileSync(new URL("../scripts/gen-sr2023-so-refs.mjs", import.meta.url), "utf8");
   assert.equal(generator.includes("extractIdentically: true"), false);
-  assert.match(generator, /extractionsMatch\(/);
+  assert.match(generator, /extractsMatchAcrossCopies\(/);
+  const committed = readFileSync(new URL("../data/reference/sr2023-so-refs.json", import.meta.url), "utf8");
+  const parsed = JSON.parse(committed) as {
+    generatedFrom: { sr2023: string; reviewerCopy: string; soStatus2026: string };
+    collection: string;
+    appliedEdition: { edition: string; inForce: string; basis: string; evidence: string };
+    headings: Record<string, unknown>;
+    rulings: Record<string, unknown>;
+  };
+  const ordered = {
+    generatedFrom: {
+      sr2023: parsed.generatedFrom.sr2023,
+      reviewerCopy: parsed.generatedFrom.reviewerCopy,
+      soStatus2026: parsed.generatedFrom.soStatus2026,
+    },
+    collection: parsed.collection,
+    appliedEdition: parsed.appliedEdition,
+  };
+  const serialised = `${JSON.stringify(serialiseRefs({ headings: parsed.headings, rulings: parsed.rulings }, true, ordered), null, 2)}\n`;
+  assert.equal(serialised, committed);
+  const textPaths: string[] = [];
+  for (const path of [process.env.SR2023_TEXT_A, process.env.SR2023_TEXT_B, "/tmp/oo-src/sr2023.txt"]) {
+    if (typeof path === "string" && existsSync(path)) textPaths.push(path);
+  }
+  if (textPaths.length > 0) {
+    const status = JSON.parse(readFileSync(new URL("../data/reference/so-status-2026.json", import.meta.url), "utf8")) as { entries: unknown };
+    const copies = textPaths.map((path) => readFileSync(path, "utf8"));
+    const extracts = copies.map((text) => extractRulings(text, status.entries));
+    assert.equal(extractsMatchAcrossCopies(copies[0], copies[copies.length - 1] ?? copies[0], status.entries), true);
+    const regenerated = `${JSON.stringify(serialiseRefs(extracts[0], true, {
+      generatedFrom: {
+        sr2023: SR2023_SHA256,
+        reviewerCopy: SR2023_REVIEWER_SHA256,
+        soStatus2026: SO_STATUS_2026_SHA256,
+      },
+      collection: "Speakers' Rulings 2023",
+      appliedEdition: {
+        edition: "2023",
+        inForce: "2023-09-09",
+        basis: "collection_statement",
+        evidence: "sr2023.txt:19-20",
+      },
+    }), null, 2)}\n`;
+    assert.equal(createHash("sha256").update(regenerated).digest("hex"), pin);
+  }
 });
 
 test("A3 the validator prompt orders Standing Orders before a ruling and names both source types", () => {
