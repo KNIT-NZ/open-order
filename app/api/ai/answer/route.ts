@@ -1884,7 +1884,10 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 const recovery = bottomLineRecoverySchema.parse(rawRecovery);
                 const rawLine = recovery.bottomLine.trim();
                 const singleLine = rawLine.length >= 20 && !rawLine.includes("\n") && /\[[^\]]+\]/.test(rawLine);
-                const recoveredSource = neutraliseForgedMarkers(rawLine).split(`[${placeholderToken}]`).join("[citation not verified]");
+                const recoveredSource = neutraliseForgedMarkers(normalizeAnswerCitationLabels({
+                  answerText: rawLine,
+                  authorities: authorityPayload,
+                })).split(`[${placeholderToken}]`).join("[citation not verified]");
                 const recoveredRewrite = singleLine ? rewriteDraft(recoveredSource) : { text: recoveredSource, removed: 0, placeholderSpans: [] as PlaceholderSpan[] };
                 const line = renderInsertedPlaceholders(recoveredRewrite.text, placeholderToken).trim();
                 if (singleLine && line.length >= 20 && !line.includes("\n") &&
