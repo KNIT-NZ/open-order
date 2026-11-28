@@ -276,6 +276,38 @@ test("consecutive standing orders stay one bracket beside a ruling", () => {
   assert.match(second, /\[Speakers' ruling 48\/2, ruling 48\/3\]/);
 });
 
+test("a roman gap and a bracket count follow v1.4.6", () => {
+  const roman = grade("The House may proceed [SO 84(1)(i)-(iv)].", ["SO 84"], {
+    "SO 84": ["SO 84(1)", "SO 84(1)(i)", "SO 84(1)(ii)", "SO 84(1)(iv)"],
+  });
+  assert.equal(roman.verdict, "no");
+  assert.deepEqual(roman.ruleCodes.parts, ["ungrounded-nonexistent"]);
+  assert.deepEqual([...roman.groundedCpk], []);
+  const dash = grade("The House may proceed [SO 84(1)(ii)\u2013(iv)].", ["SO 84"], {
+    "SO 84": ["SO 84(1)", "SO 84(1)(i)", "SO 84(1)(ii)", "SO 84(1)(iv)"],
+  });
+  assert.deepEqual(dash.ruleCodes.parts, ["ungrounded-nonexistent"]);
+  const speakers = grade("The House may sit [40 Speakers].", ["SO 40"], {});
+  assert.equal(speakers.verdict, "no");
+  assert.deepEqual(speakers.ruleCodes.parts, ["quantity"]);
+  const withSo = grade("The House may sit [40 Speakers, SO 39].", ["SO 39"], { "SO 39": ["SO 39(1)", "SO 39(2)"] });
+  assert.equal(withSo.verdict, "yes");
+  assert.deepEqual([...withSo.groundedCpk], ["SO 39"]);
+  const gated = grade("The House may sit [SO 39 and 40 Speakers].", ["SO 39"], { "SO 39": ["SO 39(1)"] });
+  assert.equal(gated.verdict, "partial");
+  assert.deepEqual(gated.ruleCodes.parts, ["grounded", "ungrounded-not-admitted"]);
+  const clauses = grade("The House may sit [40 clauses].", [], {});
+  assert.deepEqual(clauses.ruleCodes.parts, ["ungrounded-residue"]);
+  const note = grade("The House may sit [Appendix B note].", ["Appendix B note"], {});
+  assert.deepEqual(note.ruleCodes.parts, ["ungrounded-nonexistent"]);
+  const noteA = grade("The House may sit [Appendix A note].", ["SO 1"], {});
+  assert.deepEqual(noteA.ruleCodes.parts, ["ungrounded-not-admitted"]);
+  const year = grade("The House may proceed [SO 300(3)-(5) (2019)].", ["SO 300"], {
+    "SO 300": ["SO 300(1)", "SO 300(3)", "SO 300(5)"],
+  });
+  assert.deepEqual(year.ruleCodes.parts, ["ungrounded-edition"]);
+});
+
 test("a grounded pin range leaves the displayed citation byte-identical", async () => {
   const citation = "[SO 55(2)-(4)]";
   const draft = `Bottom line:\nThe House may proceed ${citation}.\n\nSettlement: supported`;

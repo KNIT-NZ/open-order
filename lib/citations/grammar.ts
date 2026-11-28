@@ -302,7 +302,21 @@ type Item = {
 
 const UNIT = /^(?:(?:members?|mps?|people|persons?|seconds?|secs?|minutes?|mins?|hours?|hrs?|days?|calendar\s+days?|working\s+days?|sitting\s+days?|weeks?|months?|years?|per\s+cent|percent|votes?|times?)\b|%)/i;
 const GATED = /^(?:bills?|questions?|motions?|amendments?|readings?|speakers?|part(?:y|ies))\b/i;
+const COUNT_NOUN = /^(?:members?|mps?|people|persons?|bills?|questions?|motions?|amendments?|readings?|speakers?|part(?:y|ies)|seats?|ministers?|committees?|petitions?|electorates?)\b/i;
 const CLOCK = /^(?:am|pm|a\.m\.|p\.m\.|o'clock)\b/i;
+
+function readBracketCount(text: string, index: number): Item | null {
+  if (!boundary(text, index)) return null;
+  const number = readNumberToken(text, index);
+  if (!number || number.suffix) return null;
+  const rest = wordAfter(text, number.end);
+  const noun = COUNT_NOUN.exec(rest);
+  if (!noun) return null;
+  const afterNoun = rest.slice(noun[0].length);
+  if (/^['’ʼ]/u.test(afterNoun)) return null;
+  const end = number.end + (text.slice(number.end).length - rest.length) + noun[0].length;
+  return makeItem({ kind: "quantity", ref: "QTY", quantity: true, textStart: index, textEnd: end });
+}
 
 function wordAfter(text: string, index: number): string {
   return text.slice(index).replace(/^\s+/, "");
@@ -601,14 +615,10 @@ function siblingTokens(nodes: Set<string>, parent: string): string[] {
 }
 
 function romanSeries(tokens: string[]): boolean {
-  if (tokens[0] !== "i") return false;
-  let previous = 0;
-  for (const token of tokens) {
-    const value = romanValue(token);
-    if (value === null || value !== previous + 1) return false;
-    previous = value;
-  }
-  return previous > 0;
+  // A roman series starts at (i) and every sibling is a roman numeral.
+  // The numerals need not be consecutive: (i), (ii), (iv) is roman, and the missing (iii) is a gap.
+  if (tokens.length === 0 || tokens[0] !== "i") return false;
+  return tokens.every((token) => romanValue(token) !== null);
 }
 
 function pinsInOrder(start: string, end: string, roman: boolean): boolean {
@@ -780,7 +790,7 @@ function readProvisionAt(text: string, index: number, inBracket: boolean, singul
       continued.ref = `${continued.cpk}..${pinRange.pin}`;
       if (continued.continuedPin) continued.rangeFault = "continuation";
       else if (pinRange.extra > 0) continued.rangeFault = "multi";
-      const tail = continued.rangeFault ? { end: pinRange.end, residue: null } : applyRangeTail(text, continued, pinRange.end, 2026);
+      const tail = applyRangeTail(text, continued, pinRange.end, 2026);
       cursor = tail.end;
       if (tail.residue) items.push(tail.residue);
       break;
@@ -1281,6 +1291,14 @@ function scanRegion(text: string, from: number, to: number, where: "bracket" | "
       cursor = proseDate.end;
       continue;
     }
+    if (where === "bracket") {
+      const count = readBracketCount(text, cursor);
+      if (count && count.textEnd <= to) {
+        items.push(count);
+        cursor = count.textEnd;
+        continue;
+      }
+    }
     const provision = readProvisionAt(text, cursor, where === "bracket", true);
     if (provision && provision.end <= to && provision.items.length > 0) {
       items.push(...provision.items);
@@ -1454,6 +1472,8 @@ function gradePinRange(item: Item, admitted: Set<string>, trees: TreeIndex): { s
   const start = item.cpk;
   const end = item.rangeEnd;
   if (!start || !end) return { status: "ungrounded", code: "ungrounded-range", cpk: null };
+  // Rule 2b: a non-current year is read from the text, before any tree-dependent rule.
+  if (item.yearBound) return { status: "ungrounded", code: "ungrounded-edition", cpk: null };
   const parent = start.replace(/\([^()]*\)$/, "");
   const startTok = pinToken(start);
   const endTok = pinToken(end);
@@ -1469,7 +1489,6 @@ function gradePinRange(item: Item, admitted: Set<string>, trees: TreeIndex): { s
   if (AMBIGUOUS_PARENTS.has(parent) || AMBIGUOUS_PARENTS.has(ancestor)) {
     return { status: "ungrounded", code: "ambiguous-tree", cpk: null };
   }
-  if (item.yearBound) return { status: "ungrounded", code: "ungrounded-edition", cpk: null };
   const siblings = siblingTokens(nodes, parent);
   const roman = romanSeries(siblings);
   const leftKind = pinKind(startTok, roman);
@@ -1554,6 +1573,9 @@ function gradeItem(item: Item, admitted: Set<string>, trees: TreeIndex, tags: Se
   }
   const cpk = item.cpk;
   if (!cpk) return { status: "ungrounded", code: "ungrounded-residue", cpk: null };
+  if (item.kind === "appendix_note" && cpk !== "APP A note") {
+    return { status: "ungrounded", code: "ungrounded-nonexistent", cpk };
+  }
   if (isRevoked(cpk)) return { status: "ungrounded", code: "ungrounded-revoked", cpk };
   if (admitted.has(cpk)) {
     if (item.year && !item.yearBound) return { status: "grounded", code: "grounded", cpk };
