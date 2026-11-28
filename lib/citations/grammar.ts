@@ -662,13 +662,11 @@ function applyRangeTail(text: string, item: Item, cursor: number, currentYear: n
 
 const RANGE_DASH = "--|[‐‑‒–—−-]";
 
-/**
- * A standing-order number range (`SO 1 to 99`), which the route may replace
- * with a placeholder. A pin range is not this shape: it fails closed.
- */
+/** Any pin or section range, including a letter range and a unicode dash. */
 export function isNumberRangeBracket(text: string): boolean {
   const flat = text.replace(new RegExp(RANGE_DASH, "g"), "-").replace(/\s+/g, " ");
-  if (/\([^)]+\)\s*(?:-|to|through)/i.test(flat)) return false;
+  if (/\([^)]+\)\s*(?:-|to|through)\s*\(/i.test(flat)) return true;
+  if (/\bso\s*\d+[a-z]*\([^)]+\)\s*(?:-|to|through)\s*so\s*\d+/i.test(flat)) return true;
   return /\d+[A-Za-z]*(?:\s*\/\s*\d+)?\s*(?:-|to|through)\s*\d+/i.test(flat);
 }
 

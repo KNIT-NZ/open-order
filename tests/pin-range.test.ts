@@ -338,7 +338,10 @@ test("junk after a citation, including a route marker, is residue and is not ser
   }
 });
 
-test("a failing pin range withholds the answer", async () => {
+test("a failing pin range is the placeholder and the parser stays ungrounded", async () => {
+  const graded = grade("The House may proceed [SO 39(2)-(3), 48/2].", ["SO 39", "48/2"], { "SO 39": SO39 });
+  assert.equal(graded.verdict, "partial");
+  assert.deepEqual(graded.ruleCodes.parts, ["ungrounded-nonexistent", "grounded"]);
   const done = await ask(
     "Bottom line:\nThe House may proceed [SO 39(2)-(3), 48/2].\n\nSettlement: supported",
     [
@@ -346,6 +349,8 @@ test("a failing pin range withholds the answer", async () => {
       source("48/2", RULING, "speakers_rulings"),
     ],
   );
-  assert.equal(done.fallbackCode, "invalid_citations");
-  assert.equal(String(done.answerText).includes("SO 39(2)"), false);
+  const answer = String(done.answerText);
+  assert.notEqual(done.fallbackCode, "invalid_citations");
+  assert.match(answer, /\[citation not verified\]/);
+  assert.equal(answer.includes("SO 39(2)"), false);
 });
