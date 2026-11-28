@@ -41,6 +41,14 @@ export function deriveAnswerState(state: {
   fallbackReason?: string;
   fallbackCode?: string;
 }): "supported" | "partial" | "not_answered";
+export function deriveDisplayStatus(input: {
+  answerState?: string;
+  fallbackCode?: string | null;
+  uncertainty?: Array<{ facet?: string }>;
+  editionFacts?: { ok?: boolean } | null;
+  adjudicationOutage?: boolean;
+  hierarchyCaps?: string[];
+}): "supported" | "partial" | "not_verified";
 export function procedureHomonymMismatch(question: string, heading: string): string | null;
 export function forumIdentityOutcome(setting: string, path: string[]): "match" | "reject" | "uncertain";
 export function forumIdentityMismatch(setting: string, path: string[]): string | null;

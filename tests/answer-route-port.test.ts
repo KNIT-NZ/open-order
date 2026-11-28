@@ -14,6 +14,12 @@ test("the outage route hunks live in the answer-route module", () => {
     "degraded: outcomeState.adjudicationOutage === true || outcome.degraded",
     "const releaseDegraded = (gapCount = 0) =>",
     "if (outcomeState.adjudicationOutage) finalAnswer = appendOutageNotice(finalAnswer)",
+    "statusLine: buildStatusLine({",
+    "displayStatus: deriveDisplayStatus({",
+    "adjudicationOutage: outcomeState.adjudicationOutage === true",
+    "srCited: false",
+    "const editionFactsPromise = (deps.loadEditionFacts ?? loadEditionFacts)()",
+    "editionFacts = await editionFactsPromise",
   ];
   const retainAt = route.indexOf("const retainedProse = retainVerifiedProse(");
   const noticeAt = route.indexOf("if (outcomeState.adjudicationOutage) finalAnswer = appendOutageNotice(finalAnswer)");

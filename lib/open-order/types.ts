@@ -172,6 +172,8 @@ export type AiSelectorSummary = {
   selectedLabels: string[];
 };
 
+export type StatusLine = { text: string; status: "supported" | "partial" | "not_verified"; tooltip: string };
+
 export type AiPipelineTrace = {
   schemaVersion: 2;
   incidentRepair?: string | null;
@@ -185,6 +187,7 @@ export type AiPipelineTrace = {
     dossierOutcomes: string[];
   };
   shownAuthorities?: { count: number; unconfirmed: number };
+  editionWarning?: string;
 };
 
 export type AiTerminalValidation = {
@@ -240,6 +243,7 @@ export type AiDiagnostics = {
   terminalValidation: AiTerminalValidation | null;
   errorKind: string | null;
   errorRetryable: boolean | null;
+  statusLine?: { text: string; status: "supported" | "partial" | "not_verified"; tooltip: string } | null;
 };
 
 export const EMPTY_AI_DIAGNOSTICS: AiDiagnostics = {
@@ -287,4 +291,5 @@ export type UseOpenOrderAssistantReturn = {
   debugSnapshot: string;
   hasDebugSnapshot: boolean;
   ask: (requestedCorpus: string | null) => Promise<void>;
+  statusLine: { text: string; status: "supported" | "partial" | "not_verified"; tooltip: string } | null;
 };
