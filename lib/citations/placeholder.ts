@@ -95,7 +95,7 @@ export function provisionPlaceholder(before: string, after: string, citation = P
     const at = tail.length - determiner[0].length + (determiner[0].startsWith(word) ? 0 : 1);
     consumeBefore = tail.length - at;
     const article = word.toLowerCase() === "an" ? (word.startsWith("A") ? "A" : "a") : word;
-    const noun = /^(?:these|those)$/i.test(word) ? "provisions" : "provision";
+    const noun = "provision";
     phrase = `${article} ${noun}`;
   } else if (isSentenceStart(before)) {
     phrase = "A provision";
@@ -136,7 +136,7 @@ export function realignPlaceholderSpans(before: string, after: string, spans: Pl
   return mapped;
 }
 
-function isSentenceStart(before: string): boolean {
+export function isSentenceStart(before: string): boolean {
   const end = before.slice(-64);
   const breakAt = end.lastIndexOf("\n");
   const line = breakAt >= 0 ? end.slice(breakAt + 1) : end;
