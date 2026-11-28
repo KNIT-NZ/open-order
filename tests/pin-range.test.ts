@@ -242,6 +242,7 @@ test("two faults take the earlier section 4.7 rule", () => {
     ["[SO 55(9)-(2)]", ["SO 55"], { "SO 55": so55 }, "ungrounded-nonexistent"],
     ["[SO 55(9)-(9)]", ["SO 55"], { "SO 55": so55 }, "ungrounded-nonexistent"],
     ["[SO 300(3)-(9)]", ["SO 300"], { "SO 300": so300 }, "ungrounded-revoked"],
+    ["[SO 55(2)-(4)]", ["SO 39"], { "SO 39": SO39 }, "ungrounded-not-admitted"],
   ];
   for (const [bracket, admitted, tree, code] of cases) {
     const assessed = grade(`The House may proceed ${bracket}.`, admitted, tree);

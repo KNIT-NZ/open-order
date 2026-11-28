@@ -621,24 +621,6 @@ function romanSeries(tokens: string[]): boolean {
   return tokens.every((token) => romanValue(token) !== null);
 }
 
-function pinsInOrder(start: string, end: string, roman: boolean): boolean {
-  const left = pinToken(start);
-  const right = pinToken(end);
-  const leftNumber = /^(\d+)([a-z]*)$/i.exec(left);
-  const rightNumber = /^(\d+)([a-z]*)$/i.exec(right);
-  if (leftNumber && rightNumber) {
-    const delta = Number(leftNumber[1]) - Number(rightNumber[1]);
-    if (delta !== 0) return delta < 0;
-    return leftNumber[2].toLowerCase() <= rightNumber[2].toLowerCase();
-  }
-  if (roman) {
-    const leftRoman = romanValue(left);
-    const rightRoman = romanValue(right);
-    if (leftRoman !== null && rightRoman !== null) return leftRoman <= rightRoman;
-  }
-  return left <= right;
-}
-
 /** An edition, or every following parenthetical, after a range endpoint. The span starts at the bracket. */
 function applyRangeTail(text: string, item: Item, cursor: number, currentYear: number): { end: number; residue: Item | null } {
   const edition = readYear(text, cursor) ?? readEditionPhrase(text, cursor);

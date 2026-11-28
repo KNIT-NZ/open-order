@@ -253,8 +253,9 @@ test("1-E a long-form ruling survives the early prune and the citation check", (
   assert.equal(dropped.prunedText.includes("The House sits"), false);
   assert.equal(validateAnswerCitations({ answerText: superseded, authorities: auths }).ok, false);
   const glued = assessCitations("Bottom line:\nThe Speaker rules [48/2A].", auths);
-  assert.notEqual(glued.brackets[0]?.class, "grounded");
-  assert.equal(glued.mentions.some((mention) => mention.cpk === "R 48/2" && mention.status === "grounded"), false);
+  assert.deepEqual(glued.ruleCodes.parts, ["ungrounded-residue"]);
+  assert.deepEqual([...glued.groundedCpk], []);
+  assert.equal(glued.mentions.some((mention) => mention.cpk === "R 48/2"), false);
 });
 
 test("2-C the draft and recovery citation checks agree on long-form rulings", () => {
