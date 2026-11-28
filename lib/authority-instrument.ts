@@ -36,9 +36,19 @@ type StatusEntry = { status: string; pointer?: string[]; pointerDisplay?: string
 type ClassesFile = { classes: Record<string, string>; noteFlags?: Record<string, string> };
 type SrRefFile = { headings: Record<string, string[]>; rulings: Record<string, CompactRuling> };
 
+export const SR2023_EXTRACT_SHA256 = "e9146e6f6abdb34dfb8c65692003cf9540868c0069ba3dbb4d3911b7cbf16c86";
+
+export function loadVerifiedSrRefs(bytes: Buffer): SrRefFile {
+  const hash = createHash("sha256").update(bytes).digest("hex");
+  if (hash !== SR2023_EXTRACT_SHA256) {
+    throw new Error(`sr2023 extract sha256 ${hash} does not match ${SR2023_EXTRACT_SHA256}`);
+  }
+  return JSON.parse(bytes.toString("utf8")) as SrRefFile;
+}
+
 const referenceDir = fileURLToPath(new URL("../data/reference/", import.meta.url));
 const statusTable = JSON.parse(readFileSync(`${referenceDir}so-status-2026.json`, "utf8")) as { entries: Record<string, StatusEntry> };
-const srRefs = JSON.parse(readFileSync(`${referenceDir}sr2023-so-refs.json`, "utf8")) as SrRefFile;
+const srRefs = loadVerifiedSrRefs(readFileSync(`${referenceDir}sr2023-so-refs.json`));
 
 export function loadVerifiedClasses(bytes: Buffer): ClassesFile {
   const hash = createHash("sha256").update(bytes).digest("hex");

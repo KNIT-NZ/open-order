@@ -10,7 +10,7 @@
 // status table sha256: 197772c25744e70a6ee8ca78193a5512d95965b55348188eedbe84e09830459a
 // Command:
 //   node scripts/fetch-sr2023-pdftext.mjs /tmp/sr2023.txt
-//   node scripts/gen-sr2023-so-refs.mjs /tmp/sr2023.txt data/reference/so-status-2026.json data/reference/sr2023-so-refs.json data/reference/sr2023-topic-review-queue.json
+//   node scripts/gen-sr2023-so-refs.mjs /tmp/sr2023.txt /tmp/sr2023-reviewer.txt data/reference/so-status-2026.json data/reference/sr2023-so-refs.json data/reference/sr2023-topic-review-queue.json
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 
@@ -27,7 +27,6 @@ export function extractionsMatch(left, right) {
   });
   return body(left) === body(right);
 }
-const ACCEPTED_SR_SHA256 = new Set([SR2023_SHA256, SR2023_REVIEWER_SHA256]);
 const SR2023_URL = "https://www3.parliament.nz/media/10672/speakers-rulings-2023.pdf";
 
 export function assertSha256(bytes, expected, label) {
@@ -203,16 +202,52 @@ export function extractRulings(text, statusEntries) {
   return { rulings: out, headings, queue };
 }
 
+export function extractsMatchAcrossCopies(textA, textB, statusEntries) {
+  return extractionsMatch(extractRulings(textA, statusEntries), extractRulings(textB, statusEntries));
+}
+
+/** Writes only when the two extracts match. Returns 0, or 1 when nothing is written. */
+export function serialiseRefs(left, identical, payload) {
+  return {
+    generatedFrom: {
+      sr2023: payload.generatedFrom.sr2023,
+      reviewerCopy: payload.generatedFrom.reviewerCopy,
+      extractIdentically: identical,
+      soStatus2026: payload.generatedFrom.soStatus2026,
+    },
+    collection: payload.collection,
+    appliedEdition: {
+      edition: payload.appliedEdition.edition,
+      inForce: payload.appliedEdition.inForce,
+      basis: payload.appliedEdition.basis,
+      evidence: payload.appliedEdition.evidence,
+    },
+    headings: left.headings,
+    rulings: left.rulings,
+  };
+}
+
+export function writeIdenticalExtract(left, right, refsOut, queueOut, payload) {
+  const identical = extractionsMatch(left, right);
+  if (!identical) return 1;
+  writeFileSync(refsOut, `${JSON.stringify(serialiseRefs(left, identical, payload), null, 2)}\n`);
+  writeFileSync(queueOut, `${JSON.stringify(left.queue, null, 2)}\n`);
+  return 0;
+}
+
 function main() {
-  const [srPath, statusPath, refsOut, queueOut] = process.argv.slice(2);
-  if (!srPath || !statusPath || !refsOut || !queueOut) {
-    console.error("usage: gen-sr2023-so-refs.mjs <sr2023.txt> <so-status-2026.json> <refs.json> <queue.json>");
+  const [copyA, copyB, statusPath, refsOut, queueOut] = process.argv.slice(2);
+  if (!copyA || !copyB || !statusPath || !refsOut || !queueOut) {
+    console.error("usage: gen-sr2023-so-refs.mjs <sr-copy-a.txt> <sr-copy-b.txt> <so-status-2026.json> <refs.json> <queue.json>");
     process.exit(1);
   }
-  const bytes = readFileSync(srPath);
-  const srHash = createHash("sha256").update(bytes).digest("hex");
-  if (!ACCEPTED_SR_SHA256.has(srHash)) {
-    console.error(`sr2023 sha256 ${srHash} is neither ${SR2023_SHA256} nor ${SR2023_REVIEWER_SHA256} (source ${SR2023_URL})`);
+  const bytesA = readFileSync(copyA);
+  const bytesB = readFileSync(copyB);
+  const hashA = createHash("sha256").update(bytesA).digest("hex");
+  const hashB = createHash("sha256").update(bytesB).digest("hex");
+  const pair = new Set([hashA, hashB]);
+  if (pair.size !== 2 || !pair.has(SR2023_SHA256) || !pair.has(SR2023_REVIEWER_SHA256)) {
+    console.error(`the two input copies must be ${SR2023_SHA256} and ${SR2023_REVIEWER_SHA256} (source ${SR2023_URL})`);
     process.exit(1);
   }
   const statusBytes = readFileSync(statusPath);
@@ -223,25 +258,19 @@ function main() {
     process.exit(1);
   }
   const status = JSON.parse(statusBytes.toString("utf8"));
-  let extracted;
+  let left;
+  let right;
   try {
-    extracted = extractRulings(bytes.toString("utf8"), status.entries);
+    left = extractRulings(bytesA.toString("utf8"), status.entries);
+    right = extractRulings(bytesB.toString("utf8"), status.entries);
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
     process.exit(1);
   }
-  let previous = null;
-  try {
-    previous = JSON.parse(readFileSync(refsOut, "utf8"));
-  } catch {
-    previous = null;
-  }
-  const repeated = extractRulings(bytes.toString("utf8"), status.entries);
-  const refs = {
+  const code = writeIdenticalExtract(left, right, refsOut, queueOut, {
     generatedFrom: {
       sr2023: SR2023_SHA256,
       reviewerCopy: SR2023_REVIEWER_SHA256,
-      extractIdentically: extractionsMatch(extracted, repeated) && (!previous || extractionsMatch(extracted, previous)),
       soStatus2026: SO_STATUS_2026_SHA256,
     },
     collection: "Speakers' Rulings 2023",
@@ -251,11 +280,11 @@ function main() {
       basis: "collection_statement",
       evidence: "sr2023.txt:19-20",
     },
-    headings: extracted.headings,
-    rulings: extracted.rulings,
-  };
-  writeFileSync(refsOut, `${JSON.stringify(refs, null, 2)}\n`);
-  writeFileSync(queueOut, `${JSON.stringify(extracted.queue, null, 2)}\n`);
+  });
+  if (code !== 0) {
+    console.error("extracts of the two input copies do not match");
+    process.exit(code);
+  }
 }
 
 if (process.argv[1]?.endsWith("gen-sr2023-so-refs.mjs")) main();

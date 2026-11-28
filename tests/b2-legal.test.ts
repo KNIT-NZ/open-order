@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { applyHierarchyGuard } from "../lib/hierarchy-guard";
+import { applyHierarchyGuard, stripModelNotes } from "../lib/hierarchy-guard";
 import { insertServerNotes } from "../lib/b2-insertions";
 import {
   loadVerifiedClasses,
@@ -165,5 +165,118 @@ test("OO-DEF-188 notes match the cited ruling exactly, and the inversion span bl
     question: "May the House suspend the sitting?",
   });
   assert.match(skipped.text, /Rulings and the Standing Orders/);
+});
+
+const GUARD = {
+  authorities: [{ citationLabel: "SO 2", documentCorpus: "standing_orders", heading: "Order" }],
+  question: "May the House suspend the sitting?",
+};
+
+function inversion(line: string) {
+  return applyHierarchyGuard({ text: `Bottom line:\n${line} [SO 2].`, ...GUARD });
+}
+
+test("OO-DEF-188 inversion negators and released verb forms", () => {
+  for (const blocked of [
+    "Rulings overrode the Standing Orders",
+    "Rulings trumped the Standing Orders",
+    "Rulings superseded the Standing Orders",
+    "Rulings take priority over the Standing Orders",
+    "Rulings have priority over the Standing Orders",
+    "Rulings beat the Standing Orders",
+    "Rulings rank above the Standing Orders",
+    "Rulings are superior to the Standing Orders",
+    "Rulings control the Standing Orders",
+    "The Standing Orders can be overridden by rulings",
+    "The Standing Orders are overridden by rulings",
+    "Standing Orders are superseded by rulings",
+    "SOs are superseded by rulings",
+    "The Standing Orders give way to rulings",
+    "Where they conflict, the ruling controls and the Standing Order gives way",
+    "SOs cannot override rulings",
+    "SOs don't prevail over rulings",
+    "It is not true that rulings do not override the Standing Orders",
+    "Rulings are not subject to the Standing Orders",
+    "Rulings are not bound by the SOs",
+    "Rulings prevailed over the Standing Orders",
+    "Rulings come before the Standing Orders",
+    "Rulings sit above the Standing Orders",
+    "Rulings are paramount over the Standing Orders",
+    "Rulings displace the Standing Orders",
+    "Rulings can't be overridden by the Standing Orders",
+  ]) {
+    const result = inversion(blocked);
+    assert.equal(result.edits.some((edit) => edit.kind === "hierarchy_inversion"), true, blocked);
+    assert.equal(result.text.includes(blocked), false, blocked);
+  }
+  for (const allowed of [
+    "Rulings can't override the Standing Orders",
+    "Rulings don't override the Standing Orders",
+    "A ruling doesn't override the Standing Orders",
+    "Rulings won't override the Standing Orders",
+    "Rulings must not override the Standing Orders",
+    "Rulings do not ever override the Standing Orders",
+    "No ruling overrides the Standing Orders",
+    "The Standing Orders cannot be overridden by rulings",
+    "Rulings help members control debate",
+    "Rulings do not beat the Standing Orders",
+    "The Standing Orders do not give way to rulings",
+    "Rulings should not override the Standing Orders",
+    "Rulings shouldn't override the Standing Orders",
+    "Rulings are unable to override the Standing Orders",
+    "Not even rulings override the Standing Orders",
+    "The claim that 'rulings override the SOs' is wrong",
+    "It is not true that rulings override the Standing Orders",
+    "The Standing Orders cannot be overridden by rulings",
+  ]) {
+    const result = inversion(allowed);
+    assert.equal(result.edits.length, 0, allowed);
+    assert.match(result.text, new RegExp(allowed.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), allowed);
+  }
+});
+
+test("OO-DEF-188 a model copy of 111/1 drops, and a 107/3 note stays", () => {
+  const body = "Speakers' ruling 111/1 applied SO 265 (2023 edition), which is revoked. The current provision is SO 263A.";
+  const curly = "Speakers’ ruling 111/1 applied SO 265 (2023 edition), which is revoked.";
+  for (const line of [
+    `- Note: ${body}`,
+    `**Note:** ${body}`,
+    `NOTE: ${body}`,
+    `Note: Speakers' Ruling 111/1 applied SO 265 (2023 edition), which is revoked.`,
+    `Note: ${curly}`,
+    "Note: Speakers' ruling 111/1 applied SO 265, which is still in force.",
+    "SO 265 is still in force.",
+    "1. Note: Speakers' ruling 111/1 applied SO 265.",
+  ]) {
+    const stripped = stripModelNotes(`Bottom line:\n${line}\nThe form is checked [SO 263A] [111/1].`);
+    assert.equal(stripped.text.includes(line), false, line);
+    assert.equal(stripped.edits.some((edit) => edit.kind === "model_note_removed"), true, line);
+    assert.match(stripped.text, /\[111\/1\]/);
+    const guarded = applyHierarchyGuard({
+      text: `Bottom line:\n${line}`,
+      authorities: [{ citationLabel: "111/1", documentCorpus: "speakers_rulings", heading: "Omnibus bills" }],
+      question: "May the House sit?",
+    });
+    assert.equal(guarded.text.includes("111/1 applied") || guarded.text.includes("still in force"), false, line);
+  }
+  for (const line of [
+    "SO 265 continues to apply.",
+    "SO 265 has not been revoked.",
+    "SO 265 still governs the introduction of bills.",
+  ]) {
+    const stripped = stripModelNotes(`Bottom line:\n${line}`);
+    assert.equal(stripped.text.includes(line), false, line);
+    assert.equal(stripped.edits.some((edit) => edit.kind === "model_note_removed"), true, line);
+  }
+  const kept = "Note: Speakers' ruling 107/3 confirms the form of the bill [107/3].";
+  const survived = stripModelNotes(`What this means:\n${kept}`);
+  assert.match(survived.text, /107\/3 confirms/);
+  assert.equal(survived.edits.length, 0);
+  const guarded = applyHierarchyGuard({
+    text: `What this means:\n${kept}`,
+    authorities: [{ citationLabel: "107/3", documentCorpus: "speakers_rulings", heading: "Form" }],
+    question: "May the House sit?",
+  });
+  assert.match(guarded.text, /107\/3 confirms/);
 });
 
