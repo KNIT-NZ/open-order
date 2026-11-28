@@ -887,7 +887,16 @@ function readSlash(text: string, index: number): Item | null {
 }
 
 function readRuling(text: string, index: number, numberAt: number, inBracket: boolean): { items: Item[]; end: number; plural: boolean } | null {
-  const num = /^\s*(\d+)\s*\/\s*(\d+)/.exec(text.slice(numberAt));
+  const glued = /^\s*\d+\s*\/\s*\d+[A-Za-z]/.exec(text.slice(numberAt));
+  if (glued) {
+    const end = numberAt + glued[0].length;
+    return {
+      plural: false,
+      end,
+      items: [makeItem({ kind: "unresolvable", ref: text.slice(index, end).trim(), residue: true, textStart: index, textEnd: end })],
+    };
+  }
+  const num = /^\s*(\d+)\s*\/\s*(\d+)(?![A-Za-z])/.exec(text.slice(numberAt));
   if (!num) {
     // "ruling" and "rulings" in prose are ordinary words unless a ruling number follows.
     if (!inBracket) return null;
@@ -1212,9 +1221,9 @@ function labelToCpk(label: string): string | null {
   const flat = label.replace(/\s+/g, " ").trim();
   const so = /^(?:standing orders?|s\.?\s*o\.?|so)\s*(\d+[A-Za-z]*)(.*)$/i.exec(flat);
   if (so && !so[1].includes("/")) return `SO ${so[1]}${so[2].replace(/\s+/g, "")}`;
-  const ruling = /^(?:sr|s\.r\.|speakers?'?\s+rulings?|rulings?)?\s*(\d+\s*\/\s*\d+)/i.exec(flat);
+  const ruling = /^(?:sr|s\.r\.|speakers?'?\s+rulings?|rulings?)?\s*(\d+\s*\/\s*\d+)(?![A-Za-z])/i.exec(flat);
   if (ruling && /\//.test(flat)) return `R ${ruling[1].replace(/\s+/g, "")}`;
-  const bare = /^(\d+\s*\/\s*\d+)/.exec(flat);
+  const bare = /^(\d+\s*\/\s*\d+)(?![A-Za-z])/.exec(flat);
   if (bare) return `R ${bare[1].replace(/\s+/g, "")}`;
   const note = /^appendix\s+([a-f])\s+note$/i.exec(flat);
   if (note) return `APP ${note[1].toUpperCase()} note`;
