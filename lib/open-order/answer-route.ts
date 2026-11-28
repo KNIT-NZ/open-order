@@ -129,6 +129,7 @@ const claimValidationSchema = z.object({
       id: z.string().min(1),
       supported: z.boolean(),
       reason: z.string(),
+      unsupportedSpan: z.string().max(500).optional(),
     }),
   ),
   responsiveness: z.object({
@@ -1734,8 +1735,13 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             // deterministic qualification veto is never reconsidered.
             const qualificationVetoIds = new Set(qualificationRejections.map((item) => item.claimId));
             const nonAppealableIds = new Set<string>([...qualificationVetoIds, ...quoteVetoIds]);
+            const modelRejected = (id: string) => {
+              const verdict = validationById.get(id);
+              if (verdict?.supported !== true) return true;
+              return typeof verdict.unsupportedSpan === "string" && verdict.unsupportedSpan.trim().length > 0;
+            };
             const initialUnsupported = new Set(answerClaims
-              .filter((claim) => validationById.get(claim.id)?.supported !== true || nonAppealableIds.has(claim.id))
+              .filter((claim) => modelRejected(claim.id) || nonAppealableIds.has(claim.id))
               .map((claim) => claim.id));
             const initialPruned = pruneUnsupportedAnswerClaims({
               answerText: finalAnswer,
@@ -1793,7 +1799,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             }
             const unsupportedClaimIds = answerClaims
               .filter((claim) => nonAppealableIds.has(claim.id) ||
-                (validationById.get(claim.id)?.supported !== true && !acceptedAppeals.has(claim.id)))
+                (modelRejected(claim.id) && !acceptedAppeals.has(claim.id)))
               .map((claim) => claim.id);
 
             // v29: diagnostics only. Preserve the exact pre-prune bottom-line state.
@@ -1935,7 +1941,14 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               ]);
             }
 
-            const retainedProse = retainVerifiedProse(finalAnswer, remainingClaims.map((claim) => claim.text));
+            const retainedProse = retainVerifiedProse(
+              finalAnswer,
+              remainingClaims.map((claim) => claim.text),
+              finalAuthorities,
+            );
+            if (retainedProse.glossReplacements > 0) {
+              noteClaimRemovals(Array.from({ length: retainedProse.glossReplacements }, () => "gloss_replaced"));
+            }
             if (retainedProse.removed.length > 0) {
               finalAnswer = removeEmptyAnswerSections(retainedProse.text);
               remainingClaims = extractAnswerClaims(finalAnswer);

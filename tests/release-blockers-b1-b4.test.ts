@@ -401,7 +401,7 @@ test("quoted spans are verbatim in the attributed section, and an apostrophe is 
     claims: [{ id: "claim-2", text: `The text says "${FABRICATED}". [SO 1] [SO 2]` }],
     authorities,
   });
-  assert.deepEqual(either, []);
+  assert.deepEqual(either, ["claim-2"]);
   const present = unverifiedQuotedClaimIds({
     claims: [{ id: "claim-3", text: `The text says \u201C${QUOTE}\u201D [SO 1]` }],
     authorities,
@@ -411,7 +411,7 @@ test("quoted spans are verbatim in the attributed section, and an apostrophe is 
     claims: [{ id: "claim-4", text: `The text says "${QUOTE.toLowerCase()}" [SO 1]` }],
     authorities,
   });
-  assert.deepEqual(wrongCase, ["claim-4"]);
+  assert.deepEqual(wrongCase, []);
   const kept = retainVerifiedProse([
     FALSE_STATEMENT,
     "Bottom line:",

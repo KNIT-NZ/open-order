@@ -253,6 +253,7 @@ Validation rules:
 - If a source exception cites an unselected provision, validate its existence as an exception but do not assert the unselected provision's contents.
 - If an authority states that an actor may do X and also states a separate consequence Y, a claim stating only that the actor may do X is supported unless Y is a condition or qualification on X.
 - If a claim contains multiple factual or procedural propositions, mark it supported only when every proposition in that claim is supported by its cited authorities.
+- A claim is supported only if every clause is supported by the cited text. If any clause is not, set supported to false and put that clause in unsupportedSpan.
 - A merely related authority is not enough.
 - Reject claims that turn a narrow example into a general rule.
 - Reject claims that broaden a power, duty, prohibition, remedy, or entitlement beyond the cited text.
@@ -274,7 +275,8 @@ Return this exact shape:
     {
       "id": "claim-1",
       "supported": true,
-      "reason": "brief explanation"
+      "reason": "brief explanation",
+      "unsupportedSpan": ""
     }
   ]
 }
