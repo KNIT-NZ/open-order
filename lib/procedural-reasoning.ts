@@ -1836,7 +1836,26 @@ function citationCandidates(prefix: string, part: string): string[] {
 }
 
 /** A bare "(2)" or "(a)" continues the previous label. A bare "2" continues its prefix. */
-function citationIsGrounded(cited: string, allowedLabels: Set<string>, allowedForms: Set<string>): boolean {
+function citationIsGrounded(
+  cited: string,
+  allowedLabels: Set<string>,
+  allowedForms: Set<string>,
+  authorities: Array<{ citationLabel: string; sectionContent?: string }> = [],
+): boolean {
+  const supplied: Array<{ citationLabel: string; sectionContent?: string }> = authorities.length > 0
+    ? authorities
+    : [...allowedLabels].map((citationLabel) => ({ citationLabel }));
+  const grammarAuthorities = supplied.map((authority) => ({
+    citationLabel: authority.citationLabel,
+    sectionContent: authority.sectionContent ?? "",
+  }));
+  const assessment = assessCitations(`Noted [${cited}].`, grammarAuthorities);
+  const bracket = assessment.brackets[0];
+  if (bracket?.class === "grounded") return true;
+  if (bracket && (bracket.class === "ungrounded" || bracket.class === "partial")) {
+    const blocking = assessment.mentions.filter((mention) => mention.where === "bracket" && mention.status === "ungrounded");
+    if (blocking.some((mention) => mention.code !== "unknown-tree")) return false;
+  }
   const normalized = cited
     .replace(/^(?:standing orders?|s\.?\s*o\.?)\s+/i, "SO ")
     .replace(/,?\s*\((?:1[8-9]\d{2}|20\d{2})\s+(?:edition|edn|revision)\)/i, "")
@@ -2122,7 +2141,7 @@ export function validateAnswerCitations(input: {
     ...new Set(
       cited.filter(
         (citation) =>
-          !citationIsGrounded(citation, allowedLabels, allowedForms) ||
+          !citationIsGrounded(citation, allowedLabels, allowedForms, input.authorities) ||
           looksLikeEmbeddedAuthorityReference(citation),
       ),
     ),
@@ -2163,6 +2182,7 @@ function lineHasAllowedCitation(
   allowedForms: Set<string>,
   lineOffset: number,
   placeholderSpans: PlaceholderSpan[],
+  authorities: Array<{ citationLabel: string; sectionContent?: string }>,
   placeholderToken?: string,
 ): boolean {
   const matches = [...line.matchAll(/\[[^\]]+\]/g)];
@@ -2174,7 +2194,7 @@ function lineHasAllowedCitation(
     const at = lineOffset + (match.index ?? 0);
     const position = placeholderSpans.some((span) => span.start === at && span.end === at + bracket.length);
     const recorded = position && (placeholderToken ? bracket === tokenBracket : bracket === PLACEHOLDER_BRACKET);
-    return recorded || citationIsGrounded(cited, allowedLabels, allowedForms);
+    return recorded || citationIsGrounded(cited, allowedLabels, allowedForms, authorities);
   });
 }
 
@@ -2215,13 +2235,16 @@ function admittedLabelsNamedIn(line: string, allowedLabels: Set<string>): string
 export function claimRemovalCode(line: string, allowedLabels: Set<string>): ClaimRemovalCode {
   const citations = extractInlineCitations(line);
   if (citations.length === 0) return "no_citation";
-  if (citations.some((citation) => !isCitationAllowed(citation, allowedLabels))) return "citation_not_admitted";
+  const authorities = [...allowedLabels].map((citationLabel) => ({ citationLabel, sectionContent: "" }));
+  if (citations.some((citation) => !citationIsGrounded(citation, allowedLabels, allowedSet(authorities), authorities))) {
+    return "citation_not_admitted";
+  }
   return "no_citation";
 }
 
 export function pruneValidatedAnswerContent(input: {
   answerText: string;
-  authorities: Array<{ citationLabel: string }>;
+  authorities: Array<{ citationLabel: string; sectionContent?: string }>;
   placeholderSpans?: PlaceholderSpan[];
   placeholderToken?: string;
 }): {
@@ -2270,7 +2293,7 @@ export function pruneValidatedAnswerContent(input: {
     }
 
     if (isSubstantiveSection(currentSection)) {
-      if (lineHasAllowedCitation(rawLine, allowedLabels, allowedForms, lineOffset, placeholderSpans, input.placeholderToken)) {
+      if (lineHasAllowedCitation(rawLine, allowedLabels, allowedForms, lineOffset, placeholderSpans, input.authorities, input.placeholderToken)) {
         kept.push(line);
       } else {
         const named = extractInlineCitations(trimmed).length === 0
