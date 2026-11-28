@@ -24,13 +24,22 @@ export type SrFlag = {
 export type SoftNote = { ruling: string; so: string };
 
 type SoRef = { label: string; raw?: string; editorial?: boolean; fromRange?: boolean; fromHeading?: boolean };
-type RulingRecord = { soRefs?: SoRef[]; headingRefs?: SoRef[]; appendixRefs?: SoRef[]; linkage?: string; topic?: string };
+type CompactRuling = {
+  soRefs?: SoRef[];
+  headingRefs?: SoRef[];
+  appendixRefs?: SoRef[];
+  linkage?: string;
+  topic?: string;
+  heading?: string;
+};
+type RulingRecord = CompactRuling;
 type StatusEntry = { status: string; pointer?: string[]; pointerDisplay?: string | null; textChanged?: boolean | null };
 type ClassesFile = { classes: Record<string, string>; noteFlags?: Record<string, string> };
+type SrRefFile = { headings: Record<string, string[]>; rulings: Record<string, CompactRuling> };
 
 const referenceDir = fileURLToPath(new URL("../data/reference/", import.meta.url));
 const statusTable = JSON.parse(readFileSync(`${referenceDir}so-status-2026.json`, "utf8")) as { entries: Record<string, StatusEntry> };
-const srRefs = JSON.parse(readFileSync(`${referenceDir}sr2023-so-refs.json`, "utf8")) as { rulings: Record<string, RulingRecord> };
+const srRefs = JSON.parse(readFileSync(`${referenceDir}sr2023-so-refs.json`, "utf8")) as SrRefFile;
 
 export function loadVerifiedClasses(bytes: Buffer): ClassesFile {
   const hash = createHash("sha256").update(bytes).digest("hex");
@@ -57,8 +66,29 @@ function classesFile(): ClassesFile {
   return classOverlay ?? pinnedClasses;
 }
 
+function headingRefsFor(row: CompactRuling): SoRef[] {
+  if (row.headingRefs) return row.headingRefs;
+  if (!row.heading) return [];
+  const numbers = srRefs.headings[row.heading] ?? [];
+  return numbers.map((number) => ({
+    label: number.startsWith("SO ") ? number : `SO ${number}`,
+    raw: row.heading,
+    editorial: false,
+    fromRange: true,
+    fromHeading: true,
+  }));
+}
+
 function rulingRecord(label: string): RulingRecord | undefined {
-  return refOverlay?.[label] ?? srRefs.rulings[label];
+  const overlaid = refOverlay?.[label];
+  if (overlaid) return overlaid;
+  const raw = srRefs.rulings[label];
+  if (!raw) return undefined;
+  return {
+    ...raw,
+    topic: raw.topic ?? raw.heading,
+    headingRefs: headingRefsFor(raw),
+  };
 }
 
 export function instrumentOf(authority: { documentCorpus: string; citationLabel: string }): Instrument {
@@ -186,5 +216,10 @@ export function statusEntries(): Record<string, StatusEntry> {
 }
 
 export function committedRulings(): Record<string, RulingRecord> {
-  return srRefs.rulings;
+  const resolved: Record<string, RulingRecord> = {};
+  for (const label of Object.keys(srRefs.rulings)) {
+    const row = rulingRecord(label);
+    if (row) resolved[label] = row;
+  }
+  return resolved;
 }
