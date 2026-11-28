@@ -7,7 +7,7 @@ import { validateV40Proposal } from "../lib/ai/scenario-adjudication";
 import { ANSWER_CLAIM_VALIDATOR_SYSTEM_PROMPT, buildAnswerClaimValidationPrompt, buildGroundedAnswerPrompt } from "../lib/ai/prompts";
 import { applyHierarchyGuard } from "../lib/hierarchy-guard";
 import { insertServerNotes } from "../lib/b2-insertions";
-import { setSrRefOverlay } from "../lib/authority-instrument";
+import { setSrRefOverlay, softNotesFor } from "../lib/authority-instrument";
 import {
   NOTE_REVOKED,
   NOTE_REVOKED_NO_POINTER,
@@ -176,8 +176,31 @@ test("C3 C4 and C5 revoked notes use the committed wording and a model note is s
   }
 });
 
+test("F2 to F7 soft notes follow the class file and not editorial or noise orders", () => {
+  assert.deepEqual(softNotesFor("107/3"), [{ ruling: "107/3", so: "SO 264" }]);
+  assert.deepEqual(softNotesFor("6/1"), []);
+  assert.deepEqual(softNotesFor("133/6"), []);
+  assert.deepEqual(softNotesFor("35/3"), []);
+  setSrRefOverlay({
+    "901/5": { soRefs: [{ label: "SO 70", fromRange: false }] },
+    "901/6": { soRefs: [{ label: "SO 72", fromRange: false }] },
+    "901/7": { soRefs: [{ label: "SO 181", fromRange: false }] },
+    "901/8": { soRefs: [{ label: "SO 342", fromRange: false }] },
+    "901/9": { soRefs: [{ label: "SO 134(1)", fromRange: false }] },
+  });
+  try {
+    assert.deepEqual(softNotesFor("901/5"), [{ ruling: "901/5", so: "SO 70" }]);
+    assert.deepEqual(softNotesFor("901/6"), [{ ruling: "901/6", so: "SO 72" }]);
+    assert.deepEqual(softNotesFor("901/7"), [{ ruling: "901/7", so: "SO 181" }]);
+    assert.deepEqual(softNotesFor("901/8"), [{ ruling: "901/8", so: "SO 342" }]);
+    assert.deepEqual(softNotesFor("901/9"), [{ ruling: "901/9", so: "SO 134" }]);
+  } finally {
+    setSrRefOverlay(null);
+  }
+});
+
 test("D2 each authority sentence lives in one file", () => {
-  const needles = [SOURCE_TYPE_SO, SOURCE_TYPE_SR, SR_SEGMENT];
+  const needles = [SOURCE_TYPE_SO, SOURCE_TYPE_SR, SR_SEGMENT, "This ruling applied the 2023 text of"];
   const hits = new Map<string, string[]>();
   function walk(dir: string) {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {

@@ -1,6 +1,6 @@
 // lib/procedural-reasoning.ts
 import { instrumentOf, instrumentRank, srFlags } from "@/lib/authority-instrument";
-import { NOTE_PREFIX_PATTERN } from "@/lib/open-order/authority-strings";
+import { NOTE_PREFIX_PATTERN, SOFT_NOTE_PATTERN } from "@/lib/open-order/authority-strings";
 import { OUTAGE_NOTICE_SECTION } from "@/lib/open-order/status-line";
 import type { ProceduralSearchResult } from "@/lib/procedural-search";
 import { cleanQuery } from "@/lib/search-core";
@@ -2736,7 +2736,7 @@ export function retainVerifiedProse(
         continue;
       }
     }
-    if (verified.has(trimmed.normalize("NFC")) || NOTE_PREFIX_PATTERN.test(trimmed)) {
+    if (verified.has(trimmed.normalize("NFC")) || NOTE_PREFIX_PATTERN.test(trimmed) || SOFT_NOTE_PATTERN.test(trimmed)) {
       kept.push(rawLine.trimEnd());
       continue;
     }

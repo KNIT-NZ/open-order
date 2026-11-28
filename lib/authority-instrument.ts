@@ -22,6 +22,8 @@ export type SrFlag = {
   pointerDisplay: string | null;
   fromRange?: boolean;
 };
+export type SoftNote = { ruling: string; so: string };
+
 type SoRef = { label: string; raw?: string; editorial?: boolean; fromRange?: boolean; fromHeading?: boolean };
 type CompactRuling = {
   soRefs?: SoRef[];
@@ -152,6 +154,31 @@ export function pointerTargetsFor(rulingLabel: string): string[] {
     }
   }
   return [...targets];
+}
+
+function inSoftSet(number: string, file: ClassesFile): boolean {
+  const klass = file.classes[number];
+  if (klass === "SUBSTANTIVE") return true;
+  return klass === "UNSURE" && file.noteFlags?.[number] === "soft_note";
+}
+
+export function softNotesFor(rulingLabel: string): SoftNote[] {
+  const row = rulingRecord(rulingLabel);
+  if (!row) return [];
+  const file = classesFile();
+  const sources = (row.soRefs ?? []).filter((ref) => ref.fromHeading !== true);
+  const seen = new Set<string>();
+  const notes: SoftNote[] = [];
+  for (const ref of sources) {
+    const number = parentNumber(ref.label);
+    if (!number || seen.has(number) || !inSoftSet(number, file)) continue;
+    const status = statusOf(ref.label);
+    if (status?.status === "revoked") continue;
+    seen.add(number);
+    notes.push({ ruling: rulingLabel, so: `SO ${number}` });
+  }
+  notes.sort((a, b) => a.so.localeCompare(b.so, undefined, { numeric: true }));
+  return notes;
 }
 
 export function companionLabelsFor(rulingLabel: string): string[] {

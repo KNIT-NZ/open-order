@@ -1,7 +1,7 @@
 // app/api/ai/answer/route.ts
 import { NextRequest } from "next/server";
 import { randomUUID } from "node:crypto";
-import { NOTE_PREFIX_PATTERN } from "@/lib/open-order/authority-strings";
+import { NOTE_PREFIX_PATTERN, SOFT_NOTE_PATTERN } from "@/lib/open-order/authority-strings";
 import { clientCheckNote, forumCountCodes } from "@/lib/open-order/client-check-note";
 import { CLAIM_ID_MAX_LENGTH, COUNT_DIGITS, FORUM_COUNT_WIDTH, boundedCount } from "@/lib/open-order/emitted-widths";
 import { publicScenarioAdjudication } from "@/lib/open-order/public-diagnostics";
@@ -1095,7 +1095,8 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             const noteLine = (offset: number) => {
               const start = answerText.lastIndexOf("\n", Math.max(0, offset - 1)) + 1;
               const end = answerText.indexOf("\n", offset);
-              return NOTE_PREFIX_PATTERN.test(answerText.slice(start, end === -1 ? undefined : end).trim());
+              const line = answerText.slice(start, end === -1 ? undefined : end).trim();
+              return NOTE_PREFIX_PATTERN.test(line) || SOFT_NOTE_PATTERN.test(line);
             };
             assessed.rewriteSpans = assessed.rewriteSpans.filter((span) => !noteLine(span.start));
             assessed.stripSpans = assessed.stripSpans.filter((span) => !noteLine(span.start));
