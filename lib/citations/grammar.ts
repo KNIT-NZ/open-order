@@ -404,11 +404,28 @@ function readYear(text: string, index: number): { year: number; end: number; for
   return { year: Number(year[1]), end: index + year[0].length };
 }
 
-/** An as-at date is not a current-edition qualifier here. Main rejects it, including the in-force day. */
+/** Only the written in-force date: optional lead, day 2 or 02, October/Oct/Oct., 2026. Any other date is not this form. */
 function readAsAtDate(text: string, index: number): { year: number; end: number; forceBound?: boolean } | null {
-  const match = /^\s*\(\s*(?:as\s+at|as\s+of|effective)\s+(\d{1,2})\s+(january|february|march|april|may|june|july|august|september|october|november|december)\s+(1[8-9]\d{2}|20\d{2})\s*\)/i.exec(text.slice(index));
+  const match = /^\s*\(\s*(?:(?:as\s+at|as\s+of|effective)\s+)?(?:02|2)(?!\d)\s+(?:October|Oct\.?)(?![A-Za-z])\s+2026\s*\)/i.exec(text.slice(index));
   if (!match) return null;
-  return { year: Number(match[3]), end: index + match[0].length, forceBound: true };
+  return { year: 2026, end: index + match[0].length, forceBound: false };
+}
+
+/** A numeric date is one residue token. Its digits are never a ruling, pin, year, or quantity. */
+function readNumericDate(text: string, index: number): { end: number } | null {
+  const match = /^\s*(?:\(\s*)?(?:(?:as\s+at|as\s+of|effective)\s+)?(?:\d{4}-\d{2}-\d{2}|\d{1,2}\s*([\/.\-])\s*\d{1,2}\s*\1\s*(?:\d{4}|\d{2}))\s*\)?/.exec(text.slice(index));
+  if (!match) return null;
+  return { end: index + match[0].length };
+}
+
+function dateResidue(text: string, start: number, end: number): Item {
+  return makeItem({
+    kind: "residue",
+    ref: text.slice(start, end).trim().slice(0, 40) || "date",
+    residue: true,
+    textStart: start,
+    textEnd: end,
+  });
 }
 
 function editionIsBound(edition: { year: number; forceBound?: boolean }, currentYear: number): boolean {
@@ -695,6 +712,12 @@ function readProvisionAt(text: string, index: number, inBracket: boolean, singul
       cursor = xref.end;
       break;
     }
+    const numericDate = readNumericDate(text, cursor);
+    if (numericDate && numericDate.end > cursor) {
+      items.push(dateResidue(text, cursor, numericDate.end));
+      cursor = numericDate.end;
+      break;
+    }
     const year = readYear(text, cursor) ?? readEditionPhrase(text, cursor);
     if (year && items.length === 1) {
       const item = items[0];
@@ -897,6 +920,8 @@ function readSlash(text: string, index: number): Item | null {
 }
 
 function readRuling(text: string, index: number, numberAt: number, inBracket: boolean): { items: Item[]; end: number; plural: boolean } | null {
+  const dated = readNumericDate(text, numberAt);
+  if (dated) return { plural: false, end: dated.end, items: [dateResidue(text, index, dated.end)] };
   const glued = /^\s*\d+\s*\/\s*\d+[A-Za-z]/.exec(text.slice(numberAt));
   if (glued) {
     const end = numberAt + glued[0].length;
@@ -967,6 +992,8 @@ function readRuling(text: string, index: number, numberAt: number, inBracket: bo
 }
 
 function readBare(text: string, index: number, inBracket: boolean): { items: Item[]; end: number; plural: boolean } | null {
+  const date = readNumericDate(text, index);
+  if (date) return { plural: false, end: date.end, items: [dateResidue(text, index, date.end)] };
   if (!inBracket && !/^\d+\s*\//.test(text.slice(index))) return null;
   if (/^\d+\s*\//.test(text.slice(index)) && boundary(text, index)) {
     const ruling = readRuling(text, index, index, inBracket);
@@ -975,23 +1002,35 @@ function readBare(text: string, index: number, inBracket: boolean): { items: Ite
   return null;
 }
 
+function withQualifier(item: Item, text: string, end: number): { end: number; items: Item[] } {
+  const edition = readYear(text, end) ?? readEditionPhrase(text, end);
+  if (!edition) return { end, items: [item] };
+  item.year = edition.year;
+  item.yearBound = editionIsBound(edition, 2026);
+  item.textEnd = edition.end;
+  return { end: edition.end, items: [item] };
+}
+
 function readAppendix(text: string, index: number): { items: Item[]; end: number } | null {
   if (!boundary(text, index)) return null;
   const slice = text.slice(index);
   const table = /^appendix\s+([a-f])\s+table\s+(\d+)\s+row\s+(\d+)/i.exec(slice);
   if (table) {
     const cpk = `APP ${table[1].toUpperCase()} table ${table[2]} row ${table[3]}`;
-    return { end: index + table[0].length, items: [makeItem({ kind: "appendix", ref: cpk, cpk, textStart: index, textEnd: index + table[0].length })] };
+    const end = index + table[0].length;
+    return withQualifier(makeItem({ kind: "appendix", ref: cpk, cpk, textStart: index, textEnd: end }), text, end);
   }
   const partRow = /^appendix\s+([a-f])\s+part\s+(\d+)\s+row\s+(\d+)/i.exec(slice);
   if (partRow) {
     const cpk = `APP ${partRow[1].toUpperCase()} part ${partRow[2]} row ${partRow[3]}`;
-    return { end: index + partRow[0].length, items: [makeItem({ kind: "appendix", ref: cpk, cpk, textStart: index, textEnd: index + partRow[0].length })] };
+    const end = index + partRow[0].length;
+    return withQualifier(makeItem({ kind: "appendix", ref: cpk, cpk, textStart: index, textEnd: end }), text, end);
   }
   const note = /^appendix\s+([a-f])\s+note\b/i.exec(slice);
   if (note) {
     const cpk = `APP ${note[1].toUpperCase()} note`;
-    return { end: index + note[0].length, items: [makeItem({ kind: "appendix_note", ref: cpk, cpk, textStart: index, textEnd: index + note[0].length })] };
+    const end = index + note[0].length;
+    return withQualifier(makeItem({ kind: "appendix_note", ref: cpk, cpk, textStart: index, textEnd: end }), text, end);
   }
   const clause = /^appendix\s+([a-f])\s*,?\s*(?:clause|clauses|cl\.?)\s+(\d+[A-Za-z]*)/i.exec(slice);
   if (clause) {
@@ -1025,22 +1064,37 @@ function readAppendix(text: string, index: number): { items: Item[]; end: number
     if (unread.end > unread.start) clauseItems.push(pinResidue(text, unread.start, unread.end));
     return { end: unread.end, items: clauseItems };
   }
-  const ofApp = /^(?:clauses|clause|cl\.?)\s+(\d+[A-Za-z]*)([\s\S]*?)\s+of\s+appendix\s+([a-f])/i.exec(slice);
-  if (ofApp && ofApp[0].length < 120) {
-    const letter = ofApp[3].toUpperCase();
-    const extras = [...ofApp[2].matchAll(/(\d+[A-Za-z]*)/g)].map((match) => match[1]);
-    const end = index + ofApp[0].length;
-    const numbers = [ofApp[1], ...extras];
-    return {
-      end,
-      items: numbers.map((number) => makeItem({
-        kind: "appendix",
-        ref: `APP ${letter} cl ${number}`,
-        cpk: `APP ${letter} cl ${number}`,
-        textStart: index,
-        textEnd: end,
-      })),
-    };
+  const ofStart = /^(?:clauses|clause|cl\.?)\s+/i.exec(slice);
+  if (ofStart) {
+    let cursor = index + ofStart[0].length;
+    const numbers: Array<{ number: string; pins: string }> = [];
+    for (;;) {
+      const num = /^(\d+[A-Za-z]*)/.exec(text.slice(cursor));
+      if (!num) break;
+      cursor += num[0].length;
+      const pins = readPins(text, cursor);
+      cursor = pins.end;
+      numbers.push({ number: num[1], pins: pins.pins });
+      const join = /^\s*(?:,\s*)?(?:and|or)\s+/i.exec(text.slice(cursor));
+      if (!join) break;
+      cursor += join[0].length;
+    }
+    const of = /^\s+of\s+appendix\s+([a-f])/i.exec(text.slice(cursor));
+    if (of && numbers.length > 0 && cursor + of[0].length - index < 120) {
+      const letter = of[1].toUpperCase();
+      const end = cursor + of[0].length;
+      return {
+        end,
+        items: numbers.map((entry) => makeItem({
+          kind: "appendix",
+          ref: `APP ${letter} cl ${entry.number}${entry.pins}`,
+          cpk: `APP ${letter} cl ${entry.number}${entry.pins}`,
+          pins: entry.pins,
+          textStart: index,
+          textEnd: end,
+        })),
+      };
+    }
   }
   const part = /^part\s+(\d+)\s+of\s+appendix\s+([a-f])/i.exec(slice);
   if (part) {
@@ -1182,6 +1236,19 @@ function scanRegion(text: string, from: number, to: number, where: "bracket" | "
         cursor = next.end;
         continue;
       }
+    }
+    const numericDate = readNumericDate(text, cursor);
+    if (numericDate && numericDate.end > cursor && numericDate.end <= to) {
+      items.push(dateResidue(text, cursor, numericDate.end));
+      cursor = numericDate.end;
+      continue;
+    }
+    const embedded = /^\s*\(\s*(?:as\s+)?(?:cited\s+in|mentioned\s+in|referred\s+to\s+in|set\s+out\s+in|specified\s+in)\b[^)]*\)/i.exec(text.slice(cursor));
+    if (embedded && !/not\s+retrieved\s*\)/i.test(embedded[0])) {
+      const end = cursor + embedded[0].length;
+      items.push(dateResidue(text, cursor, end));
+      cursor = end;
+      continue;
     }
     const wrapped = /^\s*\(\s*/.exec(text.slice(cursor));
     if (wrapped && cursor + wrapped[0].length < to) {
