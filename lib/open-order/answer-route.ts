@@ -2156,7 +2156,9 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               forumLabels: [...forumLabels],
             });
             const cappedBefore = applyPlaceholderOnlyCap(outcomeState, finalAnswer);
-            const served = finishAnswer(finalAnswer, finalAuthorities);
+            const served = finishAnswer(finalAnswer, finalAuthorities, {
+              guardAuthorities: finalAuthorities.filter((authority) => !hiddenLabel(authority.citationLabel)),
+            });
             if (served.withheld) {
               outcomeState.abstained = true;
               outcomeState.fallbackCode = "validation_rejected";
