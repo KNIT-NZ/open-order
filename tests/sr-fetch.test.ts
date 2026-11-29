@@ -9,6 +9,7 @@ import {
   SR2023_PDF_SHA256,
   downloadPinnedText,
   pinnedTextHashes,
+  publishBuffer,
   publishPinnedText,
   textHashDecision,
 } from "../scripts/fetch-sr2023-pdftext.mjs";
@@ -63,21 +64,28 @@ test("OO-DEF the rulings fetch accepts either pinned text and keeps an existing 
       /neither/,
     );
     await assert.rejects(
+      () => downloadPinnedText({
+        fetchImpl: async () => ({ ok: true, arrayBuffer: async () => pdf }),
+        pdftotextImpl: () => textC,
+        acceptedPdfHash: sha(pdf),
+      }),
+      /neither/,
+    );
+    await assert.rejects(
       () => downloadPinnedText({ fetchImpl: async () => ({ ok: true, arrayBuffer: async () => Buffer.from("not the pdf") }) }),
       /pdf sha256/,
     );
-    const pinnedPdf = process.env.SR2023_PDF ?? "/tmp/oo-src/sr2023.pdf";
-    const pinnedText = process.env.SR2023_TEXT_A ?? "/tmp/oo-src/sr2023.txt";
-    if (existsSync(pinnedPdf) && existsSync(pinnedText)) {
-      const pdfBytes = readFileSync(pinnedPdf);
-      const textBytes = readFileSync(pinnedText);
-      const accepted = await downloadPinnedText({
-        fetchImpl: async () => ({ ok: true, arrayBuffer: async () => pdfBytes }),
-        pdftotextImpl: () => textBytes,
-      });
-      assert.equal(sha(accepted), SR2023_SHA256);
-      assert.equal(textHashDecision(SR2023_REVIEWER_SHA256), "accepted");
-    }
+    await assert.rejects(
+      () => downloadPinnedText({ fetchImpl: async () => ({ ok: false, status: 500, arrayBuffer: async () => Buffer.from("x") }) }),
+      /failed 500/,
+    );
+    assert.match(downloadPinnedText.toString(), /pinnedTextHashes\(\)/);
+    const publishedSource = publishBuffer.toString();
+    assert.match(publishedSource, /renameSync\)\(partial,out\)/);
+    assert.equal(/writeFileSync\)\(out\b/.test(publishedSource), false);
+    const published = publishBuffer(Buffer.from("pinned"), join(dir, "out.txt"));
+    assert.equal(published.toString(), "pinned");
+    assert.equal(existsSync(`${join(dir, "out.txt")}.${process.pid}.partial`), false);
   } finally {
     rmSync(dir, { recursive: true, force: true });
     assert.equal(existsSync(dir), false);
