@@ -113,9 +113,14 @@ test("the official PDF rebuilds to the recorded fingerprints", { timeout: 120_00
     const textPath = join(dir, "speakers-rulings-2023.txt");
     const outDir = join(dir, "out");
     writeFileSync(pdfPath, pdf);
+    const versionRun = spawnSync("pdftotext", ["-v"], { encoding: "utf8" });
+    const versionLine = `${versionRun.stderr ?? ""}\n${versionRun.stdout ?? ""}`.split("\n").map((line) => line.trim()).find(Boolean) ?? "pdftotext version unavailable";
+    console.log(versionLine);
     const extracted = spawnSync("pdftotext", ["-layout", "-enc", "UTF-8", pdfPath, textPath], { encoding: "utf8" });
     if (extracted.status !== 0) {
-      const message = `pdftotext -layout failed (${extracted.status ?? "missing"}). ${extracted.stderr}`;
+      const detail = [extracted.stderr, extracted.error?.message].find((part) => typeof part === "string" && part.trim().length > 0) ?? "pdftotext did not report an error";
+      const message = `pdftotext -layout failed (${extracted.status ?? "missing"}). ${detail}`;
+      assert.equal(message.includes("undefined"), false);
       if (process.env.CI === "true") assert.fail(message);
       t.skip(message);
       return;
@@ -124,6 +129,8 @@ test("the official PDF rebuilds to the recorded fingerprints", { timeout: 120_00
     const textSha = sha256(text);
     const knownText = textSha === fingerprints.textSha256 || textSha === fingerprints.textSha256Poppler2503;
     assert.equal(knownText, true, `pdftotext sha256 ${textSha} is not a recorded pin`);
+    const pinLabel = textSha === fingerprints.textSha256 ? "poppler 24.02.0" : "poppler 25.03.0";
+    console.log(`text pin matched ${pinLabel} ${textSha}`);
 
     const built = spawnSync(process.execPath, [
       "tests/fixtures/build-sr-pack.mjs",
