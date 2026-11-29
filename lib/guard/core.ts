@@ -1155,6 +1155,7 @@ export function runGuard(original: string, authorities: readonly GuardAuthority[
   const located = citationUnits(original);
   const sentences = sentencesOf(tokenize(original));
   const edits: DraftEdit[] = [];
+  let fallbackPlaced = false;
   for (const rawSentence of sentences) {
     const sentence = splitRelatives(rawSentence);
     const sentenceText = original.slice(sentence.start, sentence.end).replace(/\s+/g, " ").replace(/\s*\[SO 2\]/gi, "").replace(/\s+\./g, ".").trim();
@@ -1172,8 +1173,9 @@ export function runGuard(original: string, authorities: readonly GuardAuthority[
     const actionable = verdicts.filter((item) => item.verdict === "intervene" || item.verdict === "uncertain");
     if (held) {
       const removeSpan = expandToShells(sentence.start, sentence.end, located.shells);
-      const fallbackAlready = original.slice(0, sentence.start).includes(HIERARCHY_FALLBACK_SENTENCE);
+      const fallbackAlready = fallbackPlaced || original.slice(0, sentence.start).includes(HIERARCHY_FALLBACK_SENTENCE);
       const fallback = fallbackAlready ? "" : HIERARCHY_FALLBACK_SENTENCE;
+      if (fallback) fallbackPlaced = true;
       edits.push({
         kind: "uncertain",
         meaning: editMeaning({ lostTrue: true, replacement: fallback || HIERARCHY_FALLBACK_SENTENCE }),

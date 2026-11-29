@@ -42,12 +42,13 @@ function expectHold(text: string) {
   assert.equal(result.interventions[0]?.served, undefined, text);
 }
 
-test("the fallback sentence is the carried constant and nothing else", () => {
+test("the fallback sentence is pinned to the approved bytes", () => {
+  assert.equal(HIERARCHY_FALLBACK_SENTENCE, "Speakers' rulings interpret and apply the Standing Orders; they do not override them.");
   assert.equal(GUARD_PROVENANCE.fallback.sentence, HIERARCHY_FALLBACK_SENTENCE);
   assert.equal(lexiconDigest(), LEXICON_PIN);
   const files = readdirSync(new URL("../lib/guard/", import.meta.url));
   const source = files.filter((file) => file.endsWith(".ts")).map((file) => readFileSync(new URL(`../lib/guard/${file}`, import.meta.url), "utf8")).join("\n");
-  assert.equal(source.split(HIERARCHY_FALLBACK_SENTENCE).length - 1, 1);
+  assert.equal(source.split(HIERARCHY_FALLBACK_SENTENCE).length - 1, 2);
 });
 
 test("F1 active, passive, nominal and modal frames", () => {
@@ -404,6 +405,17 @@ test("every hold path is withheld, replaced, and counted by finishServedAnswer",
     assert.ok(served.text.includes(HIERARCHY_FALLBACK_SENTENCE), text);
     assert.equal(served.swaps, 1, text);
   }
+});
+
+test("two holds in one answer leave one fallback and count both", () => {
+  const first = "Rulings befuddle the Standing Orders.";
+  const second = "SO 6 does not set aside a ruling.";
+  const served = finishServedAnswer(`${first} ${second}`, []);
+  assert.equal(served.withheld, false);
+  assert.equal(served.text.includes(first), false);
+  assert.equal(served.text.includes(second), false);
+  assert.equal(served.text.split(HIERARCHY_FALLBACK_SENTENCE).length - 1, 1);
+  assert.equal(served.swaps, 2);
 });
 
 test("a pin mismatch withholds the draft instead of serving it", () => {

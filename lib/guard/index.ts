@@ -21,7 +21,7 @@ export type GuardOptions = {
 
 export function applyHierarchyGuard(text: string, options: GuardOptions = {}): GuardResult {
   const pin = options.lexiconPin ?? LEXICON_PIN;
-  if (pin !== lexiconDigest() || HIERARCHY_FALLBACK_SENTENCE.length === 0) {
+  if (pin !== lexiconDigest() || HIERARCHY_FALLBACK_SENTENCE !== "Speakers' rulings interpret and apply the Standing Orders; they do not override them.") {
     throw new HierarchyGuardClosed("pin");
   }
   if (typeof statusEntries() !== "object") throw new HierarchyGuardClosed("reference");
