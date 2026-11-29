@@ -2830,10 +2830,21 @@ function longApostropheQuote(text: string, index: number): boolean {
   return words >= (gluedToLabel ? 1 : 3);
 }
 
+function separateQuoteFollows(text: string, index: number): boolean {
+  let marks = 0;
+  for (let cursor = index + 1; cursor < text.length && text[cursor] !== "\n"; cursor += 1) {
+    if (!isRealQuoteMark(text, cursor)) continue;
+    marks += 1;
+    if (marks >= 2) return true;
+  }
+  return false;
+}
+
 function skipAsApostrophe(text: string, index: number): boolean {
   if (!isApostropheCandidate(text[index] ?? "")) return false;
   if (isNameApostrophe(text, index) || isMacPossessive(text, index) || isPluralPossessive(text, index)) return true;
   if (isInternalApostrophe(text, index)) return true;
+  if (isPossessiveS(text, index) && separateQuoteFollows(text, index)) return true;
   const prev = text[index - 1] ?? "";
   if (/[0-9\]]/.test(prev) || /[A-Za-z]/.test(prev)) return !longApostropheQuote(text, index);
   return false;

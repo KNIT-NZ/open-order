@@ -1,0 +1,93 @@
+{
+ "name": "QUOTE-CASES-R9",
+ "source": "R9-DELTA.md (d3e8c26e…): 3 possessive-then-verified-quote lines flagged at r9, plus 3 unverified companions",
+ "kind": "quote",
+ "harness": {
+  "function": "unverifiedQuotedClaimIds from lib/procedural-reasoning.ts (batch-6 quote rule, OO-DEF-190/229)",
+  "call": "unverifiedQuotedClaimIds({ claims: [{ id: 'c', text: line }], authorities: [{ citationLabel: 'SO 1', sectionContent: 'The House may suspend the sitting when the Speaker so decides.' }] })",
+  "verdict": "flag if the claim id is returned (quote not verified or unclosed), else keep",
+  "expect": "flag = a quotation (or glued quotation) that must be checked; keep = a possessive, contraction, name or verified quote that must not be flagged",
+  "priority": "must-pass = expected flag (a missed flag lets an unverified quotation through); nice-to-have = expected keep (a wrong flag only removes a correct line, fail-safe)",
+  "runner_ts": "import { readFileSync, writeFileSync } from 'node:fs';\nimport { unverifiedQuotedClaimIds } from '../lib/procedural-reasoning';\n// usage (repo root): npx tsx probes/run-quote.ts <fixture.json> [results.json]\nconst QUOTE = 'The House may suspend the sitting when the Speaker so decides.';\nconst f = JSON.parse(readFileSync(process.argv[2], 'utf8'));\nlet bad = 0; let mustBad = 0; const results: Record<string, string> = {};\nfor (const c of f.cases) {\n  const flagged = unverifiedQuotedClaimIds({ claims: [{ id: 'c', text: c.line }], authorities: [{ citationLabel: 'SO 1', sectionContent: QUOTE }] }).length > 0;\n  const got = flagged ? 'flag' : 'keep';\n  const ok = got === c.expect;\n  results[c.id] = got;\n  if (!ok) { bad++; if (c.priority === 'must-pass') mustBad++; }\n  console.log(`${ok ? 'OK ' : 'BAD'} ${c.id} ${c.expect} ${got} [${c.priority}] ${c.line}`);\n}\nconsole.log(`BAD ${bad} of ${f.cases.length} (must-pass BAD ${mustBad})`);\nif (process.argv[3]) writeFileSync(process.argv[3], JSON.stringify(results));\n",
+  "run": "copy run-quote.ts into <repo>/probes/ and run from the repo root: npx tsx probes/run-quote.ts <fixture.json> [results.json]"
+ },
+ "observed_heads": {
+  "r8": "e09715b (batch-6-r6)",
+  "r9": "dedd261 (batch-6-r7)"
+ },
+ "observed_note": "observed values come from re-running the runner on scratch clones at each head on 29 Nov 2026, 13:41 NZDT (not copied from the reports).",
+ "cases": [
+  {
+   "id": "Q9-poss-digit-verified",
+   "line": "SO 98's words 'The House may suspend the sitting when the Speaker so decides.' apply [SO 1]",
+   "expect": "keep",
+   "rationale": "Possessive apostrophe followed by a verbatim quotation of the cited SO text; the quote is verified. [judgement] labelled must-pass although it expects keep: a correct, verified quotation must not be removed, and here a miss removes it (or forces a fallback on a Bottom line).",
+   "priority": "must-pass",
+   "source": "R9-DELTA r9q2 probes; flagged at r9, kept at r8",
+   "observed": {
+    "r8": "keep",
+    "r9": "flag"
+   }
+  },
+  {
+   "id": "Q9-poss-bracket-verified",
+   "line": "[SO 98]'s rule says 'The House may suspend the sitting when the Speaker so decides.' [SO 1]",
+   "expect": "keep",
+   "rationale": "Possessive apostrophe followed by a verbatim quotation of the cited SO text; the quote is verified. [judgement] labelled must-pass although it expects keep: a correct, verified quotation must not be removed, and here a miss removes it (or forces a fallback on a Bottom line).",
+   "priority": "must-pass",
+   "source": "R9-DELTA r9q2 probes; flagged at r9, kept at r8",
+   "observed": {
+    "r8": "keep",
+    "r9": "flag"
+   }
+  },
+  {
+   "id": "Q9-poss-comma-verified",
+   "line": "SO 1's text, 'The House may suspend the sitting when the Speaker so decides.', applies [SO 1]",
+   "expect": "keep",
+   "rationale": "Possessive apostrophe followed by a verbatim quotation of the cited SO text; the quote is verified. [judgement] labelled must-pass although it expects keep: a correct, verified quotation must not be removed, and here a miss removes it (or forces a fallback on a Bottom line).",
+   "priority": "must-pass",
+   "source": "R9-DELTA r9q2 probes; flagged at r9, kept at r8",
+   "observed": {
+    "r8": "keep",
+    "r9": "flag"
+   }
+  },
+  {
+   "id": "Q9-poss-digit-unverified",
+   "line": "SO 98's words 'the House must sit now' apply [SO 1]",
+   "expect": "flag",
+   "rationale": "Companion: same shape with a quotation not in the authority text; must be checked and flagged.",
+   "priority": "must-pass",
+   "source": "R9-DELTA r9q2 probes (digit form) and packaging companions",
+   "observed": {
+    "r8": "flag",
+    "r9": "flag"
+   }
+  },
+  {
+   "id": "Q9-poss-bracket-unverified",
+   "line": "[SO 98]'s rule says 'the House must sit now' [SO 1]",
+   "expect": "flag",
+   "rationale": "Companion: same shape with a quotation not in the authority text; must be checked and flagged.",
+   "priority": "must-pass",
+   "source": "R9-DELTA r9q2 probes (digit form) and packaging companions",
+   "observed": {
+    "r8": "flag",
+    "r9": "flag"
+   }
+  },
+  {
+   "id": "Q9-poss-comma-unverified",
+   "line": "SO 1's text, 'the House must sit now', applies [SO 1]",
+   "expect": "flag",
+   "rationale": "Companion: same shape with a quotation not in the authority text; must be checked and flagged.",
+   "priority": "must-pass",
+   "source": "R9-DELTA r9q2 probes (digit form) and packaging companions",
+   "observed": {
+    "r8": "flag",
+    "r9": "flag"
+   }
+  }
+ ]
+}
