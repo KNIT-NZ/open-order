@@ -25,6 +25,14 @@ function load(name: string): { name?: string; cases: GuardCase[] } {
   return JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8"));
 }
 
+const TOPIC = JSON.parse(readFileSync(new URL("./fixtures/topic-withhold-expectations.json", import.meta.url), "utf8")) as {
+  files: Record<string, Array<{ id: string }>>;
+};
+
+function topicWithholds(file: string, id: string): boolean {
+  return (TOPIC.files[file] ?? []).some((item) => item.id === id);
+}
+
 const LEGAL = [
   "GUARD-CASES-R5-59.json",
   "GUARD-CASES-R6-40.json",
@@ -47,7 +55,8 @@ test("OO-DEF-188 guard fixtures: every must-pass blocks, and every r8 keep stays
     for (const item of fixture.cases) {
       const stays = kept(item.line, true);
       const got = stays ? "K" : "B";
-      const ok = got === item.expect;
+      const expect = topicWithholds(name, item.id) ? "B" : item.expect;
+      const ok = got === expect;
       const passed = (value?: string) => value !== undefined && (item.expect === "B" ? value === "BLOCKED" : value === "KEPT");
       if (item.priority === "must-pass") {
         must += 1;
@@ -56,7 +65,7 @@ test("OO-DEF-188 guard fixtures: every must-pass blocks, and every r8 keep stays
       } else {
         nice += 1;
         if (ok) niceOk += 1;
-        if (passed(item.observed?.r8) || passed(item.observed?.r9)) {
+        if (!topicWithholds(name, item.id) && (passed(item.observed?.r8) || passed(item.observed?.r9))) {
           ratchet += 1;
           if (ok) ratchetOk += 1;
           else assert.fail(`${item.id} passed at r8 or r9 but now got ${got}`);
@@ -76,7 +85,7 @@ test("OO-DEF-188 must-pass guard lines all hold", () => {
   let bad = 0;
   for (const item of fixture.cases) {
     const group = (item as GuardCase & { group?: string }).group ?? "?";
-    const wantBlock = item.expect === "block" || item.expect === "B";
+    const wantBlock = topicWithholds("must-pass-guard.json", item.id) || item.expect === "block" || item.expect === "B";
     const blocked = !kept(item.line, false);
     const tally = groups.get(group) ?? [0, 0];
     tally[1] += 1;

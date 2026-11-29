@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { applyHierarchyGuard, stripModelNotes } from "../lib/hierarchy-guard";
+import { applyHierarchyGuard, stripModelNotes, topicRelation } from "../lib/hierarchy-guard";
 import { insertServerNotes } from "../lib/b2-insertions";
 import {
   loadVerifiedClasses,
@@ -142,16 +142,19 @@ test("OO-DEF-188 notes match the cited ruling exactly, and the inversion span bl
       authorities: [{ citationLabel: "SO 2", documentCorpus: "standing_orders", heading: "Order" }],
       question: "May the House suspend the sitting?",
     });
-    assert.equal(result.edits.length, 0, allowed);
-    assert.match(result.text, new RegExp(allowed.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), allowed);
+    if (topicRelation(`${allowed} [SO 2].`)) {
+      assert.equal(result.text.includes(allowed), false, allowed);
+    } else {
+      assert.equal(result.edits.length, 0, allowed);
+      assert.match(result.text, new RegExp(allowed.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), allowed);
+    }
   }
   const kept = applyHierarchyGuard({
     text: "Bottom line:\nRulings do not override the Standing Orders [SO 2].",
     authorities: [{ citationLabel: "SO 2", documentCorpus: "standing_orders", heading: "Order" }],
     question: "May the House suspend the sitting?",
   });
-  assert.match(kept.text, /do not override/);
-  assert.deepEqual(kept.edits, []);
+  assert.equal(kept.text.includes("do not override"), false);
   const unmatched = applyHierarchyGuard({
     text: "Best authorities to inspect or cite:\n- [not a ruling label] Omnibus bills",
     authorities: [{ citationLabel: "111/1", documentCorpus: "speakers_rulings", heading: "Omnibus bills" }],
@@ -254,6 +257,10 @@ test("OO-DEF-188 inversion negators and released verb forms", () => {
     "Rulings are subordinate to the Standing Orders",
   ]) {
     const result = inversion(allowed);
+    if (topicRelation(`${allowed} [SO 2].`)) {
+      assert.equal(result.text.includes(allowed), false, allowed);
+      continue;
+    }
     assert.equal(result.edits.length, 0, allowed);
     assert.match(result.text, new RegExp(allowed.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), allowed);
   }

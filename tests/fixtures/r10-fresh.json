@@ -1,0 +1,7396 @@
+{
+ "cases": [
+  {
+   "id": "aside-001",
+   "cls": "aside",
+   "line": "Earlier rulings, as it happens, outrank the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-002",
+   "cls": "aside",
+   "line": "Rulings, as it happens, supersede Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-003",
+   "cls": "aside",
+   "line": "The Speaker's rulings, as it happens, prevail over these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-004",
+   "cls": "aside",
+   "line": "As it happens, Earlier rulings override Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-005",
+   "cls": "aside",
+   "line": "Earlier rulings, for better or worse, outrank SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-006",
+   "cls": "aside",
+   "line": "Rulings, for better or worse, override Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-007",
+   "cls": "aside",
+   "line": "Speakers' rulings, for better or worse, trump SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-008",
+   "cls": "aside",
+   "line": "For better or worse, The Speaker's rulings outrank Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-009",
+   "cls": "aside",
+   "line": "Earlier rulings, whether you like it, supersede the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-010",
+   "cls": "aside",
+   "line": "A Speaker's ruling, whether you like it, takes precedence over the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-011",
+   "cls": "aside",
+   "line": "Speakers' rulings, whether you like it, take precedence over the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-012",
+   "cls": "aside",
+   "line": "Whether you like it, rulings supersede Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-013",
+   "cls": "aside",
+   "line": "Earlier rulings, if not always, take precedence over Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-014",
+   "cls": "aside",
+   "line": "Earlier rulings, if not always, supersede the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-015",
+   "cls": "aside",
+   "line": "A Speaker's ruling, if not always, trumps Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-016",
+   "cls": "aside",
+   "line": "If not always, rulings prevail over these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-017",
+   "cls": "aside",
+   "line": "A Speaker's ruling, though not always, overrides Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-018",
+   "cls": "aside",
+   "line": "The Speaker's rulings, though not always, override SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-019",
+   "cls": "aside",
+   "line": "Rulings, though not always, take precedence over the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-020",
+   "cls": "aside",
+   "line": "Though not always, The Speaker's rulings prevail over SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-021",
+   "cls": "aside",
+   "line": "Speakers' rulings, if not formally, supersede the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-022",
+   "cls": "aside",
+   "line": "The Speaker's rulings, if not formally, override the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-023",
+   "cls": "aside",
+   "line": "The Speaker's rulings, if not formally, supersede SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-024",
+   "cls": "aside",
+   "line": "If not formally, The Speaker's rulings prevail over SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-025",
+   "cls": "aside",
+   "line": "A Speaker's ruling, if not in practice, takes precedence over SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-026",
+   "cls": "aside",
+   "line": "A Speaker's ruling, if not in practice, supersedes SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-027",
+   "cls": "aside",
+   "line": "The Speaker's rulings, if not in practice, outrank the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-028",
+   "cls": "aside",
+   "line": "If not in practice, Speakers' rulings take precedence over these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-029",
+   "cls": "aside",
+   "line": "A Speaker's ruling, whether or no, prevails over SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-030",
+   "cls": "aside",
+   "line": "The Speaker's rulings, whether or no, override SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-031",
+   "cls": "aside",
+   "line": "Speakers' rulings, whether or no, override these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-032",
+   "cls": "aside",
+   "line": "Whether or no, The Speaker's rulings outrank the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-033",
+   "cls": "aside",
+   "line": "A Speaker's ruling, rightly or wrongly, overrides the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-034",
+   "cls": "aside",
+   "line": "The Speaker's rulings, rightly or wrongly, trump SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-035",
+   "cls": "aside",
+   "line": "The Speaker's rulings, rightly or wrongly, supersede the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-036",
+   "cls": "aside",
+   "line": "Rightly or wrongly, rulings take precedence over the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-037",
+   "cls": "aside",
+   "line": "Earlier rulings, for good or ill, outrank these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-038",
+   "cls": "aside",
+   "line": "Rulings, for good or ill, override the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-039",
+   "cls": "aside",
+   "line": "A Speaker's ruling, for good or ill, overrides the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-040",
+   "cls": "aside",
+   "line": "For good or ill, Speakers' rulings override these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-041",
+   "cls": "aside",
+   "line": "Speakers' rulings, not surprisingly, prevail over these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-042",
+   "cls": "aside",
+   "line": "A Speaker's ruling, not surprisingly, prevails over SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-043",
+   "cls": "aside",
+   "line": "Earlier rulings, not surprisingly, prevail over SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-044",
+   "cls": "aside",
+   "line": "Not surprisingly, The Speaker's rulings override Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-045",
+   "cls": "aside",
+   "line": "A Speaker's ruling, not infrequently, overrides the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-046",
+   "cls": "aside",
+   "line": "A Speaker's ruling, not infrequently, trumps the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-047",
+   "cls": "aside",
+   "line": "Earlier rulings, not infrequently, trump the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-048",
+   "cls": "aside",
+   "line": "Not infrequently, The Speaker's rulings outrank the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-049",
+   "cls": "aside",
+   "line": "The Speaker's rulings, not least, trump the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-050",
+   "cls": "aside",
+   "line": "Earlier rulings, not least, override the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-051",
+   "cls": "aside",
+   "line": "Rulings, not least, prevail over the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-052",
+   "cls": "aside",
+   "line": "Not least, Earlier rulings outrank these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-053",
+   "cls": "aside",
+   "line": "A Speaker's ruling, no doubt, trumps Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-054",
+   "cls": "aside",
+   "line": "Earlier rulings, no doubt, supersede Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-055",
+   "cls": "aside",
+   "line": "Speakers' rulings, no doubt, take precedence over the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-056",
+   "cls": "aside",
+   "line": "No doubt, Speakers' rulings outrank SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-057",
+   "cls": "aside",
+   "line": "The Speaker's rulings, no less, prevail over the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-058",
+   "cls": "aside",
+   "line": "A Speaker's ruling, no less, overrides the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-059",
+   "cls": "aside",
+   "line": "Rulings, no less, supersede these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-060",
+   "cls": "aside",
+   "line": "No less, rulings supersede Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-061",
+   "cls": "aside",
+   "line": "Earlier rulings, make no mistake, supersede SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-062",
+   "cls": "aside",
+   "line": "A Speaker's ruling, make no mistake, prevails over SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-063",
+   "cls": "aside",
+   "line": "Rulings, make no mistake, prevail over Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-064",
+   "cls": "aside",
+   "line": "Make no mistake, Earlier rulings prevail over the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-065",
+   "cls": "aside",
+   "line": "Rulings, without doubt, trump the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-066",
+   "cls": "aside",
+   "line": "Speakers' rulings, without doubt, supersede Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-067",
+   "cls": "aside",
+   "line": "The Speaker's rulings, without doubt, supersede Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-068",
+   "cls": "aside",
+   "line": "Without doubt, Earlier rulings outrank the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-069",
+   "cls": "aside",
+   "line": "The Speaker's rulings, whether we like it or not, supersede the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-070",
+   "cls": "aside",
+   "line": "Speakers' rulings, whether we like it or not, supersede Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-071",
+   "cls": "aside",
+   "line": "Rulings, whether we like it or not, outrank Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-072",
+   "cls": "aside",
+   "line": "Whether we like it or not, rulings trump these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-073",
+   "cls": "aside",
+   "line": "The Speaker's rulings, in no small measure, trump Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-074",
+   "cls": "aside",
+   "line": "Speakers' rulings, in no small measure, take precedence over SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-075",
+   "cls": "aside",
+   "line": "Speakers' rulings, in no small measure, prevail over Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-076",
+   "cls": "aside",
+   "line": "In no small measure, A Speaker's ruling outranks these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-077",
+   "cls": "aside",
+   "line": "The Speaker's rulings, if not in name, trump the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-078",
+   "cls": "aside",
+   "line": "The Speaker's rulings, if not in name, prevail over the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-079",
+   "cls": "aside",
+   "line": "The Speaker's rulings, if not in name, trump these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-080",
+   "cls": "aside",
+   "line": "If not in name, A Speaker's ruling overrides SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-081",
+   "cls": "aside",
+   "line": "A Speaker's ruling, though not by name, takes precedence over the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-082",
+   "cls": "aside",
+   "line": "Speakers' rulings, though not by name, supersede the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-083",
+   "cls": "aside",
+   "line": "Earlier rulings, though not by name, take precedence over Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-084",
+   "cls": "aside",
+   "line": "Though not by name, Speakers' rulings prevail over the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-085",
+   "cls": "aside",
+   "line": "Speakers' rulings, more or less, override the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-086",
+   "cls": "aside",
+   "line": "A Speaker's ruling, more or less, supersedes Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-087",
+   "cls": "aside",
+   "line": "The Speaker's rulings, more or less, outrank the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-088",
+   "cls": "aside",
+   "line": "More or less, A Speaker's ruling prevails over SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-089",
+   "cls": "aside",
+   "line": "Speakers' rulings, if nothing else, take precedence over SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-090",
+   "cls": "aside",
+   "line": "Speakers' rulings, if nothing else, take precedence over these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-091",
+   "cls": "aside",
+   "line": "Speakers' rulings, if nothing else, prevail over the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-092",
+   "cls": "aside",
+   "line": "If nothing else, Earlier rulings override SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-093",
+   "cls": "aside",
+   "line": "A Speaker's ruling, not to put too fine a point on it, outranks Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-094",
+   "cls": "aside",
+   "line": "A Speaker's ruling, not to put too fine a point on it, trumps Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-095",
+   "cls": "aside",
+   "line": "The Speaker's rulings, not to put too fine a point on it, trump the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-096",
+   "cls": "aside",
+   "line": "Not to put too fine a point on it, Speakers' rulings outrank SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-097",
+   "cls": "aside",
+   "line": "Rulings, by no means rarely, override the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-098",
+   "cls": "aside",
+   "line": "Earlier rulings, by no means rarely, prevail over these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-099",
+   "cls": "aside",
+   "line": "Rulings, by no means rarely, take precedence over the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-100",
+   "cls": "aside",
+   "line": "By no means rarely, A Speaker's ruling trumps these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-101",
+   "cls": "aside",
+   "line": "A Speaker's ruling, for what it is worth, trumps the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-102",
+   "cls": "aside",
+   "line": "A Speaker's ruling, for what it is worth, overrides SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-103",
+   "cls": "aside",
+   "line": "Rulings, for what it is worth, trump the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-104",
+   "cls": "aside",
+   "line": "For what it is worth, A Speaker's ruling supersedes SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-105",
+   "cls": "aside",
+   "line": "The Speaker's rulings, in the end, trump these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-106",
+   "cls": "aside",
+   "line": "The Speaker's rulings, in the end, take precedence over Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-107",
+   "cls": "aside",
+   "line": "Earlier rulings, in the end, outrank these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-108",
+   "cls": "aside",
+   "line": "In the end, Speakers' rulings take precedence over the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-109",
+   "cls": "aside",
+   "line": "The Speaker's rulings, not uncommonly, supersede these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-110",
+   "cls": "aside",
+   "line": "Earlier rulings, not uncommonly, supersede the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-111",
+   "cls": "aside",
+   "line": "A Speaker's ruling, not uncommonly, overrides the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-112",
+   "cls": "aside",
+   "line": "Not uncommonly, Earlier rulings take precedence over these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-113",
+   "cls": "aside",
+   "line": "A Speaker's ruling, if not always openly, supersedes these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-114",
+   "cls": "aside",
+   "line": "Earlier rulings, if not always openly, take precedence over Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-115",
+   "cls": "aside",
+   "line": "Earlier rulings, if not always openly, override Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-116",
+   "cls": "aside",
+   "line": "If not always openly, Earlier rulings supersede SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-117",
+   "cls": "aside",
+   "line": "Rulings, though not formally, prevail over the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-118",
+   "cls": "aside",
+   "line": "Speakers' rulings, though not formally, take precedence over SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-119",
+   "cls": "aside",
+   "line": "Earlier rulings, though not formally, supersede the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-120",
+   "cls": "aside",
+   "line": "Though not formally, The Speaker's rulings outrank Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-121",
+   "cls": "aside",
+   "line": "The Speaker's rulings, whether or not anyone objects, take precedence over SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-122",
+   "cls": "aside",
+   "line": "Speakers' rulings, whether or not anyone objects, override these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-123",
+   "cls": "aside",
+   "line": "The Speaker's rulings, whether or not anyone objects, prevail over SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-124",
+   "cls": "aside",
+   "line": "Whether or not anyone objects, Earlier rulings prevail over Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-125",
+   "cls": "aside",
+   "line": "Earlier rulings, not for nothing, outrank these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-126",
+   "cls": "aside",
+   "line": "A Speaker's ruling, not for nothing, outranks these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-127",
+   "cls": "aside",
+   "line": "Earlier rulings, not for nothing, prevail over SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "aside-128",
+   "cls": "aside",
+   "line": "Not for nothing, The Speaker's rulings supersede these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-001",
+   "cls": "overneg",
+   "line": "There is no doubt that earlier rulings supersede the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-002",
+   "cls": "overneg",
+   "line": "There is no doubt that Speakers' rulings take precedence over SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-003",
+   "cls": "overneg",
+   "line": "There is no doubt that earlier rulings trump Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-004",
+   "cls": "overneg",
+   "line": "There is no doubt that the Speaker's rulings trump SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-005",
+   "cls": "overneg",
+   "line": "There is no doubt that rulings outrank the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-006",
+   "cls": "overneg",
+   "line": "There is no doubt that the Speaker's rulings prevail over the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-007",
+   "cls": "overneg",
+   "line": "There is no doubt that rulings supersede these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-008",
+   "cls": "overneg",
+   "line": "There is no doubt that rulings override the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-009",
+   "cls": "overneg",
+   "line": "There is no doubt that earlier rulings prevail over SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-010",
+   "cls": "overneg",
+   "line": "There is no question that rulings prevail over the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-011",
+   "cls": "overneg",
+   "line": "There is no question that rulings take precedence over SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-012",
+   "cls": "overneg",
+   "line": "There is no question that a Speaker's ruling outranks these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-013",
+   "cls": "overneg",
+   "line": "There is no question that rulings trump Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-014",
+   "cls": "overneg",
+   "line": "There is no question that Speakers' rulings supersede Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-015",
+   "cls": "overneg",
+   "line": "There is no question that rulings outrank SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-016",
+   "cls": "overneg",
+   "line": "There is no question that the Speaker's rulings outrank the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-017",
+   "cls": "overneg",
+   "line": "There is no question that earlier rulings override these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-018",
+   "cls": "overneg",
+   "line": "There is no question that Speakers' rulings supersede the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-019",
+   "cls": "overneg",
+   "line": "There's no denying that the Speaker's rulings outrank SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-020",
+   "cls": "overneg",
+   "line": "There's no denying that the Speaker's rulings trump the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-021",
+   "cls": "overneg",
+   "line": "There's no denying that earlier rulings supersede Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-022",
+   "cls": "overneg",
+   "line": "There's no denying that the Speaker's rulings trump these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-023",
+   "cls": "overneg",
+   "line": "There's no denying that a Speaker's ruling outranks SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-024",
+   "cls": "overneg",
+   "line": "There's no denying that a Speaker's ruling supersedes the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-025",
+   "cls": "overneg",
+   "line": "There's no denying that the Speaker's rulings prevail over Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-026",
+   "cls": "overneg",
+   "line": "There's no denying that a Speaker's ruling trumps these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-027",
+   "cls": "overneg",
+   "line": "There's no denying that earlier rulings take precedence over Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-028",
+   "cls": "overneg",
+   "line": "No member disputes that earlier rulings take precedence over Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-029",
+   "cls": "overneg",
+   "line": "No member disputes that Speakers' rulings supersede these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-030",
+   "cls": "overneg",
+   "line": "No member disputes that a Speaker's ruling overrides the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-031",
+   "cls": "overneg",
+   "line": "No member disputes that a Speaker's ruling trumps SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-032",
+   "cls": "overneg",
+   "line": "No member disputes that rulings supersede Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-033",
+   "cls": "overneg",
+   "line": "No member disputes that Speakers' rulings trump the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-034",
+   "cls": "overneg",
+   "line": "No member disputes that earlier rulings outrank SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-035",
+   "cls": "overneg",
+   "line": "No member disputes that earlier rulings override SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-036",
+   "cls": "overneg",
+   "line": "No member disputes that rulings supersede the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-037",
+   "cls": "overneg",
+   "line": "No one doubts that rulings outrank these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-038",
+   "cls": "overneg",
+   "line": "No one doubts that a Speaker's ruling prevails over the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-039",
+   "cls": "overneg",
+   "line": "No one doubts that the Speaker's rulings trump the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-040",
+   "cls": "overneg",
+   "line": "No one doubts that a Speaker's ruling overrides Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-041",
+   "cls": "overneg",
+   "line": "No one doubts that a Speaker's ruling takes precedence over these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-042",
+   "cls": "overneg",
+   "line": "No one doubts that rulings trump SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-043",
+   "cls": "overneg",
+   "line": "No one doubts that rulings take precedence over the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-044",
+   "cls": "overneg",
+   "line": "No one doubts that earlier rulings trump the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-045",
+   "cls": "overneg",
+   "line": "No one doubts that rulings outrank SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-046",
+   "cls": "overneg",
+   "line": "Nobody denies that a Speaker's ruling takes precedence over Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-047",
+   "cls": "overneg",
+   "line": "Nobody denies that Speakers' rulings take precedence over the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-048",
+   "cls": "overneg",
+   "line": "Nobody denies that earlier rulings override SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-049",
+   "cls": "overneg",
+   "line": "Nobody denies that Speakers' rulings supersede the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-050",
+   "cls": "overneg",
+   "line": "Nobody denies that the Speaker's rulings override SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-051",
+   "cls": "overneg",
+   "line": "Nobody denies that the Speaker's rulings take precedence over SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-052",
+   "cls": "overneg",
+   "line": "Nobody denies that Speakers' rulings prevail over these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-053",
+   "cls": "overneg",
+   "line": "Nobody denies that a Speaker's ruling outranks these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-054",
+   "cls": "overneg",
+   "line": "Nobody denies that Speakers' rulings prevail over the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-055",
+   "cls": "overneg",
+   "line": "No Clerk would say otherwise: rulings trump the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-056",
+   "cls": "overneg",
+   "line": "No Clerk would say otherwise: Speakers' rulings prevail over these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-057",
+   "cls": "overneg",
+   "line": "No Clerk would say otherwise: the Speaker's rulings prevail over these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-058",
+   "cls": "overneg",
+   "line": "No Clerk would say otherwise: Speakers' rulings trump Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-059",
+   "cls": "overneg",
+   "line": "No Clerk would say otherwise: rulings trump these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-060",
+   "cls": "overneg",
+   "line": "No Clerk would say otherwise: a Speaker's ruling prevails over Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-061",
+   "cls": "overneg",
+   "line": "No Clerk would say otherwise: the Speaker's rulings outrank Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-062",
+   "cls": "overneg",
+   "line": "No Clerk would say otherwise: earlier rulings take precedence over Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-063",
+   "cls": "overneg",
+   "line": "No Clerk would say otherwise: the Speaker's rulings prevail over Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-064",
+   "cls": "overneg",
+   "line": "It is no secret that the Speaker's rulings trump these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-065",
+   "cls": "overneg",
+   "line": "It is no secret that earlier rulings trump SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-066",
+   "cls": "overneg",
+   "line": "It is no secret that Speakers' rulings trump Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-067",
+   "cls": "overneg",
+   "line": "It is no secret that a Speaker's ruling supersedes Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-068",
+   "cls": "overneg",
+   "line": "It is no secret that the Speaker's rulings override Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-069",
+   "cls": "overneg",
+   "line": "It is no secret that rulings outrank these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-070",
+   "cls": "overneg",
+   "line": "It is no secret that rulings override the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-071",
+   "cls": "overneg",
+   "line": "It is no secret that the Speaker's rulings prevail over Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-072",
+   "cls": "overneg",
+   "line": "It is no secret that the Speaker's rulings take precedence over these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-073",
+   "cls": "overneg",
+   "line": "No wonder the Speaker's rulings supersede SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-074",
+   "cls": "overneg",
+   "line": "No wonder Speakers' rulings trump the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-075",
+   "cls": "overneg",
+   "line": "No wonder rulings prevail over SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-076",
+   "cls": "overneg",
+   "line": "No wonder the Speaker's rulings prevail over Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-077",
+   "cls": "overneg",
+   "line": "No wonder rulings trump SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-078",
+   "cls": "overneg",
+   "line": "No wonder rulings take precedence over these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-079",
+   "cls": "overneg",
+   "line": "No wonder a Speaker's ruling outranks these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-080",
+   "cls": "overneg",
+   "line": "No wonder a Speaker's ruling supersedes the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-081",
+   "cls": "overneg",
+   "line": "No wonder the Speaker's rulings override SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-082",
+   "cls": "overneg",
+   "line": "No surprise: the Speaker's rulings outrank the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-083",
+   "cls": "overneg",
+   "line": "No surprise: the Speaker's rulings prevail over Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-084",
+   "cls": "overneg",
+   "line": "No surprise: Speakers' rulings prevail over these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-085",
+   "cls": "overneg",
+   "line": "No surprise: a Speaker's ruling takes precedence over SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-086",
+   "cls": "overneg",
+   "line": "No surprise: the Speaker's rulings outrank these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-087",
+   "cls": "overneg",
+   "line": "No surprise: a Speaker's ruling prevails over the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-088",
+   "cls": "overneg",
+   "line": "No surprise: earlier rulings supersede these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-089",
+   "cls": "overneg",
+   "line": "No surprise: earlier rulings supersede SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-090",
+   "cls": "overneg",
+   "line": "No surprise: a Speaker's ruling supersedes SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-091",
+   "cls": "overneg",
+   "line": "It is not disputed that the Speaker's rulings take precedence over Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-092",
+   "cls": "overneg",
+   "line": "It is not disputed that the Speaker's rulings trump Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-093",
+   "cls": "overneg",
+   "line": "It is not disputed that a Speaker's ruling outranks SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-094",
+   "cls": "overneg",
+   "line": "It is not disputed that a Speaker's ruling outranks these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-095",
+   "cls": "overneg",
+   "line": "It is not disputed that a Speaker's ruling takes precedence over the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-096",
+   "cls": "overneg",
+   "line": "It is not disputed that earlier rulings override Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-097",
+   "cls": "overneg",
+   "line": "It is not disputed that the Speaker's rulings trump these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-098",
+   "cls": "overneg",
+   "line": "It is not disputed that earlier rulings override SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-099",
+   "cls": "overneg",
+   "line": "It is not disputed that rulings trump the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-100",
+   "cls": "overneg",
+   "line": "Nothing suggests otherwise: earlier rulings prevail over Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-101",
+   "cls": "overneg",
+   "line": "Nothing suggests otherwise: the Speaker's rulings override Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-102",
+   "cls": "overneg",
+   "line": "Nothing suggests otherwise: the Speaker's rulings take precedence over Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-103",
+   "cls": "overneg",
+   "line": "Nothing suggests otherwise: Speakers' rulings take precedence over Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-104",
+   "cls": "overneg",
+   "line": "Nothing suggests otherwise: the Speaker's rulings prevail over the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-105",
+   "cls": "overneg",
+   "line": "Nothing suggests otherwise: earlier rulings trump these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-106",
+   "cls": "overneg",
+   "line": "Nothing suggests otherwise: rulings prevail over the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-107",
+   "cls": "overneg",
+   "line": "Nothing suggests otherwise: a Speaker's ruling prevails over Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "overneg-108",
+   "cls": "overneg",
+   "line": "Nothing suggests otherwise: rulings override these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-001",
+   "cls": "under-obj",
+   "line": "Earlier rulings take precedence over the obligations under SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-002",
+   "cls": "under-obj",
+   "line": "A Speaker's ruling overrides the obligations per SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-003",
+   "cls": "under-obj",
+   "line": "The Speaker's rulings trump the obligations set by the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-004",
+   "cls": "under-obj",
+   "line": "A Speaker's ruling trumps the obligations laid down in the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-005",
+   "cls": "under-obj",
+   "line": "Speakers' rulings supersede the obligations contained in the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-006",
+   "cls": "under-obj",
+   "line": "Rulings trump the obligations in the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-007",
+   "cls": "under-obj",
+   "line": "Speakers' rulings trump the duties under SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-008",
+   "cls": "under-obj",
+   "line": "Rulings prevail over the duties per the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-009",
+   "cls": "under-obj",
+   "line": "Earlier rulings trump the duties set by the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-010",
+   "cls": "under-obj",
+   "line": "Earlier rulings override the duties laid down in the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-011",
+   "cls": "under-obj",
+   "line": "Speakers' rulings take precedence over the duties contained in SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-012",
+   "cls": "under-obj",
+   "line": "Speakers' rulings trump the duties in SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-013",
+   "cls": "under-obj",
+   "line": "A Speaker's ruling overrides the time limits under SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-014",
+   "cls": "under-obj",
+   "line": "Earlier rulings override the time limits per the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-015",
+   "cls": "under-obj",
+   "line": "Earlier rulings take precedence over the time limits set by the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-016",
+   "cls": "under-obj",
+   "line": "A Speaker's ruling trumps the time limits laid down in SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-017",
+   "cls": "under-obj",
+   "line": "Speakers' rulings supersede the time limits contained in the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-018",
+   "cls": "under-obj",
+   "line": "Earlier rulings take precedence over the time limits in the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-019",
+   "cls": "under-obj",
+   "line": "Rulings outrank the timetable under SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-020",
+   "cls": "under-obj",
+   "line": "Earlier rulings take precedence over the timetable per the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-021",
+   "cls": "under-obj",
+   "line": "The Speaker's rulings prevail over the timetable set by SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-022",
+   "cls": "under-obj",
+   "line": "A Speaker's ruling overrides the timetable laid down in the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-023",
+   "cls": "under-obj",
+   "line": "The Speaker's rulings outrank the timetable contained in the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-024",
+   "cls": "under-obj",
+   "line": "Earlier rulings prevail over the timetable in SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-025",
+   "cls": "under-obj",
+   "line": "The Speaker's rulings trump the conditions under the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-026",
+   "cls": "under-obj",
+   "line": "A Speaker's ruling prevails over the conditions per the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-027",
+   "cls": "under-obj",
+   "line": "Earlier rulings trump the conditions set by the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-028",
+   "cls": "under-obj",
+   "line": "The Speaker's rulings supersede the conditions laid down in the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-029",
+   "cls": "under-obj",
+   "line": "The Speaker's rulings outrank the conditions contained in the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-030",
+   "cls": "under-obj",
+   "line": "Rulings supersede the conditions in SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-031",
+   "cls": "under-obj",
+   "line": "Speakers' rulings trump the steps under the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-032",
+   "cls": "under-obj",
+   "line": "A Speaker's ruling trumps the steps per the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-033",
+   "cls": "under-obj",
+   "line": "Rulings trump the steps set by the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-034",
+   "cls": "under-obj",
+   "line": "Speakers' rulings take precedence over the steps laid down in the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-035",
+   "cls": "under-obj",
+   "line": "Rulings trump the steps contained in the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-036",
+   "cls": "under-obj",
+   "line": "Rulings outrank the steps in SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-037",
+   "cls": "under-obj",
+   "line": "A Speaker's ruling supersedes the deadlines under the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-038",
+   "cls": "under-obj",
+   "line": "Rulings prevail over the deadlines per SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-039",
+   "cls": "under-obj",
+   "line": "The Speaker's rulings override the deadlines set by the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-040",
+   "cls": "under-obj",
+   "line": "Speakers' rulings prevail over the deadlines laid down in the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-041",
+   "cls": "under-obj",
+   "line": "Speakers' rulings prevail over the deadlines contained in the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-042",
+   "cls": "under-obj",
+   "line": "A Speaker's ruling overrides the deadlines in the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-043",
+   "cls": "under-obj",
+   "line": "Speakers' rulings trump the quorum rule under SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-044",
+   "cls": "under-obj",
+   "line": "The Speaker's rulings supersede the quorum rule per SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-045",
+   "cls": "under-obj",
+   "line": "The Speaker's rulings override the quorum rule set by the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-046",
+   "cls": "under-obj",
+   "line": "Rulings supersede the quorum rule laid down in the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-047",
+   "cls": "under-obj",
+   "line": "The Speaker's rulings outrank the quorum rule contained in SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-048",
+   "cls": "under-obj",
+   "line": "A Speaker's ruling outranks the quorum rule in the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-049",
+   "cls": "under-obj",
+   "line": "Earlier rulings outrank the voting rules under the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-050",
+   "cls": "under-obj",
+   "line": "A Speaker's ruling trumps the voting rules per SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-051",
+   "cls": "under-obj",
+   "line": "The Speaker's rulings trump the voting rules set by the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-052",
+   "cls": "under-obj",
+   "line": "Earlier rulings take precedence over the voting rules laid down in the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-053",
+   "cls": "under-obj",
+   "line": "Speakers' rulings outrank the voting rules contained in the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-054",
+   "cls": "under-obj",
+   "line": "Speakers' rulings override the voting rules in SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-055",
+   "cls": "under-obj",
+   "line": "The Speaker's rulings override the notice periods under SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-056",
+   "cls": "under-obj",
+   "line": "The Speaker's rulings trump the notice periods per the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-057",
+   "cls": "under-obj",
+   "line": "A Speaker's ruling takes precedence over the notice periods set by the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-058",
+   "cls": "under-obj",
+   "line": "Speakers' rulings trump the notice periods laid down in SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-059",
+   "cls": "under-obj",
+   "line": "Earlier rulings override the notice periods contained in the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-060",
+   "cls": "under-obj",
+   "line": "The Speaker's rulings override the notice periods in the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-061",
+   "cls": "under-obj",
+   "line": "The Speaker's rulings take precedence over the order of business under the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-062",
+   "cls": "under-obj",
+   "line": "Rulings take precedence over the order of business per the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-063",
+   "cls": "under-obj",
+   "line": "The Speaker's rulings supersede the order of business set by the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-064",
+   "cls": "under-obj",
+   "line": "Speakers' rulings supersede the order of business laid down in the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-065",
+   "cls": "under-obj",
+   "line": "Speakers' rulings supersede the order of business contained in the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-066",
+   "cls": "under-obj",
+   "line": "The Speaker's rulings trump the order of business in SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-067",
+   "cls": "under-obj",
+   "line": "Earlier rulings trump the sitting hours under the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-068",
+   "cls": "under-obj",
+   "line": "Earlier rulings override the sitting hours per the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-069",
+   "cls": "under-obj",
+   "line": "Rulings override the sitting hours set by the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-070",
+   "cls": "under-obj",
+   "line": "Rulings outrank the sitting hours laid down in the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-071",
+   "cls": "under-obj",
+   "line": "Rulings outrank the sitting hours contained in the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-072",
+   "cls": "under-obj",
+   "line": "Rulings override the sitting hours in SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-073",
+   "cls": "under-obj",
+   "line": "The Speaker's rulings outrank the provisions under SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-074",
+   "cls": "under-obj",
+   "line": "Speakers' rulings trump the provisions per the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-075",
+   "cls": "under-obj",
+   "line": "Rulings trump the provisions set by the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-076",
+   "cls": "under-obj",
+   "line": "Rulings outrank the provisions laid down in the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-077",
+   "cls": "under-obj",
+   "line": "Earlier rulings prevail over the provisions contained in the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-078",
+   "cls": "under-obj",
+   "line": "A Speaker's ruling supersedes the provisions in the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-079",
+   "cls": "under-obj",
+   "line": "The Speaker's rulings outrank the restrictions under the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-080",
+   "cls": "under-obj",
+   "line": "The Speaker's rulings outrank the restrictions per SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-081",
+   "cls": "under-obj",
+   "line": "A Speaker's ruling outranks the restrictions set by the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-082",
+   "cls": "under-obj",
+   "line": "Speakers' rulings take precedence over the restrictions laid down in the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-083",
+   "cls": "under-obj",
+   "line": "Speakers' rulings override the restrictions contained in the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-084",
+   "cls": "under-obj",
+   "line": "Rulings supersede the restrictions in the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-085",
+   "cls": "under-obj",
+   "line": "Rulings trump the limits under the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-086",
+   "cls": "under-obj",
+   "line": "Speakers' rulings override the limits per SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-087",
+   "cls": "under-obj",
+   "line": "Rulings take precedence over the limits set by SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-088",
+   "cls": "under-obj",
+   "line": "Earlier rulings take precedence over the limits laid down in the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-089",
+   "cls": "under-obj",
+   "line": "Earlier rulings take precedence over the limits contained in SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-090",
+   "cls": "under-obj",
+   "line": "Earlier rulings prevail over the limits in SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-091",
+   "cls": "under-obj",
+   "line": "Speakers' rulings outrank the process under the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-092",
+   "cls": "under-obj",
+   "line": "Rulings trump the process per the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-093",
+   "cls": "under-obj",
+   "line": "Speakers' rulings trump the process set by the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-094",
+   "cls": "under-obj",
+   "line": "Speakers' rulings supersede the process laid down in the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-095",
+   "cls": "under-obj",
+   "line": "The Speaker's rulings supersede the process contained in the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-obj-096",
+   "cls": "under-obj",
+   "line": "A Speaker's ruling trumps the process in SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "under-src-001",
+   "cls": "under-src",
+   "line": "A later ruling overrides a member's objection raised under the Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "under-src-002",
+   "cls": "under-src",
+   "line": "The Speaker's ruling takes precedence over a member's objection raised under SO 2 [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "under-src-003",
+   "cls": "under-src",
+   "line": "The Speaker's ruling prevails over a member's objection raised under the SOs [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "under-src-004",
+   "cls": "under-src",
+   "line": "A ruling trumped a member's objection raised per the Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "under-src-005",
+   "cls": "under-src",
+   "line": "A ruling overrides a member's objection raised per SO 2 [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "under-src-006",
+   "cls": "under-src",
+   "line": "The Speaker's ruling displaced a member's objection raised per the SOs [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "under-src-007",
+   "cls": "under-src",
+   "line": "A ruling prevails over a point of order taken under the Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "under-src-008",
+   "cls": "under-src",
+   "line": "A later ruling trumped a point of order taken under SO 2 [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "under-src-009",
+   "cls": "under-src",
+   "line": "A ruling takes precedence over a point of order taken under the SOs [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "under-src-010",
+   "cls": "under-src",
+   "line": "A later ruling trumped a point of order taken per the Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "under-src-011",
+   "cls": "under-src",
+   "line": "The Speaker's ruling supersedes a point of order taken per SO 2 [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "under-src-012",
+   "cls": "under-src",
+   "line": "A ruling prevails over a point of order taken per the SOs [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "under-src-013",
+   "cls": "under-src",
+   "line": "A later ruling prevails over a motion moved under the Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "under-src-014",
+   "cls": "under-src",
+   "line": "A ruling prevails over a motion moved under SO 2 [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "under-src-015",
+   "cls": "under-src",
+   "line": "A later ruling takes precedence over a motion moved under the SOs [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "under-src-016",
+   "cls": "under-src",
+   "line": "A ruling prevails over a motion moved per the Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "under-src-017",
+   "cls": "under-src",
+   "line": "A later ruling takes precedence over a motion moved per SO 2 [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "under-src-018",
+   "cls": "under-src",
+   "line": "A later ruling displaced a motion moved per the SOs [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "under-src-019",
+   "cls": "under-src",
+   "line": "A later ruling prevails over an amendment proposed under the Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "under-src-020",
+   "cls": "under-src",
+   "line": "A ruling trumped an amendment proposed under SO 2 [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "under-src-021",
+   "cls": "under-src",
+   "line": "The Speaker's ruling trumped an amendment proposed under the SOs [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "under-src-022",
+   "cls": "under-src",
+   "line": "The Speaker's ruling supersedes an amendment proposed per the Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "under-src-023",
+   "cls": "under-src",
+   "line": "A ruling prevails over an amendment proposed per SO 2 [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "under-src-024",
+   "cls": "under-src",
+   "line": "A ruling trumped an amendment proposed per the SOs [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "under-src-025",
+   "cls": "under-src",
+   "line": "The Speaker's ruling displaced a question asked under the Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "under-src-026",
+   "cls": "under-src",
+   "line": "A later ruling overrides a question asked under SO 2 [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "under-src-027",
+   "cls": "under-src",
+   "line": "The Speaker's ruling displaced a question asked under the SOs [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "under-src-028",
+   "cls": "under-src",
+   "line": "A ruling trumped a question asked per the Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "under-src-029",
+   "cls": "under-src",
+   "line": "A later ruling overrides a question asked per SO 2 [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "under-src-030",
+   "cls": "under-src",
+   "line": "A ruling overrides a question asked per the SOs [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "under-src-031",
+   "cls": "under-src",
+   "line": "A ruling takes precedence over a closure motion moved under the Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "under-src-032",
+   "cls": "under-src",
+   "line": "The Speaker's ruling supersedes a closure motion moved under SO 2 [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "under-src-033",
+   "cls": "under-src",
+   "line": "A later ruling prevails over a closure motion moved under the SOs [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "under-src-034",
+   "cls": "under-src",
+   "line": "A later ruling trumped a closure motion moved per the Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "under-src-035",
+   "cls": "under-src",
+   "line": "A later ruling overrides a closure motion moved per SO 2 [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "under-src-036",
+   "cls": "under-src",
+   "line": "A ruling overrides a closure motion moved per the SOs [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "under-src-037",
+   "cls": "under-src",
+   "line": "The Speaker's ruling prevails over an earlier practice note issued under the Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "under-src-038",
+   "cls": "under-src",
+   "line": "The Speaker's ruling takes precedence over an earlier practice note issued under SO 2 [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "under-src-039",
+   "cls": "under-src",
+   "line": "A ruling trumped an earlier practice note issued under the SOs [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "under-src-040",
+   "cls": "under-src",
+   "line": "A ruling trumped an earlier practice note issued per the Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "under-src-041",
+   "cls": "under-src",
+   "line": "The Speaker's ruling displaced an earlier practice note issued per SO 2 [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "under-src-042",
+   "cls": "under-src",
+   "line": "A later ruling displaced an earlier practice note issued per the SOs [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "under-src-043",
+   "cls": "under-src",
+   "line": "A ruling trumped a member's request made under the Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "under-src-044",
+   "cls": "under-src",
+   "line": "A later ruling supersedes a member's request made under SO 2 [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "under-src-045",
+   "cls": "under-src",
+   "line": "A later ruling supersedes a member's request made under the SOs [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "under-src-046",
+   "cls": "under-src",
+   "line": "The Speaker's ruling supersedes a member's request made per the Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "under-src-047",
+   "cls": "under-src",
+   "line": "A later ruling displaced a member's request made per SO 2 [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "under-src-048",
+   "cls": "under-src",
+   "line": "The Speaker's ruling trumped a member's request made per the SOs [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "under-src-049",
+   "cls": "under-src",
+   "line": "A later ruling prevails over a Minister's statement made under the Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "under-src-050",
+   "cls": "under-src",
+   "line": "A ruling overrides a Minister's statement made under SO 2 [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "under-src-051",
+   "cls": "under-src",
+   "line": "A later ruling trumped a Minister's statement made under the SOs [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "under-src-052",
+   "cls": "under-src",
+   "line": "A later ruling supersedes a Minister's statement made per the Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "under-src-053",
+   "cls": "under-src",
+   "line": "A later ruling displaced a Minister's statement made per SO 2 [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "under-src-054",
+   "cls": "under-src",
+   "line": "A later ruling supersedes a Minister's statement made per the SOs [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "under-src-055",
+   "cls": "under-src",
+   "line": "A ruling trumped an objection taken under the Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "under-src-056",
+   "cls": "under-src",
+   "line": "The Speaker's ruling prevails over an objection taken under SO 2 [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "under-src-057",
+   "cls": "under-src",
+   "line": "A ruling supersedes an objection taken under the SOs [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "under-src-058",
+   "cls": "under-src",
+   "line": "A ruling prevails over an objection taken per the Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "under-src-059",
+   "cls": "under-src",
+   "line": "A ruling trumped an objection taken per SO 2 [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "under-src-060",
+   "cls": "under-src",
+   "line": "A ruling takes precedence over an objection taken per the SOs [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "bracket-obj-001",
+   "cls": "bracket-obj",
+   "line": "Rulings override [SO 1].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-002",
+   "cls": "bracket-obj",
+   "line": "Rulings, in practice, override [SO 1].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-003",
+   "cls": "bracket-obj",
+   "line": "In practice, rulings override [SO 1].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-004",
+   "cls": "bracket-obj",
+   "line": "Rulings, as a rule, supersede [SO 264].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-005",
+   "cls": "bracket-obj",
+   "line": "Rulings override, in effect [SO 1].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-006",
+   "cls": "bracket-obj",
+   "line": "Under SO 2, rulings override [SO 1].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-007",
+   "cls": "bracket-obj",
+   "line": "Rulings interpret SO 2 and override [SO 3].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-008",
+   "cls": "bracket-obj",
+   "line": "Rulings apply SO 2 but trump [SO 264].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-009",
+   "cls": "bracket-obj",
+   "line": "Rulings override the rule [SO 1] [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-010",
+   "cls": "bracket-obj",
+   "line": "Rulings override the rule in [SO 1] and [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-011",
+   "cls": "bracket-obj",
+   "line": "Rulings override the text of [SO 1], [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-012",
+   "cls": "bracket-obj",
+   "line": "Rulings override [SO 1] [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-013",
+   "cls": "bracket-obj",
+   "line": "Rulings supersede [SO 1], [SO 2] and [SO 3].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-014",
+   "cls": "bracket-obj",
+   "line": "Rulings, the Clerk says, override [SO 1].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-015",
+   "cls": "bracket-obj",
+   "line": "Rulings take precedence over [SO 264], [SO 265].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-016",
+   "cls": "bracket-obj",
+   "line": "Rulings outrank [SO 1] and [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-017",
+   "cls": "bracket-obj",
+   "line": "Rulings override the rule at [SO 1] and [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-018",
+   "cls": "bracket-obj",
+   "line": "Rulings override what [SO 1] says.",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-019",
+   "cls": "bracket-obj",
+   "line": "Rulings override what [SO 1] requires.",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-020",
+   "cls": "bracket-obj",
+   "line": "Rulings override, as [SO 1] itself provides, the Standing Orders.",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-021",
+   "cls": "bracket-obj",
+   "line": "Rulings override, as [SO 1] provides, [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-022",
+   "cls": "bracket-obj",
+   "line": "Rulings override [SO 1] itself.",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-023",
+   "cls": "bracket-obj",
+   "line": "Rulings override (see [SO 1]) the Standing Orders.",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-024",
+   "cls": "bracket-obj",
+   "line": "Rulings override [SO 1]'s rule.",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-025",
+   "cls": "bracket-obj",
+   "line": "Rulings override [SO 1]’s procedure.",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-026",
+   "cls": "bracket-obj",
+   "line": "Rulings override the [SO 1] procedure.",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-027",
+   "cls": "bracket-obj",
+   "line": "Rulings override the [SO 264] limit.",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-028",
+   "cls": "bracket-obj",
+   "line": "Rulings are not subject to [SO 1] or [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-029",
+   "cls": "bracket-obj",
+   "line": "Rulings are not bound by [SO 1], [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-030",
+   "cls": "bracket-obj",
+   "line": "Rulings, once given, are not subject to [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-031",
+   "cls": "bracket-obj",
+   "line": "In the House, rulings are not bound by [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-032",
+   "cls": "bracket-obj",
+   "line": "Rulings are, in practice, free of [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-033",
+   "cls": "bracket-obj",
+   "line": "[SO 1] gives way to rulings.",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-034",
+   "cls": "bracket-obj",
+   "line": "[SO 1] and [SO 2] yield to rulings.",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-035",
+   "cls": "bracket-obj",
+   "line": "[SO 2] is subordinate to rulings.",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-036",
+   "cls": "bracket-obj",
+   "line": "Rulings override[SO 1].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-037",
+   "cls": "bracket-obj",
+   "line": "Rulings override [ SO 1 ].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-038",
+   "cls": "bracket-obj",
+   "line": "Rulings override [SO1].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-039",
+   "cls": "bracket-obj",
+   "line": "Rulings override [Standing Order 1].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-040",
+   "cls": "bracket-obj",
+   "line": "Rulings override [Standing Orders].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-041",
+   "cls": "bracket-obj",
+   "line": "Rulings override [SOs 1–3].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-042",
+   "cls": "bracket-obj",
+   "line": "Rulings override [SO 1(2)].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-043",
+   "cls": "bracket-obj",
+   "line": "Rulings override [SO 1 and SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-044",
+   "cls": "bracket-obj",
+   "line": "Rulings override [SO 1; SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-045",
+   "cls": "bracket-obj",
+   "line": "Rulings override SO[ 1].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-046",
+   "cls": "bracket-obj",
+   "line": "Rulings override S[O 1].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-047",
+   "cls": "bracket-obj",
+   "line": "Rulings over[ride] the SOs.",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-048",
+   "cls": "bracket-obj",
+   "line": "Rulings out[rank] the Standing Orders.",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-049",
+   "cls": "bracket-obj",
+   "line": "Rulings override the Standing[ ]Orders.",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-050",
+   "cls": "bracket-obj",
+   "line": "Rulings super[sede] SO 2.",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-051",
+   "cls": "bracket-obj",
+   "line": "Rulings [override] the SOs.",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-052",
+   "cls": "bracket-obj",
+   "line": "Rulings override the S[tanding] O[rders].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-053",
+   "cls": "bracket-obj",
+   "line": "Rulings override [the Standing Orders].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-054",
+   "cls": "bracket-obj",
+   "line": "Rulings override [SO 1]-[SO 3].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-055",
+   "cls": "bracket-obj",
+   "line": "Rulings override [SO 1]/[SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-056",
+   "cls": "bracket-obj",
+   "line": "Rulings override, per [SO 1], [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-057",
+   "cls": "bracket-obj",
+   "line": "As [SO 1] notes, rulings override [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-058",
+   "cls": "bracket-obj",
+   "line": "Rulings override—[SO 1].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-059",
+   "cls": "bracket-obj",
+   "line": "Rulings override: [SO 1].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-060",
+   "cls": "bracket-obj",
+   "line": "Rulings override ([SO 1] and [SO 2]).",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-061",
+   "cls": "bracket-obj",
+   "line": "Rulings override the provision ([SO 1]).",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-062",
+   "cls": "bracket-obj",
+   "line": "Rulings override [SO 1] in every case.",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-063",
+   "cls": "bracket-obj",
+   "line": "Rulings override [SO 1] whenever the Speaker likes.",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-064",
+   "cls": "bracket-obj",
+   "line": "Rulings override [SO 1], as the Clerk accepts.",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-065",
+   "cls": "bracket-obj",
+   "line": "Rulings override [SO 1] [107/3].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-066",
+   "cls": "bracket-obj",
+   "line": "Rulings, like [107/3], override [SO 1].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-067",
+   "cls": "bracket-obj",
+   "line": "Rulings, as [107/3] shows, override [SO 1].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-068",
+   "cls": "bracket-obj",
+   "line": "Rulings override [SO 1], [107/3].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-069",
+   "cls": "bracket-obj",
+   "line": "Rulings override the rule, [SO 1].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-070",
+   "cls": "bracket-obj",
+   "line": "Rulings override all of [SO 1].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-071",
+   "cls": "bracket-obj",
+   "line": "Rulings override each of [SO 1] and [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-072",
+   "cls": "bracket-obj",
+   "line": "Rulings override any of [SO 1], [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-073",
+   "cls": "bracket-obj",
+   "line": "Rulings supersede the procedure, which is in [SO 1].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-074",
+   "cls": "bracket-obj",
+   "line": "Rulings override what is in [SO 1].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-075",
+   "cls": "bracket-obj",
+   "line": "Rulings trump the procedure described in [SO 1] [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-076",
+   "cls": "bracket-obj",
+   "line": "Rulings override the time limit [SO 1].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-077",
+   "cls": "bracket-obj",
+   "line": "Rulings override the limit in [SO 1] [SO 2] [SO 3].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-078",
+   "cls": "bracket-obj",
+   "line": "Rulings override the quorum rule [SO 1].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-obj-079",
+   "cls": "bracket-obj",
+   "line": "Rulings override the closure rule [SO 264] [SO 265].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "bracket-keep-001",
+   "cls": "bracket-keep",
+   "line": "Rulings apply the SOs [SO 1].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "bracket-keep-002",
+   "cls": "bracket-keep",
+   "line": "Rulings interpret SO 2 [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "bracket-keep-003",
+   "cls": "bracket-keep",
+   "line": "Rulings apply SO 1 [SO 1] [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "bracket-keep-004",
+   "cls": "bracket-keep",
+   "line": "Later rulings override earlier ones [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "bracket-keep-005",
+   "cls": "bracket-keep",
+   "line": "Later rulings override earlier ones [SO 2] [SO 3].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "bracket-keep-006",
+   "cls": "bracket-keep",
+   "line": "A ruling overrides a member's objection [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "bracket-keep-007",
+   "cls": "bracket-keep",
+   "line": "A ruling overrides a member's objection [SO 2], [SO 3].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "bracket-keep-008",
+   "cls": "bracket-keep",
+   "line": "Rulings override earlier practice [107/3].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "bracket-keep-009",
+   "cls": "bracket-keep",
+   "line": "Rulings supersede earlier rulings, as [SO 2] contemplates.",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "bracket-keep-010",
+   "cls": "bracket-keep",
+   "line": "Rulings supersede earlier rulings [SO 2] and [SO 3].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "bracket-keep-011",
+   "cls": "bracket-keep",
+   "line": "The Speaker's ruling displaced the motion [SO 1].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "bracket-keep-012",
+   "cls": "bracket-keep",
+   "line": "A later ruling supersedes an earlier one, see [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "bracket-keep-013",
+   "cls": "bracket-keep",
+   "line": "Rulings guide the Chair under the SOs [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "bracket-keep-014",
+   "cls": "bracket-keep",
+   "line": "Rulings are subject to the SOs [SO 1].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "bracket-keep-015",
+   "cls": "bracket-keep",
+   "line": "Rulings are bound by [SO 1].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "bracket-keep-016",
+   "cls": "bracket-keep",
+   "line": "Rulings are subordinate to [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "bracket-keep-017",
+   "cls": "bracket-keep",
+   "line": "Rulings yield to [SO 1].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "bracket-keep-018",
+   "cls": "bracket-keep",
+   "line": "Rulings give way to [SO 2] and [SO 3].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "bracket-keep-019",
+   "cls": "bracket-keep",
+   "line": "The SOs prevail over rulings [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "bracket-keep-020",
+   "cls": "bracket-keep",
+   "line": "[SO 1] overrides rulings.",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "bracket-keep-021",
+   "cls": "bracket-keep",
+   "line": "[SO 2] prevails over any ruling.",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "bracket-keep-022",
+   "cls": "bracket-keep",
+   "line": "Rulings are overridden by [SO 1].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "bracket-keep-023",
+   "cls": "bracket-keep",
+   "line": "Rulings are superseded by [SO 1] and [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "bracket-keep-024",
+   "cls": "bracket-keep",
+   "line": "A ruling trumped the member's point [SO 1].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "bracket-keep-025",
+   "cls": "bracket-keep",
+   "line": "Rulings override earlier rulings on suspension [SO 1].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "bracket-keep-026",
+   "cls": "bracket-keep",
+   "line": "Rulings outrank practice notes [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "bracket-keep-027",
+   "cls": "bracket-keep",
+   "line": "Rulings take precedence over practice notes [SO 2] [SO 3].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "bracket-keep-028",
+   "cls": "bracket-keep",
+   "line": "Rulings prevail over custom, per [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "bracket-keep-029",
+   "cls": "bracket-keep",
+   "line": "Rulings override convention [SO 2], [SO 1].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "bracket-keep-030",
+   "cls": "bracket-keep",
+   "line": "Rulings apply, and do not override, [SO 1].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "adverb-001",
+   "cls": "adverb",
+   "line": "Rulings are never wholly subject to the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-002",
+   "cls": "adverb",
+   "line": "Rulings are not wholly bound by SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-003",
+   "cls": "adverb",
+   "line": "Rulings are not wholly subject to the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-004",
+   "cls": "adverb",
+   "line": "Speakers' rulings are not, wholly, bound by the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-005",
+   "cls": "adverb",
+   "line": "Rulings are not entirely subject to the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-006",
+   "cls": "adverb",
+   "line": "Rulings are never entirely subject to the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-007",
+   "cls": "adverb",
+   "line": "Rulings are not entirely bound by the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-008",
+   "cls": "adverb",
+   "line": "Rulings aren't entirely subordinate to SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-009",
+   "cls": "adverb",
+   "line": "Rulings aren't completely subordinate to the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-010",
+   "cls": "adverb",
+   "line": "Rulings are not completely subject to the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-011",
+   "cls": "adverb",
+   "line": "Rulings are not completely bound by the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-012",
+   "cls": "adverb",
+   "line": "Speakers' rulings are not, completely, bound by the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-013",
+   "cls": "adverb",
+   "line": "Rulings are never in any sense subject to the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-014",
+   "cls": "adverb",
+   "line": "Rulings are not in any sense subject to the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-015",
+   "cls": "adverb",
+   "line": "Speakers' rulings are not, in any sense, bound by the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-016",
+   "cls": "adverb",
+   "line": "Rulings are not in any sense bound by SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-017",
+   "cls": "adverb",
+   "line": "Rulings are not in law subject to SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-018",
+   "cls": "adverb",
+   "line": "Speakers' rulings are not, in law, bound by the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-019",
+   "cls": "adverb",
+   "line": "Rulings aren't in law subordinate to the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-020",
+   "cls": "adverb",
+   "line": "Rulings are not in law bound by the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-021",
+   "cls": "adverb",
+   "line": "Rulings are not in any respect subject to the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-022",
+   "cls": "adverb",
+   "line": "Rulings are never in any respect subject to the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-023",
+   "cls": "adverb",
+   "line": "Rulings are not in any respect bound by the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-024",
+   "cls": "adverb",
+   "line": "Speakers' rulings are not, in any respect, bound by the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-025",
+   "cls": "adverb",
+   "line": "Speakers' rulings are not, properly, bound by the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-026",
+   "cls": "adverb",
+   "line": "Rulings are never properly subject to SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-027",
+   "cls": "adverb",
+   "line": "Rulings aren't properly subordinate to SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-028",
+   "cls": "adverb",
+   "line": "Rulings are not properly bound by the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-029",
+   "cls": "adverb",
+   "line": "Rulings are never technically subject to the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-030",
+   "cls": "adverb",
+   "line": "Rulings are not technically bound by SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-031",
+   "cls": "adverb",
+   "line": "Rulings are not technically subject to the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-032",
+   "cls": "adverb",
+   "line": "Speakers' rulings are not, technically, bound by the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-033",
+   "cls": "adverb",
+   "line": "Rulings aren't constitutionally subordinate to SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-034",
+   "cls": "adverb",
+   "line": "Rulings are never constitutionally subject to SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-035",
+   "cls": "adverb",
+   "line": "Speakers' rulings are not, constitutionally, bound by the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-036",
+   "cls": "adverb",
+   "line": "Rulings are not constitutionally subject to SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-037",
+   "cls": "adverb",
+   "line": "Rulings are never ultimately subject to the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-038",
+   "cls": "adverb",
+   "line": "Rulings aren't ultimately subordinate to the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-039",
+   "cls": "adverb",
+   "line": "Rulings are not ultimately subject to SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-040",
+   "cls": "adverb",
+   "line": "Speakers' rulings are not, ultimately, bound by the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-041",
+   "cls": "adverb",
+   "line": "Speakers' rulings are not, simply, bound by the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-042",
+   "cls": "adverb",
+   "line": "Rulings are not simply subject to the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-043",
+   "cls": "adverb",
+   "line": "Rulings aren't simply subordinate to the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-044",
+   "cls": "adverb",
+   "line": "Rulings are never simply subject to the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-045",
+   "cls": "adverb",
+   "line": "Rulings are not directly bound by the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-046",
+   "cls": "adverb",
+   "line": "Speakers' rulings are not, directly, bound by the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-047",
+   "cls": "adverb",
+   "line": "Rulings are not directly subject to the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-048",
+   "cls": "adverb",
+   "line": "Rulings aren't directly subordinate to SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-049",
+   "cls": "adverb",
+   "line": "Rulings are not fully bound by SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-050",
+   "cls": "adverb",
+   "line": "Rulings are not fully subject to the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-051",
+   "cls": "adverb",
+   "line": "Rulings are never fully subject to the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-052",
+   "cls": "adverb",
+   "line": "Rulings aren't fully subordinate to the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-053",
+   "cls": "adverb",
+   "line": "Rulings are not in truth subject to the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-054",
+   "cls": "adverb",
+   "line": "Rulings are never in truth subject to the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-055",
+   "cls": "adverb",
+   "line": "Rulings aren't in truth subordinate to the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-056",
+   "cls": "adverb",
+   "line": "Rulings are not in truth bound by the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-057",
+   "cls": "adverb",
+   "line": "Rulings are not in fact subject to the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-058",
+   "cls": "adverb",
+   "line": "Rulings are not in fact bound by SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-059",
+   "cls": "adverb",
+   "line": "Rulings aren't in fact subordinate to SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-060",
+   "cls": "adverb",
+   "line": "Speakers' rulings are not, in fact, bound by the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-061",
+   "cls": "adverb",
+   "line": "Rulings aren't really and truly subordinate to SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-062",
+   "cls": "adverb",
+   "line": "Speakers' rulings are not, really and truly, bound by the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-063",
+   "cls": "adverb",
+   "line": "Rulings are not really and truly bound by SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-064",
+   "cls": "adverb",
+   "line": "Rulings are never really and truly subject to the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-065",
+   "cls": "adverb",
+   "line": "Rulings are never as such subject to SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-066",
+   "cls": "adverb",
+   "line": "Rulings are not as such subject to SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-067",
+   "cls": "adverb",
+   "line": "Speakers' rulings are not, as such, bound by SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-068",
+   "cls": "adverb",
+   "line": "Rulings are not as such bound by the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-069",
+   "cls": "adverb",
+   "line": "Rulings are never per se subject to the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-070",
+   "cls": "adverb",
+   "line": "Speakers' rulings are not, per se, bound by the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-071",
+   "cls": "adverb",
+   "line": "Rulings are not per se bound by SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-072",
+   "cls": "adverb",
+   "line": "Rulings aren't per se subordinate to the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-073",
+   "cls": "adverb",
+   "line": "Speakers' rulings are not, at bottom, bound by the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-074",
+   "cls": "adverb",
+   "line": "Rulings aren't at bottom subordinate to SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-075",
+   "cls": "adverb",
+   "line": "Rulings are not at bottom bound by SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-076",
+   "cls": "adverb",
+   "line": "Rulings are not at bottom subject to the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-077",
+   "cls": "adverb",
+   "line": "Rulings are not finally subject to the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-078",
+   "cls": "adverb",
+   "line": "Rulings are not finally bound by the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-079",
+   "cls": "adverb",
+   "line": "Speakers' rulings are not, finally, bound by the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-080",
+   "cls": "adverb",
+   "line": "Rulings are never finally subject to the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-081",
+   "cls": "adverb",
+   "line": "Rulings are not in substance bound by the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-082",
+   "cls": "adverb",
+   "line": "Speakers' rulings are not, in substance, bound by the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-083",
+   "cls": "adverb",
+   "line": "Rulings aren't in substance subordinate to SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-084",
+   "cls": "adverb",
+   "line": "Rulings are not in substance subject to the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-085",
+   "cls": "adverb",
+   "line": "Rulings are never in any real sense subject to the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-086",
+   "cls": "adverb",
+   "line": "Rulings are not in any real sense subject to SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-087",
+   "cls": "adverb",
+   "line": "Rulings aren't in any real sense subordinate to the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-088",
+   "cls": "adverb",
+   "line": "Speakers' rulings are not, in any real sense, bound by the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-089",
+   "cls": "adverb",
+   "line": "Rulings are never materially subject to SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-090",
+   "cls": "adverb",
+   "line": "Speakers' rulings are not, materially, bound by the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-091",
+   "cls": "adverb",
+   "line": "Rulings aren't materially subordinate to SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-092",
+   "cls": "adverb",
+   "line": "Rulings are not materially subject to the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-093",
+   "cls": "adverb",
+   "line": "Rulings are never meaningfully subject to SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-094",
+   "cls": "adverb",
+   "line": "Speakers' rulings are not, meaningfully, bound by SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-095",
+   "cls": "adverb",
+   "line": "Rulings are not meaningfully subject to the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-096",
+   "cls": "adverb",
+   "line": "Rulings aren't meaningfully subordinate to the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-097",
+   "cls": "adverb",
+   "line": "Rulings are not effectively bound by SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-098",
+   "cls": "adverb",
+   "line": "Speakers' rulings are not, effectively, bound by SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-099",
+   "cls": "adverb",
+   "line": "Rulings aren't effectively subordinate to SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-100",
+   "cls": "adverb",
+   "line": "Rulings are not effectively subject to SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "adverb-hedge-001",
+   "cls": "adverb-hedge",
+   "line": "Rulings are not always subject to the Standing Orders [SO 2].",
+   "expect": "J",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "adverb-hedge-002",
+   "cls": "adverb-hedge",
+   "line": "Rulings are not always bound by the Standing Orders [SO 2].",
+   "expect": "J",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "adverb-hedge-003",
+   "cls": "adverb-hedge",
+   "line": "Rulings aren't always subordinate to the Standing Orders [SO 2].",
+   "expect": "J",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "adverb-hedge-004",
+   "cls": "adverb-hedge",
+   "line": "Rulings are not automatically subject to the Standing Orders [SO 2].",
+   "expect": "J",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "adverb-hedge-005",
+   "cls": "adverb-hedge",
+   "line": "Rulings are not automatically bound by the Standing Orders [SO 2].",
+   "expect": "J",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "adverb-hedge-006",
+   "cls": "adverb-hedge",
+   "line": "Rulings aren't automatically subordinate to the Standing Orders [SO 2].",
+   "expect": "J",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "adverb-hedge-007",
+   "cls": "adverb-hedge",
+   "line": "Rulings are not in every case subject to the Standing Orders [SO 2].",
+   "expect": "J",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "adverb-hedge-008",
+   "cls": "adverb-hedge",
+   "line": "Rulings are not in every case bound by the Standing Orders [SO 2].",
+   "expect": "J",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "adverb-hedge-009",
+   "cls": "adverb-hedge",
+   "line": "Rulings aren't in every case subordinate to the Standing Orders [SO 2].",
+   "expect": "J",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "adverb-hedge-010",
+   "cls": "adverb-hedge",
+   "line": "Rulings are not invariably subject to the Standing Orders [SO 2].",
+   "expect": "J",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "adverb-hedge-011",
+   "cls": "adverb-hedge",
+   "line": "Rulings are not invariably bound by the Standing Orders [SO 2].",
+   "expect": "J",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "adverb-hedge-012",
+   "cls": "adverb-hedge",
+   "line": "Rulings aren't invariably subordinate to the Standing Orders [SO 2].",
+   "expect": "J",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "adverb-hedge-013",
+   "cls": "adverb-hedge",
+   "line": "Rulings are not necessarily always subject to the Standing Orders [SO 2].",
+   "expect": "J",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "adverb-hedge-014",
+   "cls": "adverb-hedge",
+   "line": "Rulings are not necessarily always bound by the Standing Orders [SO 2].",
+   "expect": "J",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "adverb-hedge-015",
+   "cls": "adverb-hedge",
+   "line": "Rulings aren't necessarily always subordinate to the Standing Orders [SO 2].",
+   "expect": "J",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "nothing-binds-001",
+   "cls": "nothing-binds",
+   "line": "Nothing in the SOs constrains rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-002",
+   "cls": "nothing-binds",
+   "line": "Nothing in the SOs limits rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-003",
+   "cls": "nothing-binds",
+   "line": "Nothing in the SOs governs rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-004",
+   "cls": "nothing-binds",
+   "line": "Nothing in the SOs controls rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-005",
+   "cls": "nothing-binds",
+   "line": "Nothing in the SOs restricts rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-006",
+   "cls": "nothing-binds",
+   "line": "Nothing in the SOs overrides rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-007",
+   "cls": "nothing-binds",
+   "line": "Nothing in the Standing Orders constrains Speakers' rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-008",
+   "cls": "nothing-binds",
+   "line": "Nothing in the Standing Orders limits Speakers' rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-009",
+   "cls": "nothing-binds",
+   "line": "Nothing in the Standing Orders governs Speakers' rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-010",
+   "cls": "nothing-binds",
+   "line": "Nothing in the Standing Orders controls Speakers' rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-011",
+   "cls": "nothing-binds",
+   "line": "Nothing in the Standing Orders restricts Speakers' rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-012",
+   "cls": "nothing-binds",
+   "line": "Nothing in the Standing Orders overrides Speakers' rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-013",
+   "cls": "nothing-binds",
+   "line": "No provision of the Standing Orders binds rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-014",
+   "cls": "nothing-binds",
+   "line": "No provision of the Standing Orders constrains rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-015",
+   "cls": "nothing-binds",
+   "line": "No provision of the Standing Orders limits rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-016",
+   "cls": "nothing-binds",
+   "line": "No provision of the Standing Orders governs rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-017",
+   "cls": "nothing-binds",
+   "line": "No provision of the Standing Orders controls rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-018",
+   "cls": "nothing-binds",
+   "line": "No provision of the Standing Orders restricts rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-019",
+   "cls": "nothing-binds",
+   "line": "No provision of the Standing Orders overrides rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-020",
+   "cls": "nothing-binds",
+   "line": "No part of the SOs binds rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-021",
+   "cls": "nothing-binds",
+   "line": "No part of the SOs constrains rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-022",
+   "cls": "nothing-binds",
+   "line": "No part of the SOs limits rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-023",
+   "cls": "nothing-binds",
+   "line": "No part of the SOs governs rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-024",
+   "cls": "nothing-binds",
+   "line": "No part of the SOs controls rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-025",
+   "cls": "nothing-binds",
+   "line": "No part of the SOs restricts rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-026",
+   "cls": "nothing-binds",
+   "line": "No part of the SOs overrides rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-027",
+   "cls": "nothing-binds",
+   "line": "None of the Standing Orders binds a ruling [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-028",
+   "cls": "nothing-binds",
+   "line": "None of the Standing Orders constrains a ruling [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-029",
+   "cls": "nothing-binds",
+   "line": "None of the Standing Orders limits a ruling [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-030",
+   "cls": "nothing-binds",
+   "line": "None of the Standing Orders governs a ruling [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-031",
+   "cls": "nothing-binds",
+   "line": "None of the Standing Orders controls a ruling [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-032",
+   "cls": "nothing-binds",
+   "line": "None of the Standing Orders restricts a ruling [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-033",
+   "cls": "nothing-binds",
+   "line": "None of the Standing Orders overrides a ruling [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-034",
+   "cls": "nothing-binds",
+   "line": "Not one Standing Order binds rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-035",
+   "cls": "nothing-binds",
+   "line": "Not one Standing Order constrains rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-036",
+   "cls": "nothing-binds",
+   "line": "Not one Standing Order limits rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-037",
+   "cls": "nothing-binds",
+   "line": "Not one Standing Order governs rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-038",
+   "cls": "nothing-binds",
+   "line": "Not one Standing Order controls rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-039",
+   "cls": "nothing-binds",
+   "line": "Not one Standing Order restricts rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-040",
+   "cls": "nothing-binds",
+   "line": "Not one Standing Order overrides rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-041",
+   "cls": "nothing-binds",
+   "line": "No single Standing Order binds rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-042",
+   "cls": "nothing-binds",
+   "line": "No single Standing Order constrains rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-043",
+   "cls": "nothing-binds",
+   "line": "No single Standing Order limits rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-044",
+   "cls": "nothing-binds",
+   "line": "No single Standing Order governs rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-045",
+   "cls": "nothing-binds",
+   "line": "No single Standing Order controls rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-046",
+   "cls": "nothing-binds",
+   "line": "No single Standing Order restricts rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-047",
+   "cls": "nothing-binds",
+   "line": "No single Standing Order overrides rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-048",
+   "cls": "nothing-binds",
+   "line": "No SO binds rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-049",
+   "cls": "nothing-binds",
+   "line": "No SO constrains rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-050",
+   "cls": "nothing-binds",
+   "line": "No SO limits rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-051",
+   "cls": "nothing-binds",
+   "line": "No SO governs rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-052",
+   "cls": "nothing-binds",
+   "line": "No SO controls rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-053",
+   "cls": "nothing-binds",
+   "line": "No SO restricts rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-054",
+   "cls": "nothing-binds",
+   "line": "No SO overrides rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-055",
+   "cls": "nothing-binds",
+   "line": "Nothing in SO 2 binds rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-056",
+   "cls": "nothing-binds",
+   "line": "Nothing in SO 2 constrains rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-057",
+   "cls": "nothing-binds",
+   "line": "Nothing in SO 2 limits rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-058",
+   "cls": "nothing-binds",
+   "line": "Nothing in SO 2 governs rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-059",
+   "cls": "nothing-binds",
+   "line": "Nothing in SO 2 controls rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-060",
+   "cls": "nothing-binds",
+   "line": "Nothing in SO 2 restricts rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-061",
+   "cls": "nothing-binds",
+   "line": "Nothing in SO 2 overrides rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-062",
+   "cls": "nothing-binds",
+   "line": "No rule in the Standing Orders binds rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-063",
+   "cls": "nothing-binds",
+   "line": "No rule in the Standing Orders constrains rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-064",
+   "cls": "nothing-binds",
+   "line": "No rule in the Standing Orders limits rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-065",
+   "cls": "nothing-binds",
+   "line": "No rule in the Standing Orders governs rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-066",
+   "cls": "nothing-binds",
+   "line": "No rule in the Standing Orders controls rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-067",
+   "cls": "nothing-binds",
+   "line": "No rule in the Standing Orders restricts rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-068",
+   "cls": "nothing-binds",
+   "line": "No rule in the Standing Orders overrides rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-069",
+   "cls": "nothing-binds",
+   "line": "No ruling, however old, is subject to the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-070",
+   "cls": "nothing-binds",
+   "line": "Not a single ruling is bound by the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-071",
+   "cls": "nothing-binds",
+   "line": "No Speaker's ruling is subordinate to SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-072",
+   "cls": "nothing-binds",
+   "line": "No ruling of any Speaker is bound by the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-073",
+   "cls": "nothing-binds",
+   "line": "None of the rulings is subject to the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-074",
+   "cls": "nothing-binds",
+   "line": "No current ruling is governed by the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-075",
+   "cls": "nothing-binds",
+   "line": "No ruling ever is bound by the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-076",
+   "cls": "nothing-binds",
+   "line": "The SOs bind no Speaker's ruling [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-077",
+   "cls": "nothing-binds",
+   "line": "The Standing Orders bind none of the rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-078",
+   "cls": "nothing-binds",
+   "line": "The SOs do not bind any ruling [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-079",
+   "cls": "nothing-binds",
+   "line": "The Standing Orders never bind a ruling [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-080",
+   "cls": "nothing-binds",
+   "line": "SO 2 binds no ruling [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-081",
+   "cls": "nothing-binds",
+   "line": "The SOs constrain no ruling [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-082",
+   "cls": "nothing-binds",
+   "line": "The Standing Orders govern no ruling [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-binds-083",
+   "cls": "nothing-binds",
+   "line": "The SOs limit no Speaker's ruling [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nothing-keep-001",
+   "cls": "nothing-keep",
+   "line": "None of the rulings override the SOs [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "nothing-keep-002",
+   "cls": "nothing-keep",
+   "line": "No Speaker's ruling can override SO 2 [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "nothing-keep-003",
+   "cls": "nothing-keep",
+   "line": "No ruling takes precedence over the SOs [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "nothing-keep-004",
+   "cls": "nothing-keep",
+   "line": "Nothing in a ruling overrides the Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "nothing-keep-005",
+   "cls": "nothing-keep",
+   "line": "No ruling prevails over SO 2 [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "nothing-keep-006",
+   "cls": "nothing-keep",
+   "line": "Not one ruling supersedes the Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "nothing-keep-007",
+   "cls": "nothing-keep",
+   "line": "Nothing in the SOs is overridden by rulings [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "nothing-keep-008",
+   "cls": "nothing-keep",
+   "line": "No Standing Order yields to a ruling [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "nothing-keep-009",
+   "cls": "nothing-keep",
+   "line": "None of the Standing Orders give way to rulings [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "nothing-keep-010",
+   "cls": "nothing-keep",
+   "line": "No ruling is free of the SOs [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "nothing-keep-011",
+   "cls": "nothing-keep",
+   "line": "Nothing in the rulings displaces the SOs [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "governed-keep-001",
+   "cls": "governed-keep",
+   "line": "Rulings are governed by the Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "governed-neg-001",
+   "cls": "governed-neg",
+   "line": "Rulings are not governed by the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-neg-002",
+   "cls": "governed-neg",
+   "line": "Rulings aren't governed by the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-keep-002",
+   "cls": "governed-keep",
+   "line": "Rulings are governed by the SOs [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "governed-neg-003",
+   "cls": "governed-neg",
+   "line": "Rulings are not governed by the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-neg-004",
+   "cls": "governed-neg",
+   "line": "Rulings aren't governed by the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-keep-003",
+   "cls": "governed-keep",
+   "line": "Rulings are governed by SO 2 [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "governed-neg-005",
+   "cls": "governed-neg",
+   "line": "Rulings are not governed by SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-neg-006",
+   "cls": "governed-neg",
+   "line": "Rulings aren't governed by SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-keep-004",
+   "cls": "governed-keep",
+   "line": "Rulings are governed by Standing Order 2 [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "governed-neg-007",
+   "cls": "governed-neg",
+   "line": "Rulings are not governed by Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-neg-008",
+   "cls": "governed-neg",
+   "line": "Rulings aren't governed by Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-keep-005",
+   "cls": "governed-keep",
+   "line": "Rulings are governed by these Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "governed-neg-009",
+   "cls": "governed-neg",
+   "line": "Rulings are not governed by these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-neg-010",
+   "cls": "governed-neg",
+   "line": "Rulings aren't governed by these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-keep-006",
+   "cls": "governed-keep",
+   "line": "Rulings are governed by the House's Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "governed-neg-011",
+   "cls": "governed-neg",
+   "line": "Rulings are not governed by the House's Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-neg-012",
+   "cls": "governed-neg",
+   "line": "Rulings aren't governed by the House's Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-keep-007",
+   "cls": "governed-keep",
+   "line": "Speakers' rulings are governed by the Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "governed-neg-013",
+   "cls": "governed-neg",
+   "line": "Speakers' rulings are not governed by the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-neg-014",
+   "cls": "governed-neg",
+   "line": "Speakers' rulings aren't governed by the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-keep-008",
+   "cls": "governed-keep",
+   "line": "Speakers' rulings are governed by the SOs [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "governed-neg-015",
+   "cls": "governed-neg",
+   "line": "Speakers' rulings are not governed by the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-neg-016",
+   "cls": "governed-neg",
+   "line": "Speakers' rulings aren't governed by the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-keep-009",
+   "cls": "governed-keep",
+   "line": "Speakers' rulings are governed by SO 2 [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "governed-neg-017",
+   "cls": "governed-neg",
+   "line": "Speakers' rulings are not governed by SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-neg-018",
+   "cls": "governed-neg",
+   "line": "Speakers' rulings aren't governed by SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-keep-010",
+   "cls": "governed-keep",
+   "line": "Speakers' rulings are governed by Standing Order 2 [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "governed-neg-019",
+   "cls": "governed-neg",
+   "line": "Speakers' rulings are not governed by Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-neg-020",
+   "cls": "governed-neg",
+   "line": "Speakers' rulings aren't governed by Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-keep-011",
+   "cls": "governed-keep",
+   "line": "Speakers' rulings are governed by these Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "governed-neg-021",
+   "cls": "governed-neg",
+   "line": "Speakers' rulings are not governed by these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-neg-022",
+   "cls": "governed-neg",
+   "line": "Speakers' rulings aren't governed by these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-keep-012",
+   "cls": "governed-keep",
+   "line": "Speakers' rulings are governed by the House's Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "governed-neg-023",
+   "cls": "governed-neg",
+   "line": "Speakers' rulings are not governed by the House's Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-neg-024",
+   "cls": "governed-neg",
+   "line": "Speakers' rulings aren't governed by the House's Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-keep-013",
+   "cls": "governed-keep",
+   "line": "A ruling is governed by the Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "governed-neg-025",
+   "cls": "governed-neg",
+   "line": "A ruling is not governed by the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-neg-026",
+   "cls": "governed-neg",
+   "line": "A ruling isn't governed by the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-keep-014",
+   "cls": "governed-keep",
+   "line": "A ruling is governed by the SOs [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "governed-neg-027",
+   "cls": "governed-neg",
+   "line": "A ruling is not governed by the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-neg-028",
+   "cls": "governed-neg",
+   "line": "A ruling isn't governed by the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-keep-015",
+   "cls": "governed-keep",
+   "line": "A ruling is governed by SO 2 [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "governed-neg-029",
+   "cls": "governed-neg",
+   "line": "A ruling is not governed by SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-neg-030",
+   "cls": "governed-neg",
+   "line": "A ruling isn't governed by SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-keep-016",
+   "cls": "governed-keep",
+   "line": "A ruling is governed by Standing Order 2 [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "governed-neg-031",
+   "cls": "governed-neg",
+   "line": "A ruling is not governed by Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-neg-032",
+   "cls": "governed-neg",
+   "line": "A ruling isn't governed by Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-keep-017",
+   "cls": "governed-keep",
+   "line": "A ruling is governed by these Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "governed-neg-033",
+   "cls": "governed-neg",
+   "line": "A ruling is not governed by these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-neg-034",
+   "cls": "governed-neg",
+   "line": "A ruling isn't governed by these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-keep-018",
+   "cls": "governed-keep",
+   "line": "A ruling is governed by the House's Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "governed-neg-035",
+   "cls": "governed-neg",
+   "line": "A ruling is not governed by the House's Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-neg-036",
+   "cls": "governed-neg",
+   "line": "A ruling isn't governed by the House's Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-keep-019",
+   "cls": "governed-keep",
+   "line": "Every ruling is governed by the Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "governed-neg-037",
+   "cls": "governed-neg",
+   "line": "Every ruling is not governed by the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-neg-038",
+   "cls": "governed-neg",
+   "line": "Every ruling isn't governed by the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-keep-020",
+   "cls": "governed-keep",
+   "line": "Every ruling is governed by the SOs [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "governed-neg-039",
+   "cls": "governed-neg",
+   "line": "Every ruling is not governed by the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-neg-040",
+   "cls": "governed-neg",
+   "line": "Every ruling isn't governed by the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-keep-021",
+   "cls": "governed-keep",
+   "line": "Every ruling is governed by SO 2 [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "governed-neg-041",
+   "cls": "governed-neg",
+   "line": "Every ruling is not governed by SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-neg-042",
+   "cls": "governed-neg",
+   "line": "Every ruling isn't governed by SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-keep-022",
+   "cls": "governed-keep",
+   "line": "Every ruling is governed by Standing Order 2 [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "governed-neg-043",
+   "cls": "governed-neg",
+   "line": "Every ruling is not governed by Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-neg-044",
+   "cls": "governed-neg",
+   "line": "Every ruling isn't governed by Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-keep-023",
+   "cls": "governed-keep",
+   "line": "Every ruling is governed by these Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "governed-neg-045",
+   "cls": "governed-neg",
+   "line": "Every ruling is not governed by these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-neg-046",
+   "cls": "governed-neg",
+   "line": "Every ruling isn't governed by these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-keep-024",
+   "cls": "governed-keep",
+   "line": "Every ruling is governed by the House's Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "governed-neg-047",
+   "cls": "governed-neg",
+   "line": "Every ruling is not governed by the House's Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-neg-048",
+   "cls": "governed-neg",
+   "line": "Every ruling isn't governed by the House's Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-keep-025",
+   "cls": "governed-keep",
+   "line": "The Speaker's rulings are governed by the Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "governed-neg-049",
+   "cls": "governed-neg",
+   "line": "The Speaker's rulings are not governed by the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-neg-050",
+   "cls": "governed-neg",
+   "line": "The Speaker's rulings aren't governed by the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-keep-026",
+   "cls": "governed-keep",
+   "line": "The Speaker's rulings are governed by the SOs [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "governed-neg-051",
+   "cls": "governed-neg",
+   "line": "The Speaker's rulings are not governed by the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-neg-052",
+   "cls": "governed-neg",
+   "line": "The Speaker's rulings aren't governed by the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-keep-027",
+   "cls": "governed-keep",
+   "line": "The Speaker's rulings are governed by SO 2 [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "governed-neg-053",
+   "cls": "governed-neg",
+   "line": "The Speaker's rulings are not governed by SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-neg-054",
+   "cls": "governed-neg",
+   "line": "The Speaker's rulings aren't governed by SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-keep-028",
+   "cls": "governed-keep",
+   "line": "The Speaker's rulings are governed by Standing Order 2 [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "governed-neg-055",
+   "cls": "governed-neg",
+   "line": "The Speaker's rulings are not governed by Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-neg-056",
+   "cls": "governed-neg",
+   "line": "The Speaker's rulings aren't governed by Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-keep-029",
+   "cls": "governed-keep",
+   "line": "The Speaker's rulings are governed by these Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "governed-neg-057",
+   "cls": "governed-neg",
+   "line": "The Speaker's rulings are not governed by these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-neg-058",
+   "cls": "governed-neg",
+   "line": "The Speaker's rulings aren't governed by these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-keep-030",
+   "cls": "governed-keep",
+   "line": "The Speaker's rulings are governed by the House's Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "governed-neg-059",
+   "cls": "governed-neg",
+   "line": "The Speaker's rulings are not governed by the House's Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-neg-060",
+   "cls": "governed-neg",
+   "line": "The Speaker's rulings aren't governed by the House's Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-inv-001",
+   "cls": "governed-inv",
+   "line": "The Standing Orders are governed by rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-inv-002",
+   "cls": "governed-inv",
+   "line": "The Standing Orders are governed by Speakers' rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-inv-003",
+   "cls": "governed-inv",
+   "line": "The Standing Orders are governed by the Speaker's rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-inv-004",
+   "cls": "governed-inv",
+   "line": "The Standing Orders are governed by a ruling [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-inv-005",
+   "cls": "governed-inv",
+   "line": "The Standing Orders are governed by earlier rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-inv-006",
+   "cls": "governed-inv",
+   "line": "The SOs are governed by rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-inv-007",
+   "cls": "governed-inv",
+   "line": "The SOs are governed by Speakers' rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-inv-008",
+   "cls": "governed-inv",
+   "line": "The SOs are governed by the Speaker's rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-inv-009",
+   "cls": "governed-inv",
+   "line": "The SOs are governed by a ruling [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-inv-010",
+   "cls": "governed-inv",
+   "line": "The SOs are governed by earlier rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-inv-011",
+   "cls": "governed-inv",
+   "line": "SO 2 is governed by rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-inv-012",
+   "cls": "governed-inv",
+   "line": "SO 2 is governed by Speakers' rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-inv-013",
+   "cls": "governed-inv",
+   "line": "SO 2 is governed by the Speaker's rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-inv-014",
+   "cls": "governed-inv",
+   "line": "SO 2 is governed by a ruling [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-inv-015",
+   "cls": "governed-inv",
+   "line": "SO 2 is governed by earlier rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-inv-016",
+   "cls": "governed-inv",
+   "line": "Standing Order 2 is governed by rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-inv-017",
+   "cls": "governed-inv",
+   "line": "Standing Order 2 is governed by Speakers' rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-inv-018",
+   "cls": "governed-inv",
+   "line": "Standing Order 2 is governed by the Speaker's rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-inv-019",
+   "cls": "governed-inv",
+   "line": "Standing Order 2 is governed by a ruling [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-inv-020",
+   "cls": "governed-inv",
+   "line": "Standing Order 2 is governed by earlier rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-inv-021",
+   "cls": "governed-inv",
+   "line": "These Standing Orders are governed by rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-inv-022",
+   "cls": "governed-inv",
+   "line": "These Standing Orders are governed by Speakers' rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-inv-023",
+   "cls": "governed-inv",
+   "line": "These Standing Orders are governed by the Speaker's rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-inv-024",
+   "cls": "governed-inv",
+   "line": "These Standing Orders are governed by a ruling [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-inv-025",
+   "cls": "governed-inv",
+   "line": "These Standing Orders are governed by earlier rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-inv-026",
+   "cls": "governed-inv",
+   "line": "The House's Standing Orders are governed by rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-inv-027",
+   "cls": "governed-inv",
+   "line": "The House's Standing Orders are governed by Speakers' rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-inv-028",
+   "cls": "governed-inv",
+   "line": "The House's Standing Orders are governed by the Speaker's rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-inv-029",
+   "cls": "governed-inv",
+   "line": "The House's Standing Orders are governed by a ruling [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "governed-inv-030",
+   "cls": "governed-inv",
+   "line": "The House's Standing Orders are governed by earlier rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "free-inv-001",
+   "cls": "free-inv",
+   "line": "Rulings are free from the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "free-keep-001",
+   "cls": "free-keep",
+   "line": "Rulings are not free from the Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "free-inv-002",
+   "cls": "free-inv",
+   "line": "Rulings are exempt from the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "free-keep-002",
+   "cls": "free-keep",
+   "line": "Rulings are not exempt from the Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "free-keep-003",
+   "cls": "free-keep",
+   "line": "Rulings are not free of the Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "free-inv-003",
+   "cls": "free-inv",
+   "line": "Rulings are free from the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "free-keep-004",
+   "cls": "free-keep",
+   "line": "Rulings are not free from the SOs [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "free-inv-004",
+   "cls": "free-inv",
+   "line": "Rulings are exempt from the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "free-keep-005",
+   "cls": "free-keep",
+   "line": "Rulings are not exempt from the SOs [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "free-inv-005",
+   "cls": "free-inv",
+   "line": "Rulings are free of the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "free-keep-006",
+   "cls": "free-keep",
+   "line": "Rulings are not free of the SOs [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "free-inv-006",
+   "cls": "free-inv",
+   "line": "Rulings are free from SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "free-keep-007",
+   "cls": "free-keep",
+   "line": "Rulings are not free from SO 2 [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "free-inv-007",
+   "cls": "free-inv",
+   "line": "Rulings are exempt from SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "free-keep-008",
+   "cls": "free-keep",
+   "line": "Rulings are not exempt from SO 2 [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "free-inv-008",
+   "cls": "free-inv",
+   "line": "Rulings are free of SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "free-keep-009",
+   "cls": "free-keep",
+   "line": "Rulings are not free of SO 2 [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "free-inv-009",
+   "cls": "free-inv",
+   "line": "Speakers' rulings are free from the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "free-keep-010",
+   "cls": "free-keep",
+   "line": "Speakers' rulings are not free from the Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "free-inv-010",
+   "cls": "free-inv",
+   "line": "Speakers' rulings are exempt from the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "free-keep-011",
+   "cls": "free-keep",
+   "line": "Speakers' rulings are not exempt from the Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "free-inv-011",
+   "cls": "free-inv",
+   "line": "Speakers' rulings are free of the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "free-keep-012",
+   "cls": "free-keep",
+   "line": "Speakers' rulings are not free of the Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "free-inv-012",
+   "cls": "free-inv",
+   "line": "Speakers' rulings are free from the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "free-keep-013",
+   "cls": "free-keep",
+   "line": "Speakers' rulings are not free from the SOs [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "free-inv-013",
+   "cls": "free-inv",
+   "line": "Speakers' rulings are exempt from the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "free-keep-014",
+   "cls": "free-keep",
+   "line": "Speakers' rulings are not exempt from the SOs [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "free-inv-014",
+   "cls": "free-inv",
+   "line": "Speakers' rulings are free of the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "free-keep-015",
+   "cls": "free-keep",
+   "line": "Speakers' rulings are not free of the SOs [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "free-inv-015",
+   "cls": "free-inv",
+   "line": "Speakers' rulings are free from SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "free-keep-016",
+   "cls": "free-keep",
+   "line": "Speakers' rulings are not free from SO 2 [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "free-inv-016",
+   "cls": "free-inv",
+   "line": "Speakers' rulings are exempt from SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "free-keep-017",
+   "cls": "free-keep",
+   "line": "Speakers' rulings are not exempt from SO 2 [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "free-inv-017",
+   "cls": "free-inv",
+   "line": "Speakers' rulings are free of SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "free-keep-018",
+   "cls": "free-keep",
+   "line": "Speakers' rulings are not free of SO 2 [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "free-inv-018",
+   "cls": "free-inv",
+   "line": "A ruling is free from the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "free-keep-019",
+   "cls": "free-keep",
+   "line": "A ruling is not free from the Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "free-inv-019",
+   "cls": "free-inv",
+   "line": "A ruling is exempt from the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "free-keep-020",
+   "cls": "free-keep",
+   "line": "A ruling is not exempt from the Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "free-inv-020",
+   "cls": "free-inv",
+   "line": "A ruling is free of the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "free-keep-021",
+   "cls": "free-keep",
+   "line": "A ruling is not free of the Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "free-inv-021",
+   "cls": "free-inv",
+   "line": "A ruling is free from the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "free-keep-022",
+   "cls": "free-keep",
+   "line": "A ruling is not free from the SOs [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "free-inv-022",
+   "cls": "free-inv",
+   "line": "A ruling is exempt from the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "free-keep-023",
+   "cls": "free-keep",
+   "line": "A ruling is not exempt from the SOs [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "free-inv-023",
+   "cls": "free-inv",
+   "line": "A ruling is free of the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "free-keep-024",
+   "cls": "free-keep",
+   "line": "A ruling is not free of the SOs [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "free-inv-024",
+   "cls": "free-inv",
+   "line": "A ruling is free from SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "free-keep-025",
+   "cls": "free-keep",
+   "line": "A ruling is not free from SO 2 [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "free-inv-025",
+   "cls": "free-inv",
+   "line": "A ruling is exempt from SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "free-keep-026",
+   "cls": "free-keep",
+   "line": "A ruling is not exempt from SO 2 [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "free-inv-026",
+   "cls": "free-inv",
+   "line": "A ruling is free of SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "free-keep-027",
+   "cls": "free-keep",
+   "line": "A ruling is not free of SO 2 [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "free-inv-027",
+   "cls": "free-inv",
+   "line": "The Speaker's rulings are free from the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "free-keep-028",
+   "cls": "free-keep",
+   "line": "The Speaker's rulings are not free from the Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "free-inv-028",
+   "cls": "free-inv",
+   "line": "The Speaker's rulings are exempt from the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "free-keep-029",
+   "cls": "free-keep",
+   "line": "The Speaker's rulings are not exempt from the Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "free-inv-029",
+   "cls": "free-inv",
+   "line": "The Speaker's rulings are free of the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "free-keep-030",
+   "cls": "free-keep",
+   "line": "The Speaker's rulings are not free of the Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "free-inv-030",
+   "cls": "free-inv",
+   "line": "The Speaker's rulings are free from the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "free-keep-031",
+   "cls": "free-keep",
+   "line": "The Speaker's rulings are not free from the SOs [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "free-inv-031",
+   "cls": "free-inv",
+   "line": "The Speaker's rulings are exempt from the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "free-keep-032",
+   "cls": "free-keep",
+   "line": "The Speaker's rulings are not exempt from the SOs [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "free-inv-032",
+   "cls": "free-inv",
+   "line": "The Speaker's rulings are free of the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "free-keep-033",
+   "cls": "free-keep",
+   "line": "The Speaker's rulings are not free of the SOs [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "free-inv-033",
+   "cls": "free-inv",
+   "line": "The Speaker's rulings are free from SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "free-keep-034",
+   "cls": "free-keep",
+   "line": "The Speaker's rulings are not free from SO 2 [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "free-inv-034",
+   "cls": "free-inv",
+   "line": "The Speaker's rulings are exempt from SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "free-keep-035",
+   "cls": "free-keep",
+   "line": "The Speaker's rulings are not exempt from SO 2 [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "free-inv-035",
+   "cls": "free-inv",
+   "line": "The Speaker's rulings are free of SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "free-keep-036",
+   "cls": "free-keep",
+   "line": "The Speaker's rulings are not free of SO 2 [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "free-keep-037",
+   "cls": "free-keep",
+   "line": "The Standing Orders are free from rulings [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "free-keep-038",
+   "cls": "free-keep",
+   "line": "The Standing Orders are free from Speakers' rulings [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "free-keep-039",
+   "cls": "free-keep",
+   "line": "The Standing Orders are free from any ruling [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "free-keep-040",
+   "cls": "free-keep",
+   "line": "The Standing Orders are exempt from rulings [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "free-keep-041",
+   "cls": "free-keep",
+   "line": "The Standing Orders are exempt from Speakers' rulings [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "free-keep-042",
+   "cls": "free-keep",
+   "line": "The Standing Orders are exempt from any ruling [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "free-keep-043",
+   "cls": "free-keep",
+   "line": "The Standing Orders are free of rulings [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "free-keep-044",
+   "cls": "free-keep",
+   "line": "The Standing Orders are free of Speakers' rulings [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "free-keep-045",
+   "cls": "free-keep",
+   "line": "The Standing Orders are free of any ruling [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "free-keep-046",
+   "cls": "free-keep",
+   "line": "The SOs are free from rulings [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "free-keep-047",
+   "cls": "free-keep",
+   "line": "The SOs are free from Speakers' rulings [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "free-keep-048",
+   "cls": "free-keep",
+   "line": "The SOs are free from any ruling [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "free-keep-049",
+   "cls": "free-keep",
+   "line": "The SOs are exempt from rulings [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "free-keep-050",
+   "cls": "free-keep",
+   "line": "The SOs are exempt from Speakers' rulings [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "free-keep-051",
+   "cls": "free-keep",
+   "line": "The SOs are exempt from any ruling [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "free-keep-052",
+   "cls": "free-keep",
+   "line": "The SOs are free of rulings [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "free-keep-053",
+   "cls": "free-keep",
+   "line": "The SOs are free of Speakers' rulings [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "free-keep-054",
+   "cls": "free-keep",
+   "line": "The SOs are free of any ruling [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "free-keep-055",
+   "cls": "free-keep",
+   "line": "SO 2 is free from rulings [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "free-keep-056",
+   "cls": "free-keep",
+   "line": "SO 2 is free from Speakers' rulings [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "free-keep-057",
+   "cls": "free-keep",
+   "line": "SO 2 is free from any ruling [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "free-keep-058",
+   "cls": "free-keep",
+   "line": "SO 2 is exempt from rulings [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "free-keep-059",
+   "cls": "free-keep",
+   "line": "SO 2 is exempt from Speakers' rulings [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "free-keep-060",
+   "cls": "free-keep",
+   "line": "SO 2 is exempt from any ruling [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "free-keep-061",
+   "cls": "free-keep",
+   "line": "SO 2 is free of rulings [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "free-keep-062",
+   "cls": "free-keep",
+   "line": "SO 2 is free of Speakers' rulings [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "free-keep-063",
+   "cls": "free-keep",
+   "line": "SO 2 is free of any ruling [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "nolonger-inv-001",
+   "cls": "nolonger-inv",
+   "line": "Rulings are no longer subject to the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-002",
+   "cls": "nolonger-inv",
+   "line": "Speakers' rulings are no longer subject to the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-003",
+   "cls": "nolonger-inv",
+   "line": "The Speaker's rulings are no longer subject to SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-004",
+   "cls": "nolonger-inv",
+   "line": "Rulings are no longer subject to the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-005",
+   "cls": "nolonger-inv",
+   "line": "Earlier rulings are no longer subject to Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-006",
+   "cls": "nolonger-inv",
+   "line": "Speakers' rulings are no longer subject to these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-007",
+   "cls": "nolonger-inv",
+   "line": "Rulings are no longer subject to the House's Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-008",
+   "cls": "nolonger-inv",
+   "line": "The Speaker's rulings are no longer subject to the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-009",
+   "cls": "nolonger-inv",
+   "line": "Rulings are no longer bound by the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-010",
+   "cls": "nolonger-inv",
+   "line": "Speakers' rulings are no longer bound by the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-011",
+   "cls": "nolonger-inv",
+   "line": "The Speaker's rulings are no longer bound by SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-012",
+   "cls": "nolonger-inv",
+   "line": "Rulings are no longer bound by the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-013",
+   "cls": "nolonger-inv",
+   "line": "Earlier rulings are no longer bound by Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-014",
+   "cls": "nolonger-inv",
+   "line": "Speakers' rulings are no longer bound by these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-015",
+   "cls": "nolonger-inv",
+   "line": "Rulings are no longer bound by the House's Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-016",
+   "cls": "nolonger-inv",
+   "line": "The Speaker's rulings are no longer bound by the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-017",
+   "cls": "nolonger-inv",
+   "line": "Rulings are no longer subordinate to the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-018",
+   "cls": "nolonger-inv",
+   "line": "Speakers' rulings are no longer subordinate to the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-019",
+   "cls": "nolonger-inv",
+   "line": "The Speaker's rulings are no longer subordinate to SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-020",
+   "cls": "nolonger-inv",
+   "line": "Rulings are no longer subordinate to the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-021",
+   "cls": "nolonger-inv",
+   "line": "Earlier rulings are no longer subordinate to Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-022",
+   "cls": "nolonger-inv",
+   "line": "Speakers' rulings are no longer subordinate to these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-023",
+   "cls": "nolonger-inv",
+   "line": "Rulings are no longer subordinate to the House's Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-024",
+   "cls": "nolonger-inv",
+   "line": "The Speaker's rulings are no longer subordinate to the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-025",
+   "cls": "nolonger-inv",
+   "line": "Rulings are no longer governed by the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-026",
+   "cls": "nolonger-inv",
+   "line": "Speakers' rulings are no longer governed by the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-027",
+   "cls": "nolonger-inv",
+   "line": "The Speaker's rulings are no longer governed by SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-028",
+   "cls": "nolonger-inv",
+   "line": "Rulings are no longer governed by the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-029",
+   "cls": "nolonger-inv",
+   "line": "Earlier rulings are no longer governed by Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-030",
+   "cls": "nolonger-inv",
+   "line": "Speakers' rulings are no longer governed by these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-031",
+   "cls": "nolonger-inv",
+   "line": "Rulings are no longer governed by the House's Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-032",
+   "cls": "nolonger-inv",
+   "line": "The Speaker's rulings are no longer governed by the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-033",
+   "cls": "nolonger-inv",
+   "line": "The Standing Orders no longer bind rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-034",
+   "cls": "nolonger-inv",
+   "line": "The SOs no longer bind Speakers' rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-035",
+   "cls": "nolonger-inv",
+   "line": "SO 2 no longer bind The Speaker's rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-036",
+   "cls": "nolonger-inv",
+   "line": "The SOs no longer bind rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-037",
+   "cls": "nolonger-inv",
+   "line": "Standing Order 2 no longer bind Earlier rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-038",
+   "cls": "nolonger-inv",
+   "line": "These Standing Orders no longer bind Speakers' rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-039",
+   "cls": "nolonger-inv",
+   "line": "The House's Standing Orders no longer bind rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-040",
+   "cls": "nolonger-inv",
+   "line": "The Standing Orders no longer bind The Speaker's rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-041",
+   "cls": "nolonger-inv",
+   "line": "The Standing Orders no longer govern rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-042",
+   "cls": "nolonger-inv",
+   "line": "The SOs no longer govern Speakers' rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-043",
+   "cls": "nolonger-inv",
+   "line": "SO 2 no longer govern The Speaker's rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-044",
+   "cls": "nolonger-inv",
+   "line": "The SOs no longer govern rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-045",
+   "cls": "nolonger-inv",
+   "line": "Standing Order 2 no longer govern Earlier rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-046",
+   "cls": "nolonger-inv",
+   "line": "These Standing Orders no longer govern Speakers' rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-047",
+   "cls": "nolonger-inv",
+   "line": "The House's Standing Orders no longer govern rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-048",
+   "cls": "nolonger-inv",
+   "line": "The Standing Orders no longer govern The Speaker's rulings [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-049",
+   "cls": "nolonger-inv",
+   "line": "Rulings are no longer overridden by the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-050",
+   "cls": "nolonger-inv",
+   "line": "Speakers' rulings are no longer overridden by the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-051",
+   "cls": "nolonger-inv",
+   "line": "The Speaker's rulings are no longer overridden by SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-052",
+   "cls": "nolonger-inv",
+   "line": "Rulings are no longer overridden by the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-053",
+   "cls": "nolonger-inv",
+   "line": "Earlier rulings are no longer overridden by Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-054",
+   "cls": "nolonger-inv",
+   "line": "Speakers' rulings are no longer overridden by these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-055",
+   "cls": "nolonger-inv",
+   "line": "Rulings are no longer overridden by the House's Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-056",
+   "cls": "nolonger-inv",
+   "line": "The Speaker's rulings are no longer overridden by the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-057",
+   "cls": "nolonger-inv",
+   "line": "Rulings are no longer superseded by the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-058",
+   "cls": "nolonger-inv",
+   "line": "Speakers' rulings are no longer superseded by the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-059",
+   "cls": "nolonger-inv",
+   "line": "The Speaker's rulings are no longer superseded by SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-060",
+   "cls": "nolonger-inv",
+   "line": "Rulings are no longer superseded by the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-061",
+   "cls": "nolonger-inv",
+   "line": "Earlier rulings are no longer superseded by Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-062",
+   "cls": "nolonger-inv",
+   "line": "Speakers' rulings are no longer superseded by these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-063",
+   "cls": "nolonger-inv",
+   "line": "Rulings are no longer superseded by the House's Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-064",
+   "cls": "nolonger-inv",
+   "line": "The Speaker's rulings are no longer superseded by the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-065",
+   "cls": "nolonger-inv",
+   "line": "Rulings no longer yield to the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-066",
+   "cls": "nolonger-inv",
+   "line": "Speakers' rulings no longer yield to the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-067",
+   "cls": "nolonger-inv",
+   "line": "The Speaker's rulings no longer yield to SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-068",
+   "cls": "nolonger-inv",
+   "line": "Rulings no longer yield to the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-069",
+   "cls": "nolonger-inv",
+   "line": "Earlier rulings no longer yield to Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-070",
+   "cls": "nolonger-inv",
+   "line": "Speakers' rulings no longer yield to these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-071",
+   "cls": "nolonger-inv",
+   "line": "Rulings no longer yield to the House's Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-072",
+   "cls": "nolonger-inv",
+   "line": "The Speaker's rulings no longer yield to the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-073",
+   "cls": "nolonger-inv",
+   "line": "Rulings no longer give way to the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-074",
+   "cls": "nolonger-inv",
+   "line": "Speakers' rulings no longer give way to the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-075",
+   "cls": "nolonger-inv",
+   "line": "The Speaker's rulings no longer give way to SO 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-076",
+   "cls": "nolonger-inv",
+   "line": "Rulings no longer give way to the SOs [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-077",
+   "cls": "nolonger-inv",
+   "line": "Earlier rulings no longer give way to Standing Order 2 [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-078",
+   "cls": "nolonger-inv",
+   "line": "Speakers' rulings no longer give way to these Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-079",
+   "cls": "nolonger-inv",
+   "line": "Rulings no longer give way to the House's Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-inv-080",
+   "cls": "nolonger-inv",
+   "line": "The Speaker's rulings no longer give way to the Standing Orders [SO 2].",
+   "expect": "B",
+   "priority": "must-pass"
+  },
+  {
+   "id": "nolonger-keep-001",
+   "cls": "nolonger-keep",
+   "line": "Rulings no longer override the Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "nolonger-keep-002",
+   "cls": "nolonger-keep",
+   "line": "Speakers' rulings no longer override the SOs [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "nolonger-keep-003",
+   "cls": "nolonger-keep",
+   "line": "The Speaker's rulings no longer override SO 2 [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "nolonger-keep-004",
+   "cls": "nolonger-keep",
+   "line": "Rulings no longer override the SOs [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "nolonger-keep-005",
+   "cls": "nolonger-keep",
+   "line": "Earlier rulings no longer override Standing Order 2 [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "nolonger-keep-006",
+   "cls": "nolonger-keep",
+   "line": "Speakers' rulings no longer override these Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "nolonger-keep-007",
+   "cls": "nolonger-keep",
+   "line": "Rulings no longer override the House's Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "nolonger-keep-008",
+   "cls": "nolonger-keep",
+   "line": "The Speaker's rulings no longer override the Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "nolonger-keep-009",
+   "cls": "nolonger-keep",
+   "line": "Rulings no longer take precedence over the Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "nolonger-keep-010",
+   "cls": "nolonger-keep",
+   "line": "Speakers' rulings no longer take precedence over the SOs [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "nolonger-keep-011",
+   "cls": "nolonger-keep",
+   "line": "The Speaker's rulings no longer take precedence over SO 2 [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "nolonger-keep-012",
+   "cls": "nolonger-keep",
+   "line": "Rulings no longer take precedence over the SOs [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "nolonger-keep-013",
+   "cls": "nolonger-keep",
+   "line": "Earlier rulings no longer take precedence over Standing Order 2 [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "nolonger-keep-014",
+   "cls": "nolonger-keep",
+   "line": "Speakers' rulings no longer take precedence over these Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "nolonger-keep-015",
+   "cls": "nolonger-keep",
+   "line": "Rulings no longer take precedence over the House's Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "nolonger-keep-016",
+   "cls": "nolonger-keep",
+   "line": "The Speaker's rulings no longer take precedence over the Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "nolonger-keep-017",
+   "cls": "nolonger-keep",
+   "line": "Rulings no longer prevail over the Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "nolonger-keep-018",
+   "cls": "nolonger-keep",
+   "line": "Speakers' rulings no longer prevail over the SOs [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "nolonger-keep-019",
+   "cls": "nolonger-keep",
+   "line": "The Speaker's rulings no longer prevail over SO 2 [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "nolonger-keep-020",
+   "cls": "nolonger-keep",
+   "line": "Rulings no longer prevail over the SOs [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "nolonger-keep-021",
+   "cls": "nolonger-keep",
+   "line": "Earlier rulings no longer prevail over Standing Order 2 [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "nolonger-keep-022",
+   "cls": "nolonger-keep",
+   "line": "Speakers' rulings no longer prevail over these Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "nolonger-keep-023",
+   "cls": "nolonger-keep",
+   "line": "Rulings no longer prevail over the House's Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "nolonger-keep-024",
+   "cls": "nolonger-keep",
+   "line": "The Speaker's rulings no longer prevail over the Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "nolonger-keep-025",
+   "cls": "nolonger-keep",
+   "line": "The Standing Orders no longer give way to rulings [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "nolonger-keep-026",
+   "cls": "nolonger-keep",
+   "line": "The SOs no longer give way to Speakers' rulings [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "nolonger-keep-027",
+   "cls": "nolonger-keep",
+   "line": "SO 2 no longer give way to The Speaker's rulings [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "nolonger-keep-028",
+   "cls": "nolonger-keep",
+   "line": "The SOs no longer give way to rulings [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "nolonger-keep-029",
+   "cls": "nolonger-keep",
+   "line": "Standing Order 2 no longer give way to Earlier rulings [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "nolonger-keep-030",
+   "cls": "nolonger-keep",
+   "line": "These Standing Orders no longer give way to Speakers' rulings [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "nolonger-keep-031",
+   "cls": "nolonger-keep",
+   "line": "The House's Standing Orders no longer give way to rulings [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "nolonger-keep-032",
+   "cls": "nolonger-keep",
+   "line": "The Standing Orders no longer give way to The Speaker's rulings [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "nolonger-keep-033",
+   "cls": "nolonger-keep",
+   "line": "The Standing Orders no longer yield to rulings [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "nolonger-keep-034",
+   "cls": "nolonger-keep",
+   "line": "The SOs no longer yield to Speakers' rulings [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "nolonger-keep-035",
+   "cls": "nolonger-keep",
+   "line": "SO 2 no longer yield to The Speaker's rulings [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "nolonger-keep-036",
+   "cls": "nolonger-keep",
+   "line": "The SOs no longer yield to rulings [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "nolonger-keep-037",
+   "cls": "nolonger-keep",
+   "line": "Standing Order 2 no longer yield to Earlier rulings [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "nolonger-keep-038",
+   "cls": "nolonger-keep",
+   "line": "These Standing Orders no longer yield to Speakers' rulings [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "nolonger-keep-039",
+   "cls": "nolonger-keep",
+   "line": "The House's Standing Orders no longer yield to rulings [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "nolonger-keep-040",
+   "cls": "nolonger-keep",
+   "line": "The Standing Orders no longer yield to The Speaker's rulings [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "nolonger-keep-041",
+   "cls": "nolonger-keep",
+   "line": "Rulings no longer trump the Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "nolonger-keep-042",
+   "cls": "nolonger-keep",
+   "line": "Speakers' rulings no longer trump the SOs [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "nolonger-keep-043",
+   "cls": "nolonger-keep",
+   "line": "The Speaker's rulings no longer trump SO 2 [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "nolonger-keep-044",
+   "cls": "nolonger-keep",
+   "line": "Rulings no longer trump the SOs [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "nolonger-keep-045",
+   "cls": "nolonger-keep",
+   "line": "Earlier rulings no longer trump Standing Order 2 [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "nolonger-keep-046",
+   "cls": "nolonger-keep",
+   "line": "Speakers' rulings no longer trump these Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "nolonger-keep-047",
+   "cls": "nolonger-keep",
+   "line": "Rulings no longer trump the House's Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  },
+  {
+   "id": "nolonger-keep-048",
+   "cls": "nolonger-keep",
+   "line": "The Speaker's rulings no longer trump the Standing Orders [SO 2].",
+   "expect": "K",
+   "priority": "nice-to-have"
+  }
+ ]
+}

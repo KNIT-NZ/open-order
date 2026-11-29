@@ -38,12 +38,14 @@
     "must-pass-guard.json": "1fa0b953496e25b9faffa3cae4bf99a4d17d0cb16ac2c5b47a3f5a00c4949aa2",
     "pin-regions.json": "77f41613b9667bbb1ca52f27a260406db4c0d6a7920d447d07896647d6a511c0",
     "provision-trees.json": "e7d45f748d00bc65d5b9b3efd5f65838470f7c90c614645c3f64b9cfffd84946",
+    "r10-fresh.json": "cf78e516652bd15943f2fdcf623e165d3834972543885f8c9aab5c8ab4625d6a",
     "self-match-expected.json": "d8d424aa2c7a7745416d50ecc9123ee03c0a5ec727bf05027d945660af450974",
     "so-pack.json": "34b592454f44b03c69159aff140868c6c3c8b0b05faa91266676c21333533a80",
     "sr2023-excerpts/111-1.txt": "045cf060bf7fe46a454fe4c125f2b5ea7e374718b5da512699b807aa7b19da5d",
     "sr2023-excerpts/95-6.txt": "de62b3770f24b8eeddf41e5cbd6396853ea359f6d1ef84b6156f5377309b35c0",
     "sr2023-excerpts/96-1.txt": "5f0a828fec311dc96eaf93fdbc77291fba445e7d91701b3ea26f42d433456572",
     "sr2023-excerpts/form-of-bills-heading.txt": "2a20c73ba8ac46f535c0047711d794e1f78400861b015327b603c125c00f160f",
-    "sr2023-excerpts/page-head-150.txt": "720063c95855eb9996bef59ee049f71ab52c703fa38be381eee1eb9c96b46318"
+    "sr2023-excerpts/page-head-150.txt": "720063c95855eb9996bef59ee049f71ab52c703fa38be381eee1eb9c96b46318",
+    "topic-withhold-expectations.json": "485849909738ab5feeaab56f489c2cad181f8c12cc3f3d83e5e2adb1de2b0927"
   }
 }

@@ -22,10 +22,22 @@ const SO_DENIES_SOURCE = String.raw`\b(?:${SO_REF})\b[^.\n]{0,50}?\b(?:${SO_DENI
 const RULING_PASSIVE_VERB = String.raw`(?:are|is|were|was|be)\s+overridden\s+by`;
 const RULING_PASSIVE_SOURCE = String.raw`\b(?:${RULING_REF})\b[^.\n]{0,40}?\b(?:${RULING_PASSIVE_VERB})\b[^.\n]{0,40}?\b(?:${SO_REF})`;
 const AUXILIARY = String.raw`be|being|been|are|is|was|were|do|does|did|can|could|will|would|may|might|must|should`;
-const NEGATOR = String.raw`\bnot\b|\bnever\b|\bcannot\b|\bcan't\b|\bneither\b|\bnor\b|\bno\b|\b(?:in|by)\s+no\s+[a-z]+\b|\bno\s+longer\b|aren't|isn't|wasn't|weren't|don't|doesn't|didn't|won't|shouldn't|couldn't|wouldn't|mustn't|\bno(?:\s+[A-Za-z']+){0,4}\s+rulings?\b|\bnot\s+even(?:\s+speakers?'?)?\s+rulings?\b|\bunable\s+to\b`;
+const NEGATOR = String.raw`\bnot\b|\bnever\b|\bcannot\b|\bcan't\b|\bneither\b|\bnor\b|\bno\b|\b(?:in|by)\s+no\s+[a-z]+\b|\bno\s+longer\b|aren't|isn't|wasn't|weren't|don't|doesn't|didn't|won't|shouldn't|couldn't|wouldn't|mustn't|\bnot\s+even(?:\s+speakers?'?)?\s+rulings?\b|\bunable\s+to\b`;
 const OUTER_DENIAL = /\b(?:not true that|n't true that|false that|not the case that)\s*$/i;
 const ASIDE_NOT = /(?:\bor|\bthan|\bas)\s+not$/i;
 const DIRECT_UNDER = /\b(?:rules?|requirements?|procedure|limit|anything|what\s+is\s+required)\s+(?:under|per)\s+(?:the\s+)?$/i;
+
+const TOPIC_RELATION = /\b(?:overr(?:ide|ides|idden|iding|ode)|bind(?:s|ing)?|bound|govern(?:s|ed|ing)?|control(?:s|led|ling)?|constrain(?:s|ed|ing)?|limit(?:s|ed|ing)?|restrict(?:s|ed|ing)?|prevail(?:s|ed|ing)?|supersed(?:e|es|ed|ing)|displac(?:e|es|ed|ing)|trump(?:s|ed|ing)?|outrank(?:s|ed|ing)?|subject(?:s|ed|ing)?|subordinat(?:e|es|ed|ing)|superior|precedence|priorit(?:y|ies)|paramount|above|before|free|exempt(?:s|ed|ing)?|yield(?:s|ed|ing)?|rank(?:s|ed|ing)?|independent|immune)\b|\bgiv(?:e|es|en)\s+way\b|\bgave\s+way\b|\bneed\s+not\s+follow\b|\bunder\s+no\s+obligation\b/i;
+
+/** Fail closed: a line that names a ruling, the Standing Orders, and a relation is withheld whole. */
+export function topicRelation(line: string): boolean {
+  const text = line.replace(/[\u2018\u2019\u02BC]/g, "'");
+  const ruling = /\brulings?\b/i.test(text) || /\b\d{1,4}\/\d{1,4}\b/.test(text);
+  if (!ruling) return false;
+  const standingOrder = /\bstanding\s+orders?\b/i.test(text) || /\bSOs?\b/.test(text) || /\bSO\s*\d+/.test(text);
+  if (!standingOrder) return false;
+  return TOPIC_RELATION.test(text);
+}
 
 function verbIsNegated(line: string, verbAt: number): boolean {
   let rest = line.slice(Math.max(0, verbAt - 140), verbAt).replace(/[\s,;]+$/g, "");
@@ -342,7 +354,7 @@ export function applyHierarchyGuard(input: {
       edits.push({ kind: "model_note_removed", line: trimmed });
       continue;
     }
-    if (blocksInversion(line)) {
+    if (topicRelation(line) || blocksInversion(line)) {
       edits.push({ kind: "hierarchy_inversion", line: trimmed });
       if (!caps.includes("hierarchy_inversion")) caps.push("hierarchy_inversion");
       continue;
