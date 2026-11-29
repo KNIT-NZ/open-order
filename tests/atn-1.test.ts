@@ -312,6 +312,40 @@ test("D2r an earlier bracket does not let a later unclosed citation through", as
   assert.equal(String(done.answerText).includes("committee meets [SO 2]"), false);
 });
 
+test("G-JT-2 a canonical roman is spelling, and a word after a join stays residue", () => {
+  const bare = [{ citationLabel: "SO 7", sectionContent: "" }];
+  for (const roman of ["iii", "viii", "xiii"]) {
+    const graded = assessCitations(`Noted [SO 7(1) or (${roman})].`, bare);
+    assert.equal(graded.mentions.some((mention) => mention.code === "ungrounded-residue" && String(mention.ref).includes(roman)), false, roman);
+  }
+  const letters = assessCitations("Noted [SO 7(1) or (abc)].", bare);
+  assert.ok(letters.mentions.some((mention) => mention.code === "ungrounded-residue" && mention.ref === "(abc)"));
+  const word = assessCitations("Noted [SO 7, banana].", bare);
+  assert.ok(word.mentions.some((mention) => mention.code === "ungrounded-residue" && mention.ref === "banana"));
+});
+
+test("G-JT-1 a real pin after a join still serves", async () => {
+  const so94 = source("SO 94", "(b) bee\n(i) one\n(ii) two\n(iii) three\n(iv) four\n(v) five\n(vi) six\n(vii) seven\n(viii) eight");
+  const so11 = source("SO 11", "(2) two\n(a) alpha\n(b) beta");
+  const comma = await ask("The House may sit [SO 94(b)(i), (iii)].", [so94]);
+  assert.equal(comma.answerState, "supported");
+  assert.match(String(comma.answerText), /\[SO 94\(b\)\(i\), \(iii\)\]/);
+  const semi = await ask("The House may sit [SO 94(b)(i); (viii)].", [so94]);
+  assert.equal(semi.answerState, "supported");
+  assert.match(String(semi.answerText), /\[SO 94\(b\)\(i\); \(viii\)\]/);
+  const pair = await ask("The House may sit [SO 11(2)(a) and (b)].", [so11]);
+  assert.equal(pair.answerState, "supported");
+  assert.match(String(pair.answerText), /\[SO 11\(2\)\(a\) and \(b\)\]/);
+});
+
+test("K2 a marker outside an admitted bracket is not served", async () => {
+  const done = await ask("The House may sit [SO 1] oo-route-placeholder", [
+    source("SO 1", "The House sits."),
+  ]);
+  assert.equal(String(done.answerText).includes("oo-route-placeholder"), false);
+  assert.match(String(done.answerText), /\[SO 1\]/);
+});
+
 test("K2 a marker beside a grounded label is not served", async () => {
   const done = await ask("The House may sit under SO 1. oo-route-placeholder", [
     source("SO 3", "sits"),
@@ -392,6 +426,7 @@ test("OO-DEF-313 a comma, semicolon, ampersand or plus does not hide a letter gr
     ["The House may sit [SO 94(b)(i), (iii) (abc)].", [so94]],
     ["The House may sit [SO 11(2)(a) & (b) (abc)].", [so11]],
     ["The House may sit [SO 11(2)(a) plus (b) (abc)].", [so11]],
+    ["The House may sit [SO 11(2)(a) + (b) (abc)].", [so11]],
   ];
   for (const [line, authorities] of bogus) {
     const done = await ask(line, authorities);
@@ -416,4 +451,18 @@ test("OO-DEF-315 a written range does not credit only its first member", async (
   const full = await ask("Standing Orders 124 - 131 apply.", admitted);
   assert.equal(full.answerState, "not_answered");
   assert.equal(String(full.answerText).includes("Standing Orders 124 - 131 apply."), false);
+  const both = [source("SO 124", "The standing order applies."), source("SO 131", "The standing order applies.")];
+  for (const line of ["SO 124 - SO 131 apply.", "SO 124 \u2013 SO 131 apply.", "SO 124 through SO 131 apply."]) {
+    const missing = await ask(line, onlyStart);
+    assert.equal(missing.answerState, "not_answered", line);
+    assert.equal(String(missing.answerText).includes("citation not verified"), false, line);
+    assert.equal(String(missing.answerText).includes(line), false, line);
+    const mirror = await ask(line, [source("SO 131", "The standing order applies.")]);
+    assert.equal(mirror.answerState, "not_answered", `end ${line}`);
+    assert.equal(String(mirror.answerText).includes("citation not verified"), false, line);
+    const kept = await ask(line, both);
+    assert.equal(kept.answerState, "supported", line);
+    assert.match(String(kept.answerText), /\[SO 124\]/);
+    assert.match(String(kept.answerText), /\[SO 131\]/);
+  }
 });

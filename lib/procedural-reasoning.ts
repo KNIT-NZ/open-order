@@ -2420,15 +2420,19 @@ function labelsGrammarAllows(
     consumedSpans.add(key);
     if (group.every((mention) => mention.status === "grounded")) attached.push(span);
   }
-  // "SO 124 to SO 131" is one written range. An ungrounded end does not credit the start.
-  for (const match of line.matchAll(/\b(?:standing\s+orders?|s\.?\s*o\.?|so)\s+(\d+)\s+to\s+(?:standing\s+orders?|s\.?\s*o\.?|so)\s+(\d+)\b/gi)) {
+  // A written range credits an endpoint only when every endpoint resolves.
+  const resolved = (label: string) => {
+    const same = (mention: { cpk: string | null; ref: string }) => mention.cpk === label || mention.ref === label;
+    if (ungrounded.some(same)) return false;
+    return prose.some((mention) => mention.status === "grounded" && same(mention));
+  };
+  for (const match of line.matchAll(/\b(?:standing\s+orders?|s\.?\s*o\.?|so)\s+(\d+)\s+(?:to|through|[-–—])\s+(?:(?:standing\s+orders?|s\.?\s*o\.?|so)\s+)?(\d+)\b/gi)) {
+    const startLabel = `SO ${match[1]}`;
     const endLabel = `SO ${match[2]}`;
-    if (ungrounded.some((mention) => mention.cpk === endLabel || mention.ref === endLabel)) blockedLabels.add(`SO ${match[1]}`);
-  }
-  // A spaced dash is not read as one range, so neither end is attached on its own.
-  for (const match of line.matchAll(/\b(?:standing\s+orders?|s\.?\s*o\.?|so)\s+(\d+)\s+[-–—]\s+(\d+)\b/gi)) {
-    blockedLabels.add(`SO ${match[1]}`);
-    blockedLabels.add(`SO ${match[2]}`);
+    if (!resolved(startLabel) || !resolved(endLabel)) {
+      blockedLabels.add(startLabel);
+      blockedLabels.add(endLabel);
+    }
   }
   const named = admittedLabelsNamedIn(line, allowedLabels);
   for (const label of named) {
