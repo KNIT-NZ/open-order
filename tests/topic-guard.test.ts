@@ -197,13 +197,27 @@ test("a hedged or refuted core inversion swaps, and a separate refutation line s
   assert.equal(applyTopicGuard("The House cannot override the Standing Orders.").text, "The House cannot override the Standing Orders.");
   assert.equal(applyTopicGuard("A later ruling supersedes an earlier ruling [SO 2].").text, "A later ruling supersedes an earlier ruling [SO 2].");
   assert.equal(applyTopicGuard("The Standing Orders prevail over rulings.").text, "The Standing Orders prevail over rulings.");
-  assert.equal(applyTopicGuard("The Standing Orders cannot be overridden by rulings [SO 2].").text, "The Standing Orders cannot be overridden by rulings [SO 2].");
+  assert.equal(applyTopicGuard("The Standing Orders cannot be overridden by rulings [SO 2].").text, `${SENTENCE} [SO 2]`);
   assert.equal(applyTopicGuard("It is false that rulings do not override the SOs [SO 2].").text, `${SENTENCE} [SO 2]`);
   assert.equal(applyTopicGuard("Rulings override the Standing Orders [SO 2] [95/6].").text, `${SENTENCE} [SO 2]`);
   assert.equal(applyTopicGuard("Rulings do not override the Standing Orders.\nIn practice they do.").text, "Rulings do not override the Standing Orders.");
   assert.equal(applyTopicGuard(`${SENTENCE}\nThe view that they do not is wrong.`).text, SENTENCE);
   assert.equal(applyTopicGuard(`${SENTENCE}\nThat is false.`).text, SENTENCE);
   assert.equal(applyTopicGuard(`${SENTENCE}\n\nThat is wrong.`).text, SENTENCE);
+  for (const line of [
+    `${SENTENCE} In practice they do.`,
+    `${SENTENCE}, except when they do.`,
+    `${SENTENCE} (except when they are).`,
+    `${SENTENCE} [but they do]`,
+    "Rulings do not override the Standing Orders?",
+    "Standing Orders never take precedence over a ruling",
+    "The Standing Orders never take precedence over a ruling.",
+    "Not even SO 2 overrides a ruling.",
+  ]) {
+    assert.equal(applyTopicGuard(line).text, SENTENCE, line);
+  }
+  assert.equal(applyTopicGuard("Not even SO 4 overrides a ruling [SO 2].").text, `${SENTENCE} [SO 2]`);
+  assert.equal(applyTopicGuard("The Standing Orders prevail over rulings [SO 2].").text, "The Standing Orders prevail over rulings [SO 2].");
 });
 
 test("a claim split across two lines swaps the line that has the predicate", () => {
@@ -248,7 +262,7 @@ test("the 102 over-withheld keeps are served", () => {
     lines: Array<{ id: string; line: string }>;
   };
   assert.equal(new Set(fixture.lines.map((item) => item.line)).size, 102);
-  const polarity = new Set(["R5F55", "G32"]);
+  const polarity = new Set(["R5F03", "R5F04", "R5F55", "R6F30", "G32"]);
   const missed: string[] = [];
   const stillServed: string[] = [];
   for (const item of fixture.lines) {

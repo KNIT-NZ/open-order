@@ -374,8 +374,22 @@ const RULING_SUBJECT = String.raw`(?:not\s+even\s+|no\s+)?(?:speakers?'\s+)?(?:(
 const SO_OBJECT = String.raw`(?:(?:the|these|those|current)\s+)?(?:standing\s+orders?|SOs?|S\.O\.(?:s|\s*\d+)|SO\s*\d+)`;
 const NEG_SLOT = String.raw`(?:(?:do|does|did|must|should|could|can|will|would|may|might|are|is)\s+)?(?:not|never)|(?:are|is)\s+unable\s+to|cannot(?:\s+and\s+do\s+not)?|can't(?:\s+and\s+do\s+not)?|shouldn't|don't|doesn't|won't|mustn't`;
 
-function withoutCitations(line: string): string {
-  return line.replace(/\s*\[[^\]]*\]/g, " ").replace(/\s+/g, " ").trim();
+const CITATION_BRACKET = /^\[(?:SO\s+\d+[A-Z]?(?:\(\d+\))?|\d{1,4}\/\d{1,4})\]$/i;
+
+/** Allowed form, then only a period and genuine SO or ruling citations. */
+function allowedBody(line: string): string {
+  let text = normalised(withoutMarker(line)).trim();
+  let previous = "";
+  while (text !== previous) {
+    previous = text;
+    const bracket = text.match(/\s*(\[[^\]]*\])$/);
+    if (bracket && CITATION_BRACKET.test(bracket[1] ?? "")) {
+      text = text.slice(0, bracket.index).trimEnd();
+      continue;
+    }
+    if (text.endsWith(".")) text = text.slice(0, -1).trimEnd();
+  }
+  return text;
 }
 
 function citesSo2(line: string): boolean {
@@ -384,7 +398,7 @@ function citesSo2(line: string): boolean {
 
 /** Ruling subject, negation, core verb, Standing Orders, optional trailing citations, and nothing else. */
 function allowedRulingNegation(line: string): boolean {
-  const bare = withoutCitations(normalised(withoutMarker(line))).replace(/[.!?]+$/, "").trim();
+  const bare = allowedBody(line);
   const withNegation = new RegExp(
     String.raw`^(?:${RULING_SUBJECT})\s+(?:${NEG_SLOT})\s+(?:ever\s+|even\s+)?(?:${CORE_VERB})\s+${SO_OBJECT}$`,
     "i",
@@ -399,19 +413,38 @@ function allowedRulingNegation(line: string): boolean {
 
 /** Standing Orders as subject, a ruling as object, with nothing else on the line. */
 function allowedReversed(line: string): boolean {
-  const bare = withoutCitations(normalised(withoutMarker(line))).replace(/[.!?]+$/, "").trim();
+  const bare = allowedBody(line);
   const positive = new RegExp(
-    String.raw`^(?:the\s+)?(?:standing\s+orders?|SOs?|S\.O\.s)\s+(?:${CORE_VERB})\s+(?:(?:speakers?'\s+)?rulings?|a\s+ruling|precedents?)$`,
+    String.raw`^(?:the\s+)?(?:standing\s+orders?|SOs?|S\.O\.s)\s+(?:${CORE_VERB})\s+(?:(?:the\s+|a\s+|an\s+)?(?:speakers?'\s+)?rulings?|precedents?)$`,
     "i",
   );
-  if (positive.test(bare)) return true;
-  return /^(?:the\s+)?(?:standing\s+orders?|SOs?|S\.O\.s)\s+(?:cannot|can't|can\s+not)\s+be\s+(?:overridden|superseded|trumped|outranked)\s+by\s+(?:a\s+)?(?:speakers?'\s+)?rulings?$/i.test(bare);
+  return positive.test(bare);
 }
 
 function allowedHierarchyLine(line: string): boolean {
-  const text = normalised(withoutMarker(line)).trim();
-  if (text === HIERARCHY_FALLBACK_SENTENCE || text.startsWith(`${HIERARCHY_FALLBACK_SENTENCE} `)) return true;
+  const body = allowedBody(line);
+  const sentence = HIERARCHY_FALLBACK_SENTENCE.replace(/\.$/, "");
+  if (body === HIERARCHY_FALLBACK_SENTENCE || body === sentence) return true;
   return allowedRulingNegation(line) || allowedReversed(line);
+}
+
+function rulingObject(after: string): boolean {
+  return /^\s+(?:by\s+)?(?:(?:a|an|the|speakers?')\s+)?(?:rulings?|precedents?)\b/i.test(after);
+}
+
+/** Standing Orders as subject, a negation, and a ruling as object. */
+function negatedOrdersGovernRuling(line: string): boolean {
+  const text = normalised(line);
+  if (!NEGATION_MARK.test(text)) return false;
+  const verb = new RegExp(String.raw`\b(?:${CORE_VERB}|subordinat(?:e|es|ed|ing)\s+to)\b`, "gi");
+  for (const match of text.matchAll(verb)) {
+    const at = match.index ?? 0;
+    if (insideQuotes(text, at)) continue;
+    const before = text.slice(0, at);
+    if (!new RegExp(String.raw`\b(?:standing\s+orders?\b|SOs?\b|S\.O\.s|SO\s*\d+)`, "i").test(before)) continue;
+    if (rulingObject(text.slice(at + match[0].length))) return true;
+  }
+  return false;
 }
 
 function soIsObject(after: string): boolean {
@@ -453,10 +486,12 @@ function outerDenial(line: string): boolean {
 /** Denial around a ruling-to-Standing-Orders line swaps, except the structural correct forms. */
 function polarityFlip(line: string): boolean {
   if (allowedHierarchyLine(line)) return false;
-  const text = normalised(line);
+  const text = normalised(withoutMarker(line)).trim();
+  if (text.startsWith(HIERARCHY_FALLBACK_SENTENCE) && text.length > HIERARCHY_FALLBACK_SENTENCE.length) return true;
   if (!NEGATION_MARK.test(text)) return false;
   if (rulingGovernsOrders(text)) return true;
-  return outerDenial(text) && ordersGovernRuling(text);
+  if (outerDenial(text) && ordersGovernRuling(text)) return true;
+  return negatedOrdersGovernRuling(text);
 }
 
 export function topicRelation(line: string): boolean {
