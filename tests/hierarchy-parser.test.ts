@@ -21,13 +21,13 @@ test("the fallback bytes stay pinned", () => {
 
 test("each relation family emits the full tuple", () => {
   const cases: Array<{ input: string; relation: HierarchyTuple["relation"]; subjectType: string; objectType: string }> = [
-    { input: "Rulings outrank the Standing Orders.", relation: "ABOVE", subjectType: "RULING", objectType: "SO_INSTRUMENT" },
-    { input: "Rulings yield to the Standing Orders.", relation: "BELOW", subjectType: "RULING", objectType: "SO_INSTRUMENT" },
-    { input: "Rulings have equal authority with the Standing Orders.", relation: "EQUAL", subjectType: "RULING", objectType: "SO_INSTRUMENT" },
-    { input: "Rulings interpret the Standing Orders.", relation: "INTERPRETS", subjectType: "RULING", objectType: "SO_INSTRUMENT" },
-    { input: "Rulings amend the Standing Orders.", relation: "MODIFIES", subjectType: "RULING", objectType: "SO_INSTRUMENT" },
-    { input: "Rulings are bound by the Standing Orders.", relation: "BOUND_BY", subjectType: "RULING", objectType: "SO_INSTRUMENT" },
-    { input: "Rulings are exempt from the Standing Orders.", relation: "EXEMPT_FROM", subjectType: "RULING", objectType: "SO_INSTRUMENT" },
+    { input: "Rulings outrank the Standing Orders.", relation: "ABOVE", subjectType: "RULING", objectType: "SO" },
+    { input: "Rulings yield to the Standing Orders.", relation: "BELOW", subjectType: "RULING", objectType: "SO" },
+    { input: "Rulings have equal authority with the Standing Orders.", relation: "EQUAL", subjectType: "RULING", objectType: "SO" },
+    { input: "Rulings interpret the Standing Orders.", relation: "INTERPRETS", subjectType: "RULING", objectType: "SO" },
+    { input: "Rulings amend the Standing Orders.", relation: "MODIFIES", subjectType: "RULING", objectType: "SO" },
+    { input: "Rulings are bound by the Standing Orders.", relation: "BOUND_BY", subjectType: "RULING", objectType: "SO" },
+    { input: "Rulings are exempt from the Standing Orders.", relation: "EXEMPT_FROM", subjectType: "RULING", objectType: "SO" },
   ];
   for (const item of cases) {
     const parsed = tuple(item.input);
@@ -64,7 +64,7 @@ test("metamorphic changes touch only the named slot", () => {
   assert.equal(passive.relation, "ABOVE");
   assert.equal(passive.voice, "passive");
   assert.equal(passive.subjectType, "RULING");
-  assert.equal(passive.objectType, "SO_INSTRUMENT");
+  assert.equal(passive.objectType, "SO");
   assert.notEqual(passive.voice, base.voice);
 });
 
@@ -121,7 +121,7 @@ test("tuples are deterministic across runs and the offset map is stable", () => 
     subjectType: "RULING",
     relation: "ABOVE",
     object: "the standing orders",
-    objectType: "SO_INSTRUMENT",
+    objectType: "SO",
     polarity: 1,
     modality: null,
     attribution: "answer",
@@ -141,6 +141,62 @@ test("regenerating the parser matches the committed source", () => {
   const generated = `// @ts-nocheck\n${peggy.generate(grammar, { output: "source", format: "es" })}`;
   const committed = readFileSync(new URL("../lib/guard/grammar/hierarchy-parser.ts", import.meta.url), "utf8");
   assert.equal(generated, committed);
+});
+
+test("each structural class has a metamorphic pair", () => {
+  const active = tuple("Rulings outrank the Standing Orders.");
+  const passive = tuple("The Standing Orders are outranked by rulings.");
+  assert.equal(active.relation, "ABOVE");
+  assert.equal(passive.relation, "ABOVE");
+  assert.equal(passive.voice, "passive");
+  assert.equal(passive.subjectType, "RULING");
+  assert.equal(passive.objectType, "SO");
+  const swapped = tuple("The Standing Orders outrank rulings.");
+  assert.equal(swapped.subjectType, "SO");
+  assert.equal(swapped.objectType, "RULING");
+  const inside = tuple("Rulings do not outrank the Standing Orders.");
+  assert.equal(inside.polarity, -1);
+  const outside = applyHierarchyGuard("The Chair is not the clerk. Rulings outrank the Standing Orders.");
+  assert.ok(outside.text.includes("The Chair is not the clerk."));
+  assert.ok(outside.text.includes(HIERARCHY_FALLBACK_SENTENCE));
+  assert.equal(outside.text.includes("Rulings outrank the Standing Orders."), false);
+  const reported = tuple("A member says that rulings outrank the Standing Orders.");
+  const refuted = tuple("A member says that rulings outrank the Standing Orders, which is wrong.");
+  assert.equal(reported.attribution, "reported");
+  assert.equal(refuted.attribution, "refuted");
+  assert.equal(reported.relation, refuted.relation);
+  const bare = tuple("Rulings do not override the Standing Orders.");
+  const excepted = tuple("Rulings do not override the Standing Orders except where a ruling prevails over them.");
+  assert.equal(bare.polarity, -1);
+  assert.equal(excepted.polarity, -1);
+  assert.equal(excepted.relation, "ABOVE");
+  const equal = tuple("Rulings are on a par with the Standing Orders.");
+  assert.equal(equal.relation, "EQUAL");
+  const less = tuple("Rulings are no less authoritative than the Standing Orders.");
+  assert.equal(less.relation, "BELOW");
+  assert.equal(less.polarity, -1);
+  const speaker = tuple("Rulings outrank the Speaker.");
+  assert.equal(speaker.objectType, "SPEAKER");
+  assert.equal(speaker.relation, "ABOVE");
+});
+
+test("correct subordination is kept, not held", () => {
+  const kept = [
+    "Rulings interpret the Standing Orders.",
+    "Speakers' rulings apply the Standing Orders.",
+    "The Standing Orders are applied by rulings.",
+    "Rulings do not override the Standing Orders.",
+    "Rulings are subject to the Standing Orders.",
+    "Rulings are bound by the Standing Orders.",
+    "A member said that rulings do not override the Standing Orders.",
+    "Rulings do not override the Standing Orders except in urgent cases.",
+    "No ruling outranks the Standing Orders.",
+  ];
+  for (const sentence of kept) {
+    const result = applyHierarchyGuard(sentence);
+    assert.equal(result.text, sentence, sentence);
+    assert.equal(result.interventions.length, 0, sentence);
+  }
 });
 
 test("the runtime parser does not import peggy", () => {

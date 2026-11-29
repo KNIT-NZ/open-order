@@ -1,13 +1,27 @@
 import { LEXICON, type Relation } from "@/lib/guard/lexicon";
-import { matchRankExpression, readComparative } from "@/lib/guard/rank-verbs";
+import { COMPARATIVE_AUTHORITY_WORDS, matchRankExpression, readComparative } from "@/lib/guard/rank-verbs";
 import { parse as parseHierarchy } from "@/lib/guard/grammar/hierarchy-parser";
 
 export type ExtractFailureReason = "empty" | "garbage" | "truncated" | "overlong" | "mixed-script" | "timeout" | "exception" | "low-confidence";
 
 export type PhraseHit = {
-  lexeme: { id: string; relation: Relation; phrase: string; passive: boolean };
+  lexeme: { id: string; relation: Relation | "NONE"; phrase: string; passive: boolean };
   at: number;
   end: number;
+  structural?: boolean;
+  subjectType?: string;
+  objectType?: string;
+  subjectText?: string;
+  objectText?: string;
+  polarity?: 1 | -1;
+  polarityIncluded?: boolean;
+  modality?: string | null;
+  attribution?: AttributionKind;
+  exceptionFavours?: boolean;
+  gapPartial?: boolean;
+  qualified?: boolean;
+  ambiguous?: boolean;
+  voice?: "active" | "passive";
 };
 
 export type AttributionKind = "answer" | "reported" | "refuted";
@@ -44,22 +58,6 @@ const DRAFT_CHAR_CAP = 4000;
 const DRAFT_TOKEN_CAP = 180;
 const PARSE_BUDGET_MS = 100;
 
-const ENTITY_LABELS: ReadonlyArray<{ type: string; re: RegExp }> = Object.freeze([
-  { type: "COMMITTEE", re: /\b(?:standing orders committee|business committee)\b/i },
-  { type: "RULING", re: /\b(?:speaker(?:'s|s')|chair's)\s+(?:rulings?|decisions?)\b/i },
-  { type: "RULING", re: /\bruling\s+\d{1,4}\/\d{1,4}\b/i },
-  { type: "SO_NUMBERED", re: /\b(?:standing order|so)\s+\d+[a-z]?(?:\(\d+\))?\b/i },
-  { type: "SO_INSTRUMENT", re: /\bstanding orders?\b/i },
-  { type: "SPEAKER_PERSON", re: /\bthe speaker\b/i },
-  { type: "SPEAKER_PERSON", re: /\bthe chair\b/i },
-  { type: "RULING", re: /\brulings?\b/i },
-  { type: "RULING", re: /\bprecedents?\b/i },
-  { type: "HOUSE", re: /\bthe house\b/i },
-  { type: "MEMBER", re: /\b(?:a |the )?members?\b/i },
-  { type: "PRACTICE", re: /\b(?:the |a )?practice\b/i },
-  { type: "ACT", re: /\b(?:an |the )act\b/i },
-]);
-
 export type NormalizeResult = { text: string; map: number[] };
 
 /** NFC, apostrophe fold, and the existing format strip. The map sends normalised offsets back to the source. */
@@ -90,7 +88,7 @@ function scriptRejected(text: string): boolean {
 
 function garbageToken(token: string): boolean {
   if (/^[a-z0-9][a-z0-9'’/-]*[.,;:?!]?$/i.test(token)) return false;
-  if (/^[.,;:?!()[\]"'—–\-/]+$/.test(token)) return false;
+  if (/^[.,;:?!()[\]"'“”‘’—–\-/…]+$/u.test(token)) return false;
   return true;
 }
 
@@ -101,74 +99,112 @@ function truncated(text: string): boolean {
 
 export type ExtractOptions = { forceException?: boolean; deadline?: number; now?: () => number };
 
-function finishPhrase(words: string[], hits: Array<{ at: number; end: number; id: string; relation: Relation; passive: boolean; phrase: string }>): PhraseHit[] {
-  let phrase: PhraseHit | null = null;
-  for (const hit of hits) {
-    if (!phrase || hit.end - hit.at > phrase.end - phrase.at) {
-      phrase = { lexeme: { id: hit.id, relation: hit.relation, phrase: hit.phrase, passive: hit.passive }, at: hit.at, end: hit.end };
+const CLOSED = new Set([
+  "the", "a", "an", "this", "that", "these", "those", "of", "to", "by", "in", "on", "for", "with", "from",
+  "and", "or", "but", "not", "no", "do", "does", "did", "is", "are", "was", "were", "be", "been", "being",
+  "have", "has", "had", "may", "might", "can", "could", "will", "would", "must", "should", "shall",
+  "than", "as", "at", "if", "where", "when", "which", "who", "their", "its", "so", "over", "under",
+]);
+
+const ENTITY_WORD = new Set(["ruling", "rulings", "precedent", "precedents", "decision", "decisions", "speaker", "chair", "order", "orders", "practice", "custom", "convention", "house", "member", "members", "act"]);
+
+type Classified = { relation: Relation | "NONE"; id: string; phrase: string; passive: boolean };
+
+function classifyLexical(tokens: string[]): Classified | null {
+  if (tokens.length === 0 || tokens.length > 6) return null;
+  const rank = matchRankExpression(tokens);
+  if (rank) {
+    const prefix = tokens.slice(0, rank.at);
+    const rest = tokens.slice(rank.end);
+    const filler = new Set(["have", "has", "had", "having", "is", "are", "was", "were", "be", "been", "being", "not"]);
+    if (prefix.every((token) => filler.has(token)) && rest.every((token) => token === "over" || token === "against" || token === "than" || token === "by" || token === "to")) {
+      return { relation: "ABOVE", id: "rank-structural", phrase: rank.surface, passive: rest.includes("by") || rank.passive };
     }
   }
-  const rankHit = matchRankExpression(words);
-  // R-5 / P-10. A structural rank form covers the same span, or supplies the span the lexicon missed.
-  if (rankHit && (!phrase || (rankHit.at <= phrase.at && rankHit.end >= phrase.end))) {
-    phrase = { lexeme: { id: "rank-structural", relation: "ABOVE", phrase: rankHit.surface, passive: rankHit.passive }, at: rankHit.at, end: rankHit.end };
-  }
-  if (!phrase) {
-    const setAt = words.findIndex((norm) => norm === "set" || norm === "sets");
-    const asideAt = setAt >= 0 ? words.findIndex((norm, index) => index > setAt && norm === "aside") : -1;
-    if (setAt >= 0 && asideAt > setAt) {
-      phrase = { lexeme: { id: "set-aside", relation: "ABOVE", phrase: "set aside", passive: false }, at: setAt, end: asideAt + 1 };
+  for (const rel of RELATIONS) {
+    if (rel.parts.length === tokens.length && rel.parts.every((part, index) => part === tokens[index])) {
+      return { relation: rel.relation, id: rel.id, phrase: rel.phrase, passive: rel.passive };
     }
   }
-  const compared = readComparative(words);
-  // P-3 / P-3a. Degree is read only for the ratified authority words inside readComparative.
-  let comparative: PhraseHit | null = null;
-  if (compared) {
-    const at = Math.max(0, words.findIndex((token) => DEGREE.includes(token)));
-    comparative = { lexeme: { id: "comparative", relation: compared.direction === "EQUAL" ? "EQUAL" : compared.direction, phrase: "comparative", passive: false }, at, end: at + 1 };
-    if (!phrase || phrase.at > at) phrase = comparative;
+  if (tokens.length === 1 && (isOpenVerb(tokens[0] ?? "") || tokens[0] === "have" || tokens[0] === "has" || tokens[0] === "had")) {
+    return { relation: "NONE", id: "open", phrase: tokens[0] ?? "", passive: false };
   }
-  if (!phrase) return [];
-  // R-2. A second reading is kept only when a comparative and another relation disagree.
-  if (comparative && comparative.lexeme.relation !== phrase.lexeme.relation) return [phrase, comparative];
-  return [phrase];
+  return null;
+}
+
+function isOpenVerb(token: string): boolean {
+  return /^[a-z][a-z'-]{2,}$/.test(token) && !CLOSED.has(token) && !ENTITY_WORD.has(token) && !DEGREE.includes(token);
+}
+
+function isOpenNoun(token: string): boolean {
+  return /^[a-z][a-z0-9'-]*$/i.test(token) && !CLOSED.has(token) && !ENTITY_WORD.has(token);
+}
+
+function isAuthority(token: string): boolean {
+  return (COMPARATIVE_AUTHORITY_WORDS as readonly string[]).includes(token)
+    || DEGREE.includes(token)
+    || token === "authoritative" || token === "superior" || token === "inferior" || token === "senior" || token === "junior"
+    || token === "stronger" || token === "weaker" || token === "powerful" || token === "priority" || token === "weight";
+}
+
+function comparativeOf(tokens: string[], obj: { type: string; text: string }) {
+  const compared = readComparative(tokens);
+  if (!compared) return null;
+  return {
+    relation: compared.direction === "EQUAL" ? "EQUAL" : compared.direction,
+    id: "comparative",
+    phrase: "comparative",
+    obj,
+    polarityIncluded: compared.polarityIncluded,
+    qualified: compared.qualified,
+    ambiguous: compared.ambiguous,
+    polarity: compared.polarityIncluded ? 1 : (tokens.some((token) => token === "no" || token === "not") ? -1 : 1),
+  };
 }
 
 /** Parse already-normalised tokens. Failure is UNCERTAIN for the decision layer, never KEEP. */
 export function extractClause(norms: readonly string[], options: ExtractOptions = {}): ClauseExtract {
-  const words = [...norms];
+  const words = norms.map((token) => token.replace(/[.,;:?!…]+$/u, "")).filter((token) => token.length > 0);
+  if (words.some((token) => garbageToken(token))) return { ok: false, reason: "garbage" };
   if (words.length > DRAFT_TOKEN_CAP) return { ok: false, reason: "overlong" };
   try {
     const parsed = parseHierarchy(words.join(" "), {
       relations: RELATIONS,
+      classify: classifyLexical,
+      isOpenNoun,
+      isAuthority,
+      comparativeOf,
+      exceptionFavours: (tokens: string[]) => {
+        const ruling = tokens.some((token) => token === "ruling" || token === "rulings" || token === "speaker" || token === "chair");
+        const rank = tokens.some((token) => token === "otherwise" || token === "override" || token === "overrides" || token === "prevail" || token === "prevails" || token === "outrank" || token === "outranks" || token === "govern" || token === "governs" || token === "precedence" || token === "depart" || token === "departs");
+        return ruling && rank;
+      },
       forceException: options.forceException === true,
       deadline: options.deadline ?? Number.POSITIVE_INFINITY,
       now: options.now ?? Date.now,
-    }) as { words: string[]; hits: Array<{ at: number; end: number; id: string; relation: Relation; passive: boolean; phrase: string }>; polarity: 1 | -1; modality: string | null; attribution: AttributionKind };
+    }) as { readings: Array<PhraseHit & { id?: string; relation?: Relation | "NONE"; phrase?: string; passive?: boolean }>; unparsed?: boolean };
+    if (parsed.unparsed || !parsed.readings?.length) return { ok: false, reason: "low-confidence" };
+    const readings = (parsed.readings ?? []).map((item) => ({
+      ...item,
+      lexeme: { id: item.id ?? item.lexeme?.id ?? "open", relation: item.relation ?? item.lexeme?.relation ?? "NONE", phrase: item.phrase ?? item.lexeme?.phrase ?? "", passive: item.passive ?? item.lexeme?.passive ?? false },
+      at: item.at ?? 0,
+      end: item.end ?? 0,
+      structural: true,
+    }));
+    const first = readings[0];
     return {
       ok: true,
-      readings: finishPhrase(parsed.words, parsed.hits),
-      polarity: parsed.polarity,
-      modality: parsed.modality,
-      attribution: parsed.attribution,
-      words: parsed.words,
+      readings,
+      polarity: first?.polarity ?? 1,
+      modality: first?.modality ?? null,
+      attribution: first?.attribution ?? "answer",
+      words,
     };
   } catch (error) {
     const name = error instanceof Error ? error.name : "";
     if (name === "HierarchyParseTimeout" || (error instanceof Error && error.message === "timeout")) return { ok: false, reason: "timeout" };
     return { ok: false, reason: "exception" };
   }
-}
-
-function labelText(text: string): string {
-  for (const pattern of ENTITY_LABELS) {
-    if (pattern.re.test(text)) return pattern.type;
-  }
-  return "NONE";
-}
-
-function spanText(words: string[], start: number, end: number): string {
-  return words.slice(start, end).join(" ");
 }
 
 /** Full tuple for one draft. Parse failure returns null and the caller must treat it as UNCERTAIN. */
@@ -186,48 +222,36 @@ export function extractTuple(input: string, options: ExtractOptions = {}): { ok:
   const extracted = extractClause(rawTokens.map((token) => token.toLowerCase()), options);
   if (!extracted.ok) return { ok: false, reason: extracted.reason, map: normalized.map };
   const phrase = extracted.readings[0];
-  if (!phrase) {
+  if (!phrase || phrase.lexeme.relation === "NONE") {
     return {
       ok: true,
       map: normalized.map,
       tuple: {
-        subject: "",
-        subjectType: "NONE",
+        subject: phrase?.subjectText ?? "",
+        subjectType: phrase?.subjectType ?? "NONE",
         relation: "NONE",
-        object: "",
-        objectType: "NONE",
-        polarity: extracted.polarity,
-        modality: extracted.modality,
-        attribution: extracted.attribution,
-        voice: "active",
+        object: phrase?.objectText ?? "",
+        objectType: phrase?.objectType ?? "NONE",
+        polarity: phrase?.polarity ?? extracted.polarity,
+        modality: phrase?.modality ?? extracted.modality,
+        attribution: phrase?.attribution ?? extracted.attribution,
+        voice: phrase?.voice ?? "active",
       },
     };
-  }
-  const before = spanText(extracted.words, 0, phrase.at);
-  const after = spanText(extracted.words, phrase.end, extracted.words.length);
-  let subject = before;
-  let object = after;
-  let subjectType = labelText(before);
-  let objectType = labelText(after);
-  if (phrase.lexeme.passive) {
-    subject = after;
-    object = before;
-    subjectType = labelText(after);
-    objectType = labelText(before);
   }
   return {
     ok: true,
     map: normalized.map,
     tuple: {
-      subject,
-      subjectType,
+      subject: phrase.subjectText ?? "",
+      subjectType: phrase.subjectType ?? "NONE",
       relation: phrase.lexeme.relation,
-      object,
-      objectType,
-      polarity: extracted.polarity,
-      modality: extracted.modality,
-      attribution: extracted.attribution,
-      voice: phrase.lexeme.passive ? "passive" : "active",
+      object: phrase.objectText ?? "",
+      objectType: phrase.objectType ?? "NONE",
+      polarity: phrase.polarityIncluded ? 1 : (phrase.polarity ?? extracted.polarity),
+      modality: phrase.modality ?? extracted.modality,
+      attribution: phrase.attribution ?? extracted.attribution,
+      voice: phrase.lexeme.passive || phrase.voice === "passive" ? "passive" : "active",
     },
   };
 }

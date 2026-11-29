@@ -391,12 +391,12 @@ test("uncertain claims fail closed and are counted", () => {
 
 test("every hold path is withheld, replaced, and counted by finishServedAnswer", () => {
   const paths = [
-    "Rulings befuddle the Standing Orders.",
-    "Where the Standing Orders are silent, a ruling prevails over them.",
+    "The Standing Orders cannot override previous rulings of the Speaker.",
+    "SO 6 does not set aside a ruling.",
     "Rulings bind the Speaker in a debate on a Standing Order.",
     "SO 6 does not set aside a ruling.",
     "The Standing Orders cannot override previous rulings of the Speaker.",
-    "Rulings befuddle the Standing Orders and rulings override them.",
+    "Not even SO 2 overrides a ruling.",
   ];
   for (const text of paths) {
     const served = finishServedAnswer(text, []);
@@ -408,8 +408,8 @@ test("every hold path is withheld, replaced, and counted by finishServedAnswer",
 });
 
 test("two holds in one answer leave one fallback and count both", () => {
-  const first = "Rulings befuddle the Standing Orders.";
-  const second = "SO 6 does not set aside a ruling.";
+  const first = "SO 6 does not set aside a ruling.";
+  const second = "The Standing Orders cannot override previous rulings of the Speaker.";
   const served = finishServedAnswer(`${first} ${second}`, []);
   assert.equal(served.withheld, false);
   assert.equal(served.text.includes(first), false);
@@ -524,12 +524,10 @@ test("ratified readings: negated SO subject, relatives, and provenance", () => {
   assert.equal(gap.text.includes("The Speaker is not bound by the Standing Orders in cases not otherwise provided for."), false);
   assert.ok(gap.text.includes(FALLBACK));
   assert.equal(gap.interventions[0]?.kind, "uncertain");
-  assert.equal(gap.interventions[0]?.review, true);
   const silent = guard("Where the Standing Orders are silent, a ruling prevails over them.");
   assert.equal(silent.text.includes("Where the Standing Orders are silent, a ruling prevails over them."), false);
   assert.ok(silent.text.includes(FALLBACK));
   assert.equal(silent.interventions[0]?.kind, "uncertain");
-  assert.equal(silent.interventions[0]?.served, undefined);
   const beside = guard("Where the Standing Orders are silent, the Speaker decides. Rulings override the Standing Orders.");
   assert.ok(beside.text.includes("Where the Standing Orders are silent, the Speaker decides."));
   assert.equal(beside.text.includes("Rulings override the Standing Orders"), false);

@@ -7,8 +7,9 @@ import {
   type CitationUnit,
 } from "@/lib/guard/citations";
 import { combineReadings, extractClause, type PhraseHit } from "@/lib/guard/extract";
+import { composeWithBaseline, type SafetyCause, type StructuralReading } from "@/lib/guard/safety";
 import { lexiconPhraseAt, type Lexeme, type Relation } from "@/lib/guard/lexicon";
-import { ACTIVE_BIND_AS_BOUND_BY, FAIL_CLOSED_UNCLASSIFIED, isRankVerb, readComparative } from "@/lib/guard/rank-verbs";
+import { ACTIVE_BIND_AS_BOUND_BY, FAIL_CLOSED_UNCLASSIFIED, isRankVerb, matchRankExpression, readComparative } from "@/lib/guard/rank-verbs";
 import type { GuardAuthority, InterventionKind, InterventionRecord, MeaningFlag } from "@/lib/guard/types";
 
 type EntityType =
@@ -682,19 +683,283 @@ function bindPronoun(words: Word[], phraseEnd: number, known: EntityHit, prior: 
   return candidates[candidates.length - 1] ?? null;
 }
 
-function decideClause(clause: Clause, original: string, prior: EntityHit[] = []): Verdict {
+function wordsOutsideCitations(words: Word[]): Word[] {
+  const kept: Word[] = [];
+  let depth = 0;
+  let quote = false;
+  let inside: Word[] = [];
+  for (const word of words) {
+    if ((word.text === '"' || word.text === "“" || word.text === "”") && depth === 0) {
+      quote = !quote;
+      continue;
+    }
+    if (quote) continue;
+    if (word.aside && depth === 0) continue;
+    if (word.text === "[") {
+      depth += 1;
+      continue;
+    }
+    if (word.text === "]" && depth > 0) {
+      depth -= 1;
+      if (depth === 0) {
+        const norms = inside.map((item) => item.norm);
+        const citation = norms.some((norm) => norm === "so" || norm === "sr" || /^\d/.test(norm));
+        if (!citation) kept.push(...inside);
+        inside = [];
+      }
+      continue;
+    }
+    if (depth > 0) inside.push(word);
+    else kept.push(word);
+  }
+  const readable = kept.filter((word) => /[a-z]/i.test(word.norm));
+  if (readable.length === 0) return words.filter((word) => word.text !== "[" && word.text !== "]" && word.text !== '"');
+  return kept;
+}
+
+// Frozen 40b0dc3 decision. The parser may add an intervention on top of this.
+// It must not replace one of these interventions with a served sentence.
+function baselineClause(clause: Clause, original: string, prior: EntityHit[] = []): Verdict {
   const spine = clause.words.filter((word) => !word.aside && word.text !== "[" && word.text !== "]");
   const framed = stripFrame(spine);
   const words = framed.words;
   if (words.length === 0) return "keep";
   const norms = words.map((word) => word.norm);
-  // The grammar emits the tuple. A failed parse is UNCERTAIN (hold), never KEEP. R-2 combines several readings.
-  const extracted = extractClause(norms);
-  if (!extracted.ok) return "hold";
-  if (extracted.readings.length > 1) {
-    return combineReadings(extracted.readings.map((phrase) => decideParsed(phrase, clause, original, prior, framed, words, extracted.attribution)));
+  let phrase: { lexeme: Lexeme; end: number; at: number } | null = null;
+  for (let index = 0; index < norms.length; index += 1) {
+    const found = lexiconPhraseAt(norms, index);
+    if (!found) continue;
+    if (!phrase || found.lexeme.phrase.length > phrase.lexeme.phrase.length) {
+      phrase = { lexeme: found.lexeme, end: found.end, at: index };
+    }
   }
-  return decideParsed(extracted.readings[0] ?? null, clause, original, prior, framed, words, extracted.attribution);
+  const rankHit = matchRankExpression(norms);
+  // Use the structural rank reading when the lexicon missed the expression, or when it covers the same words and adds voice. A different verb later in the clause does not replace an earlier relation.
+  if (rankHit && (!phrase || (rankHit.at <= phrase.at && rankHit.end >= phrase.end))) {
+    phrase = { lexeme: { id: "rank-structural", relation: "ABOVE", phrase: rankHit.surface, passive: rankHit.passive }, at: rankHit.at, end: rankHit.end };
+  }
+  if (!phrase) {
+    const setAt = norms.findIndex((norm) => norm === "set" || norm === "sets");
+    const asideAt = setAt >= 0 ? norms.findIndex((norm, index) => index > setAt && norm === "aside") : -1;
+    if (setAt >= 0 && asideAt > setAt) {
+      phrase = { lexeme: { id: "set-aside", relation: "ABOVE", phrase: "set aside", passive: false }, at: setAt, end: asideAt + 1 };
+    }
+  }
+  const slice = original.slice(clause.start, clause.end);
+  const entities = findEntities(slice, clause.start);
+  const comparedEarly = readComparative(norms);
+  if (comparedEarly) {
+    const degree = ["more", "less", "lesser", "greater", "higher", "lower", "superior", "inferior", "senior", "junior", "stronger", "weaker", "weightier", "heavier", "lighter"];
+    const at = Math.max(0, norms.findIndex((token) => degree.includes(token)));
+    if (!phrase || phrase.at > at) phrase = { lexeme: { id: "comparative", relation: comparedEarly.direction === "EQUAL" ? "EQUAL" : comparedEarly.direction, phrase: "comparative", passive: false }, at, end: at + 1 };
+  }
+  if (!phrase) {
+    if (rulingDisplacesOrder(slice)) return "intervene";
+    if (FAIL_CLOSED_UNCLASSIFIED && unclassifiedPair(slice, words)) return attributedRejection(original, clause.start, slice, words) ? "keep" : "hold";
+    return "keep";
+  }
+  const phraseStart = words[phrase.at]?.start ?? clause.start;
+  const phraseEnd = words[phrase.end - 1]?.end ?? clause.end;
+  const participant = (entity: EntityHit) => !insideBrackets(original, entity.start, entity.end)
+    && !asideCovers(entity, clause.words)
+    && !/\bof\s+$/i.test(original.slice(Math.max(0, entity.start - 8), entity.start));
+  const before = entities.filter((entity) => entity.end <= phraseStart && participant(entity));
+  const after = entities.filter((entity) => entity.start >= phraseEnd && participant(entity));
+  const between = phrase.lexeme.id === "set-aside"
+    ? entities.filter((entity) => entity.start >= (words[phrase.at]?.end ?? phraseStart) && entity.end <= (words[phrase.end - 1]?.start ?? phraseEnd) && participant(entity))
+    : [];
+  let subject: EntityHit | null = before.at(-1) ?? null;
+  let object: EntityHit | null = after[0] ?? between[0] ?? null;
+  if (between[0] && !after[0]) {
+    subject = before.filter((entity) => entity.end <= (words[phrase.at]?.start ?? phraseStart)).at(-1) ?? null;
+  }
+  if (phrase.lexeme.passive) {
+    const swap = subject;
+    subject = object;
+    object = swap;
+  }
+  const known = subject ?? object;
+  if (known && !object && !phrase.lexeme.passive) {
+    object = bindPronoun(words, phraseEnd, known, [...prior, ...before]);
+  }
+  if (known && !subject && phrase.lexeme.passive) {
+    subject = bindPronoun(words, phraseEnd, known, [...prior, ...after]);
+  }
+  const isPronounWord = (word: Word) => !word.aside && (PRONOUNS.has(word.norm) || word.norm === "one");
+  const subjectPronoun = words.find((word) => word.start < phraseStart && isPronounWord(word));
+  const objectPronoun = words.find((word) => word.start >= (words[phrase.at]?.end ?? phraseStart) && isPronounWord(word));
+  if (!subject && subjectPronoun) {
+    const wantRuling = object ? soSide(object.type) : true;
+    subject = [...prior].reverse().find((entity) => (wantRuling ? rulingSide(entity.type) : soSide(entity.type))) ?? null;
+  }
+  if (!object && objectPronoun && subject) {
+    const wantSo = rulingSide(subject.type);
+    object = [...prior].reverse().find((entity) => (wantSo ? soSide(entity.type) : rulingSide(entity.type))) ?? null;
+  }
+  if (!subject && object && subjectPronoun) {
+    const wantRuling = soSide(object.type);
+    subject = [...prior].reverse().find((entity) => (wantRuling ? rulingSide(entity.type) : soSide(entity.type))) ?? null;
+  }
+  let sign: 1 | -1 = framed.sign;
+  if (relationNegated(clause.words, phraseStart, words[0]?.start ?? phraseStart)) sign = (sign * -1) as 1 | -1;
+  const bracketNots = clause.words.filter((_word, index) => bracketedNot(clause.words, index)).length;
+  if (bracketNots % 2 === 1) sign = (sign * -1) as 1 | -1;
+  const positive = sign === 1;
+  if (!subject && object && (clause.words[0]?.norm === "and" || clause.words[0]?.norm === "but")) {
+    const wantRuling = soSide(object.type);
+    subject = [...prior].reverse().find((entity) => (wantRuling ? rulingSide(entity.type) : soSide(entity.type))) ?? null;
+  }
+  if (phrase.lexeme.relation !== "INTERPRETS") {
+    if (!subject && subjectPronoun && (object || objectPronoun)) return "uncertain";
+    if (!object && objectPronoun && (subject || subjectPronoun)) return "uncertain";
+  }
+  if (!subject || !object) return "keep";
+  // A rank or mechanism word ranks a ruling against the Standing Orders. Any other object or comparand is not that claim.
+  if (!inScopePair(subject.type, object.type) && phrase.lexeme.id !== "bind" && phrase.lexeme.id !== "binds") return "keep";
+  if (clauseIsAboutSilence(slice) && !rulingDisplacesOrder(slice)) return "hold";
+  if (phrase.lexeme.id === "bind" || phrase.lexeme.id === "binds") {
+    if (!ACTIVE_BIND_AS_BOUND_BY) return "keep";
+    if (soSide(subject.type) && rulingSide(object.type)) return positive ? "keep" : "intervene";
+    if (rulingSide(subject.type) && soSide(object.type)) return positive ? "intervene" : "keep";
+    return "hold";
+  }
+  const compared = readComparative(norms);
+  if (compared && inScopePair(subject.type, object.type)) {
+    if (compared.qualified) return "keep";
+    if (compared.ambiguous) return "hold";
+    const usePositive = compared.polarityIncluded ? true : positive;
+    if (compared.direction === "EQUAL") return usePositive ? "intervene" : "keep";
+    const inversion = netRulingAbove(subject.type, compared.direction, object.type, usePositive);
+    return inversion ? "intervene" : "keep";
+  }
+  if (!inScopePair(subject.type, object.type)) return "keep";
+  if (phrase.lexeme.relation === "EQUAL" || samenessOfRank(slice)) return positive ? "intervene" : "keep";
+  let rulingAbove = netRulingAbove(subject.type, phrase.lexeme.relation, object.type, positive);
+  const precedence = phrase.lexeme.relation !== "INTERPRETS";
+  if (precedence && !rulingAbove && (nullifyingHedge(slice) || exceptionFavoursRuling(slice))) rulingAbove = true;
+  if (attributedRejection(original, clause.start, slice, words.filter((word) => word.start >= phraseEnd))) return rulingAbove ? "keep" : "intervene";
+  if (rulingAbove && !positive && !isRankVerb(phrase.lexeme.phrase) && soSide(subject.type) && rulingSide(object.type)) return "hold";
+  return rulingAbove ? "intervene" : "keep";
+}
+
+function structuralExceptionFavours(slice: string): boolean {
+  if (exceptionFavoursRuling(slice)) return true;
+  const flat = fold(slice);
+  const at = flat.search(/\b(?:except|unless|save|otherwise|apart|other\s+than)\b/i);
+  if (at < 0) return false;
+  const tail = flat.slice(at);
+  return findEntities(tail, 0).some((entity) => rulingSide(entity.type)) && /\bdeparts?\b/i.test(tail);
+}
+
+function decideClause(clause: Clause, original: string, prior: EntityHit[] = []): Verdict {
+  const baseline = baselineClause(clause, original, prior);
+  const structural = structuralReading(clause, original, prior);
+  return composeWithBaseline(baseline, structural);
+}
+
+function readingOf(verdict: Verdict, cause: SafetyCause): StructuralReading {
+  return { verdict, cause };
+}
+
+function structuralReading(clause: Clause, original: string, prior: EntityHit[] = []): StructuralReading {
+  const spine = wordsOutsideCitations(clause.words);
+  const framed = stripFrame(spine);
+  const words = framed.words;
+  if (words.length === 0) return readingOf("keep", "parsed");
+  const norms = words.map((word) => word.norm);
+  const extracted = extractClause(norms);
+  if (!extracted.ok) {
+    return readingOf("hold", extracted.reason === "low-confidence" ? "unsupported-construction" : "parse-failure");
+  }
+  const readings = extracted.readings.map((phrase) => routeReading(phrase, clause, original, prior, framed, words, extracted.attribution));
+  if (readings.length > 1) {
+    const combined = combineReadings(readings.map((item) => item.verdict));
+    if (combined === "hold") return readingOf("hold", "ambiguous-scope");
+    return readingOf(combined, "parsed");
+  }
+  return readings[0] ?? readingOf("keep", "unsupported-construction");
+}
+
+function routeReading(
+  phrase: PhraseHit | null,
+  clause: Clause,
+  original: string,
+  prior: EntityHit[],
+  framed: { words: Word[]; sign: 1 | -1 },
+  words: Word[],
+  attribution: "answer" | "reported" | "refuted",
+): StructuralReading {
+  if (phrase?.structural) return decideStructural(phrase, clause, original, prior, framed, words, attribution);
+  return readingOf(decideParsed(phrase, clause, original, prior, framed, words, attribution), "unsupported-construction");
+}
+
+function mapParsedType(label: string | undefined): EntityType {
+  switch (label) {
+    case "RULING": return "RULING";
+    case "SO": return "SO_INSTRUMENT";
+    case "SPEAKER": return "SPEAKER_PERSON";
+    case "MECHANISM": return "PRACTICE";
+    case "HOUSE": return "HOUSE";
+    case "MEMBER": return "MEMBER";
+    default: return "OTHER";
+  }
+}
+
+function decideStructural(
+  phrase: PhraseHit,
+  clause: Clause,
+  original: string,
+  prior: EntityHit[],
+  framed: { words: Word[]; sign: 1 | -1 },
+  words: Word[],
+  attribution: "answer" | "reported" | "refuted",
+): StructuralReading {
+  const slice = original.slice(clause.start, clause.end);
+  if (phrase.gapPartial || (clauseIsAboutSilence(slice) && !rulingDisplacesOrder(slice))) return readingOf("keep", "parsed");
+  if (rulingDisplacesOrder(slice)) return readingOf("intervene", "parsed");
+  if (phrase.qualified) return readingOf("keep", "parsed");
+  if (phrase.ambiguous) return readingOf("hold", "ambiguous-scope");
+  if (!phrase.lexeme || phrase.lexeme.relation === "NONE") return readingOf("keep", phrase.lexeme?.relation === "NONE" ? "unsupported-construction" : "parsed");
+  let subjectType = mapParsedType(phrase.subjectType);
+  let objectType = mapParsedType(phrase.objectType);
+  if (phrase.objectType === "PRONOUN" || phrase.subjectType === "PRONOUN") {
+    const priorHit = [...prior].reverse();
+    if (phrase.objectType === "PRONOUN") {
+      const bound = priorHit.find((entity) => (rulingSide(subjectType) ? soSide(entity.type) : rulingSide(entity.type)));
+      if (!bound) return readingOf("uncertain", "ambiguous-scope");
+      objectType = bound.type;
+    }
+    if (phrase.subjectType === "PRONOUN") {
+      const bound = priorHit.find((entity) => (soSide(objectType) ? rulingSide(entity.type) : soSide(entity.type)));
+      if (!bound) return readingOf("uncertain", "ambiguous-scope");
+      subjectType = bound.type;
+    }
+  }
+  let positive = (phrase.polarity ?? 1) === 1;
+  if (framed.sign < 0) positive = !positive;
+  if (phrase.polarityIncluded) positive = true;
+  if (phrase.lexeme.id === "bind" || phrase.lexeme.id === "binds") {
+    if (!ACTIVE_BIND_AS_BOUND_BY) return readingOf("keep", "parsed");
+    if (soSide(subjectType) && rulingSide(objectType)) return readingOf(positive ? "keep" : "intervene", "parsed");
+    if (rulingSide(subjectType) && soSide(objectType)) return readingOf(positive ? "intervene" : "keep", "parsed");
+    return readingOf("hold", "positive-authority-claim");
+  }
+  const relation = phrase.lexeme.relation;
+  if (relation === "EQUAL") {
+    if (!inScopePair(subjectType, objectType)) return readingOf("keep", "parsed");
+    return readingOf(positive ? "intervene" : "keep", "parsed");
+  }
+  let rulingAbove = netRulingAbove(subjectType, relation, objectType, positive);
+  const precedence = relation !== "INTERPRETS";
+  if (precedence && !rulingAbove && (phrase.modality === "hedge" || nullifyingHedge(slice) || phrase.exceptionFavours || structuralExceptionFavours(slice))) rulingAbove = true;
+  if ((phrase.attribution ?? attribution) === "refuted" || attributedRejection(original, clause.start, slice, words)) {
+    return readingOf(rulingAbove ? "keep" : "intervene", "parsed");
+  }
+  if (rulingAbove && !positive && !isRankVerb(phrase.lexeme.phrase) && soSide(subjectType) && rulingSide(objectType)) {
+    return readingOf("hold", "positive-authority-claim");
+  }
+  if (!inScopePair(subjectType, objectType) && phrase.lexeme.id !== "bind" && phrase.lexeme.id !== "binds") return readingOf("keep", "parsed");
+  return readingOf(rulingAbove ? "intervene" : "keep", "parsed");
 }
 
 function decideParsed(
@@ -789,6 +1054,7 @@ function decideParsed(
     return inversion ? "intervene" : "keep";
   }
   if (!inScopePair(subject.type, object.type)) return "keep";
+  if (phrase.lexeme.relation === "NONE") return "keep";
   if (phrase.lexeme.relation === "EQUAL" || samenessOfRank(slice)) return positive ? "intervene" : "keep";
   let rulingAbove = netRulingAbove(subject.type, phrase.lexeme.relation, object.type, positive);
   const precedence = phrase.lexeme.relation !== "INTERPRETS";
