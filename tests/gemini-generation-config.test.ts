@@ -7,6 +7,8 @@ import {
   assertGeminiFinished,
   GEMINI_MAX_OUTPUT_TOKENS,
   GEMINI_MIN_OUTPUT_TOKENS,
+  geminiAllowList,
+  geminiFreeTierChain,
   geminiGenerationConfig,
   geminiSdkClientOptions,
 } from "../lib/ai/gemini";
@@ -211,4 +213,80 @@ test("the SDK client is constructed with HTTP retries off", async () => {
   assert.equal(message.includes("Retryable HTTP Error"), false);
   assert.equal(message.includes(stubKey), false);
   assert.equal(logs.some((line) => line.includes(stubKey) || line.includes("ping")), false);
+});
+
+test("a malformed free-tier model list is refused and no provider request is sent", async () => {
+  const malformed = "not-a-model, gemini-3.6-flash";
+  const previous = {
+    mode: process.env.OPEN_ORDER_INFERENCE_MODE,
+    models: process.env.GEMINI_FREE_TIER_MODELS,
+    model: process.env.GEMINI_MODEL,
+    key: process.env.GEMINI_API_KEY,
+  };
+  process.env.OPEN_ORDER_INFERENCE_MODE = "";
+  process.env.GEMINI_FREE_TIER_MODELS = malformed;
+  process.env.GEMINI_MODEL = "not-a-model";
+  delete process.env.GEMINI_API_KEY;
+  const fetches: string[] = [];
+  const original = globalThis.fetch;
+  globalThis.fetch = async (input) => {
+    fetches.push(String(input));
+    throw new Error("provider request was sent");
+  };
+  try {
+    assert.deepEqual(geminiAllowList(), []);
+    assert.deepEqual(geminiFreeTierChain(), ["gemini-3.5-flash-lite"]);
+    await assert.rejects(
+      () => routeJson({ task: "answer.validate", systemInstruction: "sys", prompt: "ping" }),
+      (error: unknown) => error instanceof AiProviderError && error.kind === "configuration",
+    );
+  } finally {
+    globalThis.fetch = original;
+    if (previous.mode === undefined) delete process.env.OPEN_ORDER_INFERENCE_MODE;
+    else process.env.OPEN_ORDER_INFERENCE_MODE = previous.mode;
+    if (previous.models === undefined) delete process.env.GEMINI_FREE_TIER_MODELS;
+    else process.env.GEMINI_FREE_TIER_MODELS = previous.models;
+    if (previous.model === undefined) delete process.env.GEMINI_MODEL;
+    else process.env.GEMINI_MODEL = previous.model;
+    if (previous.key === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = previous.key;
+  }
+  assert.equal(fetches.length, 0);
+  assert.equal(fetches.join("\n").includes(malformed), false);
+  assert.equal(fetches.join("\n").includes("gemini-3.6-flash"), false);
+});
+
+test("tester mode refuses a 3.6 Flash request and sends no provider request", async () => {
+  const previous = {
+    mode: process.env.OPEN_ORDER_INFERENCE_MODE,
+    model: process.env.GEMINI_MODEL,
+    key: process.env.GEMINI_API_KEY,
+  };
+  process.env.OPEN_ORDER_INFERENCE_MODE = "zero-billed-test";
+  process.env.GEMINI_MODEL = "gemini-3.6-flash";
+  process.env.GEMINI_API_KEY = "oo-stub-key";
+  const fetches: string[] = [];
+  const original = globalThis.fetch;
+  globalThis.fetch = async (input) => {
+    fetches.push(String(input));
+    throw new Error("provider request was sent");
+  };
+  let message = "";
+  try {
+    await routeJson({ task: "answer.validate", systemInstruction: "sys", prompt: "ping" });
+  } catch (error) {
+    message = error instanceof Error ? error.message : "";
+  } finally {
+    globalThis.fetch = original;
+    if (previous.mode === undefined) delete process.env.OPEN_ORDER_INFERENCE_MODE;
+    else process.env.OPEN_ORDER_INFERENCE_MODE = previous.mode;
+    if (previous.model === undefined) delete process.env.GEMINI_MODEL;
+    else process.env.GEMINI_MODEL = previous.model;
+    if (previous.key === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = previous.key;
+  }
+  assert.match(message, /Flash-Lite/);
+  assert.equal(message.includes("oo-stub-key"), false);
+  assert.equal(message.includes("ping"), false);
+  assert.equal(fetches.length, 0);
 });

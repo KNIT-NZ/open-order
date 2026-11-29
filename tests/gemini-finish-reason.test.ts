@@ -15,8 +15,7 @@ const PROMPT = "oo-prompt-marker";
 const SYSTEM = "oo-system-marker";
 const BLOCKED = "oo-blocked-marker";
 const SERVED = "oo-served-marker";
-const PRIMARY = "gemini-3.6-flash";
-const FALLBACK = "gemini-3.5-flash-lite";
+const MODEL = "gemini-3.5-flash-lite";
 
 const savedEnv = {
   mode: process.env.OPEN_ORDER_INFERENCE_MODE,
@@ -156,7 +155,7 @@ test("a missing candidate is not servable", () => {
     error instanceof AiProviderError && error.rawMessage === "gemini_safety");
 });
 
-test("JSON and text paths fall through blocked finishes and empty candidates", async () => {
+test("blocked finishes and empty candidates are refused on Flash-Lite alone", async () => {
   const blockedJson = [
     finished(JSON.stringify({ marker: BLOCKED }), FinishReason.SAFETY),
     finished(JSON.stringify({ marker: BLOCKED }), FinishReason.RECITATION),
@@ -165,99 +164,79 @@ test("JSON and text paths fall through blocked finishes and empty candidates", a
     { text: JSON.stringify({ marker: BLOCKED }), candidates: [] },
     { text: JSON.stringify({ marker: BLOCKED }) },
   ];
-  const servedJson = finished(JSON.stringify({ marker: SERVED }), FinishReason.STOP);
   for (const blocked of blockedJson) {
-    const stub = scripted({
-      [PRIMARY]: { json: blocked },
-      [FALLBACK]: { json: servedJson },
-    });
+    const stub = scripted({ [MODEL]: { json: blocked } });
     await withoutNetwork(async () => {
-      const value = await generateJson<{ marker: string }>({
+      await assert.rejects(() => generateJson({
         task: "answer.validate",
         systemInstruction: SYSTEM,
         prompt: PROMPT,
         contentClient: stub.client,
-      });
-      assert.equal(value.marker, SERVED);
+      }), (error: unknown) => error instanceof AiProviderError && error.kind === "parse" && error.retryable === false);
     });
-    assert.deepEqual(stub.models, [PRIMARY, FALLBACK]);
+    assert.deepEqual(stub.models, [MODEL]);
   }
 
-  const servedText = finished(SERVED, FinishReason.STOP);
   for (const blocked of [
     finished(BLOCKED, FinishReason.SAFETY),
     { text: BLOCKED, candidates: [] },
     { text: BLOCKED },
   ]) {
-    const stub = scripted({
-      [PRIMARY]: { json: blocked },
-      [FALLBACK]: { json: servedText },
-    });
+    const stub = scripted({ [MODEL]: { json: blocked } });
     await withoutNetwork(async () => {
-      const value = await streamText({
+      await assert.rejects(() => streamText({
         task: "answer.generate",
         systemInstruction: SYSTEM,
         prompt: PROMPT,
         contentClient: stub.client,
-      });
-      assert.equal(value, SERVED);
+      }), (error: unknown) => error instanceof AiProviderError && error.kind === "parse" && error.retryable === false);
     });
-    assert.deepEqual(stub.models, [PRIMARY, FALLBACK]);
+    assert.deepEqual(stub.models, [MODEL]);
   }
 });
 
-test("the stream path delivers only a servable fallback", async () => {
+test("a blocked stream is withheld on Flash-Lite and is not handed to another model", async () => {
   const stub = scripted({
-    [PRIMARY]: {
+    [MODEL]: {
       stream: [
         { text: BLOCKED, candidates: [{}] },
         { candidates: [{ finishReason: FinishReason.SAFETY }] },
       ],
     },
-    [FALLBACK]: {
-      stream: [
-        { text: "served-", candidates: [{}] },
-        { text: "marker", candidates: [{ finishReason: FinishReason.STOP }] },
-      ],
-    },
   });
   const chunks: string[] = [];
   await withoutNetwork(async () => {
-    const value = await streamText({
+    await assert.rejects(() => streamText({
       task: "answer.generate",
       systemInstruction: SYSTEM,
       prompt: PROMPT,
       onChunk: (text) => chunks.push(text),
       contentClient: stub.client,
-    });
-    assert.equal(value, "served-marker");
+    }), (error: unknown) => error instanceof AiProviderError && error.rawMessage === "gemini_safety");
   });
-  assert.deepEqual(chunks, ["served-", "marker"]);
-  assert.equal(chunks.some((chunk) => chunk.includes(BLOCKED)), false);
-  assert.deepEqual(stub.models, [`stream:${PRIMARY}`, `stream:${FALLBACK}`]);
+  assert.deepEqual(chunks, []);
+  assert.deepEqual(stub.models, [`stream:${MODEL}`]);
 
   const empty = scripted({
-    [PRIMARY]: { stream: [{ text: BLOCKED, candidates: [] }] },
-    [FALLBACK]: { stream: [{ text: SERVED, candidates: [{ finishReason: FinishReason.STOP }] }] },
+    [MODEL]: { stream: [{ text: BLOCKED, candidates: [] }] },
   });
   const emptyChunks: string[] = [];
   await withoutNetwork(async () => {
-    const value = await streamText({
+    await assert.rejects(() => streamText({
       task: "answer.generate",
       systemInstruction: SYSTEM,
       prompt: PROMPT,
       onChunk: (text) => emptyChunks.push(text),
       contentClient: empty.client,
-    });
-    assert.equal(value, SERVED);
+    }), (error: unknown) => error instanceof AiProviderError && error.rawMessage === "gemini_empty_candidates");
   });
-  assert.deepEqual(emptyChunks, [SERVED]);
+  assert.deepEqual(emptyChunks, []);
+  assert.deepEqual(empty.models, [`stream:${MODEL}`]);
 });
 
-test("a fully blocked chain raises a code and logs no prompt or answer", async () => {
+test("a blocked Flash-Lite response raises a code and logs no prompt or answer", async () => {
   const stub = scripted({
-    [PRIMARY]: { json: finished(JSON.stringify({ marker: BLOCKED }), FinishReason.RECITATION) },
-    [FALLBACK]: { json: { text: JSON.stringify({ marker: BLOCKED }) } },
+    [MODEL]: { json: finished(JSON.stringify({ marker: BLOCKED }), FinishReason.RECITATION) },
   });
   const logs = privateLogs();
   try {
@@ -271,7 +250,7 @@ test("a fully blocked chain raises a code and logs no prompt or answer", async (
         assert.ok(error instanceof AiProviderError);
         assert.equal(error.kind, "parse");
         assert.equal(error.retryable, false);
-        assert.equal(error.rawMessage, "gemini_empty_candidates");
+        assert.equal(error.rawMessage, "gemini_recitation");
         assertPrivate(`${error.message} ${error.rawMessage ?? ""}`);
         return true;
       });
@@ -282,39 +261,29 @@ test("a fully blocked chain raises a code and logs no prompt or answer", async (
   const rendered = logs.lines.join("\n");
   assertPrivate(rendered);
   assert.equal(rendered.includes(SERVED), false);
-  assert.deepEqual(stub.models, [PRIMARY, FALLBACK]);
+  assert.deepEqual(stub.models, [MODEL]);
 });
 
-test("each blocked finish falls through JSON, text, and stream with the task config", async () => {
+test("each blocked finish is refused on JSON, text, and stream with the task config", async () => {
   const reasons = [FinishReason.MAX_TOKENS, FinishReason.SAFETY, FinishReason.RECITATION, FinishReason.OTHER];
   const paths = ["json", "text", "stream"] as const;
   for (const reason of reasons) {
     for (const path of paths) {
       const task = path === "json" ? "answer.validate" : "answer.generate";
       const blocked = finished(path === "json" ? JSON.stringify({ marker: BLOCKED }) : BLOCKED, reason);
-      const served = finished(path === "json" ? JSON.stringify({ marker: SERVED }) : SERVED, FinishReason.STOP);
       const stub = scripted({
-        [PRIMARY]: path === "stream" ? { stream: [blocked] } : { json: blocked },
-        [FALLBACK]: path === "stream" ? { stream: [served] } : { json: served },
+        [MODEL]: path === "stream" ? { stream: [blocked] } : { json: blocked },
       });
       await withoutNetwork(async () => {
-        if (path === "json") {
-          const value = await generateJson<{ marker: string }>({
+        const call = path === "json"
+          ? generateJson({ task, systemInstruction: SYSTEM, prompt: PROMPT, contentClient: stub.client })
+          : streamText({
             task, systemInstruction: SYSTEM, prompt: PROMPT, contentClient: stub.client,
+            onChunk: path === "stream" ? () => undefined : undefined,
           });
-          assert.equal(value.marker, SERVED);
-        } else {
-          const chunks: string[] = [];
-          const value = await streamText({
-            task, systemInstruction: SYSTEM, prompt: PROMPT, contentClient: stub.client,
-            onChunk: path === "stream" ? (text) => chunks.push(text) : undefined,
-          });
-          assert.equal(value, SERVED);
-          if (path === "stream") assert.deepEqual(chunks, [SERVED]);
-        }
+        await assert.rejects(call, (error: unknown) => error instanceof AiProviderError && error.retryable === false);
       });
-      assert.equal(stub.models[0]?.replace(/^stream:/, ""), PRIMARY);
-      assert.equal(stub.models.at(-1)?.replace(/^stream:/, ""), FALLBACK);
+      assert.deepEqual(stub.models.map((model) => model.replace(/^stream:/, "")), [MODEL]);
       for (const config of stub.configs) {
         const record = config as { temperature?: unknown; maxOutputTokens?: number; thinkingConfig?: { thinkingLevel?: string } };
         assert.equal(record.temperature, undefined);
@@ -327,44 +296,41 @@ test("each blocked finish falls through JSON, text, and stream with the task con
 
 test("a non-final finish is kept when a later chunk has none, and a later block wins", async () => {
   const kept = scripted({
-    [PRIMARY]: {
+    [MODEL]: {
       stream: [
         finished(BLOCKED, FinishReason.SAFETY),
         { text: "trailing", candidates: [{}] },
       ],
     },
-    [FALLBACK]: { stream: [finished(SERVED, FinishReason.STOP)] },
   });
   await withoutNetwork(async () => {
-    const value = await streamText({
+    await assert.rejects(() => streamText({
       task: "answer.generate", systemInstruction: SYSTEM, prompt: PROMPT,
       onChunk: () => undefined, contentClient: kept.client,
-    });
-    assert.equal(value, SERVED);
+    }), (error: unknown) => error instanceof AiProviderError && error.rawMessage === "gemini_safety");
   });
+  assert.deepEqual(kept.models, [`stream:${MODEL}`]);
 
   const overruled = scripted({
-    [PRIMARY]: {
+    [MODEL]: {
       stream: [
         { text: "partial", candidates: [{ finishReason: FinishReason.STOP }] },
         finished("tail", FinishReason.MAX_TOKENS),
       ],
     },
-    [FALLBACK]: { stream: [finished(SERVED, FinishReason.STOP)] },
   });
   await withoutNetwork(async () => {
-    const value = await streamText({
+    await assert.rejects(() => streamText({
       task: "answer.generate", systemInstruction: SYSTEM, prompt: PROMPT,
       onChunk: () => undefined, contentClient: overruled.client,
-    });
-    assert.equal(value, SERVED);
+    }), (error: unknown) => error instanceof AiProviderError && error.rawMessage === "gemini_truncated");
   });
+  assert.deepEqual(overruled.models, [`stream:${MODEL}`]);
 });
 
-test("a STOP candidate is served from the first model", async () => {
+test("a STOP candidate is served from Flash-Lite", async () => {
   const stub = scripted({
-    [PRIMARY]: { json: finished(JSON.stringify({ marker: SERVED }), FinishReason.STOP) },
-    [FALLBACK]: { json: finished(JSON.stringify({ marker: BLOCKED }), FinishReason.STOP) },
+    [MODEL]: { json: finished(JSON.stringify({ marker: SERVED }), FinishReason.STOP) },
   });
   await withoutNetwork(async () => {
     const value = await generateJson<{ marker: string }>({
@@ -375,7 +341,7 @@ test("a STOP candidate is served from the first model", async () => {
     });
     assert.equal(value.marker, SERVED);
   });
-  assert.deepEqual(stub.models, [PRIMARY]);
+  assert.deepEqual(stub.models, [MODEL]);
   const config = stub.configs[0] as {
     temperature?: number;
     maxOutputTokens?: number;
