@@ -1,4 +1,5 @@
 import { AiProviderError } from "./errors";
+import { isGroqModelAllowlisted } from "./groq";
 import type { AiLane, AiProviderId, AiTask } from "./types";
 
 /** Non-Gemini providers stay off unless this flag is exactly "1". */
@@ -72,6 +73,9 @@ export function getAiCandidates(task: AiTask): readonly AiProviderId[] {
       ["AI_OPENAI_COMPATIBLE_ANSWER_MODEL", process.env.AI_OPENAI_COMPATIBLE_ANSWER_MODEL],
       ["CLOUDFLARE_API_TOKEN", process.env.CLOUDFLARE_API_TOKEN],
       ["CLOUDFLARE_ACCOUNT_ID", process.env.CLOUDFLARE_ACCOUNT_ID],
+      ["OPEN_ORDER_GROQ_ENABLED", process.env.OPEN_ORDER_GROQ_ENABLED],
+      ["GROQ_API_KEY", process.env.GROQ_API_KEY],
+      ["GROQ_MODEL", process.env.GROQ_MODEL],
     ].filter((entry) => Boolean(entry[1]?.trim())).map((entry) => entry[0]);
     if (present.length > 0) {
       throw new Error(`Tester mode forbids non-Gemini provider configuration: ${present.join(", ")}.`);
@@ -79,7 +83,20 @@ export function getAiCandidates(task: AiTask): readonly AiProviderId[] {
     return ["gemini"];
   }
 
-  const override = process.env.AI_ROUTE_OVERRIDE?.trim();
+  const rawOverride = process.env.AI_ROUTE_OVERRIDE;
+  const override = rawOverride?.trim();
+
+  // Same trim as every other override, then an exact id match. A partial or
+  // differently cased value is not Groq. Missing flag, non-Gemini opt-in, or
+  // allowlisted model fails closed with the existing invalid-override error.
+  if (
+    rawOverride === "groq"
+    && process.env.OPEN_ORDER_GROQ_ENABLED === "true"
+    && nonGeminiProvidersAllowed()
+    && isGroqModelAllowlisted()
+  ) {
+    return ["groq"];
+  }
 
   if (override) {
     if (!isAiProviderId(override)) {
