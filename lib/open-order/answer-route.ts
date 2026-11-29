@@ -1017,6 +1017,12 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           ];
           const authorityPayload: AuthorityPayload[] =
             buildAuthorityPayload(finalAuthorities);
+          const pruneAuthorities = finalAuthorities.map((authority) => ({
+            citationLabel: authority.citationLabel,
+            heading: authority.heading,
+            path: authority.path,
+            sectionContent: authority.sectionContent,
+          }));
 
           const finalAuthorityCorpora = [
             ...new Set(finalAuthorities.map((authority) => authority.documentCorpus)),
@@ -1307,7 +1313,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             const prePruneCitations = citeCheck(finalAnswer);
             const initialPrune = pruneValidatedAnswerContent({
               answerText: finalAnswer,
-              authorities: authorityPayload,
+              authorities: pruneAuthorities,
             });
 
             finalAnswer = removeEmptyAnswerSections(normalizeAnswerFormatting(initialPrune.prunedText));
@@ -1460,7 +1466,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
 
               const secondPrune = pruneValidatedAnswerContent({
                 answerText: finalAnswer,
-                authorities: authorityPayload,
+                authorities: pruneAuthorities,
                 placeholderSpans: routePlaceholderSpans,
                 placeholderToken,
               });
@@ -1639,7 +1645,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                   }),
                 )).split(`[${placeholderToken}]`).join("[citation not verified]");
                 const repairedPrune = pruneValidatedAnswerContent({
-                  answerText: repairedAnswer, authorities: authorityPayload,
+                  answerText: repairedAnswer, authorities: pruneAuthorities,
                 });
                 repairedAnswer = removeEmptyAnswerSections(
                   normalizeAnswerFormatting(repairedPrune.prunedText),
