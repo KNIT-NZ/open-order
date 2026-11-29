@@ -3,10 +3,10 @@ import { reserveTesterModelAttempt } from "./tester-admission";
 import { GoogleGenAI } from "@google/genai";
 import { AiProviderError } from "./errors";
 
-export const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.6-flash";
+export const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 
-/** Explicit allow-list. The default primary is gemini-3.6-flash; flash-lite is the quota fallback. */
-export const GEMINI_FREE_TIER_ALLOWLIST = ["gemini-3.6-flash", "gemini-3.5-flash-lite"] as const;
+/** Explicit allow-list. gemini-3.5-flash-lite is the only Gemini model. */
+export const GEMINI_FREE_TIER_ALLOWLIST = ["gemini-3.5-flash-lite"] as const;
 
 const MODEL_ID = /^gemini-[a-z0-9][a-z0-9._-]{0,60}$/i;
 
@@ -16,7 +16,7 @@ export function geminiAllowList(): string[] {
   return raw.split(",").map((model) => model.trim()).filter((model) => allowed.has(model) && MODEL_ID.test(model));
 }
 
-/** Tester mode stays on the pinned model. Otherwise the configured model, or flash, is primary. */
+/** Tester mode stays on the pinned model. Otherwise the configured model, or flash-lite, is primary. */
 export function geminiFreeTierChain(): string[] {
   if (process.env.OPEN_ORDER_INFERENCE_MODE?.trim() === "zero-billed-test") {
     return [GEMINI_MODEL];
@@ -24,10 +24,10 @@ export function geminiFreeTierChain(): string[] {
   const allow = geminiAllowList();
   const allowSet = new Set(allow.length > 0 ? allow : GEMINI_FREE_TIER_ALLOWLIST);
   const preferred = process.env.GEMINI_MODEL?.trim();
-  const primary = preferred && allowSet.has(preferred) ? preferred : "gemini-3.6-flash";
+  const primary = preferred && allowSet.has(preferred) ? preferred : "gemini-3.5-flash-lite";
   const chain = allowSet.has(primary) ? [primary] : [];
   for (const model of allowSet) if (!chain.includes(model)) chain.push(model);
-  return chain.length > 0 ? chain : ["gemini-3.6-flash", "gemini-3.5-flash-lite"];
+  return chain.length > 0 ? chain : ["gemini-3.5-flash-lite"];
 }
 
 /** See ProviderAttempt in lib/ai/types.ts. `other` is every failure that is not 429, 5xx, or timeout. */

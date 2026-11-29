@@ -128,29 +128,23 @@ test("free-tier chain is Gemini only unless a non-Gemini fallback is opted in", 
   delete process.env.AI_ROUTE_OVERRIDE;
   try {
     assert.deepEqual(getAiCandidates("answer.generate"), ["gemini"]);
-    const chain = geminiFreeTierChain();
-    assert.equal(chain[0], "gemini-3.6-flash");
-    assert.equal(chain[1], "gemini-3.5-flash-lite");
+    assert.deepEqual(geminiFreeTierChain(), ["gemini-3.5-flash-lite"]);
+    process.env.GEMINI_FREE_TIER_MODELS = "gemini-3.6-flash, gemini-3.5-flash-lite";
+    process.env.GEMINI_MODEL = "gemini-3.6-flash";
+    assert.deepEqual(geminiFreeTierChain(), ["gemini-3.5-flash-lite"]);
+    delete process.env.GEMINI_FREE_TIER_MODELS;
+    delete process.env.GEMINI_MODEL;
     process.env.OPEN_ORDER_ALLOW_NON_GEMINI = "1";
     assert.deepEqual(getAiCandidates("answer.generate"), ["gemini", "openai-compatible"]);
     delete process.env.OPEN_ORDER_ALLOW_NON_GEMINI;
     process.env.AI_ROUTE_OVERRIDE = "openai-compatible";
     assert.throws(() => getAiCandidates("query.plan"), /OPEN_ORDER_ALLOW_NON_GEMINI/);
     const attempts: Array<{ model: string; outcome: string }> = [];
-    const answered = await runGeminiChain(async (model) => {
-      if (model === "gemini-3.6-flash") {
-        throw new AiProviderError({ message: "limited", kind: "rate_limited", statusCode: 429, retryable: true, provider: "gemini" });
-      }
-      return "answered";
-    }, { sleep: async () => undefined, onAttempt: (attempt) => attempts.push(attempt) });
-    assert.equal(answered, "answered");
-    assert.equal(attempts[0]?.model, "gemini-3.6-flash");
-    assert.equal(attempts[0]?.outcome, "429");
-    assert.equal(attempts.at(-1)?.model, "gemini-3.5-flash-lite");
-    assert.equal(attempts.at(-1)?.outcome, "ok");
-    assert.ok(attempts.slice(0, -1).every((attempt) => attempt.outcome === "429"));
-    assert.equal(attempts.at(-1)?.model, "gemini-3.5-flash-lite");
-    assert.equal(attempts.at(-1)?.outcome, "ok");
+    await assert.rejects(() => runGeminiChain(async () => {
+      throw new AiProviderError({ message: "limited", kind: "rate_limited", statusCode: 429, retryable: true, provider: "gemini" });
+    }, { sleep: async () => undefined, onAttempt: (attempt) => attempts.push(attempt) }));
+    assert.ok(attempts.length >= 1);
+    assert.ok(attempts.every((attempt) => attempt.model === "gemini-3.5-flash-lite" && attempt.outcome === "429"));
   } finally {
     process.env.OPEN_ORDER_INFERENCE_MODE = previous.mode;
     if (previous.models === undefined) delete process.env.GEMINI_FREE_TIER_MODELS; else process.env.GEMINI_FREE_TIER_MODELS = previous.models;
@@ -160,23 +154,18 @@ test("free-tier chain is Gemini only unless a non-Gemini fallback is opted in", 
   }
 });
 
-test("a non-retryable primary error falls back once to flash-lite", async () => {
+test("a non-retryable error stays on flash-lite", async () => {
   const previous = process.env.OPEN_ORDER_INFERENCE_MODE;
   const previousModel = process.env.GEMINI_MODEL;
   process.env.OPEN_ORDER_INFERENCE_MODE = "";
   delete process.env.GEMINI_MODEL;
   try {
     const attempts: Array<{ model: string; outcome: string }> = [];
-    const answered = await runGeminiChain(async (model) => {
-      if (model === "gemini-3.6-flash") {
-        throw new AiProviderError({ message: "bad request", kind: "upstream", statusCode: 400, retryable: false, provider: "gemini" });
-      }
-      return "answered";
-    }, { sleep: async () => undefined, onAttempt: (attempt) => attempts.push(attempt) });
-    assert.equal(answered, "answered");
-    assert.deepEqual(attempts.map((attempt) => attempt.outcome), ["other", "ok"]);
-    assert.equal(attempts[0]?.model, "gemini-3.6-flash");
-    assert.equal(attempts[1]?.model, "gemini-3.5-flash-lite");
+    await assert.rejects(() => runGeminiChain(async () => {
+      throw new AiProviderError({ message: "bad request", kind: "upstream", statusCode: 400, retryable: false, provider: "gemini" });
+    }, { sleep: async () => undefined, onAttempt: (attempt) => attempts.push(attempt) }));
+    assert.deepEqual(attempts.map((attempt) => attempt.outcome), ["other"]);
+    assert.deepEqual(attempts.map((attempt) => attempt.model), ["gemini-3.5-flash-lite"]);
   } finally {
     if (previous === undefined) delete process.env.OPEN_ORDER_INFERENCE_MODE;
     else process.env.OPEN_ORDER_INFERENCE_MODE = previous;
@@ -196,7 +185,7 @@ test("auth and missing-model errors do not fall through to another model", async
       await assert.rejects(() => runGeminiChain(async () => {
         throw new AiProviderError({ message: "denied", kind: "upstream", statusCode, retryable: false, provider: "gemini" });
       }, { sleep: async () => undefined, onAttempt: (attempt) => attempts.push(attempt) }));
-      assert.deepEqual(attempts.map((attempt) => attempt.model), ["gemini-3.6-flash"]);
+      assert.deepEqual(attempts.map((attempt) => attempt.model), ["gemini-3.5-flash-lite"]);
       assert.deepEqual(attempts.map((attempt) => attempt.outcome), ["other"]);
     }
   } finally {
