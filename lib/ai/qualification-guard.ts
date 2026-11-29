@@ -6,8 +6,8 @@
  * operative rule can veto a categorical claim about the same actor and action.
  * Does not infer what a cross-referenced provision says or add authorities.
  */
+import { resolveCitation } from "@/lib/citations/grammar";
 import { exceptionNamesAuthorisingBody } from "@/lib/procedural-mechanisms";
-import { sourceLabel } from "./claim-appeal";
 
 export type QualificationClaim = {
   id: string;
@@ -18,10 +18,12 @@ export type QualificationAuthority = {
   citationLabel: string;
   sectionContent: string;
 };
+export type QualificationCode = "unmapped_citation" | "omitted_source_qualification";
 export type QualificationRejection = {
   claimId: string;
   citationLabel: string;
   reason: string;
+  code: QualificationCode;
 };
 
 const RESTRICTION = /\b(?:may\s+not|must\s+not|shall\s+not|cannot|can't|must|shall|may\s+only|can\s+only|is\s+prohibited|are\s+prohibited|is\s+not\s+permitted|are\s+not\s+permitted)\b/i;
@@ -147,7 +149,6 @@ export function findOmittedSourceQualifications(input: {
   claims: QualificationClaim[];
   authorities: QualificationAuthority[];
 }): QualificationRejection[] {
-  const authorityMap = new Map(input.authorities.map((a) => [normalise(a.citationLabel), a]));
   const rejected: QualificationRejection[] = [];
   for (const claim of input.claims) {
     if (!CATEGORICAL.test(claim.text)) continue;
@@ -155,22 +156,18 @@ export function findOmittedSourceQualifications(input: {
       // Section qualifiers cite the same selected parent authority, but a
       // reference alone must never manufacture another available source.
       if (citation.trim().toLowerCase() === "citation not verified") continue;
-      const labels = joinedCitationLabels(citation);
+      const resolution = resolveCitation(citation, input.authorities);
       let vetoed = false;
-      for (const label of labels) {
-      const parent = sourceLabel(label);
-      const authority = authorityMap.get(normalise(parent));
-      if (!authority?.sectionContent) {
-        // An unmapped citation is a veto. Skipping it let a comma edition and a
-        // two-label bracket past the exception check.
+      if (resolution.unmapped) {
         rejected.push({
           claimId: claim.id,
           citationLabel: citation.trim(),
           reason: "Pinpoint could not be mapped to an admitted source",
+          code: "unmapped_citation",
         });
         vetoed = true;
-        break;
       }
+      for (const authority of vetoed ? [] : resolution.resolved) {
       for (const subsection of numberedSubsections(authority.sectionContent)) {
         const operativeMatch = RESTRICTION.exec(subsection);
         if (!operativeMatch) continue;
@@ -205,6 +202,7 @@ export function findOmittedSourceQualifications(input: {
           claimId: claim.id,
           citationLabel: authority.citationLabel,
           reason: `Categorical claim omits an express source qualification (${missing.map((arm) => arm.kind).join(", ")}) within the same operative subsection`,
+          code: "omitted_source_qualification",
         });
         vetoed = true;
         break;
@@ -215,27 +213,4 @@ export function findOmittedSourceQualifications(input: {
     }
   }
   return rejected;
-}
-
-/** And/or/& joins and numeric ranges are checked label by label. Pin continuations stay one citation. */
-function joinedCitationLabels(citation: string): string[] {
-  const flat = citation.trim().replace(/\s+/g, " ").replace(/--|[‐‑‒–—−]/g, "-");
-  if (/\([^)]+\)\s*(?:and|or|&)\s*\(/i.test(flat)) return [flat];
-  const range = /^(?:standing orders?|s\.?\s*o\.?s?|so)\s*(\d+)\s*(?:to|through|-)\s*(\d+)$/i.exec(flat);
-  if (range) {
-    const from = Number(range[1]);
-    const to = Number(range[2]);
-    if (to >= from && to - from <= 100) {
-      return Array.from({ length: to - from + 1 }, (_, index) => `SO ${from + index}`);
-    }
-  }
-  const parts = flat.split(/\s*(?:&|\band\b|\bor\b)\s*/i).map((part) => part.trim()).filter(Boolean);
-  if (parts.length <= 1) return [flat];
-  let prefix = "";
-  return parts.map((part) => {
-    if (/^\d+[a-z]*$/i.test(part) && prefix) return `${prefix}${part}`.replace(/\s+/g, " ");
-    const lead = part.match(/^(.*?)(?=\d)/);
-    if (lead && /so|standing|appendix|sr|s\.?\s*[or]/i.test(lead[1])) prefix = lead[1];
-    return part;
-  });
 }

@@ -1,4 +1,4 @@
-import { buildProvisionTree } from "@/lib/citations/grammar";
+import { assessCitations, resolveCitation, buildProvisionTree } from "@/lib/citations/grammar";
 
 /**
  * v36: Independently corroborate a disputed bottom-line entailment finding.
@@ -114,6 +114,35 @@ export function citedSubitemText(sectionContent: string, citation: string): stri
   }
   return lines.slice(start.line, end).join("\n");
 }
+
+/** The appeal region is the union of the grounded pin parts. A year is not a pin. */
+function citedRegion(sectionContent: string, citation: string, parentLabel: string): string | null {
+  const assessed = assessCitations(`Noted [${citation}].`, [{ citationLabel: parentLabel, sectionContent }]);
+  const parts = assessed.mentions.filter((mention) => mention.where === "bracket" && mention.status !== "not_citation" && mention.code !== "ungrounded-not-admitted");
+  if (parts.length === 0 || parts.some((part) => part.status !== "grounded")) return null;
+  const pins = parts.filter((part) => part.code === "grounded-pinpoint" && part.cpk);
+  if (pins.length === 0) return sectionContent;
+  const tree = buildProvisionTree(parentLabel, sectionContent);
+  const keys = new Set<string>();
+  for (const pin of pins) {
+    const cpk = pin.cpk as string;
+    if (pin.ref.includes("..")) {
+      const stem = cpk.replace(/\([^()]*\)$/, "");
+      const endPin = pin.ref.split("..")[1] ?? "";
+      const end = `${stem}${endPin.startsWith("(") ? endPin : `(${endPin})`}`;
+      const children = tree.filter((key) => key.startsWith(`${stem}(`) && !key.slice(stem.length + 1).includes("("));
+      const from = children.indexOf(cpk);
+      const to = children.indexOf(end);
+      if (from < 0 || to < from) return null;
+      for (const child of children.slice(from, to + 1)) keys.add(child);
+    } else {
+      keys.add(cpk);
+    }
+  }
+  const chunks = [...keys].map((key) => citedSubitemText(sectionContent, key.startsWith("SO ") ? key : `${parentLabel}${key.slice(key.indexOf("("))}`));
+  if (chunks.some((chunk) => chunk === null)) return null;
+  return chunks.join("\n");
+}
 function normaliseSourceWhitespace(value: string): string {
   return value.normalize("NFC").replace(/\s+/g, " ").trim();
 }
@@ -131,8 +160,18 @@ export function corroborateClaimAppeal(input: {
   if (typeof verdict.reason !== "string" || verdict.reason.trim().length < 15) {
     return { accepted: false, reason: "Missing substantive independent reasoning" };
   }
-  const allowed = new Set(claim.citations.map((c) => key(sourceLabel(c))));
-  if (!allowed.size || allowed.size > 4 || !Array.isArray(verdict.witnesses) || verdict.witnesses.length < allowed.size || verdict.witnesses.length > 8) {
+  const resolvedLabel = (citation: string): string[] => {
+    const resolution = resolveCitation(citation, authorities);
+    return resolution.resolved.map((item) => key(item.citationLabel));
+  };
+  for (const citation of claim.citations) {
+    const resolution = resolveCitation(citation, authorities);
+    if (resolution.unmapped) {
+      return { accepted: false, reason: "Citation could not be resolved to an admitted source" };
+    }
+  }
+  const allowed = new Set(claim.citations.flatMap((citation) => resolvedLabel(citation)));
+  if (!allowed.size || allowed.size > 4 || !Array.isArray(verdict.witnesses) || verdict.witnesses.length === 0 || verdict.witnesses.length > 8) {
     return { accepted: false, reason: "Missing or excessive citation witnesses" };
   }
   const sources = new Map(authorities.map((a) => [key(a.citationLabel), a.sectionContent]));
@@ -141,18 +180,20 @@ export function corroborateClaimAppeal(input: {
     if (!witness || typeof witness.citationLabel !== "string" || typeof witness.exactQuote !== "string") {
       return { accepted: false, reason: "Malformed source witness" };
     }
-    const label = key(sourceLabel(witness.citationLabel));
+    const witnessLabels = resolvedLabel(witness.citationLabel);
+    const label = witnessLabels.find((item) => allowed.has(item)) ?? witnessLabels[0] ?? key(sourceLabel(witness.citationLabel));
     if (!allowed.has(label)) return { accepted: false, reason: "Witness uses uncited authority" };
     const source = sources.get(label);
     const quote = normaliseSourceWhitespace(witness.exactQuote);
     if (!source || quote.length < 24 || quote.length > 500 || !normaliseSourceWhitespace(source).includes(quote)) {
       return { accepted: false, reason: "Source quotation not found verbatim in selected authority" };
     }
-    const pinned = claim.citations.filter((citation) => key(sourceLabel(citation)) === label && pinGroups(citation).length > 0);
-    const insidePin = pinned.length === 0 || pinned.some((citation) => {
-      const region = citedSubitemText(source, citation);
-      return region !== null && normaliseSourceWhitespace(region).includes(quote);
-    });
+    const authorityLabel = authorities.find((item) => key(item.citationLabel) === label)?.citationLabel ?? label;
+    const cited = claim.citations.filter((citation) => resolvedLabel(citation).includes(label));
+    const regions = cited.map((citation) => citedRegion(source, citation, authorityLabel));
+    const insidePin = regions.length > 0
+      && regions.every((region) => region !== null)
+      && normaliseSourceWhitespace(regions.join("\n")).includes(quote);
     if (!insidePin) return { accepted: false, reason: "Source quotation is outside the cited sub-item" };
     covered.add(label);
   }

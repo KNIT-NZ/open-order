@@ -1304,6 +1304,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             });
             activeAiOperation = "post_validation";
 
+            const prePruneCitations = citeCheck(finalAnswer);
             const initialPrune = pruneValidatedAnswerContent({
               answerText: finalAnswer,
               authorities: authorityPayload,
@@ -1352,8 +1353,12 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               return;
             }
 
-            const citationValidation = citeCheck(finalAnswer);
-            const flatRange = (value: string) => value.replace(/--|[‐‑‒–—−-]/g, "-").replace(/\s+/g, " ").trim();
+            let citationValidation = citeCheck(finalAnswer);
+            const prunedEdition = prePruneCitations.ok === false
+              && prePruneCitations.invalidCitations.some((item) => /\((?:1[8-9]\d{2}|20\d{2})\)/.test(item))
+              && !prePruneCitations.invalidCitations.every((item) => isNumberRangeBracket(item));
+            if (citationValidation.ok && prunedEdition) citationValidation = prePruneCitations;
+            const flatRange = (value: string) => value.replace(/--|[‐‑‒–—−-]/g, "-").replace(/\s*-\s*/g, "-").replace(/\s+/g, " ").trim();
             const downgradeNumberRanges = (answerText: string, invalid: string[]): { text: string; placeholderSpans: PlaceholderSpan[] } | null => {
               if (invalid.length === 0 || !invalid.every((item) => isNumberRangeBracket(item))) return null;
               const wanted = new Set(invalid.map((item) => flatRange(item)));
@@ -1884,7 +1889,10 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               noteCheckedWithholding();
               noteClaimRemovals(semanticPrune.removedClaims.map((claim) => {
                 if (quoteVetoIds.has(claim.id)) return "unverified_quote";
-                return qualificationVetoIds.has(claim.id) ? "omitted_source_qualification" : "unsupported_by_passage";
+                if (!qualificationVetoIds.has(claim.id)) return "unsupported_by_passage";
+                return qualificationById.get(claim.id)?.code === "unmapped_citation"
+                  ? "unmapped_citation"
+                  : "omitted_source_qualification";
               }));
             } else {
               finalAnswer = removeEmptyAnswerSections(finalAnswer);
@@ -1932,7 +1940,10 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 const recovery = bottomLineRecoverySchema.parse(rawRecovery);
                 const rawLine = recovery.bottomLine.trim();
                 const singleLine = rawLine.length >= 20 && !rawLine.includes("\n") && /\[[^\]]+\]/.test(rawLine);
-                const recoveredSource = neutraliseForgedMarkers(rawLine).split(`[${placeholderToken}]`).join("[citation not verified]");
+                const recoveredSource = neutraliseForgedMarkers(normalizeAnswerCitationLabels({
+                  answerText: rawLine,
+                  authorities: authorityPayload,
+                })).split(`[${placeholderToken}]`).join("[citation not verified]");
                 const recoveredRewrite = singleLine ? rewriteDraft(recoveredSource) : { text: recoveredSource, removed: 0, placeholderSpans: [] as PlaceholderSpan[] };
                 const line = renderInsertedPlaceholders(recoveredRewrite.text, placeholderToken).trim();
                 if (singleLine && line.length >= 20 && !line.includes("\n") &&
@@ -1941,10 +1952,14 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                   const candidateClaims = extractAnswerClaims(`Bottom line:\n${line}`);
                   const citationOK = citeCheck(candidate).ok;
                   const mentionOK = checkMentions(candidate).ok;
-                  const qualificationOK = findOmittedSourceQualifications({
+                  const recoveryRejections = findOmittedSourceQualifications({
                     claims: candidateClaims,
                     authorities: finalAuthorities,
-                  }).length === 0;
+                  });
+                  const qualificationOK = recoveryRejections.length === 0;
+                  if (!qualificationOK && citationOK && mentionOK && recoveryRejections.every((item) => item.code === "unmapped_citation")) {
+                    reconstructionDiagnostic = "rejected_unmapped";
+                  }
                   const quoteOK = unverifiedQuotedClaimIds({
                     claims: candidateClaims,
                     authorities: finalAuthorities,
@@ -2034,6 +2049,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 `mentions_valid=${finalMentionValidation.ok}`,
                 rejectedIds.length > 0 ? `claim_ids=${rejectedIds.join(",")}` : "claim_ids=none",
                 appealDiagnostic ?? "appeal=not_attempted",
+                reconstructionDiagnostic === "rejected_unmapped" ? "bottom_line_recovery=rejected_unmapped" : null,
               ]);
               outcomeState.fallbackCode = !hasBottomLine ? "bottom_line_lost" : "validation_rejected";
               outcomeState.abstained = true;

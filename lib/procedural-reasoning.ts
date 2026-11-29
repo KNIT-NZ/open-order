@@ -14,6 +14,7 @@ import {
   type V517SearchFunction,
   type V517SelectionResult,
 } from "./v5-17-semantic-selector.js";
+import { assessCitations, isNumberRangeBracket } from "@/lib/citations/grammar";
 import { PLACEHOLDER_BRACKET, provisionPlaceholder, type PlaceholderSpan } from "@/lib/citations/placeholder";
 
 export type QueryProvenance =
@@ -1681,7 +1682,7 @@ function citationParentLabel(
 
 export function normalizeAnswerCitationLabels(input: {
   answerText: string;
-  authorities: Array<{ citationLabel: string }>;
+  authorities: Array<{ citationLabel: string; sectionContent?: string | null }>;
 }): string {
   const allowedLabels = input.authorities.map(
     (authority) => authority.citationLabel,
@@ -1690,25 +1691,71 @@ export function normalizeAnswerCitationLabels(input: {
   return input.answerText.replace(
     /\[([^\]]+)\]/g,
     (match, inner: string) => {
-      const parts = inner
-        .split(/[;,]/)
-        .map((part) => part.trim())
-        .filter(Boolean);
-
-      if (parts.length === 0) return match;
-
-      const withoutEdition = inner
-        .replace(/,?\s*\((?:1[8-9]\d{2}|20\d{2})\s+(?:edition|edn|revision)\)/i, "")
-        .replace(/,\s*(?:1[8-9]\d{2}|20\d{2})\s+(?:edition|edn|revision)\b/i, "")
-        .trim();
-      if (withoutEdition !== inner.trim() && citationParentLabel(withoutEdition, allowedLabels)) return match;
-
-      const rewritten = parts.map((part) => {
-        const parent = citationParentLabel(part, allowedLabels);
-        return `[${parent ?? part}]`;
-      });
-
-      return [...new Set(rewritten)].join(" ");
+      const trimmed = inner.trim();
+      if (!trimmed) return match;
+      if (!/[;,]/.test(trimmed)) {
+        const parent = citationParentLabel(trimmed, allowedLabels);
+        return parent ? `[${parent}]` : match;
+      }
+      // A comma or semicolon is a grammar joiner. Splitting a pin continuation,
+      // an edition phrase, or an appendix clause made the tail an orphan.
+      // A bare ruling number beside a standing order is a different instrument
+      // and is split, as is an editorial list whose pieces each grade cleanly.
+      // A placeholder mixed into the bracket stays whole and fails closed.
+      if (/citation\s+not\s+verified/i.test(trimmed)) return match;
+      const assessed = assessCitations(`Noted [${trimmed}].`, input.authorities);
+      const mentions = assessed.mentions.filter((item) => item.where === "bracket");
+      const mixedInstruments = mentions.some((item) => item.kind === "standing_order")
+        && mentions.some((item) => item.kind === "speakers_ruling");
+      const splitParts = () => {
+        const parts = trimmed.split(/[;,]/).map((part) => part.trim()).filter(Boolean);
+        // A bare N/M is always a ruling. A bare whole number continues the SO
+        // list, so it stays in that list instead of becoming an orphan residue.
+        const bareWhole = /^\d+[A-Za-z]*$/;
+        const bareRuling = /^\d+\s*\/\s*\d+(?![A-Za-z0-9/])/;
+        const soStart = /^(?:standing\s+orders?|s\.?\s*o\.?s?|sos|so)\b/i;
+        const srStart = /^(?:(?:speakers?|speaker)'?s?\s+rulings?|rulings?|s\.?\s*r\.?|sr)\b/i;
+        const groups: string[][] = [];
+        let open: "so" | "sr" | "other" | null = null;
+        for (const part of parts) {
+          const kind = bareRuling.test(part) || srStart.test(part)
+            ? "sr"
+            : soStart.test(part)
+              ? "so"
+              : bareWhole.test(part)
+                ? "num"
+                : "other";
+          if (kind === "num" && open === "so" && groups.length > 0) {
+            groups[groups.length - 1].push(part);
+            continue;
+          }
+          const next = kind === "num" ? "other" : kind;
+          if (groups.length > 0 && next === open && next !== "other") groups[groups.length - 1].push(part);
+          else {
+            groups.push([part]);
+            open = next;
+          }
+        }
+        const rewritten = groups.map((group) => {
+          const text = group.join(", ");
+          return `[${citationParentLabel(text, allowedLabels) ?? text}]`;
+        });
+        return [...new Set(rewritten)].join(" ");
+      };
+      if (mixedInstruments) {
+        // [SO 7; SO 8; 48/2] stays as written. A comma list beside a ruling still splits.
+        if (trimmed.includes(";") && !trimmed.includes(",")) return `[${trimmed}]`;
+        return splitParts();
+      }
+      const klass = assessed.brackets[0]?.class;
+      if (klass && klass !== "not_citation" && klass !== "ungrounded") return `[${trimmed}]`;
+      const split = splitParts();
+      const again = assessCitations(`Noted ${split}.`, input.authorities);
+      const classes = again.brackets.map((bracket) => bracket.class);
+      if (classes.length > 1 && classes.every((item) => item === "grounded" || item === "not_citation") && classes.includes("grounded")) {
+        return split;
+      }
+      return `[${trimmed}]`;
     },
   );
 }
@@ -1886,7 +1933,26 @@ function citationPartAllowed(part: string, allowedLabels: Set<string>): boolean 
   return false;
 }
 
-function citationIsGrounded(cited: string, allowedLabels: Set<string>, allowedForms: Set<string>): boolean {
+function citationIsGrounded(
+  cited: string,
+  allowedLabels: Set<string>,
+  allowedForms: Set<string>,
+  authorities: Array<{ citationLabel: string; sectionContent?: string }> = [],
+): boolean {
+  const supplied: Array<{ citationLabel: string; sectionContent?: string }> = authorities.length > 0
+    ? authorities
+    : [...allowedLabels].map((citationLabel) => ({ citationLabel }));
+  const grammarAuthorities = supplied.map((authority) => ({
+    citationLabel: authority.citationLabel,
+    sectionContent: authority.sectionContent ?? "",
+  }));
+  const assessment = assessCitations(`Noted [${cited}].`, grammarAuthorities);
+  const bracket = assessment.brackets[0];
+  if (bracket?.class === "grounded") return true;
+  if (bracket && (bracket.class === "ungrounded" || bracket.class === "partial")) {
+    const blocking = assessment.mentions.filter((mention) => mention.where === "bracket" && mention.status === "ungrounded");
+    if (blocking.some((mention) => mention.code !== "unknown-tree")) return false;
+  }
   const normalized = cited
     .replace(/^(?:standing orders?|s\.?\s*o\.?)\s+/i, "SO ")
     .replace(/,?\s*\((?:1[8-9]\d{2}|20\d{2})\s+(?:edition|edn|revision)\)/i, "")
@@ -2172,7 +2238,7 @@ export function validateAnswerCitations(input: {
     ...new Set(
       cited.filter(
         (citation) =>
-          !citationIsGrounded(citation, allowedLabels, allowedForms) ||
+          !citationIsGrounded(citation, allowedLabels, allowedForms, input.authorities) ||
           looksLikeEmbeddedAuthorityReference(citation),
       ),
     ),
@@ -2207,6 +2273,24 @@ function isSubstantiveSection(section: string | null): boolean {
   );
 }
 
+/** A failing range of an admitted instrument stays so the route can placeholder it. An unadmitted range, a date, other junk, or a semicolon or marker residue does not. */
+function failingRangeStays(cited: string, authorities: Array<{ citationLabel: string; sectionContent?: string }>): boolean {
+  if (!isNumberRangeBracket(cited)) return false;
+  const assessed = assessCitations(`Noted [${cited}].`, authorities.map((authority) => ({
+    citationLabel: authority.citationLabel,
+    sectionContent: authority.sectionContent ?? "",
+  })));
+  const codes = assessed.ruleCodes.parts;
+  if (codes.includes("ungrounded-not-admitted")) return false;
+  if (codes.every((code) => code === "ungrounded-residue" || code === "quantity" || code === "neutral")) return false;
+  const residueRefs = assessed.mentions
+    .filter((mention) => mention.where === "bracket" && mention.code === "ungrounded-residue")
+    .map((mention) => mention.ref);
+  if (residueRefs.some((ref) => /oo-route-placeholder/i.test(ref))) return false;
+  if (cited.includes(";") && residueRefs.length > 0) return false;
+  return codes.some((code) => code.startsWith("ungrounded-") || code.startsWith("deferred") || code === "unknown-tree");
+}
+
 function lineHasAllowedCitation(
   line: string,
   allowedLabels: Set<string>,
@@ -2214,6 +2298,7 @@ function lineHasAllowedCitation(
   lineOffset: number,
   placeholderSpans: PlaceholderSpan[],
   placeholderToken?: string,
+  authorities: Array<{ citationLabel: string; sectionContent?: string }> = [],
 ): boolean {
   const matches = [...line.matchAll(/\[[^\]]+\]/g)];
   if (matches.length === 0) return false;
@@ -2225,7 +2310,7 @@ function lineHasAllowedCitation(
     const position = placeholderSpans.some((span) => span.start === at && span.end === at + bracket.length);
     const recorded = position && (placeholderToken ? bracket === tokenBracket : bracket === PLACEHOLDER_BRACKET);
     if (isDecorativeCitation(cited) || (cited.trim().toLowerCase() === "t" && quoteWrapsBracket(line, match.index ?? 0))) return true;
-    return recorded || citationIsGrounded(cited, allowedLabels, allowedForms);
+    return recorded || citationIsGrounded(cited, allowedLabels, allowedForms, authorities) || failingRangeStays(cited, authorities);
   });
 }
 
@@ -2266,8 +2351,9 @@ function keepOrRemoveSubstantiveLine(
   placeholderSpans: PlaceholderSpan[],
   placeholderToken?: string,
   attachNamed = true,
+  authorities: Array<{ citationLabel: string; sectionContent?: string }> = [],
 ): { keep: string } | { removeCode: ClaimRemovalCode } {
-  if (lineHasAllowedCitation(rawLine, allowedLabels, allowedForms, lineOffset, placeholderSpans, placeholderToken)) {
+  if (lineHasAllowedCitation(rawLine, allowedLabels, allowedForms, lineOffset, placeholderSpans, placeholderToken, authorities)) {
     return { keep: line };
   }
   const named = attachNamed && extractInlineCitations(trimmed).length === 0
@@ -2395,6 +2481,7 @@ export type ClaimRemovalCode =
   | "citation_not_admitted"
   | "unsupported_by_passage"
   | "omitted_source_qualification"
+  | "unmapped_citation"
   | "gloss_replaced";
 
 function stripModelCrossReferenceSuffixes(line: string): string {
@@ -2423,13 +2510,16 @@ function admittedLabelsNamedIn(line: string, allowedLabels: Set<string>): string
 export function claimRemovalCode(line: string, allowedLabels: Set<string>): ClaimRemovalCode {
   const citations = extractInlineCitations(line);
   if (citations.length === 0) return "no_citation";
-  if (citations.some((citation) => !isCitationAllowed(citation, allowedLabels))) return "citation_not_admitted";
+  const authorities = [...allowedLabels].map((citationLabel) => ({ citationLabel, sectionContent: "" }));
+  if (citations.some((citation) => !citationIsGrounded(citation, allowedLabels, allowedSet(authorities), authorities))) {
+    return "citation_not_admitted";
+  }
   return "no_citation";
 }
 
 export function pruneValidatedAnswerContent(input: {
   answerText: string;
-  authorities: Array<{ citationLabel: string; heading?: string | null; path?: string[] }>;
+  authorities: Array<{ citationLabel: string; heading?: string | null; path?: string[]; sectionContent?: string }>;
   placeholderSpans?: PlaceholderSpan[];
   placeholderToken?: string;
 }): {
@@ -2481,6 +2571,7 @@ export function pruneValidatedAnswerContent(input: {
           rawLine, line, trimmed, allowedLabels, allowedForms, lineOffset, placeholderSpans,
           input.placeholderToken,
           false,
+          input.authorities,
         );
         if ("keep" in decision) kept.push(decision.keep);
         else {
@@ -2507,6 +2598,7 @@ export function pruneValidatedAnswerContent(input: {
           placeholderSpans,
           input.placeholderToken,
           currentSection !== "Best authorities to inspect or cite:",
+          input.authorities,
         );
         if ("keep" in decision) kept.push(decision.keep);
         else {
