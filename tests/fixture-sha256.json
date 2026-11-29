@@ -30,8 +30,8 @@
     "so-pack.json": "34b592454f44b03c69159aff140868c6c3c8b0b05faa91266676c21333533a80",
     "pin-regions.json": "77f41613b9667bbb1ca52f27a260406db4c0d6a7920d447d07896647d6a511c0",
     "provision-trees.json": "e7d45f748d00bc65d5b9b3efd5f65838470f7c90c614645c3f64b9cfffd84946",
-    "SR-PACK-MANIFEST.sha256": "9b0c9ac2fb3200aa73537481069e70db419d221d12d48b673743a17e449b526d",
-    "build-sr-pack.mjs": "b146f8519aba04c249cfcd348ec62b30540ad4abf289b72de950af36a3d186bf",
+    "SR-PACK-MANIFEST.sha256": "8b813818150c461d5aba53c6b328c1631aad65f5d891b5c575a5d026ad68a1b1",
+    "build-sr-pack.mjs": "a31cd37f7bf3b51b6f719837ed433766ff1935f510a28f458ef30ba41ab203b7",
     "sr-fingerprints.json": "c33a830c6d442dffaedd8643680484dabf8fd6605bdc44fbfa09284a083de41f"
   }
 }

@@ -74,8 +74,9 @@ function loadPinnedSources() {
   const pdfSha = sha256(pdf);
   const textSha = sha256(textBytes);
   if (record.url !== PDF_URL) throw new Error("Source record URL is not the official PDF");
-  if (record.pdfSha256 !== pdfSha) throw new Error(`PDF sha256 ${pdfSha} does not match SOURCE.json`);
-  if (record.textSha256 !== textSha) throw new Error(`Text sha256 ${textSha} does not match SOURCE.json`);
+  if (record.pdfSha256 !== pdfSha) throw new Error(`PDF sha256 ${pdfSha} does not match the recorded pin`);
+  const acceptedText = [record.textSha256, record.textSha256Poppler2503].filter((value) => typeof value === "string");
+  if (!acceptedText.includes(textSha)) throw new Error(`Text sha256 ${textSha} is not a recorded pin`);
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(record.fetchedAt)) {
     throw new Error("fetchedAt is not a pinned UTC timestamp");
   }

@@ -8,7 +8,7 @@ import test from "node:test";
 import { chunkSectionText } from "../lib/chunking";
 
 const PDF_URL = "https://www3.parliament.nz/media/10672/speakers-rulings-2023.pdf";
-const MANIFEST_SHA256 = "9b0c9ac2fb3200aa73537481069e70db419d221d12d48b673743a17e449b526d";
+const MANIFEST_SHA256 = "8b813818150c461d5aba53c6b328c1631aad65f5d891b5c575a5d026ad68a1b1";
 
 const fingerprints = JSON.parse(readFileSync(new URL("./fixtures/sr-fingerprints.json", import.meta.url), "utf8")) as {
   edition: string;
