@@ -2412,6 +2412,11 @@ function officialAuthorityGloss(authority: GlossSource): string | null {
   return last || null;
 }
 
+export function pointerBulletFor(authority: GlossSource): string {
+  const gloss = officialAuthorityGloss(authority);
+  return gloss ? `- [${authority.citationLabel}] ${gloss}` : `- [${authority.citationLabel}]`;
+}
+
 /** Replace model glosses with the cited section heading. One bullet per label. */
 export function rewriteBestAuthorityBullet(
   line: string,

@@ -76,6 +76,7 @@ import {
   type V402Disposition, type V40Situation,
 } from "@/lib/ai/scenario-adjudication";
 import { corroborateClaimAppeal, rejectedBottomLineClaims } from "@/lib/ai/claim-appeal";
+import { finishServedAnswer } from "@/lib/b2-insertions";
 import { buildStatusLine } from "@/lib/open-order/status-line";
 import { loadEditionFacts, type EditionFacts } from "@/lib/edition-facts";
 import { searchProceduralAuthorities } from "@/lib/procedural-search";
@@ -754,7 +755,8 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             const authorities = input.authorities ?? [];
             const unconfirmed = authorities.filter((item) => hiddenLabel(item.citationLabel));
             const confirmed = authorities.filter((item) => !hiddenLabel(item.citationLabel));
-            return buildFallbackAnswer({ ...input, authorities: confirmed, unconfirmedAuthorities: unconfirmed });
+            const text = buildFallbackAnswer({ ...input, authorities: confirmed, unconfirmedAuthorities: unconfirmed });
+            return finishServedAnswer(text, confirmed);
           };
           let v40AuthoritySet = [...v517Selection.finalAuthorities];
           let v40Diagnostic: {
@@ -2125,6 +2127,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               forumLabels: [...forumLabels],
             });
             const mentionEdit = mentionRewriteEdit(mentionRewrites);
+            finalAnswer = finishServedAnswer(finalAnswer, finalAuthorities);
             answerEdits = [...cited.dropped, ...(mentionEdit ? [mentionEdit] : [])];
             const capped = applyPlaceholderOnlyCap(outcomeState, finalAnswer);
             outcomeState.partial = capped.partial;

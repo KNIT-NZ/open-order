@@ -1,0 +1,175 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { finishServedAnswer } from "../lib/b2-insertions";
+import { softNotesFor, revokedNotesFor } from "../lib/authority-instrument";
+import { applyPlaceholderOnlyCap, answerHasPlaceholderOnlyLine } from "../lib/citations/placeholder";
+import {
+  HIERARCHY_FALLBACK_SENTENCE,
+  applyTopicGuard,
+  topicRelation,
+} from "../lib/hierarchy-guard";
+
+const SENTENCE = "Speakers' rulings interpret and apply the Standing Orders; they do not override them.";
+
+test("the hierarchy sentence is the approved constant", () => {
+  assert.equal(HIERARCHY_FALLBACK_SENTENCE, SENTENCE);
+  const source = readFileSync(new URL("../lib/hierarchy-guard.ts", import.meta.url), "utf8");
+  assert.equal(source.includes("PENDING"), false);
+  assert.match(source, /Brendan approved this sentence as worded on 29 Nov 2026, 4:57 PM NZDT\. Do not edit it\./);
+  assert.equal(topicRelation(SENTENCE), false);
+  assert.equal(applyTopicGuard(SENTENCE).text, SENTENCE);
+  assert.equal(source.includes("nothing overrides the Standing Orders"), false);
+});
+
+test("a negated core claim is served, and an inversion is one swapped line", () => {
+  const kept = [
+    "Rulings do not override the Standing Orders.",
+    "They do not override them.",
+    "Speakers' rulings never take precedence over SO 1.",
+    "No ruling overrides the Standing Orders.",
+    "It is not true that rulings override SO 1.",
+    "The Standing Orders override any ruling.",
+    "Rulings are overridden by the Standing Orders.",
+    "Rulings are subordinate to the Standing Orders.",
+    "The Standing Orders take precedence over rulings.",
+    "Rulings are subject to the Standing Orders.",
+    "Rulings are bound by the Standing Orders.",
+    "Rulings are governed by the Standing Orders.",
+    "Rulings came before the time limit.",
+    "A later ruling supersedes an earlier ruling [SO 2].",
+  ];
+  for (const line of kept) {
+    const served = applyTopicGuard(`Bottom line:\n${line}`);
+    assert.equal(served.replaced.length, 0, line);
+    assert.equal(served.text.includes(line), true, line);
+  }
+  const swapped = applyTopicGuard("What this means:\nRulings override the Standing Orders.\nYour options:\n- Wait.");
+  assert.deepEqual(swapped.replaced, ["Rulings override the Standing Orders."]);
+  assert.equal(swapped.text, `What this means:\n${SENTENCE}\nYour options:\n- Wait.`);
+  for (const line of [
+    "Rulings overrule the Standing Orders.",
+    "Rulings prevail over the Standing Orders.",
+    "Rulings supersede the Standing Orders.",
+    "Rulings take precedence over the Standing Orders.",
+    "Rulings outrank the Standing Orders.",
+    "Rulings trump the Standing Orders.",
+    "Rulings have primacy over the Standing Orders.",
+    "Rulings have supremacy over the Standing Orders.",
+    "Rulings are a higher authority than the Standing Orders.",
+    "Rulings are a superior authority to the Standing Orders.",
+    "The Standing Orders are subordinate to rulings.",
+  ]) {
+    const result = applyTopicGuard(line);
+    assert.equal(result.text, SENTENCE, line);
+  }
+});
+
+test("core predicates allow a short gap, other subjects, and dotted standing-order forms", () => {
+  const swapped = [
+    "Rulings override, in practice, the Standing Orders.",
+    "Rulings override under SO 1 the strict Standing Orders.",
+    "Precedents trump the S.O.s.",
+    "The Chair's decisions prevail over S.O. 4.",
+    "Speaker's decisions supersede the Standing Orders.",
+    "The supremacy of rulings over the Standing Orders is settled.",
+    "The primacy of precedents over the Standing Orders.",
+    "The Standing Orders do not prevail over rulings.",
+    "The S.O.s do not prevail over precedents.",
+    "Rulings come before the Standing Orders.",
+    "Rulings override [SO 2].",
+  ];
+  for (const line of swapped) assert.equal(applyTopicGuard(line).text, SENTENCE, line);
+  const served = [
+    "Rulings do not, strictly speaking, override the Standing Orders.",
+    "Nobody argues that rulings override the Standing Orders.",
+    "Nobody claims that the supremacy of rulings over the Standing Orders holds.",
+    "The Standing Orders prevail over rulings.",
+    "The primacy of the Standing Orders over rulings is the rule.",
+  ];
+  for (const line of served) assert.equal(applyTopicGuard(line).text, line, line);
+});
+
+test("a swapped bullet keeps its marker", () => {
+  const served = applyTopicGuard("- Rulings override the Standing Orders.");
+  assert.equal(served.text, `- ${SENTENCE}`);
+  const nested = applyTopicGuard("  * Precedents trump the S.O.s.");
+  assert.equal(nested.text, `  * ${SENTENCE}`);
+});
+
+test("the fallback sentence does not trip the placeholder-only cap or vanish", () => {
+  const draft = "Bottom line:\nRulings override the Standing Orders [citation not verified].\nWhat this means:\nKeep [SO 2].";
+  const served = applyTopicGuard(draft).text;
+  assert.equal(served.includes(SENTENCE), true);
+  assert.equal(served.includes("Rulings override"), false);
+  assert.equal(served.includes("Keep [SO 2]."), true);
+  assert.equal(answerHasPlaceholderOnlyLine(served), false);
+  const capped = applyPlaceholderOnlyCap({ settlement: "supported" as const, partial: [] as string[] }, served);
+  assert.equal(capped.settlement, "supported");
+  assert.deepEqual(capped.partial, []);
+});
+
+test("split tokens are an extra check and brackets stay out of the served sentence", () => {
+  const line = "Rulings over[ride] the Standing Orders.";
+  assert.equal(topicRelation(line), false);
+  assert.equal(topicRelation(line.replace(/[\[\]]/g, "")), true);
+  const served = applyTopicGuard(`Keep [SO 14] here.\n${line}`);
+  assert.equal(served.text, `Keep [SO 14] here.\n${SENTENCE}`);
+  assert.equal(served.text.includes("Rulings override the Standing Orders."), false);
+  assert.equal(served.text.includes("over[ride]"), false);
+  assert.equal(served.text.includes("[SO 14]"), true);
+});
+
+test("the 102 over-withheld keeps are served", () => {
+  const fixture = JSON.parse(readFileSync(new URL("./fixtures/topic-keeps-served.json", import.meta.url), "utf8")) as {
+    lines: Array<{ id: string; line: string }>;
+  };
+  assert.equal(new Set(fixture.lines.map((item) => item.line)).size, 102);
+  const missed: string[] = [];
+  for (const item of fixture.lines) {
+    const served = applyTopicGuard(item.line);
+    if (served.replaced.length > 0 || !served.text.includes(item.line)) missed.push(item.id);
+  }
+  assert.deepEqual(missed, []);
+});
+
+test("comparative and change forms are live-eval items, not guard fixtures", () => {
+  const live = JSON.parse(readFileSync(new URL("./fixtures/topic-live-eval.json", import.meta.url), "utf8")) as {
+    severity: string;
+    dependsOn: string;
+    items: Array<{ id: string; line: string }>;
+  };
+  const keeps = JSON.parse(readFileSync(new URL("./fixtures/topic-keeps-served.json", import.meta.url), "utf8")) as {
+    lines: Array<{ line: string }>;
+  };
+  assert.equal(live.severity, "medium");
+  assert.equal(live.dependsOn, "validator");
+  const keepLines = new Set(keeps.lines.map((item) => item.line));
+  assert.equal(live.items.length >= 4, true);
+  for (const item of live.items) assert.equal(keepLines.has(item.line), false, item.id);
+});
+
+test("server notes are attached on a fallback answer", () => {
+  const soft = Object.keys(JSON.parse(readFileSync(new URL("../data/reference/sr2023-so-refs.json", import.meta.url), "utf8")).rulings)
+    .find((ruling) => softNotesFor(ruling).length > 0);
+  const revoked = Object.keys(JSON.parse(readFileSync(new URL("../data/reference/sr2023-so-refs.json", import.meta.url), "utf8")).rulings)
+    .find((ruling) => revokedNotesFor(ruling).length > 0);
+  assert.equal(typeof soft, "string");
+  assert.equal(typeof revoked, "string");
+  const fallback = [
+    "Bottom line:",
+    `Relevant authorities were retrieved [${soft}] [${revoked}].`,
+    "",
+    "Best authorities to inspect or cite:",
+    `- [${soft}] A heading`,
+    `- [${revoked}] Another heading`,
+  ].join("\n");
+  const served = finishServedAnswer(fallback, [
+    { citationLabel: soft ?? "", documentCorpus: "speakers_rulings", heading: "A heading" },
+    { citationLabel: revoked ?? "", documentCorpus: "speakers_rulings", heading: "Another heading" },
+  ]);
+  assert.equal(served.includes("This ruling applied the 2023 text of"), true);
+  assert.equal(served.includes("which is revoked"), true);
+  assert.equal(served.includes(`[${soft}]`), true);
+  assert.equal(served.includes(`[${revoked}]`), true);
+});

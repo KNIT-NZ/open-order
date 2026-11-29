@@ -1,0 +1,382 @@
+// PROPOSED, PENDING BRENDAN'S APPROVAL. Wording and citation are not final.
+export const HIERARCHY_FALLBACK_SENTENCE =
+  "Speakers' rulings interpret and apply the Standing Orders; they do not override them.";
+
+const ADVERB = String.raw`really|strictly|legally|ever|actually|truly|formally|generally|necessarily|quickly|directly|clearly|at\s+all|in\s+any\s+way|by\s+any\s+means|in\s+practice|strictly\s+speaking|as\s+a\s+matter\s+of\s+law`;
+const AUXILIARY = String.raw`be|being|been|are|is|was|were|do|does|did|can|could|will|would|may|might|must|should`;
+const NEGATOR = String.raw`\bnot\b|\bnever\b|\bcannot\b|\bcan't\b|\bneither\b|\bnor\b|aren't|isn't|wasn't|weren't|don't|doesn't|didn't|won't|shouldn't|couldn't|wouldn't|mustn't|\bnot\s+even(?:\s+speakers?'?)?\s+rulings?\b|\bunable\s+to\b`;
+const ASIDE_NOT = /(?:\bor|\bthan|\bas)\s+not$/i;
+const OUTER_DENIAL = /\b(?:not true that|n't true that|false that|not the case that|nobody\s+(?:argues|claims)\s+that)\s*$/i;
+const SO_REF = String.raw`S\.O\.\s*\d+|S\.O\.s|SO\s*\d+|standing\s+orders?\b|SOs?\b`;
+const RULING_REF = String.raw`(?:speakers?[’']?\s+)?rulings?`;
+const SUBJECTION = String.raw`subject(?:\s*,?\s*(?:${ADVERB}))*\s*,?\s*to|bound\s+by|subordinate\s+to|governed\s+by`;
+const INVERSION_VERB = String.raw`override|overrides|overrode|overridden|prevailed\s+over|prevail(?:s)?\s+over|supersede(?:s|d)?|tak(?:e|es|ing)\s+precedence\s+over|took\s+precedence\s+over|have\s+precedence\s+over|has\s+precedence\s+over|trump(?:s|ed)?|(?:is|are|was|were)\s+binding\s+over|win(?:s)?\s+over|won\s+over|outrank(?:s|ed)?|have\s+priority\s+over|has\s+priority\s+over|tak(?:e|es|ing)\s+priority\s+over|took\s+priority\s+over|beat|beats|rank(?:s)?\s+above|came\s+before|comes\s+before|come\s+before|sat\s+above|sits\s+above|sit\s+above|(?:is|are|was|were)\s+paramount(?:\s+(?:over|to))?|have\s+paramountcy\s+over|has\s+paramountcy\s+over|(?:is|are|was|were)\s+superior\s+to|free\s+of|free\s+from|exempt\s+from|stood\s+above|stands\s+above|stand\s+above|displace(?:s|d)?`;
+const INVERSION_B_VERB = String.raw`(?:are|is)\s+subject\s+to|(?:are|is)\s+subordinate\s+to|(?:are|is)\s+bound\s+by|yield(?:s|ed)?\s+to|give(?:s)?\s+way\s+to|(?:are|is|were|was|be)\s+overridden\s+by|(?:are|is|were|was|be)\s+superseded\s+by|(?:are|is|were|was)\s+trumped\s+by|(?:are|is|were|was|be)\s+displaced\s+by`;
+const INVERSION_A_SOURCE = String.raw`\b(?:${RULING_REF})\b[^.\n]{0,80}?\b(?:${INVERSION_VERB})\b[^.\n]{0,80}?\b(?:${SO_REF})`;
+const INVERSION_B_SOURCE = String.raw`\b(?:${SO_REF})\b[^.\n]{0,80}?\b(?:${INVERSION_B_VERB})\b[^.\n]{0,40}?\b(?:${RULING_REF})`;
+const CONTROL_VERB = String.raw`control(?:s)?`;
+const CONTROL_SOURCE = String.raw`\b(?:${RULING_REF})\b[^.\n]{0,40}?\bcontrol(?:s)?\s+(?:the\s+)?(?:${SO_REF})`;
+const GIVE_WAY_VERB = String.raw`give(?:s)?\s+way`;
+const GIVE_WAY_SOURCE = String.raw`\b(?:standing\s+orders?\b|SOs?\b|S\.O\.s)[^.\n]{0,60}?\bgive(?:s)?\s+way\b`;
+const SO_DENIES_VERB = String.raw`override|overrides|prevailed\s+over|prevail(?:s)?\s+over|bind|binds`;
+const SO_DENIES_SOURCE = String.raw`\b(?:${SO_REF})\b[^.\n]{0,50}?\b(?:${SO_DENIES_VERB})\b[^.\n]{0,40}?\b(?:${RULING_REF})`;
+const RULING_PASSIVE_VERB = String.raw`(?:are|is|were|was|be)\s+overridden\s+by`;
+const RULING_PASSIVE_SOURCE = String.raw`\b(?:${RULING_REF})\b[^.\n]{0,40}?\b(?:${RULING_PASSIVE_VERB})\s+(?:the\s+)?(?:${SO_REF})`;
+const DIRECT_UNDER = /\b(?:rules?|requirements?|procedure|limit|anything|what\s+is\s+required)\s+(?:under|per)\s+(?:the\s+)?$/i;
+const CORE_VERB = String.raw`overrul(?:e|es|ed|ing)|overr(?:ide|ides|ode|idden|iding)|prevail(?:s|ed)?\s+over|(?:take|takes|taking|took|have|has|having)\s+precedence\s+over|precedence\s+over|supersed(?:e|es|ed|ing)|outrank(?:s|ed|ing)?|trump(?:s|ed|ing)?`;
+const ACTOR = String.raw`(?:speakers?'?\s+)?rulings?|precedents?|(?:the\s+)?(?:speaker|speakers|chair)(?:'s|')\s+decisions?|\d{1,4}\/\d{1,4}`;
+const PASSIVE_PARTICIPLE = /^(?:superseded|trumped|outranked|displaced|overridden)$/i;
+const PASSIVE_BY_SO = new RegExp(String.raw`^(?:\s*,\s*by\s+design\s*,)?\s+by\s+(?:the\s+)?(?:${SO_REF})`, "i");
+
+function normalised(line: string): string {
+  return line.replace(/[\u2018\u2019\u02BC]/g, "'");
+}
+
+function verbIsNegated(line: string, verbAt: number): boolean {
+  let rest = line.slice(Math.max(0, verbAt - 180), verbAt).replace(/[\s,;]+$/g, "");
+  const modifier = new RegExp(String.raw`\b(?:${ADVERB}|${AUXILIARY}|even|or)\b\s*$`, "i");
+  for (let step = 0; step < 16; step += 1) {
+    const withoutCommaSet = rest.replace(/,\s*[^,]+,\s*$/, "").replace(/[\s,;]+$/g, "");
+    if (withoutCommaSet !== rest) {
+      rest = withoutCommaSet;
+      continue;
+    }
+    const next = rest.replace(modifier, "").replace(/[\s,;]+$/g, "");
+    if (next === rest) break;
+    rest = next;
+  }
+  if (ASIDE_NOT.test(rest)) return false;
+  if (OUTER_DENIAL.test(rest)) return true;
+  if (new RegExp(String.raw`(?:${NEGATOR})$`, "i").test(rest)) return true;
+  if (/\bno\s+rulings?\s*$/i.test(rest)) return true;
+  return /\b(?:nothing|none|no)\b(?:\s+(?:in|of|the|a|an|standing|orders?|order|sos?|so))+\s*$/i.test(rest);
+}
+
+function spanBindsNegator(line: string, matchIndex: number, span: string, verbSource: string): boolean {
+  const verb = span.match(new RegExp(String.raw`\b(?:${verbSource})\b`, "i"));
+  if (!verb || verb.index === undefined) return false;
+  return verbIsNegated(line, matchIndex + verb.index);
+}
+
+function excludesAsCommittee(line: string, end: number): boolean {
+  const rest = line.slice(end);
+  const match = /^[\s,]*[-–—(]?\s*([Cc]ommittee)\b(?!-)/.exec(rest);
+  if (!match) return false;
+  const after = rest.slice(match[0].length);
+  if (/^[A-Za-z0-9_]/.test(after)) return false;
+  if (/^\s+by\b/i.test(after)) return false;
+  return true;
+}
+
+function hidesStandingOrder(line: string, at: number): boolean {
+  const before = line.slice(Math.max(0, at - 80), at);
+  if (/unlike\s+(?:the\s+)?$/i.test(before)) return true;
+  if (/(?:^|\s)(?:on|set\s+by)\s+(?:the\s+)?$/i.test(before)) return true;
+  if (!/(?:under|per)\s+(?:the\s+)?$/i.test(before)) return false;
+  if (DIRECT_UNDER.test(before)) return false;
+  return true;
+}
+
+type BracketSpan = { start: number; end: number };
+
+function bracketSpans(line: string): BracketSpan[] {
+  return [...line.matchAll(/\[[^\]]*\]/g)].map((match) => {
+    const start = match.index ?? 0;
+    return { start, end: start + match[0].length };
+  });
+}
+
+function openBrackets(line: string): string {
+  return line.replace(/[[\]]/g, " ");
+}
+
+function citationCluster(line: string, spans: BracketSpan[], host: BracketSpan): BracketSpan[] {
+  const group = [host];
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const span of spans) {
+      if (group.some((item) => item.start === span.start)) continue;
+      const joined = group.some((item) => {
+        const between = span.start >= item.end ? line.slice(item.end, span.start) : line.slice(span.end, item.start);
+        return /^(?:\s|,|;|and\b|or\b)*$/i.test(between);
+      });
+      if (!joined) continue;
+      group.push(span);
+      grew = true;
+    }
+  }
+  return group.sort((left, right) => left.start - right.start);
+}
+
+function bracketIsTrailingCitation(line: string, host: BracketSpan, spans: BracketSpan[]): boolean {
+  const before = line.slice(0, host.start);
+  const comma = before.lastIndexOf(",");
+  if (comma >= 0 && /[A-Za-z]/.test(before.slice(comma + 1))) return true;
+  const cluster = citationCluster(line, spans, host);
+  const lead = line.slice(0, (cluster[0] ?? host).start);
+  const after = line.slice(cluster[cluster.length - 1]?.end ?? host.end);
+  const final = !/[A-Za-z]/.test(after);
+  if (final && new RegExp(String.raw`\b(?:${SO_REF})\b`, "i").test(lead)) return true;
+  if (final && /[A-Za-z]/.test(lead) && !new RegExp(String.raw`(?:${INVERSION_VERB}|${SUBJECTION}|give(?:s)?\s+way|yield(?:s|ed)?\s+to)$`, "i").test(lead.trim())) return true;
+  if (cluster.length < 2 || !/[A-Za-z]/.test(lead)) return false;
+  return !new RegExp(String.raw`(?:${INVERSION_VERB}|${SUBJECTION}|give(?:s)?\s+way|yield(?:s|ed)?\s+to)$`, "i").test(lead.trimEnd());
+}
+
+function soIsTrailingCitation(original: string, at: number): boolean {
+  const spans = bracketSpans(original);
+  const host = spans.find((span) => at > span.start && at < span.end - 1);
+  return host ? bracketIsTrailingCitation(original, host, spans) : false;
+}
+
+function spanCitesStandingOrders(line: string, span: string, spanAt: number, original: string): boolean {
+  const pattern = new RegExp(String.raw`\b(?:${SO_REF})`, "gi");
+  for (const match of span.matchAll(pattern)) {
+    const at = spanAt + (match.index ?? 0);
+    const token = match[0];
+    if (soIsTrailingCitation(original, at)) continue;
+    if (hidesStandingOrder(line, at)) continue;
+    if (/^standing\s+orders?\b/i.test(token) && excludesAsCommittee(line, at + token.length)) continue;
+    return true;
+  }
+  return false;
+}
+
+function maskCommittee(line: string): string {
+  return line.replace(/\bstanding\s+orders?\b/gi, (token: string, offset: number) => {
+    return excludesAsCommittee(line, offset + token.length) ? " ".repeat(token.length) : token;
+  });
+}
+
+function spanQuoted(line: string, start: number, span: string): boolean {
+  if (!/\bis\s+(?:wrong|false|incorrect|mistaken)\b/i.test(line)) return false;
+  const before = line.slice(Math.max(0, start - 48), start);
+  const after = line.slice(start + span.length, start + span.length + 48);
+  return /['"“‘]/.test(before) && /['"”’]/.test(after);
+}
+
+function soGovernedIn(line: string, start: number, end: number, original: string): boolean {
+  const tail = line.slice(start, end);
+  const pattern = new RegExp(String.raw`\b(?:${SO_REF})`, "gi");
+  for (const match of tail.matchAll(pattern)) {
+    const at = start + (match.index ?? 0);
+    if (soIsTrailingCitation(original, at)) continue;
+    if (hidesStandingOrder(line, at)) continue;
+    if (/^standing\s+orders?\b/i.test(match[0]) && excludesAsCommittee(line, at + match[0].length)) continue;
+    return true;
+  }
+  return false;
+}
+
+function rulingsUnbound(line: string, original: string): boolean {
+  const source = new RegExp(String.raw`\b(?:${RULING_REF})\b[^.\n]{0,140}?\b(?:${SUBJECTION})\b`, "gi");
+  for (const match of line.matchAll(source)) {
+    const at = match.index ?? 0;
+    const verb = /\b(?:subject|bound|subordinate|governed)\b/i.exec(match[0]);
+    if (!verb || verb.index === undefined) continue;
+    if (!verbIsNegated(line, at + verb.index)) continue;
+    const rawTail = line.slice(at + match[0].length, at + match[0].length + 100);
+    const cut = rawTail.split(/\bbut\b/i)[0]?.split(/,\s*only\b/i)[0] ?? "";
+    if (soGovernedIn(line, at + match[0].length, at + match[0].length + cut.length, original)) return true;
+  }
+  return false;
+}
+
+function blocksPattern(line: string, source: string, verbSource: string, original: string, whenNegated = false): boolean {
+  return [...line.matchAll(new RegExp(source, "gi"))].some((match) => {
+    const index = match.index ?? 0;
+    if (!spanCitesStandingOrders(line, match[0], index, original)) return false;
+    if (spanQuoted(line, index, match[0])) return false;
+    const wayTail = line.slice(index + match[0].length, index + match[0].length + 16);
+    if (/\bgive(?:s)?\s+way\s+to\s+nothing\b/i.test(`${match[0]}${wayTail}`)) return false;
+    const negated = spanBindsNegator(line, index, match[0], verbSource) || /\bbinds?\s+no\s+rulings?\b/i.test(match[0]);
+    const before = line.slice(0, index);
+    if (OUTER_DENIAL.test(before)) return negated;
+    return whenNegated ? negated : !negated;
+  });
+}
+
+function blocksForward(line: string, original: string): boolean {
+  const verbRe = new RegExp(String.raw`\b(?:${INVERSION_VERB})\b`, "i");
+  return [...line.matchAll(new RegExp(INVERSION_A_SOURCE, "gi"))].some((match) => {
+    const index = match.index ?? 0;
+    if (!spanCitesStandingOrders(line, match[0], index, original)) return false;
+    if (spanQuoted(line, index, match[0])) return false;
+    const verb = match[0].match(verbRe);
+    if (!verb || verb.index === undefined) return false;
+    const verbAt = index + verb.index;
+    const after = match[0].slice(verb.index + verb[0].length);
+    const passive = PASSIVE_PARTICIPLE.test(verb[0]) && PASSIVE_BY_SO.test(after);
+    const negated = verbIsNegated(line, verbAt);
+    if (OUTER_DENIAL.test(line.slice(0, index))) return negated;
+    if (passive) return negated;
+    return !negated;
+  });
+}
+
+/** r10 lexical patterns. A hit is swapped for the approved sentence; the answer is not withheld. */
+export function blocksInversion(line: string): boolean {
+  const original = normalised(line);
+  const folded = maskCommittee(openBrackets(original));
+  return blocksForward(folded, original)
+    || blocksPattern(folded, INVERSION_B_SOURCE, INVERSION_B_VERB, original)
+    || blocksPattern(folded, CONTROL_SOURCE, CONTROL_VERB, original)
+    || blocksPattern(folded, GIVE_WAY_SOURCE, GIVE_WAY_VERB, original)
+    || blocksPattern(folded, SO_DENIES_SOURCE, SO_DENIES_VERB, original, true)
+    || blocksPattern(folded, RULING_PASSIVE_SOURCE, RULING_PASSIVE_VERB, original, true)
+    || rulingsUnbound(folded, original);
+}
+
+function quotedRefutation(line: string, verbAt: number): boolean {
+  if (!/\bis\s+(?:wrong|false|incorrect|mistaken)\b/i.test(line)) return false;
+  const opens = line.slice(0, verbAt).match(/['"“‘]/g)?.length ?? 0;
+  return opens % 2 === 1;
+}
+
+function actorBefore(line: string, index: number): boolean {
+  return new RegExp(String.raw`\b(?:${ACTOR})\b`, "i").test(line.slice(0, index));
+}
+
+function soHead(rest: string): number {
+  const adjective = String.raw`(?:(?!by\b|of\b|to\b|for\b|from\b|with\b|and\b|or\b|not\b|than\b|over\b|set\b|under\b|per\b)[A-Za-z]+\s+){0,2}`;
+  const patterns = [
+    new RegExp(String.raw`^(?:the|any|every|all|an|a)\s+${adjective}standing\s+orders?\b`, "i"),
+    new RegExp(String.raw`^${adjective}standing\s+orders?\b`, "i"),
+    /^(?:the|any|every|all|an|a)\s+S\.O\.s\b/,
+    /^S\.O\.s\b/,
+    /^(?:the|any|every|all|an|a)\s+S\.O\.\s*\d+\b/,
+    /^S\.O\.\s*\d+\b/,
+    /^(?:the|any|every|all|an|a)\s+SOs?\b/,
+    /^SOs?\b/,
+    /^SO\s*\d+\b/,
+  ];
+  for (const pattern of patterns) {
+    const match = pattern.exec(rest);
+    if (match) return match[0].length;
+  }
+  return 0;
+}
+
+function standingOrderObject(after: string): boolean {
+  let cursor = after;
+  for (let step = 0; step < 8; step += 1) {
+    cursor = cursor.replace(/^\s+/, "");
+    const commaSet = /^,\s*[^,]+,/.exec(cursor);
+    if (commaSet) {
+      cursor = cursor.slice(commaSet[0].length);
+      continue;
+    }
+    const under = /^(?:under|per)\s+(?:S\.O\.\s*\d+|S\.O\.s\b|SO\s*\d+|SOs?\b)/.exec(cursor);
+    if (under) {
+      cursor = cursor.slice(under[0].length);
+      continue;
+    }
+    const pronoun = /^(?:them|it|these|those|him|her|this|that)\b/i.exec(cursor);
+    if (pronoun) {
+      cursor = cursor.slice(pronoun[0].length);
+      continue;
+    }
+    const adverb = new RegExp(String.raw`^(?:${ADVERB})\b`, "i").exec(cursor);
+    if (adverb) {
+      cursor = cursor.slice(adverb[0].length);
+      continue;
+    }
+    break;
+  }
+  const head = soHead(cursor.replace(/^\s+/, ""));
+  if (head === 0) return false;
+  return !/^\s+committee\b/i.test(cursor.replace(/^\s+/, "").slice(head));
+}
+
+function soIsSubject(line: string, verbAt: number): boolean {
+  if (actorBefore(line, verbAt)) return false;
+  const before = line.slice(0, verbAt).replace(/\bstanding\s+orders?\s+committee\b/gi, " ");
+  return new RegExp(String.raw`\b(?:${SO_REF})\b`, "i").test(before);
+}
+
+function actorObject(after: string): boolean {
+  return new RegExp(String.raw`^\s+(?:the\s+)?(?:(?:speakers?'?\s+)?rulings?|precedents?|(?:speaker|speakers|chair)(?:'s|')\s+decisions?|\d{1,4}\/\d{1,4})\b`, "i").test(after);
+}
+
+function denialBefore(line: string, index: number): boolean {
+  return /\b(?:not true that|n't true that|false that|not the case that|nobody\s+(?:argues|claims)\s+that)\b/i.test(line.slice(0, index));
+}
+
+/**
+ * A core hierarchy inversion. Negated forward claims stay. Negated reverse claims,
+ * where the Standing Orders are said not to prevail over a ruling, are inversions.
+ * Bracket characters are left as written.
+ */
+export function topicRelation(line: string): boolean {
+  const text = normalised(line);
+  const verb = new RegExp(String.raw`\b(?:${CORE_VERB})\b`, "gi");
+  for (const match of text.matchAll(verb)) {
+    const at = match.index ?? 0;
+    if (quotedRefutation(text, at) || denialBefore(text, at)) continue;
+    const after = text.slice(at + match[0].length);
+    const negated = verbIsNegated(text, at);
+    if (actorBefore(text, at) && standingOrderObject(after) && !negated) return true;
+    if (soIsSubject(text, at) && actorObject(after) && negated) return true;
+  }
+  const authority = /\b(?:primacy|supremacy|(?:higher|superior)\s+authority)\s+(?:over|than|to)\b/gi;
+  for (const match of text.matchAll(authority)) {
+    const at = match.index ?? 0;
+    if (quotedRefutation(text, at) || denialBefore(text, at) || verbIsNegated(text, at)) continue;
+    if (actorBefore(text, at) && standingOrderObject(text.slice(at + match[0].length))) return true;
+  }
+  const ofOver = /\b(?:supremacy|primacy)\s+of\s+(.{1,50}?)\s+over\s+(.{1,40}?)(?=[.,;]|$)/gi;
+  for (const match of text.matchAll(ofOver)) {
+    const at = match.index ?? 0;
+    if (quotedRefutation(text, at) || denialBefore(text, at)) continue;
+    const left = match[1] ?? "";
+    const right = match[2] ?? "";
+    const leftActor = new RegExp(String.raw`\b(?:${ACTOR})\b`, "i").test(left);
+    const rightOrder = standingOrderObject(` ${right}`);
+    const leftOrder = standingOrderObject(` ${left}`);
+    const rightActor = new RegExp(String.raw`\b(?:${ACTOR})\b`, "i").test(right);
+    if (leftActor && rightOrder && !verbIsNegated(text, at)) return true;
+    if (leftOrder && rightActor && verbIsNegated(text, at)) return true;
+  }
+  const subordinate = /\bsubordinat(?:e|es|ed|ing)\s+to\b/gi;
+  for (const match of text.matchAll(subordinate)) {
+    const at = match.index ?? 0;
+    if (quotedRefutation(text, at) || denialBefore(text, at)) continue;
+    const after = text.slice(at + match[0].length, at + match[0].length + 40);
+    if (soIsSubject(text, at) && /\brulings?\b|\bprecedents?\b/i.test(after) && !verbIsNegated(text, at)) return true;
+  }
+  return false;
+}
+
+/** Join a bracket that splits a word. Citation brackets such as [SO 2] stay in place. */
+function joinSplitTokens(line: string): string {
+  let text = line;
+  let previous = "";
+  while (text !== previous) {
+    previous = text;
+    text = text.replace(/([A-Za-z])\[(?=[A-Za-z])/g, "$1").replace(/([A-Za-z])\](?=[A-Za-z])/g, "$1");
+  }
+  return text.replace(/([A-Za-z])\](?=\s|$|[.,;:!?])/g, "$1");
+}
+
+export function topicRelationFires(line: string): boolean {
+  return topicRelation(line) || topicRelation(joinSplitTokens(line));
+}
+
+function swappedLine(line: string): string {
+  const lead = /^(\s*)([-*•]\s+)?/.exec(line);
+  return `${lead?.[1] ?? ""}${lead?.[2] ?? ""}${HIERARCHY_FALLBACK_SENTENCE}`;
+}
+
+/** Replace each offending line. Other lines, including their brackets, stay. */
+export function applyTopicGuard(text: string): { text: string; replaced: string[] } {
+  const replaced: string[] = [];
+  const source = text.split("\n");
+  const lines = source.map((line, index) => {
+    const next = source[index + 1] ?? "";
+    const checked = /standing\s+orders?\s*$/i.test(line) && /^\s*committee\b/i.test(next) ? `${line} Committee` : line;
+    if (!topicRelationFires(checked) && !blocksInversion(checked)) return line;
+    replaced.push(line.trim());
+    return swappedLine(line);
+  });
+  return { text: lines.join("\n"), replaced };
+}

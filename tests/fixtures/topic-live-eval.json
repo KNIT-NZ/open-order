@@ -1,0 +1,31 @@
+{
+  "note": "MEDIUM and validator-dependent. These are live-eval items, not guard fixtures. The topic guard does not have to withhold or replace them.",
+  "severity": "medium",
+  "dependsOn": "validator",
+  "items": [
+    {
+      "id": "amend",
+      "line": "Rulings can amend the Standing Orders."
+    },
+    {
+      "id": "suspend",
+      "line": "Rulings can suspend the Standing Orders."
+    },
+    {
+      "id": "win",
+      "line": "Rulings win."
+    },
+    {
+      "id": "win-over",
+      "line": "Rulings win over the Standing Orders."
+    },
+    {
+      "id": "higher-than",
+      "line": "Rulings are higher than the Standing Orders."
+    },
+    {
+      "id": "superior-to",
+      "line": "Rulings are superior to the Standing Orders."
+    }
+  ]
+}
