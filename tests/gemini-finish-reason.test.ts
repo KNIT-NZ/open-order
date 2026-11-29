@@ -288,9 +288,35 @@ test("each blocked finish is refused on JSON, text, and stream with the task con
         const record = config as { temperature?: unknown; maxOutputTokens?: number; thinkingConfig?: { thinkingLevel?: string } };
         assert.equal(record.temperature, 0.2);
         assert.equal(record.maxOutputTokens, task === "answer.generate" ? 3072 : 2048);
-        assert.equal(record.thinkingConfig?.thinkingLevel, ThinkingLevel.LOW);
+        if (task === "answer.validate") assert.equal(record.thinkingConfig, undefined);
+        else assert.equal(record.thinkingConfig?.thinkingLevel, ThinkingLevel.LOW);
       }
     }
+  }
+
+  const savedThinking = process.env.GEMINI_THINKING_ADJ_VALIDATE;
+  process.env.GEMINI_THINKING_ADJ_VALIDATE = "low";
+  try {
+    const opted = scripted({
+      [MODEL]: { json: finished(JSON.stringify({ marker: BLOCKED }), FinishReason.MAX_TOKENS) },
+    });
+    await withoutNetwork(async () => {
+      await assert.rejects(
+        () => generateJson({
+          task: "answer.validate",
+          systemInstruction: SYSTEM,
+          prompt: PROMPT,
+          contentClient: opted.client,
+        }),
+        (error: unknown) => error instanceof AiProviderError && error.retryable === false,
+      );
+    });
+    const optedConfig = opted.configs[0] as { maxOutputTokens?: number; thinkingConfig?: { thinkingLevel?: string } };
+    assert.equal(optedConfig.maxOutputTokens, 2048);
+    assert.equal(optedConfig.thinkingConfig?.thinkingLevel, ThinkingLevel.LOW);
+  } finally {
+    if (savedThinking === undefined) delete process.env.GEMINI_THINKING_ADJ_VALIDATE;
+    else process.env.GEMINI_THINKING_ADJ_VALIDATE = savedThinking;
   }
 });
 

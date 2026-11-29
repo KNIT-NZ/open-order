@@ -83,8 +83,14 @@ test("invalid env overrides warn once by name and never echo the value", () => {
     geminiGenerationConfig("scenario.adjudication", "gemini-3.6-flash", env);
     geminiGenerationConfig("source.recovery", "gemini-3.6-flash", env);
     assert.equal(first.maxOutputTokens, 2048);
-    assert.equal(first.thinkingConfig?.thinkingLevel, ThinkingLevel.LOW);
+    assert.equal(first.thinkingConfig, undefined);
     assert.equal(second.thinkingConfig?.thinkingLevel, ThinkingLevel.LOW);
+    const optedIn = geminiGenerationConfig("scenario.adjudication", "gemini-3.6-flash", {
+      ...env,
+      GEMINI_THINKING_ADJ_VALIDATE: "low",
+    });
+    assert.equal(optedIn.maxOutputTokens, 2048);
+    assert.equal(optedIn.thinkingConfig?.thinkingLevel, ThinkingLevel.LOW);
   } finally {
     console.warn = original;
   }
@@ -95,6 +101,51 @@ test("invalid env overrides warn once by name and never echo the value", () => {
   const rendered = warnings.join("\n");
   assert.equal(rendered.includes(capValue), false);
   assert.equal(rendered.includes(levelValue), false);
+});
+
+const CHAIN_MODELS = ["gemini-3.6-flash", "gemini-3.5-flash-lite"] as const;
+
+test("adjudication sends no thinking level when the opt-in is off", () => {
+  for (const model of CHAIN_MODELS) {
+    assert.deepEqual(geminiGenerationConfig("scenario.adjudication", model, {}), { maxOutputTokens: 2048 });
+    assert.deepEqual(geminiGenerationConfig("scenario.adjudication", model, {
+      GEMINI_THINKING_ADJ_VALIDATE: "minimal",
+    }), { maxOutputTokens: 2048 });
+  }
+});
+
+test("adjudication sends LOW thinking when GEMINI_THINKING_ADJ_VALIDATE=low", () => {
+  for (const model of CHAIN_MODELS) {
+    assert.deepEqual(geminiGenerationConfig("scenario.adjudication", model, {
+      GEMINI_THINKING_ADJ_VALIDATE: "low",
+    }), { maxOutputTokens: 2048, thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } });
+  }
+});
+
+test("validation sends no thinking level when the opt-in is off", () => {
+  for (const model of CHAIN_MODELS) {
+    assert.deepEqual(geminiGenerationConfig("answer.validate", model, {}), { maxOutputTokens: 2048 });
+    assert.deepEqual(geminiGenerationConfig("answer.validate", model, {
+      GEMINI_THINKING_ADJ_VALIDATE: "high",
+    }), { maxOutputTokens: 2048 });
+  }
+});
+
+test("validation sends LOW thinking when GEMINI_THINKING_ADJ_VALIDATE=low", () => {
+  for (const model of CHAIN_MODELS) {
+    assert.deepEqual(geminiGenerationConfig("answer.validate", model, {
+      GEMINI_THINKING_ADJ_VALIDATE: " LOW ",
+    }), { maxOutputTokens: 2048, thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } });
+  }
+});
+
+test("draft generation keeps its cap and LOW thinking", () => {
+  for (const model of CHAIN_MODELS) {
+    for (const env of [{}, { GEMINI_THINKING_ADJ_VALIDATE: "low" }]) {
+      assert.deepEqual(geminiGenerationConfig("answer.generate", model, env),
+        { maxOutputTokens: 3072, thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } });
+    }
+  }
 });
 
 function generationConfig(body: string): { maxOutputTokens?: number; temperature?: unknown; thinkingConfig?: { thinkingLevel?: string } } {
