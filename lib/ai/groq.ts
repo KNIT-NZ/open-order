@@ -8,17 +8,20 @@ const ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
 const MAX_RETRIES = 2;
 const INITIAL_BACKOFF_MS = 700;
 const MAX_BACKOFF_MS = 2500;
+/** Retry-After above this is not waited out. The stage uses its existing fallback. */
+export const GROQ_RETRY_AFTER_CAP_MS = 10_000;
+/** Gemini sets no per-stage output cap. Every Groq call uses this ceiling. */
+export const GROQ_MAX_OUTPUT_TOKENS = 2048;
 
 /** Same default durations and budget margin as the Cloudflare fetch provider. Not read from its env vars. */
 const JSON_TIMEOUT_MS = 30_000;
 const DRAFT_TIMEOUT_MS = 75_000;
 const REQUEST_BUDGET_MARGIN_MS = 1_000;
 
-/** Allowed model ids. Nothing here is a production default. */
+/** Allowed model ids. Nothing here is a production default. Preview models are excluded. */
 export const GROQ_MODEL_CANDIDATES = [
   "openai/gpt-oss-120b",
   "openai/gpt-oss-20b",
-  "qwen/qwen3.8-27b",
 ] as const;
 
 const ALLOWED_MODELS = new Set<string>(GROQ_MODEL_CANDIDATES);
@@ -40,9 +43,14 @@ export type GroqLogRecord = {
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
+type RetryAfterPlan = "default" | "minimum" | "honour" | "stop";
+
 type GroqDetail = {
   statusClass: GroqStatusClass;
   retryAfterMs: number | null;
+  retryAfterPlan: RetryAfterPlan;
+  /** Stable classifier code. Absent unless the failure is a timeout or a dropped connection. */
+  code?: "DEADLINE_EXCEEDED" | "ECONNRESET";
 };
 
 let timeoutOverrideMs: number | null = null;
@@ -127,8 +135,13 @@ function requireConfig(): { key: string; model: string } {
   return { key, model };
 }
 
-function detail(statusClass: GroqStatusClass, retryAfterMs: number | null): GroqDetail {
-  return { statusClass, retryAfterMs };
+function detail(
+  statusClass: GroqStatusClass,
+  retryAfterMs: number | null,
+  retryAfterPlan: RetryAfterPlan = "default",
+  code?: GroqDetail["code"],
+): GroqDetail {
+  return code ? { statusClass, retryAfterMs, retryAfterPlan, code } : { statusClass, retryAfterMs, retryAfterPlan };
 }
 
 function failure(params: {
@@ -139,6 +152,8 @@ function failure(params: {
   rawMessage: string;
   statusClass: GroqStatusClass;
   retryAfterMs: number | null;
+  retryAfterPlan?: RetryAfterPlan;
+  code?: GroqDetail["code"];
 }): AiProviderError {
   return new AiProviderError({
     message: params.message,
@@ -147,7 +162,7 @@ function failure(params: {
     retryable: params.retryable,
     provider: PROVIDER_ID,
     rawMessage: params.rawMessage,
-    cause: detail(params.statusClass, params.retryAfterMs),
+    cause: detail(params.statusClass, params.retryAfterMs, params.retryAfterPlan, params.code),
   });
 }
 
@@ -164,7 +179,12 @@ function detailOf(error: AiProviderError): GroqDetail {
       const retryAfterMs = typeof record.retryAfterMs === "number" && Number.isFinite(record.retryAfterMs)
         ? record.retryAfterMs
         : null;
-      return { statusClass, retryAfterMs };
+      const retryAfterPlan = record.retryAfterPlan === "minimum" || record.retryAfterPlan === "honour" ||
+        record.retryAfterPlan === "stop" || record.retryAfterPlan === "default"
+        ? record.retryAfterPlan
+        : "default";
+      const code = record.code === "DEADLINE_EXCEEDED" || record.code === "ECONNRESET" ? record.code : undefined;
+      return { statusClass, retryAfterMs, retryAfterPlan, code };
     }
   }
   return detail("transport", null);
@@ -179,8 +199,8 @@ function logFailure(error: AiProviderError): void {
   });
 }
 
-function httpFailure(status: number, retryAfterMs: number | null): AiProviderError {
-  const retryable = status === 429 || status === 500 || status === 502 || status === 503 || status === 504;
+function httpFailure(status: number, plan: RetryAfterPlan, retryAfterMs: number | null): AiProviderError {
+  const retryable = plan !== "stop" && (status === 429 || status === 500 || status === 502 || status === 503 || status === 504);
   const statusClass: GroqStatusClass = status === 429 ? "429" : status >= 500 ? "5xx" : "4xx";
   const kind = status === 429 ? "rate_limited"
     : status === 503 ? "unavailable"
@@ -198,9 +218,10 @@ function httpFailure(status: number, retryAfterMs: number | null): AiProviderErr
     kind,
     statusCode: status,
     retryable,
-    rawMessage: `groq_http_${status}`,
+    rawMessage: plan === "stop" ? "groq_retry_after_cap" : `groq_http_${status}`,
     statusClass,
     retryAfterMs,
+    retryAfterPlan: plan,
   });
 }
 
@@ -212,6 +233,7 @@ function timeoutFailure(): AiProviderError {
     rawMessage: "groq_timeout",
     statusClass: "timeout",
     retryAfterMs: null,
+    code: "DEADLINE_EXCEEDED",
   });
 }
 
@@ -223,6 +245,7 @@ function transportFailure(): AiProviderError {
     rawMessage: "groq_transport",
     statusClass: "transport",
     retryAfterMs: null,
+    code: "ECONNRESET",
   });
 }
 
@@ -237,27 +260,45 @@ function parseFailure(): AiProviderError {
   });
 }
 
-function boundedRetryAfterMs(header: string | null, now: number): number | null {
-  if (header === null) return null;
+function retryAfterPlan(header: string | null, now: number): { plan: RetryAfterPlan; retryAfterMs: number | null } {
+  if (header === null) return { plan: "default", retryAfterMs: null };
   const trimmed = header.trim();
-  let raw: number | null = null;
-  if (/^\d{1,6}$/.test(trimmed)) {
-    raw = Number(trimmed) * 1000;
+  let rawMs: number | null = null;
+  if (/^\d{1,15}$/.test(trimmed)) {
+    const seconds = Number(trimmed);
+    rawMs = Number.isSafeInteger(seconds) ? seconds * 1000 : Number.POSITIVE_INFINITY;
+  } else if (/^-\d+$/.test(trimmed)) {
+    return { plan: "minimum", retryAfterMs: null };
   } else {
     const date = Date.parse(trimmed);
-    if (!Number.isNaN(date)) raw = Math.max(0, date - now);
+    if (Number.isNaN(date)) return { plan: "minimum", retryAfterMs: null };
+    rawMs = date - now;
   }
-  if (raw === null || !Number.isFinite(raw)) return null;
-  return Math.min(MAX_BACKOFF_MS, Math.max(0, Math.trunc(raw)));
+  if (rawMs === null || !Number.isFinite(rawMs)) {
+    return rawMs !== null && rawMs > GROQ_RETRY_AFTER_CAP_MS
+      ? { plan: "stop", retryAfterMs: null }
+      : { plan: "minimum", retryAfterMs: null };
+  }
+  const delay = Math.trunc(rawMs);
+  if (delay < INITIAL_BACKOFF_MS) return { plan: "minimum", retryAfterMs: null };
+  if (delay > GROQ_RETRY_AFTER_CAP_MS) return { plan: "stop", retryAfterMs: null };
+  return { plan: "honour", retryAfterMs: delay };
 }
 
-function backoffMs(attempt: number, error?: AiProviderError): number {
-  if (error) {
-    const retryAfterMs = detailOf(error).retryAfterMs;
-    if (retryAfterMs !== null) return retryAfterMs;
-  }
+function backoffMs(attempt: number): number {
   const base = Math.min(INITIAL_BACKOFF_MS * Math.pow(2, attempt), MAX_BACKOFF_MS);
   return base + Math.floor(Math.random() * 250);
+}
+
+function minimumBackoffMs(): number {
+  return backoffMs(0);
+}
+
+function delayFor(attempt: number, error: AiProviderError): number {
+  const recorded = detailOf(error);
+  if (recorded.retryAfterPlan === "honour" && recorded.retryAfterMs !== null) return recorded.retryAfterMs;
+  if (recorded.retryAfterPlan === "minimum") return minimumBackoffMs();
+  return backoffMs(attempt);
 }
 
 function sleep(ms: number, signal?: AbortSignal): Promise<void> {
@@ -410,9 +451,11 @@ async function withRetries<T>(params: {
       logFailure(classified);
       params.hooks.onProviderAttempt?.({ model: params.model, outcome: outcomeFor(classified) });
       const emitted = params.emitted?.() ?? false;
-      if (emitted || !classified.retryable || attempt >= MAX_RETRIES) throw classified;
+      if (emitted || detailOf(classified).retryAfterPlan === "stop" || !classified.retryable || attempt >= MAX_RETRIES) {
+        throw classified;
+      }
       params.hooks.onProviderRetry?.();
-      await sleepImpl(backoffMs(attempt, classified), params.hooks.signal);
+      await sleepImpl(delayFor(attempt, classified), params.hooks.signal);
     } finally {
       clearTimeout(timer);
     }
@@ -439,6 +482,7 @@ function chatBody(params: {
   temperature: number | undefined;
   stream: boolean;
 }): string {
+  // A structured-output schema would be attached here. Strict mode needs its own gate check before it is enabled.
   return JSON.stringify({
     model: params.model,
     messages: [
@@ -446,6 +490,7 @@ function chatBody(params: {
       { role: "user", content: params.prompt },
     ],
     temperature: params.temperature ?? 0.2,
+    max_tokens: GROQ_MAX_OUTPUT_TOKENS,
     stream: params.stream,
   });
 }
@@ -464,9 +509,9 @@ async function postChat(params: {
     throw transportFailure();
   }
   if (!response.ok) {
-    const retryAfterMs = boundedRetryAfterMs(response.headers.get("retry-after"), Date.now());
+    const planned = retryAfterPlan(response.headers.get("retry-after"), Date.now());
     await discard(response);
-    throw httpFailure(response.status, retryAfterMs);
+    throw httpFailure(response.status, planned.plan, planned.retryAfterMs);
   }
   return response;
 }

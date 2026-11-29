@@ -1,14 +1,18 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { AiProviderError } from "../lib/ai/errors";
 import { generateJson as routeGenerateJson } from "../lib/ai";
-import { classifyAiError } from "../lib/ai/provider-resilience";
+import { classifyAiError, runClaimValidationWithRetry } from "../lib/ai/provider-resilience";
 import { getAiCandidates } from "../lib/ai/routes";
 import type { AiTask } from "../lib/ai/types";
 import { clientCheckNote } from "../lib/open-order/client-check-note";
 import {
   generateJson,
+  GROQ_MAX_OUTPUT_TOKENS,
+  GROQ_MODEL_CANDIDATES,
+  GROQ_RETRY_AFTER_CAP_MS,
   groqArmedTimeoutMs,
   groqEnabled,
   groqRequestTimeoutMs,
@@ -152,17 +156,10 @@ test("groq stays off the chain and is never called unless the flag is exactly tr
       });
     }
     process.env.AI_ROUTE_OVERRIDE = "groq";
-    assert.throws(
-      () => getAiCandidates("query.plan"),
-      (error: unknown) => {
-        assert.ok(error instanceof AiProviderError);
-        assert.equal(
-          error.message,
-          'Invalid AI_ROUTE_OVERRIDE "groq". Expected gemini, openai-compatible, or cloudflare.',
-        );
-        return true;
-      },
-    );
+    process.env.OPEN_ORDER_ALLOW_NON_GEMINI = "1";
+    assert.deepEqual(getAiCandidates("query.plan"), ["gemini", "openai-compatible"]);
+    delete process.env.OPEN_ORDER_ALLOW_NON_GEMINI;
+    assert.deepEqual(getAiCandidates("answer.generate"), ["gemini"]);
     assert.equal(calls.length, 0);
   } finally {
     restore(saved);
@@ -204,9 +201,11 @@ test("flag on with no key or no allowlisted model fails closed without a provide
     assert.equal(foreignModel.rawMessage, "groq_unconfigured");
     assert.equal(`${foreignModel.message} ${foreignModel.rawMessage ?? ""}`.includes("gpt-4o-mini"), false);
 
+    process.env.OPEN_ORDER_ALLOW_NON_GEMINI = "1";
     process.env.AI_ROUTE_OVERRIDE = "groq";
     delete process.env.GROQ_API_KEY;
     process.env.GROQ_MODEL = MODEL;
+    assert.deepEqual(getAiCandidates("answer.generate"), ["groq"]);
     const routed = await routeGenerateJson(request()).catch((error: unknown) => error);
     assert.ok(routed instanceof AiProviderError);
     assert.equal(routed.kind, "configuration");
@@ -237,11 +236,15 @@ test("groq does not join the default chain when enabled", () => {
     assert.deepEqual(getAiCandidates("answer.generate"), ["groq"]);
     delete process.env.CLOUDFLARE_API_TOKEN;
     delete process.env.CLOUDFLARE_ACCOUNT_ID;
-    delete process.env.OPEN_ORDER_ALLOW_NON_GEMINI;
     process.env.OPEN_ORDER_INFERENCE_MODE = "zero-billed-test";
     process.env.GEMINI_MODEL = "gemini-3.5-flash-lite";
     process.env.GEMINI_API_KEY = "test-key";
     delete process.env.AI_ROUTE_OVERRIDE;
+    assert.throws(() => getAiCandidates("source.recovery"), /GROQ_API_KEY/);
+    delete process.env.OPEN_ORDER_GROQ_ENABLED;
+    delete process.env.GROQ_API_KEY;
+    delete process.env.GROQ_MODEL;
+    delete process.env.OPEN_ORDER_ALLOW_NON_GEMINI;
     assert.deepEqual(getAiCandidates("source.recovery"), ["gemini"]);
     process.env.AI_ROUTE_OVERRIDE = "groq";
     assert.throws(() => getAiCandidates("answer.repair"), /non-Gemini/);
@@ -304,10 +307,13 @@ test("the chat completion request and response follow the OpenAI-compatible shap
         model: string;
         temperature: number;
         stream: boolean;
+        max_tokens: number;
         messages: Array<{ role: string; content: string }>;
       };
       assert.equal(body.model, "openai/gpt-oss-120b");
       assert.equal(body.temperature, 0);
+      assert.equal(body.max_tokens, 2048);
+      assert.equal("response_format" in body, false);
       assert.equal(body.stream, index === 2);
       assert.deepEqual(body.messages, [
         { role: "system", content: SYSTEM },
@@ -339,7 +345,7 @@ test("429 and 5xx retries stay sequential, bounded, and content-free", async () 
   };
   try {
     isolate();
-    enable("qwen/qwen3.8-27b");
+    enable("openai/gpt-oss-120b");
     setGroqLoggerForTests((record) => logs.push(record));
     const sleeps: number[] = [];
     const events: string[] = [];
@@ -382,9 +388,8 @@ test("429 and 5xx retries stay sequential, bounded, and content-free", async () 
     const cappedCalls: Call[] = [];
     const cappedFlight = { current: 0, max: 0 };
     const capped = scriptedFetch([
-      () => jsonResponse(429, { error: { message: SECRET } }, { "retry-after": "3600" }),
-      () => jsonResponse(429, { error: { message: SECRET } }, { "retry-after": httpDateAhead() }),
-      () => jsonResponse(429, { error: { message: SECRET } }, { "retry-after": `not-a-delay ${SECRET}` }),
+      () => jsonResponse(429, { error: { message: SECRET } }, { "retry-after": "11" }),
+      () => jsonResponse(200, successBody("should-not-run")),
     ], cappedCalls, cappedFlight);
     const cappedError = await generateJson(request(), async (url, init) => {
       events.push("fetch");
@@ -393,18 +398,18 @@ test("429 and 5xx retries stay sequential, bounded, and content-free", async () 
     assert.ok(cappedError instanceof AiProviderError);
     assert.equal(cappedError.kind, "rate_limited");
     assert.equal(cappedError.statusCode, 429);
-    assert.equal(cappedError.retryable, true);
-    assert.equal(cappedCalls.length, 3);
-    assert.deepEqual(events, ["fetch", "sleep", "fetch", "sleep", "fetch"]);
-    assert.equal(sleeps[0], 2500);
-    assert.ok((sleeps[1] ?? 0) >= 1_800 && (sleeps[1] ?? 0) <= 2_500);
+    assert.equal(cappedError.retryable, false);
+    assert.equal(cappedError.rawMessage, "groq_retry_after_cap");
+    assert.equal(cappedCalls.length, 1);
+    assert.deepEqual(events, ["fetch"]);
+    assert.deepEqual(sleeps, []);
     assert.equal(cappedFlight.max, 1);
-    assert.ok(logs.every((line) => line.statusClass === "429" && (line.retryAfterMs ?? 0) <= 2500));
     assertClean(cappedError, logs, consoleLines);
     const diagnostic = classifyAiError(cappedError, "drafting");
     assert.equal(diagnostic.provider, "groq");
     assert.equal(diagnostic.httpStatus, 429);
-    assert.equal(diagnostic.retryable, true);
+    assert.equal(diagnostic.kind, "provider_nonretryable");
+    assert.equal(diagnostic.retryable, false);
     assert.equal(JSON.stringify(diagnostic).includes(SECRET), false);
     assert.equal(clientCheckNote([`provider=${diagnostic.provider ?? "none"}`]), "provider=groq");
 
@@ -493,6 +498,22 @@ test("timeouts follow the fetch provider defaults and stay bounded", async () =>
     assert.ok(timedOut instanceof AiProviderError);
     assert.equal(timedOut.rawMessage, "groq_timeout");
     assert.equal(timedOut.kind, "unavailable");
+    const timeoutDiagnostic = classifyAiError(timedOut, "claim_validation");
+    assert.equal(timeoutDiagnostic.code, "DEADLINE_EXCEEDED");
+    assert.equal(timeoutDiagnostic.kind, "provider_transient");
+    assert.equal(timeoutDiagnostic.retryable, true);
+    let validationCalls = 0;
+    const retried = await runClaimValidationWithRetry({
+      requestStartedAt: Date.now(),
+      sleep: async () => undefined,
+      invoke: async () => {
+        validationCalls += 1;
+        if (validationCalls === 1) throw timedOut;
+        return "ok";
+      },
+    });
+    assert.equal(retried.attempts, 2);
+    assert.equal(retried.value, "ok");
     assert.equal(calls, 3);
     assert.equal(sleeps.length, 2);
     assert.ok(sleeps.every((ms) => ms <= 2500));
@@ -528,6 +549,10 @@ test("a transport failure and an unreadable body do not keep provider content", 
     assert.ok(transport instanceof AiProviderError);
     assert.equal(transport.rawMessage, "groq_transport");
     assert.equal(transport.retryable, true);
+    const transportDiagnostic = classifyAiError(transport, "claim_validation");
+    assert.equal(transportDiagnostic.code, "ECONNRESET");
+    assert.equal(transportDiagnostic.kind, "provider_transient");
+    assert.equal(transportDiagnostic.retryable, true);
     assert.equal(calls, 3);
     assert.deepEqual(logs.map((line) => line.statusClass), ["transport", "transport", "transport"]);
     assertClean(transport, logs, []);
@@ -565,6 +590,7 @@ test("the router calls groq only through the explicit override", async () => {
   try {
     isolate();
     enable();
+    process.env.OPEN_ORDER_ALLOW_NON_GEMINI = "1";
     process.env.AI_ROUTE_OVERRIDE = "groq";
     globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
       calls.push({ url: String(url), init });
@@ -575,16 +601,165 @@ test("the router calls groq only through the explicit override", async () => {
     assert.equal(calls.length, 1);
     assert.equal(calls[0]?.url, ENDPOINT);
     delete process.env.OPEN_ORDER_GROQ_ENABLED;
-    delete process.env.AI_ROUTE_OVERRIDE;
     calls.length = 0;
     globalThis.fetch = (async () => {
       calls.push({ url: "unexpected", init: undefined });
       throw new Error("groq fetch while disabled");
     }) as typeof fetch;
-    assert.deepEqual(getAiCandidates("answer.generate"), ["gemini"]);
+    assert.deepEqual(getAiCandidates("answer.generate"), ["gemini", "openai-compatible"]);
+    delete process.env.AI_ROUTE_OVERRIDE;
+    delete process.env.OPEN_ORDER_ALLOW_NON_GEMINI;
+    assert.deepEqual(getAiCandidates("query.plan"), ["gemini"]);
     assert.equal(calls.length, 0);
   } finally {
     globalThis.fetch = original;
     restore(saved);
   }
+});
+
+test("groq route needs the non-Gemini gate, the exact flag, and the exact override", () => {
+  const saved = snapshot();
+  try {
+    isolate();
+    enable();
+    process.env.OPEN_ORDER_ALLOW_NON_GEMINI = "1";
+    process.env.AI_ROUTE_OVERRIDE = "groq";
+    assert.deepEqual(getAiCandidates("answer.generate"), ["groq"]);
+
+    process.env.OPEN_ORDER_ALLOW_NON_GEMINI = "true";
+    assert.deepEqual(getAiCandidates("answer.generate"), ["gemini"]);
+    process.env.OPEN_ORDER_ALLOW_NON_GEMINI = "1";
+    process.env.OPEN_ORDER_GROQ_ENABLED = "TRUE";
+    assert.deepEqual(getAiCandidates("answer.validate"), ["gemini", "openai-compatible"]);
+    process.env.OPEN_ORDER_GROQ_ENABLED = "true";
+    process.env.AI_ROUTE_OVERRIDE = "Groq";
+    assert.throws(
+      () => getAiCandidates("answer.repair"),
+      (error: unknown) => {
+        assert.ok(error instanceof AiProviderError);
+        assert.equal(
+          error.message,
+          'Invalid AI_ROUTE_OVERRIDE "Groq". Expected gemini, openai-compatible, or cloudflare.',
+        );
+        return true;
+      },
+    );
+    process.env.AI_ROUTE_OVERRIDE = "GROQ";
+    assert.throws(() => getAiCandidates("query.plan"), /Invalid AI_ROUTE_OVERRIDE "GROQ"/);
+    process.env.CLOUDFLARE_API_TOKEN = "token";
+    process.env.CLOUDFLARE_ACCOUNT_ID = "a".repeat(32);
+    process.env.AI_ROUTE_OVERRIDE = "groq";
+    process.env.OPEN_ORDER_GROQ_ENABLED = "1";
+    assert.deepEqual(getAiCandidates("source.recovery"), ["gemini", "cloudflare", "openai-compatible"]);
+  } finally {
+    restore(saved);
+  }
+});
+
+test("retry-after is defensive and a value above 10s does not retry", async () => {
+  const saved = snapshot();
+  try {
+    isolate();
+    enable();
+    assert.equal(GROQ_RETRY_AFTER_CAP_MS, 10_000);
+    const sleeps: number[] = [];
+    setGroqSleepForTests(async (ms) => { sleeps.push(ms); });
+    const withinCap = await generateJson<{ bottomLine: string }>(request(), scriptedFetch([
+      () => jsonResponse(429, { error: { message: SECRET } }, { "retry-after": "10" }),
+      () => jsonResponse(200, successBody(`{"bottomLine":"${ANSWER}"}`)),
+    ], [], { current: 0, max: 0 }));
+    assert.equal(withinCap.bottomLine, ANSWER);
+    assert.deepEqual(sleeps, [10_000]);
+
+    sleeps.length = 0;
+    let calls = 0;
+    const below = await generateJson<{ ok: boolean }>(request(), async () => {
+      calls += 1;
+      if (calls === 1) return jsonResponse(429, { error: { message: SECRET } }, { "retry-after": "0" });
+      if (calls === 2) return jsonResponse(429, { error: { message: SECRET } }, { "retry-after": "-5" });
+      return jsonResponse(200, successBody('{"ok":true}'));
+    });
+    assert.equal(below.ok, true);
+    assert.equal(calls, 3);
+    assert.equal(sleeps.length, 2);
+    assert.ok(sleeps.every((ms) => ms >= 700 && ms <= 949));
+
+    calls = 0;
+    sleeps.length = 0;
+    const messy = await generateJson<{ ok: boolean }>(request(), async () => {
+      calls += 1;
+      if (calls < 3) return jsonResponse(429, { error: { message: SECRET } }, { "retry-after": `soon ${SECRET}` });
+      return jsonResponse(200, successBody('{"ok":true}'));
+    });
+    assert.equal(messy.ok, true);
+    assert.equal(sleeps.length, 2);
+    assert.ok(sleeps.every((ms) => ms >= 700 && ms <= 949));
+    assert.equal(JSON.stringify(sleeps).includes(SECRET), false);
+
+    calls = 0;
+    const dated = await generateJson<{ ok: boolean }>(request(), async () => {
+      calls += 1;
+      if (calls === 1) return jsonResponse(429, { error: { message: SECRET } }, { "retry-after": httpDateAhead() });
+      return jsonResponse(200, successBody('{"ok":true}'));
+    });
+    assert.equal(dated.ok, true);
+    assert.equal(calls, 2);
+    assert.ok((sleeps.at(-1) ?? 0) >= 1_800 && (sleeps.at(-1) ?? 0) <= 10_000);
+
+    calls = 0;
+    const farHeader = new Date(Date.now() + 30_000).toUTCString();
+    const stopped = await generateJson(request(), async () => {
+      calls += 1;
+      return jsonResponse(429, { error: { message: SECRET } }, { "retry-after": farHeader });
+    }).catch((error: unknown) => error);
+    assert.ok(stopped instanceof AiProviderError);
+    assert.equal(stopped.retryable, false);
+    assert.equal(calls, 1);
+    assert.equal(classifyAiError(stopped, "drafting").retryable, false);
+    const noted = clientCheckNote([
+      "provider=gemini",
+      `provider=${stopped.provider}`,
+    ]);
+    assert.equal(noted, "provider=gemini;provider=groq");
+  } finally {
+    restore(saved);
+  }
+});
+
+test("the model allowlist is exact and case-sensitive", async () => {
+  const saved = snapshot();
+  const calls: Call[] = [];
+  try {
+    isolate();
+    assert.deepEqual(GROQ_MODEL_CANDIDATES, ["openai/gpt-oss-120b", "openai/gpt-oss-20b"]);
+    const fetchImpl = scriptedFetch([
+      () => jsonResponse(200, successBody('{"ok":true}')),
+      () => jsonResponse(200, successBody('{"ok":true}')),
+    ], calls, { current: 0, max: 0 });
+    for (const model of GROQ_MODEL_CANDIDATES) {
+      enable(model);
+      const parsed = await generateJson<{ ok: boolean }>(request(), fetchImpl);
+      assert.equal(parsed.ok, true);
+      const body = JSON.parse(String(calls.at(-1)?.init?.body)) as { model: string };
+      assert.equal(body.model, model);
+    }
+    for (const model of ["qwen/qwen3.8-27b", "openai/GPT-oss-20b", "OpenAI/gpt-oss-120b"]) {
+      enable();
+      process.env.GROQ_MODEL = model;
+      const rejected = await generateJson(request(), fetchImpl).catch((error: unknown) => error);
+      assert.ok(rejected instanceof AiProviderError);
+      assert.equal(rejected.kind, "configuration");
+      assert.equal(`${rejected.message} ${rejected.rawMessage ?? ""}`.includes(model.trim()), false);
+    }
+    assert.equal(calls.length, 2);
+  } finally {
+    restore(saved);
+  }
+});
+
+test("strict structured output stays behind its own gate", () => {
+  const source = readFileSync(new URL("../lib/ai/groq.ts", import.meta.url), "utf8");
+  assert.match(source, /Strict mode needs its own gate check/);
+  assert.equal(source.includes("response_format"), false);
+  assert.equal(GROQ_MAX_OUTPUT_TOKENS, 2048);
 });

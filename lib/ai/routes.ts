@@ -72,6 +72,9 @@ export function getAiCandidates(task: AiTask): readonly AiProviderId[] {
       ["AI_OPENAI_COMPATIBLE_ANSWER_MODEL", process.env.AI_OPENAI_COMPATIBLE_ANSWER_MODEL],
       ["CLOUDFLARE_API_TOKEN", process.env.CLOUDFLARE_API_TOKEN],
       ["CLOUDFLARE_ACCOUNT_ID", process.env.CLOUDFLARE_ACCOUNT_ID],
+      ["OPEN_ORDER_GROQ_ENABLED", process.env.OPEN_ORDER_GROQ_ENABLED],
+      ["GROQ_API_KEY", process.env.GROQ_API_KEY],
+      ["GROQ_MODEL", process.env.GROQ_MODEL],
     ].filter((entry) => Boolean(entry[1]?.trim())).map((entry) => entry[0]);
     if (present.length > 0) {
       throw new Error(`Tester mode forbids non-Gemini provider configuration: ${present.join(", ")}.`);
@@ -81,14 +84,15 @@ export function getAiCandidates(task: AiTask): readonly AiProviderId[] {
 
   const override = process.env.AI_ROUTE_OVERRIDE?.trim();
 
-  // Groq is not part of the default chain. It is reachable only when the flag
-  // is exactly "true" and the existing override names it. Any other flag value
-  // leaves this branch untouched, including the invalid-override error.
-  if (override === "groq" && process.env.OPEN_ORDER_GROQ_ENABLED === "true") {
+  // Groq stays off the default chain. All three gates are required: the exact
+  // flag, the exact override, and the same non-Gemini opt-in as every other
+  // non-Gemini provider. If any gate is missing, the override is ignored.
+  const groqRequested = override === "groq";
+  if (groqRequested && process.env.OPEN_ORDER_GROQ_ENABLED === "true" && nonGeminiProvidersAllowed()) {
     return ["groq"];
   }
 
-  if (override) {
+  if (override && !groqRequested) {
     if (!isAiProviderId(override)) {
       throw new AiProviderError({
         message:

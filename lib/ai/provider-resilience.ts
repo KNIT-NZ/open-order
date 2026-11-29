@@ -99,6 +99,7 @@ export function classifyAiError(error: unknown, phase: AiOperationPhase):
   let upstreamErrorName: string | null = null;
   let formatFailure = false;
   let providerCode: number | null = null;
+  let retryAfterExceedsCap = false;
   for (let depth = 0; depth < 4 && isObject(next) && !seen.has(next); depth += 1) {
     seen.add(next);
     const record = next;
@@ -117,6 +118,7 @@ export function classifyAiError(error: unknown, phase: AiOperationPhase):
     if (providerCode === null && typeof record.providerCode === "number" && Number.isInteger(record.providerCode)) {
       providerCode = record.providerCode;
     }
+    if (record.retryAfterPlan === "stop") retryAfterExceedsCap = true;
     if (record.code === "ECONNRESET" || record.code === "ETIMEDOUT" || record.code === "EAI_AGAIN"
       || record.message === "fetch failed") {
       code = code ?? "ECONNRESET";
@@ -164,6 +166,10 @@ export function classifyAiError(error: unknown, phase: AiOperationPhase):
     };
   }
   if (providerCode !== null && code === null) code = `CF_${providerCode}`;
+  // A Retry-After above the provider cap is not a cue to try again.
+  if (retryAfterExceedsCap) {
+    return { phase, kind: "provider_nonretryable", httpStatus, code, provider, upstreamErrorName, retryable: false };
+  }
   if (httpStatus === 501) {
     return { phase, kind: "provider_nonretryable", httpStatus, code, provider, upstreamErrorName, retryable: false };
   }
