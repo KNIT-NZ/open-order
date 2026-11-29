@@ -27,28 +27,38 @@ export function pdftotextLayout(pdf) {
   return extracted.stdout;
 }
 
-export function textHashDecision(hash) {
-  return hash === SR2023_SHA256 || hash === SR2023_REVIEWER_SHA256 ? "accepted" : "rejected";
+export function pinnedTextHashes() {
+  return [SR2023_SHA256, SR2023_REVIEWER_SHA256];
 }
 
-export function pinnedPdftotext(pdf, pdftotextImpl = pdftotextLayout) {
+export function textHashDecision(hash, accepted = pinnedTextHashes()) {
+  return accepted.includes(hash) ? "accepted" : "rejected";
+}
+
+export function pinnedPdftotext(pdf, pdftotextImpl = pdftotextLayout, options = {}) {
   const pdfHash = createHash("sha256").update(pdf).digest("hex");
-  if (pdfHash !== SR2023_PDF_SHA256) {
-    throw new Error(`pdf sha256 ${pdfHash} !== ${SR2023_PDF_SHA256}`);
+  const acceptedPdf = options.acceptedPdfHash ?? SR2023_PDF_SHA256;
+  if (pdfHash !== acceptedPdf) {
+    throw new Error(`pdf sha256 ${pdfHash} !== ${acceptedPdf}`);
   }
   const text = pdftotextImpl(pdf);
   const hash = createHash("sha256").update(text).digest("hex");
-  if (textHashDecision(hash) !== "accepted") {
+  if (textHashDecision(hash, options.acceptedTextHashes ?? pinnedTextHashes()) !== "accepted") {
     throw new Error(`pdftotext sha256 ${hash} is neither ${SR2023_SHA256} nor ${SR2023_REVIEWER_SHA256}`);
   }
   return text;
 }
 
-export async function downloadPinnedText({ fetchImpl = fetch, pdftotextImpl = pdftotextLayout } = {}) {
+export async function downloadPinnedText({
+  fetchImpl = fetch,
+  pdftotextImpl = pdftotextLayout,
+  acceptedPdfHash = SR2023_PDF_SHA256,
+  acceptedTextHashes = pinnedTextHashes(),
+} = {}) {
   const response = await fetchImpl(SR2023_URL, { signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) });
   if (!response.ok) throw new Error(`download ${SR2023_URL} failed ${response.status}`);
   const pdf = Buffer.from(await response.arrayBuffer());
-  return pinnedPdftotext(pdf, pdftotextImpl);
+  return pinnedPdftotext(pdf, pdftotextImpl, { acceptedPdfHash, acceptedTextHashes });
 }
 
 export function discardPartial(out) {
@@ -59,11 +69,9 @@ export function discardPartial(out) {
   }
 }
 
-/** Replace out only after both checks pass. A rejection leaves an existing file alone. */
-export function publishPinnedText(pdf, out) {
+export function publishBuffer(text, out) {
   const partial = `${out}.${process.pid}.partial`;
   try {
-    const text = pinnedPdftotext(pdf);
     writeFileSync(partial, text);
     renameSync(partial, out);
     return text;
@@ -73,13 +81,17 @@ export function publishPinnedText(pdf, out) {
   }
 }
 
+/** Replace out only after both checks pass. A rejection leaves an existing file alone. */
+export function publishPinnedText(pdf, out) {
+  const text = pinnedPdftotext(pdf);
+  return publishBuffer(text, out);
+}
+
 async function main() {
   const out = process.argv[2] ?? "sr2023.txt";
   try {
-    const response = await fetch(SR2023_URL, { signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) });
-    if (!response.ok) throw new Error(`download ${SR2023_URL} failed ${response.status}`);
-    const pdf = Buffer.from(await response.arrayBuffer());
-    const text = publishPinnedText(pdf, out);
+    const text = await downloadPinnedText();
+    publishBuffer(text, out);
     console.log(`${out} ${createHash("sha256").update(text).digest("hex")}`);
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
