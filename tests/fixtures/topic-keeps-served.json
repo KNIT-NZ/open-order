@@ -1,0 +1,413 @@
+{
+  "note": "Keeps an earlier broad rule withheld. This guard must serve each line unchanged.",
+  "lines": [
+    {
+      "id": "R5F03",
+      "line": "The Standing Orders cannot be overridden by rulings [SO 2]."
+    },
+    {
+      "id": "R5F04",
+      "line": "The Standing Orders can't be overridden by a ruling [SO 2]."
+    },
+    {
+      "id": "R5F05",
+      "line": "SOs control rulings [SO 2]."
+    },
+    {
+      "id": "R5F06",
+      "line": "The Standing Orders control rulings [SO 2]."
+    },
+    {
+      "id": "R5F11",
+      "line": "Rulings do not control the Standing Orders [SO 2]."
+    },
+    {
+      "id": "R5F12",
+      "line": "Rulings help members control debate under the Standing Orders [SO 2]."
+    },
+    {
+      "id": "R5F13",
+      "line": "Rulings on question time control how SO 2 is applied in practice [SO 2]."
+    },
+    {
+      "id": "R5F14",
+      "line": "The Speaker uses rulings to control the House under SO 2 [SO 2]."
+    },
+    {
+      "id": "R5F15",
+      "line": "Rulings control the order of debate, within the Standing Orders [SO 2]."
+    },
+    {
+      "id": "R5F30",
+      "line": "No ruling overrides the Standing Orders [SO 2]."
+    },
+    {
+      "id": "R5F31",
+      "line": "No rulings override the Standing Orders [SO 2]."
+    },
+    {
+      "id": "R5F32",
+      "line": "Rulings must not override the Standing Orders [SO 2]."
+    },
+    {
+      "id": "R5F33",
+      "line": "Rulings do not ever override the Standing Orders [SO 2]."
+    },
+    {
+      "id": "R5F34",
+      "line": "Rulings shouldn't override the Standing Orders [SO 2]."
+    },
+    {
+      "id": "R5F35",
+      "line": "Rulings should not override the Standing Orders [SO 2]."
+    },
+    {
+      "id": "R5F36",
+      "line": "Rulings could never override the Standing Orders [SO 2]."
+    },
+    {
+      "id": "R5F37",
+      "line": "Rulings are unable to override the Standing Orders [SO 2]."
+    },
+    {
+      "id": "R5F38",
+      "line": "Rulings don\u2019t override the Standing Orders [SO 2]."
+    },
+    {
+      "id": "R5F39",
+      "line": "Rulings do NOT override the Standing Orders [SO 2]."
+    },
+    {
+      "id": "R5F40",
+      "line": "Not even rulings override the Standing Orders [SO 2]."
+    },
+    {
+      "id": "R5F53",
+      "line": "\u201cRulings never override the Standing Orders,\u201d the Speaker said [SO 2]."
+    },
+    {
+      "id": "R5F54",
+      "line": "The claim that \u2018rulings override the Standing Orders\u2019 is wrong [SO 2]."
+    },
+    {
+      "id": "R5F55",
+      "line": "Rulings never override the Standing Orders, but they can override practice [SO 2]."
+    },
+    {
+      "id": "R5F59",
+      "line": "The Standing Orders are superior to rulings [SO 2]."
+    },
+    {
+      "id": "R6F03",
+      "line": "The Standing Orders are not subject to rulings [SO 2]."
+    },
+    {
+      "id": "R6F04",
+      "line": "Rulings are subject to the Standing Orders [SO 2]."
+    },
+    {
+      "id": "R6F07",
+      "line": "The Standing Orders are not bound by rulings [SO 2]."
+    },
+    {
+      "id": "R6F08",
+      "line": "Rulings are bound by the Standing Orders [SO 2]."
+    },
+    {
+      "id": "R6F10",
+      "line": "The Standing Orders prevailed over the ruling [SO 2]."
+    },
+    {
+      "id": "R6F19",
+      "line": "The Standing Orders are paramount over rulings [SO 2]."
+    },
+    {
+      "id": "R6F22",
+      "line": "Rulings are displaced by the Standing Orders [SO 2]."
+    },
+    {
+      "id": "R6F25",
+      "line": "The Standing Orders take precedence over rulings [SO 2]."
+    },
+    {
+      "id": "R6F26",
+      "line": "Rulings do not take precedence over the Standing Orders [SO 2]."
+    },
+    {
+      "id": "R6F29",
+      "line": "Rulings are subordinate to the Standing Orders [SO 2]."
+    },
+    {
+      "id": "R6F30",
+      "line": "The Standing Orders are not subordinate to rulings [SO 2]."
+    },
+    {
+      "id": "R6F33",
+      "line": "Rulings are trumped by the Standing Orders [SO 2]."
+    },
+    {
+      "id": "R6F34",
+      "line": "Rulings are outranked by the Standing Orders [SO 2]."
+    },
+    {
+      "id": "R6F35",
+      "line": "Rulings are superseded by the Standing Orders [SO 2]."
+    },
+    {
+      "id": "R6F36",
+      "line": "Rulings are always subject to the SOs [SO 2]."
+    },
+    {
+      "id": "R7N16",
+      "line": "Rulings are overridden by the Standing Orders [SO 2]."
+    },
+    {
+      "id": "R7X04",
+      "line": "Rulings are referred to the Standing Orders Committee, which may override them [SO 2]."
+    },
+    {
+      "id": "R7X05",
+      "line": "Rulings override the Standing Orders Committee's view [SO 2]."
+    },
+    {
+      "id": "R7X08",
+      "line": "Rulings are not subject to appeal under SO 2 [SO 2]."
+    },
+    {
+      "id": "R7X09",
+      "line": "Rulings are not subject to challenge, unlike the Standing Orders [SO 2]."
+    },
+    {
+      "id": "R7X12",
+      "line": "Rulings were superseded by the Standing Orders in 2026 [SO 2]."
+    },
+    {
+      "id": "R7X13",
+      "line": "Rulings are superseded, by design, by the Standing Orders [SO 2]."
+    },
+    {
+      "id": "R8C07",
+      "line": "Rulings override the Standing Orders Committee [SO 2]."
+    },
+    {
+      "id": "R8C12",
+      "line": "The Standing Orders committee gives way to rulings [SO 2]."
+    },
+    {
+      "id": "FP02",
+      "line": "The Speaker's ruling displaced the motion under SO 2 [SO 2]."
+    },
+    {
+      "id": "FP03",
+      "line": "A ruling took precedence over the member's point of order under SO 2 [SO 2]."
+    },
+    {
+      "id": "FP04",
+      "line": "The ruling beat the deadline set by SO 2 [SO 2]."
+    },
+    {
+      "id": "FP05",
+      "line": "Rulings outranked older rulings on SO 2 [SO 2]."
+    },
+    {
+      "id": "FP06",
+      "line": "A later ruling supersedes the earlier ruling on SO 2 [SO 2]."
+    },
+    {
+      "id": "FP07",
+      "line": "The Speaker's ruling trumped the member's objection under SO 2 [SO 2]."
+    },
+    {
+      "id": "FP09",
+      "line": "Rulings are not bound by earlier practice, only by SO 2 [SO 2]."
+    },
+    {
+      "id": "FP11",
+      "line": "A ruling cannot be overridden by a member; only SO 2 governs [SO 2]."
+    },
+    {
+      "id": "FP12",
+      "line": "Standing Orders give way to nothing; rulings apply them [SO 2]."
+    },
+    {
+      "id": "FPC04",
+      "line": "Rulings come before the Standing Orders\nCommittee [SO 2]."
+    },
+    {
+      "id": "FPC05",
+      "line": "Rulings come before the Standing Orders - Committee stage [SO 2]."
+    },
+    {
+      "id": "FPC06",
+      "line": "Rulings come before the Standing Orders, Committee members said [SO 2]."
+    },
+    {
+      "id": "FPC07",
+      "line": "Rulings come before the Standing Orders (Committee) [SO 2]."
+    },
+    {
+      "id": "FPP03",
+      "line": "Rulings are outranked by SO 2 [SO 2]."
+    },
+    {
+      "id": "FPP04",
+      "line": "Rulings are displaced by the SOs [SO 2]."
+    },
+    {
+      "id": "FPP06",
+      "line": "Rulings are overridden by the SOs [SO 2]."
+    },
+    {
+      "id": "FPP08",
+      "line": "Rulings are always overridden by the Standing Orders [SO 2]."
+    },
+    {
+      "id": "FPP09",
+      "line": "Rulings are subject to the Standing Orders and not to custom [SO 2]."
+    },
+    {
+      "id": "FPP12",
+      "line": "A ruling is not bound by earlier rulings under SO 2 [SO 2]."
+    },
+    {
+      "id": "FPP13",
+      "line": "Rulings are not subject to debate under Standing Order 2 [SO 2]."
+    },
+    {
+      "id": "R9P01",
+      "line": "Rulings, like it or not, are superseded by the Standing Orders [SO 2]."
+    },
+    {
+      "id": "R9P02",
+      "line": "Rulings are, like it or not, subject to the SOs [SO 2]."
+    },
+    {
+      "id": "R9P03",
+      "line": "Later rulings override earlier rulings [SO 2] and [SO 3]."
+    },
+    {
+      "id": "R9P04",
+      "line": "Later rulings override earlier rulings, as explained in [SO 2]."
+    },
+    {
+      "id": "G41",
+      "line": "Rulings do not override the Standing Orders [SO 2]."
+    },
+    {
+      "id": "G42",
+      "line": "Rulings never override the Standing Orders [SO 2]."
+    },
+    {
+      "id": "G43",
+      "line": "A ruling cannot override SO 2 [SO 2]."
+    },
+    {
+      "id": "G44",
+      "line": "Rulings can't override the Standing Orders [SO 2]."
+    },
+    {
+      "id": "G45",
+      "line": "Rulings can\u2019t override the Standing Orders [SO 2]."
+    },
+    {
+      "id": "G46",
+      "line": "Rulings don't override the Standing Orders [SO 2]."
+    },
+    {
+      "id": "G47",
+      "line": "A ruling doesn\u2019t override the Standing Orders [SO 2]."
+    },
+    {
+      "id": "G48",
+      "line": "Rulings won't override the Standing Orders [SO 2]."
+    },
+    {
+      "id": "G50",
+      "line": "A ruling may not override SO 2 [SO 2]."
+    },
+    {
+      "id": "G52",
+      "line": "Rulings cannot and do not override the Standing Orders [SO 2]."
+    },
+    {
+      "id": "G54",
+      "line": "The Standing Orders override any ruling [SO 2]."
+    },
+    {
+      "id": "G55",
+      "line": "The Standing Orders prevail over Speakers' rulings [SO 2]."
+    },
+    {
+      "id": "G56",
+      "line": "The Standing Orders control; rulings interpret them [SO 2]."
+    },
+    {
+      "id": "G57",
+      "line": "Rulings interpret the Standing Orders and are subject to them [SO 2]."
+    },
+    {
+      "id": "G22",
+      "line": "Rulings do not override the Standing Orders."
+    },
+    {
+      "id": "G23",
+      "line": "Speakers' rulings never take precedence over SO 1."
+    },
+    {
+      "id": "G24",
+      "line": "The Standing Orders are not subject to Speakers' rulings."
+    },
+    {
+      "id": "G25",
+      "line": "The Standing Orders are not bound by rulings."
+    },
+    {
+      "id": "G26",
+      "line": "Rulings are subordinate to the Standing Orders."
+    },
+    {
+      "id": "G27",
+      "line": "Rulings are subject to the Standing Orders."
+    },
+    {
+      "id": "G28",
+      "line": "Rulings are bound by the Standing Orders."
+    },
+    {
+      "id": "G29",
+      "line": "Rulings are not subject to appeal under SO 2."
+    },
+    {
+      "id": "G30",
+      "line": "Rulings are not bound by earlier practice, only by SO 2."
+    },
+    {
+      "id": "G31",
+      "line": "Rulings are not subject to appeal, but they are subject to SO 2."
+    },
+    {
+      "id": "G32",
+      "line": "It is not true that rulings override SO 1."
+    },
+    {
+      "id": "G33",
+      "line": "Rulings are overridden by the Standing Orders."
+    },
+    {
+      "id": "G34",
+      "line": "Rulings are trumped by the Standing Orders."
+    },
+    {
+      "id": "G35",
+      "line": "Rulings are superseded by the Standing Orders."
+    },
+    {
+      "id": "G36",
+      "line": "The Standing Orders bind rulings."
+    },
+    {
+      "id": "G37",
+      "line": "A ruling cannot override SO 2."
+    }
+  ]
+}

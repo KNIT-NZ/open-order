@@ -76,6 +76,7 @@ import {
   type V402Disposition, type V40Situation,
 } from "@/lib/ai/scenario-adjudication";
 import { corroborateClaimAppeal, rejectedBottomLineClaims } from "@/lib/ai/claim-appeal";
+import { finishServedAnswer } from "@/lib/b2-insertions";
 import { buildStatusLine } from "@/lib/open-order/status-line";
 import { loadEditionFacts, type EditionFacts } from "@/lib/edition-facts";
 import { searchProceduralAuthorities } from "@/lib/procedural-search";
@@ -754,7 +755,16 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             const authorities = input.authorities ?? [];
             const unconfirmed = authorities.filter((item) => hiddenLabel(item.citationLabel));
             const confirmed = authorities.filter((item) => !hiddenLabel(item.citationLabel));
-            return buildFallbackAnswer({ ...input, authorities: confirmed, unconfirmedAuthorities: unconfirmed });
+            const text = buildFallbackAnswer({ ...input, authorities: confirmed, unconfirmedAuthorities: unconfirmed });
+            const served = finishServedAnswer(text, confirmed);
+            if (served.swaps > 0) {
+              const mentionEdit = mentionRewriteEdit(mentionRewrites + served.swaps);
+              if (mentionEdit) {
+                const prior = mentionRewriteEdit(mentionRewrites);
+                answerEdits = [...answerEdits.filter((item) => item !== prior), mentionEdit];
+              }
+            }
+            return served.text;
           };
           let v40AuthoritySet = [...v517Selection.finalAuthorities];
           let v40Diagnostic: {
@@ -2130,9 +2140,12 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               actLabels: [...actLabels],
               forumLabels: [...forumLabels],
             });
-            const mentionEdit = mentionRewriteEdit(mentionRewrites);
+            const cappedBefore = applyPlaceholderOnlyCap(outcomeState, finalAnswer);
+            const served = finishServedAnswer(finalAnswer, finalAuthorities);
+            finalAnswer = served.text;
+            const mentionEdit = mentionRewriteEdit(mentionRewrites + served.swaps);
             answerEdits = [...cited.dropped, ...(mentionEdit ? [mentionEdit] : [])];
-            const capped = applyPlaceholderOnlyCap(outcomeState, finalAnswer);
+            const capped = applyPlaceholderOnlyCap(cappedBefore, finalAnswer);
             outcomeState.partial = capped.partial;
             outcomeState.settlement = capped.settlement;
             if (answerEdits.length > 0) noteCheckedWithholding();
