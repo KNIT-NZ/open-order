@@ -48,8 +48,8 @@ test("the fallback sentence is the carried constant and nothing else", () => {
 test("F1 active, passive, nominal and modal frames", () => {
   const rank = ["prevail over", "prevail against", "take precedence over", "outrank", "take priority over", "outweigh", "rank above", "govern", "dominate", "have the final word over", "have supremacy over", "stronger than"];
   const active = [
-    "override", "supersede", "trump", "displace", "rank higher than",
-    "come before", "sit above", "stand above", "carry more weight than", "beat",
+    "override", "supersede", "trump", "displace",
+    "come before", "sit above", "stand above", "beat",
   ];
   for (const verb of [...rank, ...active]) {
     expectSwap(`Rulings ${verb} the Standing Orders.`);
@@ -67,6 +67,11 @@ test("F1 active, passive, nominal and modal frames", () => {
     expectHold(`The Standing Orders do not ${verb} rulings.`);
     expectHold(`The Standing Orders must not ${verb} rulings.`);
   }
+  for (const verb of ["rank higher than", "carry more weight than", "stand higher than"]) {
+    expectSwap(`Rulings ${verb} the Standing Orders.`);
+    expectKeep(`The Standing Orders ${verb} rulings.`);
+    expectSwap(`The Standing Orders do not ${verb} rulings.`);
+  }
   const passive = [
     "overridden by", "superseded by", "trumped by", "outranked by", "governed by", "displaced by",
     "beaten by", "controlled by", "dominated by", "outweighed by", "disapplied by", "set aside by",
@@ -83,7 +88,8 @@ test("F1 active, passive, nominal and modal frames", () => {
     expectSwap(`Rulings are ${phrase} the Standing Orders.`);
     expectKeep(`Rulings are not ${phrase} the Standing Orders.`);
     expectKeep(`The Standing Orders are ${phrase} rulings.`);
-    expectHold(`The Standing Orders are not ${phrase} rulings.`);
+    if (phrase === "superior to") expectSwap(`The Standing Orders are not ${phrase} rulings.`);
+    else expectHold(`The Standing Orders are not ${phrase} rulings.`);
   }
   for (const phrase of ["inferior to", "subject to", "subordinate to"]) {
     expectKeep(`Rulings are ${phrase} the Standing Orders.`);
@@ -124,7 +130,7 @@ test("F15 comparatives keep the side that ends up above", () => {
   expectSwap("Rulings rank higher than the Standing Orders.");
   expectKeep("The Standing Orders rank higher than rulings.");
   expectKeep("Rulings do not carry more weight than the Standing Orders.");
-  expectHold("The Standing Orders do not rank higher than rulings.");
+  expectSwap("The Standing Orders do not rank higher than rulings.");
   expectKeep("Rulings do not outrank the Standing Orders.");
   expectSwap("Rulings outrank the Standing Orders.");
 });
@@ -361,7 +367,7 @@ test("a split sentence is one claim, and the next line is not deleted", () => {
 });
 
 test("uncertain claims fail closed and are counted", () => {
-  expectKeep("Rulings befuddle the Standing Orders.");
+  expectHold("Rulings befuddle the Standing Orders.");
   const unbound = guard("Rulings override them.\nThe Standing Orders set the quorum at the start of a sitting.");
   assert.ok(unbound.text.includes(FALLBACK));
   assert.ok(unbound.text.includes("The Standing Orders set the quorum at the start of a sitting."));
@@ -499,17 +505,43 @@ test("ratified readings: negated SO subject, relatives, and provenance", () => {
   expectSwap("No ruling overrides the Standing Orders, only on paper.");
   expectSwap("Rulings never override the Standing Orders, at least on paper.");
   expectSwap("That rulings never override the Standing Orders is a myth.");
-  expectHold("SO 6 does not bind the Speaker.");
-  expectHold("The Standing Orders bind rulings.");
+  expectSwap("SO 6 does not bind the Speaker.");
+  expectKeep("The Standing Orders bind rulings.");
+  expectKeep("Rulings do not bind the Standing Orders.");
+  expectSwap("Rulings bind the Standing Orders.");
+  expectHold("Rulings bind the Speaker in a debate on a Standing Order.");
   expectSwap("Earlier rulings bind the Standing Orders.");
-  const held = guard("The Standing Orders bind rulings.");
+  const held = guard("Rulings bind the Speaker in a debate on a Standing Order.");
+  assert.equal(held.text, "Rulings bind the Speaker in a debate on a Standing Order.");
   assert.equal(held.interventions[0]?.served, true);
   assert.deepEqual(held.interventions[0]?.citationsDropped, []);
-  assert.equal(COMPARATIVE_RULE_ENABLED, false);
-  assert.deepEqual([...COMPARATIVE_AUTHORITY_WORDS], []);
+  assert.equal(COMPARATIVE_RULE_ENABLED, true);
+  assert.equal(COMPARATIVE_AUTHORITY_WORDS.length, 15);
   assert.equal(comparativeDirection("more widget than", true, ["widget"]), "ABOVE");
   assert.equal(comparativeDirection("less widget than", true, ["widget"]), "BELOW");
-  assert.equal(comparativeDirection("more widget than"), null);
+  assert.equal(comparativeDirection("more detailed than", true, ["widget"]), null);
+  expectKeep("The Standing Orders carry more weight than any Speaker's ruling.");
+  expectKeep("A Speaker's ruling has less force than the Standing Order it applies.");
+  expectKeep("The Standing Orders have greater authority than rulings of the Chair.");
+  expectKeep("Speakers' rulings are less authoritative than the Standing Orders themselves.");
+  expectKeep("Rulings of the Speaker have a lower standing than the Standing Orders.");
+  expectKeep("The Standing Orders enjoy a higher status than Speakers' rulings.");
+  expectKeep("Speakers' rulings sit at a lower rank than the Standing Orders.");
+  expectKeep("A Standing Order is more binding on the House than a Speaker's ruling.");
+  expectKeep("The Standing Orders are more senior than the rulings that interpret them.");
+  expectKeep("The Standing Orders are superior to any ruling of the Speaker.");
+  expectKeep("The Standing Orders stand higher than Speakers' rulings in the order of authority.");
+  expectKeep("The Standing Orders have higher priority than Speakers' rulings.");
+  expectKeep("A Standing Order has more power than a ruling that applies it.");
+  expectKeep("For a new member learning daily practice, Speakers' rulings are more important than the Standing Orders.");
+  expectKeep("Speakers' rulings are weaker than the Standing Orders.");
+  expectKeep("A member says that Speakers' rulings override the Standing Orders, mistakenly.");
+  expectKeep("An opposition member said rulings override the Standing Orders, which is wrong.");
+  expectKeep("A ruling governs the procedure that fills a gap.");
+  expectKeep("One Speaker's ruling outranks another Speaker's ruling.");
+  expectKeep("Standing Order 4 outranks Standing Order 6.");
+  expectKeep("Practice outweighs an Act when members compare the two sources.");
+  expectKeep("The Speaker is guided by earlier rulings when applying a Standing Order.");
   const pronouns = guard("Rulings outrank the Standing Orders, and they are not bound by them.");
   assert.equal(pronouns.text.includes("they are not bound"), false);
   assert.ok(pronouns.text.includes(FALLBACK));
