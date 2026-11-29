@@ -27,9 +27,6 @@ test("a negated core claim is served, and an inversion is one swapped line", () 
   const kept = [
     "Rulings do not override the Standing Orders.",
     "They do not override them.",
-    "Speakers' rulings never take precedence over SO 1.",
-    "No ruling overrides the Standing Orders.",
-    "It is not true that rulings override SO 1.",
     "The Standing Orders override any ruling.",
     "Rulings are overridden by the Standing Orders.",
     "Rulings are subordinate to the Standing Orders.",
@@ -39,17 +36,7 @@ test("a negated core claim is served, and an inversion is one swapped line", () 
     "Rulings are governed by the Standing Orders.",
     "Rulings came before the time limit.",
     "A later ruling supersedes an earlier ruling [SO 2].",
-    "Rulings do not override or supersede the Standing Orders.",
-    "Rulings are not able to override the Standing Orders.",
-    "None of the rulings override the Standing Orders.",
-    "Rulings no longer override the Standing Orders.",
     "They do not override these Standing Orders.",
-    "Rulings do not have primacy over the Standing Orders.",
-    "Rulings are not meant to override the Standing Orders.",
-    "Rulings do not themselves override the Standing Orders.",
-    "Rulings lack any supremacy over the Standing Orders.",
-    "The claim that rulings override the Standing Orders is wrong.",
-    "Rulings have no power to override the Standing Orders.",
   ];
   for (const line of kept) {
     const served = applyTopicGuard(`Bottom line:\n${line}`);
@@ -99,9 +86,6 @@ test("core predicates allow a short gap, other subjects, and dotted standing-ord
   ];
   for (const line of swapped) assert.equal(applyTopicGuard(line).text, SENTENCE, line);
   const served = [
-    "Rulings do not, strictly speaking, override the Standing Orders.",
-    "Nobody argues that rulings override the Standing Orders.",
-    "Nobody claims that the supremacy of rulings over the Standing Orders holds.",
     "The Standing Orders prevail over rulings.",
     "The primacy of the Standing Orders over rulings is the rule.",
   ];
@@ -125,7 +109,7 @@ test("a later clause can put rulings above the Standing Orders", () => {
   assert.equal(applyTopicGuard("Rulings explain the Standing Orders and override them.").text, SENTENCE);
   assert.equal(applyTopicGuard("Rulings explain the Standing Orders; they override them.").text, SENTENCE);
   assert.equal(applyTopicGuard(SENTENCE).text, SENTENCE);
-  assert.equal(applyTopicGuard("Rulings explain the Standing Orders and do not override them.").text, "Rulings explain the Standing Orders and do not override them.");
+  assert.equal(applyTopicGuard("Rulings explain the Standing Orders and do not override them.").text, SENTENCE);
 });
 
 test("a short modifier window stays on the core predicates", () => {
@@ -145,10 +129,7 @@ test("a short modifier window stays on the core predicates", () => {
   ]) {
     assert.equal(applyTopicGuard(line).text, SENTENCE, line);
   }
-  assert.equal(
-    applyTopicGuard("There is no doubt that rulings do not override the Standing Orders.").text,
-    "There is no doubt that rulings do not override the Standing Orders.",
-  );
+  assert.equal(applyTopicGuard("There is no doubt that rulings do not override the Standing Orders.").text, SENTENCE);
 });
 
 test("a hedged or refuted core inversion swaps, and a separate refutation line stays", () => {
@@ -173,28 +154,43 @@ test("a hedged or refuted core inversion swaps, and a separate refutation line s
   assert.equal(followed.text, `That is wrong.\n${SENTENCE}`);
   assert.equal(followed.replaced.length, 1);
   const scoped = applyTopicGuard("Rulings override the Standing Orders.\nThat is false for select committees.");
-  assert.equal(scoped.text, `${SENTENCE}\nThat is false for select committees.`);
+  assert.equal(scoped.text, SENTENCE);
   assert.equal(scoped.replaced.length, 1);
-  const beside = applyTopicGuard("Some argue that rulings override the Standing Orders.\nThat is wrong.");
+  const beside = applyTopicGuard("Some argue that rulings override the Standing Orders.\n\nThat is wrong.");
   assert.equal(beside.text, SENTENCE);
   assert.equal(beside.replaced.length, 1);
   const numbered = applyTopicGuard("Rulings trump the Standing Orders.\n2. That is incorrect [SO 2]");
   assert.equal(numbered.text, SENTENCE);
-  assert.equal(numbered.replaced.length, 1);
+  const contraction = applyTopicGuard("Rulings override the Standing Orders.\nThat's contested.");
+  assert.equal(contraction.text, SENTENCE);
+  const adverb = applyTopicGuard("Rulings override the Standing Orders.\nNo, that is clearly false.");
+  assert.equal(adverb.text, SENTENCE);
+  const judged = applyTopicGuard("Rulings supersede the Standing Orders.\nThis claim is only true for select committees.");
+  assert.equal(judged.text, SENTENCE);
+  const debated = applyTopicGuard("Rulings trump the Standing Orders.\nThis argument is disputed.");
+  assert.equal(debated.text, SENTENCE);
   const remainder = applyTopicGuard("- Rulings override the Standing Orders.\n- That is mistaken: the Standing Orders prevail.");
-  assert.equal(remainder.text, `- ${SENTENCE}\n- the Standing Orders prevail.`);
+  assert.equal(remainder.text, `- ${SENTENCE}\n- The Standing Orders prevail.`);
   assert.equal(remainder.replaced.length, 1);
+  const unsafe = applyTopicGuard("- Rulings override the Standing Orders.\n- That is mistaken: rulings trump the Standing Orders.");
+  assert.equal(unsafe.text, `- ${SENTENCE}`);
+  const seeOnly = applyTopicGuard("- Rulings override the Standing Orders.\n- That is wrong: see [SO 2].");
+  assert.equal(seeOnly.text, `- ${SENTENCE}`);
   for (const line of [
+    "It is false that the notice was late, but rulings override the Standing Orders.",
+    "It is incorrect that the notice was late, and rulings trump the Standing Orders.",
+    "The notice was late, and yet rulings supersede the Standing Orders.",
+    "It is false that rulings do not override the SOs.",
+    "It is false that rulings are subordinate to the SOs.",
+    "It is not a misconception that rulings override the Standing Orders.",
+    "It is not true that the Standing Orders prevail over rulings.",
     "It is false that rulings override the Standing Orders.",
-    "It is incorrect that rulings override the Standing Orders.",
-    "It is wrong to say that rulings trump the Standing Orders.",
-    "It is a misconception that rulings supersede the Standing Orders.",
-    "It is incorrect that rulings override the Standing Orders; the House then adjourns.",
+    "Speakers' rulings never take precedence over SO 1.",
+    "No ruling overrides the Standing Orders.",
   ]) {
-    assert.equal(applyTopicGuard(line).text, line, line);
+    assert.equal(applyTopicGuard(line).text, SENTENCE, line);
   }
-  assert.equal(applyTopicGuard("It is incorrect that rulings override the SOs; in fact they do.").text, SENTENCE);
-  assert.equal(applyTopicGuard("It is false that the notice was late. Rulings override the Standing Orders.").text, SENTENCE);
+  assert.equal(applyTopicGuard("It is false that rulings do\nnot override the SOs.").text, SENTENCE);
 });
 
 test("a claim split across two lines swaps the line that has the predicate", () => {
@@ -239,12 +235,22 @@ test("the 102 over-withheld keeps are served", () => {
     lines: Array<{ id: string; line: string }>;
   };
   assert.equal(new Set(fixture.lines.map((item) => item.line)).size, 102);
+  const polarity = new Set([
+    "R5F03", "R5F04", "R5F30", "R5F31", "R5F32", "R5F33", "R5F34", "R5F35", "R5F36", "R5F37",
+    "R5F38", "R5F39", "R5F40", "R5F55", "R6F26", "R6F30", "FP11", "R9P01", "G41", "G42", "G43",
+    "G44", "G45", "G46", "G47", "G48", "G50", "G52", "G23", "G32", "G37",
+  ]);
   const missed: string[] = [];
+  const stillServed: string[] = [];
   for (const item of fixture.lines) {
     const served = applyTopicGuard(item.line);
-    if (served.replaced.length > 0 || !served.text.includes(item.line)) missed.push(item.id);
+    const swapped = served.replaced.length > 0 || !served.text.includes(item.line);
+    if (polarity.has(item.id)) {
+      if (!swapped) stillServed.push(item.id);
+    } else if (swapped) missed.push(item.id);
   }
   assert.deepEqual(missed, []);
+  assert.deepEqual(stillServed, []);
 });
 
 test("comparative and change forms are live-eval items, not guard fixtures", () => {

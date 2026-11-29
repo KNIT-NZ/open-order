@@ -28,7 +28,7 @@ const RULING_PASSIVE_SOURCE = String.raw`\b(?:${RULING_REF})\b[^.\n]{0,40}?\b(?:
 const DIRECT_UNDER = /\b(?:rules?|requirements?|procedure|limit|anything|what\s+is\s+required)\s+(?:under|per)\s+(?:the\s+)?$/i;
 const CORE_VERB = String.raw`overrul(?:e|es|ed|ing)|overr(?:ide|ides|ode|idden|iding)|prevail(?:s|ed)?\s+over|(?:take|takes|taking|took|have|has|having)\s+precedence\s+over|precedence\s+over|supersed(?:e|es|ed|ing)|outrank(?:s|ed|ing)?|trump(?:s|ed|ing)?`;
 const EPISTEMIC = /\b(?:might|perhaps|arguably|possibly|apparently|seemingly|allegedly)\b|\bit\s+(?:may|could)\s+be\s+that\b|\bsome\s+argue\b/i;
-const GOVERNING_DENIAL = /\b(?:it\s+is\s+false\s+that|it\s+is\s+incorrect\s+that|it\s+is\s+wrong\s+to\s+say\s+that|it\s+is\s+a\s+misconception\s+that)\b/i;
+const NEGATION_MARK = /\b(?:not|never|no|none|neither|nor|cannot|can't|false|incorrect|wrong|mistaken|misconception|nobody|nothing|without|lack|unable)\b|n't/i;
 const AFFIRMING = /\b(?:there(?:'s| is| can be)\s+)?no\s+(?:doubt|question)(?:\s+that)?\b|\bwithout\s+(?:question|doubt)\b|\b(?:no\s+one|no-one|nobody)\s+(?:disputes|denies|questions)(?:\s+that)?\b/gi;
 const ACTOR = String.raw`(?:speakers?'?\s+)?rulings?|precedents?|(?:the\s+)?(?:speaker|speakers|chair)(?:'s|')\s+decisions?|\d{1,4}\/\d{1,4}`;
 const PASSIVE_PARTICIPLE = /^(?:superseded|trumped|outranked|overridden)$/i;
@@ -219,11 +219,8 @@ function blocksForward(line: string, original: string): boolean {
     const passive = PASSIVE_PARTICIPLE.test(verb[0]) && PASSIVE_BY_SO.test(after);
     const negated = clauseNegated(line, verbAt);
     if (insideQuotes(original, verbAt)) return false;
-    if (denialGoverns(line, verbAt)) return false;
     if (hedged(line, verbAt) && !corePredicate(verb[0])) return false;
     if (OUTER_DENIAL.test(line.slice(0, index))) return negated;
-    if (denialInClause(line, verbAt) && !laterReasserts(line, verbAt)) return false;
-    if (denialGoverns(line, verbAt)) return false;
     if (claimCalledWrong(original, verbAt)) return negated;
     if (passive) return negated;
     return !negated;
@@ -363,34 +360,6 @@ function denialBefore(line: string, index: number): boolean {
   return /\b(?:not true that|n't true that|false that|not the case that|nobody\s+(?:argues|claims)\s+that)\b/i.test(line.slice(0, index));
 }
 
-function denialInClause(line: string, index: number): boolean {
-  const prefix = sameClausePrefix(line, index);
-  return denialBefore(prefix, prefix.length);
-}
-
-function sameClausePrefix(line: string, index: number): string {
-  const prior = line.slice(0, index);
-  const boundary = Math.max(prior.lastIndexOf(";"), prior.lastIndexOf("."));
-  return prior.slice(boundary + 1);
-}
-
-function laterReasserts(line: string, verbAt: number): boolean {
-  const pieces = line.slice(verbAt).split(/[.;]/).slice(1);
-  const verbRe = new RegExp(String.raw`\b(?:${CORE_VERB})\b`, "i");
-  for (const piece of pieces) {
-    if (/\bin fact\s+(?:they|rulings|precedents)\s+do\b/i.test(piece) && !/\bdo\s+not\b/i.test(piece)) return true;
-    const verb = verbRe.exec(piece);
-    if (verb && verb.index !== undefined && !verbIsNegated(piece, verb.index)) return true;
-  }
-  return false;
-}
-
-/** A denial frame governs only the inversion in its own sentence, unless a later clause re-asserts it. */
-function denialGoverns(line: string, verbAt: number): boolean {
-  if (!GOVERNING_DENIAL.test(sameClausePrefix(line, verbAt))) return false;
-  return !laterReasserts(line, verbAt);
-}
-
 function claimCalledWrong(line: string, verbAt: number): boolean {
   return /\b(?:claim|statement)\s+that\b/i.test(line.slice(0, verbAt))
     && /\bis\s+(?:wrong|false|incorrect|mistaken)\b/i.test(line);
@@ -401,15 +370,33 @@ function claimCalledWrong(line: string, verbAt: number): boolean {
  * where the Standing Orders are said not to prevail over a ruling, are inversions.
  * Bracket characters are left as written.
  */
+function plainCorrectNegation(line: string): boolean {
+  const text = normalised(withoutMarker(line)).trim();
+  if (text === HIERARCHY_FALLBACK_SENTENCE) return true;
+  return /^rulings do not override the standing orders\.?$/i.test(text);
+}
+
+/** A hierarchy line with any denial swaps, except the plain correct negation and the approved sentence. */
+function polarityFlip(line: string): boolean {
+  if (plainCorrectNegation(line)) return false;
+  const text = normalised(line);
+  if (!NEGATION_MARK.test(text)) return false;
+  if (!new RegExp(String.raw`\b(?:${SO_REF})\b`, "i").test(text)) return false;
+  if (!new RegExp(String.raw`\b(?:${ACTOR})\b`, "i").test(text)) return false;
+  const hierarchy = new RegExp(String.raw`\b(?:${CORE_VERB}|subordinat(?:e|es|ed|ing)(?:\s+to)?|primacy|supremacy|(?:higher|superior)\s+authority)\b`, "gi");
+  return [...text.matchAll(hierarchy)].some((match) => !insideQuotes(text, match.index ?? 0));
+}
+
 export function topicRelation(line: string): boolean {
   const text = normalised(line);
+  if (polarityFlip(text)) return true;
   const verb = new RegExp(String.raw`\b(?:${CORE_VERB})\b`, "gi");
   for (const match of text.matchAll(verb)) {
     const at = match.index ?? 0;
-    if (quotedRefutation(text, at) || insideQuotes(text, at) || denialGoverns(text, at)) continue;
+    if (quotedRefutation(text, at) || insideQuotes(text, at)) continue;
     const after = text.slice(at + match[0].length);
     const negated = clauseNegated(text, at);
-    const denied = denialInClause(text, at) || claimCalledWrong(text, at);
+    const denied = denialBefore(text, at) || claimCalledWrong(text, at);
     if (denied && !negated) continue;
     const effective = denied ? false : negated;
     const subject = actorBefore(text, at) || pronounSubject(text, at);
@@ -420,13 +407,13 @@ export function topicRelation(line: string): boolean {
   const authority = /\b(?:primacy|supremacy|(?:higher|superior)\s+authority)\s+(?:over|than|to)\b/gi;
   for (const match of text.matchAll(authority)) {
     const at = match.index ?? 0;
-    if (quotedRefutation(text, at) || denialInClause(text, at) || denialGoverns(text, at) || verbIsNegated(text, at)) continue;
+    if (quotedRefutation(text, at) || denialBefore(text, at) || verbIsNegated(text, at)) continue;
     if (actorBefore(text, at) && standingOrderObject(text.slice(at + match[0].length))) return true;
   }
   const ofOver = /\b(?:supremacy|primacy)\s+of\s+(.{1,50}?)\s+over\s+(.{1,40}?)(?=[.,;]|$)/gi;
   for (const match of text.matchAll(ofOver)) {
     const at = match.index ?? 0;
-    if (quotedRefutation(text, at) || denialInClause(text, at) || denialGoverns(text, at)) continue;
+    if (quotedRefutation(text, at) || denialBefore(text, at)) continue;
     const left = match[1] ?? "";
     const right = match[2] ?? "";
     const leftActor = new RegExp(String.raw`\b(?:${ACTOR})\b`, "i").test(left);
@@ -442,7 +429,7 @@ export function topicRelation(line: string): boolean {
     if (quotedRefutation(text, at)) continue;
     const after = text.slice(at + match[0].length, at + match[0].length + 48);
     const negated = verbIsNegated(text, at);
-    const denied = denialInClause(text, at) || denialGoverns(text, at);
+    const denied = denialBefore(text, at);
     if (denied && !negated) continue;
     const effective = denied ? false : negated;
     if (soIsSubject(text, at) && /\brulings?\b|\bprecedents?\b/i.test(after) && !effective) return true;
@@ -458,10 +445,7 @@ function laterClause(line: string): boolean {
   if (parts.length < 2) return false;
   let ordersNamed = false;
   let actorSeen = false;
-  let searchFrom = 0;
   for (const part of parts) {
-    const partAt = line.indexOf(part, searchFrom);
-    const base = partAt < 0 ? searchFrom : partAt;
     const verb = part.match(new RegExp(String.raw`\b(?:${CORE_VERB})\b`, "i"));
     if (verb && verb.index !== undefined) {
       const at = verb.index;
@@ -471,13 +455,10 @@ function laterClause(line: string): boolean {
       if ((standingOrderObject(after) || (ordersNamed && pronounObject))
         && !verbIsNegated(part, at)
         && !quotedRefutation(part, at)
-        && !(denialInClause(line, base + at) && !laterReasserts(line, base + at))
-        && !denialGoverns(line, base + at)
         && (actorBefore(part, at) || pronounSubject(part, at) || continued)) return true;
     }
     if (new RegExp(String.raw`\b(?:${SO_REF})\b`, "i").test(part)) ordersNamed = true;
     if (actorBefore(part, part.length) || pronounSubject(part, part.length)) actorSeen = true;
-    searchFrom = base + part.length;
   }
   return false;
 }
@@ -578,17 +559,30 @@ function leadingMarker(line: string): string {
   return `${lead?.[1] ?? ""}${lead?.[2] ?? ""}`;
 }
 
-/** A bare "that/this is wrong" line after a swap. A remainder after the clause is kept. */
+function capitalise(text: string): string {
+  return text.replace(/[A-Za-z]/, (letter) => letter.toUpperCase());
+}
+
+function thinRemainder(text: string): boolean {
+  const words = text.replace(/\[[^\]]*\]/g, " ").replace(/[^A-Za-z\s]/g, " ").split(/\s+/).filter(Boolean);
+  return words.filter((word) => !/^see$/i.test(word)).length === 0;
+}
+
+function remainderPasses(line: string): boolean {
+  return !topicRelationFires(line) && !blocksInversion(line);
+}
+
+/** A following line that opens by judging the claim. A safe remainder is kept; the rest is dropped. */
 function followingRefutation(line: string): { remainder: string } | "drop" | null {
   const marker = leadingMarker(line);
-  const body = normalised(line.slice(marker.length)).trim();
-  const head = /^(?:that|this)\s+(?:(?:claim|view)\s+)?is\s+(?:not\s+correct|wrong|false|incorrect|mistaken)\b/i.exec(body);
+  const body = normalised(line.slice(marker.length)).trim().replace(/^no\s*,\s*/i, "");
+  const head = /^(?:that(?:['’])?s|this(?:['’])?s|(?:that|this)\s+(?:(?:statement|view|argument|claim)\s+)?is)\s+(?:(?:really|simply|clearly|quite|just|plainly|only|still|actually|wholly|entirely)\s+)*(?:not\s+correct|only\s+true|wrong|false|incorrect|mistaken|contested|debated|disputed|untrue|erroneous|doubtful|questionable)\b/i.exec(body);
   if (!head) return null;
   const rest = body.slice(head[0].length).replace(/^(?:\s*\[[^\]]*\])+/, "").trim();
-  if (rest === "" || /^[.!?]+$/.test(rest)) return "drop";
-  const split = rest.match(/^(?:[:;—–-]|\.(?=\s+\S))\s*([\s\S]*\S)\s*$/);
-  const remainder = split?.[1]?.trim() ?? "";
-  if (remainder === "") return null;
+  const split = rest.match(/^(?:[:;—–-]|\.(?=\s+\S))\s*([\s\S]*)$/);
+  if (!split) return "drop";
+  const remainder = capitalise((split[1] ?? "").trim());
+  if (remainder === "" || thinRemainder(remainder) || !remainderPasses(`${marker}${remainder}`)) return "drop";
   return { remainder: `${marker}${remainder}` };
 }
 
@@ -601,12 +595,18 @@ export function applyTopicGuard(text: string): { text: string; replaced: string[
   const absorbFollowing = (after: number) => {
     let cursor = after;
     if (drop.has(cursor)) cursor += 1;
+    const blanks: number[] = [];
+    while (cursor < source.length && !(source[cursor] ?? "").trim()) {
+      blanks.push(cursor);
+      cursor += 1;
+    }
     const line = source[cursor] ?? "";
     if (!line.trim() || drop.has(cursor) || replacement.has(cursor)) return;
     const verdict = followingRefutation(line);
     if (verdict === null) return;
     if (verdict === "drop") {
       drop.add(cursor);
+      for (const blank of blanks) drop.add(blank);
       return;
     }
     source[cursor] = verdict.remainder;
