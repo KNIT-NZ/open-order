@@ -344,10 +344,6 @@ function hedged(line: string, verbAt: number): boolean {
   return EPISTEMIC.test(line.slice(Math.max(0, verbAt - 48), verbAt));
 }
 
-function explicitRefutation(line: string): boolean {
-  return /\bthat\s+(?:(?:claim|statement|view|argument)\s+)?is\s+(?:wrong|false|incorrect|mistaken)\b/i.test(normalised(line));
-}
-
 function clauseNegated(line: string, verbAt: number): boolean {
   if (verbIsNegated(line, verbAt)) return true;
   const prior = line.slice(0, verbAt);
@@ -544,15 +540,6 @@ function leadingMarker(line: string): string {
   return `${lead?.[1] ?? ""}${lead?.[2] ?? ""}`;
 }
 
-/** A refutation on the claim, or on the very next line, keeps the whole pair. */
-function refutedPair(source: readonly string[], index: number, span: number): boolean {
-  const end = index + span;
-  for (let cursor = index; cursor < end; cursor += 1) {
-    if (explicitRefutation(source[cursor] ?? "")) return true;
-  }
-  return explicitRefutation(source[end] ?? "");
-}
-
 /** Replace each offending line. A split claim is one swap, marker kept, partner removed. */
 export function applyTopicGuard(text: string): { text: string; replaced: string[] } {
   const replaced: string[] = [];
@@ -569,7 +556,6 @@ export function applyTopicGuard(text: string): { text: string; replaced: string[
     const next = source[index + 1] ?? "";
     if (!current.trim() || !next.trim() || endsSentence(current)) continue;
     const joined = `${withoutMarker(current)} ${withoutMarker(next)}`;
-    if (refutedPair(source, index, 2)) continue;
     if (!topicRelationFires(joined) && !blocksInversion(joined)) continue;
     if (!carriesPredicate(current) && !carriesPredicate(next)) continue;
     const marker = leadingMarker(current) || leadingMarker(next);
@@ -580,7 +566,6 @@ export function applyTopicGuard(text: string): { text: string; replaced: string[
   for (let index = 0; index < source.length; index += 1) {
     if (drop.has(index) || replacement.has(index)) continue;
     const line = source[index] ?? "";
-    if (refutedPair(source, index, 1)) continue;
     if (lineFires(line, source[index + 1] ?? "")) remember(index, line);
   }
   const lines = source.flatMap((line, index) => {

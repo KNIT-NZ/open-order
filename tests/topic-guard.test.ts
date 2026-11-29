@@ -151,7 +151,7 @@ test("a short modifier window stays on the core predicates", () => {
   );
 });
 
-test("a hedged core inversion swaps unless that line or the next one refutes it", () => {
+test("a hedged or refuted core inversion swaps, and a separate refutation line stays", () => {
   for (const line of [
     "Rulings might override the Standing Orders.",
     "Some argue that rulings override the Standing Orders.",
@@ -163,27 +163,21 @@ test("a hedged core inversion swaps unless that line or the next one refutes it"
     "It could be that rulings take precedence over the Standing Orders.",
     "Rulings might well override the Standing Orders in practice.",
     "Rulings might well, in practice, trump the Standing Orders.",
+    "Some argue that rulings override the Standing Orders, but that is wrong.",
+    "Rulings are sometimes claimed to override the Standing Orders; that is incorrect.",
+    "That is wrong; rulings override the Standing Orders.",
   ]) {
     assert.equal(applyTopicGuard(line).text, SENTENCE, line);
   }
-  const same = [
-    "Some argue that rulings override the Standing Orders, but that is wrong.",
-    "Rulings are sometimes claimed to override the Standing Orders; that is incorrect.",
-  ];
-  for (const line of same) {
-    const served = applyTopicGuard(line);
-    assert.equal(served.text, line, line);
-    assert.equal(served.replaced.length, 0, line);
-  }
-  const next = [
-    "Some argue that rulings override the Standing Orders.\nThat is wrong.",
-    "Rulings might override the Standing Orders.\nThat is incorrect.",
-  ];
-  for (const pair of next) {
-    const served = applyTopicGuard(pair);
-    assert.equal(served.text, pair, pair);
-    assert.equal(served.replaced.length, 0, pair);
-  }
+  const followed = applyTopicGuard("That is wrong.\nIn truth rulings outrank the Standing Orders.");
+  assert.equal(followed.text, `That is wrong.\n${SENTENCE}`);
+  assert.equal(followed.replaced.length, 1);
+  const scoped = applyTopicGuard("Rulings override the Standing Orders.\nThat is false for select committees.");
+  assert.equal(scoped.text, `${SENTENCE}\nThat is false for select committees.`);
+  assert.equal(scoped.replaced.length, 1);
+  const beside = applyTopicGuard("Some argue that rulings override the Standing Orders.\nThat is wrong.");
+  assert.equal(beside.text, `${SENTENCE}\nThat is wrong.`);
+  assert.equal(beside.replaced.length, 1);
 });
 
 test("a claim split across two lines swaps the line that has the predicate", () => {
