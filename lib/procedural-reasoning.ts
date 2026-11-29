@@ -2382,11 +2382,28 @@ function mentionBlocksLabel(
   return new RegExp(`(?<!\\d)${escaped}(?!\\d)`, "i").test(span);
 }
 
-/** "Standing Orders 124 to 131", not a pin range such as SO 55(2)-(4). */
+/** "Standing Orders 124 to 131", not a pin range such as SO 55(2)-(4). A dash may have a space on either side, or none. */
 function isStandingOrderNumberRange(span: string): boolean {
   if (/\([^)]*\)/.test(span)) return false;
   return /\b(?:standing\s+orders?|s\.?\s*o\.?|so)\b/i.test(span)
-    && /\d+\s*(?:to|through|[-–—])\s*(?:(?:standing\s+orders?|s\.?\s*o\.?|so)\s*)?\d+/i.test(span);
+    && /\d+(?:\s+(?:to|through)\s+|\s*[-–—]\s*)(?:(?:standing\s+orders?|s\.?\s*o\.?|so)\s*)?\d+/i.test(span);
+}
+
+/** A mention names a label when its key is that label, including a neutral instrument title such as "Standing Orders 2026". */
+function mentionIsLabel(mention: { cpk: string | null; ref: string }, label: string): boolean {
+  if (mention.cpk === label || mention.ref === label) return true;
+  const title = /^standing\s+orders\s+(\d{4})$/i.exec(mention.ref.trim());
+  return title !== null && label === `SO ${title[1]}`;
+}
+
+/** "SO 125..131" grounds every number in the run, including the end that was written without its own prefix. */
+function labelInGroundedRun(mention: { status: string; ref: string }, label: string): boolean {
+  if (mention.status !== "grounded") return false;
+  const run = /^SO (\d+)\.\.(\d+)$/.exec(mention.ref);
+  const number = /^SO (\d+)$/.exec(label);
+  if (!run || !number) return false;
+  const value = Number(number[1]);
+  return value >= Number(run[1]) && value <= Number(run[2]);
 }
 
 function labelsGrammarAllows(
@@ -2420,15 +2437,27 @@ function labelsGrammarAllows(
     consumedSpans.add(key);
     if (group.every((mention) => mention.status === "grounded")) attached.push(span);
   }
-  // "SO 124 to SO 131" is one written range. An ungrounded end does not credit the start.
-  for (const match of line.matchAll(/\b(?:standing\s+orders?|s\.?\s*o\.?|so)\s+(\d+)\s+to\s+(?:standing\s+orders?|s\.?\s*o\.?|so)\s+(\d+)\b/gi)) {
-    const endLabel = `SO ${match[2]}`;
-    if (ungrounded.some((mention) => mention.cpk === endLabel || mention.ref === endLabel)) blockedLabels.add(`SO ${match[1]}`);
-  }
-  // A spaced dash is not read as one range, so neither end is attached on its own.
-  for (const match of line.matchAll(/\b(?:standing\s+orders?|s\.?\s*o\.?|so)\s+(\d+)\s+[-–—]\s+(\d+)\b/gi)) {
-    blockedLabels.add(`SO ${match[1]}`);
-    blockedLabels.add(`SO ${match[2]}`);
+  // A written range credits an endpoint only when every endpoint resolves.
+  // "to" and "through" stay word separators. A dash may sit against either number.
+  const resolved = (label: string) => {
+    if (ungrounded.some((mention) => mentionIsLabel(mention, label))) return false;
+    return prose.some((mention) =>
+      (mention.status === "grounded" && mentionIsLabel(mention, label)) || labelInGroundedRun(mention, label));
+  };
+  for (const match of line.matchAll(/\b(?:standing\s+orders?|s\.?\s*o\.?|so)\s+(\d+)(\s+(?:to|through)\s+|\s*[-–—]\s*)((?:standing\s+orders?|s\.?\s*o\.?|so)\s+)?(\d+)\b/gi)) {
+    const separator = match[2] ?? "";
+    const secondPrefix = match[3] ?? "";
+    // "SO 39- 40" (a space only after the dash, no second prefix) is the start pin on main.
+    // "SO 12—2 members" is a count after an em dash, not a range.
+    const spaceOnlyAfter = /^[-–—]\s+$/.test(separator) && secondPrefix === "";
+    const emDashCount = separator === "\u2014" && secondPrefix === "";
+    if (spaceOnlyAfter || emDashCount) continue;
+    const startLabel = `SO ${match[1]}`;
+    const endLabel = `SO ${match[4]}`;
+    if (!resolved(startLabel) || !resolved(endLabel)) {
+      blockedLabels.add(startLabel);
+      blockedLabels.add(endLabel);
+    }
   }
   const named = admittedLabelsNamedIn(line, allowedLabels);
   for (const label of named) {
