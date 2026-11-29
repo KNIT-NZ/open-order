@@ -14,7 +14,7 @@ import {
   GROQ_MODEL_CANDIDATES,
   GROQ_QUESTION_REQUEST_CAP,
   GROQ_RETRY_AFTER_CAP_MS,
-  runWithGroqQuestionBudget,
+  createGroqQuestionBudget,
   groqArmedTimeoutMs,
   groqEnabled,
   groqRequestTimeoutMs,
@@ -845,58 +845,72 @@ test("one question caps Groq 429s at nine and does not nest the validation retry
     setGroqSleepForTests(async () => undefined);
     assert.equal(GROQ_QUESTION_REQUEST_CAP, 9);
     const rateLimited = () => jsonResponse(429, { error: { message: SECRET } }, { "retry-after": "1" });
+    const route = readFileSync(new URL("../lib/open-order/answer-route.ts", import.meta.url), "utf8");
+    assert.equal(route.includes("createGroqQuestionBudget()"), true);
+    assert.equal(route.split("groqWrappedRetry: true").length - 1, 3);
 
     let single = 0;
-    await runWithGroqQuestionBudget(async () => {
-      const error = await generateJson(request("query.plan"), async () => {
-        single += 1;
-        return rateLimited();
-      }).catch((error: unknown) => error);
-      assert.ok(error instanceof AiProviderError);
-      assert.equal(error.statusCode, 429);
-      assert.equal(error.retryable, true);
-      assert.equal(error.rawMessage, "groq_http_429");
-    });
+    const singleBudget = createGroqQuestionBudget();
+    const singleError = await generateJson({
+      ...request("query.plan"),
+      groqQuestionBudget: singleBudget,
+    }, async () => {
+      single += 1;
+      return rateLimited();
+    }).catch((error: unknown) => error);
+    assert.ok(singleError instanceof AiProviderError);
+    assert.equal(singleError.statusCode, 429);
+    assert.equal(singleError.retryable, true);
+    assert.equal(singleError.rawMessage, "groq_http_429");
     assert.equal(single, 3);
 
     let wrapped = 0;
-    await runWithGroqQuestionBudget(async () => {
-      const fetchImpl: FetchLike = async () => {
-        wrapped += 1;
-        return rateLimited();
-      };
-      await runClaimValidationWithRetry({
-        requestStartedAt: Date.now(),
-        sleep: async () => undefined,
-        invoke: () => generateJson(request("scenario.adjudication"), fetchImpl),
-      }).catch((error: unknown) => error);
-      assert.equal(wrapped, 2);
-      await runClaimValidationWithRetry({
-        requestStartedAt: Date.now(),
-        sleep: async () => undefined,
-        invoke: () => generateJson(request("answer.validate"), fetchImpl),
-      }).catch((error: unknown) => error);
-      assert.equal(wrapped, 4);
-      assert.ok(wrapped <= 9);
-    });
+    const wrappedBudget = createGroqQuestionBudget();
+    const fetchWrapped: FetchLike = async () => {
+      wrapped += 1;
+      return rateLimited();
+    };
+    await runClaimValidationWithRetry({
+      requestStartedAt: Date.now(),
+      sleep: async () => undefined,
+      invoke: () => generateJson({
+        ...request("scenario.adjudication"),
+        groqQuestionBudget: wrappedBudget,
+        groqWrappedRetry: true,
+      }, fetchWrapped),
+    }).catch((error: unknown) => error);
+    assert.equal(wrapped, 2);
+    await runClaimValidationWithRetry({
+      requestStartedAt: Date.now(),
+      sleep: async () => undefined,
+      invoke: () => generateJson({
+        ...request("answer.validate"),
+        groqQuestionBudget: wrappedBudget,
+        groqWrappedRetry: true,
+      }, fetchWrapped),
+    }).catch((error: unknown) => error);
+    assert.equal(wrapped, 4);
+    assert.ok(wrapped <= 9);
 
     let flood = 0;
-    await runWithGroqQuestionBudget(async () => {
-      const fetchImpl: FetchLike = async () => {
-        flood += 1;
-        return rateLimited();
-      };
-      for (const task of ["query.plan", "answer.generate", "answer.repair", "source.recovery", "answer.validate"] as const) {
-        await generateJson(request(task), fetchImpl).catch(() => undefined);
-      }
-      assert.equal(flood, 9);
-      const exhausted = await generateJson(request("answer.generate"), fetchImpl).catch((error: unknown) => error);
-      assert.ok(exhausted instanceof AiProviderError);
-      assert.equal(exhausted.retryable, false);
-      assert.equal(exhausted.statusCode, 400);
-      assert.equal(exhausted.message, "The AI provider returned HTTP 400.");
-      assert.equal(flood, 9);
-    });
+    const floodBudget = createGroqQuestionBudget();
+    const fetchFlood: FetchLike = async () => {
+      flood += 1;
+      return rateLimited();
+    };
+    for (const task of ["query.plan", "answer.generate", "answer.repair", "source.recovery", "answer.validate"] as const) {
+      await generateJson({ ...request(task), groqQuestionBudget: floodBudget }, fetchFlood).catch(() => undefined);
+    }
+    assert.equal(flood, 9);
+    const exhausted = await generateJson({
+      ...request("answer.generate"),
+      groqQuestionBudget: floodBudget,
+    }, fetchFlood).catch((error: unknown) => error);
+    assert.ok(exhausted instanceof AiProviderError);
+    assert.equal(exhausted.retryable, false);
+    assert.equal(exhausted.statusCode, 400);
+    assert.equal(exhausted.message, "The AI provider returned HTTP 400.");
+    assert.equal(flood, 9);
   } finally {
     restore(saved);
   }

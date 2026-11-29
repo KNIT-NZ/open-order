@@ -1,4 +1,3 @@
-import { AsyncLocalStorage } from "node:async_hooks";
 import { AiProviderError } from "./errors";
 import type { AiGenerateJsonRequest, AiStreamTextRequest, AiTask, ProviderAttempt } from "./types";
 
@@ -16,28 +15,11 @@ export const GROQ_MAX_OUTPUT_TOKENS = 2048;
 /** Hard cap on Groq HTTP requests for one question, across every stage and wrapper retry. */
 export const GROQ_QUESTION_REQUEST_CAP = 9;
 
-type GroqQuestionScope = {
-  budget: { remaining: number } | null;
-  suppressInternalRetry: boolean;
-};
+export type GroqQuestionBudget = { remaining: number };
 
-const groqQuestionScope = new AsyncLocalStorage<GroqQuestionScope>();
-
-/** One question shares this budget. Calls outside a question are not capped. */
-export function runWithGroqQuestionBudget<T>(fn: () => Promise<T>): Promise<T> {
-  return groqQuestionScope.run({ budget: { remaining: GROQ_QUESTION_REQUEST_CAP }, suppressInternalRetry: false }, fn);
-}
-
-/**
- * The claim-validation wrapper already retries once. Groq must not retry again
- * under that wrapper. Other providers do not read this scope.
- */
-export function groqWithoutProviderRetry<T>(fn: () => Promise<T>): Promise<T> {
-  const current = groqQuestionScope.getStore();
-  return groqQuestionScope.run({
-    budget: current?.budget ?? null,
-    suppressInternalRetry: true,
-  }, fn);
+/** One shared counter for every Groq call in a question. Other providers ignore it. */
+export function createGroqQuestionBudget(): GroqQuestionBudget {
+  return { remaining: GROQ_QUESTION_REQUEST_CAP };
 }
 
 /** Same default durations and budget margin as the Cloudflare fetch provider. Not read from its env vars. */
@@ -475,12 +457,11 @@ type AttemptHooks = {
   onProviderAttemptStart?: (model: string) => void;
 };
 
-function retryCeiling(): number {
-  return groqQuestionScope.getStore()?.suppressInternalRetry ? 0 : MAX_RETRIES;
+function retryCeiling(wrapped: boolean | undefined): number {
+  return wrapped ? 0 : MAX_RETRIES;
 }
 
-function reserveQuestionRequest(): void {
-  const budget = groqQuestionScope.getStore()?.budget;
+function reserveQuestionRequest(budget: GroqQuestionBudget | undefined): void {
   if (!budget) return;
   if (budget.remaining <= 0) throw budgetExhausted();
   budget.remaining -= 1;
@@ -491,10 +472,12 @@ async function withRetries<T>(params: {
   drafting: boolean;
   model: string;
   hooks: AttemptHooks;
+  wrapped?: boolean;
+  budget?: GroqQuestionBudget;
   emitted?: () => boolean;
   run: (signal: AbortSignal) => Promise<T>;
 }): Promise<T> {
-  const retryLimit = retryCeiling();
+  const retryLimit = retryCeiling(params.wrapped);
   let last: AiProviderError | null = null;
   for (let attempt = 0; attempt <= retryLimit; attempt += 1) {
     if (callerAborted(params.hooks.signal)) {
@@ -579,8 +562,9 @@ async function postChat(params: {
   body: string;
   signal: AbortSignal;
   fetchImpl: FetchLike;
+  budget?: GroqQuestionBudget;
 }): Promise<Response> {
-  reserveQuestionRequest();
+  reserveQuestionRequest(params.budget);
   let response: Response;
   try {
     response = await params.fetchImpl(ENDPOINT, requestInit(params.key, params.body, params.signal));
@@ -673,6 +657,8 @@ export async function generateJson<T>(
     drafting: false,
     model,
     hooks: request,
+    wrapped: request.groqWrappedRetry,
+    budget: request.groqQuestionBudget,
     run: async (signal) => {
       const response = await postChat({
         key,
@@ -685,6 +671,7 @@ export async function generateJson<T>(
         }),
         signal,
         fetchImpl,
+        budget: request.groqQuestionBudget,
       });
       const payload = await readJson(response);
       let parsed: unknown;
@@ -717,6 +704,8 @@ export async function streamText(
       drafting: true,
       model,
       hooks: request,
+      wrapped: request.groqWrappedRetry,
+      budget: request.groqQuestionBudget,
       run: async (signal) => {
         const response = await postChat({
           key,
@@ -729,6 +718,7 @@ export async function streamText(
           }),
           signal,
           fetchImpl,
+          budget: request.groqQuestionBudget,
         });
         const payload = await readJson(response);
         return completionText(payload);
@@ -741,6 +731,8 @@ export async function streamText(
     drafting: true,
     model,
     hooks: request,
+    wrapped: request.groqWrappedRetry,
+    budget: request.groqQuestionBudget,
     emitted: () => emittedText,
     run: async (signal) => {
       emittedText = false;
@@ -755,6 +747,7 @@ export async function streamText(
         }),
         signal,
         fetchImpl,
+        budget: request.groqQuestionBudget,
       });
       return consumeSse(response, (text) => {
         emittedText = true;

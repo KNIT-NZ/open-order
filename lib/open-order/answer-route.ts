@@ -11,7 +11,7 @@ import { scheduleOperationalEvent } from "@/lib/open-order/operational-writer";
 import { z } from "zod";
 import { searchPlanSchema } from "@/lib/ai/search-plan-schema";
 import { generateJson, streamText } from "@/lib/ai";
-import { runWithGroqQuestionBudget } from "@/lib/ai/groq";
+import { createGroqQuestionBudget } from "@/lib/ai/groq";
 import type { AiTask } from "@/lib/ai/types";
 import {
   ANSWER_STREAM_DEADLINE_MS,
@@ -439,17 +439,19 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
       let editionFacts: EditionFacts = { ok: false, reason: "query_failed" };
       const run = async () => {
         const started = startedAt;
+        const groqQuestionBudget = createGroqQuestionBudget();
         const editionFactsPromise = (deps.loadEditionFacts ?? loadEditionFacts)();
         const releaseDegraded = (gapCount = 0) =>
           outcomeState.adjudicationOutage === true
           || gapCount > 0
           || deriveDegraded(deriveAnswerOutcome({ ...outcomeState, fallbackReason: outcomeState.fallbackCode }));
         const budgetDeadlineAt = started + ANSWER_STREAM_DEADLINE_MS;
-        const callJson = <T,>(request: { task: AiTask; systemInstruction: string; prompt: string; temperature?: number; validate?: (value: unknown) => void }) =>
+        const callJson = <T,>(request: { task: AiTask; systemInstruction: string; prompt: string; temperature?: number; validate?: (value: unknown) => void; groqWrappedRetry?: boolean }) =>
           generate<T>({
             ...request,
             signal: activeSignal,
             budgetDeadlineAt,
+            groqQuestionBudget,
             onProviderRetry: noteRetry,
             onProviderAttempt: (attempt) => recordAttempt(request.task, attempt),
             onProviderAttemptStart: beginAttempt,
@@ -459,6 +461,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             ...request,
             signal: activeSignal,
             budgetDeadlineAt,
+            groqQuestionBudget,
             onProviderRetry: noteRetry,
             onProviderAttempt: (attempt) => recordAttempt(request.task, attempt),
             onProviderAttemptStart: beginAttempt,
@@ -801,6 +804,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                     }),
                     temperature: 0,
                     validate: (value) => { v40SourceAdjudicationSchema.parse(value); },
+                    groqWrappedRetry: true,
                   }),
                   onRetry: () => send("stage", {
                     key: "selecting", label: "Retrying source adjudication after a transient provider error",
@@ -1589,6 +1593,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 }),
                 temperature: 0,
                 validate: (value) => { claimValidationSchema.parse(value); },
+                groqWrappedRetry: true,
               }),
               onRetry: () => {
                 send("stage", {
@@ -1689,6 +1694,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                       }),
                       temperature: 0,
                       validate: (value) => { claimValidationSchema.parse(value); },
+                      groqWrappedRetry: true,
                     }),
                     onRetry: () => send("stage", {
                       key:"validating", label:"Retrying the incident-repair check",
@@ -2254,7 +2260,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
         },
         work: async (_send, signal) => {
           activeSignal = signal;
-          await runWithGroqQuestionBudget(() => run());
+          await run();
         },
       });
 

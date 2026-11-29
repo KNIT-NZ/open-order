@@ -31,6 +31,10 @@ export type AiGenerateJsonRequest = {
   signal?: AbortSignal;
   /** Absolute time when the answer request must stop. Cloudflare caps its own timer to this. */
   budgetDeadlineAt?: number;
+  /** Shared Groq HTTP budget for one question. Other providers ignore it. */
+  groqQuestionBudget?: { remaining: number };
+  /** The validation wrapper already retries this call, so Groq does not retry under it. */
+  groqWrappedRetry?: boolean;
   validate?: (value: unknown) => void;
 };
 
@@ -46,4 +50,8 @@ export type AiStreamTextRequest = {
   signal?: AbortSignal;
   /** Absolute time when the answer request must stop. Cloudflare caps its own timer to this. */
   budgetDeadlineAt?: number;
+  /** Shared Groq HTTP budget for one question. Other providers ignore it. */
+  groqQuestionBudget?: { remaining: number };
+  /** The validation wrapper already retries this call, so Groq does not retry under it. */
+  groqWrappedRetry?: boolean;
 };
