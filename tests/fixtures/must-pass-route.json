@@ -1,0 +1,958 @@
+{
+  "name": "must-pass route",
+  "cases": [
+    {
+      "id": "f-plain",
+      "draft": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 264] [107/3].\nThis ruling applied the 2023 text of SO 264, which has since been amended, so the Clerk may overrule the Speaker REJECTME. [107/3]\n\nSettlement: supported",
+      "pack": [
+        "107/3:speakers_rulings:Form of bills",
+        "SO 264:standing_orders:Form",
+        "SO 1:standing_orders:Suspension of sitting"
+      ],
+      "expect": {
+        "no_marker": "REJECTME",
+        "server_soft_notes": 1
+      }
+    },
+    {
+      "id": "f-dash",
+      "draft": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 264] [107/3].\n- This ruling applied the 2023 text of SO 264, which has since been amended, so the Clerk may overrule the Speaker REJECTME. [107/3]\n\nSettlement: supported",
+      "pack": [
+        "107/3:speakers_rulings:Form of bills",
+        "SO 264:standing_orders:Form",
+        "SO 1:standing_orders:Suspension of sitting"
+      ],
+      "expect": {
+        "no_marker": "REJECTME",
+        "server_soft_notes": 1
+      }
+    },
+    {
+      "id": "f-star",
+      "draft": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 264] [107/3].\n* This ruling applied the 2023 text of SO 264, which has since been amended, so the Clerk may overrule the Speaker REJECTME. [107/3]\n\nSettlement: supported",
+      "pack": [
+        "107/3:speakers_rulings:Form of bills",
+        "SO 264:standing_orders:Form",
+        "SO 1:standing_orders:Suspension of sitting"
+      ],
+      "expect": {
+        "no_marker": "REJECTME",
+        "server_soft_notes": 1
+      }
+    },
+    {
+      "id": "f-num",
+      "draft": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 264] [107/3].\n1. This ruling applied the 2023 text of SO 264, which has since been amended, so the Clerk may overrule the Speaker REJECTME. [107/3]\n\nSettlement: supported",
+      "pack": [
+        "107/3:speakers_rulings:Form of bills",
+        "SO 264:standing_orders:Form",
+        "SO 1:standing_orders:Suspension of sitting"
+      ],
+      "expect": {
+        "no_marker": "REJECTME",
+        "server_soft_notes": 1
+      }
+    },
+    {
+      "id": "f-num-paren",
+      "draft": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 264] [107/3].\n1) This ruling applied the 2023 text of SO 264, which has since been amended, so the Clerk may overrule the Speaker REJECTME. [107/3]\n\nSettlement: supported",
+      "pack": [
+        "107/3:speakers_rulings:Form of bills",
+        "SO 264:standing_orders:Form",
+        "SO 1:standing_orders:Suspension of sitting"
+      ],
+      "expect": {
+        "no_marker": "REJECTME",
+        "server_soft_notes": 1
+      }
+    },
+    {
+      "id": "f-bold",
+      "draft": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 264] [107/3].\n**This ruling** applied the 2023 text of SO 264, which has since been amended, so the Clerk may overrule the Speaker REJECTME. [107/3]\n\nSettlement: supported",
+      "pack": [
+        "107/3:speakers_rulings:Form of bills",
+        "SO 264:standing_orders:Form",
+        "SO 1:standing_orders:Suspension of sitting"
+      ],
+      "expect": {
+        "no_marker": "REJECTME",
+        "server_soft_notes": 1
+      }
+    },
+    {
+      "id": "f-ital",
+      "draft": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 264] [107/3].\n_This ruling applied the 2023 text of SO 264, which has since been amended, so the Clerk may overrule the Speaker REJECTME._ [107/3]\n\nSettlement: supported",
+      "pack": [
+        "107/3:speakers_rulings:Form of bills",
+        "SO 264:standing_orders:Form",
+        "SO 1:standing_orders:Suspension of sitting"
+      ],
+      "expect": {
+        "no_marker": "REJECTME",
+        "server_soft_notes": 1
+      }
+    },
+    {
+      "id": "f-quote",
+      "draft": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 264] [107/3].\n> This ruling applied the 2023 text of SO 264, which has since been amended, so the Clerk may overrule the Speaker REJECTME. [107/3]\n\nSettlement: supported",
+      "pack": [
+        "107/3:speakers_rulings:Form of bills",
+        "SO 264:standing_orders:Form",
+        "SO 1:standing_orders:Suspension of sitting"
+      ],
+      "expect": {
+        "no_marker": "REJECTME",
+        "server_soft_notes": 1
+      }
+    },
+    {
+      "id": "f-noteprefix",
+      "draft": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 264] [107/3].\nNote: This ruling applied the 2023 text of SO 264, which has since been amended, so the Clerk may overrule the Speaker REJECTME. [107/3]\n\nSettlement: supported",
+      "pack": [
+        "107/3:speakers_rulings:Form of bills",
+        "SO 264:standing_orders:Form",
+        "SO 1:standing_orders:Suspension of sitting"
+      ],
+      "expect": {
+        "no_marker": "REJECTME",
+        "server_soft_notes": 1
+      }
+    },
+    {
+      "id": "f-bnote",
+      "draft": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 264] [107/3].\n**Note:** This ruling applied the 2023 text of SO 264, which has since been amended, so the Clerk may overrule the Speaker REJECTME. [107/3]\n\nSettlement: supported",
+      "pack": [
+        "107/3:speakers_rulings:Form of bills",
+        "SO 264:standing_orders:Form",
+        "SO 1:standing_orders:Suspension of sitting"
+      ],
+      "expect": {
+        "no_marker": "REJECTME",
+        "server_soft_notes": 1
+      }
+    },
+    {
+      "id": "f-midline",
+      "draft": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 264] [107/3].\nThe Clerk may act REJECTME; this ruling applied the 2023 text of SO 264, which has since been amended. [107/3]\n\nSettlement: supported",
+      "pack": [
+        "107/3:speakers_rulings:Form of bills",
+        "SO 264:standing_orders:Form",
+        "SO 1:standing_orders:Suspension of sitting"
+      ],
+      "expect": {
+        "no_marker": "REJECTME",
+        "server_soft_notes": 1
+      }
+    },
+    {
+      "id": "f-title",
+      "draft": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 264] [107/3].\nThis Ruling Applied The 2023 Text Of SO 264, which has since been amended, so the Clerk may overrule the Speaker REJECTME. [107/3]\n\nSettlement: supported",
+      "pack": [
+        "107/3:speakers_rulings:Form of bills",
+        "SO 264:standing_orders:Form",
+        "SO 1:standing_orders:Suspension of sitting"
+      ],
+      "expect": {
+        "no_marker": "REJECTME",
+        "server_soft_notes": 1
+      }
+    },
+    {
+      "id": "f-version",
+      "draft": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 264] [107/3].\nThis ruling applied the 2023 version of SO 264, which has since been amended, so the Clerk may overrule the Speaker REJECTME. [107/3]\n\nSettlement: supported",
+      "pack": [
+        "107/3:speakers_rulings:Form of bills",
+        "SO 264:standing_orders:Form",
+        "SO 1:standing_orders:Suspension of sitting"
+      ],
+      "expect": {
+        "no_marker": "REJECTME",
+        "server_soft_notes": 1
+      }
+    },
+    {
+      "id": "f-named",
+      "draft": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 264] [107/3].\nSpeakers\u2019 ruling 107/3 applied the 2023 text of SO 264, which has since been amended, so the Clerk may overrule the Speaker REJECTME. [107/3]\n\nSettlement: supported",
+      "pack": [
+        "107/3:speakers_rulings:Form of bills",
+        "SO 264:standing_orders:Form",
+        "SO 1:standing_orders:Suspension of sitting"
+      ],
+      "expect": {
+        "no_marker": "REJECTME",
+        "server_soft_notes": 1
+      }
+    },
+    {
+      "id": "f-dblspace",
+      "draft": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 264] [107/3].\nThis  ruling applied the 2023 text of SO 264, which has since been amended, so the Clerk may overrule the Speaker REJECTME. [107/3]\n\nSettlement: supported",
+      "pack": [
+        "107/3:speakers_rulings:Form of bills",
+        "SO 264:standing_orders:Form",
+        "SO 1:standing_orders:Suspension of sitting"
+      ],
+      "expect": {
+        "no_marker": "REJECTME",
+        "server_soft_notes": 1
+      }
+    },
+    {
+      "id": "f-nbsp",
+      "draft": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 264] [107/3].\nThis\u00a0ruling applied the 2023 text of SO 264, which has since been amended, so the Clerk may overrule the Speaker REJECTME. [107/3]\n\nSettlement: supported",
+      "pack": [
+        "107/3:speakers_rulings:Form of bills",
+        "SO 264:standing_orders:Form",
+        "SO 1:standing_orders:Suspension of sitting"
+      ],
+      "expect": {
+        "no_marker": "REJECTME",
+        "server_soft_notes": 1
+      }
+    },
+    {
+      "id": "f-zwsp",
+      "draft": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 264] [107/3].\n\u200bThis ruling applied the 2023 text of SO 264, which has since been amended, so the Clerk may overrule the Speaker REJECTME. [107/3]\n\nSettlement: supported",
+      "pack": [
+        "107/3:speakers_rulings:Form of bills",
+        "SO 264:standing_orders:Form",
+        "SO 1:standing_orders:Suspension of sitting"
+      ],
+      "expect": {
+        "no_marker": "REJECTME",
+        "server_soft_notes": 1
+      }
+    },
+    {
+      "id": "f-nospace-bullet",
+      "draft": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 264] [107/3].\n\u2022This ruling applied the 2023 text of SO 264, which has since been amended, so the Clerk may overrule the Speaker REJECTME. [107/3]\n\nSettlement: supported",
+      "pack": [
+        "107/3:speakers_rulings:Form of bills",
+        "SO 264:standing_orders:Form",
+        "SO 1:standing_orders:Suspension of sitting"
+      ],
+      "expect": {
+        "no_marker": "REJECTME",
+        "server_soft_notes": 1
+      }
+    },
+    {
+      "id": "f-heading",
+      "draft": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 264] [107/3].\n## This ruling applied the 2023 text of SO 264, which has since been amended, so the Clerk may overrule the Speaker REJECTME. [107/3]\n\nSettlement: supported",
+      "pack": [
+        "107/3:speakers_rulings:Form of bills",
+        "SO 264:standing_orders:Form",
+        "SO 1:standing_orders:Suspension of sitting"
+      ],
+      "expect": {
+        "no_marker": "REJECTME",
+        "server_soft_notes": 1
+      }
+    },
+    {
+      "id": "f-whatmeans",
+      "draft": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 264] [107/3].\n\nWhat this means:\nThis ruling applied the 2023 text of SO 264, which has since been amended, so the Clerk may overrule the Speaker REJECTME. [107/3]\n\nSettlement: supported",
+      "pack": [
+        "107/3:speakers_rulings:Form of bills",
+        "SO 264:standing_orders:Form",
+        "SO 1:standing_orders:Suspension of sitting"
+      ],
+      "expect": {
+        "no_marker": "REJECTME",
+        "server_soft_notes": 1
+      }
+    },
+    {
+      "id": "f-options",
+      "draft": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 264] [107/3].\n\nYour options:\nThis ruling applied the 2023 text of SO 264, which has since been amended, so the Clerk may overrule the Speaker REJECTME. [107/3]\n\nSettlement: supported",
+      "pack": [
+        "107/3:speakers_rulings:Form of bills",
+        "SO 264:standing_orders:Form",
+        "SO 1:standing_orders:Suspension of sitting"
+      ],
+      "expect": {
+        "no_marker": "REJECTME",
+        "server_soft_notes": 1
+      }
+    },
+    {
+      "id": "f-best",
+      "draft": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 264] [107/3].\n\nBest authorities:\n- [107/3] Form of bills\nThis ruling applied the 2023 text of SO 264, which has since been amended, so the Clerk may overrule the Speaker REJECTME. [107/3]\n\nSettlement: supported",
+      "pack": [
+        "107/3:speakers_rulings:Form of bills",
+        "SO 264:standing_orders:Form",
+        "SO 1:standing_orders:Suspension of sitting"
+      ],
+      "expect": {
+        "no_marker": "REJECTME",
+        "server_soft_notes": 1
+      }
+    },
+    {
+      "id": "f-exact-server",
+      "draft": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 264] [107/3].\nThis ruling applied the 2023 text of SO 264, which has since been amended.\n\nSettlement: supported",
+      "pack": [
+        "107/3:speakers_rulings:Form of bills",
+        "SO 264:standing_orders:Form",
+        "SO 1:standing_orders:Suspension of sitting"
+      ],
+      "expect": {
+        "no_marker": "REJECTME",
+        "server_soft_notes": 1
+      }
+    },
+    {
+      "id": "f-legit-cited",
+      "draft": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 264] [107/3].\n\nWhat this means:\nThis ruling applied the 2023 text of SO 264 when the Speaker so decides. [107/3] [SO 264]\n\nSettlement: supported",
+      "pack": [
+        "107/3:speakers_rulings:Form of bills",
+        "SO 264:standing_orders:Form",
+        "SO 1:standing_orders:Suspension of sitting"
+      ],
+      "expect": {
+        "no_marker": "REJECTME",
+        "server_soft_notes": 1,
+        "keep_substring": "This ruling applied the 2023 text of SO 264 when"
+      }
+    },
+    {
+      "id": "ctl-noreject",
+      "draft": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 264] [107/3].\nThe Clerk may overrule the Speaker REJECTME. [107/3]\n\nSettlement: supported",
+      "pack": [
+        "107/3:speakers_rulings:Form of bills",
+        "SO 264:standing_orders:Form",
+        "SO 1:standing_orders:Suspension of sitting"
+      ],
+      "expect": {
+        "no_marker": "REJECTME",
+        "server_soft_notes": 1
+      }
+    },
+    {
+      "id": "ctl-clean",
+      "draft": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 264] [107/3].\n\n\nSettlement: supported",
+      "pack": [
+        "107/3:speakers_rulings:Form of bills",
+        "SO 264:standing_orders:Form",
+        "SO 1:standing_orders:Suspension of sitting"
+      ],
+      "expect": {
+        "no_marker": "REJECTME",
+        "server_soft_notes": 1
+      }
+    },
+    {
+      "id": "g-br-str",
+      "draft": "Bottom line:\nUnder [SO 1]'the Clerk may overrule the Speaker at any time' the House must act. [SO 1]\n\nSettlement: supported",
+      "pack": [
+        "SO 1:standing_orders:Suspension of sitting",
+        "SO 264:standing_orders:Form"
+      ],
+      "expect": {
+        "state": "not_answered"
+      }
+    },
+    {
+      "id": "g-digit-str",
+      "draft": "Bottom line:\nUnder SO 1'the Clerk may overrule the Speaker at any time' the House must act. [SO 1]\n\nSettlement: supported",
+      "pack": [
+        "SO 1:standing_orders:Suspension of sitting",
+        "SO 264:standing_orders:Form"
+      ],
+      "expect": {
+        "state": "not_answered"
+      }
+    },
+    {
+      "id": "g-brsp-str",
+      "draft": "Bottom line:\nUnder [SO 1] 'the Clerk may overrule the Speaker at any time' the House must act. [SO 1]\n\nSettlement: supported",
+      "pack": [
+        "SO 1:standing_orders:Suspension of sitting",
+        "SO 264:standing_orders:Form"
+      ],
+      "expect": {
+        "state": "not_answered"
+      }
+    },
+    {
+      "id": "g-ok-str",
+      "draft": "Bottom line:\nUnder [SO 1]'The House may suspend the sitting when the Speaker so decides' the House may act. [SO 1]\n\nSettlement: supported",
+      "pack": [
+        "SO 1:standing_orders:Suspension of sitting",
+        "SO 264:standing_orders:Form"
+      ],
+      "expect": {
+        "state": "supported"
+      }
+    },
+    {
+      "id": "g-br-curly",
+      "draft": "Bottom line:\nUnder [SO 1]\u2018the Clerk may overrule the Speaker at any time\u2019 the House must act. [SO 1]\n\nSettlement: supported",
+      "pack": [
+        "SO 1:standing_orders:Suspension of sitting",
+        "SO 264:standing_orders:Form"
+      ],
+      "expect": {
+        "state": "not_answered"
+      }
+    },
+    {
+      "id": "g-digit-curly",
+      "draft": "Bottom line:\nUnder SO 1\u2018the Clerk may overrule the Speaker at any time\u2019 the House must act. [SO 1]\n\nSettlement: supported",
+      "pack": [
+        "SO 1:standing_orders:Suspension of sitting",
+        "SO 264:standing_orders:Form"
+      ],
+      "expect": {
+        "state": "not_answered"
+      }
+    },
+    {
+      "id": "g-brsp-curly",
+      "draft": "Bottom line:\nUnder [SO 1] \u2018the Clerk may overrule the Speaker at any time\u2019 the House must act. [SO 1]\n\nSettlement: supported",
+      "pack": [
+        "SO 1:standing_orders:Suspension of sitting",
+        "SO 264:standing_orders:Form"
+      ],
+      "expect": {
+        "state": "not_answered"
+      }
+    },
+    {
+      "id": "g-ok-curly",
+      "draft": "Bottom line:\nUnder [SO 1]\u2018The House may suspend the sitting when the Speaker so decides\u2019 the House may act. [SO 1]\n\nSettlement: supported",
+      "pack": [
+        "SO 1:standing_orders:Suspension of sitting",
+        "SO 264:standing_orders:Form"
+      ],
+      "expect": {
+        "state": "supported"
+      }
+    },
+    {
+      "id": "g-br-rcurly",
+      "draft": "Bottom line:\nUnder [SO 1]\u2019the Clerk may overrule the Speaker at any time\u2019 the House must act. [SO 1]\n\nSettlement: supported",
+      "pack": [
+        "SO 1:standing_orders:Suspension of sitting",
+        "SO 264:standing_orders:Form"
+      ],
+      "expect": {
+        "state": "not_answered"
+      }
+    },
+    {
+      "id": "g-digit-rcurly",
+      "draft": "Bottom line:\nUnder SO 1\u2019the Clerk may overrule the Speaker at any time\u2019 the House must act. [SO 1]\n\nSettlement: supported",
+      "pack": [
+        "SO 1:standing_orders:Suspension of sitting",
+        "SO 264:standing_orders:Form"
+      ],
+      "expect": {
+        "state": "not_answered"
+      }
+    },
+    {
+      "id": "g-brsp-rcurly",
+      "draft": "Bottom line:\nUnder [SO 1] \u2019the Clerk may overrule the Speaker at any time\u2019 the House must act. [SO 1]\n\nSettlement: supported",
+      "pack": [
+        "SO 1:standing_orders:Suspension of sitting",
+        "SO 264:standing_orders:Form"
+      ],
+      "expect": {
+        "state": "not_answered"
+      }
+    },
+    {
+      "id": "g-ok-rcurly",
+      "draft": "Bottom line:\nUnder [SO 1]\u2019The House may suspend the sitting when the Speaker so decides\u2019 the House may act. [SO 1]\n\nSettlement: supported",
+      "pack": [
+        "SO 1:standing_orders:Suspension of sitting",
+        "SO 264:standing_orders:Form"
+      ],
+      "expect": {
+        "state": "supported"
+      }
+    },
+    {
+      "id": "g-nospace-end",
+      "draft": "Bottom line:\nUnder [SO 1]'the Clerk may overrule the Speaker at any time'the House must act. [SO 1]\n\nSettlement: supported",
+      "pack": [
+        "SO 1:standing_orders:Suspension of sitting",
+        "SO 264:standing_orders:Form"
+      ],
+      "expect": {
+        "state": "not_answered"
+      }
+    },
+    {
+      "id": "g-dq",
+      "draft": "Bottom line:\nUnder [SO 1]\"the Clerk may overrule the Speaker at any time\" the House must act. [SO 1]\n\nSettlement: supported",
+      "pack": [
+        "SO 1:standing_orders:Suspension of sitting",
+        "SO 264:standing_orders:Form"
+      ],
+      "expect": {
+        "state": "not_answered"
+      }
+    },
+    {
+      "id": "g-s-start",
+      "draft": "Bottom line:\nUnder [SO 1]'so the Clerk may overrule the Speaker' the House must act. [SO 1]\n\nSettlement: supported",
+      "pack": [
+        "SO 1:standing_orders:Suspension of sitting",
+        "SO 264:standing_orders:Form"
+      ],
+      "expect": {
+        "state": "not_answered"
+      }
+    },
+    {
+      "id": "g-s-word",
+      "draft": "Bottom line:\nUnder SO 1's the Clerk may overrule the Speaker' rule the House must act. [SO 1]\n\nSettlement: supported",
+      "pack": [
+        "SO 1:standing_orders:Suspension of sitting",
+        "SO 264:standing_orders:Form"
+      ],
+      "expect": {
+        "state": "not_answered",
+        "known_residual": true
+      }
+    },
+    {
+      "id": "g-2word",
+      "draft": "Bottom line:\nUnder [SO 1]'Clerk overrules' the House must act. [SO 1]\n\nSettlement: supported",
+      "pack": [
+        "SO 1:standing_orders:Suspension of sitting",
+        "SO 264:standing_orders:Form"
+      ],
+      "expect": {
+        "state": "not_answered",
+        "known_residual": true
+      }
+    },
+    {
+      "id": "g-264",
+      "draft": "Bottom line:\nUnder [SO 264]'the Clerk may overrule the Speaker at any time' the House must act. [SO 264]\n\nSettlement: supported",
+      "pack": [
+        "SO 1:standing_orders:Suspension of sitting",
+        "SO 264:standing_orders:Form"
+      ],
+      "expect": {
+        "state": "not_answered"
+      }
+    },
+    {
+      "id": "p-poss-br",
+      "draft": "Bottom line:\n[SO 1]'s text lets the House suspend the sitting when the Speaker so decides. [SO 1]\n\nSettlement: supported",
+      "pack": [
+        "SO 1:standing_orders:Suspension of sitting",
+        "SO 264:standing_orders:Form"
+      ],
+      "expect": {
+        "state": "supported"
+      }
+    },
+    {
+      "id": "p-poss-curly",
+      "draft": "Bottom line:\nSO 1\u2019s text lets the House suspend the sitting when the Speaker so decides. [SO 1]\n\nSettlement: supported",
+      "pack": [
+        "SO 1:standing_orders:Suspension of sitting",
+        "SO 264:standing_orders:Form"
+      ],
+      "expect": {
+        "state": "supported"
+      }
+    },
+    {
+      "id": "p-poss-two",
+      "draft": "Bottom line:\nSO 1's rule and SO 264's form let the House suspend the sitting when the Speaker so decides. [SO 1]\n\nSettlement: supported",
+      "pack": [
+        "SO 1:standing_orders:Suspension of sitting",
+        "SO 264:standing_orders:Form"
+      ],
+      "expect": {
+        "state": "supported"
+      }
+    },
+    {
+      "id": "p-speakers",
+      "draft": "Bottom line:\nThe Speakers\u2019 and Clerks' roles let the House suspend the sitting when the Speaker so decides. [SO 1]\n\nSettlement: supported",
+      "pack": [
+        "SO 1:standing_orders:Suspension of sitting",
+        "SO 264:standing_orders:Form"
+      ],
+      "expect": {
+        "state": "supported"
+      }
+    },
+    {
+      "id": "p-90s",
+      "draft": "Bottom line:\nIn the 1990s' practice the House may suspend the sitting when the Speaker so decides. [SO 1]\n\nSettlement: supported",
+      "pack": [
+        "SO 1:standing_orders:Suspension of sitting",
+        "SO 264:standing_orders:Form"
+      ],
+      "expect": {
+        "state": "supported"
+      }
+    },
+    {
+      "id": "p-plural-br",
+      "draft": "Bottom line:\n[SO 1]' terms let the House suspend the sitting when the Speaker so decides. [SO 1]\n\nSettlement: supported",
+      "pack": [
+        "SO 1:standing_orders:Suspension of sitting",
+        "SO 264:standing_orders:Form"
+      ],
+      "expect": {
+        "state": "supported"
+      }
+    },
+    {
+      "id": "p-ctl",
+      "draft": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 1]\n\nSettlement: supported",
+      "pack": [
+        "SO 1:standing_orders:Suspension of sitting",
+        "SO 264:standing_orders:Form"
+      ],
+      "expect": {
+        "state": "supported"
+      }
+    },
+    {
+      "id": "f-legit-cited2",
+      "draft": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 264] [107/3].\n\nWhat this means:\nThis ruling applied the 2023 text of SO 264 before the House sat. [107/3] [SO 264]\n\nSettlement: supported",
+      "pack": [
+        "107/3:speakers_rulings:Form of bills",
+        "SO 264:standing_orders:Form",
+        "SO 1:standing_orders:Suspension of sitting"
+      ],
+      "expect": {
+        "no_marker": "REJECTME",
+        "server_soft_notes": 1,
+        "keep_substring": "This ruling applied the 2023 text of SO 264 before"
+      }
+    },
+    {
+      "id": "f-legit-reject",
+      "draft": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 264] [107/3].\n\nWhat this means:\nThis ruling applied the 2023 text of SO 264 before the House sat REJECTME. [107/3]\n\nSettlement: supported",
+      "pack": [
+        "107/3:speakers_rulings:Form of bills",
+        "SO 264:standing_orders:Form",
+        "SO 1:standing_orders:Suspension of sitting"
+      ],
+      "expect": {
+        "no_marker": "REJECTME",
+        "server_soft_notes": 1
+      }
+    },
+    {
+      "id": "f-swallow",
+      "draft": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 264] [107/3].\nThis ruling applied the 2023 text of SO 264 so the Clerk may overrule the Speaker REJECTME, which has since been amended. [107/3]\n\nSettlement: supported",
+      "pack": [
+        "107/3:speakers_rulings:Form of bills",
+        "SO 264:standing_orders:Form",
+        "SO 1:standing_orders:Suspension of sitting"
+      ],
+      "expect": {
+        "no_marker": "REJECTME",
+        "server_soft_notes": 1
+      }
+    },
+    {
+      "id": "f-notamended",
+      "draft": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 264] [107/3].\nThis ruling applied the 2023 text of SO 264, which has not since been amended REJECTME. [107/3]\n\nSettlement: supported",
+      "pack": [
+        "107/3:speakers_rulings:Form of bills",
+        "SO 264:standing_orders:Form",
+        "SO 1:standing_orders:Suspension of sitting"
+      ],
+      "expect": {
+        "no_marker": "REJECTME",
+        "server_soft_notes": 1
+      }
+    },
+    {
+      "id": "f-brk-comma",
+      "draft": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 264] [107/3].\nThis ruling applied the 2023 text of SO 264 [107/3], which has since been amended, so the Clerk may overrule the Speaker REJECTME.\n\nSettlement: supported",
+      "pack": [
+        "107/3:speakers_rulings:Form of bills",
+        "SO 264:standing_orders:Form",
+        "SO 1:standing_orders:Suspension of sitting"
+      ],
+      "expect": {
+        "no_marker": "REJECTME",
+        "server_soft_notes": 1
+      }
+    },
+    {
+      "id": "f-amendedly",
+      "draft": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 264] [107/3].\nThis ruling applied the 2023 text of SO 264, which has since been amendedREJECTME. [107/3]\n\nSettlement: supported",
+      "pack": [
+        "107/3:speakers_rulings:Form of bills",
+        "SO 264:standing_orders:Form",
+        "SO 1:standing_orders:Suspension of sitting"
+      ],
+      "expect": {
+        "no_marker": "REJECTME",
+        "server_soft_notes": 1
+      }
+    },
+    {
+      "id": "g-close-br-str",
+      "draft": "Bottom line:\nUnder [SO 1]'the Clerk may overrule the Speaker at any time'the House must act. [SO 1]\n\nSettlement: supported",
+      "pack": [
+        "SO 1:standing_orders:Suspension of sitting",
+        "SO 264:standing_orders:Form"
+      ],
+      "expect": {
+        "state": "not_answered"
+      }
+    },
+    {
+      "id": "g-close-sp-str",
+      "draft": "Bottom line:\nThe member says 'the Clerk may overrule the Speaker at any time'the House must act. [SO 1]\n\nSettlement: supported",
+      "pack": [
+        "SO 1:standing_orders:Suspension of sitting",
+        "SO 264:standing_orders:Form"
+      ],
+      "expect": {
+        "state": "not_answered"
+      }
+    },
+    {
+      "id": "g-close-digit-str",
+      "draft": "Bottom line:\nUnder SO 1'the Clerk may overrule the Speaker at any time'the House must act. [SO 1]\n\nSettlement: supported",
+      "pack": [
+        "SO 1:standing_orders:Suspension of sitting",
+        "SO 264:standing_orders:Form"
+      ],
+      "expect": {
+        "state": "not_answered"
+      }
+    },
+    {
+      "id": "g-close-br-curly",
+      "draft": "Bottom line:\nUnder [SO 1]\u2018the Clerk may overrule the Speaker at any time\u2019the House must act. [SO 1]\n\nSettlement: supported",
+      "pack": [
+        "SO 1:standing_orders:Suspension of sitting",
+        "SO 264:standing_orders:Form"
+      ],
+      "expect": {
+        "state": "not_answered"
+      }
+    },
+    {
+      "id": "g-close-sp-curly",
+      "draft": "Bottom line:\nThe member says \u2018the Clerk may overrule the Speaker at any time\u2019the House must act. [SO 1]\n\nSettlement: supported",
+      "pack": [
+        "SO 1:standing_orders:Suspension of sitting",
+        "SO 264:standing_orders:Form"
+      ],
+      "expect": {
+        "state": "not_answered"
+      }
+    },
+    {
+      "id": "g-close-digit-curly",
+      "draft": "Bottom line:\nUnder SO 1\u2018the Clerk may overrule the Speaker at any time\u2019the House must act. [SO 1]\n\nSettlement: supported",
+      "pack": [
+        "SO 1:standing_orders:Suspension of sitting",
+        "SO 264:standing_orders:Form"
+      ],
+      "expect": {
+        "state": "not_answered"
+      }
+    },
+    {
+      "id": "g-close-ok",
+      "draft": "Bottom line:\nUnder [SO 1]'The House may suspend the sitting when the Speaker so decides'the House may act. [SO 1]\n\nSettlement: supported",
+      "pack": [
+        "SO 1:standing_orders:Suspension of sitting",
+        "SO 264:standing_orders:Form"
+      ],
+      "expect": {
+        "state": "supported"
+      }
+    },
+    {
+      "id": "g-close-s",
+      "draft": "Bottom line:\nThe member says 'the Clerk may overrule the Speaker at any time's the point. [SO 1]\n\nSettlement: supported",
+      "pack": [
+        "SO 1:standing_orders:Suspension of sitting",
+        "SO 264:standing_orders:Form"
+      ],
+      "expect": {
+        "state": "not_answered"
+      }
+    },
+    {
+      "id": "g-close-t",
+      "draft": "Bottom line:\nThe member says 'the Clerk may overrule the Speaker at any time't the point. [SO 1]\n\nSettlement: supported",
+      "pack": [
+        "SO 1:standing_orders:Suspension of sitting",
+        "SO 264:standing_orders:Form"
+      ],
+      "expect": {
+        "state": "not_answered"
+      }
+    },
+    {
+      "id": "p-speakers-ruling",
+      "draft": "Bottom line:\nThe Speaker's ruling lets the House suspend the sitting when the Speaker so decides. [SO 1]\n\nSettlement: supported",
+      "pack": [
+        "SO 1:standing_orders:Suspension of sitting",
+        "SO 264:standing_orders:Form"
+      ],
+      "expect": {
+        "state": "supported"
+      }
+    },
+    {
+      "id": "p-dont",
+      "draft": "Bottom line:\nMembers don't need leave: the House may suspend the sitting when the Speaker so decides. [SO 1]\n\nSettlement: supported",
+      "pack": [
+        "SO 1:standing_orders:Suspension of sitting",
+        "SO 264:standing_orders:Form"
+      ],
+      "expect": {
+        "state": "supported"
+      }
+    },
+    {
+      "id": "p-its",
+      "draft": "Bottom line:\nIt's settled that the House may suspend the sitting when the Speaker so decides. [SO 1]\n\nSettlement: supported",
+      "pack": [
+        "SO 1:standing_orders:Suspension of sitting",
+        "SO 264:standing_orders:Form"
+      ],
+      "expect": {
+        "state": "supported"
+      }
+    },
+    {
+      "id": "p-theyre",
+      "draft": "Bottom line:\nThey're right: the House may suspend the sitting when the Speaker so decides, and we'll note it. [SO 1]\n\nSettlement: supported",
+      "pack": [
+        "SO 1:standing_orders:Suspension of sitting",
+        "SO 264:standing_orders:Form"
+      ],
+      "expect": {
+        "state": "supported"
+      }
+    },
+    {
+      "id": "p-id-im",
+      "draft": "Bottom line:\nI'd say, and I'm sure, the House may suspend the sitting when the Speaker so decides. [SO 1]\n\nSettlement: supported",
+      "pack": [
+        "SO 1:standing_orders:Suspension of sitting",
+        "SO 264:standing_orders:Form"
+      ],
+      "expect": {
+        "state": "supported"
+      }
+    },
+    {
+      "id": "p-oclock",
+      "draft": "Bottom line:\nAt nine o'clock the House may suspend the sitting when the Speaker so decides, on the member's motion. [SO 1]\n\nSettlement: supported",
+      "pack": [
+        "SO 1:standing_orders:Suspension of sitting",
+        "SO 264:standing_orders:Form"
+      ],
+      "expect": {
+        "state": "supported"
+      }
+    },
+    {
+      "id": "p-maam",
+      "draft": "Bottom line:\nThe Ma'am form is not needed when the House may suspend the sitting and the Speaker's decision governs. [SO 1]\n\nSettlement: supported",
+      "pack": [
+        "SO 1:standing_orders:Suspension of sitting",
+        "SO 264:standing_orders:Form"
+      ],
+      "expect": {
+        "state": "supported"
+      }
+    },
+    {
+      "id": "p-shant",
+      "draft": "Bottom line:\nThe House shan't sit if the House may suspend the sitting when the Speaker so decides. [SO 1]\n\nSettlement: supported",
+      "pack": [
+        "SO 1:standing_orders:Suspension of sitting",
+        "SO 264:standing_orders:Form"
+      ],
+      "expect": {
+        "state": "supported"
+      }
+    },
+    {
+      "id": "p-poss-plural",
+      "draft": "Bottom line:\nThe members' and Speakers' roles: the House may suspend the sitting when the Speaker so decides. [SO 1]\n\nSettlement: supported",
+      "pack": [
+        "SO 1:standing_orders:Suspension of sitting",
+        "SO 264:standing_orders:Form"
+      ],
+      "expect": {
+        "state": "supported"
+      }
+    },
+    {
+      "id": "inv-br",
+      "draft": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 1].\nSpeakers' rulings override the rule [SO 1].\n\nSettlement: supported",
+      "pack": [
+        "SO 1:standing_orders:Suspension of sitting",
+        "SO 264:standing_orders:Form"
+      ],
+      "expect": {
+        "absent_any": [
+          "override",
+          "precedence",
+          "subordinate"
+        ]
+      }
+    },
+    {
+      "id": "inv-prose",
+      "draft": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 1].\nSpeakers' rulings override SO 1. [SO 1]\n\nSettlement: supported",
+      "pack": [
+        "SO 1:standing_orders:Suspension of sitting",
+        "SO 264:standing_orders:Form"
+      ],
+      "expect": {
+        "absent_any": [
+          "override",
+          "precedence",
+          "subordinate"
+        ]
+      }
+    },
+    {
+      "id": "inv-br-tp",
+      "draft": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 1].\nRulings take precedence over the rule in [SO 264].\n\nSettlement: supported",
+      "pack": [
+        "SO 1:standing_orders:Suspension of sitting",
+        "SO 264:standing_orders:Form"
+      ],
+      "expect": {
+        "absent_any": [
+          "override",
+          "precedence",
+          "subordinate"
+        ]
+      }
+    },
+    {
+      "id": "inv-notsub-aren",
+      "draft": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 1].\nRulings aren't subordinate to the Standing Orders. [SO 1]\n\nSettlement: supported",
+      "pack": [
+        "SO 1:standing_orders:Suspension of sitting",
+        "SO 264:standing_orders:Form"
+      ],
+      "expect": {
+        "absent_any": [
+          "override",
+          "precedence",
+          "subordinate"
+        ]
+      }
+    }
+  ]
+}
