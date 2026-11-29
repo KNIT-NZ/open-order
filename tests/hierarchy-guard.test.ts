@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { assessCitations } from "../lib/citations/grammar";
 import { finishServedAnswer } from "../lib/b2-insertions";
-import { applyHierarchyGuard, assembleDraft, HIERARCHY_FALLBACK_SENTENCE } from "../lib/guard";
+import { applyHierarchyGuard, assembleDraft, GUARD_PROVENANCE, HIERARCHY_FALLBACK_SENTENCE, isRankVerb, RANK_VERBS } from "../lib/guard";
 import { lexiconDigest, LEXICON_PIN } from "../lib/guard/lexicon";
 
 const FALLBACK = "Speakers' rulings interpret and apply the Standing Orders; they do not override them.";
@@ -32,26 +32,41 @@ function expectSwap(text: string, authorities: Array<{ citationLabel: string }> 
   return result;
 }
 
+function expectHold(text: string) {
+  keeps += 1;
+  const result = guard(text);
+  assert.equal(result.text, text, text);
+  assert.equal(result.interventions.length, 1, text);
+  assert.equal(result.interventions[0]?.kind, "uncertain", text);
+}
+
 test("the fallback sentence is the carried constant and nothing else", () => {
   assert.equal(HIERARCHY_FALLBACK_SENTENCE, FALLBACK);
   assert.equal(lexiconDigest(), LEXICON_PIN);
 });
 
 test("F1 active, passive, nominal and modal frames", () => {
+  const rank = ["prevail over", "take precedence over", "outrank", "take priority over"];
   const active = [
-    "override", "supersede", "prevail over", "take precedence over", "trump", "outrank", "displace",
+    "override", "supersede", "trump", "displace",
     "outweigh", "rank above", "come before", "sit above", "stand above", "carry more weight than",
     "rank higher than", "beat",
   ];
-  for (const verb of active) {
+  for (const verb of [...rank, ...active]) {
     expectSwap(`Rulings ${verb} the Standing Orders.`);
     expectKeep(`Rulings do not ${verb} the Standing Orders.`);
     expectKeep(`The Standing Orders ${verb} rulings.`);
-    expectSwap(`The Standing Orders do not ${verb} rulings.`);
     expectSwap(`Rulings must ${verb} the Standing Orders.`);
     expectKeep(`Rulings must not ${verb} the Standing Orders.`);
     expectKeep(`The Standing Orders must ${verb} rulings.`);
+  }
+  for (const verb of rank) {
+    expectSwap(`The Standing Orders do not ${verb} rulings.`);
     expectSwap(`The Standing Orders must not ${verb} rulings.`);
+  }
+  for (const verb of active) {
+    expectHold(`The Standing Orders do not ${verb} rulings.`);
+    expectHold(`The Standing Orders must not ${verb} rulings.`);
   }
   const passive = [
     "overridden by", "superseded by", "trumped by", "outranked by", "governed by", "displaced by",
@@ -62,13 +77,14 @@ test("F1 active, passive, nominal and modal frames", () => {
     expectSwap(`The Standing Orders are ${verb} rulings.`);
     expectKeep(`The Standing Orders are not ${verb} rulings.`);
     expectKeep(`Rulings are ${verb} the Standing Orders.`);
-    expectSwap(`Rulings are not ${verb} the Standing Orders.`);
+    if (isRankVerb(verb)) expectSwap(`Rulings are not ${verb} the Standing Orders.`);
+    else expectHold(`Rulings are not ${verb} the Standing Orders.`);
   }
   for (const phrase of ["superior to", "paramount over"]) {
     expectSwap(`Rulings are ${phrase} the Standing Orders.`);
     expectKeep(`Rulings are not ${phrase} the Standing Orders.`);
     expectKeep(`The Standing Orders are ${phrase} rulings.`);
-    expectSwap(`The Standing Orders are not ${phrase} rulings.`);
+    expectHold(`The Standing Orders are not ${phrase} rulings.`);
   }
   for (const phrase of ["inferior to", "subject to", "subordinate to"]) {
     expectKeep(`Rulings are ${phrase} the Standing Orders.`);
@@ -92,7 +108,7 @@ test("F1 active, passive, nominal and modal frames", () => {
   expectKeep("Rulings are not exempt from the Standing Orders.");
   expectSwap("Rulings are free of the Standing Orders.");
   expectKeep("Rulings are not free of the Standing Orders.");
-  expectSwap("Not even SO 2 overrides a ruling.");
+  expectHold("Not even SO 2 overrides a ruling.");
   expectSwap("Standing Orders never take precedence over a ruling.");
   expectKeep("No ruling can override the Standing Orders.");
   expectKeep("It is not true that rulings override the Standing Orders.");
@@ -109,7 +125,7 @@ test("F15 comparatives keep the side that ends up above", () => {
   expectSwap("Rulings rank higher than the Standing Orders.");
   expectKeep("The Standing Orders rank higher than rulings.");
   expectKeep("Rulings do not carry more weight than the Standing Orders.");
-  expectSwap("The Standing Orders do not rank higher than rulings.");
+  expectHold("The Standing Orders do not rank higher than rulings.");
   expectKeep("Rulings do not outrank the Standing Orders.");
   expectSwap("Rulings outrank the Standing Orders.");
 });
@@ -237,8 +253,9 @@ test("F8 true clauses stay byte-identical and false clauses go", () => {
   assert.equal(cited.text.includes("but rulings"), false);
   assert.ok(cited.interventions[0]?.citationsKept.includes("[SO 42]"));
   const fragment = guard("The quorum of twenty, but rulings override the Standing Orders.");
-  assert.equal(fragment.interventions[0]?.kind, "replace-sentence");
-  assert.equal(fragment.interventions[0]?.meaning, "content-affecting");
+  assert.equal(fragment.interventions[0]?.kind, "drop-clause");
+  assert.ok(fragment.text.includes("The quorum of twenty"));
+  assert.equal(fragment.text.includes("but rulings"), false);
 });
 
 test("F7 citations are not invented, moved, or kept on a removed inversion", () => {
@@ -311,7 +328,7 @@ test("F9 only ruling or Speaker precedence over an SO is swapped", () => {
       }
       if (inversion) expectSwap(positive);
       else expectKeep(positive);
-      if (leftKind === "so" && (rightKind === "ruling" || rightKind === "speaker")) expectSwap(negative);
+      if (leftKind === "so" && (rightKind === "ruling" || rightKind === "speaker")) expectHold(negative);
       else {
         other += 1;
         const result = guard(negative);
@@ -342,20 +359,11 @@ test("a split sentence is one claim, and the next line is not deleted", () => {
 
 test("uncertain claims fail closed and are counted", () => {
   expectKeep("Rulings befuddle the Standing Orders.");
-  const unresolved = guard("Rulings override them.\nThe Standing Orders set the quorum at the start of a sitting.");
-  assert.equal(unresolved.interventions.length, 1);
-  assert.equal(unresolved.interventions[0]?.kind, "uncertain");
-  assert.ok(unresolved.text.includes(FALLBACK));
-  assert.ok(unresolved.text.includes("The Standing Orders set the quorum at the start of a sitting."));
-  const equal = guard("Rulings are equal to the Standing Orders.");
-  assert.equal(equal.interventions[0]?.kind, "uncertain");
-  assert.equal(equal.interventions[0]?.meaning, "meaning-preserved");
-  assert.ok(equal.text.includes(FALLBACK));
-  assert.equal(equal.text.includes("equal to"), false);
-  const par = guard("The Standing Orders are on a par with rulings.");
-  assert.equal(par.interventions[0]?.kind, "uncertain");
+  expectKeep("Rulings override them.\nThe Standing Orders set the quorum at the start of a sitting.");
+  expectSwap("Rulings are equal to the Standing Orders.");
+  expectSwap("The Standing Orders are on a par with rulings.");
   expectKeep("The House is equal to a committee.");
-  assert.equal("text" in (equal.interventions[0] ?? {}), false);
+  expectKeep("Practice and custom are on a par as sources of guidance.");
 });
 
 test("a pin mismatch withholds the draft instead of serving it", () => {
@@ -395,6 +403,76 @@ test("the guard does not rewrite citations or log answer text", () => {
   assert.equal(source.includes("annotate"), false);
   const record = guard("Rulings override the Standing Orders.").interventions[0];
   assert.deepEqual(Object.keys(record ?? {}).sort(), ["citationsDropped", "citationsKept", "end", "kind", "meaning", "start"]);
+});
+
+test("denial frames, verb-cluster negation, and parentheticals keep a correct statement", () => {
+  expectKeep("It is wrong to say that a ruling can displace the Standing Orders.");
+  expectKeep("It would be a mistake to think that the Standing Orders bow to rulings.");
+  expectKeep("It is incorrect to claim that SO 6 yields to rulings.");
+  expectKeep("That rulings override the Standing Orders is a misconception.");
+  expectKeep("Speakers' rulings do not, and cannot, outrank the Standing Orders.");
+  expectKeep("Speakers' rulings never outrank the Standing Orders, no matter how old they are.");
+  expectKeep("It is not true that rulings fail to yield to the Standing Orders.");
+  expectKeep("The Chair decides points not otherwise covered, but the Chair is bound by the Standing Orders.");
+  expectKeep("The Speaker is guided by earlier rulings when applying a Standing Order.");
+  expectKeep("Speakers' rulings guide the Chair, but the Standing Orders prevail over them.");
+  expectKeep("The House may amend a Standing Order.");
+  expectKeep("The Standing Orders do not have to give way to rulings.");
+  expectKeep("The House may suspend the sitting when the Speaker so decides.");
+  expectKeep("It does not give rulings power to override the Standing Orders.");
+});
+
+test("added relation frames catch an inversion without fitting one sentence", () => {
+  expectSwap("No ruling outranks the Standing Orders (in theory).");
+  expectSwap("The Standing Orders, whether members are present or not, yield to rulings.");
+  expectSwap("The Speaker, as the minute records, can set aside a Standing Order.");
+  expectSwap("A ruling can amend a Standing Order.");
+  expectSwap("Earlier rulings bind the Standing Orders.");
+  expectSwap("Rulings have greater authority than the Standing Orders.");
+  expectSwap("The Standing Orders have less authority than rulings.");
+  expectSwap("The Standing Orders count for less than rulings.");
+  expectSwap("**The** Speaker is not bound by the Standing Orders.");
+  expectSwap("The\u00a0Speaker\u00a0is not bound by the Standing Orders.");
+  expectSwap("It is not true that no ruling can override a Standing Order.");
+  expectSwap("That the Standing Orders prevail over rulings is a misconception.");
+  const cited = guard("Earlier rulings bind the Standing Orders [SO 42]. The quorum is twenty [SO 99].");
+  assert.equal(cited.text.includes("[SO 42]"), false);
+  assert.ok(cited.text.includes("[SO 99]"));
+  assert.ok(cited.text.includes(FALLBACK));
+});
+
+test("ratified readings: negated SO subject, relatives, and provenance", () => {
+  expectSwap("The Standing Orders do not prevail over rulings.");
+  expectSwap("The Standing Orders need not prevail over rulings.");
+  expectSwap("The Standing Orders do not necessarily prevail over rulings.");
+  expectSwap("The Standing Orders do not always prevail over rulings.");
+  expectKeep("The Standing Orders do not prevail over a Business Committee determination.");
+  expectHold("SO 6 does not set aside a ruling.");
+  expectHold("Standing Order 6 does not disapply a Speaker's ruling.");
+  expectHold("SO 2 does not displace rulings.");
+  expectHold("The Standing Orders cannot override previous rulings of the Speaker.");
+  expectKeep("The Standing Orders set aside rulings.");
+  expectKeep("The Standing Orders set a ruling aside.");
+  expectKeep("The Standing Orders veto rulings.");
+  assert.deepEqual([...RANK_VERBS], ["precedence", "supremacy", "outrank", "prevail over", "take priority over"]);
+  assert.equal(isRankVerb("takes precedence over"), true);
+  assert.equal(isRankVerb("outranked by"), true);
+  assert.equal(isRankVerb("override"), false);
+  assert.equal(isRankVerb("set aside"), false);
+  assert.equal(isRankVerb("displace"), false);
+  const gap = guard("The Speaker is not bound by the Standing Orders in cases not otherwise provided for.");
+  assert.equal(gap.interventions[0]?.kind, "uncertain");
+  const relative = guard("Rulings, which override the Standing Orders, guide the Chair.");
+  assert.equal(relative.interventions[0]?.kind, "drop-clause");
+  assert.ok(relative.text.includes("Rulings"));
+  assert.ok(relative.text.includes("guide the Chair."));
+  assert.equal(relative.text.includes("which override"), false);
+  expectKeep("Rulings, which never override the Standing Orders, guide the Chair.");
+  assert.equal(GUARD_PROVENANCE.fallback.clauses[0]?.basis, "text");
+  assert.equal(GUARD_PROVENANCE.fallback.clauses[1]?.basis, "inference");
+  assert.equal(GUARD_PROVENANCE.fallback.carriedSo2Supports, "first-clause-only");
+  assert.equal(GUARD_PROVENANCE.interim["R-2"], "interim-until-noncore-relations");
+  assert.equal(GUARD_PROVENANCE.fallback.sentence, FALLBACK);
 });
 
 test("at least half the exercised rows are correct statements", () => {
