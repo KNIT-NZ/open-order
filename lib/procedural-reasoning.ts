@@ -2771,31 +2771,72 @@ function isSingleQuoteChar(char: string): boolean {
   return isApostropheCandidate(char) || char === "\u2018" || char === "\u201A" || char === "\u201B" || char === "\u2032" || char === "\uFF07" || char === "\u02BB" || char === "\u02BC" || char === "\u275B" || char === "\u275C";
 }
 
+const CONTRACTION_TAIL = /^(?:t|s|d|m|re|ve|ll)$/i;
+
 function isInternalApostrophe(text: string, index: number): boolean {
   const prev = text[index - 1] ?? "";
   const next = text[index + 1] ?? "";
-  return /[A-Za-z]/.test(prev) && /[A-Za-z]/.test(next);
+  if (!/[A-Za-z]/.test(prev) || !/[A-Za-z]/.test(next)) return false;
+  const tail = text.slice(index + 1).match(/^[A-Za-z]+/)?.[0] ?? "";
+  if (!CONTRACTION_TAIL.test(tail)) return false;
+  return !/[A-Za-z]/.test(text[index + 1 + tail.length] ?? "");
+}
+
+function isNameApostrophe(text: string, index: number): boolean {
+  return /[A-Z]/.test(text[index - 1] ?? "") && /[A-Z]/.test(text[index + 1] ?? "");
+}
+
+function isMacPossessive(text: string, index: number): boolean {
+  const next = text[index + 1] ?? "";
+  const after = text[index + 2] ?? "";
+  if (next !== "s" && next !== "S") return false;
+  if (/[A-Za-z]/.test(after)) return false;
+  return /(?:Mc|Mac)[A-Z][A-Za-z]*$/.test(text.slice(0, index));
+}
+
+function isPluralPossessive(text: string, index: number): boolean {
+  const prev = text[index - 1] ?? "";
+  const before = text[index - 2] ?? "";
+  const next = text[index + 1] ?? "";
+  return /[A-Za-z]/.test(before) && (prev === "s" || prev === "S") && !/[A-Za-z]/.test(next);
+}
+
+function isPossessiveS(text: string, index: number): boolean {
+  const next = text[index + 1] ?? "";
+  const after = text[index + 2] ?? "";
+  return (next === "s" || next === "S") && !/[A-Za-z]/.test(after);
+}
+
+function isRealQuoteMark(text: string, index: number): boolean {
+  if (!isSingleQuoteChar(text[index] ?? "")) return false;
+  if (isNameApostrophe(text, index) || isMacPossessive(text, index)) return false;
+  if (isPossessiveS(text, index) || isInternalApostrophe(text, index)) return false;
+  return true;
 }
 
 function longApostropheQuote(text: string, index: number): boolean {
   let end = -1;
   for (let cursor = index + 1; cursor < text.length; cursor += 1) {
     if (text[cursor] === "\n") break;
-    if ((text[cursor] === "'" || text[cursor] === "\u2019") && !isInternalApostrophe(text, cursor)) {
+    if (isRealQuoteMark(text, cursor)) {
       end = cursor;
       break;
     }
   }
   if (end < 0) return false;
-  return text.slice(index + 1, end).trim().split(/\s+/).filter(Boolean).length >= 3;
+  const words = text.slice(index + 1, end).trim().split(/\s+/).filter(Boolean).length;
+  const prev = text[index - 1] ?? "";
+  const gluedToLabel = /[0-9\]]/.test(prev) && /[A-Za-z]/.test(text[index + 1] ?? "");
+  return words >= (gluedToLabel ? 1 : 3);
 }
 
 function skipAsApostrophe(text: string, index: number): boolean {
   if (!isApostropheCandidate(text[index] ?? "")) return false;
+  if (isNameApostrophe(text, index) || isMacPossessive(text, index) || isPluralPossessive(text, index)) return true;
+  if (isInternalApostrophe(text, index)) return true;
   const prev = text[index - 1] ?? "";
-  if (/[0-9\]]/.test(prev)) return true;
-  if (/[A-Za-z]/.test(prev)) return !longApostropheQuote(text, index);
-  return isInternalApostrophe(text, index);
+  if (/[0-9\]]/.test(prev) || /[A-Za-z]/.test(prev)) return !longApostropheQuote(text, index);
+  return false;
 }
 
 function quoteWrapsBracket(line: string, index: number): boolean {
@@ -2836,7 +2877,7 @@ function quoteSpansDetailed(text: string): QuoteSpan[] {
         end = cursor;
         break;
       }
-      if (single && isSingleQuoteChar(next) && !isInternalApostrophe(text, cursor)) {
+      if (single && isRealQuoteMark(text, cursor)) {
         end = cursor;
         break;
       }
