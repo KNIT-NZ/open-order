@@ -81,6 +81,13 @@ export function getAiCandidates(task: AiTask): readonly AiProviderId[] {
 
   const override = process.env.AI_ROUTE_OVERRIDE?.trim();
 
+  // Groq is not part of the default chain. It is reachable only when the flag
+  // is exactly "true" and the existing override names it. Any other flag value
+  // leaves this branch untouched, including the invalid-override error.
+  if (override === "groq" && process.env.OPEN_ORDER_GROQ_ENABLED === "true") {
+    return ["groq"];
+  }
+
   if (override) {
     if (!isAiProviderId(override)) {
       throw new AiProviderError({

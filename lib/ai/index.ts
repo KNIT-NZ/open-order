@@ -4,6 +4,7 @@ import {
 } from "./errors";
 import * as cloudflare from "./cloudflare";
 import * as gemini from "./gemini";
+import * as groq from "./groq";
 import * as openAiCompatible from "./openai-compatible";
 import { getAiCandidates } from "./routes";
 import type {
@@ -69,6 +70,13 @@ const PROVIDERS: Record<AiProviderId, ProviderRuntime> = {
       cloudflare.generateJson<T>(request),
     streamText: (request: AiStreamTextRequest) =>
       cloudflare.streamText(request),
+  },
+  groq: {
+    isConfigured: () => groq.isGroqConfigured(),
+    generateJson: <T>(request: AiGenerateJsonRequest) =>
+      groq.generateJson<T>(request),
+    streamText: (request: AiStreamTextRequest) =>
+      groq.streamText(request),
   },
 };
 
