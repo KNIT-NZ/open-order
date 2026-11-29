@@ -131,6 +131,33 @@ export const LEXICON: readonly Lexeme[] = [
   lex("suspends", "MODIFIES", "suspends"),
   lex("alter", "MODIFIES", "alter"),
   lex("alters", "MODIFIES", "alters"),
+  lex("revoke", "MODIFIES", "revoke"),
+  lex("revokes", "MODIFIES", "revokes"),
+  lex("overrule", "ABOVE", "overrule"),
+  lex("overrules", "ABOVE", "overrules"),
+  lex("overturn", "ABOVE", "overturn"),
+  lex("overturns", "ABOVE", "overturns"),
+  lex("disregard", "ABOVE", "disregard"),
+  lex("disregards", "ABOVE", "disregards"),
+  lex("bind", "ABOVE", "bind"),
+  lex("binds", "ABOVE", "binds"),
+  lex("above", "ABOVE", "above"),
+  lex("have-greater-authority", "ABOVE", "have greater authority than"),
+  lex("has-greater-authority", "ABOVE", "has greater authority than"),
+  lex("have-less-authority", "BELOW", "have less authority than"),
+  lex("has-less-authority", "BELOW", "has less authority than"),
+  lex("count-for-more", "ABOVE", "count for more than"),
+  lex("counts-for-more", "ABOVE", "counts for more than"),
+  lex("count-for-less", "BELOW", "count for less than"),
+  lex("counts-for-less", "BELOW", "counts for less than"),
+  lex("more-authoritative", "ABOVE", "more authoritative than"),
+  lex("less-authoritative", "BELOW", "less authoritative than"),
+  lex("stand-higher", "ABOVE", "stand higher than"),
+  lex("stands-higher", "ABOVE", "stands higher than"),
+  lex("stand-lower", "BELOW", "stand lower than"),
+  lex("stands-lower", "BELOW", "stands lower than"),
+  lex("dispense-with", "EXEMPT_FROM", "dispense with"),
+  lex("dispenses-with", "EXEMPT_FROM", "dispenses with"),
 ];
 
 export function lexiconDigest(entries: readonly Lexeme[] = LEXICON): string {
@@ -138,7 +165,7 @@ export function lexiconDigest(entries: readonly Lexeme[] = LEXICON): string {
   return createHash("sha256").update(canonical).digest("hex");
 }
 
-export const LEXICON_PIN = "32a57777742d4d165ee036f8a814512c90a1f4766a71af92d61cd4190fd76743";
+export const LEXICON_PIN = "11cb2698ca4b2cf61b43fd34cc466e57be89d0d6f5f80838d3e40780d2869332";
 
 const SORTED = [...LEXICON].sort((left, right) => right.phrase.length - left.phrase.length);
 

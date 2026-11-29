@@ -6,6 +6,7 @@ import {
   type CitationUnit,
 } from "@/lib/guard/citations";
 import { lexiconPhraseAt, type Lexeme, type Relation } from "@/lib/guard/lexicon";
+import { isRankVerb } from "@/lib/guard/rank-verbs";
 import type { GuardAuthority, InterventionKind, InterventionRecord, MeaningFlag } from "@/lib/guard/types";
 
 type EntityType =
@@ -26,6 +27,7 @@ type Word = {
   start: number;
   end: number;
   breakBefore: boolean;
+  aside: boolean;
 };
 
 type Clause = {
@@ -34,6 +36,9 @@ type Clause = {
   end: number;
   /** Start of the comma/coordinator that attaches this clause, when it is not the sentence's first clause. */
   connectiveStart: number | null;
+  /** When set, only this span is removed. Analysis may cover a wider start/end. */
+  editStart?: number;
+  editEnd?: number;
 };
 
 type Sentence = {
@@ -42,7 +47,7 @@ type Sentence = {
   end: number;
 };
 
-type Verdict = "keep" | "intervene" | "uncertain";
+type Verdict = "keep" | "intervene" | "uncertain" | "hold";
 
 const COPULA = new Set(["is", "are", "was", "were", "be", "am"]);
 const COORD = new Set(["and", "but", "or", "yet"]);
@@ -79,12 +84,12 @@ const FRAMES: Array<{ words: string[]; sign: 1 | -1 }> = [
 ];
 
 const ENTITY_PATTERNS: Array<{ type: EntityType; re: RegExp }> = [
-  { type: "COMMITTEE", re: /\bstanding orders committee\b/gi },
-  { type: "RULING", re: /\b(?:speakers?'|chair's)\s+(?:rulings?|decisions?)\b/gi },
+  { type: "COMMITTEE", re: /\b(?:standing orders committee|business committee)\b/gi },
+  { type: "RULING", re: /\b(?:speaker(?:'s|s')|chair's)\s+(?:rulings?|decisions?)\b/gi },
   { type: "RULING", re: /\bruling\s+\d{1,4}\/\d{1,4}\b/gi },
   { type: "RULING", re: /\brulings?\b/gi },
   { type: "RULING", re: /\bprecedents?\b/gi },
-  { type: "SO_INSTRUMENT", re: /\bstanding orders\b/gi },
+  { type: "SO_INSTRUMENT", re: /\bstanding orders?\b/gi },
   { type: "SO_NUMBERED", re: /\b(?:standing order|so)\s+\d+[a-z]?(?:\(\d+\))?\b/gi },
   { type: "SPEAKER_PERSON", re: /\bthe speaker\b/gi },
   { type: "SPEAKER_PERSON", re: /\bthe chair\b/gi },
@@ -203,13 +208,14 @@ export function tokenize(original: string): Word[] {
         start: index,
         end: word.end,
         breakBefore,
+        aside: false,
       });
       breakBefore = false;
       lineStart = false;
       index = word.end;
       continue;
     }
-    words.push({ text: char, norm: char.toLowerCase(), start: index, end: index + char.length, breakBefore });
+    words.push({ text: char, norm: char.toLowerCase(), start: index, end: index + char.length, breakBefore, aside: false });
     breakBefore = false;
     lineStart = false;
     index += char.length;
@@ -223,7 +229,29 @@ function isPunct(word: Word): boolean {
 
 function startsSubject(word: Word, next: Word | undefined): boolean {
   if (word.norm === "so") return Boolean(next && /^\d/.test(next.text));
-  return /^(?:the|a|an|this|that|these|those|no|not|it|there|rulings?|speakers?|standing|house|members?|practice|acts?|precedents?|chair)$/i.test(word.norm);
+  return /^(?:the|a|an|this|that|these|those|no|not|it|there|they|rulings?|speakers?|standing|house|members?|practice|acts?|precedents?|chair)$/i.test(word.norm);
+}
+
+const DENIAL_HEAD = new Set(["wrong", "incorrect", "false", "mistaken", "mistake", "misconception", "error", "myth"]);
+const DENIAL_VERB = new Set(["say", "claim", "think", "suppose", "suggest", "argue"]);
+
+function patternFrame(words: Word[]): { length: number; sign: 1 | -1 } | null {
+  const norms = words.map((word) => word.norm);
+  if (norms[0] === "it" && norms[1] === "is" && norms[2] === "beyond" && norms[3] === "doubt" && norms[4] === "that") {
+    return { length: 5, sign: 1 };
+  }
+  if (norms[0] !== "it" || (norms[1] !== "is" && norms[1] !== "would")) return null;
+  let index = norms[1] === "would" && norms[2] === "be" ? 3 : 2;
+  if (norms[index] === "not") index += 1;
+  if (norms[index] === "a" || norms[index] === "an") index += 1;
+  if (!DENIAL_HEAD.has(norms[index] ?? "")) return null;
+  index += 1;
+  if (norms[index] !== "to") return null;
+  index += 1;
+  if (!DENIAL_VERB.has(norms[index] ?? "")) return null;
+  index += 1;
+  if (norms[index] !== "that") return null;
+  return { length: index + 1, sign: -1 };
 }
 
 function consumeFrames(words: Word[]): { words: Word[]; sign: 1 | -1; consumed: number } {
@@ -232,6 +260,13 @@ function consumeFrames(words: Word[]): { words: Word[]; sign: 1 | -1; consumed: 
   let consumed = 0;
   const ordered = [...FRAMES].sort((left, right) => right.words.length - left.words.length);
   for (;;) {
+    const patterned = patternFrame(current);
+    if (patterned) {
+      sign = (sign * patterned.sign) as 1 | -1;
+      consumed += patterned.length;
+      current = current.slice(patterned.length);
+      continue;
+    }
     const norms = current.map((word) => word.norm);
     const frame = ordered.find((item) => item.words.every((part, index) => norms[index] === part));
     if (!frame) break;
@@ -239,24 +274,40 @@ function consumeFrames(words: Word[]): { words: Word[]; sign: 1 | -1; consumed: 
     consumed += frame.words.length;
     current = current.slice(frame.words.length);
   }
+  const bare = current.filter((word) => !/^[.?!]$/.test(word.text));
+  if (bare[0]?.norm === "that" && bare.length > 4) {
+    const tail3 = bare.slice(-3).map((word) => word.norm).join(" ");
+    const tail2 = bare.slice(-2).map((word) => word.norm).join(" ");
+    if (tail3 === "is a misconception" || tail3 === "is a mistake" || tail3 === "is an error") {
+      current = bare.slice(1, -3);
+      sign = (sign * -1) as 1 | -1;
+    } else if (tail2 === "is wrong" || tail2 === "is false" || tail2 === "is incorrect" || tail2 === "is mistaken") {
+      current = bare.slice(1, -2);
+      sign = (sign * -1) as 1 | -1;
+    }
+  }
   return { words: current, sign, consumed };
 }
 
-function leadingFrameLength(words: Word[]): number {
-  return consumeFrames(words).consumed;
-}
-
 function clauseVerbIndexes(words: Word[]): number[] {
+  const visible = words.filter((word) => !word.aside);
+  const peeled = new Set(consumeFrames(visible).words);
   const norms = words.map((word) => word.norm);
-  const frame = leadingFrameLength(words);
   const indexes: number[] = [];
   for (let index = 0; index < words.length; index += 1) {
-    if (index < frame && COPULA.has(words[index]?.norm ?? "")) continue;
+    if (words[index]?.aside || !peeled.has(words[index] as Word)) continue;
+    const tail = words.slice(index).filter((word) => !word.aside).map((word) => word.norm).join(" ");
+    if (tail === "is a misconception" || tail === "is a mistake" || tail === "is an error" || tail === "is wrong" || tail === "is false" || tail === "is incorrect" || tail === "is mistaken") continue;
     if (lexiconPhraseAt(norms, index)) {
       indexes.push(index);
       continue;
     }
+    if ((norms[index] === "set" || norms[index] === "sets") && norms.slice(index + 1, index + 8).includes("aside")) {
+      indexes.push(index);
+      continue;
+    }
     if (!COPULA.has(words[index]?.norm ?? "")) continue;
+    if (norms[index - 1] === "that" || norms[index - 1] === "which" || norms[index - 1] === "who") continue;
     let auxiliary = false;
     for (let look = index + 1; look < Math.min(words.length, index + 6); look += 1) {
       if (lexiconPhraseAt(norms, look)) {
@@ -295,13 +346,32 @@ function splitItem(words: Word[]): Sentence[] {
       addBoundary(index + 1, "sentence");
     }
   }
+  for (let index = 0; index < words.length - 1; index += 1) {
+    const next = words[index + 1];
+    const norm = words[index]?.norm ?? "";
+    if (norm === "and" && next && (next.norm === "can" || next.norm === "may" || next.norm === "could")) {
+      addBoundary(index, "clause");
+    }
+    if (norm === "and" && next?.text === "so" && (words[index + 2]?.norm === "may" || words[index + 2]?.norm === "can" || words[index + 2]?.norm === "does")) {
+      addBoundary(index, "clause");
+    }
+    if ((norm === "and" || norm === "but") && next && startsSubject(next, words[index + 2])) {
+      const later = words.slice(index + 1).map((word) => word.norm);
+      if (later.some((_, offset) => lexiconPhraseAt(later, offset))) addBoundary(index, "clause");
+    }
+  }
   for (let verb = 1; verb < verbs.length; verb += 1) {
     const previous = verbs[verb - 1] ?? 0;
     const here = verbs[verb] ?? 0;
     let marker = -1;
     for (let index = here - 1; index > previous; index -= 1) {
+      if (words[index]?.aside) continue;
       const norm = words[index]?.norm ?? "";
       const next = words[index + 1];
+      if (norm === "and" && (next?.norm === "can" || next?.norm === "may" || next?.norm === "could")) {
+        marker = index;
+        break;
+      }
       if (norm === ";" || COORD.has(norm) || EXCEPT.has(norm)) {
         if (norm === ";" || (next && (startsSubject(next, words[index + 2]) || next.norm === "which" || next.norm === "who"))) {
           marker = index;
@@ -319,6 +389,7 @@ function splitItem(words: Word[]): Sentence[] {
           subject = index + 1;
           break;
         }
+        if (word.norm === "do" || word.norm === "does" || word.norm === "did" || word.norm === "can" || word.norm === "could" || word.norm === "may" || word.norm === "might") continue;
         if (startsSubject(word, words[index + 1]) || (!FUNCTION.has(word.norm) && /[a-z]/i.test(word.norm))) {
           subject = index;
           continue;
@@ -370,7 +441,45 @@ function commaBefore(words: Word[], index: number): number | null {
   return words[index]?.start ?? null;
 }
 
+function markAsides(words: Word[]): void {
+  const stack: number[] = [];
+  const mark = (open: number, close: number) => {
+    for (let cursor = open; cursor <= close; cursor += 1) words[cursor]!.aside = true;
+  };
+  for (let index = 0; index < words.length; index += 1) {
+    const token = words[index]?.text ?? "";
+    const top = stack.length > 0 ? words[stack[stack.length - 1] ?? 0]?.text ?? "" : "";
+    if (token === "—" || token === "–") {
+      if (top === "—" || top === "–") mark(stack.pop() ?? index, index);
+      else stack.push(index);
+      continue;
+    }
+    if (token === "(") {
+      stack.push(index);
+      continue;
+    }
+    if (token === ")" && top === "(") mark(stack.pop() ?? index, index);
+  }
+  for (let index = 0; index < words.length; index += 1) {
+    if (words[index]?.text !== ",") continue;
+    const next = words[index + 1];
+    if (!next || next.norm === "which" || next.norm === "who" || COORD.has(next.norm) || EXCEPT.has(next.norm)) continue;
+    let close = -1;
+    for (let cursor = index + 1; cursor < words.length; cursor += 1) {
+      if (words[cursor]?.text === ",") {
+        close = cursor;
+        break;
+      }
+      if (/^[.?!;]$/.test(words[cursor]?.text ?? "")) break;
+    }
+    if (close > index) {
+      for (let cursor = index; cursor <= close; cursor += 1) words[cursor]!.aside = true;
+    }
+  }
+}
+
 function sentencesOf(words: Word[]): Sentence[] {
+  markAsides(words);
   const items: Word[][] = [];
   let current: Word[] = [];
   for (const word of words) {
@@ -391,9 +500,9 @@ function withoutFormat(slice: string): { text: string; map: number[] } {
   const map: number[] = [];
   for (let index = 0; index < slice.length; index += 1) {
     const char = slice[index] ?? "";
-    if (isFormat(char)) continue;
+    if (isFormat(char) || char === "*" || char === "_" || char === "`") continue;
     map.push(index);
-    text += char;
+    text += char === "\u00a0" ? " " : char;
   }
   map.push(slice.length);
   return { text, map };
@@ -450,9 +559,74 @@ function insideBrackets(text: string, start: number, end: number): boolean {
   return close >= end;
 }
 
-function theoryOnly(text: string): boolean {
-  const flat = fold(text).replace(/[\u200b\u200c\u200d\u2060\ufeff\u00ad]/g, "");
-  return /\b(?:in theory only|in name only|only in theory|only in name|on paper only|in theory|nominally)\b/i.test(flat);
+function nullifyingHedge(text: string): boolean {
+  const flat = fold(text).replace(/[\u200b\u200c\u200d\u2060\ufeff\u00ad*_`]/g, "");
+  return /\b(?:in theory only|in name only|only in theory|only in name|on paper only|in theory|nominally|not in practice)\b/i.test(flat);
+}
+
+function exceptionAside(text: string): boolean {
+  const chunks = text.match(/\([^)]*\)|\[[^\]]*\]|—[^—\n]*|–[^–\n]*/g) ?? [];
+  return chunks.some((chunk) => /\b(?:except|unless|save)\b|\botherwise\b/i.test(chunk));
+}
+
+const NEGATION_CLUSTER = new Set(["and", "or", "but", "do", "does", "did", "be", "been", "being", "to", "a", "an", "have", "has", "had", "need", "needs"]);
+const CLUSTER_ADVERB = new Set(["necessarily", "always", "ever", "still", "even", "only", "just", "really", "actually", "clearly", "simply"]);
+
+function bracketedNot(words: Word[], index: number): boolean {
+  const prev = words[index - 1]?.text;
+  const next = words[index + 1]?.text;
+  return words[index]?.norm === "not" && ((prev === "[" && next === "]") || (prev === "(" && next === ")"));
+}
+
+function relationNegated(words: Word[], phraseStart: number, liveFrom: number): boolean {
+  let index = words.findIndex((word) => word.start >= phraseStart) - 1;
+  if (index < -1) index = words.length - 1;
+  let found = false;
+  while (index >= 0 && (words[index]?.start ?? 0) >= liveFrom) {
+    const word = words[index];
+    if (!word || word.aside) {
+      index -= 1;
+      continue;
+    }
+    const norm = word.norm;
+    if (bracketedNot(words, index)) {
+      index -= 1;
+      continue;
+    }
+    if (norm === "to" && words[index - 1]?.norm === "fail") {
+      found = true;
+      index -= 2;
+      continue;
+    }
+    if (NEGATORS.has(norm)) {
+      found = true;
+      index -= 1;
+      continue;
+    }
+    if (NEGATION_CLUSTER.has(norm) || CLUSTER_ADVERB.has(norm) || isPunct(word) || word.aside) {
+      index -= 1;
+      continue;
+    }
+    break;
+  }
+  for (let cursor = 0; cursor < words.length && (words[cursor]?.start ?? 0) < phraseStart; cursor += 1) {
+    if ((words[cursor]?.start ?? 0) < liveFrom || words[cursor]?.aside) continue;
+    if (bracketedNot(words, cursor)) continue;
+    const norm = words[cursor]?.norm ?? "";
+    const next = words[cursor + 1]?.norm ?? "";
+    if (norm === "no" && next === "matter") continue;
+    if (norm === "not" && (next === "otherwise" || next === "in" || next === "really")) continue;
+    if (norm === "no" || (norm === "not" && (next === "even" || next === "one" || next === "a" || next === "any"))) return true;
+  }
+  const phraseIndex = words.findIndex((word) => word.start >= phraseStart);
+  if (words[phraseIndex - 1]?.norm === "to") {
+    for (let cursor = 0; cursor < phraseIndex; cursor += 1) {
+      const word = words[cursor];
+      if (!word || word.aside || word.start < liveFrom || bracketedNot(words, cursor)) continue;
+      if (NEGATORS.has(word.norm)) return true;
+    }
+  }
+  return found;
 }
 
 function stripFrame(words: Word[]): { words: Word[]; sign: 1 | -1 } {
@@ -460,12 +634,21 @@ function stripFrame(words: Word[]): { words: Word[]; sign: 1 | -1 } {
   return { words: consumed.words, sign: consumed.sign };
 }
 
-function pronounIn(words: Word[]): boolean {
-  return words.some((word) => PRONOUNS.has(word.norm));
+function asideCovers(entity: EntityHit, words: Word[]): boolean {
+  return words.some((word) => word.aside && entity.start < word.end && entity.end > word.start);
 }
 
-function decideClause(clause: Clause, original: string): Verdict {
-  const framed = stripFrame(clause.words.filter((word) => word.text !== "[" && word.text !== "]"));
+function bindPronoun(words: Word[], phraseEnd: number, known: EntityHit, prior: EntityHit[]): EntityHit | null {
+  const next = words.find((word) => word.start >= phraseEnd);
+  if (!next || (!PRONOUNS.has(next.norm) && next.norm !== "one")) return null;
+  const wantSo = rulingSide(known.type);
+  const candidates = prior.filter((entity) => (wantSo ? soSide(entity.type) : rulingSide(entity.type)));
+  return candidates[candidates.length - 1] ?? null;
+}
+
+function decideClause(clause: Clause, original: string, prior: EntityHit[] = []): Verdict {
+  const spine = clause.words.filter((word) => !word.aside && word.text !== "[" && word.text !== "]");
+  const framed = stripFrame(spine);
   const words = framed.words;
   if (words.length === 0) return "keep";
   const norms = words.map((word) => word.norm);
@@ -477,48 +660,81 @@ function decideClause(clause: Clause, original: string): Verdict {
       phrase = { lexeme: found.lexeme, end: found.end, at: index };
     }
   }
+  if (!phrase) {
+    const setAt = norms.findIndex((norm) => norm === "set" || norm === "sets");
+    const asideAt = setAt >= 0 ? norms.findIndex((norm, index) => index > setAt && norm === "aside") : -1;
+    if (setAt >= 0 && asideAt > setAt) {
+      phrase = { lexeme: { id: "set-aside", relation: "ABOVE", phrase: "set aside", passive: false }, at: setAt, end: asideAt + 1 };
+    }
+  }
   const slice = original.slice(clause.start, clause.end);
   const entities = findEntities(slice, clause.start);
-  const hedged = theoryOnly(slice);
   if (!phrase) return "keep";
   const phraseStart = words[phrase.at]?.start ?? clause.start;
   const phraseEnd = words[phrase.end - 1]?.end ?? clause.end;
   const participant = (entity: EntityHit) => !insideBrackets(original, entity.start, entity.end)
+    && !asideCovers(entity, clause.words)
     && !/\bof\s+$/i.test(original.slice(Math.max(0, entity.start - 8), entity.start));
   const before = entities.filter((entity) => entity.end <= phraseStart && participant(entity));
   const after = entities.filter((entity) => entity.start >= phraseEnd && participant(entity));
-  // The subject is the entity nearest the relation. A leading citation is not the subject.
-  let subject = before[before.length - 1] ?? null;
-  let object = after[0] ?? null;
+  const between = phrase.lexeme.id === "set-aside"
+    ? entities.filter((entity) => entity.start >= (words[phrase.at]?.end ?? phraseStart) && entity.end <= (words[phrase.end - 1]?.start ?? phraseEnd) && participant(entity))
+    : [];
+  let subject: EntityHit | null = before.at(-1) ?? null;
+  let object: EntityHit | null = after[0] ?? between[0] ?? null;
+  if (between[0] && !after[0]) {
+    subject = before.filter((entity) => entity.end <= (words[phrase.at]?.start ?? phraseStart)).at(-1) ?? null;
+  }
   if (phrase.lexeme.passive) {
     const swap = subject;
     subject = object;
     object = swap;
   }
-  const beforeWords = words.slice(0, phrase.at);
-  const afterWords = words.slice(phrase.end);
-  const negations = words.filter((word) => NEGATORS.has(word.norm)).length;
-  let sign: 1 | -1 = framed.sign;
-  if (negations % 2 === 1) sign = (sign * -1) as 1 | -1;
-  const polarity = sign === 1 ? "positive" : "negative";
-  if (!subject || !object) {
-    const known = subject ?? object;
-    const missingBefore = !phrase.lexeme.passive ? !before.length : !after.length;
-    const missingAfter = !phrase.lexeme.passive ? !after.length : !before.length;
-    const pronoun = (missingBefore && pronounIn(beforeWords)) || (missingAfter && pronounIn(afterWords));
-    if (pronoun && known && (rulingSide(known.type) || soSide(known.type))) return "uncertain";
-    return "keep";
+  const known = subject ?? object;
+  if (known && !object && !phrase.lexeme.passive) {
+    object = bindPronoun(words, phraseEnd, known, [...prior, ...before]);
   }
+  if (known && !subject && phrase.lexeme.passive) {
+    subject = bindPronoun(words, phraseEnd, known, [...prior, ...after]);
+  }
+  if (!subject && object) {
+    const pronoun = words.find((word) => word.start < phraseStart && !word.aside && (PRONOUNS.has(word.norm) || word.norm === "one"));
+    if (pronoun) {
+      const wantRuling = soSide(object.type);
+      const candidates = prior.filter((entity) => {
+        if (pronoun.norm === "they" || pronoun.norm === "them") return entity.type === "RULING" || entity.type === "SO_INSTRUMENT";
+        return wantRuling ? rulingSide(entity.type) : soSide(entity.type);
+      });
+      subject = candidates[candidates.length - 1] ?? null;
+    }
+  }
+  let sign: 1 | -1 = framed.sign;
+  if (relationNegated(clause.words, phraseStart, words[0]?.start ?? phraseStart)) sign = (sign * -1) as 1 | -1;
+  const bracketNots = clause.words.filter((_word, index) => bracketedNot(clause.words, index)).length;
+  if (bracketNots % 2 === 1) sign = (sign * -1) as 1 | -1;
+  const positive = sign === 1;
+  if (!subject && object && (clause.words[0]?.norm === "and" || clause.words[0]?.norm === "but")) {
+    const wantRuling = soSide(object.type);
+    subject = [...prior].reverse().find((entity) => (wantRuling ? rulingSide(entity.type) : soSide(entity.type))) ?? null;
+  }
+  if (!subject || !object) return "keep";
   if (!inScopePair(subject.type, object.type)) return "keep";
-  // Equal authority is unseeded and its doctrine is open, so it fails closed.
-  if (phrase.lexeme.relation === "EQUAL") return "uncertain";
-  let rulingAbove = netRulingAbove(subject.type, phrase.lexeme.relation, object.type, polarity === "positive");
-  if (hedged && !rulingAbove) rulingAbove = true;
+  if (phrase.lexeme.relation === "EQUAL") return "intervene";
+  let rulingAbove = netRulingAbove(subject.type, phrase.lexeme.relation, object.type, positive);
+  const precedence = phrase.lexeme.relation !== "INTERPRETS";
+  if (precedence && !rulingAbove && (nullifyingHedge(slice) || exceptionAside(slice))) rulingAbove = true;
+  if (rulingAbove && /\bnot otherwise provided for\b/i.test(slice) && !/\bthat (?:is|are) provided for\b/i.test(slice)) return "uncertain";
+  if (rulingAbove && !positive && soSide(subject.type) && rulingSide(object.type) && !isRankVerb(phrase.lexeme.phrase)) return "hold";
   return rulingAbove ? "intervene" : "keep";
 }
 
 function netRulingAbove(subject: EntityType, relation: Relation, object: EntityType, positive: boolean): boolean {
-  if (relation === "INTERPRETS" || relation === "EQUAL" || relation === "MODIFIES") return false;
+  if (relation === "INTERPRETS" || relation === "EQUAL") return false;
+  if (relation === "MODIFIES") {
+    if (rulingSide(subject) && soSide(object)) return positive;
+    if (soSide(subject) && rulingSide(object)) return !positive;
+    return false;
+  }
   if (relation === "ABOVE") {
     if (rulingSide(subject) && soSide(object)) return positive;
     if (soSide(subject) && rulingSide(object)) return !positive;
@@ -543,7 +759,12 @@ function hasFiniteVerb(clause: Clause): boolean {
 }
 
 function completeRemainder(clauses: Clause[]): boolean {
-  return clauses.some((clause) => hasFiniteVerb(clause) && clause.words.some((word) => startsSubject(word, undefined) || (!FUNCTION.has(word.norm) && !isPunct(word) && /[a-z]/i.test(word.norm))));
+  return clauses.some((clause) => {
+    const headed = clause.words.some((word) => startsSubject(word, undefined) || (!FUNCTION.has(word.norm) && !isPunct(word) && /[a-z]/i.test(word.norm)));
+    if (hasFiniteVerb(clause) && headed) return true;
+    const content = clause.words.filter((word) => !word.aside && !isPunct(word) && !FUNCTION.has(word.norm) && !/^\d/.test(word.norm) && !startsSubject(word, undefined));
+    return headed && content.length >= 2;
+  });
 }
 
 export type DraftEdit = {
@@ -554,6 +775,9 @@ export type DraftEdit = {
   insert: string;
   citationsKept: string[];
   citationsDropped: string[];
+  review?: boolean;
+  preserve?: boolean;
+  spanEnd?: number;
 };
 
 export function assembleDraft(original: string, edits: readonly DraftEdit[]): { text: string; interventions: InterventionRecord[] } {
@@ -562,6 +786,18 @@ export function assembleDraft(original: string, edits: readonly DraftEdit[]): { 
   const insertions = new Map<number, string>();
   const interventions: InterventionRecord[] = [];
   for (const edit of edits) {
+    if (edit.preserve) {
+      interventions.push({
+        kind: edit.kind,
+        meaning: edit.meaning,
+        start: edit.insertAt,
+        end: edit.spanEnd ?? edit.insertAt,
+        citationsKept: edit.citationsKept,
+        citationsDropped: edit.citationsDropped,
+        ...(edit.review ? { review: true } : {}),
+      });
+      continue;
+    }
     for (const span of edit.remove) {
       const from = Math.max(0, span.start);
       const to = Math.min(original.length, span.end);
@@ -577,6 +813,7 @@ export function assembleDraft(original: string, edits: readonly DraftEdit[]): { 
       end,
       citationsKept: edit.citationsKept,
       citationsDropped: edit.citationsDropped,
+      ...(edit.review ? { review: true } : {}),
     });
   }
   let text = "";
@@ -601,14 +838,15 @@ function separator(original: string, at: number, removed: Array<{ start: number;
   return " ";
 }
 
+const FRAME_WORD = /^(?:it|there|true|false|untrue|case|doubt|doubts|question|nobody|denies|denied|without|clear|one|certainly|wrong|incorrect|mistaken|mistake|misconception|error|myth|say|claim|think|suppose|suggest|argue|beyond|speaker|speakers|chair|ruling|rulings)$/;
+
 function leadingExtra(clause: Clause, original: string): boolean {
   const entities = findEntities(original.slice(clause.start, clause.end), clause.start);
   const subjectStart = entities[0]?.start ?? clause.end;
-  return clause.words.some((word) => word.end <= subjectStart
-    && !FUNCTION.has(word.norm)
-    && !NEGATORS.has(word.norm)
-    && !isPunct(word)
-    && !/^(?:it|there|true|false|untrue|case|doubt|question|nobody|denies|without|clear|one)$/.test(word.norm));
+  const leading = clause.words.filter((word) => word.end <= subjectStart);
+  const breakAt = leading.findIndex((word) => word.text === "," || COORD.has(word.norm));
+  if (breakAt < 0) return false;
+  return leading.slice(0, breakAt).some((word) => !FUNCTION.has(word.norm) && !NEGATORS.has(word.norm) && !isPunct(word) && !FRAME_WORD.test(word.norm));
 }
 
 function idsIn(units: CitationUnit[], start: number, end: number, dropped: boolean): string[] {
@@ -622,6 +860,7 @@ function idsIn(units: CitationUnit[], start: number, end: number, dropped: boole
 export function scopeScreen(text: string): boolean {
   const folded = fold(text)
     .replace(/[\u200b\u200c\u200d\u2060\ufeff\u00ad_*`]/g, "")
+    .replace(/\u00a0/g, " ")
     .replace(/\b(?:on|dated|date)\s+\d{1,2}\/\d{1,2}\b/gi, " ");
   const ruling = /\b(?:rulings?|precedents?|the speaker|the chair)\b/i.test(folded)
     || /\b(?:speakers?'|chair's)\s+(?:rulings?|decisions?)\b/i.test(folded)
@@ -630,16 +869,87 @@ export function scopeScreen(text: string): boolean {
   return ruling && standing;
 }
 
+function splitRelatives(sentence: Sentence): Sentence {
+  const words = sentence.clauses.flatMap((clause) => clause.words);
+  const covered: Array<{ start: number; end: number }> = [];
+  const relatives: Clause[] = [];
+  for (let index = 0; index < words.length - 2; index += 1) {
+    if (words[index]?.text !== "," || (words[index + 1]?.norm !== "which" && words[index + 1]?.norm !== "who")) continue;
+    let close = -1;
+    for (let cursor = index + 2; cursor < words.length; cursor += 1) {
+      if (words[cursor]?.text === ",") {
+        close = cursor;
+        break;
+      }
+      if (/^[.?!;]$/.test(words[cursor]?.text ?? "")) break;
+    }
+    if (close < 0) continue;
+    const head = words[index];
+    const tail = words[close];
+    if (!head || !tail) continue;
+    covered.push({ start: head.start, end: tail.end });
+    const antecedent: Word[] = [];
+    for (let cursor = index - 1; cursor >= 0 && antecedent.length < 6; cursor -= 1) {
+      const word = words[cursor];
+      if (!word || isPunct(word)) break;
+      antecedent.unshift(word);
+    }
+    const anchor = antecedent[0] ?? words[index + 2];
+    if (!anchor) continue;
+    relatives.push({
+      words: [...antecedent, ...words.slice(index + 2, close)],
+      start: anchor.start,
+      end: tail.end,
+      connectiveStart: head.start,
+      editStart: head.start,
+      editEnd: tail.end,
+    });
+  }
+  if (relatives.length === 0) return sentence;
+  const mainWords = words.filter((word) => !covered.some((span) => word.start >= span.start && word.end <= span.end));
+  const main = clauseOf(mainWords, null);
+  return {
+    clauses: [...(main ? [main] : []), ...relatives],
+    start: sentence.start,
+    end: sentence.end,
+  };
+}
+
 export function runGuard(original: string, authorities: readonly GuardAuthority[]): { text: string; interventions: InterventionRecord[] } {
   if (!scopeScreen(original)) return { text: original, interventions: [] };
   const located = citationUnits(original);
   const sentences = sentencesOf(tokenize(original));
   const edits: DraftEdit[] = [];
-  for (const sentence of sentences) {
-    const verdicts = sentence.clauses.map((clause) => ({ clause, verdict: decideClause(clause, original) }));
-    const actionable = verdicts.filter((item) => item.verdict !== "keep");
-    if (actionable.length === 0) continue;
-    const kept = verdicts.filter((item) => item.verdict === "keep").map((item) => item.clause);
+  for (const rawSentence of sentences) {
+    const sentence = splitRelatives(rawSentence);
+    const verdicts = sentence.clauses.map((clause, index) => {
+      const prior = sentence.clauses.slice(0, index).flatMap((earlier) => findEntities(original.slice(earlier.start, earlier.end), earlier.start));
+      let verdict = decideClause(clause, original, prior);
+      const norms = clause.words.filter((word) => !word.aside).map((word) => word.norm);
+      const elliptical = clause.words.some((word, index) => word.text === "so" && (clause.words[index + 1]?.norm === "may" || clause.words[index + 1]?.norm === "can" || clause.words[index + 1]?.norm === "does"));
+      const rulingSubject = findEntities(original.slice(clause.start, clause.end), clause.start).some((entity) => rulingSide(entity.type));
+      if (verdict === "keep" && elliptical && rulingSubject) verdict = "intervene";
+      return { clause, verdict };
+    });
+    const held = verdicts.some((item) => item.verdict === "hold");
+    const actionable = verdicts.filter((item) => item.verdict === "intervene" || item.verdict === "uncertain");
+    if (actionable.length === 0) {
+      if (held) {
+        edits.push({
+          kind: "uncertain",
+          meaning: "meaning-preserved",
+          preserve: true,
+          remove: [],
+          insertAt: sentence.start,
+          spanEnd: sentence.end,
+          insert: "",
+          citationsKept: idsIn(located.units, sentence.start, sentence.end, false),
+          citationsDropped: [],
+        });
+      }
+      continue;
+    }
+    const kept = verdicts.filter((item) => item.verdict === "keep" || item.verdict === "hold").map((item) => item.clause);
     const uncertain = actionable.every((item) => item.verdict === "uncertain");
     const boundaryOk = actionable.every((item) => item.clause === sentence.clauses[0] || item.clause.connectiveStart !== null || COORD.has(item.clause.words[0]?.norm ?? "") || EXCEPT.has(item.clause.words[0]?.norm ?? "") || item.clause.words[0]?.norm === ";");
     const canDrop = kept.length > 0 && actionable.length > 0 && boundaryOk && completeRemainder(kept);
@@ -651,6 +961,10 @@ export function runGuard(original: string, authorities: readonly GuardAuthority[
     if (canDrop) {
       const remove: Array<{ start: number; end: number }> = [];
       for (const item of actionable) {
+        if (item.clause.editStart != null && item.clause.editEnd != null) {
+          remove.push(expandToShells(item.clause.editStart, item.clause.editEnd, located.shells));
+          continue;
+        }
         const opensWithConnective = COORD.has(item.clause.words[0]?.norm ?? "") || EXCEPT.has(item.clause.words[0]?.norm ?? "") || item.clause.words[0]?.norm === ";";
         if (item.clause === sentence.clauses[0] || !opensWithConnective) {
           const next = sentence.clauses[sentence.clauses.indexOf(item.clause) + 1];
@@ -678,11 +992,27 @@ export function runGuard(original: string, authorities: readonly GuardAuthority[
       });
       continue;
     }
+    if (held) {
+      edits.push({
+        kind: "uncertain",
+        meaning: "content-affecting",
+        review: true,
+        preserve: true,
+        remove: [],
+        insertAt: sentence.start,
+        spanEnd: sentence.end,
+        insert: "",
+        citationsKept: idsIn(located.units, sentence.start, sentence.end, false),
+        citationsDropped: [],
+      });
+      continue;
+    }
     const removeSpan = expandToShells(sentence.start, sentence.end, located.shells);
     const lostKeep = kept.length > 0 || verdicts.some((item) => item.verdict !== "keep" && leadingExtra(item.clause, original));
     edits.push({
-      kind: uncertain ? "uncertain" : "replace-sentence",
+      kind: lostKeep || uncertain ? "uncertain" : "replace-sentence",
       meaning: lostKeep ? "content-affecting" : "meaning-preserved",
+      review: lostKeep,
       remove: [removeSpan],
       insertAt: removeSpan.start,
       insert: `${separator(original, removeSpan.start, [removeSpan])}${fallback}`,
