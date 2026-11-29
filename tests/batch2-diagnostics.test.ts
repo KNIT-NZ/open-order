@@ -413,8 +413,8 @@ test("only an exact provision form attaches an admitted label", () => {
   assert.match(kept("The House may suspend the sitting under SO 1."), /\[SO 1\]/);
   assert.match(kept("The Speaker applied Speakers' ruling 2/3."), /\[2\/3\]/);
   assert.match(kept("The Speaker applied SR 2/3."), /\[2\/3\]/);
-  assert.match(kept("The member may act under SO 1(2)."), /\[SO 1\]/);
-  assert.match(kept("The member may act under Standing Order 1(2)."), /\[SO 1\]/);
+  assert.equal(kept("The member may act under SO 1(2).").includes("[SO 1]"), false);
+  assert.equal(kept("The member may act under Standing Order 1(2).").includes("[SO 1]"), false);
   assert.equal(kept("and so 1 member may object").includes("[SO 1]"), false);
   assert.equal(kept("a 2/3 majority is required").includes("[2/3]"), false);
   assert.equal(kept("Standing Order 99 (referred to in SO 1; not retrieved) lets the Speaker adjourn.").includes("[SO 1]"), false);
