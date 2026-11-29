@@ -2,6 +2,8 @@ export type InterventionKind = "replace-sentence" | "drop-clause" | "drop-follow
 
 export type MeaningFlag = "meaning-preserved" | "content-affecting";
 
+export type BasisTag = "text" | "near-text-inference" | "inference";
+
 /** In-memory only. Offsets and citation ids, never answer text. */
 export type InterventionRecord = {
   kind: InterventionKind;
@@ -10,6 +12,8 @@ export type InterventionRecord = {
   end: number;
   citationsKept: string[];
   citationsDropped: string[];
+  /** Set when a swap would drop true content and is held for review (interim R-2). */
+  review?: boolean;
 };
 
 export type GuardAuthority = { citationLabel: string };
