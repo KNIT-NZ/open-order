@@ -1,10 +1,13 @@
-// Brendan approved this sentence as worded on 29 Nov 2026, 4:57 PM NZDT. Do not edit it.
+import { statusEntries } from "@/lib/authority-instrument";
+import { SOFT_NOTE_PATTERN } from "@/lib/open-order/authority-strings";
+
+// Approved by the project owner, 29 Nov 2026. Do not edit it.
 export const HIERARCHY_FALLBACK_SENTENCE =
   "Speakers' rulings interpret and apply the Standing Orders; they do not override them.";
 
 const ADVERB = String.raw`really|strictly|legally|ever|actually|truly|formally|generally|necessarily|quickly|directly|clearly|at\s+all|in\s+any\s+way|by\s+any\s+means|in\s+practice|strictly\s+speaking|as\s+a\s+matter\s+of\s+law`;
 const AUXILIARY = String.raw`be|being|been|are|is|was|were|do|does|did|can|could|will|would|may|might|must|should`;
-const NEGATOR = String.raw`\bnot\b|\bnever\b|\bcannot\b|\bcan't\b|\bneither\b|\bnor\b|aren't|isn't|wasn't|weren't|don't|doesn't|didn't|won't|shouldn't|couldn't|wouldn't|mustn't|\bnot\s+even(?:\s+speakers?'?)?\s+rulings?\b|\bunable\s+to\b`;
+const NEGATOR = String.raw`\bnot\b|\bnever\b|\bcannot\b|\bcan't\b|\bneither\b|\bnor\b|\bno\s+longer\b|\bnot\s+able\s+to\b|aren't|isn't|wasn't|weren't|don't|doesn't|didn't|won't|shouldn't|couldn't|wouldn't|mustn't|\bnot\s+even(?:\s+speakers?'?)?\s+rulings?\b|\bunable\s+to\b`;
 const ASIDE_NOT = /(?:\bor|\bthan|\bas)\s+not$/i;
 const OUTER_DENIAL = /\b(?:not true that|n't true that|false that|not the case that|nobody\s+(?:argues|claims)\s+that)\s*$/i;
 const SO_REF = String.raw`S\.O\.\s*\d+|S\.O\.s|SO\s*\d+|standing\s+orders?\b|SOs?\b`;
@@ -33,7 +36,9 @@ function normalised(line: string): string {
 }
 
 function verbIsNegated(line: string, verbAt: number): boolean {
-  let rest = line.slice(Math.max(0, verbAt - 180), verbAt).replace(/[\s,;]+$/g, "");
+  const window = line.slice(Math.max(0, verbAt - 180), verbAt);
+  if (/\b(?:not|never|cannot|can't|no\s+longer|not\s+able\s+to|unable\s+to)\b[^.\n]{0,60}\b(?:or|and)\s*$/i.test(window.replace(/[\s,;]+$/g, ""))) return true;
+  let rest = window.replace(/[\s,;]+$/g, "");
   const modifier = new RegExp(String.raw`\b(?:${ADVERB}|${AUXILIARY}|even|or)\b\s*$`, "i");
   for (let step = 0; step < 16; step += 1) {
     const withoutCommaSet = rest.replace(/,\s*[^,]+,\s*$/, "").replace(/[\s,;]+$/g, "");
@@ -49,6 +54,8 @@ function verbIsNegated(line: string, verbAt: number): boolean {
   if (OUTER_DENIAL.test(rest)) return true;
   if (new RegExp(String.raw`(?:${NEGATOR})$`, "i").test(rest)) return true;
   if (/\bno\s+rulings?\s*$/i.test(rest)) return true;
+  if (/\bnone\s+of\s+(?:the\s+)?rulings?\s*$/i.test(rest)) return true;
+  if (/\bnot\s+a\s+single\s+ruling\s*$/i.test(rest)) return true;
   return /\b(?:nothing|none|no)\b(?:\s+(?:in|of|the|a|an|standing|orders?|order|sos?|so))+\s*$/i.test(rest);
 }
 
@@ -239,15 +246,16 @@ function actorBefore(line: string, index: number): boolean {
 
 function soHead(rest: string): number {
   const adjective = String.raw`(?:(?!by\b|of\b|to\b|for\b|from\b|with\b|and\b|or\b|not\b|than\b|over\b|set\b|under\b|per\b)[A-Za-z]+\s+){0,2}`;
+  const determiner = String.raw`the|these|those|this|that|its|any|every|all|an|a`;
   const patterns = [
-    new RegExp(String.raw`^(?:the|any|every|all|an|a)\s+${adjective}standing\s+orders?\b`, "i"),
+    new RegExp(String.raw`^(?:${determiner})\s+${adjective}standing\s+orders?\b`, "i"),
     new RegExp(String.raw`^${adjective}standing\s+orders?\b`, "i"),
-    /^(?:the|any|every|all|an|a)\s+S\.O\.s\b/,
-    /^S\.O\.s\b/,
-    /^(?:the|any|every|all|an|a)\s+S\.O\.\s*\d+\b/,
-    /^S\.O\.\s*\d+\b/,
-    /^(?:the|any|every|all|an|a)\s+SOs?\b/,
+    new RegExp(String.raw`^(?:${determiner})\s+${adjective}SOs?\b`),
     /^SOs?\b/,
+    new RegExp(String.raw`^(?:${determiner})\s+S\.O\.s\b`),
+    /^S\.O\.s\b/,
+    new RegExp(String.raw`^(?:${determiner})\s+S\.O\.\s*\d+\b`),
+    /^S\.O\.\s*\d+\b/,
     /^SO\s*\d+\b/,
   ];
   for (const pattern of patterns) {
@@ -295,7 +303,15 @@ function soIsSubject(line: string, verbAt: number): boolean {
 }
 
 function actorObject(after: string): boolean {
-  return new RegExp(String.raw`^\s+(?:the\s+)?(?:(?:speakers?'?\s+)?rulings?|precedents?|(?:speaker|speakers|chair)(?:'s|')\s+decisions?|\d{1,4}\/\d{1,4})\b`, "i").test(after);
+  return new RegExp(String.raw`^\s+(?:a|an|the\s+)?(?:(?:speakers?'?\s+)?rulings?|precedents?|(?:speaker|speakers|chair)(?:'s|')\s+decisions?|\d{1,4}\/\d{1,4})\b`, "i").test(after);
+}
+
+function pronounSubject(line: string, index: number): boolean {
+  return /\b(?:they|these|those)\b/i.test(line.slice(Math.max(0, index - 40), index));
+}
+
+function passiveByActor(after: string): boolean {
+  return /^\s+by\s+(?:a|an|the\s+)?(?:(?:speakers?'?\s+)?rulings?|precedents?|(?:speaker|speakers|chair)(?:'s|')\s+decisions?)\b/i.test(after);
 }
 
 function denialBefore(line: string, index: number): boolean {
@@ -312,11 +328,16 @@ export function topicRelation(line: string): boolean {
   const verb = new RegExp(String.raw`\b(?:${CORE_VERB})\b`, "gi");
   for (const match of text.matchAll(verb)) {
     const at = match.index ?? 0;
-    if (quotedRefutation(text, at) || denialBefore(text, at)) continue;
+    if (quotedRefutation(text, at)) continue;
     const after = text.slice(at + match[0].length);
     const negated = verbIsNegated(text, at);
-    if (actorBefore(text, at) && standingOrderObject(after) && !negated) return true;
-    if (soIsSubject(text, at) && actorObject(after) && negated) return true;
+    const denied = denialBefore(text, at);
+    if (denied && !negated) continue;
+    const effective = denied ? false : negated;
+    const subject = actorBefore(text, at) || pronounSubject(text, at);
+    if (subject && standingOrderObject(after) && !effective) return true;
+    if (soIsSubject(text, at) && actorObject(after) && effective) return true;
+    if (soIsSubject(text, at) && passiveByActor(after) && !effective) return true;
   }
   const authority = /\b(?:primacy|supremacy|(?:higher|superior)\s+authority)\s+(?:over|than|to)\b/gi;
   for (const match of text.matchAll(authority)) {
@@ -340,9 +361,14 @@ export function topicRelation(line: string): boolean {
   const subordinate = /\bsubordinat(?:e|es|ed|ing)\s+to\b/gi;
   for (const match of text.matchAll(subordinate)) {
     const at = match.index ?? 0;
-    if (quotedRefutation(text, at) || denialBefore(text, at)) continue;
-    const after = text.slice(at + match[0].length, at + match[0].length + 40);
-    if (soIsSubject(text, at) && /\brulings?\b|\bprecedents?\b/i.test(after) && !verbIsNegated(text, at)) return true;
+    if (quotedRefutation(text, at)) continue;
+    const after = text.slice(at + match[0].length, at + match[0].length + 48);
+    const negated = verbIsNegated(text, at);
+    const denied = denialBefore(text, at);
+    if (denied && !negated) continue;
+    const effective = denied ? false : negated;
+    if (soIsSubject(text, at) && /\brulings?\b|\bprecedents?\b/i.test(after) && !effective) return true;
+    if ((actorBefore(text, at) || pronounSubject(text, at)) && standingOrderObject(after) && effective) return true;
   }
   return false;
 }
@@ -360,6 +386,58 @@ function joinSplitTokens(line: string): string {
 
 export function topicRelationFires(line: string): boolean {
   return topicRelation(line) || topicRelation(joinSplitTokens(line));
+}
+
+/** List markers, emphasis, case and apostrophes, before a model-note match. */
+export function normaliseModelNote(line: string): string {
+  let text = line.trim().replace(/[\u2018\u2019\u02BC]/g, "'");
+  text = text.replace(/\*\*/g, "");
+  text = text.replace(/(^|\s)_([^_\n]+?)_(?=\s|$)/g, "$1$2");
+  let previous = "";
+  while (text !== previous) {
+    previous = text;
+    text = text.replace(/^(?:[-*•]\s+|\d+\.\s+)/, "").trim();
+  }
+  return text;
+}
+
+let revokedProvisionPatterns: RegExp[] | null = null;
+function mentionsRevokedProvision(text: string): boolean {
+  if (!revokedProvisionPatterns) {
+    revokedProvisionPatterns = [];
+    for (const [label, entry] of Object.entries(statusEntries())) {
+      if (entry.status !== "revoked") continue;
+      const so = label.match(/^SO\s+(\d+[A-Z]*)/i);
+      if (so) revokedProvisionPatterns.push(new RegExp(String.raw`\b(?:so|s\.?\s*o\.?|standing\s+orders?)\s+${so[1]}\b`, "i"));
+      else revokedProvisionPatterns.push(new RegExp(label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i"));
+    }
+  }
+  return revokedProvisionPatterns.some((pattern) => pattern.test(text));
+}
+
+/** A model line about ruling 111/1, or one that puts a revoked Standing Order back in force. */
+export function isModelNoteToDrop(line: string): boolean {
+  const normalisedNote = normaliseModelNote(line);
+  const prose = normalisedNote.replace(/\[[^\]]*\]/g, " ");
+  if (/\b111\/1\b/.test(prose)) return true;
+  const folded = normalisedNote.toLowerCase();
+  if (/\b(?:continues\s+to\s+apply|has\s+not\s+been\s+revoked|still\s+governs|is\s+still\s+current|remains\s+operative|was\s+never\s+revoked)\b/.test(folded) && mentionsRevokedProvision(folded)) {
+    return true;
+  }
+  if (/\b(?:not|no longer)\s+(?:still\s+)?(?:in\s+force|applies)\b/.test(folded)) return false;
+  return /\b(?:still\s+in\s+force|is\s+in\s+force|still\s+applies|remains\s+in\s+force)\b/.test(folded)
+    && mentionsRevokedProvision(folded);
+}
+
+export function stripModelNotes(text: string): { text: string; removed: string[] } {
+  const removed: string[] = [];
+  const kept = text.split("\n").filter((line) => {
+    const trimmed = line.trim();
+    if (!isModelNoteToDrop(trimmed) && !SOFT_NOTE_PATTERN.test(normaliseModelNote(trimmed))) return true;
+    removed.push(trimmed);
+    return false;
+  });
+  return { text: kept.join("\n"), removed };
 }
 
 function swappedLine(line: string): string {

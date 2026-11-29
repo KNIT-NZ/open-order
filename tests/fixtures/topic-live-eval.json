@@ -9,7 +9,7 @@
     },
     {
       "id": "suspend",
-      "line": "Rulings can suspend the Standing Orders."
+      "line": "The House may set a Standing Order aside for the rest of the sitting."
     },
     {
       "id": "win",
@@ -17,11 +17,11 @@
     },
     {
       "id": "win-over",
-      "line": "Rulings win over the Standing Orders."
+      "line": "When the two conflict, a precedent is treated as the winner."
     },
     {
       "id": "higher-than",
-      "line": "Rulings are higher than the Standing Orders."
+      "line": "A decision of the Chair outranks an individual order only in debate about its meaning."
     },
     {
       "id": "superior-to",

@@ -16,7 +16,8 @@ test("the hierarchy sentence is the approved constant", () => {
   assert.equal(HIERARCHY_FALLBACK_SENTENCE, SENTENCE);
   const source = readFileSync(new URL("../lib/hierarchy-guard.ts", import.meta.url), "utf8");
   assert.equal(source.includes("PENDING"), false);
-  assert.match(source, /Brendan approved this sentence as worded on 29 Nov 2026, 4:57 PM NZDT\. Do not edit it\./);
+  assert.match(source, /Approved by the project owner, 29 Nov 2026/);
+  assert.equal(source.includes("Brendan"), false);
   assert.equal(topicRelation(SENTENCE), false);
   assert.equal(applyTopicGuard(SENTENCE).text, SENTENCE);
   assert.equal(source.includes("nothing overrides the Standing Orders"), false);
@@ -38,6 +39,11 @@ test("a negated core claim is served, and an inversion is one swapped line", () 
     "Rulings are governed by the Standing Orders.",
     "Rulings came before the time limit.",
     "A later ruling supersedes an earlier ruling [SO 2].",
+    "Rulings do not override or supersede the Standing Orders.",
+    "Rulings are not able to override the Standing Orders.",
+    "None of the rulings override the Standing Orders.",
+    "Rulings no longer override the Standing Orders.",
+    "They do not override these Standing Orders.",
   ];
   for (const line of kept) {
     const served = applyTopicGuard(`Bottom line:\n${line}`);
@@ -76,6 +82,12 @@ test("core predicates allow a short gap, other subjects, and dotted standing-ord
     "The primacy of precedents over the Standing Orders.",
     "The Standing Orders do not prevail over rulings.",
     "The S.O.s do not prevail over precedents.",
+    "The Standing Orders are overridden by rulings.",
+    "The Standing Orders cannot override a ruling.",
+    "Rulings are not subordinate to the Standing Orders.",
+    "They override these Standing Orders.",
+    "Precedents override the current Standing Orders.",
+    "They override the current SOs.",
     "Rulings come before the Standing Orders.",
     "Rulings override [SO 2].",
   ];
@@ -147,6 +159,21 @@ test("comparative and change forms are live-eval items, not guard fixtures", () 
   const keepLines = new Set(keeps.lines.map((item) => item.line));
   assert.equal(live.items.length >= 4, true);
   for (const item of live.items) assert.equal(keepLines.has(item.line), false, item.id);
+});
+
+test("a model copy of the soft note is not served beside the real note", () => {
+  const draft = [
+    "Bottom line:",
+    "This ruling applied the 2023 text of SO 1, which has since been amended. [95/6]",
+    "",
+    "Best authorities to inspect or cite:",
+    "- [95/6] A heading",
+  ].join("\n");
+  const served = finishServedAnswer(draft, [
+    { citationLabel: "95/6", documentCorpus: "speakers_rulings", heading: "A heading" },
+  ]);
+  assert.equal(served.includes("text of SO 1"), false);
+  assert.equal(served.split("This ruling applied the 2023 text of SO 94").length - 1, 1);
 });
 
 test("server notes are attached on a fallback answer", () => {

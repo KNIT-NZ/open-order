@@ -1,10 +1,8 @@
-import { applyTopicGuard } from "@/lib/hierarchy-guard";
+import { applyTopicGuard, stripModelNotes } from "@/lib/hierarchy-guard";
 import { rulingNumber } from "@/lib/procedural-mechanisms";
 import { pointerBulletFor } from "@/lib/procedural-reasoning";
 import { revokedNotesFor, softNotesFor, type SrFlag } from "@/lib/authority-instrument";
 import {
-  AMENDED_NOTES_ENABLED,
-  NOTE_AMENDED,
   NOTE_PREFIX_PATTERN,
   NOTE_REVOKED,
   NOTE_REVOKED_NO_POINTER,
@@ -129,13 +127,11 @@ export function insertServerNotes(text: string, authorities: readonly NoteAuthor
     }
   }
   next = withRevokedNotes(next, inserted);
-  if (AMENDED_NOTES_ENABLED) {
-    void NOTE_AMENDED;
-  }
   return { text: next.join("\n"), inserted };
 }
 
-/** Notes first, so a later line swap still leaves the ruling's note in place. */
+/** Drop a model copy of a note, insert the real notes, then swap an inversion. */
 export function finishServedAnswer(text: string, authorities: readonly NoteAuthority[]): string {
-  return applyTopicGuard(insertServerNotes(text, authorities).text).text;
+  const stripped = stripModelNotes(text).text;
+  return applyTopicGuard(insertServerNotes(stripped, authorities).text).text;
 }
