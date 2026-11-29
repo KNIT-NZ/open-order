@@ -1,5 +1,5 @@
 {
-  "note": "Legal keeps the broad topic rule withheld. The narrow guard must serve each line unchanged.",
+  "note": "Keeps an earlier broad rule withheld. This guard must serve each line unchanged.",
   "lines": [
     {
       "id": "R5F03",

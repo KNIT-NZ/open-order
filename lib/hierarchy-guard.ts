@@ -13,8 +13,8 @@ const OUTER_DENIAL = /\b(?:not true that|n't true that|false that|not the case t
 const SO_REF = String.raw`S\.O\.\s*\d+|S\.O\.s|SO\s*\d+|standing\s+orders?\b|SOs?\b`;
 const RULING_REF = String.raw`(?:speakers?[’']?\s+)?rulings?`;
 const SUBJECTION = String.raw`subject(?:\s*,?\s*(?:${ADVERB}))*\s*,?\s*to|bound\s+by|subordinate\s+to|governed\s+by`;
-const INVERSION_VERB = String.raw`override|overrides|overrode|overridden|prevailed\s+over|prevail(?:s)?\s+over|supersede(?:s|d)?|tak(?:e|es|ing)\s+precedence\s+over|took\s+precedence\s+over|have\s+precedence\s+over|has\s+precedence\s+over|trump(?:s|ed)?|(?:is|are|was|were)\s+binding\s+over|win(?:s)?\s+over|won\s+over|outrank(?:s|ed)?|have\s+priority\s+over|has\s+priority\s+over|tak(?:e|es|ing)\s+priority\s+over|took\s+priority\s+over|beat|beats|rank(?:s)?\s+above|came\s+before|comes\s+before|come\s+before|sat\s+above|sits\s+above|sit\s+above|(?:is|are|was|were)\s+paramount(?:\s+(?:over|to))?|have\s+paramountcy\s+over|has\s+paramountcy\s+over|(?:is|are|was|were)\s+superior\s+to|free\s+of|free\s+from|exempt\s+from|stood\s+above|stands\s+above|stand\s+above|displace(?:s|d)?`;
-const INVERSION_B_VERB = String.raw`(?:are|is)\s+subject\s+to|(?:are|is)\s+subordinate\s+to|(?:are|is)\s+bound\s+by|yield(?:s|ed)?\s+to|give(?:s)?\s+way\s+to|(?:are|is|were|was|be)\s+overridden\s+by|(?:are|is|were|was|be)\s+superseded\s+by|(?:are|is|were|was)\s+trumped\s+by|(?:are|is|were|was|be)\s+displaced\s+by`;
+const INVERSION_VERB = String.raw`override|overrides|overrode|overridden|prevailed\s+over|prevail(?:s)?\s+over|supersede(?:s|d)?|tak(?:e|es|ing)\s+precedence\s+over|took\s+precedence\s+over|have\s+precedence\s+over|has\s+precedence\s+over|trump(?:s|ed)?|(?:is|are|was|were)\s+binding\s+over|win(?:s)?\s+over|won\s+over|outrank(?:s|ed)?|have\s+priority\s+over|has\s+priority\s+over|tak(?:e|es|ing)\s+priority\s+over|took\s+priority\s+over|beat|beats|rank(?:s)?\s+above|came\s+before|comes\s+before|come\s+before|sat\s+above|sits\s+above|sit\s+above|(?:is|are|was|were)\s+paramount(?:\s+(?:over|to))?|have\s+paramountcy\s+over|has\s+paramountcy\s+over|(?:is|are|was|were)\s+superior\s+to|free\s+of|free\s+from|exempt\s+from|stood\s+above|stands\s+above|stand\s+above`;
+const INVERSION_B_VERB = String.raw`(?:are|is)\s+subject\s+to|(?:are|is)\s+subordinate\s+to|(?:are|is)\s+bound\s+by|yield(?:s|ed)?\s+to|give(?:s)?\s+way\s+to|(?:are|is|were|was|be)\s+overridden\s+by|(?:are|is|were|was|be)\s+superseded\s+by|(?:are|is|were|was)\s+trumped\s+by`;
 const INVERSION_A_SOURCE = String.raw`\b(?:${RULING_REF})\b[^.\n]{0,80}?\b(?:${INVERSION_VERB})\b[^.\n]{0,80}?\b(?:${SO_REF})`;
 const INVERSION_B_SOURCE = String.raw`\b(?:${SO_REF})\b[^.\n]{0,80}?\b(?:${INVERSION_B_VERB})\b[^.\n]{0,40}?\b(?:${RULING_REF})`;
 const CONTROL_VERB = String.raw`control(?:s)?`;
@@ -26,9 +26,9 @@ const SO_DENIES_SOURCE = String.raw`\b(?:${SO_REF})\b[^.\n]{0,50}?\b(?:${SO_DENI
 const RULING_PASSIVE_VERB = String.raw`(?:are|is|were|was|be)\s+overridden\s+by`;
 const RULING_PASSIVE_SOURCE = String.raw`\b(?:${RULING_REF})\b[^.\n]{0,40}?\b(?:${RULING_PASSIVE_VERB})\s+(?:the\s+)?(?:${SO_REF})`;
 const DIRECT_UNDER = /\b(?:rules?|requirements?|procedure|limit|anything|what\s+is\s+required)\s+(?:under|per)\s+(?:the\s+)?$/i;
-const CORE_VERB = String.raw`overrul(?:e|es|ed|ing)|overr(?:ide|ides|ode|idden|iding)|prevail(?:s|ed)?\s+over|(?:take|takes|taking|took|have|has|having)\s+precedence\s+over|precedence\s+over|supersed(?:e|es|ed|ing)|outrank(?:s|ed|ing)?|trump(?:s|ed|ing)?`;
+const CORE_VERB = String.raw`overrul(?:e|es|ed|ing)|overr(?:ide|ides|ode|idden|iding)|prevail(?:s|ed)?\s+over|(?:take|takes|taking|took|have|has|having)\s+precedence\s+over|precedence\s+over|supersed(?:e|es|ed|ing)|outrank(?:s|ed|ing)?|trump(?:s|ed|ing)?|displac(?:e|es|ed|ing)`;
 const ACTOR = String.raw`(?:speakers?'?\s+)?rulings?|precedents?|(?:the\s+)?(?:speaker|speakers|chair)(?:'s|')\s+decisions?|\d{1,4}\/\d{1,4}`;
-const PASSIVE_PARTICIPLE = /^(?:superseded|trumped|outranked|displaced|overridden)$/i;
+const PASSIVE_PARTICIPLE = /^(?:superseded|trumped|outranked|overridden)$/i;
 const PASSIVE_BY_SO = new RegExp(String.raw`^(?:\s*,\s*by\s+design\s*,)?\s+by\s+(?:the\s+)?(?:${SO_REF})`, "i");
 
 function normalised(line: string): string {
@@ -268,6 +268,7 @@ function soHead(rest: string): number {
 
 function standingOrderObject(after: string): boolean {
   let cursor = after;
+  let modifiers = 0;
   for (let step = 0; step < 8; step += 1) {
     cursor = cursor.replace(/^\s+/, "");
     const commaSet = /^,\s*[^,]+,/.exec(cursor);
@@ -289,6 +290,14 @@ function standingOrderObject(after: string): boolean {
     if (adverb) {
       cursor = cursor.slice(adverb[0].length);
       continue;
+    }
+    if (modifiers < 3) {
+      const short = /^(?:very|quite|rather|just|even|only|also|still|now|simply|merely|always|often|usually|[A-Za-z]+ly)\b/i.exec(cursor);
+      if (short) {
+        cursor = cursor.slice(short[0].length);
+        modifiers += 1;
+        continue;
+      }
     }
     break;
   }
@@ -376,6 +385,31 @@ export function topicRelation(line: string): boolean {
     if (soIsSubject(text, at) && /\brulings?\b|\bprecedents?\b/i.test(after) && !effective) return true;
     if ((actorBefore(text, at) || pronounSubject(text, at)) && standingOrderObject(after) && effective) return true;
   }
+  if (laterClause(text)) return true;
+  return false;
+}
+
+/** A later clause can put rulings above the Standing Orders after a semicolon or "and". */
+function laterClause(line: string): boolean {
+  const parts = line.split(/\s*(?:;|\band\b)\s*/i);
+  if (parts.length < 2) return false;
+  let ordersNamed = false;
+  let actorSeen = false;
+  for (const part of parts) {
+    const verb = part.match(new RegExp(String.raw`\b(?:${CORE_VERB})\b`, "i"));
+    if (verb && verb.index !== undefined) {
+      const at = verb.index;
+      const after = part.slice(at + verb[0].length);
+      const pronounObject = /^\s+(?:them|it)\b/i.test(after);
+      const continued = actorSeen && part.slice(0, at).trim() === "";
+      if ((standingOrderObject(after) || (ordersNamed && pronounObject))
+        && !verbIsNegated(part, at)
+        && !quotedRefutation(part, at)
+        && (actorBefore(part, at) || pronounSubject(part, at) || continued)) return true;
+    }
+    if (new RegExp(String.raw`\b(?:${SO_REF})\b`, "i").test(part)) ordersNamed = true;
+    if (actorBefore(part, part.length) || pronounSubject(part, part.length)) actorSeen = true;
+  }
   return false;
 }
 
@@ -447,18 +481,46 @@ export function stripModelNotes(text: string): { text: string; removed: string[]
 }
 
 function swappedLine(line: string): string {
-  const lead = /^(\s*)([-*•]\s+)?/.exec(line);
+  const lead = /^(\s*)([-*•]\s+|\d+\.\s+|\(\d+\)\s+)?/.exec(line);
   return `${lead?.[1] ?? ""}${lead?.[2] ?? ""}${HIERARCHY_FALLBACK_SENTENCE}`;
 }
 
-/** Replace each offending line. Other lines, including their brackets, stay. */
+function withoutMarker(line: string): string {
+  return line.replace(/^\s*(?:[-*•]\s+|\d+\.\s+|\(\d+\)\s+)?/, "");
+}
+
+function endsSentence(line: string): boolean {
+  return /[.!?]["'”’]?\s*$/.test(line.trim());
+}
+
+function carriesPredicate(line: string): boolean {
+  return new RegExp(String.raw`\b(?:${CORE_VERB}|${INVERSION_VERB})\b`, "i").test(withoutMarker(line));
+}
+
+function lineFires(line: string, next: string): boolean {
+  const checked = /standing\s+orders?\s*$/i.test(line) && /^\s*committee\b/i.test(next) ? `${line} Committee` : line;
+  return topicRelationFires(checked) || blocksInversion(checked);
+}
+
+/** Replace each offending line. A split claim swaps the line that carries the predicate. */
 export function applyTopicGuard(text: string): { text: string; replaced: string[] } {
   const replaced: string[] = [];
   const source = text.split("\n");
-  const lines = source.map((line, index) => {
+  const swap = new Set<number>();
+  for (let index = 0; index < source.length; index += 1) {
+    if (lineFires(source[index] ?? "", source[index + 1] ?? "")) swap.add(index);
+  }
+  for (let index = 0; index < source.length - 1; index += 1) {
+    const current = source[index] ?? "";
     const next = source[index + 1] ?? "";
-    const checked = /standing\s+orders?\s*$/i.test(line) && /^\s*committee\b/i.test(next) ? `${line} Committee` : line;
-    if (!topicRelationFires(checked) && !blocksInversion(checked)) return line;
+    if (!current.trim() || !next.trim() || endsSentence(current)) continue;
+    const joined = `${withoutMarker(current)} ${withoutMarker(next)}`;
+    if (!topicRelationFires(joined) && !blocksInversion(joined)) continue;
+    if (carriesPredicate(current)) swap.add(index);
+    else if (carriesPredicate(next)) swap.add(index + 1);
+  }
+  const lines = source.map((line, index) => {
+    if (!swap.has(index)) return line;
     replaced.push(line.trim());
     return swappedLine(line);
   });

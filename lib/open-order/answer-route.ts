@@ -2133,9 +2133,10 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               forumLabels: [...forumLabels],
             });
             const mentionEdit = mentionRewriteEdit(mentionRewrites);
+            const cappedBefore = applyPlaceholderOnlyCap(outcomeState, finalAnswer);
             finalAnswer = finishServedAnswer(finalAnswer, finalAuthorities);
             answerEdits = [...cited.dropped, ...(mentionEdit ? [mentionEdit] : [])];
-            const capped = applyPlaceholderOnlyCap(outcomeState, finalAnswer);
+            const capped = applyPlaceholderOnlyCap(cappedBefore, finalAnswer);
             outcomeState.partial = capped.partial;
             outcomeState.settlement = capped.settlement;
             if (answerEdits.length > 0) noteCheckedWithholding();

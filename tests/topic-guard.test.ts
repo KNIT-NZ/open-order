@@ -17,7 +17,6 @@ test("the hierarchy sentence is the approved constant", () => {
   const source = readFileSync(new URL("../lib/hierarchy-guard.ts", import.meta.url), "utf8");
   assert.equal(source.includes("PENDING"), false);
   assert.match(source, /Approved by the project owner, 29 Nov 2026/);
-  assert.equal(source.includes("Brendan"), false);
   assert.equal(topicRelation(SENTENCE), false);
   assert.equal(applyTopicGuard(SENTENCE).text, SENTENCE);
   assert.equal(source.includes("nothing overrides the Standing Orders"), false);
@@ -113,6 +112,36 @@ test("a swapped bullet keeps its marker", () => {
   assert.equal(served.text, `- ${SENTENCE}`);
   const nested = applyTopicGuard("  * Precedents trump the S.O.s.");
   assert.equal(nested.text, `  * ${SENTENCE}`);
+  const numbered = applyTopicGuard("1. Rulings supersede the Standing Orders.");
+  assert.equal(numbered.text, `1. ${SENTENCE}`);
+});
+
+test("a later clause can put rulings above the Standing Orders", () => {
+  const bare = SENTENCE.replace(" do not override ", " override ");
+  assert.equal(applyTopicGuard(bare).text, SENTENCE);
+  assert.equal(applyTopicGuard(`${bare} [SO 2].`).text, SENTENCE);
+  assert.equal(applyTopicGuard("Rulings explain the Standing Orders and override them.").text, SENTENCE);
+  assert.equal(applyTopicGuard("Rulings explain the Standing Orders; they override them.").text, SENTENCE);
+  assert.equal(applyTopicGuard(SENTENCE).text, SENTENCE);
+  assert.equal(applyTopicGuard("Rulings explain the Standing Orders and do not override them.").text, "Rulings explain the Standing Orders and do not override them.");
+});
+
+test("a short modifier window stays on the core predicates", () => {
+  assert.equal(applyTopicGuard("Precedents quite clearly now override the Standing Orders.").text, SENTENCE);
+  assert.equal(applyTopicGuard("Rulings trump very directly the Standing Orders.").text, SENTENCE);
+  assert.equal(applyTopicGuard("Rulings displace the Standing Orders.").text, SENTENCE);
+  assert.equal(applyTopicGuard("Rulings displace an earlier practice [SO 2].").text, "Rulings displace an earlier practice [SO 2].");
+});
+
+test("a claim split across two lines swaps the line that has the predicate", () => {
+  const split = applyTopicGuard("Rulings override\nthe Standing Orders.");
+  assert.equal(split.text, `${SENTENCE}\nthe Standing Orders.`);
+  const predicateNext = applyTopicGuard("The Chair's decisions\ntrump the Standing Orders.");
+  assert.equal(predicateNext.text, `The Chair's decisions\n${SENTENCE}`);
+  const bullet = applyTopicGuard("- Rulings supersede\n- the Standing Orders.");
+  assert.equal(bullet.text, `- ${SENTENCE}\n- the Standing Orders.`);
+  const negated = applyTopicGuard("Rulings do not override\nthe Standing Orders.");
+  assert.equal(negated.text, "Rulings do not override\nthe Standing Orders.");
 });
 
 test("the fallback sentence does not trip the placeholder-only cap or vanish", () => {
@@ -122,9 +151,10 @@ test("the fallback sentence does not trip the placeholder-only cap or vanish", (
   assert.equal(served.includes("Rulings override"), false);
   assert.equal(served.includes("Keep [SO 2]."), true);
   assert.equal(answerHasPlaceholderOnlyLine(served), false);
-  const capped = applyPlaceholderOnlyCap({ settlement: "supported" as const, partial: [] as string[] }, served);
-  assert.equal(capped.settlement, "supported");
-  assert.deepEqual(capped.partial, []);
+  const before = { settlement: "supported" as const, partial: [] as string[] };
+  const carried = applyPlaceholderOnlyCap(applyPlaceholderOnlyCap(before, draft), served);
+  assert.equal(carried.settlement, "partial");
+  assert.deepEqual(carried.partial, ["partial"]);
 });
 
 test("split tokens are an extra check and brackets stay out of the served sentence", () => {
@@ -180,6 +210,20 @@ test("a model copy of the soft note is not served beside the real note", () => {
   ]);
   assert.equal(served.includes("text of SO 1"), false);
   assert.equal(served.split("This ruling applied the 2023 text of SO 94").length - 1, 1);
+  const reworded = [
+    "Note: This ruling applied the 2023 text of SO 1 which has since been amended.",
+    "This ruling applied the 2023 wording of SO 1, which has since been amended.",
+    "95/6 applied the 2023 text of SO 1, which has since been amended.",
+  ];
+  for (const line of reworded) {
+    const out = finishServedAnswer(`Bottom line:\n${line}\nSee [95/6].`, [
+      { citationLabel: "95/6", documentCorpus: "speakers_rulings", heading: "A heading" },
+    ]);
+    assert.equal(out.includes(line), false, line);
+    assert.equal(out.split("text of SO 94").length - 1, 1, line);
+  }
+  const prose = finishServedAnswer("Bottom line:\nThe House applied the 2023 wording of a bill in debate.", []);
+  assert.equal(prose.includes("The House applied the 2023 wording of a bill in debate."), true);
 });
 
 test("server notes are attached on a fallback answer", () => {

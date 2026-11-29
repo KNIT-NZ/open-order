@@ -2,6 +2,9 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { SO_CLASSES_SHA256 } from "@/lib/open-order/authority-strings";
+import classesFileJson from "../data/reference/so-amended-classes-r2.json";
+import soStatusFileJson from "../data/reference/so-status-2026.json";
+import srRefsFileJson from "../data/reference/sr2023-so-refs.json";
 
 export type SrFlag = {
   kind: "revoked" | "revoked_no_pointer";
@@ -52,6 +55,8 @@ export function loadVerifiedStatus(bytes: Buffer): StatusFile {
   }
   return parsed;
 }
+
+export const bundledReferenceFiles = [soStatusFileJson, srRefsFileJson, classesFileJson];
 
 const statusTable = loadVerifiedStatus(readFileSync(fileURLToPath(new URL("../data/reference/so-status-2026.json", import.meta.url))));
 const srRefs = loadVerifiedSrRefs(readFileSync(fileURLToPath(new URL("../data/reference/sr2023-so-refs.json", import.meta.url))));

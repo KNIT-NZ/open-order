@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { SO2023_SHA256, SO_STATUS_2026_SHA256, loadVerifiedStatus } from "../lib/authority-instrument";
+import { SO2023_SHA256, SO_STATUS_2026_SHA256, bundledReferenceFiles, loadVerifiedStatus } from "../lib/authority-instrument";
 
 test("so-status-2026 is hash-checked at load and pins the 2023 input", () => {
   const bytes = readFileSync(new URL("../data/reference/so-status-2026.json", import.meta.url));
@@ -14,4 +14,6 @@ test("so-status-2026 is hash-checked at load and pins the 2023 input", () => {
   const generator = readFileSync(new URL("../scripts/gen-so-status-2026.mjs", import.meta.url), "utf8");
   assert.match(generator, new RegExp(SO2023_SHA256));
   assert.throws(() => loadVerifiedStatus(Buffer.from(bytes.toString("utf8").replace("carried", "new_2026"))), /so-status-2026 sha256/);
+  assert.equal(bundledReferenceFiles.length, 3);
+  for (const file of bundledReferenceFiles) assert.equal(typeof file, "object");
 });
