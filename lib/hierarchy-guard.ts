@@ -1,4 +1,4 @@
-// PROPOSED, PENDING BRENDAN'S APPROVAL. Wording and citation are not final.
+// Brendan approved this sentence as worded on 29 Nov 2026, 4:57 PM NZDT. Do not edit it.
 export const HIERARCHY_FALLBACK_SENTENCE =
   "Speakers' rulings interpret and apply the Standing Orders; they do not override them.";
 
