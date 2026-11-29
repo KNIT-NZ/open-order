@@ -27,7 +27,8 @@ const RULING_PASSIVE_VERB = String.raw`(?:are|is|were|was|be)\s+overridden\s+by`
 const RULING_PASSIVE_SOURCE = String.raw`\b(?:${RULING_REF})\b[^.\n]{0,40}?\b(?:${RULING_PASSIVE_VERB})\s+(?:the\s+)?(?:${SO_REF})`;
 const DIRECT_UNDER = /\b(?:rules?|requirements?|procedure|limit|anything|what\s+is\s+required)\s+(?:under|per)\s+(?:the\s+)?$/i;
 const CORE_VERB = String.raw`overrul(?:e|es|ed|ing)|overr(?:ide|ides|ode|idden|iding)|prevail(?:s|ed)?\s+over|(?:take|takes|taking|took|have|has|having)\s+precedence\s+over|precedence\s+over|supersed(?:e|es|ed|ing)|outrank(?:s|ed|ing)?|trump(?:s|ed|ing)?`;
-const HEDGE = /\b(?:might|could|may|perhaps|arguably|possibly|apparently|seemingly|allegedly)\b/i;
+const EPISTEMIC = /\b(?:might|perhaps|arguably|possibly|apparently|seemingly|allegedly)\b|\bit\s+(?:may|could)\s+be\s+that\b|\bsome\s+argue\b/i;
+const AFFIRMING = /\b(?:there(?:'s| is| can be)\s+)?no\s+(?:doubt|question)(?:\s+that)?\b|\bwithout\s+(?:question|doubt)\b|\b(?:no\s+one|no-one|nobody)\s+(?:disputes|denies|questions)(?:\s+that)?\b/gi;
 const ACTOR = String.raw`(?:speakers?'?\s+)?rulings?|precedents?|(?:the\s+)?(?:speaker|speakers|chair)(?:'s|')\s+decisions?|\d{1,4}\/\d{1,4}`;
 const PASSIVE_PARTICIPLE = /^(?:superseded|trumped|outranked|overridden)$/i;
 const PASSIVE_BY_SO = new RegExp(String.raw`^(?:\s*,\s*by\s+design\s*,)?\s+by\s+(?:the\s+)?(?:${SO_REF})`, "i");
@@ -335,13 +336,14 @@ function insideQuotes(line: string, index: number): boolean {
 }
 
 function hedged(line: string, verbAt: number): boolean {
-  return HEDGE.test(line.slice(Math.max(0, verbAt - 48), verbAt));
+  return EPISTEMIC.test(line.slice(Math.max(0, verbAt - 48), verbAt));
 }
 
 function clauseNegated(line: string, verbAt: number): boolean {
   if (verbIsNegated(line, verbAt)) return true;
   const prior = line.slice(0, verbAt);
   const clause = (prior.split(/\b(?:but|although|though|while)\b|[.;]/i).pop() ?? prior)
+    .replace(AFFIRMING, " ")
     .replace(/\b(?:or|than|as)\s+not\b/gi, " ")
     .replace(/\bnot true that\b/gi, " ")
     .replace(/\bnobody\s+(?:argues|claims)\s+that\b/gi, " ");
@@ -554,7 +556,7 @@ export function applyTopicGuard(text: string): { text: string; replaced: string[
     const marker = leadingMarker(current) || leadingMarker(next);
     replacement.set(index, `${marker}${HIERARCHY_FALLBACK_SENTENCE}`);
     drop.add(index + 1);
-    replaced.push(current.trim(), next.trim());
+    replaced.push(joined.trim());
   }
   for (let index = 0; index < source.length; index += 1) {
     if (drop.has(index) || replacement.has(index)) continue;

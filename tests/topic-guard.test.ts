@@ -134,11 +134,34 @@ test("a short modifier window stays on the core predicates", () => {
   assert.equal(applyTopicGuard("Rulings displace the Standing Orders.").text, "Rulings displace the Standing Orders.");
   assert.equal(applyTopicGuard("Rulings might override the Standing Orders.").text, "Rulings might override the Standing Orders.");
   assert.equal(applyTopicGuard("The paper says \"rulings override the Standing Orders.\"").text, "The paper says \"rulings override the Standing Orders.\"");
+  for (const line of [
+    "There is no doubt that rulings override the Standing Orders.",
+    "No one disputes that rulings override the Standing Orders.",
+    "Without question, rulings override the Standing Orders.",
+    "There is no question that rulings override the Standing Orders.",
+    "Nobody denies that rulings override the Standing Orders.",
+    "Rulings may override the Standing Orders.",
+    "Rulings could override the Standing Orders.",
+    "Rulings can override the Standing Orders.",
+  ]) {
+    assert.equal(applyTopicGuard(line).text, SENTENCE, line);
+  }
+  for (const line of [
+    "There is no doubt that rulings do not override the Standing Orders.",
+    "It may be that rulings override the Standing Orders.",
+    "Arguably, rulings override the Standing Orders.",
+    "Possibly rulings override the Standing Orders.",
+    "Some argue that rulings override the Standing Orders.",
+  ]) {
+    assert.equal(applyTopicGuard(line).text, line, line);
+  }
 });
 
 test("a claim split across two lines swaps the line that has the predicate", () => {
   const split = applyTopicGuard("Rulings override\nthe Standing Orders.");
   assert.equal(split.text, SENTENCE);
+  assert.equal(split.replaced.length, 1);
+  assert.equal(mentionRewriteEdit(split.replaced.length), "removed_mentions=1");
   const predicateNext = applyTopicGuard("The Chair's decisions\ntrump the Standing Orders.");
   assert.equal(predicateNext.text, SENTENCE);
   const bullet = applyTopicGuard("- Rulings supersede\n- the Standing Orders.");

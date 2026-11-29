@@ -756,7 +756,15 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             const unconfirmed = authorities.filter((item) => hiddenLabel(item.citationLabel));
             const confirmed = authorities.filter((item) => !hiddenLabel(item.citationLabel));
             const text = buildFallbackAnswer({ ...input, authorities: confirmed, unconfirmedAuthorities: unconfirmed });
-            return finishServedAnswer(text, confirmed).text;
+            const served = finishServedAnswer(text, confirmed);
+            if (served.swaps > 0) {
+              const mentionEdit = mentionRewriteEdit(mentionRewrites + served.swaps);
+              if (mentionEdit) {
+                const prior = mentionRewriteEdit(mentionRewrites);
+                answerEdits = [...answerEdits.filter((item) => item !== prior), mentionEdit];
+              }
+            }
+            return served.text;
           };
           let v40AuthoritySet = [...v517Selection.finalAuthorities];
           let v40Diagnostic: {
