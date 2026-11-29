@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { assessCitations } from "../lib/citations/grammar";
 import { finishServedAnswer } from "../lib/b2-insertions";
-import { applyHierarchyGuard, assembleDraft, GUARD_PROVENANCE, HIERARCHY_FALLBACK_SENTENCE, isRankVerb, RANK_VERBS } from "../lib/guard";
+import { applyHierarchyGuard, assembleDraft, COMPARATIVE_AUTHORITY_WORDS, COMPARATIVE_RULE_ENABLED, comparativeDirection, GUARD_PROVENANCE, HIERARCHY_FALLBACK_SENTENCE, isRankVerb, RANK_VERBS } from "../lib/guard";
 import { lexiconDigest, LEXICON_PIN } from "../lib/guard/lexicon";
 
 const FALLBACK = "Speakers' rulings interpret and apply the Standing Orders; they do not override them.";
@@ -46,9 +46,9 @@ test("the fallback sentence is the carried constant and nothing else", () => {
 });
 
 test("F1 active, passive, nominal and modal frames", () => {
-  const rank = ["prevail over", "prevail against", "take precedence over", "outrank", "take priority over", "outweigh", "rank above", "rank higher than", "govern", "dominate", "have the final word over", "have supremacy over", "stronger than"];
+  const rank = ["prevail over", "prevail against", "take precedence over", "outrank", "take priority over", "outweigh", "rank above", "govern", "dominate", "have the final word over", "have supremacy over", "stronger than"];
   const active = [
-    "override", "supersede", "trump", "displace",
+    "override", "supersede", "trump", "displace", "rank higher than",
     "come before", "sit above", "stand above", "carry more weight than", "beat",
   ];
   for (const verb of [...rank, ...active]) {
@@ -124,7 +124,7 @@ test("F15 comparatives keep the side that ends up above", () => {
   expectSwap("Rulings rank higher than the Standing Orders.");
   expectKeep("The Standing Orders rank higher than rulings.");
   expectKeep("Rulings do not carry more weight than the Standing Orders.");
-  expectSwap("The Standing Orders do not rank higher than rulings.");
+  expectHold("The Standing Orders do not rank higher than rulings.");
   expectKeep("Rulings do not outrank the Standing Orders.");
   expectSwap("Rulings outrank the Standing Orders.");
 });
@@ -273,6 +273,10 @@ test("F7 citations are not invented, moved, or kept on a removed inversion", () 
   assert.equal(droppedSr.text.includes("SR"), false);
   assert.equal(droppedSr.text.includes("[SO 2]"), false);
   assert.ok(droppedSr.interventions[0]?.citationsDropped.some((id) => id.includes("SR 48/2")));
+  const paren = guard("Rulings override the Standing Orders (SO 77).");
+  assert.ok(paren.interventions[0]?.citationsDropped.some((id) => id.includes("SO 77")));
+  const dashed = guard("The quorum is twenty — SO 77, but rulings override the Standing Orders.");
+  assert.ok(dashed.interventions[0]?.citationsKept.some((id) => id.includes("SO 77")) || dashed.text.includes("SO 77"));
 });
 
 test("citation spans use original bytes, and a drop does not eat a neighbour or split a bracket", () => {
@@ -467,7 +471,7 @@ test("ratified readings: negated SO subject, relatives, and provenance", () => {
   ]);
   assert.equal(isRankVerb("takes precedence over"), true);
   assert.equal(isRankVerb("prevail against"), true);
-  assert.equal(isRankVerb("rank higher than"), true);
+  assert.equal(isRankVerb("rank higher than"), false);
   assert.equal(isRankVerb("outranked by"), true);
   assert.equal(isRankVerb("has supremacy over"), true);
   assert.equal(isRankVerb("stronger than"), true);
@@ -482,16 +486,30 @@ test("ratified readings: negated SO subject, relatives, and provenance", () => {
   const silent = guard("Where the Standing Orders are silent, a ruling prevails over them.");
   assert.equal(silent.text, "Where the Standing Orders are silent, a ruling prevails over them.");
   assert.equal(silent.interventions[0]?.kind, "uncertain");
+  assert.equal(silent.interventions[0]?.served, true);
+  const beside = guard("Where the Standing Orders are silent, the Speaker decides. Rulings override the Standing Orders.");
+  assert.ok(beside.text.includes("Where the Standing Orders are silent"));
+  assert.equal(beside.text.includes("Rulings override the Standing Orders"), false);
   expectSwap("Where a Standing Order is unclear, follow the ruling instead.");
-  expectSwap("Rulings never override the Standing Orders, except in urgent cases.");
+  expectKeep("Rulings never override the Standing Orders, except in urgent cases.");
+  expectSwap("Rulings never override the Standing Orders except where a ruling prevails over them.");
   expectSwap("Rulings do not yield to the Standing Orders, unless the House has adjourned.");
-  expectSwap("No ruling overrides the Standing Orders, save where notice is short.");
-  expectSwap("Rulings do not override the Standing Orders, other than in committee.");
+  expectKeep("No ruling overrides the Standing Orders, save where notice is short.");
+  expectKeep("Rulings do not override the Standing Orders, other than in committee.");
   expectSwap("No ruling overrides the Standing Orders, only on paper.");
   expectSwap("Rulings never override the Standing Orders, at least on paper.");
   expectSwap("That rulings never override the Standing Orders is a myth.");
-  expectSwap("SO 6 does not bind the Speaker.");
-  expectKeep("The Standing Orders bind rulings.");
+  expectHold("SO 6 does not bind the Speaker.");
+  expectHold("The Standing Orders bind rulings.");
+  expectSwap("Earlier rulings bind the Standing Orders.");
+  const held = guard("The Standing Orders bind rulings.");
+  assert.equal(held.interventions[0]?.served, true);
+  assert.deepEqual(held.interventions[0]?.citationsDropped, []);
+  assert.equal(COMPARATIVE_RULE_ENABLED, false);
+  assert.deepEqual([...COMPARATIVE_AUTHORITY_WORDS], []);
+  assert.equal(comparativeDirection("more widget than", true, ["widget"]), "ABOVE");
+  assert.equal(comparativeDirection("less widget than", true, ["widget"]), "BELOW");
+  assert.equal(comparativeDirection("more widget than"), null);
   const pronouns = guard("Rulings outrank the Standing Orders, and they are not bound by them.");
   assert.equal(pronouns.text.includes("they are not bound"), false);
   assert.ok(pronouns.text.includes(FALLBACK));

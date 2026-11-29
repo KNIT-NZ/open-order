@@ -3,10 +3,11 @@ import {
   citationUnits,
   citesSo2Bytes,
   expandToShells,
+  quoteSpans,
   type CitationUnit,
 } from "@/lib/guard/citations";
 import { lexiconPhraseAt, type Lexeme, type Relation } from "@/lib/guard/lexicon";
-import { isRankVerb } from "@/lib/guard/rank-verbs";
+import { ACTIVE_BIND_AS_BOUND_BY, comparativeDirection, isRankVerb } from "@/lib/guard/rank-verbs";
 import type { GuardAuthority, InterventionKind, InterventionRecord, MeaningFlag } from "@/lib/guard/types";
 
 type EntityType =
@@ -570,18 +571,37 @@ function insideBrackets(text: string, start: number, end: number): boolean {
   return close >= end;
 }
 
+/**
+ * A correct hierarchy claim is nullified when the clause withdraws its force.
+ * theory / theoretic: the claim is only a theory of the rule, not the rule.
+ * name / nominal: the claim is titular, not the rule in force.
+ * paper: the claim is a written form, not what the House does.
+ * practice / reality / operation: denying these says the claim does not hold where it would apply.
+ */
+const NON_OPERATIVE_REALM = "(?:theor\\w*|nomin\\w*|name|paper)";
+const OPERATIVE_WORLD = "(?:practice|reality|operation)";
+
 function nullifyingHedge(text: string): boolean {
   const flat = fold(text).replace(/[\u200b\u200c\u200d\u2060\ufeff\u00ad*_`]/g, "");
-  const domain = "(?:theory|paper|name|form|principle)";
-  const marked = new RegExp(`\\b(?:(?:only|at least)\\s+(?:in|on)\\s+${domain}|(?:in|on)\\s+${domain}(?:\\s+only)?|theoretically|nominally|not\\s+in\\s+(?:practice|reality))\\b`, "i");
-  return marked.test(flat) || /\bin\s+principle\b[^.]{0,48}\bnot\s+in\s+(?:reality|practice)\b/i.test(flat);
+  const confined = new RegExp(`\\b(?:only|merely|nominally|allegedly)\\b(?:\\s+\\w+){0,3}\\s+(?:in|on)\\s+${NON_OPERATIVE_REALM}\\b|\\b(?:in|on)\\s+${NON_OPERATIVE_REALM}\\b`, "i");
+  const withdrawn = new RegExp(`\\bnot\\s+in\\s+${OPERATIVE_WORLD}\\b`, "i");
+  return confined.test(flat) || withdrawn.test(flat) || /\b(?:theor|nomin)\w*\b/i.test(flat);
 }
 
-function exceptionAside(text: string): boolean {
+/**
+ * An exception subtracts cases from a claim. The subtraction is read from the
+ * exception's meaning, not from the mark that introduces it.
+ * except / unless / save / otherwise / apart / other than: the clause names the cases taken out.
+ * Those cases flip a correct denial only when they put a ruling over a Standing Order.
+ */
+function exceptionFavoursRuling(text: string): boolean {
   const flat = fold(text);
-  const chunks = flat.match(/\([^)]*\)|\[[^\]]*\]|—[^—\n]*|–[^–\n]*/g) ?? [];
-  const inside = chunks.some((chunk) => /\b(?:except|unless|save)\b|\botherwise\b|\bother\s+than\b/i.test(chunk));
-  return inside || /,\s*(?:except|unless|save|other\s+than)\b/i.test(flat);
+  const at = flat.search(/\b(?:except|unless|save|otherwise|apart|other\s+than)\b/i);
+  if (at < 0) return false;
+  const tail = flat.slice(at);
+  const present = findEntities(tail, 0);
+  if (!present.some((entity) => rulingSide(entity.type))) return false;
+  return /\botherwise\b/i.test(tail) || /\b(?:override|prevail|outrank|precedence|govern)\b/i.test(tail);
 }
 
 const NEGATION_CLUSTER = new Set(["and", "or", "but", "do", "does", "did", "be", "been", "being", "to", "a", "an", "the", "have", "has", "had", "need", "needs"]);
@@ -685,10 +705,7 @@ function decideClause(clause: Clause, original: string, prior: EntityHit[] = [])
   const slice = original.slice(clause.start, clause.end);
   const entities = findEntities(slice, clause.start);
   if (!phrase) {
-    if (/\bunclear\b/i.test(slice) && /\b(?:instead|follow)\b/i.test(slice)) {
-      const present = findEntities(slice, clause.start);
-      if (present.some((entity) => rulingSide(entity.type)) && present.some((entity) => soSide(entity.type))) return "intervene";
-    }
+    if (rulingDisplacesOrder(slice)) return "intervene";
     return "keep";
   }
   const phraseStart = words[phrase.at]?.start ?? clause.start;
@@ -747,19 +764,45 @@ function decideClause(clause: Clause, original: string, prior: EntityHit[] = [])
     if (!object && objectPronoun && (subject || subjectPronoun)) return "uncertain";
   }
   if (!subject || !object) return "keep";
+  if (clauseIsAboutSilence(slice) && !rulingDisplacesOrder(slice)) return "hold";
+  if (phrase.lexeme.id === "bind" || phrase.lexeme.id === "binds") {
+    if (!ACTIVE_BIND_AS_BOUND_BY) return "keep";
+    if (rulingSide(subject.type) && soSide(object.type)) return positive ? "intervene" : "keep";
+    return "hold";
+  }
+  const compared = comparativeDirection(phrase.lexeme.phrase);
+  if (compared && inScopePair(subject.type, object.type)) {
+    const above = compared === "ABOVE";
+    const inversion = rulingSide(subject.type) && soSide(object.type)
+      ? (above ? positive : !positive)
+      : (above ? !positive : positive);
+    return inversion ? "intervene" : "keep";
+  }
   if (!inScopePair(subject.type, object.type)) return "keep";
-  if (phrase.lexeme.relation === "EQUAL") return positive ? "intervene" : "keep";
+  if (phrase.lexeme.relation === "EQUAL" || samenessOfRank(slice)) return positive ? "intervene" : "keep";
   let rulingAbove = netRulingAbove(subject.type, phrase.lexeme.relation, object.type, positive);
   const precedence = phrase.lexeme.relation !== "INTERPRETS";
-  if (precedence && !rulingAbove && (nullifyingHedge(slice) || exceptionAside(slice))) rulingAbove = true;
-  if (rulingAbove && !positive && soSide(subject.type) && rulingSide(object.type) && !isRankVerb(phrase.lexeme.phrase)) return "hold";
+  if (precedence && !rulingAbove && (nullifyingHedge(slice) || exceptionFavoursRuling(slice))) rulingAbove = true;
+  if (rulingAbove && !positive && !isRankVerb(phrase.lexeme.phrase) && soSide(subject.type) && rulingSide(object.type)) return "hold";
   return rulingAbove ? "intervene" : "keep";
 }
 
-function gapScoped(slice: string): boolean {
-  if (/\bunclear\b/i.test(slice) && /\b(?:instead|follow)\b/i.test(slice)) return false;
+function clauseIsAboutSilence(slice: string): boolean {
+  if (/\bunclear\b/i.test(slice)) return false;
   if (/\bnot otherwise provided for\b/i.test(slice) && !/\bthat (?:is|are) provided for\b/i.test(slice)) return true;
   return /\b(?:standing orders?|sos?)\b/i.test(slice) && /\bsilent\b/i.test(slice);
+}
+
+function rulingDisplacesOrder(slice: string): boolean {
+  if (clauseIsAboutSilence(slice)) return false;
+  const present = findEntities(slice, 0);
+  if (!present.some((entity) => rulingSide(entity.type)) || !present.some((entity) => soSide(entity.type))) return false;
+  return /\b(?:instead|rather|place)\b/i.test(slice);
+}
+
+function samenessOfRank(slice: string): boolean {
+  if (/\b(?:sources? of guidance|read together)\b/i.test(slice) && !/\b(?:equal|same|identical|equivalent|parity|co-?equal)\b/i.test(slice)) return false;
+  return /\b(?:equal|same|identical|equivalent|parity|co-?equal|\bpar\b)\b/i.test(slice);
 }
 
 function netRulingAbove(subject: EntityType, relation: Relation, object: EntityType, positive: boolean): boolean {
@@ -848,6 +891,7 @@ export function assembleDraft(original: string, edits: readonly DraftEdit[]): { 
         citationsKept: edit.citationsKept,
         citationsDropped: edit.citationsDropped,
         ...(edit.review ? { review: true } : {}),
+        ...(edit.preserve ? { served: true } : {}),
       });
       continue;
     }
@@ -869,27 +913,97 @@ export function assembleDraft(original: string, edits: readonly DraftEdit[]): { 
       ...(edit.review ? { review: true } : {}),
     });
   }
+  const edited = edits.filter((edit) => !edit.preserve).flatMap((edit) => edit.remove);
   let text = "";
   let boundary = false;
+  let dangling = false;
+  let skippedPunct = false;
   for (let index = 0; index <= original.length; index += 1) {
     const insertion = insertions.get(index);
     if (insertion) {
       text += insertion;
       boundary = /[.!?]\s*$/.test(text);
+      dangling = false;
+      skippedPunct = false;
     }
     if (index < original.length && removed[index]) {
-      if (index === 0 || /[.!?\n]/.test(original[index] ?? "")) boundary = true;
+      if (edited.some((span) => index >= span.start && index < span.end)) {
+        if (index === spanStart(edited, index) || /[.!?\n]/.test(original[index] ?? "")) boundary = true;
+        dangling = true;
+      }
       continue;
     }
     if (index < original.length) {
-      let char = original[index] ?? "";
-      if (boundary && /[a-z]/.test(char)) char = char.toUpperCase();
-      text += char;
+      const char = original[index] ?? "";
+      const freshStart = editedSentenceStart(original, removed, index);
+      if (freshStart && /[,;:—–-]/.test(char)) {
+        skippedPunct = true;
+        continue;
+      }
+      if (freshStart && skippedPunct && /\s/.test(char)) continue;
+      dangling = false;
+      skippedPunct = false;
+      let next = char;
+      if (freshStart && /[a-z]/.test(char) && !protectCase(original, index)) next = char.toUpperCase();
+      text += next;
       if (/[.!?\n]/.test(char)) boundary = true;
       else if (/[A-Za-z]/.test(char) || char === ",") boundary = false;
     }
   }
   return { text, interventions };
+}
+
+function editedSentenceStart(original: string, removed: boolean[], index: number): boolean {
+  let start = index;
+  while (start > 0) {
+    const prev = original[start - 1] ?? "";
+    if (prev === "\n" || /[.!?]/.test(prev)) break;
+    start -= 1;
+  }
+  let end = index;
+  while (end < original.length && original[end] !== "\n" && !/[.!?]/.test(original[end] ?? "")) end += 1;
+  let touched = false;
+  for (let cursor = start; cursor < end; cursor += 1) if (removed[cursor]) touched = true;
+  if (!touched) return false;
+  let removedBefore = false;
+  for (let cursor = start; cursor < index; cursor += 1) {
+    const char = original[cursor] ?? "";
+    if (removed[cursor] && !/\s/.test(char)) removedBefore = true;
+    if (!removed[cursor] && !/\s/.test(char)) return false;
+  }
+  return removedBefore;
+}
+
+function spanStart(spans: Array<{ start: number; end: number }>, index: number): number {
+  return spans.find((span) => index >= span.start && index < span.end)?.start ?? -1;
+}
+
+function protectCase(original: string, index: number): boolean {
+  const quotes = quoteSpans(original);
+  if (quotes.some((span) => index >= span.start && index < span.end)) return true;
+  const url = /https?:\/\/\S+|www\.\S+/gi;
+  let match: RegExpExecArray | null;
+  while ((match = url.exec(original))) {
+    if (index >= match.index && index < match.index + match[0].length) return true;
+  }
+  const word = wordAround(original, index);
+  return /^(?:so|s\.o\.|sr|mp|nz)$/i.test(word) || /^[A-Z]{2,5}$/.test(word);
+}
+
+function wordAround(original: string, index: number): string {
+  let start = index;
+  let end = index + 1;
+  while (start > 0 && /[A-Za-z.]/.test(original[start - 1] ?? "")) start -= 1;
+  while (end < original.length && /[A-Za-z.]/.test(original[end] ?? "")) end += 1;
+  return original.slice(start, end);
+}
+
+function editMeaning(input: { lostTrue: boolean; replacement: string }): MeaningFlag {
+  if (input.lostTrue) return "content-affecting";
+  const flat = input.replacement.trim();
+  if (!flat || /^[,;:—.–-]/.test(flat)) return "content-affecting";
+  if (flat.split(HIERARCHY_FALLBACK_SENTENCE).length - 1 > 1) return "content-affecting";
+  return "meaning-preserved";
 }
 
 function leaveSentencePunct(span: { start: number; end: number }, original: string, keepPunct: boolean): { start: number; end: number } {
@@ -1020,11 +1134,6 @@ export function runGuard(original: string, authorities: readonly GuardAuthority[
       if (verdict === "keep" && elliptical && rulingSubject) verdict = "intervene";
       return { clause, verdict };
     });
-    if (gapScoped(original.slice(sentence.start, sentence.end))) {
-      for (const item of verdicts) {
-        if (item.verdict === "intervene" || item.verdict === "uncertain") item.verdict = "hold";
-      }
-    }
     const held = verdicts.some((item) => item.verdict === "hold");
     const actionable = verdicts.filter((item) => item.verdict === "intervene" || item.verdict === "uncertain");
     if (actionable.length === 0) {
@@ -1059,7 +1168,7 @@ export function runGuard(original: string, authorities: readonly GuardAuthority[
       const span = leaveSentencePunct(expandToShells(sentence.start, sentence.end, located.shells), original, false);
       edits.push({
         kind: "drop-followup",
-        meaning: "meaning-preserved",
+        meaning: editMeaning({ lostTrue: false, replacement: original.slice(0, sentence.start) }),
         remove: [span],
         insertAt: span.end,
         insert: "",
@@ -1093,7 +1202,7 @@ export function runGuard(original: string, authorities: readonly GuardAuthority[
       const insertAt = sentence.end;
       edits.push({
         kind: uncertain ? "uncertain" : "drop-clause",
-        meaning: "meaning-preserved",
+        meaning: editMeaning({ lostTrue: false, replacement: fallback || original.slice(sentence.start, sentence.end) }),
         remove,
         insertAt,
         insert: `${separator(original, insertAt, remove)}${fallback}`,
@@ -1121,7 +1230,7 @@ export function runGuard(original: string, authorities: readonly GuardAuthority[
     const lostKeep = kept.length > 0 || verdicts.some((item) => item.verdict !== "keep" && (leadingExtra(item.clause, original) || clauseLosesRemainder(item.clause)));
     edits.push({
       kind: lostKeep || uncertain ? "uncertain" : "replace-sentence",
-      meaning: lostKeep ? "content-affecting" : "meaning-preserved",
+      meaning: editMeaning({ lostTrue: lostKeep, replacement: `${fallback}` }),
       review: lostKeep,
       remove: [removeSpan],
       insertAt: removeSpan.start,

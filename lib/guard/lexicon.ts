@@ -139,8 +139,8 @@ export const LEXICON: readonly Lexeme[] = [
   lex("overturns", "ABOVE", "overturns"),
   lex("disregard", "ABOVE", "disregard"),
   lex("disregards", "ABOVE", "disregards"),
-  lex("bind", "BOUND_BY", "bind", true),
-  lex("binds", "BOUND_BY", "binds", true),
+  lex("bind", "BOUND_BY", "bind"),
+  lex("binds", "BOUND_BY", "binds"),
   lex("stronger-than", "ABOVE", "stronger than"),
   lex("have-supremacy-over", "ABOVE", "have supremacy over"),
   lex("has-supremacy-over", "ABOVE", "has supremacy over"),
@@ -176,7 +176,7 @@ export function lexiconDigest(entries: readonly Lexeme[] = LEXICON): string {
   return createHash("sha256").update(canonical).digest("hex");
 }
 
-export const LEXICON_PIN = "f050c36008c05583a681881c86cab6b6386c5348322614ac07642e3806e575e9";
+export const LEXICON_PIN = "19d3058e186dcb5f52c3fd17e6f9bb48195d6e7de7b35a588fe73f2b238277f5";
 
 const SORTED = [...LEXICON].sort((left, right) => right.phrase.length - left.phrase.length);
 
