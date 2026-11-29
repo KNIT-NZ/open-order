@@ -33,7 +33,11 @@ test("valid env overrides apply case-insensitively and caps are clamped", () => 
     GEMINI_MAX_OUTPUT_TOKENS_ANSWER_GENERATE: "9999999",
   };
   assert.deepEqual(geminiGenerationConfig("answer.validate", "gemini-3.6-flash", env),
-    { maxOutputTokens: 1536, thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL } });
+    { maxOutputTokens: 1536 });
+  assert.deepEqual(geminiGenerationConfig("answer.validate", "gemini-3.6-flash", {
+    ...env,
+    GEMINI_THINKING_ADJ_VALIDATE: "low",
+  }), { maxOutputTokens: 1536, thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL } });
   assert.equal(geminiGenerationConfig("query.plan", "gemini-3.6-flash", env).maxOutputTokens,
     GEMINI_MIN_OUTPUT_TOKENS);
   assert.equal(geminiGenerationConfig("answer.generate", "gemini-3.6-flash", env).maxOutputTokens,
@@ -137,6 +141,42 @@ test("validation sends LOW thinking when GEMINI_THINKING_ADJ_VALIDATE=low", () =
       GEMINI_THINKING_ADJ_VALIDATE: " LOW ",
     }), { maxOutputTokens: 2048, thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } });
   }
+});
+
+test("adjudication thinking follows the GEMINI_THINKING_ADJ_VALIDATE gate", () => {
+  for (const model of CHAIN_MODELS) {
+    assert.deepEqual(geminiGenerationConfig("scenario.adjudication", model, {
+      GEMINI_THINKING_LEVEL_SCENARIO_ADJUDICATION: "HIGH",
+    }), { maxOutputTokens: 2048 });
+    assert.deepEqual(geminiGenerationConfig("scenario.adjudication", model, {
+      GEMINI_THINKING_ADJ_VALIDATE: "low",
+    }), { maxOutputTokens: 2048, thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } });
+    assert.deepEqual(geminiGenerationConfig("scenario.adjudication", model, {
+      GEMINI_THINKING_ADJ_VALIDATE: "low",
+      GEMINI_THINKING_LEVEL_SCENARIO_ADJUDICATION: "HIGH",
+    }), { maxOutputTokens: 2048, thinkingConfig: { thinkingLevel: ThinkingLevel.HIGH } });
+  }
+});
+
+test("validation thinking follows the GEMINI_THINKING_ADJ_VALIDATE gate", () => {
+  for (const model of CHAIN_MODELS) {
+    assert.deepEqual(geminiGenerationConfig("answer.validate", model, {
+      GEMINI_THINKING_LEVEL_ANSWER_VALIDATE: "HIGH",
+    }), { maxOutputTokens: 2048 });
+    assert.deepEqual(geminiGenerationConfig("answer.validate", model, {
+      GEMINI_THINKING_ADJ_VALIDATE: "low",
+    }), { maxOutputTokens: 2048, thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } });
+    assert.deepEqual(geminiGenerationConfig("answer.validate", model, {
+      GEMINI_THINKING_ADJ_VALIDATE: "low",
+      GEMINI_THINKING_LEVEL_ANSWER_VALIDATE: "HIGH",
+    }), { maxOutputTokens: 2048, thinkingConfig: { thinkingLevel: ThinkingLevel.HIGH } });
+  }
+});
+
+test("source recovery still applies its per-task thinking override", () => {
+  assert.deepEqual(geminiGenerationConfig("source.recovery", "gemini-3.5-flash-lite", {
+    GEMINI_THINKING_LEVEL_SOURCE_RECOVERY: "HIGH",
+  }), { maxOutputTokens: 2048, thinkingConfig: { thinkingLevel: ThinkingLevel.HIGH } });
 });
 
 test("draft generation keeps its cap and LOW thinking", () => {

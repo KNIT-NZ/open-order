@@ -42,8 +42,11 @@ export function geminiFreeTierChain(): string[] {
  * maxOutputTokens, so each cap includes thinking headroom.
  * Env: GEMINI_MAX_OUTPUT_TOKENS_<TASK> and GEMINI_THINKING_LEVEL_<TASK>,
  * where <TASK> is the task id upper-cased with "." as "_" (e.g. ANSWER_VALIDATE).
- * scenario.adjudication and answer.validate send no thinkingConfig unless
- * GEMINI_THINKING_ADJ_VALIDATE=low. Other tasks keep the level below.
+ * scenario.adjudication and answer.validate: GEMINI_THINKING_ADJ_VALIDATE is the
+ * only gate. Unless it is "low" (trimmed, case-insensitive), send no
+ * thinkingConfig, even when GEMINI_THINKING_LEVEL_<TASK> is set. When it is
+ * "low", that per-task level applies, otherwise LOW. Other tasks keep the
+ * level below.
  */
 export const GEMINI_TASK_GENERATION: Record<AiTask, { maxOutputTokens: number; thinkingLevel: ThinkingLevel }> = {
   "query.plan": { maxOutputTokens: 2048, thinkingLevel: ThinkingLevel.LOW },
@@ -89,17 +92,19 @@ export function geminiGenerationConfig(
   const supported = GEMINI_THINKING_LEVELS[model];
   // thinkingConfig on a model without thinking is an API error, so an unknown model gets none.
   if (!supported) return { maxOutputTokens };
+  if ((task === "scenario.adjudication" || task === "answer.validate") &&
+      env.GEMINI_THINKING_ADJ_VALIDATE?.trim().toLowerCase() !== "low") {
+    return { maxOutputTokens };
+  }
   const levelName = `GEMINI_THINKING_LEVEL_${key}`;
   const rawLevel = env[levelName]?.trim().toUpperCase() ?? "";
-  const omitThinking = (task === "scenario.adjudication" || task === "answer.validate") &&
-    env.GEMINI_THINKING_ADJ_VALIDATE?.trim().toLowerCase() !== "low";
-  let thinkingLevel: ThinkingLevel | undefined = omitThinking ? undefined : defaults.thinkingLevel;
+  let thinkingLevel = defaults.thinkingLevel;
   if (rawLevel) {
     const parsed = (ThinkingLevel as Record<string, string>)[rawLevel] as ThinkingLevel | undefined;
     if (parsed && supported.includes(parsed)) thinkingLevel = parsed;
     else warnOnce(levelName);
   }
-  if (!thinkingLevel || !supported.includes(thinkingLevel)) return { maxOutputTokens };
+  if (!supported.includes(thinkingLevel)) return { maxOutputTokens };
   return { maxOutputTokens, thinkingConfig: { thinkingLevel } };
 }
 
