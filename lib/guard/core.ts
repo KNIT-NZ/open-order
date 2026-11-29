@@ -7,7 +7,7 @@ import {
   type CitationUnit,
 } from "@/lib/guard/citations";
 import { lexiconPhraseAt, type Lexeme, type Relation } from "@/lib/guard/lexicon";
-import { ACTIVE_BIND_AS_BOUND_BY, comparativeDirection, isRankVerb } from "@/lib/guard/rank-verbs";
+import { ACTIVE_BIND_AS_BOUND_BY, FAIL_CLOSED_UNCLASSIFIED, isRankVerb, matchRankExpression, readComparative } from "@/lib/guard/rank-verbs";
 import type { GuardAuthority, InterventionKind, InterventionRecord, MeaningFlag } from "@/lib/guard/types";
 
 type EntityType =
@@ -695,6 +695,11 @@ function decideClause(clause: Clause, original: string, prior: EntityHit[] = [])
       phrase = { lexeme: found.lexeme, end: found.end, at: index };
     }
   }
+  const rankHit = matchRankExpression(norms);
+  // Use the structural rank reading when the lexicon missed the expression, or when it covers the same words and adds voice. A different verb later in the clause does not replace an earlier relation.
+  if (rankHit && (!phrase || (rankHit.at <= phrase.at && rankHit.end >= phrase.end))) {
+    phrase = { lexeme: { id: "rank-structural", relation: "ABOVE", phrase: rankHit.surface, passive: rankHit.passive }, at: rankHit.at, end: rankHit.end };
+  }
   if (!phrase) {
     const setAt = norms.findIndex((norm) => norm === "set" || norm === "sets");
     const asideAt = setAt >= 0 ? norms.findIndex((norm, index) => index > setAt && norm === "aside") : -1;
@@ -704,8 +709,15 @@ function decideClause(clause: Clause, original: string, prior: EntityHit[] = [])
   }
   const slice = original.slice(clause.start, clause.end);
   const entities = findEntities(slice, clause.start);
+  const comparedEarly = readComparative(norms);
+  if (comparedEarly) {
+    const degree = ["more", "less", "lesser", "greater", "higher", "lower", "superior", "inferior", "senior", "junior", "stronger", "weaker", "weightier", "heavier", "lighter"];
+    const at = Math.max(0, norms.findIndex((token) => degree.includes(token)));
+    if (!phrase || phrase.at > at) phrase = { lexeme: { id: "comparative", relation: comparedEarly.direction === "EQUAL" ? "EQUAL" : comparedEarly.direction, phrase: "comparative", passive: false }, at, end: at + 1 };
+  }
   if (!phrase) {
     if (rulingDisplacesOrder(slice)) return "intervene";
+    if (FAIL_CLOSED_UNCLASSIFIED && unclassifiedPair(slice, words)) return attributedRejection(original, clause.start, slice, words) ? "keep" : "hold";
     return "keep";
   }
   const phraseStart = words[phrase.at]?.start ?? clause.start;
@@ -764,18 +776,22 @@ function decideClause(clause: Clause, original: string, prior: EntityHit[] = [])
     if (!object && objectPronoun && (subject || subjectPronoun)) return "uncertain";
   }
   if (!subject || !object) return "keep";
+  // A rank or mechanism word ranks a ruling against the Standing Orders. Any other object or comparand is not that claim.
+  if (!inScopePair(subject.type, object.type) && phrase.lexeme.id !== "bind" && phrase.lexeme.id !== "binds") return "keep";
   if (clauseIsAboutSilence(slice) && !rulingDisplacesOrder(slice)) return "hold";
   if (phrase.lexeme.id === "bind" || phrase.lexeme.id === "binds") {
     if (!ACTIVE_BIND_AS_BOUND_BY) return "keep";
+    if (soSide(subject.type) && rulingSide(object.type)) return positive ? "keep" : "intervene";
     if (rulingSide(subject.type) && soSide(object.type)) return positive ? "intervene" : "keep";
     return "hold";
   }
-  const compared = comparativeDirection(phrase.lexeme.phrase);
+  const compared = readComparative(norms);
   if (compared && inScopePair(subject.type, object.type)) {
-    const above = compared === "ABOVE";
-    const inversion = rulingSide(subject.type) && soSide(object.type)
-      ? (above ? positive : !positive)
-      : (above ? !positive : positive);
+    if (compared.qualified) return "keep";
+    if (compared.ambiguous) return "hold";
+    const usePositive = compared.polarityIncluded ? true : positive;
+    if (compared.direction === "EQUAL") return usePositive ? "intervene" : "keep";
+    const inversion = netRulingAbove(subject.type, compared.direction, object.type, usePositive);
     return inversion ? "intervene" : "keep";
   }
   if (!inScopePair(subject.type, object.type)) return "keep";
@@ -783,8 +799,26 @@ function decideClause(clause: Clause, original: string, prior: EntityHit[] = [])
   let rulingAbove = netRulingAbove(subject.type, phrase.lexeme.relation, object.type, positive);
   const precedence = phrase.lexeme.relation !== "INTERPRETS";
   if (precedence && !rulingAbove && (nullifyingHedge(slice) || exceptionFavoursRuling(slice))) rulingAbove = true;
+  if (attributedRejection(original, clause.start, slice, words.filter((word) => word.start >= phraseEnd))) return rulingAbove ? "keep" : "intervene";
   if (rulingAbove && !positive && !isRankVerb(phrase.lexeme.phrase) && soSide(subject.type) && rulingSide(object.type)) return "hold";
   return rulingAbove ? "intervene" : "keep";
+}
+
+/** A reported claim that the sentence then rejects is served as reported. Rejecting a correct statement is the inversion. */
+function attributedRejection(original: string, clauseStart: number, slice: string, words: Word[]): boolean {
+  const lead = original.slice(Math.max(0, clauseStart - 160), clauseStart);
+  if (!/\b(?:says?|said|saying|claims?|claimed|writes|wrote|argues|argued)\b/i.test(`${lead} ${slice}`)) return false;
+  return words.some((word) => /^(?:wrong|mistaken|mistakenly|incorrect|incorrectly|false|error|myth)$/.test(word.norm));
+}
+
+function unclassifiedPair(slice: string, words: Word[]): boolean {
+  const present = findEntities(slice, 0);
+  const ruling = present.find((entity) => rulingSide(entity.type));
+  const order = present.find((entity) => soSide(entity.type));
+  if (!ruling || !order || ruling.start > order.start) return false;
+  // SO 2's own reading: the Speaker is guided by rulings and rules on interpretation. That is not an unclassified rank claim.
+  if (words.some((word) => /^(?:guid\w*|interpret\w*|appl(?:y|ies|ied|ying|ication)|decid\w*|decision|rule|rules|ruled|ruling)$/.test(word.norm))) return false;
+  return words.some((word) => !word.aside && !FUNCTION.has(word.norm) && !isPunct(word) && !/^(?:apply|applies|applied|applying|guide|guides|guided|guiding|interpret|interprets|interpreted|interpreting|decide|decides|decided|deciding|rule|rules|ruling|speaker|speakers|chair|order|orders|standing|house|member|members)$/.test(word.norm));
 }
 
 function clauseIsAboutSilence(slice: string): boolean {
