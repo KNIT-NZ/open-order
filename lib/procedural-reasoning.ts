@@ -2341,6 +2341,44 @@ function lineRequiresClaimVerification(section: string | null, line: string): bo
   return section === null || isSubstantiveSection(section);
 }
 
+function lineCarriesPlaceholder(line: string, placeholderToken?: string): boolean {
+  if (line.includes(PLACEHOLDER_BRACKET)) return true;
+  return Boolean(placeholderToken) && line.includes(`[${placeholderToken}]`);
+}
+
+function mentionMatchesAdmittedLabel(mention: { ref: string; cpk: string | null }, label: string): boolean {
+  const cpk = mention.cpk ?? "";
+  const ref = mention.ref;
+  if (cpk === label || ref === label) return true;
+  if (cpk === `R ${label}` || ref === `SR ${label}` || ref === `R ${label}`) return true;
+  return cpk.startsWith(`${label}(`);
+}
+
+/** A grounded mention is attachable only when the prose stops at that label. "SO 12.9" is not SO 12. */
+function mentionIsComplete(line: string, end: number): boolean {
+  return !/^\.\d/.test(line.slice(end));
+}
+
+function labelsGrammarAllows(
+  line: string,
+  allowedLabels: Set<string>,
+  authorities: Array<{ citationLabel: string; sectionContent?: string }>,
+  placeholderToken?: string,
+): string[] {
+  if (lineCarriesPlaceholder(line, placeholderToken)) return [];
+  const assessed = assessCitations(line, authorities.map((authority) => ({
+    citationLabel: authority.citationLabel,
+    sectionContent: authority.sectionContent ?? "",
+  })));
+  const prose = assessed.mentions.filter((mention) => mention.where === "prose");
+  if (prose.some((mention) => mention.status === "ungrounded")) return [];
+  const named = admittedLabelsNamedIn(line, allowedLabels);
+  return named.filter((label) => prose.some((mention) =>
+    mention.status === "grounded"
+    && mentionIsComplete(line, mention.end)
+    && mentionMatchesAdmittedLabel(mention, label)));
+}
+
 function keepOrRemoveSubstantiveLine(
   rawLine: string,
   line: string,
@@ -2356,8 +2394,10 @@ function keepOrRemoveSubstantiveLine(
   if (lineHasAllowedCitation(rawLine, allowedLabels, allowedForms, lineOffset, placeholderSpans, placeholderToken, authorities)) {
     return { keep: line };
   }
-  const named = attachNamed && extractInlineCitations(trimmed).length === 0
-    ? admittedLabelsNamedIn(trimmed, allowedLabels)
+  const citations = extractInlineCitations(trimmed).filter((citation) =>
+    !/^citation not verified$/i.test(citation) && citation !== placeholderToken);
+  const named = attachNamed && citations.length === 0
+    ? labelsGrammarAllows(trimmed, allowedLabels, authorities, placeholderToken)
     : [];
   if (named.length > 0) return { keep: `${line} ${named.map((label) => `[${label}]`).join(" ")}` };
   return { removeCode: claimRemovalCode(trimmed, allowedLabels) };

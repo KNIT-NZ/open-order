@@ -810,7 +810,7 @@ function readProvisionAt(text: string, index: number, inBracket: boolean, singul
     }
     // [SO 55(2)-(2019)] is a year where the end pin should be. The start pin is not credited.
     const yearDash = /^\s*(?:-|to|through)\s*\(((?:1[8-9]\d{2}|20\d{2}))\)/i.exec(text.slice(cursor));
-    if (yearDash && continued?.pins && Number(yearDash[1]) !== 2026) {
+    if (yearDash && continued?.pins) {
       continued.open = true;
       continued.textEnd = cursor + yearDash[0].length;
       cursor = continued.textEnd;
