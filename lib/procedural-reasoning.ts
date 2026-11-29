@@ -2783,7 +2783,10 @@ function isInternalApostrophe(text: string, index: number): boolean {
 }
 
 function isNameApostrophe(text: string, index: number): boolean {
-  return /[A-Z]/.test(text[index - 1] ?? "") && /[A-Z]/.test(text[index + 1] ?? "");
+  const prev = text[index - 1] ?? "";
+  const next = text[index + 1] ?? "";
+  if (!/[A-Z]/.test(prev) || !/[A-Z]/.test(next)) return false;
+  return !/[A-Za-z0-9]/.test(text[index - 2] ?? "");
 }
 
 function isMacPossessive(text: string, index: number): boolean {
@@ -2797,8 +2800,8 @@ function isMacPossessive(text: string, index: number): boolean {
 function isPluralPossessive(text: string, index: number): boolean {
   const prev = text[index - 1] ?? "";
   const before = text[index - 2] ?? "";
-  const next = text[index + 1] ?? "";
-  return /[A-Za-z]/.test(before) && (prev === "s" || prev === "S") && !/[A-Za-z]/.test(next);
+  if (!/[A-Za-z]/.test(before) || (prev !== "s" && prev !== "S")) return false;
+  return /^\s+[A-Za-z]/.test(text.slice(index + 1));
 }
 
 function isPossessiveS(text: string, index: number): boolean {
@@ -2807,18 +2810,20 @@ function isPossessiveS(text: string, index: number): boolean {
   return (next === "s" || next === "S") && !/[A-Za-z]/.test(after);
 }
 
-function isRealQuoteMark(text: string, index: number): boolean {
+function isRealQuoteMark(text: string, index: number, asCloser = false): boolean {
   if (!isSingleQuoteChar(text[index] ?? "")) return false;
   if (isNameApostrophe(text, index) || isMacPossessive(text, index)) return false;
+  if (!asCloser && isPluralPossessive(text, index)) return false;
   if (isPossessiveS(text, index) || isInternalApostrophe(text, index)) return false;
   return true;
 }
 
 function longApostropheQuote(text: string, index: number): boolean {
   let end = -1;
+  const asCloser = !isPossessiveS(text, index);
   for (let cursor = index + 1; cursor < text.length; cursor += 1) {
     if (text[cursor] === "\n") break;
-    if (isRealQuoteMark(text, cursor)) {
+    if (isRealQuoteMark(text, cursor, asCloser)) {
       end = cursor;
       break;
     }
@@ -2888,7 +2893,7 @@ function quoteSpansDetailed(text: string): QuoteSpan[] {
         end = cursor;
         break;
       }
-      if (single && isRealQuoteMark(text, cursor)) {
+      if (single && isRealQuoteMark(text, cursor, true)) {
         end = cursor;
         break;
       }
