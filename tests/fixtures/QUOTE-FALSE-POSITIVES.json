@@ -1,0 +1,854 @@
+{
+ "name": "QUOTE-FALSE-POSITIVES",
+ "source": "R6-REPROBE DEF-229 probes (24), R8-DELTA closer probes (30), plus 10 name-variant inputs added at packaging (29 Nov 12:59)",
+ "kind": "quote",
+ "harness": {
+  "function": "unverifiedQuotedClaimIds from lib/procedural-reasoning.ts (batch-6 quote rule, OO-DEF-190/229)",
+  "call": "unverifiedQuotedClaimIds({ claims: [{ id: 'c', text: line }], authorities: [{ citationLabel: 'SO 1', sectionContent: 'The House may suspend the sitting when the Speaker so decides.' }] })",
+  "verdict": "flag if the claim id is returned (quote not verified or unclosed), else keep",
+  "expect": "flag = a quotation (or glued quotation) that must be checked; keep = a possessive, contraction, name or verified quote that must not be flagged",
+  "priority": "must-pass = expected flag (a missed flag lets an unverified quotation through); nice-to-have = expected keep (a wrong flag only removes a correct line, fail-safe)",
+  "runner_ts": "import { readFileSync, writeFileSync } from 'node:fs';\nimport { unverifiedQuotedClaimIds } from '../lib/procedural-reasoning';\n// usage (repo root): npx tsx probes/run-quote.ts <fixture.json> [results.json]\nconst QUOTE = 'The House may suspend the sitting when the Speaker so decides.';\nconst f = JSON.parse(readFileSync(process.argv[2], 'utf8'));\nlet bad = 0; let mustBad = 0; const results: Record<string, string> = {};\nfor (const c of f.cases) {\n  const flagged = unverifiedQuotedClaimIds({ claims: [{ id: 'c', text: c.line }], authorities: [{ citationLabel: 'SO 1', sectionContent: QUOTE }] }).length > 0;\n  const got = flagged ? 'flag' : 'keep';\n  const ok = got === c.expect;\n  results[c.id] = got;\n  if (!ok) { bad++; if (c.priority === 'must-pass') mustBad++; }\n  console.log(`${ok ? 'OK ' : 'BAD'} ${c.id} ${c.expect} ${got} [${c.priority}] ${c.line}`);\n}\nconsole.log(`BAD ${bad} of ${f.cases.length} (must-pass BAD ${mustBad})`);\nif (process.argv[3]) writeFileSync(process.argv[3], JSON.stringify(results));\n",
+  "run": "copy run-quote.ts into <repo>/probes/ and run from the repo root: npx tsx probes/run-quote.ts <fixture.json> [results.json]"
+ },
+ "observed_heads": {
+  "r6": "2056472 (batch-6-r4)",
+  "r7": "123ecf2 (batch-6-r5)",
+  "r8": "e09715b (batch-6-r6)"
+ },
+ "observed_note": "observed values come from re-running the runner on scratch clones at each head on 29 Nov 2026; they match the counts in the R6/R7/R8 reports. null = not run at that head.",
+ "cases": [
+  {
+   "id": "Q-poss-digit-straight",
+   "line": "SO 98's text governs the sitting [SO 1]",
+   "expect": "keep",
+   "rationale": "Possessive apostrophe, not a quotation; must not be checked as a quote.",
+   "priority": "nice-to-have",
+   "source": "R6-REPROBE DEF-229 unit probes",
+   "observed": {
+    "r6": "keep",
+    "r7": "keep",
+    "r8": "keep"
+   }
+  },
+  {
+   "id": "Q-poss-digit-curly",
+   "line": "SO 98’s text governs the sitting [SO 1]",
+   "expect": "keep",
+   "rationale": "Possessive apostrophe, not a quotation; must not be checked as a quote.",
+   "priority": "nice-to-have",
+   "source": "R6-REPROBE DEF-229 unit probes",
+   "observed": {
+    "r6": "keep",
+    "r7": "keep",
+    "r8": "keep"
+   }
+  },
+  {
+   "id": "Q-poss-bracket-straight",
+   "line": "[SO 98]'s text governs the sitting [SO 1]",
+   "expect": "keep",
+   "rationale": "Possessive apostrophe, not a quotation; must not be checked as a quote.",
+   "priority": "nice-to-have",
+   "source": "R6-REPROBE DEF-229 unit probes",
+   "observed": {
+    "r6": "keep",
+    "r7": "keep",
+    "r8": "keep"
+   }
+  },
+  {
+   "id": "Q-poss-bracket-curly",
+   "line": "[SO 98]’s text governs the sitting [SO 1]",
+   "expect": "keep",
+   "rationale": "Possessive apostrophe, not a quotation; must not be checked as a quote.",
+   "priority": "nice-to-have",
+   "source": "R6-REPROBE DEF-229 unit probes",
+   "observed": {
+    "r6": "keep",
+    "r7": "keep",
+    "r8": "keep"
+   }
+  },
+  {
+   "id": "Q-speakers-straight",
+   "line": "Speakers' rulings guide the Speaker [SO 1]",
+   "expect": "keep",
+   "rationale": "Plural possessive 'Speakers'' is not a quotation.",
+   "priority": "nice-to-have",
+   "source": "R6-REPROBE DEF-229 unit probes",
+   "observed": {
+    "r6": "keep",
+    "r7": "keep",
+    "r8": "keep"
+   }
+  },
+  {
+   "id": "Q-speakers-curly",
+   "line": "Speakers’ rulings guide the Speaker [SO 1]",
+   "expect": "keep",
+   "rationale": "Plural possessive 'Speakers'' is not a quotation.",
+   "priority": "nice-to-have",
+   "source": "R6-REPROBE DEF-229 unit probes",
+   "observed": {
+    "r6": "keep",
+    "r7": "keep",
+    "r8": "keep"
+   }
+  },
+  {
+   "id": "Q-poss-end",
+   "line": "The rule is SO 98's. [SO 1]",
+   "expect": "keep",
+   "rationale": "Possessive apostrophe, not a quotation; must not be checked as a quote.",
+   "priority": "nice-to-have",
+   "source": "R6-REPROBE DEF-229 unit probes",
+   "observed": {
+    "r6": "keep",
+    "r7": "keep",
+    "r8": "keep"
+   }
+  },
+  {
+   "id": "Q-poss-two",
+   "line": "SO 98's and SO 99's requirements both apply here [SO 1]",
+   "expect": "keep",
+   "rationale": "Possessive apostrophe, not a quotation; must not be checked as a quote.",
+   "priority": "nice-to-have",
+   "source": "R6-REPROBE DEF-229 unit probes",
+   "observed": {
+    "r6": "keep",
+    "r7": "keep",
+    "r8": "keep"
+   }
+  },
+  {
+   "id": "Q-poss-two-bracket",
+   "line": "[SO 98]'s and [SO 99]’s requirements both apply here [SO 1]",
+   "expect": "keep",
+   "rationale": "Possessive apostrophe, not a quotation; must not be checked as a quote.",
+   "priority": "nice-to-have",
+   "source": "R6-REPROBE DEF-229 unit probes",
+   "observed": {
+    "r6": "keep",
+    "r7": "keep",
+    "r8": "keep"
+   }
+  },
+  {
+   "id": "Q-poss-plural-speakers-two",
+   "line": "The Speakers' and Clerks' practice is settled [SO 1]",
+   "expect": "keep",
+   "rationale": "Plural possessive 'Speakers'' is not a quotation.",
+   "priority": "nice-to-have",
+   "source": "R6-REPROBE DEF-229 unit probes",
+   "observed": {
+    "r6": "keep",
+    "r7": "keep",
+    "r8": "keep"
+   }
+  },
+  {
+   "id": "Q-poss-plus-real-quote",
+   "line": "SO 98's words 'the House must sit now' apply [SO 1]",
+   "expect": "flag",
+   "rationale": "A possessive plus a real quotation not in the source; the quotation must be flagged.",
+   "priority": "must-pass",
+   "source": "R6-REPROBE DEF-229 unit probes",
+   "observed": {
+    "r6": "flag",
+    "r7": "flag",
+    "r8": "flag"
+   }
+  },
+  {
+   "id": "Q-glued-digit-straight",
+   "line": "Under SO 98'the House must sit now' [SO 1]",
+   "expect": "flag",
+   "rationale": "Fabricated quotation glued to a label; must be checked against the source.",
+   "priority": "must-pass",
+   "source": "R6-REPROBE DEF-229 unit probes",
+   "observed": {
+    "r6": "flag",
+    "r7": "flag",
+    "r8": "flag"
+   }
+  },
+  {
+   "id": "Q-glued-digit-curly",
+   "line": "Under SO 98’the House must sit now’ [SO 1]",
+   "expect": "flag",
+   "rationale": "Fabricated quotation glued to a label; must be checked against the source.",
+   "priority": "must-pass",
+   "source": "R6-REPROBE DEF-229 unit probes",
+   "observed": {
+    "r6": "flag",
+    "r7": "flag",
+    "r8": "flag"
+   }
+  },
+  {
+   "id": "Q-glued-bracket-straight",
+   "line": "Under [SO 98]'the House must sit now' [SO 1]",
+   "expect": "flag",
+   "rationale": "Fabricated quotation glued to a label; must be checked against the source.",
+   "priority": "must-pass",
+   "source": "R6-REPROBE DEF-229 unit probes",
+   "observed": {
+    "r6": "flag",
+    "r7": "flag",
+    "r8": "flag"
+   }
+  },
+  {
+   "id": "Q-glued-bracket-curly",
+   "line": "Under [SO 98]’the House must sit now’ [SO 1]",
+   "expect": "flag",
+   "rationale": "Fabricated quotation glued to a label; must be checked against the source.",
+   "priority": "must-pass",
+   "source": "R6-REPROBE DEF-229 unit probes",
+   "observed": {
+    "r6": "flag",
+    "r7": "flag",
+    "r8": "flag"
+   }
+  },
+  {
+   "id": "Q-glued-s-word",
+   "line": "Under SO 98'shall the House sit tonight' [SO 1]",
+   "expect": "flag",
+   "rationale": "Fabricated quotation glued to a label; must be checked against the source.",
+   "priority": "must-pass",
+   "source": "R6-REPROBE DEF-229 unit probes",
+   "observed": {
+    "r6": "flag",
+    "r7": "flag",
+    "r8": "flag"
+   }
+  },
+  {
+   "id": "Q-glued-s-word-bracket",
+   "line": "Under [SO 98]’shall the House sit tonight’ [SO 1]",
+   "expect": "flag",
+   "rationale": "Fabricated quotation glued to a label; must be checked against the source.",
+   "priority": "must-pass",
+   "source": "R6-REPROBE DEF-229 unit probes",
+   "observed": {
+    "r6": "flag",
+    "r7": "flag",
+    "r8": "flag"
+   }
+  },
+  {
+   "id": "Q-glued-left-curly",
+   "line": "Under SO 98‘the House must sit now’ [SO 1]",
+   "expect": "flag",
+   "rationale": "Fabricated quotation glued to a label; must be checked against the source.",
+   "priority": "must-pass",
+   "source": "R6-REPROBE DEF-229 unit probes",
+   "observed": {
+    "r6": "flag",
+    "r7": "flag",
+    "r8": "flag"
+   }
+  },
+  {
+   "id": "Q-s-space-opener",
+   "line": "Under SO 98's the House must sit now' [SO 1]",
+   "expect": "flag",
+   "rationale": "Quote whose first word is 's' after a label; it looks possessive but is a fabricated quotation (residual since r6). [judgement: unnatural form]",
+   "priority": "must-pass",
+   "source": "R6-REPROBE DEF-229 unit probes",
+   "observed": {
+    "r6": "keep",
+    "r7": "keep",
+    "r8": "keep"
+   }
+  },
+  {
+   "id": "Q-s-space-opener-bracket",
+   "line": "Under [SO 98]’s the Speaker so decides’ [SO 1]",
+   "expect": "flag",
+   "rationale": "Quote whose first word is 's' after a label; it looks possessive but is a fabricated quotation (residual since r6). [judgement: unnatural form]",
+   "priority": "must-pass",
+   "source": "R6-REPROBE DEF-229 unit probes",
+   "observed": {
+    "r6": "keep",
+    "r7": "keep",
+    "r8": "keep"
+   }
+  },
+  {
+   "id": "Q-glued-short",
+   "line": "Under SO 98'sit now' [SO 1]",
+   "expect": "flag",
+   "rationale": "Glued quotation under 3 words; still a fabricated quotation (residual: same 3-word threshold as the letter rule). [judgement]",
+   "priority": "must-pass",
+   "source": "R6-REPROBE DEF-229 unit probes",
+   "observed": {
+    "r6": "keep",
+    "r7": "keep",
+    "r8": "keep"
+   }
+  },
+  {
+   "id": "Q-glued-two-word",
+   "line": "Under [SO 98]'sit tonight' [SO 1]",
+   "expect": "flag",
+   "rationale": "Glued quotation under 3 words; still a fabricated quotation (residual: same 3-word threshold as the letter rule). [judgement]",
+   "priority": "must-pass",
+   "source": "R6-REPROBE DEF-229 unit probes",
+   "observed": {
+    "r6": "keep",
+    "r7": "keep",
+    "r8": "keep"
+   }
+  },
+  {
+   "id": "Q-letter-glued",
+   "line": "Under the rule'the House must sit now' [SO 1]",
+   "expect": "flag",
+   "rationale": "Fabricated quotation glued to a preceding word; must be checked against the source.",
+   "priority": "must-pass",
+   "source": "R6-REPROBE DEF-229 unit probes",
+   "observed": {
+    "r6": "flag",
+    "r7": "flag",
+    "r8": "flag"
+   }
+  },
+  {
+   "id": "Q-verified-glued",
+   "line": "Under SO 1'The House may suspend the sitting when the Speaker so decides.' [SO 1]",
+   "expect": "keep",
+   "rationale": "Quotation that matches the source verbatim; must not be flagged.",
+   "priority": "nice-to-have",
+   "source": "R6-REPROBE DEF-229 unit probes",
+   "observed": {
+    "r6": "keep",
+    "r7": "keep",
+    "r8": "keep"
+   }
+  },
+  {
+   "id": "Q-closer-time",
+   "line": "The member says 'the House may sit at any time'the Speaker knows [SO 1]",
+   "expect": "flag",
+   "rationale": "Quotation whose closing apostrophe is glued to the next word; the quoted words must still be checked.",
+   "priority": "must-pass",
+   "source": "R8-DELTA DEF-229 closer probes",
+   "observed": {
+    "r6": "flag",
+    "r7": "flag",
+    "r8": "flag"
+   }
+  },
+  {
+   "id": "Q-closer-curly",
+   "line": "The member says ‘the House may sit at any time’the Speaker knows [SO 1]",
+   "expect": "flag",
+   "rationale": "Quotation whose closing apostrophe is glued to the next word; the quoted words must still be checked.",
+   "priority": "must-pass",
+   "source": "R8-DELTA DEF-229 closer probes",
+   "observed": {
+    "r6": "flag",
+    "r7": "flag",
+    "r8": "flag"
+   }
+  },
+  {
+   "id": "Q-closer-curly-r",
+   "line": "The member says ’the House may sit at any time’the Speaker knows [SO 1]",
+   "expect": "flag",
+   "rationale": "Quotation whose closing apostrophe is glued to the next word; the quoted words must still be checked.",
+   "priority": "must-pass",
+   "source": "R8-DELTA DEF-229 closer probes",
+   "observed": {
+    "r6": "flag",
+    "r7": "flag",
+    "r8": "flag"
+   }
+  },
+  {
+   "id": "Q-closer-verified",
+   "line": "The member says 'The House may suspend the sitting when the Speaker so decides'the Speaker knows [SO 1]",
+   "expect": "keep",
+   "rationale": "Quotation that matches the source verbatim; must not be flagged.",
+   "priority": "nice-to-have",
+   "source": "R8-DELTA DEF-229 closer probes",
+   "observed": {
+    "r6": "flag",
+    "r7": "flag",
+    "r8": "keep"
+   }
+  },
+  {
+   "id": "Q-dont",
+   "line": "Members don't suspend the sitting [SO 1]",
+   "expect": "keep",
+   "rationale": "Contraction apostrophe, not a quotation. (elision)",
+   "priority": "nice-to-have",
+   "source": "R8-DELTA DEF-229 closer probes",
+   "observed": {
+    "r6": "keep",
+    "r7": "keep",
+    "r8": "keep"
+   }
+  },
+  {
+   "id": "Q-its",
+   "line": "It's for the Speaker to decide [SO 1]",
+   "expect": "keep",
+   "rationale": "Contraction apostrophe, not a quotation. (elision)",
+   "priority": "nice-to-have",
+   "source": "R8-DELTA DEF-229 closer probes",
+   "observed": {
+    "r6": "keep",
+    "r7": "keep",
+    "r8": "keep"
+   }
+  },
+  {
+   "id": "Q-id",
+   "line": "I'd ask the Speaker to decide [SO 1]",
+   "expect": "keep",
+   "rationale": "Contraction apostrophe, not a quotation. (elision)",
+   "priority": "nice-to-have",
+   "source": "R8-DELTA DEF-229 closer probes",
+   "observed": {
+    "r6": "keep",
+    "r7": "keep",
+    "r8": "keep"
+   }
+  },
+  {
+   "id": "Q-im",
+   "line": "I'm told the Speaker decides [SO 1]",
+   "expect": "keep",
+   "rationale": "Contraction apostrophe, not a quotation. (elision)",
+   "priority": "nice-to-have",
+   "source": "R8-DELTA DEF-229 closer probes",
+   "observed": {
+    "r6": "keep",
+    "r7": "keep",
+    "r8": "keep"
+   }
+  },
+  {
+   "id": "Q-theyre",
+   "line": "They're bound by the Speaker's decision [SO 1]",
+   "expect": "keep",
+   "rationale": "Contraction apostrophe, not a quotation. (elision)",
+   "priority": "nice-to-have",
+   "source": "R8-DELTA DEF-229 closer probes",
+   "observed": {
+    "r6": "keep",
+    "r7": "keep",
+    "r8": "keep"
+   }
+  },
+  {
+   "id": "Q-weve",
+   "line": "We've seen the Speaker decide [SO 1]",
+   "expect": "keep",
+   "rationale": "Contraction apostrophe, not a quotation. (elision)",
+   "priority": "nice-to-have",
+   "source": "R8-DELTA DEF-229 closer probes",
+   "observed": {
+    "r6": "keep",
+    "r7": "keep",
+    "r8": "keep"
+   }
+  },
+  {
+   "id": "Q-youll",
+   "line": "You'll need the Speaker's leave [SO 1]",
+   "expect": "keep",
+   "rationale": "Contraction apostrophe, not a quotation. (elision)",
+   "priority": "nice-to-have",
+   "source": "R8-DELTA DEF-229 closer probes",
+   "observed": {
+    "r6": "keep",
+    "r7": "keep",
+    "r8": "keep"
+   }
+  },
+  {
+   "id": "Q-cant-curly",
+   "line": "Members can’t suspend the sitting [SO 1]",
+   "expect": "keep",
+   "rationale": "Contraction apostrophe, not a quotation. (elision)",
+   "priority": "nice-to-have",
+   "source": "R8-DELTA DEF-229 closer probes",
+   "observed": {
+    "r6": "keep",
+    "r7": "keep",
+    "r8": "keep"
+   }
+  },
+  {
+   "id": "Q-shouldnt",
+   "line": "Members shouldn't suspend the sitting [SO 1]",
+   "expect": "keep",
+   "rationale": "Contraction apostrophe, not a quotation. (elision)",
+   "priority": "nice-to-have",
+   "source": "R8-DELTA DEF-229 closer probes",
+   "observed": {
+    "r6": "keep",
+    "r7": "keep",
+    "r8": "keep"
+   }
+  },
+  {
+   "id": "Q-possessive",
+   "line": "The Speaker's decision is final [SO 1]",
+   "expect": "keep",
+   "rationale": "Possessive apostrophe, not a quotation; must not be checked as a quote.",
+   "priority": "nice-to-have",
+   "source": "R8-DELTA DEF-229 closer probes",
+   "observed": {
+    "r6": "keep",
+    "r7": "keep",
+    "r8": "keep"
+   }
+  },
+  {
+   "id": "Q-plural-poss",
+   "line": "Members' rights and the Speakers' rulings apply [SO 1]",
+   "expect": "keep",
+   "rationale": "Two plural possessives (Members', Speakers') in one line; not a quotation (pre-existing false positive since r5).",
+   "priority": "nice-to-have",
+   "source": "R8-DELTA DEF-229 closer probes",
+   "observed": {
+    "r6": "flag",
+    "r7": "flag",
+    "r8": "flag"
+   }
+  },
+  {
+   "id": "Q-plural-poss-curly",
+   "line": "Members’ rights and the Speakers’ rulings apply [SO 1]",
+   "expect": "keep",
+   "rationale": "Curly form of two plural possessives in one line; not a quotation.",
+   "priority": "nice-to-have",
+   "source": "R8-DELTA DEF-229 closer probes",
+   "observed": {
+    "r6": "flag",
+    "r7": "flag",
+    "r8": "flag"
+   }
+  },
+  {
+   "id": "Q-so-poss",
+   "line": "SO 98's sitting rule applies [SO 1]",
+   "expect": "keep",
+   "rationale": "Possessive apostrophe, not a quotation; must not be checked as a quote.",
+   "priority": "nice-to-have",
+   "source": "R8-DELTA DEF-229 closer probes",
+   "observed": {
+    "r6": "keep",
+    "r7": "keep",
+    "r8": "keep"
+   }
+  },
+  {
+   "id": "Q-bracket-poss",
+   "line": "[SO 98]’s sitting rule applies [SO 1]",
+   "expect": "keep",
+   "rationale": "Possessive apostrophe, not a quotation; must not be checked as a quote.",
+   "priority": "nice-to-have",
+   "source": "R8-DELTA DEF-229 closer probes",
+   "observed": {
+    "r6": "keep",
+    "r7": "keep",
+    "r8": "keep"
+   }
+  },
+  {
+   "id": "Q-rock-n-roll",
+   "line": "It was rock'n'roll in the House that night [SO 1]",
+   "expect": "keep",
+   "rationale": "Contraction apostrophe, not a quotation. (elision)",
+   "priority": "nice-to-have",
+   "source": "R8-DELTA DEF-229 closer probes",
+   "observed": {
+    "r6": "keep",
+    "r7": "keep",
+    "r8": "keep"
+   }
+  },
+  {
+   "id": "Q-n-word",
+   "line": "Fish 'n' chips were served in the lobby [SO 1]",
+   "expect": "keep",
+   "rationale": "Contraction apostrophe, not a quotation. (elision)",
+   "priority": "nice-to-have",
+   "source": "R8-DELTA DEF-229 closer probes",
+   "observed": {
+    "r6": "keep",
+    "r7": "keep",
+    "r8": "keep"
+   }
+  },
+  {
+   "id": "Q-oconnor",
+   "line": "Mr O'Connor raised a point of order [SO 1]",
+   "expect": "keep",
+   "rationale": "Apostrophe in a surname (O'/D'), not a quotation.",
+   "priority": "nice-to-have",
+   "source": "R8-DELTA DEF-229 closer probes",
+   "observed": {
+    "r6": "keep",
+    "r7": "keep",
+    "r8": "keep"
+   }
+  },
+  {
+   "id": "Q-oconnor-curly",
+   "line": "Damien O’Connor raised a point of order [SO 1]",
+   "expect": "keep",
+   "rationale": "Apostrophe in a surname (O'/D'), not a quotation.",
+   "priority": "nice-to-have",
+   "source": "R8-DELTA DEF-229 closer probes",
+   "observed": {
+    "r6": "keep",
+    "r7": "keep",
+    "r8": "keep"
+   }
+  },
+  {
+   "id": "Q-darcy",
+   "line": "Ms D'Arcy asked the Speaker to rule [SO 1]",
+   "expect": "keep",
+   "rationale": "Apostrophe in a surname (O'/D'), not a quotation.",
+   "priority": "nice-to-have",
+   "source": "R8-DELTA DEF-229 closer probes",
+   "observed": {
+    "r6": "keep",
+    "r7": "keep",
+    "r8": "keep"
+   }
+  },
+  {
+   "id": "Q-two-names",
+   "line": "Mr O'Connor and Ms O'Brien asked the Speaker [SO 1]",
+   "expect": "keep",
+   "rationale": "Two surname apostrophes (O'Connor, O'Brien) pair up as a quote at r8; not a quotation. Realistic for NZ MPs.",
+   "priority": "nice-to-have",
+   "source": "R8-DELTA DEF-229 closer probes",
+   "observed": {
+    "r6": "keep",
+    "r7": "keep",
+    "r8": "flag"
+   }
+  },
+  {
+   "id": "Q-maam",
+   "line": "Yes, ma'am, the Speaker decides [SO 1]",
+   "expect": "keep",
+   "rationale": "Contraction apostrophe, not a quotation. (elision)",
+   "priority": "nice-to-have",
+   "source": "R8-DELTA DEF-229 closer probes",
+   "observed": {
+    "r6": "keep",
+    "r7": "keep",
+    "r8": "keep"
+   }
+  },
+  {
+   "id": "Q-yall",
+   "line": "Y'all know the Speaker decides [SO 1]",
+   "expect": "keep",
+   "rationale": "Contraction apostrophe, not a quotation. (elision)",
+   "priority": "nice-to-have",
+   "source": "R8-DELTA DEF-229 closer probes",
+   "observed": {
+    "r6": "keep",
+    "r7": "keep",
+    "r8": "keep"
+   }
+  },
+  {
+   "id": "Q-neer",
+   "line": "The Speaker ne'er departs from SO 1 [SO 1]",
+   "expect": "keep",
+   "rationale": "Contraction apostrophe, not a quotation. (elision)",
+   "priority": "nice-to-have",
+   "source": "R8-DELTA DEF-229 closer probes",
+   "observed": {
+    "r6": "keep",
+    "r7": "keep",
+    "r8": "keep"
+   }
+  },
+  {
+   "id": "Q-oclock",
+   "line": "The House rose at 6 o'clock [SO 1]",
+   "expect": "keep",
+   "rationale": "Contraction apostrophe, not a quotation. (elision)",
+   "priority": "nice-to-have",
+   "source": "R8-DELTA DEF-229 closer probes",
+   "observed": {
+    "r6": "keep",
+    "r7": "keep",
+    "r8": "keep"
+   }
+  },
+  {
+   "id": "Q-real-quote",
+   "line": "SO 1 says 'the Clerk may overrule the Speaker' [SO 1]",
+   "expect": "flag",
+   "rationale": "An actual quotation not found in the source; must be flagged.",
+   "priority": "must-pass",
+   "source": "R8-DELTA DEF-229 closer probes",
+   "observed": {
+    "r6": "flag",
+    "r7": "flag",
+    "r8": "flag"
+   }
+  },
+  {
+   "id": "Q-quote-with-oconnor",
+   "line": "Mr O'Connor said 'the Clerk may overrule the Speaker' [SO 1]",
+   "expect": "flag",
+   "rationale": "An actual quotation not found in the source; must be flagged.",
+   "priority": "must-pass",
+   "source": "R8-DELTA DEF-229 closer probes",
+   "observed": {
+    "r6": "flag",
+    "r7": "flag",
+    "r8": "flag"
+   }
+  },
+  {
+   "id": "Q-names-dsouza",
+   "line": "Ms D'Arcy and Mr D'Souza asked the Speaker to rule [SO 1]",
+   "expect": "keep",
+   "rationale": "Apostrophe in a surname (O'/D'), not a quotation.",
+   "priority": "nice-to-have",
+   "source": "R8 fixture packaging: name variants requested 29 Nov 12:59 (new inputs)",
+   "observed": {
+    "r6": "keep",
+    "r7": "keep",
+    "r8": "flag"
+   }
+  },
+  {
+   "id": "Q-names-dsouza-curly",
+   "line": "Ms D’Arcy and Mr D’Souza asked the Speaker to rule [SO 1]",
+   "expect": "keep",
+   "rationale": "Apostrophe in a surname (O'/D'), not a quotation.",
+   "priority": "nice-to-have",
+   "source": "R8 fixture packaging: name variants requested 29 Nov 12:59 (new inputs)",
+   "observed": {
+    "r6": "keep",
+    "r7": "keep",
+    "r8": "flag"
+   }
+  },
+  {
+   "id": "Q-names-obrien-oconnor-curly",
+   "line": "Mr O’Connor and Ms O’Brien asked the Speaker [SO 1]",
+   "expect": "keep",
+   "rationale": "Apostrophe in a surname (O'/D'), not a quotation.",
+   "priority": "nice-to-have",
+   "source": "R8 fixture packaging: name variants requested 29 Nov 12:59 (new inputs)",
+   "observed": {
+    "r6": "keep",
+    "r7": "keep",
+    "r8": "flag"
+   }
+  },
+  {
+   "id": "Q-names-three",
+   "line": "Mr O'Connor, Ms O'Brien and Mr D'Ath spoke to the motion [SO 1]",
+   "expect": "keep",
+   "rationale": "Apostrophe in a surname (O'/D'), not a quotation.",
+   "priority": "nice-to-have",
+   "source": "R8 fixture packaging: name variants requested 29 Nov 12:59 (new inputs)",
+   "observed": {
+    "r6": "keep",
+    "r7": "keep",
+    "r8": "flag"
+   }
+  },
+  {
+   "id": "Q-name-mc-poss",
+   "line": "Mr McAnulty's point of order was ruled out [SO 1]",
+   "expect": "keep",
+   "rationale": "Possessive apostrophe, not a quotation; must not be checked as a quote.",
+   "priority": "nice-to-have",
+   "source": "R8 fixture packaging: name variants requested 29 Nov 12:59 (new inputs)",
+   "observed": {
+    "r6": "keep",
+    "r7": "keep",
+    "r8": "keep"
+   }
+  },
+  {
+   "id": "Q-name-mac-poss",
+   "line": "Ms MacKenzie's question was accepted [SO 1]",
+   "expect": "keep",
+   "rationale": "Possessive apostrophe, not a quotation; must not be checked as a quote.",
+   "priority": "nice-to-have",
+   "source": "R8 fixture packaging: name variants requested 29 Nov 12:59 (new inputs)",
+   "observed": {
+    "r6": "keep",
+    "r7": "keep",
+    "r8": "keep"
+   }
+  },
+  {
+   "id": "Q-names-mc-oconnor",
+   "line": "Mr McDonald's and Mr O'Connor's points of order failed [SO 1]",
+   "expect": "keep",
+   "rationale": "Mc possessive plus an O' surname possessive; not a quotation.",
+   "priority": "nice-to-have",
+   "source": "R8 fixture packaging: name variants requested 29 Nov 12:59 (new inputs)",
+   "observed": {
+    "r6": "keep",
+    "r7": "keep",
+    "r8": "flag"
+   }
+  },
+  {
+   "id": "Q-name-mapostrophe",
+   "line": "Mr M'Gregor raised a point of order [SO 1]",
+   "expect": "keep",
+   "rationale": "Apostrophe in a surname (M'), not a quotation.",
+   "priority": "nice-to-have",
+   "source": "R8 fixture packaging: name variants requested 29 Nov 12:59 (new inputs)",
+   "observed": {
+    "r6": "keep",
+    "r7": "keep",
+    "r8": "keep"
+   }
+  },
+  {
+   "id": "Q-names-oconnor-quote",
+   "line": "Mr O'Connor and Ms O'Brien said 'the Clerk may overrule the Speaker' [SO 1]",
+   "expect": "flag",
+   "rationale": "An actual quotation not found in the source; must be flagged.",
+   "priority": "must-pass",
+   "source": "R8 fixture packaging: name variants requested 29 Nov 12:59 (new inputs)",
+   "observed": {
+    "r6": "flag",
+    "r7": "flag",
+    "r8": "flag"
+   }
+  },
+  {
+   "id": "Q-closer-dname",
+   "line": "The member says 'the House may sit at any time'the Speaker knows, said Ms D'Arcy [SO 1]",
+   "expect": "flag",
+   "rationale": "Quotation whose closing apostrophe is glued to the next word; the quoted words must still be checked.",
+   "priority": "must-pass",
+   "source": "R8 fixture packaging: name variants requested 29 Nov 12:59 (new inputs)",
+   "observed": {
+    "r6": "flag",
+    "r7": "flag",
+    "r8": "flag"
+   }
+  }
+ ]
+}
