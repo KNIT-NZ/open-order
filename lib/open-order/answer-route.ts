@@ -11,6 +11,7 @@ import { scheduleOperationalEvent } from "@/lib/open-order/operational-writer";
 import { z } from "zod";
 import { searchPlanSchema } from "@/lib/ai/search-plan-schema";
 import { generateJson, streamText } from "@/lib/ai";
+import { runWithGroqQuestionBudget } from "@/lib/ai/groq";
 import type { AiTask } from "@/lib/ai/types";
 import {
   ANSWER_STREAM_DEADLINE_MS,
@@ -2253,7 +2254,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
         },
         work: async (_send, signal) => {
           activeSignal = signal;
-          await run();
+          await runWithGroqQuestionBudget(() => run());
         },
       });
 

@@ -12,7 +12,9 @@ import {
   generateJson,
   GROQ_MAX_OUTPUT_TOKENS,
   GROQ_MODEL_CANDIDATES,
+  GROQ_QUESTION_REQUEST_CAP,
   GROQ_RETRY_AFTER_CAP_MS,
+  runWithGroqQuestionBudget,
   groqArmedTimeoutMs,
   groqEnabled,
   groqRequestTimeoutMs,
@@ -157,7 +159,18 @@ test("groq stays off the chain and is never called unless the flag is exactly tr
     }
     process.env.AI_ROUTE_OVERRIDE = "groq";
     process.env.OPEN_ORDER_ALLOW_NON_GEMINI = "1";
-    assert.deepEqual(getAiCandidates("query.plan"), ["gemini", "openai-compatible"]);
+    assert.throws(
+      () => getAiCandidates("query.plan"),
+      (error: unknown) => {
+        assert.ok(error instanceof AiProviderError);
+        assert.equal(
+          error.message,
+          'Invalid AI_ROUTE_OVERRIDE "groq". Expected gemini, openai-compatible, or cloudflare.',
+        );
+        return true;
+      },
+    );
+    delete process.env.AI_ROUTE_OVERRIDE;
     delete process.env.OPEN_ORDER_ALLOW_NON_GEMINI;
     assert.deepEqual(getAiCandidates("answer.generate"), ["gemini"]);
     assert.equal(calls.length, 0);
@@ -606,7 +619,7 @@ test("the router calls groq only through the explicit override", async () => {
       calls.push({ url: "unexpected", init: undefined });
       throw new Error("groq fetch while disabled");
     }) as typeof fetch;
-    assert.deepEqual(getAiCandidates("answer.generate"), ["gemini", "openai-compatible"]);
+    assert.throws(() => getAiCandidates("answer.generate"), /Invalid AI_ROUTE_OVERRIDE "groq"/);
     delete process.env.AI_ROUTE_OVERRIDE;
     delete process.env.OPEN_ORDER_ALLOW_NON_GEMINI;
     assert.deepEqual(getAiCandidates("query.plan"), ["gemini"]);
@@ -627,10 +640,10 @@ test("groq route needs the non-Gemini gate, the exact flag, and the exact overri
     assert.deepEqual(getAiCandidates("answer.generate"), ["groq"]);
 
     process.env.OPEN_ORDER_ALLOW_NON_GEMINI = "true";
-    assert.deepEqual(getAiCandidates("answer.generate"), ["gemini"]);
+    assert.throws(() => getAiCandidates("answer.generate"), /Invalid AI_ROUTE_OVERRIDE "groq"/);
     process.env.OPEN_ORDER_ALLOW_NON_GEMINI = "1";
     process.env.OPEN_ORDER_GROQ_ENABLED = "TRUE";
-    assert.deepEqual(getAiCandidates("answer.validate"), ["gemini", "openai-compatible"]);
+    assert.throws(() => getAiCandidates("answer.validate"), /Invalid AI_ROUTE_OVERRIDE "groq"/);
     process.env.OPEN_ORDER_GROQ_ENABLED = "true";
     process.env.AI_ROUTE_OVERRIDE = "Groq";
     assert.throws(
@@ -650,7 +663,7 @@ test("groq route needs the non-Gemini gate, the exact flag, and the exact overri
     process.env.CLOUDFLARE_ACCOUNT_ID = "a".repeat(32);
     process.env.AI_ROUTE_OVERRIDE = "groq";
     process.env.OPEN_ORDER_GROQ_ENABLED = "1";
-    assert.deepEqual(getAiCandidates("source.recovery"), ["gemini", "cloudflare", "openai-compatible"]);
+    assert.throws(() => getAiCandidates("source.recovery"), /Invalid AI_ROUTE_OVERRIDE "groq"/);
   } finally {
     restore(saved);
   }
@@ -762,4 +775,192 @@ test("strict structured output stays behind its own gate", () => {
   assert.match(source, /Strict mode needs its own gate check/);
   assert.equal(source.includes("response_format"), false);
   assert.equal(GROQ_MAX_OUTPUT_TOKENS, 2048);
+});
+
+test("override groq fails closed when any selection condition is missing", () => {
+  const saved = snapshot();
+  const invalid = /Invalid AI_ROUTE_OVERRIDE "groq"/;
+  try {
+    isolate();
+    enable();
+    process.env.OPEN_ORDER_ALLOW_NON_GEMINI = "1";
+    process.env.AI_ROUTE_OVERRIDE = "groq";
+    assert.deepEqual(getAiCandidates("answer.generate"), ["groq"]);
+
+    delete process.env.OPEN_ORDER_GROQ_ENABLED;
+    assert.throws(() => getAiCandidates("query.plan"), invalid);
+    process.env.OPEN_ORDER_GROQ_ENABLED = "true";
+    delete process.env.OPEN_ORDER_ALLOW_NON_GEMINI;
+    assert.throws(() => getAiCandidates("answer.validate"), invalid);
+    process.env.OPEN_ORDER_ALLOW_NON_GEMINI = "1";
+    delete process.env.GROQ_MODEL;
+    assert.throws(() => getAiCandidates("answer.repair"), invalid);
+    process.env.GROQ_MODEL = "qwen/qwen3.8-27b";
+    assert.throws(() => getAiCandidates("source.recovery"), invalid);
+    process.env.GROQ_MODEL = "openai/GPT-oss-20b";
+    assert.throws(() => getAiCandidates("scenario.adjudication"), invalid);
+  } finally {
+    restore(saved);
+  }
+});
+
+test("only the exact override groq selects Groq", () => {
+  const saved = snapshot();
+  try {
+    isolate();
+    enable();
+    process.env.OPEN_ORDER_ALLOW_NON_GEMINI = "1";
+    for (const override of ["groq,gemini", " groq", "GROQ-x", "GROQ", "groq ", "gemini,groq"]) {
+      process.env.AI_ROUTE_OVERRIDE = override;
+      assert.throws(
+        () => getAiCandidates("answer.generate"),
+        (error: unknown) => {
+          assert.ok(error instanceof AiProviderError);
+          assert.equal(error.kind, "configuration");
+          assert.equal(error.message.includes("groq\n"), false);
+          return true;
+        },
+        override,
+      );
+      let selected: readonly string[] = [];
+      try {
+        selected = getAiCandidates("query.plan");
+      } catch {
+        selected = [];
+      }
+      assert.equal(selected.includes("groq"), false, override);
+    }
+    process.env.AI_ROUTE_OVERRIDE = "groq";
+    assert.deepEqual(getAiCandidates("answer.generate"), ["groq"]);
+  } finally {
+    restore(saved);
+  }
+});
+
+test("one question caps Groq 429s at nine and does not nest the validation retry", async () => {
+  const saved = snapshot();
+  try {
+    isolate();
+    enable();
+    setGroqSleepForTests(async () => undefined);
+    assert.equal(GROQ_QUESTION_REQUEST_CAP, 9);
+    const rateLimited = () => jsonResponse(429, { error: { message: SECRET } }, { "retry-after": "1" });
+
+    let single = 0;
+    await runWithGroqQuestionBudget(async () => {
+      const error = await generateJson(request("query.plan"), async () => {
+        single += 1;
+        return rateLimited();
+      }).catch((error: unknown) => error);
+      assert.ok(error instanceof AiProviderError);
+      assert.equal(error.statusCode, 429);
+      assert.equal(error.retryable, true);
+      assert.equal(error.rawMessage, "groq_http_429");
+    });
+    assert.equal(single, 3);
+
+    let wrapped = 0;
+    await runWithGroqQuestionBudget(async () => {
+      const fetchImpl: FetchLike = async () => {
+        wrapped += 1;
+        return rateLimited();
+      };
+      await runClaimValidationWithRetry({
+        requestStartedAt: Date.now(),
+        sleep: async () => undefined,
+        invoke: () => generateJson(request("scenario.adjudication"), fetchImpl),
+      }).catch((error: unknown) => error);
+      assert.equal(wrapped, 2);
+      await runClaimValidationWithRetry({
+        requestStartedAt: Date.now(),
+        sleep: async () => undefined,
+        invoke: () => generateJson(request("answer.validate"), fetchImpl),
+      }).catch((error: unknown) => error);
+      assert.equal(wrapped, 4);
+      assert.ok(wrapped <= 9);
+    });
+
+    let flood = 0;
+    await runWithGroqQuestionBudget(async () => {
+      const fetchImpl: FetchLike = async () => {
+        flood += 1;
+        return rateLimited();
+      };
+      for (const task of ["query.plan", "answer.generate", "answer.repair", "source.recovery", "answer.validate"] as const) {
+        await generateJson(request(task), fetchImpl).catch(() => undefined);
+      }
+      assert.equal(flood, 9);
+      const exhausted = await generateJson(request("answer.generate"), fetchImpl).catch((error: unknown) => error);
+      assert.ok(exhausted instanceof AiProviderError);
+      assert.equal(exhausted.retryable, false);
+      assert.equal(exhausted.statusCode, 400);
+      assert.equal(exhausted.message, "The AI provider returned HTTP 400.");
+      assert.equal(flood, 9);
+    });
+  } finally {
+    restore(saved);
+  }
+});
+
+test("non-retryable 4xx statuses stay one request", async () => {
+  const saved = snapshot();
+  try {
+    isolate();
+    enable();
+    for (const status of [400, 401, 403, 404, 413, 422]) {
+      let calls = 0;
+      const error = await generateJson(request(), async () => {
+        calls += 1;
+        return jsonResponse(status, { error: { message: SECRET } });
+      }).catch((caught: unknown) => caught);
+      assert.equal(calls, 1, String(status));
+      assert.ok(error instanceof AiProviderError);
+      assert.equal(error.statusCode, status);
+      assert.equal(error.retryable, false);
+      assert.equal(error.rawMessage, `groq_http_${status}`);
+      assert.equal(
+        error.message,
+        status === 401 || status === 403
+          ? "AI model configuration is missing on the server."
+          : `The AI provider returned HTTP ${status}.`,
+      );
+      assert.equal(`${error.message} ${error.rawMessage ?? ""}`.includes(SECRET), false);
+    }
+  } finally {
+    restore(saved);
+  }
+});
+
+test("a length finish is a failed stage and is not returned as a draft", async () => {
+  const saved = snapshot();
+  try {
+    isolate();
+    enable();
+    const draft = `Bottom line: ${ANSWER}`;
+    let calls = 0;
+    const truncated = await generateJson(request("answer.generate"), async () => {
+      calls += 1;
+      return jsonResponse(200, {
+        choices: [{ finish_reason: "length", message: { role: "assistant", content: draft } }],
+      });
+    }).catch((error: unknown) => error);
+    assert.equal(calls, 1);
+    assert.ok(truncated instanceof AiProviderError);
+    assert.equal(truncated.kind, "parse");
+    assert.equal(truncated.retryable, false);
+    assert.equal(truncated.message, "The AI provider response was truncated.");
+    assert.equal(`${truncated.message} ${truncated.rawMessage ?? ""}`.includes(ANSWER), false);
+    const streamed = await streamText(request("answer.generate"), async () => jsonResponse(200, {
+      choices: [{ finish_reason: "length", message: { content: draft } }],
+    })).catch((error: unknown) => error);
+    assert.ok(streamed instanceof AiProviderError);
+    assert.equal(streamed.message, "The AI provider response was truncated.");
+    assert.notEqual(streamed, draft);
+    const kept = await streamText(request("answer.repair"), async () => jsonResponse(200, {
+      choices: [{ finish_reason: "stop", message: { content: "kept" } }],
+    }));
+    assert.equal(kept, "kept");
+  } finally {
+    restore(saved);
+  }
 });

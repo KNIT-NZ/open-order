@@ -1,4 +1,5 @@
 import { AiProviderError } from "./errors";
+import { isGroqModelAllowlisted } from "./groq";
 import type { AiLane, AiProviderId, AiTask } from "./types";
 
 /** Non-Gemini providers stay off unless this flag is exactly "1". */
@@ -82,17 +83,22 @@ export function getAiCandidates(task: AiTask): readonly AiProviderId[] {
     return ["gemini"];
   }
 
-  const override = process.env.AI_ROUTE_OVERRIDE?.trim();
+  const rawOverride = process.env.AI_ROUTE_OVERRIDE;
+  const override = rawOverride?.trim();
 
-  // Groq stays off the default chain. All three gates are required: the exact
-  // flag, the exact override, and the same non-Gemini opt-in as every other
-  // non-Gemini provider. If any gate is missing, the override is ignored.
-  const groqRequested = override === "groq";
-  if (groqRequested && process.env.OPEN_ORDER_GROQ_ENABLED === "true" && nonGeminiProvidersAllowed()) {
+  // Same trim as every other override, then an exact id match. A partial or
+  // differently cased value is not Groq. Missing flag, non-Gemini opt-in, or
+  // allowlisted model fails closed with the existing invalid-override error.
+  if (
+    rawOverride === "groq"
+    && process.env.OPEN_ORDER_GROQ_ENABLED === "true"
+    && nonGeminiProvidersAllowed()
+    && isGroqModelAllowlisted()
+  ) {
     return ["groq"];
   }
 
-  if (override && !groqRequested) {
+  if (override) {
     if (!isAiProviderId(override)) {
       throw new AiProviderError({
         message:

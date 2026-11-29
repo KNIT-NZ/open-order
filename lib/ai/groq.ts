@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { AiProviderError } from "./errors";
 import type { AiGenerateJsonRequest, AiStreamTextRequest, AiTask, ProviderAttempt } from "./types";
 
@@ -12,6 +13,32 @@ const MAX_BACKOFF_MS = 2500;
 export const GROQ_RETRY_AFTER_CAP_MS = 10_000;
 /** Gemini sets no per-stage output cap. Every Groq call uses this ceiling. */
 export const GROQ_MAX_OUTPUT_TOKENS = 2048;
+/** Hard cap on Groq HTTP requests for one question, across every stage and wrapper retry. */
+export const GROQ_QUESTION_REQUEST_CAP = 9;
+
+type GroqQuestionScope = {
+  budget: { remaining: number } | null;
+  suppressInternalRetry: boolean;
+};
+
+const groqQuestionScope = new AsyncLocalStorage<GroqQuestionScope>();
+
+/** One question shares this budget. Calls outside a question are not capped. */
+export function runWithGroqQuestionBudget<T>(fn: () => Promise<T>): Promise<T> {
+  return groqQuestionScope.run({ budget: { remaining: GROQ_QUESTION_REQUEST_CAP }, suppressInternalRetry: false }, fn);
+}
+
+/**
+ * The claim-validation wrapper already retries once. Groq must not retry again
+ * under that wrapper. Other providers do not read this scope.
+ */
+export function groqWithoutProviderRetry<T>(fn: () => Promise<T>): Promise<T> {
+  const current = groqQuestionScope.getStore();
+  return groqQuestionScope.run({
+    budget: current?.budget ?? null,
+    suppressInternalRetry: true,
+  }, fn);
+}
 
 /** Same default durations and budget margin as the Cloudflare fetch provider. Not read from its env vars. */
 const JSON_TIMEOUT_MS = 30_000;
@@ -75,6 +102,11 @@ function configuredModel(): string | null {
 
 export function isGroqConfigured(): boolean {
   return groqEnabled() && apiKey() !== null && configuredModel() !== null;
+}
+
+/** True only when GROQ_MODEL is exactly one of the allowlisted ids. */
+export function isGroqModelAllowlisted(): boolean {
+  return configuredModel() !== null;
 }
 
 function draftTask(task: string, drafting: boolean): boolean {
@@ -249,6 +281,29 @@ function transportFailure(): AiProviderError {
   });
 }
 
+function budgetExhausted(): AiProviderError {
+  return failure({
+    message: "The AI provider returned HTTP 400.",
+    kind: "upstream",
+    statusCode: 400,
+    retryable: false,
+    rawMessage: "groq_budget",
+    statusClass: "4xx",
+    retryAfterMs: null,
+  });
+}
+
+function truncatedFailure(): AiProviderError {
+  return failure({
+    message: "The AI provider response was truncated.",
+    kind: "parse",
+    retryable: false,
+    rawMessage: "groq_truncated",
+    statusClass: "parse",
+    retryAfterMs: null,
+  });
+}
+
 function parseFailure(): AiProviderError {
   return failure({
     message: "The AI provider returned a response that could not be read.",
@@ -362,7 +417,19 @@ function extractLikelyJson(input: string): string {
   return cleaned;
 }
 
+function finishReason(payload: unknown): string | null {
+  if (!isRecord(payload) || !Array.isArray(payload.choices)) return null;
+  const first = payload.choices[0];
+  if (!isRecord(first) || typeof first.finish_reason !== "string") return null;
+  return first.finish_reason;
+}
+
+function assertNotTruncated(payload: unknown): void {
+  if (finishReason(payload) === "length") throw truncatedFailure();
+}
+
 function completionText(payload: unknown): string {
+  assertNotTruncated(payload);
   if (!isRecord(payload) || !Array.isArray(payload.choices)) throw parseFailure();
   const first = payload.choices[0];
   if (!isRecord(first) || !isRecord(first.message)) throw parseFailure();
@@ -408,6 +475,17 @@ type AttemptHooks = {
   onProviderAttemptStart?: (model: string) => void;
 };
 
+function retryCeiling(): number {
+  return groqQuestionScope.getStore()?.suppressInternalRetry ? 0 : MAX_RETRIES;
+}
+
+function reserveQuestionRequest(): void {
+  const budget = groqQuestionScope.getStore()?.budget;
+  if (!budget) return;
+  if (budget.remaining <= 0) throw budgetExhausted();
+  budget.remaining -= 1;
+}
+
 async function withRetries<T>(params: {
   task: AiTask;
   drafting: boolean;
@@ -416,8 +494,9 @@ async function withRetries<T>(params: {
   emitted?: () => boolean;
   run: (signal: AbortSignal) => Promise<T>;
 }): Promise<T> {
+  const retryLimit = retryCeiling();
   let last: AiProviderError | null = null;
-  for (let attempt = 0; attempt <= MAX_RETRIES; attempt += 1) {
+  for (let attempt = 0; attempt <= retryLimit; attempt += 1) {
     if (callerAborted(params.hooks.signal)) {
       params.hooks.onProviderAttemptStart?.(params.model);
       params.hooks.onProviderAttempt?.({ model: params.model, outcome: "timeout" });
@@ -429,7 +508,7 @@ async function withRetries<T>(params: {
       last = timeoutFailure();
       logFailure(last);
       params.hooks.onProviderAttempt?.({ model: params.model, outcome: "timeout" });
-      if (attempt >= MAX_RETRIES) throw last;
+      if (attempt >= retryLimit) throw last;
       params.hooks.onProviderRetry?.();
       await sleepImpl(backoffMs(attempt), params.hooks.signal);
       continue;
@@ -451,7 +530,7 @@ async function withRetries<T>(params: {
       logFailure(classified);
       params.hooks.onProviderAttempt?.({ model: params.model, outcome: outcomeFor(classified) });
       const emitted = params.emitted?.() ?? false;
-      if (emitted || detailOf(classified).retryAfterPlan === "stop" || !classified.retryable || attempt >= MAX_RETRIES) {
+      if (emitted || detailOf(classified).retryAfterPlan === "stop" || !classified.retryable || attempt >= retryLimit) {
         throw classified;
       }
       params.hooks.onProviderRetry?.();
@@ -501,6 +580,7 @@ async function postChat(params: {
   signal: AbortSignal;
   fetchImpl: FetchLike;
 }): Promise<Response> {
+  reserveQuestionRequest();
   let response: Response;
   try {
     response = await params.fetchImpl(ENDPOINT, requestInit(params.key, params.body, params.signal));
@@ -550,6 +630,7 @@ async function consumeSse(response: Response, onChunk: (text: string) => void): 
         retryAfterMs: null,
       });
     }
+    if (finishReason(payload) === "length") throw truncatedFailure();
     const text = deltaText(payload);
     if (!text) return;
     fullText += text;

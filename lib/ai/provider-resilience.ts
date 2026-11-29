@@ -1,3 +1,5 @@
+import { groqWithoutProviderRetry } from "./groq";
+
 /**
  * Open Order v38.1 — bounded, source-safe diagnostics and retry for AI validation.
  *
@@ -226,7 +228,7 @@ export async function runClaimValidationWithRetry<T>(input: {
   const operationStartedAt = now();
   for (let attempt = 1; attempt <= 2; attempt += 1) {
     try {
-      return { value: await input.invoke(), attempts: attempt };
+      return { value: await groqWithoutProviderRetry(() => input.invoke()), attempts: attempt };
     } catch (error) {
       const diagnostic: AiFailureDiagnostic = {
         ...classifyAiError(error, "claim_validation"),
