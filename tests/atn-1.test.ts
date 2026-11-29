@@ -291,6 +291,38 @@ test("OO-DEF-314 an ambiguous tree keeps the failing range for the placeholder",
   assert.equal(String(done.answerText).includes("(a)-(c)"), false);
 });
 
+test("L4 a longer fraction does not block the ruling it contains", async () => {
+  const done = await ask("The fraction 12/9 is not a ruling and Speakers' ruling 2/9 lets the House sit.", [
+    source("SO 3", "sits"),
+    source("SO 4", "sits"),
+    source("SO 5", "sits"),
+    source("SO 6", "sits"),
+    source("2/9", "Speakers' ruling 2/9 lets the House sit.", "speakers_rulings"),
+  ]);
+  assert.match(String(done.answerText), /\[2\/9\]/);
+  assert.equal(String(done.answerText).includes("[12/9]"), false);
+});
+
+test("D2r an earlier bracket does not let a later unclosed citation through", async () => {
+  const done = await ask("The House may sit [SO 1] and the committee meets [SO 2", [
+    source("SO 1", "The House sits."),
+    source("SO 2", "The House sits."),
+  ]);
+  assert.notEqual(done.answerState, "supported");
+  assert.equal(String(done.answerText).includes("committee meets [SO 2]"), false);
+});
+
+test("K2 a marker beside a grounded label is not served", async () => {
+  const done = await ask("The House may sit under SO 1. oo-route-placeholder", [
+    source("SO 3", "sits"),
+    source("SO 4", "sits"),
+    source("SO 5", "sits"),
+    source("SO 6", "sits"),
+    source("SO 1", "The House sits."),
+  ]);
+  assert.equal(String(done.answerText).includes("oo-route-placeholder"), false);
+});
+
 test("K1 a marker beside a rewritten range is cut on the second pass", async () => {
   const done = await ask("The House may sit under SO 1 and SO 7(1)-(9), oo-route-placeholder remains.", [
     source("SO 1", "The House sits."),
@@ -343,6 +375,32 @@ test("OO-DEF-313 a roman does not hide a later three-letter group", async () => 
   ]);
   assert.notEqual(broken.answerState, "supported");
   assert.equal(String(broken.answerText).includes("[SO 146(4)(a) and (ab)(ii)]"), false);
+  const ibid = await ask("The House may sit [SO 1 (ibid)].", [source("SO 1", "The House sits.")]);
+  assert.equal(ibid.answerState, "supported");
+  assert.match(String(ibid.answerText), /\[SO 1 \(ibid\)\]/);
+});
+
+test("OO-DEF-313 a comma, semicolon, ampersand or plus does not hide a letter group", async () => {
+  const appendix = source("Appendix B cl 8", "(3) three\n(a) alpha\n(b) beta");
+  const so11 = source("SO 11", "(2) two\n(a) alpha\n(b) beta");
+  const so94 = source("SO 94", "(b) bee\n(i) one\n(ii) two\n(iii) three");
+  const bogus: Array<[string, ProceduralSearchResult[]]> = [
+    ["The House may sit [Appendix B cl 8(3)(b), (a)(abc)].", [appendix]],
+    ["The House may sit [SO 11(2)(a), (b) (abc)].", [so11]],
+    ["The House may sit [SO 11(2)(a); (b) (abc)].", [so11]],
+    ["The House may sit [Appendix B cl 8(3)(b), (a)(abc) and (a)].", [appendix]],
+    ["The House may sit [SO 94(b)(i), (iii) (abc)].", [so94]],
+    ["The House may sit [SO 11(2)(a) & (b) (abc)].", [so11]],
+    ["The House may sit [SO 11(2)(a) plus (b) (abc)].", [so11]],
+  ];
+  for (const [line, authorities] of bogus) {
+    const done = await ask(line, authorities);
+    const answer = String(done.answerText);
+    assert.notEqual(done.answerState, "supported", line);
+    assert.equal(answer.includes("(abc)"), false, line);
+    const bracket = line.slice(line.indexOf("["), line.indexOf("]") + 1);
+    assert.equal(answer.includes(bracket), false, line);
+  }
 });
 
 test("OO-DEF-315 a written range does not credit only its first member", async () => {

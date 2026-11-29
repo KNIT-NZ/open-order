@@ -1446,7 +1446,7 @@ function scanRegion(text: string, from: number, to: number, where: "bracket" | "
     if (where === "bracket") {
       const longLetter = /^\s*(\([a-z]{3,}\))/i.exec(text.slice(cursor));
       const roman = longLetter !== null && /^\([ivxlcdm]+\)$/i.test(longLetter[1]) && romanValue(longLetter[1].slice(1, -1)) !== null;
-      if (longLetter && !roman && /(?:^|[^A-Za-z])(?:and|or)\b/i.test(text.slice(from, cursor))) {
+      if (longLetter && !roman && /(?:^|[^A-Za-z])(?:and|or|plus)\b|[,;&+]/i.test(text.slice(from, cursor))) {
         const end = cursor + longLetter[0].length;
         items.push(makeItem({
           kind: "residue",
