@@ -302,6 +302,49 @@ test("K1 a marker beside a rewritten range is cut on the second pass", async () 
   assert.notEqual(done.answerState, "supported");
 });
 
+test("OO-DEF-313 a roman does not hide a later three-letter group", async () => {
+  const appendix = source("Appendix B cl 5", "(1) one\n(b) bee\n(c) cee\n(d) dee\n(ii) two\n(iii) three\n(g) gee\n(ii) two\n(iii) three");
+  const so144 = source("SO 144", "(7) seven\n(a) alpha\n(i) one\n(ii) two\n(iii) three");
+  const bogus: Array<[string, ProceduralSearchResult[]]> = [
+    ["The House may sit [Appendix B cl 5(1)(d)(ii) or (iii)(abcd)].", [appendix]],
+    ["The House may sit [SO 144(7)(a)(i) or (iii) (xyz)].", [so144]],
+    ["The House may sit [Appendix B, clause 5(1)(g)(ii) and (iii)(abcd)].", [appendix]],
+  ];
+  for (const [line, authorities] of bogus) {
+    const done = await ask(line, authorities);
+    const answer = String(done.answerText);
+    assert.notEqual(done.answerState, "supported", line);
+    assert.equal(answer.includes("(abcd)"), false, line);
+    assert.equal(answer.includes("(xyz)"), false, line);
+    assert.equal(answer.includes(line.slice(line.indexOf("["), line.indexOf("]") + 1)), false, line);
+  }
+  const direct = await ask("The House may sit [SO 7(1)(a)(iii)].", [
+    source("SO 7", "(1) one\n(a) alpha\n(i) one\n(ii) two\n(iii) three"),
+  ]);
+  assert.equal(direct.answerState, "supported");
+  assert.match(String(direct.answerText), /\[SO 7\(1\)\(a\)\(iii\)\]/);
+  const double = await ask("The House may sit [SO 39(1)(aa)].", [
+    source("SO 39", "(1) one\n(aa) double"),
+  ]);
+  assert.equal(double.answerState, "supported");
+  assert.match(String(double.answerText), /\[SO 39\(1\)\(aa\)\]/);
+  const roman = await ask("The House may sit [SO 7(1)(a) or (iii)].", [
+    source("SO 7", "(1) one\n(i) one\n(ii) two\n(iii) three\n(a) alpha"),
+  ]);
+  assert.equal(roman.answerState, "supported");
+  assert.match(String(roman.answerText), /\[SO 7\(1\)\(a\) or \(iii\)\]/);
+  const continued = await ask("The House may sit [SO 146(4)(a) and (ab)(ii)].", [
+    source("SO 146", "(4) four\n(a) alpha\n(ab) able\n(ii) two"),
+  ]);
+  assert.equal(continued.answerState, "supported");
+  assert.match(String(continued.answerText), /\[SO 146\(4\)\(a\) and \(ab\)\(ii\)\]/);
+  const broken = await ask("The House may sit [SO 146(4)(a) and (ab)(ii)].", [
+    source("SO 146", "(4) four\n(a) alpha\n(ab) able"),
+  ]);
+  assert.notEqual(broken.answerState, "supported");
+  assert.equal(String(broken.answerText).includes("[SO 146(4)(a) and (ab)(ii)]"), false);
+});
+
 test("OO-DEF-315 a written range does not credit only its first member", async () => {
   const onlyStart = [source("SO 124", "The standing order applies.")];
   const toSo = await ask("SO 124 to SO 131 apply.", onlyStart);

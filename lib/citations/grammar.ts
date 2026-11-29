@@ -1441,30 +1441,22 @@ function scanRegion(text: string, from: number, to: number, where: "bracket" | "
       }));
       break;
     }
-    // A 3+ letter group after "and" or "or" is not a pin. "(abc)" must not disappear
-    // and leave the real pins looking fully grounded.
+    // After a join, every following group stands on its own. A 3+ letter group that is
+    // not a lower-case roman is residue, even when a real roman such as (iii) sits before it.
     if (where === "bracket") {
       const longLetter = /^\s*(\([a-z]{3,}\))/i.exec(text.slice(cursor));
-      const roman = longLetter ? /^\([ivxlcdm]+\)$/i.test(longLetter[1]) : false;
-      if (longLetter && !roman) {
-        const before = text.slice(from, cursor);
-        const join = /(?:^|[^A-Za-z])(?:and|or)\b/gi;
-        let matched: RegExpExecArray | null = null;
-        let found: RegExpExecArray | null;
-        while ((found = join.exec(before))) matched = found;
-        const between = matched ? before.slice(matched.index + matched[0].length) : null;
-        if (between !== null && /^[\s()0-9a-z]*$/i.test(between) && !/[a-z]{3,}/i.test(between)) {
-          const end = cursor + longLetter[0].length;
-          items.push(makeItem({
-            kind: "residue",
-            ref: longLetter[1],
-            residue: true,
-            textStart: cursor + (longLetter[0].length - longLetter[0].trimStart().length),
-            textEnd: end,
-          }));
-          cursor = end;
-          continue;
-        }
+      const roman = longLetter !== null && /^\([ivxlcdm]+\)$/i.test(longLetter[1]) && romanValue(longLetter[1].slice(1, -1)) !== null;
+      if (longLetter && !roman && /(?:^|[^A-Za-z])(?:and|or)\b/i.test(text.slice(from, cursor))) {
+        const end = cursor + longLetter[0].length;
+        items.push(makeItem({
+          kind: "residue",
+          ref: longLetter[1],
+          residue: true,
+          textStart: cursor + (longLetter[0].length - longLetter[0].trimStart().length),
+          textEnd: end,
+        }));
+        cursor = end;
+        continue;
       }
     }
     cursor += 1;
