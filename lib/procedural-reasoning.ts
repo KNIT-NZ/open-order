@@ -1953,6 +1953,7 @@ function citationIsGrounded(
     const blocking = assessment.mentions.filter((mention) => mention.where === "bracket" && mention.status === "ungrounded");
     const blocks = blocking.some((mention) => mention.code !== "unknown-tree");
     const hasContent = grammarAuthorities.some((authority) => authority.sectionContent !== "");
+    if (blocks && blocking.some((mention) => mention.code === "ambiguous-tree")) return false;
     if (blocks && hasContent) {
       const bare = assessCitations(`Noted [${cited}].`, grammarAuthorities.map((authority) => ({ ...authority, sectionContent: "" })));
       const bareBlocking = bare.mentions.filter((mention) => mention.where === "bracket" && mention.status === "ungrounded");
@@ -2409,6 +2410,7 @@ function labelsGrammarAllows(
     groups.set(key, group);
   }
   const consumedSpans = new Set<string>();
+  const blockedLabels = new Set<string>();
   const attached: string[] = [];
   for (const [key, group] of groups) {
     const sample = group[0];
@@ -2418,8 +2420,19 @@ function labelsGrammarAllows(
     consumedSpans.add(key);
     if (group.every((mention) => mention.status === "grounded")) attached.push(span);
   }
+  // "SO 124 to SO 131" is one written range. An ungrounded end does not credit the start.
+  for (const match of line.matchAll(/\b(?:standing\s+orders?|s\.?\s*o\.?|so)\s+(\d+)\s+to\s+(?:standing\s+orders?|s\.?\s*o\.?|so)\s+(\d+)\b/gi)) {
+    const endLabel = `SO ${match[2]}`;
+    if (ungrounded.some((mention) => mention.cpk === endLabel || mention.ref === endLabel)) blockedLabels.add(`SO ${match[1]}`);
+  }
+  // A spaced dash is not read as one range, so neither end is attached on its own.
+  for (const match of line.matchAll(/\b(?:standing\s+orders?|s\.?\s*o\.?|so)\s+(\d+)\s+[-–—]\s+(\d+)\b/gi)) {
+    blockedLabels.add(`SO ${match[1]}`);
+    blockedLabels.add(`SO ${match[2]}`);
+  }
   const named = admittedLabelsNamedIn(line, allowedLabels);
   for (const label of named) {
+    if (blockedLabels.has(label)) continue;
     if (ungrounded.some((mention) => mentionBlocksLabel(line, mention, label))) continue;
     const match = prose.find((mention) =>
       mention.status === "grounded"
@@ -2431,11 +2444,26 @@ function labelsGrammarAllows(
   return attached;
 }
 
+function bareCitation(inner: string): boolean {
+  if (/\b(?:and|or|the|may|must|speaker|decides|applies|apply|house)\b/i.test(inner)) return false;
+  return /^(?:standing\s+orders?|s\.?\s*o\.?|so|speakers?'?\s+rulings?|s\.?\s*r\.?|sr|appendix)\s+[\d/().a-z-]+$/i.test(inner)
+    || /^\d+\s*\/\s*\d+$/.test(inner);
+}
+
+function unclosedBracketHasTrailingProse(line: string): boolean {
+  const open = line.lastIndexOf("[");
+  if (open < 0 || line.indexOf("]", open) >= 0) return false;
+  if (line.lastIndexOf("[", open - 1) >= 0) return true;
+  const inner = line.slice(open + 1).trim();
+  return inner.length > 0 && !bareCitation(inner);
+}
+
 function closeDanglingBracket(line: string): string {
   const open = line.lastIndexOf("[");
   if (open < 0 || line.indexOf("]", open) >= 0) return line;
+  if (line.lastIndexOf("[", open - 1) >= 0) return line;
   const inner = line.slice(open + 1).trim();
-  if (!inner || /[\n[]/.test(inner)) return line;
+  if (!inner || /[\n[]/.test(inner) || !bareCitation(inner)) return line;
   return `${line.slice(0, open)}[${inner}]`;
 }
 
@@ -2457,6 +2485,7 @@ function keepOrRemoveSubstantiveLine(
 ): { keep: string } | { removeCode: ClaimRemovalCode } {
   const closed = closeDanglingBracket(line);
   const closedTrimmed = closed.trim();
+  if (unclosedBracketHasTrailingProse(line)) return { removeCode: "citation_not_admitted" };
   if (lineHasAllowedCitation(closed, allowedLabels, allowedForms, lineOffset, placeholderSpans, placeholderToken, authorities)) {
     if (markerOutsideBrackets(closed)) return { removeCode: "citation_not_admitted" };
     return { keep: closed };
