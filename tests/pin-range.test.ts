@@ -413,6 +413,14 @@ test("an unadmitted number range is not grounded, with either dash or to", () =>
   }
 });
 
+test("X21 placeholder text beside a citation does not grade yes", () => {
+  for (const form of ["[SO 7 citation not verified]", "[SO 7: citation not verified]", "[SO 7 & citation not verified]"]) {
+    const graded = grade(`Noted ${form}.`, ["SO 7"], { "SO 7": ["SO 7(1)", "SO 7(2)"] });
+    assert.notEqual(graded.verdict, "yes", form);
+    assert.ok(graded.ruleCodes.parts.includes("ungrounded-residue"), form);
+  }
+});
+
 test("a year in the end-pin slot does not credit the start pin", () => {
   const graded = grade("The House may proceed [SO 55(2)-(2019)].", ["SO 55"], { "SO 55": SO55 });
   assert.equal(graded.verdict, "no");

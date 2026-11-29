@@ -2273,7 +2273,7 @@ function isSubstantiveSection(section: string | null): boolean {
   );
 }
 
-/** A failing range of an admitted instrument stays so the route can placeholder it. An unadmitted range, a date, or other junk does not. */
+/** A failing range of an admitted instrument stays so the route can placeholder it. An unadmitted range, a date, other junk, or a semicolon or marker residue does not. */
 function failingRangeStays(cited: string, authorities: Array<{ citationLabel: string; sectionContent?: string }>): boolean {
   if (!isNumberRangeBracket(cited)) return false;
   const assessed = assessCitations(`Noted [${cited}].`, authorities.map((authority) => ({
@@ -2283,6 +2283,11 @@ function failingRangeStays(cited: string, authorities: Array<{ citationLabel: st
   const codes = assessed.ruleCodes.parts;
   if (codes.includes("ungrounded-not-admitted")) return false;
   if (codes.every((code) => code === "ungrounded-residue" || code === "quantity" || code === "neutral")) return false;
+  const residueRefs = assessed.mentions
+    .filter((mention) => mention.where === "bracket" && mention.code === "ungrounded-residue")
+    .map((mention) => mention.ref);
+  if (residueRefs.some((ref) => /oo-route-placeholder/i.test(ref))) return false;
+  if (cited.includes(";") && residueRefs.length > 0) return false;
   return codes.some((code) => code.startsWith("ungrounded-") || code.startsWith("deferred") || code === "unknown-tree");
 }
 
