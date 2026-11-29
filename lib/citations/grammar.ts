@@ -349,24 +349,46 @@ function boundary(text: string, index: number): boolean {
   return !/[A-Za-z0-9]/.test(text[index - 1] ?? "");
 }
 
-/** 0 is a numbered pin, 1 a letter, 2 a roman. A continuation steps up by shedding deeper pins. */
-function pinDepth(group: string): number {
-  const body = group.slice(1, -1);
-  if (/^\d+[A-Za-z]*$/.test(body)) return 0;
-  if (romanValue(body) !== null) return 2;
-  return 1;
+/** Depth comes from position. A numbered group is outermost, the group after it is a letter, and the group after a letter is a roman. Spelling never decides. */
+function groupIsNumber(group: string): boolean {
+  return /^\(\d/.test(group);
 }
 
-/** "(1)(a)(i) and (7)(a)(iii)" is SO n(7)(a)(iii), not a child of (a). Same-level pins still replace only the last group. */
+function pathDepths(groups: string[]): number[] {
+  const depths: number[] = [];
+  for (const group of groups) {
+    const previous = depths[depths.length - 1];
+    if (groupIsNumber(group)) depths.push(0);
+    else if (previous === undefined) depths.push(1);
+    else if (previous === 0) depths.push(1);
+    else depths.push(2);
+  }
+  return depths;
+}
+
+/** The first group of a continuation. A number steps up to the numbered depth. A longer tail starts at letter depth. A single group continues the previous group, so "(c) and (e)" stays under (1). */
+function continuationDepth(previous: string[], pins: string): number {
+  const next = [...pins.matchAll(/\([^()]*\)/g)].map((match) => match[0]);
+  const first = next[0];
+  if (!first) return 2;
+  if (groupIsNumber(first)) return 0;
+  if (next.length > 1) return 1;
+  const depths = pathDepths(previous);
+  return depths[depths.length - 1] ?? 1;
+}
+
+/** "(1)(a)(i) and (7)(a)(iii)" is SO n(7)(a)(iii). "(1)(c) and (e)" is SO n(1)(e), even though "c" spells a roman. */
 function continuationCpk(prevCpk: string, pins: string): string {
   const groups = [...prevCpk.matchAll(/\([^()]*\)/g)].map((match) => match[0]);
   const suffix = groups.join("");
   const rooted = suffix.length > 0 && prevCpk.endsWith(suffix);
   const kept = rooted ? [...groups] : [];
-  const first = /^\([^()]*\)/.exec(pins)?.[0];
-  if (first && kept.length > 0) {
-    const depth = pinDepth(first);
-    while (kept.length > 0 && pinDepth(kept[kept.length - 1] ?? "") > depth) kept.pop();
+  if (pins && kept.length > 0) {
+    const depth = continuationDepth(kept, pins);
+    const depths = pathDepths(kept);
+    while (kept.length > 0 && (depths[kept.length - 1] ?? 0) > depth) {
+      kept.pop();
+    }
     if (kept.length > 0) kept.pop();
   }
   const base = rooted ? prevCpk.slice(0, prevCpk.length - suffix.length) : prevCpk;

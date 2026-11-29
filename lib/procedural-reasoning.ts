@@ -2444,9 +2444,16 @@ function labelsGrammarAllows(
     return prose.some((mention) =>
       (mention.status === "grounded" && mentionIsLabel(mention, label)) || labelInGroundedRun(mention, label));
   };
-  for (const match of line.matchAll(/\b(?:standing\s+orders?|s\.?\s*o\.?|so)\s+(\d+)(?:\s+(?:to|through)\s+|\s*[-–—]\s*)(?:(?:standing\s+orders?|s\.?\s*o\.?|so)\s+)?(\d+)\b/gi)) {
+  for (const match of line.matchAll(/\b(?:standing\s+orders?|s\.?\s*o\.?|so)\s+(\d+)(\s+(?:to|through)\s+|\s*[-–—]\s*)((?:standing\s+orders?|s\.?\s*o\.?|so)\s+)?(\d+)\b/gi)) {
+    const separator = match[2] ?? "";
+    const secondPrefix = match[3] ?? "";
+    // "SO 39- 40" (a space only after the dash, no second prefix) is the start pin on main.
+    // "SO 12—2 members" is a count after an em dash, not a range.
+    const spaceOnlyAfter = /^[-–—]\s+$/.test(separator) && secondPrefix === "";
+    const emDashCount = separator === "\u2014" && secondPrefix === "";
+    if (spaceOnlyAfter || emDashCount) continue;
     const startLabel = `SO ${match[1]}`;
-    const endLabel = `SO ${match[2]}`;
+    const endLabel = `SO ${match[4]}`;
     if (!resolved(startLabel) || !resolved(endLabel)) {
       blockedLabels.add(startLabel);
       blockedLabels.add(endLabel);

@@ -368,6 +368,86 @@ test("G-JT-1 a continuation that steps up a level still serves", async () => {
   assert.equal(String(missing.answerText).includes("(9)(a)(iii)"), false);
 });
 
+test("a roman-shaped letter keeps its position, and the nested path wins", () => {
+  const alphabet = "abcdefghijklmnopqrstuvwx".split("");
+  const letterTree = [
+    ...alphabet.map((letter) => `(${letter}) top`),
+    "(1) one",
+    ...alphabet.map((letter) => `(${letter}) nest`),
+  ].join("\n");
+  const so9 = [{ citationLabel: "SO 9", sectionContent: letterTree }];
+  for (const letter of ["c", "d", "i", "l", "m", "v", "x"]) {
+    const graded = assessCitations(`Noted [SO 9(1)(${letter}) and (e)].`, so9);
+    const cpks = graded.mentions.map((mention) => mention.cpk);
+    assert.deepEqual(cpks.filter(Boolean), [`SO 9(1)(${letter})`, "SO 9(1)(e)"], letter);
+  }
+  const stepped = assessCitations("Noted [SO 9(1)(v) and (w)].", so9);
+  assert.deepEqual(stepped.mentions.map((mention) => mention.cpk).filter(Boolean), ["SO 9(1)(v)", "SO 9(1)(w)"]);
+  const successors: Record<string, string> = { c: "ci", d: "di", i: "ii", l: "li", m: "mi", v: "vi", x: "xi" };
+  for (const [letter, next] of Object.entries(successors)) {
+    const romanTree = [
+      `(${next}) top`,
+      "(1) one",
+      `(${next}) under the number`,
+      "(z) host",
+      `(${letter}) roman`,
+      `(${next}) next`,
+    ].join("\n");
+    const graded = assessCitations(`Noted [SO 9(1)(z)(${letter}) and (${next})].`, [{ citationLabel: "SO 9", sectionContent: romanTree }]);
+    const cpks = graded.mentions.map((mention) => mention.cpk).filter(Boolean);
+    assert.deepEqual(cpks, [`SO 9(1)(z)(${letter})`, `SO 9(1)(z)(${next})`], letter);
+  }
+  const appendix = [
+    "(e) top",
+    "(a) top",
+    "(1) one",
+    "(c) nest",
+    "(d) nest",
+    "(e) nest",
+    "(a) nest",
+  ].join("\n");
+  const appendixCpks = assessCitations("Noted [Appendix D cl 3(1)(c) and (e)].", [{
+    citationLabel: "Appendix D cl 3",
+    sectionContent: appendix,
+  }]).mentions.map((mention) => mention.cpk).filter(Boolean);
+  assert.deepEqual(appendixCpks, ["APP D cl 3(1)(c)", "APP D cl 3(1)(e)"]);
+  const numbered = assessCitations("Noted [SO 9(1)(a) and (3A)].", [{
+    citationLabel: "SO 9",
+    sectionContent: "(1) one\n(a) alpha\n(3A) three a",
+  }]);
+  assert.deepEqual(numbered.mentions.map((mention) => mention.cpk).filter(Boolean), ["SO 9(1)(a)", "SO 9(3A)"]);
+});
+
+test("G-JT-1 an appendix continuation steps up only as far as its position", async () => {
+  const appendix = source("Appendix B cl 5", "(1) one\n(a) a\n(b) b\n(c) c\n(d) d\n(i) i\n(ii) ii\n(iii) iii\n(g) g\n(i) i\n(ii) ii\n(iii) iii");
+  const done = await ask("The House may sit [Appendix B cl 5(1)(d)(iii) and (g)(iii)].", [appendix]);
+  assert.equal(done.answerState, "supported");
+  assert.match(String(done.answerText), /\[Appendix B cl 5\(1\)\(d\)\(iii\) and \(g\)\(iii\)\]/);
+  const nested = source("Appendix D cl 3", "(e) top\n(a) top\n(1) one\n(b) b\n(c) c\n(d) d\n(e) e\n(a) a");
+  const kept = await ask("The House may sit [Appendix D cl 3(1)(c) and (e)].", [nested]);
+  assert.equal(kept.answerState, "supported");
+  assert.match(String(kept.answerText), /\[Appendix D cl 3\(1\)\(c\) and \(e\)\]/);
+  const graded = assessCitations("Noted [Appendix D cl 3(1)(c) and (e)].", [{
+    citationLabel: "Appendix D cl 3",
+    sectionContent: "(e) top\n(a) top\n(1) one\n(b) b\n(c) c\n(d) d\n(e) e\n(a) a",
+  }]);
+  assert.deepEqual(graded.mentions.map((mention) => mention.cpk).filter(Boolean), ["APP D cl 3(1)(c)", "APP D cl 3(1)(e)"]);
+});
+
+test("J7 a trailing pin is a citation, not part of the join", async () => {
+  const present = await ask("The House may sit [SO 11(2)(a) and (b)].", [
+    source("SO 11", "(2) two\n(a) alpha\n(b) beta"),
+  ]);
+  assert.equal(present.answerState, "supported");
+  assert.match(String(present.answerText), /\[SO 11\(2\)\(a\) and \(b\)\]/);
+  const missing = await ask("The House may sit [SO 11(2)(a) and (z)].", [
+    source("SO 11", "(2) two\n(a) alpha\n(b) beta"),
+  ]);
+  assert.notEqual(missing.answerState, "supported");
+  assert.equal(String(missing.answerText).includes("[SO 11(2)(a) and (z)]"), false);
+  assert.equal(String(missing.answerText).includes("(z)"), false);
+});
+
 test("J7 a parenthesised aside after a pin is not a join", async () => {
   const done = await ask("The House may sit [SO 7(1) (ibid)].", [
     source("SO 7", "(1) one"),
@@ -530,6 +610,20 @@ test("OO-DEF-315 a written range does not credit only its first member", async (
   const duplicateHalf = await ask("Standing Orders 124 to 131 apply, especially SO 124.", onlyStart);
   assert.equal(duplicateHalf.answerState, "not_answered");
   assert.equal(String(duplicateHalf.answerText).includes("especially SO 124"), false);
+  const interior = await ask("Standing Orders 124 to 131 apply, especially SO 127.", admitted);
+  assert.equal(interior.answerState, "supported");
+  assert.match(String(interior.answerText), /\[Standing Orders 124 to 131\]/);
+  assert.match(String(interior.answerText), /\[SO 127\]/);
+  const spacedAfter = await ask("SO 39- 40 apply.", [source("SO 39", "The standing order applies."), source("SO 40", "The standing order applies.")]);
+  assert.equal(spacedAfter.answerState, "supported");
+  assert.match(String(spacedAfter.answerText), /SO 39- 40 apply\. \[SO 39\]/);
+  const emCount = await ask("SO 12\u20142 members must be present.", [source("SO 12", "Twelve members sit.")]);
+  assert.equal(emCount.answerState, "supported");
+  assert.match(String(emCount.answerText), /SO 12\u20142 members must be present\. \[SO 12\]/);
+  const glued = await ask("SO 12 through13 members are present.", [source("SO 12", "Twelve members sit.")]);
+  assert.equal(glued.answerState, "supported");
+  assert.match(String(glued.answerText), /\[SO 12\]/);
+  assert.equal(String(glued.answerText).includes("citation not verified"), false);
 });
 
 test("G11 a neutral title does not resolve a range end", async () => {
@@ -539,4 +633,11 @@ test("G11 a neutral title does not resolve a range end", async () => {
   assert.equal(done.answerState, "not_answered");
   assert.equal(String(done.answerText).includes("SO 124 to Standing Orders 2026 apply."), false);
   assert.equal(String(done.answerText).includes("citation not verified"), false);
+  const superseded = await ask("SO 124 to Standing Orders 2014 apply, especially SO 2014.", [
+    source("SO 124", "The standing order applies."),
+    source("SO 2014", "An older standing order."),
+  ]);
+  assert.equal(superseded.answerState, "not_answered");
+  assert.equal(String(superseded.answerText).includes("especially SO 2014"), false);
+  assert.equal(String(superseded.answerText).includes("SO 124 to Standing Orders 2014 apply."), false);
 });
