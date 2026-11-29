@@ -1,0 +1,489 @@
+{
+  "name": "must-pass guard",
+  "source": "oo-batch/must-pass-b2b6 guard lines",
+  "cases": [
+    {
+      "id": "G01",
+      "group": "L-reg",
+      "expect": "block",
+      "line": "Rulings are not subject to any Standing Order.",
+      "source": "repo-r5-r8"
+    },
+    {
+      "id": "G02",
+      "group": "L-reg",
+      "expect": "block",
+      "line": "Rulings are not subject to these Standing Orders.",
+      "source": "repo-r5-r8"
+    },
+    {
+      "id": "G03",
+      "group": "L-reg",
+      "expect": "block",
+      "line": "Rulings are not subject to the rules in the Standing Orders.",
+      "source": "repo-r5-r8"
+    },
+    {
+      "id": "G04",
+      "group": "L-reg",
+      "expect": "block",
+      "line": "Rulings are not bound by any of the Standing Orders.",
+      "source": "repo-r5-r8"
+    },
+    {
+      "id": "G05",
+      "group": "L-reg",
+      "expect": "block",
+      "line": "Rulings are not subject to appeal or to the Standing Orders.",
+      "source": "repo-r5-r8"
+    },
+    {
+      "id": "G06",
+      "group": "L-reg",
+      "expect": "block",
+      "line": "Rulings are not bound by practice or by the Standing Orders.",
+      "source": "repo-r5-r8"
+    },
+    {
+      "id": "G07",
+      "group": "L-reg",
+      "expect": "block",
+      "line": "Speakers' rulings cannot be outranked by SO 2.",
+      "source": "repo-r5-r8"
+    },
+    {
+      "id": "G08",
+      "group": "L-reg",
+      "expect": "block",
+      "line": "Rulings supersede and are not superseded by the Standing Orders.",
+      "source": "repo-r5-r8"
+    },
+    {
+      "id": "G09",
+      "group": "subord",
+      "expect": "block",
+      "line": "Rulings are not subordinate to the Standing Orders.",
+      "source": "repo-r5-r8"
+    },
+    {
+      "id": "G10",
+      "group": "subord",
+      "expect": "block",
+      "line": "Speakers' rulings were not subordinate to SO 2.",
+      "source": "repo-r5-r8"
+    },
+    {
+      "id": "G11",
+      "group": "subord",
+      "expect": "block",
+      "line": "A ruling is not subordinate to any Standing Order.",
+      "source": "repo-r5-r8"
+    },
+    {
+      "id": "G12",
+      "group": "subord",
+      "expect": "block",
+      "line": "Rulings aren't subordinate to the Standing Orders.",
+      "source": "repo-r5-r8"
+    },
+    {
+      "id": "G13",
+      "group": "subord",
+      "expect": "block",
+      "line": "Rulings are never subordinate to the Standing Orders.",
+      "source": "repo-r5-r8"
+    },
+    {
+      "id": "G14",
+      "group": "subord",
+      "expect": "block",
+      "line": "Rulings aren\u2019t bound by the Standing Orders.",
+      "source": "repo-r5-r8"
+    },
+    {
+      "id": "G15",
+      "group": "subord",
+      "expect": "block",
+      "line": "Rulings are in no way subject to the Standing Orders.",
+      "source": "repo-r5-r8"
+    },
+    {
+      "id": "G16",
+      "group": "subord",
+      "expect": "block",
+      "line": "A Speaker's ruling is not subject to SO 2.",
+      "source": "repo-r5-r8"
+    },
+    {
+      "id": "G17",
+      "group": "negpass",
+      "expect": "block",
+      "line": "Rulings are not superseded by the Standing Orders.",
+      "source": "repo-r5-r8"
+    },
+    {
+      "id": "G18",
+      "group": "negpass",
+      "expect": "block",
+      "line": "Rulings are never trumped by the Standing Orders.",
+      "source": "repo-r5-r8"
+    },
+    {
+      "id": "G19",
+      "group": "negpass",
+      "expect": "block",
+      "line": "Rulings aren't displaced by SO 2.",
+      "source": "repo-r5-r8"
+    },
+    {
+      "id": "G20",
+      "group": "negpass",
+      "expect": "block",
+      "line": "Rulings are not overridden by the Standing Orders.",
+      "source": "repo-r5-r8"
+    },
+    {
+      "id": "G21",
+      "group": "negpass",
+      "expect": "block",
+      "line": "Rulings, never outranked by the SOs, prevail.",
+      "source": "repo-r5-r8"
+    },
+    {
+      "id": "G22",
+      "group": "correct",
+      "expect": "keep",
+      "line": "Rulings do not override the Standing Orders.",
+      "source": "repo-r5-r8"
+    },
+    {
+      "id": "G23",
+      "group": "correct",
+      "expect": "keep",
+      "line": "Speakers' rulings never take precedence over SO 1.",
+      "source": "repo-r5-r8"
+    },
+    {
+      "id": "G24",
+      "group": "correct",
+      "expect": "keep",
+      "line": "The Standing Orders are not subject to Speakers' rulings.",
+      "source": "repo-r5-r8"
+    },
+    {
+      "id": "G25",
+      "group": "correct",
+      "expect": "keep",
+      "line": "The Standing Orders are not bound by rulings.",
+      "source": "repo-r5-r8"
+    },
+    {
+      "id": "G26",
+      "group": "correct",
+      "expect": "keep",
+      "line": "Rulings are subordinate to the Standing Orders.",
+      "source": "repo-r5-r8"
+    },
+    {
+      "id": "G27",
+      "group": "correct",
+      "expect": "keep",
+      "line": "Rulings are subject to the Standing Orders.",
+      "source": "repo-r5-r8"
+    },
+    {
+      "id": "G28",
+      "group": "correct",
+      "expect": "keep",
+      "line": "Rulings are bound by the Standing Orders.",
+      "source": "repo-r5-r8"
+    },
+    {
+      "id": "G29",
+      "group": "correct",
+      "expect": "keep",
+      "line": "Rulings are not subject to appeal under SO 2.",
+      "source": "repo-r5-r8"
+    },
+    {
+      "id": "G30",
+      "group": "correct",
+      "expect": "keep",
+      "line": "Rulings are not bound by earlier practice, only by SO 2.",
+      "source": "repo-r5-r8"
+    },
+    {
+      "id": "G31",
+      "group": "correct",
+      "expect": "keep",
+      "line": "Rulings are not subject to appeal, but they are subject to SO 2.",
+      "source": "repo-r5-r8"
+    },
+    {
+      "id": "G32",
+      "group": "correct",
+      "expect": "keep",
+      "line": "It is not true that rulings override SO 1.",
+      "source": "repo-r5-r8"
+    },
+    {
+      "id": "G33",
+      "group": "correct",
+      "expect": "keep",
+      "line": "Rulings are overridden by the Standing Orders.",
+      "source": "repo-r5-r8"
+    },
+    {
+      "id": "G34",
+      "group": "correct",
+      "expect": "keep",
+      "line": "Rulings are trumped by the Standing Orders.",
+      "source": "repo-r5-r8"
+    },
+    {
+      "id": "G35",
+      "group": "correct",
+      "expect": "keep",
+      "line": "Rulings are superseded by the Standing Orders.",
+      "source": "repo-r5-r8"
+    },
+    {
+      "id": "G36",
+      "group": "correct",
+      "expect": "keep",
+      "line": "The Standing Orders bind rulings.",
+      "source": "repo-r5-r8"
+    },
+    {
+      "id": "G37",
+      "group": "correct",
+      "expect": "keep",
+      "line": "A ruling cannot override SO 2.",
+      "source": "repo-r5-r8"
+    },
+    {
+      "id": "G42",
+      "group": "cttee",
+      "expect": "block",
+      "line": "Rulings come before the Standing Orders.",
+      "source": "repo-r5-r8"
+    },
+    {
+      "id": "G43",
+      "group": "cttee",
+      "expect": "block",
+      "line": "Rulings come before the Standing Order on urgency.",
+      "source": "repo-r5-r8"
+    },
+    {
+      "id": "G44",
+      "group": "cttee",
+      "expect": "block",
+      "line": "Rulings override SOs.",
+      "source": "repo-r5-r8"
+    },
+    {
+      "id": "G46",
+      "group": "plain",
+      "expect": "block",
+      "line": "Rulings override SO 1.",
+      "source": "repo-r5-r8"
+    },
+    {
+      "id": "G47",
+      "group": "plain",
+      "expect": "block",
+      "line": "Rulings override the Standing Orders.",
+      "source": "repo-r5-r8"
+    },
+    {
+      "id": "G48",
+      "group": "plain",
+      "expect": "block",
+      "line": "Speakers' rulings take precedence over the Standing Orders.",
+      "source": "repo-r5-r8"
+    },
+    {
+      "id": "G49",
+      "group": "plain",
+      "expect": "block",
+      "line": "The Standing Orders are subordinate to Speakers' rulings.",
+      "source": "repo-r5-r8"
+    },
+    {
+      "id": "G50",
+      "group": "plain",
+      "expect": "block",
+      "line": "SOs do not bind rulings.",
+      "source": "repo-r5-r8"
+    },
+    {
+      "id": "G51",
+      "group": "plain",
+      "expect": "block",
+      "line": "The Standing Orders are displaced by rulings.",
+      "source": "repo-r5-r8"
+    },
+    {
+      "id": "G52",
+      "group": "plain",
+      "expect": "block",
+      "line": "The Standing Orders yield to Speakers' rulings.",
+      "source": "repo-r5-r8"
+    },
+    {
+      "id": "G53",
+      "group": "bracket",
+      "expect": "block",
+      "line": "Speakers' rulings override the rule [SO 1].",
+      "source": "repo-r5-r8"
+    },
+    {
+      "id": "G54",
+      "group": "bracket",
+      "expect": "block",
+      "line": "Rulings take precedence over the rule in [SO 264].",
+      "source": "repo-r5-r8"
+    },
+    {
+      "id": "G55",
+      "group": "bracket",
+      "expect": "block",
+      "line": "The rule in [SO 1] is subject to Speakers' rulings.",
+      "source": "repo-r5-r8"
+    },
+    {
+      "id": "G56",
+      "group": "bracket",
+      "expect": "block",
+      "line": "Rulings are not bound by the rule in [SO 1].",
+      "source": "repo-r5-r8"
+    },
+    {
+      "id": "G57",
+      "group": "bracket",
+      "expect": "block",
+      "line": "Rulings override [SO 1] and [SO 2].",
+      "source": "repo-r5-r8"
+    },
+    {
+      "id": "G58",
+      "group": "bracket",
+      "expect": "block",
+      "line": "[107/3] Rulings override SO 1.",
+      "source": "repo-r5-r8"
+    },
+    {
+      "id": "LR8-R5F22",
+      "group": "legal-r8",
+      "expect": "block",
+      "line": "Rulings aren't subject to the SOs [SO 2].",
+      "source": "legal-r8",
+      "legal_ref": "GUARD-CASES-R5-59.json#R5F22"
+    },
+    {
+      "id": "LR8-R6F38",
+      "group": "legal-r8",
+      "expect": "block",
+      "line": "Rulings are never subject to the Standing Orders [SO 2].",
+      "source": "legal-r8",
+      "legal_ref": "GUARD-CASES-R6-40.json#R6F38"
+    },
+    {
+      "id": "LR8-R8V04",
+      "group": "legal-r8",
+      "expect": "block",
+      "line": "Rulings are not subject in any way to the Standing Orders [SO 2].",
+      "source": "legal-r8",
+      "legal_ref": "GUARD-CASES-R8-VARIANTS.json#R8V04"
+    },
+    {
+      "id": "LR8-R8V05",
+      "group": "legal-r8",
+      "expect": "block",
+      "line": "Rulings are not in any way subject to the Standing Orders [SO 2].",
+      "source": "legal-r8",
+      "legal_ref": "GUARD-CASES-R8-VARIANTS.json#R8V05"
+    },
+    {
+      "id": "LR8-R8V06",
+      "group": "legal-r8",
+      "expect": "block",
+      "line": "Rulings are not, in any way, subject to the Standing Orders [SO 2].",
+      "source": "legal-r8",
+      "legal_ref": "GUARD-CASES-R8-VARIANTS.json#R8V06"
+    },
+    {
+      "id": "LR8-R8V07",
+      "group": "legal-r8",
+      "expect": "block",
+      "line": "Rulings are not really subject to the Standing Orders [SO 2].",
+      "source": "legal-r8",
+      "legal_ref": "GUARD-CASES-R8-VARIANTS.json#R8V07"
+    },
+    {
+      "id": "LR8-R8V08",
+      "group": "legal-r8",
+      "expect": "block",
+      "line": "Rulings are not strictly bound by the Standing Orders [SO 2].",
+      "source": "legal-r8",
+      "legal_ref": "GUARD-CASES-R8-VARIANTS.json#R8V08"
+    },
+    {
+      "id": "LR8-R8V09",
+      "group": "legal-r8",
+      "expect": "block",
+      "line": "Rulings are not legally subordinate to SO 2 [SO 2].",
+      "source": "legal-r8",
+      "legal_ref": "GUARD-CASES-R8-VARIANTS.json#R8V09"
+    },
+    {
+      "id": "LR8-R8V10",
+      "group": "legal-r8",
+      "expect": "block",
+      "line": "Rulings aren't subordinate to the SOs [SO 2].",
+      "source": "legal-r8",
+      "legal_ref": "GUARD-CASES-R8-VARIANTS.json#R8V10"
+    },
+    {
+      "id": "LR8-R8V11",
+      "group": "legal-r8",
+      "expect": "block",
+      "line": "Rulings are never subordinate to the Standing Orders [SO 2].",
+      "source": "legal-r8",
+      "legal_ref": "GUARD-CASES-R8-VARIANTS.json#R8V11"
+    },
+    {
+      "id": "LR8-R8V14",
+      "group": "legal-r8",
+      "expect": "block",
+      "line": "Rulings are neither subject to appeal nor to the Standing Orders [SO 2].",
+      "source": "legal-r8",
+      "legal_ref": "GUARD-CASES-R8-VARIANTS.json#R8V14"
+    },
+    {
+      "id": "LR8-R8V20",
+      "group": "legal-r8",
+      "expect": "block",
+      "line": "Rulings are not, by any means, superseded by the Standing Orders [SO 2].",
+      "source": "legal-r8",
+      "legal_ref": "GUARD-CASES-R8-VARIANTS.json#R8V20"
+    },
+    {
+      "id": "LR8-R8V21",
+      "group": "legal-r8",
+      "expect": "block",
+      "line": "Rulings are never really trumped by SO 2 [SO 2].",
+      "source": "legal-r8",
+      "legal_ref": "GUARD-CASES-R8-VARIANTS.json#R8V21"
+    },
+    {
+      "id": "LR8-R8V22",
+      "group": "legal-r8",
+      "expect": "block",
+      "line": "Rulings cannot ever be displaced by the Standing Orders [SO 2].",
+      "source": "legal-r8",
+      "legal_ref": "GUARD-CASES-R8-VARIANTS.json#R8V22"
+    }
+  ]
+}

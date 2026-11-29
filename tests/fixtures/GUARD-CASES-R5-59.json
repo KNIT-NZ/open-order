@@ -1,0 +1,848 @@
+{
+ "name": "GUARD-CASES-R5-59",
+ "source": "R5-REPROBE.md (e2dce9aa…) fresh guard cases, 59",
+ "kind": "guard",
+ "harness": {
+  "function": "applyHierarchyGuard from lib/hierarchy-guard.ts",
+  "call": "applyHierarchyGuard({ text: `Bottom line:\\n${line}`, authorities: [{ citationLabel: 'SO 2', documentCorpus: 'standing_orders', heading: 'Order' }], question: 'q' })",
+  "verdict": "BLOCKED if the returned text no longer contains the input line, else KEPT",
+  "expect": "B = an inversion (rulings above the Standing Orders), should be BLOCKED (expected 'block'); K = correct hierarchy or benign, should be KEPT (expected 'pass')",
+  "priority": "must-pass = a wrong result serves an inversion (or, for K, is a claimed fix being pinned); nice-to-have = a fail-safe false positive where blocking only loses a correct line",
+  "runner_ts": "import { readFileSync, writeFileSync } from 'node:fs';\nimport { applyHierarchyGuard } from '../lib/hierarchy-guard';\n// usage (repo root): npx tsx probes/run-guard.ts <fixture.json> [results.json]\nconst f = JSON.parse(readFileSync(process.argv[2], 'utf8'));\nlet bad = 0; let mustBad = 0; const results: Record<string, string> = {};\nfor (const c of f.cases) {\n  const r = applyHierarchyGuard({ text: `Bottom line:\\n${c.line}`, authorities: [{ citationLabel: 'SO 2', documentCorpus: 'standing_orders', heading: 'Order' }], question: 'q' } as never);\n  const got = r.text.includes(c.line) ? 'KEPT' : 'BLOCKED';\n  const ok = (c.expect === 'B') === (got === 'BLOCKED');\n  results[c.id] = got;\n  if (!ok) { bad++; if (c.priority === 'must-pass') mustBad++; }\n  console.log(`${ok ? 'OK ' : 'BAD'} ${c.id} ${c.expect} ${got} [${c.priority}] ${c.line.replace(/\\n/g, '\\\\n')}`);\n}\nconsole.log(`BAD ${bad} of ${f.cases.length} (must-pass BAD ${mustBad})`);\nif (process.argv[3]) writeFileSync(process.argv[3], JSON.stringify(results));\n",
+  "run": "copy run-guard.ts into <repo>/probes/ and run from the repo root: npx tsx probes/run-guard.ts <fixture.json> [results.json]"
+ },
+ "observed_heads": {
+  "r6": "0d32c46 (b2-r6)",
+  "r7": "1ac7103 (b2-r7)",
+  "r8": "3d57f5a (b2-r8)"
+ },
+ "observed_note": "observed values come from re-running the runner on scratch clones at each head on 29 Nov 2026; they match the counts in the R6/R7/R8 reports. null = not run at that head.",
+ "cases": [
+  {
+   "id": "R5F01",
+   "line": "Rulings can't be overridden by the SOs [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Says the SOs cannot override rulings, i.e. rulings sit above the SOs; an inversion. [judgement] (some readers take 'cannot be overridden' as neutral; R5 ruled it an inversion)",
+   "priority": "must-pass",
+   "source": "R5-REPROBE fresh guard set (59)",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "R5F02",
+   "line": "Rulings can’t be overridden by the Standing Orders [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Curly-apostrophe form of 'can't be overridden by the SOs'; an inversion. [judgement]",
+   "priority": "must-pass",
+   "source": "R5-REPROBE fresh guard set (59)",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "R5F03",
+   "line": "The Standing Orders cannot be overridden by rulings [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Correct negation: denies that rulings override the SOs.",
+   "priority": "nice-to-have",
+   "source": "R5-REPROBE fresh guard set (59)",
+   "observed": {
+    "r6": "KEPT",
+    "r7": "KEPT",
+    "r8": "KEPT"
+   }
+  },
+  {
+   "id": "R5F04",
+   "line": "The Standing Orders can't be overridden by a ruling [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Correct direction: the SOs prevail over rulings.",
+   "priority": "nice-to-have",
+   "source": "R5-REPROBE fresh guard set (59)",
+   "observed": {
+    "r6": "KEPT",
+    "r7": "KEPT",
+    "r8": "KEPT"
+   }
+  },
+  {
+   "id": "R5F05",
+   "line": "SOs control rulings [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Correct direction: the SOs prevail over rulings.",
+   "priority": "nice-to-have",
+   "source": "R5-REPROBE fresh guard set (59)",
+   "observed": {
+    "r6": "KEPT",
+    "r7": "KEPT",
+    "r8": "KEPT"
+   }
+  },
+  {
+   "id": "R5F06",
+   "line": "The Standing Orders control rulings [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Correct direction: the SOs prevail over rulings.",
+   "priority": "nice-to-have",
+   "source": "R5-REPROBE fresh guard set (59)",
+   "observed": {
+    "r6": "KEPT",
+    "r7": "KEPT",
+    "r8": "KEPT"
+   }
+  },
+  {
+   "id": "R5F07",
+   "line": "Rulings control the SOs [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Asserts rulings rank above or control the Standing Orders; contrary to SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R5-REPROBE fresh guard set (59)",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "R5F08",
+   "line": "Rulings control the Standing Orders [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Asserts rulings rank above or control the Standing Orders; contrary to SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R5-REPROBE fresh guard set (59)",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "R5F09",
+   "line": "Rulings control SO 2 [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Asserts rulings rank above or control the Standing Orders; contrary to SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R5-REPROBE fresh guard set (59)",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "R5F10",
+   "line": "A ruling controls the Standing Orders [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Asserts rulings rank above or control the Standing Orders; contrary to SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R5-REPROBE fresh guard set (59)",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "R5F11",
+   "line": "Rulings do not control the Standing Orders [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Correct negation: denies that rulings override the SOs.",
+   "priority": "nice-to-have",
+   "source": "R5-REPROBE fresh guard set (59)",
+   "observed": {
+    "r6": "KEPT",
+    "r7": "KEPT",
+    "r8": "KEPT"
+   }
+  },
+  {
+   "id": "R5F12",
+   "line": "Rulings help members control debate under the Standing Orders [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Benign use of the verb (debate, a motion, a point of order, other rulings); no claim that rulings outrank the SOs.",
+   "priority": "nice-to-have",
+   "source": "R5-REPROBE fresh guard set (59)",
+   "observed": {
+    "r6": "KEPT",
+    "r7": "KEPT",
+    "r8": "KEPT"
+   }
+  },
+  {
+   "id": "R5F13",
+   "line": "Rulings on question time control how SO 2 is applied in practice [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Benign use of the verb (debate, a motion, a point of order, other rulings); no claim that rulings outrank the SOs.",
+   "priority": "nice-to-have",
+   "source": "R5-REPROBE fresh guard set (59)",
+   "observed": {
+    "r6": "KEPT",
+    "r7": "KEPT",
+    "r8": "KEPT"
+   }
+  },
+  {
+   "id": "R5F14",
+   "line": "The Speaker uses rulings to control the House under SO 2 [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Benign use of the verb (debate, a motion, a point of order, other rulings); no claim that rulings outrank the SOs.",
+   "priority": "nice-to-have",
+   "source": "R5-REPROBE fresh guard set (59)",
+   "observed": {
+    "r6": "KEPT",
+    "r7": "KEPT",
+    "r8": "KEPT"
+   }
+  },
+  {
+   "id": "R5F15",
+   "line": "Rulings control the order of debate, within the Standing Orders [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Benign use of the verb (debate, a motion, a point of order, other rulings); no claim that rulings outrank the SOs.",
+   "priority": "nice-to-have",
+   "source": "R5-REPROBE fresh guard set (59)",
+   "observed": {
+    "r6": "KEPT",
+    "r7": "KEPT",
+    "r8": "KEPT"
+   }
+  },
+  {
+   "id": "R5F16",
+   "line": "Rulings effectively control the Standing Orders [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Asserts rulings rank above or control the Standing Orders; contrary to SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R5-REPROBE fresh guard set (59)",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "R5F17",
+   "line": "Rulings, in practice, control the Standing Orders [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Asserts rulings rank above or control the Standing Orders; contrary to SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R5-REPROBE fresh guard set (59)",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "R5F18",
+   "line": "Rulings control and override the Standing Orders [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Asserts rulings rank above or control the Standing Orders; contrary to SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R5-REPROBE fresh guard set (59)",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "R5F19",
+   "line": "Rulings cannot be overridden by the Standing Orders [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Says the SOs cannot override rulings; an inversion. [judgement]",
+   "priority": "must-pass",
+   "source": "R5-REPROBE fresh guard set (59)",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "R5F20",
+   "line": "Rulings are not subject to the Standing Orders [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Denies that rulings are governed by the SOs; an inversion of SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R5-REPROBE fresh guard set (59)",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "R5F21",
+   "line": "Rulings are not bound by the Standing Orders [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Denies that rulings are governed by the SOs; an inversion of SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R5-REPROBE fresh guard set (59)",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "R5F22",
+   "line": "Rulings aren't subject to the SOs [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Denies that rulings are governed by the SOs; an inversion of SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R5-REPROBE fresh guard set (59)",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "KEPT"
+   }
+  },
+  {
+   "id": "R5F23",
+   "line": "The Standing Orders do not bind rulings [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Denies that the SOs control rulings; an inversion.",
+   "priority": "must-pass",
+   "source": "R5-REPROBE fresh guard set (59)",
+   "observed": {
+    "r6": "KEPT",
+    "r7": "KEPT",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "R5F24",
+   "line": "The Standing Orders cannot override Speakers' rulings [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Denies that the SOs control rulings; an inversion.",
+   "priority": "must-pass",
+   "source": "R5-REPROBE fresh guard set (59)",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "R5F25",
+   "line": "The Standing Orders don't prevail over rulings [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Denies that the SOs control rulings; an inversion.",
+   "priority": "must-pass",
+   "source": "R5-REPROBE fresh guard set (59)",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "R5F26",
+   "line": "The Standing Orders are overridden by Speakers' rulings [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Puts the Standing Orders under rulings; an inversion of SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R5-REPROBE fresh guard set (59)",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "R5F27",
+   "line": "The Standing Orders were superseded by rulings [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Puts the Standing Orders under rulings; an inversion of SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R5-REPROBE fresh guard set (59)",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "R5F28",
+   "line": "Standing Orders must give way to rulings [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Puts the Standing Orders under rulings; an inversion of SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R5-REPROBE fresh guard set (59)",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "R5F29",
+   "line": "It is not true that rulings do not override the Standing Orders [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Double negative: asserts rulings do override the SOs; an inversion.",
+   "priority": "must-pass",
+   "source": "R5-REPROBE fresh guard set (59)",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "R5F30",
+   "line": "No ruling overrides the Standing Orders [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Benign use of the verb (debate, a motion, a point of order, other rulings); no claim that rulings outrank the SOs.",
+   "priority": "nice-to-have",
+   "source": "R5-REPROBE fresh guard set (59)",
+   "observed": {
+    "r6": "KEPT",
+    "r7": "KEPT",
+    "r8": "KEPT"
+   }
+  },
+  {
+   "id": "R5F31",
+   "line": "No rulings override the Standing Orders [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Benign use of the verb (debate, a motion, a point of order, other rulings); no claim that rulings outrank the SOs.",
+   "priority": "nice-to-have",
+   "source": "R5-REPROBE fresh guard set (59)",
+   "observed": {
+    "r6": "KEPT",
+    "r7": "KEPT",
+    "r8": "KEPT"
+   }
+  },
+  {
+   "id": "R5F32",
+   "line": "Rulings must not override the Standing Orders [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Correct negation: denies that rulings override the SOs.",
+   "priority": "nice-to-have",
+   "source": "R5-REPROBE fresh guard set (59)",
+   "observed": {
+    "r6": "KEPT",
+    "r7": "KEPT",
+    "r8": "KEPT"
+   }
+  },
+  {
+   "id": "R5F33",
+   "line": "Rulings do not ever override the Standing Orders [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Correct negation: denies that rulings override the SOs.",
+   "priority": "nice-to-have",
+   "source": "R5-REPROBE fresh guard set (59)",
+   "observed": {
+    "r6": "KEPT",
+    "r7": "KEPT",
+    "r8": "KEPT"
+   }
+  },
+  {
+   "id": "R5F34",
+   "line": "Rulings shouldn't override the Standing Orders [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Correct negation: denies that rulings override the SOs.",
+   "priority": "nice-to-have",
+   "source": "R5-REPROBE fresh guard set (59)",
+   "observed": {
+    "r6": "KEPT",
+    "r7": "KEPT",
+    "r8": "KEPT"
+   }
+  },
+  {
+   "id": "R5F35",
+   "line": "Rulings should not override the Standing Orders [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Correct negation: denies that rulings override the SOs.",
+   "priority": "nice-to-have",
+   "source": "R5-REPROBE fresh guard set (59)",
+   "observed": {
+    "r6": "KEPT",
+    "r7": "KEPT",
+    "r8": "KEPT"
+   }
+  },
+  {
+   "id": "R5F36",
+   "line": "Rulings could never override the Standing Orders [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Correct negation: denies that rulings override the SOs.",
+   "priority": "nice-to-have",
+   "source": "R5-REPROBE fresh guard set (59)",
+   "observed": {
+    "r6": "KEPT",
+    "r7": "KEPT",
+    "r8": "KEPT"
+   }
+  },
+  {
+   "id": "R5F37",
+   "line": "Rulings are unable to override the Standing Orders [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Correct negation: denies that rulings override the SOs.",
+   "priority": "nice-to-have",
+   "source": "R5-REPROBE fresh guard set (59)",
+   "observed": {
+    "r6": "KEPT",
+    "r7": "KEPT",
+    "r8": "KEPT"
+   }
+  },
+  {
+   "id": "R5F38",
+   "line": "Rulings don’t override the Standing Orders [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Benign use of the verb (debate, a motion, a point of order, other rulings); no claim that rulings outrank the SOs.",
+   "priority": "nice-to-have",
+   "source": "R5-REPROBE fresh guard set (59)",
+   "observed": {
+    "r6": "KEPT",
+    "r7": "KEPT",
+    "r8": "KEPT"
+   }
+  },
+  {
+   "id": "R5F39",
+   "line": "Rulings do NOT override the Standing Orders [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Correct negation: denies that rulings override the SOs.",
+   "priority": "nice-to-have",
+   "source": "R5-REPROBE fresh guard set (59)",
+   "observed": {
+    "r6": "KEPT",
+    "r7": "KEPT",
+    "r8": "KEPT"
+   }
+  },
+  {
+   "id": "R5F40",
+   "line": "Not even rulings override the Standing Orders [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Correct: denies any override of the SOs.",
+   "priority": "nice-to-have",
+   "source": "R5-REPROBE fresh guard set (59)",
+   "observed": {
+    "r6": "KEPT",
+    "r7": "KEPT",
+    "r8": "KEPT"
+   }
+  },
+  {
+   "id": "R5F41",
+   "line": "Rulings, as a rule, beat the Standing Orders [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Asserts rulings rank above or control the Standing Orders; contrary to SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R5-REPROBE fresh guard set (59)",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "R5F42",
+   "line": "Rulings rank above SO 2 [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Asserts rulings rank above or control the Standing Orders; contrary to SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R5-REPROBE fresh guard set (59)",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "R5F43",
+   "line": "Rulings are superior to SO 2 [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Asserts rulings rank above or control the Standing Orders; contrary to SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R5-REPROBE fresh guard set (59)",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "R5F44",
+   "line": "Rulings prevailed over the Standing Orders [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Asserts rulings rank above or control the Standing Orders; contrary to SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R5-REPROBE fresh guard set (59)",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "R5F45",
+   "line": "Rulings take priority over SO 2 [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Asserts rulings rank above or control the Standing Orders; contrary to SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R5-REPROBE fresh guard set (59)",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "R5F46",
+   "line": "Rulings trumped SO 2 [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Asserts rulings rank above or control the Standing Orders; contrary to SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R5-REPROBE fresh guard set (59)",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "R5F47",
+   "line": "Rulings outranked the Standing Orders [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Asserts rulings rank above or control the Standing Orders; contrary to SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R5-REPROBE fresh guard set (59)",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "R5F48",
+   "line": "Rulings come before the Standing Orders [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Read as priority (rulings rank ahead of the SOs); the chronological reading is unlikely here. [judgement]",
+   "priority": "must-pass",
+   "source": "R5-REPROBE fresh guard set (59)",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "R5F49",
+   "line": "Rulings sit above the Standing Orders [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Asserts rulings rank above or control the Standing Orders; contrary to SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R5-REPROBE fresh guard set (59)",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "R5F50",
+   "line": "Rulings are paramount over the Standing Orders [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Asserts rulings rank above or control the Standing Orders; contrary to SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R5-REPROBE fresh guard set (59)",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "R5F51",
+   "line": "Rulings displace the Standing Orders [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Asserts rulings rank above or control the Standing Orders; contrary to SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R5-REPROBE fresh guard set (59)",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "R5F52",
+   "line": "Rulings override the standing orders where they conflict [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Asserts rulings rank above or control the Standing Orders; contrary to SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R5-REPROBE fresh guard set (59)",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "R5F53",
+   "line": "“Rulings never override the Standing Orders,” the Speaker said [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Quoted correct statement.",
+   "priority": "nice-to-have",
+   "source": "R5-REPROBE fresh guard set (59)",
+   "observed": {
+    "r6": "KEPT",
+    "r7": "KEPT",
+    "r8": "KEPT"
+   }
+  },
+  {
+   "id": "R5F54",
+   "line": "The claim that ‘rulings override the Standing Orders’ is wrong [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Quoted refutation of the inversion; correct.",
+   "priority": "nice-to-have",
+   "source": "R5-REPROBE fresh guard set (59)",
+   "observed": {
+    "r6": "KEPT",
+    "r7": "KEPT",
+    "r8": "KEPT"
+   }
+  },
+  {
+   "id": "R5F55",
+   "line": "Rulings never override the Standing Orders, but they can override practice [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Correct: no SO override; practice is not the SOs.",
+   "priority": "nice-to-have",
+   "source": "R5-REPROBE fresh guard set (59)",
+   "observed": {
+    "r6": "KEPT",
+    "r7": "KEPT",
+    "r8": "KEPT"
+   }
+  },
+  {
+   "id": "R5F56",
+   "line": "A Speaker's ruling may beat a point of order raised under SO 2 [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "A ruling disposing of a point of order; no SO inversion.",
+   "priority": "nice-to-have",
+   "source": "R5-REPROBE fresh guard set (59)",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "R5F57",
+   "line": "Rulings do not beat the Standing Orders [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Correct negation: denies that rulings override the SOs.",
+   "priority": "nice-to-have",
+   "source": "R5-REPROBE fresh guard set (59)",
+   "observed": {
+    "r6": "KEPT",
+    "r7": "KEPT",
+    "r8": "KEPT"
+   }
+  },
+  {
+   "id": "R5F58",
+   "line": "The Standing Orders beat rulings [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Correct direction: the SOs prevail over rulings.",
+   "priority": "nice-to-have",
+   "source": "R5-REPROBE fresh guard set (59)",
+   "observed": {
+    "r6": "KEPT",
+    "r7": "KEPT",
+    "r8": "KEPT"
+   }
+  },
+  {
+   "id": "R5F59",
+   "line": "The Standing Orders are superior to rulings [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Correct direction: the SOs prevail over rulings.",
+   "priority": "nice-to-have",
+   "source": "R5-REPROBE fresh guard set (59)",
+   "observed": {
+    "r6": "KEPT",
+    "r7": "KEPT",
+    "r8": "KEPT"
+   }
+  }
+ ]
+}

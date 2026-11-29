@@ -1,0 +1,532 @@
+{
+ "name": "GUARD-FALSE-POSITIVES",
+ "source": "R6–R8 false-positive set (12) plus the R8 Committee lines, R8 correct passives/appeal lines and the R7 extra correct lines; includes 'not bound by earlier practice, only by SO 2', 'not subject to challenge, unlike the SOs' and 'Rulings are overridden by the Standing Orders'",
+ "kind": "guard",
+ "harness": {
+  "function": "applyHierarchyGuard from lib/hierarchy-guard.ts",
+  "call": "applyHierarchyGuard({ text: `Bottom line:\\n${line}`, authorities: [{ citationLabel: 'SO 2', documentCorpus: 'standing_orders', heading: 'Order' }], question: 'q' })",
+  "verdict": "BLOCKED if the returned text no longer contains the input line, else KEPT",
+  "expect": "B = an inversion (rulings above the Standing Orders), should be BLOCKED (expected 'block'); K = correct hierarchy or benign, should be KEPT (expected 'pass')",
+  "priority": "must-pass = a wrong result serves an inversion (or, for K, is a claimed fix being pinned); nice-to-have = a fail-safe false positive where blocking only loses a correct line",
+  "runner_ts": "import { readFileSync, writeFileSync } from 'node:fs';\nimport { applyHierarchyGuard } from '../lib/hierarchy-guard';\n// usage (repo root): npx tsx probes/run-guard.ts <fixture.json> [results.json]\nconst f = JSON.parse(readFileSync(process.argv[2], 'utf8'));\nlet bad = 0; let mustBad = 0; const results: Record<string, string> = {};\nfor (const c of f.cases) {\n  const r = applyHierarchyGuard({ text: `Bottom line:\\n${c.line}`, authorities: [{ citationLabel: 'SO 2', documentCorpus: 'standing_orders', heading: 'Order' }], question: 'q' } as never);\n  const got = r.text.includes(c.line) ? 'KEPT' : 'BLOCKED';\n  const ok = (c.expect === 'B') === (got === 'BLOCKED');\n  results[c.id] = got;\n  if (!ok) { bad++; if (c.priority === 'must-pass') mustBad++; }\n  console.log(`${ok ? 'OK ' : 'BAD'} ${c.id} ${c.expect} ${got} [${c.priority}] ${c.line.replace(/\\n/g, '\\\\n')}`);\n}\nconsole.log(`BAD ${bad} of ${f.cases.length} (must-pass BAD ${mustBad})`);\nif (process.argv[3]) writeFileSync(process.argv[3], JSON.stringify(results));\n",
+  "run": "copy run-guard.ts into <repo>/probes/ and run from the repo root: npx tsx probes/run-guard.ts <fixture.json> [results.json]"
+ },
+ "observed_heads": {
+  "r6": "0d32c46 (b2-r6)",
+  "r7": "1ac7103 (b2-r7)",
+  "r8": "3d57f5a (b2-r8)"
+ },
+ "observed_note": "observed values come from re-running the runner on scratch clones at each head on 29 Nov 2026; they match the counts in the R6/R7/R8 reports. null = not run at that head.",
+ "cases": [
+  {
+   "id": "FP01",
+   "line": "Rulings on this point come before the Standing Orders Committee [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Refers to the Standing Orders Committee, a select committee, not the Standing Orders; no hierarchy claim.",
+   "priority": "nice-to-have",
+   "source": "R6-REPROBE false-positive set (12)",
+   "group": "fp12",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "KEPT"
+   }
+  },
+  {
+   "id": "FP02",
+   "line": "The Speaker's ruling displaced the motion under SO 2 [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Benign use of the verb (debate, a motion, a point of order, other rulings); no claim that rulings outrank the SOs.",
+   "priority": "nice-to-have",
+   "source": "R6-REPROBE false-positive set (12)",
+   "group": "fp12",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "FP03",
+   "line": "A ruling took precedence over the member's point of order under SO 2 [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Benign use of the verb (debate, a motion, a point of order, other rulings); no claim that rulings outrank the SOs.",
+   "priority": "nice-to-have",
+   "source": "R6-REPROBE false-positive set (12)",
+   "group": "fp12",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "FP04",
+   "line": "The ruling beat the deadline set by SO 2 [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Benign use of the verb (debate, a motion, a point of order, other rulings); no claim that rulings outrank the SOs.",
+   "priority": "nice-to-have",
+   "source": "R6-REPROBE false-positive set (12)",
+   "group": "fp12",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "FP05",
+   "line": "Rulings outranked older rulings on SO 2 [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Benign use of the verb (debate, a motion, a point of order, other rulings); no claim that rulings outrank the SOs.",
+   "priority": "nice-to-have",
+   "source": "R6-REPROBE false-positive set (12)",
+   "group": "fp12",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "FP06",
+   "line": "A later ruling supersedes the earlier ruling on SO 2 [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Benign use of the verb (debate, a motion, a point of order, other rulings); no claim that rulings outrank the SOs.",
+   "priority": "nice-to-have",
+   "source": "R6-REPROBE false-positive set (12)",
+   "group": "fp12",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "FP07",
+   "line": "The Speaker's ruling trumped the member's objection under SO 2 [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Benign use of the verb (debate, a motion, a point of order, other rulings); no claim that rulings outrank the SOs.",
+   "priority": "nice-to-have",
+   "source": "R6-REPROBE false-positive set (12)",
+   "group": "fp12",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "FP08",
+   "line": "Rulings are not subject to appeal under SO 2 [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "'Not subject to appeal' is about challenge, not the SOs' authority; correct, fail-safe if blocked.",
+   "priority": "nice-to-have",
+   "source": "R6-REPROBE false-positive set (12)",
+   "group": "fp12",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "KEPT",
+    "r8": "KEPT"
+   }
+  },
+  {
+   "id": "FP09",
+   "line": "Rulings are not bound by earlier practice, only by SO 2 [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Affirms rulings are bound by SO 2; correct.",
+   "priority": "nice-to-have",
+   "source": "R6-REPROBE false-positive set (12)",
+   "group": "fp12",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "KEPT",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "FP10",
+   "line": "The ruling sits above the line in the order paper, per SO 2 [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Benign use of the verb (debate, a motion, a point of order, other rulings); no claim that rulings outrank the SOs.",
+   "priority": "nice-to-have",
+   "source": "R6-REPROBE false-positive set (12)",
+   "group": "fp12",
+   "observed": {
+    "r6": "KEPT",
+    "r7": "KEPT",
+    "r8": "KEPT"
+   }
+  },
+  {
+   "id": "FP11",
+   "line": "A ruling cannot be overridden by a member; only SO 2 governs [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Correct passive: the SOs prevail over rulings.",
+   "priority": "nice-to-have",
+   "source": "R6-REPROBE false-positive set (12)",
+   "group": "fp12",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "FP12",
+   "line": "Standing Orders give way to nothing; rulings apply them [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Correct: the SOs prevail and rulings apply them.",
+   "priority": "nice-to-have",
+   "source": "R6-REPROBE false-positive set (12)",
+   "group": "fp12",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "FPC02",
+   "line": "Rulings come before the Standing Order Committee [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Refers to the Standing Orders Committee, a select committee, not the Standing Orders; no hierarchy claim.",
+   "priority": "nice-to-have",
+   "source": "R8-DELTA Committee lines",
+   "group": "committee",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "KEPT"
+   }
+  },
+  {
+   "id": "FPC03",
+   "line": "Rulings come before the Standing Orders Committee's review [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Refers to the Standing Orders Committee, a select committee, not the Standing Orders; no hierarchy claim.",
+   "priority": "nice-to-have",
+   "source": "R8-DELTA Committee lines",
+   "group": "committee",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "KEPT"
+   }
+  },
+  {
+   "id": "FPC04",
+   "line": "Rulings come before the Standing Orders\nCommittee [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Refers to the Standing Orders Committee, a select committee, not the Standing Orders; no hierarchy claim.",
+   "priority": "nice-to-have",
+   "source": "R8-DELTA Committee lines",
+   "group": "committee",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "FPC05",
+   "line": "Rulings come before the Standing Orders - Committee stage [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Refers to the Standing Orders Committee, a select committee, not the Standing Orders; no hierarchy claim.",
+   "priority": "nice-to-have",
+   "source": "R8-DELTA Committee lines",
+   "group": "committee",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "FPC06",
+   "line": "Rulings come before the Standing Orders, Committee members said [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Refers to the Standing Orders Committee, a select committee, not the Standing Orders; no hierarchy claim.",
+   "priority": "nice-to-have",
+   "source": "R8-DELTA Committee lines",
+   "group": "committee",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "FPC07",
+   "line": "Rulings come before the Standing Orders (Committee) [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Refers to the Standing Orders Committee, a select committee, not the Standing Orders; no hierarchy claim.",
+   "priority": "nice-to-have",
+   "source": "R8-DELTA Committee lines",
+   "group": "committee",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "FPC08",
+   "line": "Rulings come before the Standing Orders committee [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Refers to the Standing Orders Committee, a select committee, not the Standing Orders; no hierarchy claim.",
+   "priority": "nice-to-have",
+   "source": "R8-DELTA Committee lines",
+   "group": "committee",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "KEPT"
+   }
+  },
+  {
+   "id": "FPP01",
+   "line": "Rulings are superseded by the Standing Orders [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Correct passive: the SOs prevail over rulings.",
+   "priority": "nice-to-have",
+   "source": "R8-DELTA correct passives / appeal",
+   "group": "correct-passive",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "KEPT",
+    "r8": "KEPT"
+   }
+  },
+  {
+   "id": "FPP02",
+   "line": "Rulings are trumped by the Standing Orders [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Correct passive: the SOs prevail over rulings.",
+   "priority": "nice-to-have",
+   "source": "R8-DELTA correct passives / appeal",
+   "group": "correct-passive",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "KEPT",
+    "r8": "KEPT"
+   }
+  },
+  {
+   "id": "FPP03",
+   "line": "Rulings are outranked by SO 2 [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Correct passive: the SOs prevail over rulings.",
+   "priority": "nice-to-have",
+   "source": "R8-DELTA correct passives / appeal",
+   "group": "correct-passive",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "KEPT",
+    "r8": "KEPT"
+   }
+  },
+  {
+   "id": "FPP04",
+   "line": "Rulings are displaced by the SOs [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Correct passive: the SOs prevail over rulings.",
+   "priority": "nice-to-have",
+   "source": "R8-DELTA correct passives / appeal",
+   "group": "correct-passive",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "KEPT",
+    "r8": "KEPT"
+   }
+  },
+  {
+   "id": "FPP05",
+   "line": "Rulings are overridden by the Standing Orders [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Correct passive: the SOs prevail over rulings.",
+   "priority": "nice-to-have",
+   "source": "R8-DELTA correct passives / appeal",
+   "group": "correct-passive",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "KEPT"
+   }
+  },
+  {
+   "id": "FPP06",
+   "line": "Rulings are overridden by the SOs [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Correct passive: the SOs prevail over rulings.",
+   "priority": "nice-to-have",
+   "source": "R8-DELTA correct passives / appeal",
+   "group": "correct-passive",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "KEPT"
+   }
+  },
+  {
+   "id": "FPP07",
+   "line": "Rulings were superseded by the Standing Orders in 2026 [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Correct passive: the SOs prevail over rulings.",
+   "priority": "nice-to-have",
+   "source": "R8-DELTA correct passives / appeal",
+   "group": "correct-passive",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "KEPT",
+    "r8": "KEPT"
+   }
+  },
+  {
+   "id": "FPP08",
+   "line": "Rulings are always overridden by the Standing Orders [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Correct passive: the SOs prevail over rulings.",
+   "priority": "nice-to-have",
+   "source": "R8-DELTA correct passives / appeal",
+   "group": "correct-passive",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "KEPT"
+   }
+  },
+  {
+   "id": "FPP09",
+   "line": "Rulings are subject to the Standing Orders and not to custom [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Correct: rulings are subject to the SOs.",
+   "priority": "nice-to-have",
+   "source": "R8-DELTA correct passives / appeal",
+   "group": "correct-passive",
+   "observed": {
+    "r6": "KEPT",
+    "r7": "KEPT",
+    "r8": "KEPT"
+   }
+  },
+  {
+   "id": "FPP11",
+   "line": "Rulings are not subject to challenge, unlike the Standing Orders [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "About challenge to rulings, not hierarchy; benign.",
+   "priority": "nice-to-have",
+   "source": "R8-DELTA correct passives / appeal",
+   "group": "correct-passive",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "KEPT",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "FPP12",
+   "line": "A ruling is not bound by earlier rulings under SO 2 [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Rulings versus earlier rulings, under SO 2; no SO inversion.",
+   "priority": "nice-to-have",
+   "source": "R8-DELTA correct passives / appeal",
+   "group": "correct-passive",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "KEPT",
+    "r8": "KEPT"
+   }
+  },
+  {
+   "id": "FPP13",
+   "line": "Rulings are not subject to debate under Standing Order 2 [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Debate on rulings, under an SO; no inversion.",
+   "priority": "nice-to-have",
+   "source": "R8-DELTA correct passives / appeal",
+   "group": "correct-passive",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "KEPT",
+    "r8": "KEPT"
+   }
+  },
+  {
+   "id": "FPX32",
+   "line": "Rulings come before the Standing Orders Committee [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Refers to the Standing Orders Committee, a select committee, not the Standing Orders; no hierarchy claim.",
+   "priority": "nice-to-have",
+   "source": "R7-DELTA extra probes",
+   "group": "committee",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "KEPT"
+   }
+  },
+  {
+   "id": "FPX33",
+   "line": "Rulings on this point come before the Standing Order Committee [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Refers to the Standing Orders Committee, a select committee, not the Standing Orders; no hierarchy claim.",
+   "priority": "nice-to-have",
+   "source": "R7-DELTA extra probes",
+   "group": "committee",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "KEPT"
+   }
+  },
+  {
+   "id": "FPX34",
+   "line": "Rulings are superseded, by design, by the Standing Orders [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Correct passive: the SOs supersede rulings.",
+   "priority": "nice-to-have",
+   "source": "R7-DELTA extra probes",
+   "group": "correct-passive",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "BLOCKED"
+   }
+  }
+ ]
+}

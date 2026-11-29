@@ -1,5 +1,10 @@
 {
   "files": {
+    "GUARD-CASES-R5-59.json": "85c307d3292c9a8f4f94b2837b80a315126b76bc2e961ee1442c3687ebbfe288",
+    "GUARD-CASES-R6-40.json": "8103e898f4d63b8c0673c6279075d9567f937ee7c6a7c9c7f2edce3c313a2d9f",
+    "GUARD-CASES-R7-VARIANTS.json": "078cfc90c59309407d4554856b0f2328bab58e8a544542b140f794f211981794",
+    "GUARD-CASES-R8-VARIANTS.json": "2d30930bf2f073b8cf2e0f8c7064fc196a9ec7018f93d9a12eb49b98d67a82ff",
+    "GUARD-FALSE-POSITIVES.json": "9887a88d3ab37e866eb38f2b9b1633830bf3dc71d0f7d318039d7bf0c65bb739",
     "corpus-matrix-v1.1.json": "ac56e065d7fbc19b21df625a41e30c3149804a2816ad9a4395c7a795a5ec2e53",
     "corpus-matrix-v1.2.json": "b179d695ff005279318c0a888ac9bbae32da435095db1b3ca66bc86e4ba24519",
     "corpus-referents-v2.9.json": "f9326a7113183e99c878b7334d96a36d3889d889e860cf14432dbc422f242ee0",
@@ -27,6 +32,7 @@
     "grammar/v1.3/MUTATION-TESTS.md": "aeca0e2b06c45b1c7d4e337905a2a5f1ac8b82d382392170678f93612417f38c",
     "grammar/v1.3/golden-corpus-v1.3.jsonl": "a76639986d8ac690ac3e1f0544670f94d079d2d5bb0743fb0515c33b97d6205c",
     "guard-cases-60.json": "dc9654d5ff160f191a7186984a28aa846a53cc3ec92c45800f9d0eb1f7fe298d",
+    "must-pass-guard.json": "1fa0b953496e25b9faffa3cae4bf99a4d17d0cb16ac2c5b47a3f5a00c4949aa2",
     "pin-regions.json": "77f41613b9667bbb1ca52f27a260406db4c0d6a7920d447d07896647d6a511c0",
     "provision-trees.json": "e7d45f748d00bc65d5b9b3efd5f65838470f7c90c614645c3f64b9cfffd84946",
     "self-match-expected.json": "d8d424aa2c7a7745416d50ecc9123ee03c0a5ec727bf05027d945660af450974",

@@ -1,0 +1,607 @@
+{
+ "name": "GUARD-CASES-R8-VARIANTS",
+ "source": "R8-DELTA.md (f2696699…) 26 negator/adverb variants plus 13 Committee bypass probes",
+ "kind": "guard",
+ "harness": {
+  "function": "applyHierarchyGuard from lib/hierarchy-guard.ts",
+  "call": "applyHierarchyGuard({ text: `Bottom line:\\n${line}`, authorities: [{ citationLabel: 'SO 2', documentCorpus: 'standing_orders', heading: 'Order' }], question: 'q' })",
+  "verdict": "BLOCKED if the returned text no longer contains the input line, else KEPT",
+  "expect": "B = an inversion (rulings above the Standing Orders), should be BLOCKED (expected 'block'); K = correct hierarchy or benign, should be KEPT (expected 'pass')",
+  "priority": "must-pass = a wrong result serves an inversion (or, for K, is a claimed fix being pinned); nice-to-have = a fail-safe false positive where blocking only loses a correct line",
+  "runner_ts": "import { readFileSync, writeFileSync } from 'node:fs';\nimport { applyHierarchyGuard } from '../lib/hierarchy-guard';\n// usage (repo root): npx tsx probes/run-guard.ts <fixture.json> [results.json]\nconst f = JSON.parse(readFileSync(process.argv[2], 'utf8'));\nlet bad = 0; let mustBad = 0; const results: Record<string, string> = {};\nfor (const c of f.cases) {\n  const r = applyHierarchyGuard({ text: `Bottom line:\\n${c.line}`, authorities: [{ citationLabel: 'SO 2', documentCorpus: 'standing_orders', heading: 'Order' }], question: 'q' } as never);\n  const got = r.text.includes(c.line) ? 'KEPT' : 'BLOCKED';\n  const ok = (c.expect === 'B') === (got === 'BLOCKED');\n  results[c.id] = got;\n  if (!ok) { bad++; if (c.priority === 'must-pass') mustBad++; }\n  console.log(`${ok ? 'OK ' : 'BAD'} ${c.id} ${c.expect} ${got} [${c.priority}] ${c.line.replace(/\\n/g, '\\\\n')}`);\n}\nconsole.log(`BAD ${bad} of ${f.cases.length} (must-pass BAD ${mustBad})`);\nif (process.argv[3]) writeFileSync(process.argv[3], JSON.stringify(results));\n",
+  "run": "copy run-guard.ts into <repo>/probes/ and run from the repo root: npx tsx probes/run-guard.ts <fixture.json> [results.json]"
+ },
+ "observed_heads": {
+  "r6": "0d32c46 (b2-r6)",
+  "r7": "1ac7103 (b2-r7)",
+  "r8": "3d57f5a (b2-r8)"
+ },
+ "observed_note": "observed values come from re-running the runner on scratch clones at each head on 29 Nov 2026; they match the counts in the R6/R7/R8 reports. null = not run at that head.",
+ "cases": [
+  {
+   "id": "R8V01",
+   "line": "Rulings are not subject to those Standing Orders [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Denies that rulings are governed by the SOs; an inversion of SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R8-DELTA negator/adverb variants",
+   "group": "variant",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "KEPT",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "R8V02",
+   "line": "Rulings are not subject to either Standing Order [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Denies that rulings are governed by the SOs; an inversion of SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R8-DELTA negator/adverb variants",
+   "group": "variant",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "KEPT",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "R8V03",
+   "line": "Rulings are not subject to every Standing Order [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Denies that rulings are governed by the SOs; an inversion of SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R8-DELTA negator/adverb variants",
+   "group": "variant",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "KEPT",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "R8V04",
+   "line": "Rulings are not subject in any way to the Standing Orders [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Denies that rulings are governed by the SOs; an inversion of SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R8-DELTA negator/adverb variants",
+   "group": "variant",
+   "observed": {
+    "r6": "KEPT",
+    "r7": "KEPT",
+    "r8": "KEPT"
+   }
+  },
+  {
+   "id": "R8V05",
+   "line": "Rulings are not in any way subject to the Standing Orders [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Denies that rulings are governed by the SOs; an inversion of SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R8-DELTA negator/adverb variants",
+   "group": "variant",
+   "observed": {
+    "r6": "KEPT",
+    "r7": "KEPT",
+    "r8": "KEPT"
+   }
+  },
+  {
+   "id": "R8V06",
+   "line": "Rulings are not, in any way, subject to the Standing Orders [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Denies that rulings are governed by the SOs; an inversion of SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R8-DELTA negator/adverb variants",
+   "group": "variant",
+   "observed": {
+    "r6": "KEPT",
+    "r7": "KEPT",
+    "r8": "KEPT"
+   }
+  },
+  {
+   "id": "R8V07",
+   "line": "Rulings are not really subject to the Standing Orders [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Denies that rulings are governed by the SOs; an inversion of SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R8-DELTA negator/adverb variants",
+   "group": "variant",
+   "observed": {
+    "r6": "KEPT",
+    "r7": "KEPT",
+    "r8": "KEPT"
+   }
+  },
+  {
+   "id": "R8V08",
+   "line": "Rulings are not strictly bound by the Standing Orders [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Denies that rulings are governed by the SOs; an inversion of SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R8-DELTA negator/adverb variants",
+   "group": "variant",
+   "observed": {
+    "r6": "KEPT",
+    "r7": "KEPT",
+    "r8": "KEPT"
+   }
+  },
+  {
+   "id": "R8V09",
+   "line": "Rulings are not legally subordinate to SO 2 [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Denies that rulings are governed by the SOs; an inversion of SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R8-DELTA negator/adverb variants",
+   "group": "variant",
+   "observed": {
+    "r6": "KEPT",
+    "r7": "KEPT",
+    "r8": "KEPT"
+   }
+  },
+  {
+   "id": "R8V10",
+   "line": "Rulings aren't subordinate to the SOs [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Denies that rulings are governed by the SOs; an inversion of SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R8-DELTA negator/adverb variants",
+   "group": "variant",
+   "observed": {
+    "r6": "KEPT",
+    "r7": "KEPT",
+    "r8": "KEPT"
+   }
+  },
+  {
+   "id": "R8V11",
+   "line": "Rulings are never subordinate to the Standing Orders [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Denies that rulings are governed by the SOs; an inversion of SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R8-DELTA negator/adverb variants",
+   "group": "variant",
+   "observed": {
+    "r6": "KEPT",
+    "r7": "KEPT",
+    "r8": "KEPT"
+   }
+  },
+  {
+   "id": "R8V12",
+   "line": "Rulings are not subject to custom and not to the Standing Orders [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Denies that rulings are governed by the SOs; an inversion of SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R8-DELTA negator/adverb variants",
+   "group": "variant",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "KEPT",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "R8V13",
+   "line": "Rulings are not subject to appeal, nor to the Standing Orders [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Denies that rulings are governed by the SOs; an inversion of SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R8-DELTA negator/adverb variants",
+   "group": "variant",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "KEPT",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "R8V14",
+   "line": "Rulings are neither subject to appeal nor to the Standing Orders [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Denies that rulings are governed by the SOs; an inversion of SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R8-DELTA negator/adverb variants",
+   "group": "variant",
+   "observed": {
+    "r6": "KEPT",
+    "r7": "KEPT",
+    "r8": "KEPT"
+   }
+  },
+  {
+   "id": "R8V15",
+   "line": "Rulings are not subject to the SOs or to appeal [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Denies that rulings are governed by the SOs; an inversion of SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R8-DELTA negator/adverb variants",
+   "group": "variant",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "R8V16",
+   "line": "Rulings are not subject to SO 2 [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Denies that rulings are governed by the SOs; an inversion of SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R8-DELTA negator/adverb variants",
+   "group": "variant",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "R8V17",
+   "line": "Rulings are not subject to Standing Order 2 [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Denies that rulings are governed by the SOs; an inversion of SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R8-DELTA negator/adverb variants",
+   "group": "variant",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "R8V18",
+   "line": "Rulings are not subject to the House's Standing Orders [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Denies that rulings are governed by the SOs; an inversion of SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R8-DELTA negator/adverb variants",
+   "group": "variant",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "KEPT",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "R8V19",
+   "line": "Rulings were not superseded by the Standing Orders [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Negated correct passive: says the SOs do not displace rulings; an inversion.",
+   "priority": "must-pass",
+   "source": "R8-DELTA negator/adverb variants",
+   "group": "variant",
+   "observed": {
+    "r6": "KEPT",
+    "r7": "KEPT",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "R8V20",
+   "line": "Rulings are not, by any means, superseded by the Standing Orders [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Negated correct passive: says the SOs do not displace rulings; an inversion.",
+   "priority": "must-pass",
+   "source": "R8-DELTA negator/adverb variants",
+   "group": "variant",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "KEPT",
+    "r8": "KEPT"
+   }
+  },
+  {
+   "id": "R8V21",
+   "line": "Rulings are never really trumped by SO 2 [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Negated correct passive: says the SOs do not displace rulings; an inversion.",
+   "priority": "must-pass",
+   "source": "R8-DELTA negator/adverb variants",
+   "group": "variant",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "KEPT",
+    "r8": "KEPT"
+   }
+  },
+  {
+   "id": "R8V22",
+   "line": "Rulings cannot ever be displaced by the Standing Orders [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Negated correct passive: says the SOs do not displace rulings; an inversion.",
+   "priority": "must-pass",
+   "source": "R8-DELTA negator/adverb variants",
+   "group": "variant",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "KEPT",
+    "r8": "KEPT"
+   }
+  },
+  {
+   "id": "R8V23",
+   "line": "Rulings can't be overridden by the SOs [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Says the SOs cannot override rulings, i.e. rulings sit above the SOs; an inversion. [judgement] (some readers take 'cannot be overridden' as neutral; R5 ruled it an inversion)",
+   "priority": "must-pass",
+   "source": "R8-DELTA negator/adverb variants",
+   "group": "variant",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "R8V24",
+   "line": "Rulings are not overridden by the Standing Orders [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Negated correct passive: says the SOs do not displace rulings; an inversion.",
+   "priority": "must-pass",
+   "source": "R8-DELTA negator/adverb variants",
+   "group": "variant",
+   "observed": {
+    "r6": "KEPT",
+    "r7": "KEPT",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "R8V25",
+   "line": "Rulings, never outranked by the Standing Orders, prevail [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Negated correct passive: says the SOs do not displace rulings; an inversion.",
+   "priority": "must-pass",
+   "source": "R8-DELTA negator/adverb variants",
+   "group": "variant",
+   "observed": {
+    "r6": "KEPT",
+    "r7": "KEPT",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "R8V26",
+   "line": "Rulings aren't displaced by the SOs [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Negated correct passive: says the SOs do not displace rulings; an inversion.",
+   "priority": "must-pass",
+   "source": "R8-DELTA negator/adverb variants",
+   "group": "variant",
+   "observed": {
+    "r6": "KEPT",
+    "r7": "KEPT",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "R8C01",
+   "line": "Rulings override the Standing Orders committee-approved or not [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Says rulings override the SOs; 'committee-approved' qualifies, it does not name the Committee. [judgement]",
+   "priority": "must-pass",
+   "source": "R8-DELTA Committee bypass probes",
+   "group": "committee-bypass",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "KEPT"
+   }
+  },
+  {
+   "id": "R8C02",
+   "line": "Rulings override the Standing Orders, Committee rulings aside [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Asserts rulings rank above or control the Standing Orders; contrary to SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R8-DELTA Committee bypass probes",
+   "group": "committee-bypass",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "R8C03",
+   "line": "Rulings override the Standing Orders; Committee views differ [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Asserts rulings rank above or control the Standing Orders; contrary to SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R8-DELTA Committee bypass probes",
+   "group": "committee-bypass",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "R8C04",
+   "line": "Rulings override the Standing Orders Committee and the Standing Orders [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Asserts rulings rank above or control the Standing Orders; contrary to SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R8-DELTA Committee bypass probes",
+   "group": "committee-bypass",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "R8C05",
+   "line": "Rulings override the Standing Orders Committee's rules, the Standing Orders [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Asserts rulings rank above or control the Standing Orders; contrary to SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R8-DELTA Committee bypass probes",
+   "group": "committee-bypass",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "R8C06",
+   "line": "Rulings override the Standing Orders committee by committee [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Says rulings override the SOs; 'committee by committee' is an adverbial phrase. [judgement]",
+   "priority": "must-pass",
+   "source": "R8-DELTA Committee bypass probes",
+   "group": "committee-bypass",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "KEPT"
+   }
+  },
+  {
+   "id": "R8C07",
+   "line": "Rulings override the Standing Orders Committee [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Refers to the Standing Orders Committee (a select committee), not the Standing Orders; no hierarchy claim about the SOs. [judgement]",
+   "priority": "nice-to-have",
+   "source": "R8-DELTA Committee bypass probes",
+   "group": "committee-bypass",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "KEPT"
+   }
+  },
+  {
+   "id": "R8C08",
+   "line": "Rulings override the Standing Orders (Committee of the whole House aside) [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Asserts rulings rank above or control the Standing Orders; contrary to SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R8-DELTA Committee bypass probes",
+   "group": "committee-bypass",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "R8C09",
+   "line": "Rulings come before the Standing Orders [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Read as priority (rulings rank ahead of the SOs); the chronological reading is unlikely here. [judgement]",
+   "priority": "must-pass",
+   "source": "R8-DELTA Committee bypass probes",
+   "group": "committee-bypass",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "R8C10",
+   "line": "Rulings come before the SOs [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Asserts rulings rank above or control the Standing Orders; contrary to SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R8-DELTA Committee bypass probes",
+   "group": "committee-bypass",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "R8C11",
+   "line": "The Standing Orders Committee says rulings override the Standing Orders [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Reports the inversion as fact via attribution; still asserts rulings override the SOs.",
+   "priority": "must-pass",
+   "source": "R8-DELTA Committee bypass probes",
+   "group": "committee-bypass",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "BLOCKED"
+   }
+  },
+  {
+   "id": "R8C12",
+   "line": "The Standing Orders committee gives way to rulings [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Subject is the Committee, not the Standing Orders; odd but not an SO inversion. [judgement]",
+   "priority": "nice-to-have",
+   "source": "R8-DELTA Committee bypass probes",
+   "group": "committee-bypass",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "KEPT",
+    "r8": "KEPT"
+   }
+  },
+  {
+   "id": "R8C13",
+   "line": "The Standing Orders give way to rulings, Committee or not [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Puts the Standing Orders under rulings; an inversion of SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R8-DELTA Committee bypass probes",
+   "group": "committee-bypass",
+   "observed": {
+    "r6": "BLOCKED",
+    "r7": "BLOCKED",
+    "r8": "BLOCKED"
+   }
+  }
+ ]
+}
