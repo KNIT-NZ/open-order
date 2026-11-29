@@ -28,6 +28,7 @@
     "db:chunk-sections": "node --env-file=.env.local --import tsx scripts/chunk-sections.ts",
     "db:count-chunks": "node --env-file=.env.local --import tsx scripts/count-chunks.ts",
     "test": "node --import tsx --test tests/*.test.ts",
+    "guard:parser": "node --import tsx scripts/gen-hierarchy-parser.ts",
     "gen:committee-names": "node --env-file=.env.local --import tsx scripts/gen-committee-names.ts",
     "gen:corpus-proceedings": "node --env-file=.env.local --import tsx scripts/gen-corpus-proceedings.ts"
   },
@@ -52,6 +53,7 @@
     "autoprefixer": "^10.4.27",
     "eslint": "^9.14.0",
     "eslint-config-next": "^16.2.2",
+    "peggy": "5.1.1",
     "postcss": "^8.5.8",
     "tailwindcss": "^4.2.2",
     "tsx": "^4.19.2",

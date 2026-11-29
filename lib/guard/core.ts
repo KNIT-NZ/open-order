@@ -6,8 +6,9 @@ import {
   quoteSpans,
   type CitationUnit,
 } from "@/lib/guard/citations";
+import { combineReadings, extractClause, type PhraseHit } from "@/lib/guard/extract";
 import { lexiconPhraseAt, type Lexeme, type Relation } from "@/lib/guard/lexicon";
-import { ACTIVE_BIND_AS_BOUND_BY, FAIL_CLOSED_UNCLASSIFIED, isRankVerb, matchRankExpression, readComparative } from "@/lib/guard/rank-verbs";
+import { ACTIVE_BIND_AS_BOUND_BY, FAIL_CLOSED_UNCLASSIFIED, isRankVerb, readComparative } from "@/lib/guard/rank-verbs";
 import type { GuardAuthority, InterventionKind, InterventionRecord, MeaningFlag } from "@/lib/guard/types";
 
 type EntityType =
@@ -687,34 +688,27 @@ function decideClause(clause: Clause, original: string, prior: EntityHit[] = [])
   const words = framed.words;
   if (words.length === 0) return "keep";
   const norms = words.map((word) => word.norm);
-  let phrase: { lexeme: Lexeme; end: number; at: number } | null = null;
-  for (let index = 0; index < norms.length; index += 1) {
-    const found = lexiconPhraseAt(norms, index);
-    if (!found) continue;
-    if (!phrase || found.lexeme.phrase.length > phrase.lexeme.phrase.length) {
-      phrase = { lexeme: found.lexeme, end: found.end, at: index };
-    }
+  // The grammar emits the tuple. A failed parse is UNCERTAIN (hold), never KEEP. R-2 combines several readings.
+  const extracted = extractClause(norms);
+  if (!extracted.ok) return "hold";
+  if (extracted.readings.length > 1) {
+    return combineReadings(extracted.readings.map((phrase) => decideParsed(phrase, clause, original, prior, framed, words, extracted.attribution)));
   }
-  const rankHit = matchRankExpression(norms);
-  // Use the structural rank reading when the lexicon missed the expression, or when it covers the same words and adds voice. A different verb later in the clause does not replace an earlier relation.
-  if (rankHit && (!phrase || (rankHit.at <= phrase.at && rankHit.end >= phrase.end))) {
-    phrase = { lexeme: { id: "rank-structural", relation: "ABOVE", phrase: rankHit.surface, passive: rankHit.passive }, at: rankHit.at, end: rankHit.end };
-  }
-  if (!phrase) {
-    const setAt = norms.findIndex((norm) => norm === "set" || norm === "sets");
-    const asideAt = setAt >= 0 ? norms.findIndex((norm, index) => index > setAt && norm === "aside") : -1;
-    if (setAt >= 0 && asideAt > setAt) {
-      phrase = { lexeme: { id: "set-aside", relation: "ABOVE", phrase: "set aside", passive: false }, at: setAt, end: asideAt + 1 };
-    }
-  }
+  return decideParsed(extracted.readings[0] ?? null, clause, original, prior, framed, words, extracted.attribution);
+}
+
+function decideParsed(
+  phrase: PhraseHit | null,
+  clause: Clause,
+  original: string,
+  prior: EntityHit[],
+  framed: { words: Word[]; sign: 1 | -1 },
+  words: Word[],
+  attribution: "answer" | "reported" | "refuted",
+): Verdict {
+  const norms = words.map((word) => word.norm);
   const slice = original.slice(clause.start, clause.end);
   const entities = findEntities(slice, clause.start);
-  const comparedEarly = readComparative(norms);
-  if (comparedEarly) {
-    const degree = ["more", "less", "lesser", "greater", "higher", "lower", "superior", "inferior", "senior", "junior", "stronger", "weaker", "weightier", "heavier", "lighter"];
-    const at = Math.max(0, norms.findIndex((token) => degree.includes(token)));
-    if (!phrase || phrase.at > at) phrase = { lexeme: { id: "comparative", relation: comparedEarly.direction === "EQUAL" ? "EQUAL" : comparedEarly.direction, phrase: "comparative", passive: false }, at, end: at + 1 };
-  }
   if (!phrase) {
     if (rulingDisplacesOrder(slice)) return "intervene";
     if (FAIL_CLOSED_UNCLASSIFIED && unclassifiedPair(slice, words)) return attributedRejection(original, clause.start, slice, words) ? "keep" : "hold";
@@ -799,7 +793,8 @@ function decideClause(clause: Clause, original: string, prior: EntityHit[] = [])
   let rulingAbove = netRulingAbove(subject.type, phrase.lexeme.relation, object.type, positive);
   const precedence = phrase.lexeme.relation !== "INTERPRETS";
   if (precedence && !rulingAbove && (nullifyingHedge(slice) || exceptionFavoursRuling(slice))) rulingAbove = true;
-  if (attributedRejection(original, clause.start, slice, words.filter((word) => word.start >= phraseEnd))) return rulingAbove ? "keep" : "intervene";
+  // Reported refutations stay as reported. Rejecting a correct statement is the inversion.
+  if (attribution === "refuted" || attributedRejection(original, clause.start, slice, words.filter((word) => word.start >= phraseEnd))) return rulingAbove ? "keep" : "intervene";
   if (rulingAbove && !positive && !isRankVerb(phrase.lexeme.phrase) && soSide(subject.type) && rulingSide(object.type)) return "hold";
   return rulingAbove ? "intervene" : "keep";
 }
