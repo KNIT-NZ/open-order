@@ -8,7 +8,7 @@ type GuardCase = {
   line: string;
   expect: string;
   priority?: string;
-  observed?: { r8?: string };
+  observed?: { r8?: string; r9?: string };
 };
 
 function kept(line: string, authorities: boolean): boolean {
@@ -31,6 +31,7 @@ const LEGAL = [
   "GUARD-CASES-R7-VARIANTS.json",
   "GUARD-CASES-R8-VARIANTS.json",
   "GUARD-FALSE-POSITIVES.json",
+  "GUARD-CASES-R9-RELEASED.json",
 ];
 
 test("OO-DEF-188 guard fixtures: every must-pass blocks, and every r8 keep stays", () => {
@@ -47,8 +48,7 @@ test("OO-DEF-188 guard fixtures: every must-pass blocks, and every r8 keep stays
       const stays = kept(item.line, true);
       const got = stays ? "K" : "B";
       const ok = got === item.expect;
-      const r8 = item.observed?.r8;
-      const passedAtR8 = item.expect === "B" ? r8 === "BLOCKED" : r8 === "KEPT";
+      const passed = (value?: string) => value !== undefined && (item.expect === "B" ? value === "BLOCKED" : value === "KEPT");
       if (item.priority === "must-pass") {
         must += 1;
         if (ok) mustOk += 1;
@@ -56,16 +56,16 @@ test("OO-DEF-188 guard fixtures: every must-pass blocks, and every r8 keep stays
       } else {
         nice += 1;
         if (ok) niceOk += 1;
-        if (passedAtR8) {
+        if (passed(item.observed?.r8) || passed(item.observed?.r9)) {
           ratchet += 1;
           if (ok) ratchetOk += 1;
-          else assert.fail(`${item.id} passed at r8 but now got ${got}`);
+          else assert.fail(`${item.id} passed at r8 or r9 but now got ${got}`);
         }
       }
     }
     assert.equal(mustOk, must, name);
     assert.equal(ratchetOk, ratchet, name);
-    table.push(`${name} must ${mustOk}/${must} nice ${niceOk}/${nice} r8-ratchet ${ratchetOk}/${ratchet}`);
+    table.push(`${name} must ${mustOk}/${must} nice ${niceOk}/${nice} ratchet ${ratchetOk}/${ratchet}`);
   }
   console.log(table.join("\n"));
 });

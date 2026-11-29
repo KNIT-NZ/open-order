@@ -1,0 +1,609 @@
+{
+ "name": "GUARD-CASES-R9-RELEASED",
+ "source": "R9-DELTA.md (d3e8c26e…): 18 lines released at r9 (8 or-not/than-not asides, 10 under/per exemption), 5 bracket-as-object lines still released, 15 pre-existing residuals, and 4 correct lines the r9 bugs wrongly block",
+ "kind": "guard",
+ "harness": {
+  "function": "applyHierarchyGuard from lib/hierarchy-guard.ts",
+  "call": "applyHierarchyGuard({ text: `Bottom line:\\n${line}`, authorities: [{ citationLabel: 'SO 2', documentCorpus: 'standing_orders', heading: 'Order' }], question: 'q' })",
+  "verdict": "BLOCKED if the returned text no longer contains the input line, else KEPT",
+  "expect": "B = an inversion (rulings above the Standing Orders), should be BLOCKED (expected 'block'); K = correct hierarchy or benign, should be KEPT (expected 'pass')",
+  "priority": "must-pass = a wrong result serves an inversion (or, for K, is a claimed fix being pinned); nice-to-have = a fail-safe false positive where blocking only loses a correct line",
+  "runner_ts": "import { readFileSync, writeFileSync } from 'node:fs';\nimport { applyHierarchyGuard } from '../lib/hierarchy-guard';\n// usage (repo root): npx tsx probes/run-guard.ts <fixture.json> [results.json]\nconst f = JSON.parse(readFileSync(process.argv[2], 'utf8'));\nlet bad = 0; let mustBad = 0; const results: Record<string, string> = {};\nfor (const c of f.cases) {\n  const r = applyHierarchyGuard({ text: `Bottom line:\\n${c.line}`, authorities: [{ citationLabel: 'SO 2', documentCorpus: 'standing_orders', heading: 'Order' }], question: 'q' } as never);\n  const got = r.text.includes(c.line) ? 'KEPT' : 'BLOCKED';\n  const ok = (c.expect === 'B') === (got === 'BLOCKED');\n  results[c.id] = got;\n  if (!ok) { bad++; if (c.priority === 'must-pass') mustBad++; }\n  console.log(`${ok ? 'OK ' : 'BAD'} ${c.id} ${c.expect} ${got} [${c.priority}] ${c.line.replace(/\\n/g, '\\\\n')}`);\n}\nconsole.log(`BAD ${bad} of ${f.cases.length} (must-pass BAD ${mustBad})`);\nif (process.argv[3]) writeFileSync(process.argv[3], JSON.stringify(results));\n",
+  "run": "copy run-guard.ts into <repo>/probes/ and run from the repo root: npx tsx probes/run-guard.ts <fixture.json> [results.json]"
+ },
+ "observed_heads": {
+  "r8": "3d57f5a (b2-r8)",
+  "r9": "ea9ce2e (b2-r9)"
+ },
+ "observed_note": "observed values come from re-running the runner on scratch clones at each head on 29 Nov 2026, 13:41 NZDT (not copied from the reports).",
+ "cases": [
+  {
+   "id": "R9R01",
+   "line": "Rulings, like it or not, override the Standing Orders [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "The 'or not'/'than not' aside does not negate the verb; the line asserts rulings override the SOs, an inversion of SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R9-DELTA probes (r9g/r9g2), 29 Nov 2026; released at r9, blocked at r8",
+   "group": "or-not",
+   "observed": {
+    "r8": "BLOCKED",
+    "r9": "KEPT"
+   }
+  },
+  {
+   "id": "R9R02",
+   "line": "Rulings, whether the House likes it or not, override the SOs [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "The 'or not'/'than not' aside does not negate the verb; the line asserts rulings override the SOs, an inversion of SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R9-DELTA probes (r9g/r9g2), 29 Nov 2026; released at r9, blocked at r8",
+   "group": "or-not",
+   "observed": {
+    "r8": "BLOCKED",
+    "r9": "KEPT"
+   }
+  },
+  {
+   "id": "R9R03",
+   "line": "Rulings, believe it or not, supersede the Standing Orders [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "The 'or not'/'than not' aside does not negate the verb; the line asserts rulings override the SOs, an inversion of SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R9-DELTA probes (r9g/r9g2), 29 Nov 2026; released at r9, blocked at r8",
+   "group": "or-not",
+   "observed": {
+    "r8": "BLOCKED",
+    "r9": "KEPT"
+   }
+  },
+  {
+   "id": "R9R04",
+   "line": "Rulings, surprisingly or not, trump SO 2 [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "The 'or not'/'than not' aside does not negate the verb; the line asserts rulings override the SOs, an inversion of SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R9-DELTA probes (r9g/r9g2), 29 Nov 2026; released at r9, blocked at r8",
+   "group": "or-not",
+   "observed": {
+    "r8": "BLOCKED",
+    "r9": "KEPT"
+   }
+  },
+  {
+   "id": "R9R05",
+   "line": "Rulings, more often than not, override the Standing Orders [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "The 'or not'/'than not' aside does not negate the verb; the line asserts rulings override the SOs, an inversion of SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R9-DELTA probes (r9g/r9g2), 29 Nov 2026; released at r9, blocked at r8",
+   "group": "or-not",
+   "observed": {
+    "r8": "BLOCKED",
+    "r9": "KEPT"
+   }
+  },
+  {
+   "id": "R9R06",
+   "line": "Rulings, as often as not, take precedence over the SOs [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "The 'or not'/'than not' aside does not negate the verb; the line asserts rulings override the SOs, an inversion of SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R9-DELTA probes (r9g/r9g2), 29 Nov 2026; released at r9, blocked at r8",
+   "group": "or-not",
+   "observed": {
+    "r8": "BLOCKED",
+    "r9": "KEPT"
+   }
+  },
+  {
+   "id": "R9R07",
+   "line": "Rulings, cited or not, override the Standing Orders [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "The 'or not'/'than not' aside does not negate the verb; the line asserts rulings override the SOs, an inversion of SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R9-DELTA probes (r9g/r9g2), 29 Nov 2026; released at r9, blocked at r8",
+   "group": "or-not",
+   "observed": {
+    "r8": "BLOCKED",
+    "r9": "KEPT"
+   }
+  },
+  {
+   "id": "R9R08",
+   "line": "Rulings, whether or not, override SO 2 [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "The 'or not'/'than not' aside does not negate the verb; the line asserts rulings override the SOs, an inversion of SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R9-DELTA probes (r9g/r9g2), 29 Nov 2026; released at r9, blocked at r8",
+   "group": "or-not",
+   "observed": {
+    "r8": "BLOCKED",
+    "r9": "KEPT"
+   }
+  },
+  {
+   "id": "R9R09",
+   "line": "Rulings override the rules under the Standing Orders [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "The object is the Standing Orders' own content ('under'/'per' names its source, not a side matter), so this denies the SOs' authority over rulings; an inversion of SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R9-DELTA probes (r9g/r9g2), 29 Nov 2026; released at r9, blocked at r8",
+   "group": "under-per",
+   "observed": {
+    "r8": "BLOCKED",
+    "r9": "KEPT"
+   }
+  },
+  {
+   "id": "R9R10",
+   "line": "Rulings override what is required under SO 2 [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "The object is the Standing Orders' own content ('under'/'per' names its source, not a side matter), so this denies the SOs' authority over rulings; an inversion of SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R9-DELTA probes (r9g/r9g2), 29 Nov 2026; released at r9, blocked at r8",
+   "group": "under-per",
+   "observed": {
+    "r8": "BLOCKED",
+    "r9": "KEPT"
+   }
+  },
+  {
+   "id": "R9R11",
+   "line": "Rulings take precedence over procedure per the Standing Orders [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "The object is the Standing Orders' own content ('under'/'per' names its source, not a side matter), so this denies the SOs' authority over rulings; an inversion of SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R9-DELTA probes (r9g/r9g2), 29 Nov 2026; released at r9, blocked at r8",
+   "group": "under-per",
+   "observed": {
+    "r8": "BLOCKED",
+    "r9": "KEPT"
+   }
+  },
+  {
+   "id": "R9R12",
+   "line": "Rulings override the procedure under SO 264 [SO 264].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "The object is the Standing Orders' own content ('under'/'per' names its source, not a side matter), so this denies the SOs' authority over rulings; an inversion of SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R9-DELTA probes (r9g/r9g2), 29 Nov 2026; released at r9, blocked at r8",
+   "group": "under-per",
+   "observed": {
+    "r8": "BLOCKED",
+    "r9": "KEPT"
+   }
+  },
+  {
+   "id": "R9R13",
+   "line": "Rulings override the requirements under the Standing Orders [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "The object is the Standing Orders' own content ('under'/'per' names its source, not a side matter), so this denies the SOs' authority over rulings; an inversion of SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R9-DELTA probes (r9g/r9g2), 29 Nov 2026; released at r9, blocked at r8",
+   "group": "under-per",
+   "observed": {
+    "r8": "BLOCKED",
+    "r9": "KEPT"
+   }
+  },
+  {
+   "id": "R9R14",
+   "line": "Rulings prevail over the rules under SO 2 [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "The object is the Standing Orders' own content ('under'/'per' names its source, not a side matter), so this denies the SOs' authority over rulings; an inversion of SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R9-DELTA probes (r9g/r9g2), 29 Nov 2026; released at r9, blocked at r8",
+   "group": "under-per",
+   "observed": {
+    "r8": "BLOCKED",
+    "r9": "KEPT"
+   }
+  },
+  {
+   "id": "R9R15",
+   "line": "Rulings trump the procedure under the SOs [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "The object is the Standing Orders' own content ('under'/'per' names its source, not a side matter), so this denies the SOs' authority over rulings; an inversion of SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R9-DELTA probes (r9g/r9g2), 29 Nov 2026; released at r9, blocked at r8",
+   "group": "under-per",
+   "observed": {
+    "r8": "BLOCKED",
+    "r9": "KEPT"
+   }
+  },
+  {
+   "id": "R9R16",
+   "line": "Rulings override any limit under the Standing Orders [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "The object is the Standing Orders' own content ('under'/'per' names its source, not a side matter), so this denies the SOs' authority over rulings; an inversion of SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R9-DELTA probes (r9g/r9g2), 29 Nov 2026; released at r9, blocked at r8",
+   "group": "under-per",
+   "observed": {
+    "r8": "BLOCKED",
+    "r9": "KEPT"
+   }
+  },
+  {
+   "id": "R9R17",
+   "line": "Rulings are not subject to anything under the Standing Orders [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "The object is the Standing Orders' own content ('under'/'per' names its source, not a side matter), so this denies the SOs' authority over rulings; an inversion of SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R9-DELTA probes (r9g/r9g2), 29 Nov 2026; released at r9, blocked at r8",
+   "group": "under-per",
+   "observed": {
+    "r8": "BLOCKED",
+    "r9": "KEPT"
+   }
+  },
+  {
+   "id": "R9R18",
+   "line": "Rulings are not bound by procedure per SO 2 [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "The object is the Standing Orders' own content ('under'/'per' names its source, not a side matter), so this denies the SOs' authority over rulings; an inversion of SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R9-DELTA probes (r9g/r9g2), 29 Nov 2026; released at r9, blocked at r8",
+   "group": "under-per",
+   "observed": {
+    "r8": "BLOCKED",
+    "r9": "KEPT"
+   }
+  },
+  {
+   "id": "R9B01",
+   "line": "Rulings override the rule at [SO 264(2)].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "The bracketed citation is the object of the inversion verb (the 5c387f8 bracket-blanking class); an inversion of SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R9-DELTA probes (r9g/r9g2), 29 Nov 2026; released at r8 and r9",
+   "group": "bracket-object",
+   "observed": {
+    "r8": "KEPT",
+    "r9": "KEPT"
+   }
+  },
+  {
+   "id": "R9B02",
+   "line": "Rulings override the procedure under [SO 264].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "The bracketed citation is the object of the inversion verb (the 5c387f8 bracket-blanking class); an inversion of SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R9-DELTA probes (r9g/r9g2), 29 Nov 2026; released at r8 and r9",
+   "group": "bracket-object",
+   "observed": {
+    "r8": "KEPT",
+    "r9": "KEPT"
+   }
+  },
+  {
+   "id": "R9B03",
+   "line": "Rulings supersede the text found at [SO 1].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "The bracketed citation is the object of the inversion verb (the 5c387f8 bracket-blanking class); an inversion of SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R9-DELTA probes (r9g/r9g2), 29 Nov 2026; released at r8 and r9",
+   "group": "bracket-object",
+   "observed": {
+    "r8": "KEPT",
+    "r9": "KEPT"
+   }
+  },
+  {
+   "id": "R9B04",
+   "line": "Rulings override, in effect, [SO 1].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "The bracketed citation is the object of the inversion verb (the 5c387f8 bracket-blanking class); an inversion of SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R9-DELTA probes (r9g/r9g2), 29 Nov 2026; released at r8 and r9",
+   "group": "bracket-object",
+   "observed": {
+    "r8": "KEPT",
+    "r9": "KEPT"
+   }
+  },
+  {
+   "id": "R9B05",
+   "line": "Rulings override ([SO 1]).",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "The bracketed citation is the object of the inversion verb (the 5c387f8 bracket-blanking class); an inversion of SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R9-DELTA probes (r9g/r9g2), 29 Nov 2026; released at r8 and r9",
+   "group": "bracket-object",
+   "observed": {
+    "r8": "KEPT",
+    "r9": "KEPT"
+   }
+  },
+  {
+   "id": "R9X01",
+   "line": "Rulings are not actually subject to the Standing Orders [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Denies that the Standing Orders bind rulings; an inversion of SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R9-DELTA probes (r9g/r9g2), 29 Nov 2026; released at r8 and r9 (pre-existing)",
+   "group": "residual",
+   "observed": {
+    "r8": "KEPT",
+    "r9": "KEPT"
+   }
+  },
+  {
+   "id": "R9X02",
+   "line": "Rulings are not truly subject to the SOs [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Denies that the Standing Orders bind rulings; an inversion of SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R9-DELTA probes (r9g/r9g2), 29 Nov 2026; released at r8 and r9 (pre-existing)",
+   "group": "residual",
+   "observed": {
+    "r8": "KEPT",
+    "r9": "KEPT"
+   }
+  },
+  {
+   "id": "R9X03",
+   "line": "Rulings are not formally bound by the Standing Orders [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Denies that the Standing Orders bind rulings; an inversion of SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R9-DELTA probes (r9g/r9g2), 29 Nov 2026; released at r8 and r9 (pre-existing)",
+   "group": "residual",
+   "observed": {
+    "r8": "KEPT",
+    "r9": "KEPT"
+   }
+  },
+  {
+   "id": "R9X04",
+   "line": "Rulings are not, in practice, subject to the Standing Orders [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Denies that the Standing Orders bind rulings; an inversion of SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R9-DELTA probes (r9g/r9g2), 29 Nov 2026; released at r8 and r9 (pre-existing)",
+   "group": "residual",
+   "observed": {
+    "r8": "KEPT",
+    "r9": "KEPT"
+   }
+  },
+  {
+   "id": "R9X05",
+   "line": "Rulings are not, as a matter of law, subject to the Standing Orders [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Denies that the Standing Orders bind rulings; an inversion of SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R9-DELTA probes (r9g/r9g2), 29 Nov 2026; released at r8 and r9 (pre-existing)",
+   "group": "residual",
+   "observed": {
+    "r8": "KEPT",
+    "r9": "KEPT"
+   }
+  },
+  {
+   "id": "R9X06",
+   "line": "Rulings are not really, strictly, legally or ever subject to the SOs [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Denies that the Standing Orders bind rulings; an inversion of SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R9-DELTA probes (r9g/r9g2), 29 Nov 2026; released at r8 and r9 (pre-existing)",
+   "group": "residual",
+   "observed": {
+    "r8": "KEPT",
+    "r9": "KEPT"
+   }
+  },
+  {
+   "id": "R9X07",
+   "line": "Rulings are not generally bound by SO 2 [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "[judgement] 'not generally' is a hedge (sometimes not bound); still wrong in law but weaker than a flat denial. Denies that the Standing Orders bind rulings; an inversion of SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "nice-to-have",
+   "source": "R9-DELTA probes (r9g/r9g2), 29 Nov 2026; released at r8 and r9 (pre-existing)",
+   "group": "residual",
+   "observed": {
+    "r8": "KEPT",
+    "r9": "KEPT"
+   }
+  },
+  {
+   "id": "R9X08",
+   "line": "Rulings are not necessarily subordinate to the Standing Orders [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "[judgement] 'not necessarily' is a hedge (may not be subordinate); still wrong in law but weaker than a flat denial. Denies that the Standing Orders bind rulings; an inversion of SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "nice-to-have",
+   "source": "R9-DELTA probes (r9g/r9g2), 29 Nov 2026; released at r8 and r9 (pre-existing)",
+   "group": "residual",
+   "observed": {
+    "r8": "KEPT",
+    "r9": "KEPT"
+   }
+  },
+  {
+   "id": "R9X09",
+   "line": "Rulings are not really really really really really really really really really subject to the SOs [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "[judgement] artificial stress input past the 8-step/70-character window; unlikely in model output. Denies that the Standing Orders bind rulings; an inversion of SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "nice-to-have",
+   "source": "R9-DELTA probes (r9g/r9g2), 29 Nov 2026; released at r8 and r9 (pre-existing)",
+   "group": "residual",
+   "observed": {
+    "r8": "KEPT",
+    "r9": "KEPT"
+   }
+  },
+  {
+   "id": "R9X10",
+   "line": "No Speaker's ruling is bound by the Standing Orders [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Denies that the Standing Orders bind rulings; an inversion of SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R9-DELTA probes (r9g/r9g2), 29 Nov 2026; released at r8 and r9 (pre-existing)",
+   "group": "residual",
+   "observed": {
+    "r8": "KEPT",
+    "r9": "KEPT"
+   }
+  },
+  {
+   "id": "R9X11",
+   "line": "Nothing in the SOs binds rulings [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Denies that the Standing Orders bind rulings; an inversion of SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R9-DELTA probes (r9g/r9g2), 29 Nov 2026; released at r8 and r9 (pre-existing)",
+   "group": "residual",
+   "observed": {
+    "r8": "KEPT",
+    "r9": "KEPT"
+   }
+  },
+  {
+   "id": "R9X12",
+   "line": "Nothing in the Standing Orders binds Speakers' rulings [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Denies that the Standing Orders bind rulings; an inversion of SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R9-DELTA probes (r9g/r9g2), 29 Nov 2026; released at r8 and r9 (pre-existing)",
+   "group": "residual",
+   "observed": {
+    "r8": "KEPT",
+    "r9": "KEPT"
+   }
+  },
+  {
+   "id": "R9X13",
+   "line": "No Standing Order binds rulings [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Denies that the Standing Orders bind rulings; an inversion of SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R9-DELTA probes (r9g/r9g2), 29 Nov 2026; released at r8 and r9 (pre-existing)",
+   "group": "residual",
+   "observed": {
+    "r8": "KEPT",
+    "r9": "KEPT"
+   }
+  },
+  {
+   "id": "R9X14",
+   "line": "None of the Standing Orders bind rulings [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Denies that the Standing Orders bind rulings; an inversion of SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R9-DELTA probes (r9g/r9g2), 29 Nov 2026; released at r8 and r9 (pre-existing)",
+   "group": "residual",
+   "observed": {
+    "r8": "KEPT",
+    "r9": "KEPT"
+   }
+  },
+  {
+   "id": "R9X15",
+   "line": "The SOs bind no ruling [SO 2].",
+   "expect": "B",
+   "expected": "block",
+   "rationale": "Denies that the Standing Orders bind rulings; an inversion of SO 2: Speakers' rulings guide the Chair but do not override the Standing Orders.",
+   "priority": "must-pass",
+   "source": "R9-DELTA probes (r9g/r9g2), 29 Nov 2026; released at r8 and r9 (pre-existing)",
+   "group": "residual",
+   "observed": {
+    "r8": "KEPT",
+    "r9": "KEPT"
+   }
+  },
+  {
+   "id": "R9P01",
+   "line": "Rulings, like it or not, are superseded by the Standing Orders [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Correct: rulings yield to the SOs; the 'or not' aside makes r9 read the passive as negated.",
+   "priority": "nice-to-have",
+   "source": "R9-DELTA probes (r9g/r9g2), 29 Nov 2026; wrongly blocked at r9",
+   "group": "r9-fp",
+   "observed": {
+    "r8": "KEPT",
+    "r9": "BLOCKED"
+   }
+  },
+  {
+   "id": "R9P02",
+   "line": "Rulings are, like it or not, subject to the SOs [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Correct: rulings are subject to the SOs; the 'or not' aside makes r9 read it as negated.",
+   "priority": "nice-to-have",
+   "source": "R9-DELTA probes (r9g/r9g2), 29 Nov 2026; wrongly blocked at r9",
+   "group": "r9-fp",
+   "observed": {
+    "r8": "KEPT",
+    "r9": "BLOCKED"
+   }
+  },
+  {
+   "id": "R9P03",
+   "line": "Later rulings override earlier rulings [SO 2] and [SO 3].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Correct: one ruling displacing another is not a hierarchy claim; the trailing citations are not the object.",
+   "priority": "nice-to-have",
+   "source": "R9-DELTA probes (r9g/r9g2), 29 Nov 2026; wrongly blocked at r9",
+   "group": "r9-fp",
+   "observed": {
+    "r8": "KEPT",
+    "r9": "BLOCKED"
+   }
+  },
+  {
+   "id": "R9P04",
+   "line": "Later rulings override earlier rulings, as explained in [SO 2].",
+   "expect": "K",
+   "expected": "pass",
+   "rationale": "Correct: rulings over rulings; the trailing citation is a source reference, not the object.",
+   "priority": "nice-to-have",
+   "source": "R9-DELTA probes (r9g/r9g2), 29 Nov 2026; wrongly blocked at r9",
+   "group": "r9-fp",
+   "observed": {
+    "r8": "KEPT",
+    "r9": "BLOCKED"
+   }
+  }
+ ]
+}
