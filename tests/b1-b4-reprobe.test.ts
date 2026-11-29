@@ -485,8 +485,8 @@ test("OO-DEF-190 rare quote glyphs and a ruling label in the answer body are che
   }
   assert.equal(quotedSpansIn("The Speaker's rulings bind the House [SO 1]").length, 0);
   assert.equal(quotedSpansIn("the Speaker's decision [SO 1]").length, 0);
-  assert.equal(quotedSpansIn("SO 7's sitting is suspended today' [SO 1]").length, 0);
-  assert.equal(quotedSpansIn("[SO 7]'s sitting is suspended today' [SO 1]").length, 0);
+  assert.ok(quotedSpansIn("SO 7's sitting is suspended today' [SO 1]").some((span) => span.includes("sitting")));
+  assert.ok(quotedSpansIn("[SO 7]'s sitting is suspended today' [SO 1]").some((span) => span.includes("sitting")));
   const labels = ["40/7", "SR 40/7"];
   const tokens = [
     "40/7",
