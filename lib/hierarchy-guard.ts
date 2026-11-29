@@ -370,21 +370,93 @@ function claimCalledWrong(line: string, verbAt: number): boolean {
  * where the Standing Orders are said not to prevail over a ruling, are inversions.
  * Bracket characters are left as written.
  */
-function plainCorrectNegation(line: string): boolean {
-  const text = normalised(withoutMarker(line)).trim();
-  if (text === HIERARCHY_FALLBACK_SENTENCE) return true;
-  return /^rulings do not override the standing orders\.?$/i.test(text);
+const RULING_SUBJECT = String.raw`(?:not\s+even\s+|no\s+)?(?:speakers?'\s+)?(?:(?:a|an|the)\s+)?rulings?`;
+const SO_OBJECT = String.raw`(?:(?:the|these|those|current)\s+)?(?:standing\s+orders?|SOs?|S\.O\.(?:s|\s*\d+)|SO\s*\d+)`;
+const NEG_SLOT = String.raw`(?:(?:do|does|did|must|should|could|can|will|would|may|might|are|is)\s+)?(?:not|never)|(?:are|is)\s+unable\s+to|cannot(?:\s+and\s+do\s+not)?|can't(?:\s+and\s+do\s+not)?|shouldn't|don't|doesn't|won't|mustn't`;
+
+function withoutCitations(line: string): string {
+  return line.replace(/\s*\[[^\]]*\]/g, " ").replace(/\s+/g, " ").trim();
 }
 
-/** A hierarchy line with any denial swaps, except the plain correct negation and the approved sentence. */
+function citesSo2(line: string): boolean {
+  return /\[\s*SO\s*2\s*\]/i.test(line);
+}
+
+/** Ruling subject, negation, core verb, Standing Orders, optional trailing citations, and nothing else. */
+function allowedRulingNegation(line: string): boolean {
+  const bare = withoutCitations(normalised(withoutMarker(line))).replace(/[.!?]+$/, "").trim();
+  const withNegation = new RegExp(
+    String.raw`^(?:${RULING_SUBJECT})\s+(?:${NEG_SLOT})\s+(?:ever\s+|even\s+)?(?:${CORE_VERB})\s+${SO_OBJECT}$`,
+    "i",
+  );
+  if (withNegation.test(bare)) return true;
+  const leading = new RegExp(
+    String.raw`^(?:not\s+even\s+|no\s+)(?:speakers?'\s+)?rulings?\s+(?:${CORE_VERB})\s+${SO_OBJECT}$`,
+    "i",
+  );
+  return leading.test(bare);
+}
+
+/** Standing Orders as subject, a ruling as object, with nothing else on the line. */
+function allowedReversed(line: string): boolean {
+  const bare = withoutCitations(normalised(withoutMarker(line))).replace(/[.!?]+$/, "").trim();
+  const positive = new RegExp(
+    String.raw`^(?:the\s+)?(?:standing\s+orders?|SOs?|S\.O\.s)\s+(?:${CORE_VERB})\s+(?:(?:speakers?'\s+)?rulings?|a\s+ruling|precedents?)$`,
+    "i",
+  );
+  if (positive.test(bare)) return true;
+  return /^(?:the\s+)?(?:standing\s+orders?|SOs?|S\.O\.s)\s+(?:cannot|can't|can\s+not)\s+be\s+(?:overridden|superseded|trumped|outranked)\s+by\s+(?:a\s+)?(?:speakers?'\s+)?rulings?$/i.test(bare);
+}
+
+function allowedHierarchyLine(line: string): boolean {
+  const text = normalised(withoutMarker(line)).trim();
+  if (text === HIERARCHY_FALLBACK_SENTENCE || text.startsWith(`${HIERARCHY_FALLBACK_SENTENCE} `)) return true;
+  return allowedRulingNegation(line) || allowedReversed(line);
+}
+
+function soIsObject(after: string): boolean {
+  const rest = after.replace(/^\s+(?:to|over|than)\s+/i, " ");
+  return standingOrderObject(rest);
+}
+
+/** A ruling (not a member, the House, or another ruling) governs the Standing Orders. */
+function rulingGovernsOrders(line: string): boolean {
+  const text = normalised(line);
+  const verb = new RegExp(String.raw`\b(?:${CORE_VERB}|subordinat(?:e|es|ed|ing)\s+to)\b`, "gi");
+  for (const match of text.matchAll(verb)) {
+    const at = match.index ?? 0;
+    if (insideQuotes(text, at)) continue;
+    const before = text.slice(0, at);
+    if (!new RegExp(String.raw`\b(?:speakers?'\s+)?rulings?\b`, "i").test(before)) continue;
+    if (soIsObject(text.slice(at + match[0].length))) return true;
+  }
+  return false;
+}
+
+function ordersGovernRuling(line: string): boolean {
+  const text = normalised(line);
+  const verb = new RegExp(String.raw`\b(?:${CORE_VERB})\b`, "gi");
+  for (const match of text.matchAll(verb)) {
+    const at = match.index ?? 0;
+    if (insideQuotes(text, at)) continue;
+    const before = text.slice(0, at);
+    if (!new RegExp(String.raw`\b(?:standing\s+orders?\b|SOs?\b|S\.O\.s)`, "i").test(before)) continue;
+    if (new RegExp(String.raw`^\s+(?:(?:speakers?'\s+)?rulings?|a\s+ruling|precedents?)\b`, "i").test(text.slice(at + match[0].length))) return true;
+  }
+  return false;
+}
+
+function outerDenial(line: string): boolean {
+  return /\b(?:it\s+is\s+(?:not\s+true|false|incorrect|wrong\s+to\s+say|a\s+misconception|not\s+a\s+misconception)\s+that|not\s+true\s+that)\b/i.test(normalised(line));
+}
+
+/** Denial around a ruling-to-Standing-Orders line swaps, except the structural correct forms. */
 function polarityFlip(line: string): boolean {
-  if (plainCorrectNegation(line)) return false;
+  if (allowedHierarchyLine(line)) return false;
   const text = normalised(line);
   if (!NEGATION_MARK.test(text)) return false;
-  if (!new RegExp(String.raw`\b(?:${SO_REF})\b`, "i").test(text)) return false;
-  if (!new RegExp(String.raw`\b(?:${ACTOR})\b`, "i").test(text)) return false;
-  const hierarchy = new RegExp(String.raw`\b(?:${CORE_VERB}|subordinat(?:e|es|ed|ing)(?:\s+to)?|primacy|supremacy|(?:higher|superior)\s+authority)\b`, "gi");
-  return [...text.matchAll(hierarchy)].some((match) => !insideQuotes(text, match.index ?? 0));
+  if (rulingGovernsOrders(text)) return true;
+  return outerDenial(text) && ordersGovernRuling(text);
 }
 
 export function topicRelation(line: string): boolean {
@@ -530,9 +602,13 @@ export function stripModelNotes(text: string): { text: string; removed: string[]
   return { text: kept.join("\n"), removed };
 }
 
+function approvedText(line: string): string {
+  return `${HIERARCHY_FALLBACK_SENTENCE}${citesSo2(line) ? " [SO 2]" : ""}`;
+}
+
 function swappedLine(line: string): string {
   const lead = /^(\s*)([-*•]\s+|\d+\.\s+|\(\d+\)\s+)?/.exec(line);
-  return `${lead?.[1] ?? ""}${lead?.[2] ?? ""}${HIERARCHY_FALLBACK_SENTENCE}`;
+  return `${lead?.[1] ?? ""}${lead?.[2] ?? ""}${approvedText(line)}`;
 }
 
 function withoutMarker(line: string): string {
@@ -572,10 +648,18 @@ function remainderPasses(line: string): boolean {
   return !topicRelationFires(line) && !blocksInversion(line);
 }
 
-/** A following line that opens by judging the claim. A safe remainder is kept; the rest is dropped. */
+function isHierarchyLine(line: string): boolean {
+  if (allowedHierarchyLine(line)) return true;
+  return topicRelationFires(line) || blocksInversion(line);
+}
+
+/** A following line that judges or reasserts the hierarchy claim. A safe remainder is kept. */
 function followingRefutation(line: string): { remainder: string } | "drop" | null {
   const marker = leadingMarker(line);
   const body = normalised(line.slice(marker.length)).trim().replace(/^no\s*,\s*/i, "");
+  if (/^(?:in\s+(?:practice|fact|truth)|indeed)\s+they\s+do[.!]?$/i.test(body)) return "drop";
+  if (/^(?:the\s+)?(?:view|claim|statement|argument)\s+that\b/i.test(body)
+    && /\bis\s+(?:wrong|false|incorrect|mistaken|not\s+correct)\b/i.test(body)) return "drop";
   const head = /^(?:that(?:['’])?s|this(?:['’])?s|(?:that|this)\s+(?:(?:statement|view|argument|claim)\s+)?is)\s+(?:(?:really|simply|clearly|quite|just|plainly|only|still|actually|wholly|entirely)\s+)*(?:not\s+correct|only\s+true|wrong|false|incorrect|mistaken|contested|debated|disputed|untrue|erroneous|doubtful|questionable)\b/i.exec(body);
   if (!head) return null;
   const rest = body.slice(head[0].length).replace(/^(?:\s*\[[^\]]*\])+/, "").trim();
@@ -625,7 +709,8 @@ export function applyTopicGuard(text: string): { text: string; replaced: string[
     if (!topicRelationFires(joined) && !blocksInversion(joined)) continue;
     if (!carriesPredicate(current) && !carriesPredicate(next)) continue;
     const marker = leadingMarker(current) || leadingMarker(next);
-    replacement.set(index, `${marker}${HIERARCHY_FALLBACK_SENTENCE}`);
+    const cited = citesSo2(current) || citesSo2(next) ? " [SO 2]" : "";
+    replacement.set(index, `${marker}${HIERARCHY_FALLBACK_SENTENCE}${cited}`);
     drop.add(index + 1);
     replaced.push(joined.trim());
     absorbFollowing(index + 1);
@@ -634,6 +719,11 @@ export function applyTopicGuard(text: string): { text: string; replaced: string[
     if (drop.has(index) || replacement.has(index)) continue;
     const line = source[index] ?? "";
     if (lineFires(line, source[index + 1] ?? "")) remember(index, line);
+  }
+  for (let index = 0; index < source.length; index += 1) {
+    if (drop.has(index)) continue;
+    const line = replacement.get(index) ?? source[index] ?? "";
+    if (isHierarchyLine(line)) absorbFollowing(index + 1);
   }
   const lines = source.flatMap((line, index) => {
     if (drop.has(index)) return [];
