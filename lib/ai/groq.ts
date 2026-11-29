@@ -22,6 +22,25 @@ export function createGroqQuestionBudget(): GroqQuestionBudget {
   return { remaining: GROQ_QUESTION_REQUEST_CAP };
 }
 
+/**
+ * A missing budget becomes a 9-request cap on this request object, shared by its
+ * retries and by later calls that reuse it. Invalid counts fail closed. A count
+ * above the cap is clamped. The caller's object is kept so stages share it.
+ */
+function adoptQuestionBudget(request: { groqQuestionBudget?: { remaining: number } }): GroqQuestionBudget {
+  if (!request.groqQuestionBudget) {
+    request.groqQuestionBudget = { remaining: GROQ_QUESTION_REQUEST_CAP };
+  }
+  const budget = request.groqQuestionBudget;
+  const remaining = budget.remaining;
+  if (typeof remaining !== "number" || !Number.isSafeInteger(remaining) || remaining < 0) {
+    budget.remaining = 0;
+  } else if (remaining > GROQ_QUESTION_REQUEST_CAP) {
+    budget.remaining = GROQ_QUESTION_REQUEST_CAP;
+  }
+  return budget;
+}
+
 /** Same default durations and budget margin as the Cloudflare fetch provider. Not read from its env vars. */
 const JSON_TIMEOUT_MS = 30_000;
 const DRAFT_TIMEOUT_MS = 75_000;
@@ -652,13 +671,14 @@ export async function generateJson<T>(
   fetchImpl: FetchLike = platformFetch(),
 ): Promise<T> {
   const { key, model } = requireConfig();
+  const budget = adoptQuestionBudget(request);
   return withRetries({
     task: request.task,
     drafting: false,
     model,
     hooks: request,
     wrapped: request.groqWrappedRetry,
-    budget: request.groqQuestionBudget,
+    budget,
     run: async (signal) => {
       const response = await postChat({
         key,
@@ -671,7 +691,7 @@ export async function generateJson<T>(
         }),
         signal,
         fetchImpl,
-        budget: request.groqQuestionBudget,
+        budget,
       });
       const payload = await readJson(response);
       let parsed: unknown;
@@ -698,6 +718,7 @@ export async function streamText(
   fetchImpl: FetchLike = platformFetch(),
 ): Promise<string> {
   const { key, model } = requireConfig();
+  const budget = adoptQuestionBudget(request);
   if (!request.onChunk) {
     return withRetries({
       task: request.task,
@@ -705,7 +726,7 @@ export async function streamText(
       model,
       hooks: request,
       wrapped: request.groqWrappedRetry,
-      budget: request.groqQuestionBudget,
+      budget,
       run: async (signal) => {
         const response = await postChat({
           key,
@@ -718,7 +739,7 @@ export async function streamText(
           }),
           signal,
           fetchImpl,
-          budget: request.groqQuestionBudget,
+          budget,
         });
         const payload = await readJson(response);
         return completionText(payload);
@@ -732,7 +753,7 @@ export async function streamText(
     model,
     hooks: request,
     wrapped: request.groqWrappedRetry,
-    budget: request.groqQuestionBudget,
+    budget,
     emitted: () => emittedText,
     run: async (signal) => {
       emittedText = false;
@@ -747,7 +768,7 @@ export async function streamText(
         }),
         signal,
         fetchImpl,
-        budget: request.groqQuestionBudget,
+        budget,
       });
       return consumeSse(response, (text) => {
         emittedText = true;

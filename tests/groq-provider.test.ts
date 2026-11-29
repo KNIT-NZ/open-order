@@ -974,6 +974,152 @@ test("a length finish is a failed stage and is not returned as a draft", async (
       choices: [{ finish_reason: "stop", message: { content: "kept" } }],
     }));
     assert.equal(kept, "kept");
+    const chunks: string[] = [];
+    const streamedLength = await streamText({
+      ...request("answer.generate"),
+      onChunk: (chunk) => chunks.push(chunk),
+    }, async () => new Response(
+      `data: ${JSON.stringify({ choices: [{ delta: { content: draft }, finish_reason: "length" }] })}\n\ndata: [DONE]\n\n`,
+      { status: 200 },
+    )).catch((error: unknown) => error);
+    assert.ok(streamedLength instanceof AiProviderError);
+    assert.equal(streamedLength.message, "The AI provider response was truncated.");
+    assert.equal(streamedLength.retryable, false);
+    assert.deepEqual(chunks, []);
+    assert.notEqual(streamedLength, draft);
+  } finally {
+    restore(saved);
+  }
+});
+
+test("a missing or invalid Groq budget cannot raise the nine-request cap", async () => {
+  const saved = snapshot();
+  try {
+    isolate();
+    enable();
+    setGroqSleepForTests(async () => undefined);
+    const rateLimited = () => jsonResponse(429, { error: { message: SECRET } }, { "retry-after": "1" });
+
+    let missing = 0;
+    const reused = request("query.plan");
+    const fetchMissing: FetchLike = async () => {
+      missing += 1;
+      return rateLimited();
+    };
+    for (let stage = 0; stage < 5; stage += 1) {
+      await generateJson(reused, fetchMissing).catch(() => undefined);
+    }
+    assert.equal(missing, 9);
+    const afterMissing = await streamText(reused, fetchMissing).catch((error: unknown) => error);
+    assert.ok(afterMissing instanceof AiProviderError);
+    assert.equal(afterMissing.retryable, false);
+    assert.equal(afterMissing.message, "The AI provider returned HTTP 400.");
+    assert.equal(missing, 9);
+
+    let secondQuestion = 0;
+    const other = request("answer.generate");
+    const second = await generateJson<{ ok: boolean }>(other, async () => {
+      secondQuestion += 1;
+      return jsonResponse(200, successBody('{"ok":true}'));
+    });
+    assert.equal(second.ok, true);
+    assert.equal(secondQuestion, 1);
+
+    const enlarged = { remaining: 100 };
+    let enlargedCalls = 0;
+    const fetchEnlarged: FetchLike = async () => {
+      enlargedCalls += 1;
+      return rateLimited();
+    };
+    for (const task of ["query.plan", "answer.generate", "answer.repair", "source.recovery"] as const) {
+      await generateJson({ ...request(task), groqQuestionBudget: enlarged }, fetchEnlarged).catch(() => undefined);
+    }
+    assert.equal(enlarged.remaining, 0);
+    assert.equal(enlargedCalls, 9);
+
+    for (const remaining of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, -1, -9, 1.5]) {
+      let calls = 0;
+      const budget = { remaining };
+      const error = await generateJson({
+        ...request("answer.validate"),
+        groqQuestionBudget: budget,
+      }, async () => {
+        calls += 1;
+        return jsonResponse(200, successBody('{"ok":true}'));
+      }).catch((caught: unknown) => caught);
+      assert.equal(calls, 0, String(remaining));
+      assert.ok(error instanceof AiProviderError);
+      assert.equal(error.retryable, false);
+      assert.equal(error.message, "The AI provider returned HTTP 400.");
+      assert.equal(budget.remaining, 0);
+    }
+  } finally {
+    restore(saved);
+  }
+});
+
+test("wrapped stages share one question budget and a new question does not", async () => {
+  const saved = snapshot();
+  try {
+    isolate();
+    enable();
+    setGroqSleepForTests(async () => undefined);
+    const rateLimited = () => jsonResponse(429, { error: { message: SECRET } }, { "retry-after": "1" });
+    const route = readFileSync(new URL("../lib/open-order/answer-route.ts", import.meta.url), "utf8");
+    const runAt = route.indexOf("const groqQuestionBudget = createGroqQuestionBudget();");
+    assert.ok(runAt > 0);
+    const runBlock = route.slice(runAt);
+    assert.equal(runBlock.split("createGroqQuestionBudget()").length - 1, 1);
+    const callJson = runBlock.slice(runBlock.indexOf("const callJson"), runBlock.indexOf("const callText"));
+    const callText = runBlock.slice(runBlock.indexOf("const callText"), runBlock.indexOf("try {"));
+    assert.equal(callJson.includes("groqQuestionBudget,"), true);
+    assert.equal(callText.includes("groqQuestionBudget,"), true);
+    assert.equal(callJson.includes("createGroqQuestionBudget"), false);
+    assert.equal(callText.includes("createGroqQuestionBudget"), false);
+
+    const shared = { remaining: 4 };
+    let sharedCalls = 0;
+    const fetchShared: FetchLike = async () => {
+      sharedCalls += 1;
+      return rateLimited();
+    };
+    await generateJson({ ...request("query.plan"), groqQuestionBudget: shared }, fetchShared).catch(() => undefined);
+    assert.equal(sharedCalls, 3);
+    assert.equal(shared.remaining, 1);
+    await generateJson({ ...request("answer.generate"), groqQuestionBudget: shared }, fetchShared).catch(() => undefined);
+    assert.equal(sharedCalls, 4);
+    assert.equal(shared.remaining, 0);
+
+    const wrappedBudget = { remaining: 1 };
+    let wrappedCalls = 0;
+    const fetchWrapped: FetchLike = async () => {
+      wrappedCalls += 1;
+      return rateLimited();
+    };
+    await runClaimValidationWithRetry({
+      requestStartedAt: Date.now(),
+      sleep: async () => undefined,
+      invoke: () => generateJson({
+        ...request("answer.validate"),
+        groqQuestionBudget: wrappedBudget,
+        groqWrappedRetry: true,
+      }, fetchWrapped),
+    }).catch(() => undefined);
+    assert.equal(wrappedCalls, 1);
+    assert.equal(wrappedBudget.remaining, 0);
+
+    const nextQuestion = createGroqQuestionBudget();
+    let nextCalls = 0;
+    const followed = await generateJson<{ ok: boolean }>({
+      ...request("answer.repair"),
+      groqQuestionBudget: nextQuestion,
+    }, async () => {
+      nextCalls += 1;
+      return jsonResponse(200, successBody('{"ok":true}'));
+    });
+    assert.equal(followed.ok, true);
+    assert.equal(nextCalls, 1);
+    assert.equal(nextQuestion.remaining, 8);
   } finally {
     restore(saved);
   }
