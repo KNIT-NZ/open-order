@@ -1170,23 +1170,23 @@ export function runGuard(original: string, authorities: readonly GuardAuthority[
     });
     const held = verdicts.some((item) => item.verdict === "hold");
     const actionable = verdicts.filter((item) => item.verdict === "intervene" || item.verdict === "uncertain");
-    if (actionable.length === 0) {
-      if (held) {
-        edits.push({
-          kind: "uncertain",
-          meaning: "meaning-preserved",
-          review: true,
-          preserve: true,
-          remove: [],
-          insertAt: sentence.start,
-          spanEnd: sentence.end,
-          insert: "",
-          citationsKept: idsIn(located.units, sentence.start, sentence.end, false),
-          citationsDropped: [],
-        });
-      }
+    if (held) {
+      const removeSpan = expandToShells(sentence.start, sentence.end, located.shells);
+      const fallbackAlready = original.slice(0, sentence.start).includes(HIERARCHY_FALLBACK_SENTENCE);
+      const fallback = fallbackAlready ? "" : HIERARCHY_FALLBACK_SENTENCE;
+      edits.push({
+        kind: "uncertain",
+        meaning: editMeaning({ lostTrue: true, replacement: fallback || HIERARCHY_FALLBACK_SENTENCE }),
+        review: true,
+        remove: [removeSpan],
+        insertAt: removeSpan.start,
+        insert: `${separator(original, removeSpan.start, [removeSpan])}${fallback}`,
+        citationsKept: [],
+        citationsDropped: idsIn(located.units, removeSpan.start, removeSpan.end, true),
+      });
       continue;
     }
+    if (actionable.length === 0) continue;
     const kept = verdicts.filter((item) => item.verdict === "keep" || item.verdict === "hold").map((item) => item.clause);
     const uncertain = actionable.every((item) => item.verdict === "uncertain");
     const boundaryOk = actionable.every((item) => item.clause === sentence.clauses[0] || item.clause.connectiveStart !== null || COORD.has(item.clause.words[0]?.norm ?? "") || EXCEPT.has(item.clause.words[0]?.norm ?? "") || item.clause.words[0]?.norm === ";");
@@ -1242,21 +1242,6 @@ export function runGuard(original: string, authorities: readonly GuardAuthority[
         insert: `${separator(original, insertAt, remove)}${fallback}`,
         citationsKept: kept.flatMap((clause) => idsIn(located.units, clause.start, clause.end, false)),
         citationsDropped: remove.flatMap((span) => idsIn(located.units, span.start, span.end, true)),
-      });
-      continue;
-    }
-    if (held) {
-      edits.push({
-        kind: "uncertain",
-        meaning: "content-affecting",
-        review: true,
-        preserve: true,
-        remove: [],
-        insertAt: sentence.start,
-        spanEnd: sentence.end,
-        insert: "",
-        citationsKept: idsIn(located.units, sentence.start, sentence.end, false),
-        citationsDropped: [],
       });
       continue;
     }

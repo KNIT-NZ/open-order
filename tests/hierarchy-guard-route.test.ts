@@ -3,6 +3,7 @@ import test from "node:test";
 import { NextRequest } from "next/server";
 import type { AiGenerateJsonRequest, AiStreamTextRequest } from "../lib/ai/types";
 import type { ProceduralSearchResponse, ProceduralSearchResult } from "../lib/procedural-search";
+import { HIERARCHY_FALLBACK_SENTENCE } from "../lib/guard";
 type FinishServedAnswer = typeof import("../lib/b2-insertions").finishServedAnswer;
 
 if (!process.env.DATABASE_URL) {
@@ -17,7 +18,7 @@ async function loadAnswerRoute(): Promise<RunAnswerRoute> {
 }
 
 const QUOTE = "The House may suspend the sitting when the Speaker so decides.";
-const FALLBACK = "Speakers' rulings interpret and apply the Standing Orders; they do not override them.";
+const FALLBACK = HIERARCHY_FALLBACK_SENTENCE;
 
 function authority(label: string, heading = "Suspension"): ProceduralSearchResult {
   return {

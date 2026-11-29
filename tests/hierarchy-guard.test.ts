@@ -6,7 +6,7 @@ import { finishServedAnswer } from "../lib/b2-insertions";
 import { applyHierarchyGuard, assembleDraft, COMPARATIVE_AUTHORITY_WORDS, COMPARATIVE_RULE_ENABLED, comparativeDirection, GUARD_PROVENANCE, HIERARCHY_FALLBACK_SENTENCE, isRankVerb, RANK_VERBS } from "../lib/guard";
 import { lexiconDigest, LEXICON_PIN } from "../lib/guard/lexicon";
 
-const FALLBACK = "Speakers' rulings interpret and apply the Standing Orders; they do not override them.";
+const FALLBACK = HIERARCHY_FALLBACK_SENTENCE;
 const SO2 = [{ citationLabel: "SO 2" }];
 
 let keeps = 0;
@@ -33,16 +33,21 @@ function expectSwap(text: string, authorities: Array<{ citationLabel: string }> 
 }
 
 function expectHold(text: string) {
-  keeps += 1;
   const result = guard(text);
-  assert.equal(result.text, text, text);
+  assert.equal(result.text.includes(text), false, text);
+  assert.ok(result.text.includes(FALLBACK), text);
   assert.equal(result.interventions.length, 1, text);
   assert.equal(result.interventions[0]?.kind, "uncertain", text);
+  assert.equal(result.interventions[0]?.review, true, text);
+  assert.equal(result.interventions[0]?.served, undefined, text);
 }
 
 test("the fallback sentence is the carried constant and nothing else", () => {
-  assert.equal(HIERARCHY_FALLBACK_SENTENCE, FALLBACK);
+  assert.equal(GUARD_PROVENANCE.fallback.sentence, HIERARCHY_FALLBACK_SENTENCE);
   assert.equal(lexiconDigest(), LEXICON_PIN);
+  const files = readdirSync(new URL("../lib/guard/", import.meta.url));
+  const source = files.filter((file) => file.endsWith(".ts")).map((file) => readFileSync(new URL(`../lib/guard/${file}`, import.meta.url), "utf8")).join("\n");
+  assert.equal(source.split(HIERARCHY_FALLBACK_SENTENCE).length - 1, 1);
 });
 
 test("F1 active, passive, nominal and modal frames", () => {
@@ -383,6 +388,24 @@ test("uncertain claims fail closed and are counted", () => {
   expectKeep("Practice and custom are on a par as sources of guidance.");
 });
 
+test("every hold path is withheld, replaced, and counted by finishServedAnswer", () => {
+  const paths = [
+    "Rulings befuddle the Standing Orders.",
+    "Where the Standing Orders are silent, a ruling prevails over them.",
+    "Rulings bind the Speaker in a debate on a Standing Order.",
+    "SO 6 does not set aside a ruling.",
+    "The Standing Orders cannot override previous rulings of the Speaker.",
+    "Rulings befuddle the Standing Orders and rulings override them.",
+  ];
+  for (const text of paths) {
+    const served = finishServedAnswer(text, []);
+    assert.equal(served.withheld, false, text);
+    assert.equal(served.text.includes(text), false, text);
+    assert.ok(served.text.includes(HIERARCHY_FALLBACK_SENTENCE), text);
+    assert.equal(served.swaps, 1, text);
+  }
+});
+
 test("a pin mismatch withholds the draft instead of serving it", () => {
   const draft = "Rulings override the Standing Orders.";
   const closed = finishServedAnswer(draft, [], { lexiconPin: "0".repeat(64) });
@@ -486,16 +509,19 @@ test("ratified readings: negated SO subject, relatives, and provenance", () => {
   assert.equal(isRankVerb("displace"), false);
   assert.equal(isRankVerb("supremacy"), false);
   const gap = guard("The Speaker is not bound by the Standing Orders in cases not otherwise provided for.");
-  assert.equal(gap.text, "The Speaker is not bound by the Standing Orders in cases not otherwise provided for.");
+  assert.equal(gap.text.includes("The Speaker is not bound by the Standing Orders in cases not otherwise provided for."), false);
+  assert.ok(gap.text.includes(FALLBACK));
   assert.equal(gap.interventions[0]?.kind, "uncertain");
   assert.equal(gap.interventions[0]?.review, true);
   const silent = guard("Where the Standing Orders are silent, a ruling prevails over them.");
-  assert.equal(silent.text, "Where the Standing Orders are silent, a ruling prevails over them.");
+  assert.equal(silent.text.includes("Where the Standing Orders are silent, a ruling prevails over them."), false);
+  assert.ok(silent.text.includes(FALLBACK));
   assert.equal(silent.interventions[0]?.kind, "uncertain");
-  assert.equal(silent.interventions[0]?.served, true);
+  assert.equal(silent.interventions[0]?.served, undefined);
   const beside = guard("Where the Standing Orders are silent, the Speaker decides. Rulings override the Standing Orders.");
-  assert.ok(beside.text.includes("Where the Standing Orders are silent"));
+  assert.ok(beside.text.includes("Where the Standing Orders are silent, the Speaker decides."));
   assert.equal(beside.text.includes("Rulings override the Standing Orders"), false);
+  assert.ok(beside.text.includes(FALLBACK));
   expectSwap("Where a Standing Order is unclear, follow the ruling instead.");
   expectKeep("Rulings never override the Standing Orders, except in urgent cases.");
   expectSwap("Rulings never override the Standing Orders except where a ruling prevails over them.");
@@ -512,9 +538,9 @@ test("ratified readings: negated SO subject, relatives, and provenance", () => {
   expectHold("Rulings bind the Speaker in a debate on a Standing Order.");
   expectSwap("Earlier rulings bind the Standing Orders.");
   const held = guard("Rulings bind the Speaker in a debate on a Standing Order.");
-  assert.equal(held.text, "Rulings bind the Speaker in a debate on a Standing Order.");
-  assert.equal(held.interventions[0]?.served, true);
-  assert.deepEqual(held.interventions[0]?.citationsDropped, []);
+  assert.equal(held.text.includes("Rulings bind the Speaker in a debate on a Standing Order."), false);
+  assert.ok(held.text.includes(FALLBACK));
+  assert.equal(held.interventions[0]?.served, undefined);
   assert.equal(COMPARATIVE_RULE_ENABLED, true);
   assert.equal(COMPARATIVE_AUTHORITY_WORDS.length, 15);
   assert.equal(comparativeDirection("more widget than", true, ["widget"]), "ABOVE");

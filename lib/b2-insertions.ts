@@ -1,4 +1,4 @@
-import { applyHierarchyGuard, type GuardOptions } from "@/lib/guard";
+import { applyHierarchyGuard, HIERARCHY_FALLBACK_SENTENCE, type GuardOptions } from "@/lib/guard";
 import { stripModelNotes } from "@/lib/guard/model-notes";
 import { rulingNumber } from "@/lib/procedural-mechanisms";
 import { pointerBulletFor } from "@/lib/procedural-reasoning";
@@ -145,7 +145,16 @@ export function finishServedAnswer(
       authorities: options?.guardAuthorities ?? authorities,
       lexiconPin: options?.lexiconPin,
     });
-    return { text: guarded.text, swaps: guarded.interventions.filter((item) => !item.served).length, withheld: false };
+    const servedHolds = guarded.interventions.filter((item) => item.served);
+    let servedText = guarded.text;
+    for (const hold of [...servedHolds].sort((left, right) => right.start - left.start)) {
+      const start = Math.max(0, Math.min(hold.start, servedText.length));
+      const end = Math.max(start, Math.min(hold.end, servedText.length));
+      const prefix = servedText.slice(0, start);
+      servedText = `${prefix}${prefix.includes(HIERARCHY_FALLBACK_SENTENCE) ? "" : HIERARCHY_FALLBACK_SENTENCE}${servedText.slice(end)}`;
+    }
+    const swaps = guarded.interventions.filter((item) => !item.served).length + servedHolds.length;
+    return { text: servedText, swaps, withheld: false };
   } catch {
     return { text: "", swaps: 0, withheld: true };
   }

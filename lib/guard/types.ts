@@ -14,7 +14,7 @@ export type InterventionRecord = {
   citationsDropped: string[];
   /** Set when a swap would drop true content and is held for review (interim R-2). */
   review?: boolean;
-  /** Hold: the span is served and flagged for review. It is not a removal. */
+  /** Set only when a span was left in place. A hold is not served, so this stays unset. */
   served?: boolean;
 };
 
