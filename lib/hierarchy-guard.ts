@@ -26,7 +26,8 @@ const SO_DENIES_SOURCE = String.raw`\b(?:${SO_REF})\b[^.\n]{0,50}?\b(?:${SO_DENI
 const RULING_PASSIVE_VERB = String.raw`(?:are|is|were|was|be)\s+overridden\s+by`;
 const RULING_PASSIVE_SOURCE = String.raw`\b(?:${RULING_REF})\b[^.\n]{0,40}?\b(?:${RULING_PASSIVE_VERB})\s+(?:the\s+)?(?:${SO_REF})`;
 const DIRECT_UNDER = /\b(?:rules?|requirements?|procedure|limit|anything|what\s+is\s+required)\s+(?:under|per)\s+(?:the\s+)?$/i;
-const CORE_VERB = String.raw`overrul(?:e|es|ed|ing)|overr(?:ide|ides|ode|idden|iding)|prevail(?:s|ed)?\s+over|(?:take|takes|taking|took|have|has|having)\s+precedence\s+over|precedence\s+over|supersed(?:e|es|ed|ing)|outrank(?:s|ed|ing)?|trump(?:s|ed|ing)?|displac(?:e|es|ed|ing)`;
+const CORE_VERB = String.raw`overrul(?:e|es|ed|ing)|overr(?:ide|ides|ode|idden|iding)|prevail(?:s|ed)?\s+over|(?:take|takes|taking|took|have|has|having)\s+precedence\s+over|precedence\s+over|supersed(?:e|es|ed|ing)|outrank(?:s|ed|ing)?|trump(?:s|ed|ing)?`;
+const HEDGE = /\b(?:might|could|may|perhaps|arguably|possibly|apparently|seemingly|allegedly)\b/i;
 const ACTOR = String.raw`(?:speakers?'?\s+)?rulings?|precedents?|(?:the\s+)?(?:speaker|speakers|chair)(?:'s|')\s+decisions?|\d{1,4}\/\d{1,4}`;
 const PASSIVE_PARTICIPLE = /^(?:superseded|trumped|outranked|overridden)$/i;
 const PASSIVE_BY_SO = new RegExp(String.raw`^(?:\s*,\s*by\s+design\s*,)?\s+by\s+(?:the\s+)?(?:${SO_REF})`, "i");
@@ -214,7 +215,8 @@ function blocksForward(line: string, original: string): boolean {
     const verbAt = index + verb.index;
     const after = match[0].slice(verb.index + verb[0].length);
     const passive = PASSIVE_PARTICIPLE.test(verb[0]) && PASSIVE_BY_SO.test(after);
-    const negated = verbIsNegated(line, verbAt);
+    const negated = clauseNegated(line, verbAt);
+    if (insideQuotes(original, verbAt) || hedged(line, verbAt)) return false;
     if (OUTER_DENIAL.test(line.slice(0, index))) return negated;
     if (claimCalledWrong(original, verbAt)) return negated;
     if (passive) return negated;
@@ -324,6 +326,28 @@ function passiveByActor(after: string): boolean {
   return /^\s+by\s+(?:a|an|the\s+)?(?:(?:speakers?'?\s+)?rulings?|precedents?|(?:speaker|speakers|chair)(?:'s|')\s+decisions?)\b/i.test(after);
 }
 
+function insideQuotes(line: string, index: number): boolean {
+  const before = line.slice(0, index)
+    .replace(/[A-Za-z]['’][A-Za-z]/g, "AaA")
+    .replace(/[A-Za-z]['’](?=\s|$)/g, "A");
+  const marks = before.match(/['"“”‘’]/g);
+  return (marks?.length ?? 0) % 2 === 1;
+}
+
+function hedged(line: string, verbAt: number): boolean {
+  return HEDGE.test(line.slice(Math.max(0, verbAt - 48), verbAt));
+}
+
+function clauseNegated(line: string, verbAt: number): boolean {
+  if (verbIsNegated(line, verbAt)) return true;
+  const prior = line.slice(0, verbAt);
+  const clause = (prior.split(/\b(?:but|although|though|while)\b|[.;]/i).pop() ?? prior)
+    .replace(/\b(?:or|than|as)\s+not\b/gi, " ")
+    .replace(/\bnot true that\b/gi, " ")
+    .replace(/\bnobody\s+(?:argues|claims)\s+that\b/gi, " ");
+  return /\b(?:not|never|cannot|can't|no|none|neither|nor|n't|without|hardly|scarcely|barely)\b/i.test(clause);
+}
+
 function denialBefore(line: string, index: number): boolean {
   return /\b(?:not true that|n't true that|false that|not the case that|nobody\s+(?:argues|claims)\s+that)\b/i.test(line.slice(0, index));
 }
@@ -343,9 +367,9 @@ export function topicRelation(line: string): boolean {
   const verb = new RegExp(String.raw`\b(?:${CORE_VERB})\b`, "gi");
   for (const match of text.matchAll(verb)) {
     const at = match.index ?? 0;
-    if (quotedRefutation(text, at)) continue;
+    if (quotedRefutation(text, at) || insideQuotes(text, at) || hedged(text, at)) continue;
     const after = text.slice(at + match[0].length);
-    const negated = verbIsNegated(text, at);
+    const negated = clauseNegated(text, at);
     const denied = denialBefore(text, at) || claimCalledWrong(text, at);
     if (denied && !negated) continue;
     const effective = denied ? false : negated;
@@ -490,7 +514,9 @@ function withoutMarker(line: string): string {
 }
 
 function endsSentence(line: string): boolean {
-  return /[.!?]["'”’]?\s*$/.test(line.trim());
+  const trimmed = line.trim();
+  if (trimmed.endsWith(":")) return true;
+  return /[.!?]["'”’]?\s*$/.test(trimmed);
 }
 
 function carriesPredicate(line: string): boolean {
@@ -502,27 +528,42 @@ function lineFires(line: string, next: string): boolean {
   return topicRelationFires(checked) || blocksInversion(checked);
 }
 
-/** Replace each offending line. A split claim swaps the line that carries the predicate. */
+function leadingMarker(line: string): string {
+  const lead = /^(\s*)([-*•]\s+|\d+\.\s+|\(\d+\)\s+)?/.exec(line);
+  return `${lead?.[1] ?? ""}${lead?.[2] ?? ""}`;
+}
+
+/** Replace each offending line. A split claim is one swap, marker kept, partner removed. */
 export function applyTopicGuard(text: string): { text: string; replaced: string[] } {
   const replaced: string[] = [];
   const source = text.split("\n");
-  const swap = new Set<number>();
-  for (let index = 0; index < source.length; index += 1) {
-    if (lineFires(source[index] ?? "", source[index + 1] ?? "")) swap.add(index);
-  }
+  const drop = new Set<number>();
+  const replacement = new Map<number, string>();
+  const remember = (index: number, line: string) => {
+    if (replacement.has(index) || drop.has(index)) return;
+    replacement.set(index, swappedLine(line));
+    replaced.push(line.trim());
+  };
   for (let index = 0; index < source.length - 1; index += 1) {
     const current = source[index] ?? "";
     const next = source[index + 1] ?? "";
     if (!current.trim() || !next.trim() || endsSentence(current)) continue;
     const joined = `${withoutMarker(current)} ${withoutMarker(next)}`;
     if (!topicRelationFires(joined) && !blocksInversion(joined)) continue;
-    if (carriesPredicate(current)) swap.add(index);
-    else if (carriesPredicate(next)) swap.add(index + 1);
+    if (!carriesPredicate(current) && !carriesPredicate(next)) continue;
+    const marker = leadingMarker(current) || leadingMarker(next);
+    replacement.set(index, `${marker}${HIERARCHY_FALLBACK_SENTENCE}`);
+    drop.add(index + 1);
+    replaced.push(current.trim(), next.trim());
   }
-  const lines = source.map((line, index) => {
-    if (!swap.has(index)) return line;
-    replaced.push(line.trim());
-    return swappedLine(line);
+  for (let index = 0; index < source.length; index += 1) {
+    if (drop.has(index) || replacement.has(index)) continue;
+    const line = source[index] ?? "";
+    if (lineFires(line, source[index + 1] ?? "")) remember(index, line);
+  }
+  const lines = source.flatMap((line, index) => {
+    if (drop.has(index)) return [];
+    return [replacement.get(index) ?? line];
   });
   return { text: lines.join("\n"), replaced };
 }

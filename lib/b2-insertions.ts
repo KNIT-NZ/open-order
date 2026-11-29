@@ -131,7 +131,8 @@ export function insertServerNotes(text: string, authorities: readonly NoteAuthor
 }
 
 /** Drop a model copy of a note, insert the real notes, then swap an inversion. */
-export function finishServedAnswer(text: string, authorities: readonly NoteAuthority[]): string {
+export function finishServedAnswer(text: string, authorities: readonly NoteAuthority[]): { text: string; swaps: number } {
   const stripped = stripModelNotes(text).text;
-  return applyTopicGuard(insertServerNotes(stripped, authorities).text).text;
+  const guarded = applyTopicGuard(insertServerNotes(stripped, authorities).text);
+  return { text: guarded.text, swaps: guarded.replaced.length };
 }

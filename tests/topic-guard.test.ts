@@ -4,6 +4,7 @@ import test from "node:test";
 import { finishServedAnswer } from "../lib/b2-insertions";
 import { softNotesFor, revokedNotesFor } from "../lib/authority-instrument";
 import { applyPlaceholderOnlyCap, answerHasPlaceholderOnlyLine } from "../lib/citations/placeholder";
+import { mentionRewriteEdit } from "../lib/procedural-reasoning";
 import {
   HIERARCHY_FALLBACK_SENTENCE,
   applyTopicGuard,
@@ -114,6 +115,7 @@ test("a swapped bullet keeps its marker", () => {
   assert.equal(nested.text, `  * ${SENTENCE}`);
   const numbered = applyTopicGuard("1. Rulings supersede the Standing Orders.");
   assert.equal(numbered.text, `1. ${SENTENCE}`);
+  assert.equal(mentionRewriteEdit(numbered.replaced.length), "removed_mentions=1");
 });
 
 test("a later clause can put rulings above the Standing Orders", () => {
@@ -129,17 +131,18 @@ test("a later clause can put rulings above the Standing Orders", () => {
 test("a short modifier window stays on the core predicates", () => {
   assert.equal(applyTopicGuard("Precedents quite clearly now override the Standing Orders.").text, SENTENCE);
   assert.equal(applyTopicGuard("Rulings trump very directly the Standing Orders.").text, SENTENCE);
-  assert.equal(applyTopicGuard("Rulings displace the Standing Orders.").text, SENTENCE);
-  assert.equal(applyTopicGuard("Rulings displace an earlier practice [SO 2].").text, "Rulings displace an earlier practice [SO 2].");
+  assert.equal(applyTopicGuard("Rulings displace the Standing Orders.").text, "Rulings displace the Standing Orders.");
+  assert.equal(applyTopicGuard("Rulings might override the Standing Orders.").text, "Rulings might override the Standing Orders.");
+  assert.equal(applyTopicGuard("The paper says \"rulings override the Standing Orders.\"").text, "The paper says \"rulings override the Standing Orders.\"");
 });
 
 test("a claim split across two lines swaps the line that has the predicate", () => {
   const split = applyTopicGuard("Rulings override\nthe Standing Orders.");
-  assert.equal(split.text, `${SENTENCE}\nthe Standing Orders.`);
+  assert.equal(split.text, SENTENCE);
   const predicateNext = applyTopicGuard("The Chair's decisions\ntrump the Standing Orders.");
-  assert.equal(predicateNext.text, `The Chair's decisions\n${SENTENCE}`);
+  assert.equal(predicateNext.text, SENTENCE);
   const bullet = applyTopicGuard("- Rulings supersede\n- the Standing Orders.");
-  assert.equal(bullet.text, `- ${SENTENCE}\n- the Standing Orders.`);
+  assert.equal(bullet.text, `- ${SENTENCE}`);
   const negated = applyTopicGuard("Rulings do not override\nthe Standing Orders.");
   assert.equal(negated.text, "Rulings do not override\nthe Standing Orders.");
 });
@@ -208,8 +211,8 @@ test("a model copy of the soft note is not served beside the real note", () => {
   const served = finishServedAnswer(draft, [
     { citationLabel: "95/6", documentCorpus: "speakers_rulings", heading: "A heading" },
   ]);
-  assert.equal(served.includes("text of SO 1"), false);
-  assert.equal(served.split("This ruling applied the 2023 text of SO 94").length - 1, 1);
+  assert.equal(served.text.includes("text of SO 1"), false);
+  assert.equal(served.text.split("This ruling applied the 2023 text of SO 94").length - 1, 1);
   const reworded = [
     "Note: This ruling applied the 2023 text of SO 1 which has since been amended.",
     "This ruling applied the 2023 wording of SO 1, which has since been amended.",
@@ -219,11 +222,12 @@ test("a model copy of the soft note is not served beside the real note", () => {
     const out = finishServedAnswer(`Bottom line:\n${line}\nSee [95/6].`, [
       { citationLabel: "95/6", documentCorpus: "speakers_rulings", heading: "A heading" },
     ]);
-    assert.equal(out.includes(line), false, line);
-    assert.equal(out.split("text of SO 94").length - 1, 1, line);
+    assert.equal(out.text.includes(line), false, line);
+    assert.equal(out.text.split("text of SO 94").length - 1, 1, line);
   }
   const prose = finishServedAnswer("Bottom line:\nThe House applied the 2023 wording of a bill in debate.", []);
-  assert.equal(prose.includes("The House applied the 2023 wording of a bill in debate."), true);
+  assert.equal(prose.text.includes("The House applied the 2023 wording of a bill in debate."), true);
+  assert.equal(prose.swaps, 0);
 });
 
 test("server notes are attached on a fallback answer", () => {
@@ -245,8 +249,8 @@ test("server notes are attached on a fallback answer", () => {
     { citationLabel: soft ?? "", documentCorpus: "speakers_rulings", heading: "A heading" },
     { citationLabel: revoked ?? "", documentCorpus: "speakers_rulings", heading: "Another heading" },
   ]);
-  assert.equal(served.includes("This ruling applied the 2023 text of"), true);
-  assert.equal(served.includes("which is revoked"), true);
-  assert.equal(served.includes(`[${soft}]`), true);
-  assert.equal(served.includes(`[${revoked}]`), true);
+  assert.equal(served.text.includes("This ruling applied the 2023 text of"), true);
+  assert.equal(served.text.includes("which is revoked"), true);
+  assert.equal(served.text.includes(`[${soft}]`), true);
+  assert.equal(served.text.includes(`[${revoked}]`), true);
 });

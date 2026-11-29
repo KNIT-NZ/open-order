@@ -756,7 +756,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             const unconfirmed = authorities.filter((item) => hiddenLabel(item.citationLabel));
             const confirmed = authorities.filter((item) => !hiddenLabel(item.citationLabel));
             const text = buildFallbackAnswer({ ...input, authorities: confirmed, unconfirmedAuthorities: unconfirmed });
-            return finishServedAnswer(text, confirmed);
+            return finishServedAnswer(text, confirmed).text;
           };
           let v40AuthoritySet = [...v517Selection.finalAuthorities];
           let v40Diagnostic: {
@@ -2132,9 +2132,10 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               actLabels: [...actLabels],
               forumLabels: [...forumLabels],
             });
-            const mentionEdit = mentionRewriteEdit(mentionRewrites);
             const cappedBefore = applyPlaceholderOnlyCap(outcomeState, finalAnswer);
-            finalAnswer = finishServedAnswer(finalAnswer, finalAuthorities);
+            const served = finishServedAnswer(finalAnswer, finalAuthorities);
+            finalAnswer = served.text;
+            const mentionEdit = mentionRewriteEdit(mentionRewrites + served.swaps);
             answerEdits = [...cited.dropped, ...(mentionEdit ? [mentionEdit] : [])];
             const capped = applyPlaceholderOnlyCap(cappedBefore, finalAnswer);
             outcomeState.partial = capped.partial;
