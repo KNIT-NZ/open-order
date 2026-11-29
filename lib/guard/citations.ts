@@ -93,6 +93,7 @@ export function pureCitationBytes(slice: string): boolean {
   if (/^\[\s*SO\s+\d+[A-Z]?(?:\([^)\]]*\))*\s*\]$/i.test(body)) return true;
   if (/^\[\s*\d{1,4}\s*\/\s*\d{1,4}\s*\]$/.test(body)) return true;
   if (/^\[\s*SR\s+\d{1,4}\s*\/\s*\d{1,4}(?:\s*\(\s*\d{4}\s*\))?\s*\]$/i.test(body)) return true;
+  if (/^\[\s*SR\s+\d{4}\s+\d{1,4}\s*\/\s*\d{1,4}\s*\]$/i.test(body)) return true;
   if (/^\(\s*SO\s+\d+[A-Z]?(?:\([^)]*\))?\)\s*$/i.test(body)) return true;
   return false;
 }
@@ -172,8 +173,23 @@ export function citationUnits(text: string): { units: CitationUnit[]; shells: Br
     });
   }
 
-  units.sort((left, right) => left.start - right.start || left.end - right.end);
-  return { units, shells };
+  const shaped = /(?:\(\s*(?:SO|S\.O\.|SR)\s*\d+[A-Za-z]?(?:\s*\/\s*\d+)?(?:\s*\([^)]*\))?\s*\))|(?:(?:—|–)\s*(?:SO|S\.O\.|SR)\s*\d+[A-Za-z]?(?:\s*\/\s*\d+)?)/gi;
+  let shapedMatch: RegExpExecArray | null;
+  while ((shapedMatch = shaped.exec(text))) {
+    const start = shapedMatch.index;
+    const end = start + shapedMatch[0].length;
+    if (covered(start, end)) continue;
+    units.push({
+      start,
+      end,
+      id: text.slice(start, end),
+      inQuote: inside(quotes, start, end),
+    });
+  }
+
+  const widest = units.filter((unit) => !units.some((other) => other.start <= unit.start && other.end >= unit.end && other.end - other.start > unit.end - unit.start));
+  widest.sort((left, right) => left.start - right.start || left.end - right.end);
+  return { units: widest, shells };
 }
 
 /** Expand a removal so it never cuts an outermost bracket in half. */

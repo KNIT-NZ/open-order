@@ -9,7 +9,7 @@ export { assembleDraft, runGuard, scopeScreen, tokenize } from "@/lib/guard/core
 export { citationUnits, reanchorSpan, outermostBrackets, pureCitationBytes } from "@/lib/guard/citations";
 export { LEXICON, LEXICON_PIN, lexiconDigest } from "@/lib/guard/lexicon";
 export { GUARD_PROVENANCE } from "@/lib/guard/provenance";
-export { RANK_VERBS, isRankVerb } from "@/lib/guard/rank-verbs";
+export { ACTIVE_BIND_AS_BOUND_BY, COMPARATIVE_AUTHORITY_WORDS, COMPARATIVE_RULE_ENABLED, RANK_VERBS, comparativeDirection, isRankVerb } from "@/lib/guard/rank-verbs";
 export { HierarchyGuardClosed } from "@/lib/guard/types";
 export type { GuardAuthority, GuardResult, InterventionKind, InterventionRecord, MeaningFlag } from "@/lib/guard/types";
 
