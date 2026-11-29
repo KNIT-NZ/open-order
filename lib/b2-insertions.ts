@@ -145,7 +145,7 @@ export function finishServedAnswer(
       authorities: options?.guardAuthorities ?? authorities,
       lexiconPin: options?.lexiconPin,
     });
-    return { text: guarded.text, swaps: guarded.interventions.length, withheld: false };
+    return { text: guarded.text, swaps: guarded.interventions.filter((item) => !item.served).length, withheld: false };
   } catch {
     return { text: "", swaps: 0, withheld: true };
   }
