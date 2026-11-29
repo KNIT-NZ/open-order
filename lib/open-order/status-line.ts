@@ -14,7 +14,7 @@ export const STATUS_TOOLTIPS = {
   not_verified: "The source check did not complete. Treat the listed authorities as starting points only.",
 } as const;
 export const OUTAGE_NOTICE_SECTION =
-  "Evidence gap:\n- The source-applicability check was unavailable, so the authorities below were not judged against your question.";
+  "Evidence gap:\n- The source-applicability check was unavailable, so the listed authorities were not judged against your question.";
 export const SR_SEGMENT_EMPTY = ""; // B2(d) supplies the SR segment constant.
 export const FORBIDDEN_STATUS_WORDS = [/\bconfirmed\b/i, /\bofficial\b/i, /(?<!not )\bverified\b/i];
 
