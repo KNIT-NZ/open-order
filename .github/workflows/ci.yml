@@ -41,5 +41,7 @@ jobs:
         run: ./node_modules/.bin/tsc --noEmit
       - name: ESLint
         run: ./node_modules/.bin/eslint .
+      - name: Install poppler for the Speakers' Rulings fingerprint rebuild
+        run: sudo apt-get update && sudo apt-get install -y poppler-utils
       - name: Regression tests
         run: npm test
