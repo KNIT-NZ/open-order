@@ -137,12 +137,12 @@ export type ServedAnswer = { text: string; swaps: number; withheld: boolean };
 export function finishServedAnswer(
   text: string,
   authorities: readonly NoteAuthority[],
-  options?: Pick<GuardOptions, "lexiconPin">,
+  options?: Pick<GuardOptions, "lexiconPin"> & { guardAuthorities?: readonly NoteAuthority[] },
 ): ServedAnswer {
   try {
     const stripped = stripModelNotes(text).text;
     const guarded = applyHierarchyGuard(insertServerNotes(stripped, authorities).text, {
-      authorities,
+      authorities: options?.guardAuthorities ?? authorities,
       lexiconPin: options?.lexiconPin,
     });
     return { text: guarded.text, swaps: guarded.interventions.length, withheld: false };

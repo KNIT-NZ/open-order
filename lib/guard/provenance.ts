@@ -15,7 +15,7 @@ export const GUARD_PROVENANCE = {
     clauses: [
       {
         text: "Speakers' rulings interpret and apply the Standing Orders",
-        basis: "text" as BasisTag,
+        basis: "near-text-inference" as BasisTag,
         authority: "SO 2",
       },
       {
@@ -24,5 +24,10 @@ export const GUARD_PROVENANCE = {
       },
     ],
     carriedSo2Supports: "first-clause-only" as const,
+    /**
+     * C11: the [SO 2] suffix stays after the whole fallback sentence for R1.
+     * It supports clause 1 only. A citation move is not built.
+     */
+    carriedSo2Position: "after-sentence" as const,
   },
 };
