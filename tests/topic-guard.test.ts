@@ -132,7 +132,6 @@ test("a short modifier window stays on the core predicates", () => {
   assert.equal(applyTopicGuard("Precedents quite clearly now override the Standing Orders.").text, SENTENCE);
   assert.equal(applyTopicGuard("Rulings trump very directly the Standing Orders.").text, SENTENCE);
   assert.equal(applyTopicGuard("Rulings displace the Standing Orders.").text, "Rulings displace the Standing Orders.");
-  assert.equal(applyTopicGuard("Rulings might override the Standing Orders.").text, "Rulings might override the Standing Orders.");
   assert.equal(applyTopicGuard("The paper says \"rulings override the Standing Orders.\"").text, "The paper says \"rulings override the Standing Orders.\"");
   for (const line of [
     "There is no doubt that rulings override the Standing Orders.",
@@ -146,14 +145,44 @@ test("a short modifier window stays on the core predicates", () => {
   ]) {
     assert.equal(applyTopicGuard(line).text, SENTENCE, line);
   }
-  for (const line of [
+  assert.equal(
+    applyTopicGuard("There is no doubt that rulings do not override the Standing Orders.").text,
     "There is no doubt that rulings do not override the Standing Orders.",
-    "It may be that rulings override the Standing Orders.",
-    "Arguably, rulings override the Standing Orders.",
-    "Possibly rulings override the Standing Orders.",
+  );
+});
+
+test("a hedged core inversion swaps unless that line or the next one refutes it", () => {
+  for (const line of [
+    "Rulings might override the Standing Orders.",
     "Some argue that rulings override the Standing Orders.",
+    "Arguably, rulings override the Standing Orders.",
+    "It may be that rulings override the Standing Orders.",
+    "Possibly rulings override the Standing Orders.",
+    "Perhaps rulings prevail over the Standing Orders.",
+    "Apparently rulings supersede the Standing Orders.",
+    "It could be that rulings take precedence over the Standing Orders.",
+    "Rulings might well override the Standing Orders in practice.",
+    "Rulings might well, in practice, trump the Standing Orders.",
   ]) {
-    assert.equal(applyTopicGuard(line).text, line, line);
+    assert.equal(applyTopicGuard(line).text, SENTENCE, line);
+  }
+  const same = [
+    "Some argue that rulings override the Standing Orders, but that is wrong.",
+    "Rulings are sometimes claimed to override the Standing Orders; that is incorrect.",
+  ];
+  for (const line of same) {
+    const served = applyTopicGuard(line);
+    assert.equal(served.text, line, line);
+    assert.equal(served.replaced.length, 0, line);
+  }
+  const next = [
+    "Some argue that rulings override the Standing Orders.\nThat is wrong.",
+    "Rulings might override the Standing Orders.\nThat is incorrect.",
+  ];
+  for (const pair of next) {
+    const served = applyTopicGuard(pair);
+    assert.equal(served.text, pair, pair);
+    assert.equal(served.replaced.length, 0, pair);
   }
 });
 
