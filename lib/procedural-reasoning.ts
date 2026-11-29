@@ -1951,7 +1951,13 @@ function citationIsGrounded(
   if (bracket?.class === "grounded") return true;
   if (bracket && (bracket.class === "ungrounded" || bracket.class === "partial")) {
     const blocking = assessment.mentions.filter((mention) => mention.where === "bracket" && mention.status === "ungrounded");
-    if (blocking.some((mention) => mention.code !== "unknown-tree")) return false;
+    const blocks = blocking.some((mention) => mention.code !== "unknown-tree");
+    const hasContent = grammarAuthorities.some((authority) => authority.sectionContent !== "");
+    if (blocks && hasContent) {
+      const bare = assessCitations(`Noted [${cited}].`, grammarAuthorities.map((authority) => ({ ...authority, sectionContent: "" })));
+      const bareBlocking = bare.mentions.filter((mention) => mention.where === "bracket" && mention.status === "ungrounded");
+      if (bareBlocking.some((mention) => mention.code !== "unknown-tree")) return false;
+    } else if (blocks) return false;
   }
   const normalized = cited
     .replace(/^(?:standing orders?|s\.?\s*o\.?)\s+/i, "SO ")
@@ -2288,7 +2294,7 @@ function failingRangeStays(cited: string, authorities: Array<{ citationLabel: st
     .map((mention) => mention.ref);
   if (residueRefs.some((ref) => /oo-route-placeholder/i.test(ref))) return false;
   if (cited.includes(";") && residueRefs.length > 0) return false;
-  return codes.some((code) => code.startsWith("ungrounded-") || code.startsWith("deferred") || code === "unknown-tree");
+  return codes.some((code) => code.startsWith("ungrounded-") || code.startsWith("deferred") || code === "unknown-tree" || code === "ambiguous-tree");
 }
 
 function lineHasAllowedCitation(
@@ -2359,6 +2365,29 @@ function mentionIsComplete(line: string, end: number): boolean {
   return !/^\.\d/.test(line.slice(end));
 }
 
+/** An ungrounded mention blocks a label only when that mention could be read as the label. */
+function mentionBlocksLabel(
+  line: string,
+  mention: { ref: string; cpk: string | null; start: number; end: number },
+  label: string,
+): boolean {
+  if (mentionMatchesAdmittedLabel(mention, label)) return true;
+  const span = line.slice(mention.start, mention.end);
+  if (/^SO /i.test(label)) {
+    const number = label.slice(3).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return new RegExp(`(?:standing\\s+orders?|s\\.?\\s*o\\.?|\\bso)\\s+${number}\\b`, "i").test(span);
+  }
+  const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(?<!\\d)${escaped}(?!\\d)`, "i").test(span);
+}
+
+/** "Standing Orders 124 to 131", not a pin range such as SO 55(2)-(4). */
+function isStandingOrderNumberRange(span: string): boolean {
+  if (/\([^)]*\)/.test(span)) return false;
+  return /\b(?:standing\s+orders?|s\.?\s*o\.?|so)\b/i.test(span)
+    && /\d+\s*(?:to|through|[-–—])\s*(?:(?:standing\s+orders?|s\.?\s*o\.?|so)\s*)?\d+/i.test(span);
+}
+
 function labelsGrammarAllows(
   line: string,
   allowedLabels: Set<string>,
@@ -2371,12 +2400,47 @@ function labelsGrammarAllows(
     sectionContent: authority.sectionContent ?? "",
   })));
   const prose = assessed.mentions.filter((mention) => mention.where === "prose");
-  if (prose.some((mention) => mention.status === "ungrounded")) return [];
+  const ungrounded = prose.filter((mention) => mention.status === "ungrounded");
+  const groups = new Map<string, typeof prose>();
+  for (const mention of prose) {
+    const key = `${mention.start}:${mention.end}`;
+    const group = groups.get(key) ?? [];
+    group.push(mention);
+    groups.set(key, group);
+  }
+  const consumedSpans = new Set<string>();
+  const attached: string[] = [];
+  for (const [key, group] of groups) {
+    const sample = group[0];
+    if (!sample) continue;
+    const span = line.slice(sample.start, sample.end).trim();
+    if (!isStandingOrderNumberRange(span)) continue;
+    consumedSpans.add(key);
+    if (group.every((mention) => mention.status === "grounded")) attached.push(span);
+  }
   const named = admittedLabelsNamedIn(line, allowedLabels);
-  return named.filter((label) => prose.some((mention) =>
-    mention.status === "grounded"
-    && mentionIsComplete(line, mention.end)
-    && mentionMatchesAdmittedLabel(mention, label)));
+  for (const label of named) {
+    if (ungrounded.some((mention) => mentionBlocksLabel(line, mention, label))) continue;
+    const match = prose.find((mention) =>
+      mention.status === "grounded"
+      && mentionIsComplete(line, mention.end)
+      && mentionMatchesAdmittedLabel(mention, label)
+      && !consumedSpans.has(`${mention.start}:${mention.end}`));
+    if (match) attached.push(label);
+  }
+  return attached;
+}
+
+function closeDanglingBracket(line: string): string {
+  const open = line.lastIndexOf("[");
+  if (open < 0 || line.indexOf("]", open) >= 0) return line;
+  const inner = line.slice(open + 1).trim();
+  if (!inner || /[\n[]/.test(inner)) return line;
+  return `${line.slice(0, open)}[${inner}]`;
+}
+
+function markerOutsideBrackets(line: string): boolean {
+  return /oo-route-placeholder/i.test(line.replace(/\[[^\]]*\]/g, " "));
 }
 
 function keepOrRemoveSubstantiveLine(
@@ -2391,15 +2455,19 @@ function keepOrRemoveSubstantiveLine(
   attachNamed = true,
   authorities: Array<{ citationLabel: string; sectionContent?: string }> = [],
 ): { keep: string } | { removeCode: ClaimRemovalCode } {
-  if (lineHasAllowedCitation(rawLine, allowedLabels, allowedForms, lineOffset, placeholderSpans, placeholderToken, authorities)) {
-    return { keep: line };
+  const closed = closeDanglingBracket(line);
+  const closedTrimmed = closed.trim();
+  if (lineHasAllowedCitation(closed, allowedLabels, allowedForms, lineOffset, placeholderSpans, placeholderToken, authorities)) {
+    if (markerOutsideBrackets(closed)) return { removeCode: "citation_not_admitted" };
+    return { keep: closed };
   }
-  const citations = extractInlineCitations(trimmed).filter((citation) =>
+  const citations = extractInlineCitations(closedTrimmed).filter((citation) =>
     !/^citation not verified$/i.test(citation) && citation !== placeholderToken);
   const named = attachNamed && citations.length === 0
-    ? labelsGrammarAllows(trimmed, allowedLabels, authorities, placeholderToken)
+    ? labelsGrammarAllows(closedTrimmed, allowedLabels, authorities, placeholderToken)
     : [];
-  if (named.length > 0) return { keep: `${line} ${named.map((label) => `[${label}]`).join(" ")}` };
+  if (named.length > 0 && markerOutsideBrackets(closed)) return { removeCode: "citation_not_admitted" };
+  if (named.length > 0) return { keep: `${closed} ${named.map((label) => `[${label}]`).join(" ")}` };
   return { removeCode: claimRemovalCode(trimmed, allowedLabels) };
 }
 

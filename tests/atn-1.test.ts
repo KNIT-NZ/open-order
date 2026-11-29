@@ -107,7 +107,6 @@ test("ATN-1 a mismatched prose mention is not given a bracket and is not support
     "The House may sit under SO 55(2) to.",
     "The House may sit under SO 55(2)\u2013(4).",
     "The House may sit under SO 12.9.",
-    "Speakers' ruling 2/10/2026 applied and SO 39 governs.",
   ];
   for (const line of triggers) {
     const done = await ask(line);
@@ -126,17 +125,35 @@ test("ATN-1 a literal placeholder does not gain an admitted bracket", async () =
   assert.equal(/\[citation not verified\][^\n]*\[SO 12\]/.test(answer), false);
 });
 
-test("ATN-1 a grounded label beside an ungrounded mention does not attach", async () => {
+test("ATN-1 an ungrounded mention blocks only the label it could be", async () => {
   for (const line of [
     "The House may sit under SO 12 / SO 13.",
     "The House may sit under SO 12 and SO 2/9.",
   ]) {
     const done = await ask(line);
     const answer = String(done.answerText);
-    assert.notEqual(done.answerState, "supported", line);
-    assert.equal(answer.includes("[SO 12]"), false, line);
+    assert.match(answer, /\[SO 12\]/, line);
+    assert.match(answer, /\[citation not verified\]/, line);
+    assert.equal(answer.includes("[SO 13]"), false, line);
     assert.equal(answer.includes("[2/9]"), false, line);
   }
+});
+
+test("ATN-T9 a ruling date does not block the grounded standing order", async () => {
+  const done = await ask("Speakers' ruling 2/10/2026 applied and SO 39 governs.");
+  const answer = String(done.answerText);
+  assert.match(answer, /A provision \[citation not verified\] applied and SO 39 governs\. \[SO 39\]/);
+  assert.equal(answer.includes("[2/10]"), false);
+});
+
+test("ATN-1-RANGE an admitted range is attached as written and a partial range is withheld", async () => {
+  const admitted = Array.from({ length: 8 }, (_, index) => source(`SO ${124 + index}`, "The standing order applies."));
+  const kept = await ask("Standing Orders 124 to 131 apply.", admitted);
+  const keptLine = String(kept.answerText).match(/Bottom line:\n([^\n]*)/)?.[1] ?? "";
+  assert.equal(keptLine, "Standing Orders 124 to 131 apply. [Standing Orders 124 to 131]");
+  const partial = await ask("Standing Orders 124 to 131 apply.", [source("SO 124", "The standing order applies.")]);
+  assert.equal(partial.answerState, "not_answered");
+  assert.equal(String(partial.answerText).includes("Standing Orders 124 to 131 apply."), false);
 });
 
 test("ATN-1 a year in the end-pin slot does not attach the start pin", async () => {
@@ -161,6 +178,16 @@ test("ATN-1 a grounded pin serves the parent and the pin", async () => {
   assert.equal(done.answerState, "supported");
   assert.match(answer, /\[SO 55\]/);
   assert.match(answer, /\[SO 55\(2\)\]/);
+});
+
+test("R01 a marker left beside a rewritten range is not served", async () => {
+  const done = await ask("The House may sit under SO 7 and the note SO 7(1)-(9), oo-route-placeholder is wrong.", [
+    source("SO 7", "(1) first duty\n(2) second duty"),
+  ]);
+  const answer = String(done.answerText);
+  assert.equal(answer.includes("oo-route-placeholder"), false);
+  assert.equal(answer.includes("(9)"), false);
+  assert.notEqual(done.answerState, "supported");
 });
 
 test("ATN-1 a grounded prose mention still receives its bracket", async () => {

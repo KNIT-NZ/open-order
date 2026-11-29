@@ -88,6 +88,9 @@ test("a failing range joined to a marker is cut, and a plain failing range stays
     `[SO 7(1)\u2013(9); ${marker}]`,
     `[SO 7(1) to (9); ${marker}]`,
     `[SO 7(1)-(9); banana]`,
+    `[SO 7(1)\u2013(9), ${marker}]`,
+    `[SO 7(1)-(9) and ${marker}]`,
+    `[SO 7(1)-(9), see ${marker}]`,
   ]) {
     const done = await ask(`Bottom line:\nThe House may sit ${form}.\n\nSettlement: supported`, authorities);
     const answer = String(done.answerText);
@@ -150,6 +153,13 @@ test("a comma or and gloss is not supported, and a deferred ruling range keeps t
     source("48/2", "The Speaker rules on the point.", "speakers_rulings"),
     source("48/5", "The Speaker rules on the later point.", "speakers_rulings"),
   ];
+  for (const form of [`[48/2-48/5, ${marker}]`, `[48/2-48/5 and ${marker}]`, `[48/2\u201348/5, see ${marker}]`]) {
+    const done = await ask(`Bottom line:\nThe Speaker rules ${form}.\n\nSettlement: supported`, rulings);
+    const answer = String(done.answerText);
+    assert.equal(done.answerState, "not_answered", form);
+    assert.equal(answer.includes("citation not verified"), false, form);
+    assert.equal(answer.includes(marker), false, form);
+  }
   for (const draft of [
     "Bottom line:\nThe Speaker rules [48/2-48/5].\n\nSettlement: supported",
     "Bottom line:\nThe House may sit [SO 7] [48/2-48/5].\n\nSettlement: supported",

@@ -2092,8 +2092,15 @@ export function rewriteByGrammar(
   priorSpans: PlaceholderSpan[] = [],
 ): { text: string; removed: number; placeholderSpans: PlaceholderSpan[] } {
   type Edit = { start: number; end: number; kind: "rewrite" | "strip" };
+  const rewrites = [...assessment.rewriteSpans].sort((a, b) => a.start - b.start);
+  const mergedRewrites: Array<{ start: number; end: number }> = [];
+  for (const span of rewrites) {
+    const previous = mergedRewrites[mergedRewrites.length - 1];
+    if (previous && text.slice(previous.end, span.start).trim() === "") previous.end = Math.max(previous.end, span.end);
+    else mergedRewrites.push({ start: span.start, end: span.end });
+  }
   const edits: Edit[] = [
-    ...assessment.rewriteSpans.map((span) => ({ start: span.start, end: span.end, kind: "rewrite" as const })),
+    ...mergedRewrites.map((span) => ({ start: span.start, end: span.end, kind: "rewrite" as const })),
     ...assessment.stripSpans.map((span) => ({ start: span.start, end: span.end, kind: "strip" as const })),
   ].sort((a, b) => b.start - a.start || b.end - a.end);
   let next = text;
