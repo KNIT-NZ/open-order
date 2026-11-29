@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import { FinishReason, GoogleGenAI, ThinkingLevel } from "@google/genai";
 import { AiProviderError } from "../lib/ai/errors";
 import { generateJson as routeJson, streamText as routeText } from "../lib/ai";
@@ -100,11 +102,13 @@ function generationConfig(body: string): { maxOutputTokens?: number; temperature
   return parsed.generationConfig ?? parsed.request?.generationConfig ?? {};
 }
 
-test("the router forwards the task, validator temperature 0, and generation temperature 0.2", async () => {
+test("the router forwards a non-default repair task, temperature, and cap on both paths", async () => {
+  const repairCap = "4096";
   const saved = {
     key: process.env.GEMINI_API_KEY,
     mode: process.env.OPEN_ORDER_INFERENCE_MODE,
     model: process.env.GEMINI_MODEL,
+    repairCap: process.env.GEMINI_MAX_OUTPUT_TOKENS_ANSWER_REPAIR,
     cloudflareAccount: process.env.CLOUDFLARE_ACCOUNT_ID,
     cloudflareToken: process.env.CLOUDFLARE_API_TOKEN,
     openAiKey: process.env.AI_OPENAI_COMPATIBLE_API_KEY,
@@ -112,6 +116,7 @@ test("the router forwards the task, validator temperature 0, and generation temp
   };
   process.env.GEMINI_API_KEY = "oo-stub-key";
   process.env.OPEN_ORDER_INFERENCE_MODE = "";
+  process.env.GEMINI_MAX_OUTPUT_TOKENS_ANSWER_REPAIR = repairCap;
   delete process.env.GEMINI_MODEL;
   delete process.env.CLOUDFLARE_ACCOUNT_ID;
   delete process.env.CLOUDFLARE_API_TOKEN;
@@ -126,8 +131,8 @@ test("the router forwards the task, validator temperature 0, and generation temp
     }), { status: 200, headers: { "content-type": "application/json" } });
   };
   try {
-    await routeJson({ task: "answer.validate", systemInstruction: "sys", prompt: "ping", temperature: 0 }).catch(() => undefined);
-    await routeText({ task: "answer.generate", systemInstruction: "sys", prompt: "ping", temperature: 0.2 }).catch(() => undefined);
+    await routeJson({ task: "answer.repair", systemInstruction: "sys", prompt: "ping", temperature: 0 }).catch(() => undefined);
+    await routeText({ task: "answer.repair", systemInstruction: "sys", prompt: "ping", temperature: 0.1 }).catch(() => undefined);
   } finally {
     globalThis.fetch = original;
     if (saved.key === undefined) delete process.env.GEMINI_API_KEY;
@@ -136,6 +141,8 @@ test("the router forwards the task, validator temperature 0, and generation temp
     else process.env.OPEN_ORDER_INFERENCE_MODE = saved.mode;
     if (saved.model === undefined) delete process.env.GEMINI_MODEL;
     else process.env.GEMINI_MODEL = saved.model;
+    if (saved.repairCap === undefined) delete process.env.GEMINI_MAX_OUTPUT_TOKENS_ANSWER_REPAIR;
+    else process.env.GEMINI_MAX_OUTPUT_TOKENS_ANSWER_REPAIR = saved.repairCap;
     if (saved.cloudflareAccount === undefined) delete process.env.CLOUDFLARE_ACCOUNT_ID;
     else process.env.CLOUDFLARE_ACCOUNT_ID = saved.cloudflareAccount;
     if (saved.cloudflareToken === undefined) delete process.env.CLOUDFLARE_API_TOKEN;
@@ -148,13 +155,14 @@ test("the router forwards the task, validator temperature 0, and generation temp
   assert.equal(bodies.length >= 2, true);
   const jsonConfig = generationConfig(bodies[0] ?? "");
   const textConfig = generationConfig(bodies[1] ?? "");
-  assert.equal(jsonConfig.maxOutputTokens, 2048);
+  assert.equal(jsonConfig.maxOutputTokens, 4096);
   assert.equal(jsonConfig.thinkingConfig?.thinkingLevel, ThinkingLevel.LOW);
   assert.equal(jsonConfig.temperature, 0);
-  assert.equal(textConfig.maxOutputTokens, 3072);
+  assert.equal(textConfig.maxOutputTokens, 4096);
   assert.equal(textConfig.thinkingConfig?.thinkingLevel, ThinkingLevel.LOW);
-  assert.equal(textConfig.temperature, 0.2);
+  assert.equal(textConfig.temperature, 0.1);
   assert.equal(bodies.some((body) => body.includes("oo-stub-key")), false);
+  assert.equal(bodies.some((body) => body.includes("gemini-3.6-flash")), false);
 });
 
 test("a MAX_TOKENS finish is rejected as a non-retryable parse error", () => {
@@ -289,4 +297,79 @@ test("tester mode refuses a 3.6 Flash request and sends no provider request", as
   assert.equal(message.includes("oo-stub-key"), false);
   assert.equal(message.includes("ping"), false);
   assert.equal(fetches.length, 0);
+});
+
+const repoRoot = fileURLToPath(new URL("..", import.meta.url));
+
+function adapterChild(script: string, env: Record<string, string>): { stdout: string; stderr: string; status: number | null } {
+  const run = spawnSync(process.execPath, ["--import", "tsx", "--input-type=module", "-e", script], {
+    cwd: repoRoot,
+    env: { ...process.env, ...env },
+    encoding: "utf8",
+  });
+  return { stdout: run.stdout, stderr: run.stderr, status: run.status };
+}
+
+test("tester mode with Flash-Lite requests exactly Flash-Lite", () => {
+  const run = adapterChild(`
+    const models = [];
+    let fetches = 0;
+    globalThis.fetch = async () => { fetches += 1; throw new Error("sent"); };
+    const loaded = await import("./lib/ai/gemini.ts");
+    const api = loaded.generateJson ? loaded : loaded.default;
+    const chain = api.geminiFreeTierChain();
+    await api.generateJson({
+      task: "answer.validate",
+      systemInstruction: "sys",
+      prompt: "ping",
+      temperature: 0,
+      contentClient: {
+        async generateContent(params) {
+          models.push(String(params.model));
+          return { text: "{\\"ok\\":true}", candidates: [{ finishReason: "STOP" }] };
+        },
+        async generateContentStream() { throw new Error("no stream"); },
+      },
+    });
+    process.stdout.write(JSON.stringify({ chain, models, fetches }));
+  `, {
+    OPEN_ORDER_INFERENCE_MODE: "zero-billed-test",
+    GEMINI_MODEL: "gemini-3.5-flash-lite",
+    GEMINI_API_KEY: "oo-stub-key",
+  });
+  assert.equal(run.status, 0, run.stderr);
+  const reported = JSON.parse(run.stdout) as { chain: string[]; models: string[]; fetches: number };
+  assert.deepEqual(reported.chain, ["gemini-3.5-flash-lite"]);
+  assert.deepEqual(reported.models, ["gemini-3.5-flash-lite"]);
+  assert.equal(reported.fetches, 0);
+});
+
+test("the Gemini adapter rejects a non-Lite model configured before import", () => {
+  const run = adapterChild(`
+    let fetches = 0;
+    globalThis.fetch = async () => { fetches += 1; throw new Error("sent"); };
+    let message = "";
+    let raw = "";
+    try {
+      const loaded = await import("./lib/ai/gemini.ts");
+      const api = loaded.generateJson ? loaded : loaded.default;
+      await api.generateJson({ task: "answer.validate", systemInstruction: "sys", prompt: "ping", temperature: 0 });
+    } catch (error) {
+      message = error instanceof Error ? error.message : String(error);
+      raw = error && typeof error === "object" && "rawMessage" in error ? String(error.rawMessage) : "";
+      if (error instanceof Error && error.cause instanceof Error) raw = raw + " " + error.cause.message;
+    }
+    process.stdout.write(JSON.stringify({ fetches, message, raw }));
+  `, {
+    OPEN_ORDER_INFERENCE_MODE: "zero-billed-test",
+    GEMINI_MODEL: "gemini-3.6-flash",
+    GEMINI_API_KEY: "oo-stub-key",
+  });
+  assert.equal(run.status, 0, run.stderr);
+  const reported = JSON.parse(run.stdout) as { fetches: number; message: string; raw: string };
+  const rendered = `${reported.message}\n${reported.raw}`;
+  assert.equal(reported.fetches, 0);
+  assert.match(rendered, /non-allowlisted Gemini model/);
+  assert.equal(rendered.includes("oo-stub-key"), false);
+  assert.equal(rendered.includes("ping"), false);
 });
