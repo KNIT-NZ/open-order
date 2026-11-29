@@ -278,7 +278,7 @@ function consumeFrames(words: Word[]): { words: Word[]; sign: 1 | -1; consumed: 
   if (bare[0]?.norm === "that" && bare.length > 4) {
     const tail3 = bare.slice(-3).map((word) => word.norm).join(" ");
     const tail2 = bare.slice(-2).map((word) => word.norm).join(" ");
-    if (tail3 === "is a misconception" || tail3 === "is a mistake" || tail3 === "is an error") {
+    if (tail3 === "is a misconception" || tail3 === "is a mistake" || tail3 === "is an error" || tail3 === "is a myth") {
       current = bare.slice(1, -3);
       sign = (sign * -1) as 1 | -1;
     } else if (tail2 === "is wrong" || tail2 === "is false" || tail2 === "is incorrect" || tail2 === "is mistaken") {
@@ -297,7 +297,7 @@ function clauseVerbIndexes(words: Word[]): number[] {
   for (let index = 0; index < words.length; index += 1) {
     if (words[index]?.aside || !peeled.has(words[index] as Word)) continue;
     const tail = words.slice(index).filter((word) => !word.aside).map((word) => word.norm).join(" ");
-    if (tail === "is a misconception" || tail === "is a mistake" || tail === "is an error" || tail === "is wrong" || tail === "is false" || tail === "is incorrect" || tail === "is mistaken") continue;
+    if (tail === "is a misconception" || tail === "is a mistake" || tail === "is an error" || tail === "is a myth" || tail === "is wrong" || tail === "is false" || tail === "is incorrect" || tail === "is mistaken") continue;
     if (lexiconPhraseAt(norms, index)) {
       indexes.push(index);
       continue;
@@ -342,8 +342,11 @@ function splitItem(words: Word[]): Sentence[] {
     if (!existing || kind === "sentence") boundaryAt.set(at, kind);
   };
   for (let index = 0; index < words.length - 1; index += 1) {
-    if (/^[.?!]$/.test(words[index]?.text ?? "") && words[index + 1] && startsSubject(words[index + 1] as Word, words[index + 2])) {
-      addBoundary(index + 1, "sentence");
+    if (/^[.?!]$/.test(words[index]?.text ?? "") && words[index + 1]) {
+      const next = words[index + 1] as Word;
+      if (startsSubject(next, words[index + 2]) || next.norm === "but" || next.norm === "and" || next.norm === "yet") {
+        addBoundary(index + 1, "sentence");
+      }
     }
   }
   for (let index = 0; index < words.length - 1; index += 1) {
@@ -358,6 +361,10 @@ function splitItem(words: Word[]): Sentence[] {
     if ((norm === "and" || norm === "but") && next && startsSubject(next, words[index + 2])) {
       const later = words.slice(index + 1).map((word) => word.norm);
       if (later.some((_, offset) => lexiconPhraseAt(later, offset))) addBoundary(index, "clause");
+    }
+    const exceptionFollow = next?.norm === "except" || next?.norm === "unless" || next?.norm === "save" || (next?.norm === "other" && words[index + 2]?.norm === "than");
+    if ((words[index]?.text === ";" || words[index]?.text === ":" || words[index]?.text === "—" || words[index]?.text === "–") && next && !words[index]?.aside && !next.aside && !exceptionFollow && hasIndependentFinite(words, index + 1)) {
+      addBoundary(index, "clause");
     }
   }
   for (let verb = 1; verb < verbs.length; verb += 1) {
@@ -398,7 +405,11 @@ function splitItem(words: Word[]): Sentence[] {
         break;
       }
       while (subject < here && words[subject] && isPunct(words[subject] as Word)) subject += 1;
-      if (subject > previous && subject < here) addBoundary(subject, "sentence");
+      if (subject > previous && subject < here) {
+        const bridge = words.slice(previous, subject);
+        const subordinated = bridge.some((word) => word.norm === "where" || word.norm === "when") || words.slice(0, subject).some((word) => word.norm === "where" || word.norm === "when");
+        if (!(bridge.some((word) => word.text === ",") && subordinated)) addBoundary(subject, "sentence");
+      }
     }
   }
   const boundaries = [...boundaryAt.entries()]
@@ -561,15 +572,19 @@ function insideBrackets(text: string, start: number, end: number): boolean {
 
 function nullifyingHedge(text: string): boolean {
   const flat = fold(text).replace(/[\u200b\u200c\u200d\u2060\ufeff\u00ad*_`]/g, "");
-  return /\b(?:in theory only|in name only|only in theory|only in name|on paper only|in theory|nominally|not in practice)\b/i.test(flat);
+  const domain = "(?:theory|paper|name|form|principle)";
+  const marked = new RegExp(`\\b(?:(?:only|at least)\\s+(?:in|on)\\s+${domain}|(?:in|on)\\s+${domain}(?:\\s+only)?|theoretically|nominally|not\\s+in\\s+(?:practice|reality))\\b`, "i");
+  return marked.test(flat) || /\bin\s+principle\b[^.]{0,48}\bnot\s+in\s+(?:reality|practice)\b/i.test(flat);
 }
 
 function exceptionAside(text: string): boolean {
-  const chunks = text.match(/\([^)]*\)|\[[^\]]*\]|—[^—\n]*|–[^–\n]*/g) ?? [];
-  return chunks.some((chunk) => /\b(?:except|unless|save)\b|\botherwise\b/i.test(chunk));
+  const flat = fold(text);
+  const chunks = flat.match(/\([^)]*\)|\[[^\]]*\]|—[^—\n]*|–[^–\n]*/g) ?? [];
+  const inside = chunks.some((chunk) => /\b(?:except|unless|save)\b|\botherwise\b|\bother\s+than\b/i.test(chunk));
+  return inside || /,\s*(?:except|unless|save|other\s+than)\b/i.test(flat);
 }
 
-const NEGATION_CLUSTER = new Set(["and", "or", "but", "do", "does", "did", "be", "been", "being", "to", "a", "an", "have", "has", "had", "need", "needs"]);
+const NEGATION_CLUSTER = new Set(["and", "or", "but", "do", "does", "did", "be", "been", "being", "to", "a", "an", "the", "have", "has", "had", "need", "needs"]);
 const CLUSTER_ADVERB = new Set(["necessarily", "always", "ever", "still", "even", "only", "just", "really", "actually", "clearly", "simply"]);
 
 function bracketedNot(words: Word[], index: number): boolean {
@@ -669,7 +684,13 @@ function decideClause(clause: Clause, original: string, prior: EntityHit[] = [])
   }
   const slice = original.slice(clause.start, clause.end);
   const entities = findEntities(slice, clause.start);
-  if (!phrase) return "keep";
+  if (!phrase) {
+    if (/\bunclear\b/i.test(slice) && /\b(?:instead|follow)\b/i.test(slice)) {
+      const present = findEntities(slice, clause.start);
+      if (present.some((entity) => rulingSide(entity.type)) && present.some((entity) => soSide(entity.type))) return "intervene";
+    }
+    return "keep";
+  }
   const phraseStart = words[phrase.at]?.start ?? clause.start;
   const phraseEnd = words[phrase.end - 1]?.end ?? clause.end;
   const participant = (entity: EntityHit) => !insideBrackets(original, entity.start, entity.end)
@@ -697,16 +718,20 @@ function decideClause(clause: Clause, original: string, prior: EntityHit[] = [])
   if (known && !subject && phrase.lexeme.passive) {
     subject = bindPronoun(words, phraseEnd, known, [...prior, ...after]);
   }
-  if (!subject && object) {
-    const pronoun = words.find((word) => word.start < phraseStart && !word.aside && (PRONOUNS.has(word.norm) || word.norm === "one"));
-    if (pronoun) {
-      const wantRuling = soSide(object.type);
-      const candidates = prior.filter((entity) => {
-        if (pronoun.norm === "they" || pronoun.norm === "them") return entity.type === "RULING" || entity.type === "SO_INSTRUMENT";
-        return wantRuling ? rulingSide(entity.type) : soSide(entity.type);
-      });
-      subject = candidates[candidates.length - 1] ?? null;
-    }
+  const isPronounWord = (word: Word) => !word.aside && (PRONOUNS.has(word.norm) || word.norm === "one");
+  const subjectPronoun = words.find((word) => word.start < phraseStart && isPronounWord(word));
+  const objectPronoun = words.find((word) => word.start >= (words[phrase.at]?.end ?? phraseStart) && isPronounWord(word));
+  if (!subject && subjectPronoun) {
+    const wantRuling = object ? soSide(object.type) : true;
+    subject = [...prior].reverse().find((entity) => (wantRuling ? rulingSide(entity.type) : soSide(entity.type))) ?? null;
+  }
+  if (!object && objectPronoun && subject) {
+    const wantSo = rulingSide(subject.type);
+    object = [...prior].reverse().find((entity) => (wantSo ? soSide(entity.type) : rulingSide(entity.type))) ?? null;
+  }
+  if (!subject && object && subjectPronoun) {
+    const wantRuling = soSide(object.type);
+    subject = [...prior].reverse().find((entity) => (wantRuling ? rulingSide(entity.type) : soSide(entity.type))) ?? null;
   }
   let sign: 1 | -1 = framed.sign;
   if (relationNegated(clause.words, phraseStart, words[0]?.start ?? phraseStart)) sign = (sign * -1) as 1 | -1;
@@ -717,15 +742,24 @@ function decideClause(clause: Clause, original: string, prior: EntityHit[] = [])
     const wantRuling = soSide(object.type);
     subject = [...prior].reverse().find((entity) => (wantRuling ? rulingSide(entity.type) : soSide(entity.type))) ?? null;
   }
+  if (phrase.lexeme.relation !== "INTERPRETS") {
+    if (!subject && subjectPronoun && (object || objectPronoun)) return "uncertain";
+    if (!object && objectPronoun && (subject || subjectPronoun)) return "uncertain";
+  }
   if (!subject || !object) return "keep";
   if (!inScopePair(subject.type, object.type)) return "keep";
-  if (phrase.lexeme.relation === "EQUAL") return "intervene";
+  if (phrase.lexeme.relation === "EQUAL") return positive ? "intervene" : "keep";
   let rulingAbove = netRulingAbove(subject.type, phrase.lexeme.relation, object.type, positive);
   const precedence = phrase.lexeme.relation !== "INTERPRETS";
   if (precedence && !rulingAbove && (nullifyingHedge(slice) || exceptionAside(slice))) rulingAbove = true;
-  if (rulingAbove && /\bnot otherwise provided for\b/i.test(slice) && !/\bthat (?:is|are) provided for\b/i.test(slice)) return "uncertain";
   if (rulingAbove && !positive && soSide(subject.type) && rulingSide(object.type) && !isRankVerb(phrase.lexeme.phrase)) return "hold";
   return rulingAbove ? "intervene" : "keep";
+}
+
+function gapScoped(slice: string): boolean {
+  if (/\bunclear\b/i.test(slice) && /\b(?:instead|follow)\b/i.test(slice)) return false;
+  if (/\bnot otherwise provided for\b/i.test(slice) && !/\bthat (?:is|are) provided for\b/i.test(slice)) return true;
+  return /\b(?:standing orders?|sos?)\b/i.test(slice) && /\bsilent\b/i.test(slice);
 }
 
 function netRulingAbove(subject: EntityType, relation: Relation, object: EntityType, positive: boolean): boolean {
@@ -758,8 +792,27 @@ function hasFiniteVerb(clause: Clause): boolean {
   return clauseVerbIndexes(clause.words).length > 0;
 }
 
+const FINITE_AUX = new Set(["is", "are", "was", "were", "am", "be", "must", "shall", "can", "could", "may", "might", "will", "would", "should", "do", "does", "did"]);
+
+function hasIndependentFinite(words: Word[], from: number): boolean {
+  const rest = words.slice(from).filter((word) => !word.aside && word.text !== ";" && word.text !== ":" && word.text !== "—" && word.text !== "–");
+  if (rest.length < 3) return false;
+  if (!rest.some((word, index) => startsSubject(word, rest[index + 1]))) return false;
+  const norms = rest.map((word) => word.norm);
+  return norms.some((norm, index) => FINITE_AUX.has(norm) || Boolean(lexiconPhraseAt(norms, index)) || (/^(?:[a-z]{5,}(?:s|ed))$/.test(norm) && !FUNCTION.has(norm) && norm !== "orders" && norm !== "rulings" && norm !== "speakers"));
+}
+
+function pronounRemainder(clause: Clause): boolean {
+  const pronouns = clause.words.some((word) => !word.aside && (PRONOUNS.has(word.norm) || word.norm === "one"));
+  if (!pronouns) return false;
+  const slice = clause.words.map((word) => word.text).join(" ");
+  return findEntities(slice, 0).length === 0;
+}
+
 function completeRemainder(clauses: Clause[]): boolean {
+  if (clauses.length === 0 || clauses.every(pronounRemainder)) return false;
   return clauses.some((clause) => {
+    if (pronounRemainder(clause)) return false;
     const headed = clause.words.some((word) => startsSubject(word, undefined) || (!FUNCTION.has(word.norm) && !isPunct(word) && /[a-z]/i.test(word.norm)));
     if (hasFiniteVerb(clause) && headed) return true;
     const content = clause.words.filter((word) => !word.aside && !isPunct(word) && !FUNCTION.has(word.norm) && !/^\d/.test(word.norm) && !startsSubject(word, undefined));
@@ -817,12 +870,46 @@ export function assembleDraft(original: string, edits: readonly DraftEdit[]): { 
     });
   }
   let text = "";
+  let boundary = false;
   for (let index = 0; index <= original.length; index += 1) {
     const insertion = insertions.get(index);
-    if (insertion) text += insertion;
-    if (index < original.length && !removed[index]) text += original[index];
+    if (insertion) {
+      text += insertion;
+      boundary = /[.!?]\s*$/.test(text);
+    }
+    if (index < original.length && removed[index]) {
+      if (index === 0 || /[.!?\n]/.test(original[index] ?? "")) boundary = true;
+      continue;
+    }
+    if (index < original.length) {
+      let char = original[index] ?? "";
+      if (boundary && /[a-z]/.test(char)) char = char.toUpperCase();
+      text += char;
+      if (/[.!?\n]/.test(char)) boundary = true;
+      else if (/[A-Za-z]/.test(char) || char === ",") boundary = false;
+    }
   }
   return { text, interventions };
+}
+
+function leaveSentencePunct(span: { start: number; end: number }, original: string, keepPunct: boolean): { start: number; end: number } {
+  if (!keepPunct) return span;
+  let end = span.end;
+  if (!/[.?!]/.test(original[end - 1] ?? "")) return span;
+  end -= 1;
+  while (end > span.start && /\s/.test(original[end - 1] ?? "")) end -= 1;
+  if (end <= span.start) return span;
+  return { start: span.start, end };
+}
+
+function clauseLosesRemainder(clause: Clause): boolean {
+  const words = clause.words;
+  for (let index = 0; index < words.length; index += 1) {
+    const word = words[index];
+    if (!word || word.aside) continue;
+    if ((word.text === ";" || word.text === ":" || word.text === "—" || word.text === "–") && hasIndependentFinite(words, index + 1)) return true;
+  }
+  return false;
 }
 
 function authorityConfirmsSo2(authorities: readonly GuardAuthority[]): boolean {
@@ -922,6 +1009,8 @@ export function runGuard(original: string, authorities: readonly GuardAuthority[
   const edits: DraftEdit[] = [];
   for (const rawSentence of sentences) {
     const sentence = splitRelatives(rawSentence);
+    const sentenceText = original.slice(sentence.start, sentence.end).replace(/\s+/g, " ").replace(/\s*\[SO 2\]/gi, "").replace(/\s+\./g, ".").trim();
+    if (sentenceText === HIERARCHY_FALLBACK_SENTENCE) continue;
     const verdicts = sentence.clauses.map((clause, index) => {
       const prior = sentence.clauses.slice(0, index).flatMap((earlier) => findEntities(original.slice(earlier.start, earlier.end), earlier.start));
       let verdict = decideClause(clause, original, prior);
@@ -931,6 +1020,11 @@ export function runGuard(original: string, authorities: readonly GuardAuthority[
       if (verdict === "keep" && elliptical && rulingSubject) verdict = "intervene";
       return { clause, verdict };
     });
+    if (gapScoped(original.slice(sentence.start, sentence.end))) {
+      for (const item of verdicts) {
+        if (item.verdict === "intervene" || item.verdict === "uncertain") item.verdict = "hold";
+      }
+    }
     const held = verdicts.some((item) => item.verdict === "hold");
     const actionable = verdicts.filter((item) => item.verdict === "intervene" || item.verdict === "uncertain");
     if (actionable.length === 0) {
@@ -938,6 +1032,7 @@ export function runGuard(original: string, authorities: readonly GuardAuthority[
         edits.push({
           kind: "uncertain",
           meaning: "meaning-preserved",
+          review: true,
           preserve: true,
           remove: [],
           insertAt: sentence.start,
@@ -957,12 +1052,27 @@ export function runGuard(original: string, authorities: readonly GuardAuthority[
       const from = item.clause.connectiveStart ?? item.clause.start;
       return located.units.some((unit) => !unit.inQuote && unit.start >= from && unit.end <= item.clause.end && citesSo2Bytes(unit.id));
     }) && authorityConfirmsSo2(authorities);
-    const fallback = `${HIERARCHY_FALLBACK_SENTENCE}${carry ? " [SO 2]" : ""}`;
+    const fallbackAlready = original.slice(0, sentence.start).includes(HIERARCHY_FALLBACK_SENTENCE);
+    const fallback = fallbackAlready ? "" : `${HIERARCHY_FALLBACK_SENTENCE}${carry ? " [SO 2]" : ""}`;
+    const followUpOnly = kept.length === 0 && fallbackAlready;
+    if (followUpOnly) {
+      const span = leaveSentencePunct(expandToShells(sentence.start, sentence.end, located.shells), original, false);
+      edits.push({
+        kind: "drop-followup",
+        meaning: "meaning-preserved",
+        remove: [span],
+        insertAt: span.end,
+        insert: "",
+        citationsKept: [],
+        citationsDropped: idsIn(located.units, span.start, span.end, true),
+      });
+      continue;
+    }
     if (canDrop) {
       const remove: Array<{ start: number; end: number }> = [];
       for (const item of actionable) {
         if (item.clause.editStart != null && item.clause.editEnd != null) {
-          remove.push(expandToShells(item.clause.editStart, item.clause.editEnd, located.shells));
+          remove.push(leaveSentencePunct(expandToShells(item.clause.editStart, item.clause.editEnd, located.shells), original, true));
           continue;
         }
         const opensWithConnective = COORD.has(item.clause.words[0]?.norm ?? "") || EXCEPT.has(item.clause.words[0]?.norm ?? "") || item.clause.words[0]?.norm === ";";
@@ -970,14 +1080,14 @@ export function runGuard(original: string, authorities: readonly GuardAuthority[
           const next = sentence.clauses[sentence.clauses.indexOf(item.clause) + 1];
           if (item.clause === sentence.clauses[0] && next && kept.includes(next)) {
             const content = next.words.find((word) => !COORD.has(word.norm) && !EXCEPT.has(word.norm) && word.norm !== ";" && word.text !== ",");
-            remove.push(expandToShells(item.clause.start, content?.start ?? next.start, located.shells));
+            remove.push(leaveSentencePunct(expandToShells(item.clause.start, content?.start ?? next.start, located.shells), original, true));
           } else {
             const from = item.clause.connectiveStart ?? item.clause.start;
-            remove.push(expandToShells(from, item.clause.end, located.shells));
+            remove.push(leaveSentencePunct(expandToShells(from, item.clause.end, located.shells), original, true));
           }
         } else {
           const from = item.clause.connectiveStart ?? item.clause.start;
-          remove.push(expandToShells(from, item.clause.end, located.shells));
+          remove.push(leaveSentencePunct(expandToShells(from, item.clause.end, located.shells), original, true));
         }
       }
       const insertAt = sentence.end;
@@ -1008,7 +1118,7 @@ export function runGuard(original: string, authorities: readonly GuardAuthority[
       continue;
     }
     const removeSpan = expandToShells(sentence.start, sentence.end, located.shells);
-    const lostKeep = kept.length > 0 || verdicts.some((item) => item.verdict !== "keep" && leadingExtra(item.clause, original));
+    const lostKeep = kept.length > 0 || verdicts.some((item) => item.verdict !== "keep" && (leadingExtra(item.clause, original) || clauseLosesRemainder(item.clause)));
     edits.push({
       kind: lostKeep || uncertain ? "uncertain" : "replace-sentence",
       meaning: lostKeep ? "content-affecting" : "meaning-preserved",
