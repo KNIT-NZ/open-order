@@ -349,6 +349,30 @@ function boundary(text: string, index: number): boolean {
   return !/[A-Za-z0-9]/.test(text[index - 1] ?? "");
 }
 
+/** 0 is a numbered pin, 1 a letter, 2 a roman. A continuation steps up by shedding deeper pins. */
+function pinDepth(group: string): number {
+  const body = group.slice(1, -1);
+  if (/^\d+[A-Za-z]*$/.test(body)) return 0;
+  if (romanValue(body) !== null) return 2;
+  return 1;
+}
+
+/** "(1)(a)(i) and (7)(a)(iii)" is SO n(7)(a)(iii), not a child of (a). Same-level pins still replace only the last group. */
+function continuationCpk(prevCpk: string, pins: string): string {
+  const groups = [...prevCpk.matchAll(/\([^()]*\)/g)].map((match) => match[0]);
+  const suffix = groups.join("");
+  const rooted = suffix.length > 0 && prevCpk.endsWith(suffix);
+  const kept = rooted ? [...groups] : [];
+  const first = /^\([^()]*\)/.exec(pins)?.[0];
+  if (first && kept.length > 0) {
+    const depth = pinDepth(first);
+    while (kept.length > 0 && pinDepth(kept[kept.length - 1] ?? "") > depth) kept.pop();
+    if (kept.length > 0) kept.pop();
+  }
+  const base = rooted ? prevCpk.slice(0, prevCpk.length - suffix.length) : prevCpk;
+  return `${base}${kept.join("")}${pins}`;
+}
+
 function readPins(text: string, index: number): { pins: string; end: number } {
   let pins = "";
   let end = index;
@@ -894,8 +918,7 @@ function readProvisionAt(text: string, index: number, inBracket: boolean, singul
     const pinOnly = readPins(text, after);
     if (pinOnly.pins && pinOnly.end > after && items.length > 0) {
       const prev = items[items.length - 1];
-      const base = (prev.cpk ?? "").replace(/\([^)]*\)$/, "");
-      const cpk = `${base}${pinOnly.pins}`;
+      const cpk = continuationCpk(prev.cpk ?? "", pinOnly.pins);
       const tail = unreadablePinTail(text, pinOnly.end);
       items.push(makeItem({ kind: "standing_order", ref: cpk, cpk, pins: pinOnly.pins, continuedPin: true, textStart: skipSpace(text, after), textEnd: pinOnly.end }));
       if (tail.end > tail.start) items.push(pinResidue(text, tail.start, tail.end));
@@ -1330,9 +1353,8 @@ function scanRegion(text: string, from: number, to: number, where: "bracket" | "
       const pin = readPins(text, join.end);
       if (pin.pins && pin.end > join.end) {
         const prev = items[items.length - 1];
-        const base = (prev.cpk ?? "").replace(/\([^)]*\)$/, "");
-        if (base) {
-          const cpk = `${base}${pin.pins}`;
+        if (prev?.cpk) {
+          const cpk = continuationCpk(prev.cpk, pin.pins);
           items.push(makeItem({ kind: prev.kind, ref: cpk, cpk, pins: pin.pins, continuedPin: true, textStart: join.end, textEnd: pin.end }));
           cursor = pin.end;
           continue;

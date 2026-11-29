@@ -291,6 +291,15 @@ test("OO-DEF-314 an ambiguous tree keeps the failing range for the placeholder",
   assert.equal(String(done.answerText).includes("(a)-(c)"), false);
 });
 
+test("L4 a longer standing order does not block the number it contains", async () => {
+  const done = await ask("The House may sit under SO 124 and under SO 12.", [
+    source("SO 12", "The House may sit under SO 12."),
+  ]);
+  const answer = String(done.answerText);
+  assert.match(answer, /under SO 12\. \[SO 12\]/);
+  assert.equal(answer.includes("[SO 124]"), false);
+});
+
 test("L4 a longer fraction does not block the ruling it contains", async () => {
   const done = await ask("The fraction 12/9 is not a ruling and Speakers' ruling 2/9 lets the House sit.", [
     source("SO 3", "sits"),
@@ -308,8 +317,11 @@ test("D2r an earlier bracket does not let a later unclosed citation through", as
     source("SO 1", "The House sits."),
     source("SO 2", "The House sits."),
   ]);
-  assert.notEqual(done.answerState, "supported");
-  assert.equal(String(done.answerText).includes("committee meets [SO 2]"), false);
+  const answer = String(done.answerText);
+  assert.equal(done.answerState, "not_answered");
+  assert.equal(answer.includes("committee meets"), false);
+  const bare = await ask("The House may sit [SO 1", [source("SO 1", "The House sits.")]);
+  assert.match(String(bare.answerText), /The House may sit \[SO 1\]/);
 });
 
 test("G-JT-2 a canonical roman is spelling, and a word after a join stays residue", () => {
@@ -336,6 +348,32 @@ test("G-JT-1 a real pin after a join still serves", async () => {
   const pair = await ask("The House may sit [SO 11(2)(a) and (b)].", [so11]);
   assert.equal(pair.answerState, "supported");
   assert.match(String(pair.answerText), /\[SO 11\(2\)\(a\) and \(b\)\]/);
+});
+
+test("G-JT-1 a continuation that steps up a level still serves", async () => {
+  const so144 = source("SO 144", "(1) one\n(a) alpha\n(i) one\n(ii) two\n(iii) three\n(7) seven\n(a) alpha\n(i) one\n(ii) two\n(iii) three");
+  const so80 = source("SO 80", "(1) one\n(a) alpha\n(i) one\n(ii) two\n(2) two\n(e) echo");
+  const so81 = source("SO 81", "(1) one\n(a) alpha\n(i) one\n(ii) two\n(g) gee\n(i) one\n(ii) two\n(iii) three");
+  const numbered = await ask("The House may sit [SO 144(1)(a)(i) and (7)(a)(iii)].", [so144]);
+  assert.equal(numbered.answerState, "supported");
+  assert.match(String(numbered.answerText), /\[SO 144\(1\)\(a\)\(i\) and \(7\)\(a\)\(iii\)\]/);
+  const spaced = await ask("The House may sit [SO 80(1)(a)(i) and (2) (e)].", [so80]);
+  assert.equal(spaced.answerState, "supported");
+  assert.match(String(spaced.answerText), /\[SO 80\(1\)\(a\)\(i\) and \(2\) \(e\)\]/);
+  const letter = await ask("The House may sit [SO 81(1)(a)(ii) and (g)(iii)].", [so81]);
+  assert.equal(letter.answerState, "supported");
+  assert.match(String(letter.answerText), /\[SO 81\(1\)\(a\)\(ii\) and \(g\)\(iii\)\]/);
+  const missing = await ask("The House may sit [SO 144(1)(a)(i) and (9)(a)(iii)].", [so144]);
+  assert.notEqual(missing.answerState, "supported");
+  assert.equal(String(missing.answerText).includes("(9)(a)(iii)"), false);
+});
+
+test("J7 a parenthesised aside after a pin is not a join", async () => {
+  const done = await ask("The House may sit [SO 7(1) (ibid)].", [
+    source("SO 7", "(1) one"),
+  ]);
+  assert.equal(done.answerState, "supported");
+  assert.match(String(done.answerText), /\[SO 7\(1\) \(ibid\)\]/);
 });
 
 test("K2 a marker outside an admitted bracket is not served", async () => {
@@ -465,4 +503,40 @@ test("OO-DEF-315 a written range does not credit only its first member", async (
     assert.match(String(kept.answerText), /\[SO 124\]/);
     assert.match(String(kept.answerText), /\[SO 131\]/);
   }
+  for (const line of [
+    "SO 124-SO 131 apply.",
+    "SO 124 -SO 131 apply.",
+    "SO 124- SO 131 apply.",
+    "Standing Order 124\u2013Standing Order 131 apply.",
+    "SO 124\u2014SO 131 apply.",
+  ]) {
+    const missing = await ask(line, onlyStart);
+    assert.equal(missing.answerState, "not_answered", line);
+    assert.equal(String(missing.answerText).includes(line), false, line);
+    assert.equal(String(missing.answerText).includes("citation not verified"), false, line);
+    const mirror = await ask(line, [source("SO 131", "The standing order applies.")]);
+    assert.equal(mirror.answerState, "not_answered", `end ${line}`);
+    assert.equal(String(mirror.answerText).includes(line), false, line);
+    assert.equal(String(mirror.answerText).includes("citation not verified"), false, line);
+  }
+  const tight = await ask("SO 124-SO 131 apply.", both);
+  assert.equal(tight.answerState, "supported");
+  assert.match(String(tight.answerText), /\[SO 124\]/);
+  assert.match(String(tight.answerText), /\[SO 131\]/);
+  const duplicate = await ask("Standing Orders 124 to 131 apply, especially SO 124.", admitted);
+  assert.equal(duplicate.answerState, "supported");
+  assert.match(String(duplicate.answerText), /\[Standing Orders 124 to 131\]/);
+  assert.match(String(duplicate.answerText), /\[SO 124\]/);
+  const duplicateHalf = await ask("Standing Orders 124 to 131 apply, especially SO 124.", onlyStart);
+  assert.equal(duplicateHalf.answerState, "not_answered");
+  assert.equal(String(duplicateHalf.answerText).includes("especially SO 124"), false);
+});
+
+test("G11 a neutral title does not resolve a range end", async () => {
+  const done = await ask("SO 124 to Standing Orders 2026 apply.", [
+    source("SO 124", "The standing order applies."),
+  ]);
+  assert.equal(done.answerState, "not_answered");
+  assert.equal(String(done.answerText).includes("SO 124 to Standing Orders 2026 apply."), false);
+  assert.equal(String(done.answerText).includes("citation not verified"), false);
 });
