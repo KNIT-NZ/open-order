@@ -258,6 +258,15 @@ test("1-E a long-form ruling survives the early prune and the citation check", (
   assert.equal(glued.mentions.some((mention) => mention.cpk === "R 48/2"), false);
 });
 
+test("OO-DEF-205 a ruling label with a letter suffix is residue, not the bare ruling", () => {
+  const auths = authorities(["48/2"]);
+  const glued = assessCitations("The Speaker rules [48/2A].", auths);
+  assert.deepEqual(glued.ruleCodes.parts, ["ungrounded-residue"]);
+  assert.deepEqual([...glued.groundedCpk], []);
+  assert.equal(glued.mentions.some((mention) => mention.cpk === "R 48/2"), false);
+  assert.equal(validateAnswerCitations({ answerText: "The Speaker rules [48/2A].", authorities: auths }).ok, false);
+});
+
 test("2-C the draft and recovery citation checks agree on long-form rulings", () => {
   const auths = authorities(["48/2", "SO 39"]);
   for (const bracket of ["Speakers' ruling 48/2", "SR 48/2", "SR 48/2 (2023)", "SO 39 (2023)", "48/2A", "Standing Orders 2026, SO 39(2)"]) {
@@ -283,7 +292,7 @@ test("a comma list with one missing label is citation_not_admitted", () => {
 
 test("a bare ruling beside a standing order is graded on its own", () => {
   const auths = authorities(["SO 39", "48/2"]);
-  for (const bracket of ["SO 39(2), 48/2", "48/2, SO 39(2)", "SO 39(2); 48/2"]) {
+  for (const bracket of ["SO 39(2), 48/2", "48/2, SO 39(2)"]) {
     const norm = normalizeAnswerCitationLabels({ answerText: `Noted [${bracket}].`, authorities: auths });
     assert.equal(norm.includes("[SO 39(2)]"), true, bracket);
     assert.equal(norm.includes("[48/2]"), true, bracket);
@@ -293,6 +302,11 @@ test("a bare ruling beside a standing order is graded on its own", () => {
     assert.equal(assessed.mentions.some((item) => item.kind === "standing_order" && item.cpk === "SO 39(2)" && item.status === "grounded"), true, bracket);
     assert.equal(assessed.mentions.some((item) => item.kind === "speakers_ruling" && item.cpk === "R 48/2" && item.status === "grounded"), true, bracket);
   }
+  const semi = normalizeAnswerCitationLabels({ answerText: "Noted [SO 39(2); 48/2].", authorities: auths });
+  assert.equal(semi.includes("[SO 39(2); 48/2]"), true);
+  const semiGraded = assessCitations(semi, auths);
+  assert.equal(semiGraded.mentions.some((item) => item.cpk === "SO 39(2)" && item.status === "grounded"), true);
+  assert.equal(semiGraded.mentions.some((item) => item.cpk === "R 48/2" && item.status === "grounded"), true);
   const same = assessCitations("Noted [SO 39(1), SO 39(2)].", auths);
   assert.equal(same.brackets[0]?.class, "grounded");
   const glued = assessCitations("Noted [SO 39(2), 48/2A].", auths);

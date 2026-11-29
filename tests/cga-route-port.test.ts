@@ -137,7 +137,7 @@ test("M1-M6 a standing order and a ruling in one bracket stay supported", async 
   const cases = [
     ["M1", "SO 39(2), 48/2", true],
     ["M2", "48/2, SO 39(2)", true],
-    ["M3", "SO 39(2); 48/2", true],
+    ["M3", "SO 39(2); 48/2", false],
     ["M4", "SO 39(1), SO 39(2)", false],
     ["M5", "SO 39(2) and 48/2", false],
     ["M6", "SO 39(2), Speakers' ruling 48/2", true],

@@ -5,7 +5,7 @@ import { NextRequest } from "next/server";
 import type { AiGenerateJsonRequest, AiStreamTextRequest } from "../lib/ai/types";
 import { assessCitations, rewriteByGrammar, type RowVerdict, type RuleCode } from "../lib/citations/grammar";
 import { runAnswerRoute } from "../lib/open-order/answer-route";
-import { normalizeAnswerCitationLabels } from "../lib/procedural-reasoning";
+import { claimRemovalCode, normalizeAnswerCitationLabels, validateAnswerCitations } from "../lib/procedural-reasoning";
 import type { ProceduralSearchResult } from "../lib/procedural-search";
 
 const SO55 = ["SO 55(1)", "SO 55(2)", "SO 55(3)", "SO 55(3)(a)", "SO 55(3)(b)", "SO 55(4)"];
@@ -398,4 +398,54 @@ test("a failing pin range is the placeholder and the parser stays ungrounded", a
   assert.notEqual(done.fallbackCode, "invalid_citations");
   assert.match(answer, /\[citation not verified\]/);
   assert.equal(answer.includes("SO 39(2)"), false);
+});
+
+test("an unadmitted number range is not grounded, with either dash or to", () => {
+  const cases = ["SO 900\u2013905", "SO 900-905", "SO 900 to 905", "SO 1\u20133", "SO 1-3", "SO 1 to 3", "SO 55(2)\u2013(9)", "SO 55(2)-(9)"];
+  for (const cited of cases) {
+    const code = claimRemovalCode(`The House sits [${cited}].`, new Set(["SO 1"]));
+    const checked = validateAnswerCitations({
+      answerText: `The House sits [${cited}].`,
+      authorities: [{ citationLabel: "SO 1" }],
+    });
+    assert.equal(code, "citation_not_admitted", cited);
+    assert.equal(checked.ok, false, cited);
+  }
+});
+
+test("a year in the end-pin slot does not credit the start pin", () => {
+  const graded = grade("The House may proceed [SO 55(2)-(2019)].", ["SO 55"], { "SO 55": SO55 });
+  assert.equal(graded.verdict, "no");
+  assert.deepEqual(graded.ruleCodes.parts, ["ungrounded-open-range"]);
+  assert.deepEqual([...graded.groundedCpk], []);
+});
+
+test("an SO-prefixed end is one open range and the end number is not credited", () => {
+  for (const cited of ["SO 55(2) to SO 57", "SO 55(2)-SO 57", "SO 55(2) through SO 57"]) {
+    const graded = grade(`The House may proceed [${cited}].`, ["SO 55", "SO 56", "SO 57"], { "SO 55": SO55 });
+    assert.equal(graded.verdict, "no", cited);
+    assert.deepEqual(graded.ruleCodes.parts, ["ungrounded-open-range"], cited);
+    assert.deepEqual([...graded.groundedCpk], [], cited);
+  }
+});
+
+test("a semicolon list is displayed verbatim", () => {
+  const input = "The House may proceed [SO 7; SO 8; 48/2].";
+  const normalized = normalizeAnswerCitationLabels({
+    answerText: input,
+    authorities: [{ citationLabel: "SO 7" }, { citationLabel: "SO 8" }, { citationLabel: "48/2" }],
+  });
+  assert.equal(normalized.includes("[SO 7; SO 8; 48/2]"), true);
+  assert.equal(normalized.includes("[SO 7, SO 8]"), false);
+});
+
+test("an unadmitted number range is withheld rather than served", async () => {
+  const done = await ask(
+    "Bottom line:\nThe House may proceed [SO 900\u2013905].\n\nSettlement: supported",
+    [source("SO 1", "The House sits.")],
+  );
+  const answer = String(done.answerText);
+  assert.notEqual(done.answerState, "supported");
+  assert.equal(answer.includes("900"), false);
+  assert.equal(answer.includes("905"), false);
 });

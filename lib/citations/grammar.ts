@@ -542,6 +542,8 @@ function readSoNumber(text: string, index: number, allowParen: boolean): { raw: 
     const pins = readPins(text, at + paren[0].length);
     return finish(paren[1], Number(paren[1]), pins.end, pins.pins);
   }
+  // A parenthetical year is a qualifier, never an SO number, including after a semicolon.
+  if (/^\((?:1[8-9]\d{2}|20\d{2})\)/.test(text.slice(at))) return null;
   const token = readNumberToken(text, at);
   if (!token) return null;
   const pins = readPins(text, token.end);
@@ -551,6 +553,23 @@ function readSoNumber(text: string, index: number, allowParen: boolean): { raw: 
 function skipSpace(text: string, index: number): number {
   const spaced = /^\s*/.exec(text.slice(index));
   return index + (spaced?.[0].length ?? 0);
+}
+
+function isPlainGloss(chunk: string): boolean {
+  const word = chunk.trim();
+  if (!/^[A-Za-z][A-Za-z'’\-]*(?:\s+[A-Za-z][A-Za-z'’\-]*){0,3}$/.test(word)) return false;
+  return !/\b(?:appendix|ruling|rulings|order|orders|clause|clauses|note|notes|speaker|speakers|above|infra|supra|ibid|ff)\b/i.test(word);
+}
+
+function nextJoinerFrom(text: string, from: number, to: number): number {
+  for (let index = from; index < to; index += 1) {
+    const join = joinerAt(text, index);
+    if (!join) continue;
+    // "see note" is one gloss or one residue, not a new part.
+    if (/^(?:see(?:\s+also)?|cf\.?|with)$/i.test(join.text.trim())) continue;
+    return index;
+  }
+  return to;
 }
 
 function joinerAt(text: string, index: number): { end: number; text: string } | null {
@@ -777,9 +796,24 @@ function readProvisionAt(text: string, index: number, inBracket: boolean, singul
     }
     const dangling = continued?.pins ? readDanglingPinRange(text, cursor) : null;
     if (dangling && continued) {
+      let end = dangling.end;
+      // "SO 55(2) to SO 57" is one open range. The SO-prefixed end is not its own part.
+      const soTail = readPrefix(text, skipSpace(text, end));
+      if (soTail?.family === "so") {
+        const num = readSoNumber(text, soTail.end, true);
+        if (num) end = num.end;
+      }
       continued.open = true;
-      continued.textEnd = dangling.end;
-      cursor = dangling.end;
+      continued.textEnd = end;
+      cursor = end;
+      break;
+    }
+    // [SO 55(2)-(2019)] is a year where the end pin should be. The start pin is not credited.
+    const yearDash = /^\s*(?:-|to|through)\s*\(((?:1[8-9]\d{2}|20\d{2}))\)/i.exec(text.slice(cursor));
+    if (yearDash && continued?.pins && Number(yearDash[1]) !== 2026) {
+      continued.open = true;
+      continued.textEnd = cursor + yearDash[0].length;
+      cursor = continued.textEnd;
       break;
     }
     const range = rangeAt(text, cursor);
@@ -1310,17 +1344,29 @@ function scanRegion(text: string, from: number, to: number, where: "bracket" | "
         cursor = next.end;
         continue;
       }
-      // A semicolon that is not followed by a citation, or a route marker, leaves the rest as residue.
+      // A part next to ";" is a citation or residue, and the residue ends at the next joiner.
+      // Other joiners introduce a neutral gloss when the tail has no number.
       const rest = text.slice(join.end, to);
-      if (where === "bracket" && rest.trim() && (/;/.test(join.text) || /oo-route-placeholder/i.test(rest))) {
-        items.push(makeItem({
-          kind: "residue",
-          ref: text.slice(join.end, to).trim().slice(0, 40),
-          residue: true,
-          textStart: join.end,
-          textEnd: to,
-        }));
-        break;
+      if (where === "bracket" && rest.trim()) {
+        const start = skipSpace(text, join.end);
+        const boundary = nextJoinerFrom(text, start, to);
+        const chunk = text.slice(start, boundary).trim();
+        if (chunk) {
+          const semi = /;/.test(join.text) || /oo-route-placeholder/i.test(chunk);
+          // Main withholds a comma or "and" gloss. A semicolon part that is not a citation is residue.
+          const commaOrAnd = /^\s*(?:,|and\b)/i.test(join.text) && isPlainGloss(chunk);
+          if (semi || commaOrAnd) {
+            items.push(makeItem({
+              kind: "residue",
+              ref: chunk.slice(0, 40),
+              residue: true,
+              textStart: start,
+              textEnd: boundary,
+            }));
+            cursor = boundary;
+            continue;
+          }
+        }
       }
     }
     const numericDate = readNumericDate(text, cursor);
@@ -1360,6 +1406,18 @@ function scanRegion(text: string, from: number, to: number, where: "bracket" | "
       break;
     }
     if (where === "bracket" && items.length === 0) {
+      const semiAt = text.indexOf(";", cursor);
+      if (semiAt > cursor && semiAt < to && text.slice(cursor, semiAt).trim()) {
+        items.push(makeItem({
+          kind: "residue",
+          ref: text.slice(cursor, semiAt).trim().slice(0, 40),
+          residue: true,
+          textStart: cursor,
+          textEnd: semiAt,
+        }));
+        cursor = semiAt;
+        continue;
+      }
       const orphan = /^\s*(\((?:\d+[A-Za-z]*|[a-z]{1,2}|[ivxlcdm]+)\))/i.exec(text.slice(cursor));
       if (orphan && !/^\s*\(\d{4}\)/.test(text.slice(cursor))) {
         const end = cursor + orphan[0].length;

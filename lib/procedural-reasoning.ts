@@ -1742,7 +1742,11 @@ export function normalizeAnswerCitationLabels(input: {
         });
         return [...new Set(rewritten)].join(" ");
       };
-      if (mixedInstruments) return splitParts();
+      if (mixedInstruments) {
+        // [SO 7; SO 8; 48/2] stays as written. A comma list beside a ruling still splits.
+        if (trimmed.includes(";") && !trimmed.includes(",")) return `[${trimmed}]`;
+        return splitParts();
+      }
       const klass = assessed.brackets[0]?.class;
       if (klass && klass !== "not_citation" && klass !== "ungrounded") return `[${trimmed}]`;
       const split = splitParts();
@@ -1942,7 +1946,6 @@ function citationIsGrounded(
     citationLabel: authority.citationLabel,
     sectionContent: authority.sectionContent ?? "",
   }));
-  if (isNumberRangeBracket(cited)) return true;
   const assessment = assessCitations(`Noted [${cited}].`, grammarAuthorities);
   const bracket = assessment.brackets[0];
   if (bracket?.class === "grounded") return true;
@@ -2270,6 +2273,19 @@ function isSubstantiveSection(section: string | null): boolean {
   );
 }
 
+/** A failing range of an admitted instrument stays so the route can placeholder it. An unadmitted range, a date, or other junk does not. */
+function failingRangeStays(cited: string, authorities: Array<{ citationLabel: string; sectionContent?: string }>): boolean {
+  if (!isNumberRangeBracket(cited)) return false;
+  const assessed = assessCitations(`Noted [${cited}].`, authorities.map((authority) => ({
+    citationLabel: authority.citationLabel,
+    sectionContent: authority.sectionContent ?? "",
+  })));
+  const codes = assessed.ruleCodes.parts;
+  if (codes.includes("ungrounded-not-admitted")) return false;
+  if (codes.every((code) => code === "ungrounded-residue" || code === "quantity" || code === "neutral")) return false;
+  return codes.some((code) => code.startsWith("ungrounded-") || code.startsWith("deferred") || code === "unknown-tree");
+}
+
 function lineHasAllowedCitation(
   line: string,
   allowedLabels: Set<string>,
@@ -2289,7 +2305,7 @@ function lineHasAllowedCitation(
     const position = placeholderSpans.some((span) => span.start === at && span.end === at + bracket.length);
     const recorded = position && (placeholderToken ? bracket === tokenBracket : bracket === PLACEHOLDER_BRACKET);
     if (isDecorativeCitation(cited) || (cited.trim().toLowerCase() === "t" && quoteWrapsBracket(line, match.index ?? 0))) return true;
-    return recorded || citationIsGrounded(cited, allowedLabels, allowedForms, authorities);
+    return recorded || citationIsGrounded(cited, allowedLabels, allowedForms, authorities) || failingRangeStays(cited, authorities);
   });
 }
 
