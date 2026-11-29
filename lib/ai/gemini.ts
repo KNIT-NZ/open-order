@@ -441,6 +441,7 @@ export async function generateJson<T>({
   task = "answer.validate",
   systemInstruction,
   prompt,
+  temperature = 0.2,
   onProviderRetry,
   onProviderAttempt,
   onProviderAttemptStart,
@@ -451,6 +452,7 @@ export async function generateJson<T>({
   task?: AiTask;
   systemInstruction: string;
   prompt: string;
+  temperature?: number;
   onProviderRetry?: () => void;
   onProviderAttempt?: (attempt: { model: string; outcome: ProviderAttemptOutcome }) => void;
   onProviderAttemptStart?: (model: string) => void;
@@ -466,6 +468,7 @@ export async function generateJson<T>({
       contents: prompt,
       config: {
         systemInstruction,
+        temperature,
         responseMimeType: "application/json",
         abortSignal: signal,
         ...geminiGenerationConfig(task, model),
@@ -510,6 +513,7 @@ export async function streamText({
   task = "answer.generate",
   systemInstruction,
   prompt,
+  temperature = 0.2,
   onChunk,
   onProviderRetry,
   onProviderAttempt,
@@ -520,6 +524,7 @@ export async function streamText({
   task?: AiTask;
   systemInstruction: string;
   prompt: string;
+  temperature?: number;
   onChunk?: (text: string) => void;
   onProviderRetry?: () => void;
   onProviderAttempt?: (attempt: { model: string; outcome: ProviderAttemptOutcome }) => void;
@@ -536,7 +541,7 @@ export async function streamText({
       const response = await client.generateContent({
         model,
         contents: prompt,
-        config: { systemInstruction, abortSignal: signal, ...geminiGenerationConfig(task, model) },
+        config: { systemInstruction, temperature, abortSignal: signal, ...geminiGenerationConfig(task, model) },
       });
       assertGeminiCandidates(response.candidates);
       return response.text ?? "";
@@ -545,7 +550,7 @@ export async function streamText({
     const response = await client.generateContentStream({
       model,
       contents: prompt,
-      config: { systemInstruction, abortSignal: signal, ...geminiGenerationConfig(task, model) },
+      config: { systemInstruction, temperature, abortSignal: signal, ...geminiGenerationConfig(task, model) },
     });
 
     // Hold text until the finish is known. A blocked stream is then not

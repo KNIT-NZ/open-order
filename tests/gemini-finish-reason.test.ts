@@ -286,7 +286,7 @@ test("each blocked finish is refused on JSON, text, and stream with the task con
       assert.deepEqual(stub.models.map((model) => model.replace(/^stream:/, "")), [MODEL]);
       for (const config of stub.configs) {
         const record = config as { temperature?: unknown; maxOutputTokens?: number; thinkingConfig?: { thinkingLevel?: string } };
-        assert.equal(record.temperature, undefined);
+        assert.equal(record.temperature, 0.2);
         assert.equal(record.maxOutputTokens, task === "answer.generate" ? 3072 : 2048);
         assert.equal(record.thinkingConfig?.thinkingLevel, ThinkingLevel.LOW);
       }
@@ -347,7 +347,7 @@ test("a STOP candidate is served from Flash-Lite", async () => {
     maxOutputTokens?: number;
     thinkingConfig?: { thinkingLevel: ThinkingLevel };
   };
-  assert.equal(config.temperature, undefined);
+  assert.equal(config.temperature, 0.2);
   assert.equal(config.maxOutputTokens, 2048);
   assert.deepEqual(config.thinkingConfig, { thinkingLevel: ThinkingLevel.LOW });
 });

@@ -100,7 +100,7 @@ function generationConfig(body: string): { maxOutputTokens?: number; temperature
   return parsed.generationConfig ?? parsed.request?.generationConfig ?? {};
 }
 
-test("the router forwards the task and the Gemini request has no temperature", async () => {
+test("the router forwards the task, validator temperature 0, and generation temperature 0.2", async () => {
   const saved = {
     key: process.env.GEMINI_API_KEY,
     mode: process.env.OPEN_ORDER_INFERENCE_MODE,
@@ -126,8 +126,8 @@ test("the router forwards the task and the Gemini request has no temperature", a
     }), { status: 200, headers: { "content-type": "application/json" } });
   };
   try {
-    await routeJson({ task: "answer.generate", systemInstruction: "sys", prompt: "ping" }).catch(() => undefined);
-    await routeText({ task: "answer.validate", systemInstruction: "sys", prompt: "ping" }).catch(() => undefined);
+    await routeJson({ task: "answer.validate", systemInstruction: "sys", prompt: "ping", temperature: 0 }).catch(() => undefined);
+    await routeText({ task: "answer.generate", systemInstruction: "sys", prompt: "ping", temperature: 0.2 }).catch(() => undefined);
   } finally {
     globalThis.fetch = original;
     if (saved.key === undefined) delete process.env.GEMINI_API_KEY;
@@ -148,12 +148,12 @@ test("the router forwards the task and the Gemini request has no temperature", a
   assert.equal(bodies.length >= 2, true);
   const jsonConfig = generationConfig(bodies[0] ?? "");
   const textConfig = generationConfig(bodies[1] ?? "");
-  assert.equal(jsonConfig.maxOutputTokens, 3072);
+  assert.equal(jsonConfig.maxOutputTokens, 2048);
   assert.equal(jsonConfig.thinkingConfig?.thinkingLevel, ThinkingLevel.LOW);
-  assert.equal(jsonConfig.temperature, undefined);
-  assert.equal(textConfig.maxOutputTokens, 2048);
+  assert.equal(jsonConfig.temperature, 0);
+  assert.equal(textConfig.maxOutputTokens, 3072);
   assert.equal(textConfig.thinkingConfig?.thinkingLevel, ThinkingLevel.LOW);
-  assert.equal(textConfig.temperature, undefined);
+  assert.equal(textConfig.temperature, 0.2);
   assert.equal(bodies.some((body) => body.includes("oo-stub-key")), false);
 });
 
