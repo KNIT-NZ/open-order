@@ -1951,7 +1951,14 @@ function citationIsGrounded(
   if (bracket?.class === "grounded") return true;
   if (bracket && (bracket.class === "ungrounded" || bracket.class === "partial")) {
     const blocking = assessment.mentions.filter((mention) => mention.where === "bracket" && mention.status === "ungrounded");
-    if (blocking.some((mention) => mention.code !== "unknown-tree")) return false;
+    const blocks = blocking.some((mention) => mention.code !== "unknown-tree");
+    const hasContent = grammarAuthorities.some((authority) => authority.sectionContent !== "");
+    if (blocks && blocking.some((mention) => mention.code === "ambiguous-tree")) return false;
+    if (blocks && hasContent) {
+      const bare = assessCitations(`Noted [${cited}].`, grammarAuthorities.map((authority) => ({ ...authority, sectionContent: "" })));
+      const bareBlocking = bare.mentions.filter((mention) => mention.where === "bracket" && mention.status === "ungrounded");
+      if (bareBlocking.some((mention) => mention.code !== "unknown-tree")) return false;
+    } else if (blocks) return false;
   }
   const normalized = cited
     .replace(/^(?:standing orders?|s\.?\s*o\.?)\s+/i, "SO ")
@@ -2288,7 +2295,7 @@ function failingRangeStays(cited: string, authorities: Array<{ citationLabel: st
     .map((mention) => mention.ref);
   if (residueRefs.some((ref) => /oo-route-placeholder/i.test(ref))) return false;
   if (cited.includes(";") && residueRefs.length > 0) return false;
-  return codes.some((code) => code.startsWith("ungrounded-") || code.startsWith("deferred") || code === "unknown-tree");
+  return codes.some((code) => code.startsWith("ungrounded-") || code.startsWith("deferred") || code === "unknown-tree" || code === "ambiguous-tree");
 }
 
 function lineHasAllowedCitation(
@@ -2359,6 +2366,46 @@ function mentionIsComplete(line: string, end: number): boolean {
   return !/^\.\d/.test(line.slice(end));
 }
 
+/** An ungrounded mention blocks a label only when that mention could be read as the label. */
+function mentionBlocksLabel(
+  line: string,
+  mention: { ref: string; cpk: string | null; start: number; end: number },
+  label: string,
+): boolean {
+  if (mentionMatchesAdmittedLabel(mention, label)) return true;
+  const span = line.slice(mention.start, mention.end);
+  if (/^SO /i.test(label)) {
+    const number = label.slice(3).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return new RegExp(`(?:standing\\s+orders?|s\\.?\\s*o\\.?|\\bso)\\s+${number}\\b`, "i").test(span);
+  }
+  const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(?<!\\d)${escaped}(?!\\d)`, "i").test(span);
+}
+
+/** "Standing Orders 124 to 131", not a pin range such as SO 55(2)-(4). A dash may have a space on either side, or none. */
+function isStandingOrderNumberRange(span: string): boolean {
+  if (/\([^)]*\)/.test(span)) return false;
+  return /\b(?:standing\s+orders?|s\.?\s*o\.?|so)\b/i.test(span)
+    && /\d+(?:\s+(?:to|through)\s+|\s*[-–—]\s*)(?:(?:standing\s+orders?|s\.?\s*o\.?|so)\s*)?\d+/i.test(span);
+}
+
+/** A mention names a label when its key is that label, including a neutral instrument title such as "Standing Orders 2026". */
+function mentionIsLabel(mention: { cpk: string | null; ref: string }, label: string): boolean {
+  if (mention.cpk === label || mention.ref === label) return true;
+  const title = /^standing\s+orders\s+(\d{4})$/i.exec(mention.ref.trim());
+  return title !== null && label === `SO ${title[1]}`;
+}
+
+/** "SO 125..131" grounds every number in the run, including the end that was written without its own prefix. */
+function labelInGroundedRun(mention: { status: string; ref: string }, label: string): boolean {
+  if (mention.status !== "grounded") return false;
+  const run = /^SO (\d+)\.\.(\d+)$/.exec(mention.ref);
+  const number = /^SO (\d+)$/.exec(label);
+  if (!run || !number) return false;
+  const value = Number(number[1]);
+  return value >= Number(run[1]) && value <= Number(run[2]);
+}
+
 function labelsGrammarAllows(
   line: string,
   allowedLabels: Set<string>,
@@ -2371,12 +2418,86 @@ function labelsGrammarAllows(
     sectionContent: authority.sectionContent ?? "",
   })));
   const prose = assessed.mentions.filter((mention) => mention.where === "prose");
-  if (prose.some((mention) => mention.status === "ungrounded")) return [];
+  const ungrounded = prose.filter((mention) => mention.status === "ungrounded");
+  const groups = new Map<string, typeof prose>();
+  for (const mention of prose) {
+    const key = `${mention.start}:${mention.end}`;
+    const group = groups.get(key) ?? [];
+    group.push(mention);
+    groups.set(key, group);
+  }
+  const consumedSpans = new Set<string>();
+  const blockedLabels = new Set<string>();
+  const attached: string[] = [];
+  for (const [key, group] of groups) {
+    const sample = group[0];
+    if (!sample) continue;
+    const span = line.slice(sample.start, sample.end).trim();
+    if (!isStandingOrderNumberRange(span)) continue;
+    consumedSpans.add(key);
+    if (group.every((mention) => mention.status === "grounded")) attached.push(span);
+  }
+  // A written range credits an endpoint only when every endpoint resolves.
+  // "to" and "through" stay word separators. A dash may sit against either number.
+  const resolved = (label: string) => {
+    if (ungrounded.some((mention) => mentionIsLabel(mention, label))) return false;
+    return prose.some((mention) =>
+      (mention.status === "grounded" && mentionIsLabel(mention, label)) || labelInGroundedRun(mention, label));
+  };
+  for (const match of line.matchAll(/\b(?:standing\s+orders?|s\.?\s*o\.?|so)\s+(\d+)(\s+(?:to|through)\s+|\s*[-–—]\s*)((?:standing\s+orders?|s\.?\s*o\.?|so)\s+)?(\d+)\b/gi)) {
+    const separator = match[2] ?? "";
+    const secondPrefix = match[3] ?? "";
+    // "SO 39- 40" (a space only after the dash, no second prefix) is the start pin on main.
+    // "SO 12—2 members" is a count after an em dash, not a range.
+    const spaceOnlyAfter = /^[-–—]\s+$/.test(separator) && secondPrefix === "";
+    const emDashCount = separator === "\u2014" && secondPrefix === "";
+    if (spaceOnlyAfter || emDashCount) continue;
+    const startLabel = `SO ${match[1]}`;
+    const endLabel = `SO ${match[4]}`;
+    if (!resolved(startLabel) || !resolved(endLabel)) {
+      blockedLabels.add(startLabel);
+      blockedLabels.add(endLabel);
+    }
+  }
   const named = admittedLabelsNamedIn(line, allowedLabels);
-  return named.filter((label) => prose.some((mention) =>
-    mention.status === "grounded"
-    && mentionIsComplete(line, mention.end)
-    && mentionMatchesAdmittedLabel(mention, label)));
+  for (const label of named) {
+    if (blockedLabels.has(label)) continue;
+    if (ungrounded.some((mention) => mentionBlocksLabel(line, mention, label))) continue;
+    const match = prose.find((mention) =>
+      mention.status === "grounded"
+      && mentionIsComplete(line, mention.end)
+      && mentionMatchesAdmittedLabel(mention, label)
+      && !consumedSpans.has(`${mention.start}:${mention.end}`));
+    if (match) attached.push(label);
+  }
+  return attached;
+}
+
+function bareCitation(inner: string): boolean {
+  if (/\b(?:and|or|the|may|must|speaker|decides|applies|apply|house)\b/i.test(inner)) return false;
+  return /^(?:standing\s+orders?|s\.?\s*o\.?|so|speakers?'?\s+rulings?|s\.?\s*r\.?|sr|appendix)\s+[\d/().a-z-]+$/i.test(inner)
+    || /^\d+\s*\/\s*\d+$/.test(inner);
+}
+
+function unclosedBracketHasTrailingProse(line: string): boolean {
+  const open = line.lastIndexOf("[");
+  if (open < 0 || line.indexOf("]", open) >= 0) return false;
+  if (line.lastIndexOf("[", open - 1) >= 0) return true;
+  const inner = line.slice(open + 1).trim();
+  return inner.length > 0 && !bareCitation(inner);
+}
+
+function closeDanglingBracket(line: string): string {
+  const open = line.lastIndexOf("[");
+  if (open < 0 || line.indexOf("]", open) >= 0) return line;
+  if (line.lastIndexOf("[", open - 1) >= 0) return line;
+  const inner = line.slice(open + 1).trim();
+  if (!inner || /[\n[]/.test(inner) || !bareCitation(inner)) return line;
+  return `${line.slice(0, open)}[${inner}]`;
+}
+
+function markerOutsideBrackets(line: string): boolean {
+  return /oo-route-placeholder/i.test(line.replace(/\[[^\]]*\]/g, " "));
 }
 
 function keepOrRemoveSubstantiveLine(
@@ -2391,15 +2512,20 @@ function keepOrRemoveSubstantiveLine(
   attachNamed = true,
   authorities: Array<{ citationLabel: string; sectionContent?: string }> = [],
 ): { keep: string } | { removeCode: ClaimRemovalCode } {
-  if (lineHasAllowedCitation(rawLine, allowedLabels, allowedForms, lineOffset, placeholderSpans, placeholderToken, authorities)) {
-    return { keep: line };
+  const closed = closeDanglingBracket(line);
+  const closedTrimmed = closed.trim();
+  if (unclosedBracketHasTrailingProse(line)) return { removeCode: "citation_not_admitted" };
+  if (lineHasAllowedCitation(closed, allowedLabels, allowedForms, lineOffset, placeholderSpans, placeholderToken, authorities)) {
+    if (markerOutsideBrackets(closed)) return { removeCode: "citation_not_admitted" };
+    return { keep: closed };
   }
-  const citations = extractInlineCitations(trimmed).filter((citation) =>
+  const citations = extractInlineCitations(closedTrimmed).filter((citation) =>
     !/^citation not verified$/i.test(citation) && citation !== placeholderToken);
   const named = attachNamed && citations.length === 0
-    ? labelsGrammarAllows(trimmed, allowedLabels, authorities, placeholderToken)
+    ? labelsGrammarAllows(closedTrimmed, allowedLabels, authorities, placeholderToken)
     : [];
-  if (named.length > 0) return { keep: `${line} ${named.map((label) => `[${label}]`).join(" ")}` };
+  if (named.length > 0 && markerOutsideBrackets(closed)) return { removeCode: "citation_not_admitted" };
+  if (named.length > 0) return { keep: `${closed} ${named.map((label) => `[${label}]`).join(" ")}` };
   return { removeCode: claimRemovalCode(trimmed, allowedLabels) };
 }
 

@@ -349,6 +349,52 @@ function boundary(text: string, index: number): boolean {
   return !/[A-Za-z0-9]/.test(text[index - 1] ?? "");
 }
 
+/** Depth comes from position. A numbered group is outermost, the group after it is a letter, and the group after a letter is a roman. Spelling never decides. */
+function groupIsNumber(group: string): boolean {
+  return /^\(\d/.test(group);
+}
+
+function pathDepths(groups: string[]): number[] {
+  const depths: number[] = [];
+  for (const group of groups) {
+    const previous = depths[depths.length - 1];
+    if (groupIsNumber(group)) depths.push(0);
+    else if (previous === undefined) depths.push(1);
+    else if (previous === 0) depths.push(1);
+    else depths.push(2);
+  }
+  return depths;
+}
+
+/** The first group of a continuation. A number steps up to the numbered depth. A longer tail starts at letter depth. A single group continues the previous group, so "(c) and (e)" stays under (1). */
+function continuationDepth(previous: string[], pins: string): number {
+  const next = [...pins.matchAll(/\([^()]*\)/g)].map((match) => match[0]);
+  const first = next[0];
+  if (!first) return 2;
+  if (groupIsNumber(first)) return 0;
+  if (next.length > 1) return 1;
+  const depths = pathDepths(previous);
+  return depths[depths.length - 1] ?? 1;
+}
+
+/** "(1)(a)(i) and (7)(a)(iii)" is SO n(7)(a)(iii). "(1)(c) and (e)" is SO n(1)(e), even though "c" spells a roman. */
+function continuationCpk(prevCpk: string, pins: string): string {
+  const groups = [...prevCpk.matchAll(/\([^()]*\)/g)].map((match) => match[0]);
+  const suffix = groups.join("");
+  const rooted = suffix.length > 0 && prevCpk.endsWith(suffix);
+  const kept = rooted ? [...groups] : [];
+  if (pins && kept.length > 0) {
+    const depth = continuationDepth(kept, pins);
+    const depths = pathDepths(kept);
+    while (kept.length > 0 && (depths[kept.length - 1] ?? 0) > depth) {
+      kept.pop();
+    }
+    if (kept.length > 0) kept.pop();
+  }
+  const base = rooted ? prevCpk.slice(0, prevCpk.length - suffix.length) : prevCpk;
+  return `${base}${kept.join("")}${pins}`;
+}
+
 function readPins(text: string, index: number): { pins: string; end: number } {
   let pins = "";
   let end = index;
@@ -894,8 +940,7 @@ function readProvisionAt(text: string, index: number, inBracket: boolean, singul
     const pinOnly = readPins(text, after);
     if (pinOnly.pins && pinOnly.end > after && items.length > 0) {
       const prev = items[items.length - 1];
-      const base = (prev.cpk ?? "").replace(/\([^)]*\)$/, "");
-      const cpk = `${base}${pinOnly.pins}`;
+      const cpk = continuationCpk(prev.cpk ?? "", pinOnly.pins);
       const tail = unreadablePinTail(text, pinOnly.end);
       items.push(makeItem({ kind: "standing_order", ref: cpk, cpk, pins: pinOnly.pins, continuedPin: true, textStart: skipSpace(text, after), textEnd: pinOnly.end }));
       if (tail.end > tail.start) items.push(pinResidue(text, tail.start, tail.end));
@@ -1330,9 +1375,8 @@ function scanRegion(text: string, from: number, to: number, where: "bracket" | "
       const pin = readPins(text, join.end);
       if (pin.pins && pin.end > join.end) {
         const prev = items[items.length - 1];
-        const base = (prev.cpk ?? "").replace(/\([^)]*\)$/, "");
-        if (base) {
-          const cpk = `${base}${pin.pins}`;
+        if (prev?.cpk) {
+          const cpk = continuationCpk(prev.cpk, pin.pins);
           items.push(makeItem({ kind: prev.kind, ref: cpk, cpk, pins: pin.pins, continuedPin: true, textStart: join.end, textEnd: pin.end }));
           cursor = pin.end;
           continue;
@@ -1440,6 +1484,24 @@ function scanRegion(text: string, from: number, to: number, where: "bracket" | "
         textEnd: to,
       }));
       break;
+    }
+    // After a join, every following group stands on its own. A 3+ letter group that is
+    // not a lower-case roman is residue, even when a real roman such as (iii) sits before it.
+    if (where === "bracket") {
+      const longLetter = /^\s*(\([a-z]{3,}\))/i.exec(text.slice(cursor));
+      const roman = longLetter !== null && /^\([ivxlcdm]+\)$/i.test(longLetter[1]) && romanValue(longLetter[1].slice(1, -1)) !== null;
+      if (longLetter && !roman && /(?:^|[^A-Za-z])(?:and|or|plus)\b|[,;&+]/i.test(text.slice(from, cursor))) {
+        const end = cursor + longLetter[0].length;
+        items.push(makeItem({
+          kind: "residue",
+          ref: longLetter[1],
+          residue: true,
+          textStart: cursor + (longLetter[0].length - longLetter[0].trimStart().length),
+          textEnd: end,
+        }));
+        cursor = end;
+        continue;
+      }
     }
     cursor += 1;
   }
@@ -2092,8 +2154,15 @@ export function rewriteByGrammar(
   priorSpans: PlaceholderSpan[] = [],
 ): { text: string; removed: number; placeholderSpans: PlaceholderSpan[] } {
   type Edit = { start: number; end: number; kind: "rewrite" | "strip" };
+  const rewrites = [...assessment.rewriteSpans].sort((a, b) => a.start - b.start);
+  const mergedRewrites: Array<{ start: number; end: number }> = [];
+  for (const span of rewrites) {
+    const previous = mergedRewrites[mergedRewrites.length - 1];
+    if (previous && text.slice(previous.end, span.start).trim() === "") previous.end = Math.max(previous.end, span.end);
+    else mergedRewrites.push({ start: span.start, end: span.end });
+  }
   const edits: Edit[] = [
-    ...assessment.rewriteSpans.map((span) => ({ start: span.start, end: span.end, kind: "rewrite" as const })),
+    ...mergedRewrites.map((span) => ({ start: span.start, end: span.end, kind: "rewrite" as const })),
     ...assessment.stripSpans.map((span) => ({ start: span.start, end: span.end, kind: "strip" as const })),
   ].sort((a, b) => b.start - a.start || b.end - a.end);
   let next = text;
