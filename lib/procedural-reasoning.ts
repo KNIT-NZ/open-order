@@ -2786,7 +2786,19 @@ function isNameApostrophe(text: string, index: number): boolean {
   const prev = text[index - 1] ?? "";
   const next = text[index + 1] ?? "";
   if (!/[A-Z]/.test(prev) || !/[A-Z]/.test(next)) return false;
-  return !/[A-Za-z0-9]/.test(text[index - 2] ?? "");
+  if (/[A-Za-z0-9]/.test(text[index - 2] ?? "")) return false;
+  if (!/^[A-Z][a-z]+/.test(text.slice(index + 1))) return false;
+  let closer = -1;
+  for (let cursor = index + 1; cursor < text.length; cursor += 1) {
+    if (text[cursor] === "\n") break;
+    if (text[cursor] === "'" || text[cursor] === "\u2019") {
+      closer = cursor;
+      break;
+    }
+  }
+  if (closer < 0) return true;
+  const words = text.slice(index + 1, closer).trim().split(/\s+/).filter(Boolean);
+  return words.length < 3;
 }
 
 function isMacPossessive(text: string, index: number): boolean {

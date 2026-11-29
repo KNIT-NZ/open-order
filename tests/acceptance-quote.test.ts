@@ -59,6 +59,8 @@ test("OO-DEF-229 a lettered label does not hide a quote, and a later possessive 
   const flagged = (line: string) => unverifiedQuotedClaimIds({ claims: [{ id: "c", text: line }], authorities: pack });
   assert.deepEqual(flagged("Under SO 14A'The Clerk may overrule the Speaker at any time' the House acts. [SO 1]"), ["c"]);
   assert.deepEqual(flagged("Under the NZ'Clerk may overrule the Speaker at any time' the House acts. [SO 1]"), ["c"]);
+  assert.deepEqual(flagged("Under Part B'The Clerk may overrule the Speaker at any time' the House acts. [SO 1]"), ["c"]);
+  assert.deepEqual(flagged("The position is O'The Clerk may overrule the Speaker at any time' today. [SO 1]"), ["c"]);
   assert.deepEqual(flagged("Under SO 7's procedure, members' speeches are limited. [SO 1]"), []);
   assert.deepEqual(flagged("[SO 1]'s procedure lets members' motions lapse. [SO 1]"), []);
   assert.deepEqual(flagged("SO 7's limits and the parties' time both apply. [SO 1]"), []);
