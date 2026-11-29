@@ -422,10 +422,15 @@ test("X21 placeholder text beside a citation does not grade yes", () => {
 });
 
 test("a year in the end-pin slot does not credit the start pin", () => {
-  const graded = grade("The House may proceed [SO 55(2)-(2019)].", ["SO 55"], { "SO 55": SO55 });
-  assert.equal(graded.verdict, "no");
-  assert.deepEqual(graded.ruleCodes.parts, ["ungrounded-open-range"]);
-  assert.deepEqual([...graded.groundedCpk], []);
+  for (const year of ["2019", "2025", "2026"]) {
+    for (const dash of ["-", "\u2013", " to "]) {
+      const form = `SO 55(2)${dash}(${year})`;
+      const graded = grade(`The House may proceed [${form}].`, ["SO 55"], { "SO 55": SO55 });
+      assert.equal(graded.verdict, "no", form);
+      assert.deepEqual(graded.ruleCodes.parts, ["ungrounded-open-range"], form);
+      assert.deepEqual([...graded.groundedCpk], [], form);
+    }
+  }
 });
 
 test("an SO-prefixed end is one open range and the end number is not credited", () => {

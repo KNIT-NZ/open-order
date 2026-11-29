@@ -19,14 +19,21 @@ function source(label: string, content: string, corpus: "standing_orders" | "spe
 }
 
 const PACK = [
+  source("SO 3", "The House sits."),
+  source("SO 4", "The House sits."),
+  source("SO 5", "The House sits."),
+  source("SO 6", "The House sits."),
   source("SO 1", "Standing Orders 1 and 2 apply to the House."),
   source("SO 2", "Standing Orders 1 and 2 apply to the House."),
   source("SO 12", "The House may sit under SO 12."),
-  source("SO 55", "(1) first\n(2) second\n(3) third\n(4) fourth"),
+  source("SO 55", "(1) first\n(2) second duty of the Speaker in the House\n(3) third\n(4) fourth"),
+  source("SO 55(2)", "second duty of the Speaker in the House"),
   source("SO 39", "SO 39 governs the House."),
   source("2/9", "Speakers' ruling 2/9 lets the House sit.", "speakers_rulings"),
   source("2/10", "The Speaker rules on the point.", "speakers_rulings"),
 ];
+
+const FORBIDDEN = ["[SO 12]", "[SO 55]", "[SO 55(2)]", "[2/9]", "[2/10]"];
 
 async function ask(line: string, authorities: ProceduralSearchResult[] = PACK) {
   const draft = `Bottom line:\n${line}\n\nSettlement: supported`;
@@ -107,8 +114,53 @@ test("ATN-1 a mismatched prose mention is not given a bracket and is not support
     const answer = String(done.answerText);
     assert.notEqual(done.answerState, "supported", line);
     assert.equal(answer.includes(line), false, line);
-    assert.equal(answer.includes("[2/10]"), false, line);
+    for (const bracket of FORBIDDEN) assert.equal(answer.includes(bracket), false, `${line} ${bracket}`);
   }
+});
+
+test("ATN-1 a literal placeholder does not gain an admitted bracket", async () => {
+  const done = await ask("The House may sit under SO 12. [citation not verified]");
+  const answer = String(done.answerText);
+  assert.notEqual(done.answerState, "supported");
+  assert.equal(answer.includes("[SO 12]"), false);
+  assert.equal(/\[citation not verified\][^\n]*\[SO 12\]/.test(answer), false);
+});
+
+test("ATN-1 a grounded label beside an ungrounded mention does not attach", async () => {
+  for (const line of [
+    "The House may sit under SO 12 / SO 13.",
+    "The House may sit under SO 12 and SO 2/9.",
+  ]) {
+    const done = await ask(line);
+    const answer = String(done.answerText);
+    assert.notEqual(done.answerState, "supported", line);
+    assert.equal(answer.includes("[SO 12]"), false, line);
+    assert.equal(answer.includes("[2/9]"), false, line);
+  }
+});
+
+test("ATN-1 a year in the end-pin slot does not attach the start pin", async () => {
+  for (const form of [
+    "under SO 55(2)-(2026).",
+    "under SO 55(2)\u2013(2026).",
+    "under SO 55(2) to (2026).",
+    "under SO 55(2)-(2019).",
+    "under SO 55(2)-(2025).",
+  ]) {
+    const done = await ask(`The House may sit ${form}`);
+    const answer = String(done.answerText);
+    assert.notEqual(done.answerState, "supported", form);
+    assert.equal(answer.includes("[SO 55]"), false, form);
+    assert.equal(answer.includes("[SO 55(2)]"), false, form);
+  }
+});
+
+test("ATN-1 a grounded pin serves the parent and the pin", async () => {
+  const done = await ask("The House may sit under SO 55(2).");
+  const answer = String(done.answerText);
+  assert.equal(done.answerState, "supported");
+  assert.match(answer, /\[SO 55\]/);
+  assert.match(answer, /\[SO 55\(2\)\]/);
 });
 
 test("ATN-1 a grounded prose mention still receives its bracket", async () => {
