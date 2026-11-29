@@ -6,8 +6,8 @@ export const HIERARCHY_FALLBACK_SENTENCE =
   "Speakers' rulings interpret and apply the Standing Orders; they do not override them.";
 
 const ADVERB = String.raw`really|strictly|legally|ever|actually|truly|formally|generally|necessarily|quickly|directly|clearly|at\s+all|in\s+any\s+way|by\s+any\s+means|in\s+practice|strictly\s+speaking|as\s+a\s+matter\s+of\s+law`;
-const AUXILIARY = String.raw`be|being|been|are|is|was|were|do|does|did|can|could|will|would|may|might|must|should`;
-const NEGATOR = String.raw`\bnot\b|\bnever\b|\bcannot\b|\bcan't\b|\bneither\b|\bnor\b|\bno\s+longer\b|\bnot\s+able\s+to\b|aren't|isn't|wasn't|weren't|don't|doesn't|didn't|won't|shouldn't|couldn't|wouldn't|mustn't|\bnot\s+even(?:\s+speakers?'?)?\s+rulings?\b|\bunable\s+to\b`;
+const AUXILIARY = String.raw`be|being|been|are|is|was|were|do|does|did|can|could|will|would|may|might|must|should|have|has|having`;
+const NEGATOR = String.raw`\bnot\b|\bnever\b|\bcannot\b|\bcan't\b|\bneither\b|\bnor\b|\bno\s+longer\b|\bnot\s+able\s+to\b|\bnot\s+meant\s+to\b|\bno\s+power\s+to\b|\black\s+any\b|aren't|isn't|wasn't|weren't|don't|doesn't|didn't|won't|shouldn't|couldn't|wouldn't|mustn't|\bnot\s+even(?:\s+speakers?'?)?\s+rulings?\b|\bunable\s+to\b`;
 const ASIDE_NOT = /(?:\bor|\bthan|\bas)\s+not$/i;
 const OUTER_DENIAL = /\b(?:not true that|n't true that|false that|not the case that|nobody\s+(?:argues|claims)\s+that)\s*$/i;
 const SO_REF = String.raw`S\.O\.\s*\d+|S\.O\.s|SO\s*\d+|standing\s+orders?\b|SOs?\b`;
@@ -39,7 +39,7 @@ function verbIsNegated(line: string, verbAt: number): boolean {
   const window = line.slice(Math.max(0, verbAt - 180), verbAt);
   if (/\b(?:not|never|cannot|can't|no\s+longer|not\s+able\s+to|unable\s+to)\b[^.\n]{0,60}\b(?:or|and)\s*$/i.test(window.replace(/[\s,;]+$/g, ""))) return true;
   let rest = window.replace(/[\s,;]+$/g, "");
-  const modifier = new RegExp(String.raw`\b(?:${ADVERB}|${AUXILIARY}|even|or)\b\s*$`, "i");
+  const modifier = new RegExp(String.raw`\b(?:${ADVERB}|${AUXILIARY}|even|or|themselves|itself)\b\s*$`, "i");
   for (let step = 0; step < 16; step += 1) {
     const withoutCommaSet = rest.replace(/,\s*[^,]+,\s*$/, "").replace(/[\s,;]+$/g, "");
     if (withoutCommaSet !== rest) {
@@ -216,6 +216,7 @@ function blocksForward(line: string, original: string): boolean {
     const passive = PASSIVE_PARTICIPLE.test(verb[0]) && PASSIVE_BY_SO.test(after);
     const negated = verbIsNegated(line, verbAt);
     if (OUTER_DENIAL.test(line.slice(0, index))) return negated;
+    if (claimCalledWrong(original, verbAt)) return negated;
     if (passive) return negated;
     return !negated;
   });
@@ -318,6 +319,11 @@ function denialBefore(line: string, index: number): boolean {
   return /\b(?:not true that|n't true that|false that|not the case that|nobody\s+(?:argues|claims)\s+that)\b/i.test(line.slice(0, index));
 }
 
+function claimCalledWrong(line: string, verbAt: number): boolean {
+  return /\b(?:claim|statement)\s+that\b/i.test(line.slice(0, verbAt))
+    && /\bis\s+(?:wrong|false|incorrect|mistaken)\b/i.test(line);
+}
+
 /**
  * A core hierarchy inversion. Negated forward claims stay. Negated reverse claims,
  * where the Standing Orders are said not to prevail over a ruling, are inversions.
@@ -331,7 +337,7 @@ export function topicRelation(line: string): boolean {
     if (quotedRefutation(text, at)) continue;
     const after = text.slice(at + match[0].length);
     const negated = verbIsNegated(text, at);
-    const denied = denialBefore(text, at);
+    const denied = denialBefore(text, at) || claimCalledWrong(text, at);
     if (denied && !negated) continue;
     const effective = denied ? false : negated;
     const subject = actorBefore(text, at) || pronounSubject(text, at);

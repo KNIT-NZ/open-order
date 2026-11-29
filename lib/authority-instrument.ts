@@ -53,9 +53,8 @@ export function loadVerifiedStatus(bytes: Buffer): StatusFile {
   return parsed;
 }
 
-const referenceDir = fileURLToPath(new URL("../data/reference/", import.meta.url));
-const statusTable = loadVerifiedStatus(readFileSync(`${referenceDir}so-status-2026.json`));
-const srRefs = loadVerifiedSrRefs(readFileSync(`${referenceDir}sr2023-so-refs.json`));
+const statusTable = loadVerifiedStatus(readFileSync(fileURLToPath(new URL("../data/reference/so-status-2026.json", import.meta.url))));
+const srRefs = loadVerifiedSrRefs(readFileSync(fileURLToPath(new URL("../data/reference/sr2023-so-refs.json", import.meta.url))));
 
 export function loadVerifiedClasses(bytes: Buffer): ClassesFile {
   const hash = createHash("sha256").update(bytes).digest("hex");
@@ -65,7 +64,7 @@ export function loadVerifiedClasses(bytes: Buffer): ClassesFile {
   return JSON.parse(bytes.toString("utf8")) as ClassesFile;
 }
 
-const pinnedClasses = loadVerifiedClasses(readFileSync(`${referenceDir}so-amended-classes-r2.json`));
+const pinnedClasses = loadVerifiedClasses(readFileSync(fileURLToPath(new URL("../data/reference/so-amended-classes-r2.json", import.meta.url))));
 
 function classesFile(): ClassesFile {
   return pinnedClasses;

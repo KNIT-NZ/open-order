@@ -44,6 +44,12 @@ test("a negated core claim is served, and an inversion is one swapped line", () 
     "None of the rulings override the Standing Orders.",
     "Rulings no longer override the Standing Orders.",
     "They do not override these Standing Orders.",
+    "Rulings do not have primacy over the Standing Orders.",
+    "Rulings are not meant to override the Standing Orders.",
+    "Rulings do not themselves override the Standing Orders.",
+    "Rulings lack any supremacy over the Standing Orders.",
+    "The claim that rulings override the Standing Orders is wrong.",
+    "Rulings have no power to override the Standing Orders.",
   ];
   for (const line of kept) {
     const served = applyTopicGuard(`Bottom line:\n${line}`);
