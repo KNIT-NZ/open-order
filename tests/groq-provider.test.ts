@@ -911,6 +911,66 @@ test("one question caps Groq 429s at nine and does not nest the validation retry
     assert.equal(exhausted.statusCode, 400);
     assert.equal(exhausted.message, "The AI provider returned HTTP 400.");
     assert.equal(flood, 9);
+
+    const plain = () => jsonResponse(200, {
+      choices: [{ finish_reason: "stop", message: { role: "assistant", content: "kept" } }],
+    });
+    const sse = () => new Response(
+      `data: ${JSON.stringify({ choices: [{ delta: { content: "kept" }, finish_reason: "stop" }] })}\n\ndata: [DONE]\n\n`,
+      { status: 200 },
+    );
+    let streamed = 0;
+    const streamBudget = { remaining: 2 };
+    const text = await streamText({
+      ...request("answer.generate"),
+      groqQuestionBudget: streamBudget,
+    }, async () => {
+      streamed += 1;
+      return plain();
+    });
+    assert.equal(text, "kept");
+    assert.equal(streamed, 1);
+    assert.equal(streamBudget.remaining, 1);
+    const chunks: string[] = [];
+    const streamedText = await streamText({
+      ...request("answer.generate"),
+      groqQuestionBudget: streamBudget,
+      onChunk: (chunk) => chunks.push(chunk),
+    }, async () => {
+      streamed += 1;
+      return sse();
+    });
+    assert.equal(streamedText, "kept");
+    assert.deepEqual(chunks, ["kept"]);
+    assert.equal(streamed, 2);
+    assert.equal(streamBudget.remaining, 0);
+    const blocked = await streamText({
+      ...request("answer.generate"),
+      groqQuestionBudget: streamBudget,
+    }, async () => {
+      streamed += 1;
+      return plain();
+    }).catch((error: unknown) => error);
+    assert.ok(blocked instanceof AiProviderError);
+    assert.equal(blocked.retryable, false);
+    assert.equal(streamed, 2);
+
+    for (const withChunk of [false, true]) {
+      let attempts = 0;
+      const tight = { remaining: 1 };
+      const limited = await streamText({
+        ...request("answer.repair"),
+        groqQuestionBudget: tight,
+        onChunk: withChunk ? () => undefined : undefined,
+      }, async () => {
+        attempts += 1;
+        return rateLimited();
+      }).catch((error: unknown) => error);
+      assert.equal(attempts, 1, withChunk ? "onChunk" : "no onChunk");
+      assert.equal(tight.remaining, 0);
+      assert.ok(limited instanceof AiProviderError);
+      assert.equal(limited.retryable, false);
+    }
   } finally {
     restore(saved);
   }
