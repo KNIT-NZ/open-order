@@ -27,7 +27,7 @@ const OUTER_DENIAL = /\b(?:not true that|n't true that|false that|not the case t
 const ASIDE_NOT = /(?:\bor|\bthan|\bas)\s+not$/i;
 const DIRECT_UNDER = /\b(?:rules?|requirements?|procedure|limit|anything|what\s+is\s+required)\s+(?:under|per)\s+(?:the\s+)?$/i;
 
-const TOPIC_RELATION = /\b(?:overr(?:ide|ides|idden|iding|ode)|bind(?:s|ing)?|bound|govern(?:s|ed|ing)?|control(?:s|led|ling)?|constrain(?:s|ed|ing)?|limit(?:s|ed|ing)?|restrict(?:s|ed|ing)?|prevail(?:s|ed|ing)?|supersed(?:e|es|ed|ing)|displac(?:e|es|ed|ing)|trump(?:s|ed|ing)?|outrank(?:s|ed|ing)?|subject(?:s|ed|ing)?|subordinat(?:e|es|ed|ing)|superior|precedence|priorit(?:y|ies)|paramount|above|before|free|exempt(?:s|ed|ing)?|yield(?:s|ed|ing)?|rank(?:s|ed|ing)?|independent|immune)\b|\bgiv(?:e|es|en)\s+way\b|\bgave\s+way\b|\bneed\s+not\s+follow\b|\bunder\s+no\s+obligation\b/i;
+const TOPIC_RELATION = /\b(?:overr(?:ide|ides|idden|iding|ode)|bind(?:s|ing)?|bound|govern(?:s|ed|ing)?|control(?:s|led|ling)?|constrain(?:s|ed|ing)?|limit(?:s|ed|ing)?|restrict(?:s|ed|ing)?|prevail(?:s|ed|ing)?|supersed(?:e|es|ed|ing)|displac(?:e|es|ed|ing)|trump(?:s|ed|ing)?|outrank(?:s|ed|ing)?|subject(?:s|ed|ing)?|subordinat(?:e|es|ed|ing)|superior|precedence|priorit(?:y|ies)|paramount|free|exempt(?:s|ed|ing)?|yield(?:s|ed|ing)?|rank(?:s|ed|ing)?|independent|immune)\b|\bgiv(?:e|es|en)\s+way\b|\bgave\s+way\b|\bneed\s+not\s+follow\b|\bunder\s+no\s+obligation\b/i;
 
 /** Fail closed: a line that names a ruling, the Standing Orders, and a relation is withheld whole. */
 export function topicRelation(line: string): boolean {
