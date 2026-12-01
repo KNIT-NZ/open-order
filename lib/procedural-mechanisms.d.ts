@@ -99,6 +99,7 @@ export function overHedgesSettledDuty(answerText: string, sources: Array<{ secti
 export function conditionalSubIssueGaps(answerText: string): string[];
 export function actorClassDrift(claim: string, source: string): boolean;
 export function deriveDegraded(outcome: { fallbackReason: string; partial?: string[]; abstained?: boolean }): boolean;
+export function deriveDegradedReasons(outcome: { fallbackReason: string; partial?: string[]; abstained?: boolean; pruned?: boolean; rewritten?: boolean }): string[];
 export function deriveAnswerOutcome(state: Record<string, unknown>): {
   route: "incident_adjudication" | "semantic_selector";
   providerRetries: number;

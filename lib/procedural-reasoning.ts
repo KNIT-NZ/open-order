@@ -2837,11 +2837,10 @@ export function attachClaimQualifications(answerText: string, input: {
   });
   const citing = (label: string): number[] =>
     claimIndexes.filter((index) => lineCitesLabel(lines[index] ?? "", label));
+  // One qualification per rule: on the first citing claim only, unless the text already carries it.
   const append = (indexes: number[], sentence: string) => {
-    for (const index of indexes) {
-      if (lines[index].includes(sentence)) continue;
-      lines[index] = `${lines[index]} ${sentence}`;
-    }
+    if (indexes.length === 0 || lines.some((line) => line.includes(sentence))) return;
+    lines[indexes[0]] = `${lines[indexes[0]]} ${sentence}`;
   };
   const qualificationSection: string[] = [];
   for (const label of actLabels) {

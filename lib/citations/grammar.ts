@@ -2102,8 +2102,9 @@ export function applyStructuredHedge(answerText: string, assessment: GrammarAsse
     }
     if (section && SUBSTANTIVE.has(section) && trimmed) claimAt.set(index, start);
   });
-  const placedAct = new Set<string>();
-  const placedForum = new Set<string>();
+  // One qualification per rule. The first citing claim carries it; later lines citing the same rule do not repeat it.
+  const placedAct = new Set<string>([...act].filter((key) => answerText.includes(`[${displayLabel(key, actLabels)}] ${ACT_QUALIFICATION}`)));
+  const placedForum = new Set<string>([...forum].filter((key) => answerText.includes(`[${displayLabel(key, forumLabels)}] ${FORUM_QUALIFICATION}`)));
   const appendSentence = (index: number, sentence: string) => {
     if (!lines[index].includes(sentence)) lines[index] = `${lines[index]} ${sentence}`;
   };
@@ -2117,10 +2118,12 @@ export function applyStructuredHedge(answerText: string, assessment: GrammarAsse
     const forumHits = [...forum].filter(cited);
     if (sureGrounded && actHits.length === 0 && forumHits.length === 0) continue;
     for (const key of actHits) {
+      if (placedAct.has(key)) continue;
       appendSentence(index, `[${displayLabel(key, actLabels)}] ${ACT_QUALIFICATION}`);
       placedAct.add(key);
     }
     for (const key of forumHits) {
+      if (placedForum.has(key)) continue;
       appendSentence(index, `[${displayLabel(key, forumLabels)}] ${FORUM_QUALIFICATION}`);
       placedForum.add(key);
     }

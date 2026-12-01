@@ -168,6 +168,10 @@ export type AiSelectorSummary = {
   obligationDetails: Array<{ coverage: number; complete: boolean }>;
   prePruneLabels?: string[];
   prePruneCount?: number;
+  /** Which stage chose the final authorities. */
+  finalAuthoritySource?: "incident_adjudication" | "semantic_selector";
+  /** Adjudication route only: admissions before forum filtering. */
+  adjudicatedAdmissionCount?: number;
   legacySelectedCount?: number;
   selectedLabels: string[];
 };
@@ -193,6 +197,8 @@ export type AiPipelineTrace = {
 export type AiTerminalValidation = {
   degraded: boolean;
   fallbackReason: string | null;
+  /** Codes naming why the answer is degraded. Empty when it is not. */
+  degradedReasons?: string[];
   rewriteNote: string | null;
   pruneNote: string | null;
   claimValidationNote: string | null;

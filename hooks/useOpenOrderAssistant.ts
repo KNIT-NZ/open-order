@@ -203,6 +203,7 @@ export function useOpenOrderAssistant() {
               latencyMs?: number;
               degraded?: boolean;
               fallbackReason?: string;
+              degradedReasons?: unknown;
               rewriteNote?: string | null;
               pruneNote?: string | null;
               claimValidationNote?: string | null;
@@ -251,6 +252,9 @@ export function useOpenOrderAssistant() {
               terminalValidation: {
                 degraded: payload.degraded === true,
                 fallbackReason: payload.fallbackReason ?? null,
+                degradedReasons: Array.isArray(payload.degradedReasons)
+                  ? payload.degradedReasons.filter((item): item is string => typeof item === "string" && /^[a-z0-9_:-]{1,60}$/.test(item)).slice(0, 8)
+                  : [],
                 rewriteNote: payload.rewriteNote ?? null,
                 pruneNote: payload.pruneNote ?? null,
                 claimValidationNote: payload.claimValidationNote ?? null,
