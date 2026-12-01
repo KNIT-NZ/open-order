@@ -100,7 +100,7 @@ test("every status the diagnostics module names stays a code", () => {
 });
 
 test("every emitted diagnostic survives, and a value the code does not emit is rejected", () => {
-  const route = source("../app/api/ai/answer/route.ts");
+  const route = source("../lib/open-order/answer-route.ts");
   const phases = [...route.matchAll(/repairPhase = "([a-z_]+)"/g)].map((match) => match[1]);
   const fixed = [...route.matchAll(/v401RepairDiagnostic = "([a-z_]+)"/g)].map((match) => match[1]);
   const preliminary = route.slice(route.indexOf("const preliminaryRefusals"), route.indexOf("].filter(Boolean)"));
@@ -204,7 +204,7 @@ test("every emitted diagnostic survives, and a value the code does not emit is r
 });
 
 test("route keys are enumerated and every slot rejects a bad value", () => {
-  const route = source("../app/api/ai/answer/route.ts");
+  const route = source("../lib/open-order/answer-route.ts");
   const note = source("../lib/open-order/client-check-note.ts");
   const keys = new Set<string>();
   for (const match of route.matchAll(/(?:[`";])([a-z][a-z0-9_]*)=/g)) keys.add(match[1] ?? "");
@@ -243,7 +243,7 @@ test("route keys are enumerated and every slot rejects a bad value", () => {
 });
 
 test("missing-slot gaps are built without planner query text", () => {
-  const route = source("../app/api/ai/answer/route.ts");
+  const route = source("../lib/open-order/answer-route.ts");
   assert.match(route, /describeMissingAuthoritySlots\(\{[\s\S]*?plannerQueries: \[\]/);
   const gaps = describeMissingAuthoritySlots({
     question: "May the House suspend the sitting?",

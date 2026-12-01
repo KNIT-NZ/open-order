@@ -1,9 +1,10 @@
 // Replace only the active Standing Orders edition. No schema or query-log writes.
 // A validated edition candidate is required. All database writes share one client/transaction.
 import { Client } from 'pg';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { assertRehearseInterlock, assertStartingCorpus, baselineFromPack, compareCorpus, databaseFingerprint, documentFromProvenance, documentPriorEditionForCheck, FIXED_PRIOR_EDITION_LABEL, isRemoteDatabaseHost, loadOldPackBaseline, OLD_PACK_GIT, OLD_PACK_SHA256, parseCutoverArgs, PRIOR_EDITION_LABEL, REHEARSE_RECEIPT_NAME, UNREHEARSED_WARNING } from './so-cutover-start-state.mjs';
 const hash = (value) => createHash('sha256').update(value).digest('hex');
 const assert = (condition, message) => { if (!condition) throw new Error(message); };
 const out = {status:'INCOMPLETE', phase:'arguments'};
@@ -20,8 +21,8 @@ const counts = (i) => ({documents:i.documents.length,sections:i.sections.length,
 const canonical = (v) => Array.isArray(v) ? v.map(canonical) : v !== null && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonical(v[k])])) : v;
 const digest = (i) => hash(JSON.stringify(canonical(i)));
 const noSpace = (s) => s.replace(/\s/g,'');
-function validateCandidate(candidate, provenance, raw) {
-  assert(hash(raw)===provenance.candidateSha256,'Candidate checksum differs from edition manifest');
+function validateCandidate(candidate, provenance, raw, expectedSha) {
+  assert(hash(raw)===expectedSha,'Candidate checksum differs from the selected pack');
   assert(candidate.status==='SOURCE_RECONCILED_CANDIDATE_PENDING_APPLICATION_AND_DATABASE_ACCEPTANCE','Candidate status invalid');
   assert(candidate.edition===provenance.edition && candidate.wordEdition.sha256===provenance.wordSha256,'Edition/volume mismatch');
   assert(candidate.sections.length===provenance.sectionCount,'Section count mismatch');
@@ -38,16 +39,34 @@ function validateCandidate(candidate, provenance, raw) {
   assert(chunks===provenance.chunkCount,'Chunk count mismatch');
   for (const key of ['so-338ab','so-405aa','appendix-d-cl-1','appendix-c-cl-4','appendix-a-note']) assert(keys.has(key),'Required coverage absent');
 }
+function receiptPathFor(backupPath){return join(dirname(resolve(backupPath)),REHEARSE_RECEIPT_NAME);}
+function removeReceipt(backupPath){try{unlinkSync(receiptPathFor(backupPath));}catch(error){if(error?.code!=='ENOENT')throw error;}}
 async function main() {
-  const [mode,candidatePath,backupPath] = process.argv.slice(2);
-  assert(process.argv.length===5 && ['--rehearse','--cutover'].includes(mode),'Expected explicit --rehearse/--cutover and candidate/backup paths');
-  assert(resolve(candidatePath)!==resolve(backupPath),'Candidate and backup paths collide');
+  const {mode,candidatePath,backupPath,allowUnrehearsed}=parseCutoverArgs(process.argv.slice(2));
+  if(allowUnrehearsed){console.error(UNREHEARSED_WARNING);out.allowUnrehearsed=true;}
+  if(backupPath)assert(resolve(candidatePath)!==resolve(backupPath),'Candidate and backup paths collide');
+  if(mode==='--rehearse')removeReceipt(backupPath);
   const provenance=JSON.parse(readFileSync(new URL('../data/sources/standing-orders-2026.provenance.json',import.meta.url),'utf8'));
   const raw=readFileSync(candidatePath);const candidate=JSON.parse(raw.toString('utf8'));
-  validateCandidate(candidate,provenance,raw);out.candidateSha256=provenance.candidateSha256;
+  const candidateSha=hash(raw);
+  const forward=candidateSha===provenance.candidateSha256;
+  const rollback=candidateSha===OLD_PACK_SHA256;
+  assert(forward||rollback,'Candidate is neither the fixed pack nor the pinned old pack');
+  validateCandidate(candidate,provenance,raw,candidateSha);out.candidateSha256=candidateSha;out.direction=forward?'forward':'rollback';
+  const oldPackBaseline=loadOldPackBaseline();
+  const fixedPack=JSON.parse(readFileSync(new URL('../tests/fixtures/so-pack.json',import.meta.url),'utf8'));
+  assert(hash(readFileSync(new URL('../tests/fixtures/so-pack.json',import.meta.url)))===provenance.candidateSha256,'Fixed pack fixture checksum mismatch');
+  const appliedDocument=(pack,sha,priorLabel)=>({...documentFromProvenance(provenance.document),edition:pack.edition,metadata:{effectiveDate:pack.officialEffectiveDate,wordSha256:provenance.wordSha256,sourceManifestSha256:provenance.sourceManifestSha256,priorEdition:priorLabel,candidateSha256:sha}});
+  const expectedBaseline=forward?oldPackBaseline:baselineFromPack(fixedPack,provenance.candidateSha256,null,appliedDocument(fixedPack,provenance.candidateSha256,PRIOR_EDITION_LABEL));
+  const priorEdition=forward?PRIOR_EDITION_LABEL:FIXED_PRIOR_EDITION_LABEL;
+  let receipt=null, rehearsedBackup=null, rehearsedBackupSha256=null;
+  if(mode==='--cutover' && !allowUnrehearsed){
+    try{receipt=JSON.parse(readFileSync(receiptPathFor(backupPath),'utf8'));}catch{receipt=null;}
+    if(receipt?.backupPath){try{const bytes=readFileSync(receipt.backupPath);rehearsedBackupSha256=hash(bytes);rehearsedBackup=JSON.parse(bytes.toString('utf8'));}catch{rehearsedBackup=null;}}
+  }
   out.mode=mode;out.phase='connection';
   const u=new URL(process.env.DATABASE_URL ?? '');
-  assert(['postgres:','postgresql:'].includes(u.protocol) && u.hostname && !['localhost','127.0.0.1','::1','[::1]'].includes(u.hostname),'Remote PostgreSQL required');
+  assert(['postgres:','postgresql:'].includes(u.protocol) && isRemoteDatabaseHost(u.hostname),'Remote PostgreSQL required');
   const allowed=new Set(['sslmode','channel_binding','application_name','connect_timeout']);
   for(const k of u.searchParams.keys())assert(allowed.has(k),'Unsupported connection URL option');
   const sslmode=u.searchParams.get('sslmode');assert(!sslmode || ['require','verify-ca','verify-full'].includes(sslmode),'Non-verifying TLS refused');
@@ -55,6 +74,20 @@ async function main() {
   for(const k of allowed)u.searchParams.delete(k);
   client=new Client({connectionString:u.toString(),ssl:{rejectUnauthorized:true},enableChannelBinding,connectionTimeoutMillis:10000,application_name:'open_order_corpus_migration'});
   await client.connect();const socket=client.connection?.stream;assert(socket?.encrypted && socket.authorized===true,'Verified TLS required');out.tls='verified';
+  const identity=await one('SELECT system_identifier::text AS system_identifier, current_database() AS database FROM pg_control_system()');
+  const fingerprint=databaseFingerprint({system_identifier:identity.system_identifier,database:identity.database,host:u.hostname,port:u.port||'5432'});
+  if(mode==='--cutover')assertRehearseInterlock({candidateSha256:candidateSha,receipt,backup:rehearsedBackup,backupSha256:rehearsedBackupSha256,fingerprint,allowUnrehearsed});
+  if(mode==='--check'){
+    out.phase='read_only_check';await q('BEGIN READ ONLY');transaction=true;
+    await q("SET LOCAL statement_timeout = '60s'");await q("SET LOCAL lock_timeout = '3s'");
+    const current=await inventory('standing_orders'), rulings=await inventory('speakers_rulings');
+    const comparison=compareCorpus(current, baselineFromPack(candidate,candidateSha,forward?null:OLD_PACK_GIT,appliedDocument(candidate,candidateSha,documentPriorEditionForCheck(candidateSha))));
+    out.comparison=comparison;
+    assert(comparison.mismatches.length===0,`Standing Orders comparison failed (${comparison.mismatches.length} mismatches)`);
+    assert(rulings.documents.length===1 && rulings.documents[0].edition==='2023' && rulings.sections.length===1337 && rulings.chunks.length===1341,'Unexpected Speakers Rulings baseline');
+    assert((await one('SELECT count(*)::int AS n FROM public.query_logs')).n===0,'Legacy query log no longer empty');
+    await q('ROLLBACK');transaction=false;out.status='CHECKED';out.before={standingOrders:counts(current),speakersRulings:counts(rulings)};out.phase='complete';return;
+  }
   out.phase='lock_and_catalog';await q('BEGIN');transaction=true;
   await q("SET LOCAL statement_timeout = '60s'");await q("SET LOCAL lock_timeout = '3s'");
   await q('LOCK TABLE public.documents, public.sections, public.chunks, public.builds IN SHARE ROW EXCLUSIVE MODE');
@@ -68,7 +101,7 @@ async function main() {
   assert(triggers.length===0,'Unexpected non-internal triggers');
   const old=await inventory('standing_orders'), sr=await inventory('speakers_rulings');
   out.before={standingOrders:counts(old),speakersRulings:counts(sr)};
-  assert(old.documents.length===1 && old.documents[0].slug==='standing-orders-2023' && old.documents[0].edition==='2023' && old.sections.length===428 && old.chunks.length===458,'Unexpected active 2023 baseline');
+  assertStartingCorpus(old, expectedBaseline);
   assert(sr.documents.length===1 && sr.documents[0].edition==='2023' && sr.sections.length===1337 && sr.chunks.length===1341,'Unexpected Speakers Rulings baseline');
   assert((await one('SELECT count(*)::int AS n FROM public.query_logs')).n===0,'Legacy query log no longer empty');
   assert((await one('SELECT count(*)::int AS n FROM public.documents')).n===2,'Unexpected other documents');
@@ -76,13 +109,14 @@ async function main() {
   out.oldCorpusDigest=digest(old);out.speakersRulingsDigest=digest(sr);
   // Save complete public corpus rows, including old IDs, timestamps and build references, before any write.
   out.phase='backup';const backup=Buffer.from(JSON.stringify({format:'open-order-corpus-backup-v1',oldCorpusDigest:out.oldCorpusDigest,candidateSha256:out.candidateSha256,...old},null,2)+'\n');
+  mkdirSync(dirname(resolve(backupPath)),{recursive:true});
   writeFileSync(backupPath,backup,{mode:0o600,flag:'wx'});assert(hash(readFileSync(backupPath))===hash(backup),'Backup reread mismatch');out.backupSha256=hash(backup);
   out.phase='replace';const documentId=old.documents[0].id;
-  const build=await one("INSERT INTO public.builds(build_type,status,metadata) VALUES ('replace_standing_orders_corpus','running',$1::jsonb) RETURNING id",[JSON.stringify({edition:candidate.edition,candidateSha256:out.candidateSha256,previousEdition:'2023',backupSha256:out.backupSha256})]);
+  const build=await one("INSERT INTO public.builds(build_type,status,metadata) VALUES ('replace_standing_orders_corpus','running',$1::jsonb) RETURNING id",[JSON.stringify({edition:candidate.edition,candidateSha256:out.candidateSha256,previousEdition:priorEdition,backupSha256:out.backupSha256})]);
   // Reuse active document ID, but give new sections distinct IDs. Never delete the Rulings corpus.
   await q('DELETE FROM public.sections WHERE document_id=$1',[documentId]);
   const doc=provenance.document;
-  await q('UPDATE public.documents SET slug=$2,title=$3,source_type=$4,source_url=$5,source_checksum=$6,edition=$7,published_date=NULL,metadata=$8::jsonb,updated_at=now() WHERE id=$1',[documentId,doc.slug,doc.title,doc.sourceType,doc.sourceUrl,out.candidateSha256,candidate.edition,JSON.stringify({effectiveDate:candidate.officialEffectiveDate,wordSha256:provenance.wordSha256,sourceManifestSha256:provenance.sourceManifestSha256,priorEdition:'2023',candidateSha256:out.candidateSha256})]);
+  await q('UPDATE public.documents SET slug=$2,title=$3,source_type=$4,source_url=$5,source_checksum=$6,edition=$7,published_date=NULL,metadata=$8::jsonb,updated_at=now() WHERE id=$1',[documentId,doc.slug,doc.title,doc.sourceType,doc.sourceUrl,out.candidateSha256,candidate.edition,JSON.stringify({effectiveDate:candidate.officialEffectiveDate,wordSha256:provenance.wordSha256,sourceManifestSha256:provenance.sourceManifestSha256,priorEdition,candidateSha256:out.candidateSha256})]);
   // Bulk, parameterised inserts keep the transaction bounded and preserve each candidate section exactly.
   await q(`INSERT INTO public.sections(document_id,build_id,section_key,section_type,citation_label,ordinal,path,source_locator,source_url,source_anchor,heading,content,content_markdown,metadata)
     SELECT $1::uuid,$2::uuid,x.section_key,x.section_type,x.citation_label,x.ordinal,x.path,x.source_locator,x.source_url,x.source_anchor,x.heading,x.content,x.content_markdown,x.metadata
@@ -118,7 +152,10 @@ async function main() {
   out.phase='post_transaction';
   const after=await inventory('standing_orders');assert(digest(after)===(committed?digest(current):out.oldCorpusDigest),'Post-transaction corpus mismatch');
   assert(digest(await inventory('speakers_rulings'))===out.speakersRulingsDigest,'Post-transaction Rulings mismatch');
-  assert((await one('SELECT count(*)::int AS n FROM public.query_logs')).n===0,'Post-transaction legacy log changed');out.postTransaction=counts(after);out.phase='complete';
+  assert((await one('SELECT count(*)::int AS n FROM public.query_logs')).n===0,'Post-transaction legacy log changed');out.postTransaction=counts(after);
+  if(mode==='--rehearse')writeFileSync(receiptPathFor(backupPath),JSON.stringify({status:'REHEARSAL_ROLLED_BACK',candidateSha256:out.candidateSha256,backupPath:resolve(backupPath),backupSha256:out.backupSha256,databaseFingerprint:fingerprint,rehearsedAt:new Date().toISOString()},null,2)+'\n',{mode:0o600});
+  if(mode==='--cutover')removeReceipt(backupPath);
+  out.phase='complete';
 }
 try{await main();}catch(error){out.status=committed?'COMMITTED_ACCEPTANCE_INCOMPLETE':committing?'COMMIT_OUTCOME_UNCERTAIN_REVIEW_REQUIRED':'ABORTED';out.error=error instanceof Error && !error.code?error.message:'Database or runtime error; review phase and SQLSTATE';if(error?.code && /^[A-Z0-9]{5}$/.test(error.code))out.sqlstate=error.code;process.exitCode=1;}
 finally{if(transaction&&client){try{await q('ROLLBACK');out.rollback='requested';}catch{out.rollback='unconfirmed';}}if(client){try{await client.end();}catch{out.connectionClose='unconfirmed';}}process.stdout.write(JSON.stringify(out)+'\n');}

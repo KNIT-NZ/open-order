@@ -8,6 +8,7 @@ import {
   corpusLabel,
 } from "../../lib/open-order/format";
 import { renderAiAnswerNodes } from "../../lib/open-order/answer-markup";
+import { AnswerStatusLine } from "./AnswerStatusLine";
 import type {
   ThemeMode,
   UseOpenOrderAssistantReturn,
@@ -131,6 +132,7 @@ export function AssistantPanel({
       {aiAnswerNodes ? (
         <div className={styles.aiAnswerCard}>
           <div className={styles.aiAnswerLabel}>Answer</div>
+          {assistant.isLoading ? null : <AnswerStatusLine line={assistant.statusLine} />}
           <div className={styles.aiAnswerBody}>{aiAnswerNodes}</div>
         </div>
       ) : null}
@@ -183,7 +185,7 @@ export function AssistantPanel({
                   </span>
                   <span>
                     Final authorities:{" "}
-                    {assistant.diagnostics.finalAuthoritySelection.length}
+                    {assistant.authorities.length}
                   </span>
                   <span>
                     Latency:{" "}
@@ -274,7 +276,7 @@ export function AssistantPanel({
 
                     return (
                       <div
-                        key={authority.sectionId}
+                        key={`${authority.documentCorpus}:${authority.sectionId}:${authority.citationLabel}`}
                         className={styles.aiAuthorityCard}
                       >
                         <div
@@ -296,6 +298,12 @@ export function AssistantPanel({
                             {authority.heading ? (
                               <span className={styles.aiAuthorityHeading}>
                                 {authority.heading}
+                              </span>
+                            ) : null}
+                            {authority.unconfirmed ? (
+                              <span className={styles.aiAuthorityHeading}>
+                                Qualified
+                                <span className={styles.visuallyHidden}> authority, not confirmed to govern</span>
                               </span>
                             ) : null}
                           </div>

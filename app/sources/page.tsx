@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { db } from "@/lib/db";
 import { PolicyLayout, SourcesContent } from "@/components/open-order/LaunchNotice";
+import { describeStandingOrders } from "@/lib/sources-edition-label";
 
 export const metadata: Metadata = { title: "Sources | Open Order", description: "Indexed editions, source currency and parliamentary attribution." };
 
@@ -16,10 +17,10 @@ export default async function Page() {
     );
     const so = result.rows.filter((row) => row.corpus === "standing_orders");
     const sr = result.rows.filter((row) => row.corpus === "speakers_rulings");
-    if (so.length === 1 && (so[0].edition === "2023" || so[0].edition === "2026")) {
-      standingOrders = so[0].edition === "2023" ? "2023 (superseded)" : "2026 (database edition label)";
-      reconciled = so[0].edition === "2026" && so[0].source_checksum === "34771e4a6102b996fc0a9cfc5d3663e06d32cd62395af7d00702a42e0b6eb100";
-      if (reconciled) standingOrders = "2026 (reconciled source checksum recorded)";
+    if (so.length === 1) {
+      const described = describeStandingOrders(so[0].edition, so[0].source_checksum);
+      standingOrders = described.label;
+      reconciled = described.reconciled;
     }
     if (sr.length === 1 && sr[0].edition === "2023") speakersRulings = "2023 (database edition label)";
   } catch {

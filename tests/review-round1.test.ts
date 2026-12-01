@@ -41,7 +41,7 @@ test("route maxDuration literal matches the shared deadline budget", () => {
 });
 
 test("answer route stream ends after done, error, and deadline", async () => {
-  const route = readFileSync(new URL("../app/api/ai/answer/route.ts", import.meta.url), "utf8");
+  const route = readFileSync(new URL("../lib/open-order/answer-route.ts", import.meta.url), "utf8");
   const lifecycle = readFileSync(new URL("../lib/open-order/answer-stream.js", import.meta.url), "utf8");
   assert.match(route, /openGovernedAnswerStream/);
   assert.doesNotMatch(route, /closeStream\s*\(\s*\)\s*\{[^}]*closeStream\(\)/);

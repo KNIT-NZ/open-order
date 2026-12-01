@@ -52,7 +52,7 @@ function allowedValue(key: string, value: string): boolean {
   if (key === "code") return value === "none" || PROVIDER_CODE.has(value);
   if (key === "kind") return KIND.has(value);
   if (key === "status") return value === "none" || value === "429" || value === "503" || /^[45]\d\d$/.test(value);
-  if (key === "provider") return /^(?:gemini|openai-compatible|router|none|unknown)$/.test(value);
+  if (key === "provider") return /^(?:gemini|openai-compatible|cloudflare|groq|router|none|unknown)$/.test(value);
   if (key === "operation") return /^(?:drafting|claim_validation|post_validation)$/.test(value);
   if (key === "selector_forum" || key === "overlooked_forum") return FORUM_VALUE.test(value);
   if (key === "selector_forum_withheld") return FORUM_WITHHELD_VALUE.test(value);
@@ -72,7 +72,7 @@ function allowedValue(key: string, value: string): boolean {
     return false;
   }
   if (key === "bottom_line_recovery") {
-    return /^(?:not_needed|attempted_rejected|accepted_after_recheck|unavailable_original_rejection_preserved)$/.test(value);
+    return /^(?:not_needed|attempted_rejected|rejected_unmapped|accepted_after_recheck|unavailable_original_rejection_preserved)$/.test(value);
   }
   if (key === "responsiveness") return /^(?:supported|partial|not_answered|withheld)$/.test(value);
   if (key === "repair") return value === "accepted";

@@ -7,15 +7,28 @@ declare global {
   var __openOrderPool: Pool | undefined
 }
 
-export const db =
-  global.__openOrderPool ??
-  new Pool({
-    connectionString: verifiedDatabaseUrl(env.DATABASE_URL, env.NODE_ENV)
+function openPool(): Pool {
+  const url = env.DATABASE_URL
+  if (!url) throw new Error('DATABASE_URL is required')
+  return new Pool({
+    connectionString: verifiedDatabaseUrl(url, env.NODE_ENV)
   })
-
-if (process.env.NODE_ENV !== 'production') {
-  global.__openOrderPool = db
 }
+
+function livePool(): Pool {
+  if (!global.__openOrderPool) global.__openOrderPool = openPool()
+  return global.__openOrderPool
+}
+
+// Importing this module must not require a database URL. The connection is
+// opened on the first query.
+export const db: Pool = new Proxy({} as Pool, {
+  get(_target, prop) {
+    const pool = livePool()
+    const value = Reflect.get(pool, prop, pool) as unknown
+    return typeof value === 'function' ? (value as (...args: never[]) => unknown).bind(pool) : value
+  },
+})
 
 export async function checkDatabaseConnection() {
   const client = await db.connect()

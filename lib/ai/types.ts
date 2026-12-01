@@ -1,11 +1,14 @@
 export type AiTask =
   | "query.plan"
+  | "scenario.adjudication"
+  | "source.recovery"
   | "answer.generate"
-  | "answer.validate";
+  | "answer.validate"
+  | "answer.repair";
 
 export type AiLane = "development" | "staging" | "production";
 
-export type AiProviderId = "gemini" | "openai-compatible";
+export type AiProviderId = "gemini" | "openai-compatible" | "cloudflare" | "groq";
 
 /**
  * `other` is not a success and not a capacity signal. It means the attempt
@@ -26,6 +29,12 @@ export type AiGenerateJsonRequest = {
   onProviderAttempt?: (attempt: ProviderAttempt) => void;
   onProviderAttemptStart?: (model: string) => void;
   signal?: AbortSignal;
+  /** Absolute time when the answer request must stop. Cloudflare caps its own timer to this. */
+  budgetDeadlineAt?: number;
+  /** Shared Groq HTTP budget for one question. Other providers ignore it. */
+  groqQuestionBudget?: { remaining: number };
+  /** The validation wrapper already retries this call, so Groq does not retry under it. */
+  groqWrappedRetry?: boolean;
   validate?: (value: unknown) => void;
 };
 
@@ -39,4 +48,10 @@ export type AiStreamTextRequest = {
   onProviderAttempt?: (attempt: ProviderAttempt) => void;
   onProviderAttemptStart?: (model: string) => void;
   signal?: AbortSignal;
+  /** Absolute time when the answer request must stop. Cloudflare caps its own timer to this. */
+  budgetDeadlineAt?: number;
+  /** Shared Groq HTTP budget for one question. Other providers ignore it. */
+  groqQuestionBudget?: { remaining: number };
+  /** The validation wrapper already retries this call, so Groq does not retry under it. */
+  groqWrappedRetry?: boolean;
 };

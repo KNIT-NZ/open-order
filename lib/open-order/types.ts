@@ -68,6 +68,8 @@ export type AiAuthority = {
   sourceHref: string | null;
   rank: number;
   canonicalHref?: string;
+  /** True when the source was admitted but the answer is only qualified. */
+  unconfirmed?: boolean;
 };
 
 export type AiDiagnosticTopResult = {
@@ -170,12 +172,22 @@ export type AiSelectorSummary = {
   selectedLabels: string[];
 };
 
+export type StatusLine = { text: string; status: "supported" | "partial" | "not_verified"; tooltip: string };
+
 export type AiPipelineTrace = {
   schemaVersion: 2;
   incidentRepair?: string | null;
   requestId: string;
   buildCommit: string | null;
   stageTimeline: Array<{ key: string; label: string; atMs: number }>;
+  claimRemovalCounts?: Record<string, number>;
+  adjudication?: {
+    nominationCount: number;
+    unavailableNominations: number;
+    dossierOutcomes: string[];
+  };
+  shownAuthorities?: { count: number; unconfirmed: number };
+  editionWarning?: string;
 };
 
 export type AiTerminalValidation = {
@@ -231,6 +243,7 @@ export type AiDiagnostics = {
   terminalValidation: AiTerminalValidation | null;
   errorKind: string | null;
   errorRetryable: boolean | null;
+  statusLine?: { text: string; status: "supported" | "partial" | "not_verified"; tooltip: string } | null;
 };
 
 export const EMPTY_AI_DIAGNOSTICS: AiDiagnostics = {
@@ -278,4 +291,5 @@ export type UseOpenOrderAssistantReturn = {
   debugSnapshot: string;
   hasDebugSnapshot: boolean;
   ask: (requestedCorpus: string | null) => Promise<void>;
+  statusLine: { text: string; status: "supported" | "partial" | "not_verified"; tooltip: string } | null;
 };

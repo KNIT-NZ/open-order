@@ -11,10 +11,10 @@ if (!process.env.DATABASE_URL) {
   process.env.DATABASE_URL = "postgresql://localhost/open_order_route_test?sslmode=disable";
 }
 
-type RunAnswerRoute = typeof import("../app/api/ai/answer/route").runAnswerRoute;
+type RunAnswerRoute = typeof import("../lib/open-order/answer-route").runAnswerRoute;
 let runAnswerRoute: RunAnswerRoute | undefined;
 async function loadAnswerRoute(): Promise<RunAnswerRoute> {
-  runAnswerRoute ??= (await import("../app/api/ai/answer/route")).runAnswerRoute;
+  runAnswerRoute ??= (await import("../lib/open-order/answer-route")).runAnswerRoute;
   return runAnswerRoute;
 }
 
@@ -211,7 +211,8 @@ test("every decision-table cell runs on both routes", async () => {
         } else {
           assert.equal(done.answerState, "partial", label);
           assert.notEqual(done.answerState, "supported", label);
-          assert.deepEqual(done.authorities, [], label);
+          const listed = done.authorities as Array<{ citationLabel?: string; unconfirmed?: boolean }>;
+          assert.equal(listed.find((item) => item.citationLabel === "SO 1")?.unconfirmed, true, label);
         }
       }
     }

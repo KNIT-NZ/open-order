@@ -41,6 +41,14 @@ export function deriveAnswerState(state: {
   fallbackReason?: string;
   fallbackCode?: string;
 }): "supported" | "partial" | "not_answered";
+export function deriveDisplayStatus(input: {
+  answerState?: string;
+  fallbackCode?: string | null;
+  uncertainty?: Array<{ facet?: string }>;
+  editionFacts?: { ok?: boolean } | null;
+  adjudicationOutage?: boolean;
+  hierarchyCaps?: string[];
+}): "supported" | "partial" | "not_verified";
 export function procedureHomonymMismatch(question: string, heading: string): string | null;
 export function forumIdentityOutcome(setting: string, path: string[]): "match" | "reject" | "uncertain";
 export function forumIdentityMismatch(setting: string, path: string[]): string | null;
@@ -68,6 +76,9 @@ export function selectOverlookedCandidates<T extends { sectionId?: string; citat
   objectText?: string;
 }): T[];
 export function filterDraftNamedAuthorities<T extends { citationLabel?: string }>(named: T[], admitted: Array<{ citationLabel?: string }>): T[];
+export function citationTokensInBrackets(text: string): string[];
+export function rulingLabelBody(token: string): string | null;
+export function citationTokenMatchesLabel(token: string, label: string): boolean;
 export function authoritiesReferencedByAnswer<T extends { citationLabel?: string }>(answerText: string, authorities: T[]): T[];
 export function resolveServedModel(answerModel: string | null | undefined, lastAttemptedModel: string | null | undefined): string | null;
 export function negativePowerWitnessScore(input: { actor?: string; act?: string; source?: string }): number;

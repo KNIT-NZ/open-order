@@ -15,10 +15,10 @@ if (!process.env.DATABASE_URL) {
   process.env.DATABASE_URL = "postgresql://localhost/open_order_route_test?sslmode=disable";
 }
 
-type RunAnswerRoute = typeof import("../app/api/ai/answer/route").runAnswerRoute;
+type RunAnswerRoute = typeof import("../lib/open-order/answer-route").runAnswerRoute;
 let runAnswerRoute: RunAnswerRoute | undefined;
 async function loadAnswerRoute(): Promise<RunAnswerRoute> {
-  runAnswerRoute ??= (await import("../app/api/ai/answer/route")).runAnswerRoute;
+  runAnswerRoute ??= (await import("../lib/open-order/answer-route")).runAnswerRoute;
   return runAnswerRoute;
 }
 
@@ -162,8 +162,11 @@ function draftFor(scenario: Scenario): string {
   if (scenario === "reconstruction" || scenario === "repair") {
     return `${meaning}\n\n${settlement}`;
   }
-  if (scenario === "fallback" || scenario === "qualified_fallback") {
+  if (scenario === "fallback") {
     return `${bottom}\n\n${meaning}\n\nBest authorities to inspect or cite:\n- [SO 99] Not retrieved\n\n${settlement}`;
+  }
+  if (scenario === "qualified_fallback") {
+    return `${bottom.replace("[SO 1]", "[SO 1 (2019)]")}\n\n${meaning}\n\n${settlement}`;
   }
   return `${bottom}\n\n${meaning}\n\n${settlement}`;
 }
@@ -281,9 +284,11 @@ async function ask(scenario: Scenario): Promise<Array<{ event: string; data: Rec
     return value as T;
   };
   const streamText = async (request: AiStreamTextRequest): Promise<string> => {
-    request.onProviderAttemptStart?.("gemini-3.5-flash-lite");
-    request.onProviderAttempt?.({ model: "gemini-3.5-flash-lite", outcome: "ok" });
-    if (request.systemInstruction.includes("repairing an incomplete")) return draftFor("supported");
+    const repair = request.systemInstruction.includes("repairing an incomplete");
+    const model = repair ? "gemini-repair-model" : "gemini-3.5-flash-lite";
+    request.onProviderAttemptStart?.(model);
+    request.onProviderAttempt?.({ model, outcome: "ok" });
+    if (repair) return draftFor("supported");
     return draftFor(scenario);
   };
   const search = async (): Promise<ProceduralSearchResponse> => ({
@@ -390,6 +395,7 @@ test("rewriting an unretrieved mention caps the done answer at partial", async (
   const done = doneOf(await ask("rewrite"));
   assert.equal(done.answerState, "partial");
   assert.match(String(done.rewriteNote), /rewritten_mentions=1/);
+  assert.ok((done.answerEdits as string[]).includes("removed_mentions=1"));
 });
 
 test("an accepted incident repair caps the done answer at partial", async () => {
@@ -397,6 +403,7 @@ test("an accepted incident repair caps the done answer at partial", async () => 
   assert.equal(done.answerState, "partial");
   assert.equal(done.repairAccepted, true);
   assert.match(String(done.claimValidationNote), /repair=accepted/);
+  assert.equal(done.servedModel, "gemini-repair-model");
 });
 
 test("dropping an unreferenced authority list entry caps the done answer at partial", async () => {
@@ -470,11 +477,11 @@ test("an overlooked soft act miss is qualified and is not the sole authority", a
   }>;
   const labels = listed.map((item) => item.citationLabel);
   assert.ok(labels.includes("SO 1"));
-  assert.equal(labels.includes("SO 2"), false);
+  assert.equal(listed.find((item) => item.citationLabel === "SO 2")?.unconfirmed, true);
   assert.equal(listed.find((item) => item.citationLabel === "SO 1")?.unconfirmed, false);
   const doneAuthorities = done.authorities as Array<{ citationLabel?: string; unconfirmed?: boolean }>;
-  assert.equal(doneAuthorities.some((item) => item.citationLabel === "SO 2"), false);
-  assert.ok(doneAuthorities.every((item) => item.unconfirmed === false));
+  assert.equal(doneAuthorities.find((item) => item.citationLabel === "SO 2")?.unconfirmed, true);
+  assert.equal(doneAuthorities.find((item) => item.citationLabel === "SO 1")?.unconfirmed, false);
 });
 
 test("a qualified source is not listed as an authority when the answer is withheld", async () => {
@@ -528,9 +535,10 @@ test("an ambiguous committee parse is never a supported answer", async () => {
   assert.equal(done.answerState, "partial");
   assert.notEqual(done.answerState, "supported");
   assert.match(String(done.answerText), /\[SO 1\] has not been confirmed to be the body the question is about/);
-  assert.deepEqual(done.authorities, []);
-  const panel = events.find((item) => item.event === "authorities")?.data.authorities as Array<{ citationLabel?: string }>;
-  assert.equal(panel.some((item) => item.citationLabel === "SO 1"), false);
+  const listed = done.authorities as Array<{ citationLabel?: string; unconfirmed?: boolean }>;
+  assert.equal(listed.find((item) => item.citationLabel === "SO 1")?.unconfirmed, true);
+  const panel = events.find((item) => item.event === "authorities")?.data.authorities as Array<{ citationLabel?: string; unconfirmed?: boolean }>;
+  assert.equal(panel.find((item) => item.citationLabel === "SO 1")?.unconfirmed, true);
   const facets = done.uncertainty as Array<{ class?: string; facet?: string }>;
   assert.ok(facets.some((item) => item.class === "retrieval_uncertainty" && item.facet === "forum_identity_unconfirmed"));
   const codes = ((events.find((item) => item.event === "diagnostics")?.data.selectorSummary as { forumCodes?: string[] }).forumCodes) ?? [];
@@ -548,7 +556,7 @@ test("the selector route applies all four forum outcomes", async () => {
 
   const generic = doneOf(await withCorpusCommitteeNames(["Widget Oversight Committee"], () => ask("forum_generic")));
   assert.equal(generic.answerState, "partial");
-  assert.equal((generic.authorities as Array<{ unconfirmed?: boolean }>).every((item) => item.unconfirmed === false), true);
+  assert.equal((generic.authorities as Array<{ citationLabel?: string; unconfirmed?: boolean }>).find((item) => item.citationLabel === "SO 1")?.unconfirmed, true);
 
   const rejectedEvents = await withCorpusCommitteeNames(
     ["Widget Committee", "Gadget Review Committee"],
@@ -565,12 +573,12 @@ test("the selector route applies all four forum outcomes", async () => {
   assert.equal(longer.answerState, "partial");
   assert.notEqual(longer.answerState, "supported");
   assert.match(String(longer.answerText), /has not been confirmed to be the body the question is about/);
-  assert.deepEqual(longer.authorities, []);
+  assert.equal((longer.authorities as Array<{ citationLabel?: string; unconfirmed?: boolean }>).find((item) => item.citationLabel === "SO 1")?.unconfirmed, true);
 
   const subclass = doneOf(await withCorpusCommitteeNames(["Widget Oversight Committee"], () => ask("forum_subclass")));
   assert.equal(subclass.answerState, "partial");
   assert.notEqual(subclass.answerState, "supported");
-  assert.deepEqual(subclass.authorities, []);
+  assert.equal((subclass.authorities as Array<{ citationLabel?: string; unconfirmed?: boolean }>).find((item) => item.citationLabel === "SO 1")?.unconfirmed, true);
 });
 
 test("a body's own multi-segment path is admitted, and a different proceeding is qualified", async () => {
@@ -590,7 +598,7 @@ test("a body's own multi-segment path is admitted, and a different proceeding is
     const done = doneOf(await ask(scenario));
     assert.equal(done.answerState, "partial", scenario);
     assert.notEqual(done.answerState, "supported", scenario);
-    assert.deepEqual(done.authorities, [], scenario);
+    assert.equal((done.authorities as Array<{ citationLabel?: string; unconfirmed?: boolean }>).find((item) => item.citationLabel === "SO 1")?.unconfirmed, true, scenario);
   }
 });
 
@@ -599,20 +607,20 @@ test("withholding paths leave unconfirmed sources out of the authority list", as
   const sites = [
     { code: "no_authority_selected", draft: cited, kind: "procedure" as const, removed: true },
     { code: "empty_draft", draft: " ", kind: "procedure" as const },
-    { code: "invalid_citations", draft: `Bottom line:\n${QUOTE} [SO 1]\n\nWhat this means:\n${QUOTE} [SO 1]\n\nBest authorities to inspect or cite:\n- [SO 99] Not retrieved`, kind: "procedure" as const },
+    { code: "invalid_citations", draft: `Bottom line:\n${QUOTE} [SO 1 (2019)].\n\nWhat this means:\n${QUOTE} [SO 1]\n\nSettlement: supported`, kind: "procedure" as const },
     { code: "no_grounded_claims", draft: "A note outside the answer sections. [SO 1]", kind: "procedure" as const },
     { code: "not_responsive", draft: cited, kind: "incident" as const, responsive: false },
     { code: "bottom_line_lost", draft: cited, kind: "procedure" as const, support: false },
     { code: "drafting_unavailable", draft: cited, kind: "procedure" as const, throwDraft: true },
     { code: "prune_emptied_draft", draft: "What this means:\nAn uncited line only.", kind: "procedure" as const },
     {
-      code: "ungrounded_mentions",
-      draft: `Bottom line:\n${QUOTE} [SO 1]\n\nWhat this means:\nThe Speaker may act, and so [SO 1] 3 members may object.\n\nSettlement: supported`,
+      code: "prune_emptied_draft",
+      draft: "Bottom line:\nThe House may sit [SO 1 and SO 99].\n\nWhat this means:\nThe House may sit [SO 1, SO 99].",
       kind: "procedure" as const,
     },
     {
-      code: "ungrounded_mentions",
-      draft: `Bottom line:\n${QUOTE} [SO 1]\n\nWhat this means:\nThe Speaker may act, and so [SO 1] 3 members may object.\n\nSettlement: supported`,
+      code: "prune_emptied_draft",
+      draft: "Bottom line:\nThe House may sit [SO 1; SR 2/9].",
       kind: "incident" as const,
     },
   ];
@@ -701,7 +709,6 @@ test("withholding paths leave unconfirmed sources out of the authority list", as
     });
     const done = doneOf(events);
     assert.equal(done.fallbackCode, site.code, `${site.kind} ${site.code}`);
-    if (site.code === "ungrounded_mentions") assert.deepEqual(done.authorities, [], site.kind);
     const doneAuthorities = done.authorities as Array<{ citationLabel?: string; unconfirmed?: boolean }>;
     const panel = (events.find((item) => item.event === "authorities")?.data.authorities ?? []) as Array<{
       citationLabel?: string;
@@ -715,18 +722,18 @@ test("withholding paths leave unconfirmed sources out of the authority list", as
 });
 
 test("every client authority list is filtered before the flag is set", () => {
-  const source = readFileSync(new URL("../app/api/ai/answer/route.ts", import.meta.url), "utf8");
+  const source = readFileSync(new URL("../lib/open-order/answer-route.ts", import.meta.url), "utf8");
   assert.equal(source.includes("withUnconfirmed("), false);
   assert.ok((source.match(/listedAuthorities\(/g) ?? []).length >= 10);
 });
 
-test("an unretrieved citation falls back and the done answer is not answered", async () => {
+test("an unretrieved best-authorities bullet is removed and does not withhold the grounded lines", async () => {
   const done = doneOf(await ask("fallback"));
-  assert.equal(done.answerState, "not_answered");
-  assert.equal(done.fallbackCode, "invalid_citations");
-  assert.deepEqual(done.invalidCitations, []);
-  assert.match(String(done.claimValidationNote), /invalid_citations=1/);
-  assert.equal(String(done.claimValidationNote).includes("SO 99"), false);
+  assert.equal(done.answerState, "partial");
+  assert.equal(done.fallbackCode, "none");
+  assert.equal(String(done.answerText).includes("SO 99"), false);
+  assert.equal(String(done.answerText).includes("Not retrieved"), false);
+  assert.match(String(done.answerText), /\[SO 1\]/);
 });
 
 test("planner text does not appear in any streamed event or the debug snapshot", async () => {
