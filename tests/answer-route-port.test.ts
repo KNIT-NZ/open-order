@@ -17,7 +17,7 @@ test("the outage route hunks live in the answer-route module", () => {
     "statusLine: buildStatusLine({",
     "displayStatus: deriveDisplayStatus({",
     "adjudicationOutage: outcomeState.adjudicationOutage === true",
-    "srCited: false",
+    "srCited,",
     "const editionFactsPromise = (deps.loadEditionFacts ?? loadEditionFacts)()",
     "editionFacts = await editionFactsPromise",
   ];

@@ -338,8 +338,10 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
         if (!(data && typeof data === "object")) return data;
         const record = data as Record<string, unknown>;
         const shown = event === "done" && Array.isArray(record.authorities)
-          ? record.authorities as Array<{ unconfirmed?: boolean }>
+          ? record.authorities as Array<{ unconfirmed?: boolean; documentCorpus?: unknown }>
           : [];
+        // Any Speakers' Rulings entry in the final served list, confirmed or not.
+        const srCited = shown.some((item) => item?.documentCorpus === "speakers_rulings");
         const trace = {
           schemaVersion: 2,
           requestId,
@@ -411,7 +413,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 editionFacts,
                 adjudicationOutage: outcomeState.adjudicationOutage === true,
               }),
-              srCited: false,
+              srCited,
             }),
             uncertainty: outcomeState.uncertainty,
             recoveredAuthorities: outcomeState.recoveredAuthorities,
