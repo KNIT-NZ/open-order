@@ -76,7 +76,9 @@ test("each status renders its explanation inline in the status paragraph", () =>
     assert.equal(line.status, status);
     const html = renderToStaticMarkup(createElement(AnswerStatusLine, { line }));
     assert.equal((html.match(/<p\b/g) ?? []).length, 1);
-    assert.equal(html.includes(`title="${escapeHtml(STATUS_TOOLTIPS[status])}"`), true, status);
+    assert.equal(/\stitle=/.test(html), false, status);
+    assert.equal(/tooltip/i.test(html), false, status);
+    assert.equal(html.includes(escapeHtml(STATUS_TOOLTIPS[status])), false, status);
     const body = html.slice(html.indexOf(">") + 1, html.lastIndexOf("</p>"));
     assert.equal(
       body,
