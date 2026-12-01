@@ -16,6 +16,8 @@ export type InterventionRecord = {
   review?: boolean;
   /** Hold: the span is served and flagged for review. It is not a removal. */
   served?: boolean;
+  /** Decision-path codes that produced this record. Codes only, never answer text. */
+  path?: string[];
 };
 
 export type GuardAuthority = { citationLabel: string };

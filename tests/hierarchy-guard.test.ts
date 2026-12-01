@@ -419,7 +419,8 @@ test("the guard does not rewrite citations or log answer text", () => {
   assert.equal(source.includes("console."), false);
   assert.equal(source.includes("annotate"), false);
   const record = guard("Rulings override the Standing Orders.").interventions[0];
-  assert.deepEqual(Object.keys(record ?? {}).sort(), ["citationsDropped", "citationsKept", "end", "kind", "meaning", "start"]);
+  assert.deepEqual(Object.keys(record ?? {}).sort(), ["citationsDropped", "citationsKept", "end", "kind", "meaning", "path", "start"]);
+  assert.deepEqual(record?.path, ["rank-above"]);
 });
 
 test("denial frames, verb-cluster negation, and parentheticals keep a correct statement", () => {

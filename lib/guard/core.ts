@@ -50,6 +50,17 @@ type Sentence = {
 
 type Verdict = "keep" | "intervene" | "uncertain" | "hold";
 
+/** Decision-path code of the last non-keep verdict from decideClause. Codes only, never text. */
+export type GuardPath =
+  | "displace-no-phrase" | "backstop-unclassified" | "pronoun-unbound" | "silence" | "bind" | "bind-ambiguous"
+  | "comparative-ambiguous" | "comparative-equal" | "comparative-inversion" | "equal-rank" | "attributed-rejection"
+  | "negated-so-subject" | "rank-above" | "rank-hedge-flip" | "elliptical-so";
+let lastPath: GuardPath | null = null;
+const at = (verdict: Verdict, path: GuardPath): Verdict => {
+  lastPath = path;
+  return verdict;
+};
+
 const COPULA = new Set(["is", "are", "was", "were", "be", "am"]);
 const COORD = new Set(["and", "but", "or", "yet"]);
 const EXCEPT = new Set(["except", "though", "unless", "although", "whereas"]);
@@ -716,8 +727,8 @@ function decideClause(clause: Clause, original: string, prior: EntityHit[] = [])
     if (!phrase || phrase.at > at) phrase = { lexeme: { id: "comparative", relation: comparedEarly.direction === "EQUAL" ? "EQUAL" : comparedEarly.direction, phrase: "comparative", passive: false }, at, end: at + 1 };
   }
   if (!phrase) {
-    if (rulingDisplacesOrder(slice)) return "intervene";
-    if (FAIL_CLOSED_UNCLASSIFIED && unclassifiedPair(slice, words)) return attributedRejection(original, clause.start, slice, words) ? "keep" : "hold";
+    if (rulingDisplacesOrder(slice)) return at("intervene", "displace-no-phrase");
+    if (FAIL_CLOSED_UNCLASSIFIED && unclassifiedPair(slice, words)) return attributedRejection(original, clause.start, slice, words) ? "keep" : at("hold", "backstop-unclassified");
     return "keep";
   }
   const phraseStart = words[phrase.at]?.start ?? clause.start;
@@ -772,36 +783,40 @@ function decideClause(clause: Clause, original: string, prior: EntityHit[] = [])
     subject = [...prior].reverse().find((entity) => (wantRuling ? rulingSide(entity.type) : soSide(entity.type))) ?? null;
   }
   if (phrase.lexeme.relation !== "INTERPRETS") {
-    if (!subject && subjectPronoun && (object || objectPronoun)) return "uncertain";
-    if (!object && objectPronoun && (subject || subjectPronoun)) return "uncertain";
+    if (!subject && subjectPronoun && (object || objectPronoun)) return at("uncertain", "pronoun-unbound");
+    if (!object && objectPronoun && (subject || subjectPronoun)) return at("uncertain", "pronoun-unbound");
   }
   if (!subject || !object) return "keep";
   // A rank or mechanism word ranks a ruling against the Standing Orders. Any other object or comparand is not that claim.
   if (!inScopePair(subject.type, object.type) && phrase.lexeme.id !== "bind" && phrase.lexeme.id !== "binds") return "keep";
-  if (clauseIsAboutSilence(slice) && !rulingDisplacesOrder(slice)) return "hold";
+  if (clauseIsAboutSilence(slice) && !rulingDisplacesOrder(slice)) return at("hold", "silence");
   if (phrase.lexeme.id === "bind" || phrase.lexeme.id === "binds") {
     if (!ACTIVE_BIND_AS_BOUND_BY) return "keep";
-    if (soSide(subject.type) && rulingSide(object.type)) return positive ? "keep" : "intervene";
-    if (rulingSide(subject.type) && soSide(object.type)) return positive ? "intervene" : "keep";
-    return "hold";
+    if (soSide(subject.type) && rulingSide(object.type)) return positive ? "keep" : at("intervene", "bind");
+    if (rulingSide(subject.type) && soSide(object.type)) return positive ? at("intervene", "bind") : "keep";
+    return at("hold", "bind-ambiguous");
   }
   const compared = readComparative(norms);
   if (compared && inScopePair(subject.type, object.type)) {
     if (compared.qualified) return "keep";
-    if (compared.ambiguous) return "hold";
+    if (compared.ambiguous) return at("hold", "comparative-ambiguous");
     const usePositive = compared.polarityIncluded ? true : positive;
-    if (compared.direction === "EQUAL") return usePositive ? "intervene" : "keep";
+    if (compared.direction === "EQUAL") return usePositive ? at("intervene", "comparative-equal") : "keep";
     const inversion = netRulingAbove(subject.type, compared.direction, object.type, usePositive);
-    return inversion ? "intervene" : "keep";
+    return inversion ? at("intervene", "comparative-inversion") : "keep";
   }
   if (!inScopePair(subject.type, object.type)) return "keep";
-  if (phrase.lexeme.relation === "EQUAL" || samenessOfRank(slice)) return positive ? "intervene" : "keep";
+  if (phrase.lexeme.relation === "EQUAL" || samenessOfRank(slice)) return positive ? at("intervene", "equal-rank") : "keep";
   let rulingAbove = netRulingAbove(subject.type, phrase.lexeme.relation, object.type, positive);
   const precedence = phrase.lexeme.relation !== "INTERPRETS";
-  if (precedence && !rulingAbove && (nullifyingHedge(slice) || exceptionFavoursRuling(slice))) rulingAbove = true;
-  if (attributedRejection(original, clause.start, slice, words.filter((word) => word.start >= phraseEnd))) return rulingAbove ? "keep" : "intervene";
-  if (rulingAbove && !positive && !isRankVerb(phrase.lexeme.phrase) && soSide(subject.type) && rulingSide(object.type)) return "hold";
-  return rulingAbove ? "intervene" : "keep";
+  let hedgeFlip = false;
+  if (precedence && !rulingAbove && (nullifyingHedge(slice) || exceptionFavoursRuling(slice))) {
+    rulingAbove = true;
+    hedgeFlip = true;
+  }
+  if (attributedRejection(original, clause.start, slice, words.filter((word) => word.start >= phraseEnd))) return rulingAbove ? "keep" : at("intervene", "attributed-rejection");
+  if (rulingAbove && !positive && !isRankVerb(phrase.lexeme.phrase) && soSide(subject.type) && rulingSide(object.type)) return at("hold", "negated-so-subject");
+  return rulingAbove ? at("intervene", hedgeFlip ? "rank-hedge-flip" : "rank-above") : "keep";
 }
 
 /** A reported claim that the sentence then rejects is served as reported. Rejecting a correct statement is the inversion. */
@@ -908,6 +923,7 @@ export type DraftEdit = {
   review?: boolean;
   preserve?: boolean;
   spanEnd?: number;
+  path?: GuardPath[];
 };
 
 export function assembleDraft(original: string, edits: readonly DraftEdit[]): { text: string; interventions: InterventionRecord[] } {
@@ -926,6 +942,7 @@ export function assembleDraft(original: string, edits: readonly DraftEdit[]): { 
         citationsDropped: edit.citationsDropped,
         ...(edit.review ? { review: true } : {}),
         ...(edit.preserve ? { served: true } : {}),
+        ...(edit.path ? { path: edit.path } : {}),
       });
       continue;
     }
@@ -945,6 +962,7 @@ export function assembleDraft(original: string, edits: readonly DraftEdit[]): { 
       citationsKept: edit.citationsKept,
       citationsDropped: edit.citationsDropped,
       ...(edit.review ? { review: true } : {}),
+      ...(edit.path ? { path: edit.path } : {}),
     });
   }
   const edited = edits.filter((edit) => !edit.preserve).flatMap((edit) => edit.remove);
@@ -1161,18 +1179,25 @@ export function runGuard(original: string, authorities: readonly GuardAuthority[
     if (sentenceText === HIERARCHY_FALLBACK_SENTENCE) continue;
     const verdicts = sentence.clauses.map((clause, index) => {
       const prior = sentence.clauses.slice(0, index).flatMap((earlier) => findEntities(original.slice(earlier.start, earlier.end), earlier.start));
+      lastPath = null;
       let verdict = decideClause(clause, original, prior);
+      let path = (verdict === "keep" ? null : lastPath) as GuardPath | null;
       const norms = clause.words.filter((word) => !word.aside).map((word) => word.norm);
       const elliptical = clause.words.some((word, index) => word.text === "so" && (clause.words[index + 1]?.norm === "may" || clause.words[index + 1]?.norm === "can" || clause.words[index + 1]?.norm === "does"));
       const rulingSubject = findEntities(original.slice(clause.start, clause.end), clause.start).some((entity) => rulingSide(entity.type));
-      if (verdict === "keep" && elliptical && rulingSubject) verdict = "intervene";
-      return { clause, verdict };
+      if (verdict === "keep" && elliptical && rulingSubject) {
+        verdict = "intervene";
+        path = "elliptical-so";
+      }
+      return { clause, verdict, path };
     });
     const held = verdicts.some((item) => item.verdict === "hold");
     const actionable = verdicts.filter((item) => item.verdict === "intervene" || item.verdict === "uncertain");
+    const paths = [...new Set(verdicts.map((item) => item.path).filter((path): path is GuardPath => path !== null))];
     if (actionable.length === 0) {
       if (held) {
         edits.push({
+        path: paths,
           kind: "uncertain",
           meaning: "meaning-preserved",
           review: true,
@@ -1201,6 +1226,7 @@ export function runGuard(original: string, authorities: readonly GuardAuthority[
     if (followUpOnly) {
       const span = leaveSentencePunct(expandToShells(sentence.start, sentence.end, located.shells), original, false);
       edits.push({
+        path: paths,
         kind: "drop-followup",
         meaning: editMeaning({ lostTrue: false, replacement: original.slice(0, sentence.start) }),
         remove: [span],
@@ -1235,6 +1261,7 @@ export function runGuard(original: string, authorities: readonly GuardAuthority[
       }
       const insertAt = sentence.end;
       edits.push({
+        path: paths,
         kind: uncertain ? "uncertain" : "drop-clause",
         meaning: editMeaning({ lostTrue: false, replacement: fallback || original.slice(sentence.start, sentence.end) }),
         remove,
@@ -1247,6 +1274,7 @@ export function runGuard(original: string, authorities: readonly GuardAuthority[
     }
     if (held) {
       edits.push({
+        path: paths,
         kind: "uncertain",
         meaning: "content-affecting",
         review: true,
@@ -1263,6 +1291,7 @@ export function runGuard(original: string, authorities: readonly GuardAuthority[
     const removeSpan = expandToShells(sentence.start, sentence.end, located.shells);
     const lostKeep = kept.length > 0 || verdicts.some((item) => item.verdict !== "keep" && (leadingExtra(item.clause, original) || clauseLosesRemainder(item.clause)));
     edits.push({
+        path: paths,
       kind: lostKeep || uncertain ? "uncertain" : "replace-sentence",
       meaning: editMeaning({ lostTrue: lostKeep, replacement: `${fallback}` }),
       review: lostKeep,
