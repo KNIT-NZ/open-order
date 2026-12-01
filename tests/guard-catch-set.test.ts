@@ -41,3 +41,9 @@ test("verbatim Standing Orders sentences joined in pairs are served unchanged", 
     ["A member may address the Speaker in English, Māori, or New Zealand Sign Language.", "Subject to the express provisions of the Standing Orders, the same rules for the conduct of proceedings are followed in a committee of the whole House as apply to the conduct of proceedings in the House itself."],
   ]) assert.equal(swaps(`${first} ${second}`), false, `${first} ${second}`);
 });
+
+test("verbatim Speakers' Rulings sentences joined in pairs are served unchanged", () => {
+  for (const [first, second] of [
+    ["We must all remember that we, as members, are not above the law.", "Whether under the Standing Orders or the Electoral Act, the Speaker is not concerned with what persons outside the House do, but only with what members of the House do by way of giving formal advice of changes to party arrangements."],
+  ]) assert.equal(swaps(`${first} ${second}`), false, `${first} ${second}`);
+});
