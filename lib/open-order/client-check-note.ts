@@ -33,7 +33,7 @@ const BOOL_KEY = new Set(["bottom_line_before", "bottom_line_after", "citations_
 const PROVIDER_CODE = new Set<string>([...TRANSIENT_CODES, ...NONRETRYABLE_CODES]);
 const KIND = new Set<string>(DIAGNOSTIC_KINDS);
 const REPAIR_REASON = new Set<string>([...V402_REPAIR_REASONS, EMPTY_REPAIR_REASON]);
-const REPAIR_PHASE = /^(?:generation|deterministic_checks|independent_validation|independent_verdict_schema)$/;
+const REPAIR_PHASE = /^(?:generation|deterministic_checks|recheck_validation|recheck_verdict_schema)$/;
 const COUNT_VALUE = new RegExp(`^\\d{1,${COUNT_DIGITS}}$`);
 const RECOVERY_VALUE = new RegExp(`^\\d{1,${RECOVERY_COUNT_DIGITS}}$`);
 const FORUM_VALUE = new RegExp(`^forum-(?:identity|ambiguous):\\d{1,${FORUM_COUNT_WIDTH}}$`);
@@ -57,7 +57,7 @@ function allowedValue(key: string, value: string): boolean {
   if (key === "selector_forum" || key === "overlooked_forum") return FORUM_VALUE.test(value);
   if (key === "selector_forum_withheld") return FORUM_WITHHELD_VALUE.test(value);
   if (key === "incident_repair") {
-    if (/^(?:not_needed|not_admitted|independent_review_pending|independent_gate_refused|accepted_after_recheck|empty_repair)$/.test(value)) return true;
+    if (/^(?:not_needed|not_admitted|recheck_review_pending|recheck_gate_refused|accepted_after_recheck|empty_repair)$/.test(value)) return true;
     if (value.startsWith("refused:")) {
       const parts = value.slice("refused:".length).split(",");
       if (parts.length === 0 || parts.length > REPAIR_REASON.size) return false;

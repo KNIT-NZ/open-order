@@ -14,7 +14,7 @@ const REASONS = new Set([
 ]);
 const DISPOSITION_STATUS = new Set(["admitted", "rejected", "not_nominated", "withheld_no_primary", "not_reviewed_limit"]);
 const ADJUDICATION_STATUS = new Set([
-  "v40_quoted_source_adjudication", "v40_no_governing_witness", "v402_independent_governing_recovery",
+  "v40_quoted_source_adjudication", "v40_no_governing_witness", "v402_recheck_governing_recovery",
   "no_retrieved_source_bodies", "not_reported", "not_needed", "not_invoked",
   "no_eligible_sources", "time_budget_exhausted", "provider_unavailable",
   "invalid_structured_result", "accepted_source_witness",

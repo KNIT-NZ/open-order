@@ -876,7 +876,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                         if (restored.length === review.authorities.length) {
                           v40AuthoritySet = restored;
                           outcomeState.adjudicationRecovery = true;
-                          v40Diagnostic.status = "v402_independent_governing_recovery";
+                          v40Diagnostic.status = "v402_recheck_governing_recovery";
                           v40Diagnostic.selected = review.accepted;
                           v40Diagnostic.gaps = review.gaps;
                           v40Diagnostic.recovery.status = "accepted_source_witness";
@@ -1244,7 +1244,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 corpus,
                 intent: plan.intent,
                 evidenceGaps: [...evidenceGaps.map((gap) => gap.description),
-                  ...(v40Diagnostic.status === "v402_independent_governing_recovery" ? v40Diagnostic.gaps : [])],
+                  ...(v40Diagnostic.status === "v402_recheck_governing_recovery" ? v40Diagnostic.gaps : [])],
                 searches: [
                   {
                     query: "final_authority_pack",
@@ -1677,12 +1677,12 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                   repairedQuoteVetoes.length > 0 && "unsupported_claim",
                   !answerSectionHasContent(repairedAnswer, "Bottom line:") && "missing_bottom_line",
                 ].filter(Boolean);
-                v401RepairDiagnostic = preliminaryRefusals.length ? `refused:${preliminaryRefusals.join(",")}` : "independent_review_pending";
+                v401RepairDiagnostic = preliminaryRefusals.length ? `refused:${preliminaryRefusals.join(",")}` : "recheck_review_pending";
                 if (repairedClaims.length > 0 && repairedCitations.ok &&
                     repairedMentions.ok && qualificationVetoes.length === 0 &&
                     repairedQuoteVetoes.length === 0 &&
                     answerSectionHasContent(repairedAnswer, "Bottom line:")) {
-                  repairPhase = "independent_validation";
+                  repairPhase = "recheck_validation";
                   const repairedReview = await runClaimValidationWithRetry({
                     requestStartedAt: started,
                     invoke: () => callJson<unknown>({
@@ -1701,7 +1701,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                     }),
                   });
                   claimValidationAttempts += repairedReview.attempts;
-                  repairPhase = "independent_verdict_schema";
+                  repairPhase = "recheck_verdict_schema";
                   const reviewedRepair = claimValidationSchema.parse(repairedReview.value);
                   const repairAdmission = {
                     claimIds: repairedClaims.map((claim) => claim.id),
@@ -1714,7 +1714,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                     sourceQualificationVetoes: qualificationVetoes.length,
                   };
                   const refusals = v402RepairRefusals(repairAdmission);
-                  v401RepairDiagnostic = refusals.length ? `refused:${refusals.join(",")}` : "independent_gate_refused";
+                  v401RepairDiagnostic = refusals.length ? `refused:${refusals.join(",")}` : "recheck_gate_refused";
                   if (v401AcceptIndependentRepair(repairAdmission)) {
                     firstDraftRecord = freezeFirstDraft({
                       answerText: finalAnswer,
