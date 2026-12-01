@@ -13,16 +13,16 @@ test("the outage route hunks live in the answer-route module", () => {
     "outcomeState.adjudicationOutage = true",
     "degraded: outcomeState.adjudicationOutage === true || outcome.degraded",
     "const releaseDegraded = (gapCount = 0) =>",
-    "if (outcomeState.adjudicationOutage) finalAnswer = appendOutageNotice(finalAnswer)",
+    "if (outcomeState.adjudicationOutage) finalAnswer = placeOutageNotice(finalAnswer)",
     "statusLine: buildStatusLine({",
     "displayStatus: deriveDisplayStatus({",
     "adjudicationOutage: outcomeState.adjudicationOutage === true",
-    "srCited: false",
+    "srCited,",
     "const editionFactsPromise = (deps.loadEditionFacts ?? loadEditionFacts)()",
     "editionFacts = await editionFactsPromise",
   ];
   const retainAt = route.indexOf("const retainedProse = retainVerifiedProse(");
-  const noticeAt = route.indexOf("if (outcomeState.adjudicationOutage) finalAnswer = appendOutageNotice(finalAnswer)");
+  const noticeAt = route.indexOf("if (outcomeState.adjudicationOutage) finalAnswer = placeOutageNotice(finalAnswer)");
   assert.ok(retainAt > 0 && noticeAt > retainAt);
   for (const hunk of hunks) {
     assert.equal(route.includes(hunk), true, hunk);

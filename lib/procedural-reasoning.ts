@@ -3236,6 +3236,21 @@ export function appendOutageNotice(answerText: string): string {
   return `${normalized}\n\n${OUTAGE_NOTICE_SECTION}`;
 }
 
+/** Where the outage section sits in a served draft. "lead" puts it ahead of the Bottom line. */
+export const OUTAGE_NOTICE_PLACEMENT: "lead" | "end" = "lead";
+
+/** The outage section ahead of the answer. A second call does not add it again. */
+export function leadWithOutageNotice(answerText: string): string {
+  const normalized = normalizeAnswerFormatting(answerText);
+  if (!normalized) return OUTAGE_NOTICE_SECTION;
+  if (normalized.includes(OUTAGE_NOTICE_SECTION)) return normalized;
+  return `${OUTAGE_NOTICE_SECTION}\n\n${normalized}`;
+}
+
+export function placeOutageNotice(answerText: string, placement: "lead" | "end" = OUTAGE_NOTICE_PLACEMENT): string {
+  return placement === "lead" ? leadWithOutageNotice(answerText) : appendOutageNotice(answerText);
+}
+
 export function appendEvidenceGapSection(
   answerText: string,
   evidenceGaps: string[],
@@ -3303,9 +3318,8 @@ export function buildFallbackAnswer(input: {
   const unconfirmed = input.unconfirmedAuthorities ?? [];
   const unconfirmedOnly = unconfirmed.length > 0 && best.length === 0;
   const withheldStage = input.withheldStage ?? "selection";
-  const bottomLine = unconfirmedOnly
-    ? "Sources were retrieved, but none was confirmed to govern the act asked about."
-    : draftingUnavailable
+  // An operation that did not complete is named first, even when no source was confirmed.
+  const bottomLine = draftingUnavailable
     ? (best.length > 0
       ? `Answer generation did not complete; the selected authorities are available for inspection ${citations.join(" ")}.`
       : "Answer generation did not complete.")
@@ -3313,6 +3327,8 @@ export function buildFallbackAnswer(input: {
       ? (best.length > 0
         ? `The claim check did not complete; the selected authorities are available for inspection ${citations.join(" ")}.`
         : "The claim check did not complete.")
+    : unconfirmedOnly
+      ? "Sources were retrieved, but none was confirmed to govern the act asked about."
       : providerFailure
         ? (best.length > 0
           ? `The AI provider could not complete an answer; the selected authorities are available below for inspection ${citations.join(" ")}.`

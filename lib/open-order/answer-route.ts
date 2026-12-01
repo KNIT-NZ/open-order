@@ -87,6 +87,7 @@ import {
   mentionRewriteEdit,
   appendEvidenceGapSection,
   appendOutageNotice,
+  placeOutageNotice,
   buildAuthorityPayload,
   buildAuthorityProfile,
   buildCorpusBridgeSearchRequests,
@@ -337,8 +338,10 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
         if (!(data && typeof data === "object")) return data;
         const record = data as Record<string, unknown>;
         const shown = event === "done" && Array.isArray(record.authorities)
-          ? record.authorities as Array<{ unconfirmed?: boolean }>
+          ? record.authorities as Array<{ unconfirmed?: boolean; documentCorpus?: unknown }>
           : [];
+        // Any Speakers' Rulings entry in the final served list, confirmed or not.
+        const srCited = shown.some((item) => item?.documentCorpus === "speakers_rulings");
         const trace = {
           schemaVersion: 2,
           requestId,
@@ -410,7 +413,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 editionFacts,
                 adjudicationOutage: outcomeState.adjudicationOutage === true,
               }),
-              srCited: false,
+              srCited,
             }),
             uncertainty: outcomeState.uncertainty,
             recoveredAuthorities: outcomeState.recoveredAuthorities,
@@ -1193,7 +1196,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               recoveryRan,
               recoveryStatus: v40Diagnostic.recovery.status,
             });
-            const fallbackAnswer = groundedFallback({
+            const selectionAnswer = groundedFallback({
               question,
               planIntent: plan.intent,
               authorities: finalAuthorities,
@@ -1203,6 +1206,9 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               withheldStage,
               retrievedEvidenceCount: searches.reduce((count, search) => count + search.results.length, 0),
             });
+            const fallbackAnswer = outcomeState.adjudicationOutage
+              ? appendOutageNotice(selectionAnswer)
+              : selectionAnswer;
 
             send("stage", {
               key: "answering",
@@ -1879,6 +1885,13 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               finalAnswer,
               "Bottom line:",
             );
+            // Rejected claims that all sit in the Bottom line, read before the semantic prune.
+            const bottomLineOnlyRejected = unsupportedClaimIds.length > 0 && rejectedBottomLineClaims({
+              answerText: finalAnswer,
+              claims: answerClaims,
+              rejectedIds: new Set(unsupportedClaimIds),
+              qualificationVetoIds: new Set<string>(),
+            }).length === unsupportedClaimIds.length;
             if (unsupportedClaimIds.length > 0) {
               const semanticPrune = pruneUnsupportedAnswerClaims({
                 answerText: finalAnswer,
@@ -2042,11 +2055,23 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               noteClaimRemovals(retainedProse.removed.map(() => "unsupported_by_passage"));
             }
 
+            // Only the Bottom line was rejected and its rebuild hit a provider failure:
+            // serve the lines that passed the claim check. Never for incidents. The semantic
+            // prune above already marked the answer partial (pruned, claim withheld).
+            const serveCheckedLines = !v40IncidentGate &&
+              bottomLineOnlyRejected &&
+              reconstructionDiagnostic === "unavailable_original_rejection_preserved" &&
+              !hasBottomLine &&
+              remainingClaims.length > 0 &&
+              finalCitationValidation.ok &&
+              finalMentionValidation.ok;
             if (
-              remainingClaims.length === 0 ||
-              !hasBottomLine ||
-              !finalCitationValidation.ok ||
-              !finalMentionValidation.ok
+              !serveCheckedLines && (
+                remainingClaims.length === 0 ||
+                !hasBottomLine ||
+                !finalCitationValidation.ok ||
+                !finalMentionValidation.ok
+              )
             ) {
               const rejectedIds = unsupportedClaimIds
                 .filter((id) => new RegExp(`^[a-z0-9_.:-]{1,${CLAIM_ID_MAX_LENGTH}}$`, "i").test(id))
@@ -2109,7 +2134,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 evidenceGaps.map((gap) => gap.description),
               );
             }
-            if (outcomeState.adjudicationOutage) finalAnswer = appendOutageNotice(finalAnswer);
+            if (outcomeState.adjudicationOutage) finalAnswer = placeOutageNotice(finalAnswer);
 
             if (claimValidationAttempts > 1 &&
                 !(claimValidationNote ?? "").includes("claim_check_attempts=")) {
@@ -2179,7 +2204,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             outcomeState.fallbackCode = isDraftFailure ? "drafting_unavailable" : "validation_unavailable";
             outcomeState.abstained = true;
             const fallbackReason = publicFailureReason(operationFailure);
-            const fallbackAnswer = groundedFallback({
+            const sourceOnlyAnswer = groundedFallback({
               question,
               planIntent: plan.intent,
               authorities: finalAuthorities,
@@ -2187,6 +2212,9 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               fallbackReason,
               failureClass: isDraftFailure ? "drafting_unavailable" : "validation_unavailable",
             });
+            const fallbackAnswer = outcomeState.adjudicationOutage
+              ? appendOutageNotice(sourceOnlyAnswer)
+              : sourceOnlyAnswer;
 
             send("stage", {
               key: isDraftFailure ? "answering" : "validating",
