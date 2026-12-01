@@ -9,10 +9,14 @@
 -- older than 25 hours are pruned on each call.
 --
 -- Idempotent and non-rewriting: the table and index use "if not exists"; the
--- function is (re)created only when it is missing or its body, search_path,
--- language, volatility or security mode differ; EXECUTE is revoked from
+-- function is created only when it is missing; EXECUTE is revoked from
 -- PUBLIC only when PUBLIC holds it. Owner and any table grants are
 -- environment-specific and are not set here.
+--
+-- Body ownership: the function body is owned by the latest migration file
+-- that defines it (currently 006), which also repairs drift. 005 creates the
+-- function only if it is absent; want_src keeps the original 380 body as the
+-- historical record.
 --
 -- Nothing runs this automatically: db:apply is a manual script and no build,
 -- deploy or CI step applies SQL.
@@ -61,17 +65,7 @@ $body$;
   want_config constant text[] := array['search_path=pg_catalog, public'];
   fn oid := pg_catalog.to_regprocedure('public.open_order_try_admit_inference()');
 begin
-  if fn is null or not exists (
-    select 1 from pg_catalog.pg_proc p
-    join pg_catalog.pg_language l on l.oid = p.prolang
-    where p.oid = fn
-      and p.prosrc = want_src
-      and p.proconfig is not distinct from want_config
-      and l.lanname = 'plpgsql'
-      and p.provolatile = 'v'
-      and not p.prosecdef
-      and p.prorettype = 'pg_catalog.bool'::pg_catalog.regtype
-  ) then
+  if fn is null then
     raise notice '005: (re)creating public.open_order_try_admit_inference()';
     execute 'CREATE OR REPLACE FUNCTION public.open_order_try_admit_inference()'
       || ' RETURNS boolean LANGUAGE plpgsql VOLATILE SECURITY INVOKER'
