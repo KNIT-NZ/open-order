@@ -517,6 +517,27 @@
   font-weight: 700;
 }
 
+.answerCitePill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0.12rem;
+  vertical-align: baseline;
+  text-decoration: none;
+  white-space: nowrap;
+  border-radius: 999px;
+}
+
+.answerCitePill:focus-visible {
+  outline: 2px solid var(--oo-accent);
+  outline-offset: 2px;
+}
+
+.corpusTabInline {
+  margin-bottom: 0;
+  user-select: none;
+}
+
 .aiAuthorityHeading {
   color: var(--oo-text);
   font-weight: 600;

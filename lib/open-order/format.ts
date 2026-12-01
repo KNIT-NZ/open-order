@@ -222,7 +222,7 @@ function renderAuthorityPills(text: string): string {
       /\*\*([0-9]+\/[0-9A-Z]+)\*\*/g,
       '<span class="oo-aiAuthorityPill">$1</span>',
     )
-    .replace(/\[([^\]]+)\]/g, (_match, inner: string) => {
+    .replace(/\[([^\]]+)\]/g, (match, inner: string) => {
       const refs = inner
         .split(",")
         .map((part) => part.trim())
@@ -230,8 +230,10 @@ function renderAuthorityPills(text: string): string {
 
       const validRefs = refs.filter((ref) => /^[0-9]+\/[0-9A-Z]+$/.test(ref));
 
-      if (validRefs.length === 0) {
-        return `[${inner}]`;
+      // Mixed or non-ruling brackets stay character for character. Resolved
+      // authorities are linked later; unresolved text must not be dropped.
+      if (validRefs.length === 0 || validRefs.length !== refs.length) {
+        return match;
       }
 
       return validRefs
@@ -540,17 +542,29 @@ export function formatAiDebugSnapshot(input: AiDiagnostics): string {
       ].join("\n");
 
   const selector = input.selectorSummary;
+  const lexicalPrePrune = selector ? selector.prePruneCount ?? selector.prePruneLabels?.length ?? 0 : 0;
+  // On the adjudication route the lexical selector did not choose the final authorities.
+  // Its coverage and counts are labelled as its own, not as figures for the served pack.
+  const adjudicated = selector?.finalAuthoritySource === "incident_adjudication";
   const semanticSummary = selector
     ? [
         "Selector: v5.18 semantic authority pack (not the legacy blueprint)",
         `Candidate authorities evaluated: ${selector.candidateCount}`,
         `Final authorities selected: ${input.authorities.map((authority) => authority.citationLabel).join(", ") || "None"}`,
-        `Minimum obligation coverage: ${selector.minObligationCoverage.toFixed(3)}`,
-        `All semantic obligations met by selector: ${selector.allObligationsComplete ? "Yes" : "No"}`,
-        "Per-obligation coverage:",
+        ...(adjudicated ? [
+          "Final authorities chosen by: quoted-source adjudication (the lexical selector figures below did not choose them)",
+          `Minimum obligation coverage: not measured for adjudicated sources (lexical selector: ${selector.minObligationCoverage.toFixed(3)})`,
+          `All semantic obligations met by selector: ${selector.allObligationsComplete ? "Yes" : "No"} (lexical selector only)`,
+        ] : [
+          `Minimum obligation coverage: ${selector.minObligationCoverage.toFixed(3)}`,
+          `All semantic obligations met by selector: ${selector.allObligationsComplete ? "Yes" : "No"}`,
+        ]),
+        adjudicated ? "Per-obligation coverage (lexical selector):" : "Per-obligation coverage:",
         ...selector.obligationDetails.slice(0, 12).map((detail, index) =>
           `  ${index + 1}. ${detail.coverage.toFixed(3)} (${detail.complete ? "complete" : "incomplete"})`),
-        `Selection before redundancy pruning: ${selector.prePruneCount ?? selector.prePruneLabels?.length ?? 0}`,
+        adjudicated
+          ? `Selection before redundancy pruning: ${selector.adjudicatedAdmissionCount ?? input.authorities.length} adjudicated (lexical selector: ${lexicalPrePrune})`
+          : `Selection before redundancy pruning: ${lexicalPrePrune}`,
       ].join("\n")
     : "Semantic selection summary: Not received";
 
@@ -592,8 +606,9 @@ export function formatAiDebugSnapshot(input: AiDiagnostics): string {
   const validation = input.terminalValidation;
   const validationSummary = validation
     ? [
-        `Outcome: ${validation.degraded ? "Degraded/fallback" : "Completed without declared degradation"}`,
+        `Outcome: ${!validation.degraded ? "Completed without declared degradation" : validation.fallbackReason ? "Degraded/fallback" : "Degraded (answer served, not a fallback)"}`,
         `Fallback reason: ${validation.fallbackReason ?? "None"}`,
+        `Degradation reasons: ${(validation.degradedReasons ?? []).join("; ") || (validation.degraded ? "Not reported" : "None")}`,
         `Deterministic pruning: ${publicPruneNote(validation.pruneNote) ?? "None reported"}`,
         `Authority mention rewrite: ${clientCheckNote([validation.rewriteNote]) ?? "None reported"}`,
         `Semantic claim validation: ${clientCheckNote([validation.claimValidationNote]) ?? "No unsupported claims reported"}`,

@@ -7,8 +7,9 @@ import {
   copyText,
   corpusLabel,
 } from "../../lib/open-order/format";
-import { renderAiAnswerNodes } from "../../lib/open-order/answer-markup";
 import { AnswerStatusLine } from "./AnswerStatusLine";
+import { AuthorityCiteLink, AuthorityCorpusChip } from "./AuthorityCiteLink";
+import { renderLinkedAnswer } from "./LinkedAnswer";
 import type {
   ThemeMode,
   UseOpenOrderAssistantReturn,
@@ -20,25 +21,13 @@ type AssistantPanelProps = {
   currentSearchQuery: string;
 };
 
-function corpusTabClassName(documentCorpus: string) {
-  if (documentCorpus === "standing_orders") {
-    return `${styles.corpusTab} ${styles.corpusTabStandingOrders}`;
-  }
-
-  if (documentCorpus === "speakers_rulings") {
-    return `${styles.corpusTab} ${styles.corpusTabSpeakersRulings}`;
-  }
-
-  return styles.corpusTab;
-}
-
 export function AssistantPanel({
   assistant,
   corpus,
   currentSearchQuery,
 }: AssistantPanelProps) {
   const aiAnswerNodes = assistant.answerText.trim()
-    ? renderAiAnswerNodes(assistant.answerText)
+    ? renderLinkedAnswer(assistant.answerText, assistant.authorities)
     : null;
 
   const hasAiTrace = Boolean(
@@ -279,22 +268,16 @@ export function AssistantPanel({
                         key={`${authority.documentCorpus}:${authority.sectionId}:${authority.citationLabel}`}
                         className={styles.aiAuthorityCard}
                       >
-                        <div
-                          className={corpusTabClassName(
-                            authority.documentCorpus,
-                          )}
-                        >
-                          {corpusLabel(authority.documentCorpus)}
-                        </div>
+                        <AuthorityCorpusChip documentCorpus={authority.documentCorpus} />
 
                         <div className={styles.aiAuthorityContent}>
                           <div className={styles.aiAuthorityCitationRow}>
-                            <a
+                            <AuthorityCiteLink
                               className={styles.aiAuthorityCitation}
                               href={canonicalHref}
                             >
                               {authority.citationLabel}
-                            </a>
+                            </AuthorityCiteLink>
                             {authority.heading ? (
                               <span className={styles.aiAuthorityHeading}>
                                 {authority.heading}
