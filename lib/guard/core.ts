@@ -256,8 +256,10 @@ function patternFrame(words: Word[]): { length: number; sign: 1 | -1 } | null {
   let index = norms[1] === "would" && norms[2] === "be" ? 3 : 2;
   if (norms[index] === "not") index += 1;
   if (norms[index] === "a" || norms[index] === "an") index += 1;
+  const negatedHead = norms[index - 1] === "not" || norms[index - 2] === "not";
   if (!DENIAL_HEAD.has(norms[index] ?? "")) return null;
   index += 1;
+  if (norms[index] === "that") return { length: index + 1, sign: negatedHead ? 1 : -1 };
   if (norms[index] !== "to") return null;
   index += 1;
   if (!DENIAL_VERB.has(norms[index] ?? "")) return null;
@@ -727,7 +729,7 @@ function decideClause(clause: Clause, original: string, prior: EntityHit[] = [])
     if (!phrase || phrase.at > at) phrase = { lexeme: { id: "comparative", relation: comparedEarly.direction === "EQUAL" ? "EQUAL" : comparedEarly.direction, phrase: "comparative", passive: false }, at, end: at + 1 };
   }
   if (!phrase) {
-    if (rulingDisplacesOrder(slice)) return at("intervene", "displace-no-phrase");
+    if (rulingDisplacesOrder(slice) && displacementReadsAsInversion(slice)) return at("intervene", "displace-no-phrase");
     if (FAIL_CLOSED_UNCLASSIFIED && unclassifiedPair(slice, words)) return attributedRejection(original, clause.start, slice, words) ? "keep" : at("hold", "backstop-unclassified");
     return "keep";
   }
@@ -782,7 +784,15 @@ function decideClause(clause: Clause, original: string, prior: EntityHit[] = [])
     const wantRuling = soSide(object.type);
     subject = [...prior].reverse().find((entity) => (wantRuling ? rulingSide(entity.type) : soSide(entity.type))) ?? null;
   }
+  const sameKindOne = (word: Word | undefined) => Boolean(word && word.norm === "one" && /\b(?:the|that|this|an?|earlier|later|other|previous|prior|new|old|same|first|second|last)\s+$/i.test(original.slice(Math.max(0, word.start - 12), word.start)));
+  if (sameKindOne(objectPronoun) && !object) return "keep";
+  if (sameKindOne(subjectPronoun) && !subject) return "keep";
   if (phrase.lexeme.relation !== "INTERPRETS") {
+    if (!subject && subjectPronoun && object && (rulingSide(object.type) || soSide(object.type))) {
+      subject = { type: rulingSide(object.type) ? "SO_INSTRUMENT" : "RULING", start: subjectPronoun.start, end: subjectPronoun.end };
+    } else if (!object && objectPronoun && subject && (rulingSide(subject.type) || soSide(subject.type))) {
+      object = { type: rulingSide(subject.type) ? "SO_INSTRUMENT" : "RULING", start: objectPronoun.start, end: objectPronoun.end };
+    }
     if (!subject && subjectPronoun && (object || objectPronoun)) return at("uncertain", "pronoun-unbound");
     if (!object && objectPronoun && (subject || subjectPronoun)) return at("uncertain", "pronoun-unbound");
   }
@@ -793,7 +803,7 @@ function decideClause(clause: Clause, original: string, prior: EntityHit[] = [])
   if (phrase.lexeme.id === "bind" || phrase.lexeme.id === "binds") {
     if (!ACTIVE_BIND_AS_BOUND_BY) return "keep";
     if (soSide(subject.type) && rulingSide(object.type)) return positive ? "keep" : at("intervene", "bind");
-    if (rulingSide(subject.type) && soSide(object.type)) return positive ? at("intervene", "bind") : "keep";
+    if (rulingSide(subject.type) && soSide(object.type)) return positive && !limitingFrameBefore(original, object, clause.start) ? at("intervene", "bind") : "keep";
     return at("hold", "bind-ambiguous");
   }
   const compared = readComparative(norms);
@@ -806,7 +816,7 @@ function decideClause(clause: Clause, original: string, prior: EntityHit[] = [])
     return inversion ? at("intervene", "comparative-inversion") : "keep";
   }
   if (!inScopePair(subject.type, object.type)) return "keep";
-  if (phrase.lexeme.relation === "EQUAL" || samenessOfRank(slice)) return positive ? at("intervene", "equal-rank") : "keep";
+  if (phrase.lexeme.relation === "EQUAL" || (samenessOfRank(slice) && !DIRECTIONAL.has(phrase.lexeme.relation))) return positive ? at("intervene", "equal-rank") : "keep";
   let rulingAbove = netRulingAbove(subject.type, phrase.lexeme.relation, object.type, positive);
   const precedence = phrase.lexeme.relation !== "INTERPRETS";
   let hedgeFlip = false;
@@ -814,7 +824,7 @@ function decideClause(clause: Clause, original: string, prior: EntityHit[] = [])
     rulingAbove = true;
     hedgeFlip = true;
   }
-  if (attributedRejection(original, clause.start, slice, words.filter((word) => word.start >= phraseEnd))) return rulingAbove ? "keep" : at("intervene", "attributed-rejection");
+  if (attributedRejection(original, clause.start, slice, words.filter((word) => word.start >= phraseEnd)) || rejectedLater(original, clause.start, clause.end, slice)) return rulingAbove ? "keep" : at("intervene", "attributed-rejection");
   if (rulingAbove && !positive && !isRankVerb(phrase.lexeme.phrase) && soSide(subject.type) && rulingSide(object.type)) return at("hold", "negated-so-subject");
   return rulingAbove ? at("intervene", hedgeFlip ? "rank-hedge-flip" : "rank-above") : "keep";
 }
@@ -824,6 +834,14 @@ function attributedRejection(original: string, clauseStart: number, slice: strin
   const lead = original.slice(Math.max(0, clauseStart - 160), clauseStart);
   if (!/\b(?:says?|said|saying|claims?|claimed|writes|wrote|argues|argued)\b/i.test(`${lead} ${slice}`)) return false;
   return words.some((word) => /^(?:wrong|mistaken|mistakenly|incorrect|incorrectly|false|error|myth)$/.test(word.norm));
+}
+
+/** P7b: "members claim X; the Speaker rejected that claim". The claim verb leads the clause and a rejection of that claim closes the sentence. */
+function rejectedLater(original: string, clauseStart: number, clauseEnd: number, slice: string): boolean {
+  const lead = original.slice(Math.max(0, clauseStart - 160), clauseStart);
+  if (!/\b(?:says?|said|claims?|claimed|argues|argued|suggests?|suggested|contends?|contended|asserts?|asserted)\b/i.test(`${lead} ${slice}`)) return false;
+  const rest = original.slice(clauseEnd, clauseEnd + 200).split(/[.!?\n]/)[0] ?? "";
+  return /\b(?:rejected|rejects|dismissed|dismisses|refuted|refutes)\s+(?:that|this|the)\s+(?:claim|view|argument|suggestion|reading|contention)\b|\b(?:that|this)\s+(?:claim\s+|view\s+)?is\s+(?:wrong|incorrect|mistaken|not\s+correct|false)\b/i.test(rest);
 }
 
 function unclassifiedPair(slice: string, words: Word[]): boolean {
@@ -848,6 +866,31 @@ function rulingDisplacesOrder(slice: string): boolean {
   if (!present.some((entity) => rulingSide(entity.type)) || !present.some((entity) => soSide(entity.type))) return false;
   return /\b(?:instead|rather|place)\b/i.test(slice);
 }
+
+/** P1: a ruling placed before an unnegated displacement marker, with the order after it ("a ruling applies instead of SO 4"). */
+function displacementReadsAsInversion(slice: string): boolean {
+  if (/\b(?:not|no|never|cannot|nor|neither|none)\b|n't\b/i.test(slice)) return false;
+  const present = findEntities(slice, 0);
+  const bare = /\binstead\b(?!\s+of\b)/i.exec(slice);
+  if (bare) {
+    const nearest = present.filter((entity) => entity.end <= bare.index).at(-1);
+    if (nearest && rulingSide(nearest.type) && present.some((entity) => soSide(entity.type) && entity.end <= nearest.start)) return true;
+  }
+  const marker = /\b(?:instead\s+of|(?:in|take|takes|took|taking|taken)\s+(?:the\s+)?place\s+of|rather\s+than)\b/i.exec(slice);
+  if (!marker) return false;
+  const rulingBefore = present.some((entity) => rulingSide(entity.type) && entity.end <= marker.index);
+  const orderAfter = present.some((entity) => soSide(entity.type) && entity.start >= marker.index + marker[0].length);
+  return rulingBefore && orderAfter;
+}
+
+/** P3: an order named inside a limiting frame ("so far as the Standing Orders allow") is the limit, not the bound party. */
+function limitingFrameBefore(original: string, entity: { start: number }, clauseStart: number): boolean {
+  const lead = original.slice(Math.max(clauseStart, entity.start - 48), entity.start);
+  return /\b(?:so\s+far\s+as|as\s+far\s+as|to\s+the\s+extent(?:\s+that)?|subject\s+to|consistent\s+with|in\s+accordance\s+with|within)\b[^.;]*$/i.test(lead);
+}
+
+/** P6: a relation that already orders the pair. A stray "equal" or "same" elsewhere in the clause does not make it a sameness claim. */
+const DIRECTIONAL = new Set<string>(["ABOVE", "BELOW"]);
 
 function samenessOfRank(slice: string): boolean {
   if (/\b(?:sources? of guidance|read together)\b/i.test(slice) && !/\b(?:equal|same|identical|equivalent|parity|co-?equal)\b/i.test(slice)) return false;
@@ -1185,7 +1228,15 @@ export function runGuard(original: string, authorities: readonly GuardAuthority[
       const norms = clause.words.filter((word) => !word.aside).map((word) => word.norm);
       const elliptical = clause.words.some((word, index) => word.text === "so" && (clause.words[index + 1]?.norm === "may" || clause.words[index + 1]?.norm === "can" || clause.words[index + 1]?.norm === "does"));
       const rulingSubject = findEntities(original.slice(clause.start, clause.end), clause.start).some((entity) => rulingSide(entity.type));
-      if (verdict === "keep" && elliptical && rulingSubject) {
+      const ellipticalRuling = elliptical && clause.words.some((word, index) => {
+        if (word.text !== "so" || !["may", "can", "does"].includes(clause.words[index + 1]?.norm ?? "")) return false;
+        const next = clause.words.slice(index + 2, index + 6).filter((item) => !item.aside);
+        if (next.length === 0 || NEGATORS.has(next[0]?.norm ?? "")) return false;
+        const from = next[0]?.start ?? word.end;
+        const to = next[next.length - 1]?.end ?? word.end;
+        return findEntities(original.slice(from, to), from).some((entity) => rulingSide(entity.type) && entity.start <= (next[Math.min(2, next.length - 1)]?.end ?? to));
+      });
+      if (verdict === "keep" && elliptical && rulingSubject && ellipticalRuling) {
         verdict = "intervene";
         path = "elliptical-so";
       }
