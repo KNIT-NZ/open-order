@@ -86,7 +86,7 @@ import {
   answerSectionHasContent,
   mentionRewriteEdit,
   appendEvidenceGapSection,
-  appendOutageNotice,
+  placeOutageNotice,
   buildAuthorityPayload,
   buildAuthorityProfile,
   buildCorpusBridgeSearchRequests,
@@ -2128,7 +2128,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 evidenceGaps.map((gap) => gap.description),
               );
             }
-            if (outcomeState.adjudicationOutage) finalAnswer = appendOutageNotice(finalAnswer);
+            if (outcomeState.adjudicationOutage) finalAnswer = placeOutageNotice(finalAnswer);
 
             if (claimValidationAttempts > 1 &&
                 !(claimValidationNote ?? "").includes("claim_check_attempts=")) {
