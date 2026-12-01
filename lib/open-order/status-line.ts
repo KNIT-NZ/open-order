@@ -13,6 +13,11 @@ export const STATUS_TOOLTIPS = {
   partial: "Some lines were removed, rewritten or not fully checked.",
   not_verified: "The source check did not complete. Treat the listed authorities as starting points only.",
 } as const;
+export const STATUS_EXPLANATIONS = {
+  supported: "Every substantive line passed Open Order's checks against its selected sources; not a ruling.",
+  partial: "Some lines were removed, rewritten or not fully checked; read the cited sources yourself.",
+  not_verified: "Checks did not run or did not complete; treat listed sources as starting points only.",
+} as const;
 export const OUTAGE_NOTICE_SECTION =
   "Evidence gap:\nThe source-applicability check was unavailable, so the listed authorities were not judged against your question.";
 export const SR_SEGMENT_EMPTY = ""; // B2(d) supplies the SR segment constant.
