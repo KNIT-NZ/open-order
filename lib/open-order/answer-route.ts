@@ -86,6 +86,7 @@ import {
   answerSectionHasContent,
   mentionRewriteEdit,
   appendEvidenceGapSection,
+  appendOutageNotice,
   placeOutageNotice,
   buildAuthorityPayload,
   buildAuthorityProfile,
@@ -2198,7 +2199,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             outcomeState.fallbackCode = isDraftFailure ? "drafting_unavailable" : "validation_unavailable";
             outcomeState.abstained = true;
             const fallbackReason = publicFailureReason(operationFailure);
-            const fallbackAnswer = groundedFallback({
+            const sourceOnlyAnswer = groundedFallback({
               question,
               planIntent: plan.intent,
               authorities: finalAuthorities,
@@ -2206,6 +2207,9 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               fallbackReason,
               failureClass: isDraftFailure ? "drafting_unavailable" : "validation_unavailable",
             });
+            const fallbackAnswer = outcomeState.adjudicationOutage
+              ? appendOutageNotice(sourceOnlyAnswer)
+              : sourceOnlyAnswer;
 
             send("stage", {
               key: isDraftFailure ? "answering" : "validating",
