@@ -154,7 +154,9 @@ test("E8 the status line is one quiet paragraph", () => {
   const html = renderToStaticMarkup(createElement(AnswerStatusLine, { line }));
   assert.equal((html.match(/<p\b/g) ?? []).length, 1);
   assert.match(html, /data-status="supported"/);
-  assert.match(html, new RegExp(`title="${STATUS_TOOLTIPS.supported}"`));
+  assert.equal(/\stitle=/.test(html), false);
+  assert.equal(/tooltip/i.test(html), false);
+  assert.equal(html.includes(STATUS_TOOLTIPS.supported), false);
   assert.match(html, new RegExp(E1_LINE.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
   assert.equal(html.includes('role="alert"'), false);
   assert.equal(html.includes("<aside"), false);
