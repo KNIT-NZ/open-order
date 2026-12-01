@@ -1194,7 +1194,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               recoveryRan,
               recoveryStatus: v40Diagnostic.recovery.status,
             });
-            const fallbackAnswer = groundedFallback({
+            const selectionAnswer = groundedFallback({
               question,
               planIntent: plan.intent,
               authorities: finalAuthorities,
@@ -1204,6 +1204,9 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               withheldStage,
               retrievedEvidenceCount: searches.reduce((count, search) => count + search.results.length, 0),
             });
+            const fallbackAnswer = outcomeState.adjudicationOutage
+              ? appendOutageNotice(selectionAnswer)
+              : selectionAnswer;
 
             send("stage", {
               key: "answering",
