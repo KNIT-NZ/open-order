@@ -222,7 +222,7 @@ function renderAuthorityPills(text: string): string {
       /\*\*([0-9]+\/[0-9A-Z]+)\*\*/g,
       '<span class="oo-aiAuthorityPill">$1</span>',
     )
-    .replace(/\[([^\]]+)\]/g, (_match, inner: string) => {
+    .replace(/\[([^\]]+)\]/g, (match, inner: string) => {
       const refs = inner
         .split(",")
         .map((part) => part.trim())
@@ -230,8 +230,10 @@ function renderAuthorityPills(text: string): string {
 
       const validRefs = refs.filter((ref) => /^[0-9]+\/[0-9A-Z]+$/.test(ref));
 
-      if (validRefs.length === 0) {
-        return `[${inner}]`;
+      // Mixed or non-ruling brackets stay character for character. Resolved
+      // authorities are linked later; unresolved text must not be dropped.
+      if (validRefs.length === 0 || validRefs.length !== refs.length) {
+        return match;
       }
 
       return validRefs

@@ -13,6 +13,7 @@ import { SearchPanel } from "../components/open-order/SearchPanel";
 import { useOpenOrderAssistant } from "../hooks/useOpenOrderAssistant";
 import { useOpenOrderSearch } from "../hooks/useOpenOrderSearch";
 import { useOpenOrderTheme } from "../hooks/useOpenOrderTheme";
+import { citationNavigationFromHref } from "../lib/open-order/citation-navigation";
 
 export default function Page() {
   const { theme, toggleTheme } = useOpenOrderTheme();
@@ -43,44 +44,22 @@ export default function Page() {
     const href = anchor.getAttribute("href");
     if (!href) return;
 
-    let destination: URL;
-    try {
-      destination = new URL(href, window.location.href);
-    } catch {
-      return;
-    }
-
-    if (
-      destination.origin !== window.location.origin ||
-      destination.pathname !== window.location.pathname ||
-      destination.hash
-    ) {
-      return;
-    }
-
-    const params = destination.searchParams;
-    const citation = params.get("q");
-    const corpus = params.get("corpus");
-    const focus = params.get("focus");
-    if (
-      !citation?.trim() ||
-      !focus?.trim() ||
-      (corpus !== "standing_orders" && corpus !== "speakers_rulings") ||
-      params.getAll("q").length !== 1 ||
-      params.getAll("corpus").length !== 1 ||
-      params.getAll("focus").length !== 1
-    ) {
-      return;
-    }
+    const navigation = citationNavigationFromHref(href, window.location.href);
+    if (!navigation) return;
 
     // Search by citation using the existing search hook; do not navigate,
     // replace URL state or remount the assistant conversation/trace.
     event.preventDefault();
-    const requestedCorpus = corpus as typeof search.corpus;
-    search.setQuery(citation);
-    search.setCorpus(requestedCorpus);
+    search.setQuery(navigation.citation);
+    search.setCorpus(navigation.corpus);
     setCitationNavigationSerial((serial) => serial + 1);
-    void search.runSearch(citation, requestedCorpus, 0, "replace", focus);
+    void search.runSearch(
+      navigation.citation,
+      navigation.corpus,
+      0,
+      "replace",
+      navigation.focus,
+    );
   }
 
   return (
