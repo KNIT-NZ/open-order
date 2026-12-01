@@ -2827,20 +2827,29 @@ export function attachClaimQualifications(answerText: string, input: {
   const lines = String(answerText ?? "").split("\n");
   let section: string | null = null;
   const claimIndexes: number[] = [];
+  const bottomLineClaims = new Set<number>();
   lines.forEach((line, index) => {
     const trimmed = line.trim();
     if (substantive.has(trimmed) || trimmed === "Best authorities to inspect or cite:" || trimmed === "Possibly relevant, not confirmed to apply:") {
       section = trimmed;
       return;
     }
-    if (section && substantive.has(section) && trimmed) claimIndexes.push(index);
+    if (section && substantive.has(section) && trimmed) {
+      claimIndexes.push(index);
+      if (section === "Bottom line:") bottomLineClaims.add(index);
+    }
   });
   const citing = (label: string): number[] =>
     claimIndexes.filter((index) => lineCitesLabel(lines[index] ?? "", label));
+  // At most two copies per rule: the first citing Bottom line claim and the first citing body claim.
+  // Each region checks only its own claims for an existing copy, so re-running adds nothing
+  // and a copy carried in one region never suppresses the other.
   const append = (indexes: number[], sentence: string) => {
-    for (const index of indexes) {
-      if (lines[index].includes(sentence)) continue;
-      lines[index] = `${lines[index]} ${sentence}`;
+    for (const bottom of [true, false]) {
+      const region = claimIndexes.filter((index) => bottomLineClaims.has(index) === bottom);
+      const first = indexes.find((index) => bottomLineClaims.has(index) === bottom);
+      if (first === undefined || region.some((index) => lines[index].includes(sentence))) continue;
+      lines[first] = `${lines[first]} ${sentence}`;
     }
   };
   const qualificationSection: string[] = [];

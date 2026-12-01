@@ -2064,6 +2064,7 @@ function toMention(item: Item, graded: { status: PartStatus; code: RuleCode; cpk
 const ACT_QUALIFICATION = "has not been confirmed to govern the specific act asked about.";
 const FORUM_QUALIFICATION = "has not been confirmed to be the body the question is about.";
 const SUBSTANTIVE = new Set(["Bottom line:", "What this means:", "Your options:", "Risks or constraints:"]);
+const BOTTOM_LINE = "Bottom line:";
 const AUTHORITY_HEADINGS = new Set(["Best authorities to inspect or cite:", "Possibly relevant, not confirmed to apply:"]);
 
 function lineCitesKey(line: string, key: string): boolean {
@@ -2092,6 +2093,7 @@ export function applyStructuredHedge(answerText: string, assessment: GrammarAsse
   let offset = 0;
   let section: string | null = null;
   const claimAt = new Map<number, number>();
+  const bottomLineClaims = new Set<number>();
   lines.forEach((line, index) => {
     const start = offset;
     offset += line.length + 1;
@@ -2100,10 +2102,20 @@ export function applyStructuredHedge(answerText: string, assessment: GrammarAsse
       section = trimmed;
       return;
     }
-    if (section && SUBSTANTIVE.has(section) && trimmed) claimAt.set(index, start);
+    if (section && SUBSTANTIVE.has(section) && trimmed) {
+      claimAt.set(index, start);
+      if (section === BOTTOM_LINE) bottomLineClaims.add(index);
+    }
   });
-  const placedAct = new Set<string>();
-  const placedForum = new Set<string>();
+  // At most two copies per rule: the first citing Bottom line claim, and the first citing body claim.
+  // Each region is seeded only from a copy already in that region, so re-running adds nothing
+  // and a copy carried in one region never suppresses the other.
+  const carriedIn = (bottom: boolean, sentence: string) =>
+    [...claimAt.keys()].some((index) => bottomLineClaims.has(index) === bottom && lines[index].includes(sentence));
+  const seed = (keys: Set<string>, labels: string[], qualification: string, bottom: boolean) =>
+    new Set<string>([...keys].filter((key) => carriedIn(bottom, `[${displayLabel(key, labels)}] ${qualification}`)));
+  const placedAct = { bottom: seed(act, actLabels, ACT_QUALIFICATION, true), body: seed(act, actLabels, ACT_QUALIFICATION, false) };
+  const placedForum = { bottom: seed(forum, forumLabels, FORUM_QUALIFICATION, true), body: seed(forum, forumLabels, FORUM_QUALIFICATION, false) };
   const appendSentence = (index: number, sentence: string) => {
     if (!lines[index].includes(sentence)) lines[index] = `${lines[index]} ${sentence}`;
   };
@@ -2116,25 +2128,30 @@ export function applyStructuredHedge(answerText: string, assessment: GrammarAsse
     const actHits = [...act].filter(cited);
     const forumHits = [...forum].filter(cited);
     if (sureGrounded && actHits.length === 0 && forumHits.length === 0) continue;
+    const region = bottomLineClaims.has(index) ? "bottom" : "body";
     for (const key of actHits) {
+      if (placedAct[region].has(key)) continue;
       appendSentence(index, `[${displayLabel(key, actLabels)}] ${ACT_QUALIFICATION}`);
-      placedAct.add(key);
+      placedAct[region].add(key);
     }
     for (const key of forumHits) {
+      if (placedForum[region].has(key)) continue;
       appendSentence(index, `[${displayLabel(key, forumLabels)}] ${FORUM_QUALIFICATION}`);
-      placedForum.add(key);
+      placedForum[region].add(key);
     }
   }
+  const placedAnywhere = (placed: { bottom: Set<string>; body: Set<string> }, key: string) =>
+    placed.bottom.has(key) || placed.body.has(key);
   const qualificationLines: string[] = [];
   for (const label of actLabels) {
     const key = labelToCpk(label);
-    if (!key || placedAct.has(key)) continue;
+    if (!key || placedAnywhere(placedAct, key)) continue;
     const sentence = `[${label}] ${ACT_QUALIFICATION}`;
     if (!answerText.includes(sentence)) qualificationLines.push(sentence);
   }
   for (const label of forumLabels) {
     const key = labelToCpk(label);
-    if (!key || placedForum.has(key)) continue;
+    if (!key || placedAnywhere(placedForum, key)) continue;
     const sentence = `[${label}] ${FORUM_QUALIFICATION}`;
     if (!answerText.includes(sentence)) qualificationLines.push(sentence);
   }

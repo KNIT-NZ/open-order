@@ -27,6 +27,7 @@ import {
   deriveAnswerOutcome,
   deriveAnswerState,
   deriveDegraded,
+  deriveDegradedReasons,
   deriveDisplayStatus,
   dropUnreferencedCitationEntries,
   errorCorrectionQueries,
@@ -383,6 +384,12 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             fallbackReason: outcomeState.fallbackCode,
             answerEdits,
           });
+          // Same expression as the served degraded flag below, so a degraded answer always names why.
+          const servedDegraded = outcomeState.adjudicationOutage === true || outcome.degraded;
+          const degradedReasons = servedDegraded ? [
+            ...deriveDegradedReasons(outcome),
+            ...(outcomeState.adjudicationOutage === true ? ["adjudication_outage"] : []),
+          ] : [];
           const traceWithEdition = editionFacts.ok && editionFacts.warning
             ? { ...trace, editionWarning: editionFacts.warning }
             : trace;
@@ -397,6 +404,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             appealAttempted: outcome.appealAttempted,
             appealAccepted: outcome.appealAccepted,
             fallbackReason: outcome.fallbackReason === "none" ? null : outcome.fallbackReason,
+            degradedReasons,
             fallbackCode: outcome.fallbackReason,
             partial: outcome.partial,
             abstained: outcome.abstained,
@@ -1004,6 +1012,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               }
             }
           }
+          const admittedBeforeForumFilter = selected.finalAuthorities.length;
           const forumSetting = plan.situation?.setting ?? "";
           const forumKept = [];
           let selectorForumWithheld = 0;
@@ -1103,6 +1112,10 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               allObligationsComplete: v517Selection.allObligationsComplete,
               obligationDetails: v517Selection.obligationDetails,
               prePruneCount: v517Selection.prePruneLabels.length,
+              // Which stage chose the final authorities. Coverage and pre-pruning counts above
+              // belong to the lexical selector; on the adjudication route they did not choose the pack.
+              finalAuthoritySource: v40IncidentGate ? "incident_adjudication" : "semantic_selector",
+              adjudicatedAdmissionCount: v40IncidentGate ? admittedBeforeForumFilter : undefined,
               selectedLabels: shownResults.map((authority) => authority.citationLabel),
               legacySelectedCount: v517Selection.selectedLabels.length,
               // These coverage scores belong to the lexical v5.18 selector,
