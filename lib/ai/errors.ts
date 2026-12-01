@@ -1,16 +1,23 @@
-export type AiErrorKind =
-  | "configuration"
-  | "rate_limited"
-  | "unavailable"
-  | "upstream"
-  | "parse"
-  | "unknown";
+import { isTransientHttpStatus } from "./provider-resilience";
+
+export const AI_ERROR_KINDS = [
+  "configuration",
+  "rate_limited",
+  "unavailable",
+  "upstream",
+  "parse",
+  "unknown",
+] as const;
+
+export type AiErrorKind = typeof AI_ERROR_KINDS[number];
 
 export class AiProviderError extends Error {
   kind: AiErrorKind;
   statusCode: number | null;
   retryable: boolean;
   provider: string;
+  /** Numeric provider code only. Never a response body or message. */
+  providerCode: number | null;
   rawMessage?: string;
   cause?: unknown;
 
@@ -20,6 +27,7 @@ export class AiProviderError extends Error {
     statusCode?: number | null;
     retryable?: boolean;
     provider?: string;
+    providerCode?: number | null;
     rawMessage?: string;
     cause?: unknown;
   }) {
@@ -29,6 +37,7 @@ export class AiProviderError extends Error {
     this.statusCode = params.statusCode ?? null;
     this.retryable = params.retryable ?? false;
     this.provider = params.provider ?? "unknown";
+    this.providerCode = params.providerCode ?? null;
     this.rawMessage = params.rawMessage;
     this.cause = params.cause;
   }
@@ -64,7 +73,7 @@ export function normalizeAiProviderError(
   const rawMessage = error instanceof Error ? error.message :
     typeof error === "string" ? error : String(error);
   const statusCode = structuredFailureStatus(error);
-  const retryable = statusCode !== null && [429, 500, 502, 503, 504].includes(statusCode);
+  const retryable = statusCode !== null && isTransientHttpStatus(statusCode);
   const kind: AiErrorKind = statusCode === 429 ? "rate_limited" :
     statusCode === 503 ? "unavailable" : statusCode !== null ? "upstream" : "unknown";
   return new AiProviderError({

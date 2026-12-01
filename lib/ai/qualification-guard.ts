@@ -6,6 +6,9 @@
  * operative rule can veto a categorical claim about the same actor and action.
  * Does not infer what a cross-referenced provision says or add authorities.
  */
+import { resolveCitation } from "@/lib/citations/grammar";
+import { exceptionNamesAuthorisingBody } from "@/lib/procedural-mechanisms";
+
 export type QualificationClaim = {
   id: string;
   text: string;
@@ -15,10 +18,12 @@ export type QualificationAuthority = {
   citationLabel: string;
   sectionContent: string;
 };
+export type QualificationCode = "unmapped_citation" | "omitted_source_qualification";
 export type QualificationRejection = {
   claimId: string;
   citationLabel: string;
   reason: string;
+  code: QualificationCode;
 };
 
 const RESTRICTION = /\b(?:may\s+not|must\s+not|shall\s+not|cannot|can't|must|shall|may\s+only|can\s+only|is\s+prohibited|are\s+prohibited|is\s+not\s+permitted|are\s+not\s+permitted)\b/i;
@@ -77,7 +82,7 @@ function hasSubjectOverlap(claim: string, operative: string): boolean {
 function numberedSubsections(text: string): string[] {
   // Do not split lettered lists: the exception and governing rule must remain
   // together even where nested (a)/(b) paragraphs occur.
-  const chunks = text.split(/(?=\(\d+[a-z]?\)\s)/i).map((part) => part.trim()).filter(Boolean);
+  const chunks = text.split(/(?=\(\d+[a-z]*\)\s)/i).map((part) => part.trim()).filter(Boolean);
   return chunks.length ? chunks : [text];
 }
 function exceptionArms(subsection: string): Array<{kind: string; text: string}> {
@@ -94,11 +99,38 @@ function exceptionArms(subsection: string): Array<{kind: string; text: string}> 
   }
   return result;
 }
+function claimSentences(text: string): string[] {
+  const sentences: string[] = [];
+  let current = "";
+  let depth = 0;
+  for (const char of text) {
+    if (char === "[") depth += 1;
+    if (char === "]" && depth > 0) depth -= 1;
+    current += char;
+    if (depth === 0 && /[.!?]/.test(char)) {
+      if (current.trim()) sentences.push(current.trim());
+      current = "";
+    }
+  }
+  if (current.trim()) sentences.push(current.trim());
+  return sentences.length > 0 ? sentences : [text.trim()];
+}
+
+/** Sentences that carry this citation, plus categorical sentences it governs. */
+function sentencesForCitation(claim: string, citation: string): string[] {
+  const sentences = claimSentences(claim);
+  const needle = citation.trim();
+  const carries = sentences.filter((sentence) => sentence.includes(needle) || sentence.includes(`[${needle}]`));
+  const governed = sentences.filter((sentence) => !/\[[^\]]+\]/.test(sentence) && CATEGORICAL.test(sentence));
+  const scope = [...carries, ...governed.filter((sentence) => !carries.includes(sentence))];
+  return scope.length > 0 ? scope : sentences;
+}
+
 function acknowledgesArm(claim: string, arm: {kind: string; text: string}): boolean {
   if (GENERIC_ACKNOWLEDGEMENT.test(claim)) return true;
   const claimNormal = normalise(claim);
   const armNormal = normalise(arm.text);
-  const references = [...armNormal.matchAll(/standing\s+order\s+(\d+[a-z]?)/gi)];
+  const references = [...armNormal.matchAll(/standing\s+order\s+(\d+[a-z]*)\b/gi)];
   // An express reference is an adequate acknowledgement of an unexamined
   // cross-reference; we do not infer the contents of that other provision.
   if (references.some((m) => new RegExp(`\\b(?:so|standing order)\\s+${m[1]}\\b`, "i").test(claimNormal))) return true;
@@ -108,7 +140,7 @@ function acknowledgesArm(claim: string, arm: {kind: string; text: string}): bool
   // Require a substantive distinctive phrase or two source-specific words;
   // generic 'house'/'leave' cannot erase an unrelated exception.
   if (words.length && words.filter((w) => claimWords.has(w)).length >= Math.min(2, words.length)) return true;
-  if (armNormal.includes("house expressly authoris") && /\bhouse\b/i.test(claimNormal) && /\bauthoris/i.test(claimNormal)) return true;
+  if (exceptionNamesAuthorisingBody(`${arm.kind} ${arm.text}`) && exceptionNamesAuthorisingBody(claim)) return true;
   return false;
 }
 
@@ -117,16 +149,25 @@ export function findOmittedSourceQualifications(input: {
   claims: QualificationClaim[];
   authorities: QualificationAuthority[];
 }): QualificationRejection[] {
-  const authorityMap = new Map(input.authorities.map((a) => [normalise(a.citationLabel), a]));
   const rejected: QualificationRejection[] = [];
   for (const claim of input.claims) {
     if (!CATEGORICAL.test(claim.text)) continue;
     for (const citation of claim.citations) {
       // Section qualifiers cite the same selected parent authority, but a
       // reference alone must never manufacture another available source.
-      const parent = citation.replace(/(?:\(\d+[a-z]?\))+$/i, "").trim();
-      const authority = authorityMap.get(normalise(parent));
-      if (!authority?.sectionContent) continue;
+      if (citation.trim().toLowerCase() === "citation not verified") continue;
+      const resolution = resolveCitation(citation, input.authorities);
+      let vetoed = false;
+      if (resolution.unmapped) {
+        rejected.push({
+          claimId: claim.id,
+          citationLabel: citation.trim(),
+          reason: "Pinpoint could not be mapped to an admitted source",
+          code: "unmapped_citation",
+        });
+        vetoed = true;
+      }
+      for (const authority of vetoed ? [] : resolution.resolved) {
       for (const subsection of numberedSubsections(authority.sectionContent)) {
         const operativeMatch = RESTRICTION.exec(subsection);
         if (!operativeMatch) continue;
@@ -145,24 +186,30 @@ export function findOmittedSourceQualifications(input: {
         const sentenceEndFound = subsection.indexOf(".", modalStart);
         const sentenceEnd = sentenceEndFound < 0 ? subsection.length : sentenceEndFound + 1;
         const restrictionSentence = subsection.slice(sentenceStart, sentenceEnd);
+        const scope = sentencesForCitation(claim.text, citation);
         const missing = arms.filter((arm) => {
-          if (arm.kind !== "other than") return !acknowledgesArm(claim.text, arm);
+          const stated = scope.every((sentence) => acknowledgesArm(sentence, arm));
+          if (arm.kind !== "other than") return !stated;
           const armPhrase = `${arm.kind} ${arm.text}`.toLowerCase();
           const armPosition = subsection.toLowerCase().indexOf(armPhrase);
           // Only the exception to the very same operative sentence qualifies.
           const sameSentence = armPosition >= sentenceStart && armPosition < sentenceEnd;
           if (!sameSentence) return false;
-          return !acknowledgesArm(claim.text, arm);
+          return !stated;
         });
         if (!missing.length) continue;
         rejected.push({
           claimId: claim.id,
           citationLabel: authority.citationLabel,
           reason: `Categorical claim omits an express source qualification (${missing.map((arm) => arm.kind).join(", ")}) within the same operative subsection`,
+          code: "omitted_source_qualification",
         });
+        vetoed = true;
         break;
       }
-      if (rejected.some((item) => item.claimId === claim.id)) break;
+      if (vetoed) break;
+      }
+      if (vetoed) break;
     }
   }
   return rejected;

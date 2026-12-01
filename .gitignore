@@ -32,3 +32,6 @@ next-env.d.ts
 #data
 /data/raw/*
 !/data/raw/.gitkeep
+
+# Local corpus backups written by the Standing Orders reload. Never commit them.
+/backups/

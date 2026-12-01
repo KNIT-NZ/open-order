@@ -28,8 +28,20 @@ export type AiFailureDiagnostic = {
   elapsedMs: number;
 };
 
-const TRANSIENT_STATUSES = new Set([429, 502, 503, 504]);
-const TRANSIENT_CODES = new Set([
+export const DIAGNOSTIC_KINDS = [
+  "provider_transient",
+  "provider_nonretryable",
+  "validation_format",
+  "application_or_unknown",
+] as const;
+
+/** Shared retryable HTTP statuses. 501 is excluded. 520–529 are handled beside this set. */
+export const TRANSIENT_STATUSES = new Set([408, 429, 500, 502, 503, 504]);
+
+export function isTransientHttpStatus(status: number): boolean {
+  return TRANSIENT_STATUSES.has(status) || (status >= 520 && status <= 529);
+}
+export const TRANSIENT_CODES = new Set([
   "RESOURCE_EXHAUSTED",
   "UNAVAILABLE",
   "DEADLINE_EXCEEDED",
@@ -40,13 +52,20 @@ const TRANSIENT_CODES = new Set([
   "RATE_LIMIT",
   "SERVICE_UNAVAILABLE",
   "OVERLOADED",
+  "CF_3040",
+  "CF_10429",
+  "CF_971",
 ]);
-const NONRETRYABLE_CODES = new Set([
+export const NONRETRYABLE_CODES = new Set([
   "INVALID_ARGUMENT",
   "PERMISSION_DENIED",
   "UNAUTHENTICATED",
   "NOT_FOUND",
   "FAILED_PRECONDITION",
+  "CF_3036",
+  "CF_5028",
+  "CF_3042",
+  "CF_5007",
 ]);
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -79,11 +98,14 @@ export function classifyAiError(error: unknown, phase: AiOperationPhase):
   let provider: string | null = null;
   let upstreamErrorName: string | null = null;
   let formatFailure = false;
+  let providerCode: number | null = null;
+  let retryAfterExceedsCap = false;
   for (let depth = 0; depth < 4 && isObject(next) && !seen.has(next); depth += 1) {
     seen.add(next);
     const record = next;
     if (provider === null && (record.provider === "gemini" ||
-      record.provider === "openai-compatible" || record.provider === "router")) {
+      record.provider === "openai-compatible" || record.provider === "cloudflare" ||
+      record.provider === "groq" || record.provider === "router")) {
       provider = record.provider;
     }
     if (upstreamErrorName === null && typeof record.name === "string" &&
@@ -93,6 +115,14 @@ export function classifyAiError(error: unknown, phase: AiOperationPhase):
     if (record.name === "ZodError" || record.name === "SyntaxError") {
       formatFailure = true;
     }
+    if (providerCode === null && typeof record.providerCode === "number" && Number.isInteger(record.providerCode)) {
+      providerCode = record.providerCode;
+    }
+    if (record.retryAfterPlan === "stop") retryAfterExceedsCap = true;
+    if (record.code === "ECONNRESET" || record.code === "ETIMEDOUT" || record.code === "EAI_AGAIN"
+      || record.message === "fetch failed") {
+      code = code ?? "ECONNRESET";
+    }
     if (httpStatus === null) {
       httpStatus = statusNumber(record.status) ?? statusNumber(record.statusCode) ??
         (isObject(record.response) ? statusNumber(record.response.status) : null) ??
@@ -101,9 +131,11 @@ export function classifyAiError(error: unknown, phase: AiOperationPhase):
         statusNumber(record.code);
     }
     if (code === null) {
-      code = safeCode(record.code) ?? safeCode(record.kind) ??
+      // A provider kind is not a code. An unknown outer code must not hide a known inner one.
+      const raw = safeCode(record.code) ??
         (isObject(record.error) ?
           (safeCode(record.error.code) ?? safeCode(record.error.status)) : null);
+      if (raw && (TRANSIENT_CODES.has(raw) || NONRETRYABLE_CODES.has(raw))) code = raw;
     }
     next = record.cause;
   }
@@ -112,7 +144,36 @@ export function classifyAiError(error: unknown, phase: AiOperationPhase):
   if (formatFailure) {
     return { phase, kind: "validation_format", httpStatus, code, provider, upstreamErrorName, retryable: false };
   }
-  const typedTransient = (httpStatus !== null && TRANSIENT_STATUSES.has(httpStatus)) ||
+  // 3036 is the daily neuron allocation, carried on HTTP 429. It must not be retried.
+  if (providerCode === 3036) {
+    return { phase, kind: "provider_nonretryable", httpStatus, code: "CF_3036", provider, upstreamErrorName, retryable: false };
+  }
+  if (providerCode === 5028 || providerCode === 3042 || providerCode === 5007) {
+    return {
+      phase, kind: "provider_nonretryable", httpStatus,
+      code: `CF_${providerCode}`, provider, upstreamErrorName, retryable: false,
+    };
+  }
+  if (providerCode === 3040) {
+    return { phase, kind: "provider_transient", httpStatus, code: "CF_3040", provider, upstreamErrorName, retryable: true };
+  }
+  // 10429 and 971 are third-party rate-limit reports, including inside HTTP 200 success:false.
+  if (providerCode === 10429 || providerCode === 971) {
+    return {
+      phase, kind: "provider_transient", httpStatus,
+      code: providerCode === 10429 ? "CF_10429" : "CF_971",
+      provider, upstreamErrorName, retryable: true,
+    };
+  }
+  if (providerCode !== null && code === null) code = `CF_${providerCode}`;
+  // A Retry-After above the provider cap is not a cue to try again.
+  if (retryAfterExceedsCap) {
+    return { phase, kind: "provider_nonretryable", httpStatus, code, provider, upstreamErrorName, retryable: false };
+  }
+  if (httpStatus === 501) {
+    return { phase, kind: "provider_nonretryable", httpStatus, code, provider, upstreamErrorName, retryable: false };
+  }
+  const typedTransient = (httpStatus !== null && isTransientHttpStatus(httpStatus)) ||
     (code !== null && TRANSIENT_CODES.has(code));
   if (typedTransient) {
     return { phase, kind: "provider_transient", httpStatus, code, provider, upstreamErrorName, retryable: true };
@@ -185,17 +246,7 @@ export async function runClaimValidationWithRetry<T>(input: {
   throw new Error("Unreachable validation retry state");
 }
 
+/** A code only. No HTTP status, attempt count, or provider prose. */
 export function publicFailureReason(diagnostic: AiFailureDiagnostic): string {
-  const phase = diagnostic.phase === "drafting" ? "Answer drafting" :
-    diagnostic.phase === "claim_validation" ? "Grounded-claim validation" :
-    "Answer post-validation";
-  const explanation = diagnostic.kind === "provider_transient"
-    ? "encountered a transient AI-service error"
-    : diagnostic.kind === "provider_nonretryable"
-      ? "encountered a non-retryable AI-service error"
-      : diagnostic.kind === "validation_format"
-        ? "received an invalid structured validation result"
-        : "encountered an unclassified internal error";
-  const status = diagnostic.httpStatus === null ? "" : ` (HTTP ${diagnostic.httpStatus})`;
-  return `${phase} ${explanation}${status}; attempts: ${diagnostic.attempts}.`;
+  return diagnostic.phase === "drafting" ? "drafting_unavailable" : "validation_unavailable";
 }

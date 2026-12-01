@@ -1,8 +1,11 @@
+import { usableSourceAnchor } from "@/lib/procedural-mechanisms";
 import type {
   AiDiagnosticTopResult,
   AiDiagnostics,
   SearchResult,
 } from "./types";
+import { clientCheckNote } from "./client-check-note";
+import { publicScenarioAdjudication } from "./public-diagnostics";
 
 export function corpusLabel(corpus: string): string {
   switch (corpus) {
@@ -75,7 +78,10 @@ export function buildSourceHref(result: SearchResult): string | null {
 
   const textStart = buildTextFragmentStart(result);
   const baseUrl = result.sourceUrl.split("#")[0];
-  const anchor = result.sourceAnchor ? encodeURI(result.sourceAnchor) : null;
+  // Corrected provisions may link to the official Word volume, not stale HTML.
+  if (/\.docx$/i.test(baseUrl)) return baseUrl;
+  const anchorValue = usableSourceAnchor(result.sourceAnchor);
+  const anchor = anchorValue ? encodeURI(anchorValue) : null;
 
   if (textStart && anchor) {
     return `${baseUrl}#${anchor}:~:text=${encodeURIComponent(textStart)}`;
@@ -370,24 +376,24 @@ export function formatMatchSignals(
   return parts.length > 0 ? parts.join(", ") : "none";
 }
 
-export function formatAiDebugSnapshot(input: AiDiagnostics): string {
-  const searchQueries = input.plan?.searchQueries?.length
-    ? input.plan.searchQueries.map((q, i) => `${i + 1}. ${q}`).join("\n")
-    : "None";
+// The route's fixed-format prune count passes as written; any other text goes
+// through the code filter.
+const ROUTE_PRUNE_NOTE = /^Pruned unsupported lines: \d{1,4}$/;
+function publicPruneNote(note: string | null | undefined): string | null {
+  if (typeof note === "string" && ROUTE_PRUNE_NOTE.test(note)) return note;
+  return clientCheckNote([note]);
+}
 
-  const salientTermsText = input.plan?.salientTerms?.length
-    ? input.plan.salientTerms.map((term, i) => `${i + 1}. ${term}`).join("\n")
-    : "None";
+export function formatAiDebugSnapshot(input: AiDiagnostics): string {
+  const searchQueryCount = input.plan?.searchQueries?.length ?? 0;
+  const salientTermCount = input.plan?.salientTerms?.length ?? 0;
 
   const inferredConceptsText =
     input.inferredConcepts.length > 0
       ? input.inferredConcepts.map((c, i) => `${i + 1}. ${c}`).join("\n")
       : "None";
 
-  const expandedQueriesText =
-    input.expandedQueries.length > 0
-      ? input.expandedQueries.map((q, i) => `${i + 1}. ${q}`).join("\n")
-      : "None";
+  const expandedQueryCount = input.expandedQueryCount ?? input.expandedQueries.length;
 
   const blueprintSlotsText =
     input.blueprintSlots.length > 0
@@ -465,14 +471,14 @@ export function formatAiDebugSnapshot(input: AiDiagnostics): string {
                   `   Discovery heading: ${retrieval.discovery.heading ?? "None"}`,
                   `   Discovery evidence count: ${retrieval.discovery.evidenceCount}`,
                   `   Discovery slot: ${retrieval.discovery.slotKey ?? "None"}`,
-                  `   Discovery bridge source query: ${retrieval.discovery.bridgeSourceQuery ?? "None"}`,
+                  `   Discovery bridge matched: ${retrieval.discovery.bridgeMatched ? "Yes" : "No"}`,
                   `   Discovery bridge source authority: ${retrieval.discovery.bridgeSourceCitationLabel ?? "None"}`,
                   `   Discovery validation: ${retrieval.discovery.validation}`,
                 ]
               : ["   Discovery status: not evaluated"];
 
             return [
-              `${retrievalIndex + 1}. Query: ${retrieval.query}`,
+              `${retrievalIndex + 1}. Matched a row: ${retrieval.matchedRow || retrieval.resultCount > 0 ? "Yes" : "No"}`,
               `   Corpus: ${retrieval.corpus ?? "Auto"}`,
               `   Provenance: ${retrieval.provenance ?? "unknown"}`,
               ...discoveryText,
@@ -503,41 +509,71 @@ export function formatAiDebugSnapshot(input: AiDiagnostics): string {
           .join("\n\n")
       : "None";
 
-  const authoritiesText =
-    input.authorities.length > 0
-      ? input.authorities
-          .map((authority, index) => {
-            const path = authority.path?.length
-              ? authority.path.join(" > ")
-              : "None";
-
-            return [
-              `${index + 1}. ${authority.citationLabel}`,
-              `   corpus: ${authority.documentCorpus}`,
-              `   heading: ${authority.heading ?? "None"}`,
-              `   sectionKey: ${authority.sectionKey}`,
-              `   rank: ${authority.rank.toFixed(2)}`,
-              `   path: ${path}`,
-              `   sourceHref: ${authority.sourceHref ?? "None"}`,
-            ].join("\n");
-          })
-          .join("\n\n")
-      : "None";
+  const shownCount = input.authorities.length;
+  const qualifiedCount = input.authorities.filter((authority) => authority.unconfirmed === true).length;
+  const traceShown = input.pipelineTrace?.shownAuthorities;
+  const authorityRows = input.authorities
+    .map((authority, index) => {
+      const path = authority.path?.length
+        ? authority.path.join(" > ")
+        : "None";
+      return [
+        `${index + 1}. ${authority.citationLabel}`,
+        `   corpus: ${authority.documentCorpus}`,
+        `   heading: ${authority.heading ?? "None"}`,
+        `   sectionKey: ${authority.sectionKey}`,
+        `   rank: ${authority.rank.toFixed(2)}`,
+        `   qualified: ${authority.unconfirmed ? "Yes" : "No"}`,
+        `   path: ${path}`,
+        `   sourceHref: ${authority.sourceHref ?? "None"}`,
+      ].join("\n");
+    })
+    .join("\n\n");
+  const authoritiesText = input.authorities.length === 0
+    ? "None"
+    : [
+        `Count: ${shownCount}`,
+        `Qualified: ${qualifiedCount}`,
+        ...(traceShown ? [`Trace count: ${traceShown.count}`, `Trace qualified: ${traceShown.unconfirmed}`] : []),
+        "",
+        authorityRows,
+      ].join("\n");
 
   const selector = input.selectorSummary;
   const semanticSummary = selector
     ? [
         "Selector: v5.18 semantic authority pack (not the legacy blueprint)",
         `Candidate authorities evaluated: ${selector.candidateCount}`,
-        `Final authorities selected: ${selector.selectedLabels.join(", ") || "None"}`,
+        `Final authorities selected: ${input.authorities.map((authority) => authority.citationLabel).join(", ") || "None"}`,
         `Minimum obligation coverage: ${selector.minObligationCoverage.toFixed(3)}`,
-        `All semantic obligations complete: ${selector.allObligationsComplete ? "Yes" : "No"}`,
+        `All semantic obligations met by selector: ${selector.allObligationsComplete ? "Yes" : "No"}`,
         "Per-obligation coverage:",
         ...selector.obligationDetails.slice(0, 12).map((detail, index) =>
           `  ${index + 1}. ${detail.coverage.toFixed(3)} (${detail.complete ? "complete" : "incomplete"})`),
-        `Selection before redundancy pruning: ${selector.prePruneLabels.join(", ") || "None"}`,
+        `Selection before redundancy pruning: ${selector.prePruneCount ?? selector.prePruneLabels?.length ?? 0}`,
       ].join("\n")
     : "Semantic selection summary: Not received";
+
+  // Counts and reason codes only. Authority labels stay out of this snapshot.
+  const adjudication = selector?.scenarioAdjudication
+    ? publicScenarioAdjudication(selector.scenarioAdjudication) : undefined;
+  const adjudicationSummary = adjudication ? [
+    `Status: ${/^[a-z0-9_:-]+$/i.test(adjudication.status) ? adjudication.status : "other"}`,
+    `Dossier count: ${adjudication.candidateCount}; primary review attempts: ${adjudication.providerAttempts}`,
+    `Dossier entries: ${adjudication.dossierCount ?? 0}`,
+    `Outside dossier: ${adjudication.outsideDossierCount ?? 0}`,
+    `Accepted sources: ${adjudication.selectedCount ?? 0}`,
+    `Primary refusals: ${adjudication.rejected.join("; ") || "None"}`,
+    `Unknown nominations: ${adjudication.unavailableNominations ?? "Not reported"}`,
+    `Primary dispositions: ${adjudication.dispositionCounts?.join("; ") || "None reported"}`,
+    `Recovery: ${adjudication.recovery.status}`,
+    `Recovery candidates: ${adjudication.recovery.candidates.join("; ") || "None"}`,
+    `Recovery accepted: ${adjudication.recovery.selectedCount ?? 0}`,
+    `Recovery refusals: ${adjudication.recovery.rejected.join("; ") || "None"}`,
+    `Recovery unknown nominations: ${adjudication.recovery.unavailableNominations ?? "Not reported"}`,
+    `Recovery dispositions: ${adjudication.recovery.dispositionCounts?.join("; ") || "None reported"}`,
+    `Unresolved facets: ${adjudication.gaps.join("; ") || "None reported"}`,
+  ].join("\n") : "Scenario adjudication: Not received";
 
   const trace = input.pipelineTrace;
   const traceSummary = trace
@@ -558,10 +594,10 @@ export function formatAiDebugSnapshot(input: AiDiagnostics): string {
     ? [
         `Outcome: ${validation.degraded ? "Degraded/fallback" : "Completed without declared degradation"}`,
         `Fallback reason: ${validation.fallbackReason ?? "None"}`,
-        `Deterministic pruning: ${validation.pruneNote ?? "None reported"}`,
-        `Authority mention rewrite: ${validation.rewriteNote ?? "None reported"}`,
-        `Semantic claim validation: ${validation.claimValidationNote ?? "No unsupported claims reported"}`,
-        `Invalid citations: ${validation.invalidCitations.join(", ") || "None reported"}`,
+        `Deterministic pruning: ${publicPruneNote(validation.pruneNote) ?? "None reported"}`,
+        `Authority mention rewrite: ${clientCheckNote([validation.rewriteNote]) ?? "None reported"}`,
+        `Semantic claim validation: ${clientCheckNote([validation.claimValidationNote]) ?? "No unsupported claims reported"}`,
+        `Invalid citations: ${validation.invalidCitations.length}`,
       ].join("\n")
     : "Terminal validation: Not received";
 
@@ -587,6 +623,11 @@ export function formatAiDebugSnapshot(input: AiDiagnostics): string {
     "---------------------------",
     semanticSummary,
     "",
+    "SCENARIO SOURCE ADJUDICATION",
+    "----------------------------",
+    adjudicationSummary,
+    `Incident repair: ${clientCheckNote([trace?.incidentRepair]) ?? "Not attempted or not reported"}`,
+    "",
     "VALIDATION OUTCOME",
     "------------------",
     validationSummary,
@@ -595,18 +636,13 @@ export function formatAiDebugSnapshot(input: AiDiagnostics): string {
     "----",
     `Intent: ${input.plan?.intent ?? "None"}`,
     `Preferred corpus: ${input.plan?.preferredCorpus ?? "None"}`,
-    `Notes: ${input.plan?.notes ?? "None"}`,
-    "Planner search queries:",
-    searchQueries,
-    "",
-    "Salient user terms:",
-    salientTermsText,
+    `Planner search queries: ${searchQueryCount}`,
+    `Salient terms: ${salientTermCount}`,
     "",
     "Inferred concepts:",
     inferredConceptsText,
     "",
-    "Expanded queries:",
-    expandedQueriesText,
+    `Expanded queries: ${expandedQueryCount}`,
     "",
     "BLUEPRINT COVERAGE",
     "------------------",
@@ -651,6 +687,10 @@ export function formatAiDebugSnapshot(input: AiDiagnostics): string {
     "------",
     input.answerText || "None",
     "",
+    "STATUS LINE",
+    "-----------",
+    input.statusLine?.text || "None",
+    ...(input.pipelineTrace?.editionWarning ? ["", `Edition warning: ${input.pipelineTrace.editionWarning}`] : []),
   ].join("\n");
 }
 

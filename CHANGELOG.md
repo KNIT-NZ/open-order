@@ -1,5 +1,36 @@
 # Open Order changelog
 
+## Privacy — footer polish
+
+- Group Security with the footer navigation links; keep edition-specific disclosures on Sources rather than the homepage.
+
+
+## Privacy — compact trust surfaces
+
+- Remove duplicated in-panel notices; retain a compact, wrapping footer with fidelity, source-currency and sensitivity cues.
+- Move full published disclosures to dedicated Privacy, Sources, Corrections and About pages. No data-processing or reasoning changes.
+
+
+## Privacy — launch notices and source currency
+
+- Publish near-input independent-status, privacy and corpus currency warnings, with public attribution and private correction contact.
+- Keep persistent telemetry disabled pending writer integration and independently monitored expiry.
+
+
+## Privacy — operational observability foundation
+
+- Introduce closed metadata-only search and AI-stream event DTO, isolated writer and separate review-only SQL schema.
+- Persistence disabled pending separately approved roles, expiry scheduler, notices and live acceptance. No migration applied.
+
+
+## Privacy P0 — content-retention cessation
+
+- Remove routine search query and debug persistence; move search to JSON POST and reject GET.
+- Stop writing ordinary query text into browser URLs; mark search and AI responses no-store.
+- Clarify external AI processing, independent status and sensitive diagnostic feedback.
+- No legacy data deletion or database schema change; durable metadata-only traces and verified expiry remain outstanding.
+
+
 ## Unreleased
 
 - Update runtime and development dependencies to address known vulnerabilities; migrate validation to Zod 4.

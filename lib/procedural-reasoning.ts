@@ -1,6 +1,8 @@
 // lib/procedural-reasoning.ts
+import { OUTAGE_NOTICE_SECTION } from "@/lib/open-order/status-line";
 import type { ProceduralSearchResult } from "@/lib/procedural-search";
 import { cleanQuery } from "@/lib/search-core";
+import { citationTokenMatchesLabel, citationTokensInBrackets, conceptsMatchingLabels, usableSourceAnchor } from "@/lib/procedural-mechanisms";
 import {
   CONCEPT_REGISTRY,
   type AuthorityExclusionSpec,
@@ -12,6 +14,8 @@ import {
   type V517SearchFunction,
   type V517SelectionResult,
 } from "./v5-17-semantic-selector.js";
+import { assessCitations, isNumberRangeBracket } from "@/lib/citations/grammar";
+import { PLACEHOLDER_BRACKET, provisionPlaceholder, type PlaceholderSpan } from "@/lib/citations/placeholder";
 
 export type QueryProvenance =
   | "planner"
@@ -155,7 +159,9 @@ export function buildSourceHref(
   const content = normalizeWhitespace(result.sectionContent);
   const textStart = firstWords(content, 10) || null;
   const baseUrl = result.sourceUrl.split("#")[0];
-  const anchor = result.sourceAnchor ? encodeURI(result.sourceAnchor) : null;
+  if (/\.docx$/i.test(baseUrl)) return baseUrl;
+  const anchorValue = usableSourceAnchor(result.sourceAnchor);
+  const anchor = anchorValue ? encodeURI(anchorValue) : null;
 
   if (textStart && anchor) {
     return `${baseUrl}#${anchor}:~:text=${encodeURIComponent(textStart)}`;
@@ -183,19 +189,10 @@ export function buildAuthorityPayload(results: ProceduralSearchResult[]) {
     documentTitle: result.documentTitle,
     documentCorpus: result.documentCorpus,
     sourceUrl: result.sourceUrl,
-    sourceAnchor: result.sourceAnchor,
+    sourceAnchor: usableSourceAnchor(result.sourceAnchor),
     sourceHref: buildSourceHref(result),
     rank: result.rank,
   }));
-}
-
-function hasAlias(question: string, concept: ProceduralConcept): boolean {
-  const q = question.toLowerCase();
-  return concept.aliases.some((alias) => q.includes(alias));
-}
-
-function getConceptById(id: ProceduralConcept["id"]): ProceduralConcept | null {
-  return CONCEPT_REGISTRY.find((c) => c.id === id) ?? null;
 }
 
 function normalizeConceptTrigger(text: string): string {
@@ -225,93 +222,14 @@ function addPlannerTriggeredConcepts(
 }
 
 export function inferConcepts(
-  question: string,
+  _question: string,
   plannerQueries: string[] = [],
 ): ProceduralConcept[] {
-  const q = question.toLowerCase();
   const matched = new Map<string, ProceduralConcept>();
-
-  for (const concept of CONCEPT_REGISTRY) {
-    if (hasAlias(q, concept)) {
-      matched.set(concept.id, concept);
-    }
+  for (const concept of conceptsMatchingLabels(CONCEPT_REGISTRY, plannerQueries) as ProceduralConcept[]) {
+    matched.set(concept.id, concept);
   }
-
-  if (
-    q.includes("question to be put") ||
-    q.includes("question be put") ||
-    q.includes("premature")
-  ) {
-    const concept = getConceptById("closure_motion");
-    if (concept) matched.set(concept.id, concept);
-  }
-
-  if (q.includes("point of order")) {
-    const concept = getConceptById("point_of_order");
-    if (concept) matched.set(concept.id, concept);
-  }
-
-  if (
-    q.includes("committee of the whole") ||
-    q.includes("committee stage")
-  ) {
-    const committee = getConceptById("committee_of_whole");
-    if (committee) matched.set(committee.id, committee);
-
-    const chair = getConceptById("chair_control");
-    if (chair) matched.set(chair.id, chair);
-  }
-
-  if (
-    q.includes("racist") ||
-    q.includes("racism") ||
-    q.includes("country of origin") ||
-    q.includes("right to speak") ||
-    q.includes("ethnicity") ||
-    q.includes("nationality")
-  ) {
-    const personal = getConceptById("personal_reflection");
-    if (personal) matched.set(personal.id, personal);
-
-    const racism = getConceptById("allegation_of_racism");
-    if (racism) matched.set(racism.id, racism);
-  }
-
-  if (
-    q.includes("evasive") ||
-    q.includes("relevancy") ||
-    q.includes("relevant") ||
-    q.includes("back on track")
-  ) {
-    const relevancy = getConceptById("relevancy");
-    if (relevancy) matched.set(relevancy.id, relevancy);
-  }
-
-  if (
-    q.includes("accountability to the house") ||
-    q.includes("account to the house") ||
-    q.includes("avoid directly answering") ||
-    q.includes("non-answer")
-  ) {
-    const accountability = getConceptById("ministerial_accountability");
-    if (accountability) matched.set(accountability.id, accountability);
-  }
-
-  if (
-    q.includes("yesterday") ||
-    q.includes("previous sitting") ||
-    q.includes("require an apology") ||
-    q.includes("require a member to apologise")
-  ) {
-    const retrospective = getConceptById("retrospective_discipline");
-    if (retrospective) matched.set(retrospective.id, retrospective);
-
-    const withdrawal = getConceptById("withdrawal_and_apology");
-    if (withdrawal) matched.set(withdrawal.id, withdrawal);
-  }
-
   addPlannerTriggeredConcepts(matched, plannerQueries);
-
   return [...matched.values()];
 }
 
@@ -335,53 +253,8 @@ function deriveFrame(
 }
 
 function canonicalizeProceduralQuery(query: string): string[] {
-  const q = cleanQuery(query).toLowerCase();
-  if (!q) return [];
-
-  const aliases: Record<string, string[]> = {
-    "question to be put": ["closure motion"],
-    "question be put": ["closure motion"],
-    premature: ["closure motion", "acceptance of closure motion"],
-    evasive: ["relevancy"],
-    evasiveness: ["relevancy"],
-    "back on track": ["relevancy"],
-    "country of origin": ["personal reflections", "against members"],
-    nationality: ["personal reflections", "against members"],
-    ethnicity: ["personal reflections", "against members"],
-    racist: ["allegations of racism"],
-    racism: ["allegations of racism"],
-    "borderline racist": ["allegations of racism"],
-    "right to speak": ["against members", "personal reflections"],
-    "chairperson relevancy committee of the whole": [
-      "chairperson",
-      "relevancy",
-      "point of order",
-    ],
-    "committee of the whole chairperson": ["chairperson"],
-    "chairperson relevancy": ["chairperson", "relevancy"],
-    "point of order relevancy": ["point of order", "relevancy"],
-    "relevancy committee of the whole": ["relevancy", "chairperson"],
-  };
-
-  if (aliases[q]) return aliases[q];
-
-  if (
-    q.includes("committee of the whole") &&
-    q.includes("chairperson") &&
-    q.includes("relevancy")
-  ) {
-    return ["chairperson", "relevancy", "point of order"];
-  }
-
-  if (q.includes("point of order") && q.includes("relevancy")) {
-    return ["point of order", "relevancy"];
-  }
-
-  if (q.includes("chairperson") && q.includes("relevancy")) {
-    return ["chairperson", "relevancy"];
-  }
-
-  return [query];
+  const q = cleanQuery(query);
+  return q ? [q] : [];
 }
 
 function addSearchDimension(
@@ -414,47 +287,21 @@ function addCanonicalExpansions(
   }
 }
 
-export function derivePostStagePathwayQueries(question: string): string[] {
-  const text = question.toLowerCase().replace(/\s+/g, " ");
-  const hasBill = /\b(?:bill|bills|legislation)\b/.test(text);
-  const hasWholeHouseStage = /\b(?:committee of the whole(?: house)?|committee stage)\b/.test(text);
-  const isSelectCommitteeOnly = /\bselect committee\b/.test(text) && !/\bcommittee of the whole(?: house)?\b/.test(text);
-  const seeksAlteration = /\b(?:amend(?:ment|ments|ed|ing)?|alter(?:ation|ations|ed|ing)?|modify|modification|change(?:d|s|ing)?|revise|revision)\b/.test(text);
-  const stageClosed = /\b(?:committee of the whole(?: house)?|committee stage)\b.{0,85}\b(?:finish(?:ed|es|ing)?|complet(?:e|ed|ion|ing)|conclu(?:de(?:d|s)?|ding|sion)|end(?:ed|ing)?|report(?:ed|s)?|pass(?:ed|es)?)\b/.test(text);
-  const afterStage = /\b(?:after|once|following|now that)\b.{0,95}\b(?:committee of the whole(?: house)?|committee stage)\b/.test(text);
-  const afterStageConclusion = /\b(?:after|following)\b.{0,25}\b(?:completion|conclusion|end|reporting)\b.{0,35}\b(?:of )?(?:the )?(?:committee of the whole(?: house)?|committee stage)\b/.test(text);
-  const incompleteStage = /\b(?:committee of the whole(?: house)?|committee stage)\b.{0,45}\b(?:not|never|hasn't|has not)\b.{0,12}\b(?:finish(?:ed|ing)?|complet(?:e|ed|ion|ing)|conclu(?:de(?:d|s)?|ding|sion)|end(?:ed|ing)?)\b/.test(text);
-  if (!(hasBill && hasWholeHouseStage && !isSelectCommitteeOnly && seeksAlteration && !incompleteStage && ((afterStage && stageClosed) || afterStageConclusion))) {
-    return [];
-  }
-  return ["recommittal of bill"];
+export function derivePostStagePathwayQueries(_question: string): string[] {
+  return [];
 }
 
 // Map requests about legal recourse for parliamentary speech to the consequence
 // expressed in governing authority text; no citation IDs or answer labels here.
-export function deriveLegalEffectQueries(question: string): string[] {
-  const text = question.toLowerCase().replace(/\s+/g, " ");
-  const asksAboutLiability = /\b(?:sue|sued|suing|lawsuit|litigat(?:e|ed|ing|ion)|civil (?:claim|liability|proceedings|action)|legal action|legally liable|held liable)\b/.test(text);
-  const concernsSpeech = /\b(?:statements?|words?|speeches|speech|speaking|spoken|said|say|remarks?|comments?|allegations?|accusations?|defam(?:ation|atory|ed|ing|e)|utterances?)\b/.test(text);
-  const inParliament = /\b(?:in|inside|within) (?:the )?(?:house|parliament|parliamentary chamber)\b/.test(text)
-    || /\b(?:during|in) (?:a |the )?parliamentary (?:sitting|debate|proceedings?)\b/.test(text)
-    || /\bin proceedings? of (?:the )?house\b/.test(text);
-  if (!(asksAboutLiability && concernsSpeech && inParliament)) {
-    return [];
-  }
-  return ["held liable"];
+export function deriveLegalEffectQueries(_question: string): string[] {
+  return [];
 }
 
 // Narrowly retrieve the corpus-native procedural error rule when a user asks
 // about a second vote because of a disputed count or claimed error. The query
 // is not a citation or a positive entitlement; the selector remains decisive.
-export function deriveVoteErrorQueries(question: string): string[] {
-  const text = question.toLowerCase().replace(/\s+/g, " ");
-  const vote = /\b(?:votes?|voting|divisions?)\b/.test(text);
-  const secondVote = /\b(?:retak(?:e|en|ing)|repeat(?:ed|ing)?|second\s+vote|re-?vote|vote\s+(?:be\s+)?taken\s+again)\b/.test(text);
-  const errorIssue = /\b(?:wrong|error|errors|mistake|mistakes|confusion|confused|incorrect(?:ly)?|inaccurat(?:e|ely)|miscount\w*|count(?:ing)?|tally)\b/.test(text);
-  if (!vote || !secondVote || !errorIssue) return [];
-  return ["errors and mistakes"];
+export function deriveVoteErrorQueries(_question: string): string[] {
+  return [];
 }
 
 export function buildProceduralQueryPlan(input: {
@@ -729,15 +576,10 @@ function corpusMatches(
 }
 
 function requiredTextMatches(
-  result: ProceduralSearchResult,
-  requiredTextIncludes?: string[],
+  _result: ProceduralSearchResult,
+  _requiredTextIncludes?: string[],
 ): boolean {
-  if (!requiredTextIncludes || requiredTextIncludes.length === 0) return true;
-
-  const content = result.sectionContent.toLowerCase();
-  return requiredTextIncludes.some((phrase) =>
-    content.includes(phrase.toLowerCase()),
-  );
+  return true;
 }
 
 function matchesSlot(
@@ -780,66 +622,8 @@ function scoreContextualAuthority(input: {
   query: string;
   frame: DerivedFrame;
 }): number {
-  const profile = buildAuthorityProfile(input.result);
-  const query = input.query.toLowerCase();
-
-  let boost = 0;
-
-  if (input.frame.committeeOfWhole) {
-    if (profile.isCommitteeOfWhole) boost += 120;
-    if (profile.isChairperson && profile.isCommitteeOfWhole) boost += 140;
-    if (profile.isSelectCommitteeChairpersons) boost -= 260;
-  }
-
-  if (input.frame.memberConduct) {
-    if (profile.isPersonalReflections) boost += 140;
-    if (profile.isAgainstMembers) boost += 160;
-    if (profile.isAllegationsOfRacism) boost += 180;
-    if (profile.heading === "procedure" && profile.isPersonalReflections)
-      boost += 120;
-    if (profile.pathText.includes("judiciary")) boost -= 180;
-    if (profile.pathText.includes("questions to ministers and members"))
-      boost -= 180;
-  }
-
-  if (input.frame.closure) {
-    if (profile.heading.includes("closure")) boost += 140;
-    if (profile.pathText.includes("closure of debate")) boost += 120;
-    if (profile.isPointsOfOrder) boost += 60;
-  }
-
-  if (input.frame.relevancy) {
-    if (profile.isRelevancy) boost += 130;
-
-    if (input.frame.committeeOfWhole) {
-      if (profile.isCommitteeOfWhole && profile.isChairperson) boost += 100;
-    } else {
-      if (profile.isRulesOfDebate) boost += 180;
-      if (profile.isCommitteeStage) boost -= 220;
-    }
-  }
-
-  if (input.frame.ministerialAccountability) {
-    if (profile.heading === "accountability to the house") boost += 170;
-    if (profile.heading === "form of reply") boost += 150;
-    if (profile.isPointsOfOrder) boost += 80;
-  }
-
-  if (input.frame.retrospectiveDiscipline) {
-    if (profile.heading === "withdrawal") boost += 170;
-    if (profile.heading === "procedure") boost += 130;
-    if (profile.isPointsOfOrder) boost += 70;
-  }
-
-  if (query.includes("point of order") && profile.isPointsOfOrder) boost += 100;
-  if (query.includes("relevancy") && profile.isRelevancy) boost += 90;
-  if (query.includes("chairperson") && profile.isChairperson) boost += 90;
-  if (query.includes("against members") && profile.isAgainstMembers) boost += 110;
-  if (query.includes("allegations of racism") && profile.isAllegationsOfRacism)
-    boost += 120;
-  if (query.includes("closure motion") && profile.isClosure) boost += 100;
-
-  return boost;
+  void input;
+  return 0;
 }
 
 function dedupeScoredAuthorities(
@@ -1526,60 +1310,19 @@ function isRequiredSlot(slot: AuthoritySlotSpec): boolean {
   return slot.requirement === "required";
 }
 
-function countTextMatches(
-  content: string,
-  phrases: string[],
-): number {
-  return phrases.filter((phrase) =>
-    content.includes(phrase.toLowerCase()),
-  ).length;
-}
-
 function scorePreferredText(
-  result: ProceduralSearchResult,
-  slot: AuthoritySlotSpec,
+  _result: ProceduralSearchResult,
+  _slot: AuthoritySlotSpec,
 ): number {
-  const preferred = slot.preferredTextIncludes ?? [];
-  if (preferred.length === 0) return 0;
-
-  const content = result.sectionContent.toLowerCase();
-  return countTextMatches(content, preferred) * 120;
-}
-
-function contextPreferenceApplies(
-  activeConceptIds: Set<string>,
-  preference: NonNullable<AuthoritySlotSpec["contextualTextPreferences"]>[number],
-): boolean {
-  const any = preference.whenAnyConcepts ?? [];
-  const all = preference.whenAllConcepts ?? [];
-
-  const anySatisfied =
-    any.length === 0 || any.some((conceptId) => activeConceptIds.has(conceptId));
-  const allSatisfied =
-    all.length === 0 || all.every((conceptId) => activeConceptIds.has(conceptId));
-
-  return anySatisfied && allSatisfied;
+  return 0;
 }
 
 function scoreContextualBridgeText(
-  result: ProceduralSearchResult,
-  slot: AuthoritySlotSpec,
-  activeConceptIds: Set<string>,
+  _result: ProceduralSearchResult,
+  _slot: AuthoritySlotSpec,
+  _activeConceptIds: Set<string>,
 ): number {
-  const preferences = slot.contextualTextPreferences ?? [];
-  if (preferences.length === 0) return 0;
-
-  const content = result.sectionContent.toLowerCase();
-
-  return preferences.reduce((score, preference) => {
-    if (!contextPreferenceApplies(activeConceptIds, preference)) {
-      return score;
-    }
-
-    const matches = countTextMatches(content, preference.textIncludes);
-    const bonusPerMatch = preference.bonusPerMatch ?? 180;
-    return score + matches * bonusPerMatch;
-  }, 0);
+  return 0;
 }
 
 function scoreDiscoveryBreadcrumb(
@@ -1895,12 +1638,24 @@ export async function selectV517ProductionAuthorities(input: {
   question: string;
   searchProceduralAuthorities: V517SearchFunction;
   maxAuthorities?: number;
+  plannerRelations?: string[];
+  situation?: {
+    kind?: "incident" | "procedure";
+    actor?: string;
+    setting?: string;
+    action?: string;
+    decisionQuestion?: string;
+    materialFacts?: string[];
+    subQuestions?: string[];
+  };
 }): Promise<V517SelectionResult> {
   return selectV517AuthorityPack({
     question: input.question,
     searches: input.searches,
     searchProceduralAuthorities: input.searchProceduralAuthorities,
     maxAuthorities: input.maxAuthorities,
+    plannerRelations: input.plannerRelations,
+    situation: input.situation,
   });
 }
 
@@ -1920,24 +1675,14 @@ function citationParentLabel(
     (label) => label.toLowerCase() === normalized.toLowerCase(),
   );
   if (exact) return exact;
-
-  for (const label of allowedLabels) {
-    const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const childPattern = new RegExp(
-      `^${escaped}(?:\\([^()]+\\))+$`,
-      "i",
-    );
-    if (childPattern.test(normalized)) {
-      return label;
-    }
-  }
-
+  // Pinpoints stay intact so the grammar can grade them. Collapsing
+  // [SO 300(4)] to [SO 300] hid revoked and nonexistent subdivisions.
   return null;
 }
 
 export function normalizeAnswerCitationLabels(input: {
   answerText: string;
-  authorities: Array<{ citationLabel: string }>;
+  authorities: Array<{ citationLabel: string; sectionContent?: string | null }>;
 }): string {
   const allowedLabels = input.authorities.map(
     (authority) => authority.citationLabel,
@@ -1946,19 +1691,71 @@ export function normalizeAnswerCitationLabels(input: {
   return input.answerText.replace(
     /\[([^\]]+)\]/g,
     (match, inner: string) => {
-      const parts = inner
-        .split(/[;,]/)
-        .map((part) => part.trim())
-        .filter(Boolean);
-
-      if (parts.length === 0) return match;
-
-      const rewritten = parts.map((part) => {
-        const parent = citationParentLabel(part, allowedLabels);
-        return `[${parent ?? part}]`;
-      });
-
-      return [...new Set(rewritten)].join(" ");
+      const trimmed = inner.trim();
+      if (!trimmed) return match;
+      if (!/[;,]/.test(trimmed)) {
+        const parent = citationParentLabel(trimmed, allowedLabels);
+        return parent ? `[${parent}]` : match;
+      }
+      // A comma or semicolon is a grammar joiner. Splitting a pin continuation,
+      // an edition phrase, or an appendix clause made the tail an orphan.
+      // A bare ruling number beside a standing order is a different instrument
+      // and is split, as is an editorial list whose pieces each grade cleanly.
+      // A placeholder mixed into the bracket stays whole and fails closed.
+      if (/citation\s+not\s+verified/i.test(trimmed)) return match;
+      const assessed = assessCitations(`Noted [${trimmed}].`, input.authorities);
+      const mentions = assessed.mentions.filter((item) => item.where === "bracket");
+      const mixedInstruments = mentions.some((item) => item.kind === "standing_order")
+        && mentions.some((item) => item.kind === "speakers_ruling");
+      const splitParts = () => {
+        const parts = trimmed.split(/[;,]/).map((part) => part.trim()).filter(Boolean);
+        // A bare N/M is always a ruling. A bare whole number continues the SO
+        // list, so it stays in that list instead of becoming an orphan residue.
+        const bareWhole = /^\d+[A-Za-z]*$/;
+        const bareRuling = /^\d+\s*\/\s*\d+(?![A-Za-z0-9/])/;
+        const soStart = /^(?:standing\s+orders?|s\.?\s*o\.?s?|sos|so)\b/i;
+        const srStart = /^(?:(?:speakers?|speaker)'?s?\s+rulings?|rulings?|s\.?\s*r\.?|sr)\b/i;
+        const groups: string[][] = [];
+        let open: "so" | "sr" | "other" | null = null;
+        for (const part of parts) {
+          const kind = bareRuling.test(part) || srStart.test(part)
+            ? "sr"
+            : soStart.test(part)
+              ? "so"
+              : bareWhole.test(part)
+                ? "num"
+                : "other";
+          if (kind === "num" && open === "so" && groups.length > 0) {
+            groups[groups.length - 1].push(part);
+            continue;
+          }
+          const next = kind === "num" ? "other" : kind;
+          if (groups.length > 0 && next === open && next !== "other") groups[groups.length - 1].push(part);
+          else {
+            groups.push([part]);
+            open = next;
+          }
+        }
+        const rewritten = groups.map((group) => {
+          const text = group.join(", ");
+          return `[${citationParentLabel(text, allowedLabels) ?? text}]`;
+        });
+        return [...new Set(rewritten)].join(" ");
+      };
+      if (mixedInstruments) {
+        // [SO 7; SO 8; 48/2] stays as written. A comma list beside a ruling still splits.
+        if (trimmed.includes(";") && !trimmed.includes(",")) return `[${trimmed}]`;
+        return splitParts();
+      }
+      const klass = assessed.brackets[0]?.class;
+      if (klass && klass !== "not_citation" && klass !== "ungrounded") return `[${trimmed}]`;
+      const split = splitParts();
+      const again = assessCitations(`Noted ${split}.`, input.authorities);
+      const classes = again.brackets.map((bracket) => bracket.class);
+      if (classes.length > 1 && classes.every((item) => item === "grounded" || item === "not_citation") && classes.includes("grounded")) {
+        return split;
+      }
+      return `[${trimmed}]`;
     },
   );
 }
@@ -2045,9 +1842,45 @@ export function answerSectionHasContent(
   return false;
 }
 
+function isDecorativeCitation(inner: string): boolean {
+  return /^(?:\.{3}|…+|\.\s+\.\s+\.)$/.test(inner.trim());
+}
+
 function extractInlineCitations(answerText: string): string[] {
-  const matches = answerText.match(/\[[^\]]+\]/g) ?? [];
-  return matches.map((match) => match.slice(1, -1).trim()).filter(Boolean);
+  const citations: string[] = [];
+  let quote: "double" | "single" | null = null;
+  for (let index = 0; index < answerText.length; index += 1) {
+    const char = answerText[index] ?? "";
+    if (quote) {
+      if ((quote === "double" && isDoubleQuoteChar(char)) || (quote === "single" && isSingleQuoteChar(char) && !isInternalApostrophe(answerText, index))) {
+        quote = null;
+      }
+      if (char === "[") {
+        const close = answerText.indexOf("]", index);
+        if (close > index) {
+          const inner = answerText.slice(index + 1, close).trim();
+          if (!isDecorativeCitation(inner) && !/^t$/i.test(inner)) citations.push(inner);
+          index = close;
+        }
+      }
+      continue;
+    }
+    if (isDoubleQuoteChar(char)) {
+      quote = "double";
+      continue;
+    }
+    if (isSingleQuoteChar(char) && !skipAsApostrophe(answerText, index)) {
+      quote = "single";
+      continue;
+    }
+    if (char !== "[") continue;
+    const close = answerText.indexOf("]", index);
+    if (close < 0) break;
+    const inner = answerText.slice(index + 1, close).trim();
+    if (inner && !isDecorativeCitation(inner)) citations.push(inner);
+    index = close;
+  }
+  return citations;
 }
 
 function looksLikeEmbeddedAuthorityReference(citation: string): boolean {
@@ -2079,6 +1912,92 @@ function isCitationAllowed(cited: string, allowedLabels: Set<string>): boolean {
   return false;
 }
 
+function citationParts(cited: string): string[] {
+  const parts = cited.split(/\s*(?:,|;|\band\b)\s*/).map((part) => part.trim()).filter(Boolean);
+  return parts.length > 0 ? parts : [cited];
+}
+
+function citationCandidates(prefix: string, part: string): string[] {
+  const direct = `${prefix}${part}`.replace(/\s+/g, " ").trim();
+  const forms = [direct];
+  if (/^(?:standing orders?|s\.?\s*o\.?s?)\s+$/i.test(prefix)) forms.push(`SO ${part}`);
+  return forms;
+}
+
+/** A bare "(2)" or "(a)" continues the previous label. A bare "2" continues its prefix. */
+function citationPartAllowed(part: string, allowedLabels: Set<string>): boolean {
+  if (isCitationAllowed(part, allowedLabels)) return true;
+  for (const label of allowedLabels) {
+    if (citationTokenMatchesLabel(part, label)) return true;
+  }
+  return false;
+}
+
+function citationIsGrounded(
+  cited: string,
+  allowedLabels: Set<string>,
+  allowedForms: Set<string>,
+  authorities: Array<{ citationLabel: string; sectionContent?: string }> = [],
+): boolean {
+  const supplied: Array<{ citationLabel: string; sectionContent?: string }> = authorities.length > 0
+    ? authorities
+    : [...allowedLabels].map((citationLabel) => ({ citationLabel }));
+  const grammarAuthorities = supplied.map((authority) => ({
+    citationLabel: authority.citationLabel,
+    sectionContent: authority.sectionContent ?? "",
+  }));
+  const assessment = assessCitations(`Noted [${cited}].`, grammarAuthorities);
+  const bracket = assessment.brackets[0];
+  if (bracket?.class === "grounded") return true;
+  if (bracket && (bracket.class === "ungrounded" || bracket.class === "partial")) {
+    const blocking = assessment.mentions.filter((mention) => mention.where === "bracket" && mention.status === "ungrounded");
+    const blocks = blocking.some((mention) => mention.code !== "unknown-tree");
+    const hasContent = grammarAuthorities.some((authority) => authority.sectionContent !== "");
+    if (blocks && blocking.some((mention) => mention.code === "ambiguous-tree")) return false;
+    if (blocks && hasContent) {
+      const bare = assessCitations(`Noted [${cited}].`, grammarAuthorities.map((authority) => ({ ...authority, sectionContent: "" })));
+      const bareBlocking = bare.mentions.filter((mention) => mention.where === "bracket" && mention.status === "ungrounded");
+      if (bareBlocking.some((mention) => mention.code !== "unknown-tree")) return false;
+    } else if (blocks) return false;
+  }
+  const normalized = cited
+    .replace(/^(?:standing orders?|s\.?\s*o\.?)\s+/i, "SO ")
+    .replace(/,?\s*\((?:1[8-9]\d{2}|20\d{2})\s+(?:edition|edn|revision)\)/i, "")
+    .replace(/,\s*(?:1[8-9]\d{2}|20\d{2})\s+(?:edition|edn|revision)\b/i, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  const parts = citationParts(normalized);
+  let prefix = "";
+  let parent = "";
+  let sawLabel = false;
+  for (const part of parts) {
+    if (/^\([0-9a-z]+\)$/i.test(part)) {
+      const continued = parent ? citationCandidates("", `${parent}${part}`) : [];
+      const ok = continued.some((item) => isCitationAllowed(item, allowedLabels))
+        || (parent !== "" && isCitationAllowed(parent, allowedLabels));
+      if (!ok) return false;
+      continue;
+    }
+    // A quantity is not a provision only when it continues a label already admitted.
+    if (parent !== "" && QUANTITY_CONTINUATION.test(part)) continue;
+    if (/^\d+[a-z]*$/i.test(part)) {
+      const resolved = citationCandidates(prefix, part).find((item) => isCitationAllowed(item, allowedLabels));
+      if (!resolved) return false;
+      parent = resolved.replace(/\(.*/, "");
+      sawLabel = true;
+      continue;
+    }
+    if (!citationPartAllowed(part, allowedLabels)) return false;
+    const head = part.match(/^(.*?\d+[a-z]*)/i);
+    parent = (head?.[1] ?? part).replace(/\(.*/, "");
+    const lead = part.match(/^(.*?)(?=\d)/);
+    prefix = lead?.[1] ?? prefix;
+    sawLabel = true;
+  }
+  if (!sawLabel) return false;
+  return mentionSpans(normalized, allowedForms).every((span) => span.admitted && !span.suffix);
+}
+
 function stripBracketedCitations(text: string): string {
   return text.replace(/\[[^\]]+\]/g, " ");
 }
@@ -2086,37 +2005,191 @@ function stripBracketedCitations(text: string): string {
 function normalizeAuthorityMention(text: string): string {
   return text
     .replace(/^standing order\s+/i, "SO ")
+    .replace(/^(appendix\s+[a-f]\s+)cl(?:ause)?\.?\s+/i, "$1cl ")
     .replace(/\s+/g, " ")
     .trim()
     .toLowerCase();
+}
+
+// Any Unicode space, newline, thin space, U+202F, or zero-width mark that can sit inside a name.
+const WS_CLASS = String.raw`\s\u00a0\u1680\u2000-\u200d\u2028\u2029\u202f\u205f\u2060\u3000\ufeff`;
+const WS = `[${WS_CLASS}]*`;
+const WS1 = `[${WS_CLASS}]+`;
+// All or nothing: a short number cannot stop before another digit or a slash, and a longer number is taken whole.
+const SO_NUM = String.raw`(?:\d{7,}(?:/\d{1,6})?(?!\d)|\d{1,6}(?![\d/]))[a-z]{0,4}(?:${WS}\(\d{1,4}[a-z]{0,2}\))?`;
+const SO_SEP = String.raw`(?:,${WS}(?:and|or)?${WS}|${WS}(?:and|or|through|to|&)${WS}|${WS}[-–—]${WS})`;
+// Units, times, and people counts are followers. Procedural nouns are followers only after "or more/fewer/less".
+// A word followed by an apostrophe is not a follower: "Members' bills" still names 99.
+const UNIT = String.raw`(?:per${WS1}cent|calendar${WS1}days?|working${WS1}days?|sitting${WS1}days?|members?|mps?|people|persons?|speakers?|parties|party|votes?|times?|percent|days?|hours?|hrs?|minutes?|mins?|seconds?|secs|weeks?|months?|years?|noon|am|pm|o'clock)`;
+const PROCEDURAL = String.raw`(?:questions?|bills?|motions?|amendments?|readings?)`;
+const QUANTITY = String.raw`(?:or${WS1}(?:more|fewer|less)${WS1}(?:${UNIT}|${PROCEDURAL})|${UNIT})(?!['’])`;
+const JOINED = String.raw`${SO_SEP}${SO_NUM}(?!${WS1}(?:${QUANTITY}\b|a\.m\.|p\.m\.)|${WS}%)`;
+const QUANTITY_CONTINUATION = new RegExp(String.raw`^\d{1,6}[a-z]{0,4}(?:${WS}\(\d{1,4}[a-z]{0,2}\))?${WS1}(?:${QUANTITY}\b|a\.m\.|p\.m\.|%)$`, "i");
+const LIST_SPAN = `${SO_NUM}(?:${JOINED})*`;
+const PLURAL_INTRO = String.raw`(?:standing${WS1}orders\b|s\.?${WS}o\.?${WS}s\b)`;
+const SINGULAR_INTRO = String.raw`(?:standing(?:${WS}-${WS}|${WS1})order\b|s\.?${WS}o\.?(?!\.?${WS}s\b))(?:${WS}no\.?)?`;
+// N/M never starts in the middle of a longer number. A fraction after an SO name takes the name with it.
+// (?<!\d) does not change a match the all-or-nothing number already takes whole. It stays so a
+// shorter alternative cannot resume on the second digit of "12/9".
+const RULING_NUM = String.raw`(?<!\d)\d{1,6}\/\d{1,6}(?!\d)`;
+const PROVISION_MENTION = String.raw`\b(?:${PLURAL_INTRO}|${SINGULAR_INTRO})${WS}${RULING_NUM}|\b${PLURAL_INTRO}${WS}${LIST_SPAN}|\b${SINGULAR_INTRO}${WS}${SO_NUM}(?:${JOINED})*|\bappendix${WS1}[a-f]${WS1}(?:cl(?:ause)?\.?${WS}\d{1,6}[a-z]{0,4}|(?:table|part)${WS1}\d{1,6}${WS1}row${WS1}\d{1,6}|note)\b|\bspeaker(?:'s|’s|s'|s’|s)?${WS1}rulings?${WS}${RULING_NUM}|\bs\.?${WS}r\.?${WS}${RULING_NUM}|\b${RULING_NUM}\b`;
+
+let provisionPattern: RegExp | undefined;
+function answerMentionPattern(): RegExp {
+  provisionPattern ??= new RegExp(PROVISION_MENTION, "gi");
+  provisionPattern.lastIndex = 0;
+  return provisionPattern;
+}
+
+function allowedProvisionForms(label: string): string[] {
+  const flat = label.replace(new RegExp(`[${WS_CLASS}]+`, "g"), " ").trim();
+  const forms = new Set<string>([normalizeAuthorityMention(flat), flat.toLowerCase()]);
+  const ruling = flat.match(/^(?:s\.?\s*r\.?|speakers?'?\s+rulings?)\s*(\d+\/\d+)$/i);
+  if (ruling) {
+    forms.add(ruling[1]);
+    forms.add(`sr ${ruling[1]}`);
+  }
+  const bare = flat.match(/^(\d+\/\d+)$/);
+  if (bare) forms.add(bare[1]);
+  const standing = flat.match(/^(?:standing\s+orders?|s\.?\s*o\.?|so)\s*(\d+[a-z]*)$/i);
+  if (standing) forms.add(`so ${standing[1].toLowerCase()}`);
+  return [...forms];
+}
+
+/** Whole tokens. A ruling N/M stays N/M and never collapses to N. A huge range fails closed. */
+function standingTokens(mention: string): string[] | null {
+  const body = mention.replace(new RegExp(`^(?:${PLURAL_INTRO}|${SINGULAR_INTRO})${WS}`, "i"), "");
+  const number = new RegExp(SO_NUM, "gi");
+  const found = [...body.matchAll(number)];
+  if (found.length === 0) return null;
+  const tokens: string[] = [];
+  for (let index = 0; index < found.length; index += 1) {
+    const token = found[index][0].replace(new RegExp(`[${WS_CLASS}]+`, "g"), "").toLowerCase();
+    if (index > 0) {
+      const between = body.slice((found[index - 1].index ?? 0) + found[index - 1][0].length, found[index].index);
+      if (/(?:to|through|[-–—])/i.test(between)) {
+        const start = Number(found[index - 1][0]);
+        const end = Number(found[index][0]);
+        if (!Number.isInteger(start) || !Number.isInteger(end) || end < start || end - start > 100) return null;
+        tokens.pop();
+        for (let value = start; value <= end; value += 1) tokens.push(String(value));
+        continue;
+      }
+    }
+    tokens.push(token);
+  }
+  return tokens;
+}
+
+function tokenAdmitted(token: string, allowed: Set<string>): boolean {
+  const parent = token.replace(/\(\d+[a-z]*\)$/i, "");
+  return [token, parent].some((item) => allowed.has(item) || allowed.has(`so ${item}`) || allowed.has(`sr ${item}`));
+}
+
+function mentionIsAdmitted(mention: string, allowed: Set<string>): boolean {
+  const flat = mention.replace(new RegExp(`[${WS_CLASS}]+`, "g"), " ").trim();
+  const ruling = flat.match(/(?<!\d)\d{1,6}\/\d{1,6}(?!\d)/);
+  // A long standing-order spelling of a fraction is never that order. Only the short
+  // "SO N/M" and "S.O. N/M" spellings can be an admitted ruling.
+  if (ruling && /^(?:standing orders?|s\.?\s*o\.?s)\b/i.test(flat)) return false;
+  if (ruling && /^(?:s\.?\s*o\.?|so)\b/i.test(flat)) {
+    const whole = ruling[0];
+    return allowed.has(whole) || allowed.has(`sr ${whole}`) || allowed.has(`so ${whole}`);
+  }
+  if (ruling && /rulings?|s\.?\s*r\.?|^\d+\/\d+$/i.test(flat)) {
+    const whole = ruling[0];
+    return allowed.has(whole) || allowed.has(`sr ${whole}`);
+  }
+  if (/^appendix\b/i.test(mention.trim())) return allowed.has(normalizeAuthorityMention(mention));
+  const tokens = standingTokens(mention);
+  if (!tokens || tokens.length === 0) return false;
+  return tokens.every((token) => tokenAdmitted(token, allowed));
+}
+
+function maskBrackets(text: string): string {
+  return text.replace(/\[[^\]]*\]/g, (span) => "\u0000".repeat(span.length));
+}
+
+type MentionSpan = { start: number; end: number; mention: string; admitted: boolean; suffix: boolean };
+
+/** The check and the rewrite read these spans, so they cannot disagree. */
+function mentionSpans(text: string, allowed: Set<string>): MentionSpan[] {
+  const masked = maskBrackets(text);
+  const suffix = new RegExp(`^${WS}\\(referred to in\\b[^)]*;${WS}not retrieved\\)`, "i");
+  const spans: MentionSpan[] = [];
+  let coveredUntil = 0;
+  for (const match of masked.matchAll(answerMentionPattern())) {
+    const start = match.index ?? 0;
+    if (start < coveredUntil) continue;
+    const mention = match[0];
+    const admitted = mentionIsAdmitted(mention, allowed);
+    let end = start + mention.length;
+    const trailed = text.slice(end).match(suffix);
+    if (trailed) end += trailed[0].length;
+    spans.push({
+      start,
+      end,
+      mention,
+      admitted,
+      suffix: Boolean(trailed),
+    });
+    coveredUntil = end;
+  }
+  return spans;
+}
+
+function allowedSet(authorities: Array<{ citationLabel: string }>): Set<string> {
+  return new Set(authorities.flatMap((authority) => allowedProvisionForms(authority.citationLabel)));
 }
 
 export function validateAnswerAuthorityMentions(input: {
   answerText: string;
   authorities: Array<{ citationLabel: string }>;
 }): { ok: true } | { ok: false; invalidAuthorityMentions: string[] } {
-  const allowed = new Set(
-    input.authorities.map((a) => normalizeAuthorityMention(a.citationLabel)),
-  );
-
-  const prose = stripBracketedCitations(input.answerText);
-
-  const matches = [
-    ...new Set(
-      prose.match(/\b(?:standing order|so)\s+\d+[a-z]?|\b\d+\/\d+\b/gi) ?? [],
-    ),
-  ];
-
-  const invalid = matches.filter((m) => {
-    const normalized = normalizeAuthorityMention(m);
-    return !allowed.has(normalized);
-  });
-
-  if (invalid.length > 0) {
-    return { ok: false, invalidAuthorityMentions: invalid };
-  }
-
+  const allowed = allowedSet(input.authorities);
+  const invalid = mentionSpans(input.answerText, allowed)
+    .filter((span) => !span.admitted || span.suffix)
+    .map((span) => span.mention.replace(new RegExp(`[${WS_CLASS}]+`, "g"), " ").trim());
+  if (invalid.length > 0) return { ok: false, invalidAuthorityMentions: [...new Set(invalid)] };
   return { ok: true };
+}
+
+const OPEN_TAIL = new RegExp(`^${WS}(?:et${WS}seq\\.?|ff\\.?|and${WS}following)(?![A-Za-z])`, "i");
+
+function startsSentence(before: string): boolean {
+  const line = before.slice(before.lastIndexOf("\n") + 1);
+  const lead = line.replace(/[\s"'“”‘’(\[]+$/u, "");
+  return lead.length === 0 || /[.!?]$/.test(lead);
+}
+
+/** A plural list is one mention. Replace each missing number on its own, and do not leave the list word in front of a placeholder. */
+function rewriteUnadmittedList(mention: string, allowed: Set<string>, lead: string): string | null {
+  const found = [...mention.matchAll(new RegExp(SO_NUM, "gi"))];
+  if (found.length < 2 || /(?:to|through|[-–—])/i.test(mention)) return null;
+  let cursor = 0;
+  let out = "";
+  let replaced = 0;
+  for (const match of found) {
+    const start = match.index ?? 0;
+    const raw = match[0];
+    const token = raw.replace(new RegExp(`[${WS_CLASS}]+`, "g"), "").toLowerCase();
+    out += mention.slice(cursor, start);
+    if (tokenAdmitted(token, allowed)) out += raw;
+    else {
+      const shaped = provisionPlaceholder(lead + out, mention.slice(start + raw.length));
+      if (shaped.consumeBefore > 0) out = out.slice(0, -shaped.consumeBefore);
+      out += shaped.text;
+      replaced += 1;
+    }
+    cursor = start + raw.length;
+  }
+  out += mention.slice(cursor);
+  if (replaced === 0) return null;
+  if (replaced === found.length) {
+    out = out.replace(new RegExp(`^(?:${PLURAL_INTRO}|${SINGULAR_INTRO})${WS}`, "i"), "");
+    if (startsSentence(lead)) out = out.replace(/^a provision/, "A provision");
+  }
+  return out;
 }
 
 export function rewriteForbiddenAuthorityMentions(input: {
@@ -2126,28 +2199,32 @@ export function rewriteForbiddenAuthorityMentions(input: {
   rewrittenText: string;
   removedMentions: string[];
 } {
-  const allowed = new Set(
-    input.authorities.map((a) => normalizeAuthorityMention(a.citationLabel)),
-  );
-
-  const pattern = /\b(?:standing order|so)\s+\d+[a-z]?|\b\d+\/\d+\b/gi;
+  const allowed = allowedSet(input.authorities);
+  const spans = mentionSpans(input.answerText, allowed).filter((span) => !span.admitted || span.suffix);
+  if (spans.length === 0) return { rewrittenText: input.answerText, removedMentions: [] };
   const removed: string[] = [];
-
-  const rewritten = input.answerText.replace(pattern, (match) => {
-    const normalized = normalizeAuthorityMention(match);
-
-    if (allowed.has(normalized)) {
-      return match;
+  let cursor = 0;
+  let rewritten = "";
+  for (const span of spans) {
+    rewritten += input.answerText.slice(cursor, span.start);
+    let consumed = 0;
+    if (span.admitted) rewritten += span.mention;
+    else {
+      const listed = rewriteUnadmittedList(span.mention, allowed, rewritten);
+      if (listed !== null) rewritten += listed;
+      else {
+        const shaped = provisionPlaceholder(rewritten, input.answerText.slice(span.end, span.end + 8));
+        if (shaped.consumeBefore > 0) rewritten = rewritten.slice(0, -shaped.consumeBefore);
+        rewritten += shaped.text;
+        consumed = shaped.consumeAfter;
+      }
     }
-
-    removed.push(match);
-    return "the retrieved authority";
-  });
-
-  return {
-    rewrittenText: rewritten,
-    removedMentions: [...new Set(removed)],
-  };
+    removed.push(span.mention.replace(new RegExp(`[${WS_CLASS}]+`, "g"), " ").trim());
+    const openTail = input.answerText.slice(span.end + consumed).match(OPEN_TAIL);
+    cursor = span.end + consumed + (openTail?.[0].length ?? 0);
+  }
+  rewritten += input.answerText.slice(cursor);
+  return { rewrittenText: rewritten, removedMentions: [...new Set(removed)] };
 }
 
 export function validateAnswerCitations(input: {
@@ -2162,12 +2239,13 @@ export function validateAnswerCitations(input: {
   const allowedLabels = new Set(
     input.authorities.map((authority) => authority.citationLabel),
   );
+  const allowedForms = allowedSet(input.authorities);
 
   const invalidCitations = [
     ...new Set(
       cited.filter(
         (citation) =>
-          !isCitationAllowed(citation, allowedLabels) ||
+          !citationIsGrounded(citation, allowedLabels, allowedForms, input.authorities) ||
           looksLikeEmbeddedAuthorityReference(citation),
       ),
     ),
@@ -2202,34 +2280,431 @@ function isSubstantiveSection(section: string | null): boolean {
   );
 }
 
+/** A failing range of an admitted instrument stays so the route can placeholder it. An unadmitted range, a date, other junk, or a semicolon or marker residue does not. */
+function failingRangeStays(cited: string, authorities: Array<{ citationLabel: string; sectionContent?: string }>): boolean {
+  if (!isNumberRangeBracket(cited)) return false;
+  const assessed = assessCitations(`Noted [${cited}].`, authorities.map((authority) => ({
+    citationLabel: authority.citationLabel,
+    sectionContent: authority.sectionContent ?? "",
+  })));
+  const codes = assessed.ruleCodes.parts;
+  if (codes.includes("ungrounded-not-admitted")) return false;
+  if (codes.every((code) => code === "ungrounded-residue" || code === "quantity" || code === "neutral")) return false;
+  const residueRefs = assessed.mentions
+    .filter((mention) => mention.where === "bracket" && mention.code === "ungrounded-residue")
+    .map((mention) => mention.ref);
+  if (residueRefs.some((ref) => /oo-route-placeholder/i.test(ref))) return false;
+  if (cited.includes(";") && residueRefs.length > 0) return false;
+  return codes.some((code) => code.startsWith("ungrounded-") || code.startsWith("deferred") || code === "unknown-tree" || code === "ambiguous-tree");
+}
+
 function lineHasAllowedCitation(
   line: string,
   allowedLabels: Set<string>,
+  allowedForms: Set<string>,
+  lineOffset: number,
+  placeholderSpans: PlaceholderSpan[],
+  placeholderToken?: string,
+  authorities: Array<{ citationLabel: string; sectionContent?: string }> = [],
 ): boolean {
-  const citations = extractInlineCitations(line);
-  if (citations.length === 0) return false;
-  return citations.every((citation) => isCitationAllowed(citation, allowedLabels));
+  const matches = [...line.matchAll(/\[[^\]]+\]/g)];
+  if (matches.length === 0) return false;
+  const tokenBracket = placeholderToken ? `[${placeholderToken}]` : "";
+  return matches.every((match) => {
+    const bracket = match[0] ?? "";
+    const cited = bracket.slice(1, -1).trim();
+    const at = lineOffset + (match.index ?? 0);
+    const position = placeholderSpans.some((span) => span.start === at && span.end === at + bracket.length);
+    const recorded = position && (placeholderToken ? bracket === tokenBracket : bracket === PLACEHOLDER_BRACKET);
+    if (isDecorativeCitation(cited) || (cited.trim().toLowerCase() === "t" && quoteWrapsBracket(line, match.index ?? 0))) return true;
+    return recorded || citationIsGrounded(cited, allowedLabels, allowedForms, authorities) || failingRangeStays(cited, authorities);
+  });
 }
 
-function isLikelyBestAuthorityLine(line: string): boolean {
-  return /^\-\s*\[[^\]]+\]/.test(line.trim()) || /^\-\s*\S+/.test(line.trim());
+function authorityGloss(line: string): string {
+  return line.trim().replace(/^-\s*/, "").replace(/\[[^\]]*\]/g, " ").replace(/\s+/g, " ").trim();
+}
+
+/**
+ * A Best authorities entry is a pointer only when it is citation-led and the
+ * gloss is a short label. A procedural sentence in that list is a claim.
+ */
+function isBestAuthorityPointer(line: string): boolean {
+  const trimmed = line.trim();
+  if (!/^-\s*\[[^\]]+\]/.test(trimmed)) return false;
+  const gloss = authorityGloss(trimmed);
+  if (!gloss) return true;
+  if (/[.?!]/.test(gloss) || /[,;:]/.test(gloss)) return false;
+  if (/["“”«»„‟]|(?:^|\s)['‘’]\S/.test(gloss)) return false;
+  if (/\b(?:may|must|shall|cannot|decides?|overrides?|requires?)\b/i.test(gloss)) return false;
+  return gloss.split(" ").length <= 8;
+}
+
+/** Lines that must take the Bottom line's citation and entailment checks. */
+function lineRequiresClaimVerification(section: string | null, line: string): boolean {
+  const trimmed = line.trim();
+  if (!trimmed || isStructuralHeading(trimmed)) return false;
+  if (section === "Best authorities to inspect or cite:") return !isBestAuthorityPointer(trimmed);
+  return section === null || isSubstantiveSection(section);
+}
+
+function lineCarriesPlaceholder(line: string, placeholderToken?: string): boolean {
+  if (line.includes(PLACEHOLDER_BRACKET)) return true;
+  return Boolean(placeholderToken) && line.includes(`[${placeholderToken}]`);
+}
+
+function mentionMatchesAdmittedLabel(mention: { ref: string; cpk: string | null }, label: string): boolean {
+  const cpk = mention.cpk ?? "";
+  const ref = mention.ref;
+  if (cpk === label || ref === label) return true;
+  if (cpk === `R ${label}` || ref === `SR ${label}` || ref === `R ${label}`) return true;
+  return cpk.startsWith(`${label}(`);
+}
+
+/** A grounded mention is attachable only when the prose stops at that label. "SO 12.9" is not SO 12. */
+function mentionIsComplete(line: string, end: number): boolean {
+  return !/^\.\d/.test(line.slice(end));
+}
+
+/** An ungrounded mention blocks a label only when that mention could be read as the label. */
+function mentionBlocksLabel(
+  line: string,
+  mention: { ref: string; cpk: string | null; start: number; end: number },
+  label: string,
+): boolean {
+  if (mentionMatchesAdmittedLabel(mention, label)) return true;
+  const span = line.slice(mention.start, mention.end);
+  if (/^SO /i.test(label)) {
+    const number = label.slice(3).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return new RegExp(`(?:standing\\s+orders?|s\\.?\\s*o\\.?|\\bso)\\s+${number}\\b`, "i").test(span);
+  }
+  const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(?<!\\d)${escaped}(?!\\d)`, "i").test(span);
+}
+
+/** "Standing Orders 124 to 131", not a pin range such as SO 55(2)-(4). A dash may have a space on either side, or none. */
+function isStandingOrderNumberRange(span: string): boolean {
+  if (/\([^)]*\)/.test(span)) return false;
+  return /\b(?:standing\s+orders?|s\.?\s*o\.?|so)\b/i.test(span)
+    && /\d+(?:\s+(?:to|through)\s+|\s*[-–—]\s*)(?:(?:standing\s+orders?|s\.?\s*o\.?|so)\s*)?\d+/i.test(span);
+}
+
+/** A mention names a label when its key is that label, including a neutral instrument title such as "Standing Orders 2026". */
+function mentionIsLabel(mention: { cpk: string | null; ref: string }, label: string): boolean {
+  if (mention.cpk === label || mention.ref === label) return true;
+  const title = /^standing\s+orders\s+(\d{4})$/i.exec(mention.ref.trim());
+  return title !== null && label === `SO ${title[1]}`;
+}
+
+/** "SO 125..131" grounds every number in the run, including the end that was written without its own prefix. */
+function labelInGroundedRun(mention: { status: string; ref: string }, label: string): boolean {
+  if (mention.status !== "grounded") return false;
+  const run = /^SO (\d+)\.\.(\d+)$/.exec(mention.ref);
+  const number = /^SO (\d+)$/.exec(label);
+  if (!run || !number) return false;
+  const value = Number(number[1]);
+  return value >= Number(run[1]) && value <= Number(run[2]);
+}
+
+function labelsGrammarAllows(
+  line: string,
+  allowedLabels: Set<string>,
+  authorities: Array<{ citationLabel: string; sectionContent?: string }>,
+  placeholderToken?: string,
+): string[] {
+  if (lineCarriesPlaceholder(line, placeholderToken)) return [];
+  const assessed = assessCitations(line, authorities.map((authority) => ({
+    citationLabel: authority.citationLabel,
+    sectionContent: authority.sectionContent ?? "",
+  })));
+  const prose = assessed.mentions.filter((mention) => mention.where === "prose");
+  const ungrounded = prose.filter((mention) => mention.status === "ungrounded");
+  const groups = new Map<string, typeof prose>();
+  for (const mention of prose) {
+    const key = `${mention.start}:${mention.end}`;
+    const group = groups.get(key) ?? [];
+    group.push(mention);
+    groups.set(key, group);
+  }
+  const consumedSpans = new Set<string>();
+  const blockedLabels = new Set<string>();
+  const attached: string[] = [];
+  for (const [key, group] of groups) {
+    const sample = group[0];
+    if (!sample) continue;
+    const span = line.slice(sample.start, sample.end).trim();
+    if (!isStandingOrderNumberRange(span)) continue;
+    consumedSpans.add(key);
+    if (group.every((mention) => mention.status === "grounded")) attached.push(span);
+  }
+  // A written range credits an endpoint only when every endpoint resolves.
+  // "to" and "through" stay word separators. A dash may sit against either number.
+  const resolved = (label: string) => {
+    if (ungrounded.some((mention) => mentionIsLabel(mention, label))) return false;
+    return prose.some((mention) =>
+      (mention.status === "grounded" && mentionIsLabel(mention, label)) || labelInGroundedRun(mention, label));
+  };
+  for (const match of line.matchAll(/\b(?:standing\s+orders?|s\.?\s*o\.?|so)\s+(\d+)(\s+(?:to|through)\s+|\s*[-–—]\s*)((?:standing\s+orders?|s\.?\s*o\.?|so)\s+)?(\d+)\b/gi)) {
+    const separator = match[2] ?? "";
+    const secondPrefix = match[3] ?? "";
+    // "SO 39- 40" (a space only after the dash, no second prefix) is the start pin on main.
+    // "SO 12—2 members" is a count after an em dash, not a range.
+    const spaceOnlyAfter = /^[-–—]\s+$/.test(separator) && secondPrefix === "";
+    const emDashCount = separator === "\u2014" && secondPrefix === "";
+    if (spaceOnlyAfter || emDashCount) continue;
+    const startLabel = `SO ${match[1]}`;
+    const endLabel = `SO ${match[4]}`;
+    if (!resolved(startLabel) || !resolved(endLabel)) {
+      blockedLabels.add(startLabel);
+      blockedLabels.add(endLabel);
+    }
+  }
+  const named = admittedLabelsNamedIn(line, allowedLabels);
+  for (const label of named) {
+    if (blockedLabels.has(label)) continue;
+    if (ungrounded.some((mention) => mentionBlocksLabel(line, mention, label))) continue;
+    const match = prose.find((mention) =>
+      mention.status === "grounded"
+      && mentionIsComplete(line, mention.end)
+      && mentionMatchesAdmittedLabel(mention, label)
+      && !consumedSpans.has(`${mention.start}:${mention.end}`));
+    if (match) attached.push(label);
+  }
+  return attached;
+}
+
+function bareCitation(inner: string): boolean {
+  if (/\b(?:and|or|the|may|must|speaker|decides|applies|apply|house)\b/i.test(inner)) return false;
+  return /^(?:standing\s+orders?|s\.?\s*o\.?|so|speakers?'?\s+rulings?|s\.?\s*r\.?|sr|appendix)\s+[\d/().a-z-]+$/i.test(inner)
+    || /^\d+\s*\/\s*\d+$/.test(inner);
+}
+
+function unclosedBracketHasTrailingProse(line: string): boolean {
+  const open = line.lastIndexOf("[");
+  if (open < 0 || line.indexOf("]", open) >= 0) return false;
+  if (line.lastIndexOf("[", open - 1) >= 0) return true;
+  const inner = line.slice(open + 1).trim();
+  return inner.length > 0 && !bareCitation(inner);
+}
+
+function closeDanglingBracket(line: string): string {
+  const open = line.lastIndexOf("[");
+  if (open < 0 || line.indexOf("]", open) >= 0) return line;
+  if (line.lastIndexOf("[", open - 1) >= 0) return line;
+  const inner = line.slice(open + 1).trim();
+  if (!inner || /[\n[]/.test(inner) || !bareCitation(inner)) return line;
+  return `${line.slice(0, open)}[${inner}]`;
+}
+
+function markerOutsideBrackets(line: string): boolean {
+  return /oo-route-placeholder/i.test(line.replace(/\[[^\]]*\]/g, " "));
+}
+
+function keepOrRemoveSubstantiveLine(
+  rawLine: string,
+  line: string,
+  trimmed: string,
+  allowedLabels: Set<string>,
+  allowedForms: Set<string>,
+  lineOffset: number,
+  placeholderSpans: PlaceholderSpan[],
+  placeholderToken?: string,
+  attachNamed = true,
+  authorities: Array<{ citationLabel: string; sectionContent?: string }> = [],
+): { keep: string } | { removeCode: ClaimRemovalCode } {
+  const closed = closeDanglingBracket(line);
+  const closedTrimmed = closed.trim();
+  if (unclosedBracketHasTrailingProse(line)) return { removeCode: "citation_not_admitted" };
+  if (lineHasAllowedCitation(closed, allowedLabels, allowedForms, lineOffset, placeholderSpans, placeholderToken, authorities)) {
+    if (markerOutsideBrackets(closed)) return { removeCode: "citation_not_admitted" };
+    return { keep: closed };
+  }
+  const citations = extractInlineCitations(closedTrimmed).filter((citation) =>
+    !/^citation not verified$/i.test(citation) && citation !== placeholderToken);
+  const named = attachNamed && citations.length === 0
+    ? labelsGrammarAllows(closedTrimmed, allowedLabels, authorities, placeholderToken)
+    : [];
+  if (named.length > 0 && markerOutsideBrackets(closed)) return { removeCode: "citation_not_admitted" };
+  if (named.length > 0) return { keep: `${closed} ${named.map((label) => `[${label}]`).join(" ")}` };
+  return { removeCode: claimRemovalCode(trimmed, allowedLabels) };
+}
+
+type GlossSource = { citationLabel: string; heading?: string | null; path?: string[] };
+
+function officialAuthorityGloss(authority: GlossSource): string | null {
+  const heading = authority.heading?.trim();
+  if (heading) return heading;
+  const last = authority.path?.[authority.path.length - 1]?.trim();
+  return last || null;
+}
+
+/** Replace model glosses with the cited section heading. One bullet per label. */
+export function rewriteBestAuthorityBullet(
+  line: string,
+  authorities: readonly GlossSource[],
+): { lines: string[]; replaced: boolean } | null {
+  const trimmed = line.trim();
+  if (!/^-\s*\[[^\]]+\]/.test(trimmed)) return null;
+  const tokens = citationTokensInBrackets(trimmed);
+  if (tokens.length === 0) return null;
+  const rendered: string[] = [];
+  for (const token of tokens) {
+    const match = authorities.find((authority) => citationTokenMatchesLabel(token, authority.citationLabel));
+    const gloss = match ? officialAuthorityGloss(match) : null;
+    if (!match || !gloss) return null;
+    rendered.push(`- [${match.citationLabel}] ${gloss}`);
+  }
+  return { lines: rendered, replaced: rendered.join("\n") !== trimmed };
+}
+
+/** Sentences, then a trailing clause after the last citation. Uncited pieces are dropped. */
+function verificationUnits(line: string): Array<{ text: string; drop: boolean }> {
+  const sentences = splitSentences(line);
+  if (sentences.length <= 1) {
+    const trailing = splitTrailingClause(line);
+    if (!trailing.dropped) return [{ text: line, drop: false }];
+    return [
+      { text: trailing.kept, drop: false },
+      { text: trailing.dropped, drop: true },
+    ];
+  }
+  let seenCitation = false;
+  const kept: string[] = [];
+  const dropped: string[] = [];
+  for (const sentence of sentences) {
+    const trailing = splitTrailingClause(sentence);
+    const cited = extractInlineCitations(trailing.kept).length > 0;
+    if (!seenCitation || cited) {
+      kept.push(trailing.kept);
+      if (cited) seenCitation = true;
+    } else {
+      dropped.push(trailing.kept);
+    }
+    if (trailing.dropped) dropped.push(trailing.dropped);
+  }
+  const units: Array<{ text: string; drop: boolean }> = [];
+  if (kept.length > 0) units.push({ text: kept.join(" "), drop: false });
+  for (const text of dropped) units.push({ text, drop: true });
+  return units.length > 0 ? units : [{ text: line, drop: false }];
+}
+
+function splitSentences(line: string): string[] {
+  const parts: string[] = [];
+  let start = 0;
+  let depth = 0;
+  let quote: "double" | "single" | null = null;
+  for (let index = 0; index < line.length; index += 1) {
+    const char = line[index] ?? "";
+    if (quote) {
+      if ((quote === "double" && isDoubleQuoteChar(char)) || (quote === "single" && isSingleQuoteChar(char) && !isInternalApostrophe(line, index))) {
+        quote = null;
+      }
+      continue;
+    }
+    if (char === "[") {
+      depth += 1;
+      continue;
+    }
+    if (char === "]" && depth > 0) {
+      depth -= 1;
+      continue;
+    }
+    if (depth > 0) continue;
+    if (isDoubleQuoteChar(char)) {
+      quote = "double";
+      continue;
+    }
+    if (isSingleQuoteChar(char) && !skipAsApostrophe(line, index)) {
+      quote = "single";
+      continue;
+    }
+    if (!/[.?!]/.test(char)) continue;
+    const rest = line.slice(index + 1);
+    if (!/^\s+[A-Za-z0-9]/.test(rest)) continue;
+    parts.push(line.slice(start, index + 1).trim());
+    start = index + 1;
+    while (line[start] === " ") start += 1;
+  }
+  const tail = line.slice(start).trim();
+  if (tail) parts.push(tail);
+  return parts.length > 0 ? parts : [line.trim()].filter(Boolean);
+}
+
+function splitTrailingClause(sentence: string): { kept: string; dropped: string | null } {
+  const last = sentence.lastIndexOf("]");
+  if (last < 0) return { kept: sentence, dropped: null };
+  const after = sentence.slice(last + 1);
+  if (/^\s*;\s*not retrieved\b/i.test(after)) return { kept: sentence, dropped: null };
+  const match = /^(?:,\s*(?:and|but|so|or|which|although|though|unless|while|whereas)\b|;|\s*[—–]|:)\s*([\s\S]+)$/i.exec(after);
+  if (!match) return { kept: sentence, dropped: null };
+  const words = match[1].trim().split(/\s+/).filter(Boolean);
+  if (words.length < 3) return { kept: sentence, dropped: null };
+  return { kept: sentence.slice(0, last + 1).trim(), dropped: after.trim() };
+}
+
+export type ClaimRemovalCode =
+  | "no_citation"
+  | "citation_not_admitted"
+  | "unsupported_by_passage"
+  | "omitted_source_qualification"
+  | "unmapped_citation"
+  | "gloss_replaced";
+
+function stripModelCrossReferenceSuffixes(line: string): string {
+  return line.replace(/\(\s*referred to in\b[^)]*;\s*not retrieved\s*\)/gi, " ");
+}
+
+/** Full "Standing Order N" or uppercase "SO N". Never the word "so", and never a bare fraction. */
+function admittedLabelsNamedIn(line: string, allowedLabels: Set<string>): string[] {
+  const allowed = allowedSet([...allowedLabels].map((citationLabel) => ({ citationLabel })));
+  const visible = stripModelCrossReferenceSuffixes(line);
+  const found: string[] = [];
+  for (const span of mentionSpans(visible, allowed)) {
+    if (!span.admitted || !/^(?:Standing Orders?|SO|S\.O\.s?|Speakers?'? ruling|SR)\b/.test(span.mention)) continue;
+    const tokens = standingTokens(span.mention) ?? [];
+    const ruling = span.mention.match(/(?<!\d)\d{1,6}\/\d{1,6}(?!\d)/)?.[0] ?? "";
+    for (const label of allowedLabels) {
+      const forms = new Set(allowedProvisionForms(label));
+      const hit = tokens.some((token) => tokenAdmitted(token, forms))
+        || (ruling !== "" && (forms.has(ruling) || forms.has(`sr ${ruling}`)));
+      if (hit && !found.includes(label)) found.push(label);
+    }
+  }
+  return found;
+}
+
+export function claimRemovalCode(line: string, allowedLabels: Set<string>): ClaimRemovalCode {
+  const citations = extractInlineCitations(line);
+  if (citations.length === 0) return "no_citation";
+  const authorities = [...allowedLabels].map((citationLabel) => ({ citationLabel, sectionContent: "" }));
+  if (citations.some((citation) => !citationIsGrounded(citation, allowedLabels, allowedSet(authorities), authorities))) {
+    return "citation_not_admitted";
+  }
+  return "no_citation";
 }
 
 export function pruneValidatedAnswerContent(input: {
   answerText: string;
-  authorities: Array<{ citationLabel: string }>;
+  authorities: Array<{ citationLabel: string; heading?: string | null; path?: string[]; sectionContent?: string }>;
+  placeholderSpans?: PlaceholderSpan[];
+  placeholderToken?: string;
 }): {
   prunedText: string;
   removedLines: string[];
+  removalCodes: ClaimRemovalCode[];
 } {
   const allowedLabels = new Set(
     input.authorities.map((authority) => authority.citationLabel),
   );
-
-  const lines = normalizeAnswerFormatting(input.answerText).split("\n");
+  const allowedForms = allowedSet(input.authorities);
+  const placeholderSpans = input.placeholderSpans ?? [];
+  const source = placeholderSpans.length > 0 ? input.answerText : normalizeAnswerFormatting(input.answerText);
+  const lines = source.split("\n");
   const kept: string[] = [];
   const removedLines: string[] = [];
+  const removalCodes: ClaimRemovalCode[] = [];
   let currentSection: string | null = null;
+  let lineOffset = 0;
 
   for (const rawLine of lines) {
     const line = rawLine.trimRight();
@@ -2237,34 +2712,70 @@ export function pruneValidatedAnswerContent(input: {
 
     if (!trimmed) {
       kept.push("");
+      lineOffset += rawLine.length + 1;
       continue;
     }
 
     if (isStructuralHeading(trimmed)) {
       currentSection = trimmed;
       kept.push(trimmed);
+      lineOffset += rawLine.length + 1;
       continue;
     }
 
-    if (currentSection === "Best authorities to inspect or cite:") {
-      if (isLikelyBestAuthorityLine(trimmed)) {
-        kept.push(line);
+    // A short citation pointer is not a claim. Every other sentence — including
+    // prose before "Bottom line:" and a loose authority-list bullet — takes the
+    // same citation gate as a Bottom line. An uncited sentence is removed, which
+    // downgrades an otherwise supported answer.
+    if (currentSection === "Best authorities to inspect or cite:" && /^-\s*\[[^\]]+\]/.test(trimmed)) {
+      const rewritten = rewriteBestAuthorityBullet(trimmed, input.authorities);
+      if (rewritten) {
+        kept.push(...rewritten.lines);
+        if (rewritten.replaced) removalCodes.push("gloss_replaced");
       } else {
-        removedLines.push(line);
+        const decision = keepOrRemoveSubstantiveLine(
+          rawLine, line, trimmed, allowedLabels, allowedForms, lineOffset, placeholderSpans,
+          input.placeholderToken,
+          false,
+          input.authorities,
+        );
+        if ("keep" in decision) kept.push(decision.keep);
+        else {
+          removedLines.push(line);
+          removalCodes.push(decision.removeCode);
+        }
       }
-      continue;
-    }
-
-    if (isSubstantiveSection(currentSection)) {
-      if (lineHasAllowedCitation(trimmed, allowedLabels)) {
-        kept.push(line);
-      } else {
-        removedLines.push(line);
+    } else if (lineRequiresClaimVerification(currentSection, trimmed)) {
+      const units = verificationUnits(trimmed);
+      for (const unit of units) {
+        if (unit.drop) {
+          removedLines.push(unit.text);
+          removalCodes.push("no_citation");
+          continue;
+        }
+        const within = rawLine.indexOf(unit.text);
+        const decision = keepOrRemoveSubstantiveLine(
+          unit.text,
+          unit.text,
+          unit.text,
+          allowedLabels,
+          allowedForms,
+          lineOffset + (within < 0 ? 0 : within),
+          placeholderSpans,
+          input.placeholderToken,
+          currentSection !== "Best authorities to inspect or cite:",
+          input.authorities,
+        );
+        if ("keep" in decision) kept.push(decision.keep);
+        else {
+          removedLines.push(unit.text);
+          removalCodes.push(decision.removeCode);
+        }
       }
-      continue;
+    } else {
+      removedLines.push(line);
     }
-
-    kept.push(line);
+    lineOffset += rawLine.length + 1;
   }
 
   const prunedText = kept
@@ -2275,7 +2786,78 @@ export function pruneValidatedAnswerContent(input: {
   return {
     prunedText,
     removedLines,
+    removalCodes,
   };
+}
+
+/** Off in any production environment, hosted or not. */
+export function firstDraftDebugEnabled(env: {
+  OPEN_ORDER_DEBUG_FIRST_DRAFT?: string;
+  NODE_ENV?: string;
+  VERCEL_ENV?: string;
+} = process.env): boolean {
+  if (env.OPEN_ORDER_DEBUG_FIRST_DRAFT !== "1") return false;
+  if (env.NODE_ENV === "production") return false;
+  if (env.VERCEL_ENV === "production") return false;
+  return true;
+}
+
+/** A count only. Above 99 the reported count saturates at 99 and is not dropped. */
+export function mentionRewriteEdit(count: number): string | null {
+  if (!Number.isInteger(count) || count < 1) return null;
+  return `removed_mentions=${Math.min(count, 99)}`;
+}
+
+const ACT_QUALIFICATION = "has not been confirmed to govern the specific act asked about.";
+const FORUM_QUALIFICATION = "has not been confirmed to be the body the question is about.";
+
+function lineCitesLabel(line: string, label: string): boolean {
+  return citationTokensInBrackets(line).some((token) => citationTokenMatchesLabel(token, label));
+}
+
+/** Put a real uncertainty on the claim it qualifies. Do not brand a settled provision. */
+export function attachClaimQualifications(answerText: string, input: {
+  actLabels?: string[];
+  forumLabels?: string[];
+}): string {
+  const actLabels = [...new Set((input.actLabels ?? []).map((label) => label.trim()).filter(Boolean))];
+  const forumLabels = [...new Set((input.forumLabels ?? []).map((label) => label.trim()).filter(Boolean))];
+  if (actLabels.length === 0 && forumLabels.length === 0) return answerText;
+  const substantive = new Set(["Bottom line:", "What this means:", "Your options:", "Risks or constraints:"]);
+  const lines = String(answerText ?? "").split("\n");
+  let section: string | null = null;
+  const claimIndexes: number[] = [];
+  lines.forEach((line, index) => {
+    const trimmed = line.trim();
+    if (substantive.has(trimmed) || trimmed === "Best authorities to inspect or cite:" || trimmed === "Possibly relevant, not confirmed to apply:") {
+      section = trimmed;
+      return;
+    }
+    if (section && substantive.has(section) && trimmed) claimIndexes.push(index);
+  });
+  const citing = (label: string): number[] =>
+    claimIndexes.filter((index) => lineCitesLabel(lines[index] ?? "", label));
+  const append = (indexes: number[], sentence: string) => {
+    for (const index of indexes) {
+      if (lines[index].includes(sentence)) continue;
+      lines[index] = `${lines[index]} ${sentence}`;
+    }
+  };
+  const qualificationSection: string[] = [];
+  for (const label of actLabels) {
+    const sentence = `[${label}] ${ACT_QUALIFICATION}`;
+    const hits = citing(label);
+    if (hits.length > 0) append(hits, sentence);
+    else if (!answerText.includes(sentence)) qualificationSection.push(sentence);
+  }
+  for (const label of forumLabels) {
+    const sentence = `[${label}] ${FORUM_QUALIFICATION}`;
+    const hits = citing(label);
+    if (hits.length > 0) append(hits, sentence);
+    else if (!answerText.includes(sentence)) qualificationSection.push(sentence);
+  }
+  if (qualificationSection.length > 0) lines.push("", "Qualification:", ...qualificationSection);
+  return lines.join("\n");
 }
 
 export type AnswerClaim = {
@@ -2287,8 +2869,13 @@ export type AnswerClaim = {
 
 export function extractAnswerClaims(answerText: string): AnswerClaim[] {
   const lines = normalizeAnswerFormatting(answerText).split("\n");
+  // A cited sentence with no Bottom line is not an answer. Leave it for the
+  // existing no-grounded-claims withhold. Once a Bottom line exists, that
+  // sentence is a claim and cannot bypass entailment.
+  const hasBottomLine = lines.some((line) => line.trim() === "Bottom line:");
   const claims: AnswerClaim[] = [];
   let currentSection: string | null = null;
+  let claimNumber = 0;
 
   for (const [lineIndex, rawLine] of lines.entries()) {
     const trimmed = rawLine.trim();
@@ -2299,17 +2886,22 @@ export function extractAnswerClaims(answerText: string): AnswerClaim[] {
       continue;
     }
 
-    if (!isSubstantiveSection(currentSection)) continue;
+    if (currentSection === null && !hasBottomLine) continue;
 
-    const citations = extractInlineCitations(trimmed);
-    if (citations.length === 0) continue;
+    if (!lineRequiresClaimVerification(currentSection, trimmed)) continue;
 
-    claims.push({
-      id: `claim-${lineIndex + 1}`,
-      lineIndex,
-      text: trimmed,
-      citations,
-    });
+    for (const unit of verificationUnits(trimmed)) {
+      if (unit.drop) continue;
+      const citations = extractInlineCitations(unit.text);
+      if (citations.length === 0) continue;
+      claimNumber += 1;
+      claims.push({
+        id: `claim-${claimNumber}`,
+        lineIndex,
+        text: unit.text,
+        citations,
+      });
+    }
   }
 
   return claims;
@@ -2352,6 +2944,298 @@ export function pruneUnsupportedAnswerClaims(input: {
   };
 }
 
+/**
+ * Drop any line that is not a heading, a short authority pointer, or a claim
+ * the entailment check has already accepted. Unverified prose does not ship.
+ */
+export function retainVerifiedProse(
+  answerText: string,
+  verifiedClaimTexts: readonly string[],
+  authorities: readonly GlossSource[] = [],
+): {
+  text: string;
+  removed: string[];
+  glossReplacements: number;
+} {
+  const verified = new Set(verifiedClaimTexts.map((text) => text.normalize("NFC").trim()).filter(Boolean));
+  const lines = normalizeAnswerFormatting(answerText).split("\n");
+  const kept: string[] = [];
+  const removed: string[] = [];
+  let glossReplacements = 0;
+  let section: string | null = null;
+  for (const rawLine of lines) {
+    const trimmed = rawLine.trim();
+    if (!trimmed) {
+      kept.push("");
+      continue;
+    }
+    if (isStructuralHeading(trimmed)) {
+      section = trimmed;
+      kept.push(trimmed);
+      continue;
+    }
+    if (section === "Best authorities to inspect or cite:" && /^-\s*\[[^\]]+\]/.test(trimmed)) {
+      const rewritten = rewriteBestAuthorityBullet(trimmed, authorities);
+      if (rewritten) {
+        kept.push(...rewritten.lines);
+        if (rewritten.replaced) glossReplacements += 1;
+        continue;
+      }
+    }
+    if (verified.has(trimmed.normalize("NFC"))) {
+      kept.push(rawLine.trimEnd());
+      continue;
+    }
+    removed.push(trimmed);
+  }
+  return {
+    text: kept.join("\n").replace(/\n{3,}/g, "\n\n").trim(),
+    removed,
+    glossReplacements,
+  };
+}
+
+/** Whitespace collapses and quote glyphs fold to straight quotes. Comparison folds case separately. */
+export function normaliseAuthorityQuotation(value: string): string {
+  return value
+    .normalize("NFC")
+    .replace(/[\u201C\u201D\u201E\u201F\u2033\u2034\u2036\u00AB\u00BB\uFF02\u301D\u301E\u02BA\u02DD\u275D\u275E\u05F4\u3003]/g, "\"")
+    .replace(/[\u2018\u2019\u201A\u201B\u2032\u2035\u0060\u00B4\uFF07\u02BB\u02BC\u275B\u275C]/g, "'")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function isDoubleQuoteChar(char: string): boolean {
+  return "\"“”«»„‟″‶＂〝〞‹›「」『』`′‵‴ʺ˝❝❞״〃".includes(char);
+}
+
+function isApostropheCandidate(char: string): boolean {
+  return char === "'" || char === "\u2019";
+}
+
+function isSingleQuoteChar(char: string): boolean {
+  return isApostropheCandidate(char) || char === "\u2018" || char === "\u201A" || char === "\u201B" || char === "\u2032" || char === "\uFF07" || char === "\u02BB" || char === "\u02BC" || char === "\u275B" || char === "\u275C";
+}
+
+function isInternalApostrophe(text: string, index: number): boolean {
+  const prev = text[index - 1] ?? "";
+  const next = text[index + 1] ?? "";
+  return /[A-Za-z]/.test(prev) && /[A-Za-z]/.test(next);
+}
+
+function longApostropheQuote(text: string, index: number): boolean {
+  let end = -1;
+  for (let cursor = index + 1; cursor < text.length; cursor += 1) {
+    if (text[cursor] === "\n") break;
+    if ((text[cursor] === "'" || text[cursor] === "\u2019") && !isInternalApostrophe(text, cursor)) {
+      end = cursor;
+      break;
+    }
+  }
+  if (end < 0) return false;
+  return text.slice(index + 1, end).trim().split(/\s+/).filter(Boolean).length >= 3;
+}
+
+function skipAsApostrophe(text: string, index: number): boolean {
+  if (!isApostropheCandidate(text[index] ?? "")) return false;
+  const prev = text[index - 1] ?? "";
+  if (/[0-9\]]/.test(prev)) return true;
+  if (/[A-Za-z]/.test(prev)) return !longApostropheQuote(text, index);
+  return isInternalApostrophe(text, index);
+}
+
+function quoteWrapsBracket(line: string, index: number): boolean {
+  return quoteSpansDetailed(line).some((span) => index > span.start && index < span.end);
+}
+
+type QuoteSpan = { text: string; start: number; end: number; unclosed: boolean };
+
+function quoteSpansDetailed(text: string): QuoteSpan[] {
+  const spans: QuoteSpan[] = [];
+  let depth = 0;
+  for (let index = 0; index < text.length; index += 1) {
+    const char = text[index] ?? "";
+    if (char === "[") {
+      depth += 1;
+      continue;
+    }
+    if (char === "]" && depth > 0) {
+      depth -= 1;
+      continue;
+    }
+    if (depth > 0) continue;
+    const double = isDoubleQuoteChar(char);
+    const single = isSingleQuoteChar(char);
+    if (!double && !single) continue;
+    if (skipAsApostrophe(text, index)) continue;
+    let end = -1;
+    for (let cursor = index + 1; cursor < text.length; cursor += 1) {
+      const next = text[cursor] ?? "";
+      if (next === "\n") break;
+      if (next === "[") {
+        const close = text.indexOf("]", cursor);
+        if (close < 0) break;
+        cursor = close;
+        continue;
+      }
+      if (double && isDoubleQuoteChar(next)) {
+        end = cursor;
+        break;
+      }
+      if (single && isSingleQuoteChar(next) && !isInternalApostrophe(text, cursor)) {
+        end = cursor;
+        break;
+      }
+    }
+    if (end < 0) {
+      spans.push({ text: text.slice(index + 1), start: index, end: text.length, unclosed: true });
+      break;
+    }
+    spans.push({ text: text.slice(index + 1, end), start: index, end, unclosed: false });
+    index = end;
+  }
+  return spans;
+}
+
+/** Closed quotations. An apostrophe inside a word, as in Speaker's, is not one. */
+export function quotedSpansIn(text: string): string[] {
+  return quoteSpansDetailed(text).filter((span) => !span.unclosed).map((span) => span.text);
+}
+
+function sentenceAround(text: string, index: number): { start: number; end: number } {
+  const parts = splitSentences(text);
+  let cursor = 0;
+  for (const part of parts) {
+    const at = text.indexOf(part, cursor);
+    const start = at < 0 ? cursor : at;
+    const end = start + part.length;
+    if (index >= start && index <= end) return { start, end };
+    cursor = end;
+  }
+  return { start: 0, end: text.length };
+}
+
+function soLabelFromName(raw: string): string {
+  const match = /^(?:standing orders?|so)\s+(\d+[a-z]*)$/i.exec(raw.trim());
+  return match ? `SO ${match[1].toUpperCase()}` : raw.trim();
+}
+
+function authorityByLabel<T extends { citationLabel: string }>(label: string, authorities: readonly T[]): T | undefined {
+  const wanted = soLabelFromName(label);
+  return authorities.find((authority) =>
+    citationTokenMatchesLabel(wanted, authority.citationLabel)
+    || citationTokenMatchesLabel(label, authority.citationLabel));
+}
+
+function textsForSpan(
+  line: string,
+  span: QuoteSpan,
+  authorities: Array<{ citationLabel: string; sectionContent?: string | null }>,
+): string[] | null {
+  const sentence = sentenceAround(line, span.start);
+  const before = line.slice(sentence.start, span.start);
+  const named = [...before.matchAll(/\b((?:Standing Orders?|SO)\s+\d+[A-Za-z]*)\s+(?:provides|states|says|reads)\b/gi)];
+  const lastNamed = named[named.length - 1];
+  if (lastNamed) {
+    const match = authorityByLabel(lastNamed[1] ?? "", authorities);
+    if (match) return [String(match.sectionContent ?? "")];
+  }
+  const after = line.slice(span.end, sentence.end);
+  const bracket = /\[([^\]]+)\]/.exec(after);
+  if (bracket) {
+    const token = bracket[1].split(/[;,]/)[0]?.trim() ?? "";
+    const match = authorities.find((authority) => citationTokenMatchesLabel(token, authority.citationLabel));
+    if (match) return [String(match.sectionContent ?? "")];
+  }
+  const tokens = citationTokensInBrackets(line);
+  const matched = authorities.filter((authority) =>
+    tokens.some((token) => citationTokenMatchesLabel(token, authority.citationLabel)));
+  if (matched.length === 0) {
+    const labels = admittedLabelsNamedIn(line, new Set(authorities.map((authority) => authority.citationLabel)));
+    const namedAuthorities = authorities.filter((authority) => labels.includes(authority.citationLabel));
+    if (namedAuthorities.length === 0) return null;
+    return namedAuthorities.map((authority) => String(authority.sectionContent ?? ""));
+  }
+  return matched.map((authority) => String(authority.sectionContent ?? ""));
+}
+
+function quotationOccurs(haystack: string, needle: string): boolean {
+  const fold = (value: string, stripTail: boolean) => {
+    const flat = normaliseAuthorityQuotation(value).replace(/[‐‑‒–—−]/g, "-").toLowerCase();
+    return stripTail ? flat.replace(/[.,;:!?]+$/g, "") : flat;
+  };
+  const left = fold(haystack, false);
+  const right = fold(needle, true);
+  return right.length > 0 && /[0-9a-z]/i.test(right) && left.includes(right);
+}
+
+function ellipsisInverts(line: string, spans: QuoteSpan[], authorities: Array<{ citationLabel: string; sectionContent?: string | null }>): boolean {
+  const closed = spans.filter((span) => !span.unclosed);
+  const fold = (value: string) => normaliseAuthorityQuotation(value).replace(/[‐‑‒–—−]/g, "-").replace(/[.,;:!?]+$/g, "").toLowerCase();
+  for (let left = 0; left < closed.length; left += 1) {
+    for (let right = left + 1; right < closed.length; right += 1) {
+      const previous = closed[left];
+      const current = closed[right];
+      if (!previous || !current) continue;
+      const leftTexts = textsForSpan(line, previous, authorities) ?? [];
+      const rightTexts = textsForSpan(line, current, authorities) ?? [];
+      const shared = leftTexts.filter((text) => rightTexts.includes(text));
+      for (const source of shared) {
+        const hay = fold(source);
+        const first = fold(previous.text);
+        const second = fold(current.text);
+        if (!first || !second) continue;
+        const at = hay.indexOf(first);
+        if (at < 0) continue;
+        const next = hay.indexOf(second, at + first.length);
+        if (next < 0) return true;
+        const gap = hay.slice(at + first.length, next);
+        const words = gap.trim().split(/\s+/).filter(Boolean);
+        if (words.length > 12 || /\b(?:not|no|never|unless|except|without|only|subject to)\b/i.test(gap)) return true;
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * A quoted span must occur in the authority it is bound to.
+ * Binding is the SO named just before the span, otherwise the next citation.
+ */
+export function unverifiedQuotedClaimIds(input: {
+  claims: Array<{ id: string; text: string }>;
+  authorities: Array<{ citationLabel: string; sectionContent?: string | null }>;
+}): string[] {
+  const ids: string[] = [];
+  for (const claim of input.claims) {
+    const spans = quoteSpansDetailed(claim.text);
+    if (spans.some((span) => span.unclosed)) {
+      ids.push(claim.id);
+      continue;
+    }
+    if (spans.length === 0) continue;
+    if (ellipsisInverts(claim.text, spans, input.authorities)) {
+      ids.push(claim.id);
+      continue;
+    }
+    const missing = spans.some((span) => {
+      const texts = textsForSpan(claim.text, span, input.authorities);
+      if (texts === null) return false;
+      return !texts.some((text) => quotationOccurs(text, span.text));
+    });
+    if (missing) ids.push(claim.id);
+  }
+  return ids;
+}
+
+/** One fixed outage section. A second call does not append it again. */
+export function appendOutageNotice(answerText: string): string {
+  const normalized = normalizeAnswerFormatting(answerText);
+  if (!normalized) return OUTAGE_NOTICE_SECTION;
+  if (normalized.includes(OUTAGE_NOTICE_SECTION)) return normalized;
+  return `${normalized}\n\n${OUTAGE_NOTICE_SECTION}`;
+}
+
 export function appendEvidenceGapSection(
   answerText: string,
   evidenceGaps: string[],
@@ -2384,6 +3268,17 @@ function classifyOption(result: ProceduralSearchResult): string {
   return `Inspect or cite ${heading} to test whether it directly governs the step in issue [${result.citationLabel}].`;
 }
 
+/** The stage word follows the stage that actually ran. A deadline before recovery is adjudication. */
+export function withholdingStage(input: {
+  adjudicated: boolean;
+  recoveryRan: boolean;
+  recoveryStatus?: string;
+}): "selection" | "adjudication" | "recovery" {
+  if (!input.adjudicated) return "selection";
+  if (input.recoveryRan || input.recoveryStatus === "v40_no_governing_witness") return "recovery";
+  return "adjudication";
+}
+
 export function buildFallbackAnswer(input: {
   question: string;
   planIntent: string;
@@ -2394,6 +3289,8 @@ export function buildFallbackAnswer(input: {
   // evidence was absent merely because selection rejected every candidate.
   failureClass?: "selection" | "provider" | "validation" | "drafting_unavailable" | "validation_unavailable";
   retrievedEvidenceCount?: number;
+  unconfirmedAuthorities?: ProceduralSearchResult[];
+  withheldStage?: "selection" | "adjudication" | "recovery";
 }): string {
   const best = input.authorities.slice(0, 4);
   const citations = best.map((authority) => `[${authority.citationLabel}]`);
@@ -2403,14 +3300,19 @@ export function buildFallbackAnswer(input: {
   const draftingUnavailable = input.failureClass === "drafting_unavailable";
   const validationUnavailable = input.failureClass === "validation_unavailable";
 
-  const bottomLine = draftingUnavailable
+  const unconfirmed = input.unconfirmedAuthorities ?? [];
+  const unconfirmedOnly = unconfirmed.length > 0 && best.length === 0;
+  const withheldStage = input.withheldStage ?? "selection";
+  const bottomLine = unconfirmedOnly
+    ? "Sources were retrieved, but none was confirmed to govern the act asked about."
+    : draftingUnavailable
     ? (best.length > 0
       ? `Answer generation did not complete; the selected authorities are available for inspection ${citations.join(" ")}.`
       : "Answer generation did not complete.")
     : validationUnavailable
       ? (best.length > 0
-        ? `Grounded-claim verification did not complete; the selected authorities are available for inspection ${citations.join(" ")}.`
-        : "Grounded-claim verification did not complete.")
+        ? `The claim check did not complete; the selected authorities are available for inspection ${citations.join(" ")}.`
+        : "The claim check did not complete.")
       : providerFailure
         ? (best.length > 0
           ? `The AI provider could not complete an answer; the selected authorities are available below for inspection ${citations.join(" ")}.`
@@ -2418,7 +3320,7 @@ export function buildFallbackAnswer(input: {
         : foundButRejected
           ? "Retrieval found possible authorities, but none passed source-grounded selection; no procedural conclusion can be made from this result."
           : best.length > 0
-            ? `Relevant authorities were retrieved, but the drafted answer did not pass the grounding checks, so I cannot safely state a stronger procedural conclusion from this result set ${citations.join(" ")}.`
+            ? `Relevant authorities were retrieved, but the drafted answer did not pass the checks ${citations.join(" ")}.`
             : "No sufficiently relevant authority was retrieved to support a procedural conclusion.";
 
   const whatThisMeans = foundButRejected
@@ -2427,26 +3329,34 @@ export function buildFallbackAnswer(input: {
       ? `Treat the authorities below as inspection points rather than as a synthesised answer ${citations[0]}.`
       : "A narrower search or additional authority is needed before giving procedural advice.";
 
-  const options = best.length > 0
-    ? best.map(classifyOption)
-    : [foundButRejected
-      ? "No source-grounded authority passed final selection."
-      : "No clearly relevant authority was retrieved."];
+  const options = best.length > 0 ? best.map(classifyOption) : [];
 
   const inspect =
     best.length > 0
       ? best
           .map((authority) => {
-            const profile = buildAuthorityProfile(authority);
             const why =
               authority.heading?.trim() ||
               authority.path[authority.path.length - 1] ||
               "Relevant authority";
 
-            return `- [${authority.citationLabel}] ${why} (${profile.authorityClass}; ${profile.authorityFunction})`;
+            return `- [${authority.citationLabel}] ${why}`;
           })
           .join("\n")
-      : "- No strong authorities were retrieved.";
+      : unconfirmedOnly
+        ? "- Sources were retrieved, but none was confirmed to govern the act asked about."
+        : foundButRejected
+          ? `- Retrieved candidates were withheld at ${withheldStage}.`
+          : "- No authorities were retrieved.";
+
+  const unconfirmedList = unconfirmed;
+  const unconfirmedText = unconfirmedList.length > 0
+    ? [
+      "Possibly relevant, not confirmed to apply:",
+      ...unconfirmedList.map((authority) =>
+        `- [${authority.citationLabel}] has not been confirmed to govern the specific act asked about. Check that it applies before relying on it.`),
+    ].join("\n")
+    : "";
 
   return [
     "Bottom line:",
@@ -2454,20 +3364,19 @@ export function buildFallbackAnswer(input: {
     "",
     "What this means:",
     whatThisMeans,
-    "",
-    "Your options:",
-    ...options.map((option) => `- ${option}`),
+    ...(options.length > 0 ? ["", "Your options:", ...options.map((option) => `- ${option}`)] : []),
     "",
     "Risks or constraints:",
     `- A substantive answer was withheld because ${
       input.failureClass === "drafting_unavailable" ? "answer generation did not complete" :
-      input.failureClass === "validation_unavailable" ? "grounded-claim verification did not complete" :
-      input.failureClass === "provider" ? "drafting failed" :
-      input.failureClass === "selection" ? "authority selection was inconclusive" :
-      "validation failed"
-    }: ${input.fallbackReason}`,
+      input.failureClass === "validation_unavailable" ? "the claim check did not complete" :
+      input.failureClass === "provider" ? "an answer could not be completed" :
+      input.failureClass === "selection" ? "no source was confirmed to govern this question" :
+      "the drafted answer could not be grounded in the retrieved sources"
+    }.`,
     "",
     "Best authorities to inspect or cite:",
     inspect,
+    ...(unconfirmedText ? ["", unconfirmedText] : []),
   ].join("\n");
 }

@@ -68,6 +68,8 @@ export type AiAuthority = {
   sourceHref: string | null;
   rank: number;
   canonicalHref?: string;
+  /** True when the source was admitted but the answer is only qualified. */
+  unconfirmed?: boolean;
 };
 
 export type AiDiagnosticTopResult = {
@@ -111,10 +113,12 @@ export type AiDiagnosticDiscovery = {
   slotKey: string | null;
   bridgeSourceQuery?: string | null;
   bridgeSourceCitationLabel?: string | null;
+  bridgeMatched?: boolean;
 };
 
 export type AiDiagnosticRetrieval = {
   query: string;
+  matchedRow?: boolean;
   corpus: string | null;
   provenance?: AiQueryProvenance;
   discovery?: AiDiagnosticDiscovery;
@@ -145,20 +149,45 @@ export type AiDiagnosticSlotMatch = {
   heading: string | null;
 };
 
+export type AiSourceDisposition = {
+  citationLabel: string; corpus: string; status: string; reason: string; role: string | null;
+};
+export type AiScenarioAdjudication = {
+  status: string; candidateCount: number; selected: string[]; rejected: string[];
+  gaps: string[]; providerAttempts: number; dossier: string[]; retrievedOutsideDossier: string[];
+  dispositions: AiSourceDisposition[]; dispositionCounts?: string[]; unavailableNominations: number;
+  recovery: { status: string; candidates: string[]; dispositions: AiSourceDisposition[];
+    dispositionCounts?: string[]; unavailableNominations: number; selected: string[]; rejected: string[] };
+};
+
 export type AiSelectorSummary = {
+  scenarioAdjudication?: AiScenarioAdjudication;
   candidateCount: number;
   minObligationCoverage: number;
   allObligationsComplete: boolean;
   obligationDetails: Array<{ coverage: number; complete: boolean }>;
-  prePruneLabels: string[];
+  prePruneLabels?: string[];
+  prePruneCount?: number;
+  legacySelectedCount?: number;
   selectedLabels: string[];
 };
 
+export type StatusLine = { text: string; status: "supported" | "partial" | "not_verified"; tooltip: string };
+
 export type AiPipelineTrace = {
   schemaVersion: 2;
+  incidentRepair?: string | null;
   requestId: string;
   buildCommit: string | null;
   stageTimeline: Array<{ key: string; label: string; atMs: number }>;
+  claimRemovalCounts?: Record<string, number>;
+  adjudication?: {
+    nominationCount: number;
+    unavailableNominations: number;
+    dossierOutcomes: string[];
+  };
+  shownAuthorities?: { count: number; unconfirmed: number };
+  editionWarning?: string;
 };
 
 export type AiTerminalValidation = {
@@ -199,6 +228,7 @@ export type AiDiagnostics = {
   error: string | null;
   inferredConcepts: string[];
   expandedQueries: string[];
+  expandedQueryCount?: number;
   blueprintSlots: string[];
   requiredSlots: string[];
   optionalSlots: string[];
@@ -213,6 +243,7 @@ export type AiDiagnostics = {
   terminalValidation: AiTerminalValidation | null;
   errorKind: string | null;
   errorRetryable: boolean | null;
+  statusLine?: { text: string; status: "supported" | "partial" | "not_verified"; tooltip: string } | null;
 };
 
 export const EMPTY_AI_DIAGNOSTICS: AiDiagnostics = {
@@ -260,4 +291,5 @@ export type UseOpenOrderAssistantReturn = {
   debugSnapshot: string;
   hasDebugSnapshot: boolean;
   ask: (requestedCorpus: string | null) => Promise<void>;
+  statusLine: { text: string; status: "supported" | "partial" | "not_verified"; tooltip: string } | null;
 };

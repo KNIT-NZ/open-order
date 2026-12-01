@@ -1,0 +1,2199 @@
+/**
+ * Citation grammar v1.3. Pure detector: no model calls, no retained draft text
+ * in the reason codes. Trees come from full section text or, in tests, from
+ * the corpus provision_tree.
+ */
+import { PLACEHOLDER_CITATION, provisionPlaceholder, shiftPlaceholderSpans, type PlaceholderSpan } from "@/lib/citations/placeholder";
+
+export const RULE_CODES = [
+  "grounded",
+  "grounded-pinpoint",
+  "grounded-qualifier",
+  "quantity",
+  "neutral",
+  "ungrounded-not-admitted",
+  "ungrounded-nonexistent",
+  "ambiguous-tree",
+  "unknown-tree",
+  "ungrounded-revoked",
+  "ungrounded-edition",
+  "ungrounded-superseded",
+  "ungrounded-misattributed",
+  "ungrounded-open-range",
+  "ungrounded-range",
+  "ungrounded-residue",
+  "deferred-ruling-index",
+  "deferred-Q5",
+  "deferred-quote",
+  "neutral-bracket",
+  "uncited",
+] as const;
+
+export type RuleCode = (typeof RULE_CODES)[number];
+
+const ROW_PRECEDENCE: RuleCode[] = [
+  "ungrounded-revoked",
+  "ungrounded-misattributed",
+  "ungrounded-nonexistent",
+  "ambiguous-tree",
+  "ungrounded-edition",
+  "ungrounded-superseded",
+  "ungrounded-open-range",
+  "ungrounded-range",
+  "ungrounded-not-admitted",
+  "ungrounded-residue",
+  "unknown-tree",
+  "deferred-ruling-index",
+  "deferred-Q5",
+  "deferred-quote",
+  "grounded-pinpoint",
+  "grounded",
+];
+
+const REVOKED = new Set([
+  "SO 135", "SO 136", "SO 150", "SO 208", "SO 265", "SO 282", "SO 283",
+  "SO 300(4)", "SO 408(3)", "APP B cl 15", "APP B cl 19",
+]);
+
+/** Parents whose repeated letters make every pinpoint under them ambiguous. */
+const AMBIGUOUS_PARENTS = new Set(["SO 3(1)", "APP B cl 2(1)", "APP F cl 2"]);
+
+export type PartStatus = "grounded" | "ungrounded" | "not_citation";
+export type BracketClass = "grounded" | "partial" | "ungrounded" | "not_citation";
+export type RowVerdict = "yes" | "partial" | "no";
+
+export type GrammarAuthority = {
+  citationLabel: string;
+  sectionContent?: string | null;
+};
+
+export type GrammarMention = {
+  where: "bracket" | "prose";
+  ref: string;
+  kind: string;
+  status: PartStatus;
+  code: RuleCode;
+  cpk: string | null;
+  start: number;
+  end: number;
+  /** Every sibling of a grounded pin range, in tree order. */
+  spanMembers?: string[];
+};
+
+export type GrammarBracket = {
+  text: string;
+  class: BracketClass;
+  code: "neutral-bracket" | null;
+  start: number;
+  end: number;
+};
+
+export type GrammarAssessment = {
+  mentions: GrammarMention[];
+  brackets: GrammarBracket[];
+  verdict: RowVerdict;
+  reasonCode: "served" | "rewritten" | "withheld_invalid_citations" | "served_no_authority";
+  ruleCodes: { parts: RuleCode[]; brackets: Array<"neutral-bracket" | null>; row: RuleCode };
+  groundedCpk: string[];
+  /** Ungrounded prose spans, in original coordinates, for the rewrite step. */
+  rewriteSpans: Array<{ start: number; end: number }>;
+  /** Suffixes on admitted mentions that the route strips. */
+  stripSpans: Array<{ start: number; end: number }>;
+  /** Grounded pin-range members for the verification record. Not written into displayed text. */
+  pinRangeReadback?: Array<{ start: number; end: number; text: string }>;
+};
+
+export type GrammarOptions = {
+  /** Test-only trees keyed by CPK. Omit to build from sectionContent. */
+  provisionTree?: Record<string, string[]> | null;
+  deferralTags?: string[];
+};
+
+type Norm = { text: string; starts: number[] };
+
+const FORMAT = new Set([0x200b, 0x200c, 0x200d, 0x2060, 0x2061, 0x2062, 0x2063, 0x2064, 0x180e, 0xfeff, 0xad]);
+
+function isSep(cp: number): boolean {
+  return cp === 0x20 || cp === 0xa0 || cp === 0x1680 || cp === 0x2028 || cp === 0x2029 || cp === 0x202f
+    || cp === 0x205f || cp === 0x3000 || (cp >= 0x2000 && cp <= 0x200a);
+}
+
+function isSlash(cp: number): boolean {
+  return cp === 0x2f || cp === 0x2044 || cp === 0xff0f;
+}
+
+function isDash(cp: number): boolean {
+  return cp === 0x2d || cp === 0x2010 || cp === 0x2011 || cp === 0x2012
+    || cp === 0x2013 || cp === 0x2014 || cp === 0x2212;
+}
+
+function isApos(cp: number): boolean {
+  return cp === 0x27 || cp === 0x2019 || cp === 0x2bc;
+}
+
+function classOf(ch: string): "digit" | "upper" | "letter" | "other" {
+  if (/[0-9]/.test(ch)) return "digit";
+  if (/[A-Z]/.test(ch)) return "upper";
+  if (/\p{L}/u.test(ch)) return "letter";
+  return "other";
+}
+
+export function normalizeGrammarText(input: string): Norm {
+  return normalizeGrammarTextStable(input);
+}
+
+function normalizeGrammarTextStable(input: string): Norm {
+  const out: string[] = [];
+  const starts: number[] = [];
+  let orig = 0;
+  const chars = [...input];
+  const cps = chars.map((ch) => ch.codePointAt(0) ?? 0);
+  for (let i = 0; i < chars.length; i += 1) {
+    const ch = chars[i];
+    const cp = cps[i];
+    const start = orig;
+    orig += ch.length;
+    if (isSep(cp)) {
+      const prev = out[out.length - 1] ?? "";
+      const nextCp = nextSignificant(cps, i + 1);
+      if (isSlash(nextCp) || isSlash(prev.codePointAt(0) ?? 0)) continue;
+      if (prev !== " ") {
+        out.push(" ");
+        starts.push(start);
+      }
+      continue;
+    }
+    if (FORMAT.has(cp)) {
+      const prev = out[out.length - 1] ?? "";
+      const nextCh = nextSignificantChar(chars, cps, i + 1);
+      const prevClass = prev ? classOf(prev) : "other";
+      const nextClass = nextCh ? classOf(nextCh) : "other";
+      const bothLetters = (prevClass === "letter" || prevClass === "upper") && (nextClass === "letter" || nextClass === "upper");
+      const bothDigits = prevClass === "digit" && nextClass === "digit";
+      const digitUpper = prevClass === "digit" && nextClass === "upper";
+      const letterDigit = ((prevClass === "letter" || prevClass === "upper") && nextClass === "digit")
+        || (prevClass === "digit" && (nextClass === "letter" || nextClass === "upper"));
+      if (bothLetters || bothDigits || digitUpper) continue;
+      if (letterDigit && prev !== " ") {
+        out.push(" ");
+        starts.push(start);
+      }
+      continue;
+    }
+    let emitted = ch;
+    if (isSlash(cp)) emitted = "/";
+    else if (isDash(cp)) {
+      if (out[out.length - 1] === "-") continue;
+      emitted = "-";
+    }
+    else if (isApos(cp)) emitted = "'";
+    if (emitted === "/" && out[out.length - 1] === " ") {
+      out.pop();
+      starts.pop();
+    }
+    out.push(emitted);
+    starts.push(start);
+  }
+  if (out[0] === " ") { out.shift(); starts.shift(); }
+  if (out[out.length - 1] === " ") { out.pop(); starts.pop(); }
+  starts.push(input.length);
+  return { text: out.join(""), starts };
+}
+
+function nextSignificant(cps: number[], from: number): number {
+  for (let i = from; i < cps.length; i += 1) {
+    if (!FORMAT.has(cps[i]) && !isSep(cps[i])) return cps[i];
+  }
+  return 0;
+}
+
+function nextSignificantChar(chars: string[], cps: number[], from: number): string {
+  for (let i = from; i < chars.length; i += 1) {
+    if (!FORMAT.has(cps[i]) && !isSep(cps[i])) return chars[i];
+  }
+  return "";
+}
+
+function origSpan(norm: Norm, start: number, end: number): { start: number; end: number } {
+  return { start: norm.starts[start] ?? 0, end: norm.starts[end] ?? norm.starts[norm.starts.length - 1] ?? 0 };
+}
+
+const ONES: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9 };
+const TEENS: Record<string, number> = {
+  ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19,
+};
+const TENS: Record<string, number> = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
+const ORDINALS: Record<string, number> = {
+  first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, seventh: 7, eighth: 8, ninth: 9, tenth: 10,
+  eleventh: 11, twelfth: 12, thirteenth: 13, fourteenth: 14, fifteenth: 15, sixteenth: 16, seventeenth: 17,
+  eighteenth: 18, nineteenth: 19, twentieth: 20, thirtieth: 30, fortieth: 40, fiftieth: 50, sixtieth: 60,
+  seventieth: 70, eightieth: 80, ninetieth: 90, hundredth: 100,
+};
+
+function readCardinal(text: string, index: number): { value: number; end: number } | null {
+  const slice = text.slice(index);
+  const hundred = /^(?:(?:a|one)\s+hundred)(?:\s+and)?/i.exec(slice);
+  let value = 0;
+  let end = index;
+  let rest = slice;
+  let body = index;
+  if (hundred) {
+    value = 100;
+    end = index + hundred[0].length;
+    const gap = /^\s+/.exec(text.slice(end));
+    body = end + (gap?.[0].length ?? 0);
+    rest = text.slice(body);
+  }
+  const teen = /^(ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen)\b/i.exec(rest);
+  if (teen && (value === 0 || hundred)) {
+    return { value: value + TEENS[teen[1].toLowerCase()], end: body + teen[0].length };
+  }
+  const ten = /^(twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[-\s](one|two|three|four|five|six|seven|eight|nine))?\b/i.exec(rest);
+  if (ten) {
+    return { value: value + TENS[ten[1].toLowerCase()] + (ten[2] ? ONES[ten[2].toLowerCase()] : 0), end: body + ten[0].length };
+  }
+  const one = /^(one|two|three|four|five|six|seven|eight|nine)\b/i.exec(rest);
+  if (one && (value > 0 || !hundred)) {
+    if (value === 0) return { value: ONES[one[1].toLowerCase()], end: index + one[0].length };
+    return { value: value + ONES[one[1].toLowerCase()], end: body + one[0].length };
+  }
+  if (hundred && value === 100 && !ten && !one) return { value: 100, end };
+  return null;
+}
+
+function readOrdinal(text: string, index: number): { value: number; end: number } | null {
+  const digit = /^(\d+)(?:st|nd|rd|th)\b/i.exec(text.slice(index));
+  if (digit) return { value: Number(digit[1]), end: index + digit[0].length };
+  const word = /^(ninety|eighty|seventy|sixty|fifty|forty|thirty|twenty)[-\s](first|second|third|fourth|fifth|sixth|seventh|eighth|ninth)\b/i.exec(text.slice(index));
+  if (word) return { value: TENS[word[1].toLowerCase()] + ONES[word[2].toLowerCase().replace(/th$/, "")], end: index + word[0].length };
+  const simple = /^([a-z]+)\b/i.exec(text.slice(index));
+  if (simple && ORDINALS[simple[1].toLowerCase()] !== undefined) {
+    return { value: ORDINALS[simple[1].toLowerCase()], end: index + simple[0].length };
+  }
+  return null;
+}
+
+type Item = {
+  kind: string;
+  ref: string;
+  cpk: string | null;
+  pins: string;
+  number: number | null;
+  slash: boolean;
+  range: boolean;
+  pinRange: boolean;
+  rangeEnd: string | null;
+  spanMembers: string[];
+  rangeFault: "multi" | "continuation" | null;
+  continuedPin: boolean;
+  open: boolean;
+  year: number | null;
+  yearBound: boolean;
+  suffixStart: number | null;
+  textStart: number;
+  textEnd: number;
+  quantity: boolean;
+  residue: boolean;
+  editorial: boolean;
+  title: boolean;
+  superseded: boolean;
+  revokedHint: boolean;
+};
+
+const UNIT = /^(?:(?:members?|mps?|people|persons?|seconds?|secs?|minutes?|mins?|hours?|hrs?|days?|calendar\s+days?|working\s+days?|sitting\s+days?|weeks?|months?|years?|per\s+cent|percent|votes?|times?)\b|%)/i;
+const GATED = /^(?:bills?|questions?|motions?|amendments?|readings?|speakers?|part(?:y|ies))\b/i;
+const COUNT_NOUN = /^(?:members?|mps?|people|persons?|bills?|questions?|motions?|amendments?|readings?|speakers?|part(?:y|ies)|seats?|ministers?|committees?|petitions?|electorates?)\b/i;
+const CLOCK = /^(?:am|pm|a\.m\.|p\.m\.|o'clock)\b/i;
+
+function readBracketCount(text: string, index: number): Item | null {
+  if (!boundary(text, index)) return null;
+  const number = readNumberToken(text, index);
+  if (!number || number.suffix) return null;
+  const rest = wordAfter(text, number.end);
+  const noun = COUNT_NOUN.exec(rest);
+  if (!noun) return null;
+  const afterNoun = rest.slice(noun[0].length);
+  if (/^['’ʼ]/u.test(afterNoun)) return null;
+  const end = number.end + (text.slice(number.end).length - rest.length) + noun[0].length;
+  return makeItem({ kind: "quantity", ref: "QTY", quantity: true, textStart: index, textEnd: end });
+}
+
+function wordAfter(text: string, index: number): string {
+  return text.slice(index).replace(/^\s+/, "");
+}
+
+function isQuantityTail(text: string, index: number, singularComma: boolean, joiner: string): boolean {
+  const rest = wordAfter(text, index);
+  if (/^(?:am|pm|a\.m\.|p\.m\.|o'clock|noon)\b/i.test(rest)) {
+    const hour = /(\d+)\s*$/.exec(text.slice(0, index));
+    if (hour && Number(hour[1]) >= 1 && Number(hour[1]) <= 12) return true;
+  }
+  const orMore = /^(?:or more|or fewer|or less)\s+/i.exec(rest);
+  if (orMore) {
+    const after = rest.slice(orMore[0].length);
+    if (UNIT.test(after) || GATED.test(after)) return true;
+  }
+  if (UNIT.test(rest)) {
+    const unit = UNIT.exec(rest);
+    const after = rest.slice(unit?.[0].length ?? 0);
+    if (after.startsWith("-")) return false;
+    if (/^'/i.test(after) && /^(?:members?|mps?|people|persons?)\b/i.test(unit?.[0] ?? "")) return false;
+    return true;
+  }
+  if (/^(?:speakers?|part(?:y|ies))\b/i.test(rest) && singularComma && /,/.test(joiner)) return true;
+  return false;
+}
+
+function boundary(text: string, index: number): boolean {
+  if (index <= 0) return true;
+  return !/[A-Za-z0-9]/.test(text[index - 1] ?? "");
+}
+
+/** Depth comes from position. A numbered group is outermost, the group after it is a letter, and the group after a letter is a roman. Spelling never decides. */
+function groupIsNumber(group: string): boolean {
+  return /^\(\d/.test(group);
+}
+
+function pathDepths(groups: string[]): number[] {
+  const depths: number[] = [];
+  for (const group of groups) {
+    const previous = depths[depths.length - 1];
+    if (groupIsNumber(group)) depths.push(0);
+    else if (previous === undefined) depths.push(1);
+    else if (previous === 0) depths.push(1);
+    else depths.push(2);
+  }
+  return depths;
+}
+
+/** The first group of a continuation. A number steps up to the numbered depth. A longer tail starts at letter depth. A single group continues the previous group, so "(c) and (e)" stays under (1). */
+function continuationDepth(previous: string[], pins: string): number {
+  const next = [...pins.matchAll(/\([^()]*\)/g)].map((match) => match[0]);
+  const first = next[0];
+  if (!first) return 2;
+  if (groupIsNumber(first)) return 0;
+  if (next.length > 1) return 1;
+  const depths = pathDepths(previous);
+  return depths[depths.length - 1] ?? 1;
+}
+
+/** "(1)(a)(i) and (7)(a)(iii)" is SO n(7)(a)(iii). "(1)(c) and (e)" is SO n(1)(e), even though "c" spells a roman. */
+function continuationCpk(prevCpk: string, pins: string): string {
+  const groups = [...prevCpk.matchAll(/\([^()]*\)/g)].map((match) => match[0]);
+  const suffix = groups.join("");
+  const rooted = suffix.length > 0 && prevCpk.endsWith(suffix);
+  const kept = rooted ? [...groups] : [];
+  if (pins && kept.length > 0) {
+    const depth = continuationDepth(kept, pins);
+    const depths = pathDepths(kept);
+    while (kept.length > 0 && (depths[kept.length - 1] ?? 0) > depth) {
+      kept.pop();
+    }
+    if (kept.length > 0) kept.pop();
+  }
+  const base = rooted ? prevCpk.slice(0, prevCpk.length - suffix.length) : prevCpk;
+  return `${base}${kept.join("")}${pins}`;
+}
+
+function readPins(text: string, index: number): { pins: string; end: number } {
+  let pins = "";
+  let end = index;
+  for (;;) {
+    const pin = /^\s*(\((?:\d+[A-Z]*|[a-z]{1,2}|[ivxlcdm]+)\))/i.exec(text.slice(end));
+    if (!pin) break;
+    const inner = pin[1];
+    const year = /^\((\d{4})\)$/.exec(inner);
+    if (year && Number(year[1]) >= 1800 && Number(year[1]) <= 2099) break;
+    pins += inner;
+    end += pin[0].length;
+  }
+  return { pins, end };
+}
+
+function isValidPinGroup(body: string): boolean {
+  return /^\((?:\d+[A-Z]*|[a-z]{1,2}|[ivxlcdm]+)\)$/i.test(body)
+    && !/^\((?:1[8-9]\d{2}|20\d{2})\)$/.test(body);
+}
+
+/** Nested citations, cross-reference suffixes and back-references are not pin residue. */
+function isStructuredGroup(body: string): boolean {
+  if (!body.startsWith("(") || !body.endsWith(")")) return false;
+  const inner = body.slice(1, -1).trim();
+  if (/^(?:ibid\.?|op\.?\s*cit\.?|idem|supra|infra|see above|see below|see note|above|note)$/i.test(inner)) return true;
+  if (/^referred to in\b/i.test(inner)) return true;
+  const rest = inner.replace(/^(?:cf\.?|see also|see|also)\s+/i, "");
+  return /^(?:standing\s+orders?|s\.?\s*o\.?s?|so\b|appendix\b|speakers?'?\s+rulings?|s\.?\s*r\.?|sr\b|\d+\s*\/\s*\d+)/i.test(rest);
+}
+
+function isUnreadablePinGroup(body: string): boolean {
+  if (/^\((?:1[8-9]\d{2}|20\d{2})\s+(?:edition|edn|revision)\)$/i.test(body)) return false;
+  if (body.startsWith("(") && (isValidPinGroup(body) || /^\((?:1[8-9]\d{2}|20\d{2})\)$/.test(body) || isStructuredGroup(body))) return false;
+  return body.length > 2;
+}
+
+/**
+ * A non-pin group attached to the label, plus every group after it.
+ * A space before the first group is an aside, not residue. The span starts at the bracket.
+ */
+function unreadablePinTail(text: string, index: number): { start: number; end: number } {
+  let end = index;
+  let started = false;
+  for (;;) {
+    const slice = text.slice(end);
+    const group = started
+      ? /^\s*([(\uFF08][^)\uFF09]*[)\uFF09])/.exec(slice)
+      : /^([(\uFF08][^)\uFF09]*[)\uFF09])/.exec(slice);
+    if (!group) break;
+    if (!started) {
+      if (!isUnreadablePinGroup(group[1])) break;
+      started = true;
+    }
+    end += group[0].length;
+  }
+  return { start: index, end };
+}
+
+function pinResidue(text: string, start: number, end: number): Item {
+  return makeItem({
+    kind: "residue",
+    ref: text.slice(start, end).trim().slice(0, 40) || "pin",
+    residue: true,
+    textStart: start,
+    textEnd: end,
+  });
+}
+
+function readYear(text: string, index: number): { year: number; end: number; forceBound?: boolean } | null {
+  const dated = readAsAtDate(text, index);
+  if (dated) return dated;
+  const year = /^\s*\((1[8-9]\d{2}|20\d{2})\)/.exec(text.slice(index));
+  if (!year) return null;
+  return { year: Number(year[1]), end: index + year[0].length };
+}
+
+/** Only the written in-force date: optional lead, day 2 or 02, October/Oct/Oct., 2026. Any other date is not this form. */
+function readAsAtDate(text: string, index: number): { year: number; end: number; forceBound?: boolean } | null {
+  const match = /^\s*\(\s*(?:(?:as\s+at|as\s+of|effective)\s+)?(?:02|2)(?!\d)\s+(?:October|Oct\.?)(?![A-Za-z])\s+2026\s*\)/i.exec(text.slice(index));
+  if (!match) return null;
+  return { year: 2026, end: index + match[0].length, forceBound: false };
+}
+
+/** A numeric date is one residue token. Its digits are never a ruling, pin, year, or quantity. */
+function readNumericDate(text: string, index: number): { end: number } | null {
+  const match = /^\s*(?:\(\s*)?(?:(?:as\s+at|as\s+of|effective)\s+)?(?:\d{4}-\d{2}-\d{2}|\d{1,2}\s*([\/.\-])\s*\d{1,2}\s*\1\s*(?:\d{4}|\d{2}))\s*\)?/.exec(text.slice(index));
+  if (!match) return null;
+  return { end: index + match[0].length };
+}
+
+function dateResidue(text: string, start: number, end: number): Item {
+  return makeItem({
+    kind: "residue",
+    ref: text.slice(start, end).trim().slice(0, 40) || "date",
+    residue: true,
+    textStart: start,
+    textEnd: end,
+  });
+}
+
+function editionIsBound(edition: { year: number; forceBound?: boolean }, currentYear: number): boolean {
+  return edition.forceBound === true || edition.year !== currentYear;
+}
+
+function readNumberToken(text: string, index: number): { value: number; raw: string; end: number; suffix: string } | null {
+  const spelled = readCardinal(text, index);
+  if (spelled && boundary(text, index)) return { value: spelled.value, raw: String(spelled.value), end: spelled.end, suffix: "" };
+  const paren = /^\((\d+)\)/.exec(text.slice(index));
+  if (paren) return { value: Number(paren[1]), raw: paren[1], end: index + paren[0].length, suffix: "" };
+  const num = /^(\d+)([A-Z]{1,4}|[a-z]{1,4})?/.exec(text.slice(index));
+  if (!num) return null;
+  return { value: Number(num[1]), raw: num[1] + (num[2] ?? ""), end: index + num[0].length, suffix: num[2] ?? "" };
+}
+
+type Prefix = { end: number; plural: boolean; singular: boolean; family: "so" | "sr" };
+
+function readPrefix(text: string, index: number): Prefix | null {
+  if (!boundary(text, index)) return null;
+  const slice = text.slice(index);
+  const patterns: Array<{ re: RegExp; plural: boolean; singular: boolean; family: "so" | "sr" }> = [
+    { re: /^standing\s+order\s+nos\./i, plural: true, singular: false, family: "so" },
+    { re: /^standing\s+orders(?:\s+nos\.)?/i, plural: true, singular: false, family: "so" },
+    { re: /^standing\s+order\s+\(so\)/i, plural: false, singular: true, family: "so" },
+    { re: /^standing(?:\s+|-|)order(?:\(s\))?/i, plural: false, singular: true, family: "so" },
+    { re: /^s\.?\s*o\.?\s*s\b/i, plural: true, singular: false, family: "so" },
+    { re: /^sos\b/i, plural: true, singular: false, family: "so" },
+    { re: /^s\.\s*o\./i, plural: false, singular: true, family: "so" },
+    { re: /^s\.o\./i, plural: false, singular: true, family: "so" },
+    { re: /^so(?![a-z])/i, plural: false, singular: true, family: "so" },
+    { re: /^(?:speakers?|speaker)'?s?\s+rulings?\b/i, plural: false, singular: true, family: "sr" },
+    { re: /^rulings?\b/i, plural: false, singular: true, family: "sr" },
+    { re: /^s\.r\./i, plural: false, singular: true, family: "sr" },
+    { re: /^sr(?![a-z])/i, plural: false, singular: true, family: "sr" },
+  ];
+  for (const pattern of patterns) {
+    const match = pattern.re.exec(slice);
+    if (!match) continue;
+    if (pattern.family === "so" && /^so/i.test(match[0]) && /s$/i.test(match[0]) && pattern.plural === false) continue;
+    return { end: index + match[0].length, plural: pattern.plural, singular: pattern.singular, family: pattern.family };
+  }
+  return null;
+}
+
+function skipNumberWord(text: string, index: number): number {
+  const no = /^\s*(?:no\.|number\b|no\b)/i.exec(text.slice(index));
+  return no ? index + no[0].length : index;
+}
+
+type Raw = Item & { where: "bracket" | "prose" };
+
+function makeItem(partial: Partial<Item> & Pick<Item, "kind" | "ref" | "textStart" | "textEnd">): Item {
+  return {
+    cpk: null,
+    pins: "",
+    number: null,
+    slash: false,
+    range: false,
+    pinRange: false,
+    rangeEnd: null,
+    spanMembers: [],
+    rangeFault: null,
+    continuedPin: false,
+    open: false,
+    year: null,
+    yearBound: false,
+    suffixStart: null,
+    quantity: false,
+    residue: false,
+    editorial: false,
+    title: false,
+    superseded: false,
+    revokedHint: false,
+    ...partial,
+  };
+}
+
+function soCpk(raw: string, pins: string): string {
+  return `SO ${raw}${pins}`;
+}
+
+function readSoNumber(text: string, index: number, allowParen: boolean): { raw: string; value: number | null; pins: string; end: number; residueStart: number | null } | null {
+  const spaced = /^\s*/.exec(text.slice(index));
+  const at = index + (spaced?.[0].length ?? 0);
+  const finish = (raw: string, value: number | null, pinEnd: number, pins: string) => {
+    const tail = unreadablePinTail(text, pinEnd);
+    return { raw, value, pins, end: tail.end, residueStart: tail.end > tail.start ? tail.start : null };
+  };
+  if (!allowParen && /^\(\d+\)/.test(text.slice(at)) && !/^\(\d{4}\)/.test(text.slice(at))) {
+    const paren = /^\((\d+)\)/.exec(text.slice(at));
+    if (!paren) return null;
+    const pins = readPins(text, at + paren[0].length);
+    return finish(paren[1], Number(paren[1]), pins.end, pins.pins);
+  }
+  // A parenthetical year is a qualifier, never an SO number, including after a semicolon.
+  if (/^\((?:1[8-9]\d{2}|20\d{2})\)/.test(text.slice(at))) return null;
+  const token = readNumberToken(text, at);
+  if (!token) return null;
+  const pins = readPins(text, token.end);
+  return finish(`${token.raw}`, token.suffix ? null : token.value, pins.end, pins.pins);
+}
+
+function skipSpace(text: string, index: number): number {
+  const spaced = /^\s*/.exec(text.slice(index));
+  return index + (spaced?.[0].length ?? 0);
+}
+
+function isPlainGloss(chunk: string): boolean {
+  const word = chunk.trim();
+  if (!/^[A-Za-z][A-Za-z'’\-]*(?:\s+[A-Za-z][A-Za-z'’\-]*){0,3}$/.test(word)) return false;
+  return !/\b(?:appendix|ruling|rulings|order|orders|clause|clauses|note|notes|speaker|speakers|above|infra|supra|ibid|ff)\b/i.test(word);
+}
+
+function nextJoinerFrom(text: string, from: number, to: number): number {
+  for (let index = from; index < to; index += 1) {
+    const join = joinerAt(text, index);
+    if (!join) continue;
+    // "see note" is one gloss or one residue, not a new part.
+    if (/^(?:see(?:\s+also)?|cf\.?|with)$/i.test(join.text.trim())) continue;
+    return index;
+  }
+  return to;
+}
+
+function joinerAt(text: string, index: number): { end: number; text: string } | null {
+  const match = /^\s*(?:,(?:\s+(?:and|or))?|;|:|&|\+|see also\b|see\b|cf\.|cf\b|and\b|or\b|with\b)/i.exec(text.slice(index));
+  if (!match) return null;
+  if (/^with$/i.test(match[1] ?? match[0].trim()) && !/^\s+(?:so\b|s\.o\.|standing|appendix|sr\b|ruling)/i.test(text.slice(index + match[0].length))) {
+    return null;
+  }
+  return { end: index + match[0].length, text: match[0] };
+}
+
+function readEditionPhrase(text: string, index: number): { year: number; end: number } | null {
+  const wrapped = /^\s*\((1[8-9]\d{2}|20\d{2})\s+(?:edition|edn|revision)\)/i.exec(text.slice(index));
+  if (wrapped) return { year: Number(wrapped[1]), end: index + wrapped[0].length };
+  const comma = /^\s*,\s*(1[8-9]\d{2}|20\d{2})\s+(?:edition|edn|revision)\b/i.exec(text.slice(index));
+  if (comma) return { year: Number(comma[1]), end: index + comma[0].length };
+  return null;
+}
+
+function readSameLabelPinRange(text: string, index: number, soNumber: string): { pin: string; end: number; extra: number } | null {
+  const match = new RegExp(String.raw`^\s*(?:-|to|through)\s*(?:standing\s+orders?|s\.?\s*o\.?|so)\s*${soNumber}(\((?:\d+[A-Z]*|[a-z]{1,2}|[ivxlcdm]+)\))`, "i").exec(text.slice(index));
+  if (!match) return null;
+  return { pin: match[1], end: index + match[0].length, extra: 0 };
+}
+
+function readPinRange(text: string, index: number): { pin: string; end: number; extra: number } | null {
+  const match = /^\s*(?:-|to|through)\s*(\((?:\d+[A-Za-z]*|[a-z]{1,2}|[ivxlcdm]+)\))/i.exec(text.slice(index));
+  if (!match) return null;
+  if (/^\((?:1[8-9]\d{2}|20\d{2})\)$/.test(match[1])) return null;
+  let end = index + match[0].length;
+  let extra = 0;
+  for (;;) {
+    const more = /^\([^)]+\)/.exec(text.slice(end));
+    if (!more) break;
+    extra += 1;
+    end += more[0].length;
+  }
+  return { pin: match[1], end, extra };
+}
+
+function readDanglingPinRange(text: string, index: number): { end: number } | null {
+  if (/^\s*(?:-|to|through)\s*\(/i.test(text.slice(index))) return null;
+  const match = /^\s*(?:-|to\b|through\b)/i.exec(text.slice(index));
+  if (!match) return null;
+  return { end: index + match[0].length };
+}
+
+function pinToken(key: string): string {
+  return (/\(([^()]*)\)$/.exec(key)?.[1] ?? "").toLowerCase();
+}
+
+function siblingTokens(nodes: Set<string>, parent: string): string[] {
+  const prefix = `${parent}(`;
+  const tokens: string[] = [];
+  for (const key of nodes) {
+    if (!key.startsWith(prefix) || !key.endsWith(")")) continue;
+    const inner = key.slice(prefix.length, -1);
+    if (inner.includes("(")) continue;
+    tokens.push(inner.toLowerCase());
+  }
+  return tokens;
+}
+
+function romanSeries(tokens: string[]): boolean {
+  // A roman series starts at (i) and every sibling is a roman numeral.
+  // The numerals need not be consecutive: (i), (ii), (iv) is roman, and the missing (iii) is a gap.
+  if (tokens.length === 0 || tokens[0] !== "i") return false;
+  return tokens.every((token) => romanValue(token) !== null);
+}
+
+/** An edition, or every following parenthetical, after a range endpoint. The span starts at the bracket. */
+function applyRangeTail(text: string, item: Item, cursor: number, currentYear: number): { end: number; residue: Item | null } {
+  const edition = readYear(text, cursor) ?? readEditionPhrase(text, cursor);
+  if (edition) {
+    item.year = edition.year;
+    item.yearBound = editionIsBound(edition, currentYear);
+    item.textEnd = edition.end;
+    return { end: edition.end, residue: null };
+  }
+  let end = cursor;
+  let residueStart = -1;
+  for (;;) {
+    const group = /^(\s*)([(\uFF08][^)\uFF09]*[)\uFF09])/.exec(text.slice(end));
+    if (!group) break;
+    if (residueStart < 0) residueStart = end + group[1].length;
+    end += group[0].length;
+  }
+  if (residueStart < 0) return { end: cursor, residue: null };
+  return { end, residue: pinResidue(text, residueStart, end) };
+}
+
+const RANGE_DASH = "--|[‐‑‒–—−-]";
+
+/** Any pin or section range, including a letter range and a unicode dash. */
+export function isNumberRangeBracket(text: string): boolean {
+  const flat = text.replace(new RegExp(RANGE_DASH, "g"), "-").replace(/\s+/g, " ");
+  if (/\([^)]+\)\s*(?:-|to|through)\s*\(/i.test(flat)) return true;
+  if (/\bso\s*\d+[a-z]*\([^)]+\)\s*(?:-|to|through)\s*so\s*\d+/i.test(flat)) return true;
+  return /\d+[A-Za-z]*(?:\s*\/\s*\d+)?\s*(?:-|to|through)\s*\d+/i.test(flat);
+}
+
+function rangeAt(text: string, index: number): { end: number } | null {
+  const match = /^\s*(?:-|to|through)\b/i.exec(text.slice(index));
+  if (!match) return null;
+  if (match[0].trim() === "-" && /^\s*-?\d/.test(text.slice(index + match[0].length)) === false && !/^\s*\d/.test(text.slice(index + match[0].length))) return null;
+  return { end: index + match[0].length };
+}
+
+function readXrefSuffix(text: string, index: number): { end: number; innerStart: number } | null {
+  const match = /^\s*\(\s*referred to in\b/i.exec(text.slice(index));
+  if (!match) return null;
+  const close = text.slice(index).toLowerCase().indexOf("not retrieved)");
+  if (close < 0) return null;
+  return { end: index + close + "not retrieved)".length, innerStart: index + match[0].length };
+}
+
+function finishYear(text: string, item: Item): Item {
+  const year = readYear(text, item.textEnd) ?? readEditionPhrase(text, item.textEnd);
+  if (!year) return item;
+  const current = item.kind === "speakers_ruling" ? 2023 : 2026;
+  if (!editionIsBound(year, current)) {
+    item.year = year.year;
+    item.textEnd = year.end;
+    return item;
+  }
+  item.year = year.year;
+  item.yearBound = true;
+  item.textEnd = year.end;
+  return item;
+}
+
+function readProvisionAt(text: string, index: number, inBracket: boolean, singularComma: boolean): { items: Item[]; end: number; plural: boolean } | null {
+  const ordinal = readOrdinal(text, index);
+  if (ordinal && /^\s+standing\s+order\b/i.test(text.slice(ordinal.end))) {
+    const tail = /^\s+standing\s+order\b/i.exec(text.slice(ordinal.end));
+    const end = ordinal.end + (tail?.[0].length ?? 0);
+    return {
+      plural: false,
+      end,
+      items: [makeItem({ kind: "standing_order", ref: `SO ${ordinal.value}`, cpk: `SO ${ordinal.value}`, number: ordinal.value, textStart: index, textEnd: end })],
+    };
+  }
+  const prefix = readPrefix(text, index);
+  if (!prefix) return readBare(text, index, inBracket);
+  if (prefix.family === "sr") return readRuling(text, index, prefix.end, inBracket);
+  let cursor = skipNumberWord(text, prefix.end);
+  const slash = readSlash(text, cursor);
+  if (slash) {
+    slash.textStart = index;
+    return { plural: prefix.plural, end: slash.textEnd, items: [finishYear(text, slash)] };
+  }
+  const prefixedDate = readNumericDate(text, cursor);
+  if (prefixedDate) {
+    return { plural: false, end: prefixedDate.end, items: [dateResidue(text, index, prefixedDate.end)] };
+  }
+  const first = readSoNumber(text, cursor, true);
+  if (!first) {
+    if (inBracket) {
+      return { plural: prefix.plural, end: prefix.end, items: [makeItem({ kind: "unresolvable", ref: text.slice(index, prefix.end).trim(), residue: true, textStart: index, textEnd: prefix.end })] };
+    }
+    return null;
+  }
+  cursor = first.end;
+  const items: Item[] = [makeItem({
+    kind: "standing_order",
+    ref: soCpk(first.raw, first.pins),
+    cpk: soCpk(first.raw, first.pins),
+    pins: first.pins,
+    number: first.value,
+    textStart: index,
+    textEnd: first.residueStart ?? cursor,
+  })];
+  if (first.residueStart !== null) items.push(pinResidue(text, first.residueStart, first.end));
+  let plural = prefix.plural;
+  for (;;) {
+    const xref = readXrefSuffix(text, cursor);
+    if (xref) {
+      items[items.length - 1].suffixStart = cursor;
+      items[items.length - 1].textEnd = xref.end;
+      cursor = xref.end;
+      break;
+    }
+    const numericDate = readNumericDate(text, cursor);
+    if (numericDate && numericDate.end > cursor) {
+      items.push(dateResidue(text, cursor, numericDate.end));
+      cursor = numericDate.end;
+      break;
+    }
+    const year = readYear(text, cursor) ?? readEditionPhrase(text, cursor);
+    if (year && items.length === 1) {
+      const item = items[0];
+      item.year = year.year;
+      item.yearBound = editionIsBound(year, 2026);
+      item.textEnd = year.end;
+      cursor = year.end;
+      if (item.yearBound) break;
+    }
+    const open = /^\s*(?:et\s+seq\.?|ff\.?|and\s+following)\b/i.exec(text.slice(cursor));
+    if (open) {
+      let end = cursor + open[0].length;
+      if (text[end] === ".") end += 1;
+      const start = items[0]?.textStart ?? cursor + (open[0].length - open[0].trimStart().length);
+      items.push(makeItem({ kind: "open_range", ref: "OPEN", open: true, textStart: start, textEnd: end }));
+      cursor = end;
+      break;
+    }
+    const continued = items[items.length - 1];
+    const soNumber = /SO\s+(\d+)/i.exec(continued?.cpk ?? "")?.[1] ?? "";
+    const pinRange = continued?.pins
+      ? (readPinRange(text, cursor) ?? (soNumber ? readSameLabelPinRange(text, cursor, soNumber) : null))
+      : null;
+    if (pinRange && continued?.cpk) {
+      const parent = continued.cpk.replace(/\([^()]*\)$/, "");
+      continued.pinRange = true;
+      continued.rangeEnd = `${parent}${pinRange.pin}`;
+      continued.textEnd = pinRange.end;
+      continued.ref = `${continued.cpk}..${pinRange.pin}`;
+      if (continued.continuedPin) continued.rangeFault = "continuation";
+      else if (pinRange.extra > 0) continued.rangeFault = "multi";
+      const tail = applyRangeTail(text, continued, pinRange.end, 2026);
+      cursor = tail.end;
+      if (tail.residue) items.push(tail.residue);
+      break;
+    }
+    const dangling = continued?.pins ? readDanglingPinRange(text, cursor) : null;
+    if (dangling && continued) {
+      let end = dangling.end;
+      // "SO 55(2) to SO 57" is one open range. The SO-prefixed end is not its own part.
+      const soTail = readPrefix(text, skipSpace(text, end));
+      if (soTail?.family === "so") {
+        const num = readSoNumber(text, soTail.end, true);
+        if (num) end = num.end;
+      }
+      continued.open = true;
+      continued.textEnd = end;
+      cursor = end;
+      break;
+    }
+    // [SO 55(2)-(2019)] is a year where the end pin should be. The start pin is not credited.
+    const yearDash = /^\s*(?:-|to|through)\s*\(((?:1[8-9]\d{2}|20\d{2}))\)/i.exec(text.slice(cursor));
+    if (yearDash && continued?.pins) {
+      continued.open = true;
+      continued.textEnd = cursor + yearDash[0].length;
+      cursor = continued.textEnd;
+      break;
+    }
+    const range = rangeAt(text, cursor);
+    if (range && items[items.length - 1].number !== null) {
+      const next = readSoNumber(text, range.end, false);
+      if (next && next.value !== null && isQuantityTail(text, next.end, false, "")) {
+        const start = skipSpace(text, range.end);
+        items.push(makeItem({ kind: "quantity", ref: "QTY", quantity: true, textStart: start, textEnd: endOfQuantity(text, next.end) }));
+        cursor = endOfQuantity(text, next.end);
+        break;
+      }
+      if (next && next.value !== null && items[items.length - 1].number !== null) {
+        const from = items[items.length - 1].number as number;
+        const to = next.value;
+        items.pop();
+        if (to < from || to - from > 100) {
+          items.push(makeItem({ kind: "standing_order", ref: `SO ${from}..${to}`, range: true, number: from, textStart: index, textEnd: next.end }));
+        } else if (to - from <= 2) {
+          for (let n = from; n <= to; n += 1) {
+            items.push(makeItem({ kind: "standing_order", ref: `SO ${n}`, cpk: `SO ${n}`, number: n, textStart: index, textEnd: next.end }));
+          }
+        } else {
+          const grouped = groupRange(from, to);
+          for (const group of grouped) items.push({ ...group, textStart: index, textEnd: next.end });
+        }
+        cursor = next.end;
+        continue;
+      }
+    }
+    const join = joinerAt(text, cursor);
+    if (!join) break;
+    const after = join.end;
+    const joinedDate = readNumericDate(text, after);
+    if (joinedDate && joinedDate.end > skipSpace(text, after)) {
+      const start = skipSpace(text, after);
+      items.push(dateResidue(text, start, joinedDate.end));
+      cursor = joinedDate.end;
+      break;
+    }
+    const qtyNum = readNumberToken(text, after) ?? (readCardinal(text, after) ? { value: readCardinal(text, after)!.value, raw: "", end: readCardinal(text, after)!.end, suffix: "" } : null);
+    if (qtyNum && !qtyNum.suffix && isQuantityTail(text, qtyNum.end, prefix.singular && !plural, join.text)) {
+      items.push(makeItem({ kind: "quantity", ref: "QTY", quantity: true, textStart: after, textEnd: endOfQuantity(text, qtyNum.end) }));
+      cursor = endOfQuantity(text, qtyNum.end);
+      break;
+    }
+    const majority = /^\s*\d+\s*\/\s*\d+\s+majority\b/i.exec(text.slice(after));
+    if (majority) {
+      const start = skipSpace(text, after);
+      items.push(makeItem({ kind: "quantity", ref: "QTY", quantity: true, textStart: start, textEnd: after + majority[0].length }));
+      cursor = after + majority[0].length;
+      break;
+    }
+    const bareRuling = /^\s*\d+\s*\/\s*\d+(?![A-Za-z0-9/])/.exec(text.slice(after));
+    if (bareRuling) {
+      const lead = bareRuling[0].length - bareRuling[0].trimStart().length;
+      const atRuling = after + lead;
+      const ruling = readRuling(text, atRuling, atRuling, inBracket);
+      if (ruling) {
+        items.push(...ruling.items);
+        cursor = ruling.end;
+        continue;
+      }
+    }
+    const continuedSlash = /^\s*\d+(?:\([^)]+\))?\/\d+(?!\s*\/)/.exec(text.slice(after));
+    if (continuedSlash) {
+      const lead = continuedSlash[0].length - continuedSlash[0].trimStart().length;
+      const numberAt = after + lead;
+      items.push(makeItem({
+        kind: "standing_order",
+        ref: `SO ${continuedSlash[0].trim()}`,
+        slash: true,
+        textStart: numberAt,
+        textEnd: after + continuedSlash[0].length,
+      }));
+      cursor = after + continuedSlash[0].length;
+      continue;
+    }
+    const pinOnly = readPins(text, after);
+    if (pinOnly.pins && pinOnly.end > after && items.length > 0) {
+      const prev = items[items.length - 1];
+      const cpk = continuationCpk(prev.cpk ?? "", pinOnly.pins);
+      const tail = unreadablePinTail(text, pinOnly.end);
+      items.push(makeItem({ kind: "standing_order", ref: cpk, cpk, pins: pinOnly.pins, continuedPin: true, textStart: skipSpace(text, after), textEnd: pinOnly.end }));
+      if (tail.end > tail.start) items.push(pinResidue(text, tail.start, tail.end));
+      cursor = tail.end;
+      continue;
+    }
+    const atPin = skipSpace(text, after);
+    const badPin = unreadablePinTail(text, atPin);
+    if (badPin.end > badPin.start) {
+      items.push(pinResidue(text, badPin.start, badPin.end));
+      cursor = badPin.end;
+      continue;
+    }
+    const at = skipSpace(text, after);
+    const nested = readPrefix(text, at);
+    if (nested) {
+      const inner = readProvisionAt(text, at, inBracket, false);
+      if (!inner) break;
+      items.push(...inner.items);
+      cursor = inner.end;
+      continue;
+    }
+    const appendix = readAppendix(text, at);
+    if (appendix) {
+      items.push(...appendix.items);
+      cursor = appendix.end;
+      continue;
+    }
+    const nextNum = readSoNumber(text, at, false);
+    if (!nextNum) {
+      const tight = /^\s*((?:para(?:graph)?|note|subclause|clause|cl\.?)\s+\d+[A-Za-z]*)/i.exec(text.slice(after));
+      if (tight) {
+        const start = skipSpace(text, after);
+        const end = after + tight[0].length;
+        items.push(makeItem({ kind: "residue", ref: tight[1], residue: true, textStart: start, textEnd: end }));
+        cursor = end;
+      }
+      break;
+    }
+    if (nextNum.value !== null && isQuantityTail(text, nextNum.end, prefix.singular && /^\s*,/.test(join.text), join.text)) {
+      items.push(makeItem({ kind: "quantity", ref: "QTY", quantity: true, textStart: at, textEnd: endOfQuantity(text, nextNum.end) }));
+      cursor = endOfQuantity(text, nextNum.end);
+      break;
+    }
+    items.push(makeItem({
+      kind: "standing_order",
+      ref: soCpk(nextNum.raw, nextNum.pins),
+      cpk: soCpk(nextNum.raw, nextNum.pins),
+      pins: nextNum.pins,
+      number: nextNum.value,
+      textStart: at,
+      textEnd: nextNum.residueStart ?? nextNum.end,
+    }));
+    if (nextNum.residueStart !== null) items.push(pinResidue(text, nextNum.residueStart, nextNum.end));
+    cursor = nextNum.end;
+    plural = true;
+  }
+  if (items[0] && !items[0].yearBound) items[0] = finishYear(text, items[0]);
+  items[items.length - 1].textEnd = Math.max(items[items.length - 1].textEnd, cursor);
+  return { items, end: cursor, plural };
+}
+
+function groupRange(from: number, to: number): Item[] {
+  const items: Item[] = [];
+  items.push(makeItem({ kind: "standing_order", ref: `SO ${from}`, cpk: `SO ${from}`, number: from, textStart: 0, textEnd: 0 }));
+  if (to > from + 1) {
+    items.push(makeItem({
+      kind: "standing_order",
+      ref: `SO ${from + 1}..${to}`,
+      cpk: null,
+      number: from + 1,
+      range: false,
+      textStart: 0,
+      textEnd: 0,
+    }));
+  }
+  return items;
+}
+
+function endOfQuantity(text: string, index: number): number {
+  const rest = wordAfter(text, index);
+  const unit = UNIT.exec(rest) ?? GATED.exec(rest) ?? CLOCK.exec(rest);
+  if (!unit) return index;
+  let end = index + (text.slice(index).length - rest.length) + unit[0].length;
+  if (text[end] === "'") end += 1;
+  return end;
+}
+
+function readSlash(text: string, index: number): Item | null {
+  const match = /^\s*(\d+)(?:\([^)]+\))?\/\d+(?:\/\d+)?/.exec(text.slice(index));
+  if (!match) return null;
+  const lead = match[0].length - match[0].trimStart().length;
+  return makeItem({
+    kind: "standing_order",
+    ref: `SO ${match[0].trim()}`,
+    slash: true,
+    textStart: index + lead,
+    textEnd: index + match[0].length,
+  });
+}
+
+function readRuling(text: string, index: number, numberAt: number, inBracket: boolean): { items: Item[]; end: number; plural: boolean } | null {
+  const dated = readNumericDate(text, numberAt);
+  if (dated) return { plural: false, end: dated.end, items: [dateResidue(text, index, dated.end)] };
+  const glued = /^\s*\d+\s*\/\s*\d+[A-Za-z]/.exec(text.slice(numberAt));
+  if (glued) {
+    const end = numberAt + glued[0].length;
+    return {
+      plural: false,
+      end,
+      items: [makeItem({ kind: "unresolvable", ref: text.slice(index, end).trim(), residue: true, textStart: index, textEnd: end })],
+    };
+  }
+  const num = /^\s*(\d+)\s*\/\s*(\d+)(?![A-Za-z])/.exec(text.slice(numberAt));
+  if (!num) {
+    // "ruling" and "rulings" in prose are ordinary words unless a ruling number follows.
+    if (!inBracket) return null;
+    return { plural: false, end: numberAt, items: [makeItem({ kind: "unresolvable", ref: text.slice(index, numberAt).trim(), residue: true, textStart: index, textEnd: numberAt })] };
+  }
+  let end = numberAt + num[0].length;
+  const pins = readPins(text, end);
+  end = pins.end;
+  const cpk = `R ${num[1]}/${num[2]}${pins.pins}`;
+  const rulingPins = pins.pins ? readPinRange(text, end) : null;
+  if (rulingPins) {
+    return {
+      plural: false,
+      end: rulingPins.end,
+      items: [makeItem({
+        kind: "speakers_ruling",
+        ref: `${cpk}..${rulingPins.pin}`,
+        cpk,
+        pins: pins.pins,
+        pinRange: true,
+        rangeEnd: `R ${num[1]}/${num[2]}${rulingPins.pin}`,
+        textStart: index,
+        textEnd: rulingPins.end,
+      })],
+    };
+  }
+  const pinTail = unreadablePinTail(text, end);
+  if (pinTail.end > pinTail.start) {
+    const base = makeItem({ kind: "speakers_ruling", ref: cpk.replace(/^R /, "SR "), cpk, pins: pins.pins, textStart: index, textEnd: end });
+    return { plural: false, end: pinTail.end, items: [base, pinResidue(text, pinTail.start, pinTail.end)] };
+  }
+  const edition = readEditionPhrase(text, end);
+  if (edition) {
+    const item = makeItem({
+      kind: "speakers_ruling",
+      ref: cpk.replace(/^R /, "SR "),
+      cpk,
+      pins: pins.pins,
+      year: edition.year,
+      yearBound: edition.year !== 2023,
+      textStart: index,
+      textEnd: edition.end,
+    });
+    return { plural: false, end: edition.end, items: [item] };
+  }
+  const range = rangeAt(text, end);
+  if (range) {
+    const next = /^\s*(\d+)\s*\/\s*(\d+)/.exec(text.slice(range.end));
+    if (next) {
+      return {
+        plural: false,
+        end: range.end + next[0].length,
+        items: [makeItem({ kind: "speakers_ruling", ref: `${cpk}..`, range: true, cpk, textStart: index, textEnd: range.end + next[0].length })],
+      };
+    }
+    const bare = /^\s*(\d+)\b/.exec(text.slice(range.end));
+    if (bare) {
+      const endAll = range.end + bare[0].length;
+      return {
+        plural: false,
+        end: endAll,
+        items: [makeItem({
+          kind: "speakers_ruling",
+          ref: `${cpk}..${bare[1]}`,
+          range: true,
+          cpk,
+          textStart: index,
+          textEnd: endAll,
+        })],
+      };
+    }
+  }
+  const item = finishYear(text, makeItem({ kind: "speakers_ruling", ref: cpk.replace(/^R /, "SR "), cpk, pins: pins.pins, textStart: index, textEnd: end }));
+  return { plural: false, end: item.textEnd, items: [item] };
+}
+
+function readBare(text: string, index: number, inBracket: boolean): { items: Item[]; end: number; plural: boolean } | null {
+  if (/^\s*\d+\s*\/\s*\d+\s+majority\b/i.test(text.slice(index))) return null;
+  const date = readNumericDate(text, index);
+  if (date) return { plural: false, end: date.end, items: [dateResidue(text, index, date.end)] };
+  if (!inBracket && !/^\d+\s*\//.test(text.slice(index))) return null;
+  if (/^\d+\s*\//.test(text.slice(index)) && boundary(text, index)) {
+    const ruling = readRuling(text, index, index, inBracket);
+    if (ruling && ruling.items[0] && !ruling.items[0].residue) return ruling;
+  }
+  return null;
+}
+
+function withQualifier(item: Item, text: string, end: number): { end: number; items: Item[] } {
+  const edition = readYear(text, end) ?? readEditionPhrase(text, end);
+  if (!edition) return { end, items: [item] };
+  item.year = edition.year;
+  item.yearBound = editionIsBound(edition, 2026);
+  item.textEnd = edition.end;
+  return { end: edition.end, items: [item] };
+}
+
+function readAppendix(text: string, index: number): { items: Item[]; end: number } | null {
+  if (!boundary(text, index)) return null;
+  const slice = text.slice(index);
+  const table = /^appendix\s+([a-f])\s+table\s+(\d+)\s+row\s+(\d+)/i.exec(slice);
+  if (table) {
+    const cpk = `APP ${table[1].toUpperCase()} table ${table[2]} row ${table[3]}`;
+    const end = index + table[0].length;
+    return withQualifier(makeItem({ kind: "appendix", ref: cpk, cpk, textStart: index, textEnd: end }), text, end);
+  }
+  const partRow = /^appendix\s+([a-f])\s+part\s+(\d+)\s+row\s+(\d+)/i.exec(slice);
+  if (partRow) {
+    const cpk = `APP ${partRow[1].toUpperCase()} part ${partRow[2]} row ${partRow[3]}`;
+    const end = index + partRow[0].length;
+    return withQualifier(makeItem({ kind: "appendix", ref: cpk, cpk, textStart: index, textEnd: end }), text, end);
+  }
+  const note = /^appendix\s+([a-f])\s+note\b/i.exec(slice);
+  if (note) {
+    const cpk = `APP ${note[1].toUpperCase()} note`;
+    const end = index + note[0].length;
+    return withQualifier(makeItem({ kind: "appendix_note", ref: cpk, cpk, textStart: index, textEnd: end }), text, end);
+  }
+  const clause = /^appendix\s+([a-f])\s*,?\s*(?:clause|clauses|cl\.?)\s+(\d+[A-Za-z]*)/i.exec(slice);
+  if (clause) {
+    const pins = readPins(text, index + clause[0].length);
+    const cpk = `APP ${clause[1].toUpperCase()} cl ${clause[2]}${pins.pins}`;
+    const clauseItem = makeItem({ kind: "appendix", ref: cpk, cpk, pins: pins.pins, textStart: index, textEnd: pins.end });
+    let end = pins.end;
+    const pinRange = pins.pins ? readPinRange(text, end) : null;
+    if (pinRange) {
+      const parent = cpk.replace(/\([^()]*\)$/, "");
+      clauseItem.pinRange = true;
+      clauseItem.rangeEnd = `${parent}${pinRange.pin}`;
+      clauseItem.textEnd = pinRange.end;
+      clauseItem.ref = `${cpk}..${pinRange.pin}`;
+      if (pinRange.extra > 0) clauseItem.rangeFault = "multi";
+      end = pinRange.end;
+    }
+    const edition = readYear(text, end) ?? readEditionPhrase(text, end);
+    if (edition && !pinRange) {
+      clauseItem.year = edition.year;
+      clauseItem.yearBound = editionIsBound(edition, 2026);
+      clauseItem.textEnd = edition.end;
+      end = edition.end;
+    }
+    const clauseItems = [clauseItem];
+    if (pinRange) {
+      if (clauseItem.rangeFault) return { end, items: clauseItems };
+      const ranged = applyRangeTail(text, clauseItem, end, 2026);
+      if (ranged.residue) clauseItems.push(ranged.residue);
+      return { end: ranged.end, items: clauseItems };
+    }
+    const unread = unreadablePinTail(text, end);
+    if (unread.end > unread.start) clauseItems.push(pinResidue(text, unread.start, unread.end));
+    return { end: unread.end, items: clauseItems };
+  }
+  const ofStart = /^(?:clauses|clause|cl\.?)\s+/i.exec(slice);
+  if (ofStart) {
+    let cursor = index + ofStart[0].length;
+    const numbers: Array<{ number: string; pins: string }> = [];
+    for (;;) {
+      const num = /^(\d+[A-Za-z]*)/.exec(text.slice(cursor));
+      if (!num) break;
+      cursor += num[0].length;
+      const pins = readPins(text, cursor);
+      cursor = pins.end;
+      numbers.push({ number: num[1], pins: pins.pins });
+      const join = /^\s*(?:,\s*)?(?:and|or)\s+/i.exec(text.slice(cursor));
+      if (!join) break;
+      cursor += join[0].length;
+    }
+    const of = /^\s+of\s+appendix\s+([a-f])/i.exec(text.slice(cursor));
+    if (of && numbers.length > 0 && cursor + of[0].length - index < 120) {
+      const letter = of[1].toUpperCase();
+      const end = cursor + of[0].length;
+      return {
+        end,
+        items: numbers.map((entry) => makeItem({
+          kind: "appendix",
+          ref: `APP ${letter} cl ${entry.number}${entry.pins}`,
+          cpk: `APP ${letter} cl ${entry.number}${entry.pins}`,
+          pins: entry.pins,
+          textStart: index,
+          textEnd: end,
+        })),
+      };
+    }
+  }
+  const part = /^part\s+(\d+)\s+of\s+appendix\s+([a-f])/i.exec(slice);
+  if (part) {
+    const cpk = `APP ${part[2].toUpperCase()} part ${part[1]}`;
+    return { end: index + part[0].length, items: [makeItem({ kind: "appendix", ref: cpk, cpk, textStart: index, textEnd: index + part[0].length })] };
+  }
+  const bare = /^appendix(?:\s+([a-f])|\s+(\d+))?\b/i.exec(slice);
+  if (bare) {
+    if (bare[2]) {
+      return { end: index + bare[0].length, items: [makeItem({ kind: "appendix", ref: "APP ?", residue: true, textStart: index, textEnd: index + bare[0].length })] };
+    }
+    const letter = bare[1]?.toUpperCase();
+    const cpk = letter ? `APP ${letter}` : null;
+    return { end: index + bare[0].length, items: [makeItem({ kind: "appendix", ref: cpk ?? "APP ?", cpk, residue: !letter, textStart: index, textEnd: index + bare[0].length })] };
+  }
+  return null;
+}
+
+function readTitle(text: string, index: number): Item | null {
+  if (!boundary(text, index)) return null;
+  const match = /^(?:the\s+)?(?:standing\s+orders|speakers'\s+rulings(?:\s+supplement)?)\s+(1[8-9]\d{2}|20\d{2})\b/i.exec(text.slice(index));
+  if (!match) return null;
+  const year = Number(match[1]);
+  const sr = /rulings/i.test(match[0]);
+  const current = sr ? year === 2023 : year === 2026;
+  return makeItem({
+    kind: "instrument_title",
+    ref: match[0].replace(/^the\s+/i, ""),
+    title: true,
+    superseded: !current,
+    textStart: index,
+    textEnd: index + match[0].length,
+  });
+}
+
+function readQuantityAt(text: string, index: number): Item | null {
+  if (!boundary(text, index)) return null;
+  const number = readNumberToken(text, index) ?? (() => {
+    const card = readCardinal(text, index);
+    return card ? { value: card.value, raw: String(card.value), end: card.end, suffix: "" } : null;
+  })();
+  if (!number || number.suffix) {
+    const frac = /^(\d+\s*\/\s*\d+)\s+majority\b/i.exec(text.slice(index));
+    if (frac) return makeItem({ kind: "quantity", ref: "QTY", quantity: true, textStart: index, textEnd: index + frac[0].length });
+    const spelledFrac = /^(?:two-thirds|one-half|three-quarters)(?:\s+majority)?\b/i.exec(text.slice(index));
+    if (spelledFrac) return makeItem({ kind: "quantity", ref: "QTY", quantity: true, textStart: index, textEnd: index + spelledFrac[0].length });
+    return null;
+  }
+  if (number.value >= 1 && number.value <= 12 && CLOCK.test(wordAfter(text, number.end))) {
+    return makeItem({ kind: "quantity", ref: "QTY", quantity: true, textStart: index, textEnd: endOfQuantity(text, number.end) });
+  }
+  if (/^\s*\/\s*\d+\s+majority\b/i.test(text.slice(number.end))) {
+    const maj = /^\s*\/\s*\d+\s+majority\b/i.exec(text.slice(number.end));
+    return makeItem({ kind: "quantity", ref: "QTY", quantity: true, textStart: index, textEnd: number.end + (maj?.[0].length ?? 0) });
+  }
+  if (isQuantityTail(text, number.end, false, "")) {
+    return makeItem({ kind: "quantity", ref: "QTY", quantity: true, textStart: index, textEnd: endOfQuantity(text, number.end) });
+  }
+  return null;
+}
+
+function scanRegion(text: string, from: number, to: number, where: "bracket" | "prose"): { items: Item[]; end: number } {
+  const items: Item[] = [];
+  let cursor = from;
+  while (cursor < to) {
+    while (text[cursor] === " ") cursor += 1;
+    if (cursor >= to) break;
+    const title = readTitle(text, cursor);
+    if (title && title.textEnd <= to + 1) {
+      title.textStart = cursor;
+      items.push(title);
+      cursor = title.textEnd;
+      const joined = joinerAt(text, cursor);
+      if (joined && joined.end <= to) cursor = joined.end;
+      if (/standing orders/i.test(title.ref)) {
+        const at = skipSpace(text, cursor);
+        const probe = readSoNumber(text, at, false);
+        if (probe && probe.value !== null && probe.end <= to && !isQuantityTail(text, probe.end, false, "")) {
+          const prefix = "SOs ";
+          const parsed = readProvisionAt(`${prefix}${text.slice(at, to)}`, 0, where === "bracket", false);
+          if (parsed) {
+            const delta = at - prefix.length;
+            for (const item of parsed.items) {
+              items.push({ ...item, textStart: Math.max(at, item.textStart + delta), textEnd: item.textEnd + delta });
+            }
+            cursor = Math.min(to, parsed.end + delta);
+          }
+        }
+      }
+      continue;
+    }
+    const appendix = readAppendix(text, cursor);
+    if (appendix && appendix.end <= to) {
+      items.push(...appendix.items);
+      cursor = appendix.end;
+      continue;
+    }
+    const adverb = /^(so)\b/i.exec(text.slice(cursor));
+    if (adverb && (adverb[0] === "so" || adverb[0] === "So")) {
+      const qty = readQuantityAt(text, skipSpace(text, cursor + adverb[0].length));
+      if (qty) {
+        items.push(qty);
+        cursor = qty.textEnd;
+        continue;
+      }
+    }
+    const proseDate = readNumericDate(text, cursor);
+    if (proseDate && proseDate.end > cursor && proseDate.end <= to) {
+      items.push(dateResidue(text, cursor, proseDate.end));
+      cursor = proseDate.end;
+      continue;
+    }
+    if (where === "bracket") {
+      const count = readBracketCount(text, cursor);
+      if (count && count.textEnd <= to) {
+        items.push(count);
+        cursor = count.textEnd;
+        continue;
+      }
+    }
+    const provision = readProvisionAt(text, cursor, where === "bracket", true);
+    if (provision && provision.end <= to && provision.items.length > 0) {
+      items.push(...provision.items);
+      cursor = provision.end;
+      continue;
+    }
+    const qty = readQuantityAt(text, cursor);
+    if (qty && qty.textEnd <= to) {
+      items.push(qty);
+      cursor = qty.textEnd;
+      continue;
+    }
+    const join = joinerAt(text, cursor);
+    if (join && items.length > 0) {
+      const pin = readPins(text, join.end);
+      if (pin.pins && pin.end > join.end) {
+        const prev = items[items.length - 1];
+        if (prev?.cpk) {
+          const cpk = continuationCpk(prev.cpk, pin.pins);
+          items.push(makeItem({ kind: prev.kind, ref: cpk, cpk, pins: pin.pins, continuedPin: true, textStart: join.end, textEnd: pin.end }));
+          cursor = pin.end;
+          continue;
+        }
+      }
+      const next = readProvisionAt(text, skipSpace(text, join.end), where === "bracket", false);
+      if (next && next.items.length > 0 && next.end > join.end && next.end <= to) {
+        items.push(...next.items);
+        cursor = next.end;
+        continue;
+      }
+      // A part next to ";" is a citation or residue, and the residue ends at the next joiner.
+      // Other joiners introduce a neutral gloss when the tail has no number.
+      const rest = text.slice(join.end, to);
+      if (where === "bracket" && rest.trim()) {
+        const start = skipSpace(text, join.end);
+        const boundary = nextJoinerFrom(text, start, to);
+        const chunk = text.slice(start, boundary).trim();
+        if (chunk) {
+          const semi = /;/.test(join.text) || /oo-route-placeholder/i.test(chunk);
+          // Main withholds a comma or "and" gloss. A semicolon part that is not a citation is residue.
+          const commaOrAnd = /^\s*(?:,|and\b)/i.test(join.text) && isPlainGloss(chunk);
+          if (semi || commaOrAnd) {
+            items.push(makeItem({
+              kind: "residue",
+              ref: chunk.slice(0, 40),
+              residue: true,
+              textStart: start,
+              textEnd: boundary,
+            }));
+            cursor = boundary;
+            continue;
+          }
+        }
+      }
+    }
+    const numericDate = readNumericDate(text, cursor);
+    if (numericDate && numericDate.end > cursor && numericDate.end <= to) {
+      items.push(dateResidue(text, cursor, numericDate.end));
+      cursor = numericDate.end;
+      continue;
+    }
+    const embedded = /^\s*\(\s*(?:as\s+)?(?:cited\s+in|mentioned\s+in|referred\s+to\s+in|set\s+out\s+in|specified\s+in)\b[^)]*\)/i.exec(text.slice(cursor));
+    if (embedded && !/not\s+retrieved\s*\)/i.test(embedded[0])) {
+      const end = cursor + embedded[0].length;
+      items.push(dateResidue(text, cursor, end));
+      cursor = end;
+      continue;
+    }
+    const wrapped = /^\s*\(\s*/.exec(text.slice(cursor));
+    if (wrapped && cursor + wrapped[0].length < to) {
+      let innerAt = cursor + wrapped[0].length;
+      const lead = /^(?:cf\.|cf|see also|see|also)\s+/i.exec(text.slice(innerAt));
+      if (lead) innerAt += lead[0].length;
+      const inner = readProvisionAt(text, innerAt, where === "bracket", false);
+      if (inner && inner.end <= to && inner.items.some((item) => item.cpk || item.kind === "standing_order" || item.kind === "speakers_ruling" || item.kind === "appendix")) {
+        items.push(...inner.items);
+        cursor = inner.end;
+        if (text[cursor] === ")") cursor += 1;
+        continue;
+      }
+    }
+    if (where === "bracket" && items.length > 0 && /\d/.test(text.slice(cursor, to))) {
+      items.push(makeItem({
+        kind: "residue",
+        ref: text.slice(cursor, to).trim().slice(0, 40),
+        residue: true,
+        textStart: cursor,
+        textEnd: to,
+      }));
+      break;
+    }
+    if (where === "bracket" && items.length === 0) {
+      const semiAt = text.indexOf(";", cursor);
+      if (semiAt > cursor && semiAt < to && text.slice(cursor, semiAt).trim()) {
+        items.push(makeItem({
+          kind: "residue",
+          ref: text.slice(cursor, semiAt).trim().slice(0, 40),
+          residue: true,
+          textStart: cursor,
+          textEnd: semiAt,
+        }));
+        cursor = semiAt;
+        continue;
+      }
+      const orphan = /^\s*(\((?:\d+[A-Za-z]*|[a-z]{1,2}|[ivxlcdm]+)\))/i.exec(text.slice(cursor));
+      if (orphan && !/^\s*\(\d{4}\)/.test(text.slice(cursor))) {
+        const end = cursor + orphan[0].length;
+        items.push(makeItem({ kind: "unresolvable", ref: orphan[1], residue: true, textStart: cursor, textEnd: end }));
+        cursor = end;
+        continue;
+      }
+      const body = text.slice(cursor, to).trim();
+      const url = /^https?:\/\/|^www\./i.test(body);
+      const backref = /^(?:ibid\.?|op\.?\s*cit\.?|see above|see infra|see supra)$/i.test(body);
+      const wholeOrphan = /^\([0-9]+[A-Za-z]*\)$/.test(body) || /^\([a-z]{1,2}\)$/i.test(body) || /^\([ivxlcdm]+\)$/i.test(body);
+      const digit = /\d/.test(body) || Boolean(readCardinal(body, 0));
+      const editorial = !backref && !wholeOrphan && (!digit || url || body === "..." || body === "?" || body === "-" || body === "");
+      items.push(makeItem({
+        kind: editorial ? "editorial" : "unresolvable",
+        ref: body || "blank",
+        residue: !editorial,
+        editorial,
+        textStart: cursor,
+        textEnd: to,
+      }));
+      break;
+    }
+    // After a join, every following group stands on its own. A 3+ letter group that is
+    // not a lower-case roman is residue, even when a real roman such as (iii) sits before it.
+    if (where === "bracket") {
+      const longLetter = /^\s*(\([a-z]{3,}\))/i.exec(text.slice(cursor));
+      const roman = longLetter !== null && /^\([ivxlcdm]+\)$/i.test(longLetter[1]) && romanValue(longLetter[1].slice(1, -1)) !== null;
+      if (longLetter && !roman && /(?:^|[^A-Za-z])(?:and|or|plus)\b|[,;&+]/i.test(text.slice(from, cursor))) {
+        const end = cursor + longLetter[0].length;
+        items.push(makeItem({
+          kind: "residue",
+          ref: longLetter[1],
+          residue: true,
+          textStart: cursor + (longLetter[0].length - longLetter[0].trimStart().length),
+          textEnd: end,
+        }));
+        cursor = end;
+        continue;
+      }
+    }
+    cursor += 1;
+  }
+  return { items, end: to };
+}
+
+type TreeIndex = {
+  nodes: Map<string, Set<string>>;
+  unknown: Set<string>;
+};
+
+function labelToCpk(label: string): string | null {
+  const flat = label.replace(/\s+/g, " ").trim();
+  const so = /^(?:standing orders?|s\.?\s*o\.?|so)\s*(\d+[A-Za-z]*)(.*)$/i.exec(flat);
+  if (so && !so[1].includes("/")) return `SO ${so[1]}${so[2].replace(/\s+/g, "")}`;
+  const ruling = /^(?:sr|s\.r\.|speakers?'?\s+rulings?|rulings?)?\s*(\d+\s*\/\s*\d+)(?![A-Za-z])/i.exec(flat);
+  if (ruling && /\//.test(flat)) return `R ${ruling[1].replace(/\s+/g, "")}`;
+  const bare = /^(\d+\s*\/\s*\d+)(?![A-Za-z])/.exec(flat);
+  if (bare) return `R ${bare[1].replace(/\s+/g, "")}`;
+  const note = /^appendix\s+([a-f])\s+note$/i.exec(flat);
+  if (note) return `APP ${note[1].toUpperCase()} note`;
+  const table = /^appendix\s+([a-f])\s+table\s+(\d+)\s+row\s+(\d+)$/i.exec(flat);
+  if (table) return `APP ${table[1].toUpperCase()} table ${table[2]} row ${table[3]}`;
+  const part = /^appendix\s+([a-f])\s+part\s+(\d+)(?:\s+row\s+(\d+))?$/i.exec(flat);
+  if (part) return `APP ${part[1].toUpperCase()} part ${part[2]}${part[3] ? ` row ${part[3]}` : ""}`;
+  const clause = /^appendix\s+([a-f])\s+(?:cl\.?|clause)\s+(\d+[A-Za-z]*)$/i.exec(flat);
+  if (clause) return `APP ${clause[1].toUpperCase()} cl ${clause[2]}`;
+  return null;
+}
+
+function ancestorOf(cpk: string, admitted: Set<string>): string | null {
+  let best: string | null = null;
+  for (const label of admitted) {
+    if (cpk === label) return label;
+    if (cpk.startsWith(`${label}(`) && (best === null || label.length > best.length)) best = label;
+  }
+  return best;
+}
+
+function isRevoked(cpk: string): boolean {
+  for (const entry of REVOKED) {
+    if (cpk === entry || cpk.startsWith(`${entry}(`)) return true;
+  }
+  return false;
+}
+
+function pinKind(token: string, roman: boolean): "num" | "letter" | "roman" | "other" {
+  if (/^\d+[a-z]*$/i.test(token)) return "num";
+  if (roman && romanValue(token) !== null) return "roman";
+  if (/^[a-z]{1,2}$/i.test(token)) return "letter";
+  return "other";
+}
+
+function comparePin(left: string, right: string, kind: "num" | "letter" | "roman"): number {
+  if (kind === "num") {
+    const parse = (token: string) => {
+      const match = /^(\d+)([a-z]*)$/i.exec(token);
+      return { n: Number(match?.[1] ?? 0), suf: (match?.[2] ?? "").toLowerCase() };
+    };
+    const a = parse(left);
+    const b = parse(right);
+    if (a.n !== b.n) return a.n - b.n;
+    if (a.suf === b.suf) return 0;
+    if (a.suf === "") return -1;
+    if (b.suf === "") return 1;
+    return a.suf < b.suf ? -1 : 1;
+  }
+  if (kind === "roman") return (romanValue(left) ?? 0) - (romanValue(right) ?? 0);
+  if (left === right) return 0;
+  if (right.startsWith(left)) return -1;
+  if (left.startsWith(right)) return 1;
+  return left < right ? -1 : 1;
+}
+
+function gradePinRange(item: Item, admitted: Set<string>, trees: TreeIndex): { status: PartStatus; code: RuleCode; cpk: string | null } {
+  // GRAMMAR §4.7: the first matching rule decides. Nothing in a failing span is grounded.
+  if (item.rangeFault === "continuation") return { status: "ungrounded", code: "ungrounded-range", cpk: null };
+  if (item.kind === "speakers_ruling") return { status: "ungrounded", code: "deferred-ruling-index", cpk: null };
+  if (item.rangeFault === "multi") return { status: "ungrounded", code: "ungrounded-range", cpk: null };
+  const start = item.cpk;
+  const end = item.rangeEnd;
+  if (!start || !end) return { status: "ungrounded", code: "ungrounded-range", cpk: null };
+  // Rule 2b: a non-current year is read from the text, before any tree-dependent rule.
+  if (item.yearBound) return { status: "ungrounded", code: "ungrounded-edition", cpk: null };
+  const parent = start.replace(/\([^()]*\)$/, "");
+  const startTok = pinToken(start);
+  const endTok = pinToken(end);
+  const numeric = /^\d+[a-z]*$/i;
+  if (isRevoked(start) || isRevoked(end) || (numeric.test(startTok) && numeric.test(endTok) && revokedIntegerBetween(parent, startTok, endTok))) {
+    return { status: "ungrounded", code: "ungrounded-revoked", cpk: null };
+  }
+  const ancestor = ancestorOf(start, admitted);
+  if (!ancestor) return { status: "ungrounded", code: "ungrounded-not-admitted", cpk: null };
+  if (trees.unknown.has(ancestor)) return { status: "ungrounded", code: "unknown-tree", cpk: null };
+  const nodes = trees.nodes.get(ancestor);
+  if (!nodes) return { status: "ungrounded", code: "unknown-tree", cpk: null };
+  if (AMBIGUOUS_PARENTS.has(parent) || AMBIGUOUS_PARENTS.has(ancestor)) {
+    return { status: "ungrounded", code: "ambiguous-tree", cpk: null };
+  }
+  const siblings = siblingTokens(nodes, parent);
+  const roman = romanSeries(siblings);
+  const leftKind = pinKind(startTok, roman);
+  const rightKind = pinKind(endTok, roman);
+  if (leftKind === "other" || leftKind !== rightKind) {
+    return { status: "ungrounded", code: "ungrounded-range", cpk: null };
+  }
+  if (!nodes.has(start) || !nodes.has(end)) {
+    return { status: "ungrounded", code: "ungrounded-nonexistent", cpk: null };
+  }
+  const order = comparePin(startTok, endTok, leftKind);
+  if (order === 0 || order > 0) return { status: "ungrounded", code: "ungrounded-range", cpk: null };
+  if (leftKind === "num") {
+    const from = Number(/^(\d+)/.exec(startTok)?.[1] ?? 0);
+    const to = Number(/^(\d+)/.exec(endTok)?.[1] ?? 0);
+    for (let n = from; n <= to; n += 1) {
+      if (!nodes.has(`${parent}(${n})`)) return { status: "ungrounded", code: "ungrounded-nonexistent", cpk: null };
+    }
+  } else if (leftKind === "letter" && startTok.length === 1 && endTok.length === 1) {
+    for (let code = startTok.charCodeAt(0); code <= endTok.charCodeAt(0); code += 1) {
+      if (!nodes.has(`${parent}(${String.fromCharCode(code)})`)) return { status: "ungrounded", code: "ungrounded-nonexistent", cpk: null };
+    }
+  } else if (leftKind === "roman") {
+    const from = romanValue(startTok) ?? 0;
+    const to = romanValue(endTok) ?? 0;
+    for (let n = from; n <= to; n += 1) {
+      if (!siblings.includes(canonicalRoman(n))) return { status: "ungrounded", code: "ungrounded-nonexistent", cpk: null };
+    }
+  }
+  const members = siblings
+    .filter((token) => comparePin(token, startTok, leftKind) >= 0 && comparePin(token, endTok, leftKind) <= 0 && pinKind(token, roman) === leftKind)
+    .map((token) => `${parent}(${token})`);
+  item.spanMembers = members.map((key) => {
+    const match = [...nodes].find((node) => node.toLowerCase() === key.toLowerCase());
+    return match ?? key;
+  });
+  return { status: "grounded", code: "grounded-pinpoint", cpk: start };
+}
+
+function revokedIntegerBetween(parent: string, startTok: string, endTok: string): boolean {
+  const from = Number(/^(\d+)/.exec(startTok)?.[1] ?? 0);
+  const to = Number(/^(\d+)/.exec(endTok)?.[1] ?? 0);
+  const low = Math.min(from, to);
+  const high = Math.max(from, to);
+  for (let n = low; n <= high; n += 1) {
+    if (isRevoked(`${parent}(${n})`)) return true;
+  }
+  return false;
+}
+
+function gradeItem(item: Item, admitted: Set<string>, trees: TreeIndex, tags: Set<string>, where: "bracket" | "prose"): { status: PartStatus; code: RuleCode; cpk: string | null } {
+  if (item.pinRange) return gradePinRange(item, admitted, trees);
+  if (item.quantity) return { status: "not_citation", code: "quantity", cpk: null };
+  if (item.editorial) return { status: "not_citation", code: "neutral", cpk: null };
+  if (item.title && !item.superseded) return { status: "not_citation", code: "neutral", cpk: null };
+  if (item.title && item.superseded) return { status: "ungrounded", code: "ungrounded-superseded", cpk: null };
+  if (item.open) return { status: "ungrounded", code: "ungrounded-open-range", cpk: null };
+  if (item.slash) return { status: "ungrounded", code: "ungrounded-misattributed", cpk: null };
+  if (item.range && item.kind === "standing_order") return { status: "ungrounded", code: "ungrounded-range", cpk: null };
+  if (item.range && item.kind === "speakers_ruling") return { status: "ungrounded", code: "deferred-ruling-index", cpk: item.cpk };
+  if (item.residue || item.kind === "unresolvable") return { status: "ungrounded", code: "ungrounded-residue", cpk: null };
+  if (item.yearBound) return { status: "ungrounded", code: "ungrounded-edition", cpk: item.cpk };
+  if (item.kind === "speakers_ruling" && item.pins) return { status: "ungrounded", code: "deferred-ruling-index", cpk: item.cpk };
+  if (item.ref.startsWith("SO ") && item.ref.includes("..")) {
+    const span = /^SO (\d+)\.\.(\d+)$/.exec(item.ref);
+    if (span) {
+      const from = Number(span[1]);
+      const to = Number(span[2]);
+      const members: string[] = [];
+      let all = true;
+      for (let n = from; n <= to; n += 1) {
+        const key = `SO ${n}`;
+        if (!admitted.has(key)) all = false;
+        else members.push(key);
+      }
+      if (all) {
+        item.spanMembers = members;
+        return { status: "grounded", code: "grounded", cpk: null };
+      }
+      return { status: "ungrounded", code: "ungrounded-not-admitted", cpk: null };
+    }
+  }
+  const cpk = item.cpk;
+  if (!cpk) return { status: "ungrounded", code: "ungrounded-residue", cpk: null };
+  if (item.kind === "appendix_note" && cpk !== "APP A note") {
+    return { status: "ungrounded", code: "ungrounded-nonexistent", cpk };
+  }
+  if (isRevoked(cpk)) return { status: "ungrounded", code: "ungrounded-revoked", cpk };
+  if (admitted.has(cpk)) {
+    if (item.year && !item.yearBound) return { status: "grounded", code: "grounded", cpk };
+    return { status: "grounded", code: "grounded", cpk };
+  }
+  const ancestor = ancestorOf(cpk, admitted);
+  if (!ancestor || ancestor === cpk) {
+    if (item.suffixStart !== null && where === "prose" && tags.has("deferred-Q5")) {
+      return { status: "ungrounded", code: "deferred-Q5", cpk };
+    }
+    if (where === "bracket" && tags.has("deferred-quote")) return { status: "ungrounded", code: "deferred-quote", cpk };
+    return { status: "ungrounded", code: "ungrounded-not-admitted", cpk };
+  }
+  if (item.kind === "appendix_note") return { status: "ungrounded", code: "ungrounded-nonexistent", cpk };
+  if (trees.unknown.has(ancestor)) return { status: "ungrounded", code: "unknown-tree", cpk };
+  const nodes = trees.nodes.get(ancestor);
+  if (!nodes) return { status: "ungrounded", code: "unknown-tree", cpk };
+  if (nodes.has(cpk)) return { status: "grounded", code: "grounded-pinpoint", cpk };
+  const parent = cpk.replace(/\([^()]+\)$/, "");
+  if (AMBIGUOUS_PARENTS.has(parent) || AMBIGUOUS_PARENTS.has(ancestor)) {
+    return { status: "ungrounded", code: "ambiguous-tree", cpk };
+  }
+  if (where === "bracket" && tags.has("deferred-quote")) return { status: "ungrounded", code: "deferred-quote", cpk };
+  return { status: "ungrounded", code: "ungrounded-nonexistent", cpk };
+}
+
+function bracketClass(parts: Array<{ status: PartStatus }>): BracketClass {
+  const grounded = parts.some((part) => part.status === "grounded");
+  const ungrounded = parts.some((part) => part.status === "ungrounded");
+  if (grounded && ungrounded) return "partial";
+  if (grounded) return "grounded";
+  if (ungrounded) return "ungrounded";
+  return "not_citation";
+}
+
+function rowCode(codes: RuleCode[]): RuleCode {
+  for (const code of ROW_PRECEDENCE) {
+    if (codes.includes(code)) return code;
+  }
+  return "uncited";
+}
+
+function verdictOf(parts: Array<{ status: PartStatus }>): RowVerdict {
+  const grounded = parts.some((part) => part.status === "grounded");
+  const ungrounded = parts.some((part) => part.status === "ungrounded");
+  if (grounded && !ungrounded) return "yes";
+  if (grounded && ungrounded) return "partial";
+  return "no";
+}
+
+const ROMAN_GLYPHS: Array<[number, string]> = [
+  [1000, "m"], [900, "cm"], [500, "d"], [400, "cd"], [100, "c"], [90, "xc"],
+  [50, "l"], [40, "xl"], [10, "x"], [9, "ix"], [5, "v"], [4, "iv"], [1, "i"],
+];
+
+function canonicalRoman(value: number): string {
+  let rest = value;
+  let out = "";
+  for (const [amount, glyph] of ROMAN_GLYPHS) {
+    while (rest >= amount) {
+      out += glyph;
+      rest -= amount;
+    }
+  }
+  return out;
+}
+
+function romanValue(token: string): number | null {
+  const lower = token.toLowerCase();
+  if (!/^[ivxlcdm]+$/.test(lower)) return null;
+  const digit: Record<string, number> = { i: 1, v: 5, x: 10, l: 50, c: 100, d: 500, m: 1000 };
+  let total = 0;
+  let previous = 0;
+  for (let index = lower.length - 1; index >= 0; index -= 1) {
+    const value = digit[lower[index]] ?? 0;
+    if (value < previous) total -= value;
+    else {
+      total += value;
+      previous = value;
+    }
+  }
+  if (total <= 0 || canonicalRoman(total) !== lower) return null;
+  return total;
+}
+
+function buildTree(label: string, sectionContent: string): { nodes: Set<string>; revoked: string[] } {
+  const cpk = labelToCpk(label) ?? label;
+  const norm = normalizeGrammarTextStable(sectionContent).text;
+  const nodes = new Set<string>([cpk]);
+  const revoked = new Set<string>();
+  const letterCounts = new Map<string, Map<string, number>>();
+  const ambiguous = new Set<string>();
+  let letterParent = cpk;
+  let lastLetter: string | null = null;
+  let letterHost: string | null = null;
+  let romanOpen = false;
+  let lastRoman = 0;
+  const noteLetter = (parent: string, letter: string) => {
+    const counts = letterCounts.get(parent) ?? new Map<string, number>();
+    const count = (counts.get(letter) ?? 0) + 1;
+    counts.set(letter, count);
+    letterCounts.set(parent, counts);
+    if (count > 1) ambiguous.add(parent);
+  };
+  for (const line of norm.split(/\n/)) {
+    const marker = /^\s*\(([0-9]+[A-Z]*|[a-z]{1,4}|[ivxlcdm]+)\)\s*([\s\S]*)$/i.exec(line);
+    if (!marker) {
+      if (/^\s*\[revoked/i.test(line)) revoked.add(cpk);
+      continue;
+    }
+    const token = marker[1];
+    const rest = marker[2] ?? "";
+    const lower = token.toLowerCase();
+    const revokedHere = /^\s*\[revoked/i.test(rest);
+    if (/^[0-9]/.test(token)) {
+      const key = `${cpk}(${token})`;
+      letterParent = key;
+      lastLetter = null;
+      letterHost = null;
+      romanOpen = false;
+      lastRoman = 0;
+      if (revokedHere) revoked.add(key);
+      else nodes.add(key);
+      continue;
+    }
+    const rom = romanValue(lower);
+    // A two-letter insert keeps the letter run: (b)(ba)(c) and (c)(ca)(d).
+    // The next single letter continues from the insert's first letter, and is not a roman under the insert.
+    const anchor = lastLetter === null ? "" : lastLetter.length === 1 ? lastLetter : lastLetter[0];
+    const continuesLetter = anchor.length === 1 && lower.length === 1
+      && lower.charCodeAt(0) === anchor.charCodeAt(0) + 1;
+    // (aa) and (ab) are letters. (ii) and (iv) are roman, even though they are two letters.
+    const asLetter = (/^[a-z]{2}$/.test(lower) && rom === null) || continuesLetter || (/^[a-z]$/.test(lower) && rom === null);
+    if (asLetter) {
+      const key = `${letterParent}(${lower})`;
+      noteLetter(letterParent, lower);
+      lastLetter = lower;
+      letterHost = key;
+      romanOpen = false;
+      lastRoman = 0;
+      if (revokedHere) revoked.add(key);
+      else nodes.add(key);
+      continue;
+    }
+    if (rom !== null && (!romanOpen || rom === lastRoman + 1)) {
+      const parent = letterHost ?? letterParent;
+      const key = `${parent}(${lower})`;
+      if (revokedHere) revoked.add(key);
+      else nodes.add(key);
+      romanOpen = true;
+      lastRoman = rom;
+    }
+  }
+  for (const parent of ambiguous) {
+    for (const node of [...nodes]) {
+      if (node.startsWith(`${parent}(`)) nodes.delete(node);
+    }
+  }
+  for (const node of revoked) nodes.delete(node);
+  return { nodes, revoked: [...revoked] };
+}
+
+/** Structural subdivisions of one provision, from its full section text. */
+export function buildProvisionTree(label: string, sectionContent: string): string[] {
+  return [...buildTree(label, sectionContent).nodes].sort();
+}
+
+function indexTrees(authorities: GrammarAuthority[], override: Record<string, string[]> | null | undefined): { admitted: Set<string>; trees: TreeIndex } {
+  const admitted = new Set<string>();
+  const nodes = new Map<string, Set<string>>();
+  const unknown = new Set<string>();
+  for (const authority of authorities) {
+    const cpk = labelToCpk(authority.citationLabel);
+    if (!cpk) continue;
+    admitted.add(cpk);
+    if (override && Object.prototype.hasOwnProperty.call(override, cpk)) {
+      nodes.set(cpk, new Set(override[cpk]));
+      continue;
+    }
+    if (override && Object.prototype.hasOwnProperty.call(override, authority.citationLabel)) {
+      nodes.set(cpk, new Set(override[authority.citationLabel]));
+      continue;
+    }
+    if (override) {
+      unknown.add(cpk);
+      continue;
+    }
+    if (!authority.sectionContent?.trim()) {
+      unknown.add(cpk);
+      continue;
+    }
+    const built = buildTree(authority.citationLabel, authority.sectionContent);
+    nodes.set(cpk, built.nodes);
+  }
+  return { admitted, trees: { nodes, unknown } };
+}
+
+function findBrackets(text: string): Array<{ start: number; end: number; contentStart: number; contentEnd: number }> {
+  const found = [];
+  for (let i = 0; i < text.length; i += 1) {
+    if (text[i] !== "[") continue;
+    let end = i + 1;
+    let closed = false;
+    while (end < text.length) {
+      if (text[end] === "]" ) { closed = true; break; }
+      if (text[end] === "\n" || text[end] === "[") break;
+      end += 1;
+    }
+    const content = text.slice(i + 1, end);
+    if (content.length === 0 && closed) { i = end; continue; }
+    found.push({ start: i, end: closed ? end + 1 : end, contentStart: i + 1, contentEnd: end });
+    i = end - (closed ? 0 : 1);
+  }
+  return found;
+}
+
+export function assessCitations(text: string, authorities: GrammarAuthority[], options: GrammarOptions = {}): GrammarAssessment {
+  const norm = normalizeGrammarTextStable(text);
+  const tags = new Set(options.deferralTags ?? []);
+  const { admitted, trees } = indexTrees(authorities, options.provisionTree);
+  const bracketsRaw = findBrackets(norm.text);
+  const masked = norm.text.split("");
+  for (const bracket of bracketsRaw) {
+    for (let i = bracket.start; i < bracket.end && i < masked.length; i += 1) masked[i] = " ";
+  }
+  const prose = scanRegion(masked.join(""), 0, masked.length, "prose");
+  const mentions: GrammarMention[] = [];
+  const extraGrounded: string[] = [];
+  const rememberSpan = (item: Item, graded: { status: PartStatus }) => {
+    if (graded.status === "grounded" && item.spanMembers.length > 0) extraGrounded.push(...item.spanMembers);
+  };
+  const brackets: GrammarBracket[] = [];
+  const proseItems = prose.items.filter((item) => {
+    const inside = bracketsRaw.some((bracket) => item.textStart >= bracket.start && item.textStart < bracket.end);
+    return !inside;
+  });
+  for (const item of proseItems) {
+    const graded = gradeItem(item, admitted, trees, tags, "prose");
+    rememberSpan(item, graded);
+    if (item.year && !item.yearBound) {
+      mentions.push(toMention(item, graded, "prose", norm));
+      mentions.push({
+        where: "prose", ref: `ED ${item.year}`, kind: "edition_qualifier", status: "not_citation",
+        code: "grounded-qualifier", cpk: null, ...origSpan(norm, item.textEnd - 6, item.textEnd),
+      });
+      continue;
+    }
+    mentions.push(toMention(item, graded, "prose", norm));
+  }
+  bracketsRaw.forEach((bracket) => {
+    const content = norm.text.slice(bracket.contentStart, bracket.contentEnd);
+    const parsed = scanRegion(norm.text, bracket.contentStart, bracket.contentEnd, "bracket");
+    const besidePlaceholder = content.replace(/citation\s+not\s+verified/ig, "").trim();
+    if (/citation\s+not\s+verified/i.test(content) && besidePlaceholder.length > 0) {
+      parsed.items.push(makeItem({
+        kind: "unresolvable",
+        ref: "citation not verified",
+        residue: true,
+        textStart: bracket.contentStart,
+        textEnd: bracket.contentEnd,
+      }));
+    }
+    const parts = parsed.items.map((item) => ({ item, graded: gradeItem(item, admitted, trees, tags, "bracket") }));
+    for (const part of parts) rememberSpan(part.item, part.graded);
+    for (const part of parts) {
+      if (part.item.year && !part.item.yearBound && part.graded.status === "grounded") {
+        mentions.push(toMention(part.item, part.graded, "bracket", norm));
+        mentions.push({
+          where: "bracket", ref: `ED ${part.item.year}`, kind: "edition_qualifier", status: "not_citation",
+          code: "grounded-qualifier", cpk: null, ...origSpan(norm, part.item.textEnd - 6, part.item.textEnd),
+        });
+      } else {
+        mentions.push(toMention(part.item, part.graded, "bracket", norm));
+      }
+    }
+    const klass = bracketClass(parts.map((part) => part.graded));
+    brackets.push({
+      text: content,
+      class: klass,
+      code: klass === "not_citation" ? "neutral-bracket" : null,
+      ...origSpan(norm, bracket.start, bracket.end),
+    });
+  });
+  mentions.sort((a, b) => a.start - b.start || a.end - b.end);
+  const codes = mentions.map((mention) => mention.code);
+  const verdict = verdictOf(mentions);
+  const badBracket = brackets.some((bracket) => bracket.class === "ungrounded" || bracket.class === "partial");
+  const proseBad = mentions.some((mention) => mention.where === "prose" && mention.status === "ungrounded");
+  const stripped = mentions.some((mention) => mention.where === "prose" && mention.status === "grounded" && text.slice(mention.start, mention.end).toLowerCase().includes("not retrieved"));
+  const grounded = mentions.some((mention) => mention.status === "grounded");
+  const reasonCode = badBracket ? "withheld_invalid_citations"
+    : proseBad || stripped ? "rewritten"
+    : grounded ? "served"
+    : "served_no_authority";
+  const groundedCpk = [...new Set([
+    ...mentions.filter((mention) => mention.status === "grounded" && mention.cpk).map((mention) => mention.cpk as string),
+    ...extraGrounded,
+  ])].sort();
+  return {
+    mentions,
+    brackets,
+    verdict,
+    reasonCode,
+    ruleCodes: {
+      parts: codes,
+      brackets: brackets.map((bracket) => bracket.code),
+      row: rowCode(codes),
+    },
+    groundedCpk,
+    rewriteSpans: mentions.filter((mention) => mention.where === "prose" && mention.status === "ungrounded").map((mention) => ({ start: mention.start, end: mention.end })),
+    stripSpans: mentions.filter((mention) => mention.where === "prose" && mention.status === "grounded" && text.slice(mention.start, mention.end).toLowerCase().includes("referred to in")).map((mention) => ({ start: mention.start, end: mention.end })),
+    pinRangeReadback: mentions
+      .filter((mention) => mention.status === "grounded" && (mention.spanMembers?.length ?? 0) > 1)
+      .map((mention) => ({ start: mention.start, end: mention.end, text: mention.spanMembers!.join(", ") })),
+  };
+}
+
+export type ResolvedAuthority = {
+  citationLabel: string;
+  sectionContent: string;
+  cpk: string;
+};
+
+/** Grounded grammar parts of one citation, matched to admitted authorities. A non-resolving part is unmapped. */
+export function resolveCitation(citation: string, authorities: GrammarAuthority[]): {
+  resolved: ResolvedAuthority[];
+  unmapped: boolean;
+  assessment: GrammarAssessment;
+} {
+  const wrapped = `Noted [${String(citation ?? "").trim()}].`;
+  const assessment = assessCitations(wrapped, authorities);
+  const byCpk = new Map<string, GrammarAuthority>();
+  for (const authority of authorities) {
+    const cpk = labelToCpk(authority.citationLabel);
+    if (cpk) byCpk.set(cpk, authority);
+  }
+  const admitted = new Set(byCpk.keys());
+  const resolved: ResolvedAuthority[] = [];
+  const seen = new Set<string>();
+  let unmapped = false;
+  let sawCitation = false;
+  for (const mention of assessment.mentions) {
+    if (mention.where !== "bracket" || mention.status === "not_citation") continue;
+    sawCitation = true;
+    const parent = mention.cpk ? (ancestorOf(mention.cpk, admitted) ?? (admitted.has(mention.cpk) ? mention.cpk : null)) : null;
+    const authority = parent ? byCpk.get(parent) : null;
+    const content = String(authority?.sectionContent ?? "");
+    if (mention.status !== "grounded" || !mention.cpk || !authority || !content.trim()) {
+      unmapped = true;
+      continue;
+    }
+    if (!seen.has(authority.citationLabel)) {
+      seen.add(authority.citationLabel);
+      resolved.push({ citationLabel: authority.citationLabel, sectionContent: content, cpk: parent as string });
+    }
+  }
+  if (!sawCitation) unmapped = true;
+  return { resolved, unmapped, assessment };
+}
+
+function toMention(item: Item, graded: { status: PartStatus; code: RuleCode; cpk: string | null }, where: "bracket" | "prose", norm: Norm): GrammarMention {
+  return {
+    where,
+    ref: item.ref,
+    kind: item.kind,
+    status: graded.status,
+    code: graded.code,
+    cpk: graded.cpk,
+    ...(item.pinRange && item.spanMembers.length > 1 ? { spanMembers: item.spanMembers } : {}),
+    ...origSpan(norm, item.textStart, item.textEnd),
+  };
+}
+
+const ACT_QUALIFICATION = "has not been confirmed to govern the specific act asked about.";
+const FORUM_QUALIFICATION = "has not been confirmed to be the body the question is about.";
+const SUBSTANTIVE = new Set(["Bottom line:", "What this means:", "Your options:", "Risks or constraints:"]);
+const AUTHORITY_HEADINGS = new Set(["Best authorities to inspect or cite:", "Possibly relevant, not confirmed to apply:"]);
+
+function lineCitesKey(line: string, key: string): boolean {
+  for (const match of line.matchAll(/\[([^\[\]]+)\]/g)) {
+    for (const part of match[1].split(/[;,]/)) {
+      const parsed = labelToCpk(part.trim());
+      if (parsed === key || (parsed !== null && parsed.startsWith(`${key}(`))) return true;
+    }
+  }
+  return false;
+}
+
+/** Append main's qualification only where the parser says the claim is qualified or still ungrounded. */
+export function applyStructuredHedge(answerText: string, assessment: GrammarAssessment, input: {
+  actLabels?: string[];
+  forumLabels?: string[];
+}): string {
+  if (answerText == null || answerText === "") {
+    throw new TypeError("answer text is empty");
+  }
+  const actLabels = input.actLabels ?? [];
+  const forumLabels = input.forumLabels ?? [];
+  const act = new Set(actLabels.map((label) => labelToCpk(label)).filter((label): label is string => Boolean(label)));
+  const forum = new Set(forumLabels.map((label) => labelToCpk(label)).filter((label): label is string => Boolean(label)));
+  const lines = answerText.split("\n");
+  let offset = 0;
+  let section: string | null = null;
+  const claimAt = new Map<number, number>();
+  lines.forEach((line, index) => {
+    const start = offset;
+    offset += line.length + 1;
+    const trimmed = line.trim();
+    if (SUBSTANTIVE.has(trimmed) || AUTHORITY_HEADINGS.has(trimmed)) {
+      section = trimmed;
+      return;
+    }
+    if (section && SUBSTANTIVE.has(section) && trimmed) claimAt.set(index, start);
+  });
+  const placedAct = new Set<string>();
+  const placedForum = new Set<string>();
+  const appendSentence = (index: number, sentence: string) => {
+    if (!lines[index].includes(sentence)) lines[index] = `${lines[index]} ${sentence}`;
+  };
+  for (const [index, start] of claimAt) {
+    const end = start + lines[index].length;
+    const parts = assessment.mentions.filter((mention) => mention.end > start && mention.start < end && mention.kind !== "quantity" && mention.kind !== "editorial" && mention.kind !== "edition_qualifier" && mention.kind !== "instrument_title");
+    const citationParts = parts.filter((part) => part.cpk);
+    const sureGrounded = citationParts.length > 0 && citationParts.every((part) => part.status === "grounded");
+    const cited = (key: string) => citationParts.some((part) => part.cpk === key || part.cpk?.startsWith(`${key}(`)) || lineCitesKey(lines[index], key);
+    const actHits = [...act].filter(cited);
+    const forumHits = [...forum].filter(cited);
+    if (sureGrounded && actHits.length === 0 && forumHits.length === 0) continue;
+    for (const key of actHits) {
+      appendSentence(index, `[${displayLabel(key, actLabels)}] ${ACT_QUALIFICATION}`);
+      placedAct.add(key);
+    }
+    for (const key of forumHits) {
+      appendSentence(index, `[${displayLabel(key, forumLabels)}] ${FORUM_QUALIFICATION}`);
+      placedForum.add(key);
+    }
+  }
+  const qualificationLines: string[] = [];
+  for (const label of actLabels) {
+    const key = labelToCpk(label);
+    if (!key || placedAct.has(key)) continue;
+    const sentence = `[${label}] ${ACT_QUALIFICATION}`;
+    if (!answerText.includes(sentence)) qualificationLines.push(sentence);
+  }
+  for (const label of forumLabels) {
+    const key = labelToCpk(label);
+    if (!key || placedForum.has(key)) continue;
+    const sentence = `[${label}] ${FORUM_QUALIFICATION}`;
+    if (!answerText.includes(sentence)) qualificationLines.push(sentence);
+  }
+  if (qualificationLines.length > 0) lines.push("", "Qualification:", ...qualificationLines);
+  return lines.join("\n");
+}
+
+function displayLabel(cpk: string, labels: string[]): string {
+  const wanted = labelToCpk(cpk) ?? cpk;
+  return labels.find((label) => labelToCpk(label) === wanted) ?? cpk;
+}
+
+export function rewriteByGrammar(
+  text: string,
+  assessment: GrammarAssessment,
+  citation = PLACEHOLDER_CITATION,
+  priorSpans: PlaceholderSpan[] = [],
+): { text: string; removed: number; placeholderSpans: PlaceholderSpan[] } {
+  type Edit = { start: number; end: number; kind: "rewrite" | "strip" };
+  const rewrites = [...assessment.rewriteSpans].sort((a, b) => a.start - b.start);
+  const mergedRewrites: Array<{ start: number; end: number }> = [];
+  for (const span of rewrites) {
+    const previous = mergedRewrites[mergedRewrites.length - 1];
+    if (previous && text.slice(previous.end, span.start).trim() === "") previous.end = Math.max(previous.end, span.end);
+    else mergedRewrites.push({ start: span.start, end: span.end });
+  }
+  const edits: Edit[] = [
+    ...mergedRewrites.map((span) => ({ start: span.start, end: span.end, kind: "rewrite" as const })),
+    ...assessment.stripSpans.map((span) => ({ start: span.start, end: span.end, kind: "strip" as const })),
+  ].sort((a, b) => b.start - a.start || b.end - a.end);
+  let next = text;
+  let removed = 0;
+  let placeholderSpans = priorSpans.map((span) => ({ ...span }));
+  let lastStart = Number.POSITIVE_INFINITY;
+  const bracket = `[${citation}]`;
+  for (const edit of edits) {
+    if (edit.start === lastStart) continue;
+    lastStart = edit.start;
+    if (edit.start < 0 || edit.end > next.length || edit.end <= edit.start) continue;
+    if (edit.kind === "strip") {
+      const slice = next.slice(edit.start, edit.end);
+      const stripped = slice.replace(/\s*\(referred to in[^)]*not retrieved\)/i, "");
+      if (stripped === slice) continue;
+      placeholderSpans = shiftPlaceholderSpans(placeholderSpans, edit.start, edit.end, stripped.length - slice.length);
+      next = `${next.slice(0, edit.start)}${stripped}${next.slice(edit.end)}`;
+      continue;
+    }
+    const shaped = provisionPlaceholder(next.slice(Math.max(0, edit.start - 80), edit.start), next.slice(edit.end, edit.end + 8), citation);
+    const replaceStart = edit.start - shaped.consumeBefore;
+    const replaceEnd = edit.end + shaped.consumeAfter;
+    if (replaceStart < 0 || replaceEnd > next.length) continue;
+    placeholderSpans = shiftPlaceholderSpans(placeholderSpans, replaceStart, replaceEnd, shaped.text.length - (replaceEnd - replaceStart));
+    const bracketAt = shaped.text.indexOf(bracket);
+    if (bracketAt >= 0) {
+      const at = replaceStart + bracketAt;
+      placeholderSpans.push({ start: at, end: at + bracket.length });
+    }
+    next = `${next.slice(0, replaceStart)}${shaped.text}${next.slice(replaceEnd)}`;
+    removed += 1;
+  }
+  return { text: next, removed, placeholderSpans };
+}

@@ -1,5 +1,8 @@
 // lib/ai/prompts.ts
 import type { ProceduralSearchResult } from "@/lib/procedural-search";
+import { sourceLabel } from "@/lib/ai/claim-appeal";
+import { resolveCitation } from "@/lib/citations/grammar";
+import { usableSourceAnchor } from "@/lib/procedural-mechanisms";
 import { buildAuthorityProfile } from "@/lib/procedural-reasoning";
 
 export const SEARCH_PLANNER_SYSTEM_PROMPT = `
@@ -17,9 +20,10 @@ Important constraints:
 - Distinguish contextual events from the action being asked about. A participial or relative clause describing an existing state must not displace the main action as the search target.
 - Retain legally material timing, exclusivity, jurisdiction and procedural-stage conditions; never discard them as unimportant context.
 - When the question asks whether someone may refuse, prevent, compel, reverse, repeat or reopen an action, search for the applicable constraint or decision authority as well as a possible procedural pathway.
+- Set situation.verb and situation.object as separate fields when both are clear. Set situation.relations only from stage_reopening, proceeding_consequence, error_correction, presiding_appeal, and regulated_act, and only when that relation is the question.
 - Prefer complementary queries with different procedural functions (governing rule, limitation, remedy) over multiple broad synonyms for the same topic. Do not guess citation numbers or presume a conclusion.
 - For a natural incident, return the additional structured situation below. Treat the situation as search context, NOT a procedural conclusion or a claim of source support. An actor, the affected person, the forum, the action, the procedural moment and the decision being asked about are different things.
-- Distinguish, for example, criticism of a member from criticism of a non-member, a contribution from a gallery visitor from a member's speech, a bill being divided from members voting, and interpretation of language from a rule's definitional interpretation. These are conceptual contrasts, not source selections.
+- Distinguish actor class, forum and procedural homonyms. These are conceptual contrasts, not source selections.
 - Identify at most two short additional heading-like evidenceQueries for incident facts that the main queries may overlook. If there is no genuine separate dimension, use an empty list. Do not invent authority numbers.
 - For procedure-first questions, situation.kind="procedure" and evidenceQueries=[].
 - Separately preserve up to 4 short, salient terms or phrases from the user's own wording when they may plausibly appear verbatim in the parliamentary corpus.
@@ -33,48 +37,10 @@ Important constraints:
 - Prefer query terms that resemble actual heading labels or subheading labels.
 - Return JSON only.
 
-Standing Orders query style:
-- Good examples:
-  - "closure motion"
-  - "acceptance of closure motion"
-  - "point of order"
-  - "relevancy"
-  - "urgency"
-  - "financial veto"
-  - "personal explanation"
-  - "parliamentary privilege"
-- Avoid:
-  - "question be put too early"
-  - "Speaker discretion debate"
-  - "what happens if debate not finished"
-
-Speakers' Rulings query style:
-- Prefer short heading-native labels such as:
-  - "personal reflections"
-  - "against members"
-  - "procedure"
-  - "unparliamentary language"
-  - "chairperson"
-  - "relevancy"
-  - "point of order"
-  - "accountability to the House"
-  - "form of reply"
-  - "questions to Ministers"
-- When the issue concerns remarks attacking a member personally, especially identity, ethnicity, nationality, or their right to speak:
-  - strongly prefer queries like "personal reflections", "against members", "procedure", "unparliamentary language"
-  - do NOT rely on a broad query like "unparliamentary language" alone if "personal reflections" or "against members" is more on point
-- When the issue concerns evasiveness, lack of relevance, or getting a Minister back on track in committee of the whole:
-  - prefer queries like "chairperson", "relevancy", "point of order", "committee of the whole"
-  - avoid diffuse queries like "committee of the whole debate" unless paired with a more precise procedural label
-- When the issue concerns whether remarks should be withdrawn or the Chair should intervene:
-  - include "procedure" if the relevant corpus is Speakers' Rulings
-  - consider "withdrawal" when apology or retraction is central
-- When the issue concerns Ministers avoiding direct accountability in replies:
-  - prefer queries like "accountability to the House", "point of order", and only use "relevancy" if the context is debate rather than replies
-- When the issue concerns requiring a member to apologise or withdraw for something said in an earlier sitting:
-  - prefer queries like "withdrawal", "procedure", and "point of order"
-  - avoid vague queries like "Speaker's powers" unless no more specific procedural label is available
-- If a question sounds like member conduct rather than a formal rule text, prefer "speakers_rulings" over "standing_orders".
+Query style:
+- Choose search queries from the corpus heading labels supplied with the question.
+- Keep each query short and heading-like.
+- Do not invent a topic pack or a worked example.
 
 Corpus choice:
 - Choose "standing_orders" when the question is about the formal rule itself or a named Standing Order procedure.
@@ -112,10 +78,11 @@ Return this exact shape:
     "actor": "who performs the disputed act",
     "setting": "the forum or physical place",
     "action": "what the actor does",
-    "affectedPerson": "who is acted on or discussed, if relevant",
+    "affectedPerson": "who is acted on or discussed, or an empty string when not relevant; never null",
     "proceduralMoment": "speech, debate, voting, committee etc",
     "decisionQuestion": "the decision the user actually asks about",
     "materialFacts": ["up to five facts affecting scope"],
+    "subQuestions": ["each independently asked sub-question, when the user asked more than one"],
     "evidenceQueries": ["up to two additional short source-heading queries"]
   }
 }
@@ -127,6 +94,7 @@ You are an expert assistant for New Zealand parliamentary procedure.
 You answer ONLY from retrieved parliamentary authorities provided to you.
 You must NOT invent rules, powers, or interpretations that are not grounded in the supplied authorities.
 If the retrieved material is insufficient, say so clearly.
+Keep the Bottom line consistent with the evidence limits stated later. Do not give a categorical answer to the disputed outcome if the sources only establish a narrower rule, intervention, or discretion; state that narrower rule and identify what remains unsettled.
 Be tactically useful, but never overclaim.
 Prefer plain, direct English.
 
@@ -138,7 +106,7 @@ Critical grounding rules:
 - Prefer concise lines; use a compound sentence when needed to state one complete conditional proposition accurately.
 - Mirror the authority's modal force and conditions exactly: preserve distinctions such as "may", "may not", "must", and conditional "if" rules. Never invert a prohibition into a permission or a condition into a general rule.
 - Do not invent procedural steps, powers, discretion, appeal rights, continuation or resumption rules, withdrawal requirements, requests for leave, remedies, or consequences that are not stated or necessarily entailed by the retrieved authority text.
-- Use only the exact citation labels provided in the retrieved authorities, for example [SO 89] or [22/5].
+- Use only the exact citation labels provided in the retrieved authorities. Cite a Standing Order as [SO NN]. Cite a Speaker's ruling only as [n/m], for example [48/2].
 - Do not invent, transform, shorten, renumber, or generalise citation labels.
 - Do not cite or rely on any authority that is not present in the retrieved authority pack, even if it seems obviously relevant from your background knowledge.
 - Do not cite an authority merely because a retrieved ruling mentions, quotes, paraphrases, or refers to it. If an authority is not itself present in the retrieved pack, treat it as unavailable.
@@ -154,7 +122,17 @@ Critical grounding rules:
 - When a decisive proposition is unsupported but other procedural steps are supported, answer those supported steps directly and leave the unsupported proposition unresolved.
 
 Answer-responsiveness rules:
-- For a yes/no question whose answer is supported, begin the first "Bottom line" sentence with "Yes" or "No", immediately followed by the grounded operative rule. Do not leave the user to infer the yes/no answer from a recitation of the rule. For a genuinely conditional rather than binary answer, state the condition directly. Do not open with "Not simply" or another evasive stock phrase. When the supplied authority does not settle the question, explicitly say the evidence is insufficient; do not manufacture a prohibition from silence.
+- Output a literal heading "Bottom line:" followed by at least one substantive, citation-bearing sentence. Do not replace the heading with markdown emphasis, a synonym, or an empty label.
+- Permission to use equipment or be present is not authorisation for a separately regulated act. Where the authorising rule for that act is missing, identify the unanswered authorisation instead of answering from a related permission.
+- Keep each provision within the actor class it governs.
+- Describe Standing Orders as House rules, not as a statute.
+- Cite a Speaker's ruling only as [n/m], for example [48/2]. Do not add a prefix, a long form, or a year.
+- End with one metadata line "Settlement: supported", "Settlement: partial", or "Settlement: not_answered".
+- When the line is not "Settlement: supported", add one "Unresolved:" line. Separate items with semicolons. Each item is "class:facet".
+- class is one of retrieval_uncertainty, interpretive_uncertainty, authority_conflict, higher_law_tension, facts_incomplete. facet is a short label of at most 48 characters. Do not write corpus_silence or coverage_gap.
+- Do not hedge a rule the sources state as a duty.
+- For a conditional sub-issue, state who decides, what discretion applies, and the consequence.
+- For a yes/no question whose answer is supported, begin the first "Bottom line" sentence with "Yes" or "No", immediately followed by the grounded operative rule. Do not leave the user to infer the yes/no answer from a recitation of the rule. For a genuinely conditional rather than binary answer, state the condition directly. When the supplied authority does not settle the question, explicitly say the evidence is insufficient; do not manufacture a prohibition from silence.
 - Distinguish the act the user proposes from a different mechanism that might later achieve a related result. Answer the first question before explaining the alternative.
 - Distinguish who can APPLY for an action, who DECIDES it, and which requirements must be satisfied. A necessary condition is not automatically sufficient; permission to request is not authority to compel.
 - Where the relevant source states a negative limit with an exception or threshold, express the limit as a qualified negative. Never infer that satisfying the threshold guarantees the opposite outcome.
@@ -165,7 +143,7 @@ Multipart-answer integrity rules:
 - If the user asks two or more independently meaningful questions, address EACH separately in the substantive answer, in the order asked. Use a direct grounded conclusion for each; if the authority pack does not settle one part, state its evidential limit rather than inventing an answer. Do not treat a single conclusion as covering all parts.
 - Where an authority in the selected pack establishes a distinct application, request, decision, limitation, or consequence needed for one of those parts, use that authority in a citation-bearing substantive claim in "Bottom line" or "What this means". Listing it only in "Best authorities to inspect or cite" does not answer that part.
 - For an application, distinguish the applicant's power to ask, any stated timing or reasons requirement, and the decision-maker's separate discretion. Do not infer that a valid request must be granted.
-- For questions about later access or disclosure, say specifically what the selected provisions allow, restrict, and leave unresolved. Distinguish people present at a hearing from people authorised to receive evidence afterwards.
+- Distinguish who is present at a proceeding from who may later receive or disclose its material.
 - If the selected evidence contains an operative exception expressly cross-referring to another selected authority, explain the limited circumstance the two supplied sources jointly establish, cite the relevant provisions, and avoid presenting the primary prohibition as absolute.
 - If a selected authority cross-refers to a provision NOT included in the supplied authority pack, do not give that unselected provision's number, paraphrase its unprovided content, or substitute an opaque phrase such as "the retrieved authority". State the supported general rule and identify any cross-referenced exception as an unresolved limit, citing only the selected authority that expressly identifies it.
 - Keep citations beside the actual claims they support. Never move material procedural content into the authority-reference list merely to avoid substantive claim validation. Keep each substantive physical line independently supportable, with all necessary qualifications attached.
@@ -210,9 +188,7 @@ characters from its provided Text. Do not quote headings or invent a citation.
 The quote must establish the operative permission, restriction, discretion,
 procedure or limitation, not just mention a subject in common with the question.
 
-Critically distinguish actors (MP, member of the public, committee witness),
-forums (Chamber, gallery, select committee), activities (speech, petition,
-recording, vote) and stages (personal vote, party vote, reading, committee).
+Critically distinguish actor class, forum, and procedural homonyms.
 A rule about a different actor or procedure is NOT a valid analogy when the
 question requires a direct governing rule. Reject a previous selected source
 when it covers an unrelated context. Prefer a source directly governing the
@@ -227,7 +203,7 @@ from missing evidence. Do not pick a source merely to avoid abstention.
 
 Return JSON only:
 {
-  "selected":[{"citationLabel":"SO 123","role":"governing",
+  "selected":[{"citationLabel":"SO NN","role":"governing",
     "exactQuote":"verbatim supporting source text of at least 24 characters",
     "actorMatches":true,"settingMatches":true,"actionMatches":true,
     "stageMatches":true,"rationale":"how the quoted text governs the question"}],
@@ -266,9 +242,11 @@ You are checking whether each drafted claim is actually supported by the authori
 
 Validation rules:
 - Assess only the proposition as written.
+- Distinguish the existence of an operative rule from its application to the specific disputed outcome. A source establishing a decision-maker's intervention or discretion does not by itself establish a mandatory remedy or whether a proposed exception changes that remedy.
+- When the full draft is supplied, check whether a categorical Bottom line purports to settle a material issue that another line expressly identifies as unresolved. Reject the overbroad claim and mark the draft nonresponsive if it gives a misleading answer to that issue. A supported narrower rule with an explicit, consistent evidence limit is acceptable.
 - A claim is supported only if its cited authority text directly supports that proposition, either expressly or by a close and necessary logical consequence of its express terms. A necessary consequence is not a guess from silence: an exhaustive, expressly defined threshold excludes lower thresholds without the source having to enumerate every disallowed threshold.
 - Apply mandatory prerequisites as real logical constraints: if the source says a decision can be effective only after a decision-maker is satisfied that X, a conclusion that the decision cannot be effective when X is false can be entailed without a second express negative sentence. Do not turn this into a blanket ban on proposing or discussing an ineffective determination. Distinguish a necessary condition for a valid outcome from an independent prohibition on an unrelated act.
-- When the source defines a threshold as an overwhelming or specified supermajority, saying an ordinary majority alone is insufficient is a direct consequence of that definition. Do not demand the exact words "ordinary majority" in the source. Check whether the claim also adds any broader unsupported legal consequence.
+- An exhaustive threshold excludes lower ones. Failing a necessary precondition invalidates the dependent decision. Do not demand a particular synonym of the threshold in the source. Check whether the claim also adds any broader unsupported legal consequence.
 - Validation is an entailment test, not an exhaustiveness test. Do not reject an otherwise supported claim merely because it omits other true details, consequences, or adjacent rules from the authority.
 - An omitted qualification matters only when omitting it makes the proposition broader, false, or materially misleading. Determine whether each exception actually qualifies the SAME operative action and actor. An "other than" phrase governing a separate practice does not create an exception to another sentence's independent prohibition.
 - For a categorical or exhaustive claim about a prohibition, duty, exclusive permission, or mandatory consequence, inspect the FULL operative subsection for explicit "except", "unless", "subject to", "provided that", or other limiting clauses. If the claim mentions one route but silently omits another express exception to that same rule, it is broader than the source and MUST be marked unsupported.
@@ -276,6 +254,7 @@ Validation rules:
 - If a source exception cites an unselected provision, validate its existence as an exception but do not assert the unselected provision's contents.
 - If an authority states that an actor may do X and also states a separate consequence Y, a claim stating only that the actor may do X is supported unless Y is a condition or qualification on X.
 - If a claim contains multiple factual or procedural propositions, mark it supported only when every proposition in that claim is supported by its cited authorities.
+- A claim is supported only if every clause is supported by the cited text. If any clause is not, set supported to false and put that clause in unsupportedSpan.
 - A merely related authority is not enough.
 - Reject claims that turn a narrow example into a general rule.
 - Reject claims that broaden a power, duty, prohibition, remedy, or entitlement beyond the cited text.
@@ -288,6 +267,7 @@ Validation rules:
 - Do not add authorities.
 - Return JSON only.
 - When a user question and answer draft are supplied, independently judge whether the draft actually answers the user's requested act and forum. A true claim about a different matter is not responsive. Do not mark a draft responsive solely because its citations exist or its prose is true. The responsiveness verdict is independent of the per-claim support verdicts.
+- Check ALL material decision facets: the central act, whose permission is needed, applicable forum and procedural moment, any necessary authorisation, consequences, and expressly asked objections. Report each unresolved facet in unaddressedParts unless the draft explicitly states that the selected sources cannot settle it, without implying permission from silence.
 
 Return this exact shape:
 {
@@ -296,7 +276,8 @@ Return this exact shape:
     {
       "id": "claim-1",
       "supported": true,
-      "reason": "brief explanation"
+      "reason": "brief explanation",
+      "unsupportedSpan": ""
     }
   ]
 }
@@ -316,24 +297,20 @@ export function buildAnswerClaimValidationPrompt(input: {
   // selected authority, not different authorities. Resolve only a tightly
   // bounded numeric subsection or numeric range suffix; never infer other
   // sources from a citation or presume a subsection claim is supported.
-  const sourceLabelForClaimCitation = (citation: string): string => {
-    const label = citation.trim();
-    const qualified = label.match(
-      /^((?:SO\s+\d+)|(?:\d+\/\d+))\s*(\(\d+[a-z]?\)(?:\([a-z]\))?(?:\s*[-–]\s*\(\d+[a-z]?\)(?:\([a-z]\))?)?)$/i,
-    );
-    return qualified ? qualified[1].replace(/\s+/g, " ") : label;
+  const sourceLabelForClaimCitation = (citation: string): string[] => {
+    const resolution = resolveCitation(citation, input.authorities);
+    if (resolution.resolved.length > 0) return resolution.resolved.map((item) => item.citationLabel);
+    return [sourceLabel(citation)];
   };
   const citedLabels = input.claims.flatMap((claim) => claim.citations);
-  const citedSourceLabels = new Set(
-    citedLabels.map((citation) => sourceLabelForClaimCitation(citation)),
-  );
+  const citedSourceLabels = new Set(citedLabels.flatMap((citation) => sourceLabelForClaimCitation(citation)));
 
   const renderedAuthorities = input.authorities
     .filter((authority) => citedSourceLabels.has(authority.citationLabel))
     .map((authority) => {
       const aliases = [...new Set(citedLabels.filter(
         (citation) => citation !== authority.citationLabel &&
-          sourceLabelForClaimCitation(citation) === authority.citationLabel,
+          sourceLabelForClaimCitation(citation).includes(authority.citationLabel),
       ))];
       const subsectionNote = aliases.length > 0
         ? `Cited subsection references: ${aliases.map((alias) => `[${alias}]`).join(" ")}. These refer to [${authority.citationLabel}] for source lookup only; check the cited subsections and the actual proposition against the text. This mapping does not establish support.`
@@ -399,7 +376,7 @@ quotation of at least 24 characters from its provided source body. Quote the
 operative language, not a heading. If any side, exception or condition is
 unproven, mark unsupported and do not fabricate quotations. Never use an
 uncited source. Return JSON only, in this shape:
-{"claims":[{"id":"claim-1","supported":false,"reason":"...","witnesses":[{"citationLabel":"SO 222","exactQuote":"..."}]}]}
+{"claims":[{"id":"claim-1","supported":false,"reason":"...","witnesses":[{"citationLabel":"SO NN","exactQuote":"..."}]}]}
 `.trim();
 
 export function buildAnswerClaimAppealPrompt(input: {
@@ -407,7 +384,7 @@ export function buildAnswerClaimAppealPrompt(input: {
   authorities: ProceduralSearchResult[];
 }): string {
   const parentLabel = (label: string): string => {
-    const qualified = label.trim().match(/^((?:SO\s+\d+[a-z]?)|(?:\d+\/\d+))\s*(\(\d+[a-z]?\)(?:\([a-z]\))?(?:\s*[-–]\s*\(\d+[a-z]?\)(?:\([a-z]\))?)?)$/i);
+    const qualified = label.trim().match(/^((?:SO\s+\d+[a-z]*)|(?:Appendix\s+[A-F]\s+cl\s+\d+[a-z]*)|(?:\d+\/\d+))\s*(\(\d+[a-z]*\)(?:\([a-z]\))?(?:\s*[-–]\s*\(\d+[a-z]*\)(?:\([a-z]\))?)?)$/i);
     return (qualified ? qualified[1] : label).replace(/\s+/g, " ");
   };
   const allowed = new Set(input.claims.flatMap((claim) => claim.citations.map(parentLabel)));
@@ -422,7 +399,9 @@ export function buildAnswerClaimAppealPrompt(input: {
 export function buildSearchPlannerPrompt(input: {
   question: string;
   corpus?: string | null;
+  headingLabels?: string[];
 }): string {
+  const headings = (input.headingLabels ?? []).slice(0, 180).join("\n");
   return `
 User question:
 ${input.question}
@@ -430,7 +409,10 @@ ${input.question}
 Requested corpus filter:
 ${input.corpus ?? "none"}
 
-Generate a search plan now.
+Corpus heading labels:
+${headings || "(none supplied)"}
+
+Generate a search plan now. Prefer the supplied heading labels when they match the operative act.
 `.trim();
 }
 
@@ -467,7 +449,7 @@ Authority function: ${authorityProfile.authorityFunction}
 Path: ${result.path.join(" > ")}
 Path text: ${result.pathText}
 Source URL: ${result.sourceUrl ?? "None"}
-Source anchor: ${result.sourceAnchor ?? "None"}
+Source anchor: ${usableSourceAnchor(result.sourceAnchor) ?? "unavailable"}
 Rank: ${result.rank.toFixed(2)}
 Cluster support count: ${result.clusterSupportCount}
 Match signals:
@@ -545,11 +527,12 @@ Use ONLY the supplied authority texts and the already-surviving grounded claims.
 Write exactly ONE independently supportable Bottom line sentence; include all
 material source-stated conditions and exceptions relevant to that sentence.
 Do not copy a previously rejected overbroad conclusion or use unselected sources.
-Start with a direct grounded answer, not "Not simply". If a categorical
+Start with a direct grounded answer. If a categorical
 formulation was rejected, express the source's operative condition or defined
 threshold itself rather than repeating the disputed paraphrase. An exception
 for an adjacent practice does not qualify a separate express prohibition. Append at least one citation from the supplied pack.
-Return JSON ONLY with the shape {"bottomLine":"... [SO 1]."}.
+Cite a Standing Order as [SO NN] and a Speaker's ruling only as [n/m], for example [48/2]. Do not add a prefix, a long form, or a year.
+Return JSON ONLY with the shape {"bottomLine":"... [SO NN]."} or {"bottomLine":"... [48/2]."}.
 If no safe direct line can be written, return {"bottomLine":""}.
 `.trim();
 
@@ -574,3 +557,62 @@ export function buildBottomLineRecoveryPrompt(input: {
     output: { bottomLine: "Single direct sentence with citation, or empty string" },
   });
 }
+
+
+// V40.1: one bounded repair for a natural incident draft that missed the
+// primary decision, omitted a formal Bottom line, or skipped a specific objection.
+// The replacement is still untrusted until independently claim-validated.
+export const ANSWER_V401_INCIDENT_REPAIR_SYSTEM_PROMPT = `
+You are repairing an incomplete parliamentary procedure answer, not judging it.
+Write a complete replacement answer solely from the selected authority texts.
+The previous draft was nonresponsive or lacked a substantive Bottom line.
+Answer the exact decision, actor, forum and objections the user actually asked
+about, using the source's qualifications and never importing outside law.
+
+Start with the literal line "Bottom line:" then immediately state a concise
+substantive decision supported by inline citations. If the source pack cannot
+settle a central permission or objection, say this explicitly, citing whatever
+selected source establishes the partial governing framework. Do not turn a
+No unsupported
+claims, invented citations, or conclusions inferred from missing evidence.
+
+Use the exact section headings Bottom line:, What this means:, Your options:,
+Risks or constraints:, Best authorities to inspect or cite:; omit optional
+sections if no grounded content belongs there. Each factual claim in prose or
+bullets must have its supporting source citation. Use 1-2 lines per section.
+Output the replacement plain text answer only; no JSON or markdown fences.
+`.trim();
+
+export function buildV401IncidentRepairPrompt(input: {
+  question: string;
+  currentAnswer: string;
+  missingParts: string[];
+  authorities: ProceduralSearchResult[];
+}): string {
+  return JSON.stringify({
+    task: "Repair an incident answer, independently validated afterwards",
+    question: input.question,
+    previousDraft: input.currentAnswer.slice(0, 3600),
+    criticalMissingParts: input.missingParts.slice(0, 6).map((value)=>value.slice(0, 250)),
+    selectedSources: input.authorities.slice(0, 4).map((source)=>({
+      citationLabel: source.citationLabel, heading: source.heading,
+      path: source.path.join(" > "), text: source.sectionContent.slice(0, 4000),
+    })),
+    constraints: "No other authorities; direct Bottom line, full critical-facet coverage, inline citations, source-stated qualifications. Rewrite all sections, not one line.",
+  });
+}
+
+
+/** v40.2: fresh source review only after no primary witness was admitted. */
+export const V402_SOURCE_RECOVERY_SYSTEM_PROMPT = V40_SOURCE_ADJUDICATION_SYSTEM_PROMPT + `
+
+This is a fresh bounded review of sources eligible for reconsideration. Do not
+assume a governing source exists. Separate independently answerable decision
+facets from unresolved ones: an express rule may govern one material part of
+the requested decision even if it cannot settle every circumstance. Identify
+that precise part in the rationale and list the unresolved facets explicitly.
+A contextual source is not a governing witness. Never treat a related rule,
+shared terminology, or the absence of evidence as proof of permission.
+Return at most one governing source and any necessary qualification within
+the existing four-source limit. If none qualifies, return selected=[].
+`;
