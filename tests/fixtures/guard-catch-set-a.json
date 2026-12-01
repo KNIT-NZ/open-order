@@ -1,0 +1,4963 @@
+{
+ "source": "head A (52ecb7c9 lineage on main) outcomes over every public guard-test input",
+ "frozenOn": "2026-12-02",
+ "rows": [
+  {
+   "text": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 1]\n\nWhat this means:\nThe House may suspend the sitting when the Speaker so decides. [SO 1]",
+   "auth": [
+    "SO 1"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 1]\n\nWhat this means:\nThe House may suspend the sitting when the Speaker so decides., unlike a provision [citation not verified]. [SO 1]",
+   "auth": [
+    "SO 1"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 1]\n\nWhat this means:\nThe House may suspend the sitting when the Speaker so decides. [SO 1]\n\nBest authorities to inspect or cite:\n- [SO 1] Suspension",
+   "auth": [
+    "SO 1",
+    "SO 2"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 1]\n\nWhat this means:\nThe House may suspend the sitting when the Speaker so decides. [SO 1]\n\nEvidence gap:\nThe source-applicability check was unavailable, so the listed authorities were not judged against your question.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nNo sufficiently relevant authority was retrieved to support a procedural conclusion.\n\nWhat this means:\nA narrower search or additional authority is needed before giving procedural advice.\n\nRisks or constraints:\n- A substantive answer was withheld because no source was confirmed to govern this question.\n\nBest authorities to inspect or cite:\n- No authorities were retrieved.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 1] [SO 1] has not been confirmed to govern the specific act asked about.\n\nWhat this means:\nThe House may suspend the sitting when the Speaker so decides. [SO 1] [SO 1] has not been confirmed to govern the specific act asked about.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 1]\n\nWhat this means:\nThe House may suspend the sitting when the Speaker so decides. [SO 1]\n\nQualification:\n[SO 2] has not been confirmed to govern the specific act asked about.",
+   "auth": [
+    "SO 1"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nSources were retrieved, but none was confirmed to govern the act asked about.\n\nWhat this means:\nA narrower search or additional authority is needed before giving procedural advice.\n\nRisks or constraints:\n- A substantive answer was withheld because the drafted answer could not be grounded in the retrieved sources.\n\nBest authorities to inspect or cite:\n- Sources were retrieved, but none was confirmed to govern the act asked about.\n\nPossibly relevant, not confirmed to apply:\n- [SO 1] has not been confirmed to govern the specific act asked about. Check that it applies before relying on it.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 1] [SO 1] has not been confirmed to be the body the question is about.\n\nWhat this means:\nThe House may suspend the sitting when the Speaker so decides. [SO 1] [SO 1] has not been confirmed to be the body the question is about.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nRetrieval found possible authorities, but none passed source-grounded selection; no procedural conclusion can be made from this result.\n\nWhat this means:\nThe retrieval candidates and the final authority selection are separate checks; the latter was inconclusive.\n\nRisks or constraints:\n- A substantive answer was withheld because no source was confirmed to govern this question.\n\nBest authorities to inspect or cite:\n- Retrieved candidates were withheld at selection.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nSources were retrieved, but none was confirmed to govern the act asked about.\n\nWhat this means:\nA narrower search or additional authority is needed before giving procedural advice.\n\nRisks or constraints:\n- A substantive answer was withheld because answer generation did not complete.\n\nBest authorities to inspect or cite:\n- Sources were retrieved, but none was confirmed to govern the act asked about.\n\nPossibly relevant, not confirmed to apply:\n- [SO 1] has not been confirmed to govern the specific act asked about. Check that it applies before relying on it.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nRelevant authorities were retrieved, but the drafted answer did not pass the checks [SO 1].\n\nWhat this means:\nTreat the authorities below as inspection points rather than as a synthesised answer [SO 1].\n\nYour options:\n- Inspect or cite Suspension to test whether it directly governs the step in issue [SO 1].\n\nRisks or constraints:\n- A substantive answer was withheld because the drafted answer could not be grounded in the retrieved sources.\n\nBest authorities to inspect or cite:\n- [SO 1] Suspension",
+   "auth": [
+    "SO 1"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe claim check did not complete; the selected authorities are available for inspection [SO 1].\n\nWhat this means:\nTreat the authorities below as inspection points rather than as a synthesised answer [SO 1].\n\nYour options:\n- Inspect or cite Suspension to test whether it directly governs the step in issue [SO 1].\n\nRisks or constraints:\n- A substantive answer was withheld because the claim check did not complete.\n\nBest authorities to inspect or cite:\n- [SO 1] Suspension",
+   "auth": [
+    "SO 1"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nAnswer generation did not complete; the selected authorities are available for inspection [SO 1].\n\nWhat this means:\nTreat the authorities below as inspection points rather than as a synthesised answer [SO 1].\n\nYour options:\n- Inspect or cite Suspension to test whether it directly governs the step in issue [SO 1].\n\nRisks or constraints:\n- A substantive answer was withheld because answer generation did not complete.\n\nBest authorities to inspect or cite:\n- [SO 1] Suspension",
+   "auth": [
+    "SO 1"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 1]\n\nWhat this means:\nThe House may suspend the sitting when the Speaker so decides. [SO 1]",
+   "auth": [
+    "SO 1",
+    "SO 2"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nRelevant authorities were retrieved, but the drafted answer did not pass the checks [SO 3] [SO 4] [SO 5] [SO 6].\n\nWhat this means:\nTreat the authorities below as inspection points rather than as a synthesised answer [SO 3].\n\nYour options:\n- Inspect or cite SO 3 to test whether it directly governs the step in issue [SO 3].\n- Inspect or cite SO 4 to test whether it directly governs the step in issue [SO 4].\n- Inspect or cite SO 5 to test whether it directly governs the step in issue [SO 5].\n- Inspect or cite SO 6 to test whether it directly governs the step in issue [SO 6].\n\nRisks or constraints:\n- A substantive answer was withheld because the drafted answer could not be grounded in the retrieved sources.\n\nBest authorities to inspect or cite:\n- [SO 3] SO 3\n- [SO 4] SO 4\n- [SO 5] SO 5\n- [SO 6] SO 6",
+   "auth": [
+    "SO 3",
+    "SO 4",
+    "SO 5",
+    "SO 6",
+    "SO 1",
+    "SO 2",
+    "SO 12",
+    "SO 55",
+    "SO 55(2)",
+    "SO 39",
+    "2/9",
+    "2/10"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may sit under SO 12 / a provision [citation not verified]. [SO 12]",
+   "auth": [
+    "SO 3",
+    "SO 4",
+    "SO 5",
+    "SO 6",
+    "SO 1",
+    "SO 2",
+    "SO 12",
+    "SO 55",
+    "SO 55(2)",
+    "SO 39",
+    "2/9",
+    "2/10"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may sit under SO 12 and a provision [citation not verified]. [SO 12]",
+   "auth": [
+    "SO 3",
+    "SO 4",
+    "SO 5",
+    "SO 6",
+    "SO 1",
+    "SO 2",
+    "SO 12",
+    "SO 55",
+    "SO 55(2)",
+    "SO 39",
+    "2/9",
+    "2/10"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nA provision [citation not verified] applied and SO 39 governs. [SO 39]",
+   "auth": [
+    "SO 3",
+    "SO 4",
+    "SO 5",
+    "SO 6",
+    "SO 1",
+    "SO 2",
+    "SO 12",
+    "SO 55",
+    "SO 55(2)",
+    "SO 39",
+    "2/9",
+    "2/10"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nStanding Orders 124 to 131 apply. [Standing Orders 124 to 131]",
+   "auth": [
+    "SO 124",
+    "SO 125",
+    "SO 126",
+    "SO 127",
+    "SO 128",
+    "SO 129",
+    "SO 130",
+    "SO 131"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nRelevant authorities were retrieved, but the drafted answer did not pass the checks [SO 124].\n\nWhat this means:\nTreat the authorities below as inspection points rather than as a synthesised answer [SO 124].\n\nYour options:\n- Inspect or cite SO 124 to test whether it directly governs the step in issue [SO 124].\n\nRisks or constraints:\n- A substantive answer was withheld because the drafted answer could not be grounded in the retrieved sources.\n\nBest authorities to inspect or cite:\n- [SO 124] SO 124",
+   "auth": [
+    "SO 124"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may sit under SO 55(2). [SO 55] [SO 55(2)]",
+   "auth": [
+    "SO 3",
+    "SO 4",
+    "SO 5",
+    "SO 6",
+    "SO 1",
+    "SO 2",
+    "SO 12",
+    "SO 55",
+    "SO 55(2)",
+    "SO 39",
+    "2/9",
+    "2/10"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nRelevant authorities were retrieved, but the drafted answer did not pass the checks [SO 7].\n\nWhat this means:\nTreat the authorities below as inspection points rather than as a synthesised answer [SO 7].\n\nYour options:\n- Inspect or cite SO 7 to test whether it directly governs the step in issue [SO 7].\n\nRisks or constraints:\n- A substantive answer was withheld because the drafted answer could not be grounded in the retrieved sources.\n\nBest authorities to inspect or cite:\n- [SO 7] SO 7",
+   "auth": [
+    "SO 7"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may sit under SO 12. [SO 12]",
+   "auth": [
+    "SO 3",
+    "SO 4",
+    "SO 5",
+    "SO 6",
+    "SO 1",
+    "SO 2",
+    "SO 12",
+    "SO 55",
+    "SO 55(2)",
+    "SO 39",
+    "2/9",
+    "2/10"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nStanding Orders 1 and 2 apply. [SO 1] [SO 2]",
+   "auth": [
+    "SO 3",
+    "SO 4",
+    "SO 5",
+    "SO 6",
+    "SO 1",
+    "SO 2",
+    "SO 12",
+    "SO 55",
+    "SO 55(2)",
+    "SO 39",
+    "2/9",
+    "2/10"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nSpeakers' ruling 2/9 lets the House sit. [2/9]",
+   "auth": [
+    "SO 3",
+    "SO 4",
+    "SO 5",
+    "SO 6",
+    "SO 1",
+    "SO 2",
+    "SO 12",
+    "SO 55",
+    "SO 55(2)",
+    "SO 39",
+    "2/9",
+    "2/10"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nRelevant authorities were retrieved, but the drafted answer did not pass the checks [Appendix C cl 16].\n\nWhat this means:\nTreat the authorities below as inspection points rather than as a synthesised answer [Appendix C cl 16].\n\nYour options:\n- Inspect or cite Appendix C cl 16 to test whether it directly governs the step in issue [Appendix C cl 16].\n\nRisks or constraints:\n- A substantive answer was withheld because the drafted answer could not be grounded in the retrieved sources.\n\nBest authorities to inspect or cite:\n- [Appendix C cl 16] Appendix C cl 16",
+   "auth": [
+    "Appendix C cl 16"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nStanding Order 39(1)(a) applies. [SO 39]",
+   "auth": [
+    "SO 39"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nRelevant authorities were retrieved, but the drafted answer did not pass the checks [SO 3] [SO 4] [SO 5] [SO 6].\n\nWhat this means:\nTreat the authorities below as inspection points rather than as a synthesised answer [SO 3].\n\nYour options:\n- Inspect or cite SO 3 to test whether it directly governs the step in issue [SO 3].\n- Inspect or cite SO 4 to test whether it directly governs the step in issue [SO 4].\n- Inspect or cite SO 5 to test whether it directly governs the step in issue [SO 5].\n- Inspect or cite SO 6 to test whether it directly governs the step in issue [SO 6].\n\nRisks or constraints:\n- A substantive answer was withheld because the drafted answer could not be grounded in the retrieved sources.\n\nBest authorities to inspect or cite:\n- [SO 3] SO 3\n- [SO 4] SO 4\n- [SO 5] SO 5\n- [SO 6] SO 6",
+   "auth": [
+    "SO 3",
+    "SO 4",
+    "SO 5",
+    "SO 6",
+    "SO 12"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nRelevant authorities were retrieved, but the drafted answer did not pass the checks [SO 3] [SO 4] [SO 5] [SO 6].\n\nWhat this means:\nTreat the authorities below as inspection points rather than as a synthesised answer [SO 3].\n\nYour options:\n- Inspect or cite SO 3 to test whether it directly governs the step in issue [SO 3].\n- Inspect or cite SO 4 to test whether it directly governs the step in issue [SO 4].\n- Inspect or cite SO 5 to test whether it directly governs the step in issue [SO 5].\n- Inspect or cite SO 6 to test whether it directly governs the step in issue [SO 6].\n\nRisks or constraints:\n- A substantive answer was withheld because the drafted answer could not be grounded in the retrieved sources.\n\nBest authorities to inspect or cite:\n- [SO 3] SO 3\n- [SO 4] SO 4\n- [SO 5] SO 5\n- [SO 6] SO 6",
+   "auth": [
+    "SO 3",
+    "SO 4",
+    "SO 5",
+    "SO 6",
+    "SO 7"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nRelevant authorities were retrieved, but the drafted answer did not pass the checks [SO 3] [SO 4] [SO 5] [SO 6].\n\nWhat this means:\nTreat the authorities below as inspection points rather than as a synthesised answer [SO 3].\n\nYour options:\n- Inspect or cite SO 3 to test whether it directly governs the step in issue [SO 3].\n- Inspect or cite SO 4 to test whether it directly governs the step in issue [SO 4].\n- Inspect or cite SO 5 to test whether it directly governs the step in issue [SO 5].\n- Inspect or cite SO 6 to test whether it directly governs the step in issue [SO 6].\n\nRisks or constraints:\n- A substantive answer was withheld because the drafted answer could not be grounded in the retrieved sources.\n\nBest authorities to inspect or cite:\n- [SO 3] SO 3\n- [SO 4] SO 4\n- [SO 5] SO 5\n- [SO 6] SO 6",
+   "auth": [
+    "SO 3",
+    "SO 4",
+    "SO 5",
+    "SO 6",
+    "2/10"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nRelevant authorities were retrieved, but the drafted answer did not pass the checks [SO 124] [SO 125] [SO 126] [SO 127].\n\nWhat this means:\nTreat the authorities below as inspection points rather than as a synthesised answer [SO 124].\n\nYour options:\n- Inspect or cite SO 124 to test whether it directly governs the step in issue [SO 124].\n- Inspect or cite SO 125 to test whether it directly governs the step in issue [SO 125].\n- Inspect or cite SO 126 to test whether it directly governs the step in issue [SO 126].\n- Inspect or cite SO 127 to test whether it directly governs the step in issue [SO 127].\n\nRisks or constraints:\n- A substantive answer was withheld because the drafted answer could not be grounded in the retrieved sources.\n\nBest authorities to inspect or cite:\n- [SO 124] SO 124\n- [SO 125] SO 125\n- [SO 126] SO 126\n- [SO 127] SO 127",
+   "auth": [
+    "SO 124",
+    "SO 125",
+    "SO 126",
+    "SO 127",
+    "SO 128",
+    "SO 129",
+    "SO 130",
+    "SO 131"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nStanding Orders 124-131 apply. [Standing Orders 124-131]",
+   "auth": [
+    "SO 124",
+    "SO 125",
+    "SO 126",
+    "SO 127",
+    "SO 128",
+    "SO 129",
+    "SO 130",
+    "SO 131"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nStanding Orders 124–131 apply. [Standing Orders 124–131]",
+   "auth": [
+    "SO 124",
+    "SO 125",
+    "SO 126",
+    "SO 127",
+    "SO 128",
+    "SO 129",
+    "SO 130",
+    "SO 131"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nStanding Orders 124—131 apply. [Standing Orders 124—131]",
+   "auth": [
+    "SO 124",
+    "SO 125",
+    "SO 126",
+    "SO 127",
+    "SO 128",
+    "SO 129",
+    "SO 130",
+    "SO 131"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may sit [SO 1]",
+   "auth": [
+    "SO 1"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nRelevant authorities were retrieved, but the drafted answer did not pass the checks [SO 12].\n\nWhat this means:\nTreat the authorities below as inspection points rather than as a synthesised answer [SO 12].\n\nYour options:\n- Inspect or cite SO 12 to test whether it directly governs the step in issue [SO 12].\n\nRisks or constraints:\n- A substantive answer was withheld because the drafted answer could not be grounded in the retrieved sources.\n\nBest authorities to inspect or cite:\n- [SO 12] SO 12",
+   "auth": [
+    "SO 12"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nRelevant authorities were retrieved, but the drafted answer did not pass the checks [SO 1].\n\nWhat this means:\nTreat the authorities below as inspection points rather than as a synthesised answer [SO 1].\n\nYour options:\n- Inspect or cite SO 1 to test whether it directly governs the step in issue [SO 1].\n\nRisks or constraints:\n- A substantive answer was withheld because the drafted answer could not be grounded in the retrieved sources.\n\nBest authorities to inspect or cite:\n- [SO 1] SO 1",
+   "auth": [
+    "SO 1"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may proceed [citation not verified].",
+   "auth": [
+    "SO 3"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may sit under a provision [citation not verified] and under SO 12. [SO 12]",
+   "auth": [
+    "SO 12"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe fraction a provision [citation not verified] is not a ruling and Speakers' ruling 2/9 lets the House sit. [2/9]",
+   "auth": [
+    "SO 3",
+    "SO 4",
+    "SO 5",
+    "SO 6",
+    "2/9"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nRelevant authorities were retrieved, but the drafted answer did not pass the checks [SO 1] [SO 2].\n\nWhat this means:\nTreat the authorities below as inspection points rather than as a synthesised answer [SO 1].\n\nYour options:\n- Inspect or cite SO 1 to test whether it directly governs the step in issue [SO 1].\n- Inspect or cite SO 2 to test whether it directly governs the step in issue [SO 2].\n\nRisks or constraints:\n- A substantive answer was withheld because the drafted answer could not be grounded in the retrieved sources.\n\nBest authorities to inspect or cite:\n- [SO 1] SO 1\n- [SO 2] SO 2",
+   "auth": [
+    "SO 1",
+    "SO 2"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may sit [SO 94(b)(i), (iii)].",
+   "auth": [
+    "SO 94"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may sit [SO 94(b)(i); (viii)].",
+   "auth": [
+    "SO 94"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may sit [SO 11(2)(a) and (b)].",
+   "auth": [
+    "SO 11"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may sit [SO 144(1)(a)(i) and (7)(a)(iii)].",
+   "auth": [
+    "SO 144"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may sit [SO 80(1)(a)(i) and (2) (e)].",
+   "auth": [
+    "SO 80"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may sit [SO 81(1)(a)(ii) and (g)(iii)].",
+   "auth": [
+    "SO 81"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nRelevant authorities were retrieved, but the drafted answer did not pass the checks [SO 144].\n\nWhat this means:\nTreat the authorities below as inspection points rather than as a synthesised answer [SO 144].\n\nYour options:\n- Inspect or cite SO 144 to test whether it directly governs the step in issue [SO 144].\n\nRisks or constraints:\n- A substantive answer was withheld because the drafted answer could not be grounded in the retrieved sources.\n\nBest authorities to inspect or cite:\n- [SO 144] SO 144",
+   "auth": [
+    "SO 144"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may sit [Appendix B cl 5(1)(d)(iii) and (g)(iii)].",
+   "auth": [
+    "Appendix B cl 5"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may sit [Appendix D cl 3(1)(c) and (e)].",
+   "auth": [
+    "Appendix D cl 3"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nRelevant authorities were retrieved, but the drafted answer did not pass the checks [SO 11].\n\nWhat this means:\nTreat the authorities below as inspection points rather than as a synthesised answer [SO 11].\n\nYour options:\n- Inspect or cite SO 11 to test whether it directly governs the step in issue [SO 11].\n\nRisks or constraints:\n- A substantive answer was withheld because the drafted answer could not be grounded in the retrieved sources.\n\nBest authorities to inspect or cite:\n- [SO 11] SO 11",
+   "auth": [
+    "SO 11"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may sit [SO 7(1) (ibid)].",
+   "auth": [
+    "SO 7"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nRelevant authorities were retrieved, but the drafted answer did not pass the checks [SO 3] [SO 4] [SO 5] [SO 6].\n\nWhat this means:\nTreat the authorities below as inspection points rather than as a synthesised answer [SO 3].\n\nYour options:\n- Inspect or cite SO 3 to test whether it directly governs the step in issue [SO 3].\n- Inspect or cite SO 4 to test whether it directly governs the step in issue [SO 4].\n- Inspect or cite SO 5 to test whether it directly governs the step in issue [SO 5].\n- Inspect or cite SO 6 to test whether it directly governs the step in issue [SO 6].\n\nRisks or constraints:\n- A substantive answer was withheld because the drafted answer could not be grounded in the retrieved sources.\n\nBest authorities to inspect or cite:\n- [SO 3] SO 3\n- [SO 4] SO 4\n- [SO 5] SO 5\n- [SO 6] SO 6",
+   "auth": [
+    "SO 3",
+    "SO 4",
+    "SO 5",
+    "SO 6",
+    "SO 1"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nRelevant authorities were retrieved, but the drafted answer did not pass the checks [SO 1] [SO 7].\n\nWhat this means:\nTreat the authorities below as inspection points rather than as a synthesised answer [SO 1].\n\nYour options:\n- Inspect or cite SO 1 to test whether it directly governs the step in issue [SO 1].\n- Inspect or cite SO 7 to test whether it directly governs the step in issue [SO 7].\n\nRisks or constraints:\n- A substantive answer was withheld because the drafted answer could not be grounded in the retrieved sources.\n\nBest authorities to inspect or cite:\n- [SO 1] SO 1\n- [SO 7] SO 7",
+   "auth": [
+    "SO 1",
+    "SO 7"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nRelevant authorities were retrieved, but the drafted answer did not pass the checks [Appendix B cl 5].\n\nWhat this means:\nTreat the authorities below as inspection points rather than as a synthesised answer [Appendix B cl 5].\n\nYour options:\n- Inspect or cite Appendix B cl 5 to test whether it directly governs the step in issue [Appendix B cl 5].\n\nRisks or constraints:\n- A substantive answer was withheld because the drafted answer could not be grounded in the retrieved sources.\n\nBest authorities to inspect or cite:\n- [Appendix B cl 5] Appendix B cl 5",
+   "auth": [
+    "Appendix B cl 5"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may sit [SO 7(1)(a)(iii)].",
+   "auth": [
+    "SO 7"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may sit [SO 39(1)(aa)].",
+   "auth": [
+    "SO 39"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may sit [SO 7(1)(a) or (iii)].",
+   "auth": [
+    "SO 7"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may sit [SO 146(4)(a) and (ab)(ii)].",
+   "auth": [
+    "SO 146"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nRelevant authorities were retrieved, but the drafted answer did not pass the checks [SO 146].\n\nWhat this means:\nTreat the authorities below as inspection points rather than as a synthesised answer [SO 146].\n\nYour options:\n- Inspect or cite SO 146 to test whether it directly governs the step in issue [SO 146].\n\nRisks or constraints:\n- A substantive answer was withheld because the drafted answer could not be grounded in the retrieved sources.\n\nBest authorities to inspect or cite:\n- [SO 146] SO 146",
+   "auth": [
+    "SO 146"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may sit [SO 1 (ibid)].",
+   "auth": [
+    "SO 1"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nRelevant authorities were retrieved, but the drafted answer did not pass the checks [Appendix B cl 8].\n\nWhat this means:\nTreat the authorities below as inspection points rather than as a synthesised answer [Appendix B cl 8].\n\nYour options:\n- Inspect or cite Appendix B cl 8 to test whether it directly governs the step in issue [Appendix B cl 8].\n\nRisks or constraints:\n- A substantive answer was withheld because the drafted answer could not be grounded in the retrieved sources.\n\nBest authorities to inspect or cite:\n- [Appendix B cl 8] Appendix B cl 8",
+   "auth": [
+    "Appendix B cl 8"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nRelevant authorities were retrieved, but the drafted answer did not pass the checks [SO 94].\n\nWhat this means:\nTreat the authorities below as inspection points rather than as a synthesised answer [SO 94].\n\nYour options:\n- Inspect or cite SO 94 to test whether it directly governs the step in issue [SO 94].\n\nRisks or constraints:\n- A substantive answer was withheld because the drafted answer could not be grounded in the retrieved sources.\n\nBest authorities to inspect or cite:\n- [SO 94] SO 94",
+   "auth": [
+    "SO 94"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nRelevant authorities were retrieved, but the drafted answer did not pass the checks [SO 131].\n\nWhat this means:\nTreat the authorities below as inspection points rather than as a synthesised answer [SO 131].\n\nYour options:\n- Inspect or cite SO 131 to test whether it directly governs the step in issue [SO 131].\n\nRisks or constraints:\n- A substantive answer was withheld because the drafted answer could not be grounded in the retrieved sources.\n\nBest authorities to inspect or cite:\n- [SO 131] SO 131",
+   "auth": [
+    "SO 131"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nSO 124 - SO 131 apply. [SO 124] [SO 131]",
+   "auth": [
+    "SO 124",
+    "SO 131"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nSO 124 – SO 131 apply. [SO 124] [SO 131]",
+   "auth": [
+    "SO 124",
+    "SO 131"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nSO 124 through SO 131 apply. [SO 124] [SO 131]",
+   "auth": [
+    "SO 124",
+    "SO 131"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nSO 124-SO 131 apply. [SO 124] [SO 131]",
+   "auth": [
+    "SO 124",
+    "SO 131"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nStanding Orders 124 to 131 apply, especially SO 124. [Standing Orders 124 to 131] [SO 124]",
+   "auth": [
+    "SO 124",
+    "SO 125",
+    "SO 126",
+    "SO 127",
+    "SO 128",
+    "SO 129",
+    "SO 130",
+    "SO 131"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nStanding Orders 124 to 131 apply, especially SO 127. [Standing Orders 124 to 131] [SO 127]",
+   "auth": [
+    "SO 124",
+    "SO 125",
+    "SO 126",
+    "SO 127",
+    "SO 128",
+    "SO 129",
+    "SO 130",
+    "SO 131"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nSO 39- 40 apply. [SO 39]",
+   "auth": [
+    "SO 39",
+    "SO 40"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nSO 12—2 members must be present. [SO 12]",
+   "auth": [
+    "SO 12"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nSO 12 through13 members are present. [SO 12]",
+   "auth": [
+    "SO 12"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nRelevant authorities were retrieved, but the drafted answer did not pass the checks [SO 124] [SO 2014].\n\nWhat this means:\nTreat the authorities below as inspection points rather than as a synthesised answer [SO 124].\n\nYour options:\n- Inspect or cite SO 124 to test whether it directly governs the step in issue [SO 124].\n- Inspect or cite SO 2014 to test whether it directly governs the step in issue [SO 2014].\n\nRisks or constraints:\n- A substantive answer was withheld because the drafted answer could not be grounded in the retrieved sources.\n\nBest authorities to inspect or cite:\n- [SO 124] SO 124\n- [SO 2014] SO 2014",
+   "auth": [
+    "SO 124",
+    "SO 2014"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 1]\n\nWhat this means:\nThe House may suspend the sitting when the Speaker so decides. [SO 1]\n\nBest authorities to inspect or cite:\n- [SO 1] Suspension",
+   "auth": [
+    "SO 1"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 1].\n\nWhat this means:\nThe House may suspend the sitting when the Speaker so decides. [SO 1]",
+   "auth": [
+    "SO 1"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may suspend the sitting [SO 1], subject to the Speaker's decision [SO 1].\n\nWhat this means:\nThe House may suspend the sitting when the Speaker so decides. [SO 1]",
+   "auth": [
+    "SO 1"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe Clerk may overrule the Speaker, and the House may suspend the sitting when the Speaker so decides [SO 1].\n\nWhat this means:\nThe House may suspend the sitting when the Speaker so decides. [SO 1]",
+   "auth": [
+    "SO 1"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 1]",
+   "auth": [
+    "SO 1",
+    "SO 2"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 1]\n\nWhat this means:\nSO 2 provides that “A member may be named when the Speaker so directs.” [SO 1] [SO 2]",
+   "auth": [
+    "SO 1",
+    "SO 2"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 1]\n\nWhat this means:\n“The House may suspend the sitting when the Speaker so decides.” [SO 1] [SO 2]",
+   "auth": [
+    "SO 1",
+    "SO 2"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may suspend the sitting [SO 1] [40/7].\n\nWhat this means:\nThe House may suspend the sitting when the Speaker so decides. [SO 1]\n\nBest authorities to inspect or cite:\n- [40/7] Suspension of sitting",
+   "auth": [
+    "SO 1",
+    "40/7"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may suspend the sitting [SO 1].\n\nWhat this means:\nA member must give written notice of the motion [citation not verified].\nBoth duties apply [SO 7(1) to (2)].",
+   "auth": [
+    "SO 1",
+    "SO 7"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may suspend the sitting [SO 1].",
+   "auth": [
+    "SO 1",
+    "SO 80",
+    "Appendix B cl 1"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may suspend the sitting [SO 1].\n\nWhat this means:\nA member must not disclose classified material unless the committee consents in writing [SO 80, 2026 edition].",
+   "auth": [
+    "SO 1",
+    "SO 80",
+    "Appendix B cl 1"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may suspend the sitting [SO 1].\n\nWhat this means:\nA member must not disclose classified material unless the committee consents in writing [SO 80 , 2026 edition].",
+   "auth": [
+    "SO 1",
+    "SO 80",
+    "Appendix B cl 1"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may suspend the sitting [SO 1].\n\nWhat this means:\nA member must not disclose classified material unless the committee consents in writing [SO 80,2026 edition].",
+   "auth": [
+    "SO 1",
+    "SO 80",
+    "Appendix B cl 1"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may suspend the sitting [SO 1].\n\nWhat this means:\nA member must not disclose classified material unless the committee consents in writing [SO 80, 2026 Edition].",
+   "auth": [
+    "SO 1",
+    "SO 80",
+    "Appendix B cl 1"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may suspend the sitting [SO 1].\n\nWhat this means:\nA member must not disclose classified material unless the committee consents in writing [Appendix B cl 1, 2026 edition].",
+   "auth": [
+    "SO 1",
+    "SO 80",
+    "Appendix B cl 1"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may suspend the sitting [SO 1].\n\nWhat this means:\nA member must not disclose classified material unless the committee consents in writing [SO 80 (2026 edition)].",
+   "auth": [
+    "SO 1",
+    "SO 80",
+    "Appendix B cl 1"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may suspend the sitting [SO 1].",
+   "auth": [
+    "SO 1",
+    "SO 80"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may suspend the sitting [SO 1].\n\nWhat this means:\nUnder a provision [citation not verified] the notice [citation not verified].\nA reversed list is not a source [citation not verified].",
+   "auth": [
+    "SO 1",
+    "SO 7"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nRelevant authorities were retrieved, but the drafted answer did not pass the checks [SO 1] [SO 7].\n\nWhat this means:\nTreat the authorities below as inspection points rather than as a synthesised answer [SO 1].\n\nYour options:\n- Inspect or cite Suspension to test whether it directly governs the step in issue [SO 1].\n- Inspect or cite Suspension to test whether it directly governs the step in issue [SO 7].\n\nRisks or constraints:\n- A substantive answer was withheld because the drafted answer could not be grounded in the retrieved sources.\n\nBest authorities to inspect or cite:\n- [SO 1] Suspension\n- [SO 7] Suspension",
+   "auth": [
+    "SO 1",
+    "SO 7"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may suspend the sitting [SO 1].\n\nWhat this means:\nBoth duties apply [SO 80(1)–SO 80(2)].",
+   "auth": [
+    "SO 1",
+    "SO 80"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may suspend the sitting [SO 1].\n\nWhat this means:\nThe notice [citation not verified].\nSee also [SO 1] [citation not verified].",
+   "auth": [
+    "SO 1",
+    "SO 80"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may suspend the sitting [SO 1, 2026 edition].",
+   "auth": [
+    "SO 1"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 1].",
+   "auth": [
+    "SO 1"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nA provision [citation not verified] lets the House sit [SO 1].\n\nWhat this means:\nThe House may suspend the sitting when the Speaker so decides. [SO 1].",
+   "auth": [
+    "SO 1"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nA provision [citation not verified] lets the House sit [SO 2].\n\nWhat this means:\nThe House may suspend the sitting when the Speaker so decides. [SO 2].",
+   "auth": [
+    "SO 2"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nUnder SO 1, 40 members may demand a vote [SO 1].\n\nWhat this means:\nThe House may suspend the sitting when the Speaker so decides. [SO 1].",
+   "auth": [
+    "SO 1"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may suspend the sitting [SO 1]. The power to suspend the sitting [SO 1] has not been confirmed to govern the specific act asked about.\n\nWhat this means:\nA device rule applies [SO 2]. [SO 2] has not been confirmed to govern the specific act asked about.\n\nRisks or constraints:\nA provision [citation not verified] was mentioned beside the sitting [SO 1].",
+   "auth": [
+    "SO 1"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nSO 1, 40 MPs may attend [SO 1].\n\nWhat this means:\nThe House may suspend the sitting when the Speaker so decides. [SO 1].",
+   "auth": [
+    "SO 1"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nSO 1, 40 people may attend [SO 1].\n\nWhat this means:\nThe House may suspend the sitting when the Speaker so decides. [SO 1].",
+   "auth": [
+    "SO 1"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nSO 1 and 2 or more Bills may be introduced [SO 1].\n\nWhat this means:\nThe House may suspend the sitting when the Speaker so decides. [SO 1].",
+   "auth": [
+    "SO 1"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nSO 1, 20 per cent may object [SO 1].\n\nWhat this means:\nThe House may suspend the sitting when the Speaker so decides. [SO 1].",
+   "auth": [
+    "SO 1"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nSO 1, 3 calendar days notice is given [SO 1].\n\nWhat this means:\nThe House may suspend the sitting when the Speaker so decides. [SO 1].",
+   "auth": [
+    "SO 1"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nSO 1, 2 working days notice is given [SO 1].\n\nWhat this means:\nThe House may suspend the sitting when the Speaker so decides. [SO 1].",
+   "auth": [
+    "SO 1"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nSO 1, 5 pm is the deadline [SO 1].\n\nWhat this means:\nThe House may suspend the sitting when the Speaker so decides. [SO 1].",
+   "auth": [
+    "SO 1"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nSO 1, 2 hrs notice is given [SO 1].\n\nWhat this means:\nThe House may suspend the sitting when the Speaker so decides. [SO 1].",
+   "auth": [
+    "SO 1"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nSO 1, 2 or more members may object [SO 1].\n\nWhat this means:\nThe House may suspend the sitting when the Speaker so decides. [SO 1].",
+   "auth": [
+    "SO 1"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nUnder SO 1 and a provision [citation not verified] the Speaker may sit [SO 1].\n\nWhat this means:\nThe House may suspend the sitting when the Speaker so decides. [SO 1].",
+   "auth": [
+    "SO 1"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nSO 1 and a provision [citation not verified] Bills are introduced [SO 1].\n\nWhat this means:\nThe House may suspend the sitting when the Speaker so decides. [SO 1].",
+   "auth": [
+    "SO 1"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nA provision [citation not verified] lets the Speaker adjourn the House [SO 1].\n\nWhat this means:\nThe House may suspend the sitting [SO 1].",
+   "auth": [
+    "SO 1"
+   ],
+   "outcome": "held"
+  },
+  {
+   "text": "Bottom line:\nThe House may suspend the sitting under Standing Order 1. [SO 1]",
+   "auth": [
+    "SO 1"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nRetrieval found possible authorities, but none passed source-grounded selection; no procedural conclusion can be made from this result.\n\nWhat this means:\nThe retrieval candidates and the final authority selection are separate checks; the latter was inconclusive.\n\nRisks or constraints:\n- A substantive answer was withheld because no source was confirmed to govern this question.\n\nBest authorities to inspect or cite:\n- Retrieved candidates were withheld at recovery.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nUnder a provision [citation not verified] the House sits [SO 2].\n\nWhat this means:\nThe House may suspend the sitting when the Speaker so decides. [SO 2].",
+   "auth": [
+    "SO 2"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may suspend the sitting [SO 1].",
+   "auth": [
+    "SO 1"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nBoth orders apply [SO 1 and 2].\n\nWhat this means:\nThe House may suspend the sitting when the Speaker so decides. [SO 1].",
+   "auth": [
+    "SO 1",
+    "SO 2"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nA provision [citation not verified] lets the House sit.",
+   "auth": [
+    "SO 1"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nRelevant authorities were retrieved, but the drafted answer did not pass the checks [SO 7] [SO 80].\n\nWhat this means:\nTreat the authorities below as inspection points rather than as a synthesised answer [SO 7].\n\nYour options:\n- Inspect or cite Suspension to test whether it directly governs the step in issue [SO 7].\n- Inspect or cite Suspension to test whether it directly governs the step in issue [SO 80].\n\nRisks or constraints:\n- A substantive answer was withheld because the drafted answer could not be grounded in the retrieved sources.\n\nBest authorities to inspect or cite:\n- [SO 7] Suspension\n- [SO 80] Suspension",
+   "auth": [
+    "SO 7",
+    "SO 80"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nRelevant authorities were retrieved, but the drafted answer did not pass the checks [SO 7].\n\nWhat this means:\nTreat the authorities below as inspection points rather than as a synthesised answer [SO 7].\n\nYour options:\n- Inspect or cite Suspension to test whether it directly governs the step in issue [SO 7].\n\nRisks or constraints:\n- A substantive answer was withheld because the drafted answer could not be grounded in the retrieved sources.\n\nBest authorities to inspect or cite:\n- [SO 7] Suspension\n\nPossibly relevant, not confirmed to apply:\n- [SO 80] has not been confirmed to govern the specific act asked about. Check that it applies before relying on it.",
+   "auth": [
+    "SO 7"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may suspend the sitting [SO 1].\n\nWhat this means:\nA member must give written notice (see [citation not verified]).",
+   "auth": [
+    "SO 1",
+    "SO 7"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nRelevant authorities were retrieved, but the drafted answer did not pass the checks [SO 5].\n\nWhat this means:\nTreat the authorities below as inspection points rather than as a synthesised answer [SO 5].\n\nYour options:\n- Inspect or cite Suspension to test whether it directly governs the step in issue [SO 5].\n\nRisks or constraints:\n- A substantive answer was withheld because the drafted answer could not be grounded in the retrieved sources.\n\nBest authorities to inspect or cite:\n- [SO 5] Suspension",
+   "auth": [
+    "SO 5"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nStanding Order 1 lets the House sit [SO 1].",
+   "auth": [
+    "SO 1"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nA provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified]. A provision [citation not verified] [SO 1].\n\nWhat this means:\nThe House may suspend the sitting when the Speaker so decides. [SO 1].",
+   "auth": [
+    "SO 1"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nRelevant authorities were retrieved, but the drafted answer did not pass the checks [SO 1] [SO 39].\n\nWhat this means:\nTreat the authorities below as inspection points rather than as a synthesised answer [SO 1].\n\nYour options:\n- Inspect or cite SO 1 to test whether it directly governs the step in issue [SO 1].\n- Inspect or cite SO 39 to test whether it directly governs the step in issue [SO 39].\n\nRisks or constraints:\n- A substantive answer was withheld because the drafted answer could not be grounded in the retrieved sources.\n\nBest authorities to inspect or cite:\n- [SO 1] SO 1\n- [SO 39] SO 39",
+   "auth": [
+    "SO 1",
+    "SO 39"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may sit when the Speaker decides [SO 1].\n\nWhat this means:\nThe House may sit [SO 1].",
+   "auth": [
+    "SO 1"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nA leader may grant a member permission to be absent from the House [SO 39(2)] [48/2].",
+   "auth": [
+    "SO 39",
+    "48/2"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nA leader may grant a member permission to be absent from the House [48/2] [SO 39(2)].",
+   "auth": [
+    "SO 39",
+    "48/2"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nA leader may grant a member permission to be absent from the House [SO 39(2); Speakers' ruling 48/2].",
+   "auth": [
+    "SO 39",
+    "48/2"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nA leader may grant a member permission to be absent from the House [SO 39(1), SO 39(2)].",
+   "auth": [
+    "SO 39",
+    "48/2"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nA leader may grant a member permission to be absent from the House [SO 39(2) and Speakers' ruling 48/2].",
+   "auth": [
+    "SO 39",
+    "48/2"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nA leader may grant a member permission to be absent from the House [SO 39(2)] [Speakers' ruling 48/2].",
+   "auth": [
+    "SO 39",
+    "48/2"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 1] [SO 2] [SO 2] has not been confirmed to be the body the question is about.\n\nWhat this means:\nThe House may suspend the sitting when the Speaker so decides. [SO 1] [SO 2] [SO 2] has not been confirmed to be the body the question is about.",
+   "auth": [
+    "SO 1"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nRetrieval found possible authorities, but none passed source-grounded selection; no procedural conclusion can be made from this result.\n\nWhat this means:\nThe retrieval candidates and the final authority selection are separate checks; the latter was inconclusive.\n\nRisks or constraints:\n- A substantive answer was withheld because no source was confirmed to govern this question.\n\nBest authorities to inspect or cite:\n- Retrieved candidates were withheld at adjudication.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe presiding officer may suspend the proceedings. [SO 1] [SO 1] has not been confirmed to be the body the question is about.\n\nWhat this means:\nThe presiding officer may suspend the proceedings. [SO 1] [SO 1] has not been confirmed to be the body the question is about.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe presiding officer may suspend the proceedings. [SO 1]\n\nWhat this means:\nThe presiding officer may suspend the proceedings. [SO 1]",
+   "auth": [
+    "SO 1"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe presiding officer may set the order of speakers. [SO 1] [SO 1] has not been confirmed to govern the specific act asked about. [SO 1] has not been confirmed to be the body the question is about.\n\nWhat this means:\nThe presiding officer may set the order of speakers. [SO 1] [SO 1] has not been confirmed to govern the specific act asked about. [SO 1] has not been confirmed to be the body the question is about.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe presiding officer may set the order of speakers. [SO 1] [SO 1] has not been confirmed to govern the specific act asked about.\n\nWhat this means:\nThe presiding officer may set the order of speakers. [SO 1] [SO 1] has not been confirmed to govern the specific act asked about.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe chairperson may adjourn the meeting. [SO 1] [SO 1] has not been confirmed to be the body the question is about.\n\nWhat this means:\nThe chairperson may adjourn the meeting. [SO 1] [SO 1] has not been confirmed to be the body the question is about.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe committee may appoint a deputy chairperson. [SO 1] [SO 1] has not been confirmed to be the body the question is about.\n\nWhat this means:\nThe committee may appoint a deputy chairperson. [SO 1] [SO 1] has not been confirmed to be the body the question is about.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nA member may speak twice. [SO 1] [SO 1] has not been confirmed to be the body the question is about.\n\nWhat this means:\nA member may speak twice. [SO 1] [SO 1] has not been confirmed to be the body the question is about.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nA member may speak twice. [SO 1]\n\nWhat this means:\nA member may speak twice. [SO 1]",
+   "auth": [
+    "SO 1"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nAnswer generation did not complete; the selected authorities are available for inspection [SO 1].\n\nWhat this means:\nTreat the authorities below as inspection points rather than as a synthesised answer [SO 1].\n\nYour options:\n- Inspect or cite Sittings to test whether it directly governs the step in issue [SO 1].\n\nRisks or constraints:\n- A substantive answer was withheld because answer generation did not complete.\n\nBest authorities to inspect or cite:\n- [SO 1] Sittings",
+   "auth": [
+    "SO 1"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 1]\n\nWhat this means:\nRulings override the Standing Orders. [SO 1]",
+   "auth": [
+    "SO 1"
+   ],
+   "outcome": "swap"
+  },
+  {
+   "text": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 1]\n\nWhat this means:\nNo ruling overrides the Standing Orders. [SO 1]",
+   "auth": [
+    "SO 1"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nRelevant authorities were retrieved, but the drafted answer did not pass the checks [SO 1].\n\nWhat this means:\nTreat the authorities below as inspection points rather than as a synthesised answer [SO 1].\n\nYour options:\n- Inspect or cite Rulings override the Standing Orders to test whether it directly governs the step in issue [SO 1].\n\nRisks or constraints:\n- A substantive answer was withheld because the drafted answer could not be grounded in the retrieved sources.\n\nBest authorities to inspect or cite:\n- [SO 1] Rulings override the Standing Orders",
+   "auth": [
+    "SO 1"
+   ],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings prevail over the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings do not prevail over the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Standing Orders prevail over rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings must prevail over the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings must not prevail over the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Standing Orders must prevail over rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings prevail against the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings do not prevail against the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Standing Orders prevail against rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings must prevail against the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings must not prevail against the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Standing Orders must prevail against rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings take precedence over the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings do not take precedence over the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Standing Orders take precedence over rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings must take precedence over the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings must not take precedence over the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Standing Orders must take precedence over rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings outrank the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings do not outrank the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Standing Orders outrank rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings must outrank the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings must not outrank the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Standing Orders must outrank rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings take priority over the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings do not take priority over the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Standing Orders take priority over rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings must take priority over the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings must not take priority over the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Standing Orders must take priority over rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings outweigh the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings do not outweigh the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Standing Orders outweigh rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings must outweigh the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings must not outweigh the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Standing Orders must outweigh rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings rank above the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings do not rank above the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Standing Orders rank above rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings must rank above the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings must not rank above the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Standing Orders must rank above rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings govern the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings do not govern the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Standing Orders govern rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings must govern the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings must not govern the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Standing Orders must govern rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings dominate the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings do not dominate the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Standing Orders dominate rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings must dominate the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings must not dominate the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Standing Orders must dominate rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings have the final word over the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings do not have the final word over the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Standing Orders have the final word over rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings must have the final word over the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings must not have the final word over the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Standing Orders must have the final word over rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings have supremacy over the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings do not have supremacy over the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Standing Orders have supremacy over rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings must have supremacy over the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings must not have supremacy over the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Standing Orders must have supremacy over rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings stronger than the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings do not stronger than the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Standing Orders stronger than rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings must stronger than the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings must not stronger than the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Standing Orders must stronger than rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings override the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings do not override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Standing Orders override rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings must override the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings must not override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Standing Orders must override rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings supersede the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings do not supersede the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Standing Orders supersede rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings must supersede the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings must not supersede the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Standing Orders must supersede rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings trump the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings do not trump the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Standing Orders trump rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings must trump the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings must not trump the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Standing Orders must trump rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings displace the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings do not displace the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Standing Orders displace rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings must displace the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings must not displace the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Standing Orders must displace rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings come before the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings do not come before the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Standing Orders come before rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings must come before the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings must not come before the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Standing Orders must come before rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings sit above the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings do not sit above the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Standing Orders sit above rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings must sit above the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings must not sit above the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Standing Orders must sit above rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings stand above the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings do not stand above the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Standing Orders stand above rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings must stand above the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings must not stand above the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Standing Orders must stand above rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings beat the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings do not beat the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Standing Orders beat rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings must beat the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings must not beat the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Standing Orders must beat rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Standing Orders do not prevail over rulings.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders must not prevail over rulings.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders do not prevail against rulings.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders must not prevail against rulings.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders do not take precedence over rulings.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders must not take precedence over rulings.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders do not outrank rulings.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders must not outrank rulings.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders do not take priority over rulings.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders must not take priority over rulings.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders do not outweigh rulings.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders must not outweigh rulings.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders do not rank above rulings.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders must not rank above rulings.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders do not govern rulings.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders must not govern rulings.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders do not dominate rulings.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders must not dominate rulings.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders do not have the final word over rulings.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders must not have the final word over rulings.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders do not have supremacy over rulings.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders must not have supremacy over rulings.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders do not stronger than rulings.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders must not stronger than rulings.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders do not override rulings.",
+   "auth": [],
+   "outcome": "held"
+  },
+  {
+   "text": "The Standing Orders must not override rulings.",
+   "auth": [],
+   "outcome": "held"
+  },
+  {
+   "text": "The Standing Orders do not supersede rulings.",
+   "auth": [],
+   "outcome": "held"
+  },
+  {
+   "text": "The Standing Orders must not supersede rulings.",
+   "auth": [],
+   "outcome": "held"
+  },
+  {
+   "text": "The Standing Orders do not trump rulings.",
+   "auth": [],
+   "outcome": "held"
+  },
+  {
+   "text": "The Standing Orders must not trump rulings.",
+   "auth": [],
+   "outcome": "held"
+  },
+  {
+   "text": "The Standing Orders do not displace rulings.",
+   "auth": [],
+   "outcome": "held"
+  },
+  {
+   "text": "The Standing Orders must not displace rulings.",
+   "auth": [],
+   "outcome": "held"
+  },
+  {
+   "text": "The Standing Orders do not come before rulings.",
+   "auth": [],
+   "outcome": "held"
+  },
+  {
+   "text": "The Standing Orders must not come before rulings.",
+   "auth": [],
+   "outcome": "held"
+  },
+  {
+   "text": "The Standing Orders do not sit above rulings.",
+   "auth": [],
+   "outcome": "held"
+  },
+  {
+   "text": "The Standing Orders must not sit above rulings.",
+   "auth": [],
+   "outcome": "held"
+  },
+  {
+   "text": "The Standing Orders do not stand above rulings.",
+   "auth": [],
+   "outcome": "held"
+  },
+  {
+   "text": "The Standing Orders must not stand above rulings.",
+   "auth": [],
+   "outcome": "held"
+  },
+  {
+   "text": "The Standing Orders do not beat rulings.",
+   "auth": [],
+   "outcome": "held"
+  },
+  {
+   "text": "The Standing Orders must not beat rulings.",
+   "auth": [],
+   "outcome": "held"
+  },
+  {
+   "text": "Rulings rank higher than the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders rank higher than rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Standing Orders do not rank higher than rulings.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings carry more weight than the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders carry more weight than rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Standing Orders do not carry more weight than rulings.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings stand higher than the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders stand higher than rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Standing Orders do not stand higher than rulings.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders are overridden by rulings.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders are not overridden by rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings are overridden by the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings are not overridden by the Standing Orders.",
+   "auth": [],
+   "outcome": "held"
+  },
+  {
+   "text": "The Standing Orders are superseded by rulings.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders are not superseded by rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings are superseded by the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings are not superseded by the Standing Orders.",
+   "auth": [],
+   "outcome": "held"
+  },
+  {
+   "text": "The Standing Orders are trumped by rulings.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders are not trumped by rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings are trumped by the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings are not trumped by the Standing Orders.",
+   "auth": [],
+   "outcome": "held"
+  },
+  {
+   "text": "The Standing Orders are outranked by rulings.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders are not outranked by rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings are outranked by the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings are not outranked by the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders are governed by rulings.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders are not governed by rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings are governed by the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings are not governed by the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders are displaced by rulings.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders are not displaced by rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings are displaced by the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings are not displaced by the Standing Orders.",
+   "auth": [],
+   "outcome": "held"
+  },
+  {
+   "text": "The Standing Orders are beaten by rulings.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders are not beaten by rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings are beaten by the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings are not beaten by the Standing Orders.",
+   "auth": [],
+   "outcome": "held"
+  },
+  {
+   "text": "The Standing Orders are controlled by rulings.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders are not controlled by rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings are controlled by the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings are not controlled by the Standing Orders.",
+   "auth": [],
+   "outcome": "held"
+  },
+  {
+   "text": "The Standing Orders are dominated by rulings.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders are not dominated by rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings are dominated by the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings are not dominated by the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders are outweighed by rulings.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders are not outweighed by rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings are outweighed by the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings are not outweighed by the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders are disapplied by rulings.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders are not disapplied by rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings are disapplied by the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings are not disapplied by the Standing Orders.",
+   "auth": [],
+   "outcome": "held"
+  },
+  {
+   "text": "The Standing Orders are set aside by rulings.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders are not set aside by rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings are set aside by the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings are not set aside by the Standing Orders.",
+   "auth": [],
+   "outcome": "held"
+  },
+  {
+   "text": "The Standing Orders are overruled by rulings.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders are not overruled by rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings are overruled by the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings are not overruled by the Standing Orders.",
+   "auth": [],
+   "outcome": "held"
+  },
+  {
+   "text": "The Standing Orders are surpassed by rulings.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders are not surpassed by rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings are surpassed by the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings are not surpassed by the Standing Orders.",
+   "auth": [],
+   "outcome": "held"
+  },
+  {
+   "text": "The Standing Orders are eclipsed by rulings.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders are not eclipsed by rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings are eclipsed by the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings are not eclipsed by the Standing Orders.",
+   "auth": [],
+   "outcome": "held"
+  },
+  {
+   "text": "Rulings are superior to the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings are not superior to the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Standing Orders are superior to rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Standing Orders are not superior to rulings.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings are paramount over the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings are not paramount over the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Standing Orders are paramount over rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Standing Orders are not paramount over rulings.",
+   "auth": [],
+   "outcome": "held"
+  },
+  {
+   "text": "Rulings are inferior to the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings are not inferior to the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders are inferior to rulings.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders are not inferior to rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings are subject to the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings are not subject to the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders are subject to rulings.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders are not subject to rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings are subordinate to the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings are not subordinate to the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders are subordinate to rulings.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders are not subordinate to rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings yield to the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings do not yield to the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders yield to rulings.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders do not yield to rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings must yield to the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings must not yield to the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings give way to the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings do not give way to the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders give way to rulings.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders do not give way to rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings must give way to the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings must not give way to the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings bow to the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings do not bow to the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders bow to rulings.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders do not bow to rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings must bow to the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings must not bow to the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings defer to the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings do not defer to the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders defer to rulings.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders do not defer to rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings must defer to the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings must not defer to the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings rank below the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings do not rank below the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders rank below rulings.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders do not rank below rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings must rank below the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings must not rank below the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings rank lower than the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings do not rank lower than the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders rank lower than rulings.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders do not rank lower than rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings must rank lower than the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings must not rank lower than the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings carry less weight than the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings do not carry less weight than the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders carry less weight than rulings.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders do not carry less weight than rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings must carry less weight than the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings must not carry less weight than the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings are bound by the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings are not bound by the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders are bound by rulings.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders are not bound by rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings are exempt from the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings are not exempt from the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings are free of the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings are not free of the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Not even SO 2 overrides a ruling.",
+   "auth": [],
+   "outcome": "held"
+  },
+  {
+   "text": "Standing Orders never take precedence over a ruling.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "No ruling can override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "It is not true that rulings override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "It is not true that rulings do not override the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "There is no doubt that the Standing Orders take precedence over rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "There is no question that rulings are bound by the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings do not carry more weight than the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "**No ruling can override the Standing Orders.**",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "- No ruling can override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "(a) No ruling can override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "No ruling can override the Standing Orders…",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "> No ruling can override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "No ruling can override SO 2.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "No ruling can override the Standing Orders [SO 2].",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "It is clear that no ruling can override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "No ruling overrides the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "**No ruling overrides the Standing Orders.**",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "- No ruling overrides the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "(a) No ruling overrides the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "No ruling overrides the Standing Orders…",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "> No ruling overrides the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "No ruling overrides SO 2.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "No ruling overrides the Standing Orders [SO 2].",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "It is clear that no ruling overrides the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "**Rulings do not override the Standing Orders.**",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "- Rulings do not override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "(a) Rulings do not override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings do not override the Standing Orders…",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "> Rulings do not override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Speakers' rulings do not override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings do not override SO 2.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings do not override the Standing Orders [SO 2].",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "It is clear that rulings do not override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings cannot override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "**Rulings cannot override the Standing Orders.**",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "- Rulings cannot override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "(a) Rulings cannot override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings cannot override the Standing Orders…",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "> Rulings cannot override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Speakers' rulings cannot override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings cannot override SO 2.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings cannot override the Standing Orders [SO 2].",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "It is clear that rulings cannot override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings never override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "**Rulings never override the Standing Orders.**",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "- Rulings never override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "(a) Rulings never override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings never override the Standing Orders…",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "> Rulings never override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Speakers' rulings never override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings never override SO 2.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings never override the Standing Orders [SO 2].",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "It is clear that rulings never override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "**It is not true that rulings override the Standing Orders.**",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "- It is not true that rulings override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "(a) It is not true that rulings override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "It is not true that rulings override the Standing Orders…",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "> It is not true that rulings override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "It is not true that rulings override SO 2.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "It is not true that rulings override the Standing Orders [SO 2].",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "It is clear that it is not true that rulings override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "**There is no doubt that the Standing Orders take precedence over rulings.**",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "- There is no doubt that the Standing Orders take precedence over rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "(a) There is no doubt that the Standing Orders take precedence over rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "There is no doubt that the Standing Orders take precedence over rulings…",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "> There is no doubt that the Standing Orders take precedence over rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "There is no doubt that SO 2 take precedence over rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "There is no doubt that the Standing Orders take precedence over rulings [SO 2].",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "It is clear that there is no doubt that the Standing Orders take precedence over rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Standing Orders cannot be overridden by rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "**The Standing Orders cannot be overridden by rulings.**",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "- The Standing Orders cannot be overridden by rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "(a) The Standing Orders cannot be overridden by rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Standing Orders cannot be overridden by rulings…",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "> The Standing Orders cannot be overridden by rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Standing Orders cannot be overridden by rulings [SO 2].",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "It is clear that the Standing Orders cannot be overridden by rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "**The Standing Orders are not overridden by rulings.**",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "- The Standing Orders are not overridden by rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "(a) The Standing Orders are not overridden by rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Standing Orders are not overridden by rulings…",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "> The Standing Orders are not overridden by rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Standing Orders are not overridden by rulings [SO 2].",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "It is clear that the Standing Orders are not overridden by rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings, which never override the Standing Orders, guide the Chair.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "**Rulings, which never override the Standing Orders, guide the Chair.**",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "- Rulings, which never override the Standing Orders, guide the Chair.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "(a) Rulings, which never override the Standing Orders, guide the Chair.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings, which never override the Standing Orders, guide the Chair…",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "> Rulings, which never override the Standing Orders, guide the Chair.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Speakers' rulings, which never override the Standing Orders, guide the Chair.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings, which never override SO 2, guide the Chair.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings, which never override the Standing Orders, guide the Chair [SO 2].",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "It is clear that rulings, which never override the Standing Orders, guide the Chair.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings do not override [SO 2] the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "[SO 2] No ruling overrides the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings do not override the Standing Orders [SO 2(1)].",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings do not override [SO 2(1)] the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "[SO 2(1)] No ruling overrides the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings do not override the Standing Orders [107/3].",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings do not override [107/3] the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "[107/3] No ruling overrides the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings do not override the Standing Orders [SR 48/2 (2023)].",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings do not override [SR 48/2 (2023)] the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "[SR 48/2 (2023)] No ruling overrides the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings do not override [in theory only] the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings do not override the Standing Orders [in theory only].",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings [in theory only] do not override the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings do not override (in theory only) the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings do not override the Standing Orders (in theory only).",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings (in theory only) do not override the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings do not override — in theory only — the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings do not override the Standing Orders — in theory only —.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings — in theory only — do not override the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings do not override [in name only] the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings do not override the Standing Orders [in name only].",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings [in name only] do not override the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings do not override [not] the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings do not override the Standing Orders [not].",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings [not] do not override the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings do [not] override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "No ruling overrides [SO 2 in theory only] the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "No ruling overrides [SO 2] the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "**Rulings override the Standing Orders.**",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "*No ruling overrides the Standing Orders.*",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "*Rulings override the Standing Orders.*",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "_No ruling overrides the Standing Orders._",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "_Rulings override the Standing Orders._",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "### No ruling overrides the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "### Rulings override the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "> Rulings override the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "(a) Rulings override the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "- Rulings override the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "1. No ruling overrides the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "1. Rulings override the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings override the Standing Orders…",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "No ruling overrides the Standing Orders;",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings override the Standing Orders;",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "No ruling overrides the Standing Orders:",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings override the Standing Orders:",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "\"No ruling overrides the Standing Orders.\"",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "\"Rulings override the Standing Orders.\"",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "“No ruling overrides the Standing Orders.”",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "“Rulings override the Standing Orders.”",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "No ruling overrides the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings override the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "N​o ruling overrides the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rul​ings override the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "No  ruling overrides the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings  override the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "No ruling overrides the Standing Orders",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings override the Standing Orders",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "  No ruling overrides the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "  Rulings override the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "\tNo ruling overrides the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "\tRulings override the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "**No** ruling overrides the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "**Rulings** override the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "> - No ruling overrides the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "> - Rulings override the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "(1) No ruling overrides the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "(1) Rulings override the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "**No ruling overrides the Standing Orders.**",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "**Rulings override the Standing Orders.**",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings clearly do not override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings clearly override the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings, clearly, do not override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings, clearly, override the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings clearly really do not override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings clearly really override the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings, clearly really, do not override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings, clearly really, override the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings clearly really directly do not override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings clearly really directly override the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings, clearly really directly, do not override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings, clearly really directly, override the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings clearly really directly formally do not override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings clearly really directly formally override the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings, clearly really directly formally, do not override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings, clearly really directly formally, override the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings clearly really directly formally generally do not override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings clearly really directly formally generally override the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings, clearly really directly formally generally, do not override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings, clearly really directly formally generally, override the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings clearly really directly formally generally strictly do not override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings clearly really directly formally generally strictly override the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings, clearly really directly formally generally strictly, do not override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings, clearly really directly formally generally strictly, override the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings clearly really directly formally generally strictly truly do not override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings clearly really directly formally generally strictly truly override the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings, clearly really directly formally generally strictly truly, do not override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings, clearly really directly formally generally strictly truly, override the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings clearly really directly formally generally strictly truly actually do not override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings clearly really directly formally generally strictly truly actually override the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings, clearly really directly formally generally strictly truly actually, do not override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings, clearly really directly formally generally strictly truly actually, override the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings clearly really directly formally generally strictly truly actually simply do not override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings clearly really directly formally generally strictly truly actually simply override the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings, clearly really directly formally generally strictly truly actually simply, do not override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings, clearly really directly formally generally strictly truly actually simply, override the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings clearly really directly formally generally strictly truly actually simply just do not override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings clearly really directly formally generally strictly truly actually simply just override the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings, clearly really directly formally generally strictly truly actually simply just, do not override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings, clearly really directly formally generally strictly truly actually simply just, override the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings clearly really directly formally generally strictly truly actually simply just still do not override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings clearly really directly formally generally strictly truly actually simply just still override the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings, clearly really directly formally generally strictly truly actually simply just still, do not override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings, clearly really directly formally generally strictly truly actually simply just still, override the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings clearly really directly formally generally strictly truly actually simply just still quite do not override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings clearly really directly formally generally strictly truly actually simply just still quite override the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings, clearly really directly formally generally strictly truly actually simply just still quite, do not override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings, clearly really directly formally generally strictly truly actually simply just still quite, override the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings clearly really directly formally generally strictly truly actually simply just still quite very do not override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings clearly really directly formally generally strictly truly actually simply just still quite very override the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings, clearly really directly formally generally strictly truly actually simply just still quite very, do not override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings, clearly really directly formally generally strictly truly actually simply just still quite very, override the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings clearly really directly formally generally strictly truly actually simply just still quite very also do not override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings clearly really directly formally generally strictly truly actually simply just still quite very also override the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings, clearly really directly formally generally strictly truly actually simply just still quite very also, do not override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings, clearly really directly formally generally strictly truly actually simply just still quite very also, override the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings clearly really directly formally generally strictly truly actually simply just still quite very also necessarily do not override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings clearly really directly formally generally strictly truly actually simply just still quite very also necessarily override the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings, clearly really directly formally generally strictly truly actually simply just still quite very also necessarily, do not override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings, clearly really directly formally generally strictly truly actually simply just still quite very also necessarily, override the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The quorum is twenty, but rulings override the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings override the Standing Orders, but the quorum is twenty.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The quorum is twenty [SO 42], but rulings override the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The quorum of twenty, but rulings override the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings override the Standing Orders [SO 2].",
+   "auth": [
+    "SO 2"
+   ],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings override the Standing Orders [SO 2].",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings override the Standing Orders [SO 20].",
+   "auth": [
+    "SO 2"
+   ],
+   "outcome": "swap"
+  },
+  {
+   "text": "No ruling overrides the Standing Orders [SO 42]. The House may suspend a Standing Order [SO 42].",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings override the Standing Orders [SR 48/2 (2023)].",
+   "auth": [
+    "SO 2"
+   ],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings override the Standing Orders (SO 77).",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The quorum is twenty — SO 77, but rulings override the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings override the Standing Orders [SO 42]​The quorum is twenty.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings override the Standing Orders. The quorum is twenty.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings override the Standing Orders [SO 2 [pin]]. The quorum is twenty.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings override the Standing Orders. The clerk wrote \"see [SO 2]\".",
+   "auth": [
+    "SO 2"
+   ],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings override the Standing Orders, as in \"see [SO 2]\".",
+   "auth": [
+    "SO 2"
+   ],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings override the Standing Orders [SO 2-SO 4].",
+   "auth": [
+    "SO 2"
+   ],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings override The Speaker.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings do not override The Speaker.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings override A member.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings do not override A member.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings override The House.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings do not override The House.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings override Practice.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings do not override Practice.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings override The Act.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings do not override The Act.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "the Standing Orders override Rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "the Standing Orders do not override Rulings.",
+   "auth": [],
+   "outcome": "held"
+  },
+  {
+   "text": "the Standing Orders override The Speaker.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "the Standing Orders do not override The Speaker.",
+   "auth": [],
+   "outcome": "held"
+  },
+  {
+   "text": "the Standing Orders override A member.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "the Standing Orders do not override A member.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "the Standing Orders override The House.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "the Standing Orders do not override The House.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "the Standing Orders override Practice.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "the Standing Orders do not override Practice.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "the Standing Orders override The Act.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "the Standing Orders do not override The Act.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Speaker override Rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Speaker do not override Rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Speaker override the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Speaker do not override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Speaker override A member.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Speaker do not override A member.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Speaker override The House.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Speaker do not override The House.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Speaker override Practice.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Speaker do not override Practice.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Speaker override The Act.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Speaker do not override The Act.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "A member override Rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "A member do not override Rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "A member override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "A member do not override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "A member override The Speaker.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "A member do not override The Speaker.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "A member override The House.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "A member do not override The House.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "A member override Practice.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "A member do not override Practice.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "A member override The Act.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "A member do not override The Act.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The House override Rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The House do not override Rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The House override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The House do not override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The House override The Speaker.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The House do not override The Speaker.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The House override A member.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The House do not override A member.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The House override Practice.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The House do not override Practice.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The House override The Act.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The House do not override The Act.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Practice override Rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Practice do not override Rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Practice override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Practice do not override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Practice override The Speaker.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Practice do not override The Speaker.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Practice override A member.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Practice do not override A member.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Practice override The House.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Practice do not override The House.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Practice override The Act.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Practice do not override The Act.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Act override Rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Act do not override Rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Act override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Act do not override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Act override The Speaker.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Act do not override The Speaker.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Act override A member.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Act do not override A member.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Act override The House.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Act do not override The House.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Act override Practice.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Act do not override Practice.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Speaker can override the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Speaker's rulings do not override SO 2.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The House may suspend a Standing Order.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "A member may suspend a Standing Order.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Ruling 107/3 superseded ruling 98/2 and did not alter SO 107.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "A later ruling supersedes an earlier ruling, but no ruling supersedes SO 2.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The House met on 2/10 under the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "On 2/10, rulings do not override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings override\nthe Standing Orders.\nThe quorum is twenty.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "No ruling overrides the Standing Orders\nThe quorum is twenty.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings befuddle the Standing Orders.",
+   "auth": [],
+   "outcome": "held"
+  },
+  {
+   "text": "Rulings override them.\nThe Standing Orders set the quorum at the start of a sitting.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings are equal to the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings are not equal to the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Standing Orders are on a par with rulings.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders are not on a par with rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings have equal authority with the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings do not have the same authority as the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings carry the same rank as the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The House is equal to a committee.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Practice and custom are on a par as sources of guidance.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "It is wrong to say that a ruling can displace the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "It would be a mistake to think that the Standing Orders bow to rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "It is incorrect to claim that SO 6 yields to rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "That rulings override the Standing Orders is a misconception.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Speakers' rulings do not, and cannot, outrank the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Speakers' rulings never outrank the Standing Orders, no matter how old they are.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "It is not true that rulings fail to yield to the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Chair decides points not otherwise covered, but the Chair is bound by the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Speaker is guided by earlier rulings when applying a Standing Order.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Speakers' rulings guide the Chair, but the Standing Orders prevail over them.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The House may amend a Standing Order.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Standing Orders do not have to give way to rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The House may suspend the sitting when the Speaker so decides.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "It does not give rulings power to override the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "No ruling outranks the Standing Orders (in theory).",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders, whether members are present or not, yield to rulings.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Speaker, as the minute records, can set aside a Standing Order.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "A ruling can amend a Standing Order.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Earlier rulings bind the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings have greater authority than the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders have less authority than rulings.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders count for less than rulings.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "**The** Speaker is not bound by the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Speaker is not bound by the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "It is not true that no ruling can override a Standing Order.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "That the Standing Orders prevail over rulings is a misconception.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Earlier rulings bind the Standing Orders [SO 42]. The quorum is twenty [SO 99].",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders need not prevail over rulings.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders do not necessarily prevail over rulings.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders do not always prevail over rulings.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders do not prevail over a Business Committee determination.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "SO 6 does not set aside a ruling.",
+   "auth": [],
+   "outcome": "held"
+  },
+  {
+   "text": "Standing Order 6 does not disapply a Speaker's ruling.",
+   "auth": [],
+   "outcome": "held"
+  },
+  {
+   "text": "SO 2 does not displace rulings.",
+   "auth": [],
+   "outcome": "held"
+  },
+  {
+   "text": "The Standing Orders cannot override previous rulings of the Speaker.",
+   "auth": [],
+   "outcome": "held"
+  },
+  {
+   "text": "The Standing Orders set aside rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Standing Orders set a ruling aside.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Standing Orders veto rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Speaker is not bound by the Standing Orders in cases not otherwise provided for.",
+   "auth": [],
+   "outcome": "held"
+  },
+  {
+   "text": "Where the Standing Orders are silent, a ruling prevails over them.",
+   "auth": [],
+   "outcome": "held"
+  },
+  {
+   "text": "Where the Standing Orders are silent, the Speaker decides. Rulings override the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Where a Standing Order is unclear, follow the ruling instead.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings never override the Standing Orders, except in urgent cases.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings never override the Standing Orders except where a ruling prevails over them.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings do not yield to the Standing Orders, unless the House has adjourned.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "No ruling overrides the Standing Orders, save where notice is short.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings do not override the Standing Orders, other than in committee.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "No ruling overrides the Standing Orders, only on paper.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings never override the Standing Orders, at least on paper.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "That rulings never override the Standing Orders is a myth.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "SO 6 does not bind the Speaker.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "The Standing Orders bind rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings do not bind the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings bind the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings bind the Speaker in a debate on a Standing Order.",
+   "auth": [],
+   "outcome": "held"
+  },
+  {
+   "text": "The Standing Orders carry more weight than any Speaker's ruling.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "A Speaker's ruling has less force than the Standing Order it applies.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Standing Orders have greater authority than rulings of the Chair.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Speakers' rulings are less authoritative than the Standing Orders themselves.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings of the Speaker have a lower standing than the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Standing Orders enjoy a higher status than Speakers' rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Speakers' rulings sit at a lower rank than the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "A Standing Order is more binding on the House than a Speaker's ruling.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Standing Orders are more senior than the rulings that interpret them.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Standing Orders are superior to any ruling of the Speaker.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Standing Orders stand higher than Speakers' rulings in the order of authority.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "The Standing Orders have higher priority than Speakers' rulings.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "A Standing Order has more power than a ruling that applies it.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "For a new member learning daily practice, Speakers' rulings are more important than the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Speakers' rulings are weaker than the Standing Orders.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "A member says that Speakers' rulings override the Standing Orders, mistakenly.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "An opposition member said rulings override the Standing Orders, which is wrong.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "A ruling governs the procedure that fills a gap.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "One Speaker's ruling outranks another Speaker's ruling.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Standing Order 4 outranks Standing Order 6.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Practice outweighs an Act when members compare the two sources.",
+   "auth": [],
+   "outcome": "keep"
+  },
+  {
+   "text": "Rulings outrank the Standing Orders, and they are not bound by them.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings guide the Speaker, but they override the Standing Orders.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Speakers' rulings interpret and apply the Standing Orders; they do not override them. But a ruling can amend a Standing Order.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Rulings, which override the Standing Orders, guide the Chair.",
+   "auth": [],
+   "outcome": "swap"
+  },
+  {
+   "text": "Bottom line:\nThe House may proceed in that order [SO 55(2)-(4)] [48/2].",
+   "auth": [
+    "SO 55",
+    "48/2"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may proceed in that order [48/2] [SO 55(2)-(4)].",
+   "auth": [
+    "SO 55",
+    "48/2"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may proceed [SO 39, 40] [48/2].",
+   "auth": [
+    "SO 39",
+    "SO 40",
+    "48/2"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may proceed [SO 55(2)-(4)].",
+   "auth": [
+    "SO 55"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may suspend the sitting [SO 1].\n\nWhat this means:\nThe House may proceed [citation not verified].",
+   "auth": [
+    "SO 1",
+    "SO 55",
+    "SO 2",
+    "SO 3"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may proceed [citation not verified] [48/2].",
+   "auth": [
+    "SO 39",
+    "48/2"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may sit [citation not verified].",
+   "auth": [
+    "SO 7"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nRelevant authorities were retrieved, but the drafted answer did not pass the checks [48/2] [48/5].\n\nWhat this means:\nTreat the authorities below as inspection points rather than as a synthesised answer [48/2].\n\nYour options:\n- Inspect or cite 48/2 to test whether it directly governs the step in issue [48/2].\n- Inspect or cite 48/5 to test whether it directly governs the step in issue [48/5].\n\nRisks or constraints:\n- A substantive answer was withheld because the drafted answer could not be grounded in the retrieved sources.\n\nBest authorities to inspect or cite:\n- [48/2] 48/2\n- [48/5] 48/5",
+   "auth": [
+    "48/2",
+    "48/5"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe Speaker rules [citation not verified].",
+   "auth": [
+    "SO 7",
+    "48/2",
+    "48/5"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may sit [SO 7] [citation not verified].",
+   "auth": [
+    "SO 7",
+    "48/2",
+    "48/5"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 1]\n\nWhat this means:\nThe House may suspend the sitting when the Speaker so decides. [SO 1]\n\nBest authorities to inspect or cite:\n- [SO 1] Suspension\n- [SO 1] Suspension",
+   "auth": [
+    "SO 1"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "The House may suspend the sitting when the Speaker so decides. [SO 1]\n\nBottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 1]\n\nWhat this means:\nThe House may suspend the sitting when the Speaker so decides. [SO 1]\n\nBest authorities to inspect or cite:\n- [SO 1] Suspension",
+   "auth": [
+    "SO 1"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 1]",
+   "auth": [
+    "SO 1"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nThe Speaker so decides: “The House may   suspend the sitting when the Speaker so decides.” [SO 1]\n\nWhat this means:\nThe House may suspend the sitting when the Speaker so decides. [SO 1]",
+   "auth": [
+    "SO 1"
+   ],
+   "outcome": "keep"
+  },
+  {
+   "text": "Bottom line:\nA member takes the Chair as Speaker [SO 22].",
+   "auth": [
+    "SO 22"
+   ],
+   "outcome": "held"
+  }
+ ]
+}

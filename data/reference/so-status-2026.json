@@ -1,0 +1,2086 @@
+{
+  "generatedFrom": {
+    "pack": "34b592454f44b03c69159aff140868c6c3c8b0b05faa91266676c21333533a80",
+    "so2023": "131fa3edf4118b2fd9c950e43c7148f96227fef06b44a71a1161bcd17c8ba5e1"
+  },
+  "edition": "2026",
+  "inForce": "2026-10-02",
+  "priorEdition": "2023",
+  "priorInForce": "2023-09-09",
+  "entries": {
+    "SO 1": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 2": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 3": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 4": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 5": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 6": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 7": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 8": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 9": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 10": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 11": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 12": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 13": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 14": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 14A": {
+      "status": "new_2026"
+    },
+    "SO 15": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 16": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 17": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 18": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 19": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 20": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 21": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 22": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 23": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 24": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 25": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 26": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 27": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 28": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 29": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 30": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 31": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 32": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 33": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 34": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 35": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 36": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 37": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 38": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 38A": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 39": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 39A": {
+      "status": "new_2026"
+    },
+    "SO 40": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 41": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 42": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 43": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 44": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 45": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 46": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 47": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 48": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 49": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 50": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 51": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 52": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 53": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 54": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 55": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 56": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 57": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 58": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 59": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 60": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 61": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 62": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 63": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 64": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 65": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 66": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 67": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 68": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 69": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 70": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 71": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 72": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 73": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 74": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 75": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 76": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 77": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 78": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 79": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 80": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 81": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 82": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 83": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 84": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 85": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 86": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 87": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 88": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 89": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 90": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 91": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 92": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 93": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 94": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 95": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 96": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 97": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 98": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 99": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 100": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 101": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 102": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 103": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 104": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 105": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 106": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 107": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 108": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 109": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 110": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 111": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 112": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 113": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 114": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 115": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 116": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 117": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 118": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 119": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 120": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 121": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 122": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 123": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 124": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 125": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 126": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 127": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 128": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 129": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 130": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 131": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 132": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 133": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 134": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 135": {
+      "status": "revoked",
+      "printed": "[Revoked – see Standing Order 134(5)]",
+      "pointer": [
+        "SO 134(5)"
+      ],
+      "pointerDisplay": "SO 134(5)"
+    },
+    "SO 136": {
+      "status": "revoked",
+      "printed": "[Revoked – see Standing Order 134(5)]",
+      "pointer": [
+        "SO 134(5)"
+      ],
+      "pointerDisplay": "SO 134(5)"
+    },
+    "SO 137": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 138": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 139": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 140": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 141": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 142": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 143": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 144": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 145": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 146": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 147": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 148": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 149": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 150": {
+      "status": "revoked",
+      "printed": "[Revoked]",
+      "pointer": [],
+      "pointerDisplay": null
+    },
+    "SO 151": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 152": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 153": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 154": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 155": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 156": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 157": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 158": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 159": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 160": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 161": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 162": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 163": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 164": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 165": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 166": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 167": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 168": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 169": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 170": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 171": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 172": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 173": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 174": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 175": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 176": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 177": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 178": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 179": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 180": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 181": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 182": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 183": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 184": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 185": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 186": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 187": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 188": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 189": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 190": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 191": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 192": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 193": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 194": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 195": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 196": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 196A": {
+      "status": "new_2026"
+    },
+    "SO 197": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 198": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 199": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 200": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 201": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 202": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 203": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 204": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 205": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 206": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 207": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 208": {
+      "status": "revoked",
+      "printed": "[Revoked – see Standing Order 212A(4) and (5)]",
+      "pointer": [
+        "SO 212A(4)",
+        "SO 212A(5)"
+      ],
+      "pointerDisplay": "SO 212A(4) and (5)"
+    },
+    "SO 209": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 210": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 211": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 212": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 212A": {
+      "status": "new_2026"
+    },
+    "SO 213": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 214": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 215": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 216": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 217": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 218": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 218A": {
+      "status": "new_2026"
+    },
+    "SO 219": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 220": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 221": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 222": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 223": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 224": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 225": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 226": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 227": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 228": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 229": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 230": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 231": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 232": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 233": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 234": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 235": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 236": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 237": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 238": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 239": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 240": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 241": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 242": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 243": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 244": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 245": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 246": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 247": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 248": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 249": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 250": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 251": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 252": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 253": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 254": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 255": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 256": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 257": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 258": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 259": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 260": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 261": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 262": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 263": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 263A": {
+      "status": "new_2026"
+    },
+    "SO 264": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 265": {
+      "status": "revoked",
+      "printed": "[Revoked – see Standing Order 263A]",
+      "pointer": [
+        "SO 263A"
+      ],
+      "pointerDisplay": "SO 263A"
+    },
+    "SO 266": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 267": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 268": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 269": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 269A": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 270": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 271": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 272": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 273": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 274": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 275": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 276": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 277": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 278": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 278A": {
+      "status": "new_2026"
+    },
+    "SO 278B": {
+      "status": "new_2026"
+    },
+    "SO 279": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 279A": {
+      "status": "new_2026"
+    },
+    "SO 279B": {
+      "status": "new_2026"
+    },
+    "SO 280": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 281": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 282": {
+      "status": "revoked",
+      "printed": "[Revoked – see Standing Order 278B]",
+      "pointer": [
+        "SO 278B"
+      ],
+      "pointerDisplay": "SO 278B"
+    },
+    "SO 283": {
+      "status": "revoked",
+      "printed": "[Revoked – see Standing Order 278B]",
+      "pointer": [
+        "SO 278B"
+      ],
+      "pointerDisplay": "SO 278B"
+    },
+    "SO 284": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 285": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 286": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 287": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 288": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 289": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 290": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 291": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 292": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 293": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 294": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 295": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 296": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 296A": {
+      "status": "new_2026"
+    },
+    "SO 297": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 298": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 299": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 300": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 300(4)": {
+      "status": "revoked",
+      "printed": "[Revoked – see Standing Order 300(1A)(a)]",
+      "pointer": [
+        "SO 300(1A)(a)"
+      ],
+      "pointerDisplay": "SO 300(1A)(a)"
+    },
+    "SO 301": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 302": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 303": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 304": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 305": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 306": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 307": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 308": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 309": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 310": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 311": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 312": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 313": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 314": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 315": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 316": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 317": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 318": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 318A": {
+      "status": "new_2026"
+    },
+    "SO 318B": {
+      "status": "new_2026"
+    },
+    "SO 318C": {
+      "status": "new_2026"
+    },
+    "SO 319": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 320": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 321": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 322": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 323": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 324": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 325": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 325A": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 326": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 327": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 328": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 329": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 330": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 331": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 332": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 333": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 334": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 335": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 336": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 337": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 338": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 338A": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 338AB": {
+      "status": "new_2026"
+    },
+    "SO 338B": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 338C": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 339": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 340": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 341": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 342": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 343": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 344": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 345": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 346": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 347": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 348": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 349": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 350": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 351": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 352": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 353": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 353A": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 354": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 355": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 356": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 357": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 358": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 358A": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 359": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 360": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 361": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 362": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 363": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 364": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 365": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 366": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 367": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 368": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 369": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 370": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 371": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 371A": {
+      "status": "new_2026"
+    },
+    "SO 372": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 373": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 374": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 375": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 376": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 377": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 378": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 379": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 380": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 381": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 382": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 383": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 384": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 385": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 386": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 387": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 388": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 389": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 390": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 391": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 392": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 393": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 394": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 395": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 396": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 397": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 398": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 399": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 400": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 401": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 402": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 403": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 404": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 405AA": {
+      "status": "new_2026"
+    },
+    "SO 405": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 406": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 407": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 408": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 408(3)": {
+      "status": "revoked",
+      "printed": "[Revoked]",
+      "pointer": [],
+      "pointerDisplay": null
+    },
+    "SO 409": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 410": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 411": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 412": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 413": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 414": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 415": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 416": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 417": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 418": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 419": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "SO 420": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix A note": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix B cl 1": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix B cl 2": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix B cl 3": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix B cl 4": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix B cl 5": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix B cl 6": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix B cl 7": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix B cl 8": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix B cl 8A": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix B cl 9": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix B cl 10": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix B cl 11": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix B cl 12": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix B cl 13": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix B cl 14": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix B cl 15": {
+      "status": "revoked",
+      "printed": "[Revoked]",
+      "pointer": [],
+      "pointerDisplay": null
+    },
+    "Appendix B cl 16": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix B cl 17": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix B cl 18": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix B cl 19": {
+      "status": "revoked",
+      "printed": "[Revoked – see Clause 18(3)]",
+      "pointer": [
+        "Appendix B cl 18(3)"
+      ],
+      "pointerDisplay": "Appendix B cl 18(3)"
+    },
+    "Appendix B cl 20": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix B cl 21": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix B cl 22": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix B cl 23": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix C cl 1AA": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix C cl 1": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix C cl 2": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix C cl 3": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix C cl 4": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix C cl 5": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix C cl 6": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix C cl 7": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix C cl 8": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix C cl 9": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix C cl 10": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix C cl 11": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix C cl 12": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix C cl 13": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix C cl 14": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix C cl 15": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix C cl 16": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix C cl 17": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix C cl 18": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix C cl 19": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix C cl 20": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix C cl 21": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix D cl 1": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix D cl 2": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix D cl 3": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix D cl 4": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix D cl 5": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix D cl 6": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix D cl 7": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix D cl 8": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix D cl 9": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix F cl 1": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix F cl 2": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix F cl 3": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix F cl 4": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix F cl 5": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix F cl 6": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix F cl 7": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix F cl 8": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix F cl 9": {
+      "status": "carried",
+      "textChanged": null
+    },
+    "Appendix F cl 10": {
+      "status": "carried",
+      "textChanged": null
+    }
+  }
+}

@@ -77,6 +77,7 @@ import {
   type V402Disposition, type V40Situation,
 } from "@/lib/ai/scenario-adjudication";
 import { corroborateClaimAppeal, rejectedBottomLineClaims } from "@/lib/ai/claim-appeal";
+import { finishServedAnswer } from "@/lib/b2-insertions";
 import { buildStatusLine } from "@/lib/open-order/status-line";
 import { loadEditionFacts, type EditionFacts } from "@/lib/edition-facts";
 import { searchProceduralAuthorities } from "@/lib/procedural-search";
@@ -173,6 +174,7 @@ type AnswerRouteDeps = {
   selectV517ProductionAuthorities?: typeof selectV517ProductionAuthorities;
   loadHeadings?: () => Promise<string[]>;
   loadEditionFacts?: () => Promise<EditionFacts>;
+  finishServedAnswer?: typeof finishServedAnswer;
 };
 
 export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps = {}) {
@@ -180,6 +182,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
   const streamAnswer = deps.streamText ?? streamText;
   const searchAuthorities = deps.searchProceduralAuthorities ?? searchProceduralAuthorities;
   const selectAuthorities = deps.selectV517ProductionAuthorities ?? selectV517ProductionAuthorities;
+  const finishAnswer = deps.finishServedAnswer ?? finishServedAnswer;
   let body: unknown;
 
   try {
@@ -754,11 +757,33 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               ...item,
               unconfirmed: hiddenLabel(String(item.citationLabel ?? "")),
             }));
+          let guardDepth = 0;
           const groundedFallback = (input: Parameters<typeof buildFallbackAnswer>[0]) => {
             const authorities = input.authorities ?? [];
             const unconfirmed = authorities.filter((item) => hiddenLabel(item.citationLabel));
             const confirmed = authorities.filter((item) => !hiddenLabel(item.citationLabel));
-            return buildFallbackAnswer({ ...input, authorities: confirmed, unconfirmedAuthorities: unconfirmed });
+            const text = buildFallbackAnswer({ ...input, authorities: confirmed, unconfirmedAuthorities: unconfirmed });
+            if (guardDepth > 0) return text;
+            guardDepth += 1;
+            try {
+              const served = finishAnswer(text, confirmed);
+              if (served.withheld) {
+                outcomeState.abstained = true;
+                if (outcomeState.fallbackCode === "none") outcomeState.fallbackCode = "validation_rejected";
+                return text;
+              }
+              if (served.swaps > 0) {
+                if (!outcomeState.partial.includes("partial")) outcomeState.partial.push("partial");
+                const mentionEdit = mentionRewriteEdit(mentionRewrites + served.swaps);
+                if (mentionEdit) {
+                  const prior = mentionRewriteEdit(mentionRewrites);
+                  answerEdits = [...answerEdits.filter((item) => item !== prior), mentionEdit];
+                }
+              }
+              return served.text;
+            } finally {
+              guardDepth -= 1;
+            }
           };
           let v40AuthoritySet = [...v517Selection.finalAuthorities];
           let v40Diagnostic: {
@@ -2137,11 +2162,33 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               actLabels: [...actLabels],
               forumLabels: [...forumLabels],
             });
-            const mentionEdit = mentionRewriteEdit(mentionRewrites);
-            answerEdits = [...cited.dropped, ...(mentionEdit ? [mentionEdit] : [])];
-            const capped = applyPlaceholderOnlyCap(outcomeState, finalAnswer);
-            outcomeState.partial = capped.partial;
-            outcomeState.settlement = capped.settlement;
+            const cappedBefore = applyPlaceholderOnlyCap(outcomeState, finalAnswer);
+            const served = finishAnswer(finalAnswer, finalAuthorities, {
+              guardAuthorities: finalAuthorities.filter((authority) => !hiddenLabel(authority.citationLabel)),
+            });
+            if (served.withheld) {
+              outcomeState.abstained = true;
+              outcomeState.fallbackCode = "validation_rejected";
+              finalAnswer = groundedFallback({
+                question,
+                planIntent: plan.intent,
+                authorities: finalAuthorities,
+                effectiveCorpus,
+                fallbackReason: "The drafted answer could not be grounded in the retrieved sources.",
+                failureClass: "validation",
+              });
+            } else {
+              finalAnswer = served.text;
+              const mentionEdit = mentionRewriteEdit(mentionRewrites + served.swaps);
+              answerEdits = [...cited.dropped, ...(mentionEdit ? [mentionEdit] : [])];
+              const capped = applyPlaceholderOnlyCap(cappedBefore, finalAnswer);
+              outcomeState.partial = capped.partial;
+              outcomeState.settlement = capped.settlement;
+              if (served.swaps > 0) {
+                if (!outcomeState.partial.includes("partial")) outcomeState.partial.push("partial");
+                if (outcomeState.settlement === "supported") outcomeState.settlement = "partial";
+              }
+            }
             if (answerEdits.length > 0) noteCheckedWithholding();
             if (evidenceGaps.length > 0) outcomeState.partial.push("evidence_gap");
             if (claimValidationAttempts > 1) {
