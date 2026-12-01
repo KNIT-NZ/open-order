@@ -1879,6 +1879,13 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               finalAnswer,
               "Bottom line:",
             );
+            // Rejected claims that all sit in the Bottom line, read before the semantic prune.
+            const bottomLineOnlyRejected = unsupportedClaimIds.length > 0 && rejectedBottomLineClaims({
+              answerText: finalAnswer,
+              claims: answerClaims,
+              rejectedIds: new Set(unsupportedClaimIds),
+              qualificationVetoIds: new Set<string>(),
+            }).length === unsupportedClaimIds.length;
             if (unsupportedClaimIds.length > 0) {
               const semanticPrune = pruneUnsupportedAnswerClaims({
                 answerText: finalAnswer,
@@ -2042,11 +2049,23 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               noteClaimRemovals(retainedProse.removed.map(() => "unsupported_by_passage"));
             }
 
+            // Only the Bottom line was rejected and its rebuild hit a provider failure:
+            // serve the lines that passed the claim check. Never for incidents. The semantic
+            // prune above already marked the answer partial (pruned, claim withheld).
+            const serveCheckedLines = !v40IncidentGate &&
+              bottomLineOnlyRejected &&
+              reconstructionDiagnostic === "unavailable_original_rejection_preserved" &&
+              !hasBottomLine &&
+              remainingClaims.length > 0 &&
+              finalCitationValidation.ok &&
+              finalMentionValidation.ok;
             if (
-              remainingClaims.length === 0 ||
-              !hasBottomLine ||
-              !finalCitationValidation.ok ||
-              !finalMentionValidation.ok
+              !serveCheckedLines && (
+                remainingClaims.length === 0 ||
+                !hasBottomLine ||
+                !finalCitationValidation.ok ||
+                !finalMentionValidation.ok
+              )
             ) {
               const rejectedIds = unsupportedClaimIds
                 .filter((id) => new RegExp(`^[a-z0-9_.:-]{1,${CLAIM_ID_MAX_LENGTH}}$`, "i").test(id))
