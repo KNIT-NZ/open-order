@@ -129,3 +129,28 @@ test("ruling-number brackets stay pills and mixed brackets are not truncated", (
   assert.equal(mixed.includes("oo-aiAuthorityPill"), false);
   assert.ok(mixed.includes("[1/2, SO 4]"));
 });
+
+test("a pill carries its authority's unconfirmed flag, and a pinpoint inherits its parent's", () => {
+  const flagged = [{ ...so4, unconfirmed: true }, { ...so5, unconfirmed: false }];
+  const found = pills("See [SO 4(2), SO 5].", flagged);
+  assert.equal(found[0]?.kind === "pill" && found[0].authority.unconfirmed, true);
+  assert.equal(found[1]?.kind === "pill" && found[1].authority.unconfirmed, false);
+});
+
+test("markUnresolved marks citation-shaped tokens that resolve to nothing; export is unchanged", () => {
+  const text = "Before [SO 99] and [SO 4, SO 98(2)] and [49/9] after [  ZZ  ] [sic].";
+  assert.deepEqual(segmentAnswerCitations(text, authorities), segmentAnswerCitations(text, authorities, {}));
+  const marked = segmentAnswerCitations(text, authorities, { markUnresolved: true });
+  assert.deepEqual(
+    marked.filter((segment) => segment.kind === "unresolved").map((segment) => segment.kind === "unresolved" ? segment.label : ""),
+    ["SO 99", "SO 98(2)", "49/9"],
+  );
+  assert.deepEqual(
+    marked.filter((segment) => segment.kind === "pill").map((segment) => segment.kind === "pill" ? segment.label : ""),
+    ["SO 4"],
+  );
+  assert.equal(marked.map((segment) => segment.kind === "text" ? segment.text : segment.original).join(""), text);
+  const empty = segmentAnswerCitations("Only [SO 7].", [], { markUnresolved: true });
+  assert.deepEqual(empty.map((segment) => segment.kind), ["text", "text", "unresolved", "text", "text"]);
+  assert.equal(answerCitePlainText(text, authorities), text);
+});

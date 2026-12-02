@@ -19,7 +19,7 @@ import {
 const PINS: Record<DisplayStatus, { length: number; sha256: string }> = {
   supported: { length: 93, sha256: "8e0d9fbbbfbfdf0b00657b862ce6a6e1b2b86330e3ea7fafe7d7cff9e56e7060" },
   partial: { length: 89, sha256: "6b850a97b3673ffa9a6e7e958c02820d0952b79dda8f72d8f60f6ae92e389acc" },
-  not_verified: { length: 85, sha256: "d016e9bb8efafbdbbeb12c9e543c4b88f0ab7a236fe53410a53e69aa1c0b95fb" },
+  not_verified: { length: 97, sha256: "c7da60b5ed386a49a54ef3efd1bf209179e38d753bdff5b7bc19e136100061ec" },
 };
 const STATUSES: DisplayStatus[] = ["supported", "partial", "not_verified"];
 const EF_OK: EditionFacts = { ok: true, edition: "2026", inForce: "2 Oct 2026", asAt: "29 Nov 2026", corpusId: "34b59245" };
@@ -40,6 +40,10 @@ test("approved wording: STATUS_EXPLANATIONS values are byte-exact", () => {
     assert.equal(bytes.length, PINS[status].length, status);
     assert.equal(createHash("sha256").update(bytes).digest("hex"), PINS[status].sha256, status);
   }
+});
+
+test("approved wording: B-2a not_verified explanation reads as approved", () => {
+  assert.equal(STATUS_EXPLANATIONS.not_verified, "Checks did not run, did not finish or did not pass; treat listed sources as starting points only.");
 });
 
 test("status explanations avoid forbidden words and stay in one module", () => {

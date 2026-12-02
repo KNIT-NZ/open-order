@@ -608,7 +608,7 @@ test("a provider failure reason is a code and the fallback names the draft", () 
     effectiveCorpus: null,
     fallbackReason: "validation_unavailable",
   });
-  assert.match(text, /drafted answer did not pass the checks/);
+  assert.match(text, /draft answer did not pass the checks, so no answer is given \[SO 1\]\./);
   assert.equal(text.includes("do not support a fuller"), false);
 });
 

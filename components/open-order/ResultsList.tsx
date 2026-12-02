@@ -18,6 +18,7 @@ import {
   returnFocusFromDrawer,
   shouldMoveDrawerFocus,
 } from "../../lib/open-order/drawer-focus";
+import { sourceLinkTitle } from "../../lib/open-order/status-line";
 import type { SearchResponse } from "../../lib/open-order/types";
 
 type ResultsListProps = {
@@ -384,7 +385,7 @@ export function ResultsList({
                               href={sourceHref}
                               target="_blank"
                               rel="noreferrer"
-                              title="Open authoritative source. Alt/Option-click to copy the deep source link."
+                              title={sourceLinkTitle(result.documentCorpus)}
                               onClick={(event) => {
                                 if (!event.altKey) return;
 

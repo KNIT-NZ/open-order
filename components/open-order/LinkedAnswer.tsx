@@ -2,13 +2,15 @@
 
 import { Children, cloneElement, isValidElement, type ReactElement, type ReactNode } from "react";
 import {
+  isCitationShapedToken,
+  isUnconfirmedCite,
   resolveAnswerCite,
   segmentAnswerCitations,
   type AnswerCiteAuthority,
 } from "../../lib/open-order/answer-citations";
 import { renderAiAnswerNodes } from "../../lib/open-order/answer-markup";
 import { buildCanonicalCitationHref } from "../../lib/open-order/format";
-import { AuthorityCitePill } from "./AuthorityCiteLink";
+import { AuthorityCitePill, UnresolvedCitePill } from "./AuthorityCiteLink";
 
 function nodeText(node: ReactNode): string | null {
   if (typeof node === "string" || typeof node === "number") return String(node);
@@ -47,6 +49,7 @@ function pillFor(
       sectionId={authority.sectionId}
       citationLabel={authority.citationLabel}
       original={original}
+      unconfirmed={isUnconfirmedCite(authority)}
     />
   );
 }
@@ -72,10 +75,13 @@ function linkNode(
 ): ReactNode | ReactNode[] {
   if (typeof node === "string" || typeof node === "number") {
     const text = String(node);
-    const segments = segmentAnswerCitations(text, authorities);
+    const segments = segmentAnswerCitations(text, authorities, { markUnresolved: true });
     if (segments.length === 1 && segments[0]?.kind === "text") return text;
     return segments.map((segment, index) => {
       if (segment.kind === "text") return segment.text;
+      if (segment.kind === "unresolved") {
+        return <UnresolvedCitePill key={`${key}.${index}`} label={segment.label} original={segment.original} />;
+      }
       return pillFor(segment.authority, segment.label, segment.original, `${key}.${index}`);
     });
   }
@@ -84,6 +90,7 @@ function linkNode(
     const text = nodeText((node.props as { children?: ReactNode }).children);
     const authority = text ? resolveAnswerCite(text, authorities) : null;
     if (text && authority) return pillFor(authority, text.trim(), text, key);
+    if (text && isCitationShapedToken(text)) return <UnresolvedCitePill key={key} label={text.trim()} original={text} />;
     return node;
   }
   const children = (node.props as { children?: ReactNode }).children;
@@ -96,7 +103,6 @@ export function renderLinkedAnswer(
   authorities: readonly AnswerCiteAuthority[],
 ): ReactNode[] {
   const nodes = renderAiAnswerNodes(answerText);
-  if (authorities.length === 0) return nodes;
   const linked: ReactNode[] = [];
   nodes.forEach((node, index) => {
     const next = linkNode(node, authorities, `a${index}`);

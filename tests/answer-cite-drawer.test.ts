@@ -29,12 +29,14 @@ const so4: AnswerCiteAuthority = {
   documentCorpus: "standing_orders",
   sectionKey: "so-4",
   sectionId: "sec-so-4",
+  unconfirmed: false,
 };
 const so5: AnswerCiteAuthority = {
   citationLabel: "SO 5",
   documentCorpus: "standing_orders",
   sectionKey: "so-5",
   sectionId: "sec-so-5",
+  unconfirmed: false,
 };
 
 function result(authority: AnswerCiteAuthority, heading: string, sectionContent: string): SearchResult {
@@ -132,4 +134,26 @@ test("a pill in the answer body opens the drawer for the pinpoint's section", as
   assert.ok(drawer.includes("oo-clauseLabel"));
   assert.ok(drawer.includes("(2)"));
   assert.ok(drawer.includes("The pinpoint is part of the parent section in this fixture."));
+});
+
+test("an unconfirmed pill keeps its drawer target and adds the class, the visible word and the accessible name", async () => {
+  const { renderLinkedAnswer } = await import("../components/open-order/LinkedAnswer");
+  const answer = "The House may sit [SO 4(2), SO 5].";
+  const html = renderToStaticMarkup(
+    createElement("div", null, ...(renderLinkedAnswer(answer, [{ ...so4, unconfirmed: true }, so5]) as ReactNode[])),
+  );
+  const marked = pillTag(html, "SO 4(2)");
+  const plain = pillTag(html, "SO 5");
+  const name = "Standing Orders SO 4(2), unconfirmed: not confirmed to apply to your question. Check it before relying on it.";
+  assert.ok(marked.includes(`aria-label="${name}"`));
+  assert.ok(marked.includes(`title="${name}"`));
+  assert.ok(marked.includes('data-state="unconfirmed"'));
+  assert.match(marked, /class="answerCitePill answerCitePillUnconfirmed"/);
+  assert.ok(html.includes('<span class="answerCitePillState"> · unconfirmed</span>'));
+  assert.equal(/href="([^"]+)"/.exec(marked)?.[1], "/?q=SO+4&amp;corpus=standing_orders&amp;focus=so-4");
+  assert.ok(plain.includes('aria-label="Standing Orders SO 5"'));
+  assert.equal(plain.includes("Unconfirmed"), false);
+  assert.equal(plain.includes("data-state"), false);
+  assert.equal(plain.includes("title="), false);
+  assert.match(plain, /class="answerCitePill"/);
 });

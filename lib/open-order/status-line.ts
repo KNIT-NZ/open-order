@@ -16,12 +16,41 @@ export const STATUS_TOOLTIPS = {
 export const STATUS_EXPLANATIONS = {
   supported: "Every substantive line passed Open Order's checks against its selected sources; not a ruling.",
   partial: "Some lines were removed, rewritten or not fully checked; read the cited sources yourself.",
-  not_verified: "Checks did not run or did not complete; treat listed sources as starting points only.",
+  not_verified: "Checks did not run, did not finish or did not pass; treat listed sources as starting points only.",
 } as const;
+/** P-99a: leads every answer after an adjudication outage, fallback or served draft. */
 export const OUTAGE_NOTICE_SECTION =
-  "Evidence gap:\nThe source-applicability check was unavailable, so the listed authorities were not judged against your question.";
+  "No answer to quote. Open Order could not check whether the listed sources apply to your question.";
+/** P-99b: marks a served draft after an adjudication outage. */
+export const OUTAGE_DRAFT_MARKER = "Unchecked draft: do not quote";
+/** P-99e: leads every fallback that is not an adjudication outage. */
+export const FALLBACK_NOTICE = "No checked answer. Treat the listed sources as starting points only.";
+/** B-1: the card marker for an unconfirmed authority, visible word plus hidden text. */
+export const UNCONFIRMED_CARD_MARKER = "Unconfirmed";
+export const UNCONFIRMED_CARD_HIDDEN = " source: not confirmed to apply to your question";
+/** P-99c: the visible pill state, shown after the pill label ("SO 12 · unconfirmed"). */
+export const UNCONFIRMED_PILL_SUFFIX = " · unconfirmed";
+/** P-99d: the pill's accessible name and tooltip. */
+export const UNCONFIRMED_PILL_NAME =
+  "{corpusName} {label}, unconfirmed: not confirmed to apply to your question. Check it before relying on it.";
+export function unconfirmedPillName(corpusName: string, label: string): string {
+  return fill(UNCONFIRMED_PILL_NAME, { corpusName, label });
+}
+/** A-2: source-link titles by corpus. Any other corpus gets the copy hint alone. */
+export const SOURCE_LINK_HINT = "Alt/Option-click to copy the link.";
+export const SO_SOURCE_LINK_TITLE = "Open this Standing Order on Parliament’s website. Alt/Option-click to copy the link.";
+export const SR_SOURCE_LINK_TITLE =
+  "Open this ruling’s Speakers’ Rulings extract on Parliament’s website. Not itself an authoritative source: the ruling is in Hansard or the committee report. Alt/Option-click to copy the link.";
+export function sourceLinkTitle(documentCorpus: string): string {
+  if (documentCorpus === "standing_orders") return SO_SOURCE_LINK_TITLE;
+  if (documentCorpus === "speakers_rulings") return SR_SOURCE_LINK_TITLE;
+  return SOURCE_LINK_HINT;
+}
+/** B-2b: the withheld-answer Bottom line, followed by the citations and a full stop. */
+export const WITHHELD_BODY_LEAD = "Relevant sources were found, but the draft answer did not pass the checks, so no answer is given";
 export const SR_SEGMENT_EMPTY = "";
-export const SR_SEGMENT = " · Speakers’ Rulings 2023 (2023 numbering; not itself an authoritative source)";
+/** A-1: shown whenever a Speakers' Rulings source is cited, including when the edition check fails (Q4). */
+export const SR_SEGMENT = " · Speakers’ Rulings 2023 (rulings to the end of the 53rd Parliament; predates the current Standing Orders; may have been superseded; not itself an authoritative source)";
 export const FORBIDDEN_STATUS_WORDS = [/\bconfirmed\b/i, /\bofficial\b/i, /(?<!not )\bverified\b/i];
 
 export const REVIEWED_SO_PACK = {
@@ -56,6 +85,13 @@ export function formatStatusDate(iso: string): string | null {
   return `${day} ${MONTHS[month - 1]} ${match[1]}`;
 }
 
+/** The SR clause goes just before the status word, on every line shape. */
+function withSrSegment(line: string, srSegment: string): string {
+  if (!srSegment) return line;
+  const at = line.lastIndexOf(" · Status: ");
+  return at < 0 ? `${line}${srSegment}` : `${line.slice(0, at)}${srSegment}${line.slice(at)}`;
+}
+
 function fill(template: string, values: Record<string, string>): string {
   return template.replace(/\{(\w+)\}/g, (_match, key: string) => values[key] ?? "");
 }
@@ -73,24 +109,25 @@ export function buildStatusLine(input: {
   srSegment?: string;
 }): StatusLine {
   const facts = input.editionFacts;
+  const srSegment = input.srSegment ?? (input.srCited === true ? SR_SEGMENT : SR_SEGMENT_EMPTY);
   let status: DisplayStatus = input.displayStatus;
   let text: string;
   if (!facts.ok && facts.reason === "checksum_mismatch") {
     status = "not_verified";
-    text = fill(STATUS_LINE_CHECKSUM_MISMATCH, {
+    text = withSrSegment(fill(STATUS_LINE_CHECKSUM_MISMATCH, {
       edition: facts.edition ?? "",
       corpusId: facts.corpusId ?? "",
-    });
+    }), srSegment);
   } else if (!facts.ok) {
     status = "not_verified";
-    text = STATUS_LINE_EDITION_UNVERIFIED;
+    text = withSrSegment(STATUS_LINE_EDITION_UNVERIFIED, srSegment);
   } else {
     text = fill(STATUS_LINE_TEMPLATE, {
       edition: facts.edition,
       inForce: facts.inForce,
       asAt: facts.asAt,
       corpusId: facts.corpusId,
-      srSegment: input.srSegment ?? (input.srCited === true ? SR_SEGMENT : SR_SEGMENT_EMPTY),
+      srSegment,
       status: STATUS_WORDS[status],
     });
   }

@@ -5,6 +5,7 @@ import test from "node:test";
 import {
   FORBIDDEN_STATUS_WORDS,
   SR_SEGMENT,
+  STATUS_LINE_CHECKSUM_MISMATCH,
   STATUS_LINE_EDITION_UNVERIFIED,
   assertStatusVocabulary,
   buildStatusLine,
@@ -15,11 +16,19 @@ import { EF_OK, QUOTE, answerDraft, askRoute, authority } from "./answer-route-h
 // The wording is pinned by digest because the strings may live only in status-line.ts.
 test("approved wording: SR_SEGMENT value is byte-exact", () => {
   const bytes = Buffer.from(SR_SEGMENT, "utf8");
-  assert.equal(bytes.length, 81);
+  assert.equal(bytes.toString("utf8"), " · Speakers’ Rulings 2023 (rulings to the end of the 53rd Parliament; predates the current Standing Orders; may have been superseded; not itself an authoritative source)");
+  assert.equal(bytes.length, 172);
   assert.equal(
     createHash("sha256").update(bytes).digest("hex"),
-    "f7ef396e551a6e6b98e411fe82a33959a940010280a03845792bdfe5c26ee250",
+    "9035f12c9e76c13b8e640eb3754ebaee04613c92ea7d92fb2bd9bd411d27c695",
   );
+});
+
+test("A-1: the SR clause carries its temporal scope", () => {
+  assert.ok(SR_SEGMENT.includes("rulings to the end of the 53rd Parliament"));
+  assert.ok(SR_SEGMENT.includes("predates the current Standing Orders"));
+  assert.ok(SR_SEGMENT.includes("may have been superseded"));
+  assert.ok(SR_SEGMENT.includes("not itself an authoritative source"));
 });
 
 test("SR clause avoids forbidden words and stays in one module", () => {
@@ -40,7 +49,7 @@ test("SR clause avoids forbidden words and stays in one module", () => {
   }
 });
 
-test("SR clause shows on the edition-ok line only, and only when srCited", () => {
+test("SR clause shows only when srCited, on every line shape (Q4)", () => {
   const on = buildStatusLine({ editionFacts: EF_OK, displayStatus: "supported", srCited: true });
   assert.equal(
     on.text,
@@ -50,12 +59,38 @@ test("SR clause shows on the edition-ok line only, and only when srCited", () =>
   assert.equal(off.text.includes(SR_SEGMENT), false);
   assert.equal(buildStatusLine({ editionFacts: EF_OK, displayStatus: "partial" }).text.includes(SR_SEGMENT), false);
   const unverified = buildStatusLine({ editionFacts: { ok: false, reason: "query_failed" }, displayStatus: "supported", srCited: true });
-  assert.equal(unverified.text, STATUS_LINE_EDITION_UNVERIFIED);
+  assert.equal(unverified.text, `Standing Orders edition not verified${SR_SEGMENT} · Status: not verified`);
+  assert.equal(unverified.status, "not_verified");
+  const unverifiedOff = buildStatusLine({ editionFacts: { ok: false, reason: "query_failed" }, displayStatus: "supported", srCited: false });
+  assert.equal(unverifiedOff.text, STATUS_LINE_EDITION_UNVERIFIED);
   const mismatch = buildStatusLine({
     editionFacts: { ok: false, reason: "checksum_mismatch", edition: "2026", corpusId: "34771e4a" },
     displayStatus: "supported", srCited: true,
   });
-  assert.equal(mismatch.text.includes(SR_SEGMENT), false);
+  assert.equal(mismatch.text, `Standing Orders 2026 · corpus 34771e4a does not match the reviewed pack${SR_SEGMENT} · Status: not verified`);
+  const mismatchOff = buildStatusLine({
+    editionFacts: { ok: false, reason: "checksum_mismatch", edition: "2026", corpusId: "34771e4a" },
+    displayStatus: "supported", srCited: false,
+  });
+  assert.equal(mismatchOff.text, STATUS_LINE_CHECKSUM_MISMATCH.replace("{edition}", "2026").replace("{corpusId}", "34771e4a"));
+  for (const facts of [{ ok: false, reason: "no_row" }, { ok: false, reason: "edition_missing" }, { ok: false, reason: "load_date_missing" }] as const) {
+    assert.equal(buildStatusLine({ editionFacts: facts, displayStatus: "partial", srCited: true }).text.includes(SR_SEGMENT), true);
+  }
+});
+
+test("SR cited and the edition check failed: the clause still shows (Q4)", async () => {
+  const { done } = await askRoute({ draft: CITES_SR, authorities: [SO, SR], facts: { ok: false, reason: "query_failed" } });
+  const { line, listed, shown } = srState(done);
+  assert.equal(listed.length, 1);
+  assert.equal(shown, true);
+  assert.equal(line.text, `Standing Orders edition not verified${SR_SEGMENT} · Status: not verified`);
+  const mismatch = await askRoute({
+    draft: CITES_SR, authorities: [SO, SR],
+    facts: { ok: false, reason: "checksum_mismatch", edition: "2026", corpusId: "34771e4a" },
+  });
+  assert.equal(srState(mismatch.done).shown, true);
+  const soOnly = await askRoute({ draft: SO_ONLY, authorities: [SO, SR], facts: { ok: false, reason: "query_failed" } });
+  assert.equal(srState(soOnly.done).line.text, STATUS_LINE_EDITION_UNVERIFIED);
 });
 
 const SO = authority("SO 1", "s1");

@@ -1,10 +1,12 @@
-import { citationTokenMatchesLabel } from "@/lib/procedural-mechanisms";
+import { citationTokenMatchesLabel, rulingLabelBody } from "@/lib/procedural-mechanisms";
 
 export type AnswerCiteAuthority = {
   citationLabel: string;
   documentCorpus: string;
   sectionKey: string;
   sectionId: string;
+  /** Only an explicit false is confirmed; a missing flag renders as unconfirmed. */
+  unconfirmed?: boolean;
 };
 
 export type AnswerCiteSegment =
@@ -16,7 +18,26 @@ export type AnswerCiteSegment =
       /** Visible pinpoint, with surrounding whitespace removed. */
       label: string;
       authority: AnswerCiteAuthority;
+    }
+  | {
+      /** A citation-shaped token that resolves to no listed authority. Only with markUnresolved. */
+      kind: "unresolved";
+      original: string;
+      label: string;
     };
+
+/** Fail closed: only an explicit false is confirmed. */
+export function isUnconfirmedCite(authority: AnswerCiteAuthority): boolean {
+  return authority.unconfirmed !== false;
+}
+
+/** A Standing Order or ruling token, e.g. "SO 12", "SO 4(2)", "49/5", "Speakers' ruling 49/5". */
+export function isCitationShapedToken(token: string): boolean {
+  const text = token.trim();
+  if (!text) return false;
+  if (rulingLabelBody(text) !== null) return true;
+  return /^(?:SO|S\.O\.|Standing Orders?)\s*\d/i.test(text);
+}
 
 const DRAWER_CORPORA = new Set(["standing_orders", "speakers_rulings"]);
 
@@ -66,8 +87,10 @@ function splitBracketInner(inner: string): Array<{ kind: "token" | "sep"; value:
 export function segmentAnswerCitations(
   text: string,
   authorities: readonly AnswerCiteAuthority[],
+  options: { markUnresolved?: boolean } = {},
 ): AnswerCiteSegment[] {
-  if (!text || authorities.length === 0) return [{ kind: "text", text }];
+  const markUnresolved = options.markUnresolved === true;
+  if (!text || (authorities.length === 0 && !markUnresolved)) return [{ kind: "text", text }];
   const segments: AnswerCiteSegment[] = [];
   const brackets = /\[([^[\]]+)\]/g;
   let cursor = 0;
@@ -76,7 +99,9 @@ export function segmentAnswerCitations(
     const inner = match[1] ?? "";
     const pieces = splitBracketInner(inner);
     const tokens = pieces.filter((piece) => piece.kind === "token");
-    if (tokens.length === 0 || tokens.every((piece) => !resolveAnswerCite(piece.value, authorities))) {
+    const unresolvedCite = (value: string) =>
+      markUnresolved && isCitationShapedToken(value) && !resolveAnswerCite(value, authorities);
+    if (tokens.length === 0 || tokens.every((piece) => !resolveAnswerCite(piece.value, authorities) && !unresolvedCite(piece.value))) {
       continue;
     }
     if (start > cursor) segments.push({ kind: "text", text: text.slice(cursor, start) });
@@ -88,6 +113,10 @@ export function segmentAnswerCitations(
       }
       const authority = resolveAnswerCite(piece.value, authorities);
       const label = piece.value.trim();
+      if (!authority && label && unresolvedCite(piece.value)) {
+        segments.push({ kind: "unresolved", original: piece.value, label });
+        continue;
+      }
       if (!authority || !label) {
         segments.push({ kind: "text", text: piece.value });
         continue;

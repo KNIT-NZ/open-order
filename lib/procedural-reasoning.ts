@@ -1,5 +1,5 @@
 // lib/procedural-reasoning.ts
-import { OUTAGE_NOTICE_SECTION } from "@/lib/open-order/status-line";
+import { FALLBACK_NOTICE, OUTAGE_DRAFT_MARKER, OUTAGE_NOTICE_SECTION, WITHHELD_BODY_LEAD } from "@/lib/open-order/status-line";
 import type { ProceduralSearchResult } from "@/lib/procedural-search";
 import { cleanQuery } from "@/lib/search-core";
 import { citationTokenMatchesLabel, citationTokensInBrackets, conceptsMatchingLabels, usableSourceAnchor } from "@/lib/procedural-mechanisms";
@@ -3256,8 +3256,31 @@ export function leadWithOutageNotice(answerText: string): string {
   return `${OUTAGE_NOTICE_SECTION}\n\n${normalized}`;
 }
 
+/** The fallback notice ahead of a fallback answer. A second call does not add it again. */
+export function leadWithFallbackNotice(answerText: string): string {
+  const normalized = normalizeAnswerFormatting(answerText);
+  if (!normalized) return FALLBACK_NOTICE;
+  if (normalized.includes(FALLBACK_NOTICE)) return normalized;
+  return `${FALLBACK_NOTICE}\n\n${normalized}`;
+}
+
 export function placeOutageNotice(answerText: string, placement: "lead" | "end" = OUTAGE_NOTICE_PLACEMENT): string {
   return placement === "lead" ? leadWithOutageNotice(answerText) : appendOutageNotice(answerText);
+}
+
+/**
+ * A served draft after an adjudication outage: the Bottom line heading is removed, so no line is
+ * presented as the answer, and the do-not-quote marker sits once under the leading outage notice,
+ * ahead of every draft section. Every draft line stays visible. Without a Bottom line it is a no-op.
+ */
+export function demoteOutageDraft(answerText: string): string {
+  const lines = answerText.split("\n");
+  if (!lines.some((line) => line.trim() === "Bottom line:")) return answerText;
+  // A marker line already in the draft is dropped, so the one marker always sits under the notice.
+  const kept = lines.filter((line) => line.trim() !== "Bottom line:" && line.trim() !== OUTAGE_DRAFT_MARKER);
+  const body = kept.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  const rest = body.startsWith(OUTAGE_NOTICE_SECTION) ? body.slice(OUTAGE_NOTICE_SECTION.length).trim() : body;
+  return [OUTAGE_NOTICE_SECTION, OUTAGE_DRAFT_MARKER, rest].filter(Boolean).join("\n\n");
 }
 
 export function appendEvidenceGapSection(
@@ -3345,7 +3368,7 @@ export function buildFallbackAnswer(input: {
         : foundButRejected
           ? "Retrieval found possible authorities, but none passed source-grounded selection; no procedural conclusion can be made from this result."
           : best.length > 0
-            ? `Relevant authorities were retrieved, but the drafted answer did not pass the checks ${citations.join(" ")}.`
+            ? `${WITHHELD_BODY_LEAD} ${citations.join(" ")}.`
             : "No sufficiently relevant authority was retrieved to support a procedural conclusion.";
 
   const whatThisMeans = foundButRejected

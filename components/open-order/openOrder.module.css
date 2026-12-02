@@ -533,6 +533,16 @@
   outline-offset: 2px;
 }
 
+/* Unconfirmed or unresolved citation: a dashed outline and a visible word, never colour alone. */
+.answerCitePillUnconfirmed {
+  border: 1px dashed currentColor;
+  padding: 0 0.3rem;
+}
+
+.answerCitePillState {
+  font-weight: 600;
+}
+
 .corpusTabInline {
   margin-bottom: 0;
   user-select: none;
