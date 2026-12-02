@@ -375,12 +375,30 @@ test("mention checks stay linear in the number of mentions", () => {
   const authorities = Array.from({ length: 8 }, (_, index) => ({
     citationLabel: `SO ${index + 1}`,
   }));
-  const answerText = Array.from({ length: 4000 }, (_, index) => `See Standing Order ${1000 + index}.`).join(" ");
-  const started = performance.now();
-  const checked = validateAnswerAuthorityMentions({ answerText, authorities });
-  rewriteForbiddenAuthorityMentions({ answerText, authorities });
-  assert.equal(checked.ok, false);
-  assert.ok(performance.now() - started < 500);
+  const texts = new Map([1000, 4000].map((count) => [
+    count,
+    Array.from({ length: count }, (_, index) => `See Standing Order ${1000 + index}.`).join(" "),
+  ]));
+  const timed = (count: number) => {
+    const answerText = texts.get(count) ?? "";
+    const started = performance.now();
+    const checked = validateAnswerAuthorityMentions({ answerText, authorities });
+    rewriteForbiddenAuthorityMentions({ answerText, authorities });
+    assert.equal(checked.ok, false);
+    return performance.now() - started;
+  };
+  timed(1000);
+  // Load-independent: the two sizes run interleaved, so box load slows both alike, and the median of five runs
+  // is compared. Linear work grows about 4x from 1,000 to 4,000 mentions; quadratic work grows about 16x.
+  const small: number[] = [];
+  const large: number[] = [];
+  for (let run = 0; run < 5; run += 1) {
+    small.push(timed(1000));
+    large.push(timed(4000));
+  }
+  const median = (values: number[]) => [...values].sort((a, b) => a - b)[2];
+  const ratio = median(large) / Math.max(median(small), 0.001);
+  assert.ok(ratio < 8, `4x the mentions took ${ratio.toFixed(1)}x the time`);
 });
 
 test("a bare number in an admitted source is not a provision reference", () => {
