@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { OUTAGE_NOTICE_SECTION, type StatusLine } from "../lib/open-order/status-line";
+import { OUTAGE_DRAFT_MARKER, OUTAGE_NOTICE_SECTION, type StatusLine } from "../lib/open-order/status-line";
 import {
   OUTAGE_NOTICE_PLACEMENT,
   appendOutageNotice,
@@ -21,9 +21,9 @@ test("outage notice: an adjudication outage serves only checked lines, led by th
   const { done, validatorCalls } = await askRoute({ draft, incident: true, adjudicator: "throw" });
   const answer = String(done.answerText);
   assert.ok(validatorCalls >= 1, "the claim check ran before the draft was served");
-  assert.equal(answer.startsWith(`${OUTAGE_NOTICE_SECTION}\n\nBottom line:\n`), true);
+  assert.equal(answer.startsWith(`${OUTAGE_NOTICE_SECTION}\n\n${OUTAGE_DRAFT_MARKER}\n\n${QUOTE} [SO 1]`), true);
   assert.equal(count(answer), 1);
-  assert.ok(answer.indexOf(OUTAGE_NOTICE_SECTION) < answer.indexOf("Bottom line:"));
+  assert.equal(answer.includes("Bottom line:"), false);
   assert.equal((done.statusLine as StatusLine).status, "not_verified");
   assert.notEqual(done.answerState, "supported");
   const authorities = done.authorities as Array<{ unconfirmed?: boolean }>;

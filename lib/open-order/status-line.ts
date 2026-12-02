@@ -18,8 +18,11 @@ export const STATUS_EXPLANATIONS = {
   partial: "Some lines were removed, rewritten or not fully checked; read the cited sources yourself.",
   not_verified: "Checks did not run or did not complete; treat listed sources as starting points only.",
 } as const;
+/** P-99a: leads every answer after an adjudication outage, fallback or served draft. */
 export const OUTAGE_NOTICE_SECTION =
-  "Evidence gap:\nThe source-applicability check was unavailable, so the listed authorities were not judged against your question.";
+  "No answer to quote. Open Order could not check whether the listed sources apply to your question.";
+/** P-99b: marks a served draft after an adjudication outage. */
+export const OUTAGE_DRAFT_MARKER = "Unchecked draft: do not quote";
 /** P-99e: leads every fallback that is not an adjudication outage. */
 export const FALLBACK_NOTICE = "No checked answer. Treat the listed sources as starting points only.";
 export const SR_SEGMENT_EMPTY = "";

@@ -90,6 +90,7 @@ import {
   leadWithFallbackNotice,
   leadWithOutageNotice,
   placeOutageNotice,
+  demoteOutageDraft,
   buildAuthorityPayload,
   buildAuthorityProfile,
   buildCorpusBridgeSearchRequests,
@@ -2186,6 +2187,8 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             if (claimValidationAttempts > 1) {
               outcomeState.providerRetries = Math.max(outcomeState.providerRetries, claimValidationAttempts - 1);
             }
+            // After the hedge and the placeholder cap, so caveats and the settlement read the undemoted draft.
+            if (outcomeState.adjudicationOutage) finalAnswer = demoteOutageDraft(finalAnswer);
             send("answer_delta", { text: finalAnswer });
 
             send(markOperationalTerminal("done"), {
