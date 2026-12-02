@@ -306,6 +306,11 @@ const UNIT = /^(?:(?:members?|mps?|people|persons?|seconds?|secs?|minutes?|mins?
 const GATED = /^(?:bills?|questions?|motions?|amendments?|readings?|speakers?|part(?:y|ies))\b/i;
 const COUNT_NOUN = /^(?:members?|mps?|people|persons?|bills?|questions?|motions?|amendments?|readings?|speakers?|part(?:y|ies)|seats?|ministers?|committees?|petitions?|electorates?)\b/i;
 const CLOCK = /^(?:am|pm|a\.m\.|p\.m\.|o'clock)\b/i;
+// FA-N3 (P-6 as limited by the DL): N/M followed by "majority", "of" or a unit word is a fraction quantity, not a
+// bare ruling. A ruling cue ("SR", "ruling", "Speakers' ruling") reads through the ruling prefix instead.
+const FRACTION_WORDS = String.raw`(?:majority|of|members?|mps?|people|persons?|seats?|ministers?|part(?:y|ies)|electorates?|seconds?|minutes?|hours?|days?|(?:sitting|working|calendar)\s+days?|weeks?|months?|years?)\b`;
+const FRACTION_TAIL = new RegExp(String.raw`^\s*\d+\s*\/\s*\d+\s+${FRACTION_WORDS}`, "i");
+const FRACTION_REST = new RegExp(String.raw`^\s*\/\s*\d+\s+${FRACTION_WORDS}`, "i");
 
 function readBracketCount(text: string, index: number): Item | null {
   if (!boundary(text, index)) return null;
@@ -976,7 +981,7 @@ function readProvisionAt(text: string, index: number, inBracket: boolean, singul
       cursor = endOfQuantity(text, qtyNum.end);
       break;
     }
-    const majority = /^\s*\d+\s*\/\s*\d+\s+majority\b/i.exec(text.slice(after));
+    const majority = (prefix.family === "so" ? FRACTION_TAIL : /^\s*\d+\s*\/\s*\d+\s+majority\b/i).exec(text.slice(after));
     if (majority) {
       const start = skipSpace(text, after);
       items.push(makeItem({ kind: "quantity", ref: "QTY", quantity: true, textStart: start, textEnd: after + majority[0].length }));
@@ -1204,7 +1209,7 @@ function readRuling(text: string, index: number, numberAt: number, inBracket: bo
 }
 
 function readBare(text: string, index: number, inBracket: boolean): { items: Item[]; end: number; plural: boolean } | null {
-  if (/^\s*\d+\s*\/\s*\d+\s+majority\b/i.test(text.slice(index))) return null;
+  if (FRACTION_TAIL.test(text.slice(index))) return null;
   const date = readNumericDate(text, index);
   if (date) return { plural: false, end: date.end, items: [dateResidue(text, index, date.end)] };
   if (!inBracket && !/^\d+\s*\//.test(text.slice(index))) return null;
@@ -1352,7 +1357,7 @@ function readQuantityAt(text: string, index: number): Item | null {
     return card ? { value: card.value, raw: String(card.value), end: card.end, suffix: "" } : null;
   })();
   if (!number || number.suffix) {
-    const frac = /^(\d+\s*\/\s*\d+)\s+majority\b/i.exec(text.slice(index));
+    const frac = FRACTION_TAIL.exec(text.slice(index));
     if (frac) return makeItem({ kind: "quantity", ref: "QTY", quantity: true, textStart: index, textEnd: index + frac[0].length });
     const spelledFrac = /^(?:two-thirds|one-half|three-quarters)(?:\s+majority)?\b/i.exec(text.slice(index));
     if (spelledFrac) return makeItem({ kind: "quantity", ref: "QTY", quantity: true, textStart: index, textEnd: index + spelledFrac[0].length });
@@ -1361,8 +1366,8 @@ function readQuantityAt(text: string, index: number): Item | null {
   if (number.value >= 1 && number.value <= 12 && CLOCK.test(wordAfter(text, number.end))) {
     return makeItem({ kind: "quantity", ref: "QTY", quantity: true, textStart: index, textEnd: endOfQuantity(text, number.end) });
   }
-  if (/^\s*\/\s*\d+\s+majority\b/i.test(text.slice(number.end))) {
-    const maj = /^\s*\/\s*\d+\s+majority\b/i.exec(text.slice(number.end));
+  if (FRACTION_REST.test(text.slice(number.end))) {
+    const maj = FRACTION_REST.exec(text.slice(number.end));
     return makeItem({ kind: "quantity", ref: "QTY", quantity: true, textStart: index, textEnd: number.end + (maj?.[0].length ?? 0) });
   }
   if (isQuantityTail(text, number.end, false, "")) {
