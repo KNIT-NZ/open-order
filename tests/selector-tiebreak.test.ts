@@ -223,7 +223,10 @@ test("an exact tie is broken by route fit, then by rank when route fit is equal"
   assert.deepEqual(byRank.selectedLabels, ["SO 22"]);
 });
 
-test("a qualified office keeps the Speaker's power to withdraw, name, and suspend", async () => {
+// Admission head, ruled condition C11: office identity is by exact office. A bare
+// "Speaker" grant is not served alone for a Deputy, Assistant or acting Speaker
+// question (the SO 28 / SO 29 link is not built; see probe AP-46).
+test("a qualified office does not take a bare Speaker power alone (C11)", async () => {
   const power = [
     ["Can the Deputy Speaker order a member to withdraw from the House?", "SO 90", "Disorderly conduct", "The Speaker may order any member whose conduct is highly disorderly to withdraw immediately from the House.", "SO 43", "Strangers withdraw", "If the House resolves that strangers be ordered to withdraw, all strangers must leave the galleries."],
     ["Can the Assistant Speaker name a member whose conduct is grossly disorderly?", "SO 91", "Naming of member", "The Speaker may name any member whose conduct is grossly disorderly and call on the House to judge the conduct of the member.", "SO 27", "Deputy Speaker", "The House appoints a member to be Deputy Speaker."],
@@ -235,7 +238,7 @@ test("a qualified office keeps the Speaker's power to withdraw, name, and suspen
       result("sec-drop", drop, dropHeading, dropBody, 0.5),
     ];
     const selection = await pack(question, [question], rows);
-    assert.deepEqual(selection.selectedLabels, [keep], question);
+    assert.equal(selection.finalAuthorities.some((item) => item.citationLabel === keep), false, question);
     assert.equal(selection.candidateCount >= 2, true, question);
   }
   const delegated = result("sec-28", "SO 28", "Powers of Deputy Speaker", "The Deputy Speaker performs the duties and exercises the authority of the Speaker.", 0.7);
