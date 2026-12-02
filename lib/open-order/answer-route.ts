@@ -87,7 +87,8 @@ import {
   answerSectionHasContent,
   mentionRewriteEdit,
   appendEvidenceGapSection,
-  appendOutageNotice,
+  leadWithFallbackNotice,
+  leadWithOutageNotice,
   placeOutageNotice,
   buildAuthorityPayload,
   buildAuthorityProfile,
@@ -769,7 +770,9 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             const authorities = input.authorities ?? [];
             const unconfirmed = authorities.filter((item) => hiddenLabel(item.citationLabel));
             const confirmed = authorities.filter((item) => !hiddenLabel(item.citationLabel));
-            return buildFallbackAnswer({ ...input, authorities: confirmed, unconfirmedAuthorities: unconfirmed });
+            const answer = buildFallbackAnswer({ ...input, authorities: confirmed, unconfirmedAuthorities: unconfirmed });
+            // Every fallback leads with a notice: the outage notice after an adjudication outage, otherwise the fallback notice.
+            return outcomeState.adjudicationOutage ? leadWithOutageNotice(answer) : leadWithFallbackNotice(answer);
           };
           let v40AuthoritySet = [...v517Selection.finalAuthorities];
           let v40Diagnostic: {
@@ -1219,9 +1222,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               withheldStage,
               retrievedEvidenceCount: searches.reduce((count, search) => count + search.results.length, 0),
             });
-            const fallbackAnswer = outcomeState.adjudicationOutage
-              ? appendOutageNotice(selectionAnswer)
-              : selectionAnswer;
+            const fallbackAnswer = selectionAnswer;
 
             send("stage", {
               key: "answering",
@@ -2225,9 +2226,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               fallbackReason,
               failureClass: isDraftFailure ? "drafting_unavailable" : "validation_unavailable",
             });
-            const fallbackAnswer = outcomeState.adjudicationOutage
-              ? appendOutageNotice(sourceOnlyAnswer)
-              : sourceOnlyAnswer;
+            const fallbackAnswer = sourceOnlyAnswer;
 
             send("stage", {
               key: isDraftFailure ? "answering" : "validating",

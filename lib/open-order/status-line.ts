@@ -20,6 +20,8 @@ export const STATUS_EXPLANATIONS = {
 } as const;
 export const OUTAGE_NOTICE_SECTION =
   "Evidence gap:\nThe source-applicability check was unavailable, so the listed authorities were not judged against your question.";
+/** P-99e: leads every fallback that is not an adjudication outage. */
+export const FALLBACK_NOTICE = "No checked answer. Treat the listed sources as starting points only.";
 export const SR_SEGMENT_EMPTY = "";
 export const SR_SEGMENT = " · Speakers’ Rulings 2023 (2023 numbering; not itself an authoritative source)";
 export const FORBIDDEN_STATUS_WORDS = [/\bconfirmed\b/i, /\bofficial\b/i, /(?<!not )\bverified\b/i];

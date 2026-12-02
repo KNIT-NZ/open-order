@@ -1,5 +1,5 @@
 // lib/procedural-reasoning.ts
-import { OUTAGE_NOTICE_SECTION } from "@/lib/open-order/status-line";
+import { FALLBACK_NOTICE, OUTAGE_NOTICE_SECTION } from "@/lib/open-order/status-line";
 import type { ProceduralSearchResult } from "@/lib/procedural-search";
 import { cleanQuery } from "@/lib/search-core";
 import { citationTokenMatchesLabel, citationTokensInBrackets, conceptsMatchingLabels, usableSourceAnchor } from "@/lib/procedural-mechanisms";
@@ -3254,6 +3254,14 @@ export function leadWithOutageNotice(answerText: string): string {
   if (!normalized) return OUTAGE_NOTICE_SECTION;
   if (normalized.includes(OUTAGE_NOTICE_SECTION)) return normalized;
   return `${OUTAGE_NOTICE_SECTION}\n\n${normalized}`;
+}
+
+/** The fallback notice ahead of a fallback answer. A second call does not add it again. */
+export function leadWithFallbackNotice(answerText: string): string {
+  const normalized = normalizeAnswerFormatting(answerText);
+  if (!normalized) return FALLBACK_NOTICE;
+  if (normalized.includes(FALLBACK_NOTICE)) return normalized;
+  return `${FALLBACK_NOTICE}\n\n${normalized}`;
 }
 
 export function placeOutageNotice(answerText: string, placement: "lead" | "end" = OUTAGE_NOTICE_PLACEMENT): string {
