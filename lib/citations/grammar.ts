@@ -1327,6 +1327,22 @@ function readQuantityAt(text: string, index: number): Item | null {
   return null;
 }
 
+/** FC-5b: a spelled-out cardinal (readCardinal) that starts a word in [from, to) counts as a digit, unless it opens a quantity. */
+function hasNumberWord(text: string, from: number, to: number): boolean {
+  for (let at = from; at < to; at += 1) {
+    if (!/[A-Za-z]/.test(text[at]) || (at > 0 && /[A-Za-z]/.test(text[at - 1]))) continue;
+    const cardinal = readCardinal(text, at);
+    if (!cardinal || cardinal.end > to) continue;
+    const quantity = readQuantityAt(text, at);
+    if (quantity) {
+      at = quantity.textEnd - 1;
+      continue;
+    }
+    return true;
+  }
+  return false;
+}
+
 /** FC-3: a group after a join that the grammar does not read as a year_q, xref suffix or nested citation.
  *  FC-5a: a pin-shaped group that reaches this check was not read as a continuation, so it is an orphan pin. */
 function isJoinTailResidue(text: string, at: number, group: string): boolean {
@@ -1480,7 +1496,7 @@ function scanRegion(text: string, from: number, to: number, where: "bracket" | "
         continue;
       }
     }
-    if (where === "bracket" && items.length > 0 && /\d/.test(text.slice(cursor, to))) {
+    if (where === "bracket" && items.length > 0 && (/\d/.test(text.slice(cursor, to)) || hasNumberWord(text, cursor, to))) {
       items.push(makeItem({
         kind: "residue",
         ref: text.slice(cursor, to).trim().slice(0, 40),

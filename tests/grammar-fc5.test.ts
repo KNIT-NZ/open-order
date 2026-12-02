@@ -41,3 +41,34 @@ test("FC-5a controls o1p-02, o1p-04 CONSTRUCTED: a numeric orphan stays residue;
     assert.deepEqual(graded.ruleCodes.parts, ["grounded-pinpoint", "grounded-pinpoint"], bracket);
   }
 });
+
+test("FC-5b o1b-01, o1b-02, o1b-04 CONSTRUCTED: a number word in a gloss with no join is residue, withheld", () => {
+  for (const bracket of ["[SO 3 (memo forty-two)]", "[SO 3 (three exceptions)]", "[SO 3 (para five)]"]) {
+    const graded = assess(bracket);
+    assert.equal(graded.reasonCode, "withheld_invalid_citations", bracket);
+    assert.deepEqual(graded.groundedCpk, ["SO 3"], bracket);
+    assert.deepEqual(graded.ruleCodes.parts, ["grounded", "ungrounded-residue"], bracket);
+  }
+});
+
+test("FC-5b o1b-05 CONSTRUCTED: a space-introduced gloss with a number word is residue, withheld", () => {
+  const graded = assess("[SO 3 para five]");
+  assert.equal(graded.reasonCode, "withheld_invalid_citations");
+  assert.deepEqual(graded.ruleCodes.parts, ["grounded", "ungrounded-residue"]);
+});
+
+test("FC-5b control o1b-03 CONSTRUCTED: a number word that opens a quantity stays a quantity, served", () => {
+  for (const bracket of ["[SO 3 (five members)]", "[SO 3 five members]"]) {
+    const graded = assess(bracket);
+    assert.equal(graded.reasonCode, "served", bracket);
+    assert.deepEqual(graded.ruleCodes.parts, ["grounded", "quantity"], bracket);
+  }
+});
+
+test("FC-5b controls CONSTRUCTED: a number word inside another word, or a gloss with none, is not residue", () => {
+  for (const bracket of ["[SO 3 (none)]", "[SO 3 (someone)]", "[SO 3 (as amended)]", "[SO 3 (see note)]"]) {
+    const graded = assess(bracket);
+    assert.equal(graded.reasonCode, "served", bracket);
+    assert.deepEqual(graded.ruleCodes.parts, ["grounded"], bracket);
+  }
+});
