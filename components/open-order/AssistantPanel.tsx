@@ -8,7 +8,7 @@ import {
   corpusLabel,
 } from "../../lib/open-order/format";
 import { AnswerStatusLine } from "./AnswerStatusLine";
-import { AuthorityCiteLink, AuthorityCorpusChip } from "./AuthorityCiteLink";
+import { AuthorityCiteLink, AuthorityCorpusChip, UnconfirmedCardMarker } from "./AuthorityCiteLink";
 import { renderLinkedAnswer } from "./LinkedAnswer";
 import type {
   ThemeMode,
@@ -283,12 +283,7 @@ export function AssistantPanel({
                                 {authority.heading}
                               </span>
                             ) : null}
-                            {authority.unconfirmed ? (
-                              <span className={styles.aiAuthorityHeading}>
-                                Qualified
-                                <span className={styles.visuallyHidden}> authority, not confirmed to govern</span>
-                              </span>
-                            ) : null}
+                            {authority.unconfirmed ? <UnconfirmedCardMarker /> : null}
                           </div>
 
                           <div className={styles.aiAuthorityPath}>

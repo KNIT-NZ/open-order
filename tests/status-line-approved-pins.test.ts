@@ -2,7 +2,16 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { FALLBACK_NOTICE, OUTAGE_DRAFT_MARKER, OUTAGE_NOTICE_SECTION } from "../lib/open-order/status-line";
+import {
+  FALLBACK_NOTICE,
+  OUTAGE_DRAFT_MARKER,
+  OUTAGE_NOTICE_SECTION,
+  UNCONFIRMED_CARD_HIDDEN,
+  UNCONFIRMED_CARD_MARKER,
+  UNCONFIRMED_PILL_NAME,
+  UNCONFIRMED_PILL_SUFFIX,
+  unconfirmedPillName,
+} from "../lib/open-order/status-line";
 
 // The wording is pinned by digest because the strings may live only in status-line.ts.
 
@@ -38,4 +47,40 @@ test("approved wording: OUTAGE_DRAFT_MARKER (P-99b) value is byte-exact", () => 
   assert.equal(bytes.toString("utf8"), "Unchecked draft: do not quote");
   assert.equal(bytes.length, 29);
   assert.equal(createHash("sha256").update(bytes).digest("hex"), "793eb64bc684ae3620de76fa3ce41813d5edddc85174d490cc6124c50477381b");
+});
+
+test("approved wording: UNCONFIRMED_CARD_MARKER (B-1 card word) value is byte-exact", () => {
+  const bytes = Buffer.from(UNCONFIRMED_CARD_MARKER, "utf8");
+  assert.equal(bytes.toString("utf8"), 'Unconfirmed');
+  assert.equal(bytes.length, 11);
+  assert.equal(createHash("sha256").update(bytes).digest("hex"), "3229d16ca643cb8615493e849ef042cc687c7a94ac44b9b9131668cab75422d5");
+});
+
+test("approved wording: UNCONFIRMED_CARD_HIDDEN (B-1 hidden text) value is byte-exact", () => {
+  const bytes = Buffer.from(UNCONFIRMED_CARD_HIDDEN, "utf8");
+  assert.equal(bytes.toString("utf8"), ' source: not confirmed to apply to your question');
+  assert.equal(bytes.length, 48);
+  assert.equal(createHash("sha256").update(bytes).digest("hex"), "7d301b340b9cfafb9a5548900c0fdbfd4ddadd247c85d879165b5e3747124fb0");
+});
+
+test("approved wording: UNCONFIRMED_PILL_SUFFIX (P-99c pill state) value is byte-exact", () => {
+  const bytes = Buffer.from(UNCONFIRMED_PILL_SUFFIX, "utf8");
+  assert.equal(bytes.toString("utf8"), ' · unconfirmed');
+  assert.equal(bytes.length, 15);
+  assert.equal(createHash("sha256").update(bytes).digest("hex"), "a71dc6f8edef0dd27dd247c2d3f7018dcd93438053b4761bb672bfa3059b7b13");
+});
+
+test("approved wording: UNCONFIRMED_PILL_NAME (P-99d accessible name) value is byte-exact", () => {
+  const bytes = Buffer.from(UNCONFIRMED_PILL_NAME, "utf8");
+  assert.equal(bytes.toString("utf8"), '{corpusName} {label}, unconfirmed: not confirmed to apply to your question. Check it before relying on it.');
+  assert.equal(bytes.length, 106);
+  assert.equal(createHash("sha256").update(bytes).digest("hex"), "be9654aae671813c4d8bdb608026bb4fd268df70aca5606c726014574d4c2f51");
+});
+
+test("approved wording: the P-99d name for SO 12 is the approved example", () => {
+  assert.equal(
+    unconfirmedPillName("Standing Orders", "SO 12"),
+    "Standing Orders SO 12, unconfirmed: not confirmed to apply to your question. Check it before relying on it.",
+  );
+  assert.equal(`SO 12${UNCONFIRMED_PILL_SUFFIX}`, "SO 12 · unconfirmed");
 });

@@ -25,6 +25,17 @@ export const OUTAGE_NOTICE_SECTION =
 export const OUTAGE_DRAFT_MARKER = "Unchecked draft: do not quote";
 /** P-99e: leads every fallback that is not an adjudication outage. */
 export const FALLBACK_NOTICE = "No checked answer. Treat the listed sources as starting points only.";
+/** B-1: the card marker for an unconfirmed authority, visible word plus hidden text. */
+export const UNCONFIRMED_CARD_MARKER = "Unconfirmed";
+export const UNCONFIRMED_CARD_HIDDEN = " source: not confirmed to apply to your question";
+/** P-99c: the visible pill state, shown after the pill label ("SO 12 · unconfirmed"). */
+export const UNCONFIRMED_PILL_SUFFIX = " · unconfirmed";
+/** P-99d: the pill's accessible name and tooltip. */
+export const UNCONFIRMED_PILL_NAME =
+  "{corpusName} {label}, unconfirmed: not confirmed to apply to your question. Check it before relying on it.";
+export function unconfirmedPillName(corpusName: string, label: string): string {
+  return fill(UNCONFIRMED_PILL_NAME, { corpusName, label });
+}
 export const SR_SEGMENT_EMPTY = "";
 export const SR_SEGMENT = " · Speakers’ Rulings 2023 (2023 numbering; not itself an authoritative source)";
 export const FORBIDDEN_STATUS_WORDS = [/\bconfirmed\b/i, /\bofficial\b/i, /(?<!not )\bverified\b/i];
