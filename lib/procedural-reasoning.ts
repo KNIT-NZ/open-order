@@ -14,7 +14,7 @@ import {
   type V517SearchFunction,
   type V517SelectionResult,
 } from "./v5-17-semantic-selector.js";
-import { assessCitations, isNumberRangeBracket } from "@/lib/citations/grammar";
+import { assessCitations, countClaimFailure, isCountOnlyBracket, isNumberRangeBracket, type CountCheckAuthority } from "@/lib/citations/grammar";
 import { PLACEHOLDER_BRACKET, provisionPlaceholder, type PlaceholderSpan } from "@/lib/citations/placeholder";
 
 export type QueryProvenance =
@@ -2158,6 +2158,8 @@ export function validateAnswerAuthorityMentions(input: {
 }
 
 const OPEN_TAIL = new RegExp(`^${WS}(?:et${WS}seq\\.?|ff\\.?|and${WS}following)(?![A-Za-z])`, "i");
+// The same tail, matched in place at a position (sticky), so no copy of the rest of the text is made per mention.
+const OPEN_TAIL_AT = new RegExp(OPEN_TAIL.source.replace(/^\^/, ""), "iy");
 
 function startsSentence(before: string): boolean {
   const line = before.slice(before.lastIndexOf("\n") + 1);
@@ -2195,6 +2197,10 @@ function rewriteUnadmittedList(mention: string, allowed: Set<string>, lead: stri
   return out;
 }
 
+// How much of the rewritten text before a mention the rewrite keeps to read: far more than the 80 characters
+// the placeholder and the 64 the sentence-start check look at.
+const REWRITE_TAIL = 4096;
+
 export function rewriteForbiddenAuthorityMentions(input: {
   answerText: string;
   authorities: Array<{ citationLabel: string }>;
@@ -2207,27 +2213,50 @@ export function rewriteForbiddenAuthorityMentions(input: {
   if (spans.length === 0) return { rewrittenText: input.answerText, removedMentions: [] };
   const removed: string[] = [];
   let cursor = 0;
-  let rewritten = "";
+  // The output is kept as parts plus a bounded tail. The placeholder and list rewrites read only the end of the
+  // text before a mention, and reading the end of one growing string re-copies it per mention (quadratic).
+  const parts: string[] = [];
+  let tail = "";
+  const push = (text: string) => {
+    if (!text) return;
+    parts.push(text);
+    tail = (tail + text).slice(-REWRITE_TAIL);
+  };
+  const drop = (count: number) => {
+    let left = count;
+    while (left > 0 && parts.length > 0) {
+      const last = parts[parts.length - 1];
+      if (last.length <= left) {
+        parts.pop();
+        left -= last.length;
+      } else {
+        parts[parts.length - 1] = last.slice(0, last.length - left);
+        left = 0;
+      }
+    }
+    tail = tail.slice(0, Math.max(0, tail.length - count));
+  };
   for (const span of spans) {
-    rewritten += input.answerText.slice(cursor, span.start);
+    push(input.answerText.slice(cursor, span.start));
     let consumed = 0;
-    if (span.admitted) rewritten += span.mention;
+    if (span.admitted) push(span.mention);
     else {
-      const listed = rewriteUnadmittedList(span.mention, allowed, rewritten);
-      if (listed !== null) rewritten += listed;
+      const listed = rewriteUnadmittedList(span.mention, allowed, tail);
+      if (listed !== null) push(listed);
       else {
-        const shaped = provisionPlaceholder(rewritten, input.answerText.slice(span.end, span.end + 8));
-        if (shaped.consumeBefore > 0) rewritten = rewritten.slice(0, -shaped.consumeBefore);
-        rewritten += shaped.text;
+        const shaped = provisionPlaceholder(tail, input.answerText.slice(span.end, span.end + 8));
+        if (shaped.consumeBefore > 0) drop(shaped.consumeBefore);
+        push(shaped.text);
         consumed = shaped.consumeAfter;
       }
     }
     removed.push(span.mention.replace(new RegExp(`[${WS_CLASS}]+`, "g"), " ").trim());
-    const openTail = input.answerText.slice(span.end + consumed).match(OPEN_TAIL);
+    OPEN_TAIL_AT.lastIndex = span.end + consumed;
+    const openTail = OPEN_TAIL_AT.exec(input.answerText);
     cursor = span.end + consumed + (openTail?.[0].length ?? 0);
   }
-  rewritten += input.answerText.slice(cursor);
-  return { rewrittenText: rewritten, removedMentions: [...new Set(removed)] };
+  push(input.answerText.slice(cursor));
+  return { rewrittenText: parts.join(""), removedMentions: [...new Set(removed)] };
 }
 
 export function validateAnswerCitations(input: {
@@ -2651,7 +2680,8 @@ export type ClaimRemovalCode =
   | "unsupported_by_passage"
   | "omitted_source_qualification"
   | "unmapped_citation"
-  | "gloss_replaced";
+  | "gloss_replaced"
+  | "unverified_count";
 
 function stripModelCrossReferenceSuffixes(line: string): string {
   return line.replace(/\(\s*referred to in\b[^)]*;\s*not retrieved\s*\)/gi, " ");
@@ -2680,8 +2710,10 @@ export function claimRemovalCode(line: string, allowedLabels: Set<string>): Clai
   const citations = extractInlineCitations(line);
   if (citations.length === 0) return "no_citation";
   const authorities = [...allowedLabels].map((citationLabel) => ({ citationLabel, sectionContent: "" }));
-  if (citations.some((citation) => !citationIsGrounded(citation, allowedLabels, allowedSet(authorities), authorities))) {
-    return "citation_not_admitted";
+  const failing = citations.filter((citation) => !citationIsGrounded(citation, allowedLabels, allowedSet(authorities), authorities));
+  if (failing.length > 0) {
+    // P-120 P-7: a line dropped only for count brackets with no label ("[40 working days]") says so.
+    return failing.every((citation) => isCountOnlyBracket(citation)) ? "unverified_count" : "citation_not_admitted";
   }
   return "no_citation";
 }
@@ -3238,6 +3270,85 @@ export function unverifiedQuotedClaimIds(input: {
     if (missing) ids.push(claim.id);
   }
   return ids;
+}
+
+/**
+ * P-120 B-match: claims whose counts the cited section text does not state, sentence by sentence (see
+ * countClaimFailure). The veto is deterministic, so appeal cannot restore it.
+ */
+export function unverifiedCountClaimIds(input: {
+  claims: Array<{ id: string; text: string }>;
+  authorities: CountCheckAuthority[];
+}): string[] {
+  return input.claims.filter((claim) => countClaimFailure(claim.text, input.authorities) !== null).map((claim) => claim.id);
+}
+
+/**
+ * P-120 (L-14, partial): in a checked line, drop only the sentences whose counts fail, when the rest of the line
+ * still passes and still carries a citation. A line where every sentence fails, or where nothing cited would
+ * remain, is left whole for the claim veto.
+ */
+export function pruneUnverifiedCountSentences(input: {
+  answerText: string;
+  authorities: CountCheckAuthority[];
+}): { prunedText: string; removedSentences: string[] } {
+  const lines = normalizeAnswerFormatting(input.answerText).split("\n");
+  const removedSentences: string[] = [];
+  let section: string | null = null;
+  const out = lines.map((rawLine) => {
+    const trimmed = rawLine.trim();
+    if (!trimmed) return rawLine;
+    if (isStructuralHeading(trimmed)) {
+      section = trimmed;
+      return rawLine;
+    }
+    if (!lineRequiresClaimVerification(section, trimmed)) return rawLine;
+    const sentences = splitSentences(trimmed);
+    if (sentences.length < 2) return rawLine;
+    const failing = sentences.map((sentence) => countClaimFailure(sentence, input.authorities) !== null);
+    if (!failing.some(Boolean) || failing.every(Boolean)) return rawLine;
+    const kept = sentences.filter((_, index) => !failing[index]);
+    if (!kept.some((sentence) => extractInlineCitations(sentence).length > 0)) return rawLine;
+    if (countClaimFailure(kept.join(" "), input.authorities) !== null) return rawLine;
+    removedSentences.push(...sentences.filter((_, index) => failing[index]));
+    return kept.join(" ");
+  });
+  return { prunedText: out.join("\n"), removedSentences };
+}
+
+/**
+ * P-120 P-5: the fail-closed count gate run on the text about to be sent. Every claim whose counts fail is
+ * removed. `failing` is true when a failing claim, or any checked line with an unverified count, is still in
+ * the text after that, so the caller must not serve it; the caller then takes its existing fallback.
+ */
+export function finalCountGate(input: {
+  answerText: string;
+  authorities: CountCheckAuthority[];
+}): { text: string; removedClaimIds: string[]; failing: boolean } {
+  const claims = extractAnswerClaims(input.answerText);
+  const removedClaimIds = unverifiedCountClaimIds({ claims, authorities: input.authorities });
+  const text = removedClaimIds.length > 0
+    ? pruneUnsupportedAnswerClaims({ answerText: input.answerText, claims, unsupportedClaimIds: removedClaimIds }).prunedText
+    : input.answerText;
+  const failing = unverifiedCountClaimIds({ claims: extractAnswerClaims(text), authorities: input.authorities }).length > 0
+    || checkedLinesWithFailingCounts(text, input.authorities) > 0;
+  return { text, removedClaimIds, failing };
+}
+
+/** Checked lines (claim sections, as the prune reads them) that still hold a count B-match does not verify. */
+function checkedLinesWithFailingCounts(answerText: string, authorities: CountCheckAuthority[]): number {
+  let section: string | null = null;
+  let failing = 0;
+  for (const rawLine of normalizeAnswerFormatting(answerText).split("\n")) {
+    const trimmed = rawLine.trim();
+    if (!trimmed) continue;
+    if (isStructuralHeading(trimmed)) {
+      section = trimmed;
+      continue;
+    }
+    if (lineRequiresClaimVerification(section, trimmed) && countClaimFailure(trimmed, authorities) !== null) failing += 1;
+  }
+  return failing;
 }
 
 /** One fixed outage section. A second call does not append it again. */

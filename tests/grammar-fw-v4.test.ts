@@ -33,7 +33,9 @@ test("B-2 CONSTRUCTED: the section-side comparator check runs on a phrase match 
   for (const body of ["If fewer than 20 members present, the House adjourns.", "Up to 20 members present may vote.", "With 20 members present or more, it sits."]) {
     assert.equal(assess("Noted [SO 1 (20 members present)].", [so("1", body)]).reasonCode, WITHHELD, body);
   }
-  assert.equal(assess("Noted [SO 1 (20 members present)].", [so("1", "If fewer than 20 members present, it adjourns. With 20 members present, it sits.")]).reasonCode, "served");
+  // B-match: two sentences holding the count withhold; one clean sentence serves.
+  assert.equal(assess("Noted [SO 1 (20 members present)].", [so("1", "If fewer than 20 members present, it adjourns. With 20 members present, it sits.")]).reasonCode, WITHHELD);
+  assert.equal(assess("Noted [SO 1 (20 members present)].", [so("1", "With 20 members present, it sits.")]).reasonCode, "served");
 });
 
 test("B-3 CONSTRUCTED: excess, trailing or-comparators and long look-backs bound a count", () => {
@@ -51,7 +53,9 @@ test("B-3 CONSTRUCTED: excess, trailing or-comparators and long look-backs bound
     assert.equal(graded.reasonCode, WITHHELD, body);
     assert.deepEqual(graded.ruleCodes.parts, ["grounded", "ungrounded-residue"], body);
   }
-  assert.equal(assess("Noted [SO 1 (in excess of 20 members)].", [so("1", "A vote in excess of 20 members.")]).reasonCode, WITHHELD);
+  // P-120 P-1: the same bound, word for word, serves; another bound withholds.
+  assert.equal(assess("Noted [SO 1 (in excess of 20 members)].", [so("1", "A vote in excess of 20 members.")]).reasonCode, "served");
+  assert.equal(assess("Noted [SO 1 (more than 20 members)].", [so("1", "A vote in excess of 20 members.")]).reasonCode, WITHHELD);
   assert.equal(assess("Noted [SO 1 (20 members)].", [so("1", "A vote of 20 members is needed.")]).reasonCode, "served");
 });
 
@@ -157,11 +161,13 @@ test("R-PB CONSTRUCTED: phrase-path left boundaries", () => {
 });
 
 test("P-108 (b) CONSTRUCTED: a count is checked against its own label's section, not another label's", () => {
-  const two = [so("1", "The quorum is 20 members."), so("2", "The House sits with twenty members.")];
-  const graded = assess("Noted [SO 1 (twenty members)].", two);
+  // P-120 P-3 made "twenty" equal "20", so the two sections now hold different values.
+  const two = [so("1", "The quorum is 20 members."), so("2", "The House sits with thirty members.")];
+  const graded = assess("Noted [SO 1 (thirty members)].", two);
   assert.equal(graded.reasonCode, WITHHELD);
   assert.deepEqual(graded.ruleCodes.parts, ["grounded", "ungrounded-residue"]);
-  assert.equal(assess("Noted [SO 2 (twenty members)].", two).reasonCode, "served");
+  assert.equal(assess("Noted [SO 2 (thirty members)].", two).reasonCode, "served");
+  assert.equal(assess("Noted [SO 2 (30 members)].", two).reasonCode, "served");
 });
 
 test("R-B5 CONSTRUCTED: a count after any subsection pin, lettered or roman, is withheld", () => {

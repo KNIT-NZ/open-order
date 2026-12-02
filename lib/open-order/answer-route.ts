@@ -109,6 +109,9 @@ import {
   removeEmptyAnswerSections,
   retainVerifiedProse,
   unverifiedQuotedClaimIds,
+  unverifiedCountClaimIds,
+  finalCountGate,
+  pruneUnverifiedCountSentences,
   pruneValidatedAnswerContent,
   selectFinalAuthorities,
   selectV517ProductionAuthorities,
@@ -1360,6 +1363,14 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
 
             finalAnswer = removeEmptyAnswerSections(normalizeAnswerFormatting(initialPrune.prunedText));
             noteClaimRemovals(initialPrune.removalCodes);
+            // P-120 (L-14): drop only the sentences whose counts fail when the rest of the line still serves.
+            const countSentencePrune = pruneUnverifiedCountSentences({ answerText: finalAnswer, authorities: finalAuthorities });
+            if (countSentencePrune.removedSentences.length > 0) {
+              finalAnswer = removeEmptyAnswerSections(normalizeAnswerFormatting(countSentencePrune.prunedText));
+              noteClaimRemovals(countSentencePrune.removedSentences.map(() => "unverified_count"));
+              outcomeState.pruned = true;
+              noteCheckedWithholding();
+            }
             if (initialPrune.removedLines.length > 0) {
               pruneNote = clientCheckNote([`pruned_lines=${boundedCount(initialPrune.removedLines.length, COUNT_DIGITS)}`]);
               outcomeState.pruned = true;
@@ -1705,6 +1716,10 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 const repairedQuoteVetoes = unverifiedQuotedClaimIds({
                   claims: repairedClaims, authorities: finalAuthorities,
                 });
+                // P-120: a repaired claim whose counts the cited text does not state is refused like a bad quote.
+                const repairedCountVetoes = unverifiedCountClaimIds({
+                  claims: repairedClaims, authorities: finalAuthorities,
+                });
                 const preliminaryRefusals = [
                   !repairedAnswer.trim() && "empty_repair",
                   !repairedClaims.length && "no_claims",
@@ -1712,12 +1727,14 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                   !repairedMentions.ok && "invalid_authority_mentions",
                   qualificationVetoes.length > 0 && "qualification_veto",
                   repairedQuoteVetoes.length > 0 && "unsupported_claim",
+                  // P-120: a count veto refuses with the same existing reason, written once.
+                  repairedCountVetoes.length > 0 && repairedQuoteVetoes.length === 0 && "unsupported_claim",
                   !answerSectionHasContent(repairedAnswer, "Bottom line:") && "missing_bottom_line",
                 ].filter(Boolean);
                 v401RepairDiagnostic = preliminaryRefusals.length ? `refused:${preliminaryRefusals.join(",")}` : "recheck_review_pending";
                 if (repairedClaims.length > 0 && repairedCitations.ok &&
                     repairedMentions.ok && qualificationVetoes.length === 0 &&
-                    repairedQuoteVetoes.length === 0 &&
+                    repairedQuoteVetoes.length === 0 && repairedCountVetoes.length === 0 &&
                     answerSectionHasContent(repairedAnswer, "Bottom line:")) {
                   repairPhase = "recheck_validation";
                   const repairedReview = await runClaimValidationWithRetry({
@@ -1842,8 +1859,13 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             // v36: one bounded, independent source-quotation review ONLY when
             // model rejections would erase the entire Bottom line. A v35
             // deterministic qualification veto is never reconsidered.
+            // P-120 B-match: a count the cited section text does not state. Deterministic, so never appealed.
+            const countVetoIds = new Set(unverifiedCountClaimIds({
+              claims: answerClaims,
+              authorities: finalAuthorities,
+            }));
             const qualificationVetoIds = new Set(qualificationRejections.map((item) => item.claimId));
-            const nonAppealableIds = new Set<string>([...qualificationVetoIds, ...quoteVetoIds]);
+            const nonAppealableIds = new Set<string>([...qualificationVetoIds, ...quoteVetoIds, ...countVetoIds]);
             const modelRejected = (id: string) => {
               const verdict = validationById.get(id);
               if (verdict?.supported !== true) return true;
@@ -1946,6 +1968,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               noteCheckedWithholding();
               noteClaimRemovals(semanticPrune.removedClaims.map((claim) => {
                 if (quoteVetoIds.has(claim.id)) return "unverified_quote";
+                if (countVetoIds.has(claim.id)) return "unverified_count";
                 if (!qualificationVetoIds.has(claim.id)) return "unsupported_by_passage";
                 return qualificationById.get(claim.id)?.code === "unmapped_citation"
                   ? "unmapped_citation"
@@ -2021,7 +2044,12 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                     claims: candidateClaims,
                     authorities: finalAuthorities,
                   }).length === 0;
-                  if (candidateClaims.length === 1 && citationOK && mentionOK && qualificationOK && quoteOK) {
+                  // P-120 (M-BR6): a rebuilt Bottom line passes the same count veto.
+                  const countOK = unverifiedCountClaimIds({
+                    claims: candidateClaims,
+                    authorities: finalAuthorities,
+                  }).length === 0;
+                  if (candidateClaims.length === 1 && citationOK && mentionOK && qualificationOK && quoteOK && countOK) {
                     const rawReview = await callJson<unknown>({
                       task: "answer.validate",
                       systemInstruction: ANSWER_CLAIM_VALIDATOR_SYSTEM_PROMPT,
@@ -2095,7 +2123,9 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               !hasBottomLine &&
               remainingClaims.length > 0 &&
               finalCitationValidation.ok &&
-              finalMentionValidation.ok;
+              finalMentionValidation.ok &&
+              // P-120 (M-BR5): checked lines are served only when every count in them is verified.
+              unverifiedCountClaimIds({ claims: remainingClaims, authorities: finalAuthorities }).length === 0;
             if (
               !serveCheckedLines && (
                 remainingClaims.length === 0 ||
@@ -2193,6 +2223,57 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               actLabels: [...actLabels],
               forumLabels: [...forumLabels],
             });
+            // P-120 P-5: fail closed on the text about to be sent. A claim whose counts fail is removed and the
+            // hedge is placed again; if the Bottom line goes or a failing claim remains, the existing fallback runs.
+            const countGate = finalCountGate({ answerText: finalAnswer, authorities: finalAuthorities });
+            if (countGate.removedClaimIds.length > 0) {
+              finalAnswer = removeEmptyAnswerSections(normalizeAnswerFormatting(countGate.text));
+              noteClaimRemovals(countGate.removedClaimIds.map(() => "unverified_count"));
+              outcomeState.pruned = true;
+              noteCheckedWithholding();
+              if (finalAnswer.trim()) {
+                finalAnswer = applyStructuredHedge(finalAnswer, assessCitations(finalAnswer, grammarAuthorities), {
+                  actLabels: [...actLabels],
+                  forumLabels: [...forumLabels],
+                });
+              }
+            }
+            const gateBottomLine = answerSectionHasContent(finalAnswer, "Bottom line:");
+            if (countGate.failing || !finalAnswer.trim() || (countGate.removedClaimIds.length > 0 && !gateBottomLine)) {
+              outcomeState.fallbackCode = !gateBottomLine ? "bottom_line_lost" : "validation_rejected";
+              outcomeState.abstained = true;
+              const fallbackReason = !gateBottomLine
+                ? "The AI draft lost its grounded Bottom line during semantic entailment validation."
+                : "The AI draft could not retain a valid set of grounded claims after semantic entailment validation.";
+              const fallbackAnswer = groundedFallback({
+                question,
+                planIntent: plan.intent,
+                authorities: finalAuthorities,
+                effectiveCorpus,
+                fallbackReason,
+              });
+              send("stage", {
+                key: "validating",
+                label: "Claim check rejected the draft; returning fallback",
+              });
+              send("answer_delta", { text: fallbackAnswer });
+              send(markOperationalTerminal("done"), {
+                ok: true,
+                degraded: releaseDegraded(),
+                question,
+                corpus: effectiveCorpus,
+                latencyMs: Date.now() - started,
+                answerText: fallbackAnswer,
+                authorities: listedAuthorities(authorityPayload),
+                fallbackReason,
+                claimValidationNote: clientCheckNote([
+                  "v29_semantic_fallback",
+                  `bottom_line_after=${gateBottomLine}`,
+                  `rejected_claims=${boundedCount(countGate.removedClaimIds.length, COUNT_DIGITS)}`,
+                ]),
+              });
+              return;
+            }
             const mentionEdit = mentionRewriteEdit(mentionRewrites);
             answerEdits = [...cited.dropped, ...(mentionEdit ? [mentionEdit] : [])];
             const capped = applyPlaceholderOnlyCap(outcomeState, finalAnswer);

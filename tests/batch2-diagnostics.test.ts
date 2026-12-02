@@ -375,12 +375,30 @@ test("mention checks stay linear in the number of mentions", () => {
   const authorities = Array.from({ length: 8 }, (_, index) => ({
     citationLabel: `SO ${index + 1}`,
   }));
-  const answerText = Array.from({ length: 4000 }, (_, index) => `See Standing Order ${1000 + index}.`).join(" ");
-  const started = performance.now();
-  const checked = validateAnswerAuthorityMentions({ answerText, authorities });
-  rewriteForbiddenAuthorityMentions({ answerText, authorities });
-  assert.equal(checked.ok, false);
-  assert.ok(performance.now() - started < 500);
+  const texts = new Map([1000, 4000].map((count) => [
+    count,
+    Array.from({ length: count }, (_, index) => `See Standing Order ${1000 + index}.`).join(" "),
+  ]));
+  const timed = (count: number) => {
+    const answerText = texts.get(count) ?? "";
+    const started = performance.now();
+    const checked = validateAnswerAuthorityMentions({ answerText, authorities });
+    rewriteForbiddenAuthorityMentions({ answerText, authorities });
+    assert.equal(checked.ok, false);
+    return performance.now() - started;
+  };
+  timed(1000);
+  // Load-independent: the two sizes run interleaved, so box load slows both alike, and the median of five runs
+  // is compared. Linear work grows about 4x from 1,000 to 4,000 mentions; quadratic work grows about 16x.
+  const small: number[] = [];
+  const large: number[] = [];
+  for (let run = 0; run < 5; run += 1) {
+    small.push(timed(1000));
+    large.push(timed(4000));
+  }
+  const median = (values: number[]) => [...values].sort((a, b) => a - b)[2];
+  const ratio = median(large) / Math.max(median(small), 0.001);
+  assert.ok(ratio < 8, `4x the mentions took ${ratio.toFixed(1)}x the time`);
 });
 
 test("a bare number in an admitted source is not a provision reference", () => {
@@ -1098,7 +1116,9 @@ test("repair text and a reconstructed bottom line rewrite an unretrieved standin
 
 test("a singular standing-order name followed by ordinary words is served unchanged", async () => {
   const sentence = "Under SO 1, 40 members may demand a vote [SO 1].";
+  // B-match (P-120): the count must be in the cited text, so the constructed SO 1 now states it.
   const done = await probe("named_admitted_source", {
+    sectionContent: `${QUOTE}\n40 members may demand a vote.`,
     draft: `Bottom line:\n${sentence}\n\nWhat this means:\n${QUOTE} [SO 1].\n\nSettlement: supported`,
   });
   assert.equal(done.answerState, "supported");
@@ -1137,19 +1157,29 @@ test("a quantity follower is served unchanged, and a bare joined number is not",
     "SO 1, 40 MPs may attend [SO 1].",
     "SO 1, 40 people may attend [SO 1].",
     "SO 1 and 2 or more Bills may be introduced [SO 1].",
-    "SO 1, 20 per cent may object [SO 1].",
     "SO 1, 3 calendar days notice is given [SO 1].",
     "SO 1, 2 working days notice is given [SO 1].",
-    "SO 1, 5 pm is the deadline [SO 1].",
     "SO 1, 2 hrs notice is given [SO 1].",
     "SO 1, 2 or more members may object [SO 1].",
   ];
+  // B-match (P-120): each count must be in the cited text, so the constructed SO 1 states it.
+  const stated = (sentence: string) => `${QUOTE}\n${sentence.replace(/^SO 1(?:,| and) /, "").replace(/ \[SO 1\]\.$/, ".")}`;
   for (const sentence of served) {
     const done = await probe("named_admitted_source", {
+      sectionContent: stated(sentence),
       draft: `Bottom line:\n${sentence}\n\nWhat this means:\n${QUOTE} [SO 1].\n\nSettlement: supported`,
     });
     assert.equal(done.answerState, "supported", sentence);
     assert.equal(String(done.answerText).includes(sentence), true, sentence);
+    assert.equal(((done.answerEdits as string[] | undefined) ?? []).some((item) => item.startsWith("removed_mentions")), false, sentence);
+  }
+  // P-120: a percentage (P-108 (b)) and a clock time (P-4) are never served after a label, even when stated.
+  for (const sentence of ["SO 1, 20 per cent may object [SO 1].", "SO 1, 5 pm is the deadline [SO 1]."]) {
+    const done = await probe("named_admitted_source", {
+      sectionContent: stated(sentence),
+      draft: `Bottom line:\n${sentence}\n\nWhat this means:\n${QUOTE} [SO 1].\n\nSettlement: supported`,
+    });
+    assert.equal(String(done.answerText).includes(sentence), false, sentence);
     assert.equal(((done.answerEdits as string[] | undefined) ?? []).some((item) => item.startsWith("removed_mentions")), false, sentence);
   }
   const joined = "Under SO 1 and 99 the Speaker may sit [SO 1].";
