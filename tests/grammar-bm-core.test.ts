@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { assessCitations, countClaimFailure, segmentSectionText } from "../lib/citations/grammar";
+import { assessCitations, countClaimFailure, isCountOnlyBracket, segmentSectionText } from "../lib/citations/grammar";
 
 // P-120 B-match: the shared prose and gloss count check. All inputs are CONSTRUCTED; none is row text.
 
@@ -136,4 +136,15 @@ test("B-match CONSTRUCTED: P-4 a prose clock time withholds, digits or words", (
   for (const claim of ["The House sits at 2 pm [SO 1].", "The House sits at two o'clock [SO 1].", "The House rises at 7:30 [SO 1].", "The House sits at noon [SO 1]."]) {
     assert.equal(check(claim), "clock", claim);
   }
+});
+
+test("B-match CONSTRUCTED: N/M alone in its own bracket is a ruling label, not a fraction", () => {
+  const ruling = { citationLabel: "2/9", sectionContent: "", documentCorpus: "speakers_rulings" };
+  assert.equal(check("Speakers' ruling 2/9 [2/9] lets the House sit.", [ruling]), null);
+  assert.equal(check("A 2/9 share [2/9] lets the House sit.", [ruling]), "fraction");
+});
+
+test("P-7 CONSTRUCTED: a count-only bracket is one with a count or fraction and no label", () => {
+  for (const content of ["40 working days", "within forty working days", "2/3 majority", "half of the members"]) assert.equal(isCountOnlyBracket(content), true, content);
+  for (const content of ["SO 1", "SO 1 (40 working days)", "2/9", "SR 2/3", "see above"]) assert.equal(isCountOnlyBracket(content), false, content);
 });

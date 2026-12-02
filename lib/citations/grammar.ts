@@ -2123,10 +2123,15 @@ function bmMask(text: string, spans: Array<{ start: number; end: number }>): str
   return out;
 }
 
-/** A bare N/M with no ruling cue and N below M reads as a fraction in a claim (FA-N3 side, pc-f04). */
+/**
+ * A bare N/M in prose with no ruling cue and N below M reads as a fraction in a claim (FA-N3 side, pc-f04).
+ * N/M alone in its own bracket ("[2/9]") is a ruling label, as labelBareRulings writes it.
+ */
 function bmBareFraction(sentence: string): boolean {
   for (const match of sentence.matchAll(/(?<![\d/])(\d{1,2})\s*\/\s*(\d{1,2})(?![\d/])/g)) {
-    if (Number(match[1]) < Number(match[2]) && !BM_CUE_BEFORE.test(sentence.slice(0, match.index ?? 0))) return true;
+    const at = match.index ?? 0;
+    if (/\[\s*$/.test(sentence.slice(0, at)) && /^\s*\]/.test(sentence.slice(at + match[0].length))) continue;
+    if (Number(match[1]) < Number(match[2]) && !BM_CUE_BEFORE.test(sentence.slice(0, at))) return true;
   }
   return false;
 }
@@ -2142,6 +2147,15 @@ function bmClauseBreaks(sentence: string, labels: GrammarMention[], brackets: Ar
   }
   for (const bracket of brackets) if (!/^\s*\[/.test(sentence.slice(bracket.end))) breaks.push(bracket.end);
   return breaks.sort((a, b) => a - b);
+}
+
+/** P-120 P-7: a bracket whose only content is a count (or fraction) and no label, such as "[40 working days]". */
+export function isCountOnlyBracket(content: string): boolean {
+  const inner = String(content ?? "").trim();
+  if (!inner || !BM_SCREEN.test(inner)) return false;
+  const assessed = assessCitations(`[${inner}]`, []);
+  if (assessed.mentions.some((mention) => BM_LABEL_KINDS.has(mention.kind))) return false;
+  return bmCounts(inner).length > 0 || BM_WORD_FRACTION.test(inner) || /\d\s*\/\s*\d/.test(inner);
 }
 
 export type CountCheckAuthority = { citationLabel: string; sectionContent?: string | null; documentCorpus?: string | null };
