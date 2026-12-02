@@ -120,7 +120,7 @@ test("the official PDF rebuilds to the recorded fingerprints", { timeout: 120_00
     if (extracted.status !== 0) {
       const detail = [extracted.stderr, extracted.error?.message].find((part) => typeof part === "string" && part.trim().length > 0) ?? "pdftotext did not report an error";
       const message = `pdftotext -layout failed (${extracted.status ?? "missing"}). ${detail}`;
-      assert.equal(message.includes("undefined"), false);
+      assert.equal(message.includes("undefined"), false, "a missing pdftotext must not report the word undefined");
       if (process.env.CI === "true") assert.fail(message);
       t.skip(message);
       return;

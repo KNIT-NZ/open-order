@@ -35,6 +35,7 @@ const PROVIDERS: Record<AiProviderId, ProviderRuntime> = {
     isConfigured: () => gemini.isGeminiConfigured(),
     generateJson: <T>(request: AiGenerateJsonRequest) =>
       gemini.generateJson<T>({
+        task: request.task,
         systemInstruction: request.systemInstruction,
         prompt: request.prompt,
         temperature: request.temperature,
@@ -46,6 +47,7 @@ const PROVIDERS: Record<AiProviderId, ProviderRuntime> = {
       }),
     streamText: (request: AiStreamTextRequest) =>
       gemini.streamText({
+        task: request.task,
         systemInstruction: request.systemInstruction,
         prompt: request.prompt,
         temperature: request.temperature,

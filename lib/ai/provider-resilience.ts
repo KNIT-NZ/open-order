@@ -208,14 +208,25 @@ export function failureDiagnostic(
   };
 }
 
+/** A failed call longer than this is not retried: the retry would cost as much again. */
+export const VALIDATION_RETRY_WINDOW_MS = 30_000;
+export const VALIDATION_RETRY_BACKOFF_MS = 500;
+/** Kept free before the request deadline for the grounded fallback and terminal event. */
+export const VALIDATION_RETRY_DEADLINE_MARGIN_MS = 5_000;
+/** The retry is assumed to take at least as long as the failed call, and never less than this. */
+export const VALIDATION_RETRY_MIN_CALL_MS = 5_000;
+
 /**
- * Retry exactly once for a typed transient validation error, provided the
- * entire request is still inside the conservative retry time budget.
+ * Retry exactly once for a typed transient validation error. The window is
+ * measured from the start of the failed call, not the request, and a retry is
+ * skipped when it would not finish before the request deadline minus a margin.
  * Never repeat an otherwise successful draft or an invalid-format response.
  */
 export async function runClaimValidationWithRetry<T>(input: {
   invoke: () => Promise<T>;
-  requestStartedAt: number;
+  /** Absolute time (ms since epoch) at which the answer request must stop. */
+  budgetDeadlineAt: number;
+  signal?: AbortSignal;
   onRetry?: (diagnostic: AiFailureDiagnostic) => void;
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
@@ -225,22 +236,27 @@ export async function runClaimValidationWithRetry<T>(input: {
     new Promise<void>((resolve) => { setTimeout(resolve, ms); }));
   const operationStartedAt = now();
   for (let attempt = 1; attempt <= 2; attempt += 1) {
+    const callStartedAt = now();
     try {
       return { value: await input.invoke(), attempts: attempt };
     } catch (error) {
+      const failedAt = now();
       const diagnostic: AiFailureDiagnostic = {
         ...classifyAiError(error, "claim_validation"),
         attempts: attempt,
-        elapsedMs: Math.max(0, now() - operationStartedAt),
+        elapsedMs: Math.max(0, failedAt - operationStartedAt),
       };
-      // With a long first call (e.g. 26s), do not keep a streaming response
-      // open merely to make a retry which may exceed the deployment budget.
-      if (!diagnostic.retryable || attempt >= 2 ||
-          now() + 500 >= input.requestStartedAt + 30_000) {
+      const callMs = Math.max(0, failedAt - callStartedAt);
+      const remainingMs = input.budgetDeadlineAt - failedAt;
+      const retryNeedsMs = VALIDATION_RETRY_BACKOFF_MS +
+        Math.max(callMs, VALIDATION_RETRY_MIN_CALL_MS) + VALIDATION_RETRY_DEADLINE_MARGIN_MS;
+      if (!diagnostic.retryable || attempt >= 2 || input.signal?.aborted ||
+          callMs >= VALIDATION_RETRY_WINDOW_MS || remainingMs < retryNeedsMs) {
         throw new AiOperationFailure(diagnostic);
       }
       input.onRetry?.(diagnostic);
-      await sleep(500);
+      await sleep(VALIDATION_RETRY_BACKOFF_MS);
+      if (input.signal?.aborted) throw new AiOperationFailure(diagnostic);
     }
   }
   throw new Error("Unreachable validation retry state");
