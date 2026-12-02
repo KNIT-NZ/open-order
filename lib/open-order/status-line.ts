@@ -36,6 +36,16 @@ export const UNCONFIRMED_PILL_NAME =
 export function unconfirmedPillName(corpusName: string, label: string): string {
   return fill(UNCONFIRMED_PILL_NAME, { corpusName, label });
 }
+/** A-2: source-link titles by corpus. Any other corpus gets the copy hint alone. */
+export const SOURCE_LINK_HINT = "Alt/Option-click to copy the link.";
+export const SO_SOURCE_LINK_TITLE = "Open this Standing Order on Parliament’s website. Alt/Option-click to copy the link.";
+export const SR_SOURCE_LINK_TITLE =
+  "Open this ruling’s Speakers’ Rulings extract on Parliament’s website. Not itself an authoritative source: the ruling is in Hansard or the committee report. Alt/Option-click to copy the link.";
+export function sourceLinkTitle(documentCorpus: string): string {
+  if (documentCorpus === "standing_orders") return SO_SOURCE_LINK_TITLE;
+  if (documentCorpus === "speakers_rulings") return SR_SOURCE_LINK_TITLE;
+  return SOURCE_LINK_HINT;
+}
 export const SR_SEGMENT_EMPTY = "";
 /** A-1: shown whenever a Speakers' Rulings source is cited, including when the edition check fails (Q4). */
 export const SR_SEGMENT = " · Speakers’ Rulings 2023 (rulings to the end of the 53rd Parliament; predates the current Standing Orders; may have been superseded; not itself an authoritative source)";
