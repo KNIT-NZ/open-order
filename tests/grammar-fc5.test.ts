@@ -57,9 +57,10 @@ test("FC-5b o1b-05 CONSTRUCTED: a space-introduced gloss with a number word is r
   assert.deepEqual(graded.ruleCodes.parts, ["grounded", "ungrounded-residue"]);
 });
 
-test("FC-5b control o1b-03 CONSTRUCTED: a number word that opens a quantity stays a quantity, served", () => {
+test("FC-5b control o1b-03 CONSTRUCTED: a number word that opens a quantity stays a quantity, served when the cited text has it (P-108)", () => {
+  const cited = AUTHORITIES.map((authority) => ({ ...authority, sectionContent: authority.citationLabel === "SO 3" ? "3 Quorum\nThe quorum is five members." : "" }));
   for (const bracket of ["[SO 3 (five members)]", "[SO 3 five members]"]) {
-    const graded = assess(bracket);
+    const graded = assessCitations(`Noted ${bracket}.`, cited, { provisionTree: TREE });
     assert.equal(graded.reasonCode, "served", bracket);
     assert.deepEqual(graded.ruleCodes.parts, ["grounded", "quantity"], bracket);
   }
