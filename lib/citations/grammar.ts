@@ -2035,6 +2035,8 @@ const BM_RANGE_AFTER = new RegExp(String.raw`^\s*(?:to|or|and|-|\u2013|\u2014)\s
 // DQ-9 strict: an anchor after the count (what the period runs from) and a procedural condition are qualifications.
 const BM_ANCHOR = /^\s*,?\s*((?:of|from|after|following|commencing|since|before)\b[^,;:.\u2014\u2013]*)/i;
 const BM_LEAD_CONDITION = /^((?:if|when|where|once|after|before|following|on|upon|during|while|until|for\s+the\s+purposes?\s+of|in\s+the\s+case\s+of)\b[^,;:\u2014\u2013]*)/i;
+// DL ruling (b): a period scope after the count ("in the calendar year", "in each session") is an anchor too.
+const BM_PERIOD_SCOPE = /^\s*,?\s*((?:in|during|per)\s+(?:(?:the|each|any|a|every|that|one)\s+)?(?:(?:calendar|financial|parliamentary)\s+)?(?:year|session|term|parliament)\b)/i;
 const BM_INLINE_CONDITION = /\b(?:after\s+consultation\s+with|by\s+order\s+of|on\s+the\s+motion\s+of|with\s+the\s+(?:leave|agreement|consent)\s+of|at\s+the\s+request\s+of|on\s+the\s+recommendation\s+of|if\s+requested|by\s+leave)\b[^,;:.\u2014\u2013]*/gi;
 
 /** Lower case, numbers as digits, words only: the form in which a qualification is looked for in a claim. */
@@ -2045,8 +2047,11 @@ function bmPlain(text: string): string {
 /** DQ-9 strict: the anchor and conditions of the source sentence a claim must keep, word for word. */
 function bmQualifications(sentence: string, found: { end: number }): string[] {
   const out: string[] = [];
-  const anchor = BM_ANCHOR.exec(sentence.slice(found.end + bmTrail(sentence, found.end).length));
+  const after = sentence.slice(found.end + bmTrail(sentence, found.end).length);
+  const anchor = BM_ANCHOR.exec(after);
   if (anchor) out.push(anchor[1]);
+  const period = BM_PERIOD_SCOPE.exec(after);
+  if (period) out.push(period[1]);
   const lead = BM_LEAD_CONDITION.exec(sentence.trim());
   if (lead) out.push(lead[1]);
   for (const match of sentence.matchAll(BM_INLINE_CONDITION)) out.push(match[0]);

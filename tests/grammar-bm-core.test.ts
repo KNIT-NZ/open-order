@@ -49,7 +49,9 @@ test("B-match CONSTRUCTED: DL ruling 2, another number in the source sentence wi
   for (const body of ["Under paragraph (1), debates total at least seven hours.", "Under section 114 of the Act 2019, debates total at least seven hours.", "Debates total at least seven hours and begin at 2 pm."]) {
     assert.equal(check("Debates total at least seven hours [SO 6].", [so("6", body)]), "other_number", body);
   }
-  assert.equal(check("Debates total at least seven hours [SO 6].", [so("6", "(2) Debates total at least seven hours in each year.")]), null);
+  // The year here is a period scope, not another number. Under DL ruling (b) the claim must keep it.
+  assert.equal(check("Debates total at least seven hours in each year [SO 6].", [so("6", "(2) Debates total at least seven hours in each year.")]), null);
+  assert.equal(check("Debates total at least seven hours [SO 6].", [so("6", "(2) Debates total at least seven hours in each year.")]), "qualification");
 });
 
 test("B-match CONSTRUCTED: DL ruling 3, a list item is its own sentence and carries its lead-in", () => {
@@ -174,4 +176,17 @@ test("B-match CONSTRUCTED: an unbounded claim withholds when a comparator near t
   assert.equal(countClaimFailure("A quorum is 20 members [SO 1].", so1("The minimum quorum is 20 members.")), "bounded");
   assert.equal(countClaimFailure("A quorum is 20 members [SO 1].", so1("A quorum is, at the least, 20 members.")), "bounded");
   assert.equal(countClaimFailure("A quorum is 20 members [SO 1].", so1("A quorum is 20 members.")), null);
+});
+
+test("B-match CONSTRUCTED: DL ruling (b), a period scope after the count is an anchor under DQ-9 strict", () => {
+  const so82 = [{ citationLabel: "SO 82", sectionContent: "82 Sittings\n(3) The programme must\u2014\n(a) require the House to sit,\u2014\n(ii) for a total of about 84 days in the calendar year, and" }];
+  assert.equal(countClaimFailure("The House may sit [SO 82 (about 84 days)].", so82), "qualification");
+  assert.equal(countClaimFailure("The House sits for a total of about 84 days in the calendar year [SO 82].", so82), null);
+  const so9 = (text: string) => [{ citationLabel: "SO 9", sectionContent: `9 Sessions\n${text}` }];
+  for (const scope of ["in each session", "during the financial year", "per year", "in any parliamentary term"]) {
+    assert.equal(countClaimFailure("A member may ask 12 questions [SO 9].", so9(`A member may ask 12 questions ${scope}.`)), "qualification", scope);
+    assert.equal(countClaimFailure(`A member may ask 12 questions ${scope} [SO 9].`, so9(`A member may ask 12 questions ${scope}.`)), null, scope);
+  }
+  // Narrow: other words after the count are not period scopes.
+  assert.equal(countClaimFailure("A member may ask 12 questions [SO 9].", so9("A member may ask 12 questions in the House.")), null);
 });
