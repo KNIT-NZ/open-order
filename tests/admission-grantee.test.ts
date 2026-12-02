@@ -153,3 +153,22 @@ test("C11: the presiding officer is not matched to a named office (SO 178(1) wit
   assert.equal(fires("officer", so178, "During the committee, may the presiding officer suspend the proceedings?"), true);
   assert.equal(fires("chairperson", so178, "During the committee, may the chairperson temporarily suspend the proceedings?"), false);
 });
+
+// F-43 (CONSTRUCTED pools). When C11 excludes a bare-office unit for a qualified
+// office question, the remaining unit is admitted only on a positive pass of its own.
+test("F-43: Deputy Speaker question over {bare-Speaker unit, SO 43} abstains", async () => {
+  const question = "Can the Deputy Speaker order a member to withdraw from the House?";
+  const bare = result("sec-90", "SO 90", "Disorderly conduct", "The Speaker may order any member whose conduct is highly disorderly to withdraw immediately from the House.", 0.99);
+  const so43 = result("sec-43", "SO 43", "Strangers withdraw", "If the House resolves that strangers be ordered to withdraw, all strangers must leave the galleries.", 0.5);
+  const selection = await pack(question, [bare, so43]);
+  assert.deepEqual(selection.finalAuthorities.map((item) => item.citationLabel), []);
+  const debug = await withSmoke(true, () => pack(question, [bare, so43]));
+  assert.ok(debug.admissionDebug?.silentIneligible.some((item) => item.citationLabel === "SO 43" && item.reason === "office-partner"));
+});
+test("F-43 control: a partner that grants the asked office is still admitted", async () => {
+  const question = "Can the Deputy Speaker order a member to withdraw from the House?";
+  const bare = result("sec-90", "SO 90", "Disorderly conduct", "The Speaker may order any member whose conduct is highly disorderly to withdraw immediately from the House.", 0.99);
+  const deputy = result("sec-990", "SO 990", "Deputy Speaker and disorderly conduct", "The Deputy Speaker may order any member whose conduct is highly disorderly to withdraw immediately from the House.", 0.5);
+  const selection = await pack(question, [bare, deputy]);
+  assert.deepEqual(selection.finalAuthorities.map((item) => item.citationLabel), ["SO 990"]);
+});

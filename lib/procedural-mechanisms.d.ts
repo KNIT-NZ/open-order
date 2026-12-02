@@ -86,6 +86,8 @@ export function powerGrantedToDifferentBody(askedBody: string, source: string, o
 export function granteeGuard(askedBody: string, source: string, options?: { question?: string }): { fires: boolean; reason: string; clause: unknown };
 export function granteeClauses(source: string): Array<{ modal: "may" | "must"; negative: boolean; passive: boolean; copula: boolean; verb: string; verbStem: string; universal: boolean; after: string; sentence: string }>;
 export function granteeSelectClause<T>(clauses: T[], question: string): T | null;
+export function granteeOfficeExclusion(source: string, question: string): boolean;
+export function granteePositivePass(source: string, question: string): boolean;
 export function dutyVersusDiscretion(text: string): "duty" | "discretion" | "either" | "unspecified";
 export function exceptionNamesAuthorisingBody(clause: string): boolean;
 export function usableSourceAnchor(anchor: string | null | undefined): string | null;
