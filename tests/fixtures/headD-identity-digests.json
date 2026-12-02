@@ -1393,7 +1393,7 @@
   {
    "id": "row-173",
    "variant": "A",
-   "outSha": "16db6edc7cf7c53b0d6e7b3466b4a578b7aa29a2f60ad7005a720dcb7f91b2e2",
+   "outSha": "aef361eeb8e82bdbdb53f54673df9cc39b4d051136ca0870fa5dc8155c64ce41",
    "callSeqSha": "fe8a78d03c5337b10a8a83307c4f44fccaa0970a616f053495dde4cbaee29944",
    "uniqueSetSha": "6ab84c98596f58dbe36d1f3d8b91040413cb339b4627cb40887b0a61714b45e9",
    "calls": 14
@@ -1521,7 +1521,7 @@
   {
    "id": "row-189",
    "variant": "A",
-   "outSha": "293eefcb6a1579d47f616f93a95918c6c438ae441205db2eadb001e0121c43e8",
+   "outSha": "5d3aa14fac0d884d1a95dbc448b6d90dfd8bc01c4b78e05498465591cbf21d17",
    "callSeqSha": "c5d7632ac421e9a22575d5a927a81e351fc53d2942d6abe238e669502d31b62a",
    "uniqueSetSha": "e2be5ba3be6dbff2ce4b014f8e9a3671d6b42127f8b3aaad3ca62f0bc2379289",
    "calls": 15
@@ -1665,7 +1665,7 @@
   {
    "id": "row-207",
    "variant": "A",
-   "outSha": "293eefcb6a1579d47f616f93a95918c6c438ae441205db2eadb001e0121c43e8",
+   "outSha": "5d3aa14fac0d884d1a95dbc448b6d90dfd8bc01c4b78e05498465591cbf21d17",
    "callSeqSha": "016855eebdb5e546e1784d0286002e1003be517abbe5fe6a9fe12089397f9360",
    "uniqueSetSha": "3a8c964abf8bcf97efad9fef0f5753953fb7063e9d68d560a90943c9e648f532",
    "calls": 15
@@ -1681,7 +1681,7 @@
   {
    "id": "row-209",
    "variant": "A",
-   "outSha": "2d0c3637bfea0b8e6c27b555b262197b43856aff236208d7d36c4b8203e904bd",
+   "outSha": "d4fd63e13ab6079f1034f0b9daba6bd9dc7012b4a4f828bc4f1b7329b0d89681",
    "callSeqSha": "622ec77cf07612c360af21b39c7bf0768b77b2ddf534a851195f28c3cf414760",
    "uniqueSetSha": "dbe394aa08e8a771ec4d11680a7851352d7477769000436c1300a03d8fa37ac6",
    "calls": 14
@@ -1697,7 +1697,7 @@
   {
    "id": "row-211",
    "variant": "A",
-   "outSha": "293eefcb6a1579d47f616f93a95918c6c438ae441205db2eadb001e0121c43e8",
+   "outSha": "5d3aa14fac0d884d1a95dbc448b6d90dfd8bc01c4b78e05498465591cbf21d17",
    "callSeqSha": "399f029597bcd4d3f0e04f5fca349a231d7f22d7dc0d0e2fd0b7938dcf579c6e",
    "uniqueSetSha": "d2517e17be73b61e557e9dafc1f02175c4ec7f4d1b19a7517f71f57cdf98cddc",
    "calls": 15
@@ -1825,7 +1825,7 @@
   {
    "id": "row-227",
    "variant": "A",
-   "outSha": "16db6edc7cf7c53b0d6e7b3466b4a578b7aa29a2f60ad7005a720dcb7f91b2e2",
+   "outSha": "aef361eeb8e82bdbdb53f54673df9cc39b4d051136ca0870fa5dc8155c64ce41",
    "callSeqSha": "67faa735c9b546aae24bbe4cee9c5b2c1bf546797e21e780825f71e2c99c5b7b",
    "uniqueSetSha": "9ea8d3508f3116fed1507b7d794e163987fef94b4a173d5920dfd99cff41ace1",
    "calls": 14
@@ -1929,7 +1929,7 @@
   {
    "id": "row-240",
    "variant": "A",
-   "outSha": "7a593976b6dfeed8739e99475462bb6e9f1f080657ed5d5620d8a6df54d19589",
+   "outSha": "935bcd209f496198efd1e58ebe7b985cd18c887bd64710db5b40aceca5305ba5",
    "callSeqSha": "ca3687b5bafb27a4d1f8359a5ee1b34f6dbafc1329c8065b759ea545e3b9483a",
    "uniqueSetSha": "dc700731d1dd41aea6b65103d3bf6db4c46da18e67fd407b498b6b6438fc3e91",
    "calls": 11
@@ -1945,7 +1945,7 @@
   {
    "id": "row-242",
    "variant": "A",
-   "outSha": "7a593976b6dfeed8739e99475462bb6e9f1f080657ed5d5620d8a6df54d19589",
+   "outSha": "935bcd209f496198efd1e58ebe7b985cd18c887bd64710db5b40aceca5305ba5",
    "callSeqSha": "61d0977317b36fb2379463390c59d6d74b85a8175f07de83304128e620814097",
    "uniqueSetSha": "b0e6056912e6f1b20e46295a4053a830dac57bf61a4aad69f9fcc359049aa2fb",
    "calls": 10
@@ -2049,7 +2049,7 @@
   {
    "id": "row-255",
    "variant": "A",
-   "outSha": "293eefcb6a1579d47f616f93a95918c6c438ae441205db2eadb001e0121c43e8",
+   "outSha": "5d3aa14fac0d884d1a95dbc448b6d90dfd8bc01c4b78e05498465591cbf21d17",
    "callSeqSha": "399f029597bcd4d3f0e04f5fca349a231d7f22d7dc0d0e2fd0b7938dcf579c6e",
    "uniqueSetSha": "d2517e17be73b61e557e9dafc1f02175c4ec7f4d1b19a7517f71f57cdf98cddc",
    "calls": 15
@@ -2073,7 +2073,7 @@
   {
    "id": "row-258",
    "variant": "A",
-   "outSha": "7a593976b6dfeed8739e99475462bb6e9f1f080657ed5d5620d8a6df54d19589",
+   "outSha": "935bcd209f496198efd1e58ebe7b985cd18c887bd64710db5b40aceca5305ba5",
    "callSeqSha": "ca3687b5bafb27a4d1f8359a5ee1b34f6dbafc1329c8065b759ea545e3b9483a",
    "uniqueSetSha": "dc700731d1dd41aea6b65103d3bf6db4c46da18e67fd407b498b6b6438fc3e91",
    "calls": 11
@@ -2081,7 +2081,7 @@
   {
    "id": "row-259",
    "variant": "A",
-   "outSha": "293eefcb6a1579d47f616f93a95918c6c438ae441205db2eadb001e0121c43e8",
+   "outSha": "5d3aa14fac0d884d1a95dbc448b6d90dfd8bc01c4b78e05498465591cbf21d17",
    "callSeqSha": "e92f135c07b22950d65abcdb846613fdf0f025c6fb5325bf8d799e22d15fd52a",
    "uniqueSetSha": "15565c3903458907848036ac675689289caea290d9cd003d21f20519350096d1",
    "calls": 15
@@ -2089,7 +2089,7 @@
   {
    "id": "row-260",
    "variant": "A",
-   "outSha": "7a593976b6dfeed8739e99475462bb6e9f1f080657ed5d5620d8a6df54d19589",
+   "outSha": "935bcd209f496198efd1e58ebe7b985cd18c887bd64710db5b40aceca5305ba5",
    "callSeqSha": "d4923c026ee28f29fa036292b0ddfe2844872f2f92c39ed901dd4598d4c2564c",
    "uniqueSetSha": "fb6ac377326655014701a8818fe806dbdc3e91cc29d6d8862107728d41ac3b26",
    "calls": 10
@@ -2121,7 +2121,7 @@
   {
    "id": "row-264",
    "variant": "A",
-   "outSha": "7a593976b6dfeed8739e99475462bb6e9f1f080657ed5d5620d8a6df54d19589",
+   "outSha": "935bcd209f496198efd1e58ebe7b985cd18c887bd64710db5b40aceca5305ba5",
    "callSeqSha": "da05a0c4c1ca9dca2d3e831e5592fdfac655f1846a7ce48ed23d246fba15b353",
    "uniqueSetSha": "5b3e472f38ec2d7ab1397df042513f60e39ad5ab2635fc9e5627f1d8803381a0",
    "calls": 11
@@ -2129,7 +2129,7 @@
   {
    "id": "row-265",
    "variant": "A",
-   "outSha": "293eefcb6a1579d47f616f93a95918c6c438ae441205db2eadb001e0121c43e8",
+   "outSha": "5d3aa14fac0d884d1a95dbc448b6d90dfd8bc01c4b78e05498465591cbf21d17",
    "callSeqSha": "399f029597bcd4d3f0e04f5fca349a231d7f22d7dc0d0e2fd0b7938dcf579c6e",
    "uniqueSetSha": "d2517e17be73b61e557e9dafc1f02175c4ec7f4d1b19a7517f71f57cdf98cddc",
    "calls": 15
@@ -2161,7 +2161,7 @@
   {
    "id": "row-269",
    "variant": "A",
-   "outSha": "16db6edc7cf7c53b0d6e7b3466b4a578b7aa29a2f60ad7005a720dcb7f91b2e2",
+   "outSha": "aef361eeb8e82bdbdb53f54673df9cc39b4d051136ca0870fa5dc8155c64ce41",
    "callSeqSha": "e57e491cd2c7f74d2771e4cc746c2c1d0a4d39d30ae91de3697ee5c272e2cef2",
    "uniqueSetSha": "caa21819f5086f7536c755fc6f2c20e33a1e99963585a58f276bd12b1ea925d5",
    "calls": 14
@@ -2169,7 +2169,7 @@
   {
    "id": "row-270",
    "variant": "A",
-   "outSha": "7a593976b6dfeed8739e99475462bb6e9f1f080657ed5d5620d8a6df54d19589",
+   "outSha": "935bcd209f496198efd1e58ebe7b985cd18c887bd64710db5b40aceca5305ba5",
    "callSeqSha": "da05a0c4c1ca9dca2d3e831e5592fdfac655f1846a7ce48ed23d246fba15b353",
    "uniqueSetSha": "5b3e472f38ec2d7ab1397df042513f60e39ad5ab2635fc9e5627f1d8803381a0",
    "calls": 11
@@ -2185,7 +2185,7 @@
   {
    "id": "row-272",
    "variant": "A",
-   "outSha": "7a593976b6dfeed8739e99475462bb6e9f1f080657ed5d5620d8a6df54d19589",
+   "outSha": "935bcd209f496198efd1e58ebe7b985cd18c887bd64710db5b40aceca5305ba5",
    "callSeqSha": "d4923c026ee28f29fa036292b0ddfe2844872f2f92c39ed901dd4598d4c2564c",
    "uniqueSetSha": "fb6ac377326655014701a8818fe806dbdc3e91cc29d6d8862107728d41ac3b26",
    "calls": 10
@@ -2201,7 +2201,7 @@
   {
    "id": "row-274",
    "variant": "A",
-   "outSha": "7a593976b6dfeed8739e99475462bb6e9f1f080657ed5d5620d8a6df54d19589",
+   "outSha": "935bcd209f496198efd1e58ebe7b985cd18c887bd64710db5b40aceca5305ba5",
    "callSeqSha": "da05a0c4c1ca9dca2d3e831e5592fdfac655f1846a7ce48ed23d246fba15b353",
    "uniqueSetSha": "5b3e472f38ec2d7ab1397df042513f60e39ad5ab2635fc9e5627f1d8803381a0",
    "calls": 11
@@ -2313,7 +2313,7 @@
   {
    "id": "row-288",
    "variant": "A",
-   "outSha": "7a593976b6dfeed8739e99475462bb6e9f1f080657ed5d5620d8a6df54d19589",
+   "outSha": "935bcd209f496198efd1e58ebe7b985cd18c887bd64710db5b40aceca5305ba5",
    "callSeqSha": "da05a0c4c1ca9dca2d3e831e5592fdfac655f1846a7ce48ed23d246fba15b353",
    "uniqueSetSha": "5b3e472f38ec2d7ab1397df042513f60e39ad5ab2635fc9e5627f1d8803381a0",
    "calls": 11
@@ -2409,7 +2409,7 @@
   {
    "id": "row-300",
    "variant": "A",
-   "outSha": "7a593976b6dfeed8739e99475462bb6e9f1f080657ed5d5620d8a6df54d19589",
+   "outSha": "935bcd209f496198efd1e58ebe7b985cd18c887bd64710db5b40aceca5305ba5",
    "callSeqSha": "da05a0c4c1ca9dca2d3e831e5592fdfac655f1846a7ce48ed23d246fba15b353",
    "uniqueSetSha": "5b3e472f38ec2d7ab1397df042513f60e39ad5ab2635fc9e5627f1d8803381a0",
    "calls": 11
@@ -2441,7 +2441,7 @@
   {
    "id": "row-304",
    "variant": "A",
-   "outSha": "7a593976b6dfeed8739e99475462bb6e9f1f080657ed5d5620d8a6df54d19589",
+   "outSha": "935bcd209f496198efd1e58ebe7b985cd18c887bd64710db5b40aceca5305ba5",
    "callSeqSha": "da05a0c4c1ca9dca2d3e831e5592fdfac655f1846a7ce48ed23d246fba15b353",
    "uniqueSetSha": "5b3e472f38ec2d7ab1397df042513f60e39ad5ab2635fc9e5627f1d8803381a0",
    "calls": 11
@@ -2689,7 +2689,7 @@
   {
    "id": "row-335",
    "variant": "A",
-   "outSha": "16db6edc7cf7c53b0d6e7b3466b4a578b7aa29a2f60ad7005a720dcb7f91b2e2",
+   "outSha": "aef361eeb8e82bdbdb53f54673df9cc39b4d051136ca0870fa5dc8155c64ce41",
    "callSeqSha": "e57e491cd2c7f74d2771e4cc746c2c1d0a4d39d30ae91de3697ee5c272e2cef2",
    "uniqueSetSha": "caa21819f5086f7536c755fc6f2c20e33a1e99963585a58f276bd12b1ea925d5",
    "calls": 14
@@ -3305,7 +3305,7 @@
   {
    "id": "row-240",
    "variant": "B",
-   "outSha": "7a593976b6dfeed8739e99475462bb6e9f1f080657ed5d5620d8a6df54d19589",
+   "outSha": "935bcd209f496198efd1e58ebe7b985cd18c887bd64710db5b40aceca5305ba5",
    "callSeqSha": "ca3687b5bafb27a4d1f8359a5ee1b34f6dbafc1329c8065b759ea545e3b9483a",
    "uniqueSetSha": "dc700731d1dd41aea6b65103d3bf6db4c46da18e67fd407b498b6b6438fc3e91",
    "calls": 11
@@ -3345,7 +3345,7 @@
   {
    "id": "row-260",
    "variant": "B",
-   "outSha": "7a593976b6dfeed8739e99475462bb6e9f1f080657ed5d5620d8a6df54d19589",
+   "outSha": "935bcd209f496198efd1e58ebe7b985cd18c887bd64710db5b40aceca5305ba5",
    "callSeqSha": "d4923c026ee28f29fa036292b0ddfe2844872f2f92c39ed901dd4598d4c2564c",
    "uniqueSetSha": "fb6ac377326655014701a8818fe806dbdc3e91cc29d6d8862107728d41ac3b26",
    "calls": 10
@@ -3353,7 +3353,7 @@
   {
    "id": "row-264",
    "variant": "B",
-   "outSha": "7a593976b6dfeed8739e99475462bb6e9f1f080657ed5d5620d8a6df54d19589",
+   "outSha": "935bcd209f496198efd1e58ebe7b985cd18c887bd64710db5b40aceca5305ba5",
    "callSeqSha": "da05a0c4c1ca9dca2d3e831e5592fdfac655f1846a7ce48ed23d246fba15b353",
    "uniqueSetSha": "5b3e472f38ec2d7ab1397df042513f60e39ad5ab2635fc9e5627f1d8803381a0",
    "calls": 11
@@ -3369,7 +3369,7 @@
   {
    "id": "row-272",
    "variant": "B",
-   "outSha": "7a593976b6dfeed8739e99475462bb6e9f1f080657ed5d5620d8a6df54d19589",
+   "outSha": "935bcd209f496198efd1e58ebe7b985cd18c887bd64710db5b40aceca5305ba5",
    "callSeqSha": "d4923c026ee28f29fa036292b0ddfe2844872f2f92c39ed901dd4598d4c2564c",
    "uniqueSetSha": "fb6ac377326655014701a8818fe806dbdc3e91cc29d6d8862107728d41ac3b26",
    "calls": 10
@@ -3401,7 +3401,7 @@
   {
    "id": "row-288",
    "variant": "B",
-   "outSha": "7a593976b6dfeed8739e99475462bb6e9f1f080657ed5d5620d8a6df54d19589",
+   "outSha": "935bcd209f496198efd1e58ebe7b985cd18c887bd64710db5b40aceca5305ba5",
    "callSeqSha": "da05a0c4c1ca9dca2d3e831e5592fdfac655f1846a7ce48ed23d246fba15b353",
    "uniqueSetSha": "5b3e472f38ec2d7ab1397df042513f60e39ad5ab2635fc9e5627f1d8803381a0",
    "calls": 11
@@ -3425,7 +3425,7 @@
   {
    "id": "row-300",
    "variant": "B",
-   "outSha": "7a593976b6dfeed8739e99475462bb6e9f1f080657ed5d5620d8a6df54d19589",
+   "outSha": "935bcd209f496198efd1e58ebe7b985cd18c887bd64710db5b40aceca5305ba5",
    "callSeqSha": "da05a0c4c1ca9dca2d3e831e5592fdfac655f1846a7ce48ed23d246fba15b353",
    "uniqueSetSha": "5b3e472f38ec2d7ab1397df042513f60e39ad5ab2635fc9e5627f1d8803381a0",
    "calls": 11
@@ -3433,7 +3433,7 @@
   {
    "id": "row-304",
    "variant": "B",
-   "outSha": "7a593976b6dfeed8739e99475462bb6e9f1f080657ed5d5620d8a6df54d19589",
+   "outSha": "935bcd209f496198efd1e58ebe7b985cd18c887bd64710db5b40aceca5305ba5",
    "callSeqSha": "da05a0c4c1ca9dca2d3e831e5592fdfac655f1846a7ce48ed23d246fba15b353",
    "uniqueSetSha": "5b3e472f38ec2d7ab1397df042513f60e39ad5ab2635fc9e5627f1d8803381a0",
    "calls": 11
@@ -3971,13 +3971,13 @@
   {
    "id": "row-240",
    "variant": "A",
-   "streamSha": "92c8fc2f9fef5b55796bc6e84c074704e22b238f8d223b7e4b0819c869fbe643",
+   "streamSha": "2490b21a57880b3e2507f423b10fe10d603cf08cca13846c757592a447e3b250",
    "rawSeqSha": "d2b5a0746e4e51cdd0549d78073f45c46d31b654c3c14f44d7edad04ed4b0a59",
    "firstSeqSha": "6c7afcb827e23c23a056ad921eb9da0ae19acef3617a026dbb6b318bd8f08fd0",
    "uniqueSetSha": "0d879d5b8f6ecb6be25b7fb31649a2cbe4b293e4266b84d7f5c284393bfa703b",
    "rawCalls": 29,
    "uniqueCalls": 21,
-   "outcome": "done/not_answered/prune_emptied_draft"
+   "outcome": "done/partial/none"
   },
   {
    "id": "row-246",
@@ -4004,35 +4004,35 @@
   {
    "id": "row-258",
    "variant": "A",
-   "streamSha": "92c8fc2f9fef5b55796bc6e84c074704e22b238f8d223b7e4b0819c869fbe643",
+   "streamSha": "2490b21a57880b3e2507f423b10fe10d603cf08cca13846c757592a447e3b250",
    "rawSeqSha": "d2b5a0746e4e51cdd0549d78073f45c46d31b654c3c14f44d7edad04ed4b0a59",
    "firstSeqSha": "6c7afcb827e23c23a056ad921eb9da0ae19acef3617a026dbb6b318bd8f08fd0",
    "uniqueSetSha": "0d879d5b8f6ecb6be25b7fb31649a2cbe4b293e4266b84d7f5c284393bfa703b",
    "rawCalls": 29,
    "uniqueCalls": 21,
-   "outcome": "done/not_answered/prune_emptied_draft"
+   "outcome": "done/partial/none"
   },
   {
    "id": "row-264",
    "variant": "A",
-   "streamSha": "5a44c1eca9cbbdf2def70cf9c2dd66409431a9de3bfa763ad7572ed87adae6a5",
+   "streamSha": "c41f4c2729f852c4ec4d8daa54f9a0052b240508b8f2ffd1cdd0ce681e6b8de3",
    "rawSeqSha": "8db9ae220b61a5953226007c8cb0853861011fa2032518ac8b94eb21b47455a2",
    "firstSeqSha": "f8f6296d0b3995eba9f1a40c99c4832aa12a9242584f12d7d87e4ba2be14737c",
    "uniqueSetSha": "06b2a111c426f87a0a25695ee3c7a6bc106272930355260a9ff561415ad98759",
    "rawCalls": 29,
    "uniqueCalls": 21,
-   "outcome": "done/not_answered/prune_emptied_draft"
+   "outcome": "done/partial/none"
   },
   {
    "id": "row-270",
    "variant": "A",
-   "streamSha": "5a44c1eca9cbbdf2def70cf9c2dd66409431a9de3bfa763ad7572ed87adae6a5",
+   "streamSha": "c41f4c2729f852c4ec4d8daa54f9a0052b240508b8f2ffd1cdd0ce681e6b8de3",
    "rawSeqSha": "8db9ae220b61a5953226007c8cb0853861011fa2032518ac8b94eb21b47455a2",
    "firstSeqSha": "f8f6296d0b3995eba9f1a40c99c4832aa12a9242584f12d7d87e4ba2be14737c",
    "uniqueSetSha": "06b2a111c426f87a0a25695ee3c7a6bc106272930355260a9ff561415ad98759",
    "rawCalls": 29,
    "uniqueCalls": 21,
-   "outcome": "done/not_answered/prune_emptied_draft"
+   "outcome": "done/partial/none"
   },
   {
    "id": "row-276",
@@ -4059,13 +4059,13 @@
   {
    "id": "row-288",
    "variant": "A",
-   "streamSha": "5a44c1eca9cbbdf2def70cf9c2dd66409431a9de3bfa763ad7572ed87adae6a5",
+   "streamSha": "c41f4c2729f852c4ec4d8daa54f9a0052b240508b8f2ffd1cdd0ce681e6b8de3",
    "rawSeqSha": "8db9ae220b61a5953226007c8cb0853861011fa2032518ac8b94eb21b47455a2",
    "firstSeqSha": "f8f6296d0b3995eba9f1a40c99c4832aa12a9242584f12d7d87e4ba2be14737c",
    "uniqueSetSha": "06b2a111c426f87a0a25695ee3c7a6bc106272930355260a9ff561415ad98759",
    "rawCalls": 29,
    "uniqueCalls": 21,
-   "outcome": "done/not_answered/prune_emptied_draft"
+   "outcome": "done/partial/none"
   },
   {
    "id": "row-294",
@@ -4081,13 +4081,13 @@
   {
    "id": "row-300",
    "variant": "A",
-   "streamSha": "5a44c1eca9cbbdf2def70cf9c2dd66409431a9de3bfa763ad7572ed87adae6a5",
+   "streamSha": "c41f4c2729f852c4ec4d8daa54f9a0052b240508b8f2ffd1cdd0ce681e6b8de3",
    "rawSeqSha": "8db9ae220b61a5953226007c8cb0853861011fa2032518ac8b94eb21b47455a2",
    "firstSeqSha": "f8f6296d0b3995eba9f1a40c99c4832aa12a9242584f12d7d87e4ba2be14737c",
    "uniqueSetSha": "06b2a111c426f87a0a25695ee3c7a6bc106272930355260a9ff561415ad98759",
    "rawCalls": 29,
    "uniqueCalls": 21,
-   "outcome": "done/not_answered/prune_emptied_draft"
+   "outcome": "done/partial/none"
   },
   {
    "id": "row-306",
@@ -4400,13 +4400,13 @@
   {
    "id": "row-240",
    "variant": "B",
-   "streamSha": "92c8fc2f9fef5b55796bc6e84c074704e22b238f8d223b7e4b0819c869fbe643",
+   "streamSha": "2490b21a57880b3e2507f423b10fe10d603cf08cca13846c757592a447e3b250",
    "rawSeqSha": "d2b5a0746e4e51cdd0549d78073f45c46d31b654c3c14f44d7edad04ed4b0a59",
    "firstSeqSha": "6c7afcb827e23c23a056ad921eb9da0ae19acef3617a026dbb6b318bd8f08fd0",
    "uniqueSetSha": "0d879d5b8f6ecb6be25b7fb31649a2cbe4b293e4266b84d7f5c284393bfa703b",
    "rawCalls": 29,
    "uniqueCalls": 21,
-   "outcome": "done/not_answered/prune_emptied_draft"
+   "outcome": "done/partial/none"
   },
   {
    "id": "row-252",
@@ -4422,13 +4422,13 @@
   {
    "id": "row-264",
    "variant": "B",
-   "streamSha": "5a44c1eca9cbbdf2def70cf9c2dd66409431a9de3bfa763ad7572ed87adae6a5",
+   "streamSha": "c41f4c2729f852c4ec4d8daa54f9a0052b240508b8f2ffd1cdd0ce681e6b8de3",
    "rawSeqSha": "8db9ae220b61a5953226007c8cb0853861011fa2032518ac8b94eb21b47455a2",
    "firstSeqSha": "f8f6296d0b3995eba9f1a40c99c4832aa12a9242584f12d7d87e4ba2be14737c",
    "uniqueSetSha": "06b2a111c426f87a0a25695ee3c7a6bc106272930355260a9ff561415ad98759",
    "rawCalls": 29,
    "uniqueCalls": 21,
-   "outcome": "done/not_answered/prune_emptied_draft"
+   "outcome": "done/partial/none"
   },
   {
    "id": "row-276",
@@ -4444,24 +4444,24 @@
   {
    "id": "row-288",
    "variant": "B",
-   "streamSha": "5a44c1eca9cbbdf2def70cf9c2dd66409431a9de3bfa763ad7572ed87adae6a5",
+   "streamSha": "c41f4c2729f852c4ec4d8daa54f9a0052b240508b8f2ffd1cdd0ce681e6b8de3",
    "rawSeqSha": "8db9ae220b61a5953226007c8cb0853861011fa2032518ac8b94eb21b47455a2",
    "firstSeqSha": "f8f6296d0b3995eba9f1a40c99c4832aa12a9242584f12d7d87e4ba2be14737c",
    "uniqueSetSha": "06b2a111c426f87a0a25695ee3c7a6bc106272930355260a9ff561415ad98759",
    "rawCalls": 29,
    "uniqueCalls": 21,
-   "outcome": "done/not_answered/prune_emptied_draft"
+   "outcome": "done/partial/none"
   },
   {
    "id": "row-300",
    "variant": "B",
-   "streamSha": "5a44c1eca9cbbdf2def70cf9c2dd66409431a9de3bfa763ad7572ed87adae6a5",
+   "streamSha": "c41f4c2729f852c4ec4d8daa54f9a0052b240508b8f2ffd1cdd0ce681e6b8de3",
    "rawSeqSha": "8db9ae220b61a5953226007c8cb0853861011fa2032518ac8b94eb21b47455a2",
    "firstSeqSha": "f8f6296d0b3995eba9f1a40c99c4832aa12a9242584f12d7d87e4ba2be14737c",
    "uniqueSetSha": "06b2a111c426f87a0a25695ee3c7a6bc106272930355260a9ff561415ad98759",
    "rawCalls": 29,
    "uniqueCalls": 21,
-   "outcome": "done/not_answered/prune_emptied_draft"
+   "outcome": "done/partial/none"
   },
   {
    "id": "row-312",

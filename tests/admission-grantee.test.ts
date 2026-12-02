@@ -172,3 +172,15 @@ test("F-43 control: a partner that grants the asked office is still admitted", a
   const selection = await pack(question, [bare, deputy]);
   assert.deepEqual(selection.finalAuthorities.map((item) => item.citationLabel), ["SO 990"]);
 });
+
+// SO 116 check: a prohibition-only unit is not served on an unmatched verb.
+test("SO 116 is not served for an interrupted-speech or speak-twice question, and still governs a reference question", async () => {
+  const pack116 = JSON.parse(readFileSync(new URL("./fixtures/so-pack.json", import.meta.url), "utf8")) as { sections: Array<{ citation_label: string; heading: string; content: string }> };
+  const so116 = pack116.sections.find((section) => section.citation_label === "SO 116")!;
+  assert.equal(fires("member", so116.content, "In the debate, may a member speak twice?"), true);
+  assert.equal(fires("member", so116.content, "May a member whose speech was interrupted speak first when the debate resumes?"), true);
+  assert.equal(fires("member", so116.content, "Can a member refer in a debate to a matter awaiting adjudication in a court?"), false);
+  const row = result("sec-116", "SO 116", so116.heading, so116.content, 0.9);
+  const selection = await pack("In the debate, may a member speak twice?", [row]);
+  assert.deepEqual(selection.finalAuthorities.map((item) => item.citationLabel), []);
+});
