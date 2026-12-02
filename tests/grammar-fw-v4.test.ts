@@ -127,7 +127,7 @@ test("R-B4 CONSTRUCTED: a year after a mixed list joined by a comma and a word j
     assert.deepEqual(graded.groundedCpk, [], text);
     assert.ok(graded.ruleCodes.parts.every((code) => code === "ungrounded-edition"), text);
   }
-  // A non-current year after a single-family list covers every label (P-108 (2), as r22f ly-04).
+  // A non-current year after a single-family list covers every label (P-108 (2), as r22f ly-04 and ly-05).
   const list = assess("Under SO 1, 2, and 3 (2023) the House may sit.", MIXED);
   assert.equal(list.reasonCode, "rewritten");
   assert.deepEqual(list.groundedCpk, []);
@@ -162,4 +162,23 @@ test("P-108 (b) CONSTRUCTED: a count is checked against its own label's section,
   assert.equal(graded.reasonCode, WITHHELD);
   assert.deepEqual(graded.ruleCodes.parts, ["grounded", "ungrounded-residue"]);
   assert.equal(assess("Noted [SO 2 (twenty members)].", two).reasonCode, "served");
+});
+
+test("R-B5 CONSTRUCTED: a count after any subsection pin, lettered or roman, is withheld", () => {
+  const s94 = so("94", "(a) A bill is read.\n(b) A report is made:\n(i) first, and\n(ii) second, and\n(iii) within the period of 6 days.");
+  const s1 = so("1", "(a) A quorum is 20 members.\n(b) Other.");
+  for (const [text, source] of [["Noted [SO 94(b)(iii) (6 days)].", s94], ["Noted [SO 94(b) (6 days)].", s94], ["Noted [SO 1(a) (20 members)].", s1], ["Noted [SO 1(a), 20 members].", s1]] as const) {
+    const graded = assess(text, [source]);
+    assert.equal(graded.reasonCode, WITHHELD, text);
+    assert.deepEqual(graded.ruleCodes.parts, ["grounded-pinpoint", "ungrounded-residue"], text);
+  }
+  assert.equal(assess("Noted [SO 1(a)].", [s1]).reasonCode, "served");
+});
+
+test("R-B4 CONSTRUCTED: with the current SO edition the comma-and list stays grounded", () => {
+  for (const text of ["Under SO 1, 2, and 3 (2026) the House may sit.", "Noted [SO 1, 2, and 3 (2026)]."]) {
+    const graded = assess(text, LIST);
+    assert.equal(graded.reasonCode, "served", text);
+    assert.deepEqual(graded.groundedCpk, ["SO 1", "SO 2", "SO 3"], text);
+  }
 });
