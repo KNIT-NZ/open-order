@@ -1327,10 +1327,10 @@ function readQuantityAt(text: string, index: number): Item | null {
   return null;
 }
 
-/** FC-3: a group after a join that the grammar does not read as a pin, year_q, xref suffix or nested citation. */
+/** FC-3: a group after a join that the grammar does not read as a year_q, xref suffix or nested citation.
+ *  FC-5a: a pin-shaped group that reaches this check was not read as a continuation, so it is an orphan pin. */
 function isJoinTailResidue(text: string, at: number, group: string): boolean {
   const inner = group.slice(1, -1).trim();
-  if (/^(?:\d+[A-Z]*|[a-z]{1,2})$/i.test(inner)) return false;
   if (/^(?:1[8-9]\d{2}|20\d{2})(?:\s+(?:edition|edn|revision))?$/i.test(inner)) return false;
   if (/^referred\s+to\s+in\b[^)]*not\s+retrieved$/i.test(inner)) return false;
   let innerAt = skipSpace(text, at + 1);
