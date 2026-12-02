@@ -776,6 +776,39 @@ function finishYear(text: string, item: Item): Item {
   return item;
 }
 
+/** List-year fix: the last item of a list that a year written straight after it can qualify. */
+function listYearTarget(items: Item[]): boolean {
+  const last = items[items.length - 1];
+  return items.length > 1 && last.kind === "standing_order" && Boolean(last.cpk) && !last.residue && !last.quantity && !last.range && !last.open && !last.year;
+}
+
+/** P-108: a citation label of a list (a standing order or a ruling with a key), not a part of another kind. */
+function isListLabel(item: Item): boolean {
+  return (item.kind === "standing_order" || item.kind === "speakers_ruling") && Boolean(item.cpk) && !item.residue && !item.quantity;
+}
+
+/**
+ * P-108: a year written after the last label of a list. A non-current year binds every label (P-108 (2),
+ * standing orders or rulings, one prefix or several). After a list that mixes standing orders
+ * and rulings any year binds every label (P-108 (1)), because the two have different current editions.
+ * Labels are one list when only a joiner separates them.
+ */
+const LIST_JOINER = /^\s*[,;]?\s*(?:and|or|&)?\s*$/i;
+
+function bindListYear(text: string, items: Item[]): void {
+  let start = 0;
+  for (let i = 1; i <= items.length; i += 1) {
+    // B-4: a joiner gap is a comma or semicolon, a word joiner (and, or, &), or both (", and", ", or").
+    if (i < items.length && LIST_JOINER.test(text.slice(items[i - 1].textEnd, items[i].textStart))) continue;
+    const run = items.slice(start, i).filter(isListLabel);
+    const last = items[i - 1];
+    const mixed = run.some((item) => item.kind === "standing_order") && run.some((item) => item.kind === "speakers_ruling");
+    // N-1 (prefer partial resolution): a member that carries its own year keeps it; the others take the last label's year.
+    if (run.length > 1 && isListLabel(last) && last.year !== null && (mixed || last.yearBound)) for (const member of run) if (member === last || member.year === null) member.yearBound = true;
+    start = i;
+  }
+}
+
 function readProvisionAt(text: string, index: number, inBracket: boolean, singularComma: boolean): { items: Item[]; end: number; plural: boolean } | null {
   const ordinal = readOrdinal(text, index);
   if (ordinal && /^\s+standing\s+order\b/i.test(text.slice(ordinal.end))) {
@@ -836,6 +869,15 @@ function readProvisionAt(text: string, index: number, inBracket: boolean, singul
     const year = readYear(text, cursor) ?? readEditionPhrase(text, cursor);
     if (year && items.length === 1) {
       const item = items[0];
+      item.year = year.year;
+      item.yearBound = editionIsBound(year, 2026);
+      item.textEnd = year.end;
+      cursor = year.end;
+      if (item.yearBound) break;
+    } else if (year && listYearTarget(items)) {
+      // List-year fix: a current year straight after the last label of a list qualifies that label only.
+      // P-108 (a): a non-current year then binds every label of the list (bindListYear), so none is served.
+      const item = items[items.length - 1];
       item.year = year.year;
       item.yearBound = editionIsBound(year, 2026);
       item.textEnd = year.end;
@@ -1026,7 +1068,9 @@ function readProvisionAt(text: string, index: number, inBracket: boolean, singul
     cursor = nextNum.end;
     plural = true;
   }
-  if (items[0] && !items[0].yearBound) items[0] = finishYear(text, items[0]);
+  // List-year fix: a year already bound to the last item of a list is not read again for the first.
+  const listYear = items.length > 1 && items[items.length - 1].year !== null;
+  if (items[0] && !items[0].yearBound && !listYear) items[0] = finishYear(text, items[0]);
   items[items.length - 1].textEnd = Math.max(items[items.length - 1].textEnd, cursor);
   return { items, end: cursor, plural };
 }
@@ -1327,10 +1371,32 @@ function readQuantityAt(text: string, index: number): Item | null {
   return null;
 }
 
-/** FC-5b: a spelled-out cardinal (readCardinal) that starts a word in [from, to) counts as a digit, unless it opens a quantity. */
-function hasNumberWord(text: string, from: number, to: number): boolean {
+/** FW-2: a plain integer count such as 5 members: whole digits, a space, then a counted unit. Not a percentage. */
+function plainIntegerCount(text: string, at: number): boolean {
+  const digits = /^\d+(?=\s+[A-Za-z])/.exec(text.slice(at));
+  if (!digits) return false;
+  const unit = UNIT.exec(wordAfter(text, at + digits[0].length)) ?? GATED.exec(wordAfter(text, at + digits[0].length));
+  return unit !== null && !/^(?:per\s+cent|percent)/i.test(unit[0]);
+}
+
+/**
+ * FC-5b, FW-2: a digit, or a spelled-out cardinal (readCardinal) that starts a word, in [from, to)
+ * counts as a number, unless it opens a quantity (readQuantityAt). A digit is skipped only as a
+ * plain integer count; fractions, ratios, decimals, percentages and times stay residue.
+ */
+function hasNumberToken(text: string, from: number, to: number): boolean {
   for (let at = from; at < to; at += 1) {
+    if (/\d/.test(text[at])) {
+      const quantity = (at === 0 || !/[A-Za-z0-9]/.test(text[at - 1])) && plainIntegerCount(text, at) ? readQuantityAt(text, at) : null;
+      if (quantity) {
+        at = quantity.textEnd - 1;
+        continue;
+      }
+      return true;
+    }
     if (!/[A-Za-z]/.test(text[at]) || (at > 0 && /[A-Za-z]/.test(text[at - 1]))) continue;
+    const ordinal = readOrdinal(text, at);
+    if (ordinal && ordinal.end <= to && [COUNT_NOUN, UNIT, GATED].some((unit) => unit.test(text.slice(ordinal.end, to).replace(/^\s+/, "")))) return true;
     const cardinal = readCardinal(text, at);
     if (!cardinal || cardinal.end > to) continue;
     const quantity = readQuantityAt(text, at);
@@ -1496,7 +1562,7 @@ function scanRegion(text: string, from: number, to: number, where: "bracket" | "
         continue;
       }
     }
-    if (where === "bracket" && items.length > 0 && (/\d/.test(text.slice(cursor, to)) || hasNumberWord(text, cursor, to))) {
+    if (where === "bracket" && items.length > 0 && hasNumberToken(text, cursor, to)) {
       items.push(makeItem({
         kind: "residue",
         ref: text.slice(cursor, to).trim().slice(0, 40),
@@ -1563,6 +1629,7 @@ function scanRegion(text: string, from: number, to: number, where: "bracket" | "
     }
     cursor += 1;
   }
+  bindListYear(text, items);
   return { items, end: to };
 }
 
@@ -1718,6 +1785,130 @@ function chooseReading(readings: string[], written: string | null, admitted: Set
   if (existing.length === 1) return { cpk: existing[0], code: null };
   if (existing.length > 1) return { cpk: null, code: "ambiguous-tree" };
   return { cpk: written, code: null };
+}
+
+/** P-108 (b): the unit of a count, normalised: lower case, single spaces, singular, abbreviations spelled out. */
+function countUnit(rest: string): string | null {
+  const match = UNIT.exec(rest) ?? GATED.exec(rest) ?? COUNT_NOUN.exec(rest);
+  if (!match) return null;
+  const unit = match[0].toLowerCase().replace(/\s+/g, " ");
+  if (/^(?:%|per cent|percent)$/.test(unit)) return null;
+  const spelled: Record<string, string> = { people: "person", persons: "person", secs: "second", sec: "second", mins: "minute", min: "minute", hrs: "hour", hr: "hour", mps: "mp", parties: "party" };
+  return spelled[unit] ?? unit.replace(/s$/, "");
+}
+
+/** P-108 (b): a plain count: 1 to 999, digits with no leading zero or a spelled-out cardinal, then a counted unit. */
+function readCount(text: string, at: number): { value: number; unit: string; form: "digit" | "word" } | null {
+  if (!boundary(text, at)) return null;
+  const digits = /^([1-9]\d{0,2})(?![\d,.:/%A-Za-z])/.exec(text.slice(at));
+  const cardinal = digits ? null : readCardinal(text, at);
+  const value = digits ? Number(digits[1]) : cardinal?.value ?? null;
+  const end = digits ? at + digits[0].length : cardinal?.end ?? at;
+  if (value === null || value < 1 || value > 999) return null;
+  const unit = countUnit(wordAfter(text, end));
+  return unit ? { value, unit, form: digits ? "digit" : "word" } : null;
+}
+
+/**
+ * B-1: a match in the section starts clean: at the start, or after a character that is not a letter or
+ * digit and is not a digit separator (comma, point, colon, slash, hyphen or dash) written after a digit.
+ */
+function cleanLeft(source: string, at: number): boolean {
+  if (at === 0) return true;
+  if (/[0-9A-Za-z]/.test(source[at - 1])) return false;
+  return !(/[,.:/\-\u2013\u2014]/.test(source[at - 1]) && at >= 2 && /\d/.test(source[at - 2]));
+}
+
+/** B-1: a match in the section ends clean: at the end, or before a character that is not a letter or digit. */
+function cleanRight(source: string, end: number): boolean {
+  return end >= source.length || !/[0-9A-Za-z]/.test(source[end]);
+}
+
+/** B-2, B-3: the section bounds the match at [at, end) with a comparator, before it or after it. */
+function boundedInSource(source: string, at: number, end: number): boolean {
+  const before = source.slice(Math.max(0, at - 80), at).split(/\s+/).filter(Boolean).slice(-6).join(" ");
+  const after = source.slice(at, end + 32);
+  return COMPARATOR.test(before) || TRAILING_COMPARATOR.test(after);
+}
+
+/** P-108 (b): the cited text has the same count: equal value, written the same way (digits or words), equal unit phrase. */
+function countInText(source: string, count: { value: number; unit: string; form: "digit" | "word" }): boolean {
+  for (let at = 0; at < source.length; at += 1) {
+    if (!/[0-9A-Za-z]/.test(source[at]) || !cleanLeft(source, at)) continue;
+    const found = readCount(source, at);
+    if (!found || found.value !== count.value || found.form !== count.form || found.unit !== count.unit) continue;
+    // A count the section bounds with a comparator is not the same count (P-108 (b)).
+    if (boundedInSource(source, at, at + 16)) continue;
+    return true;
+  }
+  return false;
+}
+
+/** B-1, B-2: the section has the phrase, letter case and spacing aside, with clean ends and no comparator bounding it. */
+function phraseInText(source: string, phrase: string): boolean {
+  const text = source.replace(/\s+/g, " ");
+  const lower = text.toLowerCase();
+  const wanted = phrase.toLowerCase();
+  if (!wanted) return false;
+  for (let at = lower.indexOf(wanted); at !== -1; at = lower.indexOf(wanted, at + 1)) {
+    const end = at + wanted.length;
+    if (cleanLeft(text, at) && cleanRight(text, end) && !boundedInSource(text, at, end)) return true;
+  }
+  return false;
+}
+
+// Words and signs that bound a count rather than state it (P-108 (b)).
+const COMPARATOR = /(?:\b(?:fewer|less|more|most|least|up\s+to|within|later|earlier|about|around|approximately|roughly|nearly|almost|beyond|over|under|above|below|exceed\w*|excess|maximum|minimum|max|min|until|before|after|between|than|only|just|upwards|plus)\b|[<>≤≥~±+])/i;
+// Words after a count in the section that bound it (P-108 (b), B-3).
+const TRAILING_COMPARATOR = /\bor\s+(?:more|fewer|less|over|under|above|greater|longer|later|earlier)\b|\band\s+(?:over|above|upwards)\b/i;
+// L-1: a clock time, in digits or words, anywhere in a gloss.
+const CLOCK_TIME = /(?:\b\d{1,2}(?:[.:]\d{2})?\s*(?:a\.?m\b\.?|p\.?m\b\.?)|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?:[\s-]+(?:fifteen|thirty|forty[\s-]five))?\s*(?:a\.?m\b\.?|p\.?m\b\.?|o['\u2019]clock\b)|\b\d{1,2}\s*o['\u2019]clock\b|\b(?:noon|midday|midnight)\b|\bhalf\s+past\b|\bquarter\s+(?:past|to)\b|\b\d{1,2}[.:]\d{2}\b)/i;
+// Fractions and majorities are withheld after a label, like percentages (P-108 (b)).
+const FRACTION = /\/|majority|thirds|half|halves|quarters|fifths/i;
+
+/**
+ * P-108 (b): a count inside a citation bracket (a gloss or a bare member) is served only when the section
+ * text of the label it follows has the same count, in the same form and unit. When the count is written
+ * with other words, the whole phrase must appear verbatim (spacing and letter case aside) in that section. A comparator,
+ * a fraction or majority, a count in a nested bracket, a count before any label, or no section text is
+ * residue, and so is a count the section only bounds with a comparator. A bracket opened inside an
+ * unclosed citation bracket is nested, so its count is residue too. A count after a label that pins a
+ * subsection is residue (B-5), and so is any clock time in a labelled bracket (L-1). A bracket with no
+ * citation that is not nested keeps main's grading.
+ */
+function checkCounts(text: string, start: number, end: number, parts: Array<{ item: Item; graded: { status: PartStatus; code: RuleCode; cpk: string | null } }>, admitted: Set<string>, texts: Map<string, string>, nestedIn: boolean): void {
+  if (!nestedIn && !parts.some((part) => part.item.cpk && part.item.kind !== "quantity")) return;
+  parts.forEach((part, index) => {
+    if (part.graded.code !== "quantity") return;
+    const written = text.slice(part.item.textStart, part.item.textEnd);
+    const label = [...parts.slice(0, index)].reverse().find((before) => before.item.cpk && before.item.kind !== "quantity");
+    const cpk = label && label.graded.status === "grounded" ? label.graded.cpk : null;
+    // B-5: a label that pins a subsection is not checked against the whole section (subsection text is v1.x).
+    const pinned = label !== undefined && (label.graded.code === "grounded-pinpoint" || (cpk !== null && cpk.includes("(")));
+    const source = cpk ? texts.get(ancestorOf(cpk, admitted) ?? cpk) ?? "" : "";
+    const count = readCount(text, part.item.textStart);
+    const next = parts[index + 1]?.item.textStart ?? end;
+    const phrase = text.slice(label ? label.item.textEnd : part.item.textStart, next).replace(/^(?:[\s(,;&]|and\b|or\b)+|[\s),;.]+$/gi, "").replace(/\s+/g, " ");
+    const bare = phrase === written.trim().replace(/\s+/g, " ");
+    const verbatim = phraseInText(source, phrase);
+    const opened = text.slice(start, part.item.textStart);
+    const nested = (opened.match(/\(/g)?.length ?? 0) - (opened.match(/\)/g)?.length ?? 0) > 1;
+    const plain = !FRACTION.test(written) && !FRACTION.test(phrase) && !COMPARATOR.test(phrase) && !CLOCK_TIME.test(phrase) && !nested && !pinned;
+    if (plain && count && source && (bare ? countInText(source, count) : verbatim)) return;
+    part.graded = { status: "ungrounded", code: "ungrounded-residue", cpk: null };
+  });
+  // L-1: a clock time in a labelled bracket is residue even when no part reads it as a count.
+  const clock = CLOCK_TIME.exec(text.slice(start, end));
+  if (!clock) return;
+  const clockStart = start + clock.index;
+  const clockEnd = clockStart + clock[0].length;
+  const covering = parts.find((part) => part.item.textStart <= clockStart && part.item.textEnd >= clockEnd && !(part.item.cpk && part.item.kind !== "quantity"));
+  if (covering) {
+    covering.graded = { status: "ungrounded", code: "ungrounded-residue", cpk: null };
+    return;
+  }
+  if (parts.some((part) => part.graded.code === "ungrounded-residue" && part.item.textStart <= clockStart && part.item.textEnd >= clockStart)) return;
+  parts.push({ item: makeItem({ kind: "unresolvable", ref: clock[0], residue: true, textStart: clockStart, textEnd: clockEnd }), graded: { status: "ungrounded", code: "ungrounded-residue", cpk: null } });
 }
 
 function gradeItem(item: Item, admitted: Set<string>, trees: TreeIndex, tags: Set<string>, where: "bracket" | "prose"): { status: PartStatus; code: RuleCode; cpk: string | null } {
@@ -1930,14 +2121,16 @@ export function buildProvisionTree(label: string, sectionContent: string): strin
   return [...buildTree(label, sectionContent).nodes].sort();
 }
 
-function indexTrees(authorities: GrammarAuthority[], override: Record<string, string[]> | null | undefined): { admitted: Set<string>; trees: TreeIndex } {
+function indexTrees(authorities: GrammarAuthority[], override: Record<string, string[]> | null | undefined): { admitted: Set<string>; trees: TreeIndex; texts: Map<string, string> } {
   const admitted = new Set<string>();
+  const texts = new Map<string, string>();
   const nodes = new Map<string, Set<string>>();
   const unknown = new Set<string>();
   for (const authority of authorities) {
     const cpk = labelToCpk(authority.citationLabel);
     if (!cpk) continue;
     admitted.add(cpk);
+    if (authority.sectionContent?.trim()) texts.set(cpk, `${texts.get(cpk) ?? ""}\n${normalizeGrammarTextStable(authority.sectionContent).text}`);
     if (override && Object.prototype.hasOwnProperty.call(override, cpk)) {
       nodes.set(cpk, new Set(override[cpk]));
       continue;
@@ -1957,7 +2150,7 @@ function indexTrees(authorities: GrammarAuthority[], override: Record<string, st
     const built = buildTree(authority.citationLabel, authority.sectionContent);
     nodes.set(cpk, built.nodes);
   }
-  return { admitted, trees: { nodes, unknown } };
+  return { admitted, trees: { nodes, unknown }, texts };
 }
 
 function findBrackets(text: string): Array<{ start: number; end: number; contentStart: number; contentEnd: number }> {
@@ -1982,7 +2175,7 @@ function findBrackets(text: string): Array<{ start: number; end: number; content
 export function assessCitations(text: string, authorities: GrammarAuthority[], options: GrammarOptions = {}): GrammarAssessment {
   const norm = normalizeGrammarTextStable(text);
   const tags = new Set(options.deferralTags ?? []);
-  const { admitted, trees } = indexTrees(authorities, options.provisionTree);
+  const { admitted, trees, texts } = indexTrees(authorities, options.provisionTree);
   const bracketsRaw = findBrackets(norm.text);
   const masked = norm.text.split("");
   for (const bracket of bracketsRaw) {
@@ -2026,6 +2219,8 @@ export function assessCitations(text: string, authorities: GrammarAuthority[], o
       }));
     }
     const parts = parsed.items.map((item) => ({ item, graded: gradeItem(item, admitted, trees, tags, "bracket") }));
+    const nestedIn = bracketsRaw.some((outer) => outer.end === bracket.start && norm.text[outer.end] === "[" && outer.contentEnd === outer.end);
+    checkCounts(norm.text, bracket.contentStart, bracket.contentEnd, parts, admitted, texts, nestedIn);
     for (const part of parts) rememberSpan(part.item, part.graded);
     for (const part of parts) {
       if (part.item.year && !part.item.yearBound && part.graded.status === "grounded") {

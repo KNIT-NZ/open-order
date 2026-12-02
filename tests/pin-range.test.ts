@@ -291,8 +291,9 @@ test("a roman gap and a bracket count follow v1.4.6", () => {
   const speakers = grade("The House may sit [40 Speakers].", ["SO 40"], {});
   assert.equal(speakers.verdict, "no");
   assert.deepEqual(speakers.ruleCodes.parts, ["quantity"]);
+  // P-108: a count beside a citation needs the same count in the cited text; with none it is withheld.
   const withSo = grade("The House may sit [40 Speakers, SO 39].", ["SO 39"], { "SO 39": ["SO 39(1)", "SO 39(2)"] });
-  assert.equal(withSo.verdict, "yes");
+  assert.equal(withSo.verdict, "partial");
   assert.deepEqual([...withSo.groundedCpk], ["SO 39"]);
   const gated = grade("The House may sit [SO 39 and 40 Speakers].", ["SO 39"], { "SO 39": ["SO 39(1)"] });
   assert.equal(gated.verdict, "partial");

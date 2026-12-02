@@ -1743,6 +1743,9 @@ export function normalizeAnswerCitationLabels(input: {
         return [...new Set(rewritten)].join(" ");
       };
       if (mixedInstruments) {
+        // P-108 (2) list binding: a year after a mixed list binds every member without its own year.
+        // Such a list stays whole, so a split never grounds a bound member in a bracket of its own.
+        if (mentions.some((item) => item.code === "ungrounded-edition")) return `[${trimmed}]`;
         // [SO 7; SO 8; 48/2] stays as written. A comma list beside a ruling still splits.
         if (trimmed.includes(";") && !trimmed.includes(",")) return `[${trimmed}]`;
         return splitParts();
@@ -2229,7 +2232,7 @@ export function rewriteForbiddenAuthorityMentions(input: {
 
 export function validateAnswerCitations(input: {
   answerText: string;
-  authorities: Array<{ citationLabel: string }>;
+  authorities: Array<{ citationLabel: string; sectionContent?: string }>;
 }): { ok: true } | { ok: false; invalidCitations: string[] } {
   const cited = extractInlineCitations(input.answerText);
   if (cited.length === 0) {

@@ -234,9 +234,11 @@ test("a joined number after one name is a provision unless a quantity word follo
   }
   const bracket = validateAnswerCitations({
     answerText: "The House sits [SO 1 and 2 members].",
-    authorities: admitted,
+    authorities: [{ citationLabel: "SO 1", sectionContent: "1 Quorum\nThe quorum is 2 members." }],
   });
   assert.equal(bracket.ok, true);
+  // P-108: with no cited text the count is not checked, so the bracket is withheld.
+  assert.equal(validateAnswerCitations({ answerText: "The House sits [SO 1 and 2 members].", authorities: admitted }).ok, false);
   const possessiveBracket = validateAnswerCitations({
     answerText: "The House sits [SO 1 and 99 Members' bills].",
     authorities: admitted,
@@ -1201,7 +1203,7 @@ test("a quantity-only bracket is not a citation", () => {
   }
   const continued = validateAnswerCitations({
     answerText: "The House sits [SO 1 and 2 members].",
-    authorities: admitted,
+    authorities: [{ citationLabel: "SO 1", sectionContent: "1 Quorum\nThe quorum is 2 members." }],
   });
   assert.equal(continued.ok, true);
 });
