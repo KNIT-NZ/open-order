@@ -803,7 +803,8 @@ function bindListYear(text: string, items: Item[]): void {
     const run = items.slice(start, i).filter(isListLabel);
     const last = items[i - 1];
     const mixed = run.some((item) => item.kind === "standing_order") && run.some((item) => item.kind === "speakers_ruling");
-    if (run.length > 1 && isListLabel(last) && last.year !== null && (mixed || last.yearBound)) for (const member of run) member.yearBound = true;
+    // N-1 (prefer partial resolution): a member that carries its own year keeps it; the others take the last label's year.
+    if (run.length > 1 && isListLabel(last) && last.year !== null && (mixed || last.yearBound)) for (const member of run) if (member === last || member.year === null) member.yearBound = true;
     start = i;
   }
 }
