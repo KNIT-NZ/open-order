@@ -793,10 +793,13 @@ function isListLabel(item: Item): boolean {
  * and rulings any year binds every label (P-108 (1)), because the two have different current editions.
  * Labels are one list when only a joiner separates them.
  */
+const LIST_JOINER = /^\s*[,;]?\s*(?:and|or|&)?\s*$/i;
+
 function bindListYear(text: string, items: Item[]): void {
   let start = 0;
   for (let i = 1; i <= items.length; i += 1) {
-    if (i < items.length && /^\s*(?:,|;|and|or|&)?\s*$/i.test(text.slice(items[i - 1].textEnd, items[i].textStart))) continue;
+    // B-4: a joiner gap is a comma or semicolon, a word joiner (and, or, &), or both (", and", ", or").
+    if (i < items.length && LIST_JOINER.test(text.slice(items[i - 1].textEnd, items[i].textStart))) continue;
     const run = items.slice(start, i).filter(isListLabel);
     const last = items[i - 1];
     const mixed = run.some((item) => item.kind === "standing_order") && run.some((item) => item.kind === "speakers_ruling");
@@ -1805,23 +1808,60 @@ function readCount(text: string, at: number): { value: number; unit: string; for
   return unit ? { value, unit, form: digits ? "digit" : "word" } : null;
 }
 
+/**
+ * B-1: a match in the section starts clean: at the start, or after a character that is not a letter or
+ * digit and is not a digit separator (comma, point, colon, slash, hyphen or dash) written after a digit.
+ */
+function cleanLeft(source: string, at: number): boolean {
+  if (at === 0) return true;
+  if (/[0-9A-Za-z]/.test(source[at - 1])) return false;
+  return !(/[,.:/\-\u2013\u2014]/.test(source[at - 1]) && at >= 2 && /\d/.test(source[at - 2]));
+}
+
+/** B-1: a match in the section ends clean: at the end, or before a character that is not a letter or digit. */
+function cleanRight(source: string, end: number): boolean {
+  return end >= source.length || !/[0-9A-Za-z]/.test(source[end]);
+}
+
+/** B-2, B-3: the section bounds the match at [at, end) with a comparator, before it or after it. */
+function boundedInSource(source: string, at: number, end: number): boolean {
+  const before = source.slice(Math.max(0, at - 80), at).split(/\s+/).filter(Boolean).slice(-6).join(" ");
+  const after = source.slice(at, end + 32);
+  return COMPARATOR.test(before) || TRAILING_COMPARATOR.test(after);
+}
+
 /** P-108 (b): the cited text has the same count: equal value, written the same way (digits or words), equal unit phrase. */
 function countInText(source: string, count: { value: number; unit: string; form: "digit" | "word" }): boolean {
   for (let at = 0; at < source.length; at += 1) {
-    if (!/[0-9A-Za-z]/.test(source[at]) || (at > 0 && /[0-9A-Za-z]/.test(source[at - 1]))) continue;
+    if (!/[0-9A-Za-z]/.test(source[at]) || !cleanLeft(source, at)) continue;
     const found = readCount(source, at);
     if (!found || found.value !== count.value || found.form !== count.form || found.unit !== count.unit) continue;
     // A count the section bounds with a comparator is not the same count (P-108 (b)).
-    const before = source.slice(Math.max(0, at - 40), at).split(/\s+/).filter(Boolean).slice(-3).join(" ");
-    const after = source.slice(at, at + 48);
-    if (COMPARATOR.test(before) || /\bor\s+(?:more|fewer|less|over|under)\b|\band\s+(?:over|above|upwards)\b/i.test(after)) continue;
+    if (boundedInSource(source, at, at + 16)) continue;
     return true;
   }
   return false;
 }
 
+/** B-1, B-2: the section has the phrase, letter case and spacing aside, with clean ends and no comparator bounding it. */
+function phraseInText(source: string, phrase: string): boolean {
+  const text = source.replace(/\s+/g, " ");
+  const lower = text.toLowerCase();
+  const wanted = phrase.toLowerCase();
+  if (!wanted) return false;
+  for (let at = lower.indexOf(wanted); at !== -1; at = lower.indexOf(wanted, at + 1)) {
+    const end = at + wanted.length;
+    if (cleanLeft(text, at) && cleanRight(text, end) && !boundedInSource(text, at, end)) return true;
+  }
+  return false;
+}
+
 // Words and signs that bound a count rather than state it (P-108 (b)).
-const COMPARATOR = /(?:\b(?:fewer|less|more|most|least|up\s+to|within|later|earlier|about|around|approximately|roughly|nearly|almost|beyond|over|under|above|below|exceed\w*|maximum|minimum|max|min|until|before|after|between|than|only|just|upwards|plus)\b|[<>≤≥~±+])/i;
+const COMPARATOR = /(?:\b(?:fewer|less|more|most|least|up\s+to|within|later|earlier|about|around|approximately|roughly|nearly|almost|beyond|over|under|above|below|exceed\w*|excess|maximum|minimum|max|min|until|before|after|between|than|only|just|upwards|plus)\b|[<>≤≥~±+])/i;
+// Words after a count in the section that bound it (P-108 (b), B-3).
+const TRAILING_COMPARATOR = /\bor\s+(?:more|fewer|less|over|under|above|greater|longer|later|earlier)\b|\band\s+(?:over|above|upwards)\b/i;
+// L-1: a clock time, in digits or words, anywhere in a gloss.
+const CLOCK_TIME = /(?:\b\d{1,2}(?:[.:]\d{2})?\s*(?:a\.?m\b\.?|p\.?m\b\.?)|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?:[\s-]+(?:fifteen|thirty|forty[\s-]five))?\s*(?:a\.?m\b\.?|p\.?m\b\.?|o['\u2019]clock\b)|\b\d{1,2}\s*o['\u2019]clock\b|\b(?:noon|midday|midnight)\b|\bhalf\s+past\b|\bquarter\s+(?:past|to)\b|\b\d{1,2}[.:]\d{2}\b)/i;
 // Fractions and majorities are withheld after a label, like percentages (P-108 (b)).
 const FRACTION = /\/|majority|thirds|half|halves|quarters|fifths/i;
 
@@ -1831,29 +1871,43 @@ const FRACTION = /\/|majority|thirds|half|halves|quarters|fifths/i;
  * with other words, the whole phrase must appear verbatim (spacing and letter case aside) in that section. A comparator,
  * a fraction or majority, a count in a nested bracket, a count before any label, or no section text is
  * residue, and so is a count the section only bounds with a comparator. A bracket opened inside an
- * unclosed citation bracket is nested, so its count is residue too. A bracket with no citation that is not
- * nested keeps main's grading, as do clock times.
+ * unclosed citation bracket is nested, so its count is residue too. A count after a label that pins a
+ * subsection is residue (B-5), and so is any clock time in a labelled bracket (L-1). A bracket with no
+ * citation that is not nested keeps main's grading.
  */
 function checkCounts(text: string, start: number, end: number, parts: Array<{ item: Item; graded: { status: PartStatus; code: RuleCode; cpk: string | null } }>, admitted: Set<string>, texts: Map<string, string>, nestedIn: boolean): void {
   if (!nestedIn && !parts.some((part) => part.item.cpk && part.item.kind !== "quantity")) return;
   parts.forEach((part, index) => {
     if (part.graded.code !== "quantity") return;
     const written = text.slice(part.item.textStart, part.item.textEnd);
-    if (/\b(?:am|pm|a\.m\.|p\.m\.|noon|o'clock)\b/i.test(written) && !FRACTION.test(written)) return;
     const label = [...parts.slice(0, index)].reverse().find((before) => before.item.cpk && before.item.kind !== "quantity");
     const cpk = label && label.graded.status === "grounded" ? label.graded.cpk : null;
+    // B-5: a label that pins a subsection is not checked against the whole section (subsection text is v1.x).
+    const pinned = label !== undefined && (label.graded.code === "grounded-pinpoint" || (cpk !== null && cpk.includes("(")));
     const source = cpk ? texts.get(ancestorOf(cpk, admitted) ?? cpk) ?? "" : "";
     const count = readCount(text, part.item.textStart);
     const next = parts[index + 1]?.item.textStart ?? end;
     const phrase = text.slice(label ? label.item.textEnd : part.item.textStart, next).replace(/^(?:[\s(,;&]|and\b|or\b)+|[\s),;.]+$/gi, "").replace(/\s+/g, " ");
     const bare = phrase === written.trim().replace(/\s+/g, " ");
-    const verbatim = source.replace(/\s+/g, " ").toLowerCase().includes(phrase.toLowerCase());
+    const verbatim = phraseInText(source, phrase);
     const opened = text.slice(start, part.item.textStart);
     const nested = (opened.match(/\(/g)?.length ?? 0) - (opened.match(/\)/g)?.length ?? 0) > 1;
-    const plain = !FRACTION.test(written) && !FRACTION.test(phrase) && !COMPARATOR.test(phrase) && !nested;
+    const plain = !FRACTION.test(written) && !FRACTION.test(phrase) && !COMPARATOR.test(phrase) && !CLOCK_TIME.test(phrase) && !nested && !pinned;
     if (plain && count && source && (bare ? countInText(source, count) : verbatim)) return;
     part.graded = { status: "ungrounded", code: "ungrounded-residue", cpk: null };
   });
+  // L-1: a clock time in a labelled bracket is residue even when no part reads it as a count.
+  const clock = CLOCK_TIME.exec(text.slice(start, end));
+  if (!clock) return;
+  const clockStart = start + clock.index;
+  const clockEnd = clockStart + clock[0].length;
+  const covering = parts.find((part) => part.item.textStart <= clockStart && part.item.textEnd >= clockEnd && !(part.item.cpk && part.item.kind !== "quantity"));
+  if (covering) {
+    covering.graded = { status: "ungrounded", code: "ungrounded-residue", cpk: null };
+    return;
+  }
+  if (parts.some((part) => part.graded.code === "ungrounded-residue" && part.item.textStart <= clockStart && part.item.textEnd >= clockStart)) return;
+  parts.push({ item: makeItem({ kind: "unresolvable", ref: clock[0], residue: true, textStart: clockStart, textEnd: clockEnd }), graded: { status: "ungrounded", code: "ungrounded-residue", cpk: null } });
 }
 
 function gradeItem(item: Item, admitted: Set<string>, trees: TreeIndex, tags: Set<string>, where: "bracket" | "prose"): { status: PartStatus; code: RuleCode; cpk: string | null } {
