@@ -1343,9 +1343,29 @@ function readQuantityAt(text: string, index: number): Item | null {
   return null;
 }
 
-/** FC-5b: a spelled-out cardinal (readCardinal) that starts a word in [from, to) counts as a digit, unless it opens a quantity. */
-function hasNumberWord(text: string, from: number, to: number): boolean {
+/** FW-2: a plain integer count such as 5 members: whole digits, a space, then a counted unit. Not a percentage. */
+function plainIntegerCount(text: string, at: number): boolean {
+  const digits = /^\d+(?=\s+[A-Za-z])/.exec(text.slice(at));
+  if (!digits) return false;
+  const unit = UNIT.exec(wordAfter(text, at + digits[0].length)) ?? GATED.exec(wordAfter(text, at + digits[0].length));
+  return unit !== null && !/^(?:per\s+cent|percent)/i.test(unit[0]);
+}
+
+/**
+ * FC-5b, FW-2: a digit, or a spelled-out cardinal (readCardinal) that starts a word, in [from, to)
+ * counts as a number, unless it opens a quantity (readQuantityAt). A digit is skipped only as a
+ * plain integer count; fractions, ratios, decimals, percentages and times stay residue.
+ */
+function hasNumberToken(text: string, from: number, to: number): boolean {
   for (let at = from; at < to; at += 1) {
+    if (/\d/.test(text[at])) {
+      const quantity = (at === 0 || !/[A-Za-z0-9]/.test(text[at - 1])) && plainIntegerCount(text, at) ? readQuantityAt(text, at) : null;
+      if (quantity) {
+        at = quantity.textEnd - 1;
+        continue;
+      }
+      return true;
+    }
     if (!/[A-Za-z]/.test(text[at]) || (at > 0 && /[A-Za-z]/.test(text[at - 1]))) continue;
     const cardinal = readCardinal(text, at);
     if (!cardinal || cardinal.end > to) continue;
@@ -1512,7 +1532,7 @@ function scanRegion(text: string, from: number, to: number, where: "bracket" | "
         continue;
       }
     }
-    if (where === "bracket" && items.length > 0 && (/\d/.test(text.slice(cursor, to)) || hasNumberWord(text, cursor, to))) {
+    if (where === "bracket" && items.length > 0 && hasNumberToken(text, cursor, to)) {
       items.push(makeItem({
         kind: "residue",
         ref: text.slice(cursor, to).trim().slice(0, 40),
