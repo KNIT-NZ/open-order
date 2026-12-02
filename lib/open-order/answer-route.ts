@@ -81,6 +81,7 @@ import { corroborateClaimAppeal, rejectedBottomLineClaims } from "@/lib/ai/claim
 import { buildStatusLine } from "@/lib/open-order/status-line";
 import { loadEditionFacts, type EditionFacts } from "@/lib/edition-facts";
 import { searchProceduralAuthorities } from "@/lib/procedural-search";
+import { createRequestSearch, mapOrdered } from "@/lib/request-search.js";
 import { applyStructuredHedge, assessCitations, isNumberRangeBracket, rewriteByGrammar } from "@/lib/citations/grammar";
 import { applyPlaceholderOnlyCap, mintPlaceholderToken, neutraliseForgedMarkers, realignPlaceholderSpans, renderInsertedPlaceholders, type PlaceholderSpan } from "@/lib/citations/placeholder";
 import {
@@ -182,7 +183,8 @@ type AnswerRouteDeps = {
 export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps = {}) {
   const generate = deps.generateJson ?? generateJson;
   const streamAnswer = deps.streamText ?? streamText;
-  const searchAuthorities = deps.searchProceduralAuthorities ?? searchProceduralAuthorities;
+  // Request-scoped: identical searches within this request share one call.
+  const searchAuthorities = createRequestSearch(deps.searchProceduralAuthorities ?? searchProceduralAuthorities);
   const selectAuthorities = deps.selectV517ProductionAuthorities ?? selectV517ProductionAuthorities;
   let body: unknown;
 
@@ -548,35 +550,38 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
 
           const searches: SearchExecution[] = [];
 
-          for (const dimension of queryPlan) {
-            const searchResponse = await searchAuthorities({
-              q: dimension.query,
-              corpus: effectiveCorpus,
-              limit: 10,
-              offset: 0,
-            });
+          // The legacy query-plan utility may cap planned queries at three.
+          // Run the two distinct incident facets independently if omitted;
+          // never pretend they were included merely because the planner named them.
+          // The skip decision reads query strings only, so planned and extra
+          // searches run as one ordered batch and are recorded in plan order.
+          const searchedQueries = new Set(queryPlan.map((dimension) => dimension.query.toLowerCase()));
+          const extraQueries: string[] = [];
+          for (const query of additionalScenarioQueries) {
+            if (searchedQueries.has(query.toLowerCase())) continue;
+            searchedQueries.add(query.toLowerCase());
+            extraQueries.push(query);
+          }
+          const plannedResponses = await mapOrdered(
+            [...queryPlan.map((dimension) => dimension.query), ...extraQueries],
+            (query) => searchAuthorities({ q: query, corpus: effectiveCorpus, limit: 10, offset: 0 }),
+          );
 
+          queryPlan.forEach((dimension, index) => {
             searches.push({
               query: dimension.query,
               corpus: effectiveCorpus,
               provenance: dimension.provenance,
-              results: searchResponse.results,
+              results: plannedResponses[index].results,
             });
-          }
-          // The legacy query-plan utility may cap planned queries at three.
-          // Run the two distinct incident facets independently if omitted;
-          // never pretend they were included merely because the planner named them.
-          for (const query of additionalScenarioQueries) {
-            if (searches.some((search) => search.query.toLowerCase() === query.toLowerCase())) continue;
-            const searchResponse = await searchAuthorities({
-              q: query, corpus: effectiveCorpus, limit: 10, offset: 0,
-            });
+          });
+          extraQueries.forEach((query, index) => {
             searches.push({
               query, corpus: effectiveCorpus, provenance: "planner",
-              results: searchResponse.results,
+              results: plannedResponses[queryPlan.length + index].results,
             });
             expandedQueries.push(query);
-          }
+          });
 
           let selected = selectFinalAuthorities({
             searches,
@@ -605,28 +610,33 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             );
             let bridgeSearchCount = 0;
 
+            const keptBridges: typeof bridgeRequests = [];
             for (const bridge of bridgeRequests) {
               const searchKey = `${bridge.corpus ?? "auto"}::${bridge.query.toLowerCase()}`;
               if (existingBridgeSearchKeys.has(searchKey)) continue;
-
-              const searchResponse = await searchAuthorities({
+              existingBridgeSearchKeys.add(searchKey);
+              keptBridges.push(bridge);
+            }
+            const bridgeResponses = await mapOrdered(keptBridges, (bridge) =>
+              searchAuthorities({
                 q: bridge.query,
                 corpus: bridge.corpus,
                 limit: 10,
                 offset: 0,
-              });
+              }),
+            );
 
+            keptBridges.forEach((bridge, index) => {
               searches.push({
                 query: bridge.query,
                 corpus: bridge.corpus,
                 provenance: "corpus_bridge",
                 bridgeSourceQuery: bridge.sourceQuery,
                 bridgeSourceCitationLabel: bridge.sourceCitationLabel,
-                results: searchResponse.results,
+                results: bridgeResponses[index].results,
               });
-              existingBridgeSearchKeys.add(searchKey);
               bridgeSearchCount += 1;
-            }
+            });
 
             if (bridgeSearchCount > 0) {
               selected = selectFinalAuthorities({
@@ -665,24 +675,30 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               ),
             );
 
+            const keptRecoveries: typeof recoveryRequests = [];
             for (const recovery of recoveryRequests) {
               const searchKey = `${recovery.corpus ?? "auto"}::${recovery.query.toLowerCase()}`;
               if (existingSearchKeys.has(searchKey)) continue;
-
-              const searchResponse = await searchAuthorities({
+              existingSearchKeys.add(searchKey);
+              keptRecoveries.push(recovery);
+            }
+            const recoveryResponses = await mapOrdered(keptRecoveries, (recovery) =>
+              searchAuthorities({
                 q: recovery.query,
                 corpus: recovery.corpus,
                 limit: 10,
                 offset: 0,
-              });
+              }),
+            );
 
+            keptRecoveries.forEach((recovery, index) => {
+              const searchResponse = recoveryResponses[index];
               searches.push({
                 query: recovery.query,
                 corpus: recovery.corpus,
                 provenance: "recovery",
                 results: searchResponse.results,
               });
-              existingSearchKeys.add(searchKey);
 
               recoveryAttempts.push({
                 slotKey: recovery.slotKey,
@@ -690,7 +706,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 corpus: recovery.corpus,
                 resultCount: searchResponse.results.length,
               });
-            }
+            });
 
             if (recoveryAttempts.length > 0) {
               selected = selectFinalAuthorities({
