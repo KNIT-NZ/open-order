@@ -16,7 +16,7 @@ export const STATUS_TOOLTIPS = {
 export const STATUS_EXPLANATIONS = {
   supported: "Every substantive line passed Open Order's checks against its selected sources; not a ruling.",
   partial: "Some lines were removed, rewritten or not fully checked; read the cited sources yourself.",
-  not_verified: "Checks did not run or did not complete; treat listed sources as starting points only.",
+  not_verified: "Checks did not run, did not finish or did not pass; treat listed sources as starting points only.",
 } as const;
 /** P-99a: leads every answer after an adjudication outage, fallback or served draft. */
 export const OUTAGE_NOTICE_SECTION =
@@ -46,6 +46,8 @@ export function sourceLinkTitle(documentCorpus: string): string {
   if (documentCorpus === "speakers_rulings") return SR_SOURCE_LINK_TITLE;
   return SOURCE_LINK_HINT;
 }
+/** B-2b: the withheld-answer Bottom line, followed by the citations and a full stop. */
+export const WITHHELD_BODY_LEAD = "Relevant sources were found, but the draft answer did not pass the checks, so no answer is given";
 export const SR_SEGMENT_EMPTY = "";
 /** A-1: shown whenever a Speakers' Rulings source is cited, including when the edition check fails (Q4). */
 export const SR_SEGMENT = " · Speakers’ Rulings 2023 (rulings to the end of the 53rd Parliament; predates the current Standing Orders; may have been superseded; not itself an authoritative source)";

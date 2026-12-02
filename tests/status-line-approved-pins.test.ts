@@ -10,6 +10,7 @@ import {
   UNCONFIRMED_CARD_MARKER,
   UNCONFIRMED_PILL_NAME,
   UNCONFIRMED_PILL_SUFFIX,
+  WITHHELD_BODY_LEAD,
   unconfirmedPillName,
 } from "../lib/open-order/status-line";
 
@@ -83,4 +84,11 @@ test("approved wording: the P-99d name for SO 12 is the approved example", () =>
     "Standing Orders SO 12, unconfirmed: not confirmed to apply to your question. Check it before relying on it.",
   );
   assert.equal(`SO 12${UNCONFIRMED_PILL_SUFFIX}`, "SO 12 · unconfirmed");
+});
+
+test("approved wording: WITHHELD_BODY_LEAD (B-2b) value is byte-exact", () => {
+  const bytes = Buffer.from(WITHHELD_BODY_LEAD, "utf8");
+  assert.equal(bytes.toString("utf8"), "Relevant sources were found, but the draft answer did not pass the checks, so no answer is given");
+  assert.equal(bytes.length, 96);
+  assert.equal(createHash("sha256").update(bytes).digest("hex"), "3d7deed564b76c01f75d362139a44c7f71093e96d9dfbb34f93606deb8b87563");
 });

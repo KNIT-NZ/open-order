@@ -1,5 +1,5 @@
 // lib/procedural-reasoning.ts
-import { FALLBACK_NOTICE, OUTAGE_DRAFT_MARKER, OUTAGE_NOTICE_SECTION } from "@/lib/open-order/status-line";
+import { FALLBACK_NOTICE, OUTAGE_DRAFT_MARKER, OUTAGE_NOTICE_SECTION, WITHHELD_BODY_LEAD } from "@/lib/open-order/status-line";
 import type { ProceduralSearchResult } from "@/lib/procedural-search";
 import { cleanQuery } from "@/lib/search-core";
 import { citationTokenMatchesLabel, citationTokensInBrackets, conceptsMatchingLabels, usableSourceAnchor } from "@/lib/procedural-mechanisms";
@@ -3368,7 +3368,7 @@ export function buildFallbackAnswer(input: {
         : foundButRejected
           ? "Retrieval found possible authorities, but none passed source-grounded selection; no procedural conclusion can be made from this result."
           : best.length > 0
-            ? `Relevant authorities were retrieved, but the drafted answer did not pass the checks ${citations.join(" ")}.`
+            ? `${WITHHELD_BODY_LEAD} ${citations.join(" ")}.`
             : "No sufficiently relevant authority was retrieved to support a procedural conclusion.";
 
   const whatThisMeans = foundButRejected
