@@ -1863,8 +1863,8 @@ const FRACTION = /\/|majority|thirds|half|halves|quarters|fifths/i;
 // lives beside the bracket count check and is the only count rule either path uses.
 // ---------------------------------------------------------------------------------------------------------------
 
-/** One sentence of section text, and the paragraph (with its lead-in chain) that holds it. */
-export type SectionSentence = { sentence: string; paragraph: string };
+/** One sentence of section text, the paragraph (with its lead-in chain) that holds it, and the lead-in's length. */
+export type SectionSentence = { sentence: string; paragraph: string; lead: number };
 
 // Words before a full stop that do not end a sentence.
 const BM_ABBREVIATIONS = new Set(["eg", "ie", "etc", "cf", "cl", "cls", "para", "paras", "approx", "sch", "pt", "ss", "app", "appx", "viz", "hon", "rt", "pp", "ch", "art", "no", "nos", "dr", "mr", "mrs", "ms", "st", "vs", "al", "so", "sos", "sr", "vol"]);
@@ -1924,7 +1924,7 @@ export function segmentSectionText(text: string): SectionSentence[] {
     const prefix = stack.map((entry) => entry.text).join(" ");
     const sentences = bmSplitLine(body);
     const paragraph = prefix ? `${prefix} ${body}` : body;
-    for (const sentence of sentences) out.push({ sentence: prefix ? `${prefix} ${sentence}` : sentence, paragraph });
+    for (const sentence of sentences) out.push({ sentence: prefix ? `${prefix} ${sentence}` : sentence, paragraph, lead: prefix ? prefix.length + 1 : 0 });
     const last = sentences[sentences.length - 1] ?? "";
     if (/[:\u2014\u2013]\s*$|\s-\s*$/.test(last)) stack.push({ level, text: last });
   }
@@ -2037,6 +2037,8 @@ const BM_ANCHOR = /^\s*,?\s*((?:of|from|after|following|commencing|since|before)
 const BM_LEAD_CONDITION = /^((?:if|when|where|once|after|before|following|on|upon|during|while|until|for\s+the\s+purposes?\s+of|in\s+the\s+case\s+of)\b[^,;:\u2014\u2013]*)/i;
 // DL ruling (b): a period scope after the count ("in the calendar year", "in each session") is an anchor too.
 const BM_PERIOD_SCOPE = /^\s*,?\s*((?:in|during|per)\s+(?:(?:the|each|any|a|every|that|one)\s+)?(?:(?:calendar|financial|parliamentary)\s+)?(?:year|session|term|parliament)\b)/i;
+// DL ruling (d): a restrictive referent word in the words that lead up to the count.
+const BM_REFERENT = /\b(?:other|remaining|such)\b/gi;
 const BM_INLINE_CONDITION = /\b(?:after\s+consultation\s+with|by\s+order\s+of|on\s+the\s+motion\s+of|with\s+the\s+(?:leave|agreement|consent)\s+of|at\s+the\s+request\s+of|on\s+the\s+recommendation\s+of|if\s+requested|by\s+leave)\b[^,;:.\u2014\u2013]*/gi;
 
 /** Lower case, numbers as digits, words only: the form in which a qualification is looked for in a claim. */
@@ -2061,7 +2063,7 @@ function bmQualifications(sentence: string, found: { end: number }): string[] {
 export type CountFailure =
   | "clock" | "fraction" | "percent" | "unitless" | "two_values" | "uncited" | "no_label" | "sr" | "pinned"
   | "ungrounded" | "no_source" | "negated" | "no_match" | "many_match" | "bounded" | "range" | "other_number" | "tail"
-  | "qualification";
+  | "qualification" | "referent";
 
 /**
  * P-120 B-match, source side: the count is in exactly one sentence of the section and once in it; that sentence
@@ -2069,13 +2071,13 @@ export type CountFailure =
  * qualifying tail the claim drops (DQ-9); neither it nor its paragraph is negated; and the claim keeps, word for
  * word, the anchor after the count and every procedural condition of the sentence (DQ-9 strict).
  */
-function bmSourceFailure(source: string, count: { value: number; unit: string }, claimBound: string, claimText: string): CountFailure | null {
+function bmSourceFailure(source: string, count: { value: number; unit: string; at: number }, claimBound: string, claimText: string): CountFailure | null {
   const claimTail = BM_SUCH_TAIL.test(claimText);
   const same = (found: BmCount) => found.value === count.value && found.unit === count.unit;
   const hits = segmentSectionText(source).filter((entry) => bmCounts(entry.sentence).some(same));
   if (hits.length === 0) return "no_match";
   if (hits.length > 1) return "many_match";
-  const { sentence, paragraph } = hits[0];
+  const { sentence, paragraph, lead } = hits[0];
   const matches = bmCounts(sentence).filter(same);
   if (matches.length !== 1) return "many_match";
   const found = matches[0];
@@ -2088,7 +2090,20 @@ function bmSourceFailure(source: string, count: { value: number; unit: string },
   if (bmNegated(sentence) || bmNegated(paragraph)) return "negated";
   const claim = bmPlain(claimText);
   if (bmQualifications(sentence, found).some((qualification) => !claim.includes(qualification))) return "qualification";
+  // DL ruling (d): the words attached to the count ("Each other member: 5 minutes") carry the same restrictive
+  // referent words (other, remaining, such) in the claim and in the source sentence, lead-in aside.
+  if (bmReferents(claimText.slice(0, count.at)) !== bmReferents(sentence.slice(lead, found.at))) return "referent";
   return null;
+}
+
+/**
+ * The restrictive referent words attached to a count, lower case and sorted, as one key: the last four words
+ * before it once its bound words ("for up to") are set aside.
+ */
+function bmReferents(textBefore: string): string {
+  const words = textBefore.split(/\s+/).filter(Boolean);
+  while (words.length > 0 && BM_BOUND_WORDS.has(words[words.length - 1].replace(/[^A-Za-z]/g, "").toLowerCase())) words.pop();
+  return [...words.slice(-4).join(" ").matchAll(BM_REFERENT)].map((match) => match[0].toLowerCase()).sort().join(" ");
 }
 
 /** Digits and number words compare by value (P-120 P-3): each cardinal word becomes its digits. */

@@ -190,3 +190,19 @@ test("B-match CONSTRUCTED: DL ruling (b), a period scope after the count is an a
   // Narrow: other words after the count are not period scopes.
   assert.equal(countClaimFailure("A member may ask 12 questions [SO 9].", so9("A member may ask 12 questions in the House.")), null);
 });
+
+test("B-match CONSTRUCTED: DL ruling (d), an added or dropped restrictive referent before the count withholds", () => {
+  const row = (text: string) => [{ citationLabel: "SO 9", sectionContent: `9 Speeches\n${text}` }];
+  const src = row("Member moving motion: 10 minutes\nEach other member: 5 minutes\nWhole debate: 1 hour");
+  assert.equal(countClaimFailure("Each member: 5 minutes [SO 9].", src), "referent");
+  assert.equal(countClaimFailure("Each other member: 5 minutes [SO 9].", src), null);
+  assert.equal(countClaimFailure("Each remaining member may speak for 5 minutes [SO 9].", row("Each member may speak for 5 minutes.")), "referent");
+  assert.equal(countClaimFailure("Each member may speak for 5 minutes [SO 9].", row("Each such member may speak for 5 minutes.")), "referent");
+  assert.equal(countClaimFailure("Each such member may speak for 5 minutes [SO 9].", row("Each such member may speak for 5 minutes.")), null);
+  assert.equal(countClaimFailure("Each member may speak for up to 5 minutes [SO 9].", row("Each other member may speak for up to 5 minutes.")), "referent");
+  // Narrow: a referent word after the count, far before it, or in the lead-in, is not compared.
+  assert.equal(countClaimFailure("The statement covers the next 12 months [SO 9].", row("The statement sets out other policy intentions for the next 12 months.")), null);
+  assert.equal(countClaimFailure("The statement sets out policy intentions for the next 12 months [SO 9].", row("The statement sets out other policy intentions for the next 12 months.")), null);
+  assert.equal(countClaimFailure("A member may speak for 5 minutes [SO 9].", row("A member may speak for 5 minutes on any other matter.")), null);
+  assert.equal(countClaimFailure("Members may speak for 5 minutes [SO 9].", row("(1) For such debates,\u2014\n(a) members may speak for 5 minutes.")), null);
+});
