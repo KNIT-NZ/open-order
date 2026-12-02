@@ -286,6 +286,8 @@ type Item = {
   spanMembers: string[];
   rangeFault: "multi" | "continuation" | null;
   continuedPin: boolean;
+  /** FC-1 rule 3: the letter and roman readings of an ambiguous continuation, resolved when graded. */
+  cpkReadings: string[] | null;
   open: boolean;
   year: number | null;
   yearBound: boolean;
@@ -393,6 +395,32 @@ function continuationCpk(prevCpk: string, pins: string): string {
   }
   const base = rooted ? prevCpk.slice(0, prevCpk.length - suffix.length) : prevCpk;
   return `${base}${kept.join("")}${pins}`;
+}
+
+/**
+ * FC-1 rule 3 (P-101). A single ambiguous group (i) (v) (x) (l) (c) (d) (m) after a path that ends
+ * in a letter or a roman has two readings. Letter: replace the deepest letter. Roman: replace the
+ * deepest roman, or append after a letter. The tree picks one when graded. Null leaves the PR #43 reading.
+ */
+function ambiguousReadings(prevCpk: string, pins: string): string[] | null {
+  if (!/^\([ivxlcdm]\)$/i.test(pins)) return null;
+  const groups = [...prevCpk.matchAll(/\([^()]*\)/g)].map((match) => match[0]);
+  const suffix = groups.join("");
+  if (!suffix || !prevCpk.endsWith(suffix)) return null;
+  const depths = pathDepths(groups);
+  const last = depths[depths.length - 1];
+  if (last !== 1 && last !== 2) return null;
+  const base = prevCpk.slice(0, prevCpk.length - suffix.length);
+  const letterAt = depths.lastIndexOf(1);
+  const romanAt = depths.lastIndexOf(2);
+  const letter = `${base}${groups.slice(0, letterAt).join("")}${pins}`;
+  const roman = `${base}${groups.slice(0, romanAt >= 0 ? romanAt : groups.length).join("")}${pins}`;
+  return [letter, roman];
+}
+
+function continuationItem(kind: string, prevCpk: string, pins: string, textStart: number, textEnd: number): Item {
+  const cpk = continuationCpk(prevCpk, pins);
+  return makeItem({ kind, ref: cpk, cpk, pins, continuedPin: true, cpkReadings: ambiguousReadings(prevCpk, pins), textStart, textEnd });
 }
 
 function readPins(text: string, index: number): { pins: string; end: number } {
@@ -557,6 +585,7 @@ function makeItem(partial: Partial<Item> & Pick<Item, "kind" | "ref" | "textStar
     spanMembers: [],
     rangeFault: null,
     continuedPin: false,
+    cpkReadings: null,
     open: false,
     year: null,
     yearBound: false,
@@ -940,9 +969,8 @@ function readProvisionAt(text: string, index: number, inBracket: boolean, singul
     const pinOnly = readPins(text, after);
     if (pinOnly.pins && pinOnly.end > after && items.length > 0) {
       const prev = items[items.length - 1];
-      const cpk = continuationCpk(prev.cpk ?? "", pinOnly.pins);
       const tail = unreadablePinTail(text, pinOnly.end);
-      items.push(makeItem({ kind: "standing_order", ref: cpk, cpk, pins: pinOnly.pins, continuedPin: true, textStart: skipSpace(text, after), textEnd: pinOnly.end }));
+      items.push(continuationItem("standing_order", prev.cpk ?? "", pinOnly.pins, skipSpace(text, after), pinOnly.end));
       if (tail.end > tail.start) items.push(pinResidue(text, tail.start, tail.end));
       cursor = tail.end;
       continue;
@@ -1390,8 +1418,7 @@ function scanRegion(text: string, from: number, to: number, where: "bracket" | "
       if (pin.pins && pin.end > join.end) {
         const prev = items[items.length - 1];
         if (prev?.cpk) {
-          const cpk = continuationCpk(prev.cpk, pin.pins);
-          items.push(makeItem({ kind: prev.kind, ref: cpk, cpk, pins: pin.pins, continuedPin: true, textStart: join.end, textEnd: pin.end }));
+          items.push(continuationItem(prev.kind, prev.cpk, pin.pins, join.end, pin.end));
           cursor = pin.end;
           continue;
         }
@@ -1666,6 +1693,17 @@ function revokedIntegerBetween(parent: string, startTok: string, endTok: string)
   return false;
 }
 
+/** FC-1 rule 3: exactly one reading in the tree is used. Both fail closed as ambiguous. Neither is graded as written, so it is nonexistent. */
+function chooseReading(readings: string[], written: string | null, admitted: Set<string>, trees: TreeIndex): { cpk: string | null; code: RuleCode | null } {
+  const existing = [...new Set(readings)].filter((reading) => {
+    const ancestor = ancestorOf(reading, admitted);
+    return Boolean(ancestor && trees.nodes.get(ancestor)?.has(reading));
+  });
+  if (existing.length === 1) return { cpk: existing[0], code: null };
+  if (existing.length > 1) return { cpk: null, code: "ambiguous-tree" };
+  return { cpk: written, code: null };
+}
+
 function gradeItem(item: Item, admitted: Set<string>, trees: TreeIndex, tags: Set<string>, where: "bracket" | "prose"): { status: PartStatus; code: RuleCode; cpk: string | null } {
   if (item.pinRange) return gradePinRange(item, admitted, trees);
   if (item.quantity) return { status: "not_citation", code: "quantity", cpk: null };
@@ -1697,6 +1735,12 @@ function gradeItem(item: Item, admitted: Set<string>, trees: TreeIndex, tags: Se
       }
       return { status: "ungrounded", code: "ungrounded-not-admitted", cpk: null };
     }
+  }
+  if (item.cpkReadings) {
+    const chosen = chooseReading(item.cpkReadings, item.cpk, admitted, trees);
+    if (chosen.code) return { status: "ungrounded", code: chosen.code, cpk: null };
+    item.cpk = chosen.cpk;
+    item.ref = chosen.cpk ?? item.ref;
   }
   const cpk = item.cpk;
   if (!cpk) return { status: "ungrounded", code: "ungrounded-residue", cpk: null };
