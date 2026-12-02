@@ -2229,7 +2229,7 @@ export function rewriteForbiddenAuthorityMentions(input: {
 
 export function validateAnswerCitations(input: {
   answerText: string;
-  authorities: Array<{ citationLabel: string }>;
+  authorities: Array<{ citationLabel: string; sectionContent?: string }>;
 }): { ok: true } | { ok: false; invalidCitations: string[] } {
   const cited = extractInlineCitations(input.answerText);
   if (cited.length === 0) {

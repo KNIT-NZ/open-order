@@ -1367,10 +1367,32 @@ function readQuantityAt(text: string, index: number): Item | null {
   return null;
 }
 
-/** FC-5b: a spelled-out cardinal (readCardinal) that starts a word in [from, to) counts as a digit, unless it opens a quantity. */
-function hasNumberWord(text: string, from: number, to: number): boolean {
+/** FW-2: a plain integer count such as 5 members: whole digits, a space, then a counted unit. Not a percentage. */
+function plainIntegerCount(text: string, at: number): boolean {
+  const digits = /^\d+(?=\s+[A-Za-z])/.exec(text.slice(at));
+  if (!digits) return false;
+  const unit = UNIT.exec(wordAfter(text, at + digits[0].length)) ?? GATED.exec(wordAfter(text, at + digits[0].length));
+  return unit !== null && !/^(?:per\s+cent|percent)/i.test(unit[0]);
+}
+
+/**
+ * FC-5b, FW-2: a digit, or a spelled-out cardinal (readCardinal) that starts a word, in [from, to)
+ * counts as a number, unless it opens a quantity (readQuantityAt). A digit is skipped only as a
+ * plain integer count; fractions, ratios, decimals, percentages and times stay residue.
+ */
+function hasNumberToken(text: string, from: number, to: number): boolean {
   for (let at = from; at < to; at += 1) {
+    if (/\d/.test(text[at])) {
+      const quantity = (at === 0 || !/[A-Za-z0-9]/.test(text[at - 1])) && plainIntegerCount(text, at) ? readQuantityAt(text, at) : null;
+      if (quantity) {
+        at = quantity.textEnd - 1;
+        continue;
+      }
+      return true;
+    }
     if (!/[A-Za-z]/.test(text[at]) || (at > 0 && /[A-Za-z]/.test(text[at - 1]))) continue;
+    const ordinal = readOrdinal(text, at);
+    if (ordinal && ordinal.end <= to && [COUNT_NOUN, UNIT, GATED].some((unit) => unit.test(text.slice(ordinal.end, to).replace(/^\s+/, "")))) return true;
     const cardinal = readCardinal(text, at);
     if (!cardinal || cardinal.end > to) continue;
     const quantity = readQuantityAt(text, at);
@@ -1536,7 +1558,7 @@ function scanRegion(text: string, from: number, to: number, where: "bracket" | "
         continue;
       }
     }
-    if (where === "bracket" && items.length > 0 && (/\d/.test(text.slice(cursor, to)) || hasNumberWord(text, cursor, to))) {
+    if (where === "bracket" && items.length > 0 && hasNumberToken(text, cursor, to)) {
       items.push(makeItem({
         kind: "residue",
         ref: text.slice(cursor, to).trim().slice(0, 40),
@@ -1761,6 +1783,79 @@ function chooseReading(readings: string[], written: string | null, admitted: Set
   return { cpk: written, code: null };
 }
 
+/** P-108 (b): the unit of a count, normalised: lower case, single spaces, singular, abbreviations spelled out. */
+function countUnit(rest: string): string | null {
+  const match = UNIT.exec(rest) ?? GATED.exec(rest) ?? COUNT_NOUN.exec(rest);
+  if (!match) return null;
+  const unit = match[0].toLowerCase().replace(/\s+/g, " ");
+  if (/^(?:%|per cent|percent)$/.test(unit)) return null;
+  const spelled: Record<string, string> = { people: "person", persons: "person", secs: "second", sec: "second", mins: "minute", min: "minute", hrs: "hour", hr: "hour", mps: "mp", parties: "party" };
+  return spelled[unit] ?? unit.replace(/s$/, "");
+}
+
+/** P-108 (b): a plain count: 1 to 999, digits with no leading zero or a spelled-out cardinal, then a counted unit. */
+function readCount(text: string, at: number): { value: number; unit: string; form: "digit" | "word" } | null {
+  if (!boundary(text, at)) return null;
+  const digits = /^([1-9]\d{0,2})(?![\d,.:/%A-Za-z])/.exec(text.slice(at));
+  const cardinal = digits ? null : readCardinal(text, at);
+  const value = digits ? Number(digits[1]) : cardinal?.value ?? null;
+  const end = digits ? at + digits[0].length : cardinal?.end ?? at;
+  if (value === null || value < 1 || value > 999) return null;
+  const unit = countUnit(wordAfter(text, end));
+  return unit ? { value, unit, form: digits ? "digit" : "word" } : null;
+}
+
+/** P-108 (b): the cited text has the same count: equal value, written the same way (digits or words), equal unit phrase. */
+function countInText(source: string, count: { value: number; unit: string; form: "digit" | "word" }): boolean {
+  for (let at = 0; at < source.length; at += 1) {
+    if (!/[0-9A-Za-z]/.test(source[at]) || (at > 0 && /[0-9A-Za-z]/.test(source[at - 1]))) continue;
+    const found = readCount(source, at);
+    if (!found || found.value !== count.value || found.form !== count.form || found.unit !== count.unit) continue;
+    // A count the section bounds with a comparator is not the same count (P-108 (b)).
+    const before = source.slice(Math.max(0, at - 40), at).split(/\s+/).filter(Boolean).slice(-3).join(" ");
+    const after = source.slice(at, at + 48);
+    if (COMPARATOR.test(before) || /\bor\s+(?:more|fewer|less|over|under)\b|\band\s+(?:over|above|upwards)\b/i.test(after)) continue;
+    return true;
+  }
+  return false;
+}
+
+// Words and signs that bound a count rather than state it (P-108 (b)).
+const COMPARATOR = /(?:\b(?:fewer|less|more|most|least|up\s+to|within|later|earlier|about|around|approximately|roughly|nearly|almost|beyond|over|under|above|below|exceed\w*|maximum|minimum|max|min|until|before|after|between|than|only|just|upwards|plus)\b|[<>≤≥~±+])/i;
+// Fractions and majorities are withheld after a label, like percentages (P-108 (b)).
+const FRACTION = /\/|majority|thirds|half|halves|quarters|fifths/i;
+
+/**
+ * P-108 (b): a count inside a citation bracket (a gloss or a bare member) is served only when the section
+ * text of the label it follows has the same count, in the same form and unit. When the count is written
+ * with other words, the whole phrase must appear verbatim (spacing and letter case aside) in that section. A comparator,
+ * a fraction or majority, a count in a nested bracket, a count before any label, or no section text is
+ * residue, and so is a count the section only bounds with a comparator. A bracket opened inside an
+ * unclosed citation bracket is nested, so its count is residue too. A bracket with no citation that is not
+ * nested keeps main's grading, as do clock times.
+ */
+function checkCounts(text: string, start: number, end: number, parts: Array<{ item: Item; graded: { status: PartStatus; code: RuleCode; cpk: string | null } }>, admitted: Set<string>, texts: Map<string, string>, nestedIn: boolean): void {
+  if (!nestedIn && !parts.some((part) => part.item.cpk && part.item.kind !== "quantity")) return;
+  parts.forEach((part, index) => {
+    if (part.graded.code !== "quantity") return;
+    const written = text.slice(part.item.textStart, part.item.textEnd);
+    if (/\b(?:am|pm|a\.m\.|p\.m\.|noon|o'clock)\b/i.test(written) && !FRACTION.test(written)) return;
+    const label = [...parts.slice(0, index)].reverse().find((before) => before.item.cpk && before.item.kind !== "quantity");
+    const cpk = label && label.graded.status === "grounded" ? label.graded.cpk : null;
+    const source = cpk ? texts.get(ancestorOf(cpk, admitted) ?? cpk) ?? "" : "";
+    const count = readCount(text, part.item.textStart);
+    const next = parts[index + 1]?.item.textStart ?? end;
+    const phrase = text.slice(label ? label.item.textEnd : part.item.textStart, next).replace(/^(?:[\s(,;&]|and\b|or\b)+|[\s),;.]+$/gi, "").replace(/\s+/g, " ");
+    const bare = phrase === written.trim().replace(/\s+/g, " ");
+    const verbatim = source.replace(/\s+/g, " ").toLowerCase().includes(phrase.toLowerCase());
+    const opened = text.slice(start, part.item.textStart);
+    const nested = (opened.match(/\(/g)?.length ?? 0) - (opened.match(/\)/g)?.length ?? 0) > 1;
+    const plain = !FRACTION.test(written) && !FRACTION.test(phrase) && !COMPARATOR.test(phrase) && !nested;
+    if (plain && count && source && (bare ? countInText(source, count) : verbatim)) return;
+    part.graded = { status: "ungrounded", code: "ungrounded-residue", cpk: null };
+  });
+}
+
 function gradeItem(item: Item, admitted: Set<string>, trees: TreeIndex, tags: Set<string>, where: "bracket" | "prose"): { status: PartStatus; code: RuleCode; cpk: string | null } {
   if (item.pinRange) return gradePinRange(item, admitted, trees);
   if (item.quantity) return { status: "not_citation", code: "quantity", cpk: null };
@@ -1971,14 +2066,16 @@ export function buildProvisionTree(label: string, sectionContent: string): strin
   return [...buildTree(label, sectionContent).nodes].sort();
 }
 
-function indexTrees(authorities: GrammarAuthority[], override: Record<string, string[]> | null | undefined): { admitted: Set<string>; trees: TreeIndex } {
+function indexTrees(authorities: GrammarAuthority[], override: Record<string, string[]> | null | undefined): { admitted: Set<string>; trees: TreeIndex; texts: Map<string, string> } {
   const admitted = new Set<string>();
+  const texts = new Map<string, string>();
   const nodes = new Map<string, Set<string>>();
   const unknown = new Set<string>();
   for (const authority of authorities) {
     const cpk = labelToCpk(authority.citationLabel);
     if (!cpk) continue;
     admitted.add(cpk);
+    if (authority.sectionContent?.trim()) texts.set(cpk, `${texts.get(cpk) ?? ""}\n${normalizeGrammarTextStable(authority.sectionContent).text}`);
     if (override && Object.prototype.hasOwnProperty.call(override, cpk)) {
       nodes.set(cpk, new Set(override[cpk]));
       continue;
@@ -1998,7 +2095,7 @@ function indexTrees(authorities: GrammarAuthority[], override: Record<string, st
     const built = buildTree(authority.citationLabel, authority.sectionContent);
     nodes.set(cpk, built.nodes);
   }
-  return { admitted, trees: { nodes, unknown } };
+  return { admitted, trees: { nodes, unknown }, texts };
 }
 
 function findBrackets(text: string): Array<{ start: number; end: number; contentStart: number; contentEnd: number }> {
@@ -2023,7 +2120,7 @@ function findBrackets(text: string): Array<{ start: number; end: number; content
 export function assessCitations(text: string, authorities: GrammarAuthority[], options: GrammarOptions = {}): GrammarAssessment {
   const norm = normalizeGrammarTextStable(text);
   const tags = new Set(options.deferralTags ?? []);
-  const { admitted, trees } = indexTrees(authorities, options.provisionTree);
+  const { admitted, trees, texts } = indexTrees(authorities, options.provisionTree);
   const bracketsRaw = findBrackets(norm.text);
   const masked = norm.text.split("");
   for (const bracket of bracketsRaw) {
@@ -2067,6 +2164,8 @@ export function assessCitations(text: string, authorities: GrammarAuthority[], o
       }));
     }
     const parts = parsed.items.map((item) => ({ item, graded: gradeItem(item, admitted, trees, tags, "bracket") }));
+    const nestedIn = bracketsRaw.some((outer) => outer.end === bracket.start && norm.text[outer.end] === "[" && outer.contentEnd === outer.end);
+    checkCounts(norm.text, bracket.contentStart, bracket.contentEnd, parts, admitted, texts, nestedIn);
     for (const part of parts) rememberSpan(part.item, part.graded);
     for (const part of parts) {
       if (part.item.year && !part.item.yearBound && part.graded.status === "grounded") {
