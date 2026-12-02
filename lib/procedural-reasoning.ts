@@ -2158,6 +2158,8 @@ export function validateAnswerAuthorityMentions(input: {
 }
 
 const OPEN_TAIL = new RegExp(`^${WS}(?:et${WS}seq\\.?|ff\\.?|and${WS}following)(?![A-Za-z])`, "i");
+// The same tail, matched in place at a position (sticky), so no copy of the rest of the text is made per mention.
+const OPEN_TAIL_AT = new RegExp(OPEN_TAIL.source.replace(/^\^/, ""), "iy");
 
 function startsSentence(before: string): boolean {
   const line = before.slice(before.lastIndexOf("\n") + 1);
@@ -2195,6 +2197,10 @@ function rewriteUnadmittedList(mention: string, allowed: Set<string>, lead: stri
   return out;
 }
 
+// How much of the rewritten text before a mention the rewrite keeps to read: far more than the 80 characters
+// the placeholder and the 64 the sentence-start check look at.
+const REWRITE_TAIL = 4096;
+
 export function rewriteForbiddenAuthorityMentions(input: {
   answerText: string;
   authorities: Array<{ citationLabel: string }>;
@@ -2207,27 +2213,50 @@ export function rewriteForbiddenAuthorityMentions(input: {
   if (spans.length === 0) return { rewrittenText: input.answerText, removedMentions: [] };
   const removed: string[] = [];
   let cursor = 0;
-  let rewritten = "";
+  // The output is kept as parts plus a bounded tail. The placeholder and list rewrites read only the end of the
+  // text before a mention, and reading the end of one growing string re-copies it per mention (quadratic).
+  const parts: string[] = [];
+  let tail = "";
+  const push = (text: string) => {
+    if (!text) return;
+    parts.push(text);
+    tail = (tail + text).slice(-REWRITE_TAIL);
+  };
+  const drop = (count: number) => {
+    let left = count;
+    while (left > 0 && parts.length > 0) {
+      const last = parts[parts.length - 1];
+      if (last.length <= left) {
+        parts.pop();
+        left -= last.length;
+      } else {
+        parts[parts.length - 1] = last.slice(0, last.length - left);
+        left = 0;
+      }
+    }
+    tail = tail.slice(0, Math.max(0, tail.length - count));
+  };
   for (const span of spans) {
-    rewritten += input.answerText.slice(cursor, span.start);
+    push(input.answerText.slice(cursor, span.start));
     let consumed = 0;
-    if (span.admitted) rewritten += span.mention;
+    if (span.admitted) push(span.mention);
     else {
-      const listed = rewriteUnadmittedList(span.mention, allowed, rewritten);
-      if (listed !== null) rewritten += listed;
+      const listed = rewriteUnadmittedList(span.mention, allowed, tail);
+      if (listed !== null) push(listed);
       else {
-        const shaped = provisionPlaceholder(rewritten, input.answerText.slice(span.end, span.end + 8));
-        if (shaped.consumeBefore > 0) rewritten = rewritten.slice(0, -shaped.consumeBefore);
-        rewritten += shaped.text;
+        const shaped = provisionPlaceholder(tail, input.answerText.slice(span.end, span.end + 8));
+        if (shaped.consumeBefore > 0) drop(shaped.consumeBefore);
+        push(shaped.text);
         consumed = shaped.consumeAfter;
       }
     }
     removed.push(span.mention.replace(new RegExp(`[${WS_CLASS}]+`, "g"), " ").trim());
-    const openTail = input.answerText.slice(span.end + consumed).match(OPEN_TAIL);
+    OPEN_TAIL_AT.lastIndex = span.end + consumed;
+    const openTail = OPEN_TAIL_AT.exec(input.answerText);
     cursor = span.end + consumed + (openTail?.[0].length ?? 0);
   }
-  rewritten += input.answerText.slice(cursor);
-  return { rewrittenText: rewritten, removedMentions: [...new Set(removed)] };
+  push(input.answerText.slice(cursor));
+  return { rewrittenText: parts.join(""), removedMentions: [...new Set(removed)] };
 }
 
 export function validateAnswerCitations(input: {
