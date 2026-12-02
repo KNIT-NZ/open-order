@@ -144,6 +144,21 @@ test("B-match route: a model-approved false count is pruned at the claim stage a
   assert.match(note, /pruned_unsupported_claims=1/);
   assert.match(note, /claim_ids=claim-2(?:;|$)/);
   assert.notEqual(done.answerState, "supported");
+  // P-7: the removal is counted under the one approved internal code.
+  const trace = done.trace as { claimRemovalCounts?: Record<string, number> };
+  assert.equal(trace.claimRemovalCounts?.unverified_count, 1);
+});
+
+test("B-match route (L-14): only the failing count sentence of a checked line is dropped; the cited sentence serves", async () => {
+  const mixed = `${TRUE_SO5} It needs 60 members present [SO 5].`;
+  const draft = ["Bottom line:", TRUE_SO4, "", "What this means:", mixed, "", "Settlement: supported"].join("\n");
+  const { done } = await ask({ drafts: [draft] });
+  const answer = String(done.answerText);
+  assert.equal(answer.includes("60 members"), false, answer);
+  assert.equal(done.fallbackReason ?? null, null);
+  assert.ok(answer.includes(TRUE_SO5.slice(0, -1)), answer);
+  const trace = done.trace as { claimRemovalCounts?: Record<string, number> };
+  assert.ok((trace.claimRemovalCounts?.unverified_count ?? 0) >= 1, JSON.stringify(trace.claimRemovalCounts));
 });
 
 test("B-match route (M-BR4): after the veto the act qualification sits on the next citing body claim, at most twice", async () => {

@@ -162,3 +162,16 @@ test("B-match CONSTRUCTED: a ruling list is labels, not a fraction; a prose frac
   assert.equal(countClaimFailure("Under SR 2/3, 2/4 of the members may sit.", sr), "fraction");
   assert.equal(countClaimFailure("A motion needs 2/3 support [SO 1].", [{ citationLabel: "SO 1", sectionContent: "A quorum is 20 members." }]), "fraction");
 });
+
+test("B-match CONSTRUCTED: a negation elsewhere in the source paragraph withholds (DL ruling 1)", () => {
+  const so1 = (text: string) => [{ citationLabel: "SO 1", sectionContent: `1 Quorum\n${text}` }];
+  assert.equal(countClaimFailure("A quorum is 20 members [SO 1].", so1("A quorum is 20 members. This does not apply in urgency.")), "negated");
+  assert.equal(countClaimFailure("A quorum is 20 members [SO 1].", so1("A quorum is 20 members. This applies in urgency.")), null);
+});
+
+test("B-match CONSTRUCTED: an unbounded claim withholds when a comparator near the source count bounds it (B-2, B-3)", () => {
+  const so1 = (text: string) => [{ citationLabel: "SO 1", sectionContent: `1 Quorum\n${text}` }];
+  assert.equal(countClaimFailure("A quorum is 20 members [SO 1].", so1("The minimum quorum is 20 members.")), "bounded");
+  assert.equal(countClaimFailure("A quorum is 20 members [SO 1].", so1("A quorum is, at the least, 20 members.")), "bounded");
+  assert.equal(countClaimFailure("A quorum is 20 members [SO 1].", so1("A quorum is 20 members.")), null);
+});
