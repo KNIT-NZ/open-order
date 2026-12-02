@@ -37,7 +37,8 @@ export function unconfirmedPillName(corpusName: string, label: string): string {
   return fill(UNCONFIRMED_PILL_NAME, { corpusName, label });
 }
 export const SR_SEGMENT_EMPTY = "";
-export const SR_SEGMENT = " · Speakers’ Rulings 2023 (2023 numbering; not itself an authoritative source)";
+/** A-1: shown whenever a Speakers' Rulings source is cited, including when the edition check fails (Q4). */
+export const SR_SEGMENT = " · Speakers’ Rulings 2023 (rulings to the end of the 53rd Parliament; predates the current Standing Orders; may have been superseded; not itself an authoritative source)";
 export const FORBIDDEN_STATUS_WORDS = [/\bconfirmed\b/i, /\bofficial\b/i, /(?<!not )\bverified\b/i];
 
 export const REVIEWED_SO_PACK = {
@@ -72,6 +73,13 @@ export function formatStatusDate(iso: string): string | null {
   return `${day} ${MONTHS[month - 1]} ${match[1]}`;
 }
 
+/** The SR clause goes just before the status word, on every line shape. */
+function withSrSegment(line: string, srSegment: string): string {
+  if (!srSegment) return line;
+  const at = line.lastIndexOf(" · Status: ");
+  return at < 0 ? `${line}${srSegment}` : `${line.slice(0, at)}${srSegment}${line.slice(at)}`;
+}
+
 function fill(template: string, values: Record<string, string>): string {
   return template.replace(/\{(\w+)\}/g, (_match, key: string) => values[key] ?? "");
 }
@@ -89,24 +97,25 @@ export function buildStatusLine(input: {
   srSegment?: string;
 }): StatusLine {
   const facts = input.editionFacts;
+  const srSegment = input.srSegment ?? (input.srCited === true ? SR_SEGMENT : SR_SEGMENT_EMPTY);
   let status: DisplayStatus = input.displayStatus;
   let text: string;
   if (!facts.ok && facts.reason === "checksum_mismatch") {
     status = "not_verified";
-    text = fill(STATUS_LINE_CHECKSUM_MISMATCH, {
+    text = withSrSegment(fill(STATUS_LINE_CHECKSUM_MISMATCH, {
       edition: facts.edition ?? "",
       corpusId: facts.corpusId ?? "",
-    });
+    }), srSegment);
   } else if (!facts.ok) {
     status = "not_verified";
-    text = STATUS_LINE_EDITION_UNVERIFIED;
+    text = withSrSegment(STATUS_LINE_EDITION_UNVERIFIED, srSegment);
   } else {
     text = fill(STATUS_LINE_TEMPLATE, {
       edition: facts.edition,
       inForce: facts.inForce,
       asAt: facts.asAt,
       corpusId: facts.corpusId,
-      srSegment: input.srSegment ?? (input.srCited === true ? SR_SEGMENT : SR_SEGMENT_EMPTY),
+      srSegment,
       status: STATUS_WORDS[status],
     });
   }
