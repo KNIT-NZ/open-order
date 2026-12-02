@@ -776,6 +776,35 @@ function finishYear(text: string, item: Item): Item {
   return item;
 }
 
+/** List-year fix: the last item of a list that a year written straight after it can qualify. */
+function listYearTarget(items: Item[]): boolean {
+  const last = items[items.length - 1];
+  return items.length > 1 && last.kind === "standing_order" && Boolean(last.cpk) && !last.residue && !last.quantity && !last.range && !last.open && !last.year;
+}
+
+/** P-108: a citation label of a list (a standing order or a ruling with a key), not a part of another kind. */
+function isListLabel(item: Item): boolean {
+  return (item.kind === "standing_order" || item.kind === "speakers_ruling") && Boolean(item.cpk) && !item.residue && !item.quantity;
+}
+
+/**
+ * P-108: a year written after the last label of a list. A non-current year binds every label (P-108 (2),
+ * standing orders or rulings, one prefix or several). After a list that mixes standing orders
+ * and rulings any year binds every label (P-108 (1)), because the two have different current editions.
+ * Labels are one list when only a joiner separates them.
+ */
+function bindListYear(text: string, items: Item[]): void {
+  let start = 0;
+  for (let i = 1; i <= items.length; i += 1) {
+    if (i < items.length && /^\s*(?:,|;|and|or|&)?\s*$/i.test(text.slice(items[i - 1].textEnd, items[i].textStart))) continue;
+    const run = items.slice(start, i).filter(isListLabel);
+    const last = items[i - 1];
+    const mixed = run.some((item) => item.kind === "standing_order") && run.some((item) => item.kind === "speakers_ruling");
+    if (run.length > 1 && isListLabel(last) && last.year !== null && (mixed || last.yearBound)) for (const member of run) member.yearBound = true;
+    start = i;
+  }
+}
+
 function readProvisionAt(text: string, index: number, inBracket: boolean, singularComma: boolean): { items: Item[]; end: number; plural: boolean } | null {
   const ordinal = readOrdinal(text, index);
   if (ordinal && /^\s+standing\s+order\b/i.test(text.slice(ordinal.end))) {
@@ -836,6 +865,15 @@ function readProvisionAt(text: string, index: number, inBracket: boolean, singul
     const year = readYear(text, cursor) ?? readEditionPhrase(text, cursor);
     if (year && items.length === 1) {
       const item = items[0];
+      item.year = year.year;
+      item.yearBound = editionIsBound(year, 2026);
+      item.textEnd = year.end;
+      cursor = year.end;
+      if (item.yearBound) break;
+    } else if (year && listYearTarget(items)) {
+      // List-year fix: a current year straight after the last label of a list qualifies that label only.
+      // P-108 (a): a non-current year then binds every label of the list (bindListYear), so none is served.
+      const item = items[items.length - 1];
       item.year = year.year;
       item.yearBound = editionIsBound(year, 2026);
       item.textEnd = year.end;
@@ -1026,7 +1064,9 @@ function readProvisionAt(text: string, index: number, inBracket: boolean, singul
     cursor = nextNum.end;
     plural = true;
   }
-  if (items[0] && !items[0].yearBound) items[0] = finishYear(text, items[0]);
+  // List-year fix: a year already bound to the last item of a list is not read again for the first.
+  const listYear = items.length > 1 && items[items.length - 1].year !== null;
+  if (items[0] && !items[0].yearBound && !listYear) items[0] = finishYear(text, items[0]);
   items[items.length - 1].textEnd = Math.max(items[items.length - 1].textEnd, cursor);
   return { items, end: cursor, plural };
 }
@@ -1563,6 +1603,7 @@ function scanRegion(text: string, from: number, to: number, where: "bracket" | "
     }
     cursor += 1;
   }
+  bindListYear(text, items);
   return { items, end: to };
 }
 
