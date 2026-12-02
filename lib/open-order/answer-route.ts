@@ -277,6 +277,17 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
       let smokeSelectedLabels: string[] = [];
       let officeRejectionTrace: string[] = [];
       let smokeOfficeFiltered: string[] = [];
+      // Changes 3 and 5: debug-only admission fields. Ids, labels and codes only.
+      // Set only when the smoke switch is on, never placed in the trace object.
+      let admissionDebugTrace: {
+        packSource: string;
+        directAdmission: string;
+        operativeAdmission: string;
+        tieResolution: string | null;
+        silentIneligible: Array<{ sectionId: string; citationLabel: string; documentCorpus: string; reason: string }>;
+        recoveryGateElapsedMs: number | null;
+        recoveryRan: boolean;
+      } | null = null;
       const noteClaimRemovals = (codes: readonly string[]) => {
         for (const code of codes) {
           if (!/^[a-z0-9_]{1,40}$/.test(code)) continue;
@@ -446,6 +457,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 selectedLabels: smokeSelectedLabels,
                 officeFiltered: smokeOfficeFiltered,
               }),
+              ...(admissionDebugTrace ? { admissionDebug: { ...admissionDebugTrace, silentIneligible: admissionDebugTrace.silentIneligible.slice() } } : {}),
             } : {}),
           };
         }
@@ -734,6 +746,19 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           });
           smokeSelectedLabels = v517Selection.selectedLabels.slice();
           smokeOfficeFiltered = Array.isArray(v517Selection.officeFiltered) ? v517Selection.officeFiltered.slice() : [];
+          admissionDebugTrace = smokeDiagnosticsEnabled() && v517Selection.admissionDebug
+            ? {
+                packSource: v517Selection.admissionDebug.packSource,
+                directAdmission: v517Selection.admissionDebug.directAdmission,
+                operativeAdmission: v517Selection.admissionDebug.operativeAdmission,
+                tieResolution: v517Selection.admissionDebug.tieResolution,
+                silentIneligible: v517Selection.admissionDebug.silentIneligible.map((item) => ({
+                  sectionId: item.sectionId, citationLabel: item.citationLabel, documentCorpus: item.documentCorpus, reason: item.reason,
+                })),
+                recoveryGateElapsedMs: null,
+                recoveryRan: false,
+              }
+            : null;
           officeRejectionTrace = (v517Selection.rejectedAuthorities ?? [])
             .filter((item) => item.reason === "office-mismatch")
             .map((item) => String(item.citationLabel ?? ""))
@@ -871,8 +896,10 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                   v40Diagnostic.recovery.candidates = candidates.map((source) => `${source.documentCorpus}:${source.citationLabel}`);
                   v40Diagnostic.recovery.status = candidates.length === 0 ? "no_eligible_sources" : "time_budget_exhausted";
                   // The deadline status is set before recovery runs. Only entering this block counts as recovery.
+                  if (admissionDebugTrace) admissionDebugTrace.recoveryGateElapsedMs = Date.now() - started;
                   if (candidates.length > 0 && Date.now() - started < 20_000) {
                     recoveryRan = true;
+                    if (admissionDebugTrace) admissionDebugTrace.recoveryRan = true;
                     send("stage", { key: "selecting", label: "Reviewing eligible governing evidence again" });
                     v40Diagnostic.recovery.status = "provider_unavailable";
                     try {

@@ -56,6 +56,14 @@ export type V517SelectionResult = {
     documentCorpus: string;
     reason: string;
   }>;
+  /** Present only when the debug switch is on. Ids, labels and codes only. */
+  admissionDebug?: {
+    packSource: "matrix" | "v38" | "v39" | "empty";
+    directAdmission: string;
+    operativeAdmission: string;
+    tieResolution: "step_a" | "step_b" | null;
+    silentIneligible: Array<{ sectionId: string; citationLabel: string; documentCorpus: string; reason: string }>;
+  };
 };
 
 export function deriveObligations(question: string, plannerRelations: string[] | undefined, parts?: string[]): Array<{ relations: string[] }>;
@@ -79,4 +87,18 @@ export function selectV517AuthorityPack(input: {
 export const selectorTextFunctionsForTest: Readonly<{
   normalize: (text: unknown) => string;
   canonicalToken: (token: unknown) => string;
+}>;
+
+export const selectorAdmissionForTest: Readonly<{
+  v38EvidenceAdmission: (...args: any[]) => any;
+  v39EvidenceAdmission: (...args: any[]) => any;
+  v38SameOperativeRule: (...args: any[]) => boolean;
+  v38RuleKey: (result: any) => { corpus: string; rule: string; path: string[] } | null;
+  v38OperativeClause: (result: any, question: string) => any;
+  v38ExclusionReason: (...args: any[]) => string | null;
+  v391ContextualTieWitness: (...args: any[]) => any;
+  v38StepA: (...args: any[]) => any;
+  v38NumberFacts: (text: string) => Set<string>;
+  v38ConditionMarkers: (text: string) => Set<string>;
+  sameRuleTieDefault: boolean;
 }>;
