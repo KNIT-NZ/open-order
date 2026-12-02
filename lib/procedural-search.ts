@@ -81,12 +81,20 @@ export async function searchProceduralAuthorities(
   const exactSectionKey = deriveExactSectionKey(normalizedQuery);
   const exactCitationCompact = deriveExactCitationCompact(normalizedQuery);
 
-  const tsQueryResult = await db.query<{
-    ts_query: string;
-    phrase_query: string;
-    singular_phrase_query: string | null;
-  }>(
-    `
+  // The three tsquery strings are read only by the debug block below. The main
+  // query computes the same expressions in its own input CTE, so production
+  // calls skip this round trip; the main SQL text is unchanged.
+  let tsQuery = "";
+  let phraseQuery = "";
+  let singularPhraseQuery: string | null = null;
+
+  if (params.includeDebug) {
+    const tsQueryResult = await db.query<{
+      ts_query: string;
+      phrase_query: string;
+      singular_phrase_query: string | null;
+    }>(
+      `
     select
       websearch_to_tsquery('english', $1)::text as ts_query,
       phraseto_tsquery('english', $1)::text as phrase_query,
@@ -96,13 +104,14 @@ export async function searchProceduralAuthorities(
         else null
       end as singular_phrase_query
     `,
-    [normalizedQuery, singularizedPhrase],
-  );
+      [normalizedQuery, singularizedPhrase],
+    );
 
-  const tsQuery = tsQueryResult.rows[0]?.ts_query ?? "";
-  const phraseQuery = tsQueryResult.rows[0]?.phrase_query ?? "";
-  const singularPhraseQuery =
-    tsQueryResult.rows[0]?.singular_phrase_query ?? null;
+    tsQuery = tsQueryResult.rows[0]?.ts_query ?? "";
+    phraseQuery = tsQueryResult.rows[0]?.phrase_query ?? "";
+    singularPhraseQuery =
+      tsQueryResult.rows[0]?.singular_phrase_query ?? null;
+  }
 
   const result = await db.query<{
     section_id: string;
