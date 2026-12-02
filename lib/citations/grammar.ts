@@ -776,6 +776,12 @@ function finishYear(text: string, item: Item): Item {
   return item;
 }
 
+/** P-O1-c: the last item of a list that a year written straight after it can qualify. */
+function listYearTarget(items: Item[]): boolean {
+  const last = items[items.length - 1];
+  return items.length > 1 && last.kind === "standing_order" && Boolean(last.cpk) && !last.residue && !last.quantity && !last.range && !last.open && !last.year;
+}
+
 function readProvisionAt(text: string, index: number, inBracket: boolean, singularComma: boolean): { items: Item[]; end: number; plural: boolean } | null {
   const ordinal = readOrdinal(text, index);
   if (ordinal && /^\s+standing\s+order\b/i.test(text.slice(ordinal.end))) {
@@ -836,6 +842,14 @@ function readProvisionAt(text: string, index: number, inBracket: boolean, singul
     const year = readYear(text, cursor) ?? readEditionPhrase(text, cursor);
     if (year && items.length === 1) {
       const item = items[0];
+      item.year = year.year;
+      item.yearBound = editionIsBound(year, 2026);
+      item.textEnd = year.end;
+      cursor = year.end;
+      if (item.yearBound) break;
+    } else if (year && listYearTarget(items)) {
+      // P-O1-c: a year straight after the last label of a list binds to that label only.
+      const item = items[items.length - 1];
       item.year = year.year;
       item.yearBound = editionIsBound(year, 2026);
       item.textEnd = year.end;
@@ -1026,7 +1040,9 @@ function readProvisionAt(text: string, index: number, inBracket: boolean, singul
     cursor = nextNum.end;
     plural = true;
   }
-  if (items[0] && !items[0].yearBound) items[0] = finishYear(text, items[0]);
+  // P-O1-c: a year already bound to the last item of a list is not read again for the first.
+  const listYear = items.length > 1 && items[items.length - 1].year !== null;
+  if (items[0] && !items[0].yearBound && !listYear) items[0] = finishYear(text, items[0]);
   items[items.length - 1].textEnd = Math.max(items[items.length - 1].textEnd, cursor);
   return { items, end: cursor, plural };
 }
