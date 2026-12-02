@@ -155,3 +155,11 @@ test("R-PB CONSTRUCTED: phrase-path left boundaries", () => {
   }
   assert.equal(assess("Noted [SO 1 (7 days notice)].", [so("1", "Give 7 days notice.")]).reasonCode, "served");
 });
+
+test("P-108 (b) CONSTRUCTED: a count is checked against its own label's section, not another label's", () => {
+  const two = [so("1", "The quorum is 20 members."), so("2", "The House sits with twenty members.")];
+  const graded = assess("Noted [SO 1 (twenty members)].", two);
+  assert.equal(graded.reasonCode, WITHHELD);
+  assert.deepEqual(graded.ruleCodes.parts, ["grounded", "ungrounded-residue"]);
+  assert.equal(assess("Noted [SO 2 (twenty members)].", two).reasonCode, "served");
+});
