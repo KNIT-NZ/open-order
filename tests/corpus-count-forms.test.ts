@@ -50,7 +50,12 @@ export function corpusHits(docs: Doc[]): Array<{ id: string; hits: Record<string
 
 test("corpus regression (B-6, B-7 forms): no shipped citable document has a qualified, ranged or alternative count", () => {
   const docs = shippedDocuments();
-  assert.ok(docs.length > 1000, `documents read: ${docs.length}`);
+  const sources: Record<string, number> = {};
+  for (const doc of docs) {
+    const source = doc.id.startsWith("old-pack chunk ") ? "old-pack chunk" : doc.id.split(" ")[0];
+    sources[source] = (sources[source] ?? 0) + 1;
+  }
+  assert.deepEqual(sources, { "so-pack": 561, "old-pack": 561, "old-pack chunk": 620, "pin-regions": 1947 });
   assert.deepEqual(corpusHits(docs), []);
 });
 
