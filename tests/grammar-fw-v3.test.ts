@@ -104,7 +104,9 @@ test("P-108 (7) CONSTRUCTED: a count that the cited text contradicts is withheld
 
 test("P-108 (8) CONSTRUCTED: a time count needs the same number and the full unit phrase in the cited text", () => {
   assert.equal(assess("Noted [SO 2 (3 days)].").reasonCode, "served");
-  assert.equal(assess("Noted [SO 2 (3 working days)].").reasonCode, "served");
+  // DQ-9 strict: the source says "3 working days before", so a gloss that drops "before" is withheld.
+  assert.equal(assess("Noted [SO 2 (3 working days)].").reasonCode, WITHHELD);
+  assert.equal(assess("Noted [SO 2 (3 working days before)].").reasonCode, "served");
   assert.equal(assess("Noted [SO 1 (3 days)].").reasonCode, WITHHELD);
   assert.equal(assess("Noted [SO 3 (3 working days)].", [so(3, "The House sits for 3 days.")]).reasonCode, WITHHELD);
   assert.equal(assess("Noted [SO 3 (3 days)].", [so(3, "Notice is given 3 working days before.")]).reasonCode, WITHHELD);

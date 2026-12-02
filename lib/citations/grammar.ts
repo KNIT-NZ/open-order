@@ -2032,16 +2032,40 @@ function bmNegated(text: string): boolean {
 const BM_NUM_WORD = String.raw`(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|sixty|hundred)`;
 const BM_RANGE_AFTER = new RegExp(String.raw`^\s*(?:to|or|and|-|\u2013|\u2014)\s*${BM_NUM_WORD}\b`, "i");
 
+// DQ-9 strict: an anchor after the count (what the period runs from) and a procedural condition are qualifications.
+const BM_ANCHOR = /^\s*,?\s*((?:of|from|after|following|commencing|since|before)\b[^,;:.\u2014\u2013]*)/i;
+const BM_LEAD_CONDITION = /^((?:if|when|where|once|after|before|following|on|upon|during|while|until|for\s+the\s+purposes?\s+of|in\s+the\s+case\s+of)\b[^,;:\u2014\u2013]*)/i;
+const BM_INLINE_CONDITION = /\b(?:after\s+consultation\s+with|by\s+order\s+of|on\s+the\s+motion\s+of|with\s+the\s+(?:leave|agreement|consent)\s+of|at\s+the\s+request\s+of|on\s+the\s+recommendation\s+of|if\s+requested|by\s+leave)\b[^,;:.\u2014\u2013]*/gi;
+
+/** Lower case, numbers as digits, words only: the form in which a qualification is looked for in a claim. */
+function bmPlain(text: string): string {
+  return ` ${bmDigits(text).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()} `;
+}
+
+/** DQ-9 strict: the anchor and conditions of the source sentence a claim must keep, word for word. */
+function bmQualifications(sentence: string, found: { end: number }): string[] {
+  const out: string[] = [];
+  const anchor = BM_ANCHOR.exec(sentence.slice(found.end + bmTrail(sentence, found.end).length));
+  if (anchor) out.push(anchor[1]);
+  const lead = BM_LEAD_CONDITION.exec(sentence.trim());
+  if (lead) out.push(lead[1]);
+  for (const match of sentence.matchAll(BM_INLINE_CONDITION)) out.push(match[0]);
+  return out.map((text) => bmPlain(text)).filter((text) => text.trim().length > 0);
+}
+
 export type CountFailure =
   | "clock" | "fraction" | "percent" | "unitless" | "two_values" | "uncited" | "no_label" | "sr" | "pinned"
-  | "ungrounded" | "no_source" | "negated" | "no_match" | "many_match" | "bounded" | "range" | "other_number" | "tail";
+  | "ungrounded" | "no_source" | "negated" | "no_match" | "many_match" | "bounded" | "range" | "other_number" | "tail"
+  | "qualification";
 
 /**
  * P-120 B-match, source side: the count is in exactly one sentence of the section and once in it; that sentence
  * has no other number (DQ-2) and no range; its bound is the claim's bound word for word (P-1); it has no
- * qualifying tail the claim drops (DQ-9); and neither it nor its paragraph is negated.
+ * qualifying tail the claim drops (DQ-9); neither it nor its paragraph is negated; and the claim keeps, word for
+ * word, the anchor after the count and every procedural condition of the sentence (DQ-9 strict).
  */
-function bmSourceFailure(source: string, count: { value: number; unit: string }, claimBound: string, claimTail: boolean): CountFailure | null {
+function bmSourceFailure(source: string, count: { value: number; unit: string }, claimBound: string, claimText: string): CountFailure | null {
+  const claimTail = BM_SUCH_TAIL.test(claimText);
   const same = (found: BmCount) => found.value === count.value && found.unit === count.unit;
   const hits = segmentSectionText(source).filter((entry) => bmCounts(entry.sentence).some(same));
   if (hits.length === 0) return "no_match";
@@ -2057,6 +2081,8 @@ function bmSourceFailure(source: string, count: { value: number; unit: string },
   if (claimBound === "|" && boundedInSource(sentence, found.at, found.end)) return "bounded";
   if (BM_SUCH_TAIL.test(sentence) && !claimTail) return "tail";
   if (bmNegated(sentence) || bmNegated(paragraph)) return "negated";
+  const claim = bmPlain(claimText);
+  if (bmQualifications(sentence, found).some((qualification) => !claim.includes(qualification))) return "qualification";
   return null;
 }
 
@@ -2079,7 +2105,7 @@ function bmDigits(text: string): string {
 function glossCountFailure(source: string, phrase: string): CountFailure | null {
   const counts = bmCounts(phrase);
   if (counts.length !== 1) return "no_match";
-  return bmSourceFailure(source, counts[0], bmBound(phrase, counts[0]), BM_SUCH_TAIL.test(phrase));
+  return bmSourceFailure(source, counts[0], bmBound(phrase, counts[0]), phrase);
 }
 
 const BM_LABEL_KINDS = new Set(["standing_order", "speakers_ruling", "appendix", "appendix_note"]);
@@ -2186,7 +2212,7 @@ function sentenceCountFailure(sentence: string, authorities: CountCheckAuthority
     if (owners.some((authority) => authority.documentCorpus === "speakers_rulings")) return "sr";
     const source = owners.map((authority) => authority.sectionContent ?? "").join("\n");
     if (!source.trim()) return "no_source";
-    const failure = bmSourceFailure(source, count, bmBound(masked, count), BM_SUCH_TAIL.test(sentence));
+    const failure = bmSourceFailure(source, count, bmBound(masked, count), sentence);
     if (failure) return failure;
   }
   return null;

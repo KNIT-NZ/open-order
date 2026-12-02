@@ -5,7 +5,7 @@ import { assessCitations, countClaimFailure, segmentSectionText } from "../lib/c
 // P-120 B-match: the shared prose and gloss count check. All inputs are CONSTRUCTED; none is row text.
 
 const so = (n: string, body: string) => ({ citationLabel: `SO ${n}`, sectionContent: body });
-const S1 = so("1", "(1) A committee must report within 40 working days of the referral.\n\n(2) The House may appoint up to three members to the panel.");
+const S1 = so("1", "(1) A committee must report within 40 working days.\n\n(2) The House may appoint up to three members to the panel.");
 const check = (claim: string, authorities = [S1]) => countClaimFailure(claim, authorities);
 
 test("B-match CONSTRUCTED: a true count with the same bound serves, in digits or words (P-1, P-3)", () => {
@@ -56,7 +56,8 @@ test("B-match CONSTRUCTED: DL ruling 3, a list item is its own sentence and carr
   const body = "(1) When a paper is referred,\u2014\n\n(a) it is printed:\n\n(b) the Minister must respond within 60 working days:\n\n(c) it is tabled.";
   const sentences = segmentSectionText(body).map((entry) => entry.sentence);
   assert.ok(sentences.includes("When a paper is referred,\u2014 the Minister must respond within 60 working days:"));
-  assert.equal(check("The Minister must respond within 60 working days [SO 7].", [so("7", body)]), null);
+  assert.equal(check("When a paper is referred, the Minister must respond within 60 working days [SO 7].", [so("7", body)]), null);
+  assert.equal(check("The Minister must respond within 60 working days [SO 7].", [so("7", body)]), "qualification");
   const negated = "(3) The House proceeds at once, unless\u2014\n(a) the Minister objects:\n(b) notice is given at least 24 hours before.";
   assert.equal(check("Notice is given at least 24 hours before [SO 7].", [so("7", negated)]), "negated");
   const numbered = "If a member is suspended under Standing Order 92, the period is\u2014\n(a) the day, and\n(b) the following days:\n(i) first, the next day, or\n(ii) second, 6 days, or\n(iii) third, 27 days.";
@@ -80,7 +81,7 @@ test("B-match CONSTRUCTED: DL ruling 5, a bounded number with no unit is withhel
 test("B-match CONSTRUCTED: DL ruling 6, a claim that drops a qualifying tail is withheld", () => {
   const s = so("10", "A committee must report within six months of referral or by such other time as fixed by the House.");
   assert.equal(check("A committee must report within six months of referral [SO 10].", [s]), "tail");
-  assert.equal(check("A committee must report within six months or by such other time as the House fixes [SO 10].", [s]), null);
+  assert.equal(check("A committee must report within six months of referral or by such other time as fixed by the House [SO 10].", [s]), null);
 });
 
 test("B-match CONSTRUCTED: DL ruling 7, a bracket gloss count passes the same sentence and negation rules", () => {
@@ -115,6 +116,20 @@ test("B-match CONSTRUCTED: a count in an uncited sentence, after a ruling label 
   assert.equal(check("A committee must report within 40 working days [SO 1(1)]."), "pinned");
   assert.equal(check("Under SO 1(1), a committee must report within 40 working days."), "pinned");
   assert.equal(check("A committee must report within 40 working days [SO 1].", [so("1", "")]), "no_source");
+});
+
+test("B-match CONSTRUCTED: DQ-9 strict, a claim keeps the anchor after the count and every procedural condition", () => {
+  const anchor = so("14", "A report is due within three months of the reference having been made.");
+  assert.equal(check("A report is due within three months of the reference [SO 14].", [anchor]), "qualification");
+  assert.equal(check("A report is due within 3 months of the reference having been made [SO 14].", [anchor]), null);
+  const condition = so("15", "If two members are nominated for election, a vote is held.");
+  assert.equal(check("If two members are nominated, a vote is held [SO 15].", [condition]), "qualification");
+  assert.equal(check("Under SO 15, if two members are nominated for election, a vote is held.", [condition]), null);
+  const inline = so("16", "The Clerk may, after consultation with the Archivist, dispose of records more than three years old.");
+  assert.equal(check("The Clerk may dispose of records more than three years old [SO 16].", [inline]), "qualification");
+  assert.equal(check("The Clerk may, after consultation with the Archivist, dispose of records more than three years old [SO 16].", [inline]), null);
+  assert.equal(assessCitations("Noted [SO 15 (two members)].", [condition]).reasonCode, "withheld_invalid_citations");
+  assert.equal(check("The House may appoint up to three members [SO 1]."), null);
 });
 
 test("B-match CONSTRUCTED: P-4 a prose clock time withholds, digits or words", () => {
