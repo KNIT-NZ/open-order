@@ -2114,6 +2114,7 @@ const BM_MASK_KINDS = new Set([...BM_LABEL_KINDS, "edition_qualifier", "instrume
 const BM_WORD_FRACTION = /\b(?:half|halves|thirds|quarters|fifths|two-thirds|one-third|one-half|three-quarters|a\s+third\s+of|a\s+quarter\s+of)\b/i;
 const BM_PERCENT = /\d\s*%|\bper\s*cent\b|\bpercent\b/i;
 const BM_CUE_BEFORE = /(?:\bSR|\brulings?|\bSpeakers?['\u2019]?\s+rulings?)\s*$/i;
+const BM_CUE_LIST_BEFORE = /(?:\bSR|\brulings?)\s*\d{1,3}\s*\/\s*\d{1,3}(?:\s*(?:,|\band\b|\bor\b|&)\s*\d{1,3}\s*\/\s*\d{1,3})*\s*(?:,|\band\b|\bor\b|&)\s*$/i;
 // A cheap screen: no digit and no number, fraction or clock word means no count can be in the text.
 const BM_SCREEN = /\d|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|half|halves|thirds|quarters|fifths|noon|midday|midnight|percent|cent)\b/i;
 
@@ -2125,13 +2126,15 @@ function bmMask(text: string, spans: Array<{ start: number; end: number }>): str
 
 /**
  * A bare N/M in prose with no ruling cue and N below M reads as a fraction in a claim (FA-N3 side, pc-f04).
- * N/M alone in its own bracket ("[2/9]") is a ruling label, as labelBareRulings writes it.
+ * N/M alone in its own bracket ("[2/9]") is a ruling label, as labelBareRulings writes it. A later member of a
+ * ruling list ("SR 2/3 and 2/4", "SR 2/3, 2/4 and 3/1") carries the list's cue.
  */
 function bmBareFraction(sentence: string): boolean {
   for (const match of sentence.matchAll(/(?<![\d/])(\d{1,2})\s*\/\s*(\d{1,2})(?![\d/])/g)) {
     const at = match.index ?? 0;
     if (/\[\s*$/.test(sentence.slice(0, at)) && /^\s*\]/.test(sentence.slice(at + match[0].length))) continue;
-    if (Number(match[1]) < Number(match[2]) && !BM_CUE_BEFORE.test(sentence.slice(0, at))) return true;
+    const before = sentence.slice(0, at);
+    if (Number(match[1]) < Number(match[2]) && !BM_CUE_BEFORE.test(before) && !BM_CUE_LIST_BEFORE.test(before)) return true;
   }
   return false;
 }

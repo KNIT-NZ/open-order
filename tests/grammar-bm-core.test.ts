@@ -148,3 +148,17 @@ test("P-7 CONSTRUCTED: a count-only bracket is one with a count or fraction and 
   for (const content of ["40 working days", "within forty working days", "2/3 majority", "half of the members"]) assert.equal(isCountOnlyBracket(content), true, content);
   for (const content of ["SO 1", "SO 1 (40 working days)", "2/9", "SR 2/3", "see above"]) assert.equal(isCountOnlyBracket(content), false, content);
 });
+
+test("B-match CONSTRUCTED: a ruling list is labels, not a fraction; a prose fraction still withholds", () => {
+  const sr = [
+    { citationLabel: "2/3", sectionContent: "", documentCorpus: "speakers_rulings" },
+    { citationLabel: "2/4", sectionContent: "", documentCorpus: "speakers_rulings" },
+    { citationLabel: "3/1", sectionContent: "", documentCorpus: "speakers_rulings" },
+  ];
+  assert.equal(countClaimFailure("Under SR 2/3 and 2/4 (2023) the House may sit.", sr), null);
+  assert.equal(countClaimFailure("Noted [SR 2/3 and 2/4 (2023)].", sr), null);
+  assert.equal(countClaimFailure("Noted [SR 2/3, 2/4 and 3/1 (2023)].", sr), null);
+  assert.equal(countClaimFailure("Speakers' rulings 2/3 and 2/4 apply.", sr), null);
+  assert.equal(countClaimFailure("Under SR 2/3, 2/4 of the members may sit.", sr), "fraction");
+  assert.equal(countClaimFailure("A motion needs 2/3 support [SO 1].", [{ citationLabel: "SO 1", sectionContent: "A quorum is 20 members." }]), "fraction");
+});
