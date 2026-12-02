@@ -75,3 +75,8 @@ export function selectV517AuthorityPack(input: {
     subQuestions?: string[];
   };
 }): Promise<V517SelectionResult>;
+
+export const selectorTextFunctionsForTest: Readonly<{
+  normalize: (text: unknown) => string;
+  canonicalToken: (token: unknown) => string;
+}>;
