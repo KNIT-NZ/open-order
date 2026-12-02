@@ -286,6 +286,8 @@ type Item = {
   spanMembers: string[];
   rangeFault: "multi" | "continuation" | null;
   continuedPin: boolean;
+  /** FC-1 rule 3: the letter and roman readings of an ambiguous continuation, resolved when graded. */
+  cpkReadings: string[] | null;
   open: boolean;
   year: number | null;
   yearBound: boolean;
@@ -393,6 +395,32 @@ function continuationCpk(prevCpk: string, pins: string): string {
   }
   const base = rooted ? prevCpk.slice(0, prevCpk.length - suffix.length) : prevCpk;
   return `${base}${kept.join("")}${pins}`;
+}
+
+/**
+ * FC-1 rule 3 (P-101). A single ambiguous group (i) (v) (x) (l) (c) (d) (m) after a path that ends
+ * in a letter or a roman has two readings. Letter: replace the deepest letter. Roman: replace the
+ * deepest roman, or append after a letter. The tree picks one when graded. Null leaves the PR #43 reading.
+ */
+function ambiguousReadings(prevCpk: string, pins: string): string[] | null {
+  if (!/^\([ivxlcdm]\)$/i.test(pins)) return null;
+  const groups = [...prevCpk.matchAll(/\([^()]*\)/g)].map((match) => match[0]);
+  const suffix = groups.join("");
+  if (!suffix || !prevCpk.endsWith(suffix)) return null;
+  const depths = pathDepths(groups);
+  const last = depths[depths.length - 1];
+  if (last !== 1 && last !== 2) return null;
+  const base = prevCpk.slice(0, prevCpk.length - suffix.length);
+  const letterAt = depths.lastIndexOf(1);
+  const romanAt = depths.lastIndexOf(2);
+  const letter = `${base}${groups.slice(0, letterAt).join("")}${pins}`;
+  const roman = `${base}${groups.slice(0, romanAt >= 0 ? romanAt : groups.length).join("")}${pins}`;
+  return [letter, roman];
+}
+
+function continuationItem(kind: string, prevCpk: string, pins: string, textStart: number, textEnd: number): Item {
+  const cpk = continuationCpk(prevCpk, pins);
+  return makeItem({ kind, ref: cpk, cpk, pins, continuedPin: true, cpkReadings: ambiguousReadings(prevCpk, pins), textStart, textEnd });
 }
 
 function readPins(text: string, index: number): { pins: string; end: number } {
@@ -557,6 +585,7 @@ function makeItem(partial: Partial<Item> & Pick<Item, "kind" | "ref" | "textStar
     spanMembers: [],
     rangeFault: null,
     continuedPin: false,
+    cpkReadings: null,
     open: false,
     year: null,
     yearBound: false,
@@ -940,9 +969,8 @@ function readProvisionAt(text: string, index: number, inBracket: boolean, singul
     const pinOnly = readPins(text, after);
     if (pinOnly.pins && pinOnly.end > after && items.length > 0) {
       const prev = items[items.length - 1];
-      const cpk = continuationCpk(prev.cpk ?? "", pinOnly.pins);
       const tail = unreadablePinTail(text, pinOnly.end);
-      items.push(makeItem({ kind: "standing_order", ref: cpk, cpk, pins: pinOnly.pins, continuedPin: true, textStart: skipSpace(text, after), textEnd: pinOnly.end }));
+      items.push(continuationItem("standing_order", prev.cpk ?? "", pinOnly.pins, skipSpace(text, after), pinOnly.end));
       if (tail.end > tail.start) items.push(pinResidue(text, tail.start, tail.end));
       cursor = tail.end;
       continue;
@@ -1299,6 +1327,36 @@ function readQuantityAt(text: string, index: number): Item | null {
   return null;
 }
 
+/** FC-5b: a spelled-out cardinal (readCardinal) that starts a word in [from, to) counts as a digit, unless it opens a quantity. */
+function hasNumberWord(text: string, from: number, to: number): boolean {
+  for (let at = from; at < to; at += 1) {
+    if (!/[A-Za-z]/.test(text[at]) || (at > 0 && /[A-Za-z]/.test(text[at - 1]))) continue;
+    const cardinal = readCardinal(text, at);
+    if (!cardinal || cardinal.end > to) continue;
+    const quantity = readQuantityAt(text, at);
+    if (quantity) {
+      at = quantity.textEnd - 1;
+      continue;
+    }
+    return true;
+  }
+  return false;
+}
+
+/** FC-3: a group after a join that the grammar does not read as a year_q, xref suffix or nested citation.
+ *  FC-5a: a pin-shaped group that reaches this check was not read as a continuation, so it is an orphan pin. */
+function isJoinTailResidue(text: string, at: number, group: string): boolean {
+  const inner = group.slice(1, -1).trim();
+  if (/^(?:1[8-9]\d{2}|20\d{2})(?:\s+(?:edition|edn|revision))?$/i.test(inner)) return false;
+  if (/^referred\s+to\s+in\b[^)]*not\s+retrieved$/i.test(inner)) return false;
+  let innerAt = skipSpace(text, at + 1);
+  const lead = /^(?:cf\.|cf|see also|see|also)\s+/i.exec(text.slice(innerAt));
+  if (lead) innerAt += lead[0].length;
+  const nested = readProvisionAt(text, innerAt, true, false);
+  if (nested && nested.end <= at + group.length && nested.items.some((item) => item.cpk && !item.residue)) return false;
+  return true;
+}
+
 function scanRegion(text: string, from: number, to: number, where: "bracket" | "prose"): { items: Item[]; end: number } {
   const items: Item[] = [];
   let cursor = from;
@@ -1376,8 +1434,7 @@ function scanRegion(text: string, from: number, to: number, where: "bracket" | "
       if (pin.pins && pin.end > join.end) {
         const prev = items[items.length - 1];
         if (prev?.cpk) {
-          const cpk = continuationCpk(prev.cpk, pin.pins);
-          items.push(makeItem({ kind: prev.kind, ref: cpk, cpk, pins: pin.pins, continuedPin: true, textStart: join.end, textEnd: pin.end }));
+          items.push(continuationItem(prev.kind, prev.cpk, pin.pins, join.end, pin.end));
           cursor = pin.end;
           continue;
         }
@@ -1439,7 +1496,7 @@ function scanRegion(text: string, from: number, to: number, where: "bracket" | "
         continue;
       }
     }
-    if (where === "bracket" && items.length > 0 && /\d/.test(text.slice(cursor, to))) {
+    if (where === "bracket" && items.length > 0 && (/\d/.test(text.slice(cursor, to)) || hasNumberWord(text, cursor, to))) {
       items.push(makeItem({
         kind: "residue",
         ref: text.slice(cursor, to).trim().slice(0, 40),
@@ -1485,17 +1542,19 @@ function scanRegion(text: string, from: number, to: number, where: "bracket" | "
       }));
       break;
     }
-    // After a join, every following group stands on its own. A 3+ letter group here is
-    // residue. A real roman pin was already read as a pin, so a roman spelling is no exemption.
+    // After a join, every following group stands on its own. A parenthesised group here is
+    // residue unless it is a pin, a year qualifier, an xref suffix or a nested citation.
+    // A real roman pin was already read as a pin, so a roman spelling is no exemption.
     if (where === "bracket") {
-      const longLetter = /^\s*(\([a-z]{3,}\))/i.exec(text.slice(cursor));
-      if (longLetter && /(?:^|[^A-Za-z])(?:and|or|plus)\b|[,;&+]/i.test(text.slice(from, cursor))) {
-        const end = cursor + longLetter[0].length;
+      const group = /^\s*(\((?:[^()]|\([^()]*\))*\))/.exec(text.slice(cursor));
+      const groupAt = group ? cursor + (group[0].length - group[0].trimStart().length) : cursor;
+      if (group && isJoinTailResidue(text, groupAt, group[1]) && /(?:^|[^A-Za-z])(?:and|or|plus)\b|[,;&+]/i.test(text.slice(from, cursor))) {
+        const end = cursor + group[0].length;
         items.push(makeItem({
           kind: "residue",
-          ref: longLetter[1],
+          ref: group[1].slice(0, 40),
           residue: true,
-          textStart: cursor + (longLetter[0].length - longLetter[0].trimStart().length),
+          textStart: groupAt,
           textEnd: end,
         }));
         cursor = end;
@@ -1650,6 +1709,17 @@ function revokedIntegerBetween(parent: string, startTok: string, endTok: string)
   return false;
 }
 
+/** FC-1 rule 3: exactly one reading in the tree is used. Both fail closed as ambiguous. Neither is graded as written, so it is nonexistent. */
+function chooseReading(readings: string[], written: string | null, admitted: Set<string>, trees: TreeIndex): { cpk: string | null; code: RuleCode | null } {
+  const existing = [...new Set(readings)].filter((reading) => {
+    const ancestor = ancestorOf(reading, admitted);
+    return Boolean(ancestor && trees.nodes.get(ancestor)?.has(reading));
+  });
+  if (existing.length === 1) return { cpk: existing[0], code: null };
+  if (existing.length > 1) return { cpk: null, code: "ambiguous-tree" };
+  return { cpk: written, code: null };
+}
+
 function gradeItem(item: Item, admitted: Set<string>, trees: TreeIndex, tags: Set<string>, where: "bracket" | "prose"): { status: PartStatus; code: RuleCode; cpk: string | null } {
   if (item.pinRange) return gradePinRange(item, admitted, trees);
   if (item.quantity) return { status: "not_citation", code: "quantity", cpk: null };
@@ -1681,6 +1751,12 @@ function gradeItem(item: Item, admitted: Set<string>, trees: TreeIndex, tags: Se
       }
       return { status: "ungrounded", code: "ungrounded-not-admitted", cpk: null };
     }
+  }
+  if (item.cpkReadings) {
+    const chosen = chooseReading(item.cpkReadings, item.cpk, admitted, trees);
+    if (chosen.code) return { status: "ungrounded", code: chosen.code, cpk: null };
+    item.cpk = chosen.cpk;
+    item.ref = chosen.cpk ?? item.ref;
   }
   const cpk = item.cpk;
   if (!cpk) return { status: "ungrounded", code: "ungrounded-residue", cpk: null };
