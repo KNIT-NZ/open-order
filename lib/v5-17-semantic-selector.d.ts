@@ -63,6 +63,7 @@ export type V517SelectionResult = {
     operativeAdmission: string;
     tieResolution: "step_a" | "step_b" | null;
     silentIneligible: Array<{ sectionId: string; citationLabel: string; documentCorpus: string; reason: string }>;
+    servedAs: Array<{ citationLabel: string; role: "qualified" | "limit"; carry: string[] }>;
   };
 };
 
