@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import styles from "./openOrder.module.css";
 import {
   buildCanonicalCitationHref,
@@ -11,6 +11,13 @@ import {
   escapeHtml,
   resultReason,
 } from "../../lib/open-order/format";
+import {
+  drawerHiddenProps,
+  isDrawerCloseKey,
+  moveFocusIntoDrawer,
+  returnFocusFromDrawer,
+  shouldMoveDrawerFocus,
+} from "../../lib/open-order/drawer-focus";
 import type { SearchResponse } from "../../lib/open-order/types";
 
 type ResultsListProps = {
@@ -25,6 +32,8 @@ type ResultsListProps = {
   submittedQuery: string;
   submittedCorpus: string;
   onLoadMore: (offset: number) => void;
+  /** The element that opened the drawer; focus returns to it on close. */
+  returnFocusRef?: { current: HTMLElement | null };
 };
 
 export function ResultsList({
@@ -39,6 +48,7 @@ export function ResultsList({
   submittedQuery,
   submittedCorpus,
   onLoadMore,
+  returnFocusRef,
 }: ResultsListProps) {
   const [copiedToken, setCopiedToken] = useState<string | null>(null);
   const [activeFlashKey, setActiveFlashKey] = useState<string | null>(null);
@@ -48,6 +58,11 @@ export function ResultsList({
 
   const focusedElementMapRef = useRef<Record<string, HTMLLIElement | null>>({});
   const focusAttemptedRef = useRef(false);
+  const drawerRef = useRef<HTMLElement | null>(null);
+  const drawerHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  const drawerToggleRef = useRef<HTMLButtonElement | null>(null);
+  const navigationSerialRef = useRef(citationNavigationSerial);
+  const focusMovedSerialRef = useRef<number | null>(null);
 
   const hasDrawerContent = useMemo(() => {
     return Boolean(
@@ -74,6 +89,29 @@ export function ResultsList({
   const isDrawerOpen =
     hasDrawerContent && dismissedDrawerSignature !== drawerSignature;
 
+  const closeDrawer = useCallback(() => {
+    setDismissedDrawerSignature(drawerSignature);
+    returnFocusFromDrawer<HTMLElement>(
+      returnFocusRef?.current,
+      drawerRef.current,
+      drawerToggleRef.current,
+    );
+    if (returnFocusRef) returnFocusRef.current = null;
+  }, [drawerSignature, returnFocusRef]);
+
+  useEffect(() => {
+    if (!isDrawerOpen) return;
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (!isDrawerCloseKey(event)) return;
+      event.preventDefault();
+      closeDrawer();
+    }
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [isDrawerOpen, closeDrawer]);
+
   useEffect(() => {
     if (!copiedToken) return;
 
@@ -86,7 +124,25 @@ export function ResultsList({
 
   useEffect(() => {
     focusAttemptedRef.current = false;
+    navigationSerialRef.current = citationNavigationSerial;
   }, [citationNavigationSerial]);
+
+  // A cite with no card to land on still moves focus into the drawer.
+  useEffect(() => {
+    if (!isDrawerOpen || isLoading || isLoadingMore) return;
+    if (!shouldMoveDrawerFocus(citationNavigationSerial, focusMovedSerialRef.current)) return;
+    if (focusKey && !error) {
+      const hasTarget = response?.results.some(
+        (result) =>
+          result.sectionKey === focusKey ||
+          result.citationLabel === focusKey ||
+          result.sectionId === focusKey,
+      );
+      if (hasTarget || response?.hasMore) return;
+    }
+    focusMovedSerialRef.current = citationNavigationSerial;
+    moveFocusIntoDrawer(null, drawerHeadingRef.current);
+  }, [isDrawerOpen, isLoading, isLoadingMore, citationNavigationSerial, focusKey, error, response]);
 
   useEffect(() => {
     if (!focusKey || !response || response.results.length === 0) return;
@@ -121,6 +177,12 @@ export function ResultsList({
         block: "center",
       });
 
+      const serial = navigationSerialRef.current;
+      if (shouldMoveDrawerFocus(serial, focusMovedSerialRef.current)) {
+        focusMovedSerialRef.current = serial;
+        moveFocusIntoDrawer(element, drawerHeadingRef.current);
+      }
+
       setActiveFlashKey(focusedResult.sectionId);
 
       window.setTimeout(() => {
@@ -150,19 +212,21 @@ export function ResultsList({
           type="button"
           className={styles.resultsDrawerOverlay}
           aria-label="Close search results drawer"
-          onClick={() => setDismissedDrawerSignature(drawerSignature)}
+          onClick={closeDrawer}
         />
       ) : null}
 
       <button
+        ref={drawerToggleRef}
         type="button"
         className={`${styles.resultsDrawerToggle} ${
           isDrawerOpen ? styles.resultsDrawerToggleOpen : ""
         }`}
         onClick={() => {
           if (isDrawerOpen) {
-            setDismissedDrawerSignature(drawerSignature);
+            closeDrawer();
           } else {
+            if (returnFocusRef) returnFocusRef.current = drawerToggleRef.current;
             setDismissedDrawerSignature(null);
           }
         }}
@@ -192,22 +256,29 @@ export function ResultsList({
       </button>
 
       <aside
+        ref={drawerRef}
         id="open-order-results-drawer"
         className={`${styles.resultsDrawer} ${
           isDrawerOpen ? styles.resultsDrawerOpen : styles.resultsDrawerClosed
         }`}
-        aria-hidden={!isDrawerOpen}
+        {...drawerHiddenProps(isDrawerOpen)}
       >
         <div className={styles.resultsDrawerHeader}>
           <div className={styles.resultsDrawerHeaderText}>
             <div className={styles.searchKicker}>Direct search results</div>
-            <h2 className={styles.searchTitle}>Search drawer</h2>
+            <h2
+              ref={drawerHeadingRef}
+              className={styles.searchTitle}
+              tabIndex={-1}
+            >
+              Search drawer
+            </h2>
           </div>
 
           <button
             type="button"
             className={styles.resultsDrawerClose}
-            onClick={() => setDismissedDrawerSignature(drawerSignature)}
+            onClick={closeDrawer}
             aria-label="Collapse search results drawer"
           >
             ×
@@ -262,6 +333,7 @@ export function ResultsList({
                       ref={(node) => {
                         focusedElementMapRef.current[result.sectionId] = node;
                       }}
+                      tabIndex={-1}
                       className={`${styles.resultCard} ${
                         isFocused ? styles.resultCardFocused : ""
                       }`}

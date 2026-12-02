@@ -1,7 +1,7 @@
 // app/page.tsx
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { MouseEvent } from "react";
 
 import styles from "../components/open-order/openOrder.module.css";
@@ -20,6 +20,7 @@ export default function Page() {
   const search = useOpenOrderSearch();
   const assistant = useOpenOrderAssistant();
   const [citationNavigationSerial, setCitationNavigationSerial] = useState(0);
+  const drawerInvokerRef = useRef<HTMLElement | null>(null);
 
   // Internal canonical authority links are useful as shareable deep links, but
   // following them inside the active assistant must not replace the page.
@@ -50,6 +51,7 @@ export default function Page() {
     // Search by citation using the existing search hook; do not navigate,
     // replace URL state or remount the assistant conversation/trace.
     event.preventDefault();
+    drawerInvokerRef.current = anchor instanceof HTMLElement ? anchor : null;
     search.setQuery(navigation.citation);
     search.setCorpus(navigation.corpus);
     setCitationNavigationSerial((serial) => serial + 1);
@@ -84,9 +86,13 @@ export default function Page() {
               isLoadingMore={search.isLoadingMore}
               onQueryChange={search.setQuery}
               onCorpusChange={search.setCorpus}
-              onSubmit={() =>
-                void search.runSearch(search.query, search.corpus, 0, "replace", null)
-              }
+              onSubmit={() => {
+                drawerInvokerRef.current =
+                  document.activeElement instanceof HTMLElement
+                    ? document.activeElement
+                    : null;
+                void search.runSearch(search.query, search.corpus, 0, "replace", null);
+              }}
             />
           </aside>
         </div>
@@ -103,6 +109,7 @@ export default function Page() {
         citationNavigationSerial={citationNavigationSerial}
         submittedQuery={search.submittedQuery}
         submittedCorpus={search.submittedCorpus}
+        returnFocusRef={drawerInvokerRef}
         onLoadMore={(offset) =>
           void search.runSearch(
             search.submittedQuery,
