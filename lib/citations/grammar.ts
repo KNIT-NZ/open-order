@@ -1299,6 +1299,20 @@ function readQuantityAt(text: string, index: number): Item | null {
   return null;
 }
 
+/** FC-3: a group after a join that the grammar does not read as a pin, year_q, xref suffix or nested citation. */
+function isJoinTailResidue(text: string, at: number, group: string): boolean {
+  const inner = group.slice(1, -1).trim();
+  if (/^(?:\d+[A-Z]*|[a-z]{1,2})$/i.test(inner)) return false;
+  if (/^(?:1[8-9]\d{2}|20\d{2})(?:\s+(?:edition|edn|revision))?$/i.test(inner)) return false;
+  if (/^referred\s+to\s+in\b[^)]*not\s+retrieved$/i.test(inner)) return false;
+  let innerAt = skipSpace(text, at + 1);
+  const lead = /^(?:cf\.|cf|see also|see|also)\s+/i.exec(text.slice(innerAt));
+  if (lead) innerAt += lead[0].length;
+  const nested = readProvisionAt(text, innerAt, true, false);
+  if (nested && nested.end <= at + group.length && nested.items.some((item) => item.cpk && !item.residue)) return false;
+  return true;
+}
+
 function scanRegion(text: string, from: number, to: number, where: "bracket" | "prose"): { items: Item[]; end: number } {
   const items: Item[] = [];
   let cursor = from;
@@ -1485,17 +1499,19 @@ function scanRegion(text: string, from: number, to: number, where: "bracket" | "
       }));
       break;
     }
-    // After a join, every following group stands on its own. A 3+ letter group here is
-    // residue. A real roman pin was already read as a pin, so a roman spelling is no exemption.
+    // After a join, every following group stands on its own. A parenthesised group here is
+    // residue unless it is a pin, a year qualifier, an xref suffix or a nested citation.
+    // A real roman pin was already read as a pin, so a roman spelling is no exemption.
     if (where === "bracket") {
-      const longLetter = /^\s*(\([a-z]{3,}\))/i.exec(text.slice(cursor));
-      if (longLetter && /(?:^|[^A-Za-z])(?:and|or|plus)\b|[,;&+]/i.test(text.slice(from, cursor))) {
-        const end = cursor + longLetter[0].length;
+      const group = /^\s*(\((?:[^()]|\([^()]*\))*\))/.exec(text.slice(cursor));
+      const groupAt = group ? cursor + (group[0].length - group[0].trimStart().length) : cursor;
+      if (group && isJoinTailResidue(text, groupAt, group[1]) && /(?:^|[^A-Za-z])(?:and|or|plus)\b|[,;&+]/i.test(text.slice(from, cursor))) {
+        const end = cursor + group[0].length;
         items.push(makeItem({
           kind: "residue",
-          ref: longLetter[1],
+          ref: group[1].slice(0, 40),
           residue: true,
-          textStart: cursor + (longLetter[0].length - longLetter[0].trimStart().length),
+          textStart: groupAt,
           textEnd: end,
         }));
         cursor = end;
