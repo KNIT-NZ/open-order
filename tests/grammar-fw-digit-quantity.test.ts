@@ -14,13 +14,16 @@ function assess(bracket: string) {
 }
 
 test("FW-2 CONSTRUCTED: a plain integer count in a gloss is a quantity, served like its number-word form when the cited text has it (P-108)", () => {
-  const cited = AUTHORITIES.map((authority) => ({ ...authority, sectionContent: authority.citationLabel === "SO 3" ? "3 Quorum\nThe quorum is 5 members (five members). A member may speak for 10 minutes." : "" }));
+  const cited = AUTHORITIES.map((authority) => ({ ...authority, sectionContent: authority.citationLabel === "SO 3" ? "3 Quorum\nThe quorum is 5 members. A member may speak for 10 minutes." : "" }));
   for (const bracket of ["[SO 3 (5 members)]", "[SO 3 (five members)]", "[SO 3 (10 minutes)]"]) {
     const graded = assessCitations(`Noted ${bracket}.`, cited, { provisionTree: TREE });
     assert.equal(graded.reasonCode, "served", bracket);
     assert.deepEqual(graded.groundedCpk, ["SO 3"], bracket);
     assert.deepEqual(graded.ruleCodes.parts, ["grounded", "quantity"], bracket);
   }
+  // B-match (P-120 P-3): "5 members (five members)" holds the same count twice in one sentence, so it is withheld.
+  const twice = AUTHORITIES.map((authority) => ({ ...authority, sectionContent: authority.citationLabel === "SO 3" ? "3 Quorum\nThe quorum is 5 members (five members)." : "" }));
+  assert.equal(assessCitations("Noted [SO 3 (5 members)].", twice, { provisionTree: TREE }).reasonCode, "withheld_invalid_citations");
 });
 
 test("FW-2 CONSTRUCTED: a fraction or ratio quantity stays withheld, in both forms", () => {

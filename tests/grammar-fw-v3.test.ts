@@ -92,11 +92,12 @@ test("P-108 (7) CONSTRUCTED: a count that the cited text contradicts is withheld
     assert.equal(graded.reasonCode, "served", bracket);
     assert.deepEqual(graded.ruleCodes.parts, ["grounded", "quantity"], bracket);
   }
-  // Exact form only: digits match digits and words match words.
-  assert.equal(assess("Noted [SO 1 (twenty members)].").reasonCode, WITHHELD);
+  // P-120 P-3 (reverses v3's exact-form rule): digits and words are equal by value, either way round.
+  assert.equal(assess("Noted [SO 1 (twenty members)].").reasonCode, "served");
   const words = [so(2, "The House sits with twenty members.")];
   assert.equal(assess("Noted [SO 2 (twenty members)].", words).reasonCode, "served");
-  assert.equal(assess("Noted [SO 2 (20 members)].", words).reasonCode, WITHHELD);
+  assert.equal(assess("Noted [SO 2 (20 members)].", words).reasonCode, "served");
+  assert.equal(assess("Noted [SO 2 (21 members)].", words).reasonCode, WITHHELD);
   const none = assess("Noted [SO 1 (20 members)].", [{ citationLabel: "SO 1", sectionContent: "" }]);
   assert.equal(none.reasonCode, WITHHELD);
 });
@@ -142,8 +143,10 @@ test("P-108 (b) CONSTRUCTED: a bare count the section only states with a compara
     assert.equal(graded.reasonCode, WITHHELD, glosses[index]);
     assert.deepEqual(graded.ruleCodes.parts, ["grounded", "ungrounded-residue"], glosses[index]);
   });
+  // B-match: the count must be in exactly one sentence of the section, so two sentences with it withhold.
   const both = [so(1, "If fewer than 20 members are present the House adjourns. The quorum is 20 members.")];
-  assert.equal(assess("Noted [SO 1 (20 members)].", both).reasonCode, "served");
+  assert.equal(assess("Noted [SO 1 (20 members)].", both).reasonCode, WITHHELD);
+  assert.equal(assess("Noted [SO 1 (20 members)].", [so(1, "The quorum is 20 members.")]).reasonCode, "served");
 });
 
 test("P-108 (10) CONSTRUCTED: an ordinal with a unit in a gloss is withheld, even when the section has it", () => {
@@ -161,17 +164,22 @@ test("P-108 (b) CONSTRUCTED: a count written with other words is served only whe
   assert.equal(assess("Noted [SO 1 (20 members absent)].", source).reasonCode, WITHHELD);
 });
 
-test("P-108 (b) CONSTRUCTED: letter case does not matter, but form, unit and comparators still do", () => {
-  const source = [so(1, "The quorum is 20 Members present. Twenty Members may sit.")];
+test("P-108 (b) CONSTRUCTED: letter case and form do not matter, but unit and comparators still do", () => {
+  // P-120 P-3: form no longer matters; B-match: the count is in one sentence only.
+  const source = [so(1, "The quorum is 20 Members present.")];
   assert.equal(assess("Noted [SO 1 (20 members present)].", source).reasonCode, "served");
   assert.equal(assess("Noted [SO 1 (20 MEMBERS PRESENT)].", source).reasonCode, "served");
   assert.equal(assess("Noted [SO 1 (20 members)].", source).reasonCode, "served");
   assert.equal(assess("Noted [SO 1 (twenty members)].", source).reasonCode, "served");
   assert.equal(assess("Noted [SO 1 (Twenty Members)].", source).reasonCode, "served");
-  assert.equal(assess("Noted [SO 1 (twenty members present)].", source).reasonCode, WITHHELD);
+  assert.equal(assess("Noted [SO 1 (twenty members present)].", source).reasonCode, "served");
   assert.equal(assess("Noted [SO 1 (20 MPs present)].", source).reasonCode, WITHHELD);
+  assert.equal(assess("Noted [SO 1 (20 members)].", [so(1, "The quorum is 20 Members present. Twenty Members may sit.")]).reasonCode, WITHHELD);
+  // P-1: an identical bound serves; the bound missing from the gloss withholds.
   const bounded = [so(1, "Up To 20 Members may sit.")];
-  assert.equal(assess("Noted [SO 1 (up to 20 members)].", bounded).reasonCode, WITHHELD);
+  assert.equal(assess("Noted [SO 1 (up to 20 members)].", bounded).reasonCode, "served");
+  assert.equal(assess("Noted [SO 1 (up to twenty members)].", bounded).reasonCode, "served");
+  assert.equal(assess("Noted [SO 1 (at most 20 members)].", bounded).reasonCode, WITHHELD);
   assert.equal(assess("Noted [SO 1 (20 members)].", bounded).reasonCode, WITHHELD);
 });
 
