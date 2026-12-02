@@ -184,3 +184,20 @@ test("SO 116 is not served for an interrupted-speech or speak-twice question, an
   const selection = await pack("In the debate, may a member speak twice?", [row]);
   assert.deepEqual(selection.finalAuthorities.map((item) => item.citationLabel), []);
 });
+
+// C1 on the v39 path (CONSTRUCTED): a different-body unit with an operative witness is
+// excluded before the v39 admit, with no qualified office in the question (so F-43 does not apply).
+test("v39 exclusion-first: a member question does not take a Speaker power", async () => {
+  const questions = [
+    "Can a member order any member whose conduct is highly disorderly to withdraw immediately from the House?",
+    "Can a member name any member whose conduct is grossly disorderly and call on the House to judge the conduct?",
+  ];
+  const rows = [
+    result("sec-90", "SO 90", "Disorderly conduct", "The Speaker may order any member whose conduct is highly disorderly to withdraw immediately from the House.", 0.99),
+    result("sec-91", "SO 91", "Naming of member", "The Speaker may name any member whose conduct is grossly disorderly and call on the House to judge the conduct of the member.", 0.99),
+  ];
+  for (const [index, question] of questions.entries()) {
+    const selection = await pack(question, [rows[index]]);
+    assert.deepEqual(selection.finalAuthorities.map((item) => item.citationLabel), [], question);
+  }
+});
