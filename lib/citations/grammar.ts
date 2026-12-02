@@ -1485,12 +1485,11 @@ function scanRegion(text: string, from: number, to: number, where: "bracket" | "
       }));
       break;
     }
-    // After a join, every following group stands on its own. A 3+ letter group that is
-    // not a lower-case roman is residue, even when a real roman such as (iii) sits before it.
+    // After a join, every following group stands on its own. A 3+ letter group here is
+    // residue. A real roman pin was already read as a pin, so a roman spelling is no exemption.
     if (where === "bracket") {
       const longLetter = /^\s*(\([a-z]{3,}\))/i.exec(text.slice(cursor));
-      const roman = longLetter !== null && /^\([ivxlcdm]+\)$/i.test(longLetter[1]) && romanValue(longLetter[1].slice(1, -1)) !== null;
-      if (longLetter && !roman && /(?:^|[^A-Za-z])(?:and|or|plus)\b|[,;&+]/i.test(text.slice(from, cursor))) {
+      if (longLetter && /(?:^|[^A-Za-z])(?:and|or|plus)\b|[,;&+]/i.test(text.slice(from, cursor))) {
         const end = cursor + longLetter[0].length;
         items.push(makeItem({
           kind: "residue",
