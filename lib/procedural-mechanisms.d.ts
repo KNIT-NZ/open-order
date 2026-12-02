@@ -82,7 +82,12 @@ export function citationTokenMatchesLabel(token: string, label: string): boolean
 export function authoritiesReferencedByAnswer<T extends { citationLabel?: string }>(answerText: string, authorities: T[]): T[];
 export function resolveServedModel(answerModel: string | null | undefined, lastAttemptedModel: string | null | undefined): string | null;
 export function negativePowerWitnessScore(input: { actor?: string; act?: string; source?: string }): number;
-export function powerGrantedToDifferentBody(askedBody: string, source: string): boolean;
+export function powerGrantedToDifferentBody(askedBody: string, source: string, options?: { question?: string; label?: string }): boolean;
+export function granteeGuard(askedBody: string, source: string, options?: { question?: string; label?: string }): { fires: boolean; reason: string; clause: unknown; positive?: boolean; serve?: { role: "qualified" | "limit"; carry: string[] } };
+export function granteeClauses(source: string): Array<{ modal: "may" | "must"; negative: boolean; passive: boolean; copula: boolean; verb: string; verbStem: string; universal: boolean; after: string; sentence: string }>;
+export function granteeSelectClause<T>(clauses: T[], question: string): T | null;
+export function granteeOfficeExclusion(source: string, question: string, label?: string): boolean;
+export function granteePositivePass(source: string, question: string, label?: string): boolean;
 export function dutyVersusDiscretion(text: string): "duty" | "discretion" | "either" | "unspecified";
 export function exceptionNamesAuthorisingBody(clause: string): boolean;
 export function usableSourceAnchor(anchor: string | null | undefined): string | null;

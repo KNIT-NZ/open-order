@@ -398,7 +398,7 @@ test("mention checks stay linear in the number of mentions", () => {
   }
   const median = (values: number[]) => [...values].sort((a, b) => a - b)[2];
   const ratio = median(large) / Math.max(median(small), 0.001);
-  assert.ok(ratio < 8, `4x the mentions took ${ratio.toFixed(1)}x the time`);
+  assert.ok(ratio < 6, `4x the mentions took ${ratio.toFixed(1)}x the time`);
 });
 
 test("a bare number in an admitted source is not a provision reference", () => {
