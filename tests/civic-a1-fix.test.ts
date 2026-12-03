@@ -30,7 +30,7 @@ function unit(label: string, sectionId: string, sectionContent = BODY): Procedur
   };
 }
 
-type Stub = "admit_all" | { selects: string[] } | "select_none_then_admit_all";
+type Stub = "admit_all" | { selects: string[] } | "select_none_then_admit_all" | { sequence: string[][] };
 type Run = {
   kind: "incident" | "procedure";
   codePack: ProceduralSearchResult[];
@@ -42,6 +42,7 @@ type Outcome = {
   done: Record<string, unknown>;
   listed: string[];
   calls: { adjudication: number; recovery: number; total: number };
+  shownPerCall: string[][];
 };
 
 function sourcesIn(prompt: string): Array<{ citationLabel: string; text: string }> {
@@ -54,6 +55,7 @@ function sourcesIn(prompt: string): Array<{ citationLabel: string; text: string 
 
 async function run(input: Run): Promise<Outcome> {
   const calls = { adjudication: 0, recovery: 0, total: 0 };
+  const shownPerCall: string[][] = [];
   const generateJson = async <T,>(request: AiGenerateJsonRequest): Promise<T> => {
     request.onProviderAttemptStart?.("mock-model");
     const ok = (value: unknown): T => {
@@ -65,10 +67,13 @@ async function run(input: Run): Promise<Outcome> {
       calls.total += 1;
       if (request.task === "source.recovery") calls.recovery += 1; else calls.adjudication += 1;
       const shown = sourcesIn(request.prompt);
+      shownPerCall.push(shown.map((source) => source.citationLabel));
       const admitAll = input.stub === "admit_all"
         || (input.stub === "select_none_then_admit_all" && request.task === "source.recovery");
       const labels = admitAll ? shown.map((source) => source.citationLabel)
-        : typeof input.stub === "object" ? input.stub.selects : [];
+        : typeof input.stub === "object" && "sequence" in input.stub
+          ? input.stub.sequence[Math.min(calls.total - 1, input.stub.sequence.length - 1)]
+          : typeof input.stub === "object" ? input.stub.selects : [];
       return ok({
         selected: labels.map((citationLabel) => ({
           citationLabel, role: "governing", exactQuote: BODY,
@@ -147,7 +152,7 @@ async function run(input: Run): Promise<Outcome> {
     }
     assert.ok(done, "the route sent a done event");
     for (const label of (done.recoveredAuthorities ?? []) as string[]) listed.add(label);
-    return { done, listed: [...listed], calls };
+    return { done, listed: [...listed], calls, shownPerCall };
   } finally {
     globalThis.fetch = realFetch;
   }
@@ -218,4 +223,22 @@ test("A2 at admitJudgedOverlooked: a chained unit judged by the model is not app
   assert.ok(out.calls.adjudication > 0, "the overlooked judge is exercised");
   assert.ok(out.listed.every((label) => label === "SO 1"));
   assert.equal(out.done.evidenceRecovery ?? false, false);
+});
+
+// ---- N5 (Critic A1-v2 note N5): CURRENT behaviour, recorded, no code change ----
+// The overlooked append computes "present" from the selected pack, not from the adjudicated set.
+// The Critic inferred that a code-pack unit the adjudicator rejected could come back this way.
+// This records what the code does today: the adjudicator's dispositions feed collectRejectionKeys,
+// and selectOverlookedCandidates drops the rejected unit before the overlooked judge is called.
+test("N5 (current behaviour): a code-pack unit the adjudicator rejected is not re-added by the overlooked append", async () => {
+  const primary = unit("SO 1", "s1", `${BODY} subject to SO 2.`);
+  const out = await run({
+    kind: "incident", codePack: [primary, B], retrieved: [primary, B],
+    evidenceAdmission: "v39_unique_operative_source", stub: { sequence: [["SO 1"], ["SO 2"]] },
+  });
+  assert.deepEqual(out.shownPerCall[0], ["SO 1", "SO 2"], "the adjudicator saw both code-pack units");
+  assert.equal(out.calls.total, 1, "the overlooked judge is never called: no eligible candidate remains");
+  assert.deepEqual(out.done.recoveredAuthorities ?? [], []);
+  assert.equal(out.done.evidenceRecovery ?? false, false);
+  assert.ok(!out.listed.includes("SO 2"), "the unit the adjudicator did not admit is not listed again");
 });

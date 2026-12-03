@@ -242,6 +242,32 @@ test("LIVE-ANSWER-1: outcome label, fallback reason, degradation reasons and cov
   const coverage = lineOf(snapshot, "Minimum obligation coverage: ");
   const bare = coverage.match(/^Minimum obligation coverage: (\d+\.\d{3})$/);
   if (bare && Number(bare[1]) === 0) assert.equal(selectedCount, 0, "a bare 0.000 coverage cannot describe a selected pack");
+
+  // N2 (Critic A1-v2 note N2): the served-degraded case, restored on a code-admitted pack.
+  const servedEvents = await askLiveAnswer1(true);
+  const served = servedEvents.find((item) => item.event === "done")?.data ?? {};
+  assert.match(String(served.pruneNote ?? ""), /pruned_lines=2/);
+  const servedReasons = (served.degradedReasons ?? []) as string[];
+  assert.equal(served.degraded, true);
+  assert.ok(Array.isArray(served.degradedReasons) && servedReasons.length > 0, "a degraded answer names why");
+  const servedSnapshot = snapshotOf(servedEvents);
+  const servedOutcome = lineOf(servedSnapshot, "Outcome: ");
+  const servedWhy = lineOf(servedSnapshot, "Degradation reasons: ");
+  assert.equal(/Degraded/.test(servedOutcome), true);
+  assert.notEqual(servedWhy, "Degradation reasons: None");
+  assert.notEqual(servedWhy, "Degradation reasons: Not reported");
+  // This answer was served, not replaced, so it is not labelled a fallback.
+  assert.equal(served.fallbackReason, null);
+  assert.equal(/Degraded\/fallback/.test(servedOutcome), false);
+  const servedSelected = lineOf(servedSnapshot, "Final authorities selected: ").slice("Final authorities selected: ".length);
+  const servedCount = servedSelected === "None" ? 0 : servedSelected.split(", ").length;
+  assert.ok(servedCount >= 1);
+  const servedPrePrune = Number(lineOf(servedSnapshot, "Selection before redundancy pruning: ").match(/: (\d+)/)?.[1]);
+  assert.ok(servedPrePrune >= servedCount, `pre-pruning count ${servedPrePrune} is at least the ${servedCount} selected`);
+  const servedCoverage = lineOf(servedSnapshot, "Minimum obligation coverage: ").match(/^Minimum obligation coverage: (\d+\.\d{3})$/);
+  if (servedCoverage && Number(servedCoverage[1]) === 0) assert.equal(servedCount, 0, "a bare 0.000 coverage cannot describe a selected pack");
+  const servedListed = (served.authorities ?? []) as Array<{ citationLabel?: string }>;
+  assert.ok(servedListed.every((item) => ["SO 4", "SO 5"].includes(String(item.citationLabel))), "A2: within the code-admitted pack");
 });
 
 test("the structured hedge places a rule's qualification on the Bottom line and the first citing body claim", () => {
