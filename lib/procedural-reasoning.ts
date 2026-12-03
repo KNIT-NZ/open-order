@@ -2837,6 +2837,167 @@ export function firstDraftDebugEnabled(env: {
   return true;
 }
 
+// R5 (Option A): absence claims about the instrument or the pack as a whole. Matched on
+// the sentence with bracket contents and quoted spans masked and curly apostrophes folded
+// (\x27 is the folded apostrophe). Normative verbs and a singular or numbered Standing
+// Order subject are deliberately not matched.
+const ABSENCE_CLAIM_PATTERNS: readonly RegExp[] = [
+  /\b(?:the\s+)?(?:standing\s+orders|speakers\x27?\s+rulings|(?:retrieved|selected|supplied|available|cited)\s+(?:sources|authorities|provisions|rulings|material)|authority\s+pack)\s+(?:do|does|did)\s*(?:not|n\x27t)\s+(?:expressly\s+|explicitly\s+|specifically\s+|directly\s+)?(?:provide|address|deal\s+with|cover|mention|specify|set\s+out|prescribe|contemplate|regulate|refer\s+to|establish|contain|govern|say|state)\b/i,
+  /\b(?:the\s+)?(?:standing\s+orders|speakers\x27?\s+rulings|retrieved\s+(?:sources|authorities))\s+(?:is|are)\s+silent\b/i,
+  /\bthere\s+(?:is|are)\s+no\s+(?:express\s+|specific\s+|explicit\s+)?(?:standing\s+order|provision|rule|ruling|procedure|mechanism)s?\s+(?:that|which|for|on|governing|addressing|dealing|providing|allowing|permitting|requiring)\b/i,
+  /\bno\s+(?:standing\s+order|provision|speakers\x27?\s+ruling|ruling)s?\s+(?:in\s+the\s+(?:retrieved|selected|supplied)\s+(?:sources|authorities|pack)\s+)?(?:provides?|address(?:es)?|deals?\s+with|covers?|governs?|regulates?|prescribes?|specif(?:y|ies)|sets?\s+out|refers?\s+to|was\s+(?:found|retrieved|identified|located))\b/i,
+  /\bnothing\s+in\s+the\s+(?:standing\s+orders|speakers\x27?\s+rulings|(?:retrieved|selected)\s+(?:sources|authorities))\s+(?:expressly\s+|specifically\s+)?(?:provides|addresses|deals\s+with|covers|governs|regulates|prescribes|specifies|sets\s+out|refers\s+to)\b/i,
+  /\b(?:is|are)\s+not\s+(?:expressly\s+|specifically\s+)?(?:provided\s+for|addressed|dealt\s+with|covered|mentioned|regulated)\s+(?:by|in)\s+(?:the\s+)?(?:standing\s+orders|speakers\x27?\s+rulings|retrieved|selected|supplied)\b/i,
+];
+
+function absenceMatchText(sentence: string): string {
+  const chars = sentence.split("");
+  for (const span of quoteSpansDetailed(sentence)) {
+    for (let index = span.start; index <= Math.min(span.end, chars.length - 1); index += 1) chars[index] = " ";
+  }
+  return chars.join("")
+    .replace(/\[[^\]\n]*\]/g, (match) => " ".repeat(match.length))
+    .replace(/[\u2018\u2019\u02bc]/g, "\x27");
+}
+
+// R5 v3 (C1): a sentence that names a specific unit outside its brackets is about that
+// unit, not the instrument as a whole, and is never caught. Plural "the Standing Orders"
+// with no number is not a specific unit. R5 v5 casing: forms that cannot be ordinary
+// English match in any case. Bare "SO N" stays upper-case ("so 5" is English); the dotted
+// form needs a dot after the s and then matches in any case ("s.o. 98"). "appendix" matches
+// in any case but its letter must be upper-case ("appendix a member" is English).
+const SPECIFIC_UNIT_PATTERNS: readonly RegExp[] = [
+  /\bS\s?O\.?\s*(?:[Nn][Oo]\.?\s*)?\d+/,
+  /\bs\.\s?o\.?\s*(?:no\.?\s*)?\d+/i,
+  /\bstanding\s+orders?\s+(?:no\.?\s*)?\d+/i,
+  /\b(?:this|that|the)\s+standing\s+order\b/i,
+  /\bS\.?R\.?\s*\d+\s*\/\s*\d+/i,
+  /\b(?:speakers?|speaker\x27s|speakers\x27)?\s*rulings?\s+\d+\s*\/\s*\d+/i,
+  /\b[Aa][Pp][Pp][Ee][Nn][Dd][Ii][Xx]\s+[A-Z]\b/,
+];
+
+function namesSpecificUnit(sentence: string): boolean {
+  const outside = sentence
+    .replace(/\[[^\]\n]*\]/g, (match) => " ".repeat(match.length))
+    .replace(/[\u2018\u2019\u02bc]/g, "\x27");
+  return SPECIFIC_UNIT_PATTERNS.some((pattern) => pattern.test(outside));
+}
+
+export function isAbsenceClaimSentence(sentence: string): boolean {
+  if (namesSpecificUnit(sentence)) return false;
+  const masked = absenceMatchText(sentence);
+  return ABSENCE_CLAIM_PATTERNS.some((pattern) => pattern.test(masked));
+}
+
+// R5 v4 (C4): the shared splitter breaks after "S.O.", "No.", "cl.", "e.g." and "i.e.";
+// here those fragments are joined again so a unit name such as "S.O. 98" or "Standing
+// Order No. 98" stays in the sentence it belongs to. "No." joins only before a number.
+// R5 v5: "s.o." (also spaced "s. o.") joins in any case; "SO." joins only upper-case
+// ("so." ends English sentences). R5 v6: these unit joins happen only when a number follows
+// (optionally after "No."), so "... under the SO. The Standing Orders ..." stays two sentences.
+function joinAbbreviationSplits(parts: readonly string[]): string[] {
+  const out: string[] = [];
+  parts.forEach((part, index) => {
+    const previous = out[out.length - 1];
+    const rest = parts.slice(index).join(" ");
+    const numberNext = /^\s*(?:no\.\s*)?\d/i.test(rest);
+    const unitJoin =
+      ((/(?:^|[^\w.])s\.\s?o\.$/i.test(previous ?? "") || /\bSO\.$/.test(previous ?? "")) && numberNext) ||
+      (/(?:^|[^\w.])s\.$/i.test(previous ?? "") && /^o\.\s*(?:no\.\s*)?\d/i.test(rest));
+    if (previous !== undefined && (unitJoin || /(?:^|[^\w.])(?:cl|e\.g|i\.e)\.$/i.test(previous) || (/\bno\.$/i.test(previous) && /^\d/.test(part)))) {
+      out[out.length - 1] = `${previous} ${part}`;
+    } else {
+      out.push(part);
+    }
+  });
+  return out;
+}
+
+// R5 v3 (C2): a bracket right after ".", "?" or "!" belongs to the sentence it closes;
+// the next sentence starts fresh and keeps its own citations. Quoted spans are not split.
+function splitAbsenceSentences(line: string): string[] {
+  const out: string[] = [];
+  for (const sentence of joinAbbreviationSplits(splitSentences(line).map((part) => part.trim()).filter(Boolean))) {
+    const chars = sentence.split("");
+    for (const span of quoteSpansDetailed(sentence)) {
+      for (let index = span.start; index <= Math.min(span.end, chars.length - 1); index += 1) chars[index] = " ";
+    }
+    const masked = chars.join("");
+    const boundary = /[.?!]\s*(?:\[[^\[\]\n]*\]\s*)+(?=[A-Za-z0-9])/g;
+    let start = 0;
+    for (const match of masked.matchAll(boundary)) {
+      const end = (match.index ?? 0) + match[0].length;
+      const part = sentence.slice(start, end).trim();
+      if (part) out.push(part);
+      start = end;
+    }
+    const tail = sentence.slice(start).trim();
+    if (tail) out.push(tail);
+  }
+  return out;
+}
+
+function withholdSentenceCitations(sentence: string): { text: string; withheld: boolean } {
+  const spans: Array<{ start: number; end: number; placeholder: boolean }> = [];
+  for (const match of sentence.matchAll(/\[([^\[\]\n]*)\]/g)) {
+    const inner = (match[1] ?? "").trim();
+    if (!inner || isDecorativeCitation(inner) || /^t$/i.test(inner)) continue;
+    const start = match.index ?? 0;
+    spans.push({ start, end: start + match[0].length, placeholder: match[0] === PLACEHOLDER_BRACKET });
+  }
+  if (!spans.some((span) => !span.placeholder)) return { text: sentence, withheld: false };
+  let out = "";
+  let cursor = 0;
+  spans.forEach((span, index) => {
+    let before = sentence.slice(cursor, span.start);
+    if (index > 0) before = before.replace(/\s+$/, "");
+    out += before + (index === 0 ? PLACEHOLDER_BRACKET : "");
+    cursor = span.end;
+  });
+  return { text: out + sentence.slice(cursor), withheld: true };
+}
+
+/**
+ * R5 (Option A): a sentence that claims the Standing Orders, the rulings or the pack are
+ * silent cannot take its support from a cited unit. In the substantive sections each such
+ * sentence keeps its words, loses every citation bracket and carries one existing
+ * [citation not verified] marker where the first bracket was. Best authorities pointers,
+ * other sentences and lines are untouched. Pure and idempotent.
+ */
+export function withholdAbsenceClaimCitations(answerText: string): { text: string; withheld: number } {
+  const lines = String(answerText ?? "").split("\n");
+  let section: string | null = null;
+  let withheld = 0;
+  const out = lines.map((line) => {
+    const trimmed = line.trim();
+    if (isStructuralHeading(trimmed)) {
+      section = trimmed;
+      return line;
+    }
+    if (!trimmed || !isSubstantiveSection(section)) return line;
+    const sentences = splitAbsenceSentences(trimmed);
+    let changed = false;
+    const next = sentences.map((sentence) => {
+      if (!isAbsenceClaimSentence(sentence)) return sentence;
+      const result = withholdSentenceCitations(sentence);
+      if (!result.withheld) return sentence;
+      changed = true;
+      withheld += 1;
+      return result.text;
+    });
+    if (!changed) return line;
+    const indent = line.slice(0, line.length - line.trimStart().length);
+    return `${indent}${next.join(" ")}`;
+  });
+  return { text: out.join("\n"), withheld };
+}
+
+/** One answerEdits entry for withheld absence citations, capped like removed_mentions. */
+export function absenceCitationEdit(count: number): string | null {
+  if (!Number.isInteger(count) || count < 1) return null;
+  return `withheld_absence_citations=${Math.min(count, 99)}`;
+}
+
 /** A count only. Above 99 the reported count saturates at 99 and is not dropped. */
 export function mentionRewriteEdit(count: number): string | null {
   if (!Number.isInteger(count) || count < 1) return null;
