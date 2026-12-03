@@ -61,7 +61,7 @@ function parseChapterMeta($: cheerio.CheerioAPI): {
   }
 }
 
-// E-5: the stored key, section_key and citation_label stay the bare "n/m" (CPK "R n/m");
+// The stored key, section_key and citation_label stay the bare "n/m" (CPK "R n/m");
 // the SR cue is added at emit time (emissionLabel in lib/citations/grammar.ts), so no stored
 // data changes.
 export function extractRulingNumberAndRest(line: string): {

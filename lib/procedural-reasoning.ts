@@ -2584,7 +2584,7 @@ export function rewriteBestAuthorityBullet(
     const match = authorities.find((authority) => citationTokenMatchesLabel(token, authority.citationLabel));
     const gloss = match ? officialAuthorityGloss(match) : null;
     if (!match || !gloss) return null;
-    rendered.push(`- [${emissionLabel(match.citationLabel)}] ${gloss}`); // A2 (DL ruling 5): SR cue on gloss lines
+    rendered.push(`- [${emissionLabel(match.citationLabel)}] ${gloss}`); // SR cue on gloss lines
   }
   return { lines: rendered, replaced: rendered.join("\n") !== trimmed };
 }
@@ -2889,13 +2889,13 @@ export function attachClaimQualifications(answerText: string, input: {
   };
   const qualificationSection: string[] = [];
   for (const label of actLabels) {
-    const sentence = `[${emissionLabel(label)}] ${ACT_QUALIFICATION}`; // A2 (DL ruling 5)
+    const sentence = `[${emissionLabel(label)}] ${ACT_QUALIFICATION}`; // SR cue on the qualification line
     const hits = citing(label);
     if (hits.length > 0) append(hits, sentence);
     else if (!answerText.includes(sentence)) qualificationSection.push(sentence);
   }
   for (const label of forumLabels) {
-    const sentence = `[${emissionLabel(label)}] ${FORUM_QUALIFICATION}`; // A2 (DL ruling 5)
+    const sentence = `[${emissionLabel(label)}] ${FORUM_QUALIFICATION}`; // SR cue on the qualification line
     const hits = citing(label);
     if (hits.length > 0) append(hits, sentence);
     else if (!answerText.includes(sentence)) qualificationSection.push(sentence);
@@ -3454,7 +3454,7 @@ export function buildFallbackAnswer(input: {
   withheldStage?: "selection" | "adjudication" | "recovery";
 }): string {
   const best = input.authorities.slice(0, 4);
-  // E-4 (OQ-1): a ruling is shown with the SR cue; the decline path stays unit-level (P-140(2)).
+  // A ruling is shown with the SR cue; the decline path stays unit-level.
   const citations = best.map((authority) => `[${emissionLabel(authority.citationLabel)}]`);
   const foundButRejected = input.failureClass === "selection" &&
     (input.retrievedEvidenceCount ?? 0) > 0;

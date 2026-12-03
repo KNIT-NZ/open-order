@@ -384,7 +384,7 @@ export function buildAnswerClaimAppealPrompt(input: {
   claims: Array<{ id: string; text: string; citations: string[]; originalReason: string }>;
   authorities: ProceduralSearchResult[];
 }): string {
-  // E-6: map every EG-valid cite to its stored parent label (SR cue, letter pins, pin lists,
+  // Map every EG-valid cite to its stored parent label (SR cue, letter pins, pin lists,
   // deeper pins), so an appeal never receives "NONE" for a source that is in the pack.
   const allowed = new Set(input.claims.flatMap((claim) => claim.citations.flatMap(citeParentLabels)));
   const sources = input.authorities.filter((authority) => allowed.has(authority.citationLabel))
