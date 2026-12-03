@@ -65,7 +65,7 @@ function claimsIn(prompt: string): Array<{ id: string; text: string }> {
 
 type Events = Array<{ event: string; data: Record<string, unknown> }>;
 
-async function askLiveAnswer1(): Promise<Events> {
+async function askLiveAnswer1(codeAdmitted = false): Promise<Events> {
   const pack = [authority("SO 4", "s4", SO4_BODY), authority("SO 5", "s5", SO5_BODY)];
   const model = "mock-model";
   const ok = (request: { onProviderAttempt?: (attempt: { model: string; outcome: "ok" }) => void }) =>
@@ -126,7 +126,8 @@ async function askLiveAnswer1(): Promise<Events> {
         generateJson, streamText, searchProceduralAuthorities: search, loadHeadings: async () => [],
         // The lexical selector chose nothing, as in the report: coverage 0 and an empty pre-pruning set.
         selectV517ProductionAuthorities: async () => ({
-          finalAuthorities: [], prePruneLabels: [], selectedLabels: [], prunedRedundant: [],
+          // A1/A2 (Critic review 7c95626c (a)): codeAdmitted gives the code a pack; the report shape keeps it empty.
+          finalAuthorities: codeAdmitted ? pack : [], prePruneLabels: [], selectedLabels: [], prunedRedundant: [],
           minObligationCoverage: 0, allObligationsComplete: false, obligationDetails: [{ coverage: 0, complete: false }],
           candidateCount: pack.length, evidenceAdmission: "synthetic", rejectedAuthorities: [],
         }),
@@ -184,8 +185,9 @@ function lineOf(snapshot: string, prefix: string): string {
   return line;
 }
 
+// A1/A2 (Critic review 7c95626c (a)): qualification placement is checked on a code-admitted pack; output stays within it.
 test("LIVE-ANSWER-1: the act qualification appears at most twice per rule (Bottom line and first body line) and is not dropped", async () => {
-  const events = await askLiveAnswer1();
+  const events = await askLiveAnswer1(true);
   const done = events.find((item) => item.event === "done")?.data;
   assert.ok(done, "the route sent a done event");
   const text = String(done.answerText);
@@ -206,12 +208,16 @@ test("LIVE-ANSWER-1: the act qualification appears at most twice per rule (Botto
   const listed = (done.authorities ?? []) as Array<{ citationLabel?: string; unconfirmed?: boolean }>;
   assert.equal(listed.find((item) => item.citationLabel === "SO 4")?.unconfirmed, qualified);
   assert.equal(done.answerState === "supported", false, "a qualified or pruned answer is never supported");
+  assert.ok(listed.every((item) => ["SO 4", "SO 5"].includes(String(item.citationLabel))));
 });
 
+// A1 (Critic review 7c95626c (a)): the reported empty-pack shape now withholds via no_authority_selected; labels still agree.
 test("LIVE-ANSWER-1: outcome label, fallback reason, degradation reasons and coverage agree", async () => {
   const events = await askLiveAnswer1();
   const done = events.find((item) => item.event === "done")?.data ?? {};
-  assert.match(String(done.pruneNote ?? ""), /pruned_lines=2/);
+  assert.equal(done.fallbackCode, "no_authority_selected");
+  assert.equal(done.abstained, true);
+  assert.deepEqual(done.authorities ?? [], []);
   const reasons = (done.degradedReasons ?? []) as string[];
   assert.equal(done.degraded, true);
   assert.ok(Array.isArray(done.degradedReasons) && reasons.length > 0, "a degraded answer names why");
@@ -224,13 +230,13 @@ test("LIVE-ANSWER-1: outcome label, fallback reason, degradation reasons and cov
     assert.notEqual(why, "Degradation reasons: None");
     assert.notEqual(why, "Degradation reasons: Not reported");
   }
-  // This answer was served, not replaced, so it is not labelled a fallback.
-  assert.equal(done.fallbackReason, null);
-  assert.equal(/Degraded\/fallback/.test(outcome), false);
+  // The answer is withheld and replaced, so it is labelled a fallback and names its reason.
+  assert.notEqual(done.fallbackReason ?? null, null);
+  assert.equal(/Degraded\/fallback/.test(outcome), true);
 
   const selected = lineOf(snapshot, "Final authorities selected: ").slice("Final authorities selected: ".length);
   const selectedCount = selected === "None" ? 0 : selected.split(", ").length;
-  assert.ok(selectedCount >= 1);
+  assert.equal(selectedCount, 0);
   const prePrune = Number(lineOf(snapshot, "Selection before redundancy pruning: ").match(/: (\d+)/)?.[1]);
   assert.ok(prePrune >= selectedCount, `pre-pruning count ${prePrune} is at least the ${selectedCount} selected`);
   const coverage = lineOf(snapshot, "Minimum obligation coverage: ");

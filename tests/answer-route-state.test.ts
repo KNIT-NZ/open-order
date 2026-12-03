@@ -421,6 +421,7 @@ test("a failed adjudication caps the done answer at partial", async () => {
   assert.ok(facets.some((item) => item.facet === "adjudication unavailable"));
 });
 
+// A1 (Critic review 7c95626c (a)): the empty pack no longer reaches adjudication; the withhold path keeps this status and facet.
 test("no retrieved source bodies abstain, so the done answer is not supported", async () => {
   const events = await ask("no_bodies");
   const done = doneOf(events);
@@ -464,24 +465,20 @@ test("the same verb with a different object stays partial and names the authorit
   assert.match(String(done.answerText), /\[SO 1\] has not been confirmed to govern the specific act asked about/);
 });
 
-test("an overlooked soft act miss is qualified and is not the sole authority", async () => {
+// A2 (Critic review 7c95626c (a)): a model-judged overlooked unit outside the code pack {SO 1} is never appended.
+test("an overlooked soft act miss is not appended outside the code-admitted pack", async () => {
   const events = await ask("overlooked_soft");
   const done = doneOf(events);
-  assert.equal(done.answerState, "partial");
-  assert.notEqual(done.answerState, "supported");
-  assert.match(String(done.answerText), /\[SO 2\] has not been confirmed to govern the specific act asked about/);
-  assert.deepEqual(done.recoveredAuthorities, ["SO 2"]);
+  assert.equal((done.recoveredAuthorities as string[] | undefined ?? []).includes("SO 2"), false);
   const listed = events.find((item) => item.event === "authorities")?.data.authorities as Array<{
     citationLabel?: string;
     unconfirmed?: boolean;
   }>;
   const labels = listed.map((item) => item.citationLabel);
   assert.ok(labels.includes("SO 1"));
-  assert.equal(listed.find((item) => item.citationLabel === "SO 2")?.unconfirmed, true);
-  assert.equal(listed.find((item) => item.citationLabel === "SO 1")?.unconfirmed, false);
+  assert.ok(labels.every((label) => label === "SO 1"), "listed authorities are a subset of the code pack");
   const doneAuthorities = done.authorities as Array<{ citationLabel?: string; unconfirmed?: boolean }>;
-  assert.equal(doneAuthorities.find((item) => item.citationLabel === "SO 2")?.unconfirmed, true);
-  assert.equal(doneAuthorities.find((item) => item.citationLabel === "SO 1")?.unconfirmed, false);
+  assert.ok(doneAuthorities.every((item) => item.citationLabel === "SO 1"), "done authorities are a subset of the code pack");
 });
 
 test("a qualified source is not listed as an authority when the answer is withheld", async () => {
