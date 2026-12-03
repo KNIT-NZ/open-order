@@ -307,6 +307,8 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
         pruned: false,
         rewritten: false,
         adjudicationOutage: false,
+        // R4b: set only by the facet-only honest partial below; never read from model text.
+        unansweredFacet: false,
       };
       let firstDraftRecord: ReturnType<typeof freezeFirstDraft> | null = null;
       let answerEdits: string[] = [];
@@ -480,6 +482,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 adjudicationOutage: outcomeState.adjudicationOutage === true,
               }),
               srCited,
+              unansweredPart: outcomeState.unansweredFacet === true,
             }),
             uncertainty: outcomeState.uncertainty,
             recoveredAuthorities: outcomeState.recoveredAuthorities,
@@ -2060,6 +2063,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               // citation canonicaliser and the [citation not verified] marker still apply.
               if (!outcomeState.partial.includes("partial")) outcomeState.partial.push("partial");
               if (outcomeState.settlement !== "not_answered") outcomeState.settlement = "partial";
+              outcomeState.unansweredFacet = true;
               if (outcomeState.uncertainty.length < 6 && !outcomeState.uncertainty.some((item) => item.facet === "unaddressed facet")) {
                 outcomeState.uncertainty.push({ class: "retrieval_uncertainty", facet: "unaddressed facet" });
               }

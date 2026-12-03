@@ -18,6 +18,8 @@ export const STATUS_EXPLANATIONS = {
   partial: "Some lines were removed, rewritten or not fully checked; read the cited sources yourself.",
   not_verified: "Checks did not run, did not finish or did not pass; treat listed sources as starting points only.",
 } as const;
+/** R4b: shown with the partial status when the claim check flagged an unanswered facet. */
+export const UNANSWERED_PART_NOTICE = "Part of your question was not answered.";
 /** P-99a: leads every answer after an adjudication outage, fallback or served draft. */
 export const OUTAGE_NOTICE_SECTION =
   "No answer to quote. Open Order could not check whether the listed sources apply to your question.";
@@ -71,7 +73,8 @@ export type EditionFacts =
       corpusId?: string;
     };
 
-export type StatusLine = { text: string; status: DisplayStatus; tooltip: string };
+/** unansweredPart is present, and true, only on a partial line. */
+export type StatusLine = { text: string; status: DisplayStatus; tooltip: string; unansweredPart?: true };
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
 
@@ -107,6 +110,8 @@ export function buildStatusLine(input: {
   displayStatus: DisplayStatus;
   srCited?: boolean;
   srSegment?: string;
+  /** A route flag, never facet text: the validator left a facet of the question unanswered. */
+  unansweredPart?: boolean;
 }): StatusLine {
   const facts = input.editionFacts;
   const srSegment = input.srSegment ?? (input.srCited === true ? SR_SEGMENT : SR_SEGMENT_EMPTY);
@@ -133,12 +138,15 @@ export function buildStatusLine(input: {
   }
   assertStatusVocabulary(text);
   assertStatusVocabulary(STATUS_TOOLTIPS[status]);
+  if (status === "partial" && input.unansweredPart === true) {
+    return { text, status, tooltip: STATUS_TOOLTIPS[status], unansweredPart: true };
+  }
   return { text, status, tooltip: STATUS_TOOLTIPS[status] };
 }
 
 export function parseStatusLine(value: unknown): StatusLine {
   if (value && typeof value === "object") {
-    const record = value as { text?: unknown; status?: unknown; tooltip?: unknown };
+    const record = value as { text?: unknown; status?: unknown; tooltip?: unknown; unansweredPart?: unknown };
     const status = record.status;
     if (
       typeof record.text === "string"
@@ -146,7 +154,9 @@ export function parseStatusLine(value: unknown): StatusLine {
       && (status === "supported" || status === "partial" || status === "not_verified")
       && typeof record.tooltip === "string"
     ) {
-      return { text: record.text, status, tooltip: record.tooltip };
+      return status === "partial" && record.unansweredPart === true
+        ? { text: record.text, status, tooltip: record.tooltip, unansweredPart: true }
+        : { text: record.text, status, tooltip: record.tooltip };
     }
   }
   return {
