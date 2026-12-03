@@ -111,8 +111,9 @@ async function ask(scenario: Scenario): Promise<{ done: Record<string, unknown>;
       new NextRequest("http://localhost/api/ai/answer", { method: "POST", body: JSON.stringify({ question: QUESTION }) }),
       {
         generateJson, streamText, searchProceduralAuthorities: search, loadHeadings: async () => [],
+        // A1/A2 (Critic review 7c95626c (a)): the code pack must hold SO 4/SO 5; an empty pack no longer reaches the model.
         selectV517ProductionAuthorities: async () => ({
-          finalAuthorities: [], prePruneLabels: [], selectedLabels: [], prunedRedundant: [],
+          finalAuthorities: pack, prePruneLabels: [], selectedLabels: [], prunedRedundant: [],
           minObligationCoverage: 0, allObligationsComplete: false, obligationDetails: [{ coverage: 0, complete: false }],
           candidateCount: pack.length, evidenceAdmission: "synthetic", rejectedAuthorities: [],
         }),
@@ -133,7 +134,12 @@ async function ask(scenario: Scenario): Promise<{ done: Record<string, unknown>;
 }
 
 const caveats = (text: string) => text.split(`[SO 4] ${ACT}`).length - 1;
+// A2: every listed authority is within the code-admitted pack {s4, s5}.
+const withinPack = (done: Record<string, unknown>) =>
+  ((done.authorities ?? []) as Array<{ sectionId?: string; citationLabel?: string }>)
+    .every((item) => ["SO 4", "SO 5"].includes(String(item.citationLabel)));
 
+// A1/A2 (Critic review 7c95626c (a)): runs on a code-admitted pack; output stays within it.
 test("B-match route: a model-approved false count is pruned at the claim stage and never appealed", async () => {
   const draft = ["Bottom line:", TRUE_SO4, "", "What this means:", FALSE_COUNT, TRUE_SO4, TRUE_SO5, "", "Settlement: supported"].join("\n");
   const { done } = await ask({ drafts: [draft] });
@@ -147,8 +153,10 @@ test("B-match route: a model-approved false count is pruned at the claim stage a
   // P-7: the removal is counted under the one approved internal code.
   const trace = done.trace as { claimRemovalCounts?: Record<string, number> };
   assert.equal(trace.claimRemovalCounts?.unverified_count, 1);
+  assert.ok(withinPack(done));
 });
 
+// A1/A2 (Critic review 7c95626c (a)): runs on a code-admitted pack; output stays within it.
 test("B-match route (L-14): only the failing count sentence of a checked line is dropped; the cited sentence serves", async () => {
   const mixed = `${TRUE_SO5} It needs 60 members present [SO 5].`;
   const draft = ["Bottom line:", TRUE_SO4, "", "What this means:", mixed, "", "Settlement: supported"].join("\n");
@@ -159,6 +167,7 @@ test("B-match route (L-14): only the failing count sentence of a checked line is
   assert.ok(answer.includes(TRUE_SO5.slice(0, -1)), answer);
   const trace = done.trace as { claimRemovalCounts?: Record<string, number> };
   assert.ok((trace.claimRemovalCounts?.unverified_count ?? 0) >= 1, JSON.stringify(trace.claimRemovalCounts));
+  assert.ok(withinPack(done));
 });
 
 test("B-match route (M-BR4): after the veto the act qualification sits on the next citing body claim, at most twice", async () => {
@@ -175,6 +184,7 @@ test("B-match route (M-BR4): after the veto the act qualification sits on the ne
   }
 });
 
+// A1/A2 (Critic review 7c95626c (a)): runs on a code-admitted pack; output stays within it.
 test("B-match route: an incident repair whose claims carry a false count is refused before it is re-checked", async () => {
   const draft = ["Bottom line:", TRUE_SO4, "", "Settlement: supported"].join("\n");
   const repair = ["Bottom line:", FALSE_COUNT, "", "What this means:", TRUE_SO5].join("\n");
@@ -184,8 +194,10 @@ test("B-match route: an incident repair whose claims carry a false count is refu
   assert.equal(refused.validated.some((text) => text.includes("60 members")), false, "the repair never reaches the model check");
   const control = await ask({ drafts: [draft, ["Bottom line:", TRUE_SO4, "", "What this means:", TRUE_SO5].join("\n")], firstUnresponsive: true });
   assert.doesNotMatch(String(control.done.claimValidationNote ?? ""), /unsupported_claim/);
+  assert.ok(withinPack(refused.done) && withinPack(control.done));
 });
 
+// A1/A2 (Critic review 7c95626c (a)): runs on a code-admitted pack; output stays within it.
 test("B-match route (M-BR6): a rebuilt Bottom line with a false count is rejected without a model check", async () => {
   const lost = "A backbench member may always move it without notice [SO 4].";
   const draft = ["Bottom line:", lost, "", "What this means:", TRUE_SO4, TRUE_SO5, "", "Settlement: supported"].join("\n");
@@ -194,4 +206,5 @@ test("B-match route (M-BR6): a rebuilt Bottom line with a false count is rejecte
   assert.equal(validated.some((text) => text.includes("60 members")), false, "the rebuilt line never reaches the model check");
   const control = await ask({ drafts: [draft], rejectClaim: (text) => text.includes("always move it"), recoveryLine: TRUE_SO4 });
   assert.equal(control.validated.filter((text) => text === TRUE_SO4).length >= 2, true, "a clean rebuilt line is re-checked");
+  assert.ok(withinPack(done) && withinPack(control.done));
 });

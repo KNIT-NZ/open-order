@@ -410,7 +410,8 @@ export function adjudicationRouting(_question: string, kind: string | undefined,
   adjudicate: boolean;
   reason: AdjudicationRouteReason;
 } {
-  if (!hasLegacy) return { adjudicate: true, reason: "no_legacy_pack" };
+  // A1: an empty or tie-emptied code pack is labelled withholding, never a model handoff.
+  if (!hasLegacy) return { adjudicate: false, reason: "no_legacy_pack" };
   if (kind === "procedure") return { adjudicate: false, reason: "planner_procedure" };
   const recorded = plannerRecordsEvent(situation);
   if (kind === "incident") {

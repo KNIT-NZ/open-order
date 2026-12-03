@@ -3531,387 +3531,387 @@
   {
    "id": "row-000",
    "variant": "A",
-   "streamSha": "1545b0e1e2c954488e94ad4036571b23d1c83aca6b28b92b85e29f013cb711b8",
+   "streamSha": "839b03224c075894955f9a595fb49eb6b6f9c320c0463025a7f6e7f961b61e6f",
    "rawSeqSha": "bdb581648b8a83ad9eacba674a1d5435b15008158b840b2a1f7f609af094162c",
    "firstSeqSha": "4ed92d1dbdd6a7ca226c7ee12fa470b71ffdfc5b5099f11ec2254f71096deac3",
    "uniqueSetSha": "ba459dd051fcbce25397a143b840b1297cdf2dc7803e2ddb2429476d786b04fd",
    "rawCalls": 28,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-006",
    "variant": "A",
-   "streamSha": "021c13737fe2e1d7863186c0520b7107504877a0b853f401b55ae48e0c1a606b",
+   "streamSha": "6ac876333e6385c85a48b8a33cdb358732b3e4913d6ab7763311a7f005851d7f",
    "rawSeqSha": "90563eb6227a3fef8ab0ab9774aa83854c8b0507fa5699c848601396086b86a2",
    "firstSeqSha": "4d4b5961fe27a6210eef51a094503a2d92b1e4f6c7d2909127e61c57ebb648e0",
    "uniqueSetSha": "8d64ac07598c7e152a0f866cecdecc06ded259b4c7c4c5aea0601d293eb96b36",
    "rawCalls": 28,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-012",
    "variant": "A",
-   "streamSha": "1631e872727c00afdbcde1808b2391c6646a65a51cadbd04f288074f559647a3",
+   "streamSha": "f0bf57d2291322b9e569009f9d4e8e10f8f68e96e14ddb50e83943a07e0ec7e7",
    "rawSeqSha": "0ebda60933ef9152bb57e5160641b448f431af065a6026853a833c7e4f9a961b",
    "firstSeqSha": "7187b02efed2a806557ff7fbe07de30399d743d406888053a648f4ac50fbb574",
    "uniqueSetSha": "4e01c73f5d12941d441de7caf4c204122c0ed84e968d9cc01a2bed93518b7a30",
    "rawCalls": 28,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-018",
    "variant": "A",
-   "streamSha": "f58534526b7630ada02fe1769155da61fa678f008cebcca8ee8d53541921ce8d",
+   "streamSha": "ae1730de30ac912437e4f12d5f49d4831acf8b36d8551eb2b78a19f9554f0484",
    "rawSeqSha": "3d43dd054fc1fbfd0c225b1b1192590e850ef6023d2088570e1836775159c51a",
    "firstSeqSha": "e5a70217a55f65b87f2aa2b6679b67872aae0523165494d620879478b54c6d61",
    "uniqueSetSha": "244cc016264b2e39e03d2909f31265296fe026b3ddfec9b2b2ddc5d27c504dd3",
    "rawCalls": 28,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-024",
    "variant": "A",
-   "streamSha": "bd398f662ddd0062a083fb122f6b32ad5b669c6eabaaf9644cda199bc0658a78",
+   "streamSha": "47bcd91a94341c0c59cec0d930c482bcad188ff69eab03176eda878edd7a3af0",
    "rawSeqSha": "629d850deb650bf743e162c683235ff27c158ed06a68eb001aedd0786a4f06fa",
    "firstSeqSha": "960ceeb0dce6a728d89a5dc6cd5aa4958e73124fe259b9c633266e40d760022d",
    "uniqueSetSha": "70eb12b8a88231d4f43cbe66994be5e0b512224e2bab819712bc114992550971",
    "rawCalls": 28,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-030",
    "variant": "A",
-   "streamSha": "bd398f662ddd0062a083fb122f6b32ad5b669c6eabaaf9644cda199bc0658a78",
+   "streamSha": "47bcd91a94341c0c59cec0d930c482bcad188ff69eab03176eda878edd7a3af0",
    "rawSeqSha": "629d850deb650bf743e162c683235ff27c158ed06a68eb001aedd0786a4f06fa",
    "firstSeqSha": "960ceeb0dce6a728d89a5dc6cd5aa4958e73124fe259b9c633266e40d760022d",
    "uniqueSetSha": "70eb12b8a88231d4f43cbe66994be5e0b512224e2bab819712bc114992550971",
    "rawCalls": 28,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-036",
    "variant": "A",
-   "streamSha": "106417c314dff92a301a145236dd08cd8e237d5bf6333c0c13856a55a06204d8",
+   "streamSha": "6591a03d59870fe93a9c0b1f275b5af9de8ee5f0512f5b9c0d5b862cefa4f13e",
    "rawSeqSha": "c38c67063bf3b0d7acd7c377a972611528d678fff67e3adf2703dc0c01480274",
    "firstSeqSha": "50a30f26d50a58076e176a445b9c4d26c845fc4c7a99149e84b1dacda4942ffa",
    "uniqueSetSha": "ba7e279204c613f5a34cb33e8d43e0dae179597819025fa806a151698497a023",
    "rawCalls": 28,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-042",
    "variant": "A",
-   "streamSha": "22e420836232522f8406fd2036f75ff11fd77804527be43ff6268382e89cba63",
+   "streamSha": "06340d61416c118d39aa28ee68dacfe7a2ea20753d7efb95cb2594b3337cefa8",
    "rawSeqSha": "4eebd478433156ac5a1ab5f8c956928f7566b19e1344a8633022ec7686e02268",
    "firstSeqSha": "4fd828f73d8be9c9809a106eb6412f8328635c49b4cebb2c11f28c444acdd01d",
    "uniqueSetSha": "0b5b866f814a7adabc324406adc0ad46d3bc1f226c440f56ca134a310f87d64a",
    "rawCalls": 28,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-048",
    "variant": "A",
-   "streamSha": "cd422d0f4b64dc3b137ab9dc65b4681059d4d5ec51fdba4127b9365a58d4e4ca",
+   "streamSha": "2416fb291d56e2513a90d69e405b77ad3b26a5467c574205d352c04c4a2c0bda",
    "rawSeqSha": "614a4bcdbd29ebfab2d45fb6eb710e389ba6d14fbb3661482130c67927fe5cb9",
    "firstSeqSha": "66231b17fb79c5ba92d19819b3b079d2df77c98791b00d1b5d0180c9c9fec07a",
    "uniqueSetSha": "f32d84965bc78ede17698541b8e24825b69da8412dc974dfc843ca2e82f11804",
    "rawCalls": 28,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-054",
    "variant": "A",
-   "streamSha": "83502d94101b1f9d6be2ff04b14ada5791706d8a00d9dc1dd0f3894b8802b4d0",
+   "streamSha": "69a7a8ddb7cd01fba5557c7ef183cec65fcf11c0e5908332d7426e8e98b7fd8a",
    "rawSeqSha": "6e33024084cf2f74df4eae822ad593dbd354dd57354fcb4e9f1e2f7f0cf7efc3",
    "firstSeqSha": "b7aef77ffa44799b04ff056221eb4fb3a84bc72cdedca90e5ab0645b8b8e00e7",
    "uniqueSetSha": "be740066a8e229fd548836ee67e825bd7047e4269df2ebc8f115ad9b43998858",
    "rawCalls": 28,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-060",
    "variant": "A",
-   "streamSha": "22e420836232522f8406fd2036f75ff11fd77804527be43ff6268382e89cba63",
+   "streamSha": "06340d61416c118d39aa28ee68dacfe7a2ea20753d7efb95cb2594b3337cefa8",
    "rawSeqSha": "4eebd478433156ac5a1ab5f8c956928f7566b19e1344a8633022ec7686e02268",
    "firstSeqSha": "4fd828f73d8be9c9809a106eb6412f8328635c49b4cebb2c11f28c444acdd01d",
    "uniqueSetSha": "0b5b866f814a7adabc324406adc0ad46d3bc1f226c440f56ca134a310f87d64a",
    "rawCalls": 28,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-066",
    "variant": "A",
-   "streamSha": "3a8ef284606756d057d35b67aeb7c4dbb05699b2ea89755c5cac3b0bbfaf0d30",
+   "streamSha": "f09aaf484110893bd38f93d385c117e3df38d2d88b21898b3c06c62d8e7a56de",
    "rawSeqSha": "ea710b7f820a2bafb42fec23a25ce3953d563df18496c8ee4e22e5dde68d3b62",
    "firstSeqSha": "699f6c6bd24cc19a31c17233b13aa39e0ce66979acfa2dadb8e84787f47719ed",
    "uniqueSetSha": "85aa3af2ea53b7fffbfcaab003001da4b3b56afa360e3b94b4108ccbad0f4f61",
    "rawCalls": 28,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-072",
    "variant": "A",
-   "streamSha": "9b275a1bd6daf5808ad61b42ba545bd091eb2ef78a016bfec800102703d1e713",
+   "streamSha": "928583447c0262890f9a2b65fa1526961857bebd7305ff6de864473fe27596de",
    "rawSeqSha": "d337deefad68efd30cc636cf13f4de0f9a7570ea6291af96064626ce5c4caab7",
    "firstSeqSha": "fd15bff6222f24aa0b115e2f8e40e95f5a6be6a38a05104b431df6c5a27031b7",
    "uniqueSetSha": "3d8830d04dbada278a8ee621ec100c4ba56b423d381f3687c4b5960afd667be1",
    "rawCalls": 27,
    "uniqueCalls": 20,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-078",
    "variant": "A",
-   "streamSha": "9b275a1bd6daf5808ad61b42ba545bd091eb2ef78a016bfec800102703d1e713",
+   "streamSha": "928583447c0262890f9a2b65fa1526961857bebd7305ff6de864473fe27596de",
    "rawSeqSha": "d337deefad68efd30cc636cf13f4de0f9a7570ea6291af96064626ce5c4caab7",
    "firstSeqSha": "fd15bff6222f24aa0b115e2f8e40e95f5a6be6a38a05104b431df6c5a27031b7",
    "uniqueSetSha": "3d8830d04dbada278a8ee621ec100c4ba56b423d381f3687c4b5960afd667be1",
    "rawCalls": 27,
    "uniqueCalls": 20,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-084",
    "variant": "A",
-   "streamSha": "3278387769888f7bbc13aa10651801e7fd3858695e2891ae287b9aaf3c028e7d",
+   "streamSha": "a930fb5b71f4021cba0240f90c78811e30fc36d48faa82e5d83d795dc9d64aec",
    "rawSeqSha": "560b4b2b8d2e41308c2d645eeb50c62d908e9175f4b91e389b9dd496837e87be",
    "firstSeqSha": "75e83548cd31cebca61ed72e3ec81439c4e4c2c7bf5fc0b43a8848f63a6fb6c9",
    "uniqueSetSha": "9089833116d1876ce88bf7445342150250def35c1a15f79e17e64e8aef4eb4e2",
    "rawCalls": 27,
    "uniqueCalls": 20,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-090",
    "variant": "A",
-   "streamSha": "3278387769888f7bbc13aa10651801e7fd3858695e2891ae287b9aaf3c028e7d",
+   "streamSha": "a930fb5b71f4021cba0240f90c78811e30fc36d48faa82e5d83d795dc9d64aec",
    "rawSeqSha": "560b4b2b8d2e41308c2d645eeb50c62d908e9175f4b91e389b9dd496837e87be",
    "firstSeqSha": "75e83548cd31cebca61ed72e3ec81439c4e4c2c7bf5fc0b43a8848f63a6fb6c9",
    "uniqueSetSha": "9089833116d1876ce88bf7445342150250def35c1a15f79e17e64e8aef4eb4e2",
    "rawCalls": 27,
    "uniqueCalls": 20,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-096",
    "variant": "A",
-   "streamSha": "3278387769888f7bbc13aa10651801e7fd3858695e2891ae287b9aaf3c028e7d",
+   "streamSha": "a930fb5b71f4021cba0240f90c78811e30fc36d48faa82e5d83d795dc9d64aec",
    "rawSeqSha": "560b4b2b8d2e41308c2d645eeb50c62d908e9175f4b91e389b9dd496837e87be",
    "firstSeqSha": "75e83548cd31cebca61ed72e3ec81439c4e4c2c7bf5fc0b43a8848f63a6fb6c9",
    "uniqueSetSha": "9089833116d1876ce88bf7445342150250def35c1a15f79e17e64e8aef4eb4e2",
    "rawCalls": 27,
    "uniqueCalls": 20,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-102",
    "variant": "A",
-   "streamSha": "5adb7d865e426718a5d25e99a6e58632eb7104f03d43103fae5256ad23e6406b",
+   "streamSha": "ceffc7e15c801f922e26f8cbeff8513f1d0d16c92e9c5abc159a6ddfa56a82ff",
    "rawSeqSha": "0969cab91d61d84720a1cd2cff6cdd58e7adba2fb9e75ed097851d13e4f9d605",
    "firstSeqSha": "f63fff12694755c7e17307f9147f006769a0479915fa28c7c68bd273b135eef2",
    "uniqueSetSha": "326921bbc0edb4d3c8ac9af033f815b53d4a1334581c9d20b0a0375fe635de5e",
    "rawCalls": 28,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-108",
    "variant": "A",
-   "streamSha": "9549f252f9839b3e92b0c35c5d7a929a28f74d3b3634e1c74f5003fca9a63023",
+   "streamSha": "4e869cc42fd54813d3a107780ec75de2e606fdb49a17ded332dfce39b5942a25",
    "rawSeqSha": "5d864980a525bafdd5d8904c6277d0b3779a18c2af4a5114af100ff026832368",
    "firstSeqSha": "85ca086fff2d21f8387003c4648d2993924c615c65e4d16037a97a4575746f82",
    "uniqueSetSha": "ac8699b29545267bed78b1d99c9d2b6a6a149d01b5a6322eaddffdf60d1438a6",
    "rawCalls": 28,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-114",
    "variant": "A",
-   "streamSha": "ef10e41a3b37712b4c73275960c7c1e09ccbc76463373424beda8990dc128a82",
+   "streamSha": "adaf22a438e2262e3b05bc5e955e06ff2c5215ff8b31692d2c98e918531d4d48",
    "rawSeqSha": "99c205e86dff297c494d29dabcc591bb76b68cf2e992772b5f94e748cf73b48c",
    "firstSeqSha": "8fcda55a1eeca3db0a205cad8e07951c6290de360effd6a9dcd7085342d032af",
    "uniqueSetSha": "92b125c5c472aca37d18fb12698bd9fcede90fd25a6dc08459e84634948ba4a9",
    "rawCalls": 28,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-120",
    "variant": "A",
-   "streamSha": "50d72513daa44f1049a164213b8a30881b8946b85bd78277d9532a10803beb65",
+   "streamSha": "f3d2a4c0ea302c05d1bc1e1f45aa9d22c4d53e06d7c528cebec9e75206570ea4",
    "rawSeqSha": "43f1aa21efa8669cb38a60919c4b8a51e42bebfadab9492b2cbaa2210b539767",
    "firstSeqSha": "3dfebbe895f61ff0bf74fbc78baba6cf5cf2a81379b36c7ed19ed65882e7607d",
    "uniqueSetSha": "1783afd9759b56205999d48625d8fec2a16964b825730ecf7c590f9ddece6e7c",
    "rawCalls": 28,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-126",
    "variant": "A",
-   "streamSha": "ca1cd24cea721d21e5fcf3eef462153c00e782ebf46f433e719067230c25bd7e",
+   "streamSha": "df48c5173c6a5342e778721bc8b489f8b51abcc72e900255c6cb06ad75be0f9c",
    "rawSeqSha": "97f74fe520899ff267d3987fa38bac040924c4e6b22610309d6f39ffec53adca",
    "firstSeqSha": "f6e3cf8248753db387112529a8e4d4dac87bd166909643747bbe9c2e8443ac3e",
    "uniqueSetSha": "f5209ab87558b2b070b8461829fe9755b3a955f46a71135d5ad832d353a4e21f",
    "rawCalls": 28,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-132",
    "variant": "A",
-   "streamSha": "377c5f61dd8afedfabd70dbce30c2ad87b9600bed6f6e996d4e9c9607b20ddb6",
+   "streamSha": "ea292c47c1e6c9418981560da5b71c81a6b1da26ec760db0601e9797fdc505a5",
    "rawSeqSha": "292b96e1ab489f3656a3df8da93c52b37991920ae7178d5706e210057890dcd2",
    "firstSeqSha": "25799670560a6c4bb078c55883b68bfb02762d0c6b2ae1dd6e19521b9fca951e",
    "uniqueSetSha": "484d94ae342f4cb70b47de25b05ebc50165f417d653e22cc06ebf3c0d0e7a0d9",
    "rawCalls": 29,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-138",
    "variant": "A",
-   "streamSha": "0716140f16e881484b703b9d7922a7790d4843e52a4f02853f3810115feb9160",
+   "streamSha": "61aa9894b85e8b7f13449dbd42a876da7ff5e8d2512a4f854aac58bb07862225",
    "rawSeqSha": "e18e013503ae805fcf34d2e341e363f4ac12844fef4cda5994e3f08d91b8c4db",
    "firstSeqSha": "31dd52f237bfeae35e0a52043bca2abaa4ab911d3d843bddbf272cbeb99951a2",
    "uniqueSetSha": "512aae14c52fe4f829e2c5846a4c5a1fe3c9464cdd2764a403fb13f530dbebdd",
    "rawCalls": 28,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-144",
    "variant": "A",
-   "streamSha": "9af4ada5dfbcd852259eda398bed06f0b9a2eed0fdbd72a01e44311c6013495e",
+   "streamSha": "00dcff2fef9c8a358737e23b5362935d13bc4c2c75b91eb6f37d5d0211802122",
    "rawSeqSha": "80283323dd2221e3d0f2e2a662bba8cf2b30445c1f5ec9ae0f3e9d58cb8abc28",
    "firstSeqSha": "9eee6e69af27f3492be493239f2cefb681f393cec8dbe2c86e5b60958e340fa5",
    "uniqueSetSha": "5b091946ede83906167396beb938d4af6461f4e1833c7f6953beb5777646b960",
    "rawCalls": 28,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-150",
    "variant": "A",
-   "streamSha": "9549f252f9839b3e92b0c35c5d7a929a28f74d3b3634e1c74f5003fca9a63023",
+   "streamSha": "4e869cc42fd54813d3a107780ec75de2e606fdb49a17ded332dfce39b5942a25",
    "rawSeqSha": "5d864980a525bafdd5d8904c6277d0b3779a18c2af4a5114af100ff026832368",
    "firstSeqSha": "85ca086fff2d21f8387003c4648d2993924c615c65e4d16037a97a4575746f82",
    "uniqueSetSha": "ac8699b29545267bed78b1d99c9d2b6a6a149d01b5a6322eaddffdf60d1438a6",
    "rawCalls": 28,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-156",
    "variant": "A",
-   "streamSha": "9c71e55360711da0980cc5fc24ca2ee432cf4ff222686be68e7fb63dcfda418d",
+   "streamSha": "fa1e1bf8e2b39194cedeedb1cabbb6b6b3a2c0b383ddb62adf9374ae1f07d0eb",
    "rawSeqSha": "451b07b9f93da9a278bae4c35578cf9016f759ae57cceba3ed2dfc31b64fb870",
    "firstSeqSha": "b24ed05548a5f7fbf8fa80fb1906b35639a5f3e236db5d9fd6b28a6201832c6d",
    "uniqueSetSha": "cab5211fe9192e1c63aafe3a41b92fddddcd881546e6d5494d91477e9367a44c",
    "rawCalls": 29,
    "uniqueCalls": 22,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-162",
    "variant": "A",
-   "streamSha": "9f4af6f2781d6ee70620d5cafb31fb54a9730e22546348d1c7a0e140b675fc33",
+   "streamSha": "092b1406b99a1aeec0312b13a51ba23ddc21a1b826464e50000a2f2cd8819724",
    "rawSeqSha": "f28ae945981b90f3681f00dc5de739e973ed60b538ccff4d6a13c92ee5df894a",
    "firstSeqSha": "ca31daff276135a9e075b670c793e7b8ae0b7dc08e1cba18a782c471fffe1393",
    "uniqueSetSha": "d88142206f460f0608f5797feed6fd49e3a86d82f5a9d9e98775b514a175397a",
    "rawCalls": 28,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-168",
    "variant": "A",
-   "streamSha": "9ff08cdd8e67014b7e53292c986f673d1b00e92d82e5ba7dc6566498aea9231f",
+   "streamSha": "31f4c2906fd7b507502b8a0f9332068ca96d059be5b0c3fbe5faf672b8e44a89",
    "rawSeqSha": "b58ddb0feec50153e7f13cf32abbacb33d0baea741c7ff08a3fd6827c9012c93",
    "firstSeqSha": "df119dd355889d96975609c9ffbd06fb1eec350e71cd7ff3019f359dd88bf982",
    "uniqueSetSha": "12a2d840bc4011c86dcdb30fb8946105a98094fd7e6537cc19b93d0f1b03f15e",
    "rawCalls": 28,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-174",
    "variant": "A",
-   "streamSha": "be322cd2e31e39c962c5b37f4f105df671cbaf51372388dea839eaaeba1cd964",
+   "streamSha": "81ca6d336427e464239a02d1d63832906d891547e75f4a985c9ba1624b9a7c55",
    "rawSeqSha": "c3c9a53ae170bd05e695a997eed93e6eaae09059ac7c8e12b1d31269fa2e388e",
    "firstSeqSha": "bddf08dc074c9baa48d1ec9334c1c5ad07654059b561207552c6e596d36d6cdc",
    "uniqueSetSha": "2a547a546c5702b699b5d00461b494e07d0f9055b4eab761183f519a84b3df4e",
    "rawCalls": 28,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-180",
    "variant": "A",
-   "streamSha": "bb0dcc06c7116e7650c01cf2143fffe445d082289aa15875b3b37f999f6e2628",
+   "streamSha": "d007cff911134ca5954f0140f2c7cae5ce9d90036ad23c16b5c5c4b3280eef11",
    "rawSeqSha": "48ee93409a22e69d1354114035511592f7f7d90f0c9ae80cb9825f3936644787",
    "firstSeqSha": "60a6874375f33d6179f9ee1ea4cdfeb356b1ec01a601de7f7a233c9fc2068736",
    "uniqueSetSha": "9bda7e38e740114ab844d0859e1e4fabdfec65d62ec062aab9de51107f7965f2",
    "rawCalls": 28,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-186",
    "variant": "A",
-   "streamSha": "a335f85efe7d71fc15c07538814443783d876a1d037ca2238bca4fd95feb98a4",
+   "streamSha": "ad200a8991d7aa3c078658362625e50403ce768a10d064491a0dcb9da760f4c2",
    "rawSeqSha": "370d253a8f66ee233affd02a8001871b3ef0261e8f2e3eaf69518303b3fd4d5e",
    "firstSeqSha": "fdccd7f7d39e413798f4973e2e98b70be1540d54090de9d6466107a766810507",
    "uniqueSetSha": "51ebd942c5faa5ff8f048d7f869253f524c6efc4dc38fe47aebd18a484fc5ecc",
    "rawCalls": 28,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-192",
    "variant": "A",
-   "streamSha": "9aeb288eb70e2f7d6efe1e38d8f53a27d9ab6facd10322a2246d4eff2c08a5c5",
+   "streamSha": "b6eb696b0e1f1ec2acc5adc34ff38cbda598c9cd51e1c7c1d010c83f606f8954",
    "rawSeqSha": "bcd5d633a7971de74e434bc15d3eb44290520be613994752a045a5121340bf87",
    "firstSeqSha": "f77403817980ba3d526b139c1f17bcbd438556fed5ba9cfd2d83d2b61e2e7901",
    "uniqueSetSha": "a5965958a9f7fd1bd4697793ccd136ee25ca3d810ffe84bc4d951f9da65d6789",
    "rawCalls": 28,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-198",
    "variant": "A",
-   "streamSha": "ce4f08d1a2932ae77489d401b17780c0de7b195ccc850cb2fafb50e62c1e0c94",
+   "streamSha": "30a955721a762365f082d6f957a2047b3c97c2c94ca40fe8c3cfd53cbcd891d8",
    "rawSeqSha": "69ea7f20484ccd6706edc802abcbaf7aed15a5ad2325b28a6448476e011d1e05",
    "firstSeqSha": "c3b17ec2487578ac9cdb6c18675bc847ab1fe85e8a2b27d46e2cf5b1e4d7dcea",
    "uniqueSetSha": "9af291e101a83c1fde037b6da5f47be877d282354d00ab6d7e4ffcc6a1f72fbd",
    "rawCalls": 28,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-204",
    "variant": "A",
-   "streamSha": "7f25ba0f9fcf0168fe9a30f14f481b2520d5327649d7dd1d88101df631555c40",
+   "streamSha": "bf2eeb7fe95c127af0ccc6e794107954aea723796061177248005514fe2bb972",
    "rawSeqSha": "75723e108bc5d32ef9fa08e25335dedd4fa8ab3889f34bb9c1060cb6e0d5d012",
    "firstSeqSha": "6a1a6814730df2dd9fa3e9739d686804cce93e5bd64c438c3836e2f1d8821bbe",
    "uniqueSetSha": "4f742a78254e4a533fff1fed584526f9022ab66bce52ad6564ecd676236813ae",
    "rawCalls": 28,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-210",
@@ -3927,24 +3927,24 @@
   {
    "id": "row-216",
    "variant": "A",
-   "streamSha": "71235455948ac897addfd5cfe5f56af5b05b1105725a4d2681c9005f94a26ef0",
+   "streamSha": "fcdbd900caf62dff7683b7e8341087f5defbeb9458203d13db45713d6b39eb8f",
    "rawSeqSha": "8660fe7623ca19599873a7b0a8fec1c6849bc6d172cdd277e7b8fedff3956ddc",
    "firstSeqSha": "448a959f181ff685e767e52cee9b153ff6b008ccbe529fb035e865f895a7bd70",
    "uniqueSetSha": "fef0f7de63cf9cb58076e736296b5794f31595f3b7db3570f758fc9588d7d9b1",
    "rawCalls": 28,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-222",
    "variant": "A",
-   "streamSha": "2134bdb97769aa53dc1d9d3d2a0e60f4fc66a3934f81b715ed530b79c5bf8164",
+   "streamSha": "64400a3b6218171dd5169c8d1fcb0a96bb8d46224add39c2557c92d68b198dc3",
    "rawSeqSha": "86d68593568ea56eb3d6184177299672dd73ca6f6935893b3120d7a5387a7b20",
    "firstSeqSha": "df3e62ba3af11d32c9e79f05e16e3c08e5a9d503a2e8203a0b7622715aee7639",
    "uniqueSetSha": "bd1d657243065d3114c3344376f1f2ae0b51ad22cb04574fc251572f3a54330d",
    "rawCalls": 28,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-228",
@@ -3960,134 +3960,134 @@
   {
    "id": "row-234",
    "variant": "A",
-   "streamSha": "6cd974e104fadeced104c2896cbc25e78c76e53f168aff2870f9a888d3e77bac",
+   "streamSha": "5d6ce2316e11f5cb413d14652493949836237bd20eb62a38fa6686cc2dabee64",
    "rawSeqSha": "591f53cdce70a7980034b0528a298a5246a8cee469200c647bbd963b815f041f",
    "firstSeqSha": "bb09cb0382f0d8971c26a4b5f854101c785530d8fa8aaa2f1a9f59dd77d6298f",
    "uniqueSetSha": "fadb2e39149626005b222209b524f707dc0756b3d7d62e4f6ec236a049a18fc5",
    "rawCalls": 28,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-240",
    "variant": "A",
-   "streamSha": "2490b21a57880b3e2507f423b10fe10d603cf08cca13846c757592a447e3b250",
+   "streamSha": "75ab28783daf77c1bf391bf8313ca7e63657bda0797748b027372c12414a3fe8",
    "rawSeqSha": "d2b5a0746e4e51cdd0549d78073f45c46d31b654c3c14f44d7edad04ed4b0a59",
    "firstSeqSha": "6c7afcb827e23c23a056ad921eb9da0ae19acef3617a026dbb6b318bd8f08fd0",
    "uniqueSetSha": "0d879d5b8f6ecb6be25b7fb31649a2cbe4b293e4266b84d7f5c284393bfa703b",
    "rawCalls": 29,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-246",
    "variant": "A",
-   "streamSha": "7cfa71ce094cf40837c5ce2891a7ca57cff0e01296bfd22e89360ee0636a58b1",
+   "streamSha": "85292ca5e7562cce3c457355868aad8630934e4ad837cdd2f85defc250c04b81",
    "rawSeqSha": "9e15efab0199ae55846760faa3be8ee3a55334eaf1b87ddcad1a79d2de22a030",
    "firstSeqSha": "78d315b6fb7c653949fa9efd219858ed77d4c00f5c4efaf37cb88c5cc17cb1cd",
    "uniqueSetSha": "7537008073a6cb217e3149054fa5f2478040a0d8b4b9e08db8684e694814f10b",
    "rawCalls": 28,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-252",
    "variant": "A",
-   "streamSha": "9b275a1bd6daf5808ad61b42ba545bd091eb2ef78a016bfec800102703d1e713",
+   "streamSha": "928583447c0262890f9a2b65fa1526961857bebd7305ff6de864473fe27596de",
    "rawSeqSha": "d337deefad68efd30cc636cf13f4de0f9a7570ea6291af96064626ce5c4caab7",
    "firstSeqSha": "fd15bff6222f24aa0b115e2f8e40e95f5a6be6a38a05104b431df6c5a27031b7",
    "uniqueSetSha": "3d8830d04dbada278a8ee621ec100c4ba56b423d381f3687c4b5960afd667be1",
    "rawCalls": 27,
    "uniqueCalls": 20,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-258",
    "variant": "A",
-   "streamSha": "2490b21a57880b3e2507f423b10fe10d603cf08cca13846c757592a447e3b250",
+   "streamSha": "75ab28783daf77c1bf391bf8313ca7e63657bda0797748b027372c12414a3fe8",
    "rawSeqSha": "d2b5a0746e4e51cdd0549d78073f45c46d31b654c3c14f44d7edad04ed4b0a59",
    "firstSeqSha": "6c7afcb827e23c23a056ad921eb9da0ae19acef3617a026dbb6b318bd8f08fd0",
    "uniqueSetSha": "0d879d5b8f6ecb6be25b7fb31649a2cbe4b293e4266b84d7f5c284393bfa703b",
    "rawCalls": 29,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-264",
    "variant": "A",
-   "streamSha": "c41f4c2729f852c4ec4d8daa54f9a0052b240508b8f2ffd1cdd0ce681e6b8de3",
+   "streamSha": "b01f22e82358e0d9ddb3aaabda4f8dbc416537af6d2de919b1d8c496559ef7de",
    "rawSeqSha": "8db9ae220b61a5953226007c8cb0853861011fa2032518ac8b94eb21b47455a2",
    "firstSeqSha": "f8f6296d0b3995eba9f1a40c99c4832aa12a9242584f12d7d87e4ba2be14737c",
    "uniqueSetSha": "06b2a111c426f87a0a25695ee3c7a6bc106272930355260a9ff561415ad98759",
    "rawCalls": 29,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-270",
    "variant": "A",
-   "streamSha": "c41f4c2729f852c4ec4d8daa54f9a0052b240508b8f2ffd1cdd0ce681e6b8de3",
+   "streamSha": "b01f22e82358e0d9ddb3aaabda4f8dbc416537af6d2de919b1d8c496559ef7de",
    "rawSeqSha": "8db9ae220b61a5953226007c8cb0853861011fa2032518ac8b94eb21b47455a2",
    "firstSeqSha": "f8f6296d0b3995eba9f1a40c99c4832aa12a9242584f12d7d87e4ba2be14737c",
    "uniqueSetSha": "06b2a111c426f87a0a25695ee3c7a6bc106272930355260a9ff561415ad98759",
    "rawCalls": 29,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-276",
    "variant": "A",
-   "streamSha": "968bdbda0a3b6e75ca2217c8a3736d6bc0b85aab76c73ef289cc5ab3031ec730",
+   "streamSha": "c8ae1b248131900a7ea6a7fd033f5cd9483587b5fe5da2483676bd5cbdf9dc36",
    "rawSeqSha": "7f40ca4b835c5bb49318d61a86ca3b82ef457c4f655783882a6f0b0b8c164f8e",
    "firstSeqSha": "6692ef7ae2b6e8580c5cb09bf1fb947f5e5f32fa11ac94ccf2ffa973f44d1ef8",
    "uniqueSetSha": "1806d77152ef73a256f5f69b87dc449f252bf54983f141abdeb8120f8e1569cf",
    "rawCalls": 28,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-282",
    "variant": "A",
-   "streamSha": "26bf740ecf75c2d0c1912a620ed7059249e8b535108bb528df4b5ffcf03dc89e",
+   "streamSha": "ab865c7cbd69229f895e308a6fc49714c9d4530fa1ce845e720d95132d5b9095",
    "rawSeqSha": "d4c8344b1b77e0b704df19b0f4e8e9482370208d4e3258ad5260c34af6a2337f",
    "firstSeqSha": "ce74f72652d808cdd17e232918ba2194b2833e24d3ce4075dac1ad89fb972ed7",
    "uniqueSetSha": "3c1761f2e5968f0dad743e2bd5495823dc471cc11286d49bf4b0a0bafda51829",
    "rawCalls": 28,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-288",
    "variant": "A",
-   "streamSha": "c41f4c2729f852c4ec4d8daa54f9a0052b240508b8f2ffd1cdd0ce681e6b8de3",
+   "streamSha": "b01f22e82358e0d9ddb3aaabda4f8dbc416537af6d2de919b1d8c496559ef7de",
    "rawSeqSha": "8db9ae220b61a5953226007c8cb0853861011fa2032518ac8b94eb21b47455a2",
    "firstSeqSha": "f8f6296d0b3995eba9f1a40c99c4832aa12a9242584f12d7d87e4ba2be14737c",
    "uniqueSetSha": "06b2a111c426f87a0a25695ee3c7a6bc106272930355260a9ff561415ad98759",
    "rawCalls": 29,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-294",
    "variant": "A",
-   "streamSha": "bd398f662ddd0062a083fb122f6b32ad5b669c6eabaaf9644cda199bc0658a78",
+   "streamSha": "47bcd91a94341c0c59cec0d930c482bcad188ff69eab03176eda878edd7a3af0",
    "rawSeqSha": "629d850deb650bf743e162c683235ff27c158ed06a68eb001aedd0786a4f06fa",
    "firstSeqSha": "960ceeb0dce6a728d89a5dc6cd5aa4958e73124fe259b9c633266e40d760022d",
    "uniqueSetSha": "70eb12b8a88231d4f43cbe66994be5e0b512224e2bab819712bc114992550971",
    "rawCalls": 28,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-300",
    "variant": "A",
-   "streamSha": "c41f4c2729f852c4ec4d8daa54f9a0052b240508b8f2ffd1cdd0ce681e6b8de3",
+   "streamSha": "b01f22e82358e0d9ddb3aaabda4f8dbc416537af6d2de919b1d8c496559ef7de",
    "rawSeqSha": "8db9ae220b61a5953226007c8cb0853861011fa2032518ac8b94eb21b47455a2",
    "firstSeqSha": "f8f6296d0b3995eba9f1a40c99c4832aa12a9242584f12d7d87e4ba2be14737c",
    "uniqueSetSha": "06b2a111c426f87a0a25695ee3c7a6bc106272930355260a9ff561415ad98759",
    "rawCalls": 29,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-306",
@@ -4114,62 +4114,62 @@
   {
    "id": "row-318",
    "variant": "A",
-   "streamSha": "968bdbda0a3b6e75ca2217c8a3736d6bc0b85aab76c73ef289cc5ab3031ec730",
+   "streamSha": "c8ae1b248131900a7ea6a7fd033f5cd9483587b5fe5da2483676bd5cbdf9dc36",
    "rawSeqSha": "7f40ca4b835c5bb49318d61a86ca3b82ef457c4f655783882a6f0b0b8c164f8e",
    "firstSeqSha": "6692ef7ae2b6e8580c5cb09bf1fb947f5e5f32fa11ac94ccf2ffa973f44d1ef8",
    "uniqueSetSha": "1806d77152ef73a256f5f69b87dc449f252bf54983f141abdeb8120f8e1569cf",
    "rawCalls": 28,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-324",
    "variant": "A",
-   "streamSha": "968bdbda0a3b6e75ca2217c8a3736d6bc0b85aab76c73ef289cc5ab3031ec730",
+   "streamSha": "c8ae1b248131900a7ea6a7fd033f5cd9483587b5fe5da2483676bd5cbdf9dc36",
    "rawSeqSha": "7f40ca4b835c5bb49318d61a86ca3b82ef457c4f655783882a6f0b0b8c164f8e",
    "firstSeqSha": "6692ef7ae2b6e8580c5cb09bf1fb947f5e5f32fa11ac94ccf2ffa973f44d1ef8",
    "uniqueSetSha": "1806d77152ef73a256f5f69b87dc449f252bf54983f141abdeb8120f8e1569cf",
    "rawCalls": 28,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-330",
    "variant": "A",
-   "streamSha": "968bdbda0a3b6e75ca2217c8a3736d6bc0b85aab76c73ef289cc5ab3031ec730",
+   "streamSha": "c8ae1b248131900a7ea6a7fd033f5cd9483587b5fe5da2483676bd5cbdf9dc36",
    "rawSeqSha": "7f40ca4b835c5bb49318d61a86ca3b82ef457c4f655783882a6f0b0b8c164f8e",
    "firstSeqSha": "6692ef7ae2b6e8580c5cb09bf1fb947f5e5f32fa11ac94ccf2ffa973f44d1ef8",
    "uniqueSetSha": "1806d77152ef73a256f5f69b87dc449f252bf54983f141abdeb8120f8e1569cf",
    "rawCalls": 28,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-336",
    "variant": "A",
-   "streamSha": "26bf740ecf75c2d0c1912a620ed7059249e8b535108bb528df4b5ffcf03dc89e",
+   "streamSha": "ab865c7cbd69229f895e308a6fc49714c9d4530fa1ce845e720d95132d5b9095",
    "rawSeqSha": "d4c8344b1b77e0b704df19b0f4e8e9482370208d4e3258ad5260c34af6a2337f",
    "firstSeqSha": "ce74f72652d808cdd17e232918ba2194b2833e24d3ce4075dac1ad89fb972ed7",
    "uniqueSetSha": "3c1761f2e5968f0dad743e2bd5495823dc471cc11286d49bf4b0a0bafda51829",
    "rawCalls": 28,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-342",
    "variant": "A",
-   "streamSha": "26bf740ecf75c2d0c1912a620ed7059249e8b535108bb528df4b5ffcf03dc89e",
+   "streamSha": "ab865c7cbd69229f895e308a6fc49714c9d4530fa1ce845e720d95132d5b9095",
    "rawSeqSha": "d4c8344b1b77e0b704df19b0f4e8e9482370208d4e3258ad5260c34af6a2337f",
    "firstSeqSha": "ce74f72652d808cdd17e232918ba2194b2833e24d3ce4075dac1ad89fb972ed7",
    "uniqueSetSha": "3c1761f2e5968f0dad743e2bd5495823dc471cc11286d49bf4b0a0bafda51829",
    "rawCalls": 28,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-348",
    "variant": "A",
-   "streamSha": "68b5b58b2b13d1f5750deece39b5561bef27e8a06bb608de7c204f608a63c1fa",
+   "streamSha": "d7c667e317d701a8e620e8925113e86abda3dedc74570625f1001143da198a2f",
    "rawSeqSha": "f658429b3bae7fbbd4b7d7235c334ffb626276636efbd5ced3be5b67d1a5aa1f",
    "firstSeqSha": "7d942956dd359b0360465be1d3473cf6afddf56e5f4352abde7cbe0cfa1e23ef",
    "uniqueSetSha": "d2531a934ddfee76491a659d232fcc03ba8468fc930b266a91a5beb7589c80a5",
@@ -4180,211 +4180,211 @@
   {
    "id": "row-000",
    "variant": "B",
-   "streamSha": "1545b0e1e2c954488e94ad4036571b23d1c83aca6b28b92b85e29f013cb711b8",
+   "streamSha": "839b03224c075894955f9a595fb49eb6b6f9c320c0463025a7f6e7f961b61e6f",
    "rawSeqSha": "bdb581648b8a83ad9eacba674a1d5435b15008158b840b2a1f7f609af094162c",
    "firstSeqSha": "4ed92d1dbdd6a7ca226c7ee12fa470b71ffdfc5b5099f11ec2254f71096deac3",
    "uniqueSetSha": "ba459dd051fcbce25397a143b840b1297cdf2dc7803e2ddb2429476d786b04fd",
    "rawCalls": 28,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-012",
    "variant": "B",
-   "streamSha": "1631e872727c00afdbcde1808b2391c6646a65a51cadbd04f288074f559647a3",
+   "streamSha": "f0bf57d2291322b9e569009f9d4e8e10f8f68e96e14ddb50e83943a07e0ec7e7",
    "rawSeqSha": "0ebda60933ef9152bb57e5160641b448f431af065a6026853a833c7e4f9a961b",
    "firstSeqSha": "7187b02efed2a806557ff7fbe07de30399d743d406888053a648f4ac50fbb574",
    "uniqueSetSha": "4e01c73f5d12941d441de7caf4c204122c0ed84e968d9cc01a2bed93518b7a30",
    "rawCalls": 28,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-024",
    "variant": "B",
-   "streamSha": "bd398f662ddd0062a083fb122f6b32ad5b669c6eabaaf9644cda199bc0658a78",
+   "streamSha": "47bcd91a94341c0c59cec0d930c482bcad188ff69eab03176eda878edd7a3af0",
    "rawSeqSha": "629d850deb650bf743e162c683235ff27c158ed06a68eb001aedd0786a4f06fa",
    "firstSeqSha": "960ceeb0dce6a728d89a5dc6cd5aa4958e73124fe259b9c633266e40d760022d",
    "uniqueSetSha": "70eb12b8a88231d4f43cbe66994be5e0b512224e2bab819712bc114992550971",
    "rawCalls": 28,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-036",
    "variant": "B",
-   "streamSha": "106417c314dff92a301a145236dd08cd8e237d5bf6333c0c13856a55a06204d8",
+   "streamSha": "6591a03d59870fe93a9c0b1f275b5af9de8ee5f0512f5b9c0d5b862cefa4f13e",
    "rawSeqSha": "c38c67063bf3b0d7acd7c377a972611528d678fff67e3adf2703dc0c01480274",
    "firstSeqSha": "50a30f26d50a58076e176a445b9c4d26c845fc4c7a99149e84b1dacda4942ffa",
    "uniqueSetSha": "ba7e279204c613f5a34cb33e8d43e0dae179597819025fa806a151698497a023",
    "rawCalls": 28,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-048",
    "variant": "B",
-   "streamSha": "cd422d0f4b64dc3b137ab9dc65b4681059d4d5ec51fdba4127b9365a58d4e4ca",
+   "streamSha": "2416fb291d56e2513a90d69e405b77ad3b26a5467c574205d352c04c4a2c0bda",
    "rawSeqSha": "614a4bcdbd29ebfab2d45fb6eb710e389ba6d14fbb3661482130c67927fe5cb9",
    "firstSeqSha": "66231b17fb79c5ba92d19819b3b079d2df77c98791b00d1b5d0180c9c9fec07a",
    "uniqueSetSha": "f32d84965bc78ede17698541b8e24825b69da8412dc974dfc843ca2e82f11804",
    "rawCalls": 28,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-060",
    "variant": "B",
-   "streamSha": "22e420836232522f8406fd2036f75ff11fd77804527be43ff6268382e89cba63",
+   "streamSha": "06340d61416c118d39aa28ee68dacfe7a2ea20753d7efb95cb2594b3337cefa8",
    "rawSeqSha": "4eebd478433156ac5a1ab5f8c956928f7566b19e1344a8633022ec7686e02268",
    "firstSeqSha": "4fd828f73d8be9c9809a106eb6412f8328635c49b4cebb2c11f28c444acdd01d",
    "uniqueSetSha": "0b5b866f814a7adabc324406adc0ad46d3bc1f226c440f56ca134a310f87d64a",
    "rawCalls": 28,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-072",
    "variant": "B",
-   "streamSha": "9b275a1bd6daf5808ad61b42ba545bd091eb2ef78a016bfec800102703d1e713",
+   "streamSha": "928583447c0262890f9a2b65fa1526961857bebd7305ff6de864473fe27596de",
    "rawSeqSha": "d337deefad68efd30cc636cf13f4de0f9a7570ea6291af96064626ce5c4caab7",
    "firstSeqSha": "fd15bff6222f24aa0b115e2f8e40e95f5a6be6a38a05104b431df6c5a27031b7",
    "uniqueSetSha": "3d8830d04dbada278a8ee621ec100c4ba56b423d381f3687c4b5960afd667be1",
    "rawCalls": 27,
    "uniqueCalls": 20,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-084",
    "variant": "B",
-   "streamSha": "3278387769888f7bbc13aa10651801e7fd3858695e2891ae287b9aaf3c028e7d",
+   "streamSha": "a930fb5b71f4021cba0240f90c78811e30fc36d48faa82e5d83d795dc9d64aec",
    "rawSeqSha": "560b4b2b8d2e41308c2d645eeb50c62d908e9175f4b91e389b9dd496837e87be",
    "firstSeqSha": "75e83548cd31cebca61ed72e3ec81439c4e4c2c7bf5fc0b43a8848f63a6fb6c9",
    "uniqueSetSha": "9089833116d1876ce88bf7445342150250def35c1a15f79e17e64e8aef4eb4e2",
    "rawCalls": 27,
    "uniqueCalls": 20,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-096",
    "variant": "B",
-   "streamSha": "3278387769888f7bbc13aa10651801e7fd3858695e2891ae287b9aaf3c028e7d",
+   "streamSha": "a930fb5b71f4021cba0240f90c78811e30fc36d48faa82e5d83d795dc9d64aec",
    "rawSeqSha": "560b4b2b8d2e41308c2d645eeb50c62d908e9175f4b91e389b9dd496837e87be",
    "firstSeqSha": "75e83548cd31cebca61ed72e3ec81439c4e4c2c7bf5fc0b43a8848f63a6fb6c9",
    "uniqueSetSha": "9089833116d1876ce88bf7445342150250def35c1a15f79e17e64e8aef4eb4e2",
    "rawCalls": 27,
    "uniqueCalls": 20,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-108",
    "variant": "B",
-   "streamSha": "9549f252f9839b3e92b0c35c5d7a929a28f74d3b3634e1c74f5003fca9a63023",
+   "streamSha": "4e869cc42fd54813d3a107780ec75de2e606fdb49a17ded332dfce39b5942a25",
    "rawSeqSha": "5d864980a525bafdd5d8904c6277d0b3779a18c2af4a5114af100ff026832368",
    "firstSeqSha": "85ca086fff2d21f8387003c4648d2993924c615c65e4d16037a97a4575746f82",
    "uniqueSetSha": "ac8699b29545267bed78b1d99c9d2b6a6a149d01b5a6322eaddffdf60d1438a6",
    "rawCalls": 28,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-120",
    "variant": "B",
-   "streamSha": "50d72513daa44f1049a164213b8a30881b8946b85bd78277d9532a10803beb65",
+   "streamSha": "f3d2a4c0ea302c05d1bc1e1f45aa9d22c4d53e06d7c528cebec9e75206570ea4",
    "rawSeqSha": "43f1aa21efa8669cb38a60919c4b8a51e42bebfadab9492b2cbaa2210b539767",
    "firstSeqSha": "3dfebbe895f61ff0bf74fbc78baba6cf5cf2a81379b36c7ed19ed65882e7607d",
    "uniqueSetSha": "1783afd9759b56205999d48625d8fec2a16964b825730ecf7c590f9ddece6e7c",
    "rawCalls": 28,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-132",
    "variant": "B",
-   "streamSha": "377c5f61dd8afedfabd70dbce30c2ad87b9600bed6f6e996d4e9c9607b20ddb6",
+   "streamSha": "ea292c47c1e6c9418981560da5b71c81a6b1da26ec760db0601e9797fdc505a5",
    "rawSeqSha": "292b96e1ab489f3656a3df8da93c52b37991920ae7178d5706e210057890dcd2",
    "firstSeqSha": "25799670560a6c4bb078c55883b68bfb02762d0c6b2ae1dd6e19521b9fca951e",
    "uniqueSetSha": "484d94ae342f4cb70b47de25b05ebc50165f417d653e22cc06ebf3c0d0e7a0d9",
    "rawCalls": 29,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-144",
    "variant": "B",
-   "streamSha": "9af4ada5dfbcd852259eda398bed06f0b9a2eed0fdbd72a01e44311c6013495e",
+   "streamSha": "00dcff2fef9c8a358737e23b5362935d13bc4c2c75b91eb6f37d5d0211802122",
    "rawSeqSha": "80283323dd2221e3d0f2e2a662bba8cf2b30445c1f5ec9ae0f3e9d58cb8abc28",
    "firstSeqSha": "9eee6e69af27f3492be493239f2cefb681f393cec8dbe2c86e5b60958e340fa5",
    "uniqueSetSha": "5b091946ede83906167396beb938d4af6461f4e1833c7f6953beb5777646b960",
    "rawCalls": 28,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-156",
    "variant": "B",
-   "streamSha": "9c71e55360711da0980cc5fc24ca2ee432cf4ff222686be68e7fb63dcfda418d",
+   "streamSha": "fa1e1bf8e2b39194cedeedb1cabbb6b6b3a2c0b383ddb62adf9374ae1f07d0eb",
    "rawSeqSha": "451b07b9f93da9a278bae4c35578cf9016f759ae57cceba3ed2dfc31b64fb870",
    "firstSeqSha": "b24ed05548a5f7fbf8fa80fb1906b35639a5f3e236db5d9fd6b28a6201832c6d",
    "uniqueSetSha": "cab5211fe9192e1c63aafe3a41b92fddddcd881546e6d5494d91477e9367a44c",
    "rawCalls": 29,
    "uniqueCalls": 22,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-168",
    "variant": "B",
-   "streamSha": "9ff08cdd8e67014b7e53292c986f673d1b00e92d82e5ba7dc6566498aea9231f",
+   "streamSha": "31f4c2906fd7b507502b8a0f9332068ca96d059be5b0c3fbe5faf672b8e44a89",
    "rawSeqSha": "b58ddb0feec50153e7f13cf32abbacb33d0baea741c7ff08a3fd6827c9012c93",
    "firstSeqSha": "df119dd355889d96975609c9ffbd06fb1eec350e71cd7ff3019f359dd88bf982",
    "uniqueSetSha": "12a2d840bc4011c86dcdb30fb8946105a98094fd7e6537cc19b93d0f1b03f15e",
    "rawCalls": 28,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-180",
    "variant": "B",
-   "streamSha": "bb0dcc06c7116e7650c01cf2143fffe445d082289aa15875b3b37f999f6e2628",
+   "streamSha": "d007cff911134ca5954f0140f2c7cae5ce9d90036ad23c16b5c5c4b3280eef11",
    "rawSeqSha": "48ee93409a22e69d1354114035511592f7f7d90f0c9ae80cb9825f3936644787",
    "firstSeqSha": "60a6874375f33d6179f9ee1ea4cdfeb356b1ec01a601de7f7a233c9fc2068736",
    "uniqueSetSha": "9bda7e38e740114ab844d0859e1e4fabdfec65d62ec062aab9de51107f7965f2",
    "rawCalls": 28,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-192",
    "variant": "B",
-   "streamSha": "9aeb288eb70e2f7d6efe1e38d8f53a27d9ab6facd10322a2246d4eff2c08a5c5",
+   "streamSha": "b6eb696b0e1f1ec2acc5adc34ff38cbda598c9cd51e1c7c1d010c83f606f8954",
    "rawSeqSha": "bcd5d633a7971de74e434bc15d3eb44290520be613994752a045a5121340bf87",
    "firstSeqSha": "f77403817980ba3d526b139c1f17bcbd438556fed5ba9cfd2d83d2b61e2e7901",
    "uniqueSetSha": "a5965958a9f7fd1bd4697793ccd136ee25ca3d810ffe84bc4d951f9da65d6789",
    "rawCalls": 28,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-204",
    "variant": "B",
-   "streamSha": "7f25ba0f9fcf0168fe9a30f14f481b2520d5327649d7dd1d88101df631555c40",
+   "streamSha": "bf2eeb7fe95c127af0ccc6e794107954aea723796061177248005514fe2bb972",
    "rawSeqSha": "75723e108bc5d32ef9fa08e25335dedd4fa8ab3889f34bb9c1060cb6e0d5d012",
    "firstSeqSha": "6a1a6814730df2dd9fa3e9739d686804cce93e5bd64c438c3836e2f1d8821bbe",
    "uniqueSetSha": "4f742a78254e4a533fff1fed584526f9022ab66bce52ad6564ecd676236813ae",
    "rawCalls": 28,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-216",
    "variant": "B",
-   "streamSha": "71235455948ac897addfd5cfe5f56af5b05b1105725a4d2681c9005f94a26ef0",
+   "streamSha": "fcdbd900caf62dff7683b7e8341087f5defbeb9458203d13db45713d6b39eb8f",
    "rawSeqSha": "8660fe7623ca19599873a7b0a8fec1c6849bc6d172cdd277e7b8fedff3956ddc",
    "firstSeqSha": "448a959f181ff685e767e52cee9b153ff6b008ccbe529fb035e865f895a7bd70",
    "uniqueSetSha": "fef0f7de63cf9cb58076e736296b5794f31595f3b7db3570f758fc9588d7d9b1",
    "rawCalls": 28,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-228",
@@ -4400,68 +4400,68 @@
   {
    "id": "row-240",
    "variant": "B",
-   "streamSha": "2490b21a57880b3e2507f423b10fe10d603cf08cca13846c757592a447e3b250",
+   "streamSha": "75ab28783daf77c1bf391bf8313ca7e63657bda0797748b027372c12414a3fe8",
    "rawSeqSha": "d2b5a0746e4e51cdd0549d78073f45c46d31b654c3c14f44d7edad04ed4b0a59",
    "firstSeqSha": "6c7afcb827e23c23a056ad921eb9da0ae19acef3617a026dbb6b318bd8f08fd0",
    "uniqueSetSha": "0d879d5b8f6ecb6be25b7fb31649a2cbe4b293e4266b84d7f5c284393bfa703b",
    "rawCalls": 29,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-252",
    "variant": "B",
-   "streamSha": "9b275a1bd6daf5808ad61b42ba545bd091eb2ef78a016bfec800102703d1e713",
+   "streamSha": "928583447c0262890f9a2b65fa1526961857bebd7305ff6de864473fe27596de",
    "rawSeqSha": "d337deefad68efd30cc636cf13f4de0f9a7570ea6291af96064626ce5c4caab7",
    "firstSeqSha": "fd15bff6222f24aa0b115e2f8e40e95f5a6be6a38a05104b431df6c5a27031b7",
    "uniqueSetSha": "3d8830d04dbada278a8ee621ec100c4ba56b423d381f3687c4b5960afd667be1",
    "rawCalls": 27,
    "uniqueCalls": 20,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-264",
    "variant": "B",
-   "streamSha": "c41f4c2729f852c4ec4d8daa54f9a0052b240508b8f2ffd1cdd0ce681e6b8de3",
+   "streamSha": "b01f22e82358e0d9ddb3aaabda4f8dbc416537af6d2de919b1d8c496559ef7de",
    "rawSeqSha": "8db9ae220b61a5953226007c8cb0853861011fa2032518ac8b94eb21b47455a2",
    "firstSeqSha": "f8f6296d0b3995eba9f1a40c99c4832aa12a9242584f12d7d87e4ba2be14737c",
    "uniqueSetSha": "06b2a111c426f87a0a25695ee3c7a6bc106272930355260a9ff561415ad98759",
    "rawCalls": 29,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-276",
    "variant": "B",
-   "streamSha": "968bdbda0a3b6e75ca2217c8a3736d6bc0b85aab76c73ef289cc5ab3031ec730",
+   "streamSha": "c8ae1b248131900a7ea6a7fd033f5cd9483587b5fe5da2483676bd5cbdf9dc36",
    "rawSeqSha": "7f40ca4b835c5bb49318d61a86ca3b82ef457c4f655783882a6f0b0b8c164f8e",
    "firstSeqSha": "6692ef7ae2b6e8580c5cb09bf1fb947f5e5f32fa11ac94ccf2ffa973f44d1ef8",
    "uniqueSetSha": "1806d77152ef73a256f5f69b87dc449f252bf54983f141abdeb8120f8e1569cf",
    "rawCalls": 28,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-288",
    "variant": "B",
-   "streamSha": "c41f4c2729f852c4ec4d8daa54f9a0052b240508b8f2ffd1cdd0ce681e6b8de3",
+   "streamSha": "b01f22e82358e0d9ddb3aaabda4f8dbc416537af6d2de919b1d8c496559ef7de",
    "rawSeqSha": "8db9ae220b61a5953226007c8cb0853861011fa2032518ac8b94eb21b47455a2",
    "firstSeqSha": "f8f6296d0b3995eba9f1a40c99c4832aa12a9242584f12d7d87e4ba2be14737c",
    "uniqueSetSha": "06b2a111c426f87a0a25695ee3c7a6bc106272930355260a9ff561415ad98759",
    "rawCalls": 29,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-300",
    "variant": "B",
-   "streamSha": "c41f4c2729f852c4ec4d8daa54f9a0052b240508b8f2ffd1cdd0ce681e6b8de3",
+   "streamSha": "b01f22e82358e0d9ddb3aaabda4f8dbc416537af6d2de919b1d8c496559ef7de",
    "rawSeqSha": "8db9ae220b61a5953226007c8cb0853861011fa2032518ac8b94eb21b47455a2",
    "firstSeqSha": "f8f6296d0b3995eba9f1a40c99c4832aa12a9242584f12d7d87e4ba2be14737c",
    "uniqueSetSha": "06b2a111c426f87a0a25695ee3c7a6bc106272930355260a9ff561415ad98759",
    "rawCalls": 29,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-312",
@@ -4477,29 +4477,29 @@
   {
    "id": "row-324",
    "variant": "B",
-   "streamSha": "968bdbda0a3b6e75ca2217c8a3736d6bc0b85aab76c73ef289cc5ab3031ec730",
+   "streamSha": "c8ae1b248131900a7ea6a7fd033f5cd9483587b5fe5da2483676bd5cbdf9dc36",
    "rawSeqSha": "7f40ca4b835c5bb49318d61a86ca3b82ef457c4f655783882a6f0b0b8c164f8e",
    "firstSeqSha": "6692ef7ae2b6e8580c5cb09bf1fb947f5e5f32fa11ac94ccf2ffa973f44d1ef8",
    "uniqueSetSha": "1806d77152ef73a256f5f69b87dc449f252bf54983f141abdeb8120f8e1569cf",
    "rawCalls": 28,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-336",
    "variant": "B",
-   "streamSha": "26bf740ecf75c2d0c1912a620ed7059249e8b535108bb528df4b5ffcf03dc89e",
+   "streamSha": "ab865c7cbd69229f895e308a6fc49714c9d4530fa1ce845e720d95132d5b9095",
    "rawSeqSha": "d4c8344b1b77e0b704df19b0f4e8e9482370208d4e3258ad5260c34af6a2337f",
    "firstSeqSha": "ce74f72652d808cdd17e232918ba2194b2833e24d3ce4075dac1ad89fb972ed7",
    "uniqueSetSha": "3c1761f2e5968f0dad743e2bd5495823dc471cc11286d49bf4b0a0bafda51829",
    "rawCalls": 28,
    "uniqueCalls": 21,
-   "outcome": "done/partial/none"
+   "outcome": "done/not_answered/no_authority_selected"
   },
   {
    "id": "row-348",
    "variant": "B",
-   "streamSha": "68b5b58b2b13d1f5750deece39b5561bef27e8a06bb608de7c204f608a63c1fa",
+   "streamSha": "d7c667e317d701a8e620e8925113e86abda3dedc74570625f1001143da198a2f",
    "rawSeqSha": "f658429b3bae7fbbd4b7d7235c334ffb626276636efbd5ced3be5b67d1a5aa1f",
    "firstSeqSha": "7d942956dd359b0360465be1d3473cf6afddf56e5f4352abde7cbe0cfa1e23ef",
    "uniqueSetSha": "d2531a934ddfee76491a659d232fcc03ba8468fc930b266a91a5beb7589c80a5",
