@@ -89,22 +89,67 @@ function stripCodeFences(input: string): string {
     .trim();
 }
 
-function extractLikelyJson(input: string): string {
+/**
+ * End index (exclusive) of the balanced JSON value opening at `start`, or
+ * "invalid" when a closer does not match, or "open" when the text ends first.
+ * Brackets inside double-quoted strings, including escaped quotes, are ignored.
+ */
+function balancedEnd(text: string, start: number): number | "invalid" | "open" {
+  const closers: string[] = [];
+  let inString = false;
+  let escaped = false;
+  for (let index = start; index < text.length; index += 1) {
+    const char = text[index];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (char === "\\") escaped = true;
+      else if (char === "\"") inString = false;
+      continue;
+    }
+    if (char === "\"") inString = true;
+    else if (char === "{") closers.push("}");
+    else if (char === "[") closers.push("]");
+    else if (char === "}" || char === "]") {
+      if (closers.pop() !== char) return "invalid";
+      if (closers.length === 0) return index + 1;
+    }
+  }
+  return "open";
+}
+
+/**
+ * The first balanced JSON value in a model reply, ignoring fences, preamble
+ * and trailing prose. A balanced span that does not parse (bracketed prose)
+ * is skipped whole, so nothing inside it is taken instead. A value cut off
+ * before it closes, or with a mismatched closer, is never repaired: the reply
+ * is returned as is and fails to parse. An array whose only element is an
+ * object yields that object; any other array is returned as is.
+ */
+export function extractLikelyJson(input: string): string {
   const cleaned = stripCodeFences(input);
-
-  const objectStart = cleaned.indexOf("{");
-  const objectEnd = cleaned.lastIndexOf("}");
-  if (objectStart >= 0 && objectEnd > objectStart) {
-    return cleaned.slice(objectStart, objectEnd + 1);
+  let from = 0;
+  for (;;) {
+    const brace = cleaned.indexOf("{", from);
+    const bracket = cleaned.indexOf("[", from);
+    const start = brace < 0 ? bracket : bracket < 0 ? brace : Math.min(brace, bracket);
+    if (start < 0) return cleaned;
+    const end = balancedEnd(cleaned, start);
+    if (end === "open" || end === "invalid") return cleaned;
+    const candidate = cleaned.slice(start, end);
+    let value: unknown;
+    try {
+      value = JSON.parse(candidate);
+    } catch {
+      from = end;
+      continue;
+    }
+    if (Array.isArray(value) && value.length === 1 && isJsonObject(value[0])) return JSON.stringify(value[0]);
+    return candidate;
   }
+}
 
-  const arrayStart = cleaned.indexOf("[");
-  const arrayEnd = cleaned.lastIndexOf("]");
-  if (arrayStart >= 0 && arrayEnd > arrayStart) {
-    return cleaned.slice(arrayStart, arrayEnd + 1);
-  }
-
-  return cleaned;
+function isJsonObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function sleep(ms: number): Promise<void> {

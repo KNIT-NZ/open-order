@@ -9,7 +9,8 @@ import { publicRetrievals } from "@/lib/open-order/public-search";
 import { boundedElapsed, operationalRelease, operationalStage, type OperationalOutcome } from "@/lib/open-order/operational-event";
 import { scheduleOperationalEvent } from "@/lib/open-order/operational-writer";
 import { z } from "zod";
-import { searchPlanSchema } from "@/lib/ai/search-plan-schema";
+import { deterministicSearchPlan, searchPlanSchema, type SearchPlan } from "@/lib/ai/search-plan-schema";
+import { AiProviderError } from "@/lib/ai/errors";
 import { generateJson, streamText } from "@/lib/ai";
 import { createGroqQuestionBudget } from "@/lib/ai/groq";
 import type { AiTask } from "@/lib/ai/types";
@@ -124,48 +125,69 @@ const aiAnswerRequestSchema = z.object({
   corpus: z.enum(["standing_orders", "speakers_rulings"]).nullable().optional(),
 });
 
-const v40SourceAdjudicationSchema = z.object({
+/**
+ * Trim model-written prose to a length the prompt never states instead of
+ * failing the whole stage. Never used for citation labels or quotes: a cut
+ * label could name another unit and a cut quote could change its meaning.
+ */
+function trimmedProse(max: number) {
+  return z.string().transform((value) => {
+    if (value.length <= max) return value;
+    const cut = value.slice(0, max);
+    // Do not leave half of a surrogate pair at the cut.
+    return /[\uD800-\uDBFF]$/.test(cut) ? cut.slice(0, -1) : cut;
+  });
+}
+
+/** Keep the first items of a list whose cap the prompt never states. */
+function firstItems<T extends z.ZodType>(item: T, max: number) {
+  return z.array(item).transform((items) => items.slice(0, max));
+}
+
+export const v40SourceAdjudicationSchema = z.object({
   selected: z.array(z.object({
-    citationLabel: z.string().min(1).max(24),
+    // Labels are checked against the dossier and quotes verbatim against the
+    // source after parsing; both fail rather than being trimmed.
+    citationLabel: z.string().min(1).max(48),
     role: z.enum(["governing", "qualification", "implementation"]),
-    exactQuote: z.string().min(1).max(900),
+    exactQuote: z.string().min(1).max(1350),
     actorMatches: z.boolean(),
     settingMatches: z.boolean(),
     actionMatches: z.boolean(),
     stageMatches: z.boolean(),
-    rationale: z.string().max(400),
+    rationale: trimmedProse(400),
   })).max(10),
-  remainingUncertainties: z.array(z.string().max(280)).max(5),
-  explanation: z.string().max(500),
+  remainingUncertainties: firstItems(trimmedProse(280), 5),
+  explanation: trimmedProse(500),
 });
 
-const claimValidationSchema = z.object({
+export const claimValidationSchema = z.object({
   claims: z.array(
     z.object({
       id: z.string().min(1),
       supported: z.boolean(),
       reason: z.string(),
-      unsupportedSpan: z.string().max(500).optional(),
+      unsupportedSpan: trimmedProse(500).optional(),
     }),
   ),
   responsiveness: z.object({
     answersUserQuestion: z.boolean(),
-    reason: z.string().max(500),
-    unaddressedParts: z.array(z.string().max(180)).max(5),
+    reason: trimmedProse(500),
+    unaddressedParts: firstItems(trimmedProse(180), 5),
   }).optional(),
 });
 
-const bottomLineRecoverySchema = z.object({bottomLine: z.string().max(900)});
+export const bottomLineRecoverySchema = z.object({bottomLine: z.string().max(900)});
 
-const claimAppealSchema = z.object({
+export const claimAppealSchema = z.object({
   claims: z.array(z.object({
     id: z.string().min(1),
     supported: z.boolean(),
     reason: z.string(),
-    witnesses: z.array(z.object({
+    witnesses: firstItems(z.object({
       citationLabel: z.string().min(1),
       exactQuote: z.string(),
-    })).max(8),
+    }), 8),
   })).max(2),
 });
 
@@ -189,6 +211,13 @@ type AnswerRouteDeps = {
 /** Shown when the planner fails on a typed transient provider error after its bounded retry. */
 const PLANNING_RETRY_LATER_TEXT =
   "The AI provider is temporarily unavailable. Search still works, and you can retry in a moment.";
+
+/** True when the planner reply was unreadable JSON or failed the plan contract. */
+function isPlannerFormatFailure(error: unknown): boolean {
+  if (error instanceof AiOperationFailure && error.diagnostic.kind === "validation_format") return true;
+  const upstream = error instanceof AiOperationFailure ? error.upstream : error;
+  return upstream instanceof AiProviderError && upstream.kind === "parse";
+}
 
 export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps = {}) {
   const generate = deps.generateJson ?? generateJson;
@@ -240,6 +269,8 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
       const buildCommit = process.env.VERCEL_GIT_COMMIT_SHA ?? null;
       const stageTimeline: Array<{ key: string; label: string; atMs: number }> = [];
       let incidentRepair: string | null = null;
+      // Set when the planner reply was unusable and the fixed plan was searched.
+      let plannerFallbackUsed = false;
       // Capture only a closed, content-free projection of the existing stream lifecycle.
       let opsOutcome: OperationalOutcome = "incomplete";
       let opsElapsed: number | null = null;
@@ -374,6 +405,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           buildCommit,
           stageTimeline,
           incidentRepair,
+          ...(plannerFallbackUsed ? { plannerFallback: true } : {}),
           claimRemovalCounts: { ...claimRemovalCounts },
           officeRejections: officeRejectionTrace.slice(),
           adjudication: {
@@ -524,6 +556,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           // The planner shares the stage retry bound: one retry on a typed
           // transient provider error only, never on a parse or schema failure.
           let rawPlan: unknown;
+          let plannerFallback = false;
           try {
             rawPlan = (await runClaimValidationWithRetry({
               phase: "planning",
@@ -580,13 +613,20 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               });
               return;
             }
-            // Anything else keeps the existing terminal error path unchanged.
-            throw planError instanceof AiOperationFailure && planError.upstream !== undefined
-              ? planError.upstream
-              : planError;
+            // An unreadable or off-contract plan falls back to a fixed plan with no
+            // further model call. Anything else keeps the existing terminal error path.
+            if (!isPlannerFormatFailure(planError)) {
+              throw planError instanceof AiOperationFailure && planError.upstream !== undefined
+                ? planError.upstream
+                : planError;
+            }
+            plannerFallback = true;
           }
 
-          const plan = searchPlanSchema.parse(rawPlan);
+          const parsedPlan = plannerFallback ? undefined : searchPlanSchema.safeParse(rawPlan);
+          if (parsedPlan && !parsedPlan.success) plannerFallback = true;
+          const plan: SearchPlan = parsedPlan?.success ? parsedPlan.data : deterministicSearchPlan(question);
+          plannerFallbackUsed = plannerFallback;
           // Only an explicit user corpus request may hard-filter retrieval.
           // The planner's preferredCorpus remains advisory metadata in the plan.
           const effectiveCorpus = corpus ?? null;

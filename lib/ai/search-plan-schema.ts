@@ -13,8 +13,10 @@ export const searchPlanSchema = z.object({
   preferredCorpus: z.enum(["standing_orders", "speakers_rulings"]).nullable(),
   searchQueries: z.array(z.string().min(1)).min(1)
     .transform((queries) => queries.slice(0, 3)),
-  salientTerms: z.array(z.string().min(1)).max(4).default([]),
-  notes: z.string(),
+  // Extra terms are dropped rather than failing the plan.
+  salientTerms: z.array(z.string().min(1)).default([])
+    .transform((terms) => terms.slice(0, 4)),
+  notes: z.string().default(""),
   situation: z.object({
     kind: z.enum(["incident", "procedure"]),
     actor: z.string().max(180),
@@ -41,3 +43,18 @@ export const searchPlanSchema = z.object({
 });
 
 export type SearchPlan = z.infer<typeof searchPlanSchema>;
+
+/**
+ * Fixed plan used when the planner reply cannot be parsed or does not match
+ * the contract. It searches the question as asked, names no corpus and no
+ * situation, and needs no model call. Every later gate still runs.
+ */
+export function deterministicSearchPlan(question: string): SearchPlan {
+  return searchPlanSchema.parse({
+    intent: "explain_rule",
+    preferredCorpus: null,
+    searchQueries: [question],
+    salientTerms: [],
+    notes: "",
+  });
+}

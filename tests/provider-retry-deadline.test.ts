@@ -275,13 +275,16 @@ test("planner: success makes exactly 1 planner call", async () => {
   assert.notEqual(result.terminal.data.fallbackCode, "planning_unavailable");
 });
 
-test("planner: a non-transient failure makes exactly 1 call and keeps the existing error event", async () => {
-  for (const status of [400, "parse"] as const) {
-    const result = await route({ fault: { task: "query.plan", status } });
-    assert.equal(result.calls["query.plan"], 1, `fault ${status}`);
-    assert.equal(result.terminal.event, "error", `fault ${status}`);
-    assert.equal(result.sleeps.length, 0);
-  }
+test("planner: a non-transient failure makes exactly 1 call and is never retried", async () => {
+  const http = await route({ fault: { task: "query.plan", status: 400 } });
+  assert.equal(http.calls["query.plan"], 1);
+  assert.equal(http.terminal.event, "error");
+  assert.equal(http.sleeps.length, 0);
+  // An unparseable plan continues on the fixed plan instead of the error event.
+  const parse = await route({ fault: { task: "query.plan", status: "parse" } });
+  assert.equal(parse.calls["query.plan"], 1);
+  assert.equal(parse.terminal.event, "done");
+  assert.equal(parse.sleeps.length, 0);
 });
 
 test("wrapped stages: persistent 503 stays within 4 calls per stage and still ends with a done event", async () => {
