@@ -48,6 +48,7 @@ import {
   tallyForumOutcomes,
 } from "@/lib/procedural-mechanisms";
 import {
+  AiOperationFailure,
   failureDiagnostic,
   publicFailureReason,
   runClaimValidationWithRetry,
@@ -181,7 +182,13 @@ type AnswerRouteDeps = {
   selectV517ProductionAuthorities?: typeof selectV517ProductionAuthorities;
   loadHeadings?: () => Promise<string[]>;
   loadEditionFacts?: () => Promise<EditionFacts>;
+  /** Test seam for the stage retry wrapper: clock and backoff wait. */
+  retryClock?: { now?: () => number; sleep?: (ms: number) => Promise<void> };
 };
+
+/** Shown when the planner fails on a typed transient provider error after its bounded retry. */
+const PLANNING_RETRY_LATER_TEXT =
+  "The AI provider is temporarily unavailable. Search still works, and you can retry in a moment.";
 
 export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps = {}) {
   const generate = deps.generateJson ?? generateJson;
@@ -514,17 +521,70 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               headingLabels = [];
             }
           }
-          const rawPlan = await callJson<unknown>({
-            task: "query.plan",
-            systemInstruction: SEARCH_PLANNER_SYSTEM_PROMPT,
-            prompt: buildSearchPlannerPrompt({
-              question,
-              corpus,
-              headingLabels,
-            }),
-            temperature: 0.1,
-            validate: (value) => { searchPlanSchema.parse(value); },
-          });
+          // The planner shares the stage retry bound: one retry on a typed
+          // transient provider error only, never on a parse or schema failure.
+          let rawPlan: unknown;
+          try {
+            rawPlan = (await runClaimValidationWithRetry({
+              phase: "planning",
+              requestStartedAt: started,
+              deadlineAt: budgetDeadlineAt,
+              now: deps.retryClock?.now,
+              sleep: deps.retryClock?.sleep,
+              onRetry: () => {
+                send("stage", {
+                  key: "planning",
+                  label: "The AI service was busy, trying again\u2026",
+                });
+              },
+              invoke: () => callJson<unknown>({
+                task: "query.plan",
+                systemInstruction: SEARCH_PLANNER_SYSTEM_PROMPT,
+                prompt: buildSearchPlannerPrompt({
+                  question,
+                  corpus,
+                  headingLabels,
+                }),
+                temperature: 0.1,
+                validate: (value) => { searchPlanSchema.parse(value); },
+                groqWrappedRetry: true,
+              }),
+            })).value;
+          } catch (planError) {
+            if (planError instanceof AiOperationFailure && planError.diagnostic.kind === "provider_transient") {
+              // Retry-later outcome: a terminal done event, no answer and no authorities.
+              outcomeState.fallbackCode = "planning_unavailable";
+              outcomeState.abstained = true;
+              const planFailure = planError.diagnostic;
+              send("answer_delta", { text: PLANNING_RETRY_LATER_TEXT });
+              send(markOperationalTerminal("done"), {
+                ok: true,
+                degraded: true,
+                retryable: true,
+                question,
+                corpus,
+                latencyMs: Date.now() - started,
+                answerText: PLANNING_RETRY_LATER_TEXT,
+                authorities: [],
+                fallbackReason: "planning_unavailable",
+                claimValidationNote: clientCheckNote([
+                  `operation=${planFailure.phase}`,
+                  `kind=${planFailure.kind}`,
+                  `status=${planFailure.httpStatus ?? "none"}`,
+                  `code=${planFailure.code ?? "none"}`,
+                  `provider=${planFailure.provider ?? "none"}`,
+                  `retryable=${planFailure.retryable}`,
+                  `attempts=${boundedCount(planFailure.attempts, COUNT_DIGITS)}`,
+                ]),
+                operationFailure: planFailure,
+              });
+              return;
+            }
+            // Anything else keeps the existing terminal error path unchanged.
+            throw planError instanceof AiOperationFailure && planError.upstream !== undefined
+              ? planError.upstream
+              : planError;
+          }
 
           const plan = searchPlanSchema.parse(rawPlan);
           // Only an explicit user corpus request may hard-filter retrieval.
@@ -867,6 +927,9 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               try {
                 const v40Provider = await runClaimValidationWithRetry({
                   requestStartedAt: started,
+                  deadlineAt: budgetDeadlineAt,
+                  now: deps.retryClock?.now,
+                  sleep: deps.retryClock?.sleep,
                   invoke: () => callJson<unknown>({
                     task: "scenario.adjudication",
                     systemInstruction: V40_SOURCE_ADJUDICATION_SYSTEM_PROMPT,
@@ -1684,6 +1747,9 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             activeAiOperation = "claim_validation";
             const validationResult = await runClaimValidationWithRetry({
               requestStartedAt: started,
+              deadlineAt: budgetDeadlineAt,
+              now: deps.retryClock?.now,
+              sleep: deps.retryClock?.sleep,
               invoke: () => callJson<unknown>({
                 task: "answer.validate",
                 systemInstruction: ANSWER_CLAIM_VALIDATOR_SYSTEM_PROMPT,
@@ -1793,6 +1859,9 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                   repairPhase = "recheck_validation";
                   const repairedReview = await runClaimValidationWithRetry({
                     requestStartedAt: started,
+                    deadlineAt: budgetDeadlineAt,
+                    now: deps.retryClock?.now,
+                    sleep: deps.retryClock?.sleep,
                     invoke: () => callJson<unknown>({
                       task: "answer.validate",
                       systemInstruction: ANSWER_CLAIM_VALIDATOR_SYSTEM_PROMPT,

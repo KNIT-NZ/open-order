@@ -5,7 +5,10 @@
  * Only typed statuses/codes are sufficient for retry.  Never record upstream
  * error bodies or messages, because they can contain prompt/source material.
  */
+import { ANSWER_STREAM_DEADLINE_MS } from "../open-order/answer-stream";
+
 export type AiOperationPhase =
+  | "planning"
   | "drafting"
   | "claim_validation"
   | "post_validation";
@@ -187,10 +190,13 @@ export function classifyAiError(error: unknown, phase: AiOperationPhase):
 
 export class AiOperationFailure extends Error {
   readonly diagnostic: AiFailureDiagnostic;
-  constructor(diagnostic: AiFailureDiagnostic) {
+  /** The last error from the wrapped operation. Kept server-side only. */
+  readonly upstream: unknown;
+  constructor(diagnostic: AiFailureDiagnostic, upstream?: unknown) {
     super("AI operation failed; see structured diagnostic");
     this.name = "AiOperationFailure";
     this.diagnostic = diagnostic;
+    this.upstream = upstream;
   }
 }
 
@@ -208,14 +214,31 @@ export function failureDiagnostic(
   };
 }
 
+/** Most calls one wrapped stage makes to its invoke: the first try and one retry. */
+export const STAGE_MAX_ATTEMPTS = 2;
+/** Fixed wait before the single retry. */
+export const STAGE_RETRY_BACKOFF_MS = 1_000;
+/** Time kept free after a retry so the request can still finish with a terminal event. */
+export const STAGE_RETRY_RESERVE_MS = 60_000;
+
+/** True in the opt-in zero-billed tester lane, where application retries are disabled. */
+export function zeroBilledTesterMode(): boolean {
+  return process.env.OPEN_ORDER_INFERENCE_MODE?.trim() === "zero-billed-test";
+}
+
 /**
- * Retry exactly once for a typed transient validation error, provided the
- * entire request is still inside the conservative retry time budget.
- * Never repeat an otherwise successful draft or an invalid-format response.
+ * Retry exactly once for a typed transient provider error, provided the retry
+ * still leaves the reserve before the request deadline. The deadline is the
+ * request stream budget (maxDuration less its safety margin), not a fixed 30s.
+ * Never repeat an otherwise successful draft or an invalid-format response, and
+ * never retry in the zero-billed tester lane.
  */
 export async function runClaimValidationWithRetry<T>(input: {
   invoke: () => Promise<T>;
   requestStartedAt: number;
+  /** Absolute request deadline. Defaults to requestStartedAt plus the stream budget. */
+  deadlineAt?: number;
+  phase?: AiOperationPhase;
   onRetry?: (diagnostic: AiFailureDiagnostic) => void;
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
@@ -223,24 +246,27 @@ export async function runClaimValidationWithRetry<T>(input: {
   const now = input.now ?? Date.now;
   const sleep = input.sleep ?? ((ms: number) =>
     new Promise<void>((resolve) => { setTimeout(resolve, ms); }));
+  const deadlineAt = input.deadlineAt ?? input.requestStartedAt + ANSWER_STREAM_DEADLINE_MS;
+  const phase = input.phase ?? "claim_validation";
+  const maxAttempts = zeroBilledTesterMode() ? 1 : STAGE_MAX_ATTEMPTS;
   const operationStartedAt = now();
-  for (let attempt = 1; attempt <= 2; attempt += 1) {
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
     try {
       return { value: await input.invoke(), attempts: attempt };
     } catch (error) {
       const diagnostic: AiFailureDiagnostic = {
-        ...classifyAiError(error, "claim_validation"),
+        ...classifyAiError(error, phase),
         attempts: attempt,
         elapsedMs: Math.max(0, now() - operationStartedAt),
       };
-      // With a long first call (e.g. 26s), do not keep a streaming response
-      // open merely to make a retry which may exceed the deployment budget.
-      if (!diagnostic.retryable || attempt >= 2 ||
-          now() + 500 >= input.requestStartedAt + 30_000) {
-        throw new AiOperationFailure(diagnostic);
+      // Do not keep a streaming response open for a retry that could run
+      // into the request deadline; the reserve keeps room for a terminal event.
+      if (!diagnostic.retryable || attempt >= maxAttempts ||
+          now() + STAGE_RETRY_BACKOFF_MS + STAGE_RETRY_RESERVE_MS >= deadlineAt) {
+        throw new AiOperationFailure(diagnostic, error);
       }
       input.onRetry?.(diagnostic);
-      await sleep(500);
+      await sleep(STAGE_RETRY_BACKOFF_MS);
     }
   }
   throw new Error("Unreachable validation retry state");
