@@ -371,7 +371,8 @@ test("OO-DEF-187 a Speakers' ruling bullet is rewritten to its heading", async (
   for (const bullet of forms) {
     const rewritten = rewriteBestAuthorityBullet(bullet, [RULING]);
     assert.ok(rewritten, bullet);
-    assert.match(rewritten.lines.join("\n"), /- \[40\/7\] Suspension of sitting/, bullet);
+    // WP2 A2 (DL ruling 5): the rewritten gloss bullet cites the ruling with the SR cue.
+    assert.match(rewritten.lines.join("\n"), /- \[SR 40\/7\] Suspension of sitting/, bullet);
     assert.equal(rewritten.lines.join("\n").includes("Rulings prevail"), false, bullet);
     const done = await ask(rulingAnswer(bullet), undefined, [PACK[0], RULING]);
     assert.equal(done.answerState, "supported", bullet);

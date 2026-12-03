@@ -61,7 +61,10 @@ function parseChapterMeta($: cheerio.CheerioAPI): {
   }
 }
 
-function extractRulingNumberAndRest(line: string): {
+// E-5: the stored key, section_key and citation_label stay the bare "n/m" (CPK "R n/m");
+// the SR cue is added at emit time (srEmitLabel in lib/citations/witness-guards.ts), so no
+// stored data changes.
+export function extractRulingNumberAndRest(line: string): {
   rulingNumber: string
   rest: string | null
 } {

@@ -14,7 +14,7 @@ import {
   type V517SearchFunction,
   type V517SelectionResult,
 } from "./v5-17-semantic-selector.js";
-import { assessCitations, countClaimFailure, isCountOnlyBracket, isNumberRangeBracket, type CountCheckAuthority } from "@/lib/citations/grammar";
+import { assessCitations, countClaimFailure, emissionLabel, isCountOnlyBracket, isNumberRangeBracket, type CountCheckAuthority } from "@/lib/citations/grammar";
 import { PLACEHOLDER_BRACKET, provisionPlaceholder, type PlaceholderSpan } from "@/lib/citations/placeholder";
 
 export type QueryProvenance =
@@ -2584,7 +2584,7 @@ export function rewriteBestAuthorityBullet(
     const match = authorities.find((authority) => citationTokenMatchesLabel(token, authority.citationLabel));
     const gloss = match ? officialAuthorityGloss(match) : null;
     if (!match || !gloss) return null;
-    rendered.push(`- [${match.citationLabel}] ${gloss}`);
+    rendered.push(`- [${emissionLabel(match.citationLabel)}] ${gloss}`); // A2 (DL ruling 5): SR cue on gloss lines
   }
   return { lines: rendered, replaced: rendered.join("\n") !== trimmed };
 }
@@ -2889,13 +2889,13 @@ export function attachClaimQualifications(answerText: string, input: {
   };
   const qualificationSection: string[] = [];
   for (const label of actLabels) {
-    const sentence = `[${label}] ${ACT_QUALIFICATION}`;
+    const sentence = `[${emissionLabel(label)}] ${ACT_QUALIFICATION}`; // A2 (DL ruling 5)
     const hits = citing(label);
     if (hits.length > 0) append(hits, sentence);
     else if (!answerText.includes(sentence)) qualificationSection.push(sentence);
   }
   for (const label of forumLabels) {
-    const sentence = `[${label}] ${FORUM_QUALIFICATION}`;
+    const sentence = `[${emissionLabel(label)}] ${FORUM_QUALIFICATION}`; // A2 (DL ruling 5)
     const hits = citing(label);
     if (hits.length > 0) append(hits, sentence);
     else if (!answerText.includes(sentence)) qualificationSection.push(sentence);
@@ -3426,7 +3426,7 @@ export function appendEvidenceGapSection(
 
 function classifyOption(result: ProceduralSearchResult): string {
   const heading = result.heading ?? "Relevant authority";
-  return `Inspect or cite ${heading} to test whether it directly governs the step in issue [${result.citationLabel}].`;
+  return `Inspect or cite ${heading} to test whether it directly governs the step in issue [${emissionLabel(result.citationLabel)}].`;
 }
 
 /** The stage word follows the stage that actually ran. A deadline before recovery is adjudication. */
@@ -3454,7 +3454,8 @@ export function buildFallbackAnswer(input: {
   withheldStage?: "selection" | "adjudication" | "recovery";
 }): string {
   const best = input.authorities.slice(0, 4);
-  const citations = best.map((authority) => `[${authority.citationLabel}]`);
+  // E-4 (OQ-1): a ruling is shown with the SR cue; the decline path stays unit-level (P-140(2)).
+  const citations = best.map((authority) => `[${emissionLabel(authority.citationLabel)}]`);
   const foundButRejected = input.failureClass === "selection" &&
     (input.retrievedEvidenceCount ?? 0) > 0;
   const providerFailure = input.failureClass === "provider";
@@ -3502,7 +3503,7 @@ export function buildFallbackAnswer(input: {
               authority.path[authority.path.length - 1] ||
               "Relevant authority";
 
-            return `- [${authority.citationLabel}] ${why}`;
+            return `- [${emissionLabel(authority.citationLabel)}] ${why}`;
           })
           .join("\n")
       : unconfirmedOnly
@@ -3516,7 +3517,7 @@ export function buildFallbackAnswer(input: {
     ? [
       "Possibly relevant, not confirmed to apply:",
       ...unconfirmedList.map((authority) =>
-        `- [${authority.citationLabel}] has not been confirmed to govern the specific act asked about. Check that it applies before relying on it.`),
+        `- [${emissionLabel(authority.citationLabel)}] has not been confirmed to govern the specific act asked about. Check that it applies before relying on it.`),
     ].join("\n")
     : "";
 

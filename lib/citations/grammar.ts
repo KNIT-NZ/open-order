@@ -1678,6 +1678,15 @@ function isRevoked(cpk: string): boolean {
   return false;
 }
 
+/** WP2 witness guards (lib/citations/witness-guards.ts) reuse the parser's label and revocation rules. */
+export function citationLabelToCpk(label: string): string | null {
+  return labelToCpk(label);
+}
+
+export function isRevokedCitation(cpk: string): boolean {
+  return isRevoked(cpk);
+}
+
 function pinKind(token: string, roman: boolean): "num" | "letter" | "roman" | "other" {
   if (/^\d+[a-z]*$/i.test(token)) return "num";
   if (roman && romanValue(token) !== null) return "roman";
@@ -2724,8 +2733,15 @@ function toMention(item: Item, graded: { status: PartStatus; code: RuleCode; cpk
   };
 }
 
-const ACT_QUALIFICATION = "has not been confirmed to govern the specific act asked about.";
+export const ACT_QUALIFICATION = "has not been confirmed to govern the specific act asked about.";
 const FORUM_QUALIFICATION = "has not been confirmed to be the body the question is about.";
+/**
+ * OQ-10 (P-170(4)): qualifiers a witness rendering carries verbatim, attached to the word
+ * they govern, wherever they sit in the clause ("only by", "only after", "without leave").
+ * Dropping one turns a restriction into a bare permission or a qualified prohibition into an
+ * absolute one. Checked by lib/citations/witness-guards.ts (G-COND-CARRY).
+ */
+export const A4_QUALIFIERS: readonly string[] = Object.freeze(["only", "without leave"]);
 const SUBSTANTIVE = new Set(["Bottom line:", "What this means:", "Your options:", "Risks or constraints:"]);
 const BOTTOM_LINE = "Bottom line:";
 const AUTHORITY_HEADINGS = new Set(["Best authorities to inspect or cite:", "Possibly relevant, not confirmed to apply:"]);
@@ -2809,13 +2825,13 @@ export function applyStructuredHedge(answerText: string, assessment: GrammarAsse
   for (const label of actLabels) {
     const key = labelToCpk(label);
     if (!key || placedAnywhere(placedAct, key)) continue;
-    const sentence = `[${label}] ${ACT_QUALIFICATION}`;
+    const sentence = `[${emissionLabel(label)}] ${ACT_QUALIFICATION}`;
     if (!answerText.includes(sentence)) qualificationLines.push(sentence);
   }
   for (const label of forumLabels) {
     const key = labelToCpk(label);
     if (!key || placedAnywhere(placedForum, key)) continue;
-    const sentence = `[${label}] ${FORUM_QUALIFICATION}`;
+    const sentence = `[${emissionLabel(label)}] ${FORUM_QUALIFICATION}`;
     if (!answerText.includes(sentence)) qualificationLines.push(sentence);
   }
   if (qualificationLines.length > 0) lines.push("", "Qualification:", ...qualificationLines);
@@ -2824,7 +2840,21 @@ export function applyStructuredHedge(answerText: string, assessment: GrammarAsse
 
 function displayLabel(cpk: string, labels: string[]): string {
   const wanted = labelToCpk(cpk) ?? cpk;
-  return labels.find((label) => labelToCpk(label) === wanted) ?? cpk;
+  return emissionLabel(labels.find((label) => labelToCpk(label) === wanted) ?? cpk);
+}
+
+/**
+ * E-7 / OQ-1 (P-170(4)): the label an emitter shows. A Speaker's ruling carries the SR cue
+ * ("SR 48/2", never bare "48/2"), and an internal CPK ("R 48/2", "APP D cl 1") is never shown.
+ * The stored key stays "n/m" (E-5).
+ */
+export function emissionLabel(label: string): string {
+  const flat = label.replace(/\s+/g, " ").trim();
+  const ruling = /^(?:SR |R |Speakers?['\u2019]?s?['\u2019]? rulings? )?(\d+\/\d+)$/i.exec(flat);
+  if (ruling) return `SR ${ruling[1]}`;
+  const appendix = /^APP ([A-F]) (cl \S+|note|table \d+(?: row \d+)?|part \d+(?: row \d+)?)$/.exec(flat);
+  if (appendix) return `Appendix ${appendix[1]} ${appendix[2]}`;
+  return flat;
 }
 
 export function rewriteByGrammar(
