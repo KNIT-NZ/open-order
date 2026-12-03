@@ -1678,7 +1678,7 @@ function isRevoked(cpk: string): boolean {
   return false;
 }
 
-/** WP2 witness guards (lib/citations/witness-guards.ts) reuse the parser's label and revocation rules. */
+/** The witness guards (lib/citations/witness-guards.ts) reuse the parser's label and revocation rules. */
 export function citationLabelToCpk(label: string): string | null {
   return labelToCpk(label);
 }
@@ -2736,7 +2736,7 @@ function toMention(item: Item, graded: { status: PartStatus; code: RuleCode; cpk
 export const ACT_QUALIFICATION = "has not been confirmed to govern the specific act asked about.";
 const FORUM_QUALIFICATION = "has not been confirmed to be the body the question is about.";
 /**
- * OQ-10 (P-170(4)): qualifiers a witness rendering carries verbatim, attached to the word
+ * Qualifiers a witness rendering carries verbatim, attached to the word
  * they govern, wherever they sit in the clause ("only by", "only after", "without leave").
  * Dropping one turns a restriction into a bare permission or a qualified prohibition into an
  * absolute one. Checked by lib/citations/witness-guards.ts (G-COND-CARRY).
@@ -2844,9 +2844,9 @@ function displayLabel(cpk: string, labels: string[]): string {
 }
 
 /**
- * E-7 / OQ-1 (P-170(4)): the label an emitter shows. A Speaker's ruling carries the SR cue
+ * The label an emitter shows. A Speaker's ruling carries the SR cue
  * ("SR 48/2", never bare "48/2"), and an internal CPK ("R 48/2", "APP D cl 1") is never shown.
- * The stored key stays "n/m" (E-5).
+ * The stored key stays "n/m".
  */
 export function emissionLabel(label: string): string {
   const flat = label.replace(/\s+/g, " ").trim();

@@ -41,6 +41,8 @@ type Scenario =
   | "wrong_object"
   | "qualified_fallback"
   | "overlooked_soft"
+  | "trunc_drop"
+  | "codepack_append"
   | "forum_codes"
   | "forum_same"
   | "forum_reject"
@@ -189,18 +191,29 @@ async function ask(
   options: { editionOk?: boolean } = {},
 ): Promise<Array<{ event: string; data: Record<string, unknown> }>> {
   adjudicatorShown.length = 0;
+  // trunc_drop is overlooked_soft with a second cross-reference to a unit that is not in the pool.
+  const overlookedCase = scenario === "overlooked_soft" || scenario === "trunc_drop";
   const incident = scenario === "repair" || scenario === "failed_adjudication" || scenario === "no_bodies"
     || scenario === "planner_leak_incident"
     || scenario === "qualified_act" || scenario === "wrong_object" || scenario === "qualified_fallback"
+    || scenario === "codepack_append"
     || forumCase[scenario]?.kind === "incident";
   const overlookedBody = `${QUOTE} The House may suspend business of a committee when its chair so decides.`;
-  const primaryForOverlooked = authority("SO 1", "s1", `${QUOTE} subject to SO 2.`);
+  const primaryForOverlooked = authority("SO 1", "s1", scenario === "trunc_drop"
+    ? `${QUOTE} subject to SO 2. subject to SO 9.`
+    : `${QUOTE} subject to SO 2.`);
+  // codepack_append: 33 code-pack units, so SO 40 sits past the 32-entry adjudication dossier cap.
+  const codePackPastCap = [
+    authority("SO 1", "s1", `${QUOTE} subject to SO 40.`),
+    ...Array.from({ length: 31 }, (_, index) => authority(`SO ${index + 2}`, `s${index + 2}`, "The Clerk keeps the journal.")),
+    authority("SO 40", "s40", QUOTE),
+  ];
   const overlookedSource = authority("SO 2", "s2", overlookedBody);
   const forumPrimary = authority("SO 1", "s1", `${QUOTE} subject to SO 2. subject to SO 3.`, ["Widget Oversight Committee"]);
   const forumMismatch = authority("SO 2", "s2", QUOTE, ["Gadget Review Committee"]);
   const forumShort = authority("SO 3", "s3", QUOTE, ["Widget Committee"]);
   const forumPath = forumCase[scenario];
-  const pack = scenario === "no_bodies"
+  const pack = scenario === "codepack_append" ? codePackPastCap : scenario === "no_bodies"
     ? []
     : scenario === "answer_edits"
       ? [authority("SO 1", "s1"), authority("SO 2", "s2")]
@@ -208,14 +221,14 @@ async function ask(
         ? [authority("SO 1", "s1", DEVICE)]
         : scenario === "wrong_object"
           ? [authority("SO 1", "s1", WRONG_OBJECT)]
-          : scenario === "overlooked_soft"
+          : overlookedCase
             ? [primaryForOverlooked, overlookedSource]
             : scenario === "forum_codes"
               ? [forumPrimary, forumMismatch, forumShort]
               : forumPath
                 ? [authority("SO 1", "s1", QUOTE, Array.isArray(forumPath.path) ? forumPath.path : [forumPath.path])]
                 : [authority("SO 1", "s1")];
-  const selectedPack = scenario === "overlooked_soft" ? [primaryForOverlooked]
+  const selectedPack = overlookedCase ? [primaryForOverlooked]
     : scenario === "forum_codes" ? [forumPrimary]
       : pack;
   const generateJson = async <T,>(request: AiGenerateJsonRequest): Promise<T> => {
@@ -238,11 +251,15 @@ async function ask(
       }
       const value = {
         selected: [{
-          citationLabel: scenario === "overlooked_soft" ? "SO 2" : "SO 1",
+          citationLabel: overlookedCase
+            ? "SO 2"
+            : scenario === "codepack_append" && adjudicatorShown[adjudicatorShown.length - 1]?.includes("SO 1") === false
+              ? "SO 40"
+              : "SO 1",
           role: "governing",
           exactQuote: scenario === "qualified_act" || scenario === "qualified_fallback"
             ? DEVICE
-            : scenario === "wrong_object" || scenario === "overlooked_soft"
+            : scenario === "wrong_object" || overlookedCase
               ? WRONG_OBJECT
               : QUOTE,
           actorMatches: true,
@@ -516,6 +533,39 @@ test("N1: an overlooked-judge nomination dropped by A2 makes the answer partial 
   const statusLine = done.statusLine as { text: string; status: string };
   assert.equal(statusLine.status, "partial");
   assert.match(statusLine.text, /Status: partial$/);
+  assert.equal(statusLine.text.includes("SO 2"), false, "the dropped unit is not named in the status line");
+  assert.equal(JSON.stringify(done.uncertainty).includes("SO 2"), false, "the dropped unit is not named in the facets");
+});
+
+// N1: SO 40 is in the code pack but past the 32-entry dossier cap, so it carries no disposition and no rejection key.
+// SO 1 cross-references it, the overlooked judge admits it, and A2 appends it. It is code-admitted, so there is no downgrade.
+test("N1: an overlooked-judge nomination inside the code pack is appended without a downgrade", async () => {
+  const events = await ask("codepack_append");
+  const done = doneOf(events);
+  assert.equal(adjudicatorShown.length, 2, "the adjudicator ran on the dossier, then the overlooked judge ran");
+  assert.equal(adjudicatorShown[0].length, 32, "the first call was shown the capped 32-entry dossier");
+  assert.equal(adjudicatorShown[0].includes("SO 40"), false, "SO 40 is past the dossier cap");
+  assert.deepEqual(adjudicatorShown[1], ["SO 40"], "the overlooked judge was shown SO 40 only");
+  assert.deepEqual(done.recoveredAuthorities, ["SO 40"]);
+  const facets = (done.uncertainty as Array<{ facet?: string }>).map((item) => item.facet);
+  assert.equal(facets.includes("cross-reference chain truncated"), false);
+  assert.equal((done.partial as string[]).includes("partial"), false);
+  assert.equal(done.answerState, "supported");
+});
+
+// N1: a truncated chain (SO 9 is not in the pool) and an A2 drop of SO 2 both call for the truncated-chain facet.
+// The facet and the partial reason are each recorded once.
+test("N1: a truncated chain and an A2 drop record the truncated-chain facet once", async () => {
+  const events = await ask("trunc_drop", { editionOk: true });
+  const done = doneOf(events);
+  assert.deepEqual(adjudicatorShown, [["SO 2"]], "only the overlooked judge ran, and it was shown SO 2");
+  assert.equal(done.answerState, "partial");
+  const facets = (done.uncertainty as Array<{ facet?: string }>).map((item) => item.facet);
+  assert.equal(facets.filter((facet) => facet === "cross-reference chain truncated").length, 1);
+  assert.equal((done.partial as string[]).filter((reason) => reason === "partial").length, 1);
+  assert.deepEqual(done.recoveredAuthorities ?? [], []);
+  assert.equal(String(done.answerText).includes("SO 2"), false, "the dropped unit is not named in the answer");
+  const statusLine = done.statusLine as { text: string; status: string };
   assert.equal(statusLine.text.includes("SO 2"), false, "the dropped unit is not named in the status line");
   assert.equal(JSON.stringify(done.uncertainty).includes("SO 2"), false, "the dropped unit is not named in the facets");
 });

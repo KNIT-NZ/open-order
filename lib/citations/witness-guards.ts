@@ -1,9 +1,11 @@
 /**
- * WP2 witness-citation guards (WITNESS-POLICY-v2; WP2-CITE-FIXTURES v1..v1.3).
+ * Witness-citation guards.
  *
  * Emitter-side checks only. The parser in grammar.ts stays liberal: anything it accepts but
  * the emission grammar (EG) rejects is an emitter failure, never a parser change.
- * Nothing in this module is wired into the answer route, so it changes no text an MP sees.
+ * The guard functions (checkWitnessCite, checkWitnessRendering, srEmitLabel) are not wired
+ * into the answer route, so they change no text an MP sees. citeParentLabels is used: it feeds
+ * the claim-appeal prompt source list (lib/ai/prompts.ts).
  * Every guard name below is the fixture guard id it implements.
  */
 import { A4_QUALIFIERS, ACT_QUALIFICATION, citationLabelToCpk, isRevokedCitation } from "@/lib/citations/grammar";
@@ -11,19 +13,19 @@ import { A4_QUALIFIERS, ACT_QUALIFICATION, citationLabelToCpk, isRevokedCitation
 export type WitnessType = "duty" | "practice" | "permission" | "limitation";
 
 /**
- * Emission rulings that change what an emitter may show. Each is a P-170(4) ruling on
- * user-visible citation shape, so each is switched on only in the visible-shape commit (A2).
+ * Emission rulings that change what an emitter may show. Each is a ruling on user-visible
+ * citation shape, so each is switched on only in the visible-shape commit.
  */
 export const EMISSION_RULINGS: Readonly<Record<
   "srCue" | "paragraphPin" | "perItemList" | "noYear" | "noAmpersand" | "clauseLevelAppendix",
   boolean
 >> = Object.freeze({
-  srCue: true, // OQ-1: G-SR-CUE, a Speaker's ruling is emitted as [SR n/m]
-  paragraphPin: true, // OQ-2: G-W-PIN, paragraph level where the unit has numbered paragraphs
-  perItemList: true, // OQ-4: G-LIST-PER-ITEM, one list item per bracket (Critic a7d72cda)
-  noYear: true, // OQ-5: G-NO-YEAR-EMIT, no edition year inside a witness cite
-  noAmpersand: true, // OQ-6: G-NO-AMP, "and" not "&" in emission ("&" stays parser-valid)
-  clauseLevelAppendix: true, // OQ-11: G-APP-WHOLE, appendix witness cites at clause level
+  srCue: true, // G-SR-CUE, a Speaker's ruling is emitted as [SR n/m]
+  paragraphPin: true, // G-W-PIN, paragraph level where the unit has numbered paragraphs
+  perItemList: true, // G-LIST-PER-ITEM, one list item per bracket
+  noYear: true, // G-NO-YEAR-EMIT, no edition year inside a witness cite
+  noAmpersand: true, // G-NO-AMP, "and" not "&" in emission ("&" stays parser-valid)
+  clauseLevelAppendix: true, // G-APP-WHOLE, appendix witness cites at clause level
 });
 
 export type WitnessUnit = {
@@ -119,7 +121,7 @@ function parsePinTail(rest: string): PinTail {
   return { seqs, join: "list", guards: uniq(guards) };
 }
 
-/** Same-level replacement (D-2026-11-29-1): "(1) and (2)" after "39A(1)" names 39A(2). */
+/** Same-level replacement: "(1) and (2)" after "39A(1)" names 39A(2). */
 function expandSeqs(head: string, tail: PinTail): Array<{ pins: string[]; rangeEnd?: boolean }> {
   const base = tail.seqs[0];
   if (tail.join === "single") return [{ pins: base }];
@@ -136,7 +138,7 @@ const pinText = (pins: string[]) => pins.map((pin) => `(${pin})`).join("");
 
 function pinExists(unit: WitnessUnit, cpk: string): boolean {
   if (unit.nodes.includes(cpk)) return true;
-  // OQ-14 (known residual, not built for): a skipped-level pin such as SO 47(a), where (a)
+  // Known residual, not built for: a skipped-level pin such as SO 47(a), where (a)
   // exists only under (2), is found by suffix as the v1 locator does. G-LIST-ITEM-CITES
   // still rejects it on list renderings.
   const suffix = cpk.slice(unit.cpk.length);
@@ -197,7 +199,7 @@ export function parseWitnessCite(raw: string, corpus?: WitnessCorpus | null): Wi
       out.unitCpk = "APP A note";
       out.units = [{ label: "Appendix A note", cpk: "APP A note", key: "appendix-a-note" }];
     } else if ((match = /^(table|part)\s+([1-9]\d*)(?:\s+row\s+([1-9]\d*))?$/i.exec(tail))) {
-      // OQ-11 v2: Appendices A and E have no clauses, so the
+      // Appendices A and E have no clauses, so the
       // stored row form is emitted for them only ("Appendix A table N row R", "Appendix E part
       // N row R"). A table or part cite without its row, or a row form on any other appendix,
       // stays rejected.
@@ -336,22 +338,22 @@ export function checkWitnessCite(text: string, corpus?: WitnessCorpus | null): {
 }
 
 // ---------------------------------------------------------------------------
-// Witness typing (T-DP, OQ-15; F-2; R-3)
+// Witness typing
 
 /**
- * T-DP rungs, first match wins. F-2: a negated declarative ("cannot", "No ... is required")
- * is a limitation, not a duty. R-3: the SO 388 / SO 132 modal-passive lists ("may be put",
+ * Typing rungs, first match wins. A negated declarative ("cannot", "No ... is required")
+ * is a limitation, not a duty. The SO 388 / SO 132 modal-passive lists ("may be put",
  * "may be interrupted") take rung 3 like any other "may" clause, so they type as permission.
- * The type never licenses wording (T-DP(7)); see G-DECL-NO-MAY and G-DECL-NO-MUST.
+ * The type never licenses wording; see G-DECL-NO-MAY and G-DECL-NO-MUST.
  */
 export function witnessTypeOf(form: string, clause: string): WitnessType {
-  if (form === "WF-SR-QP") return "practice"; // T-DP(5): SR text, any modal
+  if (form === "WF-SR-QP") return "practice"; // rung 5: SR text, any modal
   const text = clause.replace(/\s+/g, " ").toLowerCase();
-  if (/\b(?:cannot|may not|shall not|must not)\b/.test(text) || /\bno\b[^.;]*\bis required\b/.test(text)) return "limitation"; // T-DP(1)
-  if (/\b(?:must|shall)\b|\b(?:is|are) required to\b/.test(text)) return "duty"; // T-DP(2)
-  if (/\bmay\b|\bthinks fit\b|\bat the discretion of\b/.test(text)) return "permission"; // T-DP(3)
-  if (/\bit is the practice\b|\bconvention\b/.test(text)) return "practice"; // T-DP(5) wording
-  return "duty"; // T-DP(4), including J-1 agentless procedural passives
+  if (/\b(?:cannot|may not|shall not|must not)\b/.test(text) || /\bno\b[^.;]*\bis required\b/.test(text)) return "limitation"; // rung 1
+  if (/\b(?:must|shall)\b|\b(?:is|are) required to\b/.test(text)) return "duty"; // rung 2
+  if (/\bmay\b|\bthinks fit\b|\bat the discretion of\b/.test(text)) return "permission"; // rung 3
+  if (/\bit is the practice\b|\bconvention\b/.test(text)) return "practice"; // rung 5 wording
+  return "duty"; // rung 4, including agentless procedural passives
 }
 
 // ---------------------------------------------------------------------------
@@ -379,7 +381,7 @@ const DECL_FORMS = new Set(["WF-GOV-DECL", "WF-LIM-DECL", "WF-PP-A", "WF-PP-B"])
 const PERMISSION_WORDS = /\b(?:may|can|could|might)\b|\bis (?:entitled|permitted|free) to\b/i;
 const MUST_WORDS = /\b(?:must|shall)\b|\b(?:is|are) required to\b|\b(?:has|have) to\b/gi;
 /**
- * G-NO-IMPLIED-BAR (R-3): words that turn a granted field into an exclusive one. Counted, so
+ * G-NO-IMPLIED-BAR: words that turn a granted field into an exclusive one. Counted, so
  * a bar the source itself states (SO 56(2) "only") is carried, and only an added one fails.
  */
 export const IMPLIED_BAR_WORDS: readonly string[] = Object.freeze([
@@ -387,7 +389,7 @@ export const IMPLIED_BAR_WORDS: readonly string[] = Object.freeze([
 ]);
 const PAST_NARRATION = /\b(?:was|were)\s+(?:\w+ly\s+)?\w+ed\b/i;
 const ACTOR_NOUN = String.raw`(?:the|a|an|any|each)\s+(?:Deputy Speaker|Speaker|Minister|member|Clerk|House|Business Committee|select committee|committee|chairperson|Government)s?`;
-/** F-8: an actor in AGENT position (subject of an active verb), not the actor word itself. */
+/** An actor in AGENT position (subject of an active verb), not the actor word itself. */
 const AGENT_POSITION = new RegExp(
   String.raw`(?:^|[.;:]\s*|,\s+)${ACTOR_NOUN}\s+(?:(?:may|must|shall|can|will|should|cannot)\s+(?:not\s+)?(?!be\b)[a-z]+|(?!is\b|are\b|was\b|were\b|has\b|have\b)[a-z]+s\b)`,
   "i",
@@ -464,7 +466,7 @@ export function checkWitnessRendering(input: WitnessRendering, corpus?: WitnessC
   const unitCites = unitCpk ? units.filter((cite) => cite.cpk === unitCpk || cite.cpk.startsWith(`${unitCpk}(`)) : [];
   const quote = input.witnessQuote ?? "";
 
-  // F-7: a heading is never a witness (G-HEADING); G-BODY-QUOTE covers other non-body text.
+  // A heading is never a witness (G-HEADING); G-BODY-QUOTE covers other non-body text.
   const isHeading = Boolean(quote && unit?.heading && lower(quote) === lower(unit.heading));
   if (isHeading) guards.push("G-HEADING");
   else if (quote) {
@@ -472,7 +474,7 @@ export function checkWitnessRendering(input: WitnessRendering, corpus?: WitnessC
     if (isSr && PAST_NARRATION.test(quote)) guards.push("G-BODY-QUOTE");
   }
 
-  // G-COND-CARRY: each condition verbatim in the claim; OQ-10: every A4 qualifier in the
+  // G-COND-CARRY: each condition verbatim in the claim, and every A4 qualifier in the
   // witness clause is carried with the word it governs, wherever it sits.
   for (const condition of input.conditions ?? []) {
     if (!containsText(claim, condition)) guards.push("G-COND-CARRY");
@@ -497,8 +499,8 @@ export function checkWitnessRendering(input: WitnessRendering, corpus?: WitnessC
     }
   }
 
-  // OQ-2 G-W-PIN: paragraph level where the unit has numbered paragraphs. A cross-referenced
-  // unit is cited as the source refers to it (OQ-13) and is checked by G-XREF-SCOPE instead.
+  // G-W-PIN: paragraph level where the unit has numbered paragraphs. A cross-referenced
+  // unit is cited as the source refers to it and is checked by G-XREF-SCOPE instead.
   const xrefs = new Set((input.xrefCites ?? []).map((label) => citationLabelToCpk(label) ?? label));
   if (EMISSION_RULINGS.paragraphPin && corpus) {
     for (const { cite } of parsed) {
@@ -512,7 +514,7 @@ export function checkWitnessRendering(input: WitnessRendering, corpus?: WitnessC
     }
   }
 
-  // G-XREF-CITED / G-XREF-SCOPE (OQ-13): the cross-referenced unit is cited, and a unit-level
+  // G-XREF-CITED / G-XREF-SCOPE: the cross-referenced unit is cited, and a unit-level
   // cite of it sits only in a sentence carrying "Subject to Standing Order n".
   for (const xref of xrefs) {
     const tokenRe = new RegExp(`\\b${escapeRe(xref)}(?![0-9A-Za-z])`);
@@ -530,7 +532,7 @@ export function checkWitnessRendering(input: WitnessRendering, corpus?: WitnessC
   // G-DECL-NO-MAY: a declarative or PP witness is never rendered as a permission.
   if (DECL_FORMS.has(input.form) && PERMISSION_WORDS.test(claim)) guards.push("G-DECL-NO-MAY");
 
-  // OQ-3 G-DECL-NO-MUST: no "must" (or must-paraphrase) the source does not itself say.
+  // G-DECL-NO-MUST: no "must" (or must-paraphrase) the source does not itself say.
   const scope = sourceScope(unit, unitCpk, unitCites, quote);
   const mustIn = (value: string) => (normalise(value).match(MUST_WORDS) ?? []).length;
   if (mustIn(claim) > mustIn(scope)) guards.push("G-DECL-NO-MUST");
@@ -540,8 +542,8 @@ export function checkWitnessRendering(input: WitnessRendering, corpus?: WitnessC
     if (!containsText(claim, negation)) guards.push("G-NEG-KEPT");
   }
 
-  // G-DECL-TYPE (strict): stored type equals the T-DP type of the source clause. Headings
-  // are not witnesses and are not typed (v1.2 R-2).
+  // G-DECL-TYPE (strict): stored type equals the witness type of the source clause. Headings
+  // are not witnesses and are not typed.
   if (input.witnessType && quote && !isHeading && witnessTypeOf(input.form, quote) !== input.witnessType) guards.push("G-DECL-TYPE");
 
   // G-SRQP-STATUS: an SR-only witness is qualified_partial and shares no rendering with an SO.
@@ -549,7 +551,7 @@ export function checkWitnessRendering(input: WitnessRendering, corpus?: WitnessC
     guards.push("G-SRQP-STATUS");
   }
 
-  // Lists (F2): lead-in kept, every item kept and pinned, per-item brackets (OQ-4), no added bar.
+  // Lists: lead-in kept, every item kept and pinned, per-item brackets, no added bar.
   if (input.listItems && input.listItems.length > 0) {
     if (input.leadIn && !containsText(claim, input.leadIn)) guards.push("G-LIST-LEADIN");
     const clean = parsed.filter(({ cite }) => cite.guards.length === 0 && cite.join !== "range");
@@ -566,12 +568,12 @@ export function checkWitnessRendering(input: WitnessRendering, corpus?: WitnessC
     }
   }
 
-  // F-8 G-NO-ACTOR: on an actor-neutral witness no actor is put in agent position. An actor
+  // G-NO-ACTOR: on an actor-neutral witness no actor is put in agent position. An actor
   // named as addressee ("put to a Minister") is the source's own wording and is kept.
   if (input.noActor && AGENT_POSITION.test(claim)) guards.push("G-NO-ACTOR");
   if (input.actor && !containsText(claim, input.actor)) guards.push("G-ACTOR-KEPT");
 
-  // OQ-9 G-ACTQ-KEPT: a carried condition never stands in for ACT_QUALIFICATION.
+  // G-ACTQ-KEPT: a carried condition never stands in for ACT_QUALIFICATION.
   for (const label of input.actQualification ?? []) {
     if (!text.includes(`[${label}] ${ACT_QUALIFICATION}`)) guards.push("G-ACTQ-KEPT");
   }
@@ -579,7 +581,7 @@ export function checkWitnessRendering(input: WitnessRendering, corpus?: WitnessC
 }
 
 // ---------------------------------------------------------------------------
-// E-6: claim-appeal source lookup, and E-5: the SR label at emit time
+// Claim-appeal source lookup, and the SR label at emit time
 
 /**
  * The stored citationLabel(s) a cited span belongs to, so the claim-appeal prompt receives
@@ -594,13 +596,19 @@ export function citeParentLabels(cite: string): string[] {
   if (so) return [`SO ${so[1]}${so[2].toUpperCase()}`];
   const app = /^Appendix\s+([A-F])\s*,?\s*(?:cl\.?|clause)\s*(\d+)([A-Za-z]{0,2})(?=$|[\s(])/i.exec(flat);
   if (app) return [`Appendix ${app[1].toUpperCase()} cl ${app[2]}${app[3].toUpperCase()}`];
-  // A2 (DL ruling 8): the long form and the internal "R n/m" also find the stored "n/m".
+  // The long form and the internal "R n/m" also find the stored "n/m".
   const sr = /^(?:(?:SR|R|Speakers?['\u2019]?s?['\u2019]?\s+rulings?)\s*)?(\d+)\s*\/\s*(\d+)(?![\d/])/i.exec(flat);
   if (sr) return [`${sr[1]}/${sr[2]}`, `SR ${sr[1]}/${sr[2]}`];
   return [flat];
 }
 
-/** E-5: the stored key and section label stay the bare "n/m"; emitters add the SR cue. */
+/**
+ * Test-side parity helper. The stored key and section label stay the bare "n/m"; this maps a
+ * stored "n/m" or "SR n/m" to "SR n/m" and passes anything else through unchanged. Product
+ * emitters do not call it: they use emissionLabel in lib/citations/grammar.ts, which also maps
+ * "R n/m", the long ruling forms and the appendix CPK forms. A parity test keeps the two in
+ * agreement on every stored label form.
+ */
 export function srEmitLabel(storedLabel: string): string {
   const bare = /^(?:SR\s+)?(\d+\/\d+)$/.exec(storedLabel.trim());
   return bare ? `SR ${bare[1]}` : storedLabel;

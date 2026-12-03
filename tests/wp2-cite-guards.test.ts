@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { A4_QUALIFIERS, ACT_QUALIFICATION, applyStructuredHedge, assessCitations } from "../lib/citations/grammar";
+import { A4_QUALIFIERS, ACT_QUALIFICATION, applyStructuredHedge, assessCitations, emissionLabel } from "../lib/citations/grammar";
 import {
   IMPLIED_BAR_WORDS,
   checkWitnessRendering,
@@ -138,4 +138,22 @@ test("WP2 E-5: the stored ruling key stays n/m; the SR cue is added at emit time
   assert.equal(srEmitLabel("48/2"), "SR 48/2");
   assert.equal(srEmitLabel("SR 48/2"), "SR 48/2");
   assert.equal(srEmitLabel("SO 48"), "SO 48");
+});
+
+test("WP2 E-5: srEmitLabel agrees with emissionLabel on every stored label form", () => {
+  const stored = [
+    "48/2",
+    "SR 48/2",
+    "SO 48",
+    "SO 39A",
+    "Appendix D cl 1",
+    "Appendix A note",
+    "Appendix A table 2 row 10",
+    "Appendix E part 2 row 4",
+  ];
+  for (const label of stored) {
+    assert.equal(srEmitLabel(label), emissionLabel(label), label);
+  }
+  assert.equal(srEmitLabel("48/2"), "SR 48/2");
+  assert.equal(emissionLabel("48/2"), "SR 48/2");
 });
