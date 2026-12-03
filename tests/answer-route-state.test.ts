@@ -178,7 +178,17 @@ function claimsIn(prompt: string): Array<{ id: string; text: string }> {
   }));
 }
 
-async function ask(scenario: Scenario): Promise<Array<{ event: string; data: Record<string, unknown> }>> {
+// Test-local record of the sources each adjudicator call was shown (N1 test).
+const adjudicatorShown: string[][] = [];
+
+// Edition facts for a test that reads the status line; other tests keep the default loader.
+const EDITION_OK = { ok: true as const, edition: "2026", inForce: "2 Oct 2026", asAt: "29 Nov 2026", corpusId: "34b59245" };
+
+async function ask(
+  scenario: Scenario,
+  options: { editionOk?: boolean } = {},
+): Promise<Array<{ event: string; data: Record<string, unknown> }>> {
+  adjudicatorShown.length = 0;
   const incident = scenario === "repair" || scenario === "failed_adjudication" || scenario === "no_bodies"
     || scenario === "planner_leak_incident"
     || scenario === "qualified_act" || scenario === "wrong_object" || scenario === "qualified_fallback"
@@ -211,6 +221,12 @@ async function ask(scenario: Scenario): Promise<Array<{ event: string; data: Rec
   const generateJson = async <T,>(request: AiGenerateJsonRequest): Promise<T> => {
     request.onProviderAttemptStart?.("gemini-3.5-flash-lite");
     if (request.systemInstruction.includes("PROCEDURAL SOURCE adjudicator")) {
+      try {
+        const shown = (JSON.parse(request.prompt) as { sources?: Array<{ citationLabel: string }> }).sources ?? [];
+        adjudicatorShown.push(shown.map((source) => source.citationLabel));
+      } catch {
+        adjudicatorShown.push([]);
+      }
       if (scenario === "failed_adjudication") {
         throw new AiProviderError({
           message: "synthetic adjudicator outage",
@@ -310,6 +326,7 @@ async function ask(scenario: Scenario): Promise<Array<{ event: string; data: Rec
       streamText,
       searchProceduralAuthorities: search,
       loadHeadings: async () => [],
+      ...(options.editionOk ? { loadEditionFacts: async () => EDITION_OK } : {}),
       selectV517ProductionAuthorities: async () => ({
         finalAuthorities: selectedPack,
         prePruneLabels: [PRUNED_LABEL],
@@ -479,6 +496,28 @@ test("an overlooked soft act miss is not appended outside the code-admitted pack
   assert.ok(labels.every((label) => label === "SO 1"), "listed authorities are a subset of the code pack");
   const doneAuthorities = done.authorities as Array<{ citationLabel?: string; unconfirmed?: boolean }>;
   assert.ok(doneAuthorities.every((item) => item.citationLabel === "SO 1"), "done authorities are a subset of the code pack");
+});
+
+// N1: with code pack {SO 1}, SO 2 is nominated only by the overlooked judge and the A2 filter drops it.
+// The answer is downgraded to partial with the existing truncated-chain facet, and the dropped unit is never named.
+test("N1: an overlooked-judge nomination dropped by A2 makes the answer partial without naming the dropped unit", async () => {
+  const events = await ask("overlooked_soft", { editionOk: true });
+  const done = doneOf(events);
+  assert.deepEqual(adjudicatorShown, [["SO 2"]], "only the overlooked judge ran, and it was shown SO 2");
+  assert.equal(done.answerState, "partial");
+  assert.ok((done.partial as string[]).includes("partial"));
+  const facets = (done.uncertainty as Array<{ facet?: string }>).map((item) => item.facet);
+  assert.ok(facets.includes("cross-reference chain truncated"));
+  assert.deepEqual((done.authorities as Array<{ citationLabel?: string }>).map((item) => item.citationLabel), ["SO 1"]);
+  const listed = events.find((item) => item.event === "authorities")?.data.authorities as Array<{ citationLabel?: string }>;
+  assert.deepEqual(listed.map((item) => item.citationLabel), ["SO 1"]);
+  assert.deepEqual(done.recoveredAuthorities ?? [], []);
+  assert.equal(String(done.answerText).includes("SO 2"), false, "the dropped unit is not named in the answer");
+  const statusLine = done.statusLine as { text: string; status: string };
+  assert.equal(statusLine.status, "partial");
+  assert.match(statusLine.text, /Status: partial$/);
+  assert.equal(statusLine.text.includes("SO 2"), false, "the dropped unit is not named in the status line");
+  assert.equal(JSON.stringify(done.uncertainty).includes("SO 2"), false, "the dropped unit is not named in the facets");
 });
 
 test("a qualified source is not listed as an authority when the answer is withheld", async () => {

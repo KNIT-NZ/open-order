@@ -1082,6 +1082,11 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                   noteActQualification(added.map((item) => item.citationLabel));
                 }
               }
+              const dropped = judged.authorities.filter((item) => !codeAdmittedById.has(item.sectionId));
+              if (dropped.length > 0 && !outcomeState.uncertainty.some((item) => item.facet === "cross-reference chain truncated")) {
+                outcomeState.uncertainty.push({ class: "retrieval_uncertainty", facet: "cross-reference chain truncated" });
+                if (!outcomeState.partial.includes("partial")) outcomeState.partial.push("partial");
+              }
             }
           }
           const admittedBeforeForumFilter = selected.finalAuthorities.length;
