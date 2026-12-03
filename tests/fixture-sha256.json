@@ -33,6 +33,6 @@
     "SR-PACK-MANIFEST.sha256": "8b813818150c461d5aba53c6b328c1631aad65f5d891b5c575a5d026ad68a1b1",
     "build-sr-pack.mjs": "a31cd37f7bf3b51b6f719837ed433766ff1935f510a28f458ef30ba41ab203b7",
     "sr-fingerprints.json": "c33a830c6d442dffaedd8643680484dabf8fd6605bdc44fbfa09284a083de41f",
-    "headD-identity-digests.json": "cbd5e6478dda8c5ceec0c867b91dce8e7e2703839f2ad12b5cd30fe4d2483c76"
+    "headD-identity-digests.json": "3780aee0b7b844657e5db8bb2cce3b1a6c5367b191072af02337fbe5fde05705"
   }
 }
