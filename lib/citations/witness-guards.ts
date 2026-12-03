@@ -602,7 +602,13 @@ export function citeParentLabels(cite: string): string[] {
   return [flat];
 }
 
-/** The stored key and section label stay the bare "n/m"; emitters add the SR cue. */
+/**
+ * Test-side parity helper. The stored key and section label stay the bare "n/m"; this maps a
+ * stored "n/m" or "SR n/m" to "SR n/m" and passes anything else through unchanged. Product
+ * emitters do not call it: they use emissionLabel in lib/citations/grammar.ts, which also maps
+ * "R n/m", the long ruling forms and the appendix CPK forms. A parity test keeps the two in
+ * agreement on every stored label form.
+ */
 export function srEmitLabel(storedLabel: string): string {
   const bare = /^(?:SR\s+)?(\d+\/\d+)$/.exec(storedLabel.trim());
   return bare ? `SR ${bare[1]}` : storedLabel;
