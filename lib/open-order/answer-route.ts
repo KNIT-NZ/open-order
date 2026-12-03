@@ -1976,10 +1976,15 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             const validationById = new Map(
               claimValidation.claims.map((claim) => [claim.id, claim]),
             );
-            if (v40IncidentGate && (
-                claimValidation.responsiveness?.answersUserQuestion !== true ||
-                !answerSectionHasContent(finalAnswer, "Bottom line:") ||
-                (claimValidation.responsiveness?.unaddressedParts.length ?? 0) > 0)) {
+            // R4 (6b): the validator says the draft answers the question and a Bottom
+            // line remains, but it left one or more facets unaddressed. That alone no
+            // longer withholds: the draft may be served as an honest partial, but only
+            // when every drafted claim passes below. The facet strings are never served.
+            const facetOnlyGap = v40IncidentGate &&
+              claimValidation.responsiveness?.answersUserQuestion === true &&
+              answerSectionHasContent(finalAnswer, "Bottom line:") &&
+              (claimValidation.responsiveness?.unaddressedParts.length ?? 0) > 0;
+            const withholdNotResponsive = () => {
               outcomeState.fallbackCode = "not_responsive";
               outcomeState.abstained = true;
               const fallbackReason =
@@ -2001,6 +2006,12 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                   `incident_repair=${v401RepairDiagnostic}`,
                 ]),
               });
+            };
+            if (v40IncidentGate && !facetOnlyGap && (
+                claimValidation.responsiveness?.answersUserQuestion !== true ||
+                !answerSectionHasContent(finalAnswer, "Bottom line:") ||
+                (claimValidation.responsiveness?.unaddressedParts.length ?? 0) > 0)) {
+              withholdNotResponsive();
               return;
             }
 
@@ -2038,6 +2049,26 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             const initialUnsupported = new Set(answerClaims
               .filter((claim) => modelRejected(claim.id) || nonAppealableIds.has(claim.id))
               .map((claim) => claim.id));
+            if (facetOnlyGap) {
+              // R4 (6b): any claim that fails the model or deterministic checks keeps
+              // the base verdict. No prune, appeal or rebuild is tried for a facet gap.
+              if (answerClaims.length === 0 || initialUnsupported.size > 0) {
+                withholdNotResponsive();
+                return;
+              }
+              // Served through the normal path below, so every later check, the
+              // citation canonicaliser and the [citation not verified] marker still apply.
+              if (!outcomeState.partial.includes("partial")) outcomeState.partial.push("partial");
+              if (outcomeState.settlement !== "not_answered") outcomeState.settlement = "partial";
+              if (outcomeState.uncertainty.length < 6 && !outcomeState.uncertainty.some((item) => item.facet === "unaddressed facet")) {
+                outcomeState.uncertainty.push({ class: "retrieval_uncertainty", facet: "unaddressed facet" });
+              }
+              claimValidationNote = clientCheckNote([
+                claimValidationNote,
+                "responsiveness=partial",
+                `incident_repair=${v401RepairDiagnostic}`,
+              ]);
+            }
             const initialPruned = pruneUnsupportedAnswerClaims({
               answerText: finalAnswer,
               claims: answerClaims,
