@@ -820,6 +820,13 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             return outcomeState.adjudicationOutage ? leadWithOutageNotice(answer) : leadWithFallbackNotice(answer);
           };
           let v40AuthoritySet = [...v517Selection.finalAuthorities];
+          // A2: model output may reject, rank or phrase within the code-admitted set; it never adds or swaps a unit.
+          const codeAdmittedById = new Map(v517Selection.finalAuthorities.map((authority) => [authority.sectionId, authority]));
+          const withinCodeAdmitted = (list: Array<{ sectionId: string }>) =>
+            list.flatMap((item) => {
+              const own = codeAdmittedById.get(item.sectionId);
+              return own ? [own] : [];
+            });
           let v40Diagnostic: {
             status: string; candidateCount: number; selected: string[];
             rejected: string[]; gaps: string[]; providerAttempts: number;
@@ -874,7 +881,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                   question, candidates: dossier, proposal: v40Parsed,
                   setting: plan.situation?.setting, action: plan.situation?.action,
                 });
-                v40AuthoritySet = v40Review.authorities;
+                v40AuthoritySet = withinCodeAdmitted(v40Review.authorities);
                 noteActQualification(v40Review.dispositions
                   .filter((row) => row.reason === "act_attestation_unconfirmed")
                   .map((row) => row.citationLabel));
@@ -897,7 +904,8 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                   v40Diagnostic.recovery.status = candidates.length === 0 ? "no_eligible_sources" : "time_budget_exhausted";
                   // The deadline status is set before recovery runs. Only entering this block counts as recovery.
                   if (admissionDebugTrace) admissionDebugTrace.recoveryGateElapsedMs = Date.now() - started;
-                  if (candidates.length > 0 && Date.now() - started < 20_000) {
+                  // A1: recovery never runs without a code-admitted pack.
+                  if (codeAdmittedById.size > 0 && candidates.length > 0 && Date.now() - started < 20_000) {
                     recoveryRan = true;
                     if (admissionDebugTrace) admissionDebugTrace.recoveryRan = true;
                     send("stage", { key: "selecting", label: "Reviewing eligible governing evidence again" });
@@ -934,8 +942,9 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                           const full = fullById.get(source.sectionId);
                           return full ? [full] : [];
                         });
-                        if (restored.length === review.authorities.length) {
-                          v40AuthoritySet = restored;
+                        const kept = withinCodeAdmitted(restored);
+                        if (restored.length === review.authorities.length && kept.length > 0) {
+                          v40AuthoritySet = kept;
                           outcomeState.adjudicationRecovery = true;
                           v40Diagnostic.status = "v402_recheck_governing_recovery";
                           v40Diagnostic.selected = review.accepted;
@@ -1003,7 +1012,8 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           });
           const askedAct = [plan.situation?.action, plan.situation?.verb, plan.situation?.object]
             .some((value) => String(value ?? "").trim().length > 0);
-          if (!recoverySuppressed(v40Diagnostic) && askedAct) {
+          // A1: an empty pack is never refilled from retrieval by a model judgment.
+          if (!recoverySuppressed(v40Diagnostic) && askedAct && selected.finalAuthorities.length > 0) {
             const retrieved = searches.flatMap((search) => search.results);
             const chain = followOperatorChain({
               admitted: selected.finalAuthorities,
@@ -1053,12 +1063,17 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             if (judged.unavailable) {
               outcomeState.uncertainty.push({ class: "retrieval_uncertainty", facet: "overlooked_adjudication_unavailable" });
               if (!outcomeState.partial.includes("evidence_gap")) outcomeState.partial.push("evidence_gap");
-            } else if (judged.authorities.length > 0) {
-              selected = { ...selected, finalAuthorities: [...selected.finalAuthorities, ...judged.authorities] };
-              outcomeState.evidenceRecovery = true;
-              outcomeState.recoveredAuthorities = judged.authorities.map((item) => item.citationLabel);
-              if (judged.qualifications.includes("act_attestation_unconfirmed")) {
-                noteActQualification(judged.authorities.map((item) => item.citationLabel));
+            } else {
+              // A2: only code-admitted units not already in the pack may be appended.
+              const present = new Set(selected.finalAuthorities.map((item) => item.sectionId));
+              const added = withinCodeAdmitted(judged.authorities).filter((item) => !present.has(item.sectionId));
+              if (added.length > 0) {
+                selected = { ...selected, finalAuthorities: [...selected.finalAuthorities, ...added] };
+                outcomeState.evidenceRecovery = true;
+                outcomeState.recoveredAuthorities = added.map((item) => item.citationLabel);
+                if (judged.qualifications.includes("act_attestation_unconfirmed")) {
+                  noteActQualification(added.map((item) => item.citationLabel));
+                }
               }
             }
           }
