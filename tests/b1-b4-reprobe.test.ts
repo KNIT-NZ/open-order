@@ -320,7 +320,7 @@ test("each B1 and B4 route hunk lives in the answer-route module", () => {
   const route = readFileSync(new URL("../lib/open-order/answer-route.ts", import.meta.url), "utf8");
   const handler = readFileSync(new URL("../app/api/ai/answer/route.ts", import.meta.url), "utf8");
   const hunks = [
-    "unsupportedSpan: z.string().max(500).optional()",
+    "unsupportedSpan: trimmedProse(500).optional()",
     "const repairedQuoteVetoes = unverifiedQuotedClaimIds(",
     "repairedQuoteVetoes.length > 0 && \"unsupported_claim\"",
     "const quoteVetoIds = new Set(unverifiedQuotedClaimIds(",
