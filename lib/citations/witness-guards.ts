@@ -3,7 +3,9 @@
  *
  * Emitter-side checks only. The parser in grammar.ts stays liberal: anything it accepts but
  * the emission grammar (EG) rejects is an emitter failure, never a parser change.
- * Nothing in this module is wired into the answer route, so it changes no text an MP sees.
+ * The guard functions (checkWitnessCite, checkWitnessRendering, srEmitLabel) are not wired
+ * into the answer route, so they change no text an MP sees. citeParentLabels is used: it feeds
+ * the claim-appeal prompt source list (lib/ai/prompts.ts).
  * Every guard name below is the fixture guard id it implements.
  */
 import { A4_QUALIFIERS, ACT_QUALIFICATION, citationLabelToCpk, isRevokedCitation } from "@/lib/citations/grammar";
