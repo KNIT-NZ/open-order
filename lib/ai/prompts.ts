@@ -2,6 +2,7 @@
 import type { ProceduralSearchResult } from "@/lib/procedural-search";
 import { sourceLabel } from "@/lib/ai/claim-appeal";
 import { resolveCitation } from "@/lib/citations/grammar";
+import { citeParentLabels } from "@/lib/citations/witness-guards";
 import { usableSourceAnchor } from "@/lib/procedural-mechanisms";
 import { buildAuthorityProfile } from "@/lib/procedural-reasoning";
 
@@ -383,11 +384,9 @@ export function buildAnswerClaimAppealPrompt(input: {
   claims: Array<{ id: string; text: string; citations: string[]; originalReason: string }>;
   authorities: ProceduralSearchResult[];
 }): string {
-  const parentLabel = (label: string): string => {
-    const qualified = label.trim().match(/^((?:SO\s+\d+[a-z]*)|(?:Appendix\s+[A-F]\s+cl\s+\d+[a-z]*)|(?:\d+\/\d+))\s*(\(\d+[a-z]*\)(?:\([a-z]\))?(?:\s*[-–]\s*\(\d+[a-z]*\)(?:\([a-z]\))?)?)$/i);
-    return (qualified ? qualified[1] : label).replace(/\s+/g, " ");
-  };
-  const allowed = new Set(input.claims.flatMap((claim) => claim.citations.map(parentLabel)));
+  // E-6: map every EG-valid cite to its stored parent label (SR cue, letter pins, pin lists,
+  // deeper pins), so an appeal never receives "NONE" for a source that is in the pack.
+  const allowed = new Set(input.claims.flatMap((claim) => claim.citations.flatMap(citeParentLabels)));
   const sources = input.authorities.filter((authority) => allowed.has(authority.citationLabel))
     .map((authority) => `[${authority.citationLabel}]\n${authority.sectionContent}`).join("\n\n");
   const disputes = input.claims.map((claim) =>

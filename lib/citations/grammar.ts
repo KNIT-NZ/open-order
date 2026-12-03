@@ -1678,6 +1678,15 @@ function isRevoked(cpk: string): boolean {
   return false;
 }
 
+/** WP2 witness guards (lib/citations/witness-guards.ts) reuse the parser's label and revocation rules. */
+export function citationLabelToCpk(label: string): string | null {
+  return labelToCpk(label);
+}
+
+export function isRevokedCitation(cpk: string): boolean {
+  return isRevoked(cpk);
+}
+
 function pinKind(token: string, roman: boolean): "num" | "letter" | "roman" | "other" {
   if (/^\d+[a-z]*$/i.test(token)) return "num";
   if (roman && romanValue(token) !== null) return "roman";
@@ -2724,8 +2733,15 @@ function toMention(item: Item, graded: { status: PartStatus; code: RuleCode; cpk
   };
 }
 
-const ACT_QUALIFICATION = "has not been confirmed to govern the specific act asked about.";
+export const ACT_QUALIFICATION = "has not been confirmed to govern the specific act asked about.";
 const FORUM_QUALIFICATION = "has not been confirmed to be the body the question is about.";
+/**
+ * OQ-10 (P-170(4)): qualifiers a witness rendering carries verbatim, attached to the word
+ * they govern, wherever they sit in the clause ("only by", "only after", "without leave").
+ * Dropping one turns a restriction into a bare permission or a qualified prohibition into an
+ * absolute one. Checked by lib/citations/witness-guards.ts (G-COND-CARRY).
+ */
+export const A4_QUALIFIERS: readonly string[] = Object.freeze(["only", "without leave"]);
 const SUBSTANTIVE = new Set(["Bottom line:", "What this means:", "Your options:", "Risks or constraints:"]);
 const BOTTOM_LINE = "Bottom line:";
 const AUTHORITY_HEADINGS = new Set(["Best authorities to inspect or cite:", "Possibly relevant, not confirmed to apply:"]);
