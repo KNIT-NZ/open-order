@@ -3426,7 +3426,7 @@ export function appendEvidenceGapSection(
 
 function classifyOption(result: ProceduralSearchResult): string {
   const heading = result.heading ?? "Relevant authority";
-  return `Inspect or cite ${heading} to test whether it directly governs the step in issue [${result.citationLabel}].`;
+  return `Inspect or cite ${heading} to test whether it directly governs the step in issue [${emissionLabel(result.citationLabel)}].`;
 }
 
 /** The stage word follows the stage that actually ran. A deadline before recovery is adjudication. */
@@ -3454,7 +3454,8 @@ export function buildFallbackAnswer(input: {
   withheldStage?: "selection" | "adjudication" | "recovery";
 }): string {
   const best = input.authorities.slice(0, 4);
-  const citations = best.map((authority) => `[${authority.citationLabel}]`);
+  // E-4 (OQ-1): a ruling is shown with the SR cue; the decline path stays unit-level (P-140(2)).
+  const citations = best.map((authority) => `[${emissionLabel(authority.citationLabel)}]`);
   const foundButRejected = input.failureClass === "selection" &&
     (input.retrievedEvidenceCount ?? 0) > 0;
   const providerFailure = input.failureClass === "provider";
@@ -3502,7 +3503,7 @@ export function buildFallbackAnswer(input: {
               authority.path[authority.path.length - 1] ||
               "Relevant authority";
 
-            return `- [${authority.citationLabel}] ${why}`;
+            return `- [${emissionLabel(authority.citationLabel)}] ${why}`;
           })
           .join("\n")
       : unconfirmedOnly
@@ -3516,7 +3517,7 @@ export function buildFallbackAnswer(input: {
     ? [
       "Possibly relevant, not confirmed to apply:",
       ...unconfirmedList.map((authority) =>
-        `- [${authority.citationLabel}] has not been confirmed to govern the specific act asked about. Check that it applies before relying on it.`),
+        `- [${emissionLabel(authority.citationLabel)}] has not been confirmed to govern the specific act asked about. Check that it applies before relying on it.`),
     ].join("\n")
     : "";
 

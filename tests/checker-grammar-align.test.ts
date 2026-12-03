@@ -229,8 +229,10 @@ test("change 3 appeal regions are pin unions and ignore year qualifiers", () => 
 
 test("drafting and recovery prompts name one ruling form", () => {
   for (const prompt of [ANSWER_STREAM_SYSTEM_PROMPT, ANSWER_BOTTOM_LINE_RECOVERY_SYSTEM_PROMPT]) {
-    assert.match(prompt, /\[n\/m\]/);
-    assert.match(prompt, /\[48\/2\]/);
+    // WP2 B (E-1..E-3, OQ-1): the one ruling form is now [SR n/m].
+    assert.match(prompt, /\[SR n\/m\]/);
+    assert.match(prompt, /\[SR 48\/2\]/);
+    assert.equal(/\[n\/m\]|\[48\/2\]/.test(prompt), false);
     assert.equal(/Speakers' ruling NN\/N/.test(prompt), false);
     assert.equal(/\bSR NN\/N\b/.test(prompt), false);
     assert.equal(/\[NN\/N\]/.test(prompt), false);

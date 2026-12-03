@@ -140,7 +140,8 @@ test("fallback with no SR in the final list: no clause, even when its text names
   const { done } = await askRoute({ draft: CITES_SR, authorities: [SO, SR], incident: true, adjudicator: "throw", validator: "throw" });
   const { listed, shown } = srState(done);
   assert.equal(done.fallbackCode, "validation_unavailable");
-  assert.equal(String(done.answerText).includes("[49/5]"), true);
+  // WP2 B (E-4, OQ-1): the fallback names the ruling with the SR cue.
+  assert.equal(String(done.answerText).includes("[SR 49/5]"), true);
   assert.equal(listed.length, 0);
   assert.equal(shown, false);
 });
