@@ -201,7 +201,7 @@ test("ATN-1 a grounded prose mention still receives its bracket", async () => {
   assert.match(String(orders.answerText), /\[SO 2\]/);
   const ruling = await ask("Speakers' ruling 2/9 lets the House sit.");
   assert.equal(ruling.answerState, "supported");
-  assert.match(String(ruling.answerText), /\[2\/9\]/);
+  assert.match(String(ruling.answerText), /\[SR 2\/9\]/);
 });
 
 test("OO-DEF-313 a three-letter group after a join is not served, and a pinpoint still needs section content", async () => {
@@ -308,7 +308,7 @@ test("L4 a longer fraction does not block the ruling it contains", async () => {
     source("SO 6", "sits"),
     source("2/9", "Speakers' ruling 2/9 lets the House sit.", "speakers_rulings"),
   ]);
-  assert.match(String(done.answerText), /\[2\/9\]/);
+  assert.match(String(done.answerText), /\[SR 2\/9\]/);
   assert.equal(String(done.answerText).includes("[12/9]"), false);
 });
 
