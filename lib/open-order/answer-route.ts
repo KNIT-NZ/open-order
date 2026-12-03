@@ -844,6 +844,12 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           };
           let recoveryRan = false;
           let overlookedRecords: Array<{ sectionId?: string; citationLabel?: string; heading?: string | null; path?: string[] }> = [];
+          // A1: an empty pack with no retrieved source bodies keeps its diagnostic status and evidence-gap facet.
+          const markNoSourceBodies = () => {
+            v40AuthoritySet = [];
+            v40Diagnostic.status = "no_retrieved_source_bodies";
+            noteEvidenceGap("no retrieved source body");
+          };
           if (v40IncidentGate) {
             const dossier = buildV40Dossier({
               question, searches, legacySelected: v40AuthoritySet,
@@ -970,10 +976,11 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 noteEvidenceGap("adjudication unavailable");
               }
             } else {
-              v40AuthoritySet = [];
-              v40Diagnostic.status = "no_retrieved_source_bodies";
-              noteEvidenceGap("no retrieved source body");
+              markNoSourceBodies();
             }
+          } else if (v40AuthoritySet.length === 0
+            && buildV40Dossier({ question, searches, legacySelected: v40AuthoritySet }).length === 0) {
+            markNoSourceBodies();
           }
           {
             const knownStatus = new Set(["not_nominated", "rejected", "admitted", "withheld_no_primary", "not_reviewed_limit"]);
