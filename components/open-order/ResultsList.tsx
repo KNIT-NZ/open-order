@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import styles from "./openOrder.module.css";
+import { emissionLabel } from "../../lib/citations/emission-label";
 import {
   buildCanonicalCitationHref,
   buildFormattedSectionHtml,
@@ -350,7 +351,7 @@ export function ResultsList({
                               className={styles.citation}
                               href={canonicalCitationHref}
                             >
-                              {result.citationLabel}
+                              {emissionLabel(result.citationLabel)}
                             </a>
                             {result.heading ? (
                               <span

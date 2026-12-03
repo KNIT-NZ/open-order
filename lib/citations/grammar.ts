@@ -3,7 +3,10 @@
  * in the reason codes. Trees come from full section text or, in tests, from
  * the corpus provision_tree.
  */
+import { emissionLabel } from "@/lib/citations/emission-label";
 import { PLACEHOLDER_CITATION, provisionPlaceholder, shiftPlaceholderSpans, type PlaceholderSpan } from "@/lib/citations/placeholder";
+
+export { emissionLabel };
 
 export const RULE_CODES = [
   "grounded",
@@ -2841,20 +2844,6 @@ export function applyStructuredHedge(answerText: string, assessment: GrammarAsse
 function displayLabel(cpk: string, labels: string[]): string {
   const wanted = labelToCpk(cpk) ?? cpk;
   return emissionLabel(labels.find((label) => labelToCpk(label) === wanted) ?? cpk);
-}
-
-/**
- * The label an emitter shows. A Speaker's ruling carries the SR cue
- * ("SR 48/2", never bare "48/2"), and an internal CPK ("R 48/2", "APP D cl 1") is never shown.
- * The stored key stays "n/m".
- */
-export function emissionLabel(label: string): string {
-  const flat = label.replace(/\s+/g, " ").trim();
-  const ruling = /^(?:SR |R |Speakers?['\u2019]?s?['\u2019]? rulings? )?(\d+\/\d+)$/i.exec(flat);
-  if (ruling) return `SR ${ruling[1]}`;
-  const appendix = /^APP ([A-F]) (cl \S+|note|table \d+(?: row \d+)?|part \d+(?: row \d+)?)$/.exec(flat);
-  if (appendix) return `Appendix ${appendix[1]} ${appendix[2]}`;
-  return flat;
 }
 
 export function rewriteByGrammar(

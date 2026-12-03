@@ -84,6 +84,7 @@ import { buildStatusLine } from "@/lib/open-order/status-line";
 import { loadEditionFacts, type EditionFacts } from "@/lib/edition-facts";
 import { searchProceduralAuthorities } from "@/lib/procedural-search";
 import { createRequestSearch, mapOrdered } from "@/lib/request-search.js";
+import { canonicalCitationBrackets } from "@/lib/citations/canonical-brackets";
 import { applyStructuredHedge, assessCitations, isNumberRangeBracket, rewriteByGrammar } from "@/lib/citations/grammar";
 import { applyPlaceholderOnlyCap, mintPlaceholderToken, neutraliseForgedMarkers, realignPlaceholderSpans, renderInsertedPlaceholders, type PlaceholderSpan } from "@/lib/citations/placeholder";
 import {
@@ -2380,6 +2381,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               }
             }
             finalAnswer = labelBareRulings(finalAnswer, finalAuthorities);
+            finalAnswer = canonicalCitationBrackets(finalAnswer, grammarAuthorities);
             const cited = dropUnreferencedCitationEntries(finalAnswer);
             finalAnswer = cited.text;
             finalAnswer = applyStructuredHedge(finalAnswer, assessCitations(finalAnswer, grammarAuthorities), {

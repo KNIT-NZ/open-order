@@ -2,6 +2,7 @@
 "use client";
 
 import styles from "./openOrder.module.css";
+import { emissionLabel } from "../../lib/citations/emission-label";
 import {
   buildCanonicalCitationHref,
   copyText,
@@ -276,7 +277,7 @@ export function AssistantPanel({
                               className={styles.aiAuthorityCitation}
                               href={canonicalHref}
                             >
-                              {authority.citationLabel}
+                              {emissionLabel(authority.citationLabel)}
                             </AuthorityCiteLink>
                             {authority.heading ? (
                               <span className={styles.aiAuthorityHeading}>

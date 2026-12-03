@@ -1,7 +1,7 @@
 // lib/ai/prompts.ts
 import type { ProceduralSearchResult } from "@/lib/procedural-search";
 import { sourceLabel } from "@/lib/ai/claim-appeal";
-import { resolveCitation } from "@/lib/citations/grammar";
+import { emissionLabel, resolveCitation } from "@/lib/citations/grammar";
 import { citeParentLabels } from "@/lib/citations/witness-guards";
 import { usableSourceAnchor } from "@/lib/procedural-mechanisms";
 import { buildAuthorityProfile } from "@/lib/procedural-reasoning";
@@ -438,7 +438,7 @@ export function buildGroundedAnswerPrompt(input: {
 
                 return `
 [Authority ${searchIndex + 1}.${resultIndex + 1}]
-Citation: ${result.citationLabel}
+Citation: ${emissionLabel(result.citationLabel)}
 Section key: ${result.sectionKey}
 Corpus: ${result.documentCorpus}
 Document title: ${result.documentTitle}

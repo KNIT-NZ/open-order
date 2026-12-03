@@ -153,7 +153,7 @@ test("M1-M6 a standing order and a ruling in one bracket stay supported", async 
     if (split) {
       assert.equal(String(done.answerText).includes(`[${bracket}]`), false, id);
       assert.match(String(done.answerText), /\[SO 39\(2\)\]/, id);
-      assert.match(String(done.answerText), /\[48\/2\]|\[Speakers' ruling 48\/2\]/, id);
+      assert.match(String(done.answerText), /\[SR 48\/2\]/, id);
     }
   }
 });
