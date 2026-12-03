@@ -2825,13 +2825,13 @@ export function applyStructuredHedge(answerText: string, assessment: GrammarAsse
   for (const label of actLabels) {
     const key = labelToCpk(label);
     if (!key || placedAnywhere(placedAct, key)) continue;
-    const sentence = `[${label}] ${ACT_QUALIFICATION}`;
+    const sentence = `[${emissionLabel(label)}] ${ACT_QUALIFICATION}`;
     if (!answerText.includes(sentence)) qualificationLines.push(sentence);
   }
   for (const label of forumLabels) {
     const key = labelToCpk(label);
     if (!key || placedAnywhere(placedForum, key)) continue;
-    const sentence = `[${label}] ${FORUM_QUALIFICATION}`;
+    const sentence = `[${emissionLabel(label)}] ${FORUM_QUALIFICATION}`;
     if (!answerText.includes(sentence)) qualificationLines.push(sentence);
   }
   if (qualificationLines.length > 0) lines.push("", "Qualification:", ...qualificationLines);
@@ -2840,7 +2840,21 @@ export function applyStructuredHedge(answerText: string, assessment: GrammarAsse
 
 function displayLabel(cpk: string, labels: string[]): string {
   const wanted = labelToCpk(cpk) ?? cpk;
-  return labels.find((label) => labelToCpk(label) === wanted) ?? cpk;
+  return emissionLabel(labels.find((label) => labelToCpk(label) === wanted) ?? cpk);
+}
+
+/**
+ * E-7 / OQ-1 (P-170(4)): the label an emitter shows. A Speaker's ruling carries the SR cue
+ * ("SR 48/2", never bare "48/2"), and an internal CPK ("R 48/2", "APP D cl 1") is never shown.
+ * The stored key stays "n/m" (E-5).
+ */
+export function emissionLabel(label: string): string {
+  const flat = label.replace(/\s+/g, " ").trim();
+  const ruling = /^(?:SR |R |Speakers?['\u2019]?s?['\u2019]? rulings? )?(\d+\/\d+)$/i.exec(flat);
+  if (ruling) return `SR ${ruling[1]}`;
+  const appendix = /^APP ([A-F]) (cl \S+|note|table \d+(?: row \d+)?|part \d+(?: row \d+)?)$/.exec(flat);
+  if (appendix) return `Appendix ${appendix[1]} ${appendix[2]}`;
+  return flat;
 }
 
 export function rewriteByGrammar(

@@ -18,12 +18,12 @@ export const EMISSION_RULINGS: Readonly<Record<
   "srCue" | "paragraphPin" | "perItemList" | "noYear" | "noAmpersand" | "clauseLevelAppendix",
   boolean
 >> = Object.freeze({
-  srCue: false, // OQ-1: G-SR-CUE, a Speaker's ruling is emitted as [SR n/m]
-  paragraphPin: false, // OQ-2: G-W-PIN, paragraph level where the unit has numbered paragraphs
-  perItemList: false, // OQ-4: G-LIST-PER-ITEM, one list item per bracket (Critic a7d72cda)
-  noYear: false, // OQ-5: G-NO-YEAR-EMIT, no edition year inside a witness cite
-  noAmpersand: false, // OQ-6: G-NO-AMP, "and" not "&" in emission ("&" stays parser-valid)
-  clauseLevelAppendix: false, // OQ-11: G-APP-WHOLE, appendix witness cites at clause level
+  srCue: true, // OQ-1: G-SR-CUE, a Speaker's ruling is emitted as [SR n/m]
+  paragraphPin: true, // OQ-2: G-W-PIN, paragraph level where the unit has numbered paragraphs
+  perItemList: true, // OQ-4: G-LIST-PER-ITEM, one list item per bracket (Critic a7d72cda)
+  noYear: true, // OQ-5: G-NO-YEAR-EMIT, no edition year inside a witness cite
+  noAmpersand: true, // OQ-6: G-NO-AMP, "and" not "&" in emission ("&" stays parser-valid)
+  clauseLevelAppendix: true, // OQ-11: G-APP-WHOLE, appendix witness cites at clause level
 });
 
 export type WitnessUnit = {
@@ -197,7 +197,16 @@ export function parseWitnessCite(raw: string, corpus?: WitnessCorpus | null): Wi
       out.unitCpk = "APP A note";
       out.units = [{ label: "Appendix A note", cpk: "APP A note", key: "appendix-a-note" }];
     } else if ((match = /^(table|part)\s+([1-9]\d*)(?:\s+row\s+([1-9]\d*))?$/i.exec(tail))) {
-      if (EMISSION_RULINGS.clauseLevelAppendix) return fail("G-APP-WHOLE");
+      // OQ-11 v2: Appendices A and E have no clauses, so the
+      // stored row form is emitted for them only ("Appendix A table N row R", "Appendix E part
+      // N row R"). A table or part cite without its row, or a row form on any other appendix,
+      // stays rejected.
+      if (EMISSION_RULINGS.clauseLevelAppendix) {
+        const kindWord = match[1].toLowerCase();
+        const storedRow = Boolean(match[3]) && ((letter === "A" && kindWord === "table") || (letter === "E" && kindWord === "part"));
+        if (!storedRow) return fail("G-APP-WHOLE");
+        if (match[1] !== kindWord) out.guards.push("G-CASE");
+      }
       const kind = match[1].toLowerCase();
       const cpk = `APP ${letter} ${kind} ${match[2]}${match[3] ? ` row ${match[3]}` : ""}`;
       out.unitCpk = cpk;
@@ -585,7 +594,8 @@ export function citeParentLabels(cite: string): string[] {
   if (so) return [`SO ${so[1]}${so[2].toUpperCase()}`];
   const app = /^Appendix\s+([A-F])\s*,?\s*(?:cl\.?|clause)\s*(\d+)([A-Za-z]{0,2})(?=$|[\s(])/i.exec(flat);
   if (app) return [`Appendix ${app[1].toUpperCase()} cl ${app[2]}${app[3].toUpperCase()}`];
-  const sr = /^(?:SR\s*)?(\d+)\s*\/\s*(\d+)(?![\d/])/i.exec(flat);
+  // A2 (DL ruling 8): the long form and the internal "R n/m" also find the stored "n/m".
+  const sr = /^(?:(?:SR|R|Speakers?['\u2019]?s?['\u2019]?\s+rulings?)\s*)?(\d+)\s*\/\s*(\d+)(?![\d/])/i.exec(flat);
   if (sr) return [`${sr[1]}/${sr[2]}`, `SR ${sr[1]}/${sr[2]}`];
   return [flat];
 }

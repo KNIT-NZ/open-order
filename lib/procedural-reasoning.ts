@@ -14,7 +14,7 @@ import {
   type V517SearchFunction,
   type V517SelectionResult,
 } from "./v5-17-semantic-selector.js";
-import { assessCitations, countClaimFailure, isCountOnlyBracket, isNumberRangeBracket, type CountCheckAuthority } from "@/lib/citations/grammar";
+import { assessCitations, countClaimFailure, emissionLabel, isCountOnlyBracket, isNumberRangeBracket, type CountCheckAuthority } from "@/lib/citations/grammar";
 import { PLACEHOLDER_BRACKET, provisionPlaceholder, type PlaceholderSpan } from "@/lib/citations/placeholder";
 
 export type QueryProvenance =
@@ -2584,7 +2584,7 @@ export function rewriteBestAuthorityBullet(
     const match = authorities.find((authority) => citationTokenMatchesLabel(token, authority.citationLabel));
     const gloss = match ? officialAuthorityGloss(match) : null;
     if (!match || !gloss) return null;
-    rendered.push(`- [${match.citationLabel}] ${gloss}`);
+    rendered.push(`- [${emissionLabel(match.citationLabel)}] ${gloss}`); // A2 (DL ruling 5): SR cue on gloss lines
   }
   return { lines: rendered, replaced: rendered.join("\n") !== trimmed };
 }
@@ -2889,13 +2889,13 @@ export function attachClaimQualifications(answerText: string, input: {
   };
   const qualificationSection: string[] = [];
   for (const label of actLabels) {
-    const sentence = `[${label}] ${ACT_QUALIFICATION}`;
+    const sentence = `[${emissionLabel(label)}] ${ACT_QUALIFICATION}`; // A2 (DL ruling 5)
     const hits = citing(label);
     if (hits.length > 0) append(hits, sentence);
     else if (!answerText.includes(sentence)) qualificationSection.push(sentence);
   }
   for (const label of forumLabels) {
-    const sentence = `[${label}] ${FORUM_QUALIFICATION}`;
+    const sentence = `[${emissionLabel(label)}] ${FORUM_QUALIFICATION}`; // A2 (DL ruling 5)
     const hits = citing(label);
     if (hits.length > 0) append(hits, sentence);
     else if (!answerText.includes(sentence)) qualificationSection.push(sentence);
