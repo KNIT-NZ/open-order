@@ -56,7 +56,7 @@ test("pill state: a confirmed pill has no marker and no positive confirmed marke
 
 test("pill state: a ruling pill uses its corpus name in the accessible name", async () => {
   const html = await render("Noted [12/3].", [{ ...sr, unconfirmed: true }]);
-  assert.ok(html.includes("aria-label=\"Speakers&#x27; Rulings 12/3, unconfirmed: not confirmed to apply to your question. Check it before relying on it.\""));
+  assert.ok(html.includes("aria-label=\"Speakers’ Rulings 12/3, unconfirmed: not confirmed to apply to your question. Check it before relying on it.\""));
   assert.equal(count(html, STATE), 1);
 });
 

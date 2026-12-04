@@ -149,15 +149,17 @@ test("E7 status wording stays in one module and avoids forbidden words", () => {
   }
 });
 
-test("E8 the status line is one quiet paragraph", () => {
+test("E8 the status line is a chip plus one quiet edition line (visible text item 1)", () => {
   const line = buildStatusLine({ editionFacts: EF_OK, displayStatus: "supported", srCited: false });
   const html = renderToStaticMarkup(createElement(AnswerStatusLine, { line }));
-  assert.equal((html.match(/<p\b/g) ?? []).length, 1);
+  assert.equal((html.match(/<p\b/g) ?? []).length, 2);
   assert.match(html, /data-status="supported"/);
   assert.equal(/\stitle=/.test(html), false);
   assert.equal(/tooltip/i.test(html), false);
   assert.equal(html.includes(STATUS_TOOLTIPS.supported), false);
-  assert.match(html, new RegExp(E1_LINE.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+  assert.ok(html.includes(">Status: supported</strong>"));
+  assert.ok(html.includes("<p class=\"aiAnswerStatusDetails\">Standing Orders 2026, in force 2 Oct 2026 · as at 29 Nov 2026 · does not cover later amendments or sessional orders</p>"));
+  assert.equal(html.includes("corpus 34b59245"), false);
   assert.equal(html.includes('role="alert"'), false);
   assert.equal(html.includes("<aside"), false);
   assert.equal(html.includes("<dialog"), false);

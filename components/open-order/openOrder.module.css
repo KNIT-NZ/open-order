@@ -342,6 +342,72 @@
   margin: -6px 0 12px;
 }
 
+/* Visible text item 1: the status chip. Each state has its own border style, so it never relies on colour alone. */
+:global(.aiAnswerStatus) p {
+  margin: 0 0 4px;
+}
+
+:global(.aiAnswerStatusChip) {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 2px solid currentColor;
+  color: var(--oo-text);
+  font-size: 0.85rem;
+  font-weight: 800;
+}
+
+:global(.aiAnswerStatusChip)[data-status="supported"] {
+  color: var(--oo-green);
+}
+
+:global(.aiAnswerStatusChip)[data-status="partial"] {
+  border-style: dashed;
+}
+
+:global(.aiAnswerStatusChip)[data-status="not_verified"] {
+  border-style: double;
+  border-width: 3px;
+}
+
+/* Visible text item 3: the non-answer warning box. */
+.aiAnswerNoticeBox {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 0 0 12px;
+  padding: 12px 14px;
+  border: 2px solid currentColor;
+  border-radius: 12px;
+  color: var(--oo-text);
+  background: var(--oo-panel);
+}
+
+.aiAnswerNoticeIcon {
+  flex: none;
+  margin-top: 1px;
+}
+
+.aiAnswerNoticeText {
+  margin: 0;
+  font-weight: 700;
+}
+
+.aiAnswerNoticeText + .aiAnswerNoticeText {
+  margin-top: 6px;
+}
+
+/* Visible text item 11: authorities shown under the answer. */
+.aiAuthoritiesUnderAnswer {
+  margin-top: 16px;
+}
+
+/* Visible text item 13: visible caveat beside a ruling Source link. */
+.sourceCaveat {
+  color: var(--oo-text-soft);
+  font-size: 0.78rem;
+}
+
 .aiAnswerBody {
   display: block;
 }
@@ -534,6 +600,11 @@
 }
 
 /* Unconfirmed or unresolved citation: a dashed outline and a visible word, never colour alone. */
+/* Visible text item 12: the pill keeps its corpus colour without the corpus word. */
+.answerCitePillTone {
+  padding: 0 0.35rem;
+}
+
 .answerCitePillUnconfirmed {
   border: 1px dashed currentColor;
   padding: 0 0.3rem;

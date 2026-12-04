@@ -10,18 +10,20 @@ import {
 } from "../../lib/open-order/status-line";
 import styles from "./openOrder.module.css";
 
-function corpusTabClassName(documentCorpus: string, inline: boolean): string {
-  const tone =
-    documentCorpus === "standing_orders"
-      ? styles.corpusTabStandingOrders
-      : documentCorpus === "speakers_rulings"
-        ? styles.corpusTabSpeakersRulings
-        : "";
-  return [styles.corpusTab, tone, inline ? styles.corpusTabInline : ""].filter(Boolean).join(" ");
+function corpusToneClassName(documentCorpus: string): string {
+  return documentCorpus === "standing_orders"
+    ? styles.corpusTabStandingOrders
+    : documentCorpus === "speakers_rulings"
+      ? styles.corpusTabSpeakersRulings
+      : "";
+}
+
+function corpusTabClassName(documentCorpus: string): string {
+  return [styles.corpusTab, corpusToneClassName(documentCorpus)].filter(Boolean).join(" ");
 }
 
 export function AuthorityCorpusChip({ documentCorpus }: { documentCorpus: string }) {
-  return <div className={corpusTabClassName(documentCorpus, false)}>{corpusLabel(documentCorpus)}</div>;
+  return <div className={corpusTabClassName(documentCorpus)}>{corpusLabel(documentCorpus)}</div>;
 }
 
 type AuthorityCiteLinkProps = {
@@ -95,7 +97,12 @@ export function AuthorityCitePill({
   return (
     <AuthorityCiteLink
       href={href}
-      className={unconfirmed ? `${styles.answerCitePill} ${styles.answerCitePillUnconfirmed}` : styles.answerCitePill}
+      className={[
+        styles.answerCitePill,
+        styles.answerCitePillTone,
+        corpusToneClassName(documentCorpus),
+        unconfirmed ? styles.answerCitePillUnconfirmed : "",
+      ].filter(Boolean).join(" ")}
       ariaLabel={name}
       title={unconfirmed ? name : undefined}
       state={unconfirmed ? "unconfirmed" : undefined}
@@ -105,9 +112,6 @@ export function AuthorityCitePill({
       pin={label}
       original={original}
     >
-      <span className={corpusTabClassName(documentCorpus, true)} aria-hidden="true">
-        {corpusName}
-      </span>
       <span className={styles.aiAuthorityCitation}>{label}</span>
       {unconfirmed ? <span className={styles.answerCitePillState}>{UNCONFIRMED_PILL_SUFFIX}</span> : null}
     </AuthorityCiteLink>

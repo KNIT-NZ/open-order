@@ -163,7 +163,7 @@ test("the open drawer renders without inert and exposes focus targets", async ()
   const aside = /<aside\b[^>]*>/.exec(html)?.[0] ?? "";
   assert.ok(aside.includes('aria-hidden="false"'));
   assert.equal(/\binert\b/.test(aside), false);
-  assert.match(html, /<h2\b[^>]*tabindex="-1"[^>]*>Search drawer<\/h2>/);
+  assert.match(html, /<h2\b[^>]*tabindex="-1"[^>]*>Source text<\/h2>/);
   assert.match(html, /<li\b[^>]*tabindex="-1"/);
 });
 

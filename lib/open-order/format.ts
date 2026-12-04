@@ -12,7 +12,7 @@ export function corpusLabel(corpus: string): string {
     case "standing_orders":
       return "Standing Orders";
     case "speakers_rulings":
-      return "Speakers' Rulings";
+      return "Speakers’ Rulings";
     default:
       return corpus;
   }
