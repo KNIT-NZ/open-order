@@ -1423,6 +1423,22 @@ function readNotHeldAuthority(text: string, index: number, rawGap?: RawGap): Ite
   return null;
 }
 
+/** Every not-held authority named from a word start between from and to. */
+function readNotHeldWithin(text: string, from: number, to: number, rawGap?: RawGap): Item[] {
+  const found: Item[] = [];
+  let at = from;
+  while (at < to) {
+    const item = readNotHeldAuthority(text, at, rawGap);
+    if (item && item.textEnd <= to) {
+      found.push(item);
+      at = item.textEnd;
+      continue;
+    }
+    at += 1;
+  }
+  return found;
+}
+
 function readQuantityAt(text: string, index: number): Item | null {
   if (!boundary(text, index)) return null;
   const number = readNumberToken(text, index) ?? (() => {
@@ -1682,6 +1698,12 @@ function scanRegion(text: string, from: number, to: number, where: "bracket" | "
       const wholeOrphan = /^\([0-9]+[A-Za-z]*\)$/.test(body) || /^\([a-z]{1,2}\)$/i.test(body) || /^\([ivxlcdm]+\)$/i.test(body);
       const digit = /\d/.test(body) || Boolean(readCardinal(body, 0));
       const editorial = !backref && !wholeOrphan && (!digit || url || body === "..." || body === "?" || body === "-" || body === "");
+      // A bracket that opens with a plain word still gets the not-held guard: "[see McGee]" names the work.
+      const named = editorial ? readNotHeldWithin(text, cursor, to, rawGap) : [];
+      if (named.length > 0) {
+        items.push(...named);
+        break;
+      }
       items.push(makeItem({
         kind: editorial ? "editorial" : "unresolvable",
         ref: body || "blank",
