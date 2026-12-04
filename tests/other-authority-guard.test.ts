@@ -313,6 +313,72 @@ test("Outside authority CONSTRUCTED: several same-line spaces, tabs or no-break 
   }
 });
 
+// A bracket that opens with a plain word is read by the same guard as a bracket that opens with a citation.
+const IN_BRACKET = (inner: string) => `The House may suspend the sitting [${inner}].`;
+
+function assertBracketWithheld(inner: string, names = 1, authorities = [SO1]) {
+  const text = IN_BRACKET(inner);
+  const graded = assessCitations(text, authorities);
+  assert.equal(graded.reasonCode, "withheld_invalid_citations", text);
+  assert.equal(graded.ruleCodes.parts.filter((code) => code === "ungrounded-not-held").length, names, text);
+  assert.deepEqual(graded.groundedCpk, [], text);
+  assert.equal(rewriteByGrammar(text, graded).text, text);
+}
+
+function assertBracketNeutral(inner: string, authorities = [SO1]) {
+  const text = IN_BRACKET(inner);
+  const graded = assessCitations(text, authorities);
+  assert.equal(graded.reasonCode, "served_no_authority", text);
+  assert.deepEqual(graded.ruleCodes.parts, ["neutral"], text);
+  assert.deepEqual(graded.ruleCodes.brackets, ["neutral-bracket"], text);
+}
+
+test("Outside authority CONSTRUCTED: a bracket that opens with a plain word is withheld when it names an outside authority", () => {
+  for (const inner of [
+    "see McGee", "Speaker, McGee", "Speaker. McGee", "cf McGee", "cf. McGee", "per McGee", "as noted by McGee", "see also McGee",
+    "quoting McGee", "emphasis: see McGee", "see McGee Parliamentary Practice", "as noted in the Cabinet Manual", "see Hansard", "see NZPD",
+    "see the Legislation Act", "per a sessional order",
+  ]) {
+    assertBracketWithheld(inner);
+  }
+});
+
+test("Outside authority CONSTRUCTED: in a plain-word bracket each title keeps its courtesy rule", () => {
+  for (const title of ["Miss", "Sir", "Dame", "member", "members", "Speaker"]) {
+    assertBracketWithheld(`${title}. McGee`);
+    assertBracketWithheld(`${title}, McGee`);
+    assertBracketWithheld(`${title}\u2028McGee`);
+    assertBracketNeutral(`${title} McGee`);
+  }
+  for (const title of ["Mr", "Mrs", "Ms", "Dr", "Hon"]) {
+    assertBracketWithheld(`${title}, McGee`);
+    assertBracketNeutral(`${title}. McGee`);
+    assertBracketNeutral(`${title} McGee`);
+  }
+});
+
+test("Outside authority CONSTRUCTED: plain-word bracket variants are withheld", () => {
+  for (const inner of ["SEE MCGEE", "See mcgee", "see\u00a0McGee", "see\tMcGee", "see (McGee)", "see [McGee]"]) {
+    const text = IN_BRACKET(inner);
+    const graded = assessCitations(text, [SO1]);
+    assert.equal(graded.reasonCode, "withheld_invalid_citations", text);
+    assert.ok(graded.ruleCodes.parts.includes("ungrounded-not-held"), text);
+  }
+  assertBracketWithheld("see McGee and the Cabinet Manual", 2);
+});
+
+test("Outside authority CONSTRUCTED: neutral brackets with no outside name, held names and same-line titles stay neutral", () => {
+  for (const inner of [
+    "emphasis added", "sic", "...", "translation", "original emphasis", "the Speaker", "parliamentary debates", "select committee", "see the Act",
+    "Speaker McGee", "Deputy Speaker McGee", "Dr. McGee", "SPEAKER McGee", "Speaker\tMcGee", "Speaker\u00a0McGee", "Madam Speaker McGee",
+    "Sir McGee", "the member McGee", "Hon McGee",
+  ]) {
+    assertBracketNeutral(inner);
+  }
+  const held = { citationLabel: "SO 1", sectionContent: "1 Sittings\nThe House may suspend the sitting under the Cabinet Manual and a sessional order." };
+  for (const inner of ["see the Cabinet Manual", "Cabinet Manual", "per a sessional order"]) assertBracketNeutral(inner, [held]);
+});
+
 test("Outside authority CONSTRUCTED: a title on the same line still makes McGee a person", () => {
   for (const text of [
     "Speaker McGee ruled that the House may suspend the sitting [SO 1].",
