@@ -90,6 +90,8 @@ import { applyPlaceholderOnlyCap, mintPlaceholderToken, neutraliseForgedMarkers,
 import {
   answerSectionHasContent,
   mentionRewriteEdit,
+  absenceCitationEdit,
+  withholdAbsenceClaimCitations,
   appendEvidenceGapSection,
   leadWithFallbackNotice,
   leadWithOutageNotice,
@@ -2415,6 +2417,10 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 outcomeState.uncertainty.push(item);
               }
             }
+            // R5 (Option A): an absence claim keeps its words but not an off-topic citation.
+            // After validation and the prose prune, before the citation list is rebuilt.
+            const absenceWithheld = withholdAbsenceClaimCitations(finalAnswer);
+            finalAnswer = absenceWithheld.text;
             finalAnswer = labelBareRulings(finalAnswer, finalAuthorities);
             finalAnswer = canonicalCitationBrackets(finalAnswer, grammarAuthorities);
             const cited = dropUnreferencedCitationEntries(finalAnswer);
@@ -2475,7 +2481,8 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               return;
             }
             const mentionEdit = mentionRewriteEdit(mentionRewrites);
-            answerEdits = [...cited.dropped, ...(mentionEdit ? [mentionEdit] : [])];
+            const absenceEdit = absenceCitationEdit(absenceWithheld.withheld);
+            answerEdits = [...cited.dropped, ...(mentionEdit ? [mentionEdit] : []), ...(absenceEdit ? [absenceEdit] : [])];
             const capped = applyPlaceholderOnlyCap(outcomeState, finalAnswer);
             outcomeState.partial = capped.partial;
             outcomeState.settlement = capped.settlement;
