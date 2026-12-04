@@ -237,7 +237,7 @@ test("a joined number after one name is a provision unless a quantity word follo
     authorities: [{ citationLabel: "SO 1", sectionContent: "1 Quorum\nThe quorum is 2 members." }],
   });
   assert.equal(bracket.ok, true);
-  // P-108: with no cited text the count is not checked, so the bracket is withheld.
+  // List and count rule: with no cited text the count is not checked, so the bracket is withheld.
   assert.equal(validateAnswerCitations({ answerText: "The House sits [SO 1 and 2 members].", authorities: admitted }).ok, false);
   const possessiveBracket = validateAnswerCitations({
     answerText: "The House sits [SO 1 and 99 Members' bills].",
@@ -1116,7 +1116,7 @@ test("repair text and a reconstructed bottom line rewrite an unretrieved standin
 
 test("a singular standing-order name followed by ordinary words is served unchanged", async () => {
   const sentence = "Under SO 1, 40 members may demand a vote [SO 1].";
-  // B-match (P-120): the count must be in the cited text, so the constructed SO 1 now states it.
+  // B-match: the count must be in the cited text, so the constructed SO 1 now states it.
   const done = await probe("named_admitted_source", {
     sectionContent: `${QUOTE}\n40 members may demand a vote.`,
     draft: `Bottom line:\n${sentence}\n\nWhat this means:\n${QUOTE} [SO 1].\n\nSettlement: supported`,
@@ -1162,7 +1162,7 @@ test("a quantity follower is served unchanged, and a bare joined number is not",
     "SO 1, 2 hrs notice is given [SO 1].",
     "SO 1, 2 or more members may object [SO 1].",
   ];
-  // B-match (P-120): each count must be in the cited text, so the constructed SO 1 states it.
+  // B-match: each count must be in the cited text, so the constructed SO 1 states it.
   const stated = (sentence: string) => `${QUOTE}\n${sentence.replace(/^SO 1(?:,| and) /, "").replace(/ \[SO 1\]\.$/, ".")}`;
   for (const sentence of served) {
     const done = await probe("named_admitted_source", {
@@ -1173,7 +1173,7 @@ test("a quantity follower is served unchanged, and a bare joined number is not",
     assert.equal(String(done.answerText).includes(sentence), true, sentence);
     assert.equal(((done.answerEdits as string[] | undefined) ?? []).some((item) => item.startsWith("removed_mentions")), false, sentence);
   }
-  // P-120: a percentage (P-108 (b)) and a clock time (P-4) are never served after a label, even when stated.
+  // B-match: a percentage (list and count rule (b)) and a clock time (clock-time rule) are never served after a label, even when stated.
   for (const sentence of ["SO 1, 20 per cent may object [SO 1].", "SO 1, 5 pm is the deadline [SO 1]."]) {
     const done = await probe("named_admitted_source", {
       sectionContent: stated(sentence),

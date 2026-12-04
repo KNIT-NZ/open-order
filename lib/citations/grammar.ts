@@ -309,7 +309,7 @@ const UNIT = /^(?:(?:members?|mps?|people|persons?|seconds?|secs?|minutes?|mins?
 const GATED = /^(?:bills?|questions?|motions?|amendments?|readings?|speakers?|part(?:y|ies))\b/i;
 const COUNT_NOUN = /^(?:members?|mps?|people|persons?|bills?|questions?|motions?|amendments?|readings?|speakers?|part(?:y|ies)|seats?|ministers?|committees?|petitions?|electorates?)\b/i;
 const CLOCK = /^(?:am|pm|a\.m\.|p\.m\.|o'clock)\b/i;
-// FA-N3 (P-6 as limited by the DL): N/M followed by "majority", "of" or a unit word is a fraction quantity, not a
+// FA-N3 (the fraction rule, as limited): N/M followed by "majority", "of" or a unit word is a fraction quantity, not a
 // bare ruling. A ruling cue ("SR", "ruling", "Speakers' ruling") reads through the ruling prefix instead.
 const FRACTION_WORDS = String.raw`(?:majority|of|members?|mps?|people|persons?|seats?|ministers?|part(?:y|ies)|electorates?|seconds?|minutes?|hours?|days?|(?:sitting|working|calendar)\s+days?|weeks?|months?|years?)\b`;
 const FRACTION_TAIL = new RegExp(String.raw`^\s*\d+\s*\/\s*\d+\s+${FRACTION_WORDS}`, "i");
@@ -406,7 +406,7 @@ function continuationCpk(prevCpk: string, pins: string): string {
 }
 
 /**
- * FC-1 rule 3 (P-101). A single ambiguous group (i) (v) (x) (l) (c) (d) (m) after a path that ends
+ * FC-1 rule 3. A single ambiguous group (i) (v) (x) (l) (c) (d) (m) after a path that ends
  * in a letter or a roman has two readings. Letter: replace the deepest letter. Roman: replace the
  * deepest roman, or append after a letter. The tree picks one when graded. Null leaves the PR #43 reading.
  */
@@ -790,15 +790,15 @@ function listYearTarget(items: Item[]): boolean {
   return items.length > 1 && last.kind === "standing_order" && Boolean(last.cpk) && !last.residue && !last.quantity && !last.range && !last.open && !last.year;
 }
 
-/** P-108: a citation label of a list (a standing order or a ruling with a key), not a part of another kind. */
+/** List and count rule: a citation label of a list (a standing order or a ruling with a key), not a part of another kind. */
 function isListLabel(item: Item): boolean {
   return (item.kind === "standing_order" || item.kind === "speakers_ruling") && Boolean(item.cpk) && !item.residue && !item.quantity;
 }
 
 /**
- * P-108: a year written after the last label of a list. A non-current year binds every label (P-108 (2),
+ * List and count rule: a year written after the last label of a list. A non-current year binds every label (list and count rule (2),
  * standing orders or rulings, one prefix or several). After a list that mixes standing orders
- * and rulings any year binds every label (P-108 (1)), because the two have different current editions.
+ * and rulings any year binds every label (list and count rule (1)), because the two have different current editions.
  * Labels are one list when only a joiner separates them.
  */
 const LIST_JOINER = /^\s*[,;]?\s*(?:and|or|&)?\s*$/i;
@@ -884,7 +884,7 @@ function readProvisionAt(text: string, index: number, inBracket: boolean, singul
       if (item.yearBound) break;
     } else if (year && listYearTarget(items)) {
       // List-year fix: a current year straight after the last label of a list qualifies that label only.
-      // P-108 (a): a non-current year then binds every label of the list (bindListYear), so none is served.
+      // List and count rule (a): a non-current year then binds every label of the list (bindListYear), so none is served.
       const item = items[items.length - 1];
       item.year = year.year;
       item.yearBound = editionIsBound(year, 2026);
@@ -1804,7 +1804,7 @@ function chooseReading(readings: string[], written: string | null, admitted: Set
   return { cpk: written, code: null };
 }
 
-/** P-108 (b): the unit of a count, normalised: lower case, single spaces, singular, abbreviations spelled out. */
+/** List and count rule (b): the unit of a count, normalised: lower case, single spaces, singular, abbreviations spelled out. */
 function countUnit(rest: string): string | null {
   const match = UNIT.exec(rest) ?? GATED.exec(rest) ?? COUNT_NOUN.exec(rest);
   if (!match) return null;
@@ -1814,7 +1814,7 @@ function countUnit(rest: string): string | null {
   return spelled[unit] ?? unit.replace(/s$/, "");
 }
 
-/** P-108 (b): a plain count: 1 to 999, digits with no leading zero or a spelled-out cardinal, then a counted unit. */
+/** List and count rule (b): a plain count: 1 to 999, digits with no leading zero or a spelled-out cardinal, then a counted unit. */
 function readCount(text: string, at: number): { value: number; unit: string; form: "digit" | "word" } | null {
   if (!boundary(text, at)) return null;
   const digits = /^([1-9]\d{0,2})(?![\d,.:/%A-Za-z])/.exec(text.slice(at));
@@ -1861,17 +1861,17 @@ function phraseInText(source: string, phrase: string): boolean {
   return false;
 }
 
-// Words and signs that bound a count rather than state it (P-108 (b)).
+// Words and signs that bound a count rather than state it (list and count rule (b)).
 const COMPARATOR = /(?:\b(?:fewer|less|more|most|least|up\s+to|within|later|earlier|about|around|approximately|roughly|nearly|almost|beyond|over|under|above|below|exceed\w*|excess|maximum|minimum|max|min|until|before|after|between|than|only|just|upwards|plus)\b|[<>≤≥~±+])/i;
-// Words after a count in the section that bound it (P-108 (b), B-3).
+// Words after a count in the section that bound it (list and count rule (b), B-3).
 const TRAILING_COMPARATOR = /\bor\s+(?:more|fewer|less|over|under|above|greater|longer|later|earlier)\b|\band\s+(?:over|above|upwards)\b/i;
 // L-1: a clock time, in digits or words, anywhere in a gloss.
 const CLOCK_TIME = /(?:\b\d{1,2}(?:[.:]\d{2})?\s*(?:a\.?m\b\.?|p\.?m\b\.?)|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?:[\s-]+(?:fifteen|thirty|forty[\s-]five))?\s*(?:a\.?m\b\.?|p\.?m\b\.?|o['\u2019]clock\b)|\b\d{1,2}\s*o['\u2019]clock\b|\b(?:noon|midday|midnight)\b|\bhalf\s+past\b|\bquarter\s+(?:past|to)\b|\b\d{1,2}[.:]\d{2}\b)/i;
-// Fractions and majorities are withheld after a label, like percentages (P-108 (b)).
+// Fractions and majorities are withheld after a label, like percentages (list and count rule (b)).
 const FRACTION = /\/|majority|thirds|half|halves|quarters|fifths/i;
 
 // ---------------------------------------------------------------------------------------------------------------
-// P-120 B-match: one shared count check for a prose claim and a bracket gloss (L-15). It reads section text, so it
+// B-match: one shared count check for a prose claim and a bracket gloss (L-15). It reads section text, so it
 // lives beside the bracket count check and is the only count rule either path uses.
 // ---------------------------------------------------------------------------------------------------------------
 
@@ -1919,7 +1919,7 @@ function bmSplitLine(line: string): string[] {
 }
 
 /**
- * P-120 (QA Q1, DL DQ-3): section text as sentences. A line break is a hard break and the line-start marker is
+ * B-match (QA Q1, sentence rule): section text as sentences. A line break is a hard break and the line-start marker is
  * dropped. A list item is its own sentence; the lead-in chain that introduces it (a line ending ":" or a dash)
  * is carried into it, so the lead-in's qualifications, exceptions and numbers reach every item.
  */
@@ -1945,7 +1945,7 @@ export function segmentSectionText(text: string): SectionSentence[] {
 
 type BmCount = { value: number; unit: string; at: number; numberEnd: number; end: number };
 
-/** P-120 P-3: a count at `at`, by value (digits and words are equal), with its unit. */
+/** By-value rule: a count at `at`, by value (digits and words are equal), with its unit. */
 function bmCountAt(text: string, at: number): BmCount | null {
   if (!boundary(text, at) || !cleanLeft(text, at)) return null;
   const digits = /^([1-9]\d{0,2})(?![\d,.:/%A-Za-z])/.exec(text.slice(at));
@@ -2001,10 +2001,10 @@ const BM_BOUND_WORDS = new Set(["not", "no", "fewer", "less", "more", "most", "l
 const BM_LEAD_FILLER = new Set(["a", "the", "of", "in", "for", "to"]);
 // B-3, B-6: a bound written after the count.
 const BM_TRAIL = /^\s*,?\s*(or\s+(?:more|fewer|less|over|under|above|greater|longer|later|earlier|thereabouts|so)|and\s+(?:over|above|upwards|more)|at\s+(?:the\s+)?(?:least|most)|as\s+a\s+(?:minimum|maximum)|at\s+a\s+(?:minimum|maximum))\b/i;
-// DL ruling 6 (DQ-9): a qualifying tail that lets the House or another body fix a different value.
+// Count rule 6: a qualifying tail that lets the House or another body fix a different value.
 const BM_SUCH_TAIL = /\bsuch\s+(?:other|longer|shorter|lesser|later|earlier|further)\b/i;
 
-/** P-1: the bound written before the count at `at`, as lower-case words ("" when there is none). */
+/** Same-bound rule: the bound written before the count at `at`, as lower-case words ("" when there is none). */
 function bmBoundBefore(text: string, at: number): { phrase: string; start: number } {
   const words: Array<{ word: string; index: number }> = [];
   let pos = at;
@@ -2028,12 +2028,12 @@ function bmTrail(text: string, end: number): { phrase: string; length: number } 
   return match ? { phrase: match[1].toLowerCase().replace(/\s+/g, " "), length: match[0].length } : { phrase: "", length: 0 };
 }
 
-/** The whole bound of a count: before and after, as one string to compare (P-1: identical words only). */
+/** The whole bound of a count: before and after, as one string to compare (same-bound rule: identical words only). */
 function bmBound(text: string, count: BmCount): string {
   return `${bmBoundBefore(text, count.at).phrase}|${bmTrail(text, count.end).phrase}`;
 }
 
-// P-120 negation list, with formerly, previously and no longer (D §3c, scope note §3). "not" in a bound counts.
+// B-match negation list, with formerly, previously and no longer (D §3c, scope note §3). "not" in a bound counts.
 const BM_NEGATION = /\b(?:not|no|never|none|neither|nor|nothing|unless|except|excepting|without|cannot|notwithstanding|despite|formerly|previously)\b|\bother\s+than\b|\bbut\s+for\b|\bapart\s+from\b|\bsubject\s+to\b|\bonly\s+if\b|\bprovided\s+that\b|\binstead\s+of\b|\brather\s+than\b|\bexclud(?:e|es|ed|ing)\b|\bno\s+longer\b|n['\u2019]t\b/i;
 
 function bmNegated(text: string): boolean {
@@ -2135,12 +2135,12 @@ function bmMissingLimit(masked: string, labels: GrammarMention[], authorities: C
 const BM_NUM_WORD = String.raw`(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|sixty|hundred)`;
 const BM_RANGE_AFTER = new RegExp(String.raw`^\s*(?:to|or|and|-|\u2013|\u2014)\s*${BM_NUM_WORD}\b`, "i");
 
-// DQ-9 strict: an anchor after the count (what the period runs from) and a procedural condition are qualifications.
+// Strict anchor rule: an anchor after the count (what the period runs from) and a procedural condition are qualifications.
 const BM_ANCHOR = /^\s*,?\s*((?:of|from|after|following|commencing|since|before)\b[^,;:.\u2014\u2013]*)/i;
 const BM_LEAD_CONDITION = /^((?:if|when|where|once|after|before|following|on|upon|during|while|until|for\s+the\s+purposes?\s+of|in\s+the\s+case\s+of)\b[^,;:\u2014\u2013]*)/i;
-// DL ruling (b): a period scope after the count ("in the calendar year", "in each session") is an anchor too.
+// Count rule (b): a period scope after the count ("in the calendar year", "in each session") is an anchor too.
 const BM_PERIOD_SCOPE = /^\s*,?\s*((?:in|during|per)\s+(?:(?:the|each|any|a|every|that|one)\s+)?(?:(?:calendar|financial|parliamentary)\s+)?(?:year|session|term|parliament)\b)/i;
-// DL ruling (d): a restrictive referent word in the words that lead up to the count.
+// Count rule (d): a restrictive referent word in the words that lead up to the count.
 const BM_REFERENT = /\b(?:other|remaining|such)\b/gi;
 const BM_INLINE_CONDITION = /\b(?:after\s+consultation\s+with|by\s+order\s+of|on\s+the\s+motion\s+of|with\s+the\s+(?:leave|agreement|consent)\s+of|at\s+the\s+request\s+of|on\s+the\s+recommendation\s+of|if\s+requested|by\s+leave)\b[^,;:.\u2014\u2013]*/gi;
 
@@ -2149,7 +2149,7 @@ function bmPlain(text: string): string {
   return ` ${bmDigits(text).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()} `;
 }
 
-/** DQ-9 strict: the anchor and conditions of the source sentence a claim must keep, word for word. */
+/** Strict anchor rule: the anchor and conditions of the source sentence a claim must keep, word for word. */
 function bmQualifications(sentence: string, found: { end: number }): string[] {
   const out: string[] = [];
   const after = sentence.slice(found.end + bmTrail(sentence, found.end).length);
@@ -2169,10 +2169,10 @@ export type CountFailure =
   | "qualification" | "referent" | "missing_limit";
 
 /**
- * P-120 B-match, source side: the count is in exactly one sentence of the section and once in it; that sentence
- * has no other number (DQ-2) and no range; its bound is the claim's bound word for word (P-1); it has no
- * qualifying tail the claim drops (DQ-9); neither it nor its paragraph is negated; and the claim keeps, word for
- * word, the anchor after the count and every procedural condition of the sentence (DQ-9 strict).
+ * B-match, source side: the count is in exactly one sentence of the section and once in it; that sentence
+ * has no other number (one-number rule) and no range; its bound is the claim's bound word for word (same-bound rule); it has no
+ * qualifying tail the claim drops (tail rule); neither it nor its paragraph is negated; and the claim keeps, word for
+ * word, the anchor after the count and every procedural condition of the sentence (strict anchor rule).
  */
 function bmSourceFailure(source: string, count: { value: number; unit: string; at: number }, claimBound: string, claimText: string): CountFailure | null {
   const claimTail = BM_SUCH_TAIL.test(claimText);
@@ -2193,7 +2193,7 @@ function bmSourceFailure(source: string, count: { value: number; unit: string; a
   if (bmNegated(bmMaskBoundNot(sentence)) || bmNegated(bmMaskBoundNot(paragraph))) return "negated";
   const claim = bmPlain(claimText);
   if (bmQualifications(sentence, found).some((qualification) => !claim.includes(qualification))) return "qualification";
-  // DL ruling (d): the words attached to the count ("Each other member: 5 minutes") carry the same restrictive
+  // Count rule (d): the words attached to the count ("Each other member: 5 minutes") carry the same restrictive
   // referent words (other, remaining, such) in the claim and in the source sentence, lead-in aside.
   if (bmReferents(claimText.slice(0, count.at)) !== bmReferents(sentence.slice(lead, found.at))) return "referent";
   return null;
@@ -2209,7 +2209,7 @@ function bmReferents(textBefore: string): string {
   return [...words.slice(-4).join(" ").matchAll(BM_REFERENT)].map((match) => match[0].toLowerCase()).sort().join(" ");
 }
 
-/** Digits and number words compare by value (P-120 P-3): each cardinal word becomes its digits. */
+/** Digits and number words compare by value (by-value rule): each cardinal word becomes its digits. */
 function bmDigits(text: string): string {
   let out = "";
   for (let at = 0; at < text.length; at += 1) {
@@ -2224,7 +2224,7 @@ function bmDigits(text: string): string {
   return out;
 }
 
-/** P-120 / L-15: a bracket gloss count, checked against its label's section by the same rule as prose. */
+/** B-match / L-15: a bracket gloss count, checked against its label's section by the same rule as prose. */
 function glossCountFailure(source: string, phrase: string): CountFailure | null {
   const counts = bmCounts(phrase);
   if (counts.length !== 1) return "no_match";
@@ -2233,7 +2233,7 @@ function glossCountFailure(source: string, phrase: string): CountFailure | null 
 
 const BM_LABEL_KINDS = new Set(["standing_order", "speakers_ruling", "appendix", "appendix_note"]);
 const BM_MASK_KINDS = new Set([...BM_LABEL_KINDS, "edition_qualifier", "instrument_title"]);
-// P-4 and fractions in prose: any clock time, a word fraction ("half", DL ruling 4) or N/M read as a fraction.
+// Clock-time rule and fractions in prose: any clock time, a word fraction ("half", count rule 4) or N/M read as a fraction.
 const BM_WORD_FRACTION = /\b(?:half|halves|thirds|quarters|fifths|two-thirds|one-third|one-half|three-quarters|a\s+third\s+of|a\s+quarter\s+of)\b/i;
 const BM_PERCENT = /\d\s*%|\bper\s*cent\b|\bpercent\b/i;
 const BM_CUE_BEFORE = /(?:\bSR|\brulings?|\bSpeakers?['\u2019]?\s+rulings?)\s*$/i;
@@ -2262,7 +2262,7 @@ function bmBareFraction(sentence: string): boolean {
   return false;
 }
 
-/** The clause breaks of a sentence (P-120 clause rule): ; : dashes, ", but/while/whereas", ", and" before a label, and bracket ends. */
+/** The clause breaks of a sentence (B-match clause rule): ; : dashes, ", but/while/whereas", ", and" before a label, and bracket ends. */
 function bmClauseBreaks(sentence: string, labels: GrammarMention[], brackets: Array<{ start: number; end: number }>): number[] {
   const masked = bmMask(sentence, brackets.map((bracket) => ({ start: bracket.start, end: bracket.end })));
   const breaks: number[] = [];
@@ -2275,7 +2275,7 @@ function bmClauseBreaks(sentence: string, labels: GrammarMention[], brackets: Ar
   return breaks.sort((a, b) => a - b);
 }
 
-/** P-120 P-7: a bracket whose only content is a count (or fraction) and no label, such as "[40 working days]". */
+/** Count-only bracket rule: a bracket whose only content is a count (or fraction) and no label, such as "[40 working days]". */
 export function isCountOnlyBracket(content: string): boolean {
   const inner = String(content ?? "").trim();
   if (!inner || !BM_SCREEN.test(inner)) return false;
@@ -2287,10 +2287,10 @@ export function isCountOnlyBracket(content: string): boolean {
 export type CountCheckAuthority = { citationLabel: string; sectionContent?: string | null; documentCorpus?: string | null };
 
 /**
- * P-120 B-match, claim side: the first reason a claim's counts cannot be served, or null when there is none.
+ * B-match, claim side: the first reason a claim's counts cannot be served, or null when there is none.
  * Each sentence is checked on its own. A clock time, fraction or percentage withholds; so does a bounded number
- * with no unit (DL ruling 5), two values of one unit (L-15), a count with no label in its sentence, and a count
- * whose label (from its clause, then its sentence; otherwise none) is a ruling (P-2), pinned (B-5), not grounded
+ * with no unit (count rule 5), two values of one unit (L-15), a count with no label in its sentence, and a count
+ * whose label (from its clause, then its sentence; otherwise none) is a ruling (ruling-label rule), pinned (B-5), not grounded
  * or has no section text. A negated claim sentence withholds, and the source side must pass bmSourceFailure.
  */
 export function countClaimFailure(claimText: string, authorities: CountCheckAuthority[]): CountFailure | null {
@@ -2364,7 +2364,7 @@ function sentenceCountFailure(sentence: string, authorities: CountCheckAuthority
 }
 
 /**
- * P-108 (b): a count inside a citation bracket (a gloss or a bare member) is served only when the section
+ * List and count rule (b): a count inside a citation bracket (a gloss or a bare member) is served only when the section
  * text of the label it follows has the same count, in the same form and unit. When the count is written
  * with other words, the whole phrase must appear verbatim (spacing and letter case aside) in that section. A comparator,
  * a fraction or majority, a count in a nested bracket, a count before any label, or no section text is
@@ -2387,13 +2387,13 @@ function checkCounts(text: string, start: number, end: number, parts: Array<{ it
     const next = parts[index + 1]?.item.textStart ?? end;
     const phrase = text.slice(label ? label.item.textEnd : part.item.textStart, next).replace(/^(?:[\s(,;&]|and\b|or\b)+|[\s),;.]+$/gi, "").replace(/\s+/g, " ");
     const bare = phrase === written.trim().replace(/\s+/g, " ");
-    // P-120 P-3: digits and number words are equal by value, in the verbatim check too.
+    // By-value rule: digits and number words are equal by value, in the verbatim check too.
     const verbatim = phraseInText(bmDigits(source), bmDigits(phrase));
     const opened = text.slice(start, part.item.textStart);
     const nested = (opened.match(/\(/g)?.length ?? 0) - (opened.match(/\)/g)?.length ?? 0) > 1;
     const plain = !FRACTION.test(written) && !FRACTION.test(phrase) && !CLOCK_TIME.test(phrase) && !nested && !pinned;
-    // L-15 (DL DQ-10): the gloss count passes the same B-match rule as a prose count, so a comparator serves only
-    // when the section bounds the count with the same words (P-1, r22e ruling 9).
+    // L-15 (gloss rule): the gloss count passes the same B-match rule as a prose count, so a comparator serves only
+    // when the section bounds the count with the same words (same-bound rule, r22e ruling 9).
     if (plain && count && source && (bare || verbatim) && glossCountFailure(source, bare ? written : phrase) === null) return;
     part.graded = { status: "ungrounded", code: "ungrounded-residue", cpk: null };
   });
@@ -2630,7 +2630,7 @@ function indexTrees(authorities: GrammarAuthority[], override: Record<string, st
     const cpk = labelToCpk(authority.citationLabel);
     if (!cpk) continue;
     admitted.add(cpk);
-    // Line breaks are kept: B-match reads sentences, list items and lead-ins from them (P-120, DQ-3).
+    // Line breaks are kept: B-match reads sentences, list items and lead-ins from them (B-match sentence rule).
     if (authority.sectionContent?.trim()) texts.set(cpk, `${texts.get(cpk) ?? ""}\n${authority.sectionContent.split("\n").map((line) => normalizeGrammarTextStable(line).text).join("\n")}`);
     if (override && Object.prototype.hasOwnProperty.call(override, cpk)) {
       nodes.set(cpk, new Set(override[cpk]));

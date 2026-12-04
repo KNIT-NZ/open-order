@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { assessCitations } from "../lib/citations/grammar";
 
-// FC-5 (P-102, NOTE-O1-r21). Every input below is CONSTRUCTED to the shape of an exported row
+// FC-5 (NOTE-O1-r21). Every input below is CONSTRUCTED to the shape of an exported row
 // (fc-rows-r21c-for-headB, sha 96e78ad4); the row id is in each test name. No row text is copied.
 
 const TREE: Record<string, string[]> = {
@@ -57,7 +57,7 @@ test("FC-5b o1b-05 CONSTRUCTED: a space-introduced gloss with a number word is r
   assert.deepEqual(graded.ruleCodes.parts, ["grounded", "ungrounded-residue"]);
 });
 
-test("FC-5b control o1b-03 CONSTRUCTED: a number word that opens a quantity stays a quantity, served when the cited text has it (P-108)", () => {
+test("FC-5b control o1b-03 CONSTRUCTED: a number word that opens a quantity stays a quantity, served when the cited text has it (list and count rule)", () => {
   const cited = AUTHORITIES.map((authority) => ({ ...authority, sectionContent: authority.citationLabel === "SO 3" ? "3 Quorum\nThe quorum is five members." : "" }));
   for (const bracket of ["[SO 3 (five members)]", "[SO 3 five members]"]) {
     const graded = assessCitations(`Noted ${bracket}.`, cited, { provisionTree: TREE });

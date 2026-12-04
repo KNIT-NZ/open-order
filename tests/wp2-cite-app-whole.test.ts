@@ -18,7 +18,7 @@ function storedAppendixLabels(): string[] {
   return pack.sections.map((section) => section.citation_label).filter((label) => /^app/i.test(label));
 }
 
-test("WP2 OQ-11: every stored appendix label is emitted at clause, row or note level", () => {
+test("WP2 appendix level: every stored appendix label is emitted at clause, row or note level", () => {
   const corpus = fixtureCorpus([]);
   const labels = storedAppendixLabels();
   assert.equal(labels.length, 116, "the vendored pack holds 116 appendix units");
@@ -34,7 +34,7 @@ test("WP2 OQ-11: every stored appendix label is emitted at clause, row or note l
   }
 });
 
-test("WP2 OQ-11: a whole-appendix bracket in a draft is never grounded", () => {
+test("WP2 appendix level: a whole-appendix bracket in a draft is never grounded", () => {
   const admitted = [
     { citationLabel: "Appendix D cl 1", sectionContent: null },
     { citationLabel: "Appendix A table 2 row 10", sectionContent: null },

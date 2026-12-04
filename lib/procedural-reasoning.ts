@@ -1744,7 +1744,7 @@ export function normalizeAnswerCitationLabels(input: {
         return [...new Set(rewritten)].join(" ");
       };
       if (mixedInstruments) {
-        // P-108 (2) list binding: a year after a mixed list binds every member without its own year.
+        // List and count rule (2) list binding: a year after a mixed list binds every member without its own year.
         // Such a list stays whole, so a split never grounds a bound member in a bracket of its own.
         if (mentions.some((item) => item.code === "ungrounded-edition")) return `[${trimmed}]`;
         // [SO 7; SO 8; 48/2] stays as written. A comma list beside a ruling still splits.
@@ -2715,7 +2715,7 @@ export function claimRemovalCode(line: string, allowedLabels: Set<string>): Clai
   const authorities = [...allowedLabels].map((citationLabel) => ({ citationLabel, sectionContent: "" }));
   const failing = citations.filter((citation) => !citationIsGrounded(citation, allowedLabels, allowedSet(authorities), authorities));
   if (failing.length > 0) {
-    // P-120 P-7: a line dropped only for count brackets with no label ("[40 working days]") says so.
+    // Count-only bracket rule: a line dropped only for count brackets with no label ("[40 working days]") says so.
     return failing.every((citation) => isCountOnlyBracket(citation)) ? "unverified_count" : "citation_not_admitted";
   }
   return "no_citation";
@@ -3546,7 +3546,7 @@ export function unverifiedQuotedClaimIds(input: {
 }
 
 /**
- * P-120 B-match: claims whose counts the cited section text does not state, sentence by sentence (see
+ * B-match: claims whose counts the cited section text does not state, sentence by sentence (see
  * countClaimFailure). The veto is deterministic, so appeal cannot restore it.
  */
 export function unverifiedCountClaimIds(input: {
@@ -3557,7 +3557,7 @@ export function unverifiedCountClaimIds(input: {
 }
 
 /**
- * P-120 (L-14, partial): in a checked line, drop only the sentences whose counts fail, when the rest of the line
+ * B-match (L-14, partial): in a checked line, drop only the sentences whose counts fail, when the rest of the line
  * still passes and still carries a citation. A line where every sentence fails, or where nothing cited would
  * remain, is left whole for the claim veto.
  */
@@ -3590,7 +3590,7 @@ export function pruneUnverifiedCountSentences(input: {
 }
 
 /**
- * P-120 P-5: the fail-closed count gate run on the text about to be sent. Every claim whose counts fail is
+ * Fail-closed rule: the fail-closed count gate run on the text about to be sent. Every claim whose counts fail is
  * removed. `failing` is true when a failing claim, or any checked line with an unverified count, is still in
  * the text after that, so the caller must not serve it; the caller then takes its existing fallback.
  */

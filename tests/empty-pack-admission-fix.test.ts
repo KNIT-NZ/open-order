@@ -1,4 +1,4 @@
-// Civic A1 + A2 + A4 (CRITIC-REVIEW-CIVIC-FIX-v1 sect. (a)). CONSTRUCTED fixtures only:
+// Empty-pack fix A1 + A2 + A4 (fix review, sect. (a)). CONSTRUCTED fixtures only:
 // providers, search, selector and the database are mocked; no network; zero inference.
 // A4: the ADVERSARIAL admit-all adjudicator stub admits every source it is shown, with a
 // verbatim quote and every match boolean true. The reject-all stub cannot see this surface.
@@ -178,8 +178,8 @@ test("A1: an empty code pack never routes to adjudication, whatever the kind or 
   assert.equal(adjudicationRouting(QUESTION, "incident", true, SITUATION_EVENT).adjudicate, true);
 });
 
-// ---- CR-P01: a v39 tie (pack emptied with ambiguous_operative_witness), admit-all ----
-test("CR-P01: a tie-emptied pack is withheld with no_authority_selected and 0 stub calls", async () => {
+// ---- Review probe 1: a v39 tie (pack emptied with ambiguous_operative_witness), admit-all ----
+test("Review probe 1: a tie-emptied pack is withheld with no_authority_selected and 0 stub calls", async () => {
   for (const kind of ["incident", "procedure"] as const) {
     const out = await run({ kind, codePack: [], retrieved: [A, B], evidenceAdmission: "ambiguous_operative_witness", stub: "admit_all" });
     assertWithheld(out);
@@ -187,8 +187,8 @@ test("CR-P01: a tie-emptied pack is withheld with no_authority_selected and 0 st
   }
 });
 
-// ---- CR-P02: no_operative_witness pack, admit-all on adjudication, recovery and overlooked ----
-test("CR-P02: a no-witness pack stays empty with 0 admissions and 0 calls on every model task", async () => {
+// ---- Review probe 2: no_operative_witness pack, admit-all on adjudication, recovery and overlooked ----
+test("Review probe 2: a no-witness pack stays empty with 0 admissions and 0 calls on every model task", async () => {
   for (const kind of ["incident", "procedure"] as const) {
     const out = await run({ kind, codePack: [], retrieved: [A, B], evidenceAdmission: "no_operative_witness", stub: "admit_all" });
     assertWithheld(out);
@@ -197,8 +197,8 @@ test("CR-P02: a no-witness pack stays empty with 0 admissions and 0 calls on eve
   }
 });
 
-// ---- CR-P03: code pack {A} on the incident route; the stub proposes {B} or {A, B} ----
-test("CR-P03: incident-route output is a subset of the code-admitted pack (no swap, no add)", async () => {
+// ---- Review probe 3: code pack {A} on the incident route; the stub proposes {B} or {A, B} ----
+test("Review probe 3: incident-route output is a subset of the code-admitted pack (no swap, no add)", async () => {
   for (const selects of [["SO 2"], ["SO 1", "SO 2"]]) {
     const out = await run({ kind: "incident", codePack: [A], retrieved: [A, B], evidenceAdmission: "v39_unique_operative_source", stub: { selects } });
     assert.ok(out.calls.adjudication > 0, "the model still runs on a non-empty code pack");
@@ -206,7 +206,7 @@ test("CR-P03: incident-route output is a subset of the code-admitted pack (no sw
   }
 });
 
-test("A2 (CR-P03, admit-all): incident adjudication admits nothing outside the code pack", async () => {
+test("A2 (review probe 3, admit-all): incident adjudication admits nothing outside the code pack", async () => {
   const out = await run({ kind: "incident", codePack: [A], retrieved: [A, B], evidenceAdmission: "v39_unique_operative_source", stub: "admit_all" });
   assert.ok(out.listed.every((label) => label === "SO 1"));
 });
@@ -225,9 +225,9 @@ test("A2 at admitJudgedOverlooked: a chained unit judged by the model is not app
   assert.equal(out.done.evidenceRecovery ?? false, false);
 });
 
-// ---- N5 (Critic A1-v2 note N5): CURRENT behaviour, recorded, no code change ----
+// ---- N5 (review note N5): CURRENT behaviour, recorded, no code change ----
 // The overlooked append computes "present" from the selected pack, not from the adjudicated set.
-// The Critic inferred that a code-pack unit the adjudicator rejected could come back this way.
+// The review inferred that a code-pack unit the adjudicator rejected could come back this way.
 // This records what the code does today: the adjudicator's dispositions feed collectRejectionKeys,
 // and selectOverlookedCandidates drops the rejected unit before the overlooked judge is called.
 test("N5 (current behaviour): a code-pack unit the adjudicator rejected is not re-added by the overlooked append", async () => {

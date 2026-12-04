@@ -617,7 +617,7 @@ test("OO-DEF-315 a written range does not credit only its first member", async (
   const spacedAfter = await ask("SO 39- 40 apply.", [source("SO 39", "The standing order applies."), source("SO 40", "The standing order applies.")]);
   assert.equal(spacedAfter.answerState, "supported");
   assert.match(String(spacedAfter.answerText), /SO 39- 40 apply\. \[SO 39\]/);
-  // B-match (P-120): the count must be in the cited text, so the constructed SO 12 now states it.
+  // B-match: the count must be in the cited text, so the constructed SO 12 now states it.
   const emCount = await ask("SO 12\u20142 members must be present.", [source("SO 12", "Twelve members sit.\n2 members must be present.")]);
   assert.equal(emCount.answerState, "supported");
   assert.match(String(emCount.answerText), /SO 12\u20142 members must be present\. \[SO 12\]/);

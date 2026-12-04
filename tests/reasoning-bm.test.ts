@@ -9,7 +9,7 @@ import {
   unverifiedCountClaimIds,
 } from "../lib/procedural-reasoning";
 
-// P-120 B-match in the reasoning layer. All inputs are CONSTRUCTED; none is row text.
+// B-match in the reasoning layer. All inputs are CONSTRUCTED; none is row text.
 
 const AUTHORITIES = [
   { citationLabel: "SO 1", sectionContent: "(1) A committee must report within 40 working days.\n\n(2) The report is then published." },
@@ -22,7 +22,7 @@ test("unverifiedCountClaimIds vetoes a claim whose count the cited section does 
   assert.deepEqual(unverifiedCountClaimIds({ claims, authorities: AUTHORITIES }), [claims[0].id]);
 });
 
-test("P-7 claimRemovalCode names a line dropped only for count brackets with no label", () => {
+test("Count-only bracket rule: claimRemovalCode names a line dropped only for count brackets with no label", () => {
   const allowed = new Set(["SO 1"]);
   assert.equal(claimRemovalCode("A committee reports [40 working days].", allowed), "unverified_count");
   assert.equal(claimRemovalCode("A bill passes by a [2/3 majority].", allowed), "unverified_count");
@@ -45,7 +45,7 @@ test("L-14 the sentence prune drops only the failing sentence when a cited sente
   assert.equal(pruneUnverifiedCountSentences({ answerText: noCite, authorities: AUTHORITIES }).prunedText, noCite);
 });
 
-test("P-5 the final gate removes every failing claim and reports a failing line it could not remove", () => {
+test("Fail-closed rule: the final gate removes every failing claim and reports a failing line it could not remove", () => {
   const text = "Bottom line:\nA petition is discharged from the committee [SO 2].\n\nWhat this means:\nA committee must report within 30 working days [SO 1].\nA committee must report within 40 working days [SO 1].";
   const gated = finalCountGate({ answerText: text, authorities: AUTHORITIES });
   assert.equal(gated.removedClaimIds.length, 1);

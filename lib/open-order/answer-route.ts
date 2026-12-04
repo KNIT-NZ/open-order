@@ -1557,7 +1557,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
 
             finalAnswer = removeEmptyAnswerSections(normalizeAnswerFormatting(initialPrune.prunedText));
             noteClaimRemovals(initialPrune.removalCodes);
-            // P-120 (L-14): drop only the sentences whose counts fail when the rest of the line still serves.
+            // B-match (L-14): drop only the sentences whose counts fail when the rest of the line still serves.
             const countSentencePrune = pruneUnverifiedCountSentences({ answerText: finalAnswer, authorities: finalAuthorities });
             if (countSentencePrune.removedSentences.length > 0) {
               finalAnswer = removeEmptyAnswerSections(normalizeAnswerFormatting(countSentencePrune.prunedText));
@@ -1913,7 +1913,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 const repairedQuoteVetoes = unverifiedQuotedClaimIds({
                   claims: repairedClaims, authorities: finalAuthorities,
                 });
-                // P-120: a repaired claim whose counts the cited text does not state is refused like a bad quote.
+                // B-match: a repaired claim whose counts the cited text does not state is refused like a bad quote.
                 const repairedCountVetoes = unverifiedCountClaimIds({
                   claims: repairedClaims, authorities: finalAuthorities,
                 });
@@ -1924,7 +1924,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                   !repairedMentions.ok && "invalid_authority_mentions",
                   qualificationVetoes.length > 0 && "qualification_veto",
                   repairedQuoteVetoes.length > 0 && "unsupported_claim",
-                  // P-120: a count veto refuses with the same existing reason, written once.
+                  // B-match: a count veto refuses with the same existing reason, written once.
                   repairedCountVetoes.length > 0 && repairedQuoteVetoes.length === 0 && "unsupported_claim",
                   !answerSectionHasContent(repairedAnswer, "Bottom line:") && "missing_bottom_line",
                 ].filter(Boolean);
@@ -2070,7 +2070,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             // v36: one bounded, independent source-quotation review ONLY when
             // model rejections would erase the entire Bottom line. A v35
             // deterministic qualification veto is never reconsidered.
-            // P-120 B-match: a count the cited section text does not state. Deterministic, so never appealed.
+            // B-match: a count the cited section text does not state. Deterministic, so never appealed.
             const countVetoIds = new Set(unverifiedCountClaimIds({
               claims: answerClaims,
               authorities: finalAuthorities,
@@ -2277,7 +2277,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                     claims: candidateClaims,
                     authorities: finalAuthorities,
                   }).length === 0;
-                  // P-120 (M-BR6): a rebuilt Bottom line passes the same count veto.
+                  // B-match (M-BR6): a rebuilt Bottom line passes the same count veto.
                   const countOK = unverifiedCountClaimIds({
                     claims: candidateClaims,
                     authorities: finalAuthorities,
@@ -2357,7 +2357,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               remainingClaims.length > 0 &&
               finalCitationValidation.ok &&
               finalMentionValidation.ok &&
-              // P-120 (M-BR5): checked lines are served only when every count in them is verified.
+              // B-match (M-BR5): checked lines are served only when every count in them is verified.
               unverifiedCountClaimIds({ claims: remainingClaims, authorities: finalAuthorities }).length === 0;
             if (
               !serveCheckedLines && (
@@ -2461,7 +2461,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               actLabels: [...actLabels],
               forumLabels: [...forumLabels],
             });
-            // P-120 P-5: fail closed on the text about to be sent. A claim whose counts fail is removed and the
+            // Fail-closed rule: fail closed on the text about to be sent. A claim whose counts fail is removed and the
             // hedge is placed again; if the Bottom line goes or a failing claim remains, the existing fallback runs.
             const countGate = finalCountGate({ answerText: finalAnswer, authorities: finalAuthorities });
             if (countGate.removedClaimIds.length > 0) {

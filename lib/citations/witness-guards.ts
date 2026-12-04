@@ -16,7 +16,7 @@ export type WitnessType = "duty" | "practice" | "permission" | "limitation";
  * Emission rulings that change what an emitter may show. Each is a ruling on user-visible
  * citation shape, so each is switched on only in the visible-shape commit.
  */
-export const EMISSION_RULINGS: Readonly<Record<
+export const EMISSION_SHAPE_SWITCHES: Readonly<Record<
   "srCue" | "paragraphPin" | "perItemList" | "noYear" | "noAmpersand" | "clauseLevelAppendix",
   boolean
 >> = Object.freeze({
@@ -167,11 +167,11 @@ export function parseWitnessCite(raw: string, corpus?: WitnessCorpus | null): Wi
   let body = source.trim();
   const year = /\s*\((?:1[89]|20)\d{2}\)$/.exec(body);
   if (year) {
-    if (EMISSION_RULINGS.noYear) return fail("G-NO-YEAR-EMIT");
+    if (EMISSION_SHAPE_SWITCHES.noYear) return fail("G-NO-YEAR-EMIT");
     body = body.slice(0, year.index).trimEnd();
   }
   if (body.includes("&")) {
-    if (EMISSION_RULINGS.noAmpersand) out.guards.push("G-NO-AMP");
+    if (EMISSION_SHAPE_SWITCHES.noAmpersand) out.guards.push("G-NO-AMP");
     body = body.replace(/\s*&\s*/g, " and ");
   }
 
@@ -189,7 +189,7 @@ export function parseWitnessCite(raw: string, corpus?: WitnessCorpus | null): Wi
     if (!/^[A-F]$/.test(letter)) return fail("G-APP-LETTER");
     const tail = restRaw.trim();
     if (tail === "") {
-      if (EMISSION_RULINGS.clauseLevelAppendix) return fail("G-APP-WHOLE");
+      if (EMISSION_SHAPE_SWITCHES.clauseLevelAppendix) return fail("G-APP-WHOLE");
       out.unitCpk = `APP ${letter}`;
       out.units = [{ label: `Appendix ${letter}`, cpk: `APP ${letter}`, key: `appendix-${letter.toLowerCase()}` }];
       return fail();
@@ -203,7 +203,7 @@ export function parseWitnessCite(raw: string, corpus?: WitnessCorpus | null): Wi
       // stored row form is emitted for them only ("Appendix A table N row R", "Appendix E part
       // N row R"). A table or part cite without its row, or a row form on any other appendix,
       // stays rejected.
-      if (EMISSION_RULINGS.clauseLevelAppendix) {
+      if (EMISSION_SHAPE_SWITCHES.clauseLevelAppendix) {
         const kindWord = match[1].toLowerCase();
         const storedRow = Boolean(match[3]) && ((letter === "A" && kindWord === "table") || (letter === "E" && kindWord === "part"));
         if (!storedRow) return fail("G-APP-WHOLE");
@@ -235,7 +235,7 @@ export function parseWitnessCite(raw: string, corpus?: WitnessCorpus | null): Wi
     key = `${match[3]}/${match[6]}`;
   } else if ((match = /^(\d+)(\s*)\/(\s*)(\d+)(.*)$/.exec(body))) {
     out.kind = "sr";
-    if (EMISSION_RULINGS.srCue) out.guards.push("G-SR-CUE");
+    if (EMISSION_SHAPE_SWITCHES.srCue) out.guards.push("G-SR-CUE");
     if (match[2] !== "" || match[3] !== "") out.guards.push("G-SPACE");
     if (match[5].trim() !== "") return fail(/^\s*\(/.test(match[5]) ? "G-NO-SR-PIN" : "G-UNPARSED");
     headLabel = `SR ${match[1]}/${match[4]}`;
@@ -502,7 +502,7 @@ export function checkWitnessRendering(input: WitnessRendering, corpus?: WitnessC
   // G-W-PIN: paragraph level where the unit has numbered paragraphs. A cross-referenced
   // unit is cited as the source refers to it and is checked by G-XREF-SCOPE instead.
   const xrefs = new Set((input.xrefCites ?? []).map((label) => citationLabelToCpk(label) ?? label));
-  if (EMISSION_RULINGS.paragraphPin && corpus) {
+  if (EMISSION_SHAPE_SWITCHES.paragraphPin && corpus) {
     for (const { cite } of parsed) {
       if (cite.guards.length > 0 || !cite.unitCpk || cite.kind === "sr") continue;
       for (const named of cite.units) {
@@ -559,7 +559,7 @@ export function checkWitnessRendering(input: WitnessRendering, corpus?: WitnessC
       const named = clean.some(({ cite }) => cite.units.some((unitCite) => unitCite.cpk === item.cite));
       if (!named || !containsText(claim, item.text)) guards.push("G-LIST-ITEM-CITES");
     }
-    if (EMISSION_RULINGS.perItemList) {
+    if (EMISSION_SHAPE_SWITCHES.perItemList) {
       const itemCites = new Set(input.listItems.map((item) => item.cite));
       if (clean.some(({ cite }) => cite.units.filter((unitCite) => itemCites.has(unitCite.cpk)).length > 1)) guards.push("G-LIST-PER-ITEM");
     }
