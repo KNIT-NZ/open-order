@@ -535,6 +535,9 @@ async function withRetries<T>(params: {
       if (emitted || detailOf(classified).retryAfterPlan === "stop" || !classified.retryable || attempt >= retryLimit) {
         throw classified;
       }
+      // A 503 is retried only while the question budget has a request left. With none left the
+      // budget failure is thrown now, as the next attempt would throw it, with no wait first.
+      if (classified.statusCode === 503 && params.budget && params.budget.remaining <= 0) throw budgetExhausted();
       params.hooks.onProviderRetry?.();
       await sleepImpl(delayFor(attempt, classified), params.hooks.signal);
     } finally {
