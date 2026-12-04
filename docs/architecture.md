@@ -26,7 +26,7 @@ This does not require microservices.
 ### Documents
 Top-level artefacts such as:
 - Speakers' Rulings 2023
-- Standing Orders 2023
+- Standing Orders 2026
 
 ### Sections
 Citable units such as:
