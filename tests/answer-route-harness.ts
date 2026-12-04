@@ -41,7 +41,7 @@ export function authority(
 
 function plan(kind: "incident" | "procedure") {
   return {
-    intent: "explain_rule", preferredCorpus: null, searchQueries: ["suspension of the sitting"],
+    intent: "admissibility", preferredCorpus: null, searchQueries: ["suspension of the sitting"],
     salientTerms: ["suspension"], notes: "synthetic",
     situation: {
       kind, actor: "member", setting: "Chamber", action: "suspend the sitting", affectedPerson: "",

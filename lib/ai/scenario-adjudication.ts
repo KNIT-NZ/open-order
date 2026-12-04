@@ -458,6 +458,7 @@ export async function admitJudgedOverlooked<T extends V40Authority>(input: {
 export type AdjudicationRouteReason =
   | "no_legacy_pack"
   | "planner_procedure"
+  | "planner_explain_rule"
   | "incident_corroborated"
   | "incident_uncorroborated"
   | "narrative_corroborated"
@@ -480,14 +481,19 @@ export function plannerRecordsEvent(situation: RoutingSituation): boolean {
  * kind=incident alone stays on the selector. Adjudication remains the secondary path.
  */
 export function adjudicationRouting(_question: string, kind: string | undefined, hasLegacy: boolean,
-  situation?: RoutingSituation): {
+  situation?: RoutingSituation, intent?: string | null): {
   adjudicate: boolean;
   reason: AdjudicationRouteReason;
 } {
   // A1: an empty or tie-emptied code pack is labelled withholding, never a model handoff.
   if (!hasLegacy) return { adjudicate: false, reason: "no_legacy_pack" };
-  if (kind === "procedure") return { adjudicate: false, reason: "planner_procedure" };
   const recorded = plannerRecordsEvent(situation);
+  // A rule explanation takes the explain_rule act check. Where the base route adjudicates (a recorded event
+  // and kind other than procedure), adjudication stays and the act check may only withhold from its result.
+  if (intent === "explain_rule" && !(recorded && kind !== "procedure")) {
+    return { adjudicate: false, reason: "planner_explain_rule" };
+  }
+  if (kind === "procedure") return { adjudicate: false, reason: "planner_procedure" };
   if (kind === "incident") {
     return recorded
       ? { adjudicate: true, reason: "incident_corroborated" }

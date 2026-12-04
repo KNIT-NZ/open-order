@@ -44,6 +44,7 @@ import {
   relationsFromPlanner,
   reasonFromProviderKind,
   resolveServedModel,
+  quoteAttestsActAndObject,
   selectOverlookedCandidates,
   stageReopeningQueries,
   tallyForumOutcomes,
@@ -880,7 +881,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           outcomeState.obligationCoverage = v517Selection.obligationDetails.map((detail) => detail.coverage);
           outcomeState.partial.push(...obligationPartialFacets(v517Selection.obligationDetails));
           const adjudicationRoute = adjudicationRouting(
-            question, plan.situation?.kind, v517Selection.finalAuthorities.length > 0, plan.situation,
+            question, plan.situation?.kind, v517Selection.finalAuthorities.length > 0, plan.situation, plan.intent,
           );
           const v40IncidentGate = adjudicationRoute.adjudicate;
           outcomeState.route = v40IncidentGate ? "incident_adjudication" : "semantic_selector";
@@ -1121,6 +1122,15 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           } else if (v40AuthoritySet.length === 0
             && buildV40Dossier({ question, searches, legacySelected: v40AuthoritySet }).length === 0) {
             markNoSourceBodies();
+          }
+          // A rule explanation serves only units whose text attests the asked act and object. On the adjudicated
+          // path this runs after adjudication and only removes units, so it never serves what adjudication withheld.
+          if (adjudicationRoute.reason === "planner_explain_rule" || (v40IncidentGate && plan.intent === "explain_rule")) {
+            const kept = v40AuthoritySet.filter((authority) => quoteAttestsActAndObject(
+              authority.sectionContent ?? "", plan.situation?.action, plan.situation?.verb, plan.situation?.object,
+            ));
+            if (kept.length < v40AuthoritySet.length) noteActFacet();
+            v40AuthoritySet = kept;
           }
           {
             const knownStatus = new Set(["not_nominated", "rejected", "admitted", "withheld_no_primary", "not_reviewed_limit"]);
