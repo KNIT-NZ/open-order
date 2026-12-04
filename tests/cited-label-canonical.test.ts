@@ -186,7 +186,7 @@ async function ask(line: string) {
   const generateJson = async <T,>(request: AiGenerateJsonRequest): Promise<T> => {
     if (request.systemInstruction.includes("ONLY planning targeted retrieval")) {
       const value = {
-        intent: "explain_rule", preferredCorpus: null, searchQueries: ["leave"],
+        intent: "admissibility", preferredCorpus: null, searchQueries: ["leave"],
         salientTerms: ["leave"], notes: "synthetic",
         situation: {
           kind: "procedure", actor: "leader", setting: "the House", action: "grant leave",

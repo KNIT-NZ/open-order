@@ -121,7 +121,7 @@ function authority(label: string, sectionId: string, sectionContent = QUOTE, pat
 
 function plan(kind: "incident" | "procedure", setting = "Chamber", affectedPerson = "") {
   return {
-    intent: "explain_rule",
+    intent: "admissibility",
     preferredCorpus: null,
     searchQueries: ["suspension of the sitting"],
     salientTerms: ["suspension"],

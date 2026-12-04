@@ -29,7 +29,7 @@ async function ask(input: {
   const generateJson = async <T,>(request: AiGenerateJsonRequest): Promise<T> => {
     if (request.systemInstruction.includes("ONLY planning targeted retrieval")) {
       const value = {
-        intent: "explain_rule", preferredCorpus: null, searchQueries: ["sitting"],
+        intent: "admissibility", preferredCorpus: null, searchQueries: ["sitting"],
         salientTerms: ["house"], notes: "synthetic",
         situation: {
           kind: "procedure", actor: "member", setting: "the House", action: "sit",

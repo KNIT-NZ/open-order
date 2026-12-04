@@ -86,7 +86,7 @@ async function askLiveAnswer1(codeAdmitted = false): Promise<Events> {
       };
     } else if (request.systemInstruction.includes("ONLY planning targeted retrieval")) {
       value = {
-        intent: "explain_rule", preferredCorpus: null, searchQueries: ["suspension of Standing Orders"],
+        intent: "admissibility", preferredCorpus: null, searchQueries: ["suspension of Standing Orders"],
         salientTerms: ["suspension"], notes: "constructed",
         situation: {
           kind: "incident", actor: "backbench member", setting: "House",

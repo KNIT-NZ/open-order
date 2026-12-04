@@ -732,7 +732,7 @@ async function probe(
     request.onProviderAttemptStart?.("gemini-3.5-flash-lite");
     if (request.systemInstruction.includes("ONLY planning targeted retrieval")) {
       const value = {
-        intent: "explain_rule",
+        intent: "admissibility",
         preferredCorpus: null,
         searchQueries: ["suspension of the sitting"],
         salientTerms: ["suspension"],

@@ -83,7 +83,7 @@ async function run(s: Scenario) {
     }
     if (sys.includes("ONLY planning targeted retrieval")) {
       calls.push("plan");
-      return ok({ intent: "explain_rule", preferredCorpus: null, searchQueries: ["disorderly member withdraw"],
+      return ok({ intent: "admissibility", preferredCorpus: null, searchQueries: ["disorderly member withdraw"],
         salientTerms: ["withdraw"], notes: "constructed",
         situation: { kind: "incident", actor: "member", setting: "Chamber", action: s.action ?? "", affectedPerson: "",
           proceduralMoment: "debate", decisionQuestion: "Can the member be ordered out?",
