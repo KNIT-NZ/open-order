@@ -300,6 +300,43 @@ export function validateV40Proposal<T extends V40Authority>(input: {
     reason: "v40_quoted_source_adjudication", dispositions, unavailableNominations, qualifications, rejectedGoverning };
 }
 
+/** F1: the recovery call itself, one provider JSON stage timeout (30 s). */
+export const RECOVERY_CALL_RESERVE_MS = 30_000;
+/** F1: kept free after recovery for drafting (75 s draft timeout) and claim validation (30 s JSON timeout). */
+export const RECOVERY_DRAFTING_RESERVE_MS = 105_000;
+
+/**
+ * F1: recovery starts only when the recovery call and the drafting reserve both
+ * still fit before the request deadline. Verification is unchanged.
+ */
+export function recoveryWithinBudget(now: number, deadlineAt: number): boolean {
+  if (!Number.isFinite(now) || !Number.isFinite(deadlineAt)) return false;
+  return deadlineAt - now >= RECOVERY_CALL_RESERVE_MS + RECOVERY_DRAFTING_RESERVE_MS;
+}
+
+/**
+ * F2: apply code admission (A2) to a review and re-apply the primary-witness rule.
+ * Only code-admitted units are kept. If no admitted governing witness is left, the
+ * review becomes a no-governing-witness review with the same codes the validator uses,
+ * so a qualification or implementation witness is never served alone.
+ */
+export function applyCodeAdmission<T extends V40Authority>(
+  review: V40Review<T>, admittedIds: ReadonlySet<string>,
+): V40Review<T> {
+  if (review.reason !== "v40_quoted_source_adjudication") return review;
+  const kept = review.authorities.filter((source) => admittedIds.has(source.sectionId));
+  const governing = kept.some((source) => review.dispositions.some((row) =>
+    row.citationLabel === source.citationLabel && row.corpus === source.documentCorpus &&
+    row.status === "admitted" && row.role === "governing"));
+  if (governing) return { ...review, authorities: kept };
+  const dispositions = review.dispositions.map((row) => row.status === "admitted"
+    ? { ...row, status: "withheld_no_primary" as const, reason: "missing-primary-governing-witness" }
+    : row);
+  return { ...review, authorities: [], accepted: [],
+    rejected: [...review.rejected, "missing-primary-governing-witness"],
+    reason: "v40_no_governing_witness", dispositions };
+}
+
 /** A second review may reconsider omitted or previously non-governing sources,
  * never any source with a failed deterministic or model scope check. */
 export function v402RecoveryCandidates<T extends V40Authority>(input: {

@@ -74,7 +74,7 @@ import {
 } from "@/lib/ai/prompts";
 import { findOmittedSourceQualifications } from "@/lib/ai/qualification-guard";
 import {
-  adjudicationRouting, admitJudgedOverlooked, buildV40Dossier, validateV40Proposal,
+  adjudicationRouting, admitJudgedOverlooked, applyCodeAdmission, buildV40Dossier, recoveryWithinBudget, validateV40Proposal,
   v40SourceScopeMismatch,
   v401AcceptIndependentRepair, v402RecoveryCandidates, v402RepairRefusals,
   type V402Disposition, type V40Situation,
@@ -929,6 +929,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           let v40AuthoritySet = [...v517Selection.finalAuthorities];
           // A2: model output may reject, rank or phrase within the code-admitted set; it never adds or swaps a unit.
           const codeAdmittedById = new Map(v517Selection.finalAuthorities.map((authority) => [authority.sectionId, authority]));
+          const codeAdmittedIds: ReadonlySet<string> = new Set(codeAdmittedById.keys());
           const withinCodeAdmitted = (list: Array<{ sectionId: string }>) =>
             list.flatMap((item) => {
               const own = codeAdmittedById.get(item.sectionId);
@@ -993,10 +994,11 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                   }),
                 });
                 const v40Parsed = v40SourceAdjudicationSchema.parse(v40Provider.value);
-                const v40Review = validateV40Proposal({
+                // F2: A2 code admission, then the primary-witness rule again on what is left.
+                const v40Review = applyCodeAdmission(validateV40Proposal({
                   question, candidates: dossier, proposal: v40Parsed,
                   setting: plan.situation?.setting, action: plan.situation?.action,
-                });
+                }), codeAdmittedIds);
                 v40AuthoritySet = withinCodeAdmitted(v40Review.authorities);
                 noteActQualification(v40Review.dispositions
                   .filter((row) => row.reason === "act_attestation_unconfirmed")
@@ -1015,13 +1017,16 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                   rejectedGoverning: v40Review.rejectedGoverning,
                 };
                 if (v40Review.reason === "v40_no_governing_witness") {
-                  const candidates = v402RecoveryCandidates({ question, candidates: dossier, review: v40Review });
+                  // F2: recovery reviews code-admitted candidates only.
+                  const candidates = v402RecoveryCandidates({ question, candidates: dossier, review: v40Review })
+                    .filter((source) => codeAdmittedById.has(source.sectionId));
                   v40Diagnostic.recovery.candidates = candidates.map((source) => `${source.documentCorpus}:${source.citationLabel}`);
                   v40Diagnostic.recovery.status = candidates.length === 0 ? "no_eligible_sources" : "time_budget_exhausted";
                   // The deadline status is set before recovery runs. Only entering this block counts as recovery.
                   if (admissionDebugTrace) admissionDebugTrace.recoveryGateElapsedMs = Date.now() - started;
                   // A1: recovery never runs without a code-admitted pack.
-                  if (codeAdmittedById.size > 0 && candidates.length > 0 && Date.now() - started < 20_000) {
+                  // F1: the remaining request budget, less the recovery call and the drafting reserve.
+                  if (codeAdmittedById.size > 0 && candidates.length > 0 && recoveryWithinBudget(Date.now(), budgetDeadlineAt)) {
                     recoveryRan = true;
                     if (admissionDebugTrace) admissionDebugTrace.recoveryRan = true;
                     send("stage", { key: "selecting", label: "Reviewing eligible governing evidence again" });
@@ -1041,30 +1046,32 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                       const review = validateV40Proposal({ question,
                         candidates: candidates.map((source) => ({ ...source, sectionContent: source.sectionContent.slice(0, 1350) })),
                         proposal, setting: plan.situation?.setting, action: plan.situation?.action });
-                      v40Diagnostic.recovery.dispositions = review.dispositions;
-                      v40Diagnostic.recovery.unavailableNominations = review.unavailableNominations;
-                      v40Diagnostic.recovery.selected = review.accepted;
-                      v40Diagnostic.recovery.rejected = review.rejected;
-                      v40Diagnostic.recovery.status = review.reason;
-                      noteActQualification(review.dispositions
+                      // F2: the recovered pack needs an admitted governing witness inside the code pack.
+                      const admittedRecovery = applyCodeAdmission(review, codeAdmittedIds);
+                      v40Diagnostic.recovery.dispositions = admittedRecovery.dispositions;
+                      v40Diagnostic.recovery.unavailableNominations = admittedRecovery.unavailableNominations;
+                      v40Diagnostic.recovery.selected = admittedRecovery.accepted;
+                      v40Diagnostic.recovery.rejected = admittedRecovery.rejected;
+                      v40Diagnostic.recovery.status = admittedRecovery.reason;
+                      noteActQualification(admittedRecovery.dispositions
                         .filter((row) => row.reason === "act_attestation_unconfirmed")
                         .map((row) => row.citationLabel));
-                      v40Diagnostic.qualifications = [...new Set([...v40Diagnostic.qualifications, ...review.qualifications])];
-                      v40Diagnostic.rejectedGoverning = [...v40Diagnostic.rejectedGoverning, ...review.rejectedGoverning]
+                      v40Diagnostic.qualifications = [...new Set([...v40Diagnostic.qualifications, ...admittedRecovery.qualifications])];
+                      v40Diagnostic.rejectedGoverning = [...v40Diagnostic.rejectedGoverning, ...admittedRecovery.rejectedGoverning]
                         .filter((row, index, all) => all.findIndex((item) => item.id === row.id) === index);
-                      if (review.authorities.length > 0) {
+                      if (admittedRecovery.authorities.length > 0) {
                         const fullById = new Map(candidates.map((source) => [source.sectionId, source]));
-                        const restored = review.authorities.flatMap((source) => {
+                        const restored = admittedRecovery.authorities.flatMap((source) => {
                           const full = fullById.get(source.sectionId);
                           return full ? [full] : [];
                         });
                         const kept = withinCodeAdmitted(restored);
-                        if (restored.length === review.authorities.length && kept.length > 0) {
+                        if (restored.length === admittedRecovery.authorities.length && kept.length > 0) {
                           v40AuthoritySet = kept;
                           outcomeState.adjudicationRecovery = true;
                           v40Diagnostic.status = "v402_recheck_governing_recovery";
-                          v40Diagnostic.selected = review.accepted;
-                          v40Diagnostic.gaps = review.gaps;
+                          v40Diagnostic.selected = admittedRecovery.accepted;
+                          v40Diagnostic.gaps = admittedRecovery.gaps;
                           v40Diagnostic.recovery.status = "accepted_source_witness";
                         }
                       }
