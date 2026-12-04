@@ -6,9 +6,18 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { chunkSectionText } from "../lib/chunking";
+import { gitMetadataSkipReason } from "./git-metadata";
 
 const PDF_URL = "https://www3.parliament.nz/media/10672/speakers-rulings-2023.pdf";
 const MANIFEST_SHA256 = "8b813818150c461d5aba53c6b328c1631aad65f5d891b5c575a5d026ad68a1b1";
+
+// The PDF rebuild below is a network test and is opt-in. It downloads the
+// publication from the Parliament website, so it runs only when
+// OO_NETWORK_TESTS=1 is set, for example:
+//   OO_NETWORK_TESTS=1 npm test
+// CI=true alone never triggers the download; it skips with the reason below.
+const NETWORK_TESTS = process.env.OO_NETWORK_TESTS === "1";
+const networkSkip = NETWORK_TESTS ? false : "network test: set OO_NETWORK_TESTS=1 to download the Parliament PDF and rebuild the fingerprints";
 
 const fingerprints = JSON.parse(readFileSync(new URL("./fixtures/sr-fingerprints.json", import.meta.url), "utf8")) as {
   edition: string;
@@ -59,7 +68,7 @@ function inRulingRun(label: string, start: string, end: string): boolean {
   return value >= order(start) && value <= order(end);
 }
 
-test("Speakers' Rulings fingerprints are recorded and the publication is not in the tree", () => {
+test("Speakers' Rulings fingerprints are recorded and the publication is not in the tree", (t) => {
   assert.equal(fingerprints.edition, "2023");
   assert.equal(fingerprints.rulingCount, 1337);
   assert.equal(fingerprints.chunkCount, 1349);
@@ -75,6 +84,12 @@ test("Speakers' Rulings fingerprints are recorded and the publication is not in 
   assert.match(fingerprints.textPin, /poppler 25\.03\.0 differs in the CONTENTS dot leaders only/);
   const manifest = readFileSync(new URL("./fixtures/SR-PACK-MANIFEST.sha256", import.meta.url));
   assert.equal(sha256(manifest), MANIFEST_SHA256);
+  // git ls-files needs git metadata; skip the tree check in a ZIP export.
+  const gitSkip = gitMetadataSkipReason();
+  if (gitSkip) {
+    t.skip(gitSkip);
+    return;
+  }
   const tracked = spawnSync("git", ["ls-files"], { encoding: "utf8" });
   assert.equal(tracked.status, 0, tracked.stderr);
   const published = tracked.stdout.split("\n").filter((path) =>
@@ -86,7 +101,7 @@ test("Speakers' Rulings fingerprints are recorded and the publication is not in 
   assert.deepEqual(untracked, []);
 });
 
-test("the official PDF rebuilds to the recorded fingerprints", { timeout: 120_000 }, async (t) => {
+test("the official PDF rebuilds to the recorded fingerprints", { timeout: 120_000, skip: networkSkip }, async (t) => {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 30_000);
   let pdf: Buffer | undefined;
