@@ -31,6 +31,8 @@ export const EMISSION_SHAPE_SWITCHES: Readonly<Record<
 export type WitnessUnit = {
   /** Unit CPK, e.g. "SO 104", "APP D cl 1", "APP A note". */
   cpk: string;
+  /** Pack section_key, verbatim: "so-104", "appendix-d-cl-1", "appendix-a-table-1-row-1". */
+  key: string;
   /** Structural nodes from buildProvisionTree, e.g. "SO 104(1)". */
   nodes: readonly string[];
   heading: string | null;
@@ -39,11 +41,37 @@ export type WitnessUnit = {
 
 export type WitnessCorpus = {
   unit(cpk: string): WitnessUnit | null;
+  /** Exact pack section_key lookup. Keys are never case-folded or otherwise normalised. */
+  unitByKey(key: string): WitnessUnit | null;
   /** cpk "R n/m". */
   srExists(cpk: string): boolean;
 };
 
 export type WitnessCiteUnit = { label: string; cpk: string; key: string; rangeEnd?: boolean };
+
+/**
+ * Grounding options. groundKey replaces the derived key at grounding only (the fixture
+ * runner passes a row key_under_test here); the emitted unit keys are unchanged.
+ */
+export type WitnessGroundOptions = { groundKey?: string | null };
+
+/**
+ * The one key derivation: the key of a canonical unit CPK, or null when the
+ * CPK has no pack key form. Appendix A and E rows take the pack key verbatim
+ * ("appendix-a-table-N-row-R", "appendix-e-part-N-row-R"); there is no "app-" alias.
+ */
+export function witnessUnitKey(unitCpk: string): string | null {
+  let match: RegExpExecArray | null;
+  if ((match = /^SO ([1-9]\d*[A-Z]{0,2})$/.exec(unitCpk))) return `so-${match[1].toLowerCase()}`;
+  if ((match = /^R ([1-9]\d*\/[1-9]\d*)$/.exec(unitCpk))) return match[1];
+  if ((match = /^APP ([A-F]) cl ([1-9]\d*[A-Z]{0,2})$/.exec(unitCpk))) return `appendix-${match[1].toLowerCase()}-cl-${match[2].toLowerCase()}`;
+  if (unitCpk === "APP A note") return "appendix-a-note";
+  if ((match = /^APP (A table|E part) ([1-9]\d*) row ([1-9]\d*)$/.exec(unitCpk))) {
+    const [letter, kind] = match[1].split(" ");
+    return `appendix-${letter.toLowerCase()}-${kind}-${match[2]}-row-${match[3]}`;
+  }
+  return null;
+}
 
 export type WitnessCiteParse = {
   kind: "so" | "sr" | "app" | null;
@@ -136,17 +164,17 @@ function expandSeqs(head: string, tail: PinTail): Array<{ pins: string[]; rangeE
 
 const pinText = (pins: string[]) => pins.map((pin) => `(${pin})`).join("");
 
+/**
+ * A pin follows the structure of its source: the exact node must be in the unit tree. There is
+ * no suffix match and no level skipping, so SO 47(a) does not ground where (a) exists only
+ * as SO 47(2)(a).
+ */
 function pinExists(unit: WitnessUnit, cpk: string): boolean {
-  if (unit.nodes.includes(cpk)) return true;
-  // Known residual, not built for: a skipped-level pin such as SO 47(a), where (a)
-  // exists only under (2), is found by suffix as the v1 locator does. G-LIST-ITEM-CITES
-  // still rejects it on list renderings.
-  const suffix = cpk.slice(unit.cpk.length);
-  return suffix.startsWith("(") && unit.nodes.some((node) => node.startsWith(`${unit.cpk}(`) && node.endsWith(suffix));
+  return unit.nodes.includes(cpk);
 }
 
 /** Parse one bracket's contents against the emission grammar. */
-export function parseWitnessCite(raw: string, corpus?: WitnessCorpus | null): WitnessCiteParse {
+export function parseWitnessCite(raw: string, corpus?: WitnessCorpus | null, options?: WitnessGroundOptions): WitnessCiteParse {
   const out: WitnessCiteParse = { kind: null, unitCpk: null, units: [], join: "single", guards: [] };
   const fail = (...guards: string[]) => {
     out.guards = uniq([...out.guards, ...guards]);
@@ -198,21 +226,29 @@ export function parseWitnessCite(raw: string, corpus?: WitnessCorpus | null): Wi
       if (letter !== "A") return fail("G-APP-NOTE");
       out.unitCpk = "APP A note";
       out.units = [{ label: "Appendix A note", cpk: "APP A note", key: "appendix-a-note" }];
-    } else if ((match = /^(table|part)\s+([1-9]\d*)(?:\s+row\s+([1-9]\d*))?$/i.exec(tail))) {
+    } else if ((match = /^(table|part)(\s+)([1-9]\d*)(?:(\s+)(row)(\s+)([1-9]\d*))?$/i.exec(tail))) {
       // Appendices A and E have no clauses, so the
       // stored row form is emitted for them only ("Appendix A table N row R", "Appendix E part
       // N row R"). A table or part cite without its row, or a row form on any other appendix,
-      // stays rejected.
+      // stays rejected. Order: case, then spacing, then scope, so a fault in both case and
+      // scope reports both guards. Emitted text is never normalised (loose case and spacing are
+      // tolerated when reading only): any run of more than one space is G-SPACE. A capital
+      // Table or Part is G-CASE; a capital Row after a lower-case table or part is not the
+      // canonical row word (G-APP-CANON), as the gate fixtures expect.
+      const [, kindRaw, gap1, table, gap2, rowWord, gap3, row] = match;
+      const kind = kindRaw.toLowerCase();
+      if (kindRaw !== kind) out.guards.push("G-CASE");
+      else if (rowWord !== undefined && rowWord !== "row") out.guards.push("G-APP-CANON");
+      // A comma form is already G-APP-CANON; otherwise the word, letter and tail are one space apart.
+      const headGaps = comma1 || comma2 ? [] : (/^(?:Appendix|App\.?)(\s*)[A-Za-z](?![A-Za-z])(\s*)/i.exec(body)?.slice(1) ?? []);
+      if ([...headGaps, gap1, ...(row ? [gap2, gap3] : [])].some((gap) => gap !== " ")) out.guards.push("G-SPACE");
       if (EMISSION_SHAPE_SWITCHES.clauseLevelAppendix) {
-        const kindWord = match[1].toLowerCase();
-        const storedRow = Boolean(match[3]) && ((letter === "A" && kindWord === "table") || (letter === "E" && kindWord === "part"));
+        const storedRow = Boolean(row) && ((letter === "A" && kind === "table") || (letter === "E" && kind === "part"));
         if (!storedRow) return fail("G-APP-WHOLE");
-        if (match[1] !== kindWord) out.guards.push("G-CASE");
       }
-      const kind = match[1].toLowerCase();
-      const cpk = `APP ${letter} ${kind} ${match[2]}${match[3] ? ` row ${match[3]}` : ""}`;
+      const cpk = `APP ${letter} ${kind} ${table}${row ? ` row ${row}` : ""}`;
       out.unitCpk = cpk;
-      out.units = [{ label: `Appendix ${letter} ${kind} ${match[2]}${match[3] ? ` row ${match[3]}` : ""}`, cpk, key: cpk.toLowerCase().replace(/\s+/g, "-") }];
+      out.units = [{ label: `Appendix ${letter} ${kind} ${table}${row ? ` row ${row}` : ""}`, cpk, key: witnessUnitKey(cpk) ?? "" }];
     } else if ((match = /^(cl\.?|clause)(\s*)(\d+)([A-Za-z]{0,2})(.*)$/i.exec(tail))) {
       if (match[1] !== "cl") out.guards.push("G-APP-CANON");
       if (match[2] !== " ") out.guards.push("G-SPACE");
@@ -258,7 +294,7 @@ export function parseWitnessCite(raw: string, corpus?: WitnessCorpus | null): Wi
 
   if (out.kind === "app" && !headCpk) {
     // note, table and part units carry no pins.
-    return finishExistence(out, corpus);
+    return finishExistence(out, corpus, options);
   }
   out.unitCpk = headCpk;
   const tail = parsePinTail(rest);
@@ -270,10 +306,16 @@ export function parseWitnessCite(raw: string, corpus?: WitnessCorpus | null): Wi
     key,
     ...(rangeEnd ? { rangeEnd } : {}),
   }));
-  return finishExistence(out, corpus);
+  return finishExistence(out, corpus, options);
 }
 
-function finishExistence(out: WitnessCiteParse, corpus?: WitnessCorpus | null): WitnessCiteParse {
+/**
+ * Grounding. SO and appendix units ground by exact pack key: the derived key, or
+ * options.groundKey when given. A key that is not a pack key is G-UNIT-EXIST. A pack key that
+ * names a different unit from the cited label is G-KEY-LABEL: a key never grounds another
+ * label. Pins are checked against the unit tree by exact node.
+ */
+function finishExistence(out: WitnessCiteParse, corpus?: WitnessCorpus | null, options?: WitnessGroundOptions): WitnessCiteParse {
   out.guards = uniq(out.guards);
   if (out.guards.length > 0 || !corpus || !out.unitCpk) return out;
   const found: string[] = [];
@@ -286,9 +328,14 @@ function finishExistence(out: WitnessCiteParse, corpus?: WitnessCorpus | null): 
       if (!corpus.srExists(unit.cpk)) found.push("G-UNIT-EXIST");
       continue;
     }
-    const known = corpus.unit(out.unitCpk);
+    const key: string | null = options?.groundKey ?? witnessUnitKey(out.unitCpk);
+    const known: WitnessUnit | null = key ? corpus.unitByKey(key) : null;
     if (!known) {
       found.push("G-UNIT-EXIST");
+      continue;
+    }
+    if (known.cpk !== out.unitCpk) {
+      found.push("G-KEY-LABEL");
       continue;
     }
     if (unit.cpk !== out.unitCpk && !pinExists(known, unit.cpk)) found.push("G-PIN-EXIST");
@@ -323,13 +370,13 @@ export function findWitnessBrackets(text: string): { brackets: WitnessBracket[];
 }
 
 /** Validate a cite-only input (one or more brackets, nothing else that matters). */
-export function checkWitnessCite(text: string, corpus?: WitnessCorpus | null): { guards: string[]; units: WitnessCiteUnit[] } {
+export function checkWitnessCite(text: string, corpus?: WitnessCorpus | null, options?: WitnessGroundOptions): { guards: string[]; units: WitnessCiteUnit[] } {
   const { brackets, balanced } = findWitnessBrackets(text);
   if (!balanced) return { guards: ["G-BRACKET-BALANCE"], units: [] };
   const guards: string[] = [];
   const units: WitnessCiteUnit[] = [];
   for (const bracket of brackets) {
-    const parsed = parseWitnessCite(bracket.inner, corpus);
+    const parsed = parseWitnessCite(bracket.inner, corpus, options);
     guards.push(...parsed.guards);
     units.push(...parsed.units);
   }
@@ -342,14 +389,15 @@ export function checkWitnessCite(text: string, corpus?: WitnessCorpus | null): {
 
 /**
  * Typing rungs, first match wins. A negated declarative ("cannot", "No ... is required")
- * is a limitation, not a duty. The SO 388 / SO 132 modal-passive lists ("may be put",
+ * is a limitation, not a duty. So is a scope exemption ("does not apply", "do not apply"): it
+ * removes a case from a rule and imposes nothing. The SO 388 / SO 132 modal-passive lists ("may be put",
  * "may be interrupted") take rung 3 like any other "may" clause, so they type as permission.
  * The type never licenses wording; see G-DECL-NO-MAY and G-DECL-NO-MUST.
  */
 export function witnessTypeOf(form: string, clause: string): WitnessType {
   if (form === "WF-SR-QP") return "practice"; // rung 5: SR text, any modal
   const text = clause.replace(/\s+/g, " ").toLowerCase();
-  if (/\b(?:cannot|may not|shall not|must not)\b/.test(text) || /\bno\b[^.;]*\bis required\b/.test(text)) return "limitation"; // rung 1
+  if (/\b(?:cannot|may not|shall not|must not|does not apply|do not apply)\b/.test(text) || /\bno\b[^.;]*\bis required\b/.test(text)) return "limitation"; // rung 1
   if (/\b(?:must|shall)\b|\b(?:is|are) required to\b/.test(text)) return "duty"; // rung 2
   if (/\bmay\b|\bthinks fit\b|\bat the discretion of\b/.test(text)) return "permission"; // rung 3
   if (/\bit is the practice\b|\bconvention\b/.test(text)) return "practice"; // rung 5 wording

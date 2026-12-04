@@ -1,5 +1,6 @@
 /**
- * Offline runner for the WP2 citation fixtures (WP2-CITE-FIXTURES v1..v1.3 jsonl).
+ * Offline runner for the WP2 citation fixtures (WP2-CITE-FIXTURES v1..v1.6 jsonl). A row with
+ * key_under_test (v1.4+) is grounded on that key instead of the derived one.
  * The fixture file path is a parameter; nothing outside the repository is read except
  * that file. No network, no model.
  *
@@ -41,22 +42,26 @@ export type FixtureRow = {
   act_qualification?: string[] | null;
   no_actor?: boolean | null;
   mutation_kills: string | null;
+  /** v1.4+: ground on this key instead of the derived one. */
+  key_under_test?: string | null;
 };
 
 export type RowResult = { id: string; pass: boolean; expected: string[]; got: string[]; reason: string };
 
-let soUnits: Map<string, WitnessUnit> | null = null;
+let soUnits: { byCpk: Map<string, WitnessUnit>; byKey: Map<string, WitnessUnit> } | null = null;
 
-function standingOrderUnits(): Map<string, WitnessUnit> {
+function standingOrderUnits(): { byCpk: Map<string, WitnessUnit>; byKey: Map<string, WitnessUnit> } {
   if (soUnits) return soUnits;
   const pack = JSON.parse(readFileSync(new URL("./fixtures/so-pack.json", import.meta.url), "utf8")) as {
-    sections: Array<{ citation_label: string; content: string; heading: string | null }>;
+    sections: Array<{ citation_label: string; section_key: string; content: string; heading: string | null }>;
   };
-  soUnits = new Map();
+  soUnits = { byCpk: new Map(), byKey: new Map() };
   for (const section of pack.sections) {
     const cpk = citationLabelToCpk(section.citation_label);
     if (!cpk) continue;
-    soUnits.set(cpk, { cpk, nodes: buildProvisionTree(section.citation_label, section.content), heading: section.heading, content: section.content });
+    const unit = { cpk, key: section.section_key, nodes: buildProvisionTree(section.citation_label, section.content), heading: section.heading, content: section.content };
+    soUnits.byCpk.set(cpk, unit);
+    soUnits.byKey.set(section.section_key, unit);
   }
   return soUnits;
 }
@@ -79,7 +84,8 @@ export function fixtureCorpus(rows: FixtureRow[]): WitnessCorpus {
     if (chapter && last) chapterMax.set(Number(chapter[1]), Number(last[1]));
   }
   return {
-    unit: (cpk) => units.get(cpk) ?? null,
+    unit: (cpk) => units.byCpk.get(cpk) ?? null,
+    unitByKey: (key) => units.byKey.get(key) ?? null,
     srExists: (cpk) => {
       if (known.has(cpk)) return true;
       const parts = /^R (\d+)\/(\d+)$/.exec(cpk);
@@ -97,7 +103,7 @@ const dedupe = <T>(values: T[], key: (value: T) => string) => {
 
 export function runFixtureRow(row: FixtureRow, corpus: WitnessCorpus): RowResult {
   const result = row.input_kind === "cite"
-    ? checkWitnessCite(row.input, corpus)
+    ? checkWitnessCite(row.input, corpus, { groundKey: row.key_under_test ?? null })
     : checkWitnessRendering({
       text: row.input,
       form: row.witness_form,
