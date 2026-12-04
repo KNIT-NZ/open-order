@@ -75,6 +75,7 @@ import {
 import { findOmittedSourceQualifications } from "@/lib/ai/qualification-guard";
 import {
   adjudicationRouting, admitJudgedOverlooked, applyCodeAdmission, buildV40Dossier, recoveryWithinBudget, validateV40Proposal,
+  verifiedQualificationUnits,
   v40SourceScopeMismatch,
   v401AcceptIndependentRepair, v402RecoveryCandidates, v402RepairRefusals,
   type V402Disposition, type V40Situation,
@@ -886,6 +887,9 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           const actLabels = new Set<string>();
           const forumLabels = new Set<string>();
           const outageLabels = new Set<string>();
+          // F3 (held): a qualification served without a governing witness is listed as unconfirmed.
+          const qualificationLabels = new Set<string>();
+          let qualificationOnlyPack = false;
           const remember = (target: Set<string>, labels: string[]) => {
             for (const label of labels) {
               const text = String(label ?? "").trim();
@@ -909,7 +913,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           const hiddenLabel = (label: string) => {
             const text = String(label ?? "");
             const has = (set: Set<string>) => set.has(text) || [...set].some((item) => item.toLowerCase() === text.toLowerCase());
-            return has(actLabels) || has(forumLabels) || has(outageLabels);
+            return has(actLabels) || has(forumLabels) || has(outageLabels) || has(qualificationLabels);
           };
           // Every admitted source stays in the citation list. A qualified admission is labelled.
           const listedAuthorities = <T extends { citationLabel?: string }>(list: T[]) =>
@@ -1075,6 +1079,20 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                         }
                       }
                     } catch { /* Preserve the empty pack. No raw provider error is exposed. */ }
+                  }
+                }
+                // F3 (held): no governing witness survived code admission and recovery.
+                // In-pack verified qualification witnesses are served as an honest partial,
+                // each listed as unconfirmed. Nothing outside the code pack, nothing unverified.
+                if (v40AuthoritySet.length === 0) {
+                  const qualificationUnits = withinCodeAdmitted(verifiedQualificationUnits({
+                    dispositions: [...v40Diagnostic.dispositions, ...v40Diagnostic.recovery.dispositions],
+                    candidates: dossier, admittedIds: codeAdmittedIds,
+                  }));
+                  if (qualificationUnits.length > 0) {
+                    v40AuthoritySet = qualificationUnits;
+                    qualificationOnlyPack = true;
+                    remember(qualificationLabels, qualificationUnits.map((source) => source.citationLabel));
                   }
                 }
               } catch (adjudicationError) {
@@ -2061,7 +2079,8 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             const initialUnsupported = new Set(answerClaims
               .filter((claim) => modelRejected(claim.id) || nonAppealableIds.has(claim.id))
               .map((claim) => claim.id));
-            if (facetOnlyGap) {
+            // F3 (held): a qualification-only pack takes the same strict partial path.
+            if (facetOnlyGap || qualificationOnlyPack) {
               // R4 (6b): any claim that fails the model or deterministic checks keeps
               // the base verdict. No prune, appeal or rebuild is tried for a facet gap.
               if (answerClaims.length === 0 || initialUnsupported.size > 0) {

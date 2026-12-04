@@ -337,6 +337,29 @@ export function applyCodeAdmission<T extends V40Authority>(
     reason: "v40_no_governing_witness", dispositions };
 }
 
+/**
+ * F3 (held): code-pack units that a review verified as a qualification witness
+ * (every check passed; withheld only for want of a governing witness) and that no
+ * review rejected. At most four, the admission limit.
+ */
+export function verifiedQualificationUnits<T extends V40Authority>(input: {
+  dispositions: V402Disposition[]; candidates: T[]; admittedIds: ReadonlySet<string>;
+}): T[] {
+  const key = (label: string, corpus: string) => `${corpus}:${label}`;
+  const rejected = new Set(input.dispositions.filter((row) => row.status === "rejected")
+    .map((row) => key(row.citationLabel, row.corpus)));
+  const verified = new Set(input.dispositions.filter((row) => row.status === "withheld_no_primary" &&
+    row.role === "qualification" && row.reason === "missing-primary-governing-witness")
+    .map((row) => key(row.citationLabel, row.corpus)));
+  const seen = new Set<string>();
+  return input.candidates.filter((source) => {
+    const id = key(source.citationLabel, source.documentCorpus);
+    if (seen.has(id) || !verified.has(id) || rejected.has(id) || !input.admittedIds.has(source.sectionId)) return false;
+    seen.add(id);
+    return true;
+  }).slice(0, 4);
+}
+
 /** A second review may reconsider omitted or previously non-governing sources,
  * never any source with a failed deterministic or model scope check. */
 export function v402RecoveryCandidates<T extends V40Authority>(input: {
