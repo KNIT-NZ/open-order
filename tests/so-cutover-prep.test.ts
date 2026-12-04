@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { describeStandingOrders } from "../lib/sources-edition-label";
+import { gitMetadataSkipReason } from "./git-metadata";
 import {
   assertRehearseInterlock,
   assertStartingCorpus,
@@ -26,6 +27,8 @@ import {
 
 const baseline = loadOldPackBaseline();
 const baselinePath = new URL("../data/sources/standing-orders-2026-old-pack-sections.json", import.meta.url);
+// Both git show tests need the pinned old-pack commit; they skip in a ZIP export or a shallow clone.
+const oldPackGitSkip = gitMetadataSkipReason(`${OLD_PACK_GIT}:tests/fixtures/so-pack.json`, `${OLD_PACK_GIT}:data/sources/standing-orders-2026.provenance.json`);
 
 function liveFromBaseline(source = baseline): LiveCorpus {
   const sourceDocument = source.document;
@@ -51,9 +54,14 @@ function liveFromBaseline(source = baseline): LiveCorpus {
   };
 }
 
-test("the old 2026 pack file is pinned and is the accepted starting state", () => {
+test("the old 2026 pack file is pinned and is the accepted starting state", (t) => {
   const bytes = readFileSync(baselinePath);
   assert.equal(createHash("sha256").update(bytes).digest("hex"), OLD_PACK_SECTIONS_SHA256);
+  assert.doesNotThrow(() => assertStartingCorpus(liveFromBaseline(), baseline));
+  if (oldPackGitSkip) {
+    t.skip(oldPackGitSkip);
+    return;
+  }
   const shown = spawnSync("git", ["show", `${OLD_PACK_GIT}:tests/fixtures/so-pack.json`], { maxBuffer: 32 * 1024 * 1024 });
   assert.equal(shown.status, 0);
   assert.equal(createHash("sha256").update(shown.stdout).digest("hex"), OLD_PACK_SHA256);
@@ -66,10 +74,9 @@ test("the old 2026 pack file is pinned and is the accepted starting state", () =
     loaderDocument(JSON.parse(provenance.stdout.toString("utf8")), JSON.parse(shown.stdout.toString("utf8")).officialEffectiveDate),
   ));
   assert.equal(createHash("sha256").update(rebuilt).digest("hex"), OLD_PACK_SECTIONS_SHA256);
-  assert.doesNotThrow(() => assertStartingCorpus(liveFromBaseline(), baseline));
 });
 
-test("a 2023 row loaded by the historical script is the forward starting state", () => {
+test("a 2023 row loaded by the historical script is the forward starting state", { skip: oldPackGitSkip ?? false }, () => {
   const shown = spawnSync("git", ["show", `${OLD_PACK_GIT}:tests/fixtures/so-pack.json`], { maxBuffer: 32 * 1024 * 1024 });
   const provenanceRaw = spawnSync("git", ["show", `${OLD_PACK_GIT}:data/sources/standing-orders-2026.provenance.json`], { maxBuffer: 1024 * 1024 });
   const pack = JSON.parse(shown.stdout.toString("utf8"));
