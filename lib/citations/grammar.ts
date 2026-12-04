@@ -2040,6 +2040,97 @@ function bmNegated(text: string): boolean {
   return BM_NEGATION.test(text.replace(/\bNo\.(?=\s*\d)/g, "   "));
 }
 
+// A comparator bound: "not" opens a bound, not a negation, only in these phrases written immediately before a
+// count ("not more than 60 working days").
+const BM_BOUND_COMPARATORS = ["later", "earlier", "more", "less"];
+const BM_BOUND_NOT_BEFORE = new RegExp(String.raw`\bnot\s+(?:${BM_BOUND_COMPARATORS.join("|")})\s+than\s+$`, "i");
+const BM_BOUND_NOT_PHRASE = new RegExp(String.raw`^not (?:${BM_BOUND_COMPARATORS.join("|")}) than$`);
+
+/** The text with only the "not" of each comparator bound blanked, so every other negator still counts. */
+function bmMaskBoundNot(text: string): string {
+  let out = text;
+  for (const count of bmCounts(text)) {
+    const match = BM_BOUND_NOT_BEFORE.exec(text.slice(0, count.at));
+    if (match) out = out.slice(0, match.index) + "   " + out.slice(match.index + 3);
+  }
+  return out;
+}
+
+/** A count whose whole bound is one comparator bound phrase, with nothing written after the count. */
+function bmComparatorBound(text: string, count: BmCount): boolean {
+  return BM_BOUND_NOT_PHRASE.test(bmBoundBefore(text, count.at).phrase) && bmTrail(text, count.end).phrase === "";
+}
+
+/**
+ * The own text of the sub-unit a pinpoint names, as its marked lines (a pinned label is checked against it for a
+ * comparator bound only). A line with no marker is left out, so text outside the sub-unit never reaches the check.
+ */
+function bmSubUnitText(source: string, cpk: string): string {
+  const pins = /^(?:SO \d+[A-Za-z]*|APP [A-F] cl \d+[A-Za-z]*)((?:\([0-9A-Za-z]+\))+)$/.exec(cpk)?.[1].slice(1, -1).split(")(") ?? [];
+  if (pins.length === 0) return "";
+  const out: string[] = [];
+  let stack: Array<{ level: number; marker: string }> = [];
+  for (const raw of String(source ?? "").replace(/\r/g, "").split("\n")) {
+    const line = raw.trim();
+    const marker = BM_MARKER.exec(line);
+    if (!marker) continue;
+    const level = bmMarkerLevel(marker[1], stack);
+    stack = [...stack.filter((entry) => entry.level < level), { level, marker: marker[1] }];
+    if (pins.every((pin, index) => stack[index]?.marker === pin)) out.push(line);
+  }
+  return out.join("\n");
+}
+
+// A missing limit: a claim with no count that restates a cited sentence carrying a comparator bound has dropped the
+// limit. "Restates": at least this share of the sentence content words (stopwords, the bound and its count removed)
+// is in the claim, and no sentence of the cited text matches better. Fixed here and pinned by a test.
+const BM_RESTATE_SHARE = 0.6;
+// Pinned bounds and missing limits read Standing Order and Appendix clause units, whose text can carry such a bound.
+const BM_BOUND_UNIT_KINDS = new Set(["standing_order", "appendix"]);
+const BM_RESTATE_STOPWORDS = new Set(["a", "an", "the", "and", "or", "of", "to", "in", "on", "at", "by", "for", "from", "with", "as", "into", "under", "it", "its", "this", "that", "these", "those", "which", "who", "whom", "whose", "is", "are", "was", "were", "be", "been", "being", "has", "have", "had", "do", "does", "must", "may", "shall", "will", "can", "could", "would", "should", "any", "all", "each", "every", "such", "so", "sr", "standing", "order", "orders"]);
+
+function bmContentWords(text: string): Set<string> {
+  const words = text.toLowerCase().replace(/[\u2018\u2019]/g, "\x27").replace(/\x27s\b/g, "").split(/[^a-z]+/);
+  return new Set(words.filter((word) => word.length > 1 && !BM_RESTATE_STOPWORDS.has(word)));
+}
+
+function bmShare(sentenceWords: Set<string>, claimWords: Set<string>): number {
+  if (sentenceWords.size === 0) return 0;
+  return [...sentenceWords].filter((word) => claimWords.has(word)).length / sentenceWords.size;
+}
+
+/** The claim (labels masked, no count left) restates a sentence of a cited unit that carries a comparator bound. */
+function bmMissingLimit(masked: string, labels: GrammarMention[], authorities: CountCheckAuthority[], admitted: Set<string>): boolean {
+  const claimWords = bmContentWords(masked);
+  for (const label of labels) {
+    if (!BM_BOUND_UNIT_KINDS.has(label.kind) || label.status !== "grounded" || label.cpk === null) continue;
+    const cpk = label.cpk;
+    const owners = authorities.filter((authority) => {
+      const key = labelToCpk(authority.citationLabel);
+      return authority.documentCorpus !== "speakers_rulings" && (key === cpk || (key !== null && key === ancestorOf(cpk, admitted)));
+    });
+    const whole = owners.map((authority) => authority.sectionContent ?? "").join("\n");
+    const text = cpk.includes("(") ? bmSubUnitText(whole, cpk) : whole;
+    let best = 0;
+    let bounded = 0;
+    for (const { sentence } of segmentSectionText(text)) {
+      let stripped = sentence;
+      let hasBound = false;
+      for (const count of bmCounts(sentence)) {
+        if (!bmComparatorBound(sentence, count)) continue;
+        hasBound = true;
+        const start = bmBoundBefore(sentence, count.at).start;
+        stripped = stripped.slice(0, start) + " ".repeat(count.end - start) + stripped.slice(count.end);
+      }
+      const share = bmShare(bmContentWords(stripped), claimWords);
+      best = Math.max(best, share);
+      if (hasBound) bounded = Math.max(bounded, share);
+    }
+    if (bounded >= BM_RESTATE_SHARE && bounded === best) return true;
+  }
+  return false;
+}
+
 // A range or an alternative: another number joined to the count.
 const BM_NUM_WORD = String.raw`(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|sixty|hundred)`;
 const BM_RANGE_AFTER = new RegExp(String.raw`^\s*(?:to|or|and|-|\u2013|\u2014)\s*${BM_NUM_WORD}\b`, "i");
@@ -2075,7 +2166,7 @@ function bmQualifications(sentence: string, found: { end: number }): string[] {
 export type CountFailure =
   | "clock" | "fraction" | "percent" | "unitless" | "two_values" | "uncited" | "no_label" | "sr" | "pinned"
   | "ungrounded" | "no_source" | "negated" | "no_match" | "many_match" | "bounded" | "range" | "other_number" | "tail"
-  | "qualification" | "referent";
+  | "qualification" | "referent" | "missing_limit";
 
 /**
  * P-120 B-match, source side: the count is in exactly one sentence of the section and once in it; that sentence
@@ -2099,7 +2190,7 @@ function bmSourceFailure(source: string, count: { value: number; unit: string; a
   // An unbounded claim count also needs a source with no comparator in the six words before it or a trailing one (B-2, B-3).
   if (claimBound === "|" && boundedInSource(sentence, found.at, found.end)) return "bounded";
   if (BM_SUCH_TAIL.test(sentence) && !claimTail) return "tail";
-  if (bmNegated(sentence) || bmNegated(paragraph)) return "negated";
+  if (bmNegated(bmMaskBoundNot(sentence)) || bmNegated(bmMaskBoundNot(paragraph))) return "negated";
   const claim = bmPlain(claimText);
   if (bmQualifications(sentence, found).some((qualification) => !claim.includes(qualification))) return "qualification";
   // DL ruling (d): the words attached to the count ("Each other member: 5 minutes") carry the same restrictive
@@ -2230,12 +2321,12 @@ function sentenceCountFailure(sentence: string, authorities: CountCheckAuthority
     if (inCount(span)) continue;
     if (bmBoundBefore(masked, span.start).phrase) return "unitless";
   }
-  if (counts.length === 0) return null;
+  if (counts.length === 0) return bmMissingLimit(masked, labels, authorities, admitted) ? "missing_limit" : null;
   const values = new Map<string, Set<number>>();
   for (const count of counts) values.set(count.unit, new Set([...(values.get(count.unit) ?? []), count.value]));
   if ([...values.values()].some((set) => set.size > 1)) return "two_values";
   if (labels.length === 0) return "uncited";
-  if (bmNegated(masked)) return "negated";
+  if (bmNegated(bmMaskBoundNot(masked))) return "negated";
   const brackets = assessed.brackets.map((bracket) => ({ start: bracket.start, end: bracket.end }));
   const breaks = bmClauseBreaks(sentence, labels, brackets);
   const clauseOf = (position: number) => breaks.filter((at) => at < position).length;
@@ -2251,7 +2342,10 @@ function sentenceCountFailure(sentence: string, authorities: CountCheckAuthority
       : unique(labels.filter((mention) => clauseOf(mention.start) === clauseOf(count.at))) ?? unique(labels);
     if (!label) return "no_label";
     if (label.kind === "speakers_ruling") return "sr";
-    if (label.code === "grounded-pinpoint" || (label.cpk !== null && label.cpk.includes("("))) return "pinned";
+    const pinned = label.code === "grounded-pinpoint" || (label.cpk !== null && label.cpk.includes("("));
+    // A pinned label serves only a comparator bound, checked against the pinned sub-unit alone.
+    const subUnit = pinned && BM_BOUND_UNIT_KINDS.has(label.kind) && label.status === "grounded" && label.cpk !== null && bmComparatorBound(masked, count);
+    if (pinned && !subUnit) return "pinned";
     if (label.status !== "grounded" || label.cpk === null) return "ungrounded";
     const cpk = label.cpk;
     const owners = authorities.filter((authority) => {
@@ -2259,7 +2353,9 @@ function sentenceCountFailure(sentence: string, authorities: CountCheckAuthority
       return key === cpk || (key !== null && key === ancestorOf(cpk, admitted));
     });
     if (owners.some((authority) => authority.documentCorpus === "speakers_rulings")) return "sr";
-    const source = owners.map((authority) => authority.sectionContent ?? "").join("\n");
+    const whole = owners.map((authority) => authority.sectionContent ?? "").join("\n");
+    const source = subUnit ? bmSubUnitText(whole, cpk) : whole;
+    if (subUnit && !source.trim()) return "pinned";
     if (!source.trim()) return "no_source";
     const failure = bmSourceFailure(source, count, bmBound(masked, count), sentence);
     if (failure) return failure;

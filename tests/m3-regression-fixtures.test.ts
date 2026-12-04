@@ -125,23 +125,21 @@ const FAIL_GAPS = new Set([
   "M3FX-A01", "M3FX-A02", "M3FX-A03", "M3FX-A06", "M3FX-A07", "M3FX-A08",
   "M3FX-A09", "M3FX-A10", "M3FX-B01", "M3FX-B02", "M3FX-B03", "M3FX-B04", "M3FX-B05",
   "M3FX-C01", "M3FX-C02", "M3FX-C03", "M3FX-C04", "M3FX-C05", "M3FX-C06", "M3FX-C07", "M3FX-C08",
-  "M3FX-C09", "M3FX-C10", "M3FX-C11", "M3FX-C12",
+  "M3FX-C09", "M3FX-C10", "M3FX-C11",
 ]);
 // claim_pass twins the deterministic layer withholds (false withholding).
 const PASS_GAPS: Record<"guard" | "route", Record<string, string>> = {
   guard: {
-    "M3FX-A05": "count check: negated count (not more than 60 working days)",
+    "M3FX-A05": "two labels (parent + child), pending ruling",
     "M3FX-B01": "count check: clock time (5 pm)",
     "M3FX-C08": "count check: unitless count (two kinds, three limits)",
-    "M3FX-C12": "count check: negated count (not more than 60 working days)",
   },
   route: {
-    "M3FX-A05": "count check: negated count (not more than 60 working days)",
+    "M3FX-A05": "two labels (parent + child), pending ruling",
     "M3FX-B01": "count check: clock time (5 pm)",
     "M3FX-C02": "quote check: the quoted SO 243(3)(b) text is not matched once the prose pin is rewritten",
     "M3FX-C08": "count check: unitless count (two kinds, three limits)",
     "M3FX-C11": "mention rewrite: the prose Standing Order 182(1) is not an admitted authority and becomes the marker",
-    "M3FX-C12": "count check: negated count (not more than 60 working days)",
   },
 };
 
