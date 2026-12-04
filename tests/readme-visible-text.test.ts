@@ -8,13 +8,13 @@ const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.ur
 
 test("README is the 17A text with the LIM-A block, marks removed", () => {
   const readme = read("README.md");
-  assert.equal(createHash("sha256").update(readme).digest("hex"), "356a8f227a8e32cf3d15f1e853d441228493614d9d0747d544086c9bc202af2f");
+  assert.equal(createHash("sha256").update(readme).digest("hex"), "9c442a07bce4a67e0161a50e05c2fb656c353b8ce2424c084f26f7dceb1bad7e");
   assert.ok(readme.startsWith("# Open Order\n"));
   assert.ok(readme.includes("## Status and limits\n\nIndependent experimental guidance \u2014 AI can be wrong. Verify official sources.\n"));
   assert.equal(/\[(?:reused|kept|adapted|NEW)\b/.test(readme), false);
   assert.equal(readme.includes("<<chosen LIM block"), false);
   assert.equal(readme.includes("<!--"), false, "the internal marker comment is gone");
-  assert.equal(readme.includes("data/NOTICE.md"), false, "the NOTICE pointer moved to the CI-hygiene head");
+  assert.ok(readme.includes("Full attribution and the list of files covered are in data/NOTICE.md.\n"), "the README points to data/NOTICE.md");
   assert.equal(readme.includes("Standing Orders (2023)"), false);
 });
 
