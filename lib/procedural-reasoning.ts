@@ -2957,6 +2957,97 @@ function withholdSentenceCitations(sentence: string): { text: string; withheld: 
   return { text: out + sentence.slice(cursor), withheld: true };
 }
 
+// C3: clause segments. In a caught sentence with two or more citation groups, each group
+// ends a segment: the text up to and including it. A group is one or more citation brackets
+// separated only by spaces, commas, semicolons, "and" or "or". The existing
+// [citation not verified] marker is never a group and is ignored between brackets. Returns
+// the end offsets of the groups; text after the last one is the tail.
+function citationGroupEnds(sentence: string): number[] {
+  const ends: number[] = [];
+  let lastEnd = -1;
+  for (const match of sentence.matchAll(/\[([^\[\]\n]*)\]/g)) {
+    const inner = (match[1] ?? "").trim();
+    if (!inner || isDecorativeCitation(inner) || /^t$/i.test(inner)) continue;
+    if (match[0] === PLACEHOLDER_BRACKET) continue;
+    const start = match.index ?? 0;
+    const end = start + match[0].length;
+    const between = lastEnd >= 0 ? sentence.slice(lastEnd, start).split(PLACEHOLDER_BRACKET).join(" ") : null;
+    if (between !== null && /^(?:[\s,;]|\band\b|\bor\b)*$/i.test(between)) ends[ends.length - 1] = end;
+    else ends.push(end);
+    lastEnd = end;
+  }
+  return ends;
+}
+
+// C3 v3: where the first absence clause starts. The earliest match of any absence pattern
+// on the whole sentence, with bracket contents and quoted spans masked by spaces (same
+// length, so offsets are the sentence's own). A claim that spans a bracket ("The Standing
+// Orders [SO 2] are silent") therefore starts before that bracket.
+function firstAbsenceStart(sentence: string): number {
+  const masked = absenceMatchText(sentence);
+  let first = -1;
+  for (const pattern of ABSENCE_CLAIM_PATTERNS) {
+    const match = new RegExp(pattern.source, pattern.flags.includes("g") ? pattern.flags : `${pattern.flags}g`).exec(masked);
+    if (match && (first < 0 || match.index < first)) first = match.index;
+  }
+  return first;
+}
+
+// C3 v3: a kept group needs positive evidence that its clause is normative: its segment
+// (the text since the previous group, brackets and quoted spans masked) has a normative
+// word and no negation or absence word. Anything else ("Proxy voting [SO 2] is not
+// provided for", "There is no [SO 2] procedure") is treated as part of the absence claim.
+const NORMATIVE_CUE = /\b(?:may|must|shall|should|can|could|will|would|might|requires?|required|entitled|decides?|has to|have to|is to|are to)\b/i;
+// C3 v4/v5: words that put a clause in the absence sense even when no absence pattern
+// matches ("Proxy voting may be unregulated [SO 1]"). Evidence check only: the absence
+// patterns, the sentence gate and R5 are unchanged. A hit withholds the group (the base
+// result), so a broad entry can only withhold more, never keep more. v5 closes the classes:
+// any un-participle (un, optional hyphen, letters, -ed; "united" and under- words excepted)
+// and the un-adjectives; in-/non-/ir- forms; beyond, omission and lacuna words; "remain open".
+// v6: "leave/left (up to five words) open", "open question", "fail to". Bare "open" is not a cue.
+// v7: the scarcity class: little (not "a little", but "only a little"), minimal, nowhere,
+// barely, hardly, scarcely, limited guidance/direction/provision, short of, grey area, thin on,
+// passing reference, neglect, overlook. Bare "limited" is not a cue ("limited to in-person
+// voting" is a scope rule).
+const NEGATION_WORDS = /\b(?:no|not|nothing|none|neither|nor|never|cannot|without)\b|n\x27t\b/i;
+const ABSENCE_UN_WORDS = /\bun[-\u2010\u2011]?(?!ited\b|der)[a-z]+ed\b|\bun[-\u2010\u2011]?(?:clear|helpful|certain|known)\b|\bunder[-\u2010\u2011]?(?:specified|determined|regulated|provided)\b/i;
+const ABSENCE_SENSE_WORDS = /\b(?:silent|silence|quiet|absent|absence|lacks?|lacking|gaps?|outside|missing|beyond|omits?|omitted|omitting|omissions?|lacunae?|lacunas|vacuum)\b/i;
+const ABSENCE_PREFIX_WORDS = /\b(?:inapplicable|inoperative|inexistent|irrelevant|non[-\u2010\u2011]?existent|non[-\u2010\u2011]?applicable)\b/i;
+const ABSENCE_SENSE_PHRASES = /\bwould\s+(?:have|need)\s+to\s+provide\b|\b(?:has|have|had|would\s+have|would\s+need)\s+to\s+be\s+inferred\b|\bmust\s+be\s+inferred\b|\b(?:remains?|remained|remaining|leaves?|leaving|left)\b(?:\s+\w+){0,5}\s+open\b|\bopen\s+questions?\b|\bfail(?:s|ed|ing)?\s+to\b/i;
+const ABSENCE_SCARCITY_WORDS = /(?<!\ba\s+)\blittle\b|\bonly\s+a\s+little\b|\b(?:minimal|nowhere|barely|hardly|scarcely)\b|\blimited\s+(?:guidance|direction|provision)\b|\bshort\s+of\b|\bgr[ae]y\s+areas?\b|\bthin\s+on\b|\bpassing\s+(?:reference|mention)s?\b|\bneglect(?:s|ed|ing)?\b|\boverlook(?:s|ed|ing)?\b/i;
+const NEGATION_CUES: readonly RegExp[] = [NEGATION_WORDS, ABSENCE_UN_WORDS, ABSENCE_SENSE_WORDS, ABSENCE_PREFIX_WORDS, ABSENCE_SENSE_PHRASES, ABSENCE_SCARCITY_WORDS];
+
+function isNormativeSegment(segment: string): boolean {
+  const masked = absenceMatchText(segment);
+  return NORMATIVE_CUE.test(masked) && !NEGATION_CUES.some((cue) => cue.test(masked));
+}
+
+// C3 v3: keep only the citation groups that end before the first absence clause starts.
+// Gated on the whole sentence being caught (so the specific-unit skip stays sentence-level,
+// as the scope rule says). Everything from the first group that is not wholly before the
+// clause start on (later groups and the tail) is withheld as one span, exactly as the
+// whole-sentence rule does, so neither a continuation ("nor for pairing [SO 3]") nor a
+// bracket inside the claim ("The Standing Orders [SO 2] are silent") can keep a pill. If
+// every group ends before the clause (the claim is in the tail), the last group is withheld
+// too, unless the tail already carries the marker (then the groups are kept, which keeps
+// the step idempotent). Every kept group must also pass isNormativeSegment; the first one
+// that does not moves the cut back to its start.
+function withholdClauseCitations(sentence: string): { text: string; withheld: number } {
+  if (!isAbsenceClaimSentence(sentence)) return { text: sentence, withheld: 0 };
+  const ends = citationGroupEnds(sentence);
+  if (ends.length === 0) return { text: sentence, withheld: 0 };
+  const start = Math.max(0, firstAbsenceStart(sentence));
+  let kept = ends.filter((end) => end <= start).length;
+  const markedTail = kept === ends.length && sentence.slice(ends[ends.length - 1]).includes(PLACEHOLDER_BRACKET);
+  if (kept === ends.length && !markedTail) kept -= 1;
+  const normative = ends.slice(0, kept).findIndex((end, index) => !isNormativeSegment(sentence.slice(index === 0 ? 0 : ends[index - 1], end)));
+  if (normative >= 0) kept = normative;
+  else if (markedTail) return { text: sentence, withheld: 0 };
+  const cut = kept === 0 ? 0 : ends[kept - 1];
+  const result = withholdSentenceCitations(sentence.slice(cut));
+  return { text: sentence.slice(0, cut) + result.text, withheld: result.withheld ? 1 : 0 };
+}
+
 /**
  * R5 (Option A): a sentence that claims the Standing Orders, the rulings or the pack are
  * silent cannot take its support from a cited unit. In the substantive sections each such
@@ -2978,11 +3069,10 @@ export function withholdAbsenceClaimCitations(answerText: string): { text: strin
     const sentences = splitAbsenceSentences(trimmed);
     let changed = false;
     const next = sentences.map((sentence) => {
-      if (!isAbsenceClaimSentence(sentence)) return sentence;
-      const result = withholdSentenceCitations(sentence);
+      const result = withholdClauseCitations(sentence);
       if (!result.withheld) return sentence;
       changed = true;
-      withheld += 1;
+      withheld += result.withheld;
       return result.text;
     });
     if (!changed) return line;
