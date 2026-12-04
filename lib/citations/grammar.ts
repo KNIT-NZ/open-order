@@ -2252,14 +2252,26 @@ function bmMask(text: string, spans: Array<{ start: number; end: number }>): str
  * N/M alone in its own bracket ("[2/9]") is a ruling label, as labelBareRulings writes it. A later member of a
  * ruling list ("SR 2/3 and 2/4", "SR 2/3, 2/4 and 3/1") carries the list's cue.
  */
-function bmBareFraction(sentence: string): boolean {
+function bmBareFraction(sentence: string, dates: Array<{ start: number; end: number }> = []): boolean {
   for (const match of sentence.matchAll(/(?<![\d/])(\d{1,2})\s*\/\s*(\d{1,2})(?![\d/])/g)) {
     const at = match.index ?? 0;
+    if (dates.some((span) => at >= span.start && at < span.end)) continue;
     if (/\[\s*$/.test(sentence.slice(0, at)) && /^\s*\]/.test(sentence.slice(at + match[0].length))) continue;
     const before = sentence.slice(0, at);
     if (Number(match[1]) < Number(match[2]) && !BM_CUE_BEFORE.test(before) && !BM_CUE_LIST_BEFORE.test(before)) return true;
   }
   return false;
+}
+
+// Date rule: N/M is a date, not a fraction, only on date evidence: a D/M/Y triple, a four-digit second number,
+// or "on" or "dated" just before it. A bare N/M with no such evidence is still a fraction.
+const BM_DATE = /(?<![\d/])\d{1,2}\s*\/\s*\d{1,2}\s*\/\s*\d{2,4}(?![\d/])|(?<![\d/])\d{1,2}\s*\/\s*\d{4}(?![\d/])|\b(?:on|dated)\s+\d{1,2}\s*\/\s*\d{1,2}(?![\d/])/gi;
+
+function bmDates(text: string): Array<{ start: number; end: number }> {
+  return [...text.matchAll(BM_DATE)].map((match) => {
+    const start = (match.index ?? 0) + match[0].search(/\d/);
+    return { start, end: (match.index ?? 0) + match[0].length };
+  });
 }
 
 /** The clause breaks of a sentence (B-match clause rule): ; : dashes, ", but/while/whereas", ", and" before a label, and bracket ends. */
@@ -2311,9 +2323,10 @@ function sentenceCountFailure(sentence: string, authorities: CountCheckAuthority
   if (!BM_SCREEN.test(sentence)) return null;
   const assessed = assessCitations(sentence, grammarAuthorities);
   const labels = assessed.mentions.filter((mention) => BM_LABEL_KINDS.has(mention.kind));
-  const masked = bmMask(sentence, assessed.mentions.filter((mention) => BM_MASK_KINDS.has(mention.kind)));
+  const dates = bmDates(sentence);
+  const masked = bmMask(bmMask(sentence, assessed.mentions.filter((mention) => BM_MASK_KINDS.has(mention.kind))), dates);
   if (CLOCK_TIME.test(masked)) return "clock";
-  if (BM_WORD_FRACTION.test(masked) || /\d\s*\/\s*\d/.test(masked) || bmBareFraction(sentence) || /\b\d+\s*\/\s*\d+\s+majority\b/i.test(sentence)) return "fraction";
+  if (BM_WORD_FRACTION.test(masked) || /\d\s*\/\s*\d/.test(masked) || bmBareFraction(sentence, dates) || /\b\d+\s*\/\s*\d+\s+majority\b/i.test(sentence)) return "fraction";
   if (BM_PERCENT.test(masked)) return "percent";
   const counts = bmCounts(masked);
   const inCount = (span: { start: number; end: number }) => counts.some((count) => span.start >= count.at && span.end <= count.numberEnd);
@@ -2341,12 +2354,19 @@ function sentenceCountFailure(sentence: string, authorities: CountCheckAuthority
     if (keys.length > 1) chained = true;
     return mentions.find((mention) => keyOf(mention) === key) ?? null;
   };
+  // A ruling number whose own text does not hold the count is not a label for it, while another label remains.
+  const holds = (mention: GrammarMention, count: BmCount) => mention.kind !== "speakers_ruling" || authorities.some((authority) =>
+    labelToCpk(authority.citationLabel) === mention.cpk && bmCounts(authority.sectionContent ?? "").some((found) => found.value === count.value && found.unit === count.unit));
+  const counted = (mentions: GrammarMention[], count: BmCount) => {
+    const kept = mentions.filter((mention) => holds(mention, count));
+    return kept.length > 0 ? kept : mentions;
+  };
   for (const count of counts) {
     chained = false;
     const bracket = brackets.find((span) => span.start < count.at && count.end <= span.end);
     const label = bracket
       ? [...labels].reverse().find((mention) => mention.start > bracket.start && mention.start < count.at) ?? null
-      : unique(labels.filter((mention) => clauseOf(mention.start) === clauseOf(count.at))) ?? unique(labels);
+      : unique(counted(labels.filter((mention) => clauseOf(mention.start) === clauseOf(count.at)), count)) ?? unique(counted(labels, count));
     if (!label) return "no_label";
     if (label.kind === "speakers_ruling") return "sr";
     const pinned = label.code === "grounded-pinpoint" || (label.cpk !== null && label.cpk.includes("("));
