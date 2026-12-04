@@ -6,10 +6,17 @@
  * the label inside it are removed with the spaces before it; every other word
  * stays as written.
  *
- * A bracket is kept as written when it holds a digit (every Standing Order,
- * ruling and pin form has one), the word Appendix, the placeholder, an
- * ellipsis, a one-letter alteration, sic or an emphasis note; when it sits
- * inside a quotation; or when it is not in citation position.
+ * Only a bracket whose words are all label words (LABEL_WORD, with see, cf,
+ * and, or, the joining them) is removed, so an editorial bracket such as
+ * [the remark] stays for the validator. A bracket is kept as written when it
+ * holds a digit (every Standing Order, ruling and pin form has one), the word
+ * Appendix, the placeholder, an ellipsis, a one-letter alteration, sic or an
+ * emphasis note; when it sits inside a quotation; or when it is not in
+ * citation position.
+ *
+ * A doubt note the model wrote ([unverified], [citation needed], [disputed])
+ * is never removed, and no bracket on a line that carries one is removed, so
+ * the line reaches the validator as written and is withheld there.
  * Pure, safe in the browser, and idempotent.
  */
 
@@ -18,13 +25,41 @@ const IDENTIFIER = /\d|\bappendix\b/i;
 const PLACEHOLDER = /citation\s+not\s+verified/i;
 const CITATION_POSITION = /^[ \t]*(?:$|[.,;:!?)\]…*—–]|\[)/;
 const EDITORIAL = /^(?:\.{3}|…+|\.\s+\.\s+\.|[A-Za-z]|sic|emphasis(?:\s+(?:added|in\s+original))?|original\s+emphasis)$/i;
+const PLACEHOLDER_ONLY = /^\s*citation\s+not\s+verified\s*$/i;
+const DOUBT = /\?|\bun(?:verified|confirmed|certain|clear|sure)\b|\bnot\s+(?:yet\s+)?(?:verified|confirmed|certain|sure)\b|\bneeded\b|\b(?:citation|source|reference)\s+required\b|\bto\s+be\s+(?:confirmed|verified)\b|\btbc\b|\b(?:disputed|contested|doubtful)\b/i;
+const LABEL_WORD = /(?<![a-z])(?:standing\s+orders?|speakers?\u0027?s?\u0027?\s+rulings?|rulings?|(?:general|parliamentary|usual|established)\s+practice|practice|conventions?|s\.?\s?o\.?s?|s\.?\s?r\.?s?)(?![a-z])/g;
+const JOINER = /(?<![a-z])(?:see|also|cf|and|or|the)(?![a-z])|[.,;:&\/]/g;
+
+/** A bracket the model wrote to doubt a claim. The route placeholder is not one. */
+export function isDoubtMarker(inner: string): boolean {
+  const text = String(inner ?? "");
+  if (PLACEHOLDER_ONLY.test(text)) return false;
+  return DOUBT.test(text);
+}
+
+/** True when any bracket on the text, nested or not, is a doubt marker. */
+export function hasDoubtMarker(text: string): boolean {
+  for (const match of String(text ?? "").matchAll(BRACKET)) {
+    if (isDoubtMarker(match[1] ?? "")) return true;
+  }
+  return false;
+}
+
+function isLabelOnly(text: string): boolean {
+  const folded = text.toLowerCase().replace(/[\u2018\u2019\u02bc]/g, "\u0027");
+  const residue = folded.replace(LABEL_WORD, " ");
+  const named = residue !== folded;
+  const rest = residue.replace(JOINER, " ").trim();
+  if (rest !== "") return false;
+  return named || /^(?:see(?:\s+also)?|cf\.?)?$/.test(folded.trim());
+}
 
 export function isNonIdentifierBracketLabel(inner: string): boolean {
   const text = String(inner ?? "").trim();
   if (IDENTIFIER.test(text)) return false;
   if (PLACEHOLDER.test(text)) return false;
   if (EDITORIAL.test(text)) return false;
-  return true;
+  return isLabelOnly(text);
 }
 
 export function stripNonIdentifierBracketLabels(text: string): string {
@@ -38,6 +73,7 @@ export function stripNonIdentifierBracketLabels(text: string): string {
 }
 
 function stripLine(line: string): string {
+  if (hasDoubtMarker(line)) return line;
   const quoted = quoteRanges(line);
   return line.replace(BRACKET, (match: string, inner: string, offset: number) => {
     const open = offset + match.indexOf("[");
