@@ -11,6 +11,14 @@ import {
 import { AnswerStatusLine } from "./AnswerStatusLine";
 import { AuthorityCiteLink, AuthorityCorpusChip, UnconfirmedCardMarker } from "./AuthorityCiteLink";
 import { renderLinkedAnswer } from "./LinkedAnswer";
+import {
+  SOURCES_ONLY_HEADING,
+  SR_SOURCE_CAVEAT,
+  TRACE_PANEL_HINT,
+  TRACE_PANEL_SUMMARY,
+  WORKING_BUTTON_LABEL,
+  splitLeadNotices,
+} from "../../lib/open-order/status-line";
 import type {
   ThemeMode,
   UseOpenOrderAssistantReturn,
@@ -27,14 +35,15 @@ export function AssistantPanel({
   corpus,
   currentSearchQuery,
 }: AssistantPanelProps) {
+  const answerParts = splitLeadNotices(assistant.answerText);
   const aiAnswerNodes = assistant.answerText.trim()
-    ? renderLinkedAnswer(assistant.answerText, assistant.authorities)
+    ? renderLinkedAnswer(answerParts.body, assistant.authorities)
     : null;
+  const sourcesOnly = assistant.statusLine?.status === "not_verified";
 
   const hasAiTrace = Boolean(
     assistant.plan ||
     assistant.diagnostics.retrievals.length > 0 ||
-    assistant.authorities.length > 0 ||
     assistant.diagnostics.inferredConcepts.length > 0 ||
     assistant.diagnostics.expandedQueries.length > 0 ||
     assistant.diagnostics.finalAuthoritySelection.length > 0 ||
@@ -73,7 +82,7 @@ export function AssistantPanel({
             onClick={() => void assistant.ask(corpus || null)}
             disabled={assistant.isLoading || !assistant.question.trim()}
           >
-            {assistant.isLoading ? "Thinking…" : "Ask Assistant"}
+            {assistant.isLoading ? WORKING_BUTTON_LABEL : "Ask Assistant"}
           </button>
 
           <button
@@ -121,18 +130,96 @@ export function AssistantPanel({
 
       {aiAnswerNodes ? (
         <div className={styles.aiAnswerCard}>
-          <div className={styles.aiAnswerLabel}>Answer</div>
+          <div className={styles.aiAnswerLabel}>{sourcesOnly ? SOURCES_ONLY_HEADING : "Answer"}</div>
+          {answerParts.notices.length > 0 ? (
+            <div className={styles.aiAnswerNoticeBox} data-notice-box="">
+              <svg className={styles.aiAnswerNoticeIcon} viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+                <path d="M12 3 2 21h20L12 3Z" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+                <path d="M12 10v5M12 18v.01" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+              </svg>
+              <div>
+                {answerParts.notices.map((notice) => (
+                  <p key={notice} className={styles.aiAnswerNoticeText}>{notice}</p>
+                ))}
+              </div>
+            </div>
+          ) : null}
           {assistant.isLoading ? null : <AnswerStatusLine line={assistant.statusLine} />}
           <div className={styles.aiAnswerBody}>{aiAnswerNodes}</div>
+        </div>
+      ) : null}
+
+      {assistant.authorities.length > 0 ? (
+        <div className={`${styles.aiAuthorities} ${styles.aiAuthoritiesUnderAnswer}`}>
+          <div className={styles.aiAuthoritiesLabel}>
+            Authorities used
+          </div>
+          <div className={styles.aiAuthoritiesList}>
+            {assistant.authorities.map((authority) => {
+              const canonicalHref =
+                authority.canonicalHref ??
+                buildCanonicalCitationHref(
+                  authority.citationLabel,
+                  authority.documentCorpus,
+                  authority.sectionKey,
+                );
+
+              return (
+                <div
+                  key={`${authority.documentCorpus}:${authority.sectionId}:${authority.citationLabel}`}
+                  className={styles.aiAuthorityCard}
+                >
+                  <AuthorityCorpusChip documentCorpus={authority.documentCorpus} />
+
+                  <div className={styles.aiAuthorityContent}>
+                    <div className={styles.aiAuthorityCitationRow}>
+                      <AuthorityCiteLink
+                        className={styles.aiAuthorityCitation}
+                        href={canonicalHref}
+                      >
+                        {emissionLabel(authority.citationLabel)}
+                      </AuthorityCiteLink>
+                      {authority.heading ? (
+                        <span className={styles.aiAuthorityHeading}>
+                          {authority.heading}
+                        </span>
+                      ) : null}
+                      {authority.unconfirmed ? <UnconfirmedCardMarker /> : null}
+                    </div>
+
+                    <div className={styles.aiAuthorityPath}>
+                      {authority.path.join(" › ")}
+                    </div>
+                  </div>
+
+                  <div className={styles.aiAuthorityActions}>
+                    {authority.sourceHref ? (
+                      <a
+                        className={styles.linkAction}
+                        href={authority.sourceHref}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Source
+                      </a>
+                    ) : null}
+                    {authority.sourceHref && authority.documentCorpus === "speakers_rulings" ? (
+                      <span className={styles.sourceCaveat}>{SR_SOURCE_CAVEAT}</span>
+                    ) : null}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </div>
       ) : null}
 
       {hasAiTrace ? (
         <details className={styles.aiTrace}>
           <summary className={styles.aiTraceSummary}>
-            <span>Thinking trace</span>
+            <span>{TRACE_PANEL_SUMMARY}</span>
             <span className={styles.aiTraceHint}>
-              plan, diagnostics, authorities
+              {TRACE_PANEL_HINT}
             </span>
           </summary>
 
@@ -245,68 +332,6 @@ export function AssistantPanel({
                       </div>
                     ),
                   )}
-                </div>
-              </div>
-            ) : null}
-
-            {assistant.authorities.length > 0 ? (
-              <div className={styles.aiAuthorities}>
-                <div className={styles.aiAuthoritiesLabel}>
-                  Authorities used
-                </div>
-                <div className={styles.aiAuthoritiesList}>
-                  {assistant.authorities.map((authority) => {
-                    const canonicalHref =
-                      authority.canonicalHref ??
-                      buildCanonicalCitationHref(
-                        authority.citationLabel,
-                        authority.documentCorpus,
-                        authority.sectionKey,
-                      );
-
-                    return (
-                      <div
-                        key={`${authority.documentCorpus}:${authority.sectionId}:${authority.citationLabel}`}
-                        className={styles.aiAuthorityCard}
-                      >
-                        <AuthorityCorpusChip documentCorpus={authority.documentCorpus} />
-
-                        <div className={styles.aiAuthorityContent}>
-                          <div className={styles.aiAuthorityCitationRow}>
-                            <AuthorityCiteLink
-                              className={styles.aiAuthorityCitation}
-                              href={canonicalHref}
-                            >
-                              {emissionLabel(authority.citationLabel)}
-                            </AuthorityCiteLink>
-                            {authority.heading ? (
-                              <span className={styles.aiAuthorityHeading}>
-                                {authority.heading}
-                              </span>
-                            ) : null}
-                            {authority.unconfirmed ? <UnconfirmedCardMarker /> : null}
-                          </div>
-
-                          <div className={styles.aiAuthorityPath}>
-                            {authority.path.join(" › ")}
-                          </div>
-                        </div>
-
-                        <div className={styles.aiAuthorityActions}>
-                          {authority.sourceHref ? (
-                            <a
-                              className={styles.linkAction}
-                              href={authority.sourceHref}
-                              target="_blank"
-                              rel="noreferrer"
-                            >
-                              Source
-                            </a>
-                          ) : null}
-                        </div>
-                      </div>
-                    );
-                  })}
                 </div>
               </div>
             ) : null}

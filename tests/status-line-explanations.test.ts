@@ -9,6 +9,7 @@ import {
   FORBIDDEN_STATUS_WORDS,
   STATUS_EXPLANATIONS,
   STATUS_TOOLTIPS,
+  STATUS_WORDS,
   assertStatusVocabulary,
   buildStatusLine,
   type DisplayStatus,
@@ -69,7 +70,7 @@ test("status explanations avoid forbidden words and stay in one module", () => {
   }
 });
 
-test("each status renders its explanation inline in the status paragraph", () => {
+test("each status renders its explanation on the chip line (visible text item 1)", () => {
   const cases: Array<[DisplayStatus, EditionFacts]> = [
     ["supported", EF_OK],
     ["partial", EF_OK],
@@ -79,14 +80,13 @@ test("each status renders its explanation inline in the status paragraph", () =>
     const line = buildStatusLine({ editionFacts, displayStatus: status, srCited: false });
     assert.equal(line.status, status);
     const html = renderToStaticMarkup(createElement(AnswerStatusLine, { line }));
-    assert.equal((html.match(/<p\b/g) ?? []).length, 1);
     assert.equal(/\stitle=/.test(html), false, status);
     assert.equal(/tooltip/i.test(html), false, status);
     assert.equal(html.includes(escapeHtml(STATUS_TOOLTIPS[status])), false, status);
-    const body = html.slice(html.indexOf(">") + 1, html.lastIndexOf("</p>"));
+    const lead = /<p class="aiAnswerStatusLead">([\s\S]*?)<\/p>/.exec(html)?.[1];
     assert.equal(
-      body,
-      `${escapeHtml(line.text)} <span class="aiAnswerStatusExplanation">${escapeHtml(STATUS_EXPLANATIONS[status])}</span>`,
+      lead,
+      `<strong class="aiAnswerStatusChip" data-status="${status}">Status: ${escapeHtml(STATUS_WORDS[status])}</strong> <span class="aiAnswerStatusExplanation">${escapeHtml(STATUS_EXPLANATIONS[status])}</span>`,
       status,
     );
   }

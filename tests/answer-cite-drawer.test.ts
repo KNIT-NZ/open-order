@@ -148,12 +148,13 @@ test("an unconfirmed pill keeps its drawer target and adds the class, the visibl
   assert.ok(marked.includes(`aria-label="${name}"`));
   assert.ok(marked.includes(`title="${name}"`));
   assert.ok(marked.includes('data-state="unconfirmed"'));
-  assert.match(marked, /class="answerCitePill answerCitePillUnconfirmed"/);
+  // Visible text item 12: the corpus word is gone from view; the corpus colour moves onto the pill.
+  assert.match(marked, /class="answerCitePill answerCitePillTone corpusTabStandingOrders answerCitePillUnconfirmed"/);
   assert.ok(html.includes('<span class="answerCitePillState"> · unconfirmed</span>'));
   assert.equal(/href="([^"]+)"/.exec(marked)?.[1], "/?q=SO+4&amp;corpus=standing_orders&amp;focus=so-4");
   assert.ok(plain.includes('aria-label="Standing Orders SO 5"'));
   assert.equal(plain.includes("Unconfirmed"), false);
   assert.equal(plain.includes("data-state"), false);
   assert.equal(plain.includes("title="), false);
-  assert.match(plain, /class="answerCitePill"/);
+  assert.match(plain, /class="answerCitePill answerCitePillTone corpusTabStandingOrders"/);
 });

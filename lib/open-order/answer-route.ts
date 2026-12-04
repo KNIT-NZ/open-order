@@ -80,7 +80,7 @@ import {
   type V402Disposition, type V40Situation,
 } from "@/lib/ai/scenario-adjudication";
 import { corroborateClaimAppeal, rejectedBottomLineClaims } from "@/lib/ai/claim-appeal";
-import { buildStatusLine } from "@/lib/open-order/status-line";
+import { AI_UNAVAILABLE_NOTICE, buildStatusLine } from "@/lib/open-order/status-line";
 import { loadEditionFacts, type EditionFacts } from "@/lib/edition-facts";
 import { searchProceduralAuthorities } from "@/lib/procedural-search";
 import { createRequestSearch, mapOrdered } from "@/lib/request-search.js";
@@ -213,8 +213,7 @@ type AnswerRouteDeps = {
 };
 
 /** Shown when the planner fails on a typed transient provider error after its bounded retry. */
-const PLANNING_RETRY_LATER_TEXT =
-  "The AI provider is temporarily unavailable. Search still works, and you can retry in a moment.";
+const PLANNING_RETRY_LATER_TEXT = AI_UNAVAILABLE_NOTICE;
 
 /** True when the planner reply was unreadable JSON or failed the plan contract. */
 function isPlannerFormatFailure(error: unknown): boolean {

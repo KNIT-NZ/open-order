@@ -3,7 +3,13 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { buildCanonicalCitationHref, formatAiDebugSnapshot, getAiProgressValue } from "../lib/open-order/format";
-import { statusLineFromEvents, type StatusLine } from "../lib/open-order/status-line";
+import {
+  ANSWER_ERROR_MESSAGE,
+  PROGRESS_MESSAGES,
+  progressMessage,
+  statusLineFromEvents,
+  type StatusLine,
+} from "../lib/open-order/status-line";
 import {
   EMPTY_AI_DIAGNOSTICS,
   type AiAuthority,
@@ -40,7 +46,7 @@ export function useOpenOrderAssistant() {
 
     setProgressValue(8);
     setError(null);
-    setStageLabel("Starting AI analysis");
+    setStageLabel(PROGRESS_MESSAGES.reading);
     setPlan(null);
     setAuthorities([]);
     setAnswerText("");
@@ -68,7 +74,7 @@ export function useOpenOrderAssistant() {
       });
 
       if (!res.ok || !res.body) {
-        setError("AI request failed.");
+        setError(ANSWER_ERROR_MESSAGE);
         setIsLoading(false);
         setDiagnostics((current) => ({
           ...current,
@@ -127,7 +133,7 @@ export function useOpenOrderAssistant() {
                 const target = getAiProgressValue(payload.key);
                 setProgressValue((current) => Math.max(current, target));
               }
-              setStageLabel(payload.label);
+              setStageLabel((current) => progressMessage(payload.key, payload.label) ?? current);
               setDiagnostics((current) => ({
                 ...current,
                 stageLabel: payload.label ?? current.stageLabel,
@@ -226,7 +232,7 @@ export function useOpenOrderAssistant() {
             }
 
             setAuthorities(finalAuthorities);
-            setStageLabel("Complete");
+            setStageLabel(PROGRESS_MESSAGES.done);
             setProgressValue(100);
             setIsLoading(false);
             const nextStatus = statusLineFromEvents([{ event: "done", data }]);
@@ -265,7 +271,7 @@ export function useOpenOrderAssistant() {
             terminalSeen = true;
             const payload = data as { message?: string; trace?: AiPipelineTrace; kind?: string; retryable?: boolean };
             const message = payload.message ?? "AI request failed.";
-            setError(message);
+            setError(payload.message ?? ANSWER_ERROR_MESSAGE);
             setStageLabel(null);
             setIsLoading(false);
             setDiagnostics((current) => ({
@@ -281,14 +287,14 @@ export function useOpenOrderAssistant() {
       }
       if (!terminalSeen && requestId === activeRequest.current) {
         const message = "AI stream ended before completion.";
-        setError(message);
+        setError(ANSWER_ERROR_MESSAGE);
         setStageLabel(null);
         setIsLoading(false);
         setDiagnostics((current) => ({ ...current, error: message, stageLabel: null }));
       }
     } catch {
       if (requestId !== activeRequest.current) return;
-      setError("AI request failed.");
+      setError(ANSWER_ERROR_MESSAGE);
       setStageLabel(null);
       setIsLoading(false);
       setDiagnostics((current) => ({

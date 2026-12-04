@@ -3678,11 +3678,6 @@ export function appendEvidenceGapSection(
     .trim();
 }
 
-function classifyOption(result: ProceduralSearchResult): string {
-  const heading = result.heading ?? "Relevant authority";
-  return `Inspect or cite ${heading} to test whether it directly governs the step in issue [${emissionLabel(result.citationLabel)}].`;
-}
-
 /** The stage word follows the stage that actually ran. A deadline before recovery is adjudication. */
 export function withholdingStage(input: {
   adjudicated: boolean;
@@ -3746,8 +3741,6 @@ export function buildFallbackAnswer(input: {
       ? `Treat the authorities below as inspection points rather than as a synthesised answer ${citations[0]}.`
       : "A narrower search or additional authority is needed before giving procedural advice.";
 
-  const options = best.length > 0 ? best.map(classifyOption) : [];
-
   const inspect =
     best.length > 0
       ? best
@@ -3781,7 +3774,6 @@ export function buildFallbackAnswer(input: {
     "",
     "What this means:",
     whatThisMeans,
-    ...(options.length > 0 ? ["", "Your options:", ...options.map((option) => `- ${option}`)] : []),
     "",
     "Risks or constraints:",
     `- A substantive answer was withheld because ${

@@ -171,8 +171,8 @@ test("R4b notice: the facet-only honest partial shows the notice beside the part
   assert.equal(line.unansweredPart, true);
   assert.equal(String(line.text).includes(NOTICE), false);
   const html = rendered(done);
-  const body = html.slice(html.indexOf(">") + 1, html.lastIndexOf("</p>"));
-  assert.ok(body.endsWith(`<span class="aiAnswerStatusExplanation">${STATUS_EXPLANATIONS.partial}</span> ${NOTICE_SPAN}`));
+  // Visible text items 1 and 2: the notice sits inside the chip, straight after "Status: partial".
+  assert.ok(html.includes(`<strong class="aiAnswerStatusChip" data-status="partial">Status: partial ${NOTICE_SPAN}</strong> <span class="aiAnswerStatusExplanation">${STATUS_EXPLANATIONS.partial}</span>`));
   assert.equal((html.match(/Part of your question was not answered\./g) ?? []).length, 1);
   assert.equal(String(done.answerText).includes(NOTICE), false);
   const blob = JSON.stringify(events);
@@ -232,9 +232,8 @@ test("R4b notice: the status component renders it only on a partial line that ca
   const flagged = buildStatusLine({ editionFacts: EF, displayStatus: "partial", unansweredPart: true });
   assert.equal(flagged.unansweredPart, true);
   const html = renderToStaticMarkup(createElement(AnswerStatusLine, { line: flagged }));
-  assert.equal((html.match(/<p\b/g) ?? []).length, 1);
   assert.equal(/\stitle=/.test(html), false);
-  assert.ok(html.endsWith(` ${NOTICE_SPAN}</p>`));
+  assert.ok(html.includes(`>Status: partial ${NOTICE_SPAN}</strong>`));
   for (const status of ["supported", "not_verified"] as const) {
     const line = buildStatusLine({ editionFacts: EF, displayStatus: status, unansweredPart: true });
     assert.equal(Object.prototype.hasOwnProperty.call(line, "unansweredPart"), false, status);

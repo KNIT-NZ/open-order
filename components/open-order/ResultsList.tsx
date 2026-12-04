@@ -10,7 +10,6 @@ import {
   copyText,
   corpusLabel,
   escapeHtml,
-  resultReason,
 } from "../../lib/open-order/format";
 import {
   drawerHiddenProps,
@@ -19,7 +18,7 @@ import {
   returnFocusFromDrawer,
   shouldMoveDrawerFocus,
 } from "../../lib/open-order/drawer-focus";
-import { sourceLinkTitle } from "../../lib/open-order/status-line";
+import { SOURCE_TEXT_HEADING, SR_SOURCE_CAVEAT, sourceLinkTitle } from "../../lib/open-order/status-line";
 import type { SearchResponse } from "../../lib/open-order/types";
 
 type ResultsListProps = {
@@ -273,7 +272,7 @@ export function ResultsList({
               className={styles.searchTitle}
               tabIndex={-1}
             >
-              Search drawer
+              {SOURCE_TEXT_HEADING}
             </h2>
           </div>
 
@@ -402,6 +401,9 @@ export function ResultsList({
                               {isSourceCopied ? "Source copied" : "Source"}
                             </a>
                           ) : null}
+                          {sourceHref && result.documentCorpus === "speakers_rulings" ? (
+                            <span className={styles.sourceCaveat}>{SR_SOURCE_CAVEAT}</span>
+                          ) : null}
 
                           <button
                             type="button"
@@ -441,21 +443,6 @@ export function ResultsList({
                             __html: formattedSectionHtml,
                           }}
                         />
-                      </div>
-
-                      <div className={styles.resultFooter}>
-                        <div className={styles.ranks}>
-                          <span className={styles.rankLabel}>
-                            Rank {result.rank.toFixed(2)}
-                          </span>
-                          <span className={styles.rankMeta}>
-                            section {result.sectionRank.toFixed(2)}
-                            {result.chunkRank !== null
-                              ? ` · chunk ${result.chunkRank.toFixed(2)}`
-                              : ""}
-                            {` · ${resultReason(result)}`}
-                          </span>
-                        </div>
                       </div>
                     </li>
                   );

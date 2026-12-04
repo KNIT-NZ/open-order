@@ -54,6 +54,35 @@ export const SR_SEGMENT_EMPTY = "";
 /** A-1: shown whenever a Speakers' Rulings source is cited, including when the edition check fails (Q4). */
 export const SR_SEGMENT = " · Speakers’ Rulings 2023 (rulings to the end of the 53rd Parliament; predates the current Standing Orders; may have been superseded; not itself an authoritative source)";
 export const FORBIDDEN_STATUS_WORDS = [/\bconfirmed\b/i, /\bofficial\b/i, /(?<!not )\bverified\b/i];
+/** Visible text item 6: the AI-unavailable message, moved here from answer-route.ts; shown in the item 3 box. */
+export const AI_UNAVAILABLE_NOTICE =
+  "The AI provider is temporarily unavailable. Search still works, and you can retry in a moment.";
+/** Visible text items 3 and 6: notices that lead a non-answer, shown in the warning box at the top of the card. */
+export const LEAD_NOTICES = [FALLBACK_NOTICE, OUTAGE_NOTICE_SECTION, OUTAGE_DRAFT_MARKER, AI_UNAVAILABLE_NOTICE] as const;
+/** Visible text item 4: the card heading when the status is not verified. */
+export const SOURCES_ONLY_HEADING = "Sources only";
+/** Visible text item 9: plain progress messages. The detailed stage labels stay in the debug copy. */
+export const PROGRESS_MESSAGES = {
+  reading: "Reading your question…",
+  finding: "Finding the rules…",
+  choosing: "Choosing the rules that apply…",
+  drafting: "Drafting the answer…",
+  checking: "Checking the answer against the rules…",
+  done: "Done",
+} as const;
+/** Visible text item 9: retries use the item 7 message, the same words as the retry stage in answer-route.ts. */
+export const RETRY_PROGRESS_MESSAGE = "The AI service was busy, trying again…";
+/** Visible text item 9: the ask button while a request runs. */
+export const WORKING_BUTTON_LABEL = "Working…";
+/** Visible text item 10: shown when an answer request fails or its stream ends early. */
+export const ANSWER_ERROR_MESSAGE = "Couldn't get an answer. Please try again, or search the texts directly.";
+/** Visible text item 11: the collapsed panel and its hint. */
+export const TRACE_PANEL_SUMMARY = "How this answer was built";
+export const TRACE_PANEL_HINT = "plan and diagnostics";
+/** Visible text item 13: visible beside a ruling Source link (reused from SR_SOURCE_LINK_TITLE). */
+export const SR_SOURCE_CAVEAT = "Not itself an authoritative source";
+/** Visible text item 14: the search panel heading. */
+export const SOURCE_TEXT_HEADING = "Source text";
 
 export const REVIEWED_SO_PACK = {
   edition: provenance.edition,
@@ -179,4 +208,54 @@ export function statusLineFromEvents(events: Array<{ event: string; data?: unkno
     }
   }
   return finished ? line : null;
+}
+
+const STATUS_CHIP_PREFIX = "Status: ";
+const STATUS_SUFFIX_SEPARATOR = " · Status: ";
+const SEGMENT_SEPARATOR = " · ";
+const CORPUS_ID_PIECE = / · corpus [^\s·]+(?= · )/;
+
+/**
+ * Visible text item 1: the chip, the edition line and the ruling clause. The corpus code is hidden from view;
+ * line.text keeps it for the debug copy, and the checksum-mismatch line keeps it on screen.
+ */
+export type StatusLineDisplay = { chip: string; details: string; ruling: string };
+export function statusLineDisplay(line: StatusLine): StatusLineDisplay {
+  const chip = `${STATUS_CHIP_PREFIX}${STATUS_WORDS[line.status]}`;
+  let rest = line.text;
+  const at = rest.lastIndexOf(STATUS_SUFFIX_SEPARATOR);
+  if (at >= 0) rest = rest.slice(0, at);
+  else if (rest.startsWith(STATUS_CHIP_PREFIX)) rest = "";
+  let ruling = "";
+  if (rest.includes(SR_SEGMENT)) {
+    rest = rest.replace(SR_SEGMENT, "");
+    ruling = SR_SEGMENT.slice(SEGMENT_SEPARATOR.length);
+  }
+  return { chip, details: rest.replace(CORPUS_ID_PIECE, ""), ruling };
+}
+
+/** Visible text item 9: the plain message for a stage event, or null to keep the current message. */
+export function progressMessage(key: string | undefined, label: string | undefined): string | null {
+  if (label !== undefined && (label === RETRY_PROGRESS_MESSAGE || /^Retrying\b/.test(label))) return RETRY_PROGRESS_MESSAGE;
+  switch (key) {
+    case "planning": return PROGRESS_MESSAGES.reading;
+    case "retrieving": return PROGRESS_MESSAGES.finding;
+    case "selecting": return PROGRESS_MESSAGES.choosing;
+    case "answering": return PROGRESS_MESSAGES.drafting;
+    case "validating": return PROGRESS_MESSAGES.checking;
+    default: return null;
+  }
+}
+
+/** Visible text items 3 and 6: the notices that lead an answer, split from its body. Other text is left as written. */
+export function splitLeadNotices(answerText: string): { notices: string[]; body: string } {
+  const notices: string[] = [];
+  let rest = answerText.trim();
+  for (;;) {
+    const found = LEAD_NOTICES.find((notice) => rest === notice || rest.startsWith(`${notice}\n`));
+    if (!found) break;
+    notices.push(found);
+    rest = rest.slice(found.length).replace(/^\s+/, "");
+  }
+  return notices.length === 0 ? { notices, body: answerText } : { notices, body: rest };
 }
