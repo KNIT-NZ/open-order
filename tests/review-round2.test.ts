@@ -153,9 +153,10 @@ test("overlooked admission requires a judge and qualifies an off-act rubber stam
       explanation: "",
     }),
   });
-  // A verbatim quote that does not use the asked act is no longer dropped.
-  // It is admitted with an act qualification instead of a hard rejection.
-  assert.equal(rubber.authorities[0]?.citationLabel, "SO 9");
+  // A verbatim quote that does not use the asked act is qualified, and the
+  // qualified governing witness is withheld (act_attestation_unconfirmed stays unserved).
+  assert.deepEqual(rubber.authorities, []);
+  assert.equal(rubber.nominated[0]?.citationLabel, "SO 9");
   assert.deepEqual(rubber.qualifications, ["act_attestation_unconfirmed"]);
   const governing = {
     ...catering,

@@ -193,7 +193,8 @@ test("R4 6b: earlier withholding paths are unchanged when the validator also rep
     { code: "no_grounded_claims", name: "no_grounded_claims", input: { draft: "A note outside the answer sections. [SO 1]" } },
     { code: "prune_emptied_draft", name: "prune_emptied_draft", input: { draft: `Bottom line:\n${QUOTE} [SO 1; SO 999]\n\nSettlement: supported` } },
     { code: "no_authority_selected", name: "no_authority_selected", input: { pack: [] } },
-    { code: "no_authority_selected", name: "no_governing_witness", input: { role: "qualification" } },
+    // F3 (held): a verified qualification-only pack is now an honest partial; an implementation-only pack still withholds.
+    { code: "no_authority_selected", name: "no_governing_witness", input: { role: "implementation" } },
   ];
   for (const site of sites) {
     for (const unaddressed of [[], [FACET]]) {
@@ -238,7 +239,7 @@ test("R4 6b: call order keeps every withholding site and runs the partial throug
     assert.ok(at(`fallbackCode = "${code}"`) < firstValidate, code);
   }
   const facetGate = at("const facetOnlyGap");
-  const facetCheck = at("if (facetOnlyGap) {");
+  const facetCheck = at("if (facetOnlyGap || qualificationOnlyPack) {");
   const lost = [...source.matchAll(/fallbackCode = ![A-Za-z]+ \? "bottom_line_lost" : "validation_rejected"/g)].map((match) => match.index ?? -1);
   assert.equal(lost.length, 2);
   for (const index of lost) assert.ok(index > facetCheck);

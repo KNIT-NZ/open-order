@@ -210,7 +210,8 @@ test("R4b notice: absent on every decline path, including a facet with a failing
     ["no grounded claims", { unaddressed: [FACET], draft: "A note outside the answer sections. [SO 1]" }, "no_grounded_claims"],
     ["prune emptied draft", { unaddressed: [FACET], draft: `Bottom line:\n${QUOTE} [SO 1; SO 999]\n\nSettlement: supported` }, "prune_emptied_draft"],
     ["no authority", { unaddressed: [FACET], pack: [] }, "no_authority_selected"],
-    ["no governing witness", { unaddressed: [FACET], role: "qualification" }, "no_authority_selected"],
+    // F3 (held): a verified qualification-only pack is now an honest partial; an implementation-only pack still withholds.
+    ["no governing witness", { unaddressed: [FACET], role: "implementation" }, "no_authority_selected"],
     ["bottom line lost", { unaddressed: [], reject: ["claim-1", "claim-2"] }, "bottom_line_lost"],
   ];
   for (const [label, input, code] of cases) {

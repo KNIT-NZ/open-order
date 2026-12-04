@@ -49,7 +49,7 @@ type Scenario = {
   /** Added to the clock when the adjudication call returns. */
   elapseMs?: number;
   draftLabel?: string;
-  /** Planner action. A one-word action leaves every governing witness act-unconfirmed. */
+  /** Planner action. Empty by default (no act check). A one-word action leaves every governing witness act-unconfirmed. */
   action?: string;
 };
 
@@ -85,7 +85,7 @@ async function run(s: Scenario) {
       calls.push("plan");
       return ok({ intent: "explain_rule", preferredCorpus: null, searchQueries: ["disorderly member withdraw"],
         salientTerms: ["withdraw"], notes: "constructed",
-        situation: { kind: "incident", actor: "member", setting: "Chamber", action: s.action ?? "withdraw", affectedPerson: "",
+        situation: { kind: "incident", actor: "member", setting: "Chamber", action: s.action ?? "", affectedPerson: "",
           proceduralMoment: "debate", decisionQuestion: "Can the member be ordered out?",
           materialFacts: ["a member was ordered to withdraw"], verb: "withdraw", object: "member" } });
     }
@@ -128,8 +128,11 @@ async function run(s: Scenario) {
   }
   const sa = diag?.selectorSummary?.scenarioAdjudication ?? {};
   const shown = ((done.authorities ?? []) as Array<{ citationLabel: string }>).map((a) => a.citationLabel);
+  const unconfirmed = ((done.authorities ?? []) as Array<{ citationLabel: string; unconfirmed?: boolean }>)
+    .filter((a) => a.unconfirmed === true).map((a) => a.citationLabel);
   return {
-    fallbackCode: done.fallbackCode as string, abstained: done.abstained as boolean, shown,
+    fallbackCode: done.fallbackCode as string, abstained: done.abstained as boolean, shown, unconfirmed,
+    displayStatus: done.statusLine?.status as string, unansweredPart: done.statusLine?.unansweredPart === true,
     status: sa.status as string, recoveryStatus: sa.recovery?.status as string,
     outcomes: (done.trace?.adjudication?.dossierOutcomes ?? []) as string[], calls, recoveryPrompts,
   };
@@ -185,22 +188,27 @@ test("F1 route: recovery runs when exactly the reserve is left", async () => {
   assert.equal(r.fallbackCode, "none");
 });
 
-test("F1 route: reserve exhausted near the deadline -> recovery skipped, withheld", async () => {
+test("F1 route: reserve exhausted near the deadline -> recovery skipped; F3 serves the first-review qualification as a partial", async () => {
   const pastEdge = ANSWER_STREAM_DEADLINE_MS - RECOVERY_CALL_RESERVE_MS - RECOVERY_DRAFTING_RESERVE_MS + 1_000;
-  const r = await runInPack({ ...recoverable, elapseMs: pastEdge });
+  const r = await runInPack({ ...recoverable, draftLabel: "SO 90", elapseMs: pastEdge });
   assert.ok(!r.calls.includes("recovery"));
   assert.equal(r.recoveryStatus, "time_budget_exhausted");
-  assert.equal(r.fallbackCode, "no_authority_selected");
-  assert.deepEqual(r.shown, []);
+  assert.equal(r.fallbackCode, "none");
+  assert.deepEqual(r.shown, ["SO 90"]);
+  assert.deepEqual(r.unconfirmed, ["SO 90"]);
+  assert.equal(r.displayStatus, "partial");
+  assert.equal(r.unansweredPart, true);
 });
 
 // ---------- (a) R2b ----------
-test("F2 (a) R2b: governing witness outside the pack plus an in-pack qualification -> withheld", async () => {
+test("F2 (a) R2b: governing witness outside the pack plus an in-pack qualification -> not fully served (F3: honest partial)", async () => {
   const r = await runInPack({ results: [A, B], codePack: [A], recovery: [],
     adjudicator: [{ label: "SO 91", role: "governing", quote: QB }, { label: "SO 90", role: "qualification", quote: QA }] });
-  assert.equal(r.fallbackCode, "no_authority_selected");
-  assert.equal(r.abstained, true);
-  assert.deepEqual(r.shown, []);
+  assert.equal(r.fallbackCode, "none");
+  assert.deepEqual(r.shown, ["SO 90"]);
+  assert.deepEqual(r.unconfirmed, ["SO 90"]);
+  assert.equal(r.displayStatus, "partial");
+  assert.equal(r.unansweredPart, true);
   assert.equal(r.status, "v40_no_governing_witness");
   assert.ok(r.outcomes.every((row) => !row.startsWith("admitted:")));
   assert.ok(r.outcomes.includes("withheld_no_primary:missing-primary-governing-witness"));
@@ -228,12 +236,14 @@ test("F2 (b) A2 empties the pack, recovery nominates the out-of-pack unit -> wit
   assert.deepEqual(r.shown, []);
 });
 
-test("F2 (b) A2 empties the pack, recovery verifies only an in-pack qualification -> withheld", async () => {
-  const r = await runInPack({ results: [A, B, C], codePack: [A, C],
+test("F2 (b) A2 empties the pack, recovery verifies only an in-pack qualification -> F3 partial on that unit only", async () => {
+  const r = await runInPack({ results: [A, B, C], codePack: [A, C], draftLabel: "SO 92",
     adjudicator: [{ label: "SO 91", role: "governing", quote: QB }],
     recovery: [{ label: "SO 92", role: "qualification", quote: QC }] });
-  assert.equal(r.fallbackCode, "no_authority_selected");
-  assert.deepEqual(r.shown, []);
+  assert.equal(r.fallbackCode, "none");
+  assert.deepEqual(r.shown, ["SO 92"]);
+  assert.deepEqual(r.unconfirmed, ["SO 92"]);
+  assert.equal(r.displayStatus, "partial");
 });
 
 test("F2 recovery candidates are code-pack units only (out-of-pack not_nominated unit excluded)", async () => {
@@ -269,10 +279,12 @@ test("control: in-pack governing plus out-of-pack qualification -> served with t
   assert.deepEqual(r.shown, ["SO 90"]);
 });
 
-test("control: in-pack qualification only, recovery finds nothing -> withheld unchanged", async () => {
+test("in-pack qualification only, recovery finds nothing -> F3 partial (was withheld)", async () => {
   const r = await runInPack({ results: [A, B], codePack: [A], recovery: [],
     adjudicator: [{ label: "SO 90", role: "qualification", quote: QA }] });
-  assert.equal(r.fallbackCode, "no_authority_selected");
+  assert.equal(r.fallbackCode, "none");
+  assert.deepEqual(r.unconfirmed, ["SO 90"]);
+  assert.equal(r.displayStatus, "partial");
   assert.equal(r.status, "v40_no_governing_witness");
   assert.equal(r.recoveryStatus, "v40_no_governing_witness");
 });
@@ -375,7 +387,9 @@ test("F1 route: budget exhausted -> the existing time_budget_exhausted status st
   assert.ok(!r.calls.includes("recovery"));
   assert.equal(r.status, "v40_no_governing_witness");
   assert.equal(r.recoveryStatus, "time_budget_exhausted");
-  assert.equal(r.fallbackCode, "no_authority_selected");
+  // F3: the draft cites SO 91, which was never verified; it is not served.
+  assert.ok(!r.shown.includes("SO 91"));
+  assert.ok(r.shown.every((label) => r.unconfirmed.includes(label)));
 });
 
 test("run-2 shape (one admission): act-unconfirmed admission outside the pack is never served; in-pack recovery serves only the in-pack unit", async () => {
@@ -389,14 +403,14 @@ test("run-2 shape (one admission): act-unconfirmed admission outside the pack is
 });
 
 test("run-2 shape (three admissions): act-unconfirmed admissions outside the pack, recovery finds nothing -> withheld", async () => {
-  const r = await runInPack({ results: [E, A, B, C], codePack: [E], elapseMs: 38_000, recovery: [],
+  const r = await runInPack({ results: [E, A, B, C], codePack: [E], action: "withdraw", elapseMs: 38_000, recovery: [],
     adjudicator: [{ label: "SO 90", role: "governing", quote: QA }, { label: "SO 91", role: "governing", quote: QB },
       { label: "SO 92", role: "governing", quote: QC }] });
   assert.ok(r.calls.includes("recovery"));
   assert.equal(r.status, "v40_no_governing_witness");
   assert.equal(r.recoveryStatus, "v40_no_governing_witness");
   assert.ok(!r.outcomes.some((row) => row.startsWith("admitted:")));
-  assert.equal(r.outcomes.filter((row) => row === "withheld_no_primary:missing-primary-governing-witness").length, 3);
+  assert.equal(r.outcomes.filter((row) => row === "rejected:act_attestation_unconfirmed").length, 3);
   assert.equal(r.fallbackCode, "no_authority_selected");
   assert.deepEqual(r.shown, []);
 });

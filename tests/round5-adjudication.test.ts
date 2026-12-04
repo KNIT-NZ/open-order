@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { AiProviderError } from "../lib/ai/errors";
 import { providerAttemptOutcome } from "../lib/ai/gemini";
+import { quoteAttestsPlannerAct } from "../lib/ai/act-attestation";
 import {
   adjudicationRouting,
   plannerRecordsEvent,
@@ -39,7 +40,7 @@ function governing(label: string, quote: string): V40ProposedWitness {
   };
 }
 
-test("a noun form of the asked act is attested and admitted cleanly", () => {
+test("a noun form of the asked act does not attest it", () => {
   assert.equal(quoteAttestsActAndObject(suspension, "suspend the sitting"), true);
   const body = source({ sectionId: "syn-1", citationLabel: "QX 1", sectionContent: suspension });
   const review = validateV40Proposal({
@@ -48,8 +49,9 @@ test("a noun form of the asked act is attested and admitted cleanly", () => {
     candidates: [body],
     proposal: { selected: [governing("QX 1", suspension)], remainingUncertainties: [], explanation: "" },
   });
+  assert.equal(quoteAttestsPlannerAct(suspension, "suspend the sitting"), false); // No derivation: the noun suspension does not attest the verb suspend.
   assert.equal(review.authorities.length, 1);
-  assert.deepEqual(review.qualifications, []);
+  assert.deepEqual(review.qualifications, ["act_attestation_unconfirmed"]); // No derivation: the noun suspension does not attest the verb suspend.
   assert.equal(review.reason, "v40_quoted_source_adjudication");
 });
 
@@ -93,7 +95,7 @@ test("forum type matches a generic body and rejects two different names", () => 
     proposal: { selected: [governing("QX 3", suspension)], remainingUncertainties: [], explanation: "" },
   });
   assert.equal(admitted.authorities.length, 1);
-  assert.deepEqual(admitted.qualifications, ["forum_identity_unconfirmed"]);
+  assert.deepEqual(admitted.qualifications, ["act_attestation_unconfirmed", "forum_identity_unconfirmed"]); // No derivation: the noun suspension does not attest the verb suspend.
   const other = source({
     sectionId: "syn-4",
     citationLabel: "QX 4",
@@ -122,7 +124,7 @@ test("forum type matches a generic body and rejects two different names", () => 
     proposal: { selected: [governing("QX 8", suspension)], remainingUncertainties: [], explanation: "" },
   });
   assert.equal(house.authorities.length, 1);
-  assert.deepEqual(house.qualifications, ["forum_identity_unconfirmed"]);
+  assert.deepEqual(house.qualifications, ["act_attestation_unconfirmed", "forum_identity_unconfirmed"]); // No derivation: the noun suspension does not attest the verb suspend.
   });
 });
 

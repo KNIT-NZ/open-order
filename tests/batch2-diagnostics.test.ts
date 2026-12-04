@@ -1140,7 +1140,7 @@ test("the route qualifies only the ungrounded and specially qualified claims", a
   });
   const text = String(done.answerText);
   assert.ok(text.includes(`${grounded} ${model}`), text);
-  assert.match(text, /\[SO 2\] has not been confirmed to govern the specific act asked about/);
+  assert.equal(text.includes("SO 2"), false, text); // The device rule does not attest the asked act, so it is withheld and never named.
   // OO-DEF-125: this line is exact. Adding the bare hedge to every placeholder line fails it.
   assert.equal(
     text.split("\n").find((line) => line.includes("[citation not verified]")),
