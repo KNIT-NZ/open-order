@@ -5,7 +5,7 @@ import { EMISSION_SHAPE_SWITCHES, checkWitnessCite, citeParentLabels } from "../
 import { attachClaimQualifications, rewriteBestAuthorityBullet } from "../lib/procedural-reasoning";
 import { fixtureCorpus } from "./wp2-cite-runner";
 
-test("WP2 A2: the six visible-shape rulings are on", () => {
+test("WP2 A2: the six visible-shape switches are on", () => {
   assert.deepEqual({ ...EMISSION_SHAPE_SWITCHES }, { srCue: true, paragraphPin: true, perItemList: true, noYear: true, noAmpersand: true, clauseLevelAppendix: true });
   const corpus = fixtureCorpus([]);
   assert.equal(checkWitnessCite("[48/2]", corpus).guards.includes("G-SR-CUE"), true);
@@ -55,13 +55,13 @@ test("WP2 A2 appendix rows v2: stored row forms for Appendices A and E only; no 
   assert.deepEqual(checkWitnessCite("[Appendix D cl 1(1)]", corpus).guards, []);
 });
 
-test("WP2 A2 (ruling 8): the appeal lookup normalises the long form and the internal R n/m", () => {
+test("WP2 A2 (item 8): the appeal lookup normalises the long form and the internal R n/m", () => {
   for (const cite of ["R 48/2", "Speakers' ruling 48/2", "Speaker's ruling 48/2", "Speakers\u2019 ruling 48/2", "SR 48/2", "48/2"]) {
     assert.deepEqual(citeParentLabels(cite), ["48/2", "SR 48/2"], cite);
   }
 });
 
-test("WP2 A2 (ruling 5): gloss lines and attached qualifications cite a ruling as [SR n/m]", () => {
+test("WP2 A2 (item 5): gloss lines and attached qualifications cite a ruling as [SR n/m]", () => {
   const draft = "Bottom line:\nAny Minister may delegate answering a question [48/2].";
   const out = attachClaimQualifications(draft, { actLabels: ["48/2"], forumLabels: ["48/2"] });
   assert.equal(out.includes("[SR 48/2] has not been confirmed to govern the specific act asked about."), true, out);

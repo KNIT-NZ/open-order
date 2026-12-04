@@ -390,7 +390,7 @@ for (const form of ["prose", "bracket"] as const) {
   });
 }
 
-// D05, revoked_provision, at the guard. A revoked unit is no authority (per ruling), so the guard
+// D05, revoked_provision, at the guard. A revoked unit is no authority (as decided), so the guard
 // must not return SUPPORTS for the fail claim. The route entries for D05 are unchanged.
 const D05_GUARD_GAP = "known gap M3FX-D05 family D form prose and bracket: claim_fail revoked_provision; "
   + "no guard check reads revocation. findOmittedSourceQualifications maps pins only on categorical claims "

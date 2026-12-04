@@ -183,7 +183,7 @@ test("2B conjuncts: verb, grantee, modal, polarity, numbers, rejections", () => 
   assert.equal(same(a, b, Q, { rejectedIds: new Set([b.result.sectionId]) }), false, "rejection");
 });
 
-test("2B ruling: exact object equality (case 8) and exact condition-marker equality (case 9)", () => {
+test("2B decision: exact object equality (case 8) and exact condition-marker equality (case 9)", () => {
   const base = unit("SO 967(1)", H, MEM);
   assert.equal(same(base, unit("SO 967(1)", H, MEM.replace("withdraw the notice of motion", "withdraw an amendment"))), false, "object");
   assert.equal(same(base, unit("SO 967(1)", H, MEM.replace("before the motion", "unless the motion"))), false, "before vs unless");

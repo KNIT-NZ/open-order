@@ -13,7 +13,7 @@ import { A4_QUALIFIERS, ACT_QUALIFICATION, citationLabelToCpk, isRevokedCitation
 export type WitnessType = "duty" | "practice" | "permission" | "limitation";
 
 /**
- * Emission rulings that change what an emitter may show. Each is a ruling on user-visible
+ * Emission switches that change what an emitter may show. Each is a decision on user-visible
  * citation shape, so each is switched on only in the visible-shape commit.
  */
 export const EMISSION_SHAPE_SWITCHES: Readonly<Record<

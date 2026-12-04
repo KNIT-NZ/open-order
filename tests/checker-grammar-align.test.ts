@@ -103,7 +103,7 @@ test("change 1 separates an empty source from an omitted exception", () => {
   assert.deepEqual(stated, []);
 });
 
-test("P18, P24, X05 and X10 are grounded once the appendix form is read", () => {
+test("four appendix-form brackets are grounded once the appendix form is read", () => {
   for (const [id, bracket] of [
     ["P18", "clause 1(2) of Appendix D"],
     ["P24", "Appendix A table 2 row 10 (2026)"],

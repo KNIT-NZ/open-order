@@ -223,7 +223,7 @@ test("an exact tie is broken by route fit, then by rank when route fit is equal"
   assert.deepEqual(byRank.selectedLabels, ["SO 22"]);
 });
 
-// Admission head, ruled condition C11: office identity is by exact office. A bare
+// Admission head, agreed condition C11: office identity is by exact office. A bare
 // "Speaker" grant is not served alone for a Deputy, Assistant or acting Speaker
 // question (the SO 28 / SO 29 link is not built; see probe AP-46).
 test("a qualified office does not take a bare Speaker power alone (C11)", async () => {

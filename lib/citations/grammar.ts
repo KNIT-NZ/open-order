@@ -2393,7 +2393,7 @@ function checkCounts(text: string, start: number, end: number, parts: Array<{ it
     const nested = (opened.match(/\(/g)?.length ?? 0) - (opened.match(/\)/g)?.length ?? 0) > 1;
     const plain = !FRACTION.test(written) && !FRACTION.test(phrase) && !CLOCK_TIME.test(phrase) && !nested && !pinned;
     // L-15 (gloss rule): the gloss count passes the same B-match rule as a prose count, so a comparator serves only
-    // when the section bounds the count with the same words (same-bound rule, r22e ruling 9).
+    // when the section bounds the count with the same words (same-bound rule, r22e item 9).
     if (plain && count && source && (bare || verbatim) && glossCountFailure(source, bare ? written : phrase) === null) return;
     part.graded = { status: "ungrounded", code: "ungrounded-residue", cpk: null };
   });
