@@ -4,7 +4,7 @@ Open Order is an independent experimental procedural navigator, not an official 
 
 ## Browser interface
 
-Visit https://openorder.knit.nz/ to search for procedural material or ask a natural-language question. Search results contain source text and citation links. The assistant streams progress and a source-grounded response; a degraded answer may contain source-only evidence rather than a definitive answer. Query URL parameters `q`, `corpus` and `focus` restore search context; `offset` is used when constructing pagination URLs. Do not enter confidential information: search queries are logged by the application, and assistant requests can be processed by external model providers.
+Visit https://openorder.knit.nz/ to search for procedural material or ask a natural-language question. Search results contain source text and citation links. The assistant streams progress and a source-grounded response; a degraded answer may contain source-only evidence rather than a definitive answer. Query URL parameters `q`, `corpus` and `focus` restore search context; `offset` is used when constructing pagination URLs. Do not enter confidential information: the application removed its routine search-content log in November 2026, but infrastructure logs and provider retention have not been fully verified, and assistant requests can be processed by external model providers. See the privacy notice at `/privacy`.
 
 ## HTTP interface (experimental; not a stable public API contract)
 
