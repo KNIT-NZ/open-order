@@ -3,7 +3,7 @@
  "base": "7fcf6a7f4e86249abc9ca020224ee2c8eab2fdf1",
  "corpora": {
   "tests/fixtures/so-pack.json": "34b592454f44b03c69159aff140868c6c3c8b0b05faa91266676c21333533a80",
-  "tests/fixtures/forum-spec-v2.33.json": "9146774ae19f056b1cc70914d7a50024c99f3cde74bd8ed73206c61be95e7cfa"
+  "tests/fixtures/forum-spec-v2.34.json": "a12e98d6edca3738096b00d107703b0d8add6bf599dd44203c76b9a6f3850e29"
  },
  "l1": [
   {

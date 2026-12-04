@@ -11,8 +11,8 @@ if (!process.env.DATABASE_URL) {
   process.env.DATABASE_URL = "postgresql://localhost/open_order_route_test?sslmode=disable";
 }
 
-const specBytes = readFileSync(new URL("./fixtures/forum-spec-v2.33.json", import.meta.url));
-assert.equal(createHash("sha256").update(specBytes).digest("hex"), "9146774ae19f056b1cc70914d7a50024c99f3cde74bd8ed73206c61be95e7cfa");
+const specBytes = readFileSync(new URL("./fixtures/forum-spec-v2.34.json", import.meta.url));
+assert.equal(createHash("sha256").update(specBytes).digest("hex"), "a12e98d6edca3738096b00d107703b0d8add6bf599dd44203c76b9a6f3850e29");
 const spec = JSON.parse(specBytes.toString("utf8"));
 
 type SpecRow = {
@@ -175,13 +175,17 @@ function observed(done: Record<string, unknown>, codes: string[]): string {
   const withheld = codes.some((code) => /^selector_forum=forum-identity:[1-9]\d*$/.test(code))
     && !authorities.some((item) => item.citationLabel === "SO 1")
     && state !== "supported";
-  if (withheld) return "withheld";
+  // An act the cited text does not attest is withheld too: nothing is served or listed and the facet is recorded.
+  const facets = (done.uncertainty ?? []) as Array<{ facet?: string }>;
+  const actWithheld = state === "not_answered" && authorities.length === 0
+    && facets.some((item) => item.facet === "act_attestation_unconfirmed");
+  if (withheld || actWithheld) return "withheld";
   if (state === "supported") return "supported";
   if (state === "partial") return "qualified_partial";
   return state || "not_answered";
 }
 
-test("forum spec v2.33 matches the fixture on either route", async () => {
+test("forum spec v2.34 matches the fixture on either route", async () => {
   const counts: Record<string, { pass: number; fail: number }> = {};
   const failures: string[] = [];
   let falseSupported = 0;

@@ -25,6 +25,7 @@
     "forum-spec-v2.32.md": "4b080f531747a702e080a4525d6abdd15f0f24bdd8e844f58f5e385c3a906cec",
     "forum-spec-v2.33.json": "9146774ae19f056b1cc70914d7a50024c99f3cde74bd8ed73206c61be95e7cfa",
     "forum-spec-v2.33.md": "9beed646a29d42ac3f00176aff8f09a99e941e42d7a545c22f3a86a689906bdc",
+    "forum-spec-v2.34.json": "a12e98d6edca3738096b00d107703b0d8add6bf599dd44203c76b9a6f3850e29",
     "forum-spec-v2.6.json": "48845dea4e3abb66a19a9cf8c7bfd2ac7fc3084387fe1e4e27d0651fb4d112a3",
     "self-match-expected.json": "d8d424aa2c7a7745416d50ecc9123ee03c0a5ec727bf05027d945660af450974",
     "so-pack.json": "34b592454f44b03c69159aff140868c6c3c8b0b05faa91266676c21333533a80",
@@ -33,7 +34,7 @@
     "SR-PACK-MANIFEST.sha256": "8b813818150c461d5aba53c6b328c1631aad65f5d891b5c575a5d026ad68a1b1",
     "build-sr-pack.mjs": "a31cd37f7bf3b51b6f719837ed433766ff1935f510a28f458ef30ba41ab203b7",
     "sr-fingerprints.json": "c33a830c6d442dffaedd8643680484dabf8fd6605bdc44fbfa09284a083de41f",
-    "headD-identity-digests.json": "3780aee0b7b844657e5db8bb2cce3b1a6c5367b191072af02337fbe5fde05705",
+    "headD-identity-digests.json": "3b73cc31f5c3c0ac2fef0af3e97bc92595934c8af7724861cb799a1837f18752",
     "m3-regression-v1.json": "b67802b874185d7c4626c20369fa62619ee23236a2f812f54db72803539920f8",
     "m3-regression-v2.json": "bd60fe9685b6cd63d6878b99cd5af404d62e1c4f1fa01a7fb0270b9e5097178d"
   }

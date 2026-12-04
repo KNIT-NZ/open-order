@@ -896,12 +896,22 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               if (text) target.add(text);
             }
           };
-          const noteActQualification = (labels: string[]) => {
-            remember(actLabels, labels);
-            if (actLabels.size === 0) return;
+          // The act facet is recorded whenever a unit is withheld for an unattested act, so the answer is
+          // capped to partial. Only rows still admitted are labelled; a withheld unit is never named.
+          const noteActFacet = () => {
             if (!outcomeState.uncertainty.some((item) => item.facet === "act_attestation_unconfirmed")) {
               outcomeState.uncertainty.push({ class: "retrieval_uncertainty", facet: "act_attestation_unconfirmed" });
             }
+          };
+          const noteActRows = (rows: V402Disposition[]) => {
+            const act = rows.filter((row) => row.reason === "act_attestation_unconfirmed");
+            if (act.length > 0) noteActFacet();
+            noteActQualification(act.filter((row) => row.status === "admitted").map((row) => row.citationLabel));
+          };
+          const noteActQualification = (labels: string[]) => {
+            remember(actLabels, labels);
+            if (actLabels.size === 0) return;
+            noteActFacet();
           };
           const noteForumQualification = (labels: string[]) => {
             remember(forumLabels, labels);
@@ -1003,9 +1013,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                   setting: plan.situation?.setting, action: plan.situation?.action,
                 }), codeAdmittedIds);
                 v40AuthoritySet = withinCodeAdmitted(v40Review.authorities);
-                noteActQualification(v40Review.dispositions
-                  .filter((row) => row.reason === "act_attestation_unconfirmed")
-                  .map((row) => row.citationLabel));
+                noteActRows(v40Review.dispositions);
                 v40Diagnostic = {
                   ...v40Diagnostic,
                   status: v40Review.reason,
@@ -1056,9 +1064,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                       v40Diagnostic.recovery.selected = admittedRecovery.accepted;
                       v40Diagnostic.recovery.rejected = admittedRecovery.rejected;
                       v40Diagnostic.recovery.status = admittedRecovery.reason;
-                      noteActQualification(admittedRecovery.dispositions
-                        .filter((row) => row.reason === "act_attestation_unconfirmed")
-                        .map((row) => row.citationLabel));
+                      noteActRows(admittedRecovery.dispositions);
                       v40Diagnostic.qualifications = [...new Set([...v40Diagnostic.qualifications, ...admittedRecovery.qualifications])];
                       v40Diagnostic.rejectedGoverning = [...v40Diagnostic.rejectedGoverning, ...admittedRecovery.rejectedGoverning]
                         .filter((row, index, all) => all.findIndex((item) => item.id === row.id) === index);
@@ -1212,11 +1218,11 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 selected = { ...selected, finalAuthorities: [...selected.finalAuthorities, ...added] };
                 outcomeState.evidenceRecovery = true;
                 outcomeState.recoveredAuthorities = added.map((item) => item.citationLabel);
-                if (judged.qualifications.includes("act_attestation_unconfirmed")) {
-                  noteActQualification(added.map((item) => item.citationLabel));
-                }
               }
-              const dropped = judged.authorities.filter((item) => !codeAdmittedById.has(item.sectionId));
+              // Units added here are attested (unattested ones were withheld), so none is labelled. A unit
+              // withheld here still records the act facet, whether or not another unit was added.
+              if (judged.qualifications.includes("act_attestation_unconfirmed")) noteActFacet();
+              const dropped = judged.nominated.filter((item) => !codeAdmittedById.has(item.sectionId));
               if (dropped.length > 0 && !outcomeState.uncertainty.some((item) => item.facet === "cross-reference chain truncated")) {
                 outcomeState.uncertainty.push({ class: "retrieval_uncertainty", facet: "cross-reference chain truncated" });
                 if (!outcomeState.partial.includes("partial")) outcomeState.partial.push("partial");

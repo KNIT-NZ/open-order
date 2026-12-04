@@ -44,7 +44,7 @@ export function canonical(value: unknown): string {
 export type Question = { id: string; question: string };
 
 export function questions(): Question[] {
-  const spec = JSON.parse(readFileSync(new URL("../fixtures/forum-spec-v2.33.json", import.meta.url), "utf8")) as {
+  const spec = JSON.parse(readFileSync(new URL("../fixtures/forum-spec-v2.34.json", import.meta.url), "utf8")) as {
     rows: Array<{ question: string }>;
   };
   // Cases are keyed by row position in the pinned fixture, not by row id.
@@ -362,7 +362,7 @@ export async function writeManifest(target: string, base: string): Promise<strin
     base,
     corpora: {
       "tests/fixtures/so-pack.json": sha(readFileSync(new URL("../fixtures/so-pack.json", import.meta.url), "utf8")),
-      "tests/fixtures/forum-spec-v2.33.json": sha(readFileSync(new URL("../fixtures/forum-spec-v2.33.json", import.meta.url), "utf8")),
+      "tests/fixtures/forum-spec-v2.34.json": sha(readFileSync(new URL("../fixtures/forum-spec-v2.34.json", import.meta.url), "utf8")),
     },
     ...captured,
   };

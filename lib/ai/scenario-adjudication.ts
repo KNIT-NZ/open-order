@@ -4,8 +4,8 @@ import {
   forumIdentityMismatch,
   forumIdentityOutcome,
   procedureHomonymMismatch,
-  quoteAttestsActAndObject,
 } from "@/lib/procedural-mechanisms";
+import { quoteAttestsPlannerAct } from "@/lib/ai/act-attestation";
 
 /**
  * Open Order v40: source-adjudication contracts, candidate diversity and evidence gates.
@@ -47,7 +47,8 @@ export function v401MaterialEvidenceQueries(action?: string | null): string[] {
 
 function v401MediaWitnessMatches(action: string | undefined, quote: string): boolean {
   if (!action) return true;
-  return quoteAttestsActAndObject(quote, action);
+  // Planner-verb inflections from a closed table, exact object, negation-aware.
+  return quoteAttestsPlannerAct(quote, action);
 }
 
 export function v401AcceptIndependentRepair(input: {
@@ -94,7 +95,7 @@ export type V40Review<T extends V40Authority> = {
   reason: string;
   dispositions: V402Disposition[];
   unavailableNominations: number;
-  /** Soft gates. act_attestation_unconfirmed admits the source and caps the answer. */
+  /** Soft gates. act_attestation_unconfirmed is withheld by applyCodeAdmission before serving. */
   qualifications: string[];
   /** Identifiers only. No adjudicator prose, quotes, or question text. */
   rejectedGoverning: RejectedGoverningNomination[];
@@ -319,17 +320,25 @@ export function recoveryWithinBudget(now: number, deadlineAt: number): boolean {
  * Only code-admitted units are kept. If no admitted governing witness is left, the
  * review becomes a no-governing-witness review with the same codes the validator uses,
  * so a qualification or implementation witness is never served alone.
+ * Doctrine: act_attestation_unconfirmed stays unserved. Such a governing witness is
+ * withheld (row status rejected, reason kept) before the primary-witness rule runs.
  */
 export function applyCodeAdmission<T extends V40Authority>(
   review: V40Review<T>, admittedIds: ReadonlySet<string>,
 ): V40Review<T> {
   if (review.reason !== "v40_quoted_source_adjudication") return review;
-  const kept = review.authorities.filter((source) => admittedIds.has(source.sectionId));
-  const governing = kept.some((source) => review.dispositions.some((row) =>
+  const unattested = new Set(review.dispositions
+    .filter((row) => row.status === "admitted" && row.reason === "act_attestation_unconfirmed")
+    .map((row) => `${row.corpus}:${row.citationLabel}`));
+  const rows = review.dispositions.map((row) => unattested.has(`${row.corpus}:${row.citationLabel}`)
+    ? { ...row, status: "rejected" as const } : row);
+  const kept = review.authorities.filter((source) => admittedIds.has(source.sectionId) &&
+    !unattested.has(`${source.documentCorpus}:${source.citationLabel}`));
+  const governing = kept.some((source) => rows.some((row) =>
     row.citationLabel === source.citationLabel && row.corpus === source.documentCorpus &&
     row.status === "admitted" && row.role === "governing"));
-  if (governing) return { ...review, authorities: kept };
-  const dispositions = review.dispositions.map((row) => row.status === "admitted"
+  if (governing) return { ...review, authorities: kept, dispositions: rows };
+  const dispositions = rows.map((row) => row.status === "admitted"
     ? { ...row, status: "withheld_no_primary" as const, reason: "missing-primary-governing-witness" }
     : row);
   return { ...review, authorities: [], accepted: [],
@@ -424,20 +433,25 @@ export async function admitJudgedOverlooked<T extends V40Authority>(input: {
   action?: string;
   candidates: T[];
   judge: () => Promise<V40Adjudication>;
-}): Promise<{ authorities: T[]; unavailable: boolean; qualifications: string[] }> {
-  if (input.candidates.length === 0) return { authorities: [], unavailable: false, qualifications: [] };
+}): Promise<{ authorities: T[]; unavailable: boolean; qualifications: string[]; nominated: T[] }> {
+  if (input.candidates.length === 0) return { authorities: [], unavailable: false, qualifications: [], nominated: [] };
   try {
     const proposal = await input.judge();
-    const review = validateV40Proposal({
+    const validated = validateV40Proposal({
       question: input.question,
       setting: input.setting,
       action: input.action,
       candidates: input.candidates,
       proposal,
     });
-    return { authorities: review.authorities, unavailable: false, qualifications: review.qualifications };
+    // All candidates pass here (the route applies the code-pack filter). This withholds
+    // act_attestation_unconfirmed and re-applies the primary-witness rule. nominated keeps
+    // the validated units for the route A2 drop accounting only; they are never served.
+    const review = applyCodeAdmission(validated, new Set(input.candidates.map((source) => source.sectionId)));
+    return { authorities: review.authorities, unavailable: false, qualifications: review.qualifications,
+      nominated: validated.authorities };
   } catch {
-    return { authorities: [], unavailable: true, qualifications: [] };
+    return { authorities: [], unavailable: true, qualifications: [], nominated: [] };
   }
 }
 

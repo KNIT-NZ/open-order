@@ -42,7 +42,7 @@ type Scenario =
   | "qualified_fallback"
   | "overlooked_soft"
   | "trunc_drop"
-  | "codepack_append"
+  | "codepack_append" | "codepack_append_mixed" | "codepack_append_withheld"
   | "forum_codes"
   | "forum_same"
   | "forum_reject"
@@ -170,7 +170,7 @@ function draftFor(scenario: Scenario): string {
   if (scenario === "qualified_fallback") {
     return `${bottom.replace("[SO 1]", "[SO 1 (2019)]")}\n\n${meaning}\n\n${settlement}`;
   }
-  return `${bottom}\n\n${meaning}\n\n${settlement}`;
+  return scenario === "codepack_append_mixed" ? `${bottom}\n\n${meaning}\n${cited("SO 40")}\n\n${settlement}` : `${bottom}\n\n${meaning}\n\n${settlement}`;
 }
 
 function claimsIn(prompt: string): Array<{ id: string; text: string }> {
@@ -192,11 +192,11 @@ async function ask(
 ): Promise<Array<{ event: string; data: Record<string, unknown> }>> {
   adjudicatorShown.length = 0;
   // trunc_drop is overlooked_soft with a second cross-reference to a unit that is not in the pool.
-  const overlookedCase = scenario === "overlooked_soft" || scenario === "trunc_drop";
+  const overlookedCase = scenario === "overlooked_soft" || scenario === "trunc_drop"; const appendWithheld = scenario === "codepack_append_withheld"; const appendMixed = scenario === "codepack_append_mixed" || appendWithheld;
   const incident = scenario === "repair" || scenario === "failed_adjudication" || scenario === "no_bodies"
     || scenario === "planner_leak_incident"
     || scenario === "qualified_act" || scenario === "wrong_object" || scenario === "qualified_fallback"
-    || scenario === "codepack_append"
+    || scenario === "codepack_append" || scenario === "codepack_append_mixed" || scenario === "codepack_append_withheld"
     || forumCase[scenario]?.kind === "incident";
   const overlookedBody = `${QUOTE} The House may suspend business of a committee when its chair so decides.`;
   const primaryForOverlooked = authority("SO 1", "s1", scenario === "trunc_drop"
@@ -204,16 +204,16 @@ async function ask(
     : `${QUOTE} subject to SO 2.`);
   // codepack_append: 33 code-pack units, so SO 40 sits past the 32-entry adjudication dossier cap.
   const codePackPastCap = [
-    authority("SO 1", "s1", `${QUOTE} subject to SO 40.`),
+    authority("SO 1", "s1", appendMixed ? `${QUOTE} subject to SO 40. subject to SO 41.` : `${QUOTE} subject to SO 40.`),
     ...Array.from({ length: 31 }, (_, index) => authority(`SO ${index + 2}`, `s${index + 2}`, "The Clerk keeps the journal.")),
-    authority("SO 40", "s40", QUOTE),
+    authority("SO 40", "s40", QUOTE), ...(appendMixed ? [authority("SO 41", "s41", overlookedBody)] : []),
   ];
   const overlookedSource = authority("SO 2", "s2", overlookedBody);
   const forumPrimary = authority("SO 1", "s1", `${QUOTE} subject to SO 2. subject to SO 3.`, ["Widget Oversight Committee"]);
   const forumMismatch = authority("SO 2", "s2", QUOTE, ["Gadget Review Committee"]);
   const forumShort = authority("SO 3", "s3", QUOTE, ["Widget Committee"]);
   const forumPath = forumCase[scenario];
-  const pack = scenario === "codepack_append" ? codePackPastCap : scenario === "no_bodies"
+  const pack = scenario === "codepack_append" || appendMixed ? codePackPastCap : scenario === "no_bodies"
     ? []
     : scenario === "answer_edits"
       ? [authority("SO 1", "s1"), authority("SO 2", "s2")]
@@ -253,7 +253,7 @@ async function ask(
         selected: [{
           citationLabel: overlookedCase
             ? "SO 2"
-            : scenario === "codepack_append" && adjudicatorShown[adjudicatorShown.length - 1]?.includes("SO 1") === false
+            : (scenario === "codepack_append" || appendMixed) && adjudicatorShown[adjudicatorShown.length - 1]?.includes("SO 1") === false
               ? "SO 40"
               : "SO 1",
           role: "governing",
@@ -267,7 +267,7 @@ async function ask(
           actionMatches: true,
           stageMatches: true,
           rationale: "governs the sitting",
-        }],
+        }, ...(appendMixed && adjudicatorShown[adjudicatorShown.length - 1]?.includes("SO 41") ? [{ citationLabel: "SO 41", role: "governing", exactQuote: WRONG_OBJECT, actorMatches: true, settingMatches: true, actionMatches: true, stageMatches: true, rationale: "governs a committee" }] : [])].filter((pick) => !appendWithheld || pick.citationLabel !== "SO 40"),
         remainingUncertainties: [],
         explanation: "quoted",
       };
@@ -475,12 +475,12 @@ test("an accepted Bottom-line reconstruction caps the done answer at partial", a
   assert.match(String(done.claimValidationNote), /bottom_line_recovery=accepted_after_recheck/);
 });
 
-test("a lexical act miss stays a qualified partial answer", async () => {
+test("a lexical act miss is withheld", async () => {
   const events = await ask("qualified_act");
   const done = doneOf(events);
-  assert.equal(done.answerState, "partial");
-  assert.equal(done.abstained, false);
-  assert.match(String(done.answerText), /\[SO 1\] has not been confirmed to govern the specific act asked about/);
+  assert.equal(done.answerState, "not_answered");
+  assert.equal(done.abstained, true);
+  assert.equal(/has not been confirmed to govern the specific act asked about/.test(String(done.answerText)), false); // Withheld: the quote does not attest the asked act (act miss); previously served as a partial.
   const facets = done.uncertainty as Array<{ class?: string; facet?: string }>;
   assert.ok(facets.some((item) => item.class === "retrieval_uncertainty" && item.facet === "act_attestation_unconfirmed"));
   const planner = events.find((item) => item.event === "diagnostics")?.data.planner as {
@@ -492,11 +492,11 @@ test("a lexical act miss stays a qualified partial answer", async () => {
   assert.equal(JSON.stringify(planner).includes("occurrence"), false);
 });
 
-test("the same verb with a different object stays partial and names the authority", async () => {
+test("the same verb with a different object is withheld", async () => {
   const done = doneOf(await ask("wrong_object"));
-  assert.equal(done.answerState, "partial");
+  assert.equal(done.answerState, "not_answered");
   assert.notEqual(done.answerState, "supported");
-  assert.match(String(done.answerText), /\[SO 1\] has not been confirmed to govern the specific act asked about/);
+  assert.equal(/has not been confirmed to govern the specific act asked about/.test(String(done.answerText)), false); // Withheld: the asked object is absent from the quote; previously served as a partial.
 });
 
 // A2 (Critic review 7c95626c (a)): a model-judged overlooked unit outside the code pack {SO 1} is never appended.
@@ -573,8 +573,8 @@ test("N1: a truncated chain and an A2 drop record the truncated-chain facet once
 test("a qualified source is not listed as an authority when the answer is withheld", async () => {
   const done = doneOf(await ask("qualified_fallback"));
   assert.equal(done.answerState, "not_answered");
-  assert.match(String(done.answerText), /Possibly relevant, not confirmed to apply/);
-  assert.match(String(done.answerText), /\[SO 1\] has not been confirmed to govern the specific act asked about/);
+  assert.equal(done.fallbackCode, "no_authority_selected");
+  assert.equal(/has not been confirmed to govern the specific act asked about/.test(String(done.answerText)), false); // Withheld: an unattested act leaves no served text and no listed source; previously listed as possibly relevant.
   assert.equal(String(done.answerText).includes("Best authorities to inspect or cite:\n- [SO 1]"), false);
   assert.deepEqual(done.authorities, []);
   const facets = done.uncertainty as Array<{ facet?: string }>;
@@ -840,4 +840,38 @@ test("planner text does not appear in any streamed event or the debug snapshot",
     });
     for (const marker of markers) assert.equal(snapshot.includes(marker), false, `${scenario} snapshot ${marker}`);
   }
+});
+
+
+// An attested unit appended on the overlooked path is not labelled unconfirmed when another unit
+// reviewed with it is withheld for an unattested act. The withheld unit is never named.
+test("an attested overlooked unit is not labelled unconfirmed beside a withheld one", async () => {
+  const events = await ask("codepack_append_mixed");
+  const done = doneOf(events);
+  assert.deepEqual(adjudicatorShown[1], ["SO 40", "SO 41"], "the overlooked judge was shown both units");
+  assert.deepEqual(done.recoveredAuthorities, ["SO 40"]);
+  assert.equal(done.answerState, "partial");
+  const listed = done.authorities as Array<{ citationLabel?: string; unconfirmed?: boolean }>;
+  assert.equal(listed.find((item) => item.citationLabel === "SO 40")?.unconfirmed, false);
+  assert.equal(listed.some((item) => item.citationLabel === "SO 41"), false);
+  assert.match(String(done.answerText), /\[SO 40\]/);
+  assert.equal(String(done.answerText).includes("has not been confirmed"), false);
+  assert.equal(String(done.answerText).includes("SO 41"), false);
+  assert.equal(JSON.stringify(done.uncertainty).includes("SO 41"), false);
+});
+
+// A unit withheld on the overlooked path caps the answer to partial even when nothing is appended there.
+// The withheld unit is never named or listed.
+test("an overlooked-only withhold caps the answer to partial without naming the withheld unit", async () => {
+  const events = await ask("codepack_append_withheld");
+  const done = doneOf(events);
+  assert.deepEqual(adjudicatorShown[1], ["SO 40", "SO 41"], "the overlooked judge was shown both units");
+  assert.deepEqual(done.recoveredAuthorities ?? [], []);
+  assert.equal(done.answerState, "partial");
+  const facets = (done.uncertainty as Array<{ facet?: string }>).map((item) => item.facet);
+  assert.ok(facets.includes("act_attestation_unconfirmed"));
+  const listed = done.authorities as Array<{ citationLabel?: string }>;
+  assert.equal(listed.some((item) => item.citationLabel === "SO 41"), false);
+  assert.equal(String(done.answerText).includes("SO 41"), false);
+  assert.equal(String(done.answerText).includes("has not been confirmed"), false);
 });

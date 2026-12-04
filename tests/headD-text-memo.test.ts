@@ -13,7 +13,7 @@ function corpusTokens(): string[] {
   const pack = JSON.parse(readFileSync(new URL("./fixtures/so-pack.json", import.meta.url), "utf8")) as {
     sections: Array<{ heading: string | null; content: string }>;
   };
-  const spec = JSON.parse(readFileSync(new URL("./fixtures/forum-spec-v2.33.json", import.meta.url), "utf8")) as {
+  const spec = JSON.parse(readFileSync(new URL("./fixtures/forum-spec-v2.34.json", import.meta.url), "utf8")) as {
     rows: Array<{ question: string }>;
   };
   const seen = new Set<string>();

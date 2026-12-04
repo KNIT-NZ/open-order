@@ -49,7 +49,7 @@ type Scenario = {
   /** Added to the clock when the adjudication call returns. */
   elapseMs?: number;
   draftLabel?: string;
-  /** Planner action. A one-word action leaves every governing witness act-unconfirmed. */
+  /** Planner action. Empty by default (no act check). A one-word action leaves every governing witness act-unconfirmed. */
   action?: string;
 };
 
@@ -85,7 +85,7 @@ async function run(s: Scenario) {
       calls.push("plan");
       return ok({ intent: "explain_rule", preferredCorpus: null, searchQueries: ["disorderly member withdraw"],
         salientTerms: ["withdraw"], notes: "constructed",
-        situation: { kind: "incident", actor: "member", setting: "Chamber", action: s.action ?? "withdraw", affectedPerson: "",
+        situation: { kind: "incident", actor: "member", setting: "Chamber", action: s.action ?? "", affectedPerson: "",
           proceduralMoment: "debate", decisionQuestion: "Can the member be ordered out?",
           materialFacts: ["a member was ordered to withdraw"], verb: "withdraw", object: "member" } });
     }
@@ -403,14 +403,14 @@ test("run-2 shape (one admission): act-unconfirmed admission outside the pack is
 });
 
 test("run-2 shape (three admissions): act-unconfirmed admissions outside the pack, recovery finds nothing -> withheld", async () => {
-  const r = await runInPack({ results: [E, A, B, C], codePack: [E], elapseMs: 38_000, recovery: [],
+  const r = await runInPack({ results: [E, A, B, C], codePack: [E], action: "withdraw", elapseMs: 38_000, recovery: [],
     adjudicator: [{ label: "SO 90", role: "governing", quote: QA }, { label: "SO 91", role: "governing", quote: QB },
       { label: "SO 92", role: "governing", quote: QC }] });
   assert.ok(r.calls.includes("recovery"));
   assert.equal(r.status, "v40_no_governing_witness");
   assert.equal(r.recoveryStatus, "v40_no_governing_witness");
   assert.ok(!r.outcomes.some((row) => row.startsWith("admitted:")));
-  assert.equal(r.outcomes.filter((row) => row === "withheld_no_primary:missing-primary-governing-witness").length, 3);
+  assert.equal(r.outcomes.filter((row) => row === "rejected:act_attestation_unconfirmed").length, 3);
   assert.equal(r.fallbackCode, "no_authority_selected");
   assert.deepEqual(r.shown, []);
 });
