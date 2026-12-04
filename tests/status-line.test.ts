@@ -14,6 +14,7 @@ import provenance from "../data/sources/standing-orders-2026.provenance.json";
 import {
   FORBIDDEN_STATUS_WORDS,
   OUTAGE_NOTICE_SECTION,
+  OUTAGE_OPTIONS_LINE,
   REVIEWED_SO_PACK,
   STATUS_LINE_CHECKSUM_MISMATCH,
   STATUS_LINE_CLIENT_FALLBACK,
@@ -132,7 +133,8 @@ test("E7 status wording stays in one module and avoids forbidden words", () => {
   for (const value of strings) {
     for (const pattern of FORBIDDEN_STATUS_WORDS) assert.equal(pattern.test(value), false, value);
   }
-  const distinctive = strings.filter((value) => value.length > 24);
+  // The outage options line names the official texts, so it is scanned for placement only.
+  const distinctive = [...strings, OUTAGE_OPTIONS_LINE].filter((value) => value.length > 24);
   const roots = ["app", "components", "hooks", "lib"];
   const files: string[] = [];
   const walk = (dir: string) => {
