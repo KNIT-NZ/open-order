@@ -125,10 +125,10 @@ test("visible text item 1: chip, edition line, ruling line; corpus code hidden e
   const mismatch = buildStatusLine({
     editionFacts: { ok: false, reason: "checksum_mismatch", edition: "2026", corpusId: "deadbeef" }, displayStatus: "supported",
   });
-  assert.equal(statusLineDisplay(mismatch).details, "Standing Orders 2026 \u00b7 corpus deadbeef does not match the reviewed pack");
+  assert.equal(statusLineDisplay(mismatch).details, "Standing Orders 2026 \u00b7 corpus deadbeef does not match the reviewed pack \u00b7 does not cover later amendments or sessional orders");
   assert.equal(statusLineDisplay(mismatch).chip, "Status: not verified");
   const unverified = buildStatusLine({ editionFacts: { ok: false, reason: "query_failed" }, displayStatus: "supported" });
-  assert.equal(statusLineDisplay(unverified).details, "Standing Orders edition not verified");
+  assert.equal(statusLineDisplay(unverified).details, "Standing Orders edition not verified \u00b7 does not cover later amendments or sessional orders");
   const html = await statusHtml(sr);
   assert.ok(html.includes("<strong class=\"aiAnswerStatusChip\" data-status=\"partial\">Status: partial</strong>"));
   assert.ok(html.includes(`<p class="aiAnswerStatusRuling">${SR_SEGMENT.slice(3)}</p>`));

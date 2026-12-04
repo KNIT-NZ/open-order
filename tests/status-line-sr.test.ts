@@ -59,20 +59,20 @@ test("SR clause shows only when srCited, on every line shape (Q4)", () => {
   assert.equal(off.text.includes(SR_SEGMENT), false);
   assert.equal(buildStatusLine({ editionFacts: EF_OK, displayStatus: "partial" }).text.includes(SR_SEGMENT), false);
   const unverified = buildStatusLine({ editionFacts: { ok: false, reason: "query_failed" }, displayStatus: "supported", srCited: true });
-  assert.equal(unverified.text, `Standing Orders edition not verified${SR_SEGMENT} · Status: not verified`);
+  assert.equal(unverified.text, `Standing Orders edition not verified · does not cover later amendments or sessional orders${SR_SEGMENT} · Status: not verified`);
   assert.equal(unverified.status, "not_verified");
   const unverifiedOff = buildStatusLine({ editionFacts: { ok: false, reason: "query_failed" }, displayStatus: "supported", srCited: false });
-  assert.equal(unverifiedOff.text, STATUS_LINE_EDITION_UNVERIFIED);
+  assert.equal(unverifiedOff.text, STATUS_LINE_EDITION_UNVERIFIED.replace(" · Status: ", " · does not cover later amendments or sessional orders · Status: "));
   const mismatch = buildStatusLine({
     editionFacts: { ok: false, reason: "checksum_mismatch", edition: "2026", corpusId: "34771e4a" },
     displayStatus: "supported", srCited: true,
   });
-  assert.equal(mismatch.text, `Standing Orders 2026 · corpus 34771e4a does not match the reviewed pack${SR_SEGMENT} · Status: not verified`);
+  assert.equal(mismatch.text, `Standing Orders 2026 · corpus 34771e4a does not match the reviewed pack · does not cover later amendments or sessional orders${SR_SEGMENT} · Status: not verified`);
   const mismatchOff = buildStatusLine({
     editionFacts: { ok: false, reason: "checksum_mismatch", edition: "2026", corpusId: "34771e4a" },
     displayStatus: "supported", srCited: false,
   });
-  assert.equal(mismatchOff.text, STATUS_LINE_CHECKSUM_MISMATCH.replace("{edition}", "2026").replace("{corpusId}", "34771e4a"));
+  assert.equal(mismatchOff.text, STATUS_LINE_CHECKSUM_MISMATCH.replace("{edition}", "2026").replace("{corpusId}", "34771e4a").replace(" · Status: ", " · does not cover later amendments or sessional orders · Status: "));
   for (const facts of [{ ok: false, reason: "no_row" }, { ok: false, reason: "edition_missing" }, { ok: false, reason: "load_date_missing" }] as const) {
     assert.equal(buildStatusLine({ editionFacts: facts, displayStatus: "partial", srCited: true }).text.includes(SR_SEGMENT), true);
   }
@@ -83,14 +83,14 @@ test("SR cited and the edition check failed: the clause still shows (Q4)", async
   const { line, listed, shown } = srState(done);
   assert.equal(listed.length, 1);
   assert.equal(shown, true);
-  assert.equal(line.text, `Standing Orders edition not verified${SR_SEGMENT} · Status: not verified`);
+  assert.equal(line.text, `Standing Orders edition not verified · does not cover later amendments or sessional orders${SR_SEGMENT} · Status: not verified`);
   const mismatch = await askRoute({
     draft: CITES_SR, authorities: [SO, SR],
     facts: { ok: false, reason: "checksum_mismatch", edition: "2026", corpusId: "34771e4a" },
   });
   assert.equal(srState(mismatch.done).shown, true);
   const soOnly = await askRoute({ draft: SO_ONLY, authorities: [SO, SR], facts: { ok: false, reason: "query_failed" } });
-  assert.equal(srState(soOnly.done).line.text, STATUS_LINE_EDITION_UNVERIFIED);
+  assert.equal(srState(soOnly.done).line.text, STATUS_LINE_EDITION_UNVERIFIED.replace(" · Status: ", " · does not cover later amendments or sessional orders · Status: "));
 });
 
 const SO = authority("SO 1", "s1");

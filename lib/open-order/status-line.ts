@@ -7,6 +7,8 @@ export const STATUS_LINE_EDITION_UNVERIFIED = "Standing Orders edition not verif
 export const STATUS_LINE_CHECKSUM_MISMATCH =
   "Standing Orders {edition} · corpus {corpusId} does not match the reviewed pack · Status: not verified";
 export const STATUS_LINE_CLIENT_FALLBACK = "Status: not verified";
+/** The edition caveat, byte-identical to its text in STATUS_LINE_TEMPLATE. Kept on every status line, whatever the edition check found. */
+export const EDITION_CAVEAT = "does not cover later amendments or sessional orders";
 export const STATUS_WORDS = { supported: "supported", partial: "partial", not_verified: "not verified" } as const;
 export const STATUS_TOOLTIPS = {
   supported: "Every substantive line passed the source check.",
@@ -124,6 +126,16 @@ function withSrSegment(line: string, srSegment: string): string {
   return at < 0 ? `${line}${srSegment}` : `${line.slice(0, at)}${srSegment}${line.slice(at)}`;
 }
 
+/** The edition caveat goes before the SR clause and the status word, on every line shape. A line that has it is left as it is. */
+export function withEditionCaveat(line: string): string {
+  if (line.includes(EDITION_CAVEAT)) return line;
+  if (line.startsWith(STATUS_CHIP_PREFIX)) return `${EDITION_CAVEAT}${SEGMENT_SEPARATOR}${line}`;
+  const sr = line.indexOf(SR_SEGMENT);
+  const at = sr >= 0 ? sr : line.lastIndexOf(STATUS_SUFFIX_SEPARATOR);
+  const caveat = `${SEGMENT_SEPARATOR}${EDITION_CAVEAT}`;
+  return at < 0 ? `${line}${caveat}` : `${line.slice(0, at)}${caveat}${line.slice(at)}`;
+}
+
 function fill(template: string, values: Record<string, string>): string {
   return template.replace(/\{(\w+)\}/g, (_match, key: string) => values[key] ?? "");
 }
@@ -148,13 +160,13 @@ export function buildStatusLine(input: {
   let text: string;
   if (!facts.ok && facts.reason === "checksum_mismatch") {
     status = "not_verified";
-    text = withSrSegment(fill(STATUS_LINE_CHECKSUM_MISMATCH, {
+    text = withSrSegment(withEditionCaveat(fill(STATUS_LINE_CHECKSUM_MISMATCH, {
       edition: facts.edition ?? "",
       corpusId: facts.corpusId ?? "",
-    }), srSegment);
+    })), srSegment);
   } else if (!facts.ok) {
     status = "not_verified";
-    text = withSrSegment(STATUS_LINE_EDITION_UNVERIFIED, srSegment);
+    text = withSrSegment(withEditionCaveat(STATUS_LINE_EDITION_UNVERIFIED), srSegment);
   } else {
     text = fill(STATUS_LINE_TEMPLATE, {
       edition: facts.edition,
@@ -183,13 +195,14 @@ export function parseStatusLine(value: unknown): StatusLine {
       && (status === "supported" || status === "partial" || status === "not_verified")
       && typeof record.tooltip === "string"
     ) {
+      const text = withEditionCaveat(record.text);
       return status === "partial" && record.unansweredPart === true
-        ? { text: record.text, status, tooltip: record.tooltip, unansweredPart: true }
-        : { text: record.text, status, tooltip: record.tooltip };
+        ? { text, status, tooltip: record.tooltip, unansweredPart: true }
+        : { text, status, tooltip: record.tooltip };
     }
   }
   return {
-    text: STATUS_LINE_CLIENT_FALLBACK,
+    text: withEditionCaveat(STATUS_LINE_CLIENT_FALLBACK),
     status: "not_verified",
     tooltip: STATUS_TOOLTIPS.not_verified,
   };
