@@ -69,6 +69,10 @@ export type AskInput = {
   reject?: string[];
   /** The Bottom line rebuild call fails with a provider error. */
   recoveryThrow?: boolean;
+  /** Text the incident repair call returns; the draft when absent. */
+  repair?: string;
+  /** Line the Bottom line rebuild call returns; the quote and first label when absent. */
+  bottomLine?: string;
 };
 
 export type AskResult = { done: Record<string, unknown>; validatorCalls: number };
@@ -99,7 +103,7 @@ export async function askRoute(input: AskInput): Promise<AskResult> {
     }
     if (request.systemInstruction.includes("repair a missing Bottom line")) {
       if (input.recoveryThrow) throw outage("synthetic rebuild outage", 503);
-      return ok({ bottomLine: `${QUOTE} [${pack[0].citationLabel}]` });
+      return ok({ bottomLine: input.bottomLine ?? `${QUOTE} [${pack[0].citationLabel}]` });
     }
     if (request.systemInstruction.includes("strict evidence-entailment validator")) {
       validatorCalls += 1;
@@ -118,6 +122,7 @@ export async function askRoute(input: AskInput): Promise<AskResult> {
       throw outage("synthetic draft failure", 500);
     }
     request.onProviderAttempt?.({ model: "gemini-3.5-flash-lite", outcome: "ok" });
+    if (input.repair !== undefined && request.systemInstruction.includes("repair")) return input.repair;
     return input.draft;
   };
   const response = await (await loadAnswerRoute())(
