@@ -1,0 +1,4 @@
+contact_links:
+  - name: "Private report? Email admin@knit.nz instead."
+    url: "https://openorder.knit.nz/corrections"
+    about: "Email a correction"

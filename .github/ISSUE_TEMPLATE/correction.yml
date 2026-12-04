@@ -1,0 +1,41 @@
+name: "Correction (non-sensitive)"
+description: "Report a wrong or misleading answer, citation or source. Everything here is public."
+body:
+  - type: textarea
+    id: what_was_wrong
+    attributes:
+      label: "What was wrong?"
+    validations:
+      required: true
+  - type: textarea
+    id: authority
+    attributes:
+      label: "What does the official source say? Give the Standing Order or Speakers' Rulings reference and a link."
+    validations:
+      required: true
+  - type: textarea
+    id: answer_part
+    attributes:
+      label: "The part of the answer you are querying (optional). Paste only what you are happy to make public."
+    validations:
+      required: false
+  - type: input
+    id: when_used
+    attributes:
+      label: "When did you use Open Order? (optional)"
+    validations:
+      required: false
+  - type: checkboxes
+    id: privacy_screen
+    attributes:
+      label: "I have removed confidential, privileged and identifying details."
+      options:
+        - label: "I have removed confidential, privileged and identifying details."
+          required: true
+  - type: checkboxes
+    id: credit
+    attributes:
+      label: "Credit me by my GitHub name in the corrections list."
+      options:
+        - label: "Credit me by my GitHub name in the corrections list."
+          required: false
