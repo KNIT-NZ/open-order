@@ -1,4 +1,4 @@
-// P-120 B-match route hooks. CONSTRUCTED fixture after LIVE-ANSWER-1: providers, search and the database are mocked,
+// B-match route hooks. CONSTRUCTED fixture after LIVE-ANSWER-1: providers, search and the database are mocked,
 // and the source bodies, drafts and model replies are constructed. None is row text.
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -111,7 +111,7 @@ async function ask(scenario: Scenario): Promise<{ done: Record<string, unknown>;
       new NextRequest("http://localhost/api/ai/answer", { method: "POST", body: JSON.stringify({ question: QUESTION }) }),
       {
         generateJson, streamText, searchProceduralAuthorities: search, loadHeadings: async () => [],
-        // A1/A2 (Critic review 7c95626c (a)): the code pack must hold SO 4/SO 5; an empty pack no longer reaches the model.
+        // A1/A2 (review finding (a)): the code pack must hold SO 4/SO 5; an empty pack no longer reaches the model.
         selectV517ProductionAuthorities: async () => ({
           finalAuthorities: pack, prePruneLabels: [], selectedLabels: [], prunedRedundant: [],
           minObligationCoverage: 0, allObligationsComplete: false, obligationDetails: [{ coverage: 0, complete: false }],
@@ -139,7 +139,7 @@ const withinPack = (done: Record<string, unknown>) =>
   ((done.authorities ?? []) as Array<{ sectionId?: string; citationLabel?: string }>)
     .every((item) => ["SO 4", "SO 5"].includes(String(item.citationLabel)));
 
-// A1/A2 (Critic review 7c95626c (a)): runs on a code-admitted pack; output stays within it.
+// A1/A2 (review finding (a)): runs on a code-admitted pack; output stays within it.
 test("B-match route: a model-approved false count is pruned at the claim stage and never appealed", async () => {
   const draft = ["Bottom line:", TRUE_SO4, "", "What this means:", FALSE_COUNT, TRUE_SO4, TRUE_SO5, "", "Settlement: supported"].join("\n");
   const { done } = await ask({ drafts: [draft] });
@@ -150,13 +150,13 @@ test("B-match route: a model-approved false count is pruned at the claim stage a
   assert.match(note, /pruned_unsupported_claims=1/);
   assert.match(note, /claim_ids=claim-2(?:;|$)/);
   assert.notEqual(done.answerState, "supported");
-  // P-7: the removal is counted under the one approved internal code.
+  // Count-only bracket rule: the removal is counted under the one approved internal code.
   const trace = done.trace as { claimRemovalCounts?: Record<string, number> };
   assert.equal(trace.claimRemovalCounts?.unverified_count, 1);
   assert.ok(withinPack(done));
 });
 
-// A1/A2 (Critic review 7c95626c (a)): runs on a code-admitted pack; output stays within it.
+// A1/A2 (review finding (a)): runs on a code-admitted pack; output stays within it.
 test("B-match route (L-14): only the failing count sentence of a checked line is dropped; the cited sentence serves", async () => {
   const mixed = `${TRUE_SO5} It needs 60 members present [SO 5].`;
   const draft = ["Bottom line:", TRUE_SO4, "", "What this means:", mixed, "", "Settlement: supported"].join("\n");
@@ -184,7 +184,7 @@ test("B-match route (M-BR4): after the veto the act qualification sits on the ne
   }
 });
 
-// A1/A2 (Critic review 7c95626c (a)): runs on a code-admitted pack; output stays within it.
+// A1/A2 (review finding (a)): runs on a code-admitted pack; output stays within it.
 test("B-match route: an incident repair whose claims carry a false count is refused before it is re-checked", async () => {
   const draft = ["Bottom line:", TRUE_SO4, "", "Settlement: supported"].join("\n");
   const repair = ["Bottom line:", FALSE_COUNT, "", "What this means:", TRUE_SO5].join("\n");
@@ -197,7 +197,7 @@ test("B-match route: an incident repair whose claims carry a false count is refu
   assert.ok(withinPack(refused.done) && withinPack(control.done));
 });
 
-// A1/A2 (Critic review 7c95626c (a)): runs on a code-admitted pack; output stays within it.
+// A1/A2 (review finding (a)): runs on a code-admitted pack; output stays within it.
 test("B-match route (M-BR6): a rebuilt Bottom line with a false count is rejected without a model check", async () => {
   const lost = "A backbench member may always move it without notice [SO 4].";
   const draft = ["Bottom line:", lost, "", "What this means:", TRUE_SO4, TRUE_SO5, "", "Settlement: supported"].join("\n");

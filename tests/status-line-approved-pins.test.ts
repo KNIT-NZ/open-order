@@ -26,7 +26,7 @@ test("approved wording: status-line header comment (line 1) is byte-exact", () =
   );
 });
 
-test("approved wording: OUTAGE_NOTICE_SECTION (P-99a) value is byte-exact", () => {
+test("approved wording: OUTAGE_NOTICE_SECTION value is byte-exact", () => {
   const bytes = Buffer.from(OUTAGE_NOTICE_SECTION, "utf8");
   assert.equal(bytes.toString("utf8"), "No answer to quote. Open Order could not check whether the listed sources apply to your question.");
   assert.equal(bytes.length, 97);
@@ -36,14 +36,14 @@ test("approved wording: OUTAGE_NOTICE_SECTION (P-99a) value is byte-exact", () =
   );
 });
 
-test("approved wording: FALLBACK_NOTICE (P-99e) value is byte-exact", () => {
+test("approved wording: FALLBACK_NOTICE value is byte-exact", () => {
   const bytes = Buffer.from(FALLBACK_NOTICE, "utf8");
   assert.equal(bytes.toString("utf8"), "No checked answer. Treat the listed sources as starting points only.");
   assert.equal(bytes.length, 68);
   assert.equal(createHash("sha256").update(bytes).digest("hex"), "4aa2ae22dbe8cba173c3a49b04662ca48d9e95657708ea8aae7d170c924f8b42");
 });
 
-test("approved wording: OUTAGE_DRAFT_MARKER (P-99b) value is byte-exact", () => {
+test("approved wording: OUTAGE_DRAFT_MARKER value is byte-exact", () => {
   const bytes = Buffer.from(OUTAGE_DRAFT_MARKER, "utf8");
   assert.equal(bytes.toString("utf8"), "Unchecked draft: do not quote");
   assert.equal(bytes.length, 29);
@@ -64,21 +64,21 @@ test("approved wording: UNCONFIRMED_CARD_HIDDEN (B-1 hidden text) value is byte-
   assert.equal(createHash("sha256").update(bytes).digest("hex"), "7d301b340b9cfafb9a5548900c0fdbfd4ddadd247c85d879165b5e3747124fb0");
 });
 
-test("approved wording: UNCONFIRMED_PILL_SUFFIX (P-99c pill state) value is byte-exact", () => {
+test("approved wording: UNCONFIRMED_PILL_SUFFIX (pill state) value is byte-exact", () => {
   const bytes = Buffer.from(UNCONFIRMED_PILL_SUFFIX, "utf8");
   assert.equal(bytes.toString("utf8"), ' · unconfirmed');
   assert.equal(bytes.length, 15);
   assert.equal(createHash("sha256").update(bytes).digest("hex"), "a71dc6f8edef0dd27dd247c2d3f7018dcd93438053b4761bb672bfa3059b7b13");
 });
 
-test("approved wording: UNCONFIRMED_PILL_NAME (P-99d accessible name) value is byte-exact", () => {
+test("approved wording: UNCONFIRMED_PILL_NAME (accessible name) value is byte-exact", () => {
   const bytes = Buffer.from(UNCONFIRMED_PILL_NAME, "utf8");
   assert.equal(bytes.toString("utf8"), '{corpusName} {label}, unconfirmed: not confirmed to apply to your question. Check it before relying on it.');
   assert.equal(bytes.length, 106);
   assert.equal(createHash("sha256").update(bytes).digest("hex"), "be9654aae671813c4d8bdb608026bb4fd268df70aca5606c726014574d4c2f51");
 });
 
-test("approved wording: the P-99d name for SO 12 is the approved example", () => {
+test("approved wording: the accessible name for SO 12 is the approved example", () => {
   assert.equal(
     unconfirmedPillName("Standing Orders", "SO 12"),
     "Standing Orders SO 12, unconfirmed: not confirmed to apply to your question. Check it before relying on it.",

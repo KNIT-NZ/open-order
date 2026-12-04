@@ -3,7 +3,7 @@ import test from "node:test";
 import { assessCitations } from "../lib/citations/grammar";
 import { labelBareRulings } from "../lib/procedural-mechanisms";
 
-// FA-N3 (P-6 as limited for this head): N/M followed by "majority", "of" or a unit word is a fraction
+// FA-N3 (the fraction rule, as limited for this head): N/M followed by "majority", "of" or a unit word is a fraction
 // quantity, never a bare Speakers' ruling. A ruling cue still reads a ruling. All inputs are CONSTRUCTED.
 
 const AUTH = [

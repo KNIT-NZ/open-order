@@ -7,7 +7,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { answerCitePlainText, type AnswerCiteAuthority } from "../lib/open-order/answer-citations";
 import { answerDraft, askRoute, authority, QUOTE } from "./answer-route-harness";
 
-// B-1 / P-99(2): unconfirmed pills are distinct at a glance, accessible, not colour-only (Q2: unresolved too). Mocks only.
+// B-1: unconfirmed pills are distinct at a glance, accessible, not colour-only (Q2: unresolved too). Mocks only.
 const nodeRequire = createRequire(import.meta.url);
 const nodeModule = nodeRequire("module") as { prototype: { require: (id: string) => unknown } };
 const originalRequire = nodeModule.prototype.require;

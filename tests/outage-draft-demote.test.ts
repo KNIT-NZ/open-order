@@ -4,7 +4,7 @@ import { FALLBACK_NOTICE, OUTAGE_DRAFT_MARKER, OUTAGE_NOTICE_SECTION, type Statu
 import { demoteOutageDraft, leadWithOutageNotice } from "../lib/procedural-reasoning";
 import { answerDraft, askRoute, authority, QUOTE } from "./answer-route-harness";
 
-// P-99(1a): after an adjudication outage the served draft has no Bottom line, leads with the
+// After an adjudication outage the served draft has no Bottom line, leads with the
 // notice, and carries the do-not-quote marker once, ahead of every draft section. Mocks only.
 const count = (text: string, part: string) => text.split(part).length - 1;
 const FORUM_CAVEAT = "has not been confirmed to be the body the question is about.";

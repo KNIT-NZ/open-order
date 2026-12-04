@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { assessCitations } from "../lib/citations/grammar";
 
-// FW-2 (P-106, narrowed): a plain integer count in a gloss, such as 5 members, is a quantity, as its
+// FW-2 (narrowed): a plain integer count in a gloss, such as 5 members, is a quantity, as its
 // number-word form is (FC-5b, row o1b-03). Fractions, ratios, decimals, percentages, times and every
 // other digit in a gloss stay residue, so the bracket is withheld. Inputs are CONSTRUCTED.
 
@@ -13,7 +13,7 @@ function assess(bracket: string) {
   return assessCitations(`Noted ${bracket}.`, AUTHORITIES, { provisionTree: TREE });
 }
 
-test("FW-2 CONSTRUCTED: a plain integer count in a gloss is a quantity, served like its number-word form when the cited text has it (P-108)", () => {
+test("FW-2 CONSTRUCTED: a plain integer count in a gloss is a quantity, served like its number-word form when the cited text has it (list and count rule)", () => {
   const cited = AUTHORITIES.map((authority) => ({ ...authority, sectionContent: authority.citationLabel === "SO 3" ? "3 Quorum\nThe quorum is 5 members. A member may speak for 10 minutes." : "" }));
   for (const bracket of ["[SO 3 (5 members)]", "[SO 3 (five members)]", "[SO 3 (10 minutes)]"]) {
     const graded = assessCitations(`Noted ${bracket}.`, cited, { provisionTree: TREE });
@@ -21,7 +21,7 @@ test("FW-2 CONSTRUCTED: a plain integer count in a gloss is a quantity, served l
     assert.deepEqual(graded.groundedCpk, ["SO 3"], bracket);
     assert.deepEqual(graded.ruleCodes.parts, ["grounded", "quantity"], bracket);
   }
-  // B-match (P-120 P-3): "5 members (five members)" holds the same count twice in one sentence, so it is withheld.
+  // B-match by-value rule: "5 members (five members)" holds the same count twice in one sentence, so it is withheld.
   const twice = AUTHORITIES.map((authority) => ({ ...authority, sectionContent: authority.citationLabel === "SO 3" ? "3 Quorum\nThe quorum is 5 members (five members)." : "" }));
   assert.equal(assessCitations("Noted [SO 3 (5 members)].", twice, { provisionTree: TREE }).reasonCode, "withheld_invalid_citations");
 });

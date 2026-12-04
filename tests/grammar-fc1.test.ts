@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { assessCitations } from "../lib/citations/grammar";
 
-// FC-1 rule 3 (P-101): a single ambiguous group after a join is read as a letter and as a roman,
+// FC-1 rule 3: a single ambiguous group after a join is read as a letter and as a roman,
 // and the tree picks. Exactly one existing reading is served; both are ambiguous-tree; neither is
 // ungrounded-nonexistent. Exported rows fc1-r20-letter, -roman, -both, -neither (fc-rows-r20,
 // sha 83f3cc2f) run below. Constructed cases add coverage.

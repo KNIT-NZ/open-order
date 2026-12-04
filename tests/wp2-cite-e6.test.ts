@@ -3,7 +3,7 @@ import test from "node:test";
 import { buildAnswerClaimAppealPrompt } from "../lib/ai/prompts";
 import { citeParentLabels } from "../lib/citations/witness-guards";
 
-// E-6 (part of A1, DL ruling P-178): the claim-appeal source lookup.
+// E-6 (part of A1): the claim-appeal source lookup.
 test("WP2 E-6: the claim-appeal lookup parents every EG-valid cite", () => {
   assert.deepEqual(citeParentLabels("SR 198/2"), ["198/2", "SR 198/2"]);
   assert.deepEqual(citeParentLabels("198/2"), ["198/2", "SR 198/2"]);

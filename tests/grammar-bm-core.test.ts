@@ -2,13 +2,13 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { assessCitations, countClaimFailure, isCountOnlyBracket, segmentSectionText } from "../lib/citations/grammar";
 
-// P-120 B-match: the shared prose and gloss count check. All inputs are CONSTRUCTED; none is row text.
+// B-match: the shared prose and gloss count check. All inputs are CONSTRUCTED; none is row text.
 
 const so = (n: string, body: string) => ({ citationLabel: `SO ${n}`, sectionContent: body });
 const S1 = so("1", "(1) A committee must report within 40 working days.\n\n(2) The House may appoint up to three members to the panel.");
 const check = (claim: string, authorities = [S1]) => countClaimFailure(claim, authorities);
 
-test("B-match CONSTRUCTED: a true count with the same bound serves, in digits or words (P-1, P-3)", () => {
+test("B-match CONSTRUCTED: a true count with the same bound serves, in digits or words (same-bound and by-value rules)", () => {
   assert.equal(check("A committee must report within 40 working days [SO 1]."), null);
   assert.equal(check("A committee must report within forty working days [SO 1]."), null);
   assert.equal(check("Under SO 1, the House may appoint up to 3 members."), null);
@@ -21,7 +21,7 @@ test("B-match CONSTRUCTED: a wrong value, unit or label withholds", () => {
   assert.equal(check("A committee must report within 40 working days [SO 2].", [S1, so("2", "Other text.")]), "no_match");
 });
 
-test("B-match CONSTRUCTED: P-1 a missing, different, extra or synonym bound withholds", () => {
+test("B-match CONSTRUCTED: same-bound rule, a missing, different, extra or synonym bound withholds", () => {
   for (const claim of ["A committee must report in 40 working days [SO 1].", "A committee must report after 40 working days [SO 1].", "A committee must report within at most 40 working days [SO 1].", "A committee must report no later than 40 working days [SO 1].", "The House may appoint at least three members [SO 1].", "The House may appoint three members [SO 1]."]) {
     assert.notEqual(check(claim), null, claim);
   }
@@ -38,23 +38,23 @@ test("B-match CONSTRUCTED: the negation list withholds on either side, formerly,
   assert.equal(check("A committee must report within 40 working days [SO 4].", [so("4", "(1) A committee must report within 40 working days.\nIt has no other duty.")]), null);
 });
 
-test("B-match CONSTRUCTED: DL ruling 1, a source sentence opening Subject to or saying if not dealt with is withheld", () => {
+test("B-match CONSTRUCTED: count rule 1, a source sentence opening Subject to or saying if not dealt with is withheld", () => {
   const s = so("5", "(4) Subject to paragraph (5), a report lapses if not dealt with within 15 sitting days.");
   assert.notEqual(check("A report lapses within 15 sitting days [SO 5].", [s]), null);
   assert.equal(check("A report lapses within 15 sitting days [SO 5].", [so("5", "Subject to the Speaker, a report lapses within 15 sitting days.")]), "negated");
   assert.equal(check("A report lapses within 15 sitting days [SO 5].", [so("5", "A report lapses if not dealt with within 15 sitting days.")]), "negated");
 });
 
-test("B-match CONSTRUCTED: DL ruling 2, another number in the source sentence withholds, cross-references and years included", () => {
+test("B-match CONSTRUCTED: count rule 2, another number in the source sentence withholds, cross-references and years included", () => {
   for (const body of ["Under paragraph (1), debates total at least seven hours.", "Under section 114 of the Act 2019, debates total at least seven hours.", "Debates total at least seven hours and begin at 2 pm."]) {
     assert.equal(check("Debates total at least seven hours [SO 6].", [so("6", body)]), "other_number", body);
   }
-  // The year here is a period scope, not another number. Under DL ruling (b) the claim must keep it.
+  // The year here is a period scope, not another number. Under count rule (b) the claim must keep it.
   assert.equal(check("Debates total at least seven hours in each year [SO 6].", [so("6", "(2) Debates total at least seven hours in each year.")]), null);
   assert.equal(check("Debates total at least seven hours [SO 6].", [so("6", "(2) Debates total at least seven hours in each year.")]), "qualification");
 });
 
-test("B-match CONSTRUCTED: DL ruling 3, a list item is its own sentence and carries its lead-in", () => {
+test("B-match CONSTRUCTED: count rule 3, a list item is its own sentence and carries its lead-in", () => {
   const body = "(1) When a paper is referred,\u2014\n\n(a) it is printed:\n\n(b) the Minister must respond within 60 working days:\n\n(c) it is tabled.";
   const sentences = segmentSectionText(body).map((entry) => entry.sentence);
   assert.ok(sentences.includes("When a paper is referred,\u2014 the Minister must respond within 60 working days:"));
@@ -67,7 +67,7 @@ test("B-match CONSTRUCTED: DL ruling 3, a list item is its own sentence and carr
   assert.equal(check("A member is suspended for 27 days [SO 8].", [so("8", "The period is\u2014\n(a) first, 6 days, or\n(b) third, 27 days.")]), null);
 });
 
-test("B-match CONSTRUCTED: DL ruling 4, half is a fraction and withholds, as N/M does (FA-N3 side)", () => {
+test("B-match CONSTRUCTED: count rule 4, half is a fraction and withholds, as N/M does (FA-N3 side)", () => {
   const s = so("9", "The quorum is half of the membership.");
   assert.equal(check("Under SO 9, the quorum is half of the membership.", [s]), "fraction");
   assert.equal(check("Under SO 9, 1/3 of members form a quorum.", [s]), "fraction");
@@ -75,18 +75,18 @@ test("B-match CONSTRUCTED: DL ruling 4, half is a fraction and withholds, as N/M
   assert.equal(check("Speakers' ruling 1/3 deals with leave.", [{ citationLabel: "1/3", sectionContent: "" }]), null);
 });
 
-test("B-match CONSTRUCTED: DL ruling 5, a bounded number with no unit is withheld", () => {
+test("B-match CONSTRUCTED: count rule 5, a bounded number with no unit is withheld", () => {
   assert.equal(check("Under SO 1, the House may appoint up to five Assistant Speakers."), "unitless");
   assert.equal(check("Under SO 1, the House may appoint up to three Assistant Speakers."), "unitless");
 });
 
-test("B-match CONSTRUCTED: DL ruling 6, a claim that drops a qualifying tail is withheld", () => {
+test("B-match CONSTRUCTED: count rule 6, a claim that drops a qualifying tail is withheld", () => {
   const s = so("10", "A committee must report within six months of referral or by such other time as fixed by the House.");
   assert.equal(check("A committee must report within six months of referral [SO 10].", [s]), "tail");
   assert.equal(check("A committee must report within six months of referral or by such other time as fixed by the House [SO 10].", [s]), null);
 });
 
-test("B-match CONSTRUCTED: DL ruling 7, a bracket gloss count passes the same sentence and negation rules", () => {
+test("B-match CONSTRUCTED: count rule 7, a bracket gloss count passes the same sentence and negation rules", () => {
   const graded = (body: string, gloss: string) => assessCitations(`Noted [SO 11 (${gloss})].`, [so("11", body)]).reasonCode;
   assert.equal(graded("A member may speak for 10 minutes.", "ten minutes"), "served");
   assert.equal(graded("A member may not speak for 10 minutes.", "10 minutes"), "withheld_invalid_citations");
@@ -112,7 +112,7 @@ test("B-match CONSTRUCTED: the label comes from the count's clause, then its sen
   assert.equal(check("SO 13 applies, and under SO 1 a committee must report within 40 working days [SO 13].", [S1, s13]), "no_label");
 });
 
-test("B-match CONSTRUCTED: a count in an uncited sentence, after a ruling label or a pinned label withholds (P-2, B-5)", () => {
+test("B-match CONSTRUCTED: a count in an uncited sentence, after a ruling label or a pinned label withholds (ruling-label rule, B-5)", () => {
   assert.equal(check("A committee must report within 40 working days. It is a duty [SO 1]."), "uncited");
   assert.equal(check("A member may speak for 10 minutes [SR 12/3].", [{ citationLabel: "12/3", sectionContent: "A member may speak for 10 minutes." }]), "sr");
   assert.equal(check("A committee must report within 40 working days [SO 1(1)]."), "pinned");
@@ -120,7 +120,7 @@ test("B-match CONSTRUCTED: a count in an uncited sentence, after a ruling label 
   assert.equal(check("A committee must report within 40 working days [SO 1].", [so("1", "")]), "no_source");
 });
 
-test("B-match CONSTRUCTED: DQ-9 strict, a claim keeps the anchor after the count and every procedural condition", () => {
+test("B-match CONSTRUCTED: strict anchor rule, a claim keeps the anchor after the count and every procedural condition", () => {
   const anchor = so("14", "A report is due within three months of the reference having been made.");
   assert.equal(check("A report is due within three months of the reference [SO 14].", [anchor]), "qualification");
   assert.equal(check("A report is due within 3 months of the reference having been made [SO 14].", [anchor]), null);
@@ -134,7 +134,7 @@ test("B-match CONSTRUCTED: DQ-9 strict, a claim keeps the anchor after the count
   assert.equal(check("The House may appoint up to three members [SO 1]."), null);
 });
 
-test("B-match CONSTRUCTED: P-4 a prose clock time withholds, digits or words", () => {
+test("B-match CONSTRUCTED: clock-time rule, a prose clock time withholds, digits or words", () => {
   for (const claim of ["The House sits at 2 pm [SO 1].", "The House sits at two o'clock [SO 1].", "The House rises at 7:30 [SO 1].", "The House sits at noon [SO 1]."]) {
     assert.equal(check(claim), "clock", claim);
   }
@@ -146,7 +146,7 @@ test("B-match CONSTRUCTED: N/M alone in its own bracket is a ruling label, not a
   assert.equal(check("A 2/9 share [2/9] lets the House sit.", [ruling]), "fraction");
 });
 
-test("P-7 CONSTRUCTED: a count-only bracket is one with a count or fraction and no label", () => {
+test("Count-only bracket rule CONSTRUCTED: a count-only bracket is one with a count or fraction and no label", () => {
   for (const content of ["40 working days", "within forty working days", "2/3 majority", "half of the members"]) assert.equal(isCountOnlyBracket(content), true, content);
   for (const content of ["SO 1", "SO 1 (40 working days)", "2/9", "SR 2/3", "see above"]) assert.equal(isCountOnlyBracket(content), false, content);
 });
@@ -165,7 +165,7 @@ test("B-match CONSTRUCTED: a ruling list is labels, not a fraction; a prose frac
   assert.equal(countClaimFailure("A motion needs 2/3 support [SO 1].", [{ citationLabel: "SO 1", sectionContent: "A quorum is 20 members." }]), "fraction");
 });
 
-test("B-match CONSTRUCTED: a negation elsewhere in the source paragraph withholds (DL ruling 1)", () => {
+test("B-match CONSTRUCTED: a negation elsewhere in the source paragraph withholds (count rule 1)", () => {
   const so1 = (text: string) => [{ citationLabel: "SO 1", sectionContent: `1 Quorum\n${text}` }];
   assert.equal(countClaimFailure("A quorum is 20 members [SO 1].", so1("A quorum is 20 members. This does not apply in urgency.")), "negated");
   assert.equal(countClaimFailure("A quorum is 20 members [SO 1].", so1("A quorum is 20 members. This applies in urgency.")), null);
@@ -178,7 +178,7 @@ test("B-match CONSTRUCTED: an unbounded claim withholds when a comparator near t
   assert.equal(countClaimFailure("A quorum is 20 members [SO 1].", so1("A quorum is 20 members.")), null);
 });
 
-test("B-match CONSTRUCTED: DL ruling (b), a period scope after the count is an anchor under DQ-9 strict", () => {
+test("B-match CONSTRUCTED: count rule (b), a period scope after the count is an anchor under strict anchor rule", () => {
   const so82 = [{ citationLabel: "SO 82", sectionContent: "82 Sittings\n(3) The programme must\u2014\n(a) require the House to sit,\u2014\n(ii) for a total of about 84 days in the calendar year, and" }];
   assert.equal(countClaimFailure("The House may sit [SO 82 (about 84 days)].", so82), "qualification");
   assert.equal(countClaimFailure("The House sits for a total of about 84 days in the calendar year [SO 82].", so82), null);
@@ -191,7 +191,7 @@ test("B-match CONSTRUCTED: DL ruling (b), a period scope after the count is an a
   assert.equal(countClaimFailure("A member may ask 12 questions [SO 9].", so9("A member may ask 12 questions in the House.")), null);
 });
 
-test("B-match CONSTRUCTED: DL ruling (d), an added or dropped restrictive referent before the count withholds", () => {
+test("B-match CONSTRUCTED: count rule (d), an added or dropped restrictive referent before the count withholds", () => {
   const row = (text: string) => [{ citationLabel: "SO 9", sectionContent: `9 Speeches\n${text}` }];
   const src = row("Member moving motion: 10 minutes\nEach other member: 5 minutes\nWhole debate: 1 hour");
   assert.equal(countClaimFailure("Each member: 5 minutes [SO 9].", src), "referent");

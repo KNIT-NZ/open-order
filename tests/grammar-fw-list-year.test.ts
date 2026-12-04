@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { assessCitations } from "../lib/citations/grammar";
 
-// The list-year fix (P-106): a year written straight after the last label of a list binds to that label
+// The list-year fix: a year written straight after the last label of a list binds to that label
 // only, so the list is served with its authority and the qualification kept. Inputs are CONSTRUCTED
 // to the shapes of exported rows o1a-01, o1a-03, o1a-04 and o1a-06; no row text is copied.
 
@@ -29,7 +29,7 @@ test("FW-1 o1a-03 CONSTRUCTED: a current year after a pin continuation binds to 
   assert.deepEqual(graded.ruleCodes.parts, ["grounded-pinpoint", "grounded-pinpoint", "grounded-qualifier"]);
 });
 
-test("List-year fix o1a-04 CONSTRUCTED: a non-current year binds every label of the list (P-108), withheld as ungrounded-edition", () => {
+test("List-year fix o1a-04 CONSTRUCTED: a non-current year binds every label of the list (list and count rule), withheld as ungrounded-edition", () => {
   const graded = assess("[SO 4 and 5 (2019)]");
   assert.equal(graded.reasonCode, "withheld_invalid_citations");
   assert.deepEqual(graded.groundedCpk, []);
@@ -46,7 +46,7 @@ test("FW-1 CONSTRUCTED: the year binds once, and a list continues after it", () 
 });
 
 test("FW-1 guards CONSTRUCTED: what cannot be cited stays withheld", () => {
-  // A year after a joiner still qualifies nothing (P-O1-a), a second year is residue,
+  // A year after a joiner still qualifies nothing (joiner-year rule), a second year is residue,
   // and an unadmitted label stays ungrounded.
   const joined = assess("[SO 4 and 5, (2026)]");
   assert.equal(joined.reasonCode, "withheld_invalid_citations");

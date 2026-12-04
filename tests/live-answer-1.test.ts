@@ -126,7 +126,7 @@ async function askLiveAnswer1(codeAdmitted = false): Promise<Events> {
         generateJson, streamText, searchProceduralAuthorities: search, loadHeadings: async () => [],
         // The lexical selector chose nothing, as in the report: coverage 0 and an empty pre-pruning set.
         selectV517ProductionAuthorities: async () => ({
-          // A1/A2 (Critic review 7c95626c (a)): codeAdmitted gives the code a pack; the report shape keeps it empty.
+          // A1/A2 (review finding (a)): codeAdmitted gives the code a pack; the report shape keeps it empty.
           finalAuthorities: codeAdmitted ? pack : [], prePruneLabels: [], selectedLabels: [], prunedRedundant: [],
           minObligationCoverage: 0, allObligationsComplete: false, obligationDetails: [{ coverage: 0, complete: false }],
           candidateCount: pack.length, evidenceAdmission: "synthetic", rejectedAuthorities: [],
@@ -185,7 +185,7 @@ function lineOf(snapshot: string, prefix: string): string {
   return line;
 }
 
-// A1/A2 (Critic review 7c95626c (a)): qualification placement is checked on a code-admitted pack; output stays within it.
+// A1/A2 (review finding (a)): qualification placement is checked on a code-admitted pack; output stays within it.
 test("LIVE-ANSWER-1: the act qualification appears at most twice per rule (Bottom line and first body line) and is not dropped", async () => {
   const events = await askLiveAnswer1(true);
   const done = events.find((item) => item.event === "done")?.data;
@@ -211,7 +211,7 @@ test("LIVE-ANSWER-1: the act qualification appears at most twice per rule (Botto
   assert.ok(listed.every((item) => ["SO 4", "SO 5"].includes(String(item.citationLabel))));
 });
 
-// A1 (Critic review 7c95626c (a)): the reported empty-pack shape now withholds via no_authority_selected; labels still agree.
+// A1 (review finding (a)): the reported empty-pack shape now withholds via no_authority_selected; labels still agree.
 test("LIVE-ANSWER-1: outcome label, fallback reason, degradation reasons and coverage agree", async () => {
   const events = await askLiveAnswer1();
   const done = events.find((item) => item.event === "done")?.data ?? {};
@@ -243,7 +243,7 @@ test("LIVE-ANSWER-1: outcome label, fallback reason, degradation reasons and cov
   const bare = coverage.match(/^Minimum obligation coverage: (\d+\.\d{3})$/);
   if (bare && Number(bare[1]) === 0) assert.equal(selectedCount, 0, "a bare 0.000 coverage cannot describe a selected pack");
 
-  // N2 (Critic A1-v2 note N2): the served-degraded case, restored on a code-admitted pack.
+  // N2 (review note N2): the served-degraded case, restored on a code-admitted pack.
   const servedEvents = await askLiveAnswer1(true);
   const served = servedEvents.find((item) => item.event === "done")?.data ?? {};
   assert.match(String(served.pruneNote ?? ""), /pruned_lines=2/);

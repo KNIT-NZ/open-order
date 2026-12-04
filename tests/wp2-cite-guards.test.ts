@@ -25,12 +25,12 @@ const so388 = (text: string): WitnessRendering => ({
   leadIn: "Questions may be put to a Minister relating to", noActor: true,
 });
 
-test("WP2 OQ-10: A4_QUALIFIERS is exported next to the qualifier logic and carries 'only' and 'without leave'", () => {
+test("WP2 qualifiers: A4_QUALIFIERS is exported next to the qualifier logic and carries 'only' and 'without leave'", () => {
   assert.deepEqual([...A4_QUALIFIERS], ["only", "without leave"]);
   assert.equal(Object.isFrozen(A4_QUALIFIERS), true);
 });
 
-test("WP2 OQ-10: a dropped or moved A4 qualifier fails G-COND-CARRY even with no listed condition", () => {
+test("WP2 qualifiers: a dropped or moved A4 qualifier fails G-COND-CARRY even with no listed condition", () => {
   const base: WitnessRendering = {
     text: "", form: "WF-GOV-MODAL", status: "supported", witnessType: "permission", unit: "SO 6",
     witnessQuote: "A Standing Order may be amended or revoked only by motion with notice",
@@ -46,7 +46,7 @@ test("WP2 OQ-10: a dropped or moved A4 qualifier fails G-COND-CARRY even with no
   assert.deepEqual(guardsOf({ ...leave, text: "After the Speaker has proposed the question on the motion, the motion cannot be withdrawn [SO 104(2)]." }), ["G-COND-CARRY"]);
 });
 
-test("WP2 OQ-9: a carried condition never suppresses ACT_QUALIFICATION", () => {
+test("WP2 conditions: a carried condition never suppresses ACT_QUALIFICATION", () => {
   const input = "Bottom line:\nWhen a motion has been moved, the Speaker proposes the question, \"That the motion be agreed to\" [SO 104(1)].";
   const assessed = assessCitations(input, [{ citationLabel: "SO 104", sectionContent: null }], { provisionTree: {} });
   const hedged = applyStructuredHedge(input, assessed, { actLabels: ["SO 104"] });
@@ -72,7 +72,7 @@ test("WP2 F-2 and R-3: witness typing", () => {
   assert.equal(witnessTypeOf("WF-SR-QP", "Any Minister has an absolute right to delegate"), "practice");
 });
 
-test("WP2 OQ-3: no 'must' the source does not say", () => {
+test("WP2 must-forms: no 'must' the source does not say", () => {
   const so27: WitnessRendering = { text: "", form: "WF-GOV-DECL", status: "supported", witnessType: "duty", unit: "SO 27", witnessQuote: "The House appoints a member to be Deputy Speaker" };
   assert.deepEqual(guardsOf({ ...so27, text: "The House appoints a member to be Deputy Speaker [SO 27]." }), []);
   assert.deepEqual(guardsOf({ ...so27, text: "The House must appoint a member to be Deputy Speaker [SO 27]." }), ["G-DECL-NO-MUST"]);
@@ -121,7 +121,7 @@ test("WP2 G-NO-IMPLIED-BAR: an added bar word fails, a bar the source states is 
   ]) {
     assert.deepEqual(guardsOf(so388(`${SO388_LIST} ${added}`)), ["G-NO-IMPLIED-BAR"], added);
   }
-  // An added "must not" is also an added must-form (OQ-3), so both guards fire.
+  // An added "must not" is also an added must-form, so both guards fire.
   assert.deepEqual(guardsOf(so388(`${SO388_LIST} Questions on any other matter must not be put.`)), ["G-DECL-NO-MUST", "G-NO-IMPLIED-BAR"]);
   const so56: WitnessRendering = {
     text: "Unless the Business Committee determines otherwise, only one motion under paragraph (1)(a) may be moved in any one week, and such a motion (a) may be moved only by a Minister [SO 56(2)(a)], (b) is moved without amendment or debate on the question [SO 56(2)(b)].",

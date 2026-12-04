@@ -1,4 +1,4 @@
-// Admission head: P-121 probes AP-01..56 at the grantee guard (CONSTRUCTED questions
+// Admission head: probes AP-01..56 at the grantee guard (CONSTRUCTED questions
 // over public Standing Orders text from tests/fixtures/so-pack.json). Each row names
 // the unit (a section or one numbered paragraph), the question and whether the guard
 // fires (true: the unit does not govern the asking actor).

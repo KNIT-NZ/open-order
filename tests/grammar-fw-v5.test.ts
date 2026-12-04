@@ -3,7 +3,7 @@ import test from "node:test";
 import { assessCitations } from "../lib/citations/grammar";
 import { normalizeAnswerCitationLabels } from "../lib/procedural-reasoning";
 
-// FW head v5: N-1 (a list member with its own year keeps it) and the P-108 (2) list binding
+// FW head v5: N-1 (a list member with its own year keeps it) and the list and count rule (2) list binding
 // through label normalisation. All inputs are CONSTRUCTED; none is row text.
 
 const so = (n: string, body = "Text.") => ({ citationLabel: `SO ${n}`, sectionContent: `${n} Heading\n${body}` });
@@ -43,7 +43,7 @@ test("N-1 CONSTRUCTED: a trailing non-current year after the whole list still wi
   assert.deepEqual(prose.ruleCodes.parts, ["ungrounded-edition", "ungrounded-edition", "ungrounded-edition"]);
 });
 
-test("P-108 (2) CONSTRUCTED: a mixed list bound by a year is not split into brackets that ground a member", () => {
+test("List and count rule (2) CONSTRUCTED: a mixed list bound by a year is not split into brackets that ground a member", () => {
   const cases: Array<[string, Array<{ citationLabel: string; sectionContent: string }>, number]> = [
     ["Noted [SO 1, and SR 2/3 (2023)].", [so("1"), SR], 2],
     ["Noted [SO 1 and 2, and SR 2/3 (2023)].", [so("1"), so("2"), SR], 3],
@@ -59,13 +59,13 @@ test("P-108 (2) CONSTRUCTED: a mixed list bound by a year is not split into brac
   }
 });
 
-test("P-108 (2) CONSTRUCTED: in prose, a mixed list with a non-current year withholds SO 1", () => {
+test("List and count rule (2) CONSTRUCTED: in prose, a mixed list with a non-current year withholds SO 1", () => {
   const { graded } = viaLabels("Under SO 1, and SR 2/3 (2023) the Speaker decides.", [so("1"), SR]);
   assert.deepEqual(graded.groundedCpk, []);
   assert.deepEqual(graded.ruleCodes.parts, ["ungrounded-edition", "ungrounded-edition"]);
 });
 
-test("P-108 (2) CONSTRUCTED: N-1 holds in a mixed bracket, and an unbound mixed list still splits", () => {
+test("List and count rule (2) CONSTRUCTED: N-1 holds in a mixed bracket, and an unbound mixed list still splits", () => {
   const own = viaLabels("Noted [SO 1 (2026), and SR 2/3 (2023)].", [so("1"), SR]).graded;
   assert.deepEqual(own.groundedCpk, ["SO 1"]);
   const free = viaLabels("Noted [SO 1, SR 2/3].", [so("1"), SR]);

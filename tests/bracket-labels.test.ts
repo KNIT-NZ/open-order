@@ -7,7 +7,7 @@ import { hasDoubtMarker, isDoubtMarker, isNonIdentifierBracketLabel, stripNonIde
 import { answerCitePlainText, type AnswerCiteAuthority } from "../lib/open-order/answer-citations";
 import { answerDraft, askRoute, authority, QUOTE } from "./answer-route-harness";
 
-// P-281 Fix B: a bracket label with no SO, SR or Appendix identifier is never a citation or a pill. Constructed inputs, mocks only.
+// Fix B: a bracket label with no SO, SR or Appendix identifier is never a citation or a pill. Constructed inputs, mocks only.
 const nodeRequire = createRequire(import.meta.url);
 const nodeModule = nodeRequire("module") as { prototype: { require: (id: string) => unknown } };
 const originalRequire = nodeModule.prototype.require;

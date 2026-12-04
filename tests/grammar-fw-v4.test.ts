@@ -53,7 +53,7 @@ test("B-3 CONSTRUCTED: excess, trailing or-comparators and long look-backs bound
     assert.equal(graded.reasonCode, WITHHELD, body);
     assert.deepEqual(graded.ruleCodes.parts, ["grounded", "ungrounded-residue"], body);
   }
-  // P-120 P-1: the same bound, word for word, serves; another bound withholds.
+  // Same-bound rule: the same bound, word for word, serves; another bound withholds.
   assert.equal(assess("Noted [SO 1 (in excess of 20 members)].", [so("1", "A vote in excess of 20 members.")]).reasonCode, "served");
   assert.equal(assess("Noted [SO 1 (more than 20 members)].", [so("1", "A vote in excess of 20 members.")]).reasonCode, WITHHELD);
   assert.equal(assess("Noted [SO 1 (20 members)].", [so("1", "A vote of 20 members is needed.")]).reasonCode, "served");
@@ -131,7 +131,7 @@ test("R-B4 CONSTRUCTED: a year after a mixed list joined by a comma and a word j
     assert.deepEqual(graded.groundedCpk, [], text);
     assert.ok(graded.ruleCodes.parts.every((code) => code === "ungrounded-edition"), text);
   }
-  // A non-current year after a single-family list covers every label (P-108 (2), as r22f ly-04 and ly-05).
+  // A non-current year after a single-family list covers every label (list and count rule (2), as r22f ly-04 and ly-05).
   const list = assess("Under SO 1, 2, and 3 (2023) the House may sit.", MIXED);
   assert.equal(list.reasonCode, "rewritten");
   assert.deepEqual(list.groundedCpk, []);
@@ -160,8 +160,8 @@ test("R-PB CONSTRUCTED: phrase-path left boundaries", () => {
   assert.equal(assess("Noted [SO 1 (7 days notice)].", [so("1", "Give 7 days notice.")]).reasonCode, "served");
 });
 
-test("P-108 (b) CONSTRUCTED: a count is checked against its own label's section, not another label's", () => {
-  // P-120 P-3 made "twenty" equal "20", so the two sections now hold different values.
+test("List and count rule (b) CONSTRUCTED: a count is checked against its own label's section, not another label's", () => {
+  // By-value rule made "twenty" equal "20", so the two sections now hold different values.
   const two = [so("1", "The quorum is 20 members."), so("2", "The House sits with thirty members.")];
   const graded = assess("Noted [SO 1 (thirty members)].", two);
   assert.equal(graded.reasonCode, WITHHELD);

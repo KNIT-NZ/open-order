@@ -455,7 +455,7 @@ test("a failed adjudication caps the done answer at partial", async () => {
   assert.ok(facets.some((item) => item.facet === "adjudication unavailable"));
 });
 
-// A1 (Critic review 7c95626c (a)): the empty pack no longer reaches adjudication; the withhold path keeps this status and facet.
+// A1 (review finding (a)): the empty pack no longer reaches adjudication; the withhold path keeps this status and facet.
 test("no retrieved source bodies abstain, so the done answer is not supported", async () => {
   const events = await ask("no_bodies");
   const done = doneOf(events);
@@ -499,7 +499,7 @@ test("the same verb with a different object is withheld", async () => {
   assert.equal(/has not been confirmed to govern the specific act asked about/.test(String(done.answerText)), false); // Withheld: the asked object is absent from the quote; previously served as a partial.
 });
 
-// A2 (Critic review 7c95626c (a)): a model-judged overlooked unit outside the code pack {SO 1} is never appended.
+// A2 (review finding (a)): a model-judged overlooked unit outside the code pack {SO 1} is never appended.
 test("an overlooked soft act miss is not appended outside the code-admitted pack", async () => {
   const events = await ask("overlooked_soft");
   const done = doneOf(events);

@@ -4,7 +4,7 @@ import { FALLBACK_NOTICE, OUTAGE_NOTICE_SECTION, type StatusLine } from "../lib/
 import { leadWithFallbackNotice } from "../lib/procedural-reasoning";
 import { answerDraft, askRoute, QUOTE, type AskInput } from "./answer-route-harness";
 
-// P-99(1b): every fallback leads with exactly one notice. Mocks only.
+// Every fallback leads with exactly one notice. Mocks only.
 const draft = (label: string) => answerDraft([
   ["Bottom line:", [`${QUOTE} [${label}]`]],
   ["What this means:", [`${QUOTE} [${label}]`]],

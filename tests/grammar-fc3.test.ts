@@ -36,7 +36,7 @@ test("FC-3 fc3-c1 and fc3-c2 a year after a join is graded by P-YEAR, not as res
   const current = parts("[SO 1 and SO 2 (2026)]");
   assert.equal(current.reason, "served");
   assert.deepEqual(current.codes, ["grounded", "grounded", "grounded-qualifier"]);
-  // P-108 (2): a non-current year after a list covers every label.
+  // List and count rule (2): a non-current year after a list covers every label.
   const other = parts("[SO 1 and SO 2 (2023)]");
   assert.equal(other.reason, "withheld_invalid_citations");
   assert.deepEqual(other.codes, ["ungrounded-edition", "ungrounded-edition"]);
