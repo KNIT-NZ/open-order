@@ -204,3 +204,15 @@ test("privacy page: keeps the security pathway and the Privacy Commissioner link
   assert.deepEqual(anchors.filter(([href]) => href === SECURITY_PATHWAY_URL), [[SECURITY_PATHWAY_URL, "security disclosure pathway"]]);
   assert.deepEqual(anchors.filter(([href]) => href === PRIVACY_COMMISSIONER_URL), [[PRIVACY_COMMISSIONER_URL, "Office of the Privacy Commissioner"]]);
 });
+
+// The privacy page asks for a description or a public source only, with no request reference.
+const PRIVACY_START_LINE = "Start with a non-sensitive description or relevant public source if available; please do not send confidential details.";
+
+test("privacy page: asks for a description or public source only, with no request reference", () => {
+  const html = renderToStaticMarkup(createElement(PrivacyContent));
+  assert.equal(Buffer.byteLength(PRIVACY_START_LINE, "utf8"), 119);
+  assert.equal(digest(PRIVACY_START_LINE), "0ea8060fa4a345e3e144be9f37366fa05f70eaf02170a47eaa97776835f80264");
+  assert.equal(html.split(PRIVACY_START_LINE).length - 1, 1);
+  assert.equal(/request reference/i.test(html), false);
+  assert.equal(/retained trace/i.test(html), false);
+});
