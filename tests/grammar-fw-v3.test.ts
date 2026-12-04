@@ -67,9 +67,14 @@ test("List and count rule (5) CONSTRUCTED: an old year after a list withholds ev
     assert.deepEqual(graded.ruleCodes.parts, ["ungrounded-edition", "ungrounded-edition"], text);
   }
   const act = assess("Under SO 1 and the Electoral Act (1993) the House may sit.");
-  assert.equal(act.reasonCode, "served");
-  assert.deepEqual(act.ruleCodes.parts, ["grounded"]);
-  assert.deepEqual(assess("Noted [Electoral Act 1993].").ruleCodes.parts, ["ungrounded-residue"]);
+  // The Act year is still not read as an edition of SO 1; the named Act itself is an authority Open Order does
+  // not hold, so its mention is withheld by the placeholder rewrite.
+  assert.equal(act.reasonCode, "rewritten");
+  assert.deepEqual(act.groundedCpk, ["SO 1"]);
+  assert.deepEqual(act.ruleCodes.parts, ["grounded", "ungrounded-not-held"]);
+  const bracket = assess("Noted [Electoral Act 1993].");
+  assert.equal(bracket.reasonCode, WITHHELD);
+  assert.deepEqual(bracket.ruleCodes.parts, ["ungrounded-not-held"]);
 });
 
 test("List and count rule (6) CONSTRUCTED: a non-current year after a range covers the whole range", () => {
