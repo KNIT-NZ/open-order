@@ -85,6 +85,7 @@ import { loadEditionFacts, type EditionFacts } from "@/lib/edition-facts";
 import { searchProceduralAuthorities } from "@/lib/procedural-search";
 import { createRequestSearch, mapOrdered } from "@/lib/request-search.js";
 import { canonicalCitationBrackets } from "@/lib/citations/canonical-brackets";
+import { stripNonIdentifierBracketLabels } from "@/lib/citations/bracket-labels";
 import { applyStructuredHedge, assessCitations, isNumberRangeBracket, rewriteByGrammar } from "@/lib/citations/grammar";
 import { applyPlaceholderOnlyCap, mintPlaceholderToken, neutraliseForgedMarkers, realignPlaceholderSpans, renderInsertedPlaceholders, type PlaceholderSpan } from "@/lib/citations/placeholder";
 import {
@@ -1460,12 +1461,12 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               temperature: 0.2,
             });
 
-            let finalAnswer = neutraliseForgedMarkers(normalizeAnswerFormatting(
+            let finalAnswer = stripNonIdentifierBracketLabels(neutraliseForgedMarkers(normalizeAnswerFormatting(
               normalizeAnswerCitationLabels({
                 answerText: draftedAnswer,
                 authorities: authorityPayload,
               }),
-            )).split(`[${placeholderToken}]`).join("[citation not verified]");
+            )).split(`[${placeholderToken}]`).join("[citation not verified]"));
             let routePlaceholderSpans: PlaceholderSpan[] = [];
             const draftedSettlement = parseSettlement(finalAnswer);
             finalAnswer = draftedSettlement.text;
@@ -1859,11 +1860,11 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                   temperature: 0.1,
                 });
                 repairPhase = "deterministic_checks";
-                let repairedAnswer = neutraliseForgedMarkers(normalizeAnswerFormatting(
+                let repairedAnswer = stripNonIdentifierBracketLabels(neutraliseForgedMarkers(normalizeAnswerFormatting(
                   normalizeAnswerCitationLabels({
                     answerText: proposedRepair, authorities: authorityPayload,
                   }),
-                )).split(`[${placeholderToken}]`).join("[citation not verified]");
+                )).split(`[${placeholderToken}]`).join("[citation not verified]"));
                 const repairedPrune = pruneValidatedAnswerContent({
                   answerText: repairedAnswer, authorities: pruneAuthorities,
                 });
@@ -2221,10 +2222,10 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 const recovery = bottomLineRecoverySchema.parse(rawRecovery);
                 const rawLine = recovery.bottomLine.trim();
                 const singleLine = rawLine.length >= 20 && !rawLine.includes("\n") && /\[[^\]]+\]/.test(rawLine);
-                const recoveredSource = neutraliseForgedMarkers(normalizeAnswerCitationLabels({
+                const recoveredSource = stripNonIdentifierBracketLabels(neutraliseForgedMarkers(normalizeAnswerCitationLabels({
                   answerText: rawLine,
                   authorities: authorityPayload,
-                })).split(`[${placeholderToken}]`).join("[citation not verified]");
+                })).split(`[${placeholderToken}]`).join("[citation not verified]"));
                 const recoveredRewrite = singleLine ? rewriteDraft(recoveredSource) : { text: recoveredSource, removed: 0, placeholderSpans: [] as PlaceholderSpan[] };
                 const line = renderInsertedPlaceholders(recoveredRewrite.text, placeholderToken).trim();
                 if (singleLine && line.length >= 20 && !line.includes("\n") &&

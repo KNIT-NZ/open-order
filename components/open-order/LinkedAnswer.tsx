@@ -8,6 +8,7 @@ import {
   segmentAnswerCitations,
   type AnswerCiteAuthority,
 } from "../../lib/open-order/answer-citations";
+import { stripNonIdentifierBracketLabels } from "../../lib/citations/bracket-labels";
 import { renderAiAnswerNodes } from "../../lib/open-order/answer-markup";
 import { buildCanonicalCitationHref } from "../../lib/open-order/format";
 import { AuthorityCitePill, UnresolvedCitePill } from "./AuthorityCiteLink";
@@ -102,7 +103,7 @@ export function renderLinkedAnswer(
   answerText: string,
   authorities: readonly AnswerCiteAuthority[],
 ): ReactNode[] {
-  const nodes = renderAiAnswerNodes(answerText);
+  const nodes = renderAiAnswerNodes(stripNonIdentifierBracketLabels(answerText));
   const linked: ReactNode[] = [];
   nodes.forEach((node, index) => {
     const next = linkNode(node, authorities, `a${index}`);
