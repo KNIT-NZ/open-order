@@ -2322,6 +2322,8 @@ function failingRangeStays(cited: string, authorities: Array<{ citationLabel: st
   })));
   const codes = assessed.ruleCodes.parts;
   if (codes.includes("ungrounded-not-admitted")) return false;
+  // A range bracket naming an authority Open Order does not hold is not an admitted range either.
+  if (codes.includes("ungrounded-not-held")) return false;
   if (codes.every((code) => code === "ungrounded-residue" || code === "quantity" || code === "neutral")) return false;
   const residueRefs = assessed.mentions
     .filter((mention) => mention.where === "bracket" && mention.code === "ungrounded-residue")

@@ -21,6 +21,7 @@ export const RULE_CODES = [
   "ungrounded-revoked",
   "ungrounded-edition",
   "ungrounded-superseded",
+  "ungrounded-not-held",
   "ungrounded-misattributed",
   "ungrounded-open-range",
   "ungrounded-range",
@@ -41,6 +42,7 @@ const ROW_PRECEDENCE: RuleCode[] = [
   "ambiguous-tree",
   "ungrounded-edition",
   "ungrounded-superseded",
+  "ungrounded-not-held",
   "ungrounded-open-range",
   "ungrounded-range",
   "ungrounded-not-admitted",
@@ -302,6 +304,8 @@ type Item = {
   editorial: boolean;
   title: boolean;
   superseded: boolean;
+  /** A named authority Open Order does not hold (see NOT_HELD_AUTHORITIES). */
+  notHeld: boolean;
   revokedHint: boolean;
 };
 
@@ -603,6 +607,7 @@ function makeItem(partial: Partial<Item> & Pick<Item, "kind" | "ref" | "textStar
     editorial: false,
     title: false,
     superseded: false,
+    notHeld: false,
     revokedHint: false,
     ...partial,
   };
@@ -1353,6 +1358,71 @@ function readTitle(text: string, index: number): Item | null {
   });
 }
 
+// Authorities Open Order does not hold: McGee (Parliamentary Practice in New Zealand), the Cabinet Manual,
+// sessional orders, named Acts, Business Committee determinations, select committee practice material and
+// Hansard (also cited as NZPD or the Parliamentary Debates). A mention of one is not grounded by any selected
+// source, so it is graded like a superseded title and withheld by the same placeholder rewrite. Plain words stay neutral: the verb "act", a committee named
+// in Standing Orders text, and any of these names that a selected source itself uses (released in assessCitations).
+// Each word of an Act name is capitalised and is not a determiner or a lead-in word ("Under", "Section").
+const LEAD_WORDS = ["this", "that", "these", "those", "any", "each", "every", "an", "a", "the", "under", "in", "by", "at", "for", "from", "with", "to", "on", "as", "per", "see", "section", "sections", "part", "schedule", "clause"]
+  .flatMap((word) => [`${word[0].toUpperCase()}${word.slice(1)}`, word.toUpperCase()])
+  .join("|");
+const CAP_WORD = String.raw`(?!(?:${LEAD_WORDS})(?![A-Za-z]))[A-Z][A-Za-z\u2019\x27-]*`;
+const CAP_WORDS = String.raw`${CAP_WORD}(?:\s+(?:(?:and|of)\s+)?${CAP_WORD})*`;
+const NOT_HELD_AUTHORITIES: readonly RegExp[] = [
+  /^(?:the\s+)?(?:mcgee(?:[\x27\u2019]s)?(?:\s+(?:on\s+)?parliamentary\s+practice(?:\s+in\s+new\s+zealand)?)?|parliamentary\s+practice\s+in\s+new\s+zealand)(?![A-Za-z])/i,
+  /^(?:the\s+)?cabinet\s+manual(?![A-Za-z])/i,
+  /^(?:(?:a|an|the|this|that|any)\s+)?sessional\s+orders?(?![A-Za-z])/i,
+  new RegExp(String.raw`^(?:(?:[Tt]he|THE)\s+)?${CAP_WORDS}\s+(?:Act|ACT)\s+(?:1[89]\d{2}|20\d{2})(?![A-Za-z0-9])`),
+  new RegExp(String.raw`^(?:[Tt]he|THE)\s+${CAP_WORDS}\s+(?:Act|ACT)(?![A-Za-z])`),
+  /^(?:(?:a|the|any)\s+)?(?:(?:determinations?|decisions?)\s+(?:of|by)\s+the\s+business\s+committee|business\s+committee\s+(?:determinations?|decisions?))(?![A-Za-z])/i,
+  /^(?:the\s+)?(?:select\s+committee\s+(?:practice(?:\s+notes?)?|guides?|guidelines)|guide\s+to\s+the\s+select\s+committee\s+process|practice\s+of\s+select\s+committees)(?![A-Za-z])/i,
+  /^hansard(?![A-Za-z])/i,
+  // The Hansard series by its other names; case-sensitive, so plain parliamentary debates stay neutral.
+  /^(?:(?:[Tt]he|THE)\s+)?(?:NZPD|(?:New\s+Zealand\s+)?Parliamentary\s+Debates|(?:NEW\s+ZEALAND\s+)?PARLIAMENTARY\s+DEBATES)(?![A-Za-z])/,
+];
+// A courtesy title, "Speaker" or "member" before McGee names a person, not the work. An abbreviated title may
+// take a full stop. A full-word title counts only when the name follows it on the same line, after spaces, tabs
+// or no-break spaces: "The Speaker. McGee says" ends a sentence, so McGee is the work.
+const ABBREVIATED_TITLE_BEFORE = /(?:^|[^A-Za-z])(?:mr|mrs|ms|dr|hon)\.?\s+$/i;
+const FULL_TITLE_BEFORE = /(?:^|[^A-Za-z])(?:miss|sir|dame|members?|speaker)([ \t\u00a0]+)$/i;
+const SAME_LINE_GAP = /^[ \t\u00a0]+$/;
+
+/** The raw text between two normalised offsets. */
+type RawGap = (from: number, to: number) => string;
+
+function personBefore(text: string, index: number, rawGap?: RawGap): boolean {
+  const before = text.slice(Math.max(0, index - 16), index);
+  if (ABBREVIATED_TITLE_BEFORE.test(before)) return true;
+  const title = FULL_TITLE_BEFORE.exec(before);
+  if (!title) return false;
+  // Normalising folds a line or paragraph separator to a space, so the gap is read again in the raw text.
+  return !rawGap || SAME_LINE_GAP.test(rawGap(index - title[1].length, index));
+}
+
+function foldHeldPhrase(text: string): string {
+  return text.toLowerCase().replace(/[\u2018\u2019]/g, "\x27").replace(/^(?:the|a|an|this|that|any)\s+/, "").replace(/\s+/g, " ").replace(/s\b/g, "").trim();
+}
+
+function readNotHeldAuthority(text: string, index: number, rawGap?: RawGap): Item | null {
+  if (!boundary(text, index)) return null;
+  const rest = text.slice(index, index + 200);
+  for (const pattern of NOT_HELD_AUTHORITIES) {
+    const match = pattern.exec(rest);
+    if (!match) continue;
+    if (/mcgee/i.test(match[0]) && personBefore(text, index, rawGap)) return null;
+    return makeItem({
+      kind: "instrument_title",
+      ref: match[0].replace(/^(?:the|a|an|this|that|any)\s+/i, "").replace(/\s+/g, " "),
+      title: true,
+      notHeld: true,
+      textStart: index,
+      textEnd: index + match[0].length,
+    });
+  }
+  return null;
+}
+
 function readQuantityAt(text: string, index: number): Item | null {
   if (!boundary(text, index)) return null;
   const number = readNumberToken(text, index) ?? (() => {
@@ -1431,12 +1501,18 @@ function isJoinTailResidue(text: string, at: number, group: string): boolean {
   return true;
 }
 
-function scanRegion(text: string, from: number, to: number, where: "bracket" | "prose"): { items: Item[]; end: number } {
+function scanRegion(text: string, from: number, to: number, where: "bracket" | "prose", rawGap?: RawGap): { items: Item[]; end: number } {
   const items: Item[] = [];
   let cursor = from;
   while (cursor < to) {
     while (text[cursor] === " ") cursor += 1;
     if (cursor >= to) break;
+    const outside = readNotHeldAuthority(text, cursor, rawGap);
+    if (outside && outside.textEnd <= to) {
+      items.push(outside);
+      cursor = outside.textEnd;
+      continue;
+    }
     const title = readTitle(text, cursor);
     if (title && title.textEnd <= to + 1) {
       title.textStart = cursor;
@@ -2443,6 +2519,7 @@ function gradeItem(item: Item, admitted: Set<string>, trees: TreeIndex, tags: Se
   if (item.pinRange) return gradePinRange(item, admitted, trees);
   if (item.quantity) return { status: "not_citation", code: "quantity", cpk: null };
   if (item.editorial) return { status: "not_citation", code: "neutral", cpk: null };
+  if (item.notHeld) return { status: "ungrounded", code: "ungrounded-not-held", cpk: null };
   if (item.title && !item.superseded) return { status: "not_citation", code: "neutral", cpk: null };
   if (item.title && item.superseded) return { status: "ungrounded", code: "ungrounded-superseded", cpk: null };
   if (item.open) return { status: "ungrounded", code: "ungrounded-open-range", cpk: null };
@@ -2705,12 +2782,18 @@ export function assessCitations(text: string, authorities: GrammarAuthority[], o
   const norm = normalizeGrammarTextStable(text);
   const tags = new Set(options.deferralTags ?? []);
   const { admitted, trees, texts } = indexTrees(authorities, options.provisionTree);
+  const heldText = foldHeldPhrase([...texts.values()].join("\n"));
+  // A not-held name that a selected source itself uses is that source wording, not an outside authority.
+  const releaseHeld = (item: Item) => {
+    if (item.notHeld && heldText.includes(foldHeldPhrase(item.ref))) item.notHeld = false;
+  };
   const bracketsRaw = findBrackets(norm.text);
   const masked = norm.text.split("");
   for (const bracket of bracketsRaw) {
     for (let i = bracket.start; i < bracket.end && i < masked.length; i += 1) masked[i] = " ";
   }
-  const prose = scanRegion(masked.join(""), 0, masked.length, "prose");
+  const rawGap: RawGap = (from, to) => text.slice(norm.starts[from] ?? text.length, norm.starts[to] ?? text.length);
+  const prose = scanRegion(masked.join(""), 0, masked.length, "prose", rawGap);
   const mentions: GrammarMention[] = [];
   const extraGrounded: string[] = [];
   const rememberSpan = (item: Item, graded: { status: PartStatus }) => {
@@ -2722,6 +2805,7 @@ export function assessCitations(text: string, authorities: GrammarAuthority[], o
     return !inside;
   });
   for (const item of proseItems) {
+    releaseHeld(item);
     const graded = gradeItem(item, admitted, trees, tags, "prose");
     rememberSpan(item, graded);
     if (item.year && !item.yearBound) {
@@ -2736,7 +2820,7 @@ export function assessCitations(text: string, authorities: GrammarAuthority[], o
   }
   bracketsRaw.forEach((bracket) => {
     const content = norm.text.slice(bracket.contentStart, bracket.contentEnd);
-    const parsed = scanRegion(norm.text, bracket.contentStart, bracket.contentEnd, "bracket");
+    const parsed = scanRegion(norm.text, bracket.contentStart, bracket.contentEnd, "bracket", rawGap);
     const besidePlaceholder = content.replace(/citation\s+not\s+verified/ig, "").trim();
     if (/citation\s+not\s+verified/i.test(content) && besidePlaceholder.length > 0) {
       parsed.items.push(makeItem({
@@ -2747,6 +2831,7 @@ export function assessCitations(text: string, authorities: GrammarAuthority[], o
         textEnd: bracket.contentEnd,
       }));
     }
+    for (const item of parsed.items) releaseHeld(item);
     const parts = parsed.items.map((item) => ({ item, graded: gradeItem(item, admitted, trees, tags, "bracket") }));
     const nestedIn = bracketsRaw.some((outer) => outer.end === bracket.start && norm.text[outer.end] === "[" && outer.contentEnd === outer.end);
     checkCounts(norm.text, bracket.contentStart, bracket.contentEnd, parts, admitted, texts, nestedIn);
