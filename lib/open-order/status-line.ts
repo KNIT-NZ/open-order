@@ -1,4 +1,4 @@
-// APPROVED BY BRENDAN 29 NOV / 1 DEC 2026. Change wording here only; no other file may contain these strings.
+// Approved wording. Change wording here only; no other file may contain these strings.
 import provenance from "@/data/sources/standing-orders-2026.provenance.json";
 
 export const STATUS_LINE_TEMPLATE =
