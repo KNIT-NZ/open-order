@@ -65,11 +65,11 @@ test("E1-neg an old pack, a failed query, a date disagreement and a missing load
     query: query([row({ source_checksum: "34771e4a6102b996fc0a9cfc5d3663e06d32cd62395af7d00702a42e0b6eb100" })]),
   });
   const oldLine = buildStatusLine({ editionFacts: old, displayStatus: "supported", srCited: false });
-  assert.equal(oldLine.text, "Standing Orders 2026 · corpus 34771e4a does not match the reviewed pack · Status: not verified");
+  assert.equal(oldLine.text, "Standing Orders 2026 · corpus 34771e4a does not match the reviewed pack · does not cover later amendments or sessional orders · Status: not verified");
   assert.equal(oldLine.status, "not_verified");
 
   const failed = await loadEditionFacts({ query: () => Promise.reject(new Error("x")) });
-  assert.equal(buildStatusLine({ editionFacts: failed, displayStatus: "supported", srCited: false }).text, STATUS_LINE_EDITION_UNVERIFIED);
+  assert.equal(buildStatusLine({ editionFacts: failed, displayStatus: "supported", srCited: false }).text, STATUS_LINE_EDITION_UNVERIFIED.replace(" · Status: ", " · does not cover later amendments or sessional orders · Status: "));
 
   const disagreed = await loadEditionFacts({
     query: query([row({ metadata: { effectiveDate: "2026-10-03" } })]),
@@ -80,7 +80,7 @@ test("E1-neg an old pack, a failed query, a date disagreement and a missing load
 
   const { productionLoad: _ignored, ...withoutLoad } = provenance;
   const missing = await loadEditionFacts({ query: query([row()]), provenance: withoutLoad });
-  assert.equal(buildStatusLine({ editionFacts: missing, displayStatus: "supported", srCited: false }).text, STATUS_LINE_EDITION_UNVERIFIED);
+  assert.equal(buildStatusLine({ editionFacts: missing, displayStatus: "supported", srCited: false }).text, STATUS_LINE_EDITION_UNVERIFIED.replace(" · Status: ", " · does not cover later amendments or sessional orders · Status: "));
 });
 
 test("E1-warn a later database timestamp does not change the load date", async () => {
@@ -107,7 +107,7 @@ test("E1-warn a later database timestamp does not change the load date", async (
 test("E5 a missing or malformed status line fails closed", () => {
   for (const value of [undefined, { text: 1 }, { text: "x", status: "confirmed", tooltip: "y" }]) {
     const parsed = parseStatusLine(value);
-    assert.equal(parsed.text, "Status: not verified");
+    assert.equal(parsed.text, "does not cover later amendments or sessional orders · Status: not verified");
     assert.equal(parsed.status, "not_verified");
   }
 });
