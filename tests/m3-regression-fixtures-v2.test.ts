@@ -277,10 +277,8 @@ const KNOWN_GAPS: Record<string, string> = {
   "route bracket M3FX-D01 claim_fail": "served as SUPPORTS",
   "route bracket M3FX-D02 claim_fail": "served as SUPPORTS",
   "route bracket M3FX-D03 claim_fail": "served as SUPPORTS",
-  "guard prose M3FX-A05 claim_pass": "two labels (parent + child), pending implementation",
   "guard prose M3FX-B01 claim_pass": "twin withheld; count check: clock time (5 pm)",
   "guard bracket M3FX-B01 claim_pass": "twin withheld; count check: clock time (5 pm)",
-  "route prose M3FX-A05 claim_pass": "two labels (parent + child), pending implementation",
   "route prose M3FX-B01 claim_pass": "twin withheld; count check: clock time (5 pm)",
   "route bracket M3FX-B01 claim_pass": "twin withheld; count check: clock time (5 pm)",
 };

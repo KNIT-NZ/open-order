@@ -2331,11 +2331,18 @@ function sentenceCountFailure(sentence: string, authorities: CountCheckAuthority
   const breaks = bmClauseBreaks(sentence, labels, brackets);
   const clauseOf = (position: number) => breaks.filter((at) => at < position).length;
   const keyOf = (mention: GrammarMention) => mention.cpk ?? mention.ref;
+  // Two unit labels in one clause are one authority only when one is an ancestor of the other (SO 256 and
+  // SO 256(1)); the claim then resolves to the most specific unit. Otherwise there is no single label.
+  let chained = false;
   const unique = (mentions: GrammarMention[]) => {
     const keys = [...new Set(mentions.map(keyOf))];
-    return keys.length === 1 ? mentions.find((mention) => keyOf(mention) === keys[0]) ?? null : null;
+    const key = keys.length === 1 ? keys[0] : keys.find((candidate) => keys.every((other) => other === candidate || candidate.startsWith(`${other}(`)));
+    if (key === undefined) return null;
+    if (keys.length > 1) chained = true;
+    return mentions.find((mention) => keyOf(mention) === key) ?? null;
   };
   for (const count of counts) {
+    chained = false;
     const bracket = brackets.find((span) => span.start < count.at && count.end <= span.end);
     const label = bracket
       ? [...labels].reverse().find((mention) => mention.start > bracket.start && mention.start < count.at) ?? null
@@ -2343,8 +2350,9 @@ function sentenceCountFailure(sentence: string, authorities: CountCheckAuthority
     if (!label) return "no_label";
     if (label.kind === "speakers_ruling") return "sr";
     const pinned = label.code === "grounded-pinpoint" || (label.cpk !== null && label.cpk.includes("("));
-    // A pinned label serves only a comparator bound, checked against the pinned sub-unit alone.
-    const subUnit = pinned && BM_BOUND_UNIT_KINDS.has(label.kind) && label.status === "grounded" && label.cpk !== null && bmComparatorBound(masked, count);
+    // A pinned label serves only a comparator bound, or any count when it is the most specific label of an
+    // ancestor chain, checked against the pinned sub-unit alone.
+    const subUnit = pinned && BM_BOUND_UNIT_KINDS.has(label.kind) && label.status === "grounded" && label.cpk !== null && (chained || bmComparatorBound(masked, count));
     if (pinned && !subUnit) return "pinned";
     if (label.status !== "grounded" || label.cpk === null) return "ungrounded";
     const cpk = label.cpk;

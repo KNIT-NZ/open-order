@@ -130,12 +130,10 @@ const FAIL_GAPS = new Set([
 // claim_pass twins the deterministic layer withholds (false withholding).
 const PASS_GAPS: Record<"guard" | "route", Record<string, string>> = {
   guard: {
-    "M3FX-A05": "two labels (parent + child), pending implementation",
     "M3FX-B01": "count check: clock time (5 pm)",
     "M3FX-C08": "count check: unitless count (two kinds, three limits)",
   },
   route: {
-    "M3FX-A05": "two labels (parent + child), pending implementation",
     "M3FX-B01": "count check: clock time (5 pm)",
     "M3FX-C02": "quote check: the quoted SO 243(3)(b) text is not matched once the prose pin is rewritten",
     "M3FX-C08": "count check: unitless count (two kinds, three limits)",
