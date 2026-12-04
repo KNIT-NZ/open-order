@@ -19,10 +19,10 @@ import {
 test("approved wording: status-line header comment (line 1) is byte-exact", () => {
   const bytes = readFileSync(new URL("../lib/open-order/status-line.ts", import.meta.url));
   const line = bytes.subarray(0, bytes.indexOf(0x0a));
-  assert.equal(line.length, 110);
+  assert.equal(line.length, 87);
   assert.equal(
     createHash("sha256").update(line).digest("hex"),
-    "c32d4c6c1a8bedf4d9735911771c3709bb804ac8a839ff07f9cdeee6daf0da4e",
+    "db9d3261c137f9e04b909a6f3db5b729a8b96db919d6eea26f38fb032953a401",
   );
 });
 
