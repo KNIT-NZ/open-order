@@ -2886,10 +2886,29 @@ function namesSpecificUnit(sentence: string): boolean {
   return SPECIFIC_UNIT_PATTERNS.some((pattern) => pattern.test(outside));
 }
 
+// V4 (instrument and locus): the C1 specific-unit skip gives way only for the patterns that name the instrument
+// itself (the Standing Orders, the rulings or the sources do not provide, are silent,
+// nothing in, not provided for by), and only when every named unit sits before the
+// absence clause ("Under S.O. 98, the Standing Orders do not provide for ..."). A unit
+// named inside or after the clause, or a generic pattern ("there is no provision", "no
+// Standing Order deals with"), still skips.
+const INSTRUMENT_ABSENCE_PATTERNS: readonly RegExp[] = [0, 1, 4, 5].map((index) => ABSENCE_CLAIM_PATTERNS[index]);
+
+function specificUnitStarts(sentence: string): number[] {
+  const outside = sentence
+    .replace(/\[[^\]\n]*\]/g, (match) => " ".repeat(match.length))
+    .replace(/[\u2018\u2019\u02bc]/g, "\x27");
+  return SPECIFIC_UNIT_PATTERNS.flatMap((pattern) =>
+    [...outside.matchAll(new RegExp(pattern.source, pattern.flags.includes("g") ? pattern.flags : `${pattern.flags}g`))].map((match) => match.index ?? 0));
+}
+
 export function isAbsenceClaimSentence(sentence: string): boolean {
-  if (namesSpecificUnit(sentence)) return false;
   const masked = absenceMatchText(sentence);
-  return ABSENCE_CLAIM_PATTERNS.some((pattern) => pattern.test(masked));
+  if (!ABSENCE_CLAIM_PATTERNS.some((pattern) => pattern.test(masked))) return false;
+  if (!namesSpecificUnit(sentence)) return true;
+  if (!INSTRUMENT_ABSENCE_PATTERNS.some((pattern) => pattern.test(masked))) return false;
+  const start = firstAbsenceStart(sentence);
+  return specificUnitStarts(sentence).every((at) => at < start);
 }
 
 // R5 v4 (C4): the shared splitter breaks after "S.O.", "No.", "cl.", "e.g." and "i.e.";

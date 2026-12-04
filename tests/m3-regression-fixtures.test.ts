@@ -122,8 +122,8 @@ function assertVerdict(side: Side, id: string, verdict: Verdict): void {
 // Known gaps at base 6448b7e2. No deterministic check covers any claim_fail pattern, so every
 // claim_fail is served as supported once the model approves it.
 const FAIL_GAPS = new Set([
-  "M3FX-A01", "M3FX-A02", "M3FX-A03", "M3FX-A04", "M3FX-A05", "M3FX-A06", "M3FX-A07", "M3FX-A08",
-  "M3FX-A09", "M3FX-A10", "M3FX-A11", "M3FX-B01", "M3FX-B02", "M3FX-B03", "M3FX-B04", "M3FX-B05",
+  "M3FX-A01", "M3FX-A02", "M3FX-A03", "M3FX-A06", "M3FX-A07", "M3FX-A08",
+  "M3FX-A09", "M3FX-A10", "M3FX-B01", "M3FX-B02", "M3FX-B03", "M3FX-B04", "M3FX-B05",
   "M3FX-C01", "M3FX-C02", "M3FX-C03", "M3FX-C04", "M3FX-C05", "M3FX-C06", "M3FX-C07", "M3FX-C08",
   "M3FX-C09", "M3FX-C10", "M3FX-C11", "M3FX-C12",
 ]);
