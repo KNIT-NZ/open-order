@@ -73,6 +73,13 @@ export type AskInput = {
   repair?: string;
   /** Line the Bottom line rebuild call returns; the quote and first label when absent. */
   bottomLine?: string;
+  /** Provider calls used in place of the mocks above, such as a provider adapter behind a scripted fetch. */
+  providers?: {
+    generateJson: <T>(request: AiGenerateJsonRequest) => Promise<T>;
+    streamText: (request: AiStreamTextRequest) => Promise<string>;
+  };
+  /** Clock for the stage retry wait. */
+  retryClock?: { now?: () => number; sleep?: (ms: number) => Promise<void> };
 };
 
 export type AskResult = { done: Record<string, unknown>; validatorCalls: number };
@@ -131,8 +138,9 @@ export async function askRoute(input: AskInput): Promise<AskResult> {
       body: JSON.stringify({ question: "May the House suspend the sitting?" }),
     }),
     {
-      generateJson,
-      streamText,
+      generateJson: input.providers?.generateJson ?? generateJson,
+      streamText: input.providers?.streamText ?? streamText,
+      retryClock: input.retryClock,
       loadEditionFacts: async () => input.facts ?? EF_OK,
       searchProceduralAuthorities: async (): Promise<ProceduralSearchResponse> => ({
         query: "suspension", corpus: null, limit: 10, offset: 0, total: pack.length, hasMore: false, results: pack,
