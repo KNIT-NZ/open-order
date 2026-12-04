@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { readFileSync, statSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import {
@@ -166,6 +168,33 @@ test("internal-id denylist: each internal-path form fails on its own", () => {
   assert.deepEqual(failRules("\u002fwork\u0073pace\u002f"), [D6_PATH]);
   assert.deepEqual(failRules("\u002fcur\u0073or\u002f\u0073tores"), [D6_PATH]);
   assert.deepEqual(failRules("F\u004fRBIDDEN-P\u0041THS"), [D6_PATH]);
+  assert.deepEqual(failRules("o\u006f-ev\u0061l"), [D6_PATH]);
+  assert.deepEqual(failRules("o\u006f-h\u006fldout"), [D6_PATH, D7]);
+  assert.deepEqual(failRules("o\u006f-d\u0065vset"), [D6_PATH, D7]);
+  assert.deepEqual(failRules("o\u006f-critique"), [D6_PATH]);
+  assert.deepEqual(failRules("o\u006f-batch"), [D6_PATH]);
+  assert.deepEqual(failRules("o\u006f-repo"), [D6_PATH]);
+});
+
+test("internal-id denylist: the owner-approval rule flags the said verb, and D3 flags the cc lead word", () => {
+  assert.deepEqual(failRules("Brend\u0061n said so"), [D4_OWNER]);
+  assert.deepEqual(failRules("Brend\u0061n\u2019s said"), [D4_OWNER]);
+  assert.deepEqual(failRules("cc Stew\u0061rd"), [D3]);
+});
+
+test("internal-id denylist: an allowlist that names one path twice is rejected", () => {
+  const dir = mkdtempSync(join(tmpdir(), "denylist-allowlist-"));
+  try {
+    const entry = { path: "tests/fixtures/a.json", sha256: "a".repeat(64), pin: "constructed" };
+    const single = join(dir, "single.json");
+    const repeated = join(dir, "repeated.json");
+    writeFileSync(single, JSON.stringify({ files: [entry] }));
+    writeFileSync(repeated, JSON.stringify({ files: [entry, { ...entry, sha256: "b".repeat(64) }] }));
+    assert.equal(loadAllowlist(single).size, 1);
+    assert.throws(() => loadAllowlist(repeated), /bad allowlist entry: tests\/fixtures\/a\.json/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("internal-id denylist: a statute phrase after a role word passes the role-approval rule too", () => {
