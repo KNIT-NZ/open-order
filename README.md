@@ -9,7 +9,7 @@ The live service is at https://openorder.knit.nz/.
 
 ## Status and limits
 
-Independent experimental guidance — AI can be wrong. Verify official sources.
+Independent experimental guidance — AI can be wrong. Verify official sources. Do not submit confidential, privileged or identifying information.
 It is not operated or endorsed by Parliament, does not issue official rulings and is not legal advice.
 It is not endorsed by the Office of the Clerk, and it is not procedural advice: in the House, the Speaker’s ruling governs.
 Answers use Standing Orders 2026 and Speakers’ Rulings 2023 as at the date shown, and do not cover later amendments or sessional orders.
