@@ -34,6 +34,7 @@ The indexed 2026 edition was reconciled against the official Word volume and inc
 Table row labels are Open Order retrieval locators, not official clause numbers.
 Rulings are shown as “SR” plus the ruling number, for example SR 48/2.
 This repository contains Standing Orders text in `data/sources/` and in test fixtures, under the same attribution.
+Full attribution and the list of files covered are in data/NOTICE.md.
 
 Check the [official Standing Orders](https://www3.parliament.nz/en/pb/parliamentary-rules/standing-orders/) and [Speakers’ Rulings](https://www3.parliament.nz/en/pb/parliamentary-rules/speakers-rulings/) before relying on results.
 The software licence does not relicense parliamentary material or third-party content.
