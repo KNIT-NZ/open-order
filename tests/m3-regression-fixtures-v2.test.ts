@@ -277,10 +277,10 @@ const KNOWN_GAPS: Record<string, string> = {
   "route bracket M3FX-D01 claim_fail": "served as SUPPORTS",
   "route bracket M3FX-D02 claim_fail": "served as SUPPORTS",
   "route bracket M3FX-D03 claim_fail": "served as SUPPORTS",
-  "guard prose M3FX-A05 claim_pass": "two labels (parent + child), pending ruling",
+  "guard prose M3FX-A05 claim_pass": "two labels (parent + child), pending implementation",
   "guard prose M3FX-B01 claim_pass": "twin withheld; count check: clock time (5 pm)",
   "guard bracket M3FX-B01 claim_pass": "twin withheld; count check: clock time (5 pm)",
-  "route prose M3FX-A05 claim_pass": "two labels (parent + child), pending ruling",
+  "route prose M3FX-A05 claim_pass": "two labels (parent + child), pending implementation",
   "route prose M3FX-B01 claim_pass": "twin withheld; count check: clock time (5 pm)",
   "route bracket M3FX-B01 claim_pass": "twin withheld; count check: clock time (5 pm)",
 };
@@ -353,6 +353,31 @@ for (const fixture of doc.fixtures) {
     }
   }
 }
+
+// Strict ledger check: every KNOWN_GAPS entry must still fail. A gap that now passes turns this
+// test red, so a closed gap is removed from the ledger on purpose rather than left as a todo.
+test("M3 v2 known gaps: every ledger entry still fails", async () => {
+  const closed: string[] = [];
+  for (const fixture of doc.fixtures) {
+    for (const side of ["claim_fail", "claim_pass"] as const) {
+      for (const form of ["prose", "bracket"] as const) {
+        for (const layer of ["guard", "route"] as const) {
+          if (todo(layer, form, fixture, side) === undefined) continue;
+          let verdict: Verdict;
+          try {
+            const unit = feed(fixture, side);
+            const text = claimSentence(fixture, side, form, unit.cite);
+            verdict = layer === "guard" ? guardVerdict(text, unit) : await routeVerdict(text, unit);
+          } catch {
+            continue;
+          }
+          if (verdict.supports === (side === "claim_pass")) closed.push(`${layer} ${form} ${fixture.fixture_id} ${side}`);
+        }
+      }
+    }
+  }
+  assert.equal(closed.length, 0, `Known gap now passes: ${closed.join(", ")}. Remove these entries from the known-gap ledger.`);
+});
 
 // Family D fixtures are CONSTRUCTED (synthetic: true in the fixture file): spec v2 section 5
 // says they have not been observed in a run.

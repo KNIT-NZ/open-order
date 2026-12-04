@@ -130,12 +130,12 @@ const FAIL_GAPS = new Set([
 // claim_pass twins the deterministic layer withholds (false withholding).
 const PASS_GAPS: Record<"guard" | "route", Record<string, string>> = {
   guard: {
-    "M3FX-A05": "two labels (parent + child), pending ruling",
+    "M3FX-A05": "two labels (parent + child), pending implementation",
     "M3FX-B01": "count check: clock time (5 pm)",
     "M3FX-C08": "count check: unitless count (two kinds, three limits)",
   },
   route: {
-    "M3FX-A05": "two labels (parent + child), pending ruling",
+    "M3FX-A05": "two labels (parent + child), pending implementation",
     "M3FX-B01": "count check: clock time (5 pm)",
     "M3FX-C02": "quote check: the quoted SO 243(3)(b) text is not matched once the prose pin is rewritten",
     "M3FX-C08": "count check: unitless count (two kinds, three limits)",
@@ -210,6 +210,30 @@ for (const fixture of doc.fixtures) {
     });
   }
 }
+
+// Strict ledger check: every known gap above must still fail. A gap that now passes turns this
+// test red, so a closed gap is removed from the ledger on purpose rather than left as a todo.
+test("M3 known gaps: every ledger entry still fails", async () => {
+  const closed: string[] = [];
+  for (const fixture of doc.fixtures) {
+    for (const side of ["claim_fail", "claim_pass"] as const) {
+      const claimSentence = sentence(fixture[side], fixture.cited_id);
+      for (const layer of ["guard", "route"] as const) {
+        if (todo(layer, fixture, side) === undefined) continue;
+        let verdict: Verdict;
+        try {
+          verdict = layer === "guard"
+            ? guardVerdict(claimSentence, fixture.authority_label, unitText(fixture))
+            : await routeVerdict(claimSentence, fixture.authority_label, unitText(fixture), fixture.corpus_file === "sr2023.txt");
+        } catch {
+          continue;
+        }
+        if (verdict.supports === (side === "claim_pass")) closed.push(`${fixture.fixture_id} ${layer} ${side}`);
+      }
+    }
+  }
+  assert.equal(closed.length, 0, `Known gap now passes: ${closed.join(", ")}. Remove these entries from the known-gap ledger.`);
+});
 
 // Liveness controls (CONSTRUCTED, not in the fixture file): one case each guard catches today,
 // built from the same provisions, so a mutant that disables a guard (or blocks everything) turns
