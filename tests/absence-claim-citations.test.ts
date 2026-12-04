@@ -392,7 +392,6 @@ test("R5 v3 C2 route: a source cited only by the sentence after an absence sente
 
 test("R5 v4 C4: a unit name split by an abbreviation stop is still seen, and No. forms are units", () => {
   const lines = [
-    "Under S.O. 98, the Standing Orders do not provide for proxy voting [SO 98].",
     "Under Standing Order No. 98, there is no procedure for a second debate [SO 98].",
     "Under S.O. No. 98, there is no procedure for a second debate [SO 98].",
     "Under SO No. 98, there is no procedure for a second debate [SO 98].",
@@ -406,6 +405,9 @@ test("R5 v4 C4: a unit name split by an abbreviation stop is still seen, and No.
   for (const text of ["There is no provision for proxy voting in S.O. No. 98 [SO 98].", "There is no provision for proxy voting in SO No. 98 [SO 98]."]) {
     assert.equal(isAbsenceClaimSentence(text), false, text);
   }
+  // V4 re-pin: the unit is named before an instrument-wide absence clause, so the claim is about the instrument and is caught.
+  const unitFirst = "Under S.O. 98, the Standing Orders do not provide for proxy voting [SO 98].";
+  assert.deepEqual(w(section("What this means:", unitFirst)), { text: section("What this means:", unitFirst.replace("[SO 98]", MARK)), withheld: 1 });
   // The joins do not hide a real absence claim: an abbreviation inside it keeps it whole,
   // "No." before a word still ends a sentence, and the next sentence keeps its citation.
   const eg = w(section("What this means:", "The Standing Orders do not provide for proxy voting, e.g. in a select committee [SO 2]."));
@@ -424,7 +426,6 @@ test("R5 v4 C4: a unit name split by an abbreviation stop is still seen, and No.
 
 test("R5 v4 C4 route: both C4 sentences keep their citation and source, and the answer stays supported", async () => {
   for (const middle of [
-    "Under S.O. 98, the Standing Orders do not provide for proxy voting [SO 98].",
     "Under Standing Order No. 98, there is no procedure for a second debate [SO 98].",
   ]) {
     const { done } = await ask({
@@ -440,11 +441,27 @@ test("R5 v4 C4 route: both C4 sentences keep their citation and source, and the 
     assert.equal(done.answerState, "supported", middle);
     assert.equal((done.answerEdits as string[]).some((edit) => edit.startsWith("withheld_absence_citations=")), false, middle);
   }
+  for (const middle of [
+    "Under S.O. 98, the Standing Orders do not provide for proxy voting [SO 98].", // V4 re-pin: the unit is named before an instrument-wide absence clause, so the claim is about the instrument and is caught.
+  ]) {
+    const { done } = await ask({
+      pack: [authority("SO 1", "s1"), authority("SO 98", "s98")],
+      selects: ["SO 1", "SO 98"], unaddressed: [],
+      draft: `Bottom line:\n${QUOTE} [SO 1].\n\nWhat this means:\n${middle}\n\nSettlement: supported`,
+    });
+    const answer = String(done.answerText);
+    assert.equal(done.fallbackCode, "none", middle);
+    assert.ok(answer.includes(middle.replace("[SO 98]", MARK)), answer);
+    assert.equal(answer.includes("[SO 98]"), false, middle);
+    assert.deepEqual(listed(done), ["SO 1"], middle);
+    assert.equal(done.answerState, "partial", middle);
+    assert.ok((done.answerEdits as string[]).includes("withheld_absence_citations=1"), middle);
+  }
 });
 
 const CASING_ROWS = [
-  "Under s.o. 98, the Standing Orders do not provide for proxy voting [SO 98].",
-  "Under s.o. 98 the Standing Orders do not provide for proxy voting [SO 98].",
+  "Under s.o. 98, the Standing Orders do not provide for proxy voting [SO 98].", // V4 re-pin: the unit is named before an instrument-wide absence clause, so the claim is about the instrument and is caught.
+  "Under s.o. 98 the Standing Orders do not provide for proxy voting [SO 98].", // V4 re-pin: the unit is named before an instrument-wide absence clause, so the claim is about the instrument and is caught.
   "Under S.o. 98, there is no procedure for a second debate [SO 98].",
   "Under s. o. 98, there is no procedure for a second debate [SO 98].",
   "Under S. O. 98, there is no procedure for a second debate [SO 98].",
@@ -465,9 +482,12 @@ const CASING_ROWS = [
 ];
 
 test("R5 v5 casing: every specific-unit form is seen in any case where it cannot be ordinary English", () => {
-  for (const text of CASING_ROWS) {
+  for (const text of CASING_ROWS.slice(2)) {
     const body = section("What this means:", text);
     assert.deepEqual(w(body), { text: body, withheld: 0 }, text);
+  }
+  for (const text of CASING_ROWS.slice(0, 2)) {
+    assert.deepEqual(w(section("What this means:", text)), { text: section("What this means:", text.replace("[SO 98]", MARK)), withheld: 1 }, text);
   }
   // Ordinary English stays ordinary: lower-case "so 5", sentence-start "So 40", a sentence
   // ending in "so." and "appendix a member" do not name a unit, so these are still caught
@@ -489,8 +509,22 @@ test("R5 v5 casing: every specific-unit form is seen in any case where it cannot
 });
 
 test("R5 v5 casing route: lower-case and mixed-case unit names keep their citation and source", async () => {
+  for (const middle of [CASING_ROWS[0], CASING_ROWS[1]]) {
+    const { done } = await ask({
+      pack: [authority("SO 1", "s1"), authority("SO 98", "s98")],
+      selects: ["SO 1", "SO 98"], unaddressed: [],
+      draft: `Bottom line:\n${QUOTE} [SO 1].\n\nWhat this means:\n${middle}\n\nSettlement: supported`,
+    });
+    const answer = String(done.answerText);
+    assert.equal(done.fallbackCode, "none", middle);
+    assert.ok(answer.includes(middle.replace("[SO 98]", MARK)), answer);
+    assert.equal(answer.includes("[SO 98]"), false, middle);
+    assert.deepEqual(listed(done), ["SO 1"], middle);
+    assert.equal(done.answerState, "partial", middle);
+    assert.ok((done.answerEdits as string[]).includes("withheld_absence_citations=1"), middle);
+  }
   for (const middle of [
-    CASING_ROWS[0], CASING_ROWS[1], CASING_ROWS[6], CASING_ROWS[5], CASING_ROWS[9], CASING_ROWS[10], CASING_ROWS[11], CASING_ROWS[12],
+    CASING_ROWS[6], CASING_ROWS[5], CASING_ROWS[9], CASING_ROWS[10], CASING_ROWS[11], CASING_ROWS[12],
   ]) {
     const { done } = await ask({
       pack: [authority("SO 1", "s1"), authority("SO 98", "s98")],
@@ -545,11 +579,11 @@ test("R5 v6 B1: a unit abbreviation with no number after it does not join the ne
   assert.equal(runOn.text, section("What this means:", `The Speaker must call the member to order [SO 1] under the s. o. (as it is called) there is no provision for proxy voting ${MARK}.`));
   assert.equal(runOn.withheld, 1);
   // With a number after them (directly or after No.) the joins still happen.
+  // V4 re-pin: the unit is named before an instrument-wide absence clause, so the claim is about the instrument and is caught.
   for (const abbreviation of BARE_ABBREVIATIONS) {
     for (const number of ["98", "No. 98", "no. 98"]) {
       const text = `Under ${abbreviation} ${number}, the Standing Orders do not provide for proxy voting [SO 98].`;
-      const body = section("What this means:", text);
-      assert.deepEqual(w(body), { text: body, withheld: 0 }, text);
+      assert.deepEqual(w(section("What this means:", text)), { text: section("What this means:", text.replace("[SO 98]", MARK)), withheld: 1 }, text);
     }
   }
 });
