@@ -28,7 +28,7 @@ type Cell = {
   outcome: "match" | "reject" | "uncertain";
 };
 
-/** One row per ruling. Names are synthetic and are not the reviewer's probes. */
+/** One row per decision. Names are synthetic and are not the reviewer's probes. */
 const CELLS: Cell[] = [
   { id: "same-body", setting: "Bramble Oversight Committee", path: ["Chapter 2", "Sittings of the House", "Functions of the Bramble Oversight Committee"], outcome: "match" },
   { id: "different-body", setting: "Lumen Review Committee", path: ["Bramble Oversight Committee"], outcome: "reject" },
@@ -60,7 +60,7 @@ const CELLS: Cell[] = [
   { id: "whole-word-self", setting: "the second", path: ["Chapter 4", "SECONDER", "the second"], outcome: "match" },
 ];
 
-test("the forum decision table covers every ruling", () => {
+test("the forum decision table covers every decision", () => {
   withCorpusCommitteeNames(NAMES, () => {
     for (const cell of CELLS) {
       assert.equal(forumIdentityOutcome(cell.setting, cell.path), cell.outcome, cell.id);

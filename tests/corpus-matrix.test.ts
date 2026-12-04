@@ -32,7 +32,7 @@ type MatrixCase = {
 
 const cases = matrix.cases as MatrixCase[];
 
-test("the public corpus matrix follows the forum rulings", () => {
+test("the public corpus matrix follows the forum decisions", () => {
   const byPart: Record<number, { pass: number; fail: number }> = {};
   const byCode: Record<string, { pass: number; fail: number }> = {};
   const failures: string[] = [];
