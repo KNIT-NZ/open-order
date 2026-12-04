@@ -1,6 +1,21 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import styles from "./LaunchNotice.module.css";
+import {
+  CORRECTIONS_OPENING,
+  CORRECTIONS_PRIVACY,
+  CORRECTIONS_RECORD_URL,
+  COVERAGE_STATEMENT_LINES,
+  CREDIT_LINE,
+  EMAIL_LINK_TEXT,
+  ISSUE_CHOOSER_URL,
+  ISSUE_LINK_TEXT,
+  RECORD_INTRO_LEAD,
+  RECORD_INTRO_REST,
+  RESPONSE_BAND,
+  TRIAGE_LINE,
+  correctionMailto,
+} from "../../lib/open-order/corrections-wording";
 
 // Public notice only. No user data or telemetry is collected here.
 const privacyContact = "admin@knit.nz";
@@ -53,7 +68,22 @@ export function SourcesContent({ standingOrders, speakersRulings, reconciled }: 
 
 export function CorrectionsContent() {
   return <>
-    <p>For privacy enquiries, access or correction requests, or private reports of wrong interpretations, missing or stale sources and technical faults, contact <a href={"mailto:" + privacyContact}>{privacyContact}</a>. Start with a non-sensitive description, relevant public source or request reference if available; please do not send confidential details. A request reference does not guarantee a retained trace. You can also raise a non-sensitive public issue on <a href="https://github.com/KNIT-NZ/open-order/issues">GitHub</a>. KNIT triages software and source corrections, not parliamentary procedural appeals. Use the repository’s <a href="https://github.com/KNIT-NZ/open-order/blob/main/SECURITY.md">security disclosure pathway</a> for vulnerabilities. You may contact the <a href="https://www.privacy.org.nz/your-rights/complaint-or-privacy-breach/">Office of the Privacy Commissioner</a> about privacy concerns.</p>
+    <section>
+      <p>{CORRECTIONS_OPENING}</p>
+      <p>{CORRECTIONS_PRIVACY}</p>
+    </section>
+    <section>
+      <p><a href={correctionMailto(privacyContact)}>{EMAIL_LINK_TEXT}</a> ({privacyContact})</p>
+      <p>{CREDIT_LINE}</p>
+      <p><a href={ISSUE_CHOOSER_URL}>{ISSUE_LINK_TEXT}</a></p>
+    </section>
+    <section>
+      <p>{TRIAGE_LINE} {RESPONSE_BAND}</p>
+      <p><a href={CORRECTIONS_RECORD_URL}>{RECORD_INTRO_LEAD}</a>{RECORD_INTRO_REST}</p>
+    </section>
+    <section>
+      {COVERAGE_STATEMENT_LINES.map((line) => <p key={line}>{line}</p>)}
+    </section>
   </>;
 }
 

@@ -9,6 +9,8 @@ import {
   corpusLabel,
 } from "../../lib/open-order/format";
 import { AnswerStatusLine } from "./AnswerStatusLine";
+import { copyAnswerOnly } from "../../lib/open-order/copy-answer";
+import { COPY_ANSWER_LABEL } from "../../lib/open-order/corrections-wording";
 import { AuthorityCiteLink, AuthorityCorpusChip, UnconfirmedCardMarker } from "./AuthorityCiteLink";
 import { renderLinkedAnswer } from "./LinkedAnswer";
 import {
@@ -146,6 +148,18 @@ export function AssistantPanel({
           ) : null}
           {assistant.isLoading ? null : <AnswerStatusLine line={assistant.statusLine} />}
           <div className={styles.aiAnswerBody}>{aiAnswerNodes}</div>
+          <div className={styles.aiActions}>
+            <button
+              type="button"
+              className={styles.secondaryButton}
+              onClick={() => {
+                void copyAnswerOnly(assistant.answerText);
+              }}
+              disabled={assistant.isLoading}
+            >
+              {COPY_ANSWER_LABEL}
+            </button>
+          </div>
         </div>
       ) : null}
 
