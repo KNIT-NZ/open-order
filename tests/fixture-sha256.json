@@ -36,6 +36,8 @@
     "sr-fingerprints.json": "c33a830c6d442dffaedd8643680484dabf8fd6605bdc44fbfa09284a083de41f",
     "headD-identity-digests.json": "3b73cc31f5c3c0ac2fef0af3e97bc92595934c8af7724861cb799a1837f18752",
     "m3-regression-v1.json": "b67802b874185d7c4626c20369fa62619ee23236a2f812f54db72803539920f8",
-    "m3-regression-v2.json": "bd60fe9685b6cd63d6878b99cd5af404d62e1c4f1fa01a7fb0270b9e5097178d"
+    "m3-regression-v2.json": "bd60fe9685b6cd63d6878b99cd5af404d62e1c4f1fa01a7fb0270b9e5097178d",
+    "wp2/WP2-CITE-FIXTURES-v1.6-public.jsonl": "8229c3423f90c59f77c75cb2299c28c73d0590ed5ba55efa1806bda0b0603f83",
+    "wp2/WP2-CITE-FIXTURES-v1.6-public.SHA256SUMS": "d54dfeb0d94660aa4a407b053f0fd16e39d34ef0b21e495e8aa2b461de433165"
   }
 }
