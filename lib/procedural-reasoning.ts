@@ -1,5 +1,5 @@
 // lib/procedural-reasoning.ts
-import { FALLBACK_NOTICE, OUTAGE_DRAFT_MARKER, OUTAGE_NOTICE_SECTION, WITHHELD_BODY_LEAD } from "@/lib/open-order/status-line";
+import { FALLBACK_NOTICE, OUTAGE_DRAFT_MARKER, OUTAGE_NOTICE_SECTION, OUTAGE_OPTIONS_LINE, WITHHELD_BODY_LEAD } from "@/lib/open-order/status-line";
 import type { ProceduralSearchResult } from "@/lib/procedural-search";
 import { cleanQuery } from "@/lib/search-core";
 import { citationTokenMatchesLabel, citationTokensInBrackets, conceptsMatchingLabels, usableSourceAnchor } from "@/lib/procedural-mechanisms";
@@ -14,7 +14,7 @@ import {
   type V517SearchFunction,
   type V517SelectionResult,
 } from "./v5-17-semantic-selector.js";
-import { assessCitations, countClaimFailure, emissionLabel, isCountOnlyBracket, isNumberRangeBracket, type CountCheckAuthority } from "@/lib/citations/grammar";
+import { applyStructuredHedge, assessCitations, countClaimFailure, emissionLabel, isCountOnlyBracket, isNumberRangeBracket, type CountCheckAuthority, type GrammarAuthority } from "@/lib/citations/grammar";
 import { PLACEHOLDER_BRACKET, provisionPlaceholder, type PlaceholderSpan } from "@/lib/citations/placeholder";
 import { hasDoubtMarker } from "@/lib/citations/bracket-labels";
 
@@ -3656,13 +3656,120 @@ export function placeOutageNotice(answerText: string, placement: "lead" | "end" 
 }
 
 /**
+ * Heading forms an outage draft may use for a section, by folded text: paired emphasis marks
+ * (**x**, __x__, *x*, _x_), leading # marks, letter case and a trailing colon or dash are ignored.
+ * Bottom line forms are not listed, and a draft without a plain Bottom line is left as it is.
+ */
+const OUTAGE_DRAFT_HEADING_FORMS: ReadonlyArray<readonly [string, readonly string[]]> = [
+  ["What this means:", ["what this means"]],
+  ["Your options:", [
+    "your options", "options", "your options include", "your options are", "your option",
+    "your procedural options", "next steps", "your next steps", "what you can do",
+  ]],
+  ["Risks or constraints:", ["risks or constraints", "risks and constraints", "risks", "constraints"]],
+  ["Best authorities to inspect or cite:", ["best authorities to inspect or cite", "best authorities to inspect"]],
+];
+const OUTAGE_INLINE_HEADINGS = new Set(["Your options:", "Risks or constraints:"]);
+
+/** Removes emphasis marks only where they pair up around text, so a star bullet is left alone. */
+function stripPairedEmphasis(line: string): string {
+  let out = line;
+  for (let previous = ""; previous !== out;) {
+    previous = out;
+    out = out.replace(/(\*\*|__|\*|_)(?=\S)(.*?\S)\1/g, "$2");
+  }
+  return out;
+}
+
+function outageHeadingFor(words: string): string | null {
+  const folded = words.toLowerCase().replace(/\s+/g, " ").trim();
+  for (const [heading, forms] of OUTAGE_DRAFT_HEADING_FORMS) if (forms.includes(folded)) return heading;
+  return null;
+}
+
+/**
+ * The raw draft of an adjudication outage, before any pruning: a section heading written in another
+ * form becomes its plain heading, so the section survives the prune and its lines keep their section.
+ * An options or risks heading that carries text on the same line becomes the heading, then the text.
+ * Other lines are unchanged. Used only when the adjudication is unavailable, and only for a draft
+ * that already has a Bottom line heading the answer pipeline reads; any other draft is returned as it
+ * is, so its pruning, claim check and fallback stay as they were.
+ */
+export function canonicalOutageDraftHeadings(answerText: string): string {
+  const text = String(answerText ?? "");
+  if (!normalizeAnswerFormatting(text).split("\n").some((line) => line.trim() === "Bottom line:")) return text;
+  const out: string[] = [];
+  for (const line of text.split("\n")) {
+    const bare = stripPairedEmphasis(line).trim().replace(/^#{1,6}\s*/, "");
+    const whole = /^([A-Za-z][A-Za-z ]*?)\s*[:\u2013\u2014-]?$/.exec(bare);
+    const heading = whole ? outageHeadingFor(whole[1]) : null;
+    if (heading) {
+      out.push(heading);
+      continue;
+    }
+    const inline = /^\s*(?:#{1,6}\s*)?(?:\*\*|__|\*)?\s*([A-Za-z][A-Za-z ]*?)\s*(?:\*\*|__|\*)?\s*[:\u2013\u2014-]\s*(?:\*\*|__|\*)?\s*(\S.*)$/.exec(line);
+    const inlineHeading = inline ? outageHeadingFor(inline[1]) : null;
+    if (inline && inlineHeading && OUTAGE_INLINE_HEADINGS.has(inlineHeading)) {
+      out.push(inlineHeading, inline[2]);
+      continue;
+    }
+    out.push(line);
+  }
+  return out.join("\n");
+}
+
+/** Headings that end a draft "Your options" section. */
+const OUTAGE_OPTIONS_SECTION_ENDS = new Set([
+  "Bottom line:",
+  "What this means:",
+  "Risks or constraints:",
+  "Best authorities to inspect or cite:",
+  "Possibly relevant, not confirmed to apply:",
+  "Evidence gap:",
+  "Qualification:",
+]);
+
+/** Every "Your options" section is dropped; the fixed options line stands once where the first one was. */
+function replaceOutageOptions(lines: string[]): string[] {
+  const out: string[] = [];
+  let inOptions = false;
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (/^(?:\*\*)?Your options\s*:?(?:\*\*)?$/i.test(trimmed)) {
+      if (!out.includes(OUTAGE_OPTIONS_LINE)) out.push(OUTAGE_OPTIONS_LINE);
+      inOptions = true;
+    } else if (inOptions && !OUTAGE_OPTIONS_SECTION_ENDS.has(trimmed)) {
+      if (!trimmed) out.push(line);
+    } else {
+      inOptions = false;
+      out.push(line);
+    }
+  }
+  return out;
+}
+
+/** Act and forum qualifications to place again once the options section is gone. */
+export type OutageDraftHedge = { authorities: GrammarAuthority[]; actLabels?: string[]; forumLabels?: string[] };
+
+/**
  * A served draft after an adjudication outage: the Bottom line heading is removed, so no line is
  * presented as the answer, and the do-not-quote marker sits once under the leading outage notice,
- * ahead of every draft section. Every draft line stays visible. Without a Bottom line it is a no-op.
+ * ahead of every draft section. The "Your options" section is replaced by the fixed options line;
+ * every other draft line stays visible. Without a Bottom line only the options are replaced.
+ * With a hedge, the act and forum qualifications are placed again, so a qualification that sat on a
+ * dropped option line moves to the first remaining claim that cites the same source.
  */
-export function demoteOutageDraft(answerText: string): string {
-  const lines = answerText.split("\n");
-  if (!lines.some((line) => line.trim() === "Bottom line:")) return answerText;
+export function demoteOutageDraft(answerText: string, hedge?: OutageDraftHedge): string {
+  const demoted = demoteOutageDraftText(answerText);
+  const actLabels = hedge?.actLabels ?? [];
+  const forumLabels = hedge?.forumLabels ?? [];
+  if (!hedge || !demoted.trim() || (actLabels.length === 0 && forumLabels.length === 0)) return demoted;
+  return applyStructuredHedge(demoted, assessCitations(demoted, hedge.authorities), { actLabels, forumLabels });
+}
+
+function demoteOutageDraftText(answerText: string): string {
+  const lines = replaceOutageOptions(answerText.split("\n"));
+  if (!lines.some((line) => line.trim() === "Bottom line:")) return lines.join("\n");
   // A marker line already in the draft is dropped, so the one marker always sits under the notice.
   const kept = lines.filter((line) => line.trim() !== "Bottom line:" && line.trim() !== OUTAGE_DRAFT_MARKER);
   const body = kept.join("\n").replace(/\n{3,}/g, "\n\n").trim();
