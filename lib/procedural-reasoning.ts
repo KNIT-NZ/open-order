@@ -16,6 +16,7 @@ import {
 } from "./v5-17-semantic-selector.js";
 import { assessCitations, countClaimFailure, emissionLabel, isCountOnlyBracket, isNumberRangeBracket, type CountCheckAuthority } from "@/lib/citations/grammar";
 import { PLACEHOLDER_BRACKET, provisionPlaceholder, type PlaceholderSpan } from "@/lib/citations/placeholder";
+import { hasDoubtMarker } from "@/lib/citations/bracket-labels";
 
 export type QueryProvenance =
   | "planner"
@@ -2547,6 +2548,8 @@ function keepOrRemoveSubstantiveLine(
   const closed = closeDanglingBracket(line);
   const closedTrimmed = closed.trim();
   if (unclosedBracketHasTrailingProse(line)) return { removeCode: "citation_not_admitted" };
+  // A line carrying the model doubt note ([unverified], [citation needed]) is never counted as supported.
+  if (hasDoubtMarker(closed)) return { removeCode: "citation_not_admitted" };
   if (lineHasAllowedCitation(closed, allowedLabels, allowedForms, lineOffset, placeholderSpans, placeholderToken, authorities)) {
     if (markerOutsideBrackets(closed)) return { removeCode: "citation_not_admitted" };
     return { keep: closed };
