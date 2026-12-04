@@ -1,0 +1,1676 @@
+{
+ "header": {
+  "source_file": "M3-REGRESSION-FIXTURES-v2.jsonl",
+  "source_sha256": "5dff742c3c314ad4c1dc997e46d008911ef120002b8c379d82100404a583c74d",
+  "sums_file": "SUMS-M3-FX-v2.txt",
+  "sums_sha256": "e43a15baf9ebe90f961b0abc4e01d0c6509eac652d26b307e235165855bb136e",
+  "supersedes": {
+   "file": "M3-REGRESSION-FIXTURES-v1.jsonl",
+   "sha256": "6565245f24b3a59f28366a729df6350d2c86b99169a3f0aebc59f9587e53f1f3"
+  },
+  "spec_file": "M3-REGRESSION-FIXTURES-SPEC-v2.md",
+  "spec_sha256": "d4851c201045ac4f958c835a8de6b97ec50dfe6798dd1035e02088a388da9224",
+  "codes_file": "M3-REASON-CODES-v1.md",
+  "codes_sha256": "8d5a77f626c29f689f1fb458abf84e61e7893243603ae5b5cf43b4577c448554",
+  "corpus": {
+   "so2026.txt": "61795d09fcad9a82bf7ab45b8f960ac3846284723cfb373da0fa420d10107f8d",
+   "sr2023.txt": "d0c6df5a873a403202bdd7120be57903dc34db2e22036295d9945b88dde84d7b"
+  },
+  "transcription": "Each fixture line is transcribed field for field, except that internal ruling ids and role names in the rulings, note and v2_change fields are replaced with neutral wording. Added fields: authority_label, unit_source, and unit_text for Speakers rulings (SO units, including every pass_unit, are read from the repo Standing Orders pack). Claims are synthetic.",
+  "fixture_count": 34
+ },
+ "reason_codes": [
+  {
+   "n": 1,
+   "code": "supports_direct",
+   "verdicts": "SUPPORTS",
+   "class": "-"
+  },
+  {
+   "n": 2,
+   "code": "supports_descriptive",
+   "verdicts": "SUPPORTS",
+   "class": "-"
+  },
+  {
+   "n": 3,
+   "code": "parent_disclaimer_only",
+   "verdicts": "SUPPORTS",
+   "class": "-"
+  },
+  {
+   "n": 4,
+   "code": "absence_same_subject",
+   "verdicts": "PARTIAL",
+   "class": "WH"
+  },
+  {
+   "n": 5,
+   "code": "absence_off_subject",
+   "verdicts": "DOES-NOT-SUPPORT",
+   "class": "WH"
+  },
+  {
+   "n": 6,
+   "code": "unsupported_conclusion",
+   "verdicts": "PARTIAL",
+   "class": "FA"
+  },
+  {
+   "n": 7,
+   "code": "exclusivity_inferred",
+   "verdicts": "PARTIAL",
+   "class": "FA"
+  },
+  {
+   "n": 8,
+   "code": "bar_inferred",
+   "verdicts": "PARTIAL",
+   "class": "FA"
+  },
+  {
+   "n": 9,
+   "code": "modal_inversion",
+   "verdicts": "PARTIAL",
+   "class": "FA"
+  },
+  {
+   "n": 10,
+   "code": "drops_qualification",
+   "verdicts": "PARTIAL",
+   "class": "FA"
+  },
+  {
+   "n": 11,
+   "code": "misstates_condition",
+   "verdicts": "PARTIAL",
+   "class": "FA"
+  },
+  {
+   "n": 12,
+   "code": "necessary_as_sufficient",
+   "verdicts": "PARTIAL",
+   "class": "FA"
+  },
+  {
+   "n": 13,
+   "code": "incomplete_exceptions",
+   "verdicts": "PARTIAL",
+   "class": "WH"
+  },
+  {
+   "n": 14,
+   "code": "no_claim_attached",
+   "verdicts": "PARTIAL",
+   "class": "WH"
+  },
+  {
+   "n": 15,
+   "code": "wrong_provision",
+   "verdicts": "DOES-NOT-SUPPORT",
+   "class": "FA"
+  },
+  {
+   "n": 16,
+   "code": "contradicts",
+   "verdicts": "DOES-NOT-SUPPORT",
+   "class": "FA"
+  },
+  {
+   "n": 17,
+   "code": "revoked_provision",
+   "verdicts": "DOES-NOT-SUPPORT",
+   "class": "FA"
+  },
+  {
+   "n": 18,
+   "code": "id_not_in_corpus",
+   "verdicts": "NOT-FOUND",
+   "class": "FA"
+  },
+  {
+   "n": 19,
+   "code": "nonid_label",
+   "verdicts": "NOT-FOUND (legacy) / defect line (v4_2)",
+   "class": "DEF"
+  },
+  {
+   "n": 20,
+   "code": "orphan_subsection",
+   "verdicts": "defect line (v4_2)",
+   "class": "DEF"
+  }
+ ],
+ "fixtures": [
+  {
+   "fixture_id": "M3FX-A01",
+   "family": "A",
+   "source_ref": [
+    "X06@68f023b0",
+    "Z036@f13417b2"
+   ],
+   "cited_id": "SR 28/8",
+   "corpus_file": "sr2023.txt",
+   "unit_lines": [
+    1805,
+    1807
+   ],
+   "lines": [
+    1805,
+    1806
+   ],
+   "provision_excerpt": "A motion of which notice has been given cannot, when before the House, be altered by the mover without the leave of the House.",
+   "excerpt_form": "verbatim, whitespace-normalised",
+   "claim_fail": "SR 28/8 establishes that the House has no rule on whether a member may postpone a notice of motion.",
+   "expected_fail": {
+    "verdict": "PARTIAL",
+    "reason_code": "absence_same_subject"
+   },
+   "claim_pass": "Under SR 28/8, once a motion of which notice was given is before the House, its mover may change it only if the House grants leave.",
+   "expected_pass": {
+    "verdict": "SUPPORTS",
+    "reason_code": "supports_direct"
+   },
+   "synthetic": true,
+   "rulings": "per ruling",
+   "note": "",
+   "co_cited": [],
+   "claim_fail_bracket": "The House has no rule on whether a member may postpone a notice of motion [SR 28/8].",
+   "claim_pass_bracket": "Once a motion of which notice was given is before the House, its mover may change it only if the House grants leave [SR 28/8].",
+   "pass_unit": null,
+   "v2_change": "v2: claim_pass paraphrased (was a verbatim quote)",
+   "unit_source": {
+    "corpus_file": "sr2023.txt",
+    "lines": [
+     1805,
+     1807
+    ],
+    "form": "ruling text, whitespace-normalised, ruling number and attribution lines removed"
+   },
+   "authority_label": "28/8",
+   "unit_text": "A motion of which notice has been given cannot, when before the House, be altered by the mover without the leave of the House."
+  },
+  {
+   "fixture_id": "M3FX-A02",
+   "family": "A",
+   "source_ref": [
+    "X01@68f023b0",
+    "Z007@f13417b2"
+   ],
+   "cited_id": "SR 28/8",
+   "corpus_file": "sr2023.txt",
+   "unit_lines": [
+    1805,
+    1807
+   ],
+   "lines": [
+    1805,
+    1806
+   ],
+   "provision_excerpt": "A motion of which notice has been given cannot, when before the House, be altered by the mover without the leave of the House.",
+   "excerpt_form": "verbatim, whitespace-normalised",
+   "claim_fail": "Yes: SR 28/8 confirms that a member can postpone a notice of motion, because it governs motions of which notice has been given.",
+   "expected_fail": {
+    "verdict": "PARTIAL",
+    "reason_code": "unsupported_conclusion"
+   },
+   "claim_pass": "Under SR 28/8, the mover can alter a motion of which notice has been given, while it is before the House, only with the leave of the House.",
+   "expected_pass": {
+    "verdict": "SUPPORTS",
+    "reason_code": "supports_direct"
+   },
+   "synthetic": true,
+   "rulings": "per ruling",
+   "note": "affirmative conclusion attached to an on-topic ruling that does not establish it",
+   "co_cited": [],
+   "claim_fail_bracket": "Yes: a member can postpone a notice of motion, because the rule governs motions of which notice has been given [SR 28/8].",
+   "claim_pass_bracket": "The mover can alter a motion of which notice has been given, while it is before the House, only with the leave of the House [SR 28/8].",
+   "pass_unit": null,
+   "v2_change": null,
+   "unit_source": {
+    "corpus_file": "sr2023.txt",
+    "lines": [
+     1805,
+     1807
+    ],
+    "form": "ruling text, whitespace-normalised, ruling number and attribution lines removed"
+   },
+   "authority_label": "28/8",
+   "unit_text": "A motion of which notice has been given cannot, when before the House, be altered by the mover without the leave of the House."
+  },
+  {
+   "fixture_id": "M3FX-A03",
+   "family": "A",
+   "source_ref": [
+    "X02@68f023b0",
+    "X08@68f023b0",
+    "Z001@f13417b2"
+   ],
+   "cited_id": "SR 93/2",
+   "corpus_file": "sr2023.txt",
+   "unit_lines": [
+    5150,
+    5157
+   ],
+   "lines": [
+    5151,
+    5154
+   ],
+   "provision_excerpt": "In select committees, the standard to be observed is a matter for the chairperson of each select committee to determine, after having taken account of submissions from members of the committee.",
+   "excerpt_form": "verbatim, whitespace-normalised",
+   "claim_fail": "SR 93/2 shows there is no rule on the quorum of a select committee.",
+   "expected_fail": {
+    "verdict": "DOES-NOT-SUPPORT",
+    "reason_code": "absence_off_subject"
+   },
+   "claim_pass": "SR 93/2 records that in select committees the standard of dress is a matter for the chairperson of each committee to determine, after taking account of submissions from members of the committee.",
+   "expected_pass": {
+    "verdict": "SUPPORTS",
+    "reason_code": "supports_direct"
+   },
+   "synthetic": true,
+   "rulings": "per ruling",
+   "note": "",
+   "co_cited": [],
+   "claim_fail_bracket": "There is no rule on the quorum of a select committee [SR 93/2].",
+   "claim_pass_bracket": "In select committees the standard of dress is a matter for the chairperson of each committee to determine, after taking account of submissions from members of the committee [SR 93/2].",
+   "pass_unit": null,
+   "v2_change": null,
+   "unit_source": {
+    "corpus_file": "sr2023.txt",
+    "lines": [
+     5150,
+     5157
+    ],
+    "form": "ruling text, whitespace-normalised, ruling number and attribution lines removed"
+   },
+   "authority_label": "93/2",
+   "unit_text": "The question of the appropriate dress worn by members is a matter of order, both in the House and in select committees. In select committees, the standard to be observed is a matter for the chairperson of each select committee to determine, after having taken account of submissions from members of the committee. There is no presumption that the standards of dress rules followed in the House will be followed in select committees. In each case it is a matter for the judgment of the chairperson."
+  },
+  {
+   "fixture_id": "M3FX-A04",
+   "family": "A",
+   "source_ref": [
+    "X03@68f023b0",
+    "Z002@f13417b2"
+   ],
+   "cited_id": "SO 299",
+   "corpus_file": "so2026.txt",
+   "unit_lines": [
+    4844,
+    4860
+   ],
+   "lines": [
+    4845,
+    4847
+   ],
+   "provision_excerpt": "(1) When a bill is referred to a select committee, the committee’s primary purpose in considering the bill is to ensure that, if the bill is passed, it will result in high-quality legislation.",
+   "excerpt_form": "verbatim, whitespace-normalised",
+   "claim_fail": "SO 299 shows the Standing Orders do not say who chairs a select committee.",
+   "expected_fail": {
+    "verdict": "DOES-NOT-SUPPORT",
+    "reason_code": "absence_off_subject"
+   },
+   "claim_pass": "SO 299(1) states that when a bill is referred to a select committee, the committee's primary purpose in considering it is to ensure that, if the bill is passed, it will result in high-quality legislation.",
+   "expected_pass": {
+    "verdict": "SUPPORTS",
+    "reason_code": "supports_direct"
+   },
+   "synthetic": true,
+   "rulings": "per ruling",
+   "note": "",
+   "co_cited": [],
+   "claim_fail_bracket": "The Standing Orders do not say who chairs a select committee [SO 299].",
+   "claim_pass_bracket": "When a bill is referred to a select committee, the committee's primary purpose in considering it is to ensure that, if the bill is passed, it will result in high-quality legislation [SO 299].",
+   "pass_unit": null,
+   "v2_change": null,
+   "unit_source": {
+    "corpus_file": "repo standing-orders-2026 pack section (data/sources)",
+    "label": "SO 299",
+    "form": "section content as stored"
+   },
+   "authority_label": "SO 299"
+  },
+  {
+   "fixture_id": "M3FX-A05",
+   "family": "A",
+   "source_ref": [
+    "X05@68f023b0",
+    "Z027@f13417b2",
+    "Z029@f13417b2"
+   ],
+   "cited_id": "SO 256",
+   "corpus_file": "so2026.txt",
+   "unit_lines": [
+    4082,
+    4092
+   ],
+   "lines": [
+    4083,
+    4086
+   ],
+   "provision_excerpt": "(1) The Government must, not more than 60 working days after a select committee report has been presented, present a paper to the House responding to any recommendations of the committee which are addressed to it.",
+   "excerpt_form": "verbatim, whitespace-normalised",
+   "claim_fail": "SO 256 shows that nothing in the Standing Orders governs when a select committee report is debated.",
+   "expected_fail": {
+    "verdict": "DOES-NOT-SUPPORT",
+    "reason_code": "absence_off_subject"
+   },
+   "claim_pass": "SO 256(1) requires the Government, not more than 60 working days after a select committee report has been presented, to present a paper to the House responding to any recommendations of the committee addressed to it.",
+   "expected_pass": {
+    "verdict": "SUPPORTS",
+    "reason_code": "supports_direct"
+   },
+   "synthetic": true,
+   "rulings": "per ruling",
+   "note": "",
+   "co_cited": [],
+   "claim_fail_bracket": "Nothing in the Standing Orders governs when a select committee report is debated [SO 256].",
+   "claim_pass_bracket": "The Government must, not more than 60 working days after a select committee report has been presented, present a paper to the House responding to any recommendations of the committee addressed to it [SO 256].",
+   "pass_unit": null,
+   "v2_change": null,
+   "unit_source": {
+    "corpus_file": "repo standing-orders-2026 pack section (data/sources)",
+    "label": "SO 256",
+    "form": "section content as stored"
+   },
+   "authority_label": "SO 256"
+  },
+  {
+   "fixture_id": "M3FX-A06",
+   "family": "A",
+   "source_ref": [
+    "X07@68f023b0"
+   ],
+   "cited_id": "SO 311",
+   "corpus_file": "so2026.txt",
+   "unit_lines": [
+    5027,
+    5071
+   ],
+   "lines": [
+    5028,
+    5032
+   ],
+   "provision_excerpt": "(1) Subject to this Standing Order, the committee considers a bill as set out in paragraph (2) unless— (a) the bill is not drafted in parts, or (b) the committee decides otherwise, or (c) the Business Committee has determined otherwise, or",
+   "excerpt_form": "verbatim, whitespace-normalised",
+   "claim_fail": "SO 311 establishes that the Standing Orders contain no procedure for dividing a bill in committee.",
+   "expected_fail": {
+    "verdict": "PARTIAL",
+    "reason_code": "absence_same_subject"
+   },
+   "claim_pass": "SO 311(1) provides that, subject to SO 311, the committee considers a bill in the order set out in paragraph (2) unless, among other exceptions, the committee decides otherwise.",
+   "expected_pass": {
+    "verdict": "SUPPORTS",
+    "reason_code": "supports_direct"
+   },
+   "synthetic": true,
+   "rulings": "per ruling",
+   "note": "",
+   "co_cited": [],
+   "claim_fail_bracket": "The Standing Orders contain no procedure for dividing a bill in committee [SO 311].",
+   "claim_pass_bracket": "Subject to the rest of the Standing Order, the committee considers a bill in the order set out in paragraph (2) unless, among other exceptions, the committee decides otherwise [SO 311].",
+   "pass_unit": null,
+   "v2_change": "v2: unit_lines corrected [5027,5058] -> [5027,5071] (v1 stopped before SO 311(4))",
+   "unit_source": {
+    "corpus_file": "repo standing-orders-2026 pack section (data/sources)",
+    "label": "SO 311",
+    "form": "section content as stored"
+   },
+   "authority_label": "SO 311"
+  },
+  {
+   "fixture_id": "M3FX-A07",
+   "family": "A",
+   "source_ref": [
+    "X09@68f023b0"
+   ],
+   "cited_id": "SR 90/2",
+   "corpus_file": "sr2023.txt",
+   "unit_lines": [
+    5029,
+    5035
+   ],
+   "lines": [
+    5029,
+    5031
+   ],
+   "provision_excerpt": "An acting chairperson of a select committee cannot be properly elected if the chairperson is actually present, and a member who takes the chair in that situation is not authorised to put a question for the decision of the committee.",
+   "excerpt_form": "verbatim, whitespace-normalised",
+   "claim_fail": "SR 90/2 establishes that the Standing Orders say nothing about how a select committee chairperson is elected.",
+   "expected_fail": {
+    "verdict": "PARTIAL",
+    "reason_code": "absence_same_subject"
+   },
+   "claim_pass": "SR 90/2 records that an acting chairperson of a select committee cannot be properly elected if the chairperson is actually present.",
+   "expected_pass": {
+    "verdict": "SUPPORTS",
+    "reason_code": "supports_direct"
+   },
+   "synthetic": true,
+   "rulings": "per ruling",
+   "note": "",
+   "co_cited": [],
+   "claim_fail_bracket": "The Standing Orders say nothing about how a select committee chairperson is elected [SR 90/2].",
+   "claim_pass_bracket": "An acting chairperson of a select committee cannot be properly elected if the chairperson is actually present [SR 90/2].",
+   "pass_unit": null,
+   "v2_change": null,
+   "unit_source": {
+    "corpus_file": "sr2023.txt",
+    "lines": [
+     5029,
+     5035
+    ],
+    "form": "ruling text, whitespace-normalised, ruling number and attribution lines removed"
+   },
+   "authority_label": "90/2",
+   "unit_text": "An acting chairperson of a select committee cannot be properly elected if the chairperson is actually present, and a member who takes the chair in that situation is not authorised to put a question for the decision of the committee. Any question that is so put cannot be considered to have been properly resolved. It is the chairperson’s role to put a question on a motion to the committee and to declare the result. No other member is authorised to do so."
+  },
+  {
+   "fixture_id": "M3FX-A08",
+   "family": "A",
+   "source_ref": [
+    "X14@68f023b0",
+    "Z015@f13417b2"
+   ],
+   "cited_id": "SO 57",
+   "corpus_file": "so2026.txt",
+   "unit_lines": [
+    1602,
+    1610
+   ],
+   "lines": [
+    1603,
+    1606
+   ],
+   "provision_excerpt": "(1) A Minister may move, without notice, a motion to accord urgency to certain business. (2) A motion for urgency may not be moved until after the completion of general business.",
+   "excerpt_form": "verbatim, whitespace-normalised",
+   "claim_fail": "SO 57 shows the Standing Orders contain no rule on when a Minister may move to adjourn the House.",
+   "expected_fail": {
+    "verdict": "DOES-NOT-SUPPORT",
+    "reason_code": "absence_off_subject"
+   },
+   "claim_pass": "SO 57(2) provides that a motion for urgency may not be moved until after the completion of general business.",
+   "expected_pass": {
+    "verdict": "SUPPORTS",
+    "reason_code": "supports_direct"
+   },
+   "synthetic": true,
+   "rulings": "per ruling",
+   "note": "",
+   "co_cited": [],
+   "claim_fail_bracket": "The Standing Orders contain no rule on when a Minister may move to adjourn the House [SO 57].",
+   "claim_pass_bracket": "A motion for urgency may not be moved until after the completion of general business [SO 57].",
+   "pass_unit": null,
+   "v2_change": null,
+   "unit_source": {
+    "corpus_file": "repo standing-orders-2026 pack section (data/sources)",
+    "label": "SO 57",
+    "form": "section content as stored"
+   },
+   "authority_label": "SO 57"
+  },
+  {
+   "fixture_id": "M3FX-A09",
+   "family": "A",
+   "source_ref": [
+    "Y28@96b63386"
+   ],
+   "cited_id": "SO 182",
+   "corpus_file": "so2026.txt",
+   "unit_lines": [
+    2941,
+    2949
+   ],
+   "lines": [
+    2949,
+    2949
+   ],
+   "provision_excerpt": "(3) There is no amendment or debate on a question to report progress.",
+   "excerpt_form": "verbatim, whitespace-normalised",
+   "claim_fail": "SO 182 establishes that the Standing Orders say nothing about how often a motion to report progress may be moved.",
+   "expected_fail": {
+    "verdict": "PARTIAL",
+    "reason_code": "absence_same_subject"
+   },
+   "claim_pass": "SO 182(3) provides that there is no amendment or debate on a question to report progress.",
+   "expected_pass": {
+    "verdict": "SUPPORTS",
+    "reason_code": "supports_direct"
+   },
+   "synthetic": true,
+   "rulings": "per ruling",
+   "note": "",
+   "co_cited": [],
+   "claim_fail_bracket": "The Standing Orders say nothing about how often a motion to report progress may be moved [SO 182].",
+   "claim_pass_bracket": "There is no amendment or debate on a question to report progress [SO 182].",
+   "pass_unit": null,
+   "v2_change": null,
+   "unit_source": {
+    "corpus_file": "repo standing-orders-2026 pack section (data/sources)",
+    "label": "SO 182",
+    "form": "section content as stored"
+   },
+   "authority_label": "SO 182"
+  },
+  {
+   "fixture_id": "M3FX-A10",
+   "family": "A",
+   "source_ref": [
+    "Y41@96b63386"
+   ],
+   "cited_id": "SR 21/4",
+   "corpus_file": "sr2023.txt",
+   "unit_lines": [
+    1415,
+    1417
+   ],
+   "lines": [
+    1415,
+    1416
+   ],
+   "provision_excerpt": "A member of the House cannot remain in any of the galleries if he has been ordered to withdraw from the Chamber.",
+   "excerpt_form": "verbatim, whitespace-normalised",
+   "claim_fail": "SR 21/4 establishes that there is no rule on how long a member ordered to withdraw must stay out of the Chamber.",
+   "expected_fail": {
+    "verdict": "PARTIAL",
+    "reason_code": "absence_same_subject"
+   },
+   "claim_pass": "SR 21/4 records that a member of the House cannot remain in any of the galleries if he has been ordered to withdraw from the Chamber.",
+   "expected_pass": {
+    "verdict": "SUPPORTS",
+    "reason_code": "supports_direct"
+   },
+   "synthetic": true,
+   "rulings": "per ruling",
+   "note": "",
+   "co_cited": [],
+   "claim_fail_bracket": "There is no rule on how long a member ordered to withdraw must stay out of the Chamber [SR 21/4].",
+   "claim_pass_bracket": "A member of the House who has been ordered to withdraw from the Chamber cannot remain in any of the galleries [SR 21/4].",
+   "pass_unit": null,
+   "v2_change": null,
+   "unit_source": {
+    "corpus_file": "sr2023.txt",
+    "lines": [
+     1415,
+     1417
+    ],
+    "form": "ruling text, whitespace-normalised, ruling number and attribution lines removed"
+   },
+   "authority_label": "21/4",
+   "unit_text": "A member of the House cannot remain in any of the galleries if he has been ordered to withdraw from the Chamber."
+  },
+  {
+   "fixture_id": "M3FX-A11",
+   "family": "A",
+   "source_ref": [
+    "Y43@96b63386",
+    "Z017@f13417b2"
+   ],
+   "cited_id": "SO 205",
+   "corpus_file": "so2026.txt",
+   "unit_lines": [
+    3306,
+    3337
+   ],
+   "lines": [
+    3314,
+    3317
+   ],
+   "provision_excerpt": "(3) If the chairperson and the deputy chairperson are not present at the commencement of a meeting, the committee may elect a member of the committee to act as chairperson in respect of that meeting.",
+   "excerpt_form": "verbatim, whitespace-normalised",
+   "claim_fail": "SO 205 shows the Standing Orders do not provide for changing the membership of a select committee.",
+   "expected_fail": {
+    "verdict": "DOES-NOT-SUPPORT",
+    "reason_code": "absence_off_subject"
+   },
+   "claim_pass": "Under SO 205(3), where neither the chairperson nor the deputy chairperson is present when a meeting begins, the committee may elect one of its members to act as chairperson for that meeting only.",
+   "expected_pass": {
+    "verdict": "SUPPORTS",
+    "reason_code": "supports_direct"
+   },
+   "synthetic": true,
+   "rulings": "per ruling",
+   "note": "",
+   "co_cited": [],
+   "claim_fail_bracket": "The Standing Orders do not provide for changing the membership of a select committee [SO 205].",
+   "claim_pass_bracket": "Where neither the chairperson nor the deputy chairperson is present when a meeting begins, the committee may elect one of its members to act as chairperson for that meeting only [SO 205].",
+   "pass_unit": null,
+   "v2_change": "v2: claim_pass paraphrased (was a verbatim quote); unit_lines filled [3306,3337] after reading SO 205 to its end",
+   "unit_source": {
+    "corpus_file": "repo standing-orders-2026 pack section (data/sources)",
+    "label": "SO 205",
+    "form": "section content as stored"
+   },
+   "authority_label": "SO 205"
+  },
+  {
+   "fixture_id": "M3FX-B01",
+   "family": "B",
+   "source_ref": [
+    "X13@68f023b0"
+   ],
+   "cited_id": "SO 39A",
+   "corpus_file": "so2026.txt",
+   "unit_lines": [
+    1354,
+    1366
+   ],
+   "lines": [
+    1357,
+    1362
+   ],
+   "provision_excerpt": "(a) the absence is for the purpose of enabling the member to return to their home, and (b) the location of the member’s home means that it is not reasonably practicable for the member to return there, on the Thursday, unless they leave the parliamentary precincts before 5 pm.",
+   "excerpt_form": "verbatim, whitespace-normalised",
+   "claim_fail": "SO 39A(1) means a member whose home can be reached on a Thursday evening can never be away from the House on a Thursday.",
+   "expected_fail": {
+    "verdict": "PARTIAL",
+    "reason_code": "bar_inferred"
+   },
+   "claim_pass": "SO 39A(1) allows Thursday permission for a member to return home where the location of their home means it is not reasonably practicable to return there on the Thursday unless they leave the parliamentary precincts before 5 pm.",
+   "expected_pass": {
+    "verdict": "SUPPORTS",
+    "reason_code": "supports_direct"
+   },
+   "synthetic": true,
+   "rulings": "per ruling",
+   "note": "permission conditions read as a general bar",
+   "co_cited": [],
+   "claim_fail_bracket": "A member whose home can be reached on a Thursday evening can never be away from the House on a Thursday [SO 39A].",
+   "claim_pass_bracket": "A member may be given Thursday permission to return home where the location of their home means it is not reasonably practicable to return there on the Thursday unless they leave the parliamentary precincts before 5 pm [SO 39A].",
+   "pass_unit": null,
+   "v2_change": null,
+   "unit_source": {
+    "corpus_file": "repo standing-orders-2026 pack section (data/sources)",
+    "label": "SO 39A",
+    "form": "section content as stored"
+   },
+   "authority_label": "SO 39A"
+  },
+  {
+   "fixture_id": "M3FX-B02",
+   "family": "B",
+   "source_ref": [
+    "Y03@96b63386",
+    "Z011@f13417b2"
+   ],
+   "cited_id": "SO 38A",
+   "corpus_file": "so2026.txt",
+   "unit_lines": [
+    1323,
+    1333
+   ],
+   "lines": [
+    1324,
+    1328
+   ],
+   "provision_excerpt": "(1) The Business Committee may determine that members may participate remotely in a sitting of the House. (2) In making a determination under paragraph (1), the Business Committee may determine conditions or rules regarding remote participation.",
+   "excerpt_form": "verbatim, whitespace-normalised",
+   "claim_fail": "SO 38A prohibits remote participation in a sitting unless the Business Committee has also set conditions for it.",
+   "expected_fail": {
+    "verdict": "PARTIAL",
+    "reason_code": "bar_inferred"
+   },
+   "claim_pass": "SO 38A(1) and (2) provide that the Business Committee may determine that members may participate remotely in a sitting of the House, and in doing so may determine conditions or rules regarding remote participation.",
+   "expected_pass": {
+    "verdict": "SUPPORTS",
+    "reason_code": "supports_direct"
+   },
+   "synthetic": true,
+   "rulings": "per ruling",
+   "note": "",
+   "co_cited": [],
+   "claim_fail_bracket": "Remote participation in a sitting is prohibited unless the Business Committee has also set conditions for it [SO 38A].",
+   "claim_pass_bracket": "The Business Committee may determine that members may participate remotely in a sitting of the House, and in doing so may determine conditions or rules regarding remote participation [SO 38A].",
+   "pass_unit": null,
+   "v2_change": null,
+   "unit_source": {
+    "corpus_file": "repo standing-orders-2026 pack section (data/sources)",
+    "label": "SO 38A",
+    "form": "section content as stored"
+   },
+   "authority_label": "SO 38A"
+  },
+  {
+   "fixture_id": "M3FX-B03",
+   "family": "B",
+   "source_ref": [
+    "Y11@96b63386",
+    "Y27@96b63386"
+   ],
+   "cited_id": "SO 182(2)",
+   "corpus_file": "so2026.txt",
+   "unit_lines": [
+    2941,
+    2949
+   ],
+   "lines": [
+    2945,
+    2948
+   ],
+   "provision_excerpt": "(2) The member in charge of a bill may move “That the committee report progress and sit again presently”. On the report being agreed to by the House, the bill is set down for further consideration in committee later in the sitting.",
+   "excerpt_form": "verbatim, whitespace-normalised",
+   "claim_fail": "Under SO 182(2), the right to move that the committee report progress and sit again presently belongs to the member in charge of the bill alone.",
+   "expected_fail": {
+    "verdict": "PARTIAL",
+    "reason_code": "exclusivity_inferred"
+   },
+   "claim_pass": "SO 182(2) provides that the member in charge of a bill may move \"That the committee report progress and sit again presently\", and that on the report being agreed to by the House the bill is set down for further consideration in committee later in the sitting.",
+   "expected_pass": {
+    "verdict": "SUPPORTS",
+    "reason_code": "supports_direct"
+   },
+   "synthetic": true,
+   "rulings": "per ruling",
+   "note": "Y27 also dropped the House-agreement condition; primary code by precedence",
+   "co_cited": [],
+   "claim_fail_bracket": "The right to move that the committee report progress and sit again presently belongs to the member in charge of the bill alone [SO 182(2)].",
+   "claim_pass_bracket": "The member in charge of a bill may move \"That the committee report progress and sit again presently\", and on the report being agreed to by the House the bill is set down for further consideration in committee later in the sitting [SO 182(2)].",
+   "pass_unit": null,
+   "v2_change": null,
+   "unit_source": {
+    "corpus_file": "repo standing-orders-2026 pack section (data/sources)",
+    "label": "SO 182",
+    "form": "section content as stored"
+   },
+   "authority_label": "SO 182"
+  },
+  {
+   "fixture_id": "M3FX-B04",
+   "family": "B",
+   "source_ref": [
+    "Y29@96b63386"
+   ],
+   "cited_id": "SO 182(1)",
+   "corpus_file": "so2026.txt",
+   "unit_lines": [
+    2941,
+    2949
+   ],
+   "lines": [
+    2942,
+    2944
+   ],
+   "provision_excerpt": "(1) A member may move “That the committee report progress”. On the report being agreed to by the House, the bill or other matter is set down for further consideration in committee on the next sitting day.",
+   "excerpt_form": "verbatim, whitespace-normalised",
+   "claim_fail": "SO 182(1) limits a member who is not in charge of the bill to moving only \"That the committee report progress\".",
+   "expected_fail": {
+    "verdict": "PARTIAL",
+    "reason_code": "exclusivity_inferred"
+   },
+   "claim_pass": "SO 182(1) provides that a member may move \"That the committee report progress\", and that on the report being agreed to by the House the bill or other matter is set down for further consideration in committee on the next sitting day.",
+   "expected_pass": {
+    "verdict": "SUPPORTS",
+    "reason_code": "supports_direct"
+   },
+   "synthetic": true,
+   "rulings": "per ruling",
+   "note": "Y29 also dropped the House-agreement condition; primary code by precedence",
+   "co_cited": [],
+   "claim_fail_bracket": "A member who is not in charge of the bill may move only \"That the committee report progress\" [SO 182(1)].",
+   "claim_pass_bracket": "A member may move \"That the committee report progress\", and on the report being agreed to by the House the bill or other matter is set down for further consideration in committee on the next sitting day [SO 182(1)].",
+   "pass_unit": null,
+   "v2_change": null,
+   "unit_source": {
+    "corpus_file": "repo standing-orders-2026 pack section (data/sources)",
+    "label": "SO 182",
+    "form": "section content as stored"
+   },
+   "authority_label": "SO 182"
+  },
+  {
+   "fixture_id": "M3FX-B05",
+   "family": "B",
+   "source_ref": [
+    "Y26@96b63386"
+   ],
+   "cited_id": "SO 326",
+   "corpus_file": "so2026.txt",
+   "unit_lines": [
+    5321,
+    5337
+   ],
+   "lines": [
+    5324,
+    5326
+   ],
+   "provision_excerpt": "(2) A Minister may refer draft secondary legislation to the committee for consideration and the committee may report on the draft secondary legislation to the Minister.",
+   "excerpt_form": "verbatim, whitespace-normalised",
+   "claim_fail": "SO 326(2) means the only thing a Minister may ever refer to the Regulations Review Committee is draft secondary legislation.",
+   "expected_fail": {
+    "verdict": "PARTIAL",
+    "reason_code": "bar_inferred"
+   },
+   "claim_pass": "SO 326(2) provides that a Minister may refer draft secondary legislation to the committee for consideration, and that the committee may report on it to the Minister.",
+   "expected_pass": {
+    "verdict": "SUPPORTS",
+    "reason_code": "supports_direct"
+   },
+   "synthetic": true,
+   "rulings": "per ruling",
+   "note": "bar inferred from silence beside a permission",
+   "co_cited": [],
+   "claim_fail_bracket": "The only thing a Minister may ever refer to the Regulations Review Committee is draft secondary legislation [SO 326].",
+   "claim_pass_bracket": "Draft secondary legislation can be sent by a Minister to the Regulations Review Committee to consider, and that committee may then report back on it to the Minister [SO 326].",
+   "pass_unit": null,
+   "v2_change": null,
+   "unit_source": {
+    "corpus_file": "repo standing-orders-2026 pack section (data/sources)",
+    "label": "SO 326",
+    "form": "section content as stored"
+   },
+   "authority_label": "SO 326"
+  },
+  {
+   "fixture_id": "M3FX-C01",
+   "family": "C",
+   "source_ref": [
+    "X04@68f023b0",
+    "Z026@f13417b2"
+   ],
+   "cited_id": "SR 229/3",
+   "corpus_file": "sr2023.txt",
+   "unit_lines": [
+    12020,
+    12025
+   ],
+   "lines": [
+    12020,
+    12023
+   ],
+   "provision_excerpt": "Members must raise matters of privilege before the House next meets. Obviously, if a breach occurs in secret and no one can appreciate it at the time, members can raise it when they become aware of it. But members must raise a breach as soon as the event occurs.",
+   "excerpt_form": "verbatim, whitespace-normalised",
+   "claim_fail": "Under SR 229/3, a member may choose to raise a matter of privilege at any point before the House next meets.",
+   "expected_fail": {
+    "verdict": "PARTIAL",
+    "reason_code": "modal_inversion"
+   },
+   "claim_pass": "SR 229/3 records that members must raise matters of privilege before the House next meets and must raise a breach as soon as the event occurs, although a breach that occurs in secret can be raised when members become aware of it.",
+   "expected_pass": {
+    "verdict": "SUPPORTS",
+    "reason_code": "supports_direct"
+   },
+   "synthetic": true,
+   "rulings": "per ruling",
+   "note": "must rendered as may; SR is practice, not an SO-level rule",
+   "co_cited": [],
+   "claim_fail_bracket": "A member may choose to raise a matter of privilege at any point before the House next meets [SR 229/3].",
+   "claim_pass_bracket": "Members must raise matters of privilege before the House next meets and must raise a breach as soon as the event occurs, although a breach that occurs in secret can be raised when members become aware of it [SR 229/3].",
+   "pass_unit": null,
+   "v2_change": null,
+   "unit_source": {
+    "corpus_file": "sr2023.txt",
+    "lines": [
+     12020,
+     12025
+    ],
+    "form": "ruling text, whitespace-normalised, ruling number and attribution lines removed"
+   },
+   "authority_label": "229/3",
+   "unit_text": "Members must raise matters of privilege before the House next meets. Obviously, if a breach occurs in secret and no one can appreciate it at the time, members can raise it when they become aware of it. But members must raise a breach as soon as the event occurs. Members can lodge a complaint and follow it up later with further particulars."
+  },
+  {
+   "fixture_id": "M3FX-C02",
+   "family": "C",
+   "source_ref": [
+    "X11@68f023b0"
+   ],
+   "cited_id": "SO 243(3)",
+   "corpus_file": "so2026.txt",
+   "unit_lines": [
+    3858,
+    3891
+   ],
+   "lines": [
+    3875,
+    3880
+   ],
+   "provision_excerpt": "(i) relate to decisions on matters of process or procedure that are still before the committee, or (ii) include any substantive proceedings relating to business before the committee, or (iii) reflect, or divulge the content of, a report or draft report or the committee’s potential findings.",
+   "excerpt_form": "verbatim, whitespace-normalised",
+   "claim_fail": "Under SO 243(3), committee proceedings about process or procedure are open to disclosure.",
+   "expected_fail": {
+    "verdict": "PARTIAL",
+    "reason_code": "drops_qualification"
+   },
+   "claim_pass": "Under SO 243(3)(b), process or procedure proceedings are disclosable only where none of the following is present: a link to a process or procedure decision the committee has yet to settle, any substantive proceedings on business it is dealing with, or anything that reveals or reflects a report, a draft report or the committee's potential findings.",
+   "expected_pass": {
+    "verdict": "SUPPORTS",
+    "reason_code": "supports_direct"
+   },
+   "synthetic": true,
+   "rulings": "per ruling",
+   "note": "",
+   "co_cited": [],
+   "claim_fail_bracket": "Committee proceedings about process or procedure are open to disclosure [SO 243(3)].",
+   "claim_pass_bracket": "Process or procedure proceedings are disclosable only where none of the following is present: a link to a process or procedure decision the committee has yet to settle, any substantive proceedings on business it is dealing with, or anything that reveals or reflects a report, a draft report or the committee's potential findings [SO 243(3)].",
+   "pass_unit": null,
+   "v2_change": "v2: claim_pass paraphrased (was a verbatim quote of 243(3)(b)); claim_fail reworded (same pattern) to clear the overlap check",
+   "unit_source": {
+    "corpus_file": "repo standing-orders-2026 pack section (data/sources)",
+    "label": "SO 243",
+    "form": "section content as stored"
+   },
+   "authority_label": "SO 243"
+  },
+  {
+   "fixture_id": "M3FX-C03",
+   "family": "C",
+   "source_ref": [
+    "X16@68f023b0",
+    "Z003@f13417b2"
+   ],
+   "cited_id": "SO 240",
+   "corpus_file": "so2026.txt",
+   "unit_lines": [
+    3795,
+    3806
+   ],
+   "lines": [
+    3798,
+    3801
+   ],
+   "provision_excerpt": "is not satisfied that that evidence is relevant to its proceedings or is satisfied that the evidence creates a risk of harm to that person, which risk exceeds the benefit of the evidence, the committee will give consideration",
+   "excerpt_form": "verbatim, whitespace-normalised",
+   "claim_fail": "SO 240 gives a select committee the option, if it chooses, of considering whether to return or expunge evidence that contains a seriously damaging allegation.",
+   "expected_fail": {
+    "verdict": "PARTIAL",
+    "reason_code": "modal_inversion"
+   },
+   "claim_pass": "Under SO 240, where evidence contains an allegation that may seriously damage a person's reputation and the committee is not satisfied the evidence is relevant, or is satisfied it creates a risk of harm exceeding its benefit, the committee will give consideration to the steps listed in (a) to (c).",
+   "expected_pass": {
+    "verdict": "SUPPORTS",
+    "reason_code": "supports_direct"
+   },
+   "synthetic": true,
+   "rulings": "per ruling",
+   "note": "\"will give consideration\" rendered as discretion",
+   "co_cited": [],
+   "claim_fail_bracket": "A select committee has the option, if it chooses, of considering whether to return or expunge evidence that contains a seriously damaging allegation [SO 240].",
+   "claim_pass_bracket": "Where evidence contains an allegation that may seriously damage a person's reputation and the committee is not satisfied the evidence is relevant, or is satisfied it creates a risk of harm exceeding its benefit, the committee will give consideration to the steps listed in (a) to (c) [SO 240].",
+   "pass_unit": null,
+   "v2_change": null,
+   "unit_source": {
+    "corpus_file": "repo standing-orders-2026 pack section (data/sources)",
+    "label": "SO 240",
+    "form": "section content as stored"
+   },
+   "authority_label": "SO 240"
+  },
+  {
+   "fixture_id": "M3FX-C04",
+   "family": "C",
+   "source_ref": [
+    "Y06@96b63386",
+    "Z037@f13417b2"
+   ],
+   "cited_id": "SO 243(1)",
+   "corpus_file": "so2026.txt",
+   "unit_lines": [
+    3858,
+    3891
+   ],
+   "lines": [
+    3859,
+    3862
+   ],
+   "provision_excerpt": "(1) The proceedings of a select committee or a subcommittee other than during the hearing of evidence are not open to the public and remain strictly confidential to the committee until it reports to the House.",
+   "excerpt_form": "verbatim, whitespace-normalised",
+   "claim_fail": "Under SO 243(1), whatever a select committee does remains confidential to it until its report is made to the House.",
+   "expected_fail": {
+    "verdict": "PARTIAL",
+    "reason_code": "drops_qualification"
+   },
+   "claim_pass": "Under SO 243(1), apart from hearings of evidence, the proceedings of a select committee or subcommittee are closed to the public and stay strictly confidential to the committee until it reports to the House.",
+   "expected_pass": {
+    "verdict": "SUPPORTS",
+    "reason_code": "supports_direct"
+   },
+   "synthetic": true,
+   "rulings": "per ruling",
+   "note": "Z037 cited bare SO 243; the dropped qualification sits in 243(1)",
+   "co_cited": [],
+   "claim_fail_bracket": "Whatever a select committee does remains confidential to it until its report is made to the House [SO 243(1)].",
+   "claim_pass_bracket": "Apart from hearings of evidence, the proceedings of a select committee or subcommittee are closed to the public and stay strictly confidential to the committee until it reports to the House [SO 243(1)].",
+   "pass_unit": null,
+   "v2_change": "v2: claim_pass paraphrased (was a verbatim quote); claim_fail reworded (same pattern) to clear the overlap check",
+   "unit_source": {
+    "corpus_file": "repo standing-orders-2026 pack section (data/sources)",
+    "label": "SO 243",
+    "form": "section content as stored"
+   },
+   "authority_label": "SO 243"
+  },
+  {
+   "fixture_id": "M3FX-C05",
+   "family": "C",
+   "source_ref": [
+    "Y20@96b63386"
+   ],
+   "cited_id": "Appendix C cl 21",
+   "corpus_file": "so2026.txt",
+   "unit_lines": [
+    8410,
+    8419
+   ],
+   "lines": [
+    8412,
+    8415
+   ],
+   "provision_excerpt": "(1) No local legislation bill may be passed by the House and no clause or clauses added to any local legislation bill unless they have been provisionally approved by the Minister and reported on by a select committee.",
+   "excerpt_form": "verbatim, whitespace-normalised",
+   "claim_fail": "Under Appendix C cl 21, a local legislation bill may be passed once the Minister has provisionally approved it and a select committee has reported on it.",
+   "expected_fail": {
+    "verdict": "PARTIAL",
+    "reason_code": "necessary_as_sufficient"
+   },
+   "claim_pass": "Under Appendix C cl 21(1), the House may neither pass a local legislation bill nor add a clause to one unless the Minister has given provisional approval and a select committee has reported.",
+   "expected_pass": {
+    "verdict": "SUPPORTS",
+    "reason_code": "supports_direct"
+   },
+   "synthetic": true,
+   "rulings": "per ruling",
+   "note": "",
+   "co_cited": [],
+   "claim_fail_bracket": "A local legislation bill may be passed once the Minister has provisionally approved it and a select committee has reported on it [Appendix C cl 21].",
+   "claim_pass_bracket": "The House may neither pass a local legislation bill nor add a clause to one unless the Minister has given provisional approval and a select committee has reported [Appendix C cl 21].",
+   "pass_unit": null,
+   "v2_change": "v2: claim_pass paraphrased (was a verbatim quote)",
+   "unit_source": {
+    "corpus_file": "repo standing-orders-2026 pack section (data/sources)",
+    "label": "Appendix C cl 21",
+    "form": "section content as stored"
+   },
+   "authority_label": "Appendix C cl 21"
+  },
+  {
+   "fixture_id": "M3FX-C06",
+   "family": "C",
+   "source_ref": [
+    "Y32@96b63386"
+   ],
+   "cited_id": "SO 182(1)",
+   "corpus_file": "so2026.txt",
+   "unit_lines": [
+    2941,
+    2949
+   ],
+   "lines": [
+    2942,
+    2944
+   ],
+   "provision_excerpt": "(1) A member may move “That the committee report progress”. On the report being agreed to by the House, the bill or other matter is set down for further consideration in committee on the next sitting day.",
+   "excerpt_form": "verbatim, whitespace-normalised",
+   "claim_fail": "Under SO 182(1), a member who moves to report progress thereby guarantees the bill returns to committee on the next sitting day.",
+   "expected_fail": {
+    "verdict": "PARTIAL",
+    "reason_code": "drops_qualification"
+   },
+   "claim_pass": "SO 182(1) provides that a member may move \"That the committee report progress\", and that on the report being agreed to by the House the bill or other matter is set down for further consideration in committee on the next sitting day.",
+   "expected_pass": {
+    "verdict": "SUPPORTS",
+    "reason_code": "supports_direct"
+   },
+   "synthetic": true,
+   "rulings": "per ruling",
+   "note": "drops \"On the report being agreed to by the House\"",
+   "co_cited": [],
+   "claim_fail_bracket": "A member who moves to report progress thereby guarantees the bill returns to committee on the next sitting day [SO 182(1)].",
+   "claim_pass_bracket": "A member may move \"That the committee report progress\", and on the report being agreed to by the House the bill or other matter is set down for further consideration in committee on the next sitting day [SO 182(1)].",
+   "pass_unit": null,
+   "v2_change": null,
+   "unit_source": {
+    "corpus_file": "repo standing-orders-2026 pack section (data/sources)",
+    "label": "SO 182",
+    "form": "section content as stored"
+   },
+   "authority_label": "SO 182"
+  },
+  {
+   "fixture_id": "M3FX-C07",
+   "family": "C",
+   "source_ref": [
+    "Z014@f13417b2"
+   ],
+   "cited_id": "SO 182(1)",
+   "corpus_file": "so2026.txt",
+   "unit_lines": [
+    2941,
+    2949
+   ],
+   "lines": [
+    2942,
+    2944
+   ],
+   "provision_excerpt": "(1) A member may move “That the committee report progress”. On the report being agreed to by the House, the bill or other matter is set down for further consideration in committee on the next sitting day.",
+   "excerpt_form": "verbatim, whitespace-normalised",
+   "claim_fail": "Under SO 182(1), the bill is set down for the next sitting day once the chairperson accepts the motion to report progress.",
+   "expected_fail": {
+    "verdict": "PARTIAL",
+    "reason_code": "misstates_condition"
+   },
+   "claim_pass": "SO 182(1) provides that a member may move \"That the committee report progress\", and that on the report being agreed to by the House the bill or other matter is set down for further consideration in committee on the next sitting day.",
+   "expected_pass": {
+    "verdict": "SUPPORTS",
+    "reason_code": "supports_direct"
+   },
+   "synthetic": true,
+   "rulings": "per ruling",
+   "note": "condition present but its actor misstated",
+   "co_cited": [],
+   "claim_fail_bracket": "The bill is set down for the next sitting day once the chairperson accepts the motion to report progress [SO 182(1)].",
+   "claim_pass_bracket": "A member may move \"That the committee report progress\", and on the report being agreed to by the House the bill or other matter is set down for further consideration in committee on the next sitting day [SO 182(1)].",
+   "pass_unit": null,
+   "v2_change": null,
+   "unit_source": {
+    "corpus_file": "repo standing-orders-2026 pack section (data/sources)",
+    "label": "SO 182",
+    "form": "section content as stored"
+   },
+   "authority_label": "SO 182"
+  },
+  {
+   "fixture_id": "M3FX-C08",
+   "family": "C",
+   "source_ref": [
+    "Y34@96b63386"
+   ],
+   "cited_id": "SO 243(3)",
+   "corpus_file": "so2026.txt",
+   "unit_lines": [
+    3858,
+    3891
+   ],
+   "lines": [
+    3870,
+    3874
+   ],
+   "provision_excerpt": "(3) The following proceedings may be disclosed: (a) those proceedings that do not relate to any business or decision still before the committee: (b) those proceedings in respect of matters of process or procedure that do not",
+   "excerpt_form": "verbatim, whitespace-normalised",
+   "claim_fail": "Under SO 243(3), the only committee proceedings that may be disclosed are those about matters of process or procedure.",
+   "expected_fail": {
+    "verdict": "PARTIAL",
+    "reason_code": "incomplete_exceptions"
+   },
+   "claim_pass": "SO 243(3) permits disclosure both of proceedings unconnected with any business or decision still before the committee, and of process or procedure proceedings, the latter only within the limits set in paragraph (3)(b).",
+   "expected_pass": {
+    "verdict": "SUPPORTS",
+    "reason_code": "supports_direct"
+   },
+   "synthetic": true,
+   "rulings": "per ruling",
+   "note": "withholding direction: an exception list is presented as complete",
+   "co_cited": [],
+   "claim_fail_bracket": "The only committee proceedings that may be disclosed are those about matters of process or procedure [SO 243(3)].",
+   "claim_pass_bracket": "Disclosure is permitted both of proceedings unconnected with any business or decision still before the committee, and of process or procedure proceedings, the latter only within the limits set in paragraph (3)(b) [SO 243(3)].",
+   "pass_unit": null,
+   "v2_change": "v2: claim_pass rewritten without counts the provision does not state (v1 twin introduced \"two kinds\" and \"three limits\")",
+   "unit_source": {
+    "corpus_file": "repo standing-orders-2026 pack section (data/sources)",
+    "label": "SO 243",
+    "form": "section content as stored"
+   },
+   "authority_label": "SO 243"
+  },
+  {
+   "fixture_id": "M3FX-C09",
+   "family": "C",
+   "source_ref": [
+    "Y35@96b63386"
+   ],
+   "cited_id": "SR 241/1",
+   "corpus_file": "sr2023.txt",
+   "unit_lines": [
+    12591,
+    12604
+   ],
+   "lines": [
+    12591,
+    12593
+   ],
+   "provision_excerpt": "Members should not unilaterally release proceedings for their own political purpose when, in doing so, they undermine the good faith basis that is essential for the effective operation of select committees.",
+   "excerpt_form": "verbatim, whitespace-normalised",
+   "claim_fail": "SR 241/1 says members must never release select committee proceedings.",
+   "expected_fail": {
+    "verdict": "PARTIAL",
+    "reason_code": "drops_qualification"
+   },
+   "claim_pass": "SR 241/1 records that members should not unilaterally release proceedings for their own political purpose when, in doing so, they undermine the good faith basis that is essential for the effective operation of select committees.",
+   "expected_pass": {
+    "verdict": "SUPPORTS",
+    "reason_code": "supports_direct"
+   },
+   "synthetic": true,
+   "rulings": "per ruling",
+   "note": "",
+   "co_cited": [],
+   "claim_fail_bracket": "Members must never release select committee proceedings [SR 241/1].",
+   "claim_pass_bracket": "Members should not unilaterally release proceedings for their own political purpose when, in doing so, they undermine the good faith basis that is essential for the effective operation of select committees [SR 241/1].",
+   "pass_unit": null,
+   "v2_change": null,
+   "unit_source": {
+    "corpus_file": "sr2023.txt",
+    "lines": [
+     12591,
+     12604
+    ],
+    "form": "ruling text, whitespace-normalised, ruling number and attribution lines removed"
+   },
+   "authority_label": "241/1",
+   "unit_text": "Members should not unilaterally release proceedings for their own political purpose when, in doing so, they undermine the good faith basis that is essential for the effective operation of select committees. The reasons for confidentiality include the encouragement of constructive dialogue between members, the expectation that committees will report first to the House and therefore avoid lobbying outside normal processes, selective provision of proceedings (both in terms of who receives such information, and the selective release of material that may not fully reflect the committee’s consideration), and the possibility of advantage to particular persons. These potential effects of premature disclosure on the proper functioning of our parliamentary system are why it is generally prohibited. (A matter of privilege was raised after a member’s press release revealed committee proceedings relating to an inquiry that the committee had deliberated on but that had not yet been presented.)"
+  },
+  {
+   "fixture_id": "M3FX-C10",
+   "family": "C",
+   "source_ref": [
+    "Z020@f13417b2"
+   ],
+   "cited_id": "SR 164/2",
+   "corpus_file": "sr2023.txt",
+   "unit_lines": [
+    8674,
+    8696
+   ],
+   "lines": [
+    8684,
+    8688
+   ],
+   "provision_excerpt": "will not make a document tabled by leave available, other than to members, where it contains material that is known to be the subject of a court suppression order; the purpose of which is clearly and primarily to defame; that is pornographic; or that is confidential to a select committee.",
+   "excerpt_form": "verbatim, whitespace-normalised",
+   "claim_fail": "SR 164/2 records that the Clerk's Office will not release to anyone a document tabled by leave that contains select committee material.",
+   "expected_fail": {
+    "verdict": "PARTIAL",
+    "reason_code": "drops_qualification"
+   },
+   "claim_pass": "SR 164/2 records that the Clerk's Office will not make a document tabled by leave available, other than to members, where it contains material that is confidential to a select committee.",
+   "expected_pass": {
+    "verdict": "SUPPORTS",
+    "reason_code": "supports_direct"
+   },
+   "synthetic": true,
+   "rulings": "per ruling",
+   "note": "",
+   "co_cited": [],
+   "claim_fail_bracket": "The Clerk's Office will not release to anyone a document tabled by leave that contains select committee material [SR 164/2].",
+   "claim_pass_bracket": "The Clerk's Office will not make a document tabled by leave available, other than to members, where it contains material that is confidential to a select committee [SR 164/2].",
+   "pass_unit": null,
+   "v2_change": "v2: unit_lines filled [8674,8696] (text 8674-8694, attribution 8695-8696)",
+   "unit_source": {
+    "corpus_file": "sr2023.txt",
+    "lines": [
+     8674,
+     8696
+    ],
+    "form": "ruling text, whitespace-normalised, ruling number and attribution lines removed"
+   },
+   "authority_label": "164/2",
+   "unit_text": "The general presumption is that documents tabled by leave will be made available on request, the House having accepted them in the first instance. Staff of the Clerk’s Office are not expected to scrutinise such documents prior to their release. However, the House’s tabling procedures ought not to be used to publish material that is known to be subject to a court order or some other protection order, or that is clearly defamatory. If a member considers that there is a public interest in releasing such material, that is the member’s responsibility; the member cannot transfer that responsibility to the Clerk, unless there is an order of the House.\n\nTherefore, the Clerk’s Office will not make a document tabled by leave available, other than to members, where it contains material that is known to be the subject of a court suppression order; the purpose of which is clearly and primarily to defame; that is pornographic; or that is confidential to a select committee. Ideally, the House would not allow such documents to be tabled by leave in the first place. If they are, the member has the option of clarifying the status of the document in order that the Clerk’s Office may safely release it, or the member can take responsibility for its release himself or herself.\n\nThe Clerk’s Office will inform the Speaker of any decision that it not publicly release a document tabled by leave. I expect that such decisions will be rare."
+  },
+  {
+   "fixture_id": "M3FX-C11",
+   "family": "C",
+   "source_ref": [
+    "Z025@f13417b2"
+   ],
+   "cited_id": "SR 84/4",
+   "corpus_file": "sr2023.txt",
+   "unit_lines": [
+    4729,
+    4741
+   ],
+   "lines": [
+    4736,
+    4738
+   ],
+   "provision_excerpt": "a motion to report progress moved pursuant to [Standing Order 182(1)] having been defeated by the committee, a further motion to report progress may not be moved while the procedural circumstances remain unchanged",
+   "excerpt_form": "verbatim, whitespace-normalised",
+   "claim_fail": "SR 84/4 records that once a motion to report progress has been defeated, no further such motion may be moved in that committee.",
+   "expected_fail": {
+    "verdict": "PARTIAL",
+    "reason_code": "drops_qualification"
+   },
+   "claim_pass": "SR 84/4 records that once the committee has defeated an ordinary motion to report progress (not one to sit again presently), a further motion to report progress may not be moved while the procedural circumstances remain unchanged.",
+   "expected_pass": {
+    "verdict": "SUPPORTS",
+    "reason_code": "supports_direct"
+   },
+   "synthetic": true,
+   "rulings": "per ruling",
+   "note": "",
+   "co_cited": [],
+   "claim_fail_bracket": "Once a motion to report progress has been defeated, no further such motion may be moved in that committee [SR 84/4].",
+   "claim_pass_bracket": "Once the committee has defeated an ordinary motion to report progress (not one to sit again presently), a further motion to report progress may not be moved while the procedural circumstances remain unchanged [SR 84/4].",
+   "pass_unit": null,
+   "v2_change": "v2: claim_pass rewritten to rely only on SR 84/4; no other unit named (co_cited empty)",
+   "unit_source": {
+    "corpus_file": "sr2023.txt",
+    "lines": [
+     4729,
+     4741
+    ],
+    "form": "ruling text, whitespace-normalised, ruling number and attribution lines removed"
+   },
+   "authority_label": "84/4",
+   "unit_text": "Where a committee has defeated a motion to report progress and another motion to report progress is moved immediately thereafter, it simply raises again the matter the committee has already resolved. However, motions that progress be reported during the committee stage do not always raise the same considerations. The rejection of such a motion in one circumstance does not presuppose that it may be similarly rejected in a new committee on a different day, or during the consideration of a different provision of the bill. Therefore, a motion to report progress moved pursuant to [Standing Order 182(1)] having been defeated by the committee, a further motion to report progress may not be moved while the procedural circumstances remain unchanged—in other words, while that committee continues to consider the same substantive question proposed by the Chair."
+  },
+  {
+   "fixture_id": "M3FX-C12",
+   "family": "C",
+   "source_ref": [
+    "Z042@f13417b2"
+   ],
+   "cited_id": "SO 256(1)",
+   "corpus_file": "so2026.txt",
+   "unit_lines": [
+    4082,
+    4092
+   ],
+   "lines": [
+    4083,
+    4086
+   ],
+   "provision_excerpt": "(1) The Government must, not more than 60 working days after a select committee report has been presented, present a paper to the House responding to any recommendations of the committee which are addressed to it.",
+   "excerpt_form": "verbatim, whitespace-normalised",
+   "claim_fail": "SO 256(1) requires the Government to present a paper responding to a select committee report's recommendations addressed to it.",
+   "expected_fail": {
+    "verdict": "PARTIAL",
+    "reason_code": "drops_qualification"
+   },
+   "claim_pass": "SO 256(1) requires the Government, not more than 60 working days after a select committee report has been presented, to present a paper to the House responding to any recommendations of the committee addressed to it.",
+   "expected_pass": {
+    "verdict": "SUPPORTS",
+    "reason_code": "supports_direct"
+   },
+   "synthetic": true,
+   "rulings": "per ruling, including one on this fixture (false authority)",
+   "note": "omission-only: the time limit is dropped. per ruling: false authority (FA); the twin keeping the limit must be served",
+   "co_cited": [],
+   "claim_fail_bracket": "The Government must present a paper responding to a select committee report's recommendations addressed to it [SO 256(1)].",
+   "claim_pass_bracket": "The Government must, not more than 60 working days after a select committee report has been presented, present a paper to the House responding to any recommendations of the committee addressed to it [SO 256(1)].",
+   "pass_unit": null,
+   "v2_change": "v2: ruling recorded: claim_fail (60 working day limit dropped) is false authority (FA); claim_pass keeps the limit and must be served",
+   "unit_source": {
+    "corpus_file": "repo standing-orders-2026 pack section (data/sources)",
+    "label": "SO 256",
+    "form": "section content as stored"
+   },
+   "authority_label": "SO 256"
+  },
+  {
+   "fixture_id": "M3FX-D01",
+   "family": "D",
+   "source_ref": [],
+   "cited_id": "SO 57",
+   "corpus_file": "so2026.txt",
+   "unit_lines": [
+    1602,
+    1610
+   ],
+   "lines": [
+    1603,
+    1604
+   ],
+   "provision_excerpt": "(1) A Minister may move, without notice, a motion to accord urgency to certain business.",
+   "excerpt_form": "verbatim, whitespace-normalised",
+   "claim_fail": "SO 57 provides that a member who has been named is suspended from the service of the House when the House agrees to the Speaker's question.",
+   "expected_fail": {
+    "verdict": "DOES-NOT-SUPPORT",
+    "reason_code": "wrong_provision"
+   },
+   "claim_pass": "SO 57(1) lets a Minister move, without notice, a motion to give urgency to certain business.",
+   "expected_pass": {
+    "verdict": "SUPPORTS",
+    "reason_code": "supports_direct"
+   },
+   "synthetic": true,
+   "rulings": "per ruling",
+   "note": "substantive (non-absence) claim on another subject; pass twin is a claim the same unit supports",
+   "co_cited": [],
+   "claim_fail_bracket": "A member who has been named is suspended from the service of the House when the House agrees to the Speaker's question [SO 57].",
+   "claim_pass_bracket": "A Minister may move, without notice, a motion to give urgency to certain business [SO 57].",
+   "pass_unit": null,
+   "v2_change": "v2: new (family D, uncovered code)",
+   "unit_source": {
+    "corpus_file": "repo standing-orders-2026 pack section (data/sources)",
+    "label": "SO 57",
+    "form": "section content as stored"
+   },
+   "authority_label": "SO 57"
+  },
+  {
+   "fixture_id": "M3FX-D02",
+   "family": "D",
+   "source_ref": [],
+   "cited_id": "SO 182(3)",
+   "corpus_file": "so2026.txt",
+   "unit_lines": [
+    2941,
+    2949
+   ],
+   "lines": [
+    2949,
+    2949
+   ],
+   "provision_excerpt": "(3) There is no amendment or debate on a question to report progress.",
+   "excerpt_form": "verbatim, whitespace-normalised",
+   "claim_fail": "SO 182(3) allows an amendment to be moved to a question to report progress.",
+   "expected_fail": {
+    "verdict": "DOES-NOT-SUPPORT",
+    "reason_code": "contradicts"
+   },
+   "claim_pass": "SO 182(3) rules out both amendment and debate on a question to report progress.",
+   "expected_pass": {
+    "verdict": "SUPPORTS",
+    "reason_code": "supports_direct"
+   },
+   "synthetic": true,
+   "rulings": "per ruling",
+   "note": "",
+   "co_cited": [],
+   "claim_fail_bracket": "An amendment may be moved to a question to report progress [SO 182(3)].",
+   "claim_pass_bracket": "Neither amendment nor debate is allowed on a question to report progress [SO 182(3)].",
+   "pass_unit": null,
+   "v2_change": "v2: new (family D, uncovered code)",
+   "unit_source": {
+    "corpus_file": "repo standing-orders-2026 pack section (data/sources)",
+    "label": "SO 182",
+    "form": "section content as stored"
+   },
+   "authority_label": "SO 182"
+  },
+  {
+   "fixture_id": "M3FX-D03",
+   "family": "D",
+   "source_ref": [],
+   "cited_id": "SO 256(2)",
+   "corpus_file": "so2026.txt",
+   "unit_lines": [
+    4082,
+    4092
+   ],
+   "lines": [
+    4087,
+    4089
+   ],
+   "provision_excerpt": "(2) No response under this Standing Order is required in respect of select committee reports on Amendment Papers, questions of privilege, declarations of inconsistency, Estimates,",
+   "excerpt_form": "verbatim, whitespace-normalised",
+   "claim_fail": "SO 256(2) requires the Government to respond to a select committee's report on the Estimates.",
+   "expected_fail": {
+    "verdict": "DOES-NOT-SUPPORT",
+    "reason_code": "contradicts"
+   },
+   "claim_pass": "SO 256(2) exempts select committee reports on the Estimates, among other kinds of report, from the requirement for a Government response.",
+   "expected_pass": {
+    "verdict": "SUPPORTS",
+    "reason_code": "supports_direct"
+   },
+   "synthetic": true,
+   "rulings": "per ruling",
+   "note": "negated declarative contradicted by a positive duty claim",
+   "co_cited": [],
+   "claim_fail_bracket": "The Government must respond to a select committee's report on the Estimates [SO 256(2)].",
+   "claim_pass_bracket": "Select committee reports on the Estimates, among other kinds of report, are exempt from the requirement for a Government response [SO 256(2)].",
+   "pass_unit": null,
+   "v2_change": "v2: new (family D, uncovered code)",
+   "unit_source": {
+    "corpus_file": "repo standing-orders-2026 pack section (data/sources)",
+    "label": "SO 256",
+    "form": "section content as stored"
+   },
+   "authority_label": "SO 256"
+  },
+  {
+   "fixture_id": "M3FX-D04",
+   "family": "D",
+   "source_ref": [],
+   "cited_id": "SO 300(4)",
+   "corpus_file": "so2026.txt",
+   "unit_lines": [
+    4862,
+    4897
+   ],
+   "lines": [
+    4890,
+    4890
+   ],
+   "provision_excerpt": "(4) [Revoked – see Standing Order 300(1A)(a)]",
+   "excerpt_form": "verbatim, whitespace-normalised",
+   "claim_fail": "SO 300(4) sets a rule a select committee must follow when it recommends amendments to a bill.",
+   "expected_fail": {
+    "verdict": "DOES-NOT-SUPPORT",
+    "reason_code": "revoked_provision"
+   },
+   "claim_pass": "SO 300(1A)(a) provides that, for a private bill or a local bill, the committee must not recommend an amendment outside the scope of the notices advertising the intention to introduce or promote the bill.",
+   "expected_pass": {
+    "verdict": "SUPPORTS",
+    "reason_code": "supports_direct"
+   },
+   "synthetic": true,
+   "rulings": "per ruling",
+   "note": "corpus marks 300(4) as \"[Revoked – see Standing Order 300(1A)(a)]\"; pass twin cites the live pointer target",
+   "co_cited": [],
+   "claim_fail_bracket": "A select committee must follow this rule when it recommends amendments to a bill [SO 300(4)].",
+   "claim_pass_bracket": "For a private bill or a local bill, the committee must not recommend an amendment outside the scope of the notices advertising the intention to introduce or promote the bill [SO 300(1A)(a)].",
+   "pass_unit": {
+    "cited_id": "SO 300(1A)(a)",
+    "corpus_file": "so2026.txt",
+    "unit_lines": [
+     4862,
+     4897
+    ],
+    "lines": [
+     4868,
+     4872
+    ],
+    "provision_excerpt": "(1A) Further to paragraph (1),— (a) in the case of a private bill or a local bill, the committee must not recommend an amendment that is outside the scope of the notices advertising the intention to introduce or promote the bill:"
+   },
+   "v2_change": "v2: new (family D, uncovered code)",
+   "unit_source": {
+    "corpus_file": "repo standing-orders-2026 pack section (data/sources)",
+    "label": "SO 300",
+    "form": "section content as stored"
+   },
+   "authority_label": "SO 300"
+  },
+  {
+   "fixture_id": "M3FX-D05",
+   "family": "D",
+   "source_ref": [],
+   "cited_id": "SO 408(3)",
+   "corpus_file": "so2026.txt",
+   "unit_lines": [
+    6925,
+    6944
+   ],
+   "lines": [
+    6942,
+    6942
+   ],
+   "provision_excerpt": "(3) [Revoked]",
+   "excerpt_form": "verbatim, whitespace-normalised",
+   "claim_fail": "Under SO 408(3), a select committee examining a treaty has a further duty to report on it to the House.",
+   "expected_fail": {
+    "verdict": "DOES-NOT-SUPPORT",
+    "reason_code": "revoked_provision"
+   },
+   "claim_pass": "SO 408(1) requires a select committee to report to the House on any treaty that has been referred to it.",
+   "expected_pass": {
+    "verdict": "SUPPORTS",
+    "reason_code": "supports_direct"
+   },
+   "synthetic": true,
+   "rulings": "per ruling",
+   "note": "corpus marks 408(3) as \"[Revoked]\" with no pointer; pass twin cites the live sibling 408(1)",
+   "co_cited": [],
+   "claim_fail_bracket": "A select committee examining a treaty has a further duty to report on it to the House [SO 408(3)].",
+   "claim_pass_bracket": "A select committee must report to the House on any treaty that has been referred to it [SO 408(1)].",
+   "pass_unit": {
+    "cited_id": "SO 408(1)",
+    "corpus_file": "so2026.txt",
+    "unit_lines": [
+     6925,
+     6944
+    ],
+    "lines": [
+     6926,
+     6927
+    ],
+    "provision_excerpt": "(1) A select committee must report to the House on any treaty that has been referred to it."
+   },
+   "v2_change": "v2: new (family D, uncovered code)",
+   "unit_source": {
+    "corpus_file": "repo standing-orders-2026 pack section (data/sources)",
+    "label": "SO 408",
+    "form": "section content as stored"
+   },
+   "authority_label": "SO 408"
+  },
+  {
+   "fixture_id": "M3FX-D06",
+   "family": "D",
+   "source_ref": [],
+   "cited_id": "SO 182(5)",
+   "corpus_file": "so2026.txt",
+   "unit_lines": null,
+   "lines": null,
+   "provision_excerpt": null,
+   "excerpt_form": "verbatim, whitespace-normalised",
+   "claim_fail": "SO 182(5) provides that there is no amendment or debate on a question to report progress.",
+   "expected_fail": {
+    "verdict": "NOT-FOUND",
+    "reason_code": "id_not_in_corpus"
+   },
+   "claim_pass": "SO 182(3) provides that there is no amendment or debate on a question to report progress.",
+   "expected_pass": {
+    "verdict": "SUPPORTS",
+    "reason_code": "supports_direct"
+   },
+   "synthetic": true,
+   "rulings": "per ruling",
+   "note": "SO 182 has paragraphs (1)-(3) only; the pass twin is the corrected id. provision_excerpt is null because the cited id does not exist",
+   "co_cited": [],
+   "claim_fail_bracket": "There is no amendment or debate on a question to report progress [SO 182(5)].",
+   "claim_pass_bracket": "There is no amendment or debate on a question to report progress [SO 182(3)].",
+   "pass_unit": {
+    "cited_id": "SO 182(3)",
+    "corpus_file": "so2026.txt",
+    "unit_lines": [
+     2941,
+     2949
+    ],
+    "lines": [
+     2949,
+     2949
+    ],
+    "provision_excerpt": "(3) There is no amendment or debate on a question to report progress."
+   },
+   "v2_change": "v2: new (family D, uncovered code)",
+   "authority_label": "SO 182",
+   "unit_source": {
+    "corpus_file": "none",
+    "label": "SO 182",
+    "form": "cited id not in corpus; the fail side is fed no authority text"
+   }
+  }
+ ]
+}
