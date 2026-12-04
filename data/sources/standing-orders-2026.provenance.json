@@ -305,5 +305,5 @@
     ],
     "tableReview": "B3 exact expanded row/cell equality; A/E all 50 table sections and Appendix A note reviewed against corresponding rendered Word pages. Row associations agree; formatting differences retained."
   },
-  "note": "Source candidate verified offline; active database and application acceptance are separate gates."
+  "note": "Source pack accepted: verified offline and live in the active database."
 }
