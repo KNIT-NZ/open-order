@@ -325,7 +325,7 @@ test("the chat completion request and response follow the OpenAI-compatible shap
       };
       assert.equal(body.model, "openai/gpt-oss-120b");
       assert.equal(body.temperature, 0);
-      assert.equal(body.max_tokens, 2048);
+      assert.equal(body.max_tokens, 1024);
       assert.equal("response_format" in body, false);
       assert.equal(body.stream, index === 2);
       assert.deepEqual(body.messages, [
@@ -774,7 +774,7 @@ test("strict structured output stays behind its own gate", () => {
   const source = readFileSync(new URL("../lib/ai/groq.ts", import.meta.url), "utf8");
   assert.match(source, /Strict mode needs its own gate check/);
   assert.equal(source.includes("response_format"), false);
-  assert.equal(GROQ_MAX_OUTPUT_TOKENS, 2048);
+  assert.equal(GROQ_MAX_OUTPUT_TOKENS, 1024);
 });
 
 test("override groq fails closed when any selection condition is missing", () => {
