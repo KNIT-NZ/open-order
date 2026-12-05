@@ -32,6 +32,8 @@ export const OUTAGE_OPTIONS_LINE =
   "Options are not shown because Open Order could not check them. Check the official Standing Orders and Speakers’ Rulings, or ask the Office of the Clerk.";
 /** Fallback notice: leads every fallback that is not an adjudication outage. */
 export const FALLBACK_NOTICE = "No checked answer. Treat the listed sources as starting points only.";
+/** Withheld card notice: stands in place of the fallback notice on a withheld answer card, where no sources are listed. */
+export const WITHHELD_CARD_NOTICE = "No checked answer. The draft did not pass the checks, so no answer or sources are shown.";
 /** B-1: the card marker for an unconfirmed authority, visible word plus hidden text. */
 export const UNCONFIRMED_CARD_MARKER = "Unconfirmed";
 export const UNCONFIRMED_CARD_HIDDEN = " source: not confirmed to apply to your question";

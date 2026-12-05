@@ -13,6 +13,8 @@ import {
   OUTAGE_NOTICE_SECTION,
   SOURCES_ONLY_HEADING,
   WITHHELD_BODY_LEAD,
+  WITHHELD_CARD_NOTICE,
+  EDITION_CAVEAT,
   type StatusLine,
 } from "../lib/open-order/status-line";
 import type { AiAuthority } from "../lib/open-order/types";
@@ -56,20 +58,21 @@ test("withheld gate: only a done event that did not abstain and gave an answer i
   assert.equal(answerGateFromDone("done"), "withheld");
 });
 
-test("withheld notices: the existing lead notice is reused byte for byte", () => {
-  assert.deepEqual(withheldNotices(WITHHELD_TEXT), [FALLBACK_NOTICE]);
+test("withheld notices: lead notices are reused byte for byte, the fallback notice is replaced on the card", () => {
+  assert.deepEqual(withheldNotices(WITHHELD_TEXT), [WITHHELD_CARD_NOTICE]);
   assert.deepEqual(withheldNotices(`${OUTAGE_NOTICE_SECTION}\n\nBottom line:\nx [SO 990].`), [OUTAGE_NOTICE_SECTION]);
   assert.deepEqual(withheldNotices(AI_UNAVAILABLE_NOTICE), [AI_UNAVAILABLE_NOTICE]);
-  // A withheld text with no lead notice falls back to the fallback notice, never to its body.
-  assert.deepEqual(withheldNotices("Bottom line:\nx [SO 990]."), [FALLBACK_NOTICE]);
-  assert.deepEqual(withheldNotices(""), [FALLBACK_NOTICE]);
+  // A withheld text with no lead notice shows the withheld card notice, never its body.
+  assert.deepEqual(withheldNotices("Bottom line:\nx [SO 990]."), [WITHHELD_CARD_NOTICE]);
+  assert.deepEqual(withheldNotices(""), [WITHHELD_CARD_NOTICE]);
 });
 
 test("withheld render: the card shows the lead notice only, with no body and no citations", async () => {
   const html = await panel({
     answerGate: "withheld", answerText: WITHHELD_TEXT, authorities: [SO_990, SR_990], statusLine: NOT_VERIFIED,
   });
-  assert.ok(html.includes(FALLBACK_NOTICE));
+  assert.ok(html.includes(WITHHELD_CARD_NOTICE));
+  assert.equal(html.includes(FALLBACK_NOTICE), false);
   assert.ok(html.includes("data-answer-withheld"));
   assert.equal(noticeCount(html), 1);
   assertNoBodyNoCites(html, "withheld");
@@ -93,6 +96,7 @@ test("streaming race: a withheld answer shows nothing of its body or citations b
   const afterDelta = await panel({ answerGate: "pending", isLoading: true, stageLabel: "Checking", answerText: WITHHELD_TEXT });
   assertNoBodyNoCites(afterDelta, "after answer_delta");
   assert.equal(afterDelta.includes(FALLBACK_NOTICE), false);
+  assert.equal(afterDelta.includes(WITHHELD_CARD_NOTICE), false);
   // The authorities event has arrived, done has not.
   const afterAuthorities = await panel({
     answerGate: "pending", isLoading: true, stageLabel: "Checking", answerText: WITHHELD_TEXT, authorities: [SO_990, SR_990],
@@ -103,7 +107,7 @@ test("streaming race: a withheld answer shows nothing of its body or citations b
     answerGate: "withheld", answerText: WITHHELD_TEXT, authorities: [SO_990, SR_990], statusLine: NOT_VERIFIED,
   });
   assertNoBodyNoCites(afterDone, "after done");
-  assert.ok(afterDone.includes(FALLBACK_NOTICE));
+  assert.ok(afterDone.includes(WITHHELD_CARD_NOTICE));
 });
 
 test("streaming race: a stream that ends before done shows the error and no body or citations", async () => {
@@ -157,7 +161,9 @@ test("route to render: a withheld row from the route renders its notice only", a
     authorities: (done.authorities as AiAuthority[]) ?? [],
     statusLine: done.statusLine as StatusLine,
   });
-  assert.ok(html.includes(FALLBACK_NOTICE));
+  assert.ok(String(done.answerText).startsWith(FALLBACK_NOTICE));
+  assert.ok(html.includes(WITHHELD_CARD_NOTICE));
+  assert.equal(html.includes(FALLBACK_NOTICE), false);
   assertNoBodyNoCites(html, "route withheld");
 });
 
@@ -185,4 +191,26 @@ test("hook wiring: the gate resets on each ask and is set only from the done eve
   const errorAt = hook.indexOf("eventName === \"error\"");
   const setAt = hook.indexOf("setAnswerGate(answerGateFromDone(data));");
   assert.ok(doneAt > 0 && setAt > doneAt && setAt < errorAt);
+});
+
+test("withheld card wording: the exact new notice is on the withheld card and on no served row", async () => {
+  assert.equal(WITHHELD_CARD_NOTICE, "No checked answer. The draft did not pass the checks, so no answer or sources are shown.");
+  const STALE = "Treat the listed sources as starting points only.";
+  const withheld = await panel({
+    answerGate: "withheld", answerText: WITHHELD_TEXT, authorities: [SO_990, SR_990], statusLine: NOT_VERIFIED,
+  });
+  assert.equal(withheld.split(WITHHELD_CARD_NOTICE).length - 1, 1);
+  assert.equal(withheld.includes(STALE), false);
+  // The status line, with its edition caveat, stays on the withheld card.
+  assert.ok(withheld.includes("aiAnswerStatus"));
+  assert.ok(withheld.includes(EDITION_CAVEAT));
+  for (const [name, over] of Object.entries(SERVED_PIN_CASES)) {
+    assert.equal((await panel(over)).includes(WITHHELD_CARD_NOTICE), false, name);
+  }
+  // A served row that leads with the fallback notice keeps the fallback notice as written.
+  const servedFallback = await panel({ answerGate: "served", answerText: WITHHELD_TEXT, authorities: [SO_990], statusLine: NOT_VERIFIED });
+  assert.ok(servedFallback.includes(FALLBACK_NOTICE));
+  assert.equal(servedFallback.includes(WITHHELD_CARD_NOTICE), false);
+  // The route still leads a withheld answer with the fallback notice; only the card replaces it.
+  assert.ok(WITHHELD_TEXT.startsWith(FALLBACK_NOTICE));
 });
