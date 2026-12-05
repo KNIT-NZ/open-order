@@ -19,19 +19,20 @@ import { NOT_VERIFIED, SERVED_OUTAGE_DRAFT_TEXT, SERVED_PIN_CASES, SO_990, SUPPO
 
 const sha = (text: string) => createHash("sha256").update(text, "utf8").digest("hex");
 const STATUS_CLAUSE = "; treat listed sources as starting points only";
-const OUTAGE_CLAUSE = " whether the listed sources apply to your question";
+const OUTAGE_SENTENCE = " Open Order could not check whether the listed sources apply to your question.";
 const explanationSpan = (text: string) => `<span class="aiAnswerStatusExplanation">${text}</span>`;
 
 test("withheld wording pins: both card strings are byte-exact and are pure deletions of the served wording", () => {
   assert.equal(WITHHELD_NOT_VERIFIED_EXPLANATION, "Checks did not run, did not finish or did not pass.");
   assert.equal(Buffer.byteLength(WITHHELD_NOT_VERIFIED_EXPLANATION, "utf8"), 51);
   assert.equal(sha(WITHHELD_NOT_VERIFIED_EXPLANATION), "066511838e954e588a4c927112f435e85af31ff1145bb384bd137bc08637d90b");
-  assert.equal(WITHHELD_OUTAGE_NOTICE, "No answer to quote. Open Order could not check.");
-  assert.equal(Buffer.byteLength(WITHHELD_OUTAGE_NOTICE, "utf8"), 47);
-  assert.equal(sha(WITHHELD_OUTAGE_NOTICE), "62fd68a38b1a4776bae6c17540afd83773ba183c1e6015598cceebe83cb678ff");
-  // Each is the served string with one clause cut out and nothing added.
+  assert.equal(WITHHELD_OUTAGE_NOTICE, "No answer to quote.");
+  assert.equal(Buffer.byteLength(WITHHELD_OUTAGE_NOTICE, "utf8"), 19);
+  assert.equal(sha(WITHHELD_OUTAGE_NOTICE), "8a0f4b7a5dd7389c7911c1b87e4d048069d680737d24167d3a5b6d74f21d599b");
+  // Each is the served string with one part cut out and nothing added: a clause of the status
+  // explanation, and the second sentence of the outage notice with the space before it.
   assert.equal(STATUS_EXPLANATIONS.not_verified.split(STATUS_CLAUSE).join(""), WITHHELD_NOT_VERIFIED_EXPLANATION);
-  assert.equal(OUTAGE_NOTICE_SECTION.split(OUTAGE_CLAUSE).join(""), WITHHELD_OUTAGE_NOTICE);
+  assert.equal(OUTAGE_NOTICE_SECTION.split(OUTAGE_SENTENCE).join(""), WITHHELD_OUTAGE_NOTICE);
   for (const value of [WITHHELD_NOT_VERIFIED_EXPLANATION, WITHHELD_OUTAGE_NOTICE]) {
     assert.equal(/listed|sources|starting points/i.test(value), false, value);
     assert.equal(/\s{2}|\s[.;,]|[;,]\.|^\s|\s$/.test(value), false, value);
