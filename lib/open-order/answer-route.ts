@@ -99,7 +99,9 @@ import {
   leadWithFallbackNotice,
   leadWithOutageNotice,
   placeOutageNotice,
+  canonicalOutageDraftHeadings,
   demoteOutageDraft,
+  outageOptionLeadText,
   buildAuthorityPayload,
   buildAuthorityProfile,
   buildCorpusBridgeSearchRequests,
@@ -1503,10 +1505,14 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
 
             let finalAnswer = stripNonIdentifierBracketLabels(neutraliseForgedMarkers(normalizeAnswerFormatting(
               normalizeAnswerCitationLabels({
-                answerText: draftedAnswer,
+                // Outage only: headings in another form are made plain before any prune, so the
+                // options section is found and the risks lines keep their section.
+                answerText: outcomeState.adjudicationOutage ? canonicalOutageDraftHeadings(draftedAnswer) : draftedAnswer,
                 authorities: authorityPayload,
               }),
             )).split(`[${placeholderToken}]`).join("[citation not verified]"));
+            // Outage only: the option text the draft wrote under its options heading, read before the prune.
+            let outageOptionLeads = outcomeState.adjudicationOutage ? outageOptionLeadText(canonicalOutageDraftHeadings(draftedAnswer)) : [];
             let routePlaceholderSpans: PlaceholderSpan[] = [];
             const draftedSettlement = parseSettlement(finalAnswer);
             finalAnswer = draftedSettlement.text;
@@ -1902,7 +1908,8 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 repairPhase = "deterministic_checks";
                 let repairedAnswer = stripNonIdentifierBracketLabels(neutraliseForgedMarkers(normalizeAnswerFormatting(
                   normalizeAnswerCitationLabels({
-                    answerText: proposedRepair, authorities: authorityPayload,
+                    answerText: outcomeState.adjudicationOutage ? canonicalOutageDraftHeadings(proposedRepair) : proposedRepair,
+                    authorities: authorityPayload,
                   }),
                 )).split(`[${placeholderToken}]`).join("[citation not verified]"));
                 const repairedPrune = pruneValidatedAnswerContent({
@@ -1997,6 +2004,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                     }
                     noteCheckedWithholding();
                     finalAnswer = repairedAnswer;
+                    if (outcomeState.adjudicationOutage) outageOptionLeads = outageOptionLeadText(canonicalOutageDraftHeadings(proposedRepair));
                     answerClaims = repairedClaims;
                     claimValidation = reviewedRepair;
                     v401RepairDiagnostic = "accepted_after_recheck";
@@ -2534,7 +2542,14 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               outcomeState.providerRetries = Math.max(outcomeState.providerRetries, claimValidationAttempts - 1);
             }
             // After the hedge and the placeholder cap, so caveats and the settlement read the undemoted draft.
-            if (outcomeState.adjudicationOutage) finalAnswer = demoteOutageDraft(finalAnswer);
+            if (outcomeState.adjudicationOutage) {
+              finalAnswer = demoteOutageDraft(finalAnswer, {
+                authorities: grammarAuthorities,
+                actLabels: [...actLabels],
+                forumLabels: [...forumLabels],
+                optionLeads: outageOptionLeads,
+              });
+            }
             send("answer_delta", { text: finalAnswer });
 
             send(markOperationalTerminal("done"), {

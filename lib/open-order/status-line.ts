@@ -27,6 +27,9 @@ export const OUTAGE_NOTICE_SECTION =
   "No answer to quote. Open Order could not check whether the listed sources apply to your question.";
 /** Draft marker: marks a served draft after an adjudication outage. */
 export const OUTAGE_DRAFT_MARKER = "Unchecked draft: do not quote";
+/** Outage options line: stands in place of the "Your options" section of a served draft after an adjudication outage. */
+export const OUTAGE_OPTIONS_LINE =
+  "Options are not shown because Open Order could not check them. Check the official Standing Orders and Speakers’ Rulings, or ask the Office of the Clerk.";
 /** Fallback notice: leads every fallback that is not an adjudication outage. */
 export const FALLBACK_NOTICE = "No checked answer. Treat the listed sources as starting points only.";
 /** B-1: the card marker for an unconfirmed authority, visible word plus hidden text. */
