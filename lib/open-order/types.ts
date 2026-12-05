@@ -195,6 +195,8 @@ export type AiPipelineTrace = {
     groqRefusalClass?: "input_budget" | null;
   };
   shownAuthorities?: { count: number; unconfirmed: number };
+  /** Cite-target monitors on an actor-power question: counts, codes and unit labels only. */
+  citeTarget?: import("@/lib/ai/cite-target").CiteTargetMonitor;
   editionWarning?: string;
 };
 

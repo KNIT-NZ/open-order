@@ -8,6 +8,7 @@ import { ANSWER_STREAM_DEADLINE_MS } from "../lib/open-order/answer-stream";
 import { EMPTY_AI_DIAGNOSTICS } from "../lib/open-order/types";
 import { formatAiDebugSnapshot } from "../lib/open-order/format";
 import { publicFailureReason } from "../lib/ai/provider-resilience";
+import { questionFor } from "./answer-route-harness";
 import { resetPlaceholderTokensMintedInTests, placeholderTokensMintedInTests } from "../lib/citations/placeholder";
 import {
   attachClaimQualifications,
@@ -794,7 +795,7 @@ async function probe(
   const response = await (await loadAnswerRoute())(
     new NextRequest("http://localhost/api/ai/answer", {
       method: "POST",
-      body: JSON.stringify({ question: "May the House suspend the sitting?" }),
+      body: JSON.stringify({ question: questionFor(pack) }),
     }),
     {
       generateJson,

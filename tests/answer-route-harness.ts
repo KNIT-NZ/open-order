@@ -5,6 +5,7 @@ import { AiProviderError } from "../lib/ai/errors";
 import type { EditionFacts } from "../lib/edition-facts";
 import type { AiGenerateJsonRequest, AiStreamTextRequest } from "../lib/ai/types";
 import type { ProceduralSearchResponse, ProceduralSearchResult } from "../lib/procedural-search";
+import { classifyCiteTarget, parseActorPowerQuestion, type CiteTargetUnit } from "../lib/ai/cite-target";
 
 if (!process.env.DATABASE_URL) {
   process.env.DATABASE_URL = "postgresql://localhost/open_order_route_test?sslmode=disable";
@@ -18,6 +19,43 @@ async function loadAnswerRoute(): Promise<RunAnswerRoute> {
 }
 
 export const QUOTE = "The House may suspend the sitting when the Speaker so decides.";
+/** The default question; the default authority body confers the act it asks about. */
+export const DEFAULT_QUESTION = "May the House suspend the sitting?";
+/** A question that is not actor-power (2.1), for packs with a served unit in which questionFor finds no grant it can phrase as a who-question. */
+export const NEUTRAL_QUESTION = "What does the cited provision provide?";
+
+/**
+ * Test-only re-point (C8, R1-R2): a test that sends no question of its own gets one that every served unit
+ * confers, so the literal cite-target rule (2.3(4)) does not withhold or trim a pack for an act the test never
+ * asked about. The default question is kept when the served units confer it. Otherwise each grant sentence
+ * (... may <act>) in a served unit is tried as a who-question, and the first one that every served unit
+ * confers, read by the rule own classifier, is used. When a served unit holds no grant sentence that reads as an
+ * actor-power question (2.1), no actor-power question can be conferred by every served unit, so a question that
+ * is not actor-power is used and the rule does not run. When every served unit holds a grant sentence but none is
+ * conferred by all of them, the default is kept and the rule withholds or trims for a stated reason.
+ */
+export function questionFor(units: readonly CiteTargetUnit[]): string {
+  const confers = (question: string) => {
+    const act = parseActorPowerQuestion(question);
+    return act !== null && units.length > 0 && units.every((unit) => classifyCiteTarget(unit, act).class === "conferring");
+  };
+  if (units.length === 0 || confers(DEFAULT_QUESTION)) return DEFAULT_QUESTION;
+  let unitsWithoutGrant = 0;
+  for (const unit of units) {
+    let grantSentences = 0;
+    for (const sentence of String(unit.sectionContent ?? "").split(/(?<=[.;:])\s+|\n+/)) {
+      for (const match of sentence.matchAll(/\bmay\s+(?!not\b)(?:also\s+|only\s+)?([a-z][a-z-]*\b[^.;:]*)/gi)) {
+        const question = `Who may ${match[1].trim().replace(/[,\s]+$/, "")}?`;
+        if (parseActorPowerQuestion(question) === null) continue;
+        grantSentences += 1;
+        if (confers(question)) return question;
+      }
+    }
+    if (grantSentences === 0) unitsWithoutGrant += 1;
+  }
+  return unitsWithoutGrant > 0 ? NEUTRAL_QUESTION : DEFAULT_QUESTION;
+}
+
 export const EF_OK: EditionFacts = { ok: true, edition: "2026", inForce: "2 Oct 2026", asAt: "29 Nov 2026", corpusId: "34b59245" };
 
 export function authority(
@@ -58,8 +96,12 @@ function outage(message: string, statusCode: number): AiProviderError {
 
 export type AskInput = {
   draft: string;
+  /** The question sent to the route; when absent, one that the served units confer (see questionFor). */
+  question?: string;
   incident?: boolean;
   authorities?: ProceduralSearchResult[];
+  /** The code-admitted pack the selector returns; the retrieved authorities when absent. */
+  selected?: ProceduralSearchResult[];
   facts?: EditionFacts;
   adjudicator?: "throw" | "ok";
   adjudicatorSelects?: string[];
@@ -83,6 +125,15 @@ export type AskInput = {
 };
 
 export type AskResult = { done: Record<string, unknown>; validatorCalls: number };
+
+/** The units the route serves before the cite-target rule: the selector pack, or the adjudicated labels. */
+function servedFor(input: AskInput, pack: ProceduralSearchResult[]): ProceduralSearchResult[] {
+  if (input.selected) return input.selected;
+  if (input.adjudicator === "throw") return pack;
+  const labels = new Set(input.adjudicatorSelects ?? [pack[0]?.citationLabel]);
+  const adjudicated = pack.filter((item) => labels.has(item.citationLabel));
+  return adjudicated.length > 0 ? adjudicated : pack;
+}
 
 export async function askRoute(input: AskInput): Promise<AskResult> {
   const pack = input.authorities ?? [authority("SO 1", "s1")];
@@ -135,7 +186,7 @@ export async function askRoute(input: AskInput): Promise<AskResult> {
   const response = await (await loadAnswerRoute())(
     new NextRequest("http://localhost/api/ai/answer", {
       method: "POST",
-      body: JSON.stringify({ question: "May the House suspend the sitting?" }),
+      body: JSON.stringify({ question: input.question ?? questionFor(servedFor(input, pack)) }),
     }),
     {
       generateJson: input.providers?.generateJson ?? generateJson,
@@ -147,7 +198,7 @@ export async function askRoute(input: AskInput): Promise<AskResult> {
       }),
       loadHeadings: async () => [],
       selectV517ProductionAuthorities: async () => ({
-        finalAuthorities: pack, prePruneLabels: [], selectedLabels: [], prunedRedundant: [],
+        finalAuthorities: input.selected ?? pack, prePruneLabels: [], selectedLabels: [], prunedRedundant: [],
         minObligationCoverage: 1, allObligationsComplete: true,
         obligationDetails: [{ coverage: 1, complete: true }],
         candidateCount: pack.length, evidenceAdmission: "synthetic", rejectedAuthorities: [],

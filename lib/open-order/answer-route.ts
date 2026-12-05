@@ -75,6 +75,9 @@ import {
 } from "@/lib/ai/prompts";
 import { findOmittedSourceQualifications } from "@/lib/ai/qualification-guard";
 import {
+  applyCiteTargetRule, citeTargetCountLateDrops, citeTargetFailClosed, citeTargetGuardStop, citeTargetLatePass, type CiteTargetMonitor,
+} from "@/lib/ai/cite-target";
+import {
   adjudicationRouting, admitJudgedOverlooked, applyCodeAdmission, buildV40Dossier, recoveryWithinBudget, validateV40Proposal,
   verifiedQualificationUnits,
   v40SourceScopeMismatch,
@@ -352,6 +355,8 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
       const groqAdjudicationFit: { reported: boolean; trimmedUnits: number; refusalClass: "input_budget" | null } = {
         reported: false, trimmedUnits: 0, refusalClass: null,
       };
+      // Cite-target monitors for actor-power questions: counts, codes and unit labels only.
+      let citeTargetTrace: CiteTargetMonitor | null = null;
       // `other` is a failed attempt that was not a 429, a 5xx, or a timeout.
       const providerAttempts: Array<{ model: string; outcome: "ok" | "429" | "5xx" | "timeout" | "other" }> = [];
       const stageModels: Array<{ task: string; model: string; outcome: "ok" | "429" | "5xx" | "timeout" | "other" }> = [];
@@ -430,6 +435,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               ? { groqTrimmedUnits: groqAdjudicationFit.trimmedUnits, groqRefusalClass: groqAdjudicationFit.refusalClass }
               : {}),
           },
+          ...(citeTargetTrace ? { citeTarget: structuredClone(citeTargetTrace) } : {}),
           shownAuthorities: {
             count: shown.length,
             unconfirmed: shown.filter((item) => item?.unconfirmed === true).length,
@@ -1140,14 +1146,44 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             && buildV40Dossier({ question, searches, legacySelected: v40AuthoritySet }).length === 0) {
             markNoSourceBodies();
           }
+          // Cite target: on an actor-power question an already-served item keeps, swaps in or co-serves only
+          // units whose own text confers the asked act, all from the code-admitted set, or it is withheld.
+          // It does not run on recovery serves or on a qualification-only pack, and never on a non-serve.
+          const preCiteTargetSet = v40AuthoritySet;
+          const citeTarget = outcomeState.adjudicationRecovery || qualificationOnlyPack
+            ? null
+            : applyCiteTargetRule({
+                question,
+                served: v40AuthoritySet,
+                candidates: [...codeAdmittedById.values()],
+                allowSwapIn: outcomeState.adjudicationOutage !== true,
+              });
+          if (citeTarget?.monitor) citeTargetTrace = citeTarget.monitor;
+          if (citeTarget?.applies) {
+            v40AuthoritySet = citeTarget.authorities;
+            if (citeTarget.label === "partial" && !outcomeState.partial.includes("partial")) outcomeState.partial.push("partial");
+          }
+          // L1: a route fail-closed also clears the withdrawn proposal from the monitor.
+          const citeTargetWithhold = (stop: NonNullable<CiteTargetMonitor["stop"]>) => {
+            if (citeTargetTrace) citeTargetFailClosed(citeTargetTrace, stop);
+          };
           // A rule explanation serves only units whose text attests the asked act and object. On the adjudicated
           // path this runs after adjudication and only removes units, so it never serves what adjudication withheld.
           if (adjudicationRoute.reason === "planner_explain_rule" || (v40IncidentGate && plan.intent === "explain_rule")) {
-            const kept = v40AuthoritySet.filter((authority) => quoteAttestsActAndObject(
+            const attests = (authority: (typeof v40AuthoritySet)[number]) => quoteAttestsActAndObject(
               authority.sectionContent ?? "", plan.situation?.action, plan.situation?.verb, plan.situation?.object,
-            ));
+            );
+            const kept = v40AuthoritySet.filter(attests);
             if (kept.length < v40AuthoritySet.length) noteActFacet();
             v40AuthoritySet = kept;
+            // STOP4: a withhold by this guard on the pre-change set is never turned into a serve.
+            const guardStop = citeTarget?.applies
+              ? citeTargetGuardStop({ before: preCiteTargetSet, guardedAfter: kept, keep: attests })
+              : null;
+            if (guardStop) {
+              v40AuthoritySet = [];
+              citeTargetWithhold(guardStop);
+            }
           }
           {
             const knownStatus = new Set(["not_nominated", "rejected", "admitted", "withheld_no_primary", "not_reviewed_limit"]);
@@ -1268,6 +1304,24 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             }
             if (outcome === "uncertain") noteForumQualification([authority.citationLabel]);
             forumKept.push(authority);
+          }
+          // Cite-target late pass (2.3(9)) on the final list, after every later step that can add a unit:
+          // a late unit that does not confer the act is dropped and the item kept; a failing primary or
+          // CONFERRING unit withholds the item.
+          if (citeTarget?.applies && citeTarget.act && forumKept.length > 0) {
+            const late = citeTargetLatePass({
+              act: citeTarget.act,
+              before: preCiteTargetSet,
+              ruled: citeTarget.authorities,
+              candidates: [...codeAdmittedById.values()],
+              after: forumKept,
+              primaryId: citeTarget.primaryId,
+            });
+            if (citeTargetTrace) citeTargetCountLateDrops(citeTargetTrace, late.dropped);
+            forumKept.splice(0, forumKept.length, ...late.authorities);
+            if (late.stop) citeTargetWithhold(late.stop);
+            else if (late.authorities.length === 0) citeTargetWithhold("primary_not_conferring");
+            else if (late.partial && !outcomeState.partial.includes("partial")) outcomeState.partial.push("partial");
           }
           selected = { ...selected, finalAuthorities: forumKept };
           const finalAuthorities = forumKept;

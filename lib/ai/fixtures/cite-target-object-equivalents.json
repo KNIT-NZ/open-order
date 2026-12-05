@@ -1,0 +1,6 @@
+{
+  "note": "Closed list of object equivalents for the cite-target classifier. Each entry is pinned by a synthetic fixture test in tests/cite-target.test.ts. No other expansion is made.",
+  "entries": [
+    { "object": "leave", "equivalents": ["permission"] }
+  ]
+}
