@@ -3761,7 +3761,7 @@ export function outageOptionLeadText(answerText: string): string[] {
     const trimmed = line.trim();
     if (/^(?:\*\*)?Your options\s*:?(?:\*\*)?$/i.test(trimmed)) {
       open = true;
-    } else if (open && trimmed && !isOutageMarkedHeading(trimmed) && !OUTAGE_OPTION_ITEM.test(line)) {
+    } else if (open && trimmed && !isOutageHeadingLike(trimmed) && !OUTAGE_OPTION_ITEM.test(line)) {
       const key = optionLeadKey(trimmed);
       if (key) leads.push(key);
     } else {

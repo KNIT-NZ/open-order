@@ -11,13 +11,13 @@ const FIXED_LINE =
   "Options are not shown because Open Order could not check them. Check the official Standing Orders and Speakers’ Rulings, or ask the Office of the Clerk.";
 const count = (text: string, part: string) => text.split(part).length - 1;
 const exactLines = (text: string, line: string) => text.split("\n").filter((item) => item === line).length;
-const PACK = [authority("SO 1", "s1"), authority("SO 2", "s2"), authority("SO 3", "s3")];
-const SELECT_ALL = ["SO 1", "SO 2", "SO 3"];
-const OPTION = `- ${QUOTE} [SO 2]`;
-const RISK = `- ${QUOTE} [SO 3]`;
+const PACK = [authority("SO 990", "s990"), authority("SO 991", "s991"), authority("SO 992", "s992")];
+const SELECT_ALL = ["SO 990", "SO 991", "SO 992"];
+const OPTION = `- ${QUOTE} [SO 991]`;
+const RISK = `- ${QUOTE} [SO 992]`;
 const DRAFT = answerDraft([
-  ["Bottom line:", [`${QUOTE} [SO 1]`]],
-  ["What this means:", [`${QUOTE} [SO 1]`]],
+  ["Bottom line:", [`${QUOTE} [SO 990]`]],
+  ["What this means:", [`${QUOTE} [SO 990]`]],
   ["Your options:", [OPTION, OPTION]],
   ["Risks or constraints:", [RISK]],
 ]);
@@ -37,7 +37,7 @@ test("outage options line: an outage draft shows no option lines and the fixed l
   const answer = String(done.answerText);
   assert.equal(answer.startsWith(`${OUTAGE_NOTICE_SECTION}\n\n${OUTAGE_DRAFT_MARKER}\n\n`), true);
   assert.equal(/^Your options/im.test(answer), false);
-  assert.equal(count(answer, "[SO 2]"), 0);
+  assert.equal(count(answer, "[SO 991]"), 0);
   assert.equal(exactLines(answer, OPTION), 0);
   assert.equal(answer.includes("Your options"), false);
   assert.equal(count(answer, FIXED_LINE), 1);
@@ -62,27 +62,27 @@ test("outage options line: without an outage the options are shown and the fixed
 
 test("demoteOutageDraft: every options section goes, the fixed line stands once where the first was", () => {
   const text = leadWithOutageNotice([
-    "Bottom line:", "The answer [SO 1].", "",
-    "**Your options:**", "- First step [SO 2].", "", "- Second step [SO 2].", "",
-    "Risks or constraints:", "- A limit [SO 3].", "",
-    "Your options", "- Third step [SO 2].", "",
-    "Best authorities to inspect or cite:", "- [SO 1] governs the sitting.",
+    "Bottom line:", "The answer [SO 990].", "",
+    "**Your options:**", "- First step [SO 991].", "", "- Second step [SO 991].", "",
+    "Risks or constraints:", "- A limit [SO 992].", "",
+    "Your options", "- Third step [SO 991].", "",
+    "Best authorities to inspect or cite:", "- [SO 990] governs the sitting.",
   ].join("\n"));
   const once = demoteOutageDraft(text);
   assert.equal(once, [
     OUTAGE_NOTICE_SECTION, "", OUTAGE_DRAFT_MARKER, "",
-    "The answer [SO 1].", "",
+    "The answer [SO 990].", "",
     FIXED_LINE, "",
-    "Risks or constraints:", "- A limit [SO 3].", "",
-    "Best authorities to inspect or cite:", "- [SO 1] governs the sitting.",
+    "Risks or constraints:", "- A limit [SO 992].", "",
+    "Best authorities to inspect or cite:", "- [SO 990] governs the sitting.",
   ].join("\n"));
   assert.equal(demoteOutageDraft(once), once);
 });
 
 test("demoteOutageDraft: options go even without a Bottom line; no options means no fixed line", () => {
-  const bare = "What this means:\nMore [SO 1].\n\nYour options:\n- A step [SO 2].\n\nRisks or constraints:\n- A limit [SO 3].";
-  assert.equal(demoteOutageDraft(bare), `What this means:\nMore [SO 1].\n\n${FIXED_LINE}\n\nRisks or constraints:\n- A limit [SO 3].`);
-  const plain = leadWithOutageNotice("Bottom line:\nThe answer [SO 1].\n\nRisks or constraints:\n- A limit [SO 3].");
+  const bare = "What this means:\nMore [SO 990].\n\nYour options:\n- A step [SO 991].\n\nRisks or constraints:\n- A limit [SO 992].";
+  assert.equal(demoteOutageDraft(bare), `What this means:\nMore [SO 990].\n\n${FIXED_LINE}\n\nRisks or constraints:\n- A limit [SO 992].`);
+  const plain = leadWithOutageNotice("Bottom line:\nThe answer [SO 990].\n\nRisks or constraints:\n- A limit [SO 992].");
   assert.equal(count(demoteOutageDraft(plain), FIXED_LINE), 0);
 });
 
@@ -102,8 +102,8 @@ const RISK_HEADINGS = [
 // Forms the pipeline already reads as the plain options heading outside an outage.
 const PLAIN_OPTION_HEADINGS = new Set(["Your options:", "Your Options:", "YOUR OPTIONS:", "Your options", "  Your options:"]);
 const variantDraft = (optionHeading: string, riskHeading: string) => answerDraft([
-  ["Bottom line:", [`${QUOTE} [SO 1]`]],
-  ["What this means:", [`${QUOTE} [SO 1]`]],
+  ["Bottom line:", [`${QUOTE} [SO 990]`]],
+  ["What this means:", [`${QUOTE} [SO 990]`]],
   [optionHeading, [OPTION, OPTION]],
   [riskHeading, [RISK]],
 ]);
@@ -115,7 +115,7 @@ const lineCount = (text: string, part: string) => text.split("\n").filter((line)
 
 function assertOutageOptionsReplaced(answer: string, label: string): void {
   assert.equal(answer.startsWith(`${OUTAGE_NOTICE_SECTION}\n\n${OUTAGE_DRAFT_MARKER}\n\n`), true, label);
-  assert.equal(lineCount(answer, "[SO 2]"), 0, `${label}: an option line is shown`);
+  assert.equal(lineCount(answer, "[SO 991]"), 0, `${label}: an option line is shown`);
   assert.equal(exactLines(answer, FIXED_LINE), 1, `${label}: the fixed line is not shown once`);
   assert.equal(exactLines(answer, "Risks or constraints:"), 1, `${label}: the risks heading is missing`);
   assert.equal(exactLines(answer, RISK), 1, `${label}: the risks line is missing`);
@@ -140,9 +140,9 @@ for (const heading of RISK_HEADINGS) {
 for (const heading of ["Your options:", "**Your options:**", "Options:", "Next steps -"]) {
   test(`outage options line: route, options text on the heading line ${JSON.stringify(heading)} is not shown`, async () => {
     const draft = answerDraft([
-      ["Bottom line:", [`${QUOTE} [SO 1]`]],
-      ["What this means:", [`${QUOTE} [SO 1]`]],
-      [`${heading} ${QUOTE} [SO 2]`, [OPTION]],
+      ["Bottom line:", [`${QUOTE} [SO 990]`]],
+      ["What this means:", [`${QUOTE} [SO 990]`]],
+      [`${heading} ${QUOTE} [SO 991]`, [OPTION]],
       ["Risks or constraints:", [RISK]],
     ]);
     assertOutageOptionsReplaced(await outageAnswer(draft), heading);
@@ -151,26 +151,26 @@ for (const heading of ["Your options:", "**Your options:**", "Options:", "Next s
 
 test("outage options line: route, risks text on the heading line stays under the risks heading", async () => {
   const draft = answerDraft([
-    ["Bottom line:", [`${QUOTE} [SO 1]`]],
-    ["What this means:", [`${QUOTE} [SO 1]`]],
+    ["Bottom line:", [`${QUOTE} [SO 990]`]],
+    ["What this means:", [`${QUOTE} [SO 990]`]],
     ["**Your options:**", [OPTION]],
-    [`Risks: ${QUOTE} [SO 3]`, []],
+    [`Risks: ${QUOTE} [SO 992]`, []],
   ]);
   const answer = await outageAnswer(draft);
-  assert.equal(lineCount(answer, "[SO 2]"), 0);
+  assert.equal(lineCount(answer, "[SO 991]"), 0);
   assert.equal(exactLines(answer, FIXED_LINE), 1);
   const risks = answer.indexOf("Risks or constraints:");
   assert.ok(risks > answer.indexOf(FIXED_LINE));
-  assert.equal(lineCount(answer.slice(risks), "[SO 3]"), 1);
+  assert.equal(lineCount(answer.slice(risks), "[SO 992]"), 1);
 });
 
 test("outage options line: route, every heading in markdown form: options replaced, risks and authorities kept", async () => {
   const draft = answerDraft([
-    ["Bottom line:", [`${QUOTE} [SO 1]`]],
-    ["## What this means", [`${QUOTE} [SO 1]`]],
+    ["Bottom line:", [`${QUOTE} [SO 990]`]],
+    ["## What this means", [`${QUOTE} [SO 990]`]],
     ["## Your options", [OPTION]],
     ["## Risks", [RISK]],
-    ["## Best authorities to inspect or cite", ["- [SO 3] governs the sitting."]],
+    ["## Best authorities to inspect or cite", ["- [SO 992] governs the sitting."]],
   ]);
   const answer = await outageAnswer(draft);
   assertOutageOptionsReplaced(answer, "markdown headings");
@@ -182,7 +182,7 @@ test("outage options line: route, every heading in markdown form: options replac
 for (const heading of OPTION_HEADINGS) {
   test(`outage options line: no outage, options heading ${JSON.stringify(heading)}: options shown as before, no fixed line`, async () => {
     const answer = await servedAnswer(variantDraft(heading, "Risks or constraints:"));
-    assert.equal(lineCount(answer, "[SO 2]"), 2);
+    assert.equal(lineCount(answer, "[SO 991]"), 2);
     assert.equal(count(answer, FIXED_LINE), 0);
     assert.equal(exactLines(answer, RISK), 1);
     assert.equal(count(answer, OUTAGE_DRAFT_MARKER), 0);
@@ -192,20 +192,20 @@ for (const heading of OPTION_HEADINGS) {
 for (const heading of RISK_HEADINGS) {
   test(`outage options line: no outage, risks heading ${JSON.stringify(heading)}: options and risks shown as before`, async () => {
     const answer = await servedAnswer(variantDraft("Your options:", heading));
-    assert.equal(lineCount(answer, "[SO 2]"), 2);
+    assert.equal(lineCount(answer, "[SO 991]"), 2);
     assert.equal(exactLines(answer, RISK), 1);
     assert.equal(count(answer, FIXED_LINE), 0);
   });
 }
 test("outage options line: no outage, options and risks text on heading lines is left as written", async () => {
   const draft = answerDraft([
-    ["Bottom line:", [`${QUOTE} [SO 1]`]],
-    [`**Your options:** ${QUOTE} [SO 2]`, []],
-    [`Risks: ${QUOTE} [SO 3]`, []],
+    ["Bottom line:", [`${QUOTE} [SO 990]`]],
+    [`**Your options:** ${QUOTE} [SO 991]`, []],
+    [`Risks: ${QUOTE} [SO 992]`, []],
   ]);
   const answer = await servedAnswer(draft);
-  assert.equal(exactLines(answer, `**Your options:** ${QUOTE} [SO 2]`), 1);
-  assert.equal(exactLines(answer, `Risks: ${QUOTE} [SO 3]`), 1);
+  assert.equal(exactLines(answer, `**Your options:** ${QUOTE} [SO 991]`), 1);
+  assert.equal(exactLines(answer, `Risks: ${QUOTE} [SO 992]`), 1);
 });
 
 test("canonicalOutageDraftHeadings: heading forms become plain headings; other lines are unchanged", () => {
@@ -217,15 +217,15 @@ test("canonicalOutageDraftHeadings: heading forms become plain headings; other l
     ["_Your options:_", "Your options:"], ["_Risks_", "Risks or constraints:"], ["## _What this means_", "What this means:"],
     ["***Your options***", "Your options:"], ["**_Constraints_**", "Risks or constraints:"],
   ];
-  const bottom = "Bottom line:\nThe answer [SO 1].\n";
+  const bottom = "Bottom line:\nThe answer [SO 990].\n";
   for (const [input, expected] of cases) {
     assert.equal(canonicalOutageDraftHeadings(`${bottom}${input}`), `${bottom}${expected}`, input);
   }
-  assert.equal(canonicalOutageDraftHeadings(`${bottom}**Your options:** Seek leave [SO 2].`), `${bottom}Your options:\nSeek leave [SO 2].`);
-  assert.equal(canonicalOutageDraftHeadings(`${bottom}Risks - the Speaker decides [SO 3].`), `${bottom}Risks or constraints:\nthe Speaker decides [SO 3].`);
+  assert.equal(canonicalOutageDraftHeadings(`${bottom}**Your options:** Seek leave [SO 991].`), `${bottom}Your options:\nSeek leave [SO 991].`);
+  assert.equal(canonicalOutageDraftHeadings(`${bottom}Risks - the Speaker decides [SO 992].`), `${bottom}Risks or constraints:\nthe Speaker decides [SO 992].`);
   const unchanged = [
-    "**Bottom line:**", "Bottom line:", "- Options: seek leave [SO 2].", "The options are limited [SO 2].",
-    "What this means for the member is unclear [SO 1].", "Settlement: supported", "* Constraints", "* Options",
+    "**Bottom line:**", "Bottom line:", "- Options: seek leave [SO 991].", "The options are limited [SO 991].",
+    "What this means for the member is unclear [SO 990].", "Settlement: supported", "* Constraints", "* Options",
     "*Your options", "_Risks", "* Risks or constraints:", "",
   ].join("\n");
   assert.equal(canonicalOutageDraftHeadings(unchanged), unchanged);
@@ -234,34 +234,34 @@ test("canonicalOutageDraftHeadings: heading forms become plain headings; other l
 // Only a draft with a Bottom line heading the pipeline already reads is changed; any other draft is
 // returned as it is, so its pruning, claim check and fallback stay as they were.
 test("canonicalOutageDraftHeadings: a draft without a plain Bottom line is returned unchanged", () => {
-  for (const bottom of ["**Bottom line:**", "## Bottom line", "*Bottom line*", "Bottom line - the answer [SO 1].", ""]) {
-    const draft = [bottom, "The answer [SO 1].", "", "**Your options:**", "- A step [SO 2].", "", "## Risks", "- A limit [SO 3]."].join("\n");
+  for (const bottom of ["**Bottom line:**", "## Bottom line", "*Bottom line*", "Bottom line - the answer [SO 990].", ""]) {
+    const draft = [bottom, "The answer [SO 990].", "", "**Your options:**", "- A step [SO 991].", "", "## Risks", "- A limit [SO 992]."].join("\n");
     assert.equal(canonicalOutageDraftHeadings(draft), draft, bottom);
   }
   for (const bottom of ["Bottom line:", "Bottom line", "BOTTOM LINE:", "bottom line :"]) {
-    const draft = [bottom, "The answer [SO 1].", "", "**Your options:**", "- A step [SO 2]."].join("\n");
-    assert.equal(canonicalOutageDraftHeadings(draft), [bottom, "The answer [SO 1].", "", "Your options:", "- A step [SO 2]."].join("\n"), bottom);
+    const draft = [bottom, "The answer [SO 990].", "", "**Your options:**", "- A step [SO 991]."].join("\n");
+    assert.equal(canonicalOutageDraftHeadings(draft), [bottom, "The answer [SO 990].", "", "Your options:", "- A step [SO 991]."].join("\n"), bottom);
   }
 });
 
 // A qualification that sat on a dropped option line moves to the first remaining claim citing that source.
 test("demoteOutageDraft: with a hedge, a forum qualification on a dropped option moves to the next claim citing it", () => {
-  const authorities = ["SO 1", "SO 2", "SO 3"].map((citationLabel) => ({ citationLabel, sectionContent: QUOTE }));
-  const qualification = "[SO 2] has not been confirmed to be the body the question is about.";
+  const authorities = ["SO 990", "SO 991", "SO 992"].map((citationLabel) => ({ citationLabel, sectionContent: QUOTE }));
+  const qualification = "[SO 991] has not been confirmed to be the body the question is about.";
   const text = leadWithOutageNotice([
-    "Bottom line:", `${QUOTE} [SO 1]`, "",
-    "What this means:", `${QUOTE} [SO 1]`, "",
-    "Your options:", `- ${QUOTE} [SO 2] ${qualification}`, "",
-    "Risks or constraints:", `- ${QUOTE} [SO 2]`, "",
-    "Best authorities to inspect or cite:", "- [SO 2] the rule.",
+    "Bottom line:", `${QUOTE} [SO 990]`, "",
+    "What this means:", `${QUOTE} [SO 990]`, "",
+    "Your options:", `- ${QUOTE} [SO 991] ${qualification}`, "",
+    "Risks or constraints:", `- ${QUOTE} [SO 991]`, "",
+    "Best authorities to inspect or cite:", "- [SO 991] the rule.",
   ].join("\n"));
   assert.equal(count(demoteOutageDraft(text), qualification), 0);
-  const hedged = demoteOutageDraft(text, { authorities, forumLabels: ["SO 2"] });
-  assert.equal(exactLines(hedged, `- ${QUOTE} [SO 2] ${qualification}`), 1);
+  const hedged = demoteOutageDraft(text, { authorities, forumLabels: ["SO 991"] });
+  assert.equal(exactLines(hedged, `- ${QUOTE} [SO 991] ${qualification}`), 1);
   assert.equal(count(hedged, qualification), 1);
   assert.equal(exactLines(hedged, FIXED_LINE), 1);
-  assert.equal(demoteOutageDraft(hedged, { authorities, forumLabels: ["SO 2"] }), hedged);
-  const actHedged = demoteOutageDraft(text, { authorities, actLabels: ["SO 1"], forumLabels: ["SO 2"] });
+  assert.equal(demoteOutageDraft(hedged, { authorities, forumLabels: ["SO 991"] }), hedged);
+  const actHedged = demoteOutageDraft(text, { authorities, actLabels: ["SO 990"], forumLabels: ["SO 991"] });
   assert.equal(exactLines(actHedged, FIXED_LINE), 1);
   assert.equal(demoteOutageDraft(text, { authorities }), demoteOutageDraft(text));
 });
