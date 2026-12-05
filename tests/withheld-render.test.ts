@@ -14,6 +14,7 @@ import {
   SOURCES_ONLY_HEADING,
   WITHHELD_BODY_LEAD,
   WITHHELD_CARD_NOTICE,
+  WITHHELD_OUTAGE_NOTICE,
   EDITION_CAVEAT,
   type StatusLine,
 } from "../lib/open-order/status-line";
@@ -59,9 +60,9 @@ test("withheld gate: only a done event that did not abstain and gave an answer i
   assert.equal(answerGateFromDone("done"), "withheld");
 });
 
-test("withheld notices: lead notices are reused byte for byte, the fallback notice is replaced on the card", () => {
+test("withheld notices: lead notices are reused byte for byte, the fallback and outage notices are replaced on the card", () => {
   assert.deepEqual(withheldNotices(WITHHELD_TEXT), [WITHHELD_CARD_NOTICE]);
-  assert.deepEqual(withheldNotices(`${OUTAGE_NOTICE_SECTION}\n\nBottom line:\nx [SO 990].`), [OUTAGE_NOTICE_SECTION]);
+  assert.deepEqual(withheldNotices(`${OUTAGE_NOTICE_SECTION}\n\nBottom line:\nx [SO 990].`), [WITHHELD_OUTAGE_NOTICE]);
   assert.deepEqual(withheldNotices(AI_UNAVAILABLE_NOTICE), [AI_UNAVAILABLE_NOTICE]);
   // A withheld text with no lead notice shows the withheld card notice, never its body.
   assert.deepEqual(withheldNotices("Bottom line:\nx [SO 990]."), [WITHHELD_CARD_NOTICE]);
@@ -84,7 +85,8 @@ test("withheld render: outage and provider notices are shown as their own lead n
     answerGate: "withheld", answerText: `${OUTAGE_NOTICE_SECTION}\n\nBottom line:\n${WITHHELD_BODY_LEAD} [SO 990].`,
     authorities: [SO_990], statusLine: NOT_VERIFIED,
   });
-  assert.ok(outage.includes(OUTAGE_NOTICE_SECTION));
+  assert.ok(outage.includes(WITHHELD_OUTAGE_NOTICE));
+  assert.equal(outage.includes(OUTAGE_NOTICE_SECTION), false);
   assert.equal(outage.includes(FALLBACK_NOTICE), false);
   assertNoBodyNoCites(outage, "outage");
   const provider = await panel({ answerGate: "withheld", answerText: AI_UNAVAILABLE_NOTICE, statusLine: NOT_VERIFIED });

@@ -34,6 +34,10 @@ export const OUTAGE_OPTIONS_LINE =
 export const FALLBACK_NOTICE = "No checked answer. Treat the listed sources as starting points only.";
 /** Withheld card notice: stands in place of the fallback notice on a withheld answer card, where no sources are listed. */
 export const WITHHELD_CARD_NOTICE = "No checked answer. The draft did not pass the checks, so no answer or sources are shown.";
+/** Withheld card status explanation: the not-verified explanation without its source-list clause, because the card lists no sources. */
+export const WITHHELD_NOT_VERIFIED_EXPLANATION = "Checks did not run, did not finish or did not pass.";
+/** Withheld card outage notice: the outage notice without its source-list clause, because the card lists no sources. */
+export const WITHHELD_OUTAGE_NOTICE = "No answer to quote. Open Order could not check.";
 /** B-1: the card marker for an unconfirmed authority, visible word plus hidden text. */
 export const UNCONFIRMED_CARD_MARKER = "Unconfirmed";
 export const UNCONFIRMED_CARD_HIDDEN = " source: not confirmed to apply to your question";

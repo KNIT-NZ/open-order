@@ -179,7 +179,7 @@ export function AssistantPanel({
       {withheldNoticeList.length > 0 ? (
         <div className={styles.aiAnswerCard} data-answer-withheld="">
           <LeadNoticeBox notices={withheldNoticeList} />
-          {assistant.isLoading ? null : <AnswerStatusLine line={assistant.statusLine} />}
+          {assistant.isLoading ? null : <AnswerStatusLine line={assistant.statusLine} withheld />}
         </div>
       ) : null}
 
