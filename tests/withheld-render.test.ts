@@ -199,7 +199,7 @@ test("hook wiring: the gate resets on each ask and is set only from the done eve
 });
 
 test("withheld card wording: the exact new notice is on the withheld card and on no served row", async () => {
-  assert.equal(WITHHELD_CARD_NOTICE, "No checked answer. The draft did not pass the checks, so no answer or sources are shown.");
+  assert.equal(WITHHELD_CARD_NOTICE, "No checked answer, so no answer or sources are shown.");
   const STALE = "Treat the listed sources as starting points only.";
   const withheld = await panel({
     answerGate: "withheld", answerText: WITHHELD_TEXT, authorities: [SO_990, SR_990], statusLine: NOT_VERIFIED,

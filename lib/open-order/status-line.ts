@@ -33,7 +33,7 @@ export const OUTAGE_OPTIONS_LINE =
 /** Fallback notice: leads every fallback that is not an adjudication outage. */
 export const FALLBACK_NOTICE = "No checked answer. Treat the listed sources as starting points only.";
 /** Withheld card notice: stands in place of the fallback notice on a withheld answer card, where no sources are listed. */
-export const WITHHELD_CARD_NOTICE = "No checked answer. The draft did not pass the checks, so no answer or sources are shown.";
+export const WITHHELD_CARD_NOTICE = "No checked answer, so no answer or sources are shown.";
 /** Withheld card status explanation: the not-verified explanation without its source-list clause, because the card lists no sources. */
 export const WITHHELD_NOT_VERIFIED_EXPLANATION = "Checks did not run, did not finish or did not pass.";
 /** Withheld card outage notice: the first sentence of the outage notice only, because the card lists no sources. */

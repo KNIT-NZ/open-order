@@ -12,6 +12,7 @@ import {
   OUTAGE_NOTICE_SECTION,
   STATUS_EXPLANATIONS,
   WITHHELD_BODY_LEAD,
+  WITHHELD_CARD_NOTICE,
   WITHHELD_NOT_VERIFIED_EXPLANATION,
   WITHHELD_OUTAGE_NOTICE,
 } from "../lib/open-order/status-line";
@@ -37,6 +38,14 @@ test("withheld wording pins: both card strings are byte-exact and are pure delet
     assert.equal(/listed|sources|starting points/i.test(value), false, value);
     assert.equal(/\s{2}|\s[.;,]|[;,]\.|^\s|\s$/.test(value), false, value);
   }
+});
+
+test("withheld card notice pin: byte-exact, and a pure deletion from the earlier card notice", () => {
+  assert.equal(WITHHELD_CARD_NOTICE, "No checked answer, so no answer or sources are shown.");
+  assert.equal(Buffer.byteLength(WITHHELD_CARD_NOTICE, "utf8"), 53);
+  assert.equal(sha(WITHHELD_CARD_NOTICE), "e766819c5d7820af38a3b1a8e51baaa59529e3f685e9be4fd36f742347dc754a");
+  const earlier = "No checked answer. The draft did not pass the checks, so no answer or sources are shown.";
+  assert.equal(earlier.split(". The draft did not pass the checks").join(""), WITHHELD_CARD_NOTICE);
 });
 
 test("withheld card: the status line and the outage notice carry no source-list wording", async () => {
