@@ -180,7 +180,7 @@ residue     = any other text containing a digit or number word        (* "para 2
 ### 4.1 Interface requirements (8c-82, 8c-83 #5, 8c-84 #1)
 - **Real provision trees.** The existence check (P-EXIST, P-NOTE) must use provision trees derived from the **admitted corpus source**, i.e. the fixed SO source fixture that the product already admits.
   - T is built from the admitted 2026 edition text only. Per-edition trees are not needed, because a non-current year never grounds (P-YEAR).
-  - The structure is still to be **confirmed against the official published source document**. The answer-key author does this in the answer-key work package.
+  - The structure is still to be **confirmed against the official published source document**. This is done in the work package for the reference answers.
 - **Validator interface.** The citation and mention validators receive, per admitted authority, `{ citationLabel, sectionContent }`, or a tree precomputed from that content.
   - `sectionContent` is the full section text the route already holds in `finalAuthorities[].sectionContent`.
   - T is **never** built from draft chunks, retrieved excerpts, model output or the draft.
