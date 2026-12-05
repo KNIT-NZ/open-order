@@ -31,7 +31,10 @@ nodeModule.prototype.require = function (this: unknown, id: string) {
 };
 
 const LONG = "Speakers\u0027 ruling";
-const SO39 = "39 Leave of absence\n(1) A member may be granted leave.\n(2) A leader may grant a member permission to be absent from the House.";
+// Production shape (S3): stored unit text has no number-and-heading line; it opens at the first marker.
+const SO39 = "(1) A member may be granted leave.\n(2) A leader may grant a member permission to be absent from the House.";
+// The second packed member also grants the asked act, so the packed bracket is a list of two conferring units.
+const SO40 = "A leader may grant a member leave for one sitting.";
 const AUTH = [
   { citationLabel: "SO 39", sectionContent: SO39 },
   { citationLabel: "SO 40", sectionContent: "40 Proceeding\nThe House proceeds when the Speaker so decides." },
@@ -160,7 +163,7 @@ function searchResult(label: string, corpus: string): ProceduralSearchResult {
     path: ["Chapter"], pathText: "Chapter", documentSlug: corpus, documentTitle: corpus,
     documentCorpus: corpus, sourceUrl: null, sourceAnchor: null, rank: 1, sectionRank: 1,
     pathRank: 0, bodyRank: 0, chunkRank: null, clusterSupportCount: 1,
-    sectionContent: label === "SO 39" ? SO39 : label === "SO 40" ? "40 Proceeding\nThe House proceeds when the Speaker so decides." : "Ruling 48/2. A leader may grant a member permission to be absent from the House.",
+    sectionContent: label === "SO 39" ? SO39 : label === "SO 40" ? SO40 : "Ruling 48/2. A leader may grant a member permission to be absent from the House.",
     matchSignals: {
       exactSectionKeyMatch: false, exactCitationMatch: false, exactHeadingMatch: false,
       headingPhraseMatch: false, bodyPhraseMatch: false, pathPhraseMatch: false,
