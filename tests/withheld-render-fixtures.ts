@@ -10,7 +10,13 @@ import {
   buildStatusLine,
   type EditionFacts,
 } from "../lib/open-order/status-line";
-import { EMPTY_AI_DIAGNOSTICS, type AiAuthority, type UseOpenOrderAssistantReturn } from "../lib/open-order/types";
+import {
+  EMPTY_AI_DIAGNOSTICS,
+  type AiAuthority,
+  type AiDiagnostics,
+  type AiPlan,
+  type UseOpenOrderAssistantReturn,
+} from "../lib/open-order/types";
 
 const nodeRequire = createRequire(import.meta.url);
 const nodeModule = nodeRequire("module") as { prototype: { require: (id: string) => unknown } };
@@ -82,8 +88,38 @@ export async function panel(over: Partial<UseOpenOrderAssistantReturn>): Promise
   return renderToStaticMarkup(createElement(AssistantPanel, { assistant: assistant(over), corpus: "", currentSearchQuery: "" }));
 }
 
+/** Trace panel state with retrieval candidates that carry labels, as the diagnostics event sends them. */
+export const DIAGNOSTICS_WITH_TRACE = {
+  ...EMPTY_AI_DIAGNOSTICS,
+  effectiveCorpus: null,
+  inferredConcepts: ["synthetic_suspension"],
+  latencyMs: 1234,
+  retrievals: [{
+    query: "synthetic suspension", corpus: "standing_orders", resultCount: 2, matchedRow: true,
+    topResults: [
+      { citationLabel: "SO 998", heading: "Synthetic candidate 998", rank: 0.91 },
+      { citationLabel: "SO 999", heading: "Synthetic candidate 999", rank: 0.42 },
+    ],
+  }],
+} as unknown as AiDiagnostics;
+
+export const SYNTHETIC_PLAN = {
+  intent: "admissibility", preferredCorpus: null, searchQueries: ["synthetic suspension"], notes: "synthetic",
+} as AiPlan;
+
+/** Debug and trace state for a finished request: snapshot available, trace present. */
+export const WITH_DIAGNOSTICS: Partial<UseOpenOrderAssistantReturn> = {
+  diagnostics: DIAGNOSTICS_WITH_TRACE, plan: SYNTHETIC_PLAN, hasDebugSnapshot: true,
+  debugSnapshot: "synthetic snapshot [SO 990] [SO 998]",
+};
+
 /** The served rows whose render output is pinned to its value before the withheld-answer change. */
 export const SERVED_PIN_CASES: Record<string, Partial<UseOpenOrderAssistantReturn>> = {
   supported: { answerGate: "served", answerText: SERVED_TEXT, authorities: [SO_990, SR_990], statusLine: SUPPORTED },
   outageDraft: { answerGate: "served", answerText: SERVED_OUTAGE_DRAFT_TEXT, authorities: [SO_990, SR_990], statusLine: NOT_VERIFIED },
+  withDiagnostics: { answerGate: "served", answerText: SERVED_TEXT, authorities: [SO_990, SR_990], statusLine: SUPPORTED, ...WITH_DIAGNOSTICS },
+  debugCopied: {
+    answerGate: "served", answerText: SERVED_TEXT, authorities: [SO_990], statusLine: SUPPORTED, ...WITH_DIAGNOSTICS,
+    copiedToken: "ai-debug-snapshot",
+  },
 };

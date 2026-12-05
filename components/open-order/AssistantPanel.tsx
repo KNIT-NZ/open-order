@@ -61,6 +61,9 @@ export function AssistantPanel({
     ? renderLinkedAnswer(answerParts.body, assistant.authorities)
     : null;
   const withheldNoticeList = assistant.answerGate === "withheld" ? withheldNotices(assistant.answerText) : [];
+  // Diagnostics that can carry the answer or candidate labels (the debug snapshot copy, the trace panel
+  // candidate labels and authority count) are shown only for a served answer.
+  const showAnswerDiagnostics = assistant.answerGate === "served";
   const sourcesOnly = assistant.statusLine?.status === "not_verified";
 
   const hasAiTrace = Boolean(
@@ -107,20 +110,22 @@ export function AssistantPanel({
             {assistant.isLoading ? WORKING_BUTTON_LABEL : "Ask Assistant"}
           </button>
 
-          <button
-            type="button"
-            className={styles.secondaryButton}
-            onClick={() => {
-              void copyText(assistant.debugSnapshot).then((ok) => {
-                if (ok) assistant.setCopiedToken("ai-debug-snapshot");
-              });
-            }}
-            disabled={assistant.isLoading || !assistant.hasDebugSnapshot}
-          >
-            {assistant.copiedToken === "ai-debug-snapshot"
-              ? "Debug copied"
-              : "Copy debug snapshot (includes question and answer)"}
-          </button>
+          {showAnswerDiagnostics ? (
+            <button
+              type="button"
+              className={styles.secondaryButton}
+              onClick={() => {
+                void copyText(assistant.debugSnapshot).then((ok) => {
+                  if (ok) assistant.setCopiedToken("ai-debug-snapshot");
+                });
+              }}
+              disabled={assistant.isLoading || !assistant.hasDebugSnapshot}
+            >
+              {assistant.copiedToken === "ai-debug-snapshot"
+                ? "Debug copied"
+                : "Copy debug snapshot (includes question and answer)"}
+            </button>
+          ) : null}
         </div>
       </div>
 
@@ -289,10 +294,12 @@ export function AssistantPanel({
                     Expanded queries:{" "}
                     {assistant.diagnostics.expandedQueryCount ?? assistant.diagnostics.expandedQueries.length}
                   </span>
-                  <span>
-                    Final authorities:{" "}
-                    {assistant.authorities.length}
-                  </span>
+                  {showAnswerDiagnostics ? (
+                    <span>
+                      Final authorities:{" "}
+                      {assistant.authorities.length}
+                    </span>
+                  ) : null}
                   <span>
                     Latency:{" "}
                     {assistant.diagnostics.latencyMs !== null
@@ -339,7 +346,7 @@ export function AssistantPanel({
                               : "Auto"}
                           </div>
 
-                          {retrieval.topResults.length > 0 ? (
+                          {showAnswerDiagnostics && retrieval.topResults.length > 0 ? (
                             <div
                               className={styles.aiAuthorityPath}
                               style={{ marginTop: 8 }}

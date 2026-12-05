@@ -27,6 +27,7 @@ import {
   SR_990,
   SUPPORTED,
   WITHHELD_TEXT,
+  WITH_DIAGNOSTICS,
   panel,
 } from "./withheld-render-fixtures";
 
@@ -136,6 +137,8 @@ test("served render: output is byte-identical to its render before the withheld-
   const pins: Record<string, [number, string]> = {
     supported: [3782, "96728c7ff95e29b847b00eebf973c9edb0b0ac6f243825de0711e4fd2732084a"],
     outageDraft: [4397, "ab56ed80d45c1237198237b608e9c4ab7466350a0fd22585a3004dd83200ecd3"],
+    withDiagnostics: [5008, "efee30d2492929b06e349292da84bad29d9f5c5c958e719fe6e70e6417002c3e"],
+    debugCopied: [4227, "d15013b1d47f694b39fbb118d0afcf940e1157a83727b3ddfcf97f061c065fed"],
   };
   assert.deepEqual(Object.keys(SERVED_PIN_CASES).sort(), Object.keys(pins).sort());
   for (const [name, over] of Object.entries(SERVED_PIN_CASES)) {
@@ -213,4 +216,27 @@ test("withheld card wording: the exact new notice is on the withheld card and on
   assert.equal(servedFallback.includes(WITHHELD_CARD_NOTICE), false);
   // The route still leads a withheld answer with the fallback notice; only the card replaces it.
   assert.ok(WITHHELD_TEXT.startsWith(FALLBACK_NOTICE));
+});
+
+test("withheld diagnostics: no debug copy, no candidate labels, no authority count, no synthetic label anywhere", async () => {
+  for (const [name, over] of Object.entries({
+    withheld: { answerGate: "withheld" as const, statusLine: NOT_VERIFIED },
+    pending: { answerGate: "pending" as const, isLoading: true, stageLabel: "Checking" },
+    endedEarly: { answerGate: "pending" as const, error: ANSWER_ERROR_MESSAGE },
+  })) {
+    const html = await panel({ answerText: WITHHELD_TEXT, authorities: [SO_990, SR_990], ...WITH_DIAGNOSTICS, ...over });
+    assert.equal(/SO 99\d|99\d\/\d/.test(html), false, `${name}: synthetic label`);
+    assert.equal(html.includes("debug snapshot"), false, `${name}: debug copy control`);
+    assert.equal(html.includes("Debug copied"), false, `${name}: debug copied label`);
+    assert.equal(html.includes("Final authorities"), false, `${name}: authority count`);
+    assert.equal(html.includes("Synthetic candidate"), false, `${name}: candidate headings`);
+    assert.equal(html.includes("rank 0."), false, `${name}: candidate ranks`);
+    // The trace panel itself stays, without the candidate lines.
+    assert.ok(html.includes("How this answer was built"), `${name}: trace panel`);
+    assert.ok(html.includes("Query 1"), `${name}: trace query row`);
+  }
+  const served = await panel(SERVED_PIN_CASES.withDiagnostics);
+  assert.ok(served.includes("Copy debug snapshot"));
+  assert.ok(served.includes("Final authorities"));
+  assert.ok(served.includes("SO 998 · Synthetic candidate 998"));
 });
