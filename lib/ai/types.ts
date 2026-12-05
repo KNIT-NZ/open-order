@@ -20,6 +20,12 @@ export type ProviderAttempt = {
   outcome: "ok" | "429" | "5xx" | "timeout" | "other";
 };
 
+/**
+ * What the Groq adjudication fit did to one call, as counts only: the number of whole source units dropped from the
+ * tail, and whether the call was refused because the budget could not be met. Other providers never report it.
+ */
+export type GroqInputFit = { droppedUnits: number; refused: boolean };
+
 export type AiGenerateJsonRequest = {
   task: AiTask;
   systemInstruction: string;
@@ -35,6 +41,8 @@ export type AiGenerateJsonRequest = {
   groqQuestionBudget?: { remaining: number };
   /** The validation wrapper already retries this call, so Groq does not retry under it. */
   groqWrappedRetry?: boolean;
+  /** Groq adjudication only: reports the input fit as counts. Other providers ignore it. */
+  onGroqInputFit?: (fit: GroqInputFit) => void;
   validate?: (value: unknown) => void;
 };
 
@@ -54,4 +62,6 @@ export type AiStreamTextRequest = {
   groqQuestionBudget?: { remaining: number };
   /** The validation wrapper already retries this call, so Groq does not retry under it. */
   groqWrappedRetry?: boolean;
+  /** Groq adjudication only: reports the input fit as counts. Other providers ignore it. */
+  onGroqInputFit?: (fit: GroqInputFit) => void;
 };
