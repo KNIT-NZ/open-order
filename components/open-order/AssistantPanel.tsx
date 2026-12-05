@@ -9,6 +9,7 @@ import {
   corpusLabel,
 } from "../../lib/open-order/format";
 import { AnswerStatusLine } from "./AnswerStatusLine";
+import { withheldNotices } from "../../lib/open-order/answer-gate";
 import { copyAnswerOnly } from "../../lib/open-order/copy-answer";
 import { COPY_ANSWER_LABEL } from "../../lib/open-order/corrections-wording";
 import { AuthorityCiteLink, AuthorityCorpusChip, UnconfirmedCardMarker } from "./AuthorityCiteLink";
@@ -32,15 +33,34 @@ type AssistantPanelProps = {
   currentSearchQuery: string;
 };
 
+function LeadNoticeBox({ notices }: { notices: string[] }) {
+  return (
+    <div className={styles.aiAnswerNoticeBox} data-notice-box="">
+      <svg className={styles.aiAnswerNoticeIcon} viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+        <path d="M12 3 2 21h20L12 3Z" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+        <path d="M12 10v5M12 18v.01" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+      </svg>
+      <div>
+        {notices.map((notice) => (
+          <p key={notice} className={styles.aiAnswerNoticeText}>{notice}</p>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function AssistantPanel({
   assistant,
   corpus,
   currentSearchQuery,
 }: AssistantPanelProps) {
   const answerParts = splitLeadNotices(assistant.answerText);
-  const aiAnswerNodes = assistant.answerText.trim()
+  // The answer body and its citations are shown only once the done event says the answer was served.
+  // A withheld answer shows its lead notice and nothing else, so no citation reaches the reader.
+  const aiAnswerNodes = assistant.answerGate === "served" && assistant.answerText.trim()
     ? renderLinkedAnswer(answerParts.body, assistant.authorities)
     : null;
+  const withheldNoticeList = assistant.answerGate === "withheld" ? withheldNotices(assistant.answerText) : [];
   const sourcesOnly = assistant.statusLine?.status === "not_verified";
 
   const hasAiTrace = Boolean(
@@ -133,19 +153,7 @@ export function AssistantPanel({
       {aiAnswerNodes ? (
         <div className={styles.aiAnswerCard}>
           <div className={styles.aiAnswerLabel}>{sourcesOnly ? SOURCES_ONLY_HEADING : "Answer"}</div>
-          {answerParts.notices.length > 0 ? (
-            <div className={styles.aiAnswerNoticeBox} data-notice-box="">
-              <svg className={styles.aiAnswerNoticeIcon} viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
-                <path d="M12 3 2 21h20L12 3Z" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
-                <path d="M12 10v5M12 18v.01" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-              </svg>
-              <div>
-                {answerParts.notices.map((notice) => (
-                  <p key={notice} className={styles.aiAnswerNoticeText}>{notice}</p>
-                ))}
-              </div>
-            </div>
-          ) : null}
+          {answerParts.notices.length > 0 ? <LeadNoticeBox notices={answerParts.notices} /> : null}
           {assistant.isLoading ? null : <AnswerStatusLine line={assistant.statusLine} />}
           <div className={styles.aiAnswerBody}>{aiAnswerNodes}</div>
           <div className={styles.aiActions}>
@@ -163,7 +171,14 @@ export function AssistantPanel({
         </div>
       ) : null}
 
-      {assistant.authorities.length > 0 ? (
+      {withheldNoticeList.length > 0 ? (
+        <div className={styles.aiAnswerCard} data-answer-withheld="">
+          <LeadNoticeBox notices={withheldNoticeList} />
+          {assistant.isLoading ? null : <AnswerStatusLine line={assistant.statusLine} />}
+        </div>
+      ) : null}
+
+      {assistant.answerGate === "served" && assistant.authorities.length > 0 ? (
         <div className={`${styles.aiAuthorities} ${styles.aiAuthoritiesUnderAnswer}`}>
           <div className={styles.aiAuthoritiesLabel}>
             Authorities used

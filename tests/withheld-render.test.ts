@@ -1,0 +1,188 @@
+// A withheld answer shows its lead notice only: no answer body and no citations, at every point of
+// the answer stream. A served answer renders exactly as before. Synthetic labels only. Mocks only.
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { answerGateFromDone, withheldNotices } from "../lib/open-order/answer-gate";
+import { COPY_ANSWER_LABEL } from "../lib/open-order/corrections-wording";
+import {
+  AI_UNAVAILABLE_NOTICE,
+  ANSWER_ERROR_MESSAGE,
+  FALLBACK_NOTICE,
+  OUTAGE_NOTICE_SECTION,
+  SOURCES_ONLY_HEADING,
+  WITHHELD_BODY_LEAD,
+  type StatusLine,
+} from "../lib/open-order/status-line";
+import type { AiAuthority } from "../lib/open-order/types";
+import { answerDraft, askRoute, authority, QUOTE } from "./answer-route-harness";
+import {
+  NOT_VERIFIED,
+  SERVED_PIN_CASES,
+  SERVED_TEXT,
+  SO_990,
+  SR_990,
+  SUPPORTED,
+  WITHHELD_TEXT,
+  panel,
+} from "./withheld-render-fixtures";
+
+const src = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const sha = (text: string) => createHash("sha256").update(text).digest("hex");
+
+/** Nothing of the answer body or its citations is in the markup. */
+function assertNoBodyNoCites(html: string, where: string) {
+  for (const needle of [
+    "990", "Bottom line", "Best authorities", WITHHELD_BODY_LEAD, "What this means",
+    "Authorities used", "aiAnswerBody", "aiAuthorityCard", COPY_ANSWER_LABEL, SOURCES_ONLY_HEADING,
+  ]) {
+    assert.equal(html.includes(needle), false, `${where}: ${needle}`);
+  }
+}
+
+const noticeCount = (html: string) => html.split("data-notice-box=").length - 1;
+
+test("withheld gate: only a done event that did not abstain and gave an answer is served", () => {
+  assert.equal(answerGateFromDone({ abstained: false, answerState: "supported" }), "served");
+  assert.equal(answerGateFromDone({ abstained: false, answerState: "partial" }), "served");
+  assert.equal(answerGateFromDone({ abstained: true, answerState: "not_answered" }), "withheld");
+  assert.equal(answerGateFromDone({ abstained: true, answerState: "partial" }), "withheld");
+  assert.equal(answerGateFromDone({ abstained: false, answerState: "not_answered" }), "withheld");
+  // Fails closed when the flag is missing or malformed.
+  assert.equal(answerGateFromDone({ answerState: "supported" }), "withheld");
+  assert.equal(answerGateFromDone({ abstained: "false", answerState: "supported" }), "withheld");
+  assert.equal(answerGateFromDone(null), "withheld");
+  assert.equal(answerGateFromDone("done"), "withheld");
+});
+
+test("withheld notices: the existing lead notice is reused byte for byte", () => {
+  assert.deepEqual(withheldNotices(WITHHELD_TEXT), [FALLBACK_NOTICE]);
+  assert.deepEqual(withheldNotices(`${OUTAGE_NOTICE_SECTION}\n\nBottom line:\nx [SO 990].`), [OUTAGE_NOTICE_SECTION]);
+  assert.deepEqual(withheldNotices(AI_UNAVAILABLE_NOTICE), [AI_UNAVAILABLE_NOTICE]);
+  // A withheld text with no lead notice falls back to the fallback notice, never to its body.
+  assert.deepEqual(withheldNotices("Bottom line:\nx [SO 990]."), [FALLBACK_NOTICE]);
+  assert.deepEqual(withheldNotices(""), [FALLBACK_NOTICE]);
+});
+
+test("withheld render: the card shows the lead notice only, with no body and no citations", async () => {
+  const html = await panel({
+    answerGate: "withheld", answerText: WITHHELD_TEXT, authorities: [SO_990, SR_990], statusLine: NOT_VERIFIED,
+  });
+  assert.ok(html.includes(FALLBACK_NOTICE));
+  assert.ok(html.includes("data-answer-withheld"));
+  assert.equal(noticeCount(html), 1);
+  assertNoBodyNoCites(html, "withheld");
+});
+
+test("withheld render: outage and provider notices are shown as their own lead notice", async () => {
+  const outage = await panel({
+    answerGate: "withheld", answerText: `${OUTAGE_NOTICE_SECTION}\n\nBottom line:\n${WITHHELD_BODY_LEAD} [SO 990].`,
+    authorities: [SO_990], statusLine: NOT_VERIFIED,
+  });
+  assert.ok(outage.includes(OUTAGE_NOTICE_SECTION));
+  assert.equal(outage.includes(FALLBACK_NOTICE), false);
+  assertNoBodyNoCites(outage, "outage");
+  const provider = await panel({ answerGate: "withheld", answerText: AI_UNAVAILABLE_NOTICE, statusLine: NOT_VERIFIED });
+  assert.ok(provider.includes(AI_UNAVAILABLE_NOTICE));
+  assertNoBodyNoCites(provider, "provider");
+});
+
+test("streaming race: a withheld answer shows nothing of its body or citations before, at or after done", async () => {
+  // answer_delta has arrived, done has not: the gate is still pending.
+  const afterDelta = await panel({ answerGate: "pending", isLoading: true, stageLabel: "Checking", answerText: WITHHELD_TEXT });
+  assertNoBodyNoCites(afterDelta, "after answer_delta");
+  assert.equal(afterDelta.includes(FALLBACK_NOTICE), false);
+  // The authorities event has arrived, done has not.
+  const afterAuthorities = await panel({
+    answerGate: "pending", isLoading: true, stageLabel: "Checking", answerText: WITHHELD_TEXT, authorities: [SO_990, SR_990],
+  });
+  assertNoBodyNoCites(afterAuthorities, "after authorities");
+  // done has arrived and says withheld.
+  const afterDone = await panel({
+    answerGate: "withheld", answerText: WITHHELD_TEXT, authorities: [SO_990, SR_990], statusLine: NOT_VERIFIED,
+  });
+  assertNoBodyNoCites(afterDone, "after done");
+  assert.ok(afterDone.includes(FALLBACK_NOTICE));
+});
+
+test("streaming race: a stream that ends before done shows the error and no body or citations", async () => {
+  const ended = await panel({
+    answerGate: "pending", isLoading: false, error: ANSWER_ERROR_MESSAGE, answerText: WITHHELD_TEXT, authorities: [SO_990, SR_990],
+  });
+  assert.ok(ended.includes("Please try again"));
+  assertNoBodyNoCites(ended, "ended early");
+});
+
+test("streaming race: a served answer is held back until done, then shown in full", async () => {
+  const pending = await panel({
+    answerGate: "pending", isLoading: true, stageLabel: "Checking", answerText: SERVED_TEXT, authorities: [SO_990, SR_990],
+  });
+  assertNoBodyNoCites(pending, "served before done");
+  const served = await panel({ answerGate: "served", answerText: SERVED_TEXT, authorities: [SO_990, SR_990], statusLine: SUPPORTED });
+  assert.ok(served.includes("aiAnswerBody"));
+  assert.ok(served.includes("SO 990"));
+  assert.ok(served.includes("Authorities used"));
+  assert.ok(served.includes(COPY_ANSWER_LABEL));
+  assert.equal(served.includes("data-answer-withheld"), false);
+});
+
+test("served render: output is byte-identical to its render before the withheld-answer change", async () => {
+  // Pins taken from the unchanged panel with the same fixtures.
+  const pins: Record<string, [number, string]> = {
+    supported: [3782, "96728c7ff95e29b847b00eebf973c9edb0b0ac6f243825de0711e4fd2732084a"],
+    outageDraft: [4397, "ab56ed80d45c1237198237b608e9c4ab7466350a0fd22585a3004dd83200ecd3"],
+  };
+  assert.deepEqual(Object.keys(SERVED_PIN_CASES).sort(), Object.keys(pins).sort());
+  for (const [name, over] of Object.entries(SERVED_PIN_CASES)) {
+    const html = await panel(over);
+    assert.deepEqual([html.length, sha(html)], pins[name], name);
+  }
+});
+
+const DRAFT = answerDraft([
+  ["Bottom line:", [`${QUOTE} [SO 990]`]],
+  ["What this means:", [`${QUOTE} [SO 990]`]],
+]);
+
+test("route to render: a withheld row from the route renders its notice only", async () => {
+  const { done } = await askRoute({ draft: DRAFT, authorities: [authority("SO 990")], reject: ["claim-1", "claim-2"] });
+  assert.equal(done.answerState, "not_answered");
+  assert.equal(answerGateFromDone(done), "withheld");
+  // The route still sends the body and its citations; the client must not render them.
+  assert.ok(String(done.answerText).includes("[SO 990]"));
+  const html = await panel({
+    answerGate: answerGateFromDone(done),
+    answerText: String(done.answerText),
+    authorities: (done.authorities as AiAuthority[]) ?? [],
+    statusLine: done.statusLine as StatusLine,
+  });
+  assert.ok(html.includes(FALLBACK_NOTICE));
+  assertNoBodyNoCites(html, "route withheld");
+});
+
+test("route to render: a served row from the route renders its body and citations", async () => {
+  const { done } = await askRoute({ draft: DRAFT, authorities: [authority("SO 990")] });
+  assert.equal(done.abstained, false);
+  assert.equal(answerGateFromDone(done), "served");
+  const html = await panel({
+    answerGate: answerGateFromDone(done),
+    answerText: String(done.answerText),
+    authorities: (done.authorities as AiAuthority[]) ?? [],
+    statusLine: done.statusLine as StatusLine,
+  });
+  assert.ok(html.includes("aiAnswerBody"));
+  assert.ok(html.includes("SO 990"));
+});
+
+test("hook wiring: the gate resets on each ask and is set only from the done event", () => {
+  const hook = src("hooks/useOpenOrderAssistant.ts");
+  assert.ok(hook.includes("useState<AnswerGate>(\"pending\")"));
+  assert.equal(hook.split("setAnswerGate(\"pending\");").length - 1, 1);
+  assert.equal(hook.split("setAnswerGate(answerGateFromDone(data));").length - 1, 1);
+  assert.equal(hook.split("setAnswerGate(").length - 1, 2);
+  const doneAt = hook.indexOf("eventName === \"done\"");
+  const errorAt = hook.indexOf("eventName === \"error\"");
+  const setAt = hook.indexOf("setAnswerGate(answerGateFromDone(data));");
+  assert.ok(doneAt > 0 && setAt > doneAt && setAt < errorAt);
+});
