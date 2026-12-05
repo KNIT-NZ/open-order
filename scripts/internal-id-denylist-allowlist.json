@@ -1,0 +1,130 @@
+{
+  "note": "Per-file allowlist for scripts/internal-id-denylist.ts. Each entry is an exact repo-relative path and the sha256 that tests/fixture-sha256.json pins for it. No directories, globs or prefixes. A file whose bytes no longer match its sha is not allowlisted and fails the check.",
+  "files": [
+    {
+      "path": "tests/fixtures/corpus-matrix-v1.1.json",
+      "sha256": "ac56e065d7fbc19b21df625a41e30c3149804a2816ad9a4395c7a795a5ec2e53",
+      "pin": "tests/fixture-sha256.json:7"
+    },
+    {
+      "path": "tests/fixtures/corpus-matrix-v1.2.json",
+      "sha256": "b179d695ff005279318c0a888ac9bbae32da435095db1b3ca66bc86e4ba24519",
+      "pin": "tests/fixture-sha256.json:8"
+    },
+    {
+      "path": "tests/fixtures/forum-spec-v2.15.json",
+      "sha256": "8d27c02d873b3a6fdaf27d1931a1d45556c103358e0a3adb77a3e01b4f1fa1bc",
+      "pin": "tests/fixture-sha256.json:11"
+    },
+    {
+      "path": "tests/fixtures/forum-spec-v2.20.json",
+      "sha256": "41c78694ecaf4733b9fcf5853c745de5ae6afca0bf696ec90de3925c0ac8786d",
+      "pin": "tests/fixture-sha256.json:13"
+    },
+    {
+      "path": "tests/fixtures/forum-spec-v2.21.json",
+      "sha256": "c4360bcb8731c1bf6b7b1469ff5d45e52742ddf20c8e3a3e9dfa88f4d10f964b",
+      "pin": "tests/fixture-sha256.json:14"
+    },
+    {
+      "path": "tests/fixtures/forum-spec-v2.22.json",
+      "sha256": "8126f230957e4667fa9a9283f37fc756e8683ed4030796f6ca80da14927cb61d",
+      "pin": "tests/fixture-sha256.json:15"
+    },
+    {
+      "path": "tests/fixtures/forum-spec-v2.24.json",
+      "sha256": "f793fd1add59d9590b0f0e7e719e0cc91ff1c39175c5f3f09d9322b13e476a7f",
+      "pin": "tests/fixture-sha256.json:16"
+    },
+    {
+      "path": "tests/fixtures/forum-spec-v2.25.json",
+      "sha256": "5d4f39dc6ffb3275590a2629e69cc8f1a0a5cb86d065f9dd912cd90a62091c48",
+      "pin": "tests/fixture-sha256.json:17"
+    },
+    {
+      "path": "tests/fixtures/forum-spec-v2.27.json",
+      "sha256": "83baf89ab236b77a9b532fa69b3f4d08bd3f80a8527075e8acb570e85f91c5df",
+      "pin": "tests/fixture-sha256.json:18"
+    },
+    {
+      "path": "tests/fixtures/forum-spec-v2.28.json",
+      "sha256": "1ea941da93af25fd38fc379c9c9858285e32b24f293a88928d338b76f8606c53",
+      "pin": "tests/fixture-sha256.json:19"
+    },
+    {
+      "path": "tests/fixtures/forum-spec-v2.30.json",
+      "sha256": "2dd7380e32612fbc1ef930a85b6603f726ccc874025c07d2684b3393e94f4a66",
+      "pin": "tests/fixture-sha256.json:20"
+    },
+    {
+      "path": "tests/fixtures/forum-spec-v2.30.md",
+      "sha256": "50528675f5ba227701d7c9aab2ff30647e7f2054cb127c40b72c678853aac571",
+      "pin": "tests/fixture-sha256.json:21"
+    },
+    {
+      "path": "tests/fixtures/forum-spec-v2.31.json",
+      "sha256": "46ad813154696873f4456ea57ad964cf465058d72f888fbb2a5c952e45a246cd",
+      "pin": "tests/fixture-sha256.json:22"
+    },
+    {
+      "path": "tests/fixtures/forum-spec-v2.31.md",
+      "sha256": "15e74353606ec7afe6e2cb9a6796dc317a0169f063c979acdac1f13a3ea8385b",
+      "pin": "tests/fixture-sha256.json:23"
+    },
+    {
+      "path": "tests/fixtures/forum-spec-v2.32.json",
+      "sha256": "eacb3f208a912e44fb984f3691afc7250965a11bc7c99acb33e200420efb77d0",
+      "pin": "tests/fixture-sha256.json:24"
+    },
+    {
+      "path": "tests/fixtures/forum-spec-v2.32.md",
+      "sha256": "4b080f531747a702e080a4525d6abdd15f0f24bdd8e844f58f5e385c3a906cec",
+      "pin": "tests/fixture-sha256.json:25"
+    },
+    {
+      "path": "tests/fixtures/forum-spec-v2.33.json",
+      "sha256": "9146774ae19f056b1cc70914d7a50024c99f3cde74bd8ed73206c61be95e7cfa",
+      "pin": "tests/fixture-sha256.json:26"
+    },
+    {
+      "path": "tests/fixtures/forum-spec-v2.33.md",
+      "sha256": "9beed646a29d42ac3f00176aff8f09a99e941e42d7a545c22f3a86a689906bdc",
+      "pin": "tests/fixture-sha256.json:27"
+    },
+    {
+      "path": "tests/fixtures/forum-spec-v2.34.json",
+      "sha256": "a12e98d6edca3738096b00d107703b0d8add6bf599dd44203c76b9a6f3850e29",
+      "pin": "tests/fixture-sha256.json:28"
+    },
+    {
+      "path": "tests/fixtures/forum-spec-v2.6.json",
+      "sha256": "48845dea4e3abb66a19a9cf8c7bfd2ac7fc3084387fe1e4e27d0651fb4d112a3",
+      "pin": "tests/fixture-sha256.json:29"
+    },
+    {
+      "path": "tests/fixtures/grammar/v1.3/HARNESS.md",
+      "sha256": "43b7562806428b41184daa9610d178ed376696646bd327ac9e89af976e9a98c4",
+      "pin": "tests/fixture-sha256.json:4"
+    },
+    {
+      "path": "tests/fixtures/grammar/v1.3/MUTATION-TESTS.md",
+      "sha256": "aeca0e2b06c45b1c7d4e337905a2a5f1ac8b82d382392170678f93612417f38c",
+      "pin": "tests/fixture-sha256.json:5"
+    },
+    {
+      "path": "tests/fixtures/grammar/v1.3/golden-corpus-v1.3.jsonl",
+      "sha256": "a76639986d8ac690ac3e1f0544670f94d079d2d5bb0743fb0515c33b97d6205c",
+      "pin": "tests/fixture-sha256.json:6"
+    },
+    {
+      "path": "tests/fixtures/m3-regression-v1.json",
+      "sha256": "b67802b874185d7c4626c20369fa62619ee23236a2f812f54db72803539920f8",
+      "pin": "tests/fixture-sha256.json:38"
+    },
+    {
+      "path": "tests/fixtures/m3-regression-v2.json",
+      "sha256": "bd60fe9685b6cd63d6878b99cd5af404d62e1c4f1fa01a7fb0270b9e5097178d",
+      "pin": "tests/fixture-sha256.json:39"
+    }
+  ]
+}
