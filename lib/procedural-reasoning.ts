@@ -2711,14 +2711,45 @@ function admittedLabelsNamedIn(line: string, allowedLabels: Set<string>): string
   return found;
 }
 
+/**
+ * Count gloss rule: a citation whose every label is admitted and whose only failing part is a count gloss,
+ * such as "SO 1 (20 members)", failed the count check, not admission. A label that is not admitted keeps
+ * the citation a citation_not_admitted failure. A percentage, a slash fraction, a clock time or an open-ended
+ * count ("2 or more members") is not a count gloss, so such a citation also keeps citation_not_admitted.
+ */
+const NOT_A_COUNT_GLOSS = new RegExp([
+  String.raw`%`,
+  String.raw`\bper\s*cent\b`,
+  String.raw`\d\s*\/\s*\d`,
+  String.raw`\b(?:a|p)\.?m\b\.?`,
+  String.raw`\bo(?:\u0027|\u2019|\s)?\s*clock\b`,
+  String.raw`\bnoon\b`,
+  String.raw`\bmidnight\b`,
+  String.raw`\bor\s+(?:more|fewer|less|over|under|above|below)\b`,
+].join("|"), "i");
+
+function failsOnlyOnCountGloss(citation: string, authorities: Array<{ citationLabel: string; sectionContent: string }>): boolean {
+  const parts = assessCitations(`Noted [${citation}].`, authorities).mentions
+    .filter((mention) => mention.where === "bracket" && mention.status !== "not_citation");
+  const counts = parts.filter((mention) => mention.kind === "quantity");
+  const labels = parts.filter((mention) => mention.kind !== "quantity");
+  return counts.length > 0 && labels.length > 0
+    && !NOT_A_COUNT_GLOSS.test(citation)
+    && counts.every((mention) => mention.status === "ungrounded")
+    && labels.every((mention) => mention.status === "grounded");
+}
+
 export function claimRemovalCode(line: string, allowedLabels: Set<string>): ClaimRemovalCode {
   const citations = extractInlineCitations(line);
   if (citations.length === 0) return "no_citation";
   const authorities = [...allowedLabels].map((citationLabel) => ({ citationLabel, sectionContent: "" }));
   const failing = citations.filter((citation) => !citationIsGrounded(citation, allowedLabels, allowedSet(authorities), authorities));
   if (failing.length > 0) {
-    // Count-only bracket rule: a line dropped only for count brackets with no label ("[40 working days]") says so.
-    return failing.every((citation) => isCountOnlyBracket(citation)) ? "unverified_count" : "citation_not_admitted";
+    // Count-only bracket rule: a line dropped only for count brackets with no label ("[40 working days]") says so,
+    // and so does a line whose admitted labels failed only on their count gloss.
+    return failing.every((citation) => isCountOnlyBracket(citation) || failsOnlyOnCountGloss(citation, authorities))
+      ? "unverified_count"
+      : "citation_not_admitted";
   }
   return "no_citation";
 }
