@@ -189,6 +189,10 @@ export type AiPipelineTrace = {
     nominationCount: number;
     unavailableNominations: number;
     dossierOutcomes: string[];
+    /** Whole source units a Groq trim dropped from the main adjudication call. A count only. */
+    groqTrimmedUnits?: number;
+    /** Set when the main adjudication call was refused because the Groq input budget could not be met. */
+    groqRefusalClass?: "input_budget" | null;
   };
   shownAuthorities?: { count: number; unconfirmed: number };
   editionWarning?: string;

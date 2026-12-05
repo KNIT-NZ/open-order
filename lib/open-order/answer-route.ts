@@ -13,7 +13,7 @@ import { deterministicSearchPlan, searchPlanSchema, type SearchPlan } from "@/li
 import { AiProviderError } from "@/lib/ai/errors";
 import { generateJson, streamText } from "@/lib/ai";
 import { createGroqQuestionBudget } from "@/lib/ai/groq";
-import type { AiTask } from "@/lib/ai/types";
+import type { AiTask, GroqInputFit } from "@/lib/ai/types";
 import {
   ANSWER_STREAM_DEADLINE_MS,
   ANSWER_STREAM_HEARTBEAT_MS,
@@ -347,6 +347,11 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
         unavailableNominations: number;
         dossierOutcomes: string[];
       } = { nominationCount: 0, unavailableNominations: 0, dossierOutcomes: [] };
+      // Groq adjudication input fit for the main adjudication call, as counts and a reason class only. Other providers
+      // never report it, so their trace carries no fit fields and is unchanged.
+      const groqAdjudicationFit: { reported: boolean; trimmedUnits: number; refusalClass: "input_budget" | null } = {
+        reported: false, trimmedUnits: 0, refusalClass: null,
+      };
       // `other` is a failed attempt that was not a 429, a 5xx, or a timeout.
       const providerAttempts: Array<{ model: string; outcome: "ok" | "429" | "5xx" | "timeout" | "other" }> = [];
       const stageModels: Array<{ task: string; model: string; outcome: "ok" | "429" | "5xx" | "timeout" | "other" }> = [];
@@ -421,6 +426,9 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             nominationCount: adjudicationTrace.nominationCount,
             unavailableNominations: adjudicationTrace.unavailableNominations,
             dossierOutcomes: adjudicationTrace.dossierOutcomes.slice(),
+            ...(groqAdjudicationFit.reported
+              ? { groqTrimmedUnits: groqAdjudicationFit.trimmedUnits, groqRefusalClass: groqAdjudicationFit.refusalClass }
+              : {}),
           },
           shownAuthorities: {
             count: shown.length,
@@ -525,7 +533,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           || gapCount > 0
           || deriveDegraded(deriveAnswerOutcome({ ...outcomeState, fallbackReason: outcomeState.fallbackCode }));
         const budgetDeadlineAt = started + ANSWER_STREAM_DEADLINE_MS;
-        const callJson = <T,>(request: { task: AiTask; systemInstruction: string; prompt: string; temperature?: number; validate?: (value: unknown) => void; groqWrappedRetry?: boolean }) =>
+        const callJson = <T,>(request: { task: AiTask; systemInstruction: string; prompt: string; temperature?: number; validate?: (value: unknown) => void; groqWrappedRetry?: boolean; onGroqInputFit?: (fit: GroqInputFit) => void }) =>
           generate<T>({
             ...request,
             signal: activeSignal,
@@ -1004,6 +1012,13 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                     temperature: 0,
                     validate: (value) => { v40SourceAdjudicationSchema.parse(value); },
                     groqWrappedRetry: true,
+                    // Counts only: candidateCount reports the units actually sent after a Groq trim.
+                    onGroqInputFit: (fit) => {
+                      groqAdjudicationFit.reported = true;
+                      groqAdjudicationFit.trimmedUnits = fit.droppedUnits;
+                      if (fit.refused) groqAdjudicationFit.refusalClass = "input_budget";
+                      v40Diagnostic.candidateCount = dossier.length - fit.droppedUnits;
+                    },
                   }),
                   onRetry: () => send("stage", {
                     key: "selecting", label: "Retrying source adjudication after a transient provider error",
@@ -1020,7 +1035,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 v40Diagnostic = {
                   ...v40Diagnostic,
                   status: v40Review.reason,
-                  candidateCount: dossier.length,
+                  candidateCount: dossier.length - groqAdjudicationFit.trimmedUnits,
                   selected: v40Review.accepted,
                   rejected: v40Review.rejected,
                   gaps: v40Review.gaps,

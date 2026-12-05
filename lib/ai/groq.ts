@@ -10,8 +10,43 @@ const INITIAL_BACKOFF_MS = 700;
 const MAX_BACKOFF_MS = 2500;
 /** Retry-After above this is not waited out. The stage uses its existing fallback. */
 export const GROQ_RETRY_AFTER_CAP_MS = 10_000;
-/** Gemini sets no per-stage output cap. Every Groq call uses this ceiling. */
-export const GROQ_MAX_OUTPUT_TOKENS = 2048;
+/**
+ * Groq free-tier tokens per minute for the allowlisted models: 8,000. Groq counts input tokens and the requested
+ * max_tokens against it, so one adjudication call must keep input plus max_tokens at or under this.
+ */
+export const GROQ_FREE_TIER_TPM = 8_000;
+/**
+ * Output cap for every Groq call other than adjudication. The largest measured output in the combined token runs
+ * is 688 tokens (answer validation); the rest of the cap is room for reasoning tokens.
+ */
+export const GROQ_MAX_OUTPUT_TOKENS = 1024;
+/** Output cap for a Groq adjudication call (set by the 5 Dec 2026 estimator ruling, as amended). */
+export const GROQ_ADJUDICATION_MAX_TOKENS = 1536;
+/**
+ * Characters per token in the Groq input estimate (set by the 5 Dec 2026 estimator ruling). At most one decimal
+ * place, so the estimate stays exact in integer arithmetic.
+ */
+export const GROQ_ESTIMATE_CHARS_PER_TOKEN = 4.0;
+/**
+ * Estimated input budget for an adjudication call (set by the 5 Dec 2026 estimator ruling, as amended). The estimate
+ * it is compared with already includes GROQ_ESTIMATE_CALL_OVERHEAD, so the largest adjudication request is
+ * 6,464 + 1,536 = 8,000 estimated tokens: exactly GROQ_FREE_TIER_TPM. The STOP-guard test pins this.
+ */
+export const GROQ_ADJUDICATION_INPUT_BUDGET = 6_464;
+/** Fixed per-call allowance in the input estimate, for chat formatting. */
+export const GROQ_ESTIMATE_CALL_OVERHEAD = 70;
+
+/** Estimate of the Groq input tokens of one call: ceil(chars / GROQ_ESTIMATE_CHARS_PER_TOKEN) + 70 over the system and user text. */
+export function estimateGroqTokens(systemInstruction: string, prompt: string): number {
+  const chars = systemInstruction.length + prompt.length;
+  // Divided in tenths (chars * 10 / 40 for 4.0) so the boundary is exact in integer arithmetic.
+  return Math.ceil((chars * 10) / Math.round(GROQ_ESTIMATE_CHARS_PER_TOKEN * 10)) + GROQ_ESTIMATE_CALL_OVERHEAD;
+}
+
+/** max_tokens sent on a Groq call for this task. */
+export function groqMaxTokensFor(task: AiTask): number {
+  return task === "scenario.adjudication" ? GROQ_ADJUDICATION_MAX_TOKENS : GROQ_MAX_OUTPUT_TOKENS;
+}
 /** Hard cap on Groq HTTP requests for one question, across every stage and wrapper retry. */
 export const GROQ_QUESTION_REQUEST_CAP = 9;
 
@@ -61,12 +96,16 @@ export type GroqStatusClass =
   | "timeout"
   | "configuration"
   | "transport"
-  | "parse";
+  | "parse"
+  /** No request sent: the adjudication input could not be fitted to the free-tier budget. Not a provider status. */
+  | "input_budget";
 
 export type GroqLogRecord = {
   provider: "groq";
   statusClass: GroqStatusClass;
   retryAfterMs: number | null;
+  /** input_budget records only: the number of source units in the refused prompt. A count; never text or a hash. */
+  sourceUnits?: number;
 };
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
@@ -207,7 +246,7 @@ function detailOf(error: AiProviderError): GroqDetail {
     if (
       statusClass === "429" || statusClass === "4xx" || statusClass === "5xx" ||
       statusClass === "timeout" || statusClass === "configuration" ||
-      statusClass === "transport" || statusClass === "parse"
+      statusClass === "transport" || statusClass === "parse" || statusClass === "input_budget"
     ) {
       const retryAfterMs = typeof record.retryAfterMs === "number" && Number.isFinite(record.retryAfterMs)
         ? record.retryAfterMs
@@ -290,6 +329,18 @@ function budgetExhausted(): AiProviderError {
     retryable: false,
     rawMessage: "groq_budget",
     statusClass: "4xx",
+    retryAfterMs: null,
+  });
+}
+
+function inputBudgetFailure(): AiProviderError {
+  return failure({
+    message: "The AI provider returned HTTP 400.",
+    kind: "upstream",
+    statusCode: 400,
+    retryable: false,
+    rawMessage: "groq_input_budget",
+    statusClass: "input_budget",
     retryAfterMs: null,
   });
 }
@@ -446,7 +497,45 @@ async function readJson(response: Response): Promise<unknown> {
   }
 }
 
-function parseModelJson(text: string): unknown {
+// Index of the bracket that closes the JSON array opening at start, or -1 when the array never closes or a
+// bracket does not match. Brackets inside JSON strings are skipped.
+function closingArrayIndex(text: string, start: number): number {
+  const expected: string[] = [];
+  let inString = false;
+  let escaped = false;
+  for (let index = start; index < text.length; index += 1) {
+    const ch = text[index];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (ch === "\\") escaped = true;
+      else if (ch === "\"") inString = false;
+      continue;
+    }
+    if (ch === "\"") inString = true;
+    else if (ch === "[") expected.push("]");
+    else if (ch === "{") expected.push("}");
+    else if (ch === "]" || ch === "}") {
+      if (expected.pop() !== ch) return -1;
+      if (expected.length === 0) return index;
+    }
+  }
+  return -1;
+}
+
+export function parseModelJson(text: string): unknown {
+  // When the first JSON bracket after fences and any prose opens an array, that array must close and parse whole
+  // as JSON, or the reply is a parse failure. No object is ever taken from inside a cut-off array.
+  const cleaned = stripCodeFences(text);
+  const start = cleaned.search(/[[{]/);
+  if (start >= 0 && cleaned[start] === "[") {
+    const end = closingArrayIndex(cleaned, start);
+    if (end < 0) throw parseFailure();
+    try {
+      JSON.parse(cleaned.slice(start, end + 1));
+    } catch {
+      throw parseFailure();
+    }
+  }
   try {
     return JSON.parse(extractLikelyJson(text));
   } catch {
@@ -560,6 +649,7 @@ function requestInit(key: string, body: string, signal: AbortSignal): RequestIni
 }
 
 function chatBody(params: {
+  task: AiTask;
   model: string;
   systemInstruction: string;
   prompt: string;
@@ -574,7 +664,7 @@ function chatBody(params: {
       { role: "user", content: params.prompt },
     ],
     temperature: params.temperature ?? 0.2,
-    max_tokens: GROQ_MAX_OUTPUT_TOKENS,
+    max_tokens: groqMaxTokensFor(params.task),
     stream: params.stream,
   });
 }
@@ -669,11 +759,85 @@ function platformFetch(): FetchLike {
   return (input, init) => globalThis.fetch(input, init);
 }
 
+/**
+ * Number of leading sources that are never dropped: every source up to and including the last one whose label is
+ * in preliminarySelection (the code-admitted pack, which the dossier places first), and never fewer than one.
+ */
+function keptSourceFloor(parsed: Record<string, unknown>, sources: unknown[]): number {
+  const admitted = new Set(Array.isArray(parsed.preliminarySelection)
+    ? parsed.preliminarySelection.filter((label): label is string => typeof label === "string")
+    : []);
+  let floor = Math.min(1, sources.length);
+  sources.forEach((source, index) => {
+    if (isRecord(source) && typeof source.citationLabel === "string" && admitted.has(source.citationLabel)) floor = index + 1;
+  });
+  return floor;
+}
+
+/**
+ * Fits an adjudication prompt to the Groq input budget. Whole sources are dropped one at a time from the end of the
+ * list only. Kept sources stay byte-for-byte as given and in their order; the question, situation, selection and
+ * instruction are never changed. The admitted pack and the first source are never dropped. Returns null when the
+ * prompt is still over budget with only those left, or cannot be read, so the call fails closed with no request.
+ * Other providers never call this.
+ */
+type GroqAdjudicationFit =
+  | { ok: true; prompt: string; droppedUnits: number }
+  | { ok: false; sourceUnits: number };
+
+function fitAdjudication(systemInstruction: string, prompt: string): GroqAdjudicationFit {
+  if (estimateGroqTokens(systemInstruction, prompt) <= GROQ_ADJUDICATION_INPUT_BUDGET) return { ok: true, prompt, droppedUnits: 0 };
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(prompt) as unknown;
+  } catch {
+    return { ok: false, sourceUnits: 0 };
+  }
+  if (!isRecord(parsed) || !Array.isArray(parsed.sources)) return { ok: false, sourceUnits: 0 };
+  const sources = parsed.sources as unknown[];
+  const floor = keptSourceFloor(parsed, sources);
+  for (let keep = sources.length - 1; keep >= floor; keep -= 1) {
+    const fitted = JSON.stringify({ ...parsed, sources: sources.slice(0, keep) });
+    if (estimateGroqTokens(systemInstruction, fitted) <= GROQ_ADJUDICATION_INPUT_BUDGET) {
+      return { ok: true, prompt: fitted, droppedUnits: sources.length - keep };
+    }
+  }
+  return { ok: false, sourceUnits: sources.length };
+}
+
+export function fitGroqAdjudicationPrompt(systemInstruction: string, prompt: string): string | null {
+  const fit = fitAdjudication(systemInstruction, prompt);
+  return fit.ok ? fit.prompt : null;
+}
+
+/**
+ * Only adjudication calls carry a candidate list to fit. Every other Groq call is sent as given. The fit is reported
+ * to the caller as counts only. A refusal is logged under its own input_budget class with the source-unit count, and
+ * never with prompt, question or source text.
+ */
+function groqPrompt(request: {
+  task: AiTask;
+  systemInstruction: string;
+  prompt: string;
+  onGroqInputFit?: AiGenerateJsonRequest["onGroqInputFit"];
+}): string {
+  if (request.task !== "scenario.adjudication") return request.prompt;
+  const fit = fitAdjudication(request.systemInstruction, request.prompt);
+  if (!fit.ok) {
+    logger({ provider: "groq", statusClass: "input_budget", retryAfterMs: null, sourceUnits: fit.sourceUnits });
+    request.onGroqInputFit?.({ droppedUnits: 0, refused: true });
+    throw inputBudgetFailure();
+  }
+  request.onGroqInputFit?.({ droppedUnits: fit.droppedUnits, refused: false });
+  return fit.prompt;
+}
+
 export async function generateJson<T>(
   request: AiGenerateJsonRequest,
   fetchImpl: FetchLike = platformFetch(),
 ): Promise<T> {
   const { key, model } = requireConfig();
+  const prompt = groqPrompt(request);
   const budget = adoptQuestionBudget(request);
   return withRetries({
     task: request.task,
@@ -686,9 +850,10 @@ export async function generateJson<T>(
       const response = await postChat({
         key,
         body: chatBody({
+          task: request.task,
           model,
           systemInstruction: request.systemInstruction,
-          prompt: request.prompt,
+          prompt,
           temperature: request.temperature,
           stream: false,
         }),
@@ -721,6 +886,7 @@ export async function streamText(
   fetchImpl: FetchLike = platformFetch(),
 ): Promise<string> {
   const { key, model } = requireConfig();
+  const prompt = groqPrompt(request);
   const budget = adoptQuestionBudget(request);
   if (!request.onChunk) {
     return withRetries({
@@ -734,9 +900,10 @@ export async function streamText(
         const response = await postChat({
           key,
           body: chatBody({
+            task: request.task,
             model,
             systemInstruction: request.systemInstruction,
-            prompt: request.prompt,
+            prompt,
             temperature: request.temperature,
             stream: false,
           }),
@@ -763,9 +930,10 @@ export async function streamText(
       const response = await postChat({
         key,
         body: chatBody({
+          task: request.task,
           model,
           systemInstruction: request.systemInstruction,
-          prompt: request.prompt,
+          prompt,
           temperature: request.temperature,
           stream: true,
         }),
