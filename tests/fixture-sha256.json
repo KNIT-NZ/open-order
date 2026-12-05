@@ -39,6 +39,7 @@
     "m3-regression-v2.json": "bd60fe9685b6cd63d6878b99cd5af404d62e1c4f1fa01a7fb0270b9e5097178d",
     "wp2/WP2-CITE-FIXTURES-v1.6-public.jsonl": "8229c3423f90c59f77c75cb2299c28c73d0590ed5ba55efa1806bda0b0603f83",
     "wp2/WP2-CITE-FIXTURES-v1.6-public.SHA256SUMS": "d54dfeb0d94660aa4a407b053f0fd16e39d34ef0b21e495e8aa2b461de433165",
-    "m3-regression-v3.json": "c34ed783ed82c4e8d2011ddfe7f86f86d7d7fac3ba99186a0e964e1e462652a8"
+    "m3-regression-v3.json": "c34ed783ed82c4e8d2011ddfe7f86f86d7d7fac3ba99186a0e964e1e462652a8",
+    "headD-identity-withheld-digests.json": "dbfadbdb4748b3f55a7bc12163d394eb0fc0cdb49ef65eb46c76e8080dae711d"
   }
 }

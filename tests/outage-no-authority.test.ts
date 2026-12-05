@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { FALLBACK_NOTICE, OUTAGE_NOTICE_SECTION, type StatusLine } from "../lib/open-order/status-line";
-import { answerDraft, askRoute, authority, QUOTE } from "./answer-route-harness";
+import { answerDraft, askRoute, assertWithheldPayload, authority, QUOTE } from "./answer-route-harness";
 
 // A heading the source-scope filter rejects for this question ("suspending a member").
 const OFF_SCOPE = [{ ...authority("SO 1", "s1"), heading: "Suspending a member" }];
@@ -15,8 +15,10 @@ function count(text: string): number {
 }
 
 test("outage fallback: an adjudication outage that leaves no source adds the notice once", async () => {
-  const { done, validatorCalls } = await askRoute({ draft: DRAFT, authorities: OFF_SCOPE, incident: true, adjudicator: "throw" });
-  const answer = String(done.answerText);
+  const result = await askRoute({ draft: DRAFT, authorities: OFF_SCOPE, incident: true, adjudicator: "throw" });
+  const { done, validatorCalls } = result;
+  const answer = String(result.serverAnswerText);
+  assertWithheldPayload(result, [OUTAGE_NOTICE_SECTION]);
   assert.equal(done.fallbackCode, "no_authority_selected");
   assert.equal(validatorCalls, 0);
   assert.equal(answer.includes(QUOTE), false);
@@ -27,8 +29,10 @@ test("outage fallback: an adjudication outage that leaves no source adds the not
 });
 
 test("outage fallback: no selected source without an outage adds no outage notice and leads with the fallback notice", async () => {
-  const { done } = await askRoute({ draft: DRAFT, authorities: OFF_SCOPE, incident: true, adjudicatorSelects: [] });
+  const result = await askRoute({ draft: DRAFT, authorities: OFF_SCOPE, incident: true, adjudicatorSelects: [] });
+  const { done } = result;
   assert.equal(done.fallbackCode, "no_authority_selected");
-  assert.equal(count(String(done.answerText)), 0);
-  assert.equal(String(done.answerText).startsWith(`${FALLBACK_NOTICE}\n\nBottom line:\n`), true);
+  assert.equal(count(String(result.serverAnswerText)), 0);
+  assert.equal(String(result.serverAnswerText).startsWith(`${FALLBACK_NOTICE}\n\nBottom line:\n`), true);
+  assertWithheldPayload(result, [FALLBACK_NOTICE]);
 });

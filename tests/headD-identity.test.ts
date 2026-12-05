@@ -17,6 +17,12 @@ type Manifest = {
 
 const manifest = JSON.parse(readFileSync(new URL("./fixtures/headD-identity-digests.json", import.meta.url), "utf8")) as Manifest;
 const L1_EVERY = process.env.HEADD_IDENTITY_FULL === "1" ? 1 : 16;
+// Rows withheld at base: a withheld answer now sends its lead notices only, so their stream digests are
+// pinned here. Served rows still compare with the base manifest above.
+const withheldManifest = JSON.parse(
+  readFileSync(new URL("./fixtures/headD-identity-withheld-digests.json", import.meta.url), "utf8"),
+) as { l2: Array<{ id: string; variant: "A" | "B"; streamSha: string }> };
+const withheldAtBase = (outcome: string) => outcome.split("/")[1] === "not_answered";
 
 function expected<T extends { id: string; variant: string }>(list: T[], item: T): T {
   const found = list.find((entry) => entry.id === item.id && entry.variant === item.variant);
@@ -59,7 +65,8 @@ async function checkL2(variant: "A" | "B") {
   let deduplicated = 0;
   for (const item of cases) {
     const base = expected(manifest.l2, item);
-    assert.equal(item.streamSha, base.streamSha, `masked stream bytes ${item.id}`);
+    const pinned = withheldAtBase(base.outcome) ? expected(withheldManifest.l2, item).streamSha : base.streamSha;
+    assert.equal(item.streamSha, pinned, `masked stream bytes ${item.id}`);
     assert.equal(item.outcome, base.outcome, `outcome ${item.id}`);
     // L4: the same unique searches, each issued once, in first-occurrence order.
     assert.equal(item.uniqueSetSha, base.uniqueSetSha, `unique search set ${item.id}`);

@@ -5,13 +5,13 @@ import { AiProviderError } from "../lib/ai/errors";
 import type { EditionFacts } from "../lib/edition-facts";
 import type { AiGenerateJsonRequest, AiStreamTextRequest } from "../lib/ai/types";
 import type { ProceduralSearchResponse, ProceduralSearchResult } from "../lib/procedural-search";
-import { classifyCiteTarget, parseActorPowerQuestion, type CiteTargetUnit } from "../lib/ai/cite-target";
+import { classifyCiteTarget, parseActorPowerQuestion, type CiteTargetMonitor, type CiteTargetUnit } from "../lib/ai/cite-target";
 
 if (!process.env.DATABASE_URL) {
   process.env.DATABASE_URL = "postgresql://localhost/open_order_route_test?sslmode=disable";
 }
 
-type RunAnswerRoute = typeof import("../lib/open-order/answer-route").runAnswerRoute;
+export type RunAnswerRoute = typeof import("../lib/open-order/answer-route").runAnswerRoute;
 let runAnswerRoute: RunAnswerRoute | undefined;
 async function loadAnswerRoute(): Promise<RunAnswerRoute> {
   runAnswerRoute ??= (await import("../lib/open-order/answer-route")).runAnswerRoute;
@@ -122,9 +122,22 @@ export type AskInput = {
   };
   /** Clock for the stage retry wait. */
   retryClock?: { now?: () => number; sleep?: (ms: number) => Promise<void> };
+  /** Route under test; the module route when absent. */
+  route?: RunAnswerRoute;
 };
 
-export type AskResult = { done: Record<string, unknown>; validatorCalls: number };
+export type AskResult = {
+  done: Record<string, unknown>;
+  validatorCalls: number;
+  /** The raw event stream the browser receives. */
+  text: string;
+  /** Event names in the order sent. */
+  events: string[];
+  /** The answer text the route built, before a withheld answer drops it from the browser payload. Server memory only. */
+  serverAnswerText: string | null;
+  /** The full cite-target monitor at the terminal event. Server memory only. */
+  serverCiteTarget: CiteTargetMonitor | null;
+};
 
 /** The units the route serves before the cite-target rule: the selector pack, or the adjudicated labels. */
 function servedFor(input: AskInput, pack: ProceduralSearchResult[]): ProceduralSearchResult[] {
@@ -183,7 +196,8 @@ export async function askRoute(input: AskInput): Promise<AskResult> {
     if (input.repair !== undefined && request.systemInstruction.includes("repair")) return input.repair;
     return input.draft;
   };
-  const response = await (await loadAnswerRoute())(
+  let terminal: { answerText: string | null; citeTarget: CiteTargetMonitor | null } = { answerText: null, citeTarget: null };
+  const response = await (input.route ?? await loadAnswerRoute())(
     new NextRequest("http://localhost/api/ai/answer", {
       method: "POST",
       body: JSON.stringify({ question: input.question ?? questionFor(servedFor(input, pack)) }),
@@ -192,6 +206,7 @@ export async function askRoute(input: AskInput): Promise<AskResult> {
       generateJson: input.providers?.generateJson ?? generateJson,
       streamText: input.providers?.streamText ?? streamText,
       retryClock: input.retryClock,
+      observeTerminal: (seen) => { terminal = seen; },
       loadEditionFacts: async () => input.facts ?? EF_OK,
       searchProceduralAuthorities: async (): Promise<ProceduralSearchResponse> => ({
         query: "suspension", corpus: null, limit: 10, offset: 0, total: pack.length, hasMore: false, results: pack,
@@ -207,6 +222,7 @@ export async function askRoute(input: AskInput): Promise<AskResult> {
   );
   const text = await response.text();
   let done: Record<string, unknown> | undefined;
+  const events: string[] = [];
   for (const block of text.split("\n\n")) {
     let event = "";
     const data: string[] = [];
@@ -214,10 +230,11 @@ export async function askRoute(input: AskInput): Promise<AskResult> {
       if (line.startsWith("event: ")) event = line.slice(7).trim();
       else if (line.startsWith("data: ")) data.push(line.slice(6));
     }
+    if (event) events.push(event);
     if (event === "done" && data.length > 0) done = JSON.parse(data.join("\n")) as Record<string, unknown>;
   }
   assert.ok(done, "the route sent a done event");
-  return { done, validatorCalls };
+  return { done, validatorCalls, text, events, serverAnswerText: terminal.answerText, serverCiteTarget: terminal.citeTarget };
 }
 
 export function answerDraft(sections: Array<[string, string[]]>, settlement = "supported"): string {
@@ -225,4 +242,31 @@ export function answerDraft(sections: Array<[string, string[]]>, settlement = "s
   for (const [heading, body] of sections) lines.push(heading, ...body, "");
   lines.push(`Settlement: ${settlement}`);
   return lines.join("\n");
+}
+
+/** Every data payload sent for an event name, in order. */
+export function eventPayloads(text: string, name: string): unknown[] {
+  const out: unknown[] = [];
+  for (const block of text.split("\n\n")) {
+    let event = "";
+    const data: string[] = [];
+    for (const line of block.split("\n")) {
+      if (line.startsWith("event: ")) event = line.slice(7).trim();
+      else if (line.startsWith("data: ")) data.push(line.slice(6));
+    }
+    if (event === name && data.length > 0) out.push(JSON.parse(data.join("\n")));
+  }
+  return out;
+}
+
+/**
+ * A withheld answer reaches the browser as its lead notices only: no answer text event, no answer body,
+ * no cite list and no authorities.
+ */
+export function assertWithheldPayload(result: AskResult, notices: readonly string[]): void {
+  assert.equal(result.done.abstained !== false || result.done.answerState === "not_answered", true, "the answer was withheld");
+  assert.equal(result.events.includes("answer_delta"), false, "no answer text event");
+  assert.equal(result.done.answerText, notices.join("\n\n"), "lead notices only");
+  assert.deepEqual(result.done.authorities, [], "no authorities in done");
+  assert.deepEqual(eventPayloads(result.text, "authorities"), [{ authorities: [] }], "no authorities event entries");
 }

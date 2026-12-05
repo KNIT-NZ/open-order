@@ -86,6 +86,7 @@ import {
 } from "@/lib/ai/scenario-adjudication";
 import { corroborateClaimAppeal, rejectedBottomLineClaims } from "@/lib/ai/claim-appeal";
 import { AI_UNAVAILABLE_NOTICE, buildStatusLine } from "@/lib/open-order/status-line";
+import { browserCiteTargetMonitor, isServedAnswer, withheldAnswerText } from "@/lib/open-order/withheld-payload";
 import { loadEditionFacts, type EditionFacts } from "@/lib/edition-facts";
 import { searchProceduralAuthorities } from "@/lib/procedural-search";
 import { createRequestSearch, mapOrdered } from "@/lib/request-search.js";
@@ -217,6 +218,11 @@ type AnswerRouteDeps = {
   loadEditionFacts?: () => Promise<EditionFacts>;
   /** Test seam for the stage retry wrapper: clock and backoff wait. */
   retryClock?: { now?: () => number; sleep?: (ms: number) => Promise<void> };
+  /**
+   * Test seam: the terminal event as the route built it, before withheld text and unit labels are removed
+   * from the browser payload. Held in memory only and never persisted.
+   */
+  observeTerminal?: (terminal: { event: "done" | "error"; answerText: string | null; citeTarget: CiteTargetMonitor | null }) => void;
 };
 
 /** Shown when the planner fails on a typed transient provider error after its bounded retry. */
@@ -404,6 +410,11 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
       // read providerAttempts for each outcome.
       const servedModel = () => resolveServedModel(answerModel, lastAttemptedModel);
       const exposeFirstDraft = firstDraftDebugEnabled(process.env);
+      // Same fields as the done payload below: abstained and answerState.
+      const answerServed = () => isServedAnswer({
+        abstained: deriveAnswerOutcome({ ...outcomeState, fallbackReason: outcomeState.fallbackCode }).abstained,
+        answerState: deriveAnswerState({ ...outcomeState, fallbackReason: outcomeState.fallbackCode, answerEdits }),
+      });
       const decorate = (event: string, data: unknown) => {
         if (event === "stage" && data && typeof data === "object") {
           const stage = data as { key?: unknown; label?: unknown };
@@ -435,7 +446,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               ? { groqTrimmedUnits: groqAdjudicationFit.trimmedUnits, groqRefusalClass: groqAdjudicationFit.refusalClass }
               : {}),
           },
-          ...(citeTargetTrace ? { citeTarget: structuredClone(citeTargetTrace) } : {}),
+          ...(citeTargetTrace ? { citeTarget: browserCiteTargetMonitor(citeTargetTrace, event === "done" && answerServed()) } : {}),
           shownAuthorities: {
             count: shown.length,
             unconfirmed: shown.filter((item) => item?.unconfirmed === true).length,
@@ -2718,15 +2729,46 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
         deadlineMs: ANSWER_STREAM_DEADLINE_MS,
         heartbeatMs: ANSWER_STREAM_HEARTBEAT_MS,
         bindSend(rawSend) {
+          // From the first answer text on, events wait for the terminal event. A withheld answer sends
+          // no answer text, no cite list and no authorities; a served answer sends the waiting events as they were.
+          let held: Array<{ event: string; data: unknown }> | null = null;
+          const release = (served: boolean) => {
+            for (const item of held ?? []) {
+              if (served || item.event !== "answer_delta") rawSend(item.event, item.data);
+            }
+            held = null;
+          };
           send = (event, data) => {
-            if (event === "done" || event === "error") markOperationalTerminal(event);
+            if (event === "done" || event === "error") {
+              markOperationalTerminal(event);
+              const answerText = (data as { answerText?: unknown } | undefined)?.answerText;
+              deps.observeTerminal?.({
+                event,
+                answerText: typeof answerText === "string" ? answerText : null,
+                citeTarget: citeTargetTrace ? structuredClone(citeTargetTrace) : null,
+              });
+            }
+            if (event === "answer_delta" && held === null) held = [];
+            if (held !== null && event !== "done" && event !== "error") {
+              held.push({ event, data: decorate(event, data) });
+              return;
+            }
             if (event === "done" && data && typeof data === "object") {
               const record = data as { answerText?: unknown };
-              const authorities = citationList(typeof record.answerText === "string" ? record.answerText : "");
+              const answerText = typeof record.answerText === "string" ? record.answerText : "";
+              if (!answerServed()) {
+                release(false);
+                rawSend("authorities", decorate("authorities", { authorities: [] }));
+                rawSend(event, decorate(event, { ...data, answerText: withheldAnswerText(answerText), authorities: [] }));
+                return;
+              }
+              release(true);
+              const authorities = citationList(answerText);
               rawSend("authorities", decorate("authorities", { authorities }));
               rawSend(event, decorate(event, { ...data, authorities }));
               return;
             }
+            release(false);
             rawSend(event, decorate(event, data));
           };
           return send;

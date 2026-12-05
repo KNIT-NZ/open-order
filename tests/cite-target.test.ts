@@ -302,12 +302,17 @@ test("MON1 to MON4 record counts, codes and labels only", () => {
 const DRAFT = answerDraft([["Bottom line", ["The sponsor of a measure may move that the review panel pause its review and resume it later at the same meeting [SO 990(2)]."]]]);
 
 test("route: a demoted unit is not served, the conferring units are, and the monitor is in the trace", async () => {
-  const { done } = await askRoute({ question: Q_RESUME, draft: DRAFT, authorities: [SO990_1, SO990_2, SR990_1] });
+  const result = await askRoute({ question: Q_RESUME, draft: DRAFT, authorities: [SO990_1, SO990_2, SR990_1] });
+  const { done } = result;
   assert.equal(done.fallbackCode ?? "none", "none");
   const listed = ((done.authorities ?? []) as Array<{ citationLabel: string }>).map((item) => item.citationLabel);
   assert.deepEqual(listed, ["SO 990(2)"]);
   assert.equal(done.answerState, "supported");
-  const trace = done.trace as { citeTarget?: Record<string, unknown> };
+  // The full monitor stays in server memory; the browser trace drops the demoted unit label.
+  const trace = { citeTarget: result.serverCiteTarget ?? undefined } as { citeTarget?: Record<string, unknown> };
+  const browser = (done.trace as { citeTarget?: Record<string, unknown> }).citeTarget;
+  assert.deepEqual(browser?.demoted, {});
+  assert.equal(JSON.stringify(browser).includes("SR 990/1"), false);
   assert.equal(trace.citeTarget?.acted, 1);
   assert.equal(trace.citeTarget?.servedConferring, 1);
   assert.deepEqual(trace.citeTarget?.demoted, { "SR 990/1": 1 });

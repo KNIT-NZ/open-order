@@ -4,7 +4,7 @@ import { NextRequest } from "next/server";
 import { AiProviderError } from "../lib/ai/errors";
 import type { EditionFacts } from "../lib/edition-facts";
 import type { AiGenerateJsonRequest, AiStreamTextRequest } from "../lib/ai/types";
-import { OUTAGE_NOTICE_SECTION, FORBIDDEN_STATUS_WORDS, type StatusLine } from "../lib/open-order/status-line";
+import { FALLBACK_NOTICE, OUTAGE_NOTICE_SECTION, FORBIDDEN_STATUS_WORDS, type StatusLine } from "../lib/open-order/status-line";
 import type { ProceduralSearchResponse, ProceduralSearchResult } from "../lib/procedural-search";
 
 if (!process.env.DATABASE_URL) {
@@ -48,6 +48,8 @@ function plan(kind: "incident" | "procedure") {
   };
 }
 
+/** The answer text the route built for the last ask, before a withheld answer drops it. Server memory only. */
+let lastServerAnswerText: string | null = null;
 async function ask(input: {
   draft: string;
   incident?: boolean;
@@ -121,6 +123,7 @@ async function ask(input: {
     {
       generateJson,
       streamText,
+      observeTerminal: (seen) => { lastServerAnswerText = seen.answerText; },
       loadEditionFacts: async () => input.facts ?? EF_OK,
       searchProceduralAuthorities: async (): Promise<ProceduralSearchResponse> => ({
         query: "suspension", corpus: null, limit: 10, offset: 0, total: pack.length, hasMore: false, results: pack,
@@ -191,7 +194,8 @@ test("E3 a verifier failure and a drafter failure are not verified", async () =>
   const validatorLine = statusOf(validator);
   assert.equal(validatorLine.status, "not_verified");
   assert.equal(validatorLine.text.endsWith("· Status: not verified"), true);
-  assert.match(String(validator.answerText), /The claim check did not complete/);
+  assert.equal(validator.answerText, FALLBACK_NOTICE, "a withheld answer sends its lead notice only");
+  assert.match(String(lastServerAnswerText), /The claim check did not complete/);
   const drafter = await ask({ draft: supportedDraft, drafter: "throw" });
   assert.equal(statusOf(drafter).status, "not_verified");
 });

@@ -1,0 +1,450 @@
+{
+  "note": "Masked stream digests for rows withheld at base: a withheld answer now sends its lead notices only, with no answer text event, no body, no cite list and no authorities. Served rows still compare with the base manifest.",
+  "l2": [
+    {
+      "id": "row-000",
+      "variant": "A",
+      "streamSha": "136b0e326d65bc26aa0879a0ac7c6bcd6bf2df3c828f6b14f16e800c7fb85599"
+    },
+    {
+      "id": "row-006",
+      "variant": "A",
+      "streamSha": "8bbd8eae8d7e21bae94152485b816bb91943598fb84a849964605078f916e994"
+    },
+    {
+      "id": "row-012",
+      "variant": "A",
+      "streamSha": "1dee424a6b1df455e77189837e1274ac4e2d3f8b11d4089e9d6f06c98729244d"
+    },
+    {
+      "id": "row-018",
+      "variant": "A",
+      "streamSha": "728444a5dcd4126fa111215dc0abb63b6ea526fd8df5c3725ee8491778f74583"
+    },
+    {
+      "id": "row-024",
+      "variant": "A",
+      "streamSha": "fb9ec1b3cd5eb199f71dc0358bc6698f623e624b18d347d97576c98f26c10e2d"
+    },
+    {
+      "id": "row-030",
+      "variant": "A",
+      "streamSha": "fb9ec1b3cd5eb199f71dc0358bc6698f623e624b18d347d97576c98f26c10e2d"
+    },
+    {
+      "id": "row-036",
+      "variant": "A",
+      "streamSha": "bb566d87d009c71889f54dfaf9ee0ff12507f35fae6b7f780fe64cb1e4aa5bbe"
+    },
+    {
+      "id": "row-042",
+      "variant": "A",
+      "streamSha": "204f342d70eba477c6fc43199310a86622ff8a12fa73bdc207653e0490c574b0"
+    },
+    {
+      "id": "row-048",
+      "variant": "A",
+      "streamSha": "d054f7974b573cbcafc827b53fa38fe00cca7b8f6365bd2481d558d752891728"
+    },
+    {
+      "id": "row-054",
+      "variant": "A",
+      "streamSha": "77975fd28cc683ad834573286e2aec1a3030b0cdec757f716e8b8c5ac48c1399"
+    },
+    {
+      "id": "row-060",
+      "variant": "A",
+      "streamSha": "204f342d70eba477c6fc43199310a86622ff8a12fa73bdc207653e0490c574b0"
+    },
+    {
+      "id": "row-066",
+      "variant": "A",
+      "streamSha": "600fc8a855c96eaa50d7c0bdcbc27cceed72bb637bb03d730b1f0a70c7c4de9c"
+    },
+    {
+      "id": "row-072",
+      "variant": "A",
+      "streamSha": "2afc38efdfdcff101b396f13d42d90654b360a33a08d0d197372fb8ec26beb6c"
+    },
+    {
+      "id": "row-078",
+      "variant": "A",
+      "streamSha": "2afc38efdfdcff101b396f13d42d90654b360a33a08d0d197372fb8ec26beb6c"
+    },
+    {
+      "id": "row-084",
+      "variant": "A",
+      "streamSha": "4df1961ef52a23de145d356312ceee468e839e7f2d7848e302ab81abfb260353"
+    },
+    {
+      "id": "row-090",
+      "variant": "A",
+      "streamSha": "4df1961ef52a23de145d356312ceee468e839e7f2d7848e302ab81abfb260353"
+    },
+    {
+      "id": "row-096",
+      "variant": "A",
+      "streamSha": "4df1961ef52a23de145d356312ceee468e839e7f2d7848e302ab81abfb260353"
+    },
+    {
+      "id": "row-102",
+      "variant": "A",
+      "streamSha": "dd79d5676895165edacdf58cadf5fc8e7c7d5ccc5390417acee83386b2bf401f"
+    },
+    {
+      "id": "row-108",
+      "variant": "A",
+      "streamSha": "bd7122c529efcfa82a23d1f3701d98ed15394cdce21f6b0e840375ef09f4fe30"
+    },
+    {
+      "id": "row-114",
+      "variant": "A",
+      "streamSha": "386110f343c7ddbfc72dfa0c22e0801d81f6c70f8f568e696f46de652e959e50"
+    },
+    {
+      "id": "row-120",
+      "variant": "A",
+      "streamSha": "5f40de7541e61a209471950e2be77b98e0fdb26b13dfafb5602ce5857437a107"
+    },
+    {
+      "id": "row-126",
+      "variant": "A",
+      "streamSha": "c2b4c76363703a01dbe85232d86a9cfab494314f74cb067224c3dd5b66efa0a9"
+    },
+    {
+      "id": "row-132",
+      "variant": "A",
+      "streamSha": "34f637764bbda2db748a77bfa6521c2f677d08049351bb7b5109796070d0b4e9"
+    },
+    {
+      "id": "row-138",
+      "variant": "A",
+      "streamSha": "33cb1f8490302ff3b2d002e8079c7bf74257954d4535c9e5e070aa350f6b5364"
+    },
+    {
+      "id": "row-144",
+      "variant": "A",
+      "streamSha": "587e95c222375930560c2b2725c3775f853896e5c306f2023ec56135e3dc6595"
+    },
+    {
+      "id": "row-150",
+      "variant": "A",
+      "streamSha": "bd7122c529efcfa82a23d1f3701d98ed15394cdce21f6b0e840375ef09f4fe30"
+    },
+    {
+      "id": "row-156",
+      "variant": "A",
+      "streamSha": "7489f9be83b20e62e7e68d68a73a9ca0c4f1286bc5d1718e03d2f6d563924fee"
+    },
+    {
+      "id": "row-162",
+      "variant": "A",
+      "streamSha": "5289537e1e0f210a2ff3d6f4071eb7a5f57dfbcc87a7475cd74b0cee9428981b"
+    },
+    {
+      "id": "row-168",
+      "variant": "A",
+      "streamSha": "9f146f653bfe306444262d8fc2f7edb589af914674f812d93f60eb7819951504"
+    },
+    {
+      "id": "row-174",
+      "variant": "A",
+      "streamSha": "4735bdea0a8fc92279d04ec066abd8d8472ce5e82c0e94d5e0b3d1c517f58d5a"
+    },
+    {
+      "id": "row-180",
+      "variant": "A",
+      "streamSha": "7d56a969c61724903019fcd6c70e5187640f9230e5951166284e322eb3e3b9ab"
+    },
+    {
+      "id": "row-186",
+      "variant": "A",
+      "streamSha": "201352aef5dd8c302075676157c9d1059ebb32dde82bc3218f33085bbc50662f"
+    },
+    {
+      "id": "row-192",
+      "variant": "A",
+      "streamSha": "c2f26d9388754971230d2da5b08f4735346c6414df00d2cad09df2a871af9f54"
+    },
+    {
+      "id": "row-198",
+      "variant": "A",
+      "streamSha": "4f77ea96589ddaa2563dcde8c231bee7c544ee208d447c0cc9eeb3884e3fe20d"
+    },
+    {
+      "id": "row-204",
+      "variant": "A",
+      "streamSha": "e9dd098013db647bf6d1b0f2b37d6dafff4fcd4e9eb027036b67b4a22d8517de"
+    },
+    {
+      "id": "row-210",
+      "variant": "A",
+      "streamSha": "6736cdd56a1c9af0ec236dc2ef0f7d70d43c5f631a3d6e762b83dd3a82e35015"
+    },
+    {
+      "id": "row-216",
+      "variant": "A",
+      "streamSha": "4e6a39f8378139a3974ee93bcfe3c54be0cd6583f8b452ae41b69ba2286e4f87"
+    },
+    {
+      "id": "row-222",
+      "variant": "A",
+      "streamSha": "6c8c3166946103844393ebf18ed18b9003b4fa5987e4ad753c9e44fd3e9e1b5d"
+    },
+    {
+      "id": "row-228",
+      "variant": "A",
+      "streamSha": "2494f4fb17e7eecd812213857f56c4e0d349c1718add0a2f941dd8bdcc8a1117"
+    },
+    {
+      "id": "row-234",
+      "variant": "A",
+      "streamSha": "6b7d63e1dfede172acd16273ea73a08ad17b0cbea556945a842121b3cd89ed0d"
+    },
+    {
+      "id": "row-240",
+      "variant": "A",
+      "streamSha": "0ca2d99bf222e3003cc20c4a2ea8255900071bd0d9954194e875ad4f2ec561ff"
+    },
+    {
+      "id": "row-246",
+      "variant": "A",
+      "streamSha": "3116bdfb9b3cd22dfc7c0c5771cae8df841f312310059eec15a39e068d74c36b"
+    },
+    {
+      "id": "row-252",
+      "variant": "A",
+      "streamSha": "2afc38efdfdcff101b396f13d42d90654b360a33a08d0d197372fb8ec26beb6c"
+    },
+    {
+      "id": "row-258",
+      "variant": "A",
+      "streamSha": "0ca2d99bf222e3003cc20c4a2ea8255900071bd0d9954194e875ad4f2ec561ff"
+    },
+    {
+      "id": "row-264",
+      "variant": "A",
+      "streamSha": "ccacc91b1364557dd3057acfc07bf41c0948a566328dc9b93b6d8d88d9874e94"
+    },
+    {
+      "id": "row-270",
+      "variant": "A",
+      "streamSha": "ccacc91b1364557dd3057acfc07bf41c0948a566328dc9b93b6d8d88d9874e94"
+    },
+    {
+      "id": "row-276",
+      "variant": "A",
+      "streamSha": "359aed58a2f46418b56c8b4c3a665d42a30d47c4bf60638ff78cf76fdd84e2fd"
+    },
+    {
+      "id": "row-282",
+      "variant": "A",
+      "streamSha": "547a79a8fdcd7798010bd306742045bdb9492bcd54fe231846b9599627bf0f41"
+    },
+    {
+      "id": "row-288",
+      "variant": "A",
+      "streamSha": "ccacc91b1364557dd3057acfc07bf41c0948a566328dc9b93b6d8d88d9874e94"
+    },
+    {
+      "id": "row-294",
+      "variant": "A",
+      "streamSha": "fb9ec1b3cd5eb199f71dc0358bc6698f623e624b18d347d97576c98f26c10e2d"
+    },
+    {
+      "id": "row-300",
+      "variant": "A",
+      "streamSha": "ccacc91b1364557dd3057acfc07bf41c0948a566328dc9b93b6d8d88d9874e94"
+    },
+    {
+      "id": "row-306",
+      "variant": "A",
+      "streamSha": "0b2a55a09fa561537fe8615568d488866207abbde0f4aeb992d2dcff7b9a1205"
+    },
+    {
+      "id": "row-312",
+      "variant": "A",
+      "streamSha": "b261079a03fb5baf41ad4f8e7c3d3684c8f61cd60078422d2766402288f9a91a"
+    },
+    {
+      "id": "row-318",
+      "variant": "A",
+      "streamSha": "359aed58a2f46418b56c8b4c3a665d42a30d47c4bf60638ff78cf76fdd84e2fd"
+    },
+    {
+      "id": "row-324",
+      "variant": "A",
+      "streamSha": "359aed58a2f46418b56c8b4c3a665d42a30d47c4bf60638ff78cf76fdd84e2fd"
+    },
+    {
+      "id": "row-330",
+      "variant": "A",
+      "streamSha": "359aed58a2f46418b56c8b4c3a665d42a30d47c4bf60638ff78cf76fdd84e2fd"
+    },
+    {
+      "id": "row-336",
+      "variant": "A",
+      "streamSha": "547a79a8fdcd7798010bd306742045bdb9492bcd54fe231846b9599627bf0f41"
+    },
+    {
+      "id": "row-342",
+      "variant": "A",
+      "streamSha": "547a79a8fdcd7798010bd306742045bdb9492bcd54fe231846b9599627bf0f41"
+    },
+    {
+      "id": "row-348",
+      "variant": "A",
+      "streamSha": "0ce3f8d81b7ed955c124aed43bbc838ceaa1abc8eb0472fc7b17bfd0ff5ad224"
+    },
+    {
+      "id": "row-000",
+      "variant": "B",
+      "streamSha": "136b0e326d65bc26aa0879a0ac7c6bcd6bf2df3c828f6b14f16e800c7fb85599"
+    },
+    {
+      "id": "row-012",
+      "variant": "B",
+      "streamSha": "1dee424a6b1df455e77189837e1274ac4e2d3f8b11d4089e9d6f06c98729244d"
+    },
+    {
+      "id": "row-024",
+      "variant": "B",
+      "streamSha": "fb9ec1b3cd5eb199f71dc0358bc6698f623e624b18d347d97576c98f26c10e2d"
+    },
+    {
+      "id": "row-036",
+      "variant": "B",
+      "streamSha": "bb566d87d009c71889f54dfaf9ee0ff12507f35fae6b7f780fe64cb1e4aa5bbe"
+    },
+    {
+      "id": "row-048",
+      "variant": "B",
+      "streamSha": "d054f7974b573cbcafc827b53fa38fe00cca7b8f6365bd2481d558d752891728"
+    },
+    {
+      "id": "row-060",
+      "variant": "B",
+      "streamSha": "204f342d70eba477c6fc43199310a86622ff8a12fa73bdc207653e0490c574b0"
+    },
+    {
+      "id": "row-072",
+      "variant": "B",
+      "streamSha": "2afc38efdfdcff101b396f13d42d90654b360a33a08d0d197372fb8ec26beb6c"
+    },
+    {
+      "id": "row-084",
+      "variant": "B",
+      "streamSha": "4df1961ef52a23de145d356312ceee468e839e7f2d7848e302ab81abfb260353"
+    },
+    {
+      "id": "row-096",
+      "variant": "B",
+      "streamSha": "4df1961ef52a23de145d356312ceee468e839e7f2d7848e302ab81abfb260353"
+    },
+    {
+      "id": "row-108",
+      "variant": "B",
+      "streamSha": "bd7122c529efcfa82a23d1f3701d98ed15394cdce21f6b0e840375ef09f4fe30"
+    },
+    {
+      "id": "row-120",
+      "variant": "B",
+      "streamSha": "5f40de7541e61a209471950e2be77b98e0fdb26b13dfafb5602ce5857437a107"
+    },
+    {
+      "id": "row-132",
+      "variant": "B",
+      "streamSha": "34f637764bbda2db748a77bfa6521c2f677d08049351bb7b5109796070d0b4e9"
+    },
+    {
+      "id": "row-144",
+      "variant": "B",
+      "streamSha": "587e95c222375930560c2b2725c3775f853896e5c306f2023ec56135e3dc6595"
+    },
+    {
+      "id": "row-156",
+      "variant": "B",
+      "streamSha": "7489f9be83b20e62e7e68d68a73a9ca0c4f1286bc5d1718e03d2f6d563924fee"
+    },
+    {
+      "id": "row-168",
+      "variant": "B",
+      "streamSha": "9f146f653bfe306444262d8fc2f7edb589af914674f812d93f60eb7819951504"
+    },
+    {
+      "id": "row-180",
+      "variant": "B",
+      "streamSha": "7d56a969c61724903019fcd6c70e5187640f9230e5951166284e322eb3e3b9ab"
+    },
+    {
+      "id": "row-192",
+      "variant": "B",
+      "streamSha": "c2f26d9388754971230d2da5b08f4735346c6414df00d2cad09df2a871af9f54"
+    },
+    {
+      "id": "row-204",
+      "variant": "B",
+      "streamSha": "e9dd098013db647bf6d1b0f2b37d6dafff4fcd4e9eb027036b67b4a22d8517de"
+    },
+    {
+      "id": "row-216",
+      "variant": "B",
+      "streamSha": "4e6a39f8378139a3974ee93bcfe3c54be0cd6583f8b452ae41b69ba2286e4f87"
+    },
+    {
+      "id": "row-228",
+      "variant": "B",
+      "streamSha": "2494f4fb17e7eecd812213857f56c4e0d349c1718add0a2f941dd8bdcc8a1117"
+    },
+    {
+      "id": "row-240",
+      "variant": "B",
+      "streamSha": "0ca2d99bf222e3003cc20c4a2ea8255900071bd0d9954194e875ad4f2ec561ff"
+    },
+    {
+      "id": "row-252",
+      "variant": "B",
+      "streamSha": "2afc38efdfdcff101b396f13d42d90654b360a33a08d0d197372fb8ec26beb6c"
+    },
+    {
+      "id": "row-264",
+      "variant": "B",
+      "streamSha": "ccacc91b1364557dd3057acfc07bf41c0948a566328dc9b93b6d8d88d9874e94"
+    },
+    {
+      "id": "row-276",
+      "variant": "B",
+      "streamSha": "359aed58a2f46418b56c8b4c3a665d42a30d47c4bf60638ff78cf76fdd84e2fd"
+    },
+    {
+      "id": "row-288",
+      "variant": "B",
+      "streamSha": "ccacc91b1364557dd3057acfc07bf41c0948a566328dc9b93b6d8d88d9874e94"
+    },
+    {
+      "id": "row-300",
+      "variant": "B",
+      "streamSha": "ccacc91b1364557dd3057acfc07bf41c0948a566328dc9b93b6d8d88d9874e94"
+    },
+    {
+      "id": "row-312",
+      "variant": "B",
+      "streamSha": "b261079a03fb5baf41ad4f8e7c3d3684c8f61cd60078422d2766402288f9a91a"
+    },
+    {
+      "id": "row-324",
+      "variant": "B",
+      "streamSha": "359aed58a2f46418b56c8b4c3a665d42a30d47c4bf60638ff78cf76fdd84e2fd"
+    },
+    {
+      "id": "row-336",
+      "variant": "B",
+      "streamSha": "547a79a8fdcd7798010bd306742045bdb9492bcd54fe231846b9599627bf0f41"
+    },
+    {
+      "id": "row-348",
+      "variant": "B",
+      "streamSha": "0ce3f8d81b7ed955c124aed43bbc838ceaa1abc8eb0472fc7b17bfd0ff5ad224"
+    }
+  ]
+}

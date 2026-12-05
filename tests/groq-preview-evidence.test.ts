@@ -294,6 +294,7 @@ test("flag-on Groq failures stay on Groq and do not log the question", async () 
 
     const { runAnswerRoute } = await import("../lib/open-order/answer-route");
     let safeFallbacks = 0;
+    let serverAnswerText: string | null = null;
     for (const next of ["429", "500", "timeout", "malformed"] as const) {
       mode = next;
       const before = fetches;
@@ -305,6 +306,7 @@ test("flag-on Groq failures stay on Groq and do not log the question", async () 
         {
           generateJson: routeGenerateJson,
           streamText: routeStreamText,
+          observeTerminal: (seen) => { serverAnswerText = seen.answerText; },
           loadHeadings: async () => [],
           loadEditionFacts: async () => ({ ok: false, reason: "query_failed" }),
           searchProceduralAuthorities: async () => ({
@@ -347,7 +349,10 @@ test("flag-on Groq failures stay on Groq and do not log the question", async () 
       const answer = String(done.data.answerText ?? "");
       const deltas = events.filter((item) => item.event === "answer_delta").map((item) => String(item.data.text ?? ""));
       assert.equal(done.data.fallbackCode, "drafting_unavailable", next);
-      assert.match(answer, /Answer generation did not complete/, next);
+      // A withheld answer sends its lead notice only; the fallback the route built names the failed step.
+      assert.match(String(serverAnswerText), /Answer generation did not complete/, next);
+      assert.equal(String(serverAnswerText).includes(SECRET), false, next);
+      assert.equal(deltas.length, 0, next);
       assert.equal(answer.includes(partial), false, next);
       assert.equal(answer.includes(SECRET), false, next);
       assert.equal(deltas.some((delta) => delta.includes(partial) || delta.includes(SECRET)), false, next);
