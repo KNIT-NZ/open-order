@@ -308,10 +308,10 @@ test("route: a demoted unit is not served, the conferring units are, and the mon
   const listed = ((done.authorities ?? []) as Array<{ citationLabel: string }>).map((item) => item.citationLabel);
   assert.deepEqual(listed, ["SO 990(2)"]);
   assert.equal(done.answerState, "supported");
-  // The full monitor stays in server memory; the browser trace drops the demoted unit label.
+  // The full monitor stays in server memory; the browser trace keeps the demoted entry with its label null.
   const trace = { citeTarget: result.serverCiteTarget ?? undefined } as { citeTarget?: Record<string, unknown> };
   const browser = (done.trace as { citeTarget?: Record<string, unknown> }).citeTarget;
-  assert.deepEqual(browser?.demoted, {});
+  assert.deepEqual(browser?.demoted, [[null, 1]]);
   assert.equal(JSON.stringify(browser).includes("SR 990/1"), false);
   assert.equal(trace.citeTarget?.acted, 1);
   assert.equal(trace.citeTarget?.servedConferring, 1);

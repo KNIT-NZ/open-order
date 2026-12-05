@@ -137,6 +137,10 @@ export type AskResult = {
   serverAnswerText: string | null;
   /** The full cite-target monitor at the terminal event. Server memory only. */
   serverCiteTarget: CiteTargetMonitor | null;
+  /** The full diagnostics event as the route built it, before a withheld answer reduces it to codes and counts. Server memory only. */
+  serverDiagnostics: Record<string, unknown> | null;
+  /** The authority count the route reported to the in-memory seam at done. Server memory only. */
+  serverAuthoritiesLength: number | null;
 };
 
 /** The units the route serves before the cite-target rule: the selector pack, or the adjudicated labels. */
@@ -196,7 +200,9 @@ export async function askRoute(input: AskInput): Promise<AskResult> {
     if (input.repair !== undefined && request.systemInstruction.includes("repair")) return input.repair;
     return input.draft;
   };
-  let terminal: { answerText: string | null; citeTarget: CiteTargetMonitor | null } = { answerText: null, citeTarget: null };
+  let terminal: { answerText: string | null; citeTarget: CiteTargetMonitor | null; diagnostics: unknown; authoritiesLength: number | null } = {
+    answerText: null, citeTarget: null, diagnostics: null, authoritiesLength: null,
+  };
   const response = await (input.route ?? await loadAnswerRoute())(
     new NextRequest("http://localhost/api/ai/answer", {
       method: "POST",
@@ -234,7 +240,9 @@ export async function askRoute(input: AskInput): Promise<AskResult> {
     if (event === "done" && data.length > 0) done = JSON.parse(data.join("\n")) as Record<string, unknown>;
   }
   assert.ok(done, "the route sent a done event");
-  return { done, validatorCalls, text, events, serverAnswerText: terminal.answerText, serverCiteTarget: terminal.citeTarget };
+  return { done, validatorCalls, text, events, serverAnswerText: terminal.answerText, serverCiteTarget: terminal.citeTarget,
+    serverDiagnostics: (terminal.diagnostics ?? null) as Record<string, unknown> | null,
+    serverAuthoritiesLength: terminal.authoritiesLength };
 }
 
 export function answerDraft(sections: Array<[string, string[]]>, settlement = "supported"): string {
@@ -259,14 +267,26 @@ export function eventPayloads(text: string, name: string): unknown[] {
   return out;
 }
 
+/** Authority fields a withheld entry keeps: closed codes, counts and flags. Every other field is null. */
+export const WITHHELD_AUTHORITY_CODE_KEYS = ["documentSlug", "documentCorpus", "rank", "unconfirmed"];
+
 /**
- * A withheld answer reaches the browser as its lead notices only: no answer text event, no answer body,
- * no cite list and no authorities.
+ * A withheld answer reaches the browser as its lead notices only: no answer text event and no answer body
+ * or cite list. Its authority entries keep their number and order with every label and text field null.
  */
-export function assertWithheldPayload(result: AskResult, notices: readonly string[]): void {
+export function assertWithheldPayload(result: AskResult, notices: readonly string[], authorityCount?: number): void {
   assert.equal(result.done.abstained !== false || result.done.answerState === "not_answered", true, "the answer was withheld");
   assert.equal(result.events.includes("answer_delta"), false, "no answer text event");
   assert.equal(result.done.answerText, notices.join("\n\n"), "lead notices only");
-  assert.deepEqual(result.done.authorities, [], "no authorities in done");
-  assert.deepEqual(eventPayloads(result.text, "authorities"), [{ authorities: [] }], "no authorities event entries");
+  const listed = result.done.authorities as Array<Record<string, unknown>>;
+  assert.ok(Array.isArray(listed), "authorities in done is a list");
+  if (authorityCount !== undefined) assert.equal(listed.length, authorityCount, "every authority entry is kept");
+  for (const entry of listed) {
+    for (const [key, value] of Object.entries(entry)) {
+      if (WITHHELD_AUTHORITY_CODE_KEYS.includes(key)) continue;
+      if (Array.isArray(value)) assert.equal(value.every((part) => part === null), true, `authority ${key} parts are null`);
+      else assert.equal(value, null, `authority ${key} is null`);
+    }
+  }
+  assert.deepEqual(eventPayloads(result.text, "authorities"), [{ authorities: listed }], "the authorities event matches done");
 }

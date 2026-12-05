@@ -9,7 +9,7 @@ import {
   AI_UNAVAILABLE_NOTICE,
   type StatusLine,
 } from "../lib/open-order/status-line";
-import { browserCiteTargetMonitor, isServedAnswer, withheldAnswerText } from "../lib/open-order/withheld-payload";
+import { browserCiteTargetMonitor, isServedAnswer, withheldAnswerText, withheldAuthority } from "../lib/open-order/withheld-payload";
 import { answerDraft, askRoute, assertWithheldPayload, authority, eventPayloads, QUOTE } from "./answer-route-harness";
 
 // A withheld answer sends no answer body to the browser: no answer text event, no body or cite list in the
@@ -50,7 +50,7 @@ test("withheld text: an unchecked-draft lead never reaches a withheld answer", (
   assert.equal(withheldAnswerText(text).includes(OUTAGE_DRAFT_MARKER), false);
 });
 
-test("route: a rejected draft is withheld with no answer text event, body, cite list or authorities", async () => {
+test("route: a rejected draft is withheld with no answer text event, body or cite list", async () => {
   const result = await askRoute({ draft: DRAFT, reject: ["claim-1", "claim-2"] });
   assertWithheldPayload(result, [FALLBACK_NOTICE]);
   assert.match(String(result.serverAnswerText), /Bottom line:/, "the route still built a fallback in memory");
@@ -79,6 +79,8 @@ test("route: a withheld answer with no sources carries no Speakers Rulings claus
   assert.equal(result.done.fallbackCode, "validation_unavailable");
   assert.match(String(result.serverAnswerText), /\[SR 49\/5\]/, "the fallback the route built names the ruling");
   assertWithheldPayload(result, [FALLBACK_NOTICE]);
+  const listed = result.done.authorities as Array<{ documentCorpus: string }>;
+  assert.equal(listed.some((item) => item.documentCorpus === "speakers_rulings"), true, "the ruling entry is kept, its label null");
   const line = result.done.statusLine as StatusLine;
   assert.equal(line.text.includes(SR_SEGMENT), false);
   assert.equal(result.text.includes(SR_SEGMENT), false);
@@ -112,25 +114,25 @@ const MONITOR: CiteTargetMonitor = {
   mon5: { trimmed_to_conferring: { "SR 990/1": 1, "SO 997B": 1 }, late_added_dropped: { "SO 997B": 1 } },
 };
 
-test("cite target: a served answer keeps served unit labels and drops withheld and trimmed ones", () => {
+test("cite target: a served answer keeps served unit labels and nulls withheld and trimmed ones in place", () => {
   const shown = browserCiteTargetMonitor(MONITOR, true);
   assert.deepEqual(shown, {
     actorPower: 1, acted: 1, servedConferring: 1, withheldNoConferring: 0, notServedBefore: 0,
-    demoted: {},
-    changed: { before: ["SO 995B"], after: ["SO 995B"], paragraph: "SO 995B" },
+    demoted: [[null, 1]],
+    changed: { before: ["SO 995B", null, null], after: ["SO 995B"], paragraph: "SO 995B" },
     coServed: 1, added: ["SO 998"], flags: { condition_in_unit: 1 }, stop: null,
-    mon5: {},
+    mon5: { trimmed_to_conferring: [[null, 1], [null, 1]], late_added_dropped: [[null, 1]] },
   });
   assert.deepEqual(Object.keys(shown), Object.keys(MONITOR), "same fields in the same order");
   assert.equal(MONITOR.mon5.late_added_dropped?.["SO 997B"], 1, "the server monitor is not changed");
 });
 
-test("cite target: a withheld answer sends no unit label at all", () => {
+test("cite target: a withheld answer keeps every entry with its label null", () => {
   const shown = browserCiteTargetMonitor(MONITOR, false);
-  assert.deepEqual(shown.changed, { before: [], after: [], paragraph: null });
-  assert.deepEqual(shown.added, []);
-  assert.deepEqual(shown.demoted, {});
-  assert.deepEqual(shown.mon5, {});
+  assert.deepEqual(shown.changed, { before: [null, null, null], after: [null], paragraph: null });
+  assert.deepEqual(shown.added, [null]);
+  assert.deepEqual(shown.demoted, [[null, 1]]);
+  assert.deepEqual(shown.mon5, { trimmed_to_conferring: [[null, 1], [null, 1]], late_added_dropped: [[null, 1]] });
   for (const label of ["SO 995B", "SR 990/1", "SO 997B", "SO 998"]) assert.equal(JSON.stringify(shown).includes(label), false, label);
   assert.equal(shown.coServed, 1, "counts and codes stay");
   assert.deepEqual(shown.flags, { condition_in_unit: 1 });
@@ -139,4 +141,23 @@ test("cite target: a withheld answer sends no unit label at all", () => {
 test("cite target: a monitor with no withheld or trimmed label is sent unchanged", () => {
   const clean: CiteTargetMonitor = { ...MONITOR, demoted: {}, changed: null, added: [], mon5: {} };
   assert.equal(JSON.stringify(browserCiteTargetMonitor(clean, true)), JSON.stringify(clean));
+  const served: CiteTargetMonitor = { ...MONITOR, demoted: {}, mon5: {}, changed: { before: ["SO 995B"], after: ["SO 995B"], paragraph: "SO 995B" } };
+  assert.equal(JSON.stringify(browserCiteTargetMonitor(served, true)), JSON.stringify(served));
+});
+
+test("withheld authority: same keys in the same order, labels and text null, closed codes kept", () => {
+  const entry = {
+    sectionId: "s990", sectionKey: "s990", citationLabel: "SO 990", heading: "Suspension", path: ["Debate", "Suspension"],
+    documentSlug: "standing-orders", documentTitle: "Standing Orders", documentCorpus: "standing_orders",
+    sourceUrl: "https://example.invalid/so-990", sourceAnchor: "so-990", sourceHref: "https://example.invalid/so-990#so-990",
+    rank: 1, unconfirmed: true,
+  };
+  const shown = withheldAuthority(entry);
+  assert.deepEqual(Object.keys(shown), Object.keys(entry));
+  assert.deepEqual(shown, {
+    sectionId: null, sectionKey: null, citationLabel: null, heading: null, path: [null, null],
+    documentSlug: "standing-orders", documentTitle: null, documentCorpus: "standing_orders",
+    sourceUrl: null, sourceAnchor: null, sourceHref: null, rank: 1, unconfirmed: true,
+  });
+  assert.equal(entry.citationLabel, "SO 990", "the server entry is not changed");
 });

@@ -76,10 +76,10 @@ test("kill m32: STOP4 at the route withholds a swap-in the act guard would have 
     }),
   });
   const { done } = result;
-  // The full monitor stays in server memory; the browser trace carries no unit label of the withheld item.
+  // The full monitor stays in server memory; the browser trace keeps each entry of the withheld item with its label null.
   const trace = { citeTarget: result.serverCiteTarget ?? undefined } as Trace;
   const browser = (done.trace as Trace).citeTarget;
-  assert.deepEqual(browser?.changed, { before: [], after: [], paragraph: null });
+  assert.deepEqual(browser?.changed, { before: [null], after: [], paragraph: null });
   assert.equal(browser?.stop, "stop4_guard_withhold");
   assert.equal(trace.citeTarget?.acted, 1);
   // L1: after the fail-closed the monitor no longer lists the withdrawn swap-in.
@@ -102,12 +102,15 @@ test("kill m33: the late pass drops a non-conferring unit re-added after the rul
     question: Q, draft: cite("SO 995B"), authorities: [SO995B, SR990_1, SO997B], adjudicatorSelects: ["SO 997B"],
   });
   const { done } = result;
-  // The full monitor stays in server memory; the browser trace keeps only the served unit label.
+  // The full monitor stays in server memory; the browser trace keeps the served unit label and nulls the others in place.
   const trace = { citeTarget: result.serverCiteTarget ?? undefined } as Trace;
   const browser = (done.trace as Trace).citeTarget;
-  assert.deepEqual(browser?.changed, { before: ["SO 995B"], after: ["SO 995B"], paragraph: "SO 995B" });
-  assert.deepEqual(browser?.mon5, {});
-  assert.deepEqual(browser?.demoted, {});
+  assert.deepEqual(browser?.changed, { before: ["SO 995B", null, null], after: ["SO 995B"], paragraph: "SO 995B" });
+  const nulled = (map: Record<string, number> | undefined) => Object.values(map ?? {}).map((count) => [null, count]);
+  const serverMon5 = (trace.citeTarget?.mon5 ?? {}) as Record<string, Record<string, number>>;
+  assert.ok(Object.keys(serverMon5).length > 0, "the server monitor recorded trimmed units");
+  assert.deepEqual(browser?.mon5, Object.fromEntries(Object.entries(serverMon5).map(([reason, map]) => [reason, nulled(map)])));
+  assert.deepEqual(browser?.demoted, nulled(trace.citeTarget?.demoted as Record<string, number> | undefined));
   assert.equal(JSON.stringify(browser).includes("SR 990/1"), false);
   assert.equal(JSON.stringify(browser).includes("SO 997B"), false);
   assert.equal(trace.citeTarget?.acted, 1);

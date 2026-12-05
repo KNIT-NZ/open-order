@@ -50,10 +50,10 @@ test("2.3(9) route: a late-added unit that speaks of the act but does not confer
   const pv = providers([[{ label: "SO 992B", quote: SO992B.sectionContent ?? "" }], [{ label: "SO 993B", quote: SO993B.sectionContent ?? "" }]], draft);
   const result = await askRoute({ question: Q, draft, authorities: [SO992B, ...FILL, SO993B], providers: pv });
   const { done } = result;
-  // The full monitor stays in server memory; the browser trace drops the label of the late-dropped unit.
+  // The full monitor stays in server memory; the browser trace keeps the late-dropped entry with its label null.
   const trace = { citeTarget: result.serverCiteTarget ?? undefined } as { citeTarget?: Record<string, unknown> };
   const browser = (done.trace as { citeTarget?: Record<string, unknown> }).citeTarget;
-  assert.deepEqual(browser?.mon5, {});
+  assert.deepEqual(browser?.mon5, { late_added_dropped: [[null, 1]] });
   assert.equal(JSON.stringify(browser).includes("SO 993B"), false);
   assert.equal(pv.calls(), 2, "the overlooked step judged the late unit");
   assert.equal(trace.citeTarget?.acted, 1);

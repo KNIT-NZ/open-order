@@ -116,9 +116,14 @@ async function run(s: Scenario) {
     if (ev === "done" && data.length) done = JSON.parse(data.join("\n"));
     if (ev === "diagnostics" && data.length) diag = JSON.parse(data.join("\n"));
   }
-  const authorities = ((done.authorities ?? []) as Array<{ citationLabel: string; unconfirmed?: boolean }>)
+  const authorities = ((done.authorities ?? []) as Array<{ citationLabel: string | null; unconfirmed?: boolean }>)
     .map((a) => ({ label: a.citationLabel, unconfirmed: a.unconfirmed === true }));
   for (const a of authorities) {
+    // A withheld answer keeps its entries with null labels; a null label serves nothing.
+    if (a.label === null) {
+      assert.ok(done.abstained !== false || done.answerState === "not_answered", "a null label only on a withheld answer");
+      continue;
+    }
     assert.ok(s.codePack.some((u) => u.citationLabel === a.label), `served ${a.label} outside the code pack`);
   }
   return {

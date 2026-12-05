@@ -198,7 +198,7 @@ export type AiPipelineTrace = {
   };
   shownAuthorities?: { count: number; unconfirmed: number };
   /** Cite-target monitors on an actor-power question: counts, codes and unit labels only. */
-  citeTarget?: import("@/lib/ai/cite-target").CiteTargetMonitor;
+  citeTarget?: import("@/lib/open-order/withheld-payload").BrowserCiteTargetMonitor;
   editionWarning?: string;
 };
 
