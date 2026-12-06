@@ -127,13 +127,36 @@ export function isRegistryId(value: unknown): boolean {
  * The done event a withheld answer sends. The authority list is always present and empty; its count says how
  * many entries the route listed. Every other label list is empty, with its own count. Slot ids keep only
  * registry ids; a derived id carries a unit heading, so it is dropped and counted. No first-draft debug
- * record is sent. The answer text is reduced by the caller before this runs.
+ * record is sent, and the smoke and admission debug label lists are empty with their counts. The answer
+ * text is reduced by the caller before this runs.
  */
 export function withheldDonePayload(done: Record<string, unknown>, withheldAuthorityCount: number): Record<string, unknown> {
   const out: Record<string, unknown> = { ...done, authorities: [], withheldAuthorityCount };
   // The first-draft debug record (local debug only, never in production) holds draft answer text and its
   // cite list, so a withheld answer never sends it.
   delete out.firstDraft;
+  // The smoke and admission debug records (local smoke runs only, never in production) list unit labels.
+  // A withheld answer sends each of those lists empty, with its count; their codes and counts stay.
+  const smoke = done.smoke && typeof done.smoke === "object" && !Array.isArray(done.smoke) ? done.smoke as Record<string, unknown> : null;
+  if (smoke) {
+    out.smoke = {
+      ...smoke,
+      selectedLabels: [],
+      selectedLabelCount: Array.isArray(smoke.selectedLabels) ? smoke.selectedLabels.length : 0,
+      officeFiltered: [],
+      officeFilteredCount: Array.isArray(smoke.officeFiltered) ? smoke.officeFiltered.length : 0,
+    };
+  }
+  const admission = done.admissionDebug && typeof done.admissionDebug === "object" && !Array.isArray(done.admissionDebug)
+    ? done.admissionDebug as Record<string, unknown>
+    : null;
+  if (admission) {
+    out.admissionDebug = {
+      ...admission,
+      silentIneligible: [],
+      silentIneligibleCount: Array.isArray(admission.silentIneligible) ? admission.silentIneligible.length : 0,
+    };
+  }
   for (const [key, countKey] of WITHHELD_DONE_LISTS) {
     out[countKey] = Array.isArray(done[key]) ? (done[key] as unknown[]).length : 0;
     out[key] = [];
