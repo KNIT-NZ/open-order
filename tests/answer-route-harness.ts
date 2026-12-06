@@ -5,7 +5,7 @@ import { AiProviderError } from "../lib/ai/errors";
 import type { EditionFacts } from "../lib/edition-facts";
 import type { AiGenerateJsonRequest, AiStreamTextRequest } from "../lib/ai/types";
 import type { ProceduralSearchResponse, ProceduralSearchResult } from "../lib/procedural-search";
-import { classifyCiteTarget, parseActorPowerQuestion, type CiteTargetUnit } from "../lib/ai/cite-target";
+import { classifyCiteTarget, isRulingUnit, parseActorPowerQuestion, type CiteTargetUnit } from "../lib/ai/cite-target";
 
 if (!process.env.DATABASE_URL) {
   process.env.DATABASE_URL = "postgresql://localhost/open_order_route_test?sslmode=disable";
@@ -33,12 +33,16 @@ export const NEUTRAL_QUESTION = "What does the cited provision provide?";
  * actor-power question (2.1), no actor-power question can be conferred by every served unit, so a question that
  * is not actor-power is used and the rule does not run. When every served unit holds a grant sentence but none is
  * conferred by all of them, the default is kept and the rule withholds or trims for a stated reason.
+ * A Speakers ruling never confers a power, so a pack of rulings only gets the question that is not
+ * actor-power, and a question counts as conferred only when a unit that is not a ruling confers it.
  */
 export function questionFor(units: readonly CiteTargetUnit[]): string {
   const confers = (question: string) => {
     const act = parseActorPowerQuestion(question);
-    return act !== null && units.length > 0 && units.every((unit) => classifyCiteTarget(unit, act).class === "conferring");
+    return act !== null && units.length > 0 && units.every((unit) => classifyCiteTarget(unit, act).class === "conferring")
+      && units.some((unit) => !isRulingUnit(unit));
   };
+  if (units.length > 0 && units.every((unit) => isRulingUnit(unit))) return NEUTRAL_QUESTION;
   if (units.length === 0 || confers(DEFAULT_QUESTION)) return DEFAULT_QUESTION;
   let unitsWithoutGrant = 0;
   for (const unit of units) {
