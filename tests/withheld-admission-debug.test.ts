@@ -26,6 +26,7 @@ function withDebugSelection(input: AskInput): AskInput {
     packSource: "matrix" as const, directAdmission: "admitted", operativeAdmission: "admitted", tieResolution: null,
     silentIneligible: [{ sectionId: "s995", citationLabel: "SO 995", documentCorpus: "standing_orders", reason: "grantee-scope" }],
     servedAs: [],
+    guardAbstained: [],
   };
   return {
     ...input,
