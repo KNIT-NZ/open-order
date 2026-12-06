@@ -288,6 +288,7 @@ export function assertWithheldLists(result: AskResult): void {
     ["invalidCitations", "invalidCitationCount"],
     ["recoveryAttempts", "recoveryAttemptCount"],
     ["evidenceGaps", "evidenceGapCount"],
+    ["uncertainty", "uncertaintyCount"],
   ]) assertEmptyWithCount(done, key, countKey, "done");
   assert.equal(isCount(done.derivedIdDroppedCount), true, "done.derivedIdDroppedCount is an integer count");
   for (const id of (done.missingRequiredSlots ?? []) as unknown[]) assert.equal(isRegistryId(id), true, `done.missingRequiredSlots: ${String(id)}`);

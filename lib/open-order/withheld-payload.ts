@@ -101,8 +101,10 @@ export function browserCiteTargetMonitor(monitor: CiteTargetMonitor, served: boo
 }
 
 /**
- * Lists in a withheld done event that can carry unit labels, ids or claim text, each with its count field.
- * A withheld answer sends every one of them as an empty list, always present, with its count.
+ * Lists in a withheld done event that can carry unit labels, ids, claim text or draft text, each with its count
+ * field. A withheld answer sends every one of them as an empty list, always present, with its count.
+ * uncertainty holds facets parsed from the Unresolved trailer the drafting model wrote, so on a withheld
+ * answer it is sent as a count only. The route keeps the full list in memory for the status line.
  */
 export const WITHHELD_DONE_LISTS = [
   ["recoveredAuthorities", "recoveredAuthorityCount"],
@@ -110,6 +112,7 @@ export const WITHHELD_DONE_LISTS = [
   ["invalidCitations", "invalidCitationCount"],
   ["recoveryAttempts", "recoveryAttemptCount"],
   ["evidenceGaps", "evidenceGapCount"],
+  ["uncertainty", "uncertaintyCount"],
 ] as const;
 
 /** Concept ids and slot keys defined in the concept registry. A derived id (built from a unit heading) is not one. */
@@ -127,8 +130,9 @@ export function isRegistryId(value: unknown): boolean {
  * The done event a withheld answer sends. The authority list is always present and empty; its count says how
  * many entries the route listed. Every other label list is empty, with its own count. Slot ids keep only
  * registry ids; a derived id carries a unit heading, so it is dropped and counted. No first-draft debug
- * record is sent, and the smoke and admission debug label lists are empty with their counts. The answer
- * text is reduced by the caller before this runs.
+ * record is sent, and the smoke and admission debug label lists are empty with their counts. The uncertainty
+ * facets are sent as a count only, because the draft wrote them. The answer text is reduced by the caller
+ * before this runs.
  */
 export function withheldDonePayload(done: Record<string, unknown>, withheldAuthorityCount: number): Record<string, unknown> {
   const out: Record<string, unknown> = { ...done, authorities: [], withheldAuthorityCount };

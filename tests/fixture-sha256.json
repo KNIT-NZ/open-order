@@ -40,7 +40,7 @@
     "wp2/WP2-CITE-FIXTURES-v1.6-public.jsonl": "8229c3423f90c59f77c75cb2299c28c73d0590ed5ba55efa1806bda0b0603f83",
     "wp2/WP2-CITE-FIXTURES-v1.6-public.SHA256SUMS": "d54dfeb0d94660aa4a407b053f0fd16e39d34ef0b21e495e8aa2b461de433165",
     "m3-regression-v3.json": "c34ed783ed82c4e8d2011ddfe7f86f86d7d7fac3ba99186a0e964e1e462652a8",
-    "headD-identity-withheld-digests.json": "f500a3f37243cc662a4827d7d19ea3afa285e13a7e2cac50b2514564a3ec1942",
+    "headD-identity-withheld-digests.json": "b564e36ebf440a349ee25f3843ab42b4eb42b0efb6086eef4f61afa89f0180e3",
     "client-skew/b693d4a3/components/open-order/AnswerStatusLine.tsx": "7692b3ba4e1e2a0335527eff616239a43cf9c3d39a58017af42691fac9a9dedc",
     "client-skew/b693d4a3/components/open-order/AssistantPanel.tsx": "3f63e596f7ccb89d4b6b00897eb7283dc87b10fc28d3a51a03332034533b5629",
     "client-skew/b693d4a3/components/open-order/AuthorityCiteLink.tsx": "c2b7a4adc587aa93c85133cd0d4483df122402f2f89e2ad72590975cdf450546",

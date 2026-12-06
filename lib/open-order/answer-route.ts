@@ -229,6 +229,8 @@ type AnswerRouteDeps = {
     diagnostics: unknown;
     /** The number of authority entries the done event lists, before any field is nulled. A count only. */
     authoritiesLength: number | null;
+    /** The uncertainty facets the route recorded, before a withheld answer sends them as a count only. */
+    uncertainty: Array<{ class: string; facet: string }>;
   }) => void;
 };
 
@@ -2766,6 +2768,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 citeTarget: citeTargetTrace ? structuredClone(citeTargetTrace) : null,
                 diagnostics: heldDiagnostics.length > 0 ? structuredClone(heldDiagnostics[0]) : null,
                 authoritiesLength: event === "done" ? citationList(typeof answerText === "string" ? answerText : "").length : null,
+                uncertainty: structuredClone(outcomeState.uncertainty),
               });
             }
             if (event === "diagnostics") {
