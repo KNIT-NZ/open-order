@@ -287,6 +287,7 @@ test("R3 display: the answer authority list shows SR n/m and keeps the stored la
     authorities: [authority("48/2", "speakers_rulings"), authority("SO 39", "standing_orders")],
     answerText: "", error: null, isLoading: false, progressValue: 0, diagnostics, copiedToken: null,
     setCopiedToken: () => {}, debugSnapshot: "", hasDebugSnapshot: false, ask: async () => {}, statusLine: null,
+    answerGate: "served",
   } as unknown as UseOpenOrderAssistantReturn;
   const html = renderToStaticMarkup(createElement(AssistantPanel, { assistant, corpus: "", currentSearchQuery: "" }));
   const shown = [...html.matchAll(/<a\b[^>]*href="\/fixture-cite\/([^"]*)"[^>]*>([^<]*)<\/a>/g)].map((match) => [match[1], match[2]]);

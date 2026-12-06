@@ -86,6 +86,7 @@ test("copy this answer: the panel button copies assistant.answerText and nothing
     question: QUESTION, setQuestion: () => {}, stageLabel: null, plan: null, authorities: [], answerText: ANSWER,
     error: null, isLoading: false, progressValue: 0, diagnostics: EMPTY_AI_DIAGNOSTICS, copiedToken: null,
     setCopiedToken: () => {}, debugSnapshot: SNAPSHOT, hasDebugSnapshot: true, ask: async () => {}, statusLine: null,
+    answerGate: "served",
   } as UseOpenOrderAssistantReturn;
   const html = renderToStaticMarkup(createElement(AssistantPanel, { assistant, corpus: "", currentSearchQuery: "" }));
   const buttons = [...html.matchAll(/<button[^>]*>([^<]*)<\/button>/g)].map((match) => match[1]);

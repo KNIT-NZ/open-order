@@ -1,4 +1,6 @@
 // lib/open-order/types.ts
+import type { AnswerGate } from "./answer-gate";
+
 export type SearchResult = {
   sectionId: string;
   sectionKey: string;
@@ -304,4 +306,6 @@ export type UseOpenOrderAssistantReturn = {
   hasDebugSnapshot: boolean;
   ask: (requestedCorpus: string | null) => Promise<void>;
   statusLine: { text: string; status: "supported" | "partial" | "not_verified"; tooltip: string } | null;
+  /** Whether the answer card may show the answer body and its citations. */
+  answerGate: AnswerGate;
 };

@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { answerGateFromDone, type AnswerGate } from "../lib/open-order/answer-gate";
 import { buildCanonicalCitationHref, formatAiDebugSnapshot, getAiProgressValue } from "../lib/open-order/format";
 import {
   ANSWER_ERROR_MESSAGE,
@@ -32,6 +33,8 @@ export function useOpenOrderAssistant() {
   const [copiedToken, setCopiedToken] = useState<string | null>(null);
   const [diagnostics, setDiagnostics] = useState<AiDiagnostics>(EMPTY_AI_DIAGNOSTICS);
   const [statusLine, setStatusLine] = useState<StatusLine | null>(null);
+  // Nothing from the answer stream is shown until its done event says whether the answer was withheld.
+  const [answerGate, setAnswerGate] = useState<AnswerGate>("pending");
 
   useEffect(() => {
     if (!copiedToken) return;
@@ -51,6 +54,7 @@ export function useOpenOrderAssistant() {
     setAuthorities([]);
     setAnswerText("");
     setStatusLine(null);
+    setAnswerGate("pending");
     setIsLoading(true);
 
     setDiagnostics({
@@ -237,6 +241,7 @@ export function useOpenOrderAssistant() {
             setIsLoading(false);
             const nextStatus = statusLineFromEvents([{ event: "done", data }]);
             setStatusLine(nextStatus);
+            setAnswerGate(answerGateFromDone(data));
             setDiagnostics((current) => ({
               ...current,
               effectiveCorpus:
@@ -341,5 +346,6 @@ export function useOpenOrderAssistant() {
     hasDebugSnapshot,
     ask,
     statusLine,
+    answerGate,
   };
 }

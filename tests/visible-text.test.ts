@@ -70,6 +70,7 @@ function assistant(over: Partial<UseOpenOrderAssistantReturn>): UseOpenOrderAssi
     question: "q", setQuestion: () => {}, stageLabel: null, plan: null, authorities: [], answerText: "",
     error: null, isLoading: false, progressValue: 0, diagnostics: EMPTY_AI_DIAGNOSTICS, copiedToken: null,
     setCopiedToken: () => {}, debugSnapshot: "", hasDebugSnapshot: false, ask: async () => {}, statusLine: null,
+    answerGate: "served",
     ...over,
   } as UseOpenOrderAssistantReturn;
 }
