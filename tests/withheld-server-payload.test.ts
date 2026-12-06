@@ -14,15 +14,15 @@ import { answerDraft, askRoute, assertWithheldPayload, authority, eventPayloads,
 
 // A withheld answer sends no answer body to the browser: no answer text event, no body or cite list in the
 // done event, no authorities event, and an empty authority list with its count. Served answers are unchanged. Mocks only.
-const SO = authority("SO 1", "s1");
-const SR = authority("49/5", "r1", "speakers_rulings");
+const SO = authority("SO 990", "s990");
+const SR = authority("990/5", "r990", "speakers_rulings");
 const DRAFT = answerDraft([
-  ["Bottom line:", [`${QUOTE} [SO 1]`]],
-  ["What this means:", [`${QUOTE} [SO 1]`]],
+  ["Bottom line:", [`${QUOTE} [SO 990]`]],
+  ["What this means:", [`${QUOTE} [SO 990]`]],
 ]);
 const CITES_SR = answerDraft([
-  ["Bottom line:", [`${QUOTE} [SO 1]`]],
-  ["What this means:", [`${QUOTE} [49/5]`]],
+  ["Bottom line:", [`${QUOTE} [SO 990]`]],
+  ["What this means:", [`${QUOTE} [990/5]`]],
 ]);
 
 test("gate: served only when not abstained and answered; everything else is withheld", () => {
@@ -35,7 +35,7 @@ test("gate: served only when not abstained and answered; everything else is with
 });
 
 test("withheld text: lead notices only, never the body or the cite list", () => {
-  const body = "Bottom line:\nSources were retrieved [SO 1].\n\nPossibly relevant, not confirmed to apply:\n- [SO 2] has not been confirmed.";
+  const body = "Bottom line:\nSources were retrieved [SO 990].\n\nPossibly relevant, not confirmed to apply:\n- [SO 991] has not been confirmed.";
   assert.equal(withheldAnswerText(`${FALLBACK_NOTICE}\n\n${body}`), FALLBACK_NOTICE);
   assert.equal(withheldAnswerText(`${OUTAGE_NOTICE_SECTION}\n\n${body}`), OUTAGE_NOTICE_SECTION);
   assert.equal(withheldAnswerText(AI_UNAVAILABLE_NOTICE), AI_UNAVAILABLE_NOTICE);
@@ -44,32 +44,32 @@ test("withheld text: lead notices only, never the body or the cite list", () => 
 });
 
 test("withheld text: an unchecked-draft lead never reaches a withheld answer", () => {
-  const text = `${OUTAGE_NOTICE_SECTION}\n\n${OUTAGE_DRAFT_MARKER}\n\nThe House may sit [SO 1].`;
+  const text = `${OUTAGE_NOTICE_SECTION}\n\n${OUTAGE_DRAFT_MARKER}\n\nThe House may sit [SO 990].`;
   assert.equal(withheldAnswerText(text), OUTAGE_NOTICE_SECTION);
-  assert.equal(withheldAnswerText(`${OUTAGE_DRAFT_MARKER}\n\nThe House may sit [SO 1].`), "");
+  assert.equal(withheldAnswerText(`${OUTAGE_DRAFT_MARKER}\n\nThe House may sit [SO 990].`), "");
   assert.equal(withheldAnswerText(text).includes(OUTAGE_DRAFT_MARKER), false);
 });
 
 test("route: a rejected draft is withheld with no answer text event, body or cite list", async () => {
-  const result = await askRoute({ draft: DRAFT, reject: ["claim-1", "claim-2"] });
+  const result = await askRoute({ draft: DRAFT, authorities: [SO], reject: ["claim-1", "claim-2"] });
   assertWithheldPayload(result, [FALLBACK_NOTICE]);
   assert.match(String(result.serverAnswerText), /Bottom line:/, "the route still built a fallback in memory");
   assert.equal(result.text.includes("Bottom line:"), false);
-  assert.equal(result.text.includes("[SO 1]"), false);
+  assert.equal(result.text.includes("[SO 990]"), false);
   assert.equal(result.events.includes("authorities"), false, "no authorities event");
 });
 
 test("route: the possibly-relevant cite list of a withheld answer is never sent", async () => {
-  const result = await askRoute({ draft: DRAFT, incident: true, adjudicator: "throw", validator: "throw" });
-  assert.match(String(result.serverAnswerText), /Possibly relevant, not confirmed to apply:\n- \[SO 1\]/);
+  const result = await askRoute({ draft: DRAFT, authorities: [SO], incident: true, adjudicator: "throw", validator: "throw" });
+  assert.match(String(result.serverAnswerText), /Possibly relevant, not confirmed to apply:\n- \[SO 990\]/);
   assertWithheldPayload(result, [OUTAGE_NOTICE_SECTION]);
   assert.equal(result.text.includes("Possibly relevant"), false);
   assert.equal(result.text.includes("has not been confirmed to govern"), false);
-  assert.equal(result.text.includes("[SO 1]"), false);
+  assert.equal(result.text.includes("[SO 990]"), false);
 });
 
 test("route: a drafting failure is withheld with its lead notice only", async () => {
-  const result = await askRoute({ draft: DRAFT, drafter: "throw" });
+  const result = await askRoute({ draft: DRAFT, authorities: [SO], drafter: "throw" });
   assertWithheldPayload(result, [FALLBACK_NOTICE]);
   assert.equal(result.text.includes("Answer generation did not complete"), false);
 });
@@ -77,7 +77,7 @@ test("route: a drafting failure is withheld with its lead notice only", async ()
 test("route: a withheld answer with no sources carries no Speakers Rulings clause", async () => {
   const result = await askRoute({ draft: CITES_SR, authorities: [SO, SR], validator: "throw" });
   assert.equal(result.done.fallbackCode, "validation_unavailable");
-  assert.match(String(result.serverAnswerText), /\[SR 49\/5\]/, "the fallback the route built names the ruling");
+  assert.match(String(result.serverAnswerText), /\[SR 990\/5\]/, "the fallback the route built names the ruling");
   assertWithheldPayload(result, [FALLBACK_NOTICE]);
   assert.deepEqual(result.done.authorities, [], "no entry is sent");
   assert.equal(result.done.withheldAuthorityCount, 2, "both listed entries are counted");
@@ -94,7 +94,7 @@ test("route: a served answer citing a ruling keeps the clause and its sources", 
 });
 
 test("route: a served answer sends its answer text, authorities and done as before", async () => {
-  const result = await askRoute({ draft: DRAFT });
+  const result = await askRoute({ draft: DRAFT, authorities: [SO] });
   assert.equal(result.done.abstained, false);
   assert.notEqual(result.done.answerState, "not_answered");
   const deltas = eventPayloads(result.text, "answer_delta") as Array<{ text: string }>;
@@ -103,7 +103,7 @@ test("route: a served answer sends its answer text, authorities and done as befo
   assert.equal(result.serverAnswerText, result.done.answerText);
   assert.deepEqual((eventPayloads(result.text, "authorities")[0] as { authorities: unknown[] }).authorities, result.done.authorities);
   assert.deepEqual(result.events.slice(-3), ["answer_delta", "authorities", "done"]);
-  assert.match(String(result.done.answerText), /\[SO 1\]/);
+  assert.match(String(result.done.answerText), /\[SO 990\]/);
 });
 
 const MONITOR: CiteTargetMonitor = {
@@ -141,6 +141,24 @@ test("cite target: a withheld answer sends every label list empty, each with its
   assert.equal(shown.coServed, 1, "counts and codes stay");
   assert.deepEqual(shown.flags, { condition_in_unit: 1 });
   assert.equal(MONITOR.added[0], "SO 998", "the server monitor is not changed");
+});
+
+test("cite target: a served answer whose paragraph names a unit that was not served sends exactly this monitor", () => {
+  const monitor: CiteTargetMonitor = {
+    actorPower: 1, acted: 1, servedConferring: 1, withheldNoConferring: 0, notServedBefore: 0,
+    demoted: {},
+    changed: { before: ["SO 995B", "SO 996"], after: ["SO 995B"], paragraph: "SO 996" },
+    coServed: 1, added: [], flags: {}, stop: null,
+    mon5: {},
+  };
+  assert.deepEqual(browserCiteTargetMonitor(monitor, true), {
+    actorPower: 1, acted: 1, servedConferring: 1, withheldNoConferring: 0, notServedBefore: 0,
+    demoted: {},
+    changed: { before: ["SO 995B", null], after: ["SO 995B"], paragraph: null },
+    coServed: 1, added: [], flags: {}, stop: null,
+    mon5: {},
+  });
+  assert.equal(monitor.changed?.paragraph, "SO 996", "the server monitor is not changed");
 });
 
 test("cite target: a monitor with no withheld or trimmed label is sent unchanged", () => {

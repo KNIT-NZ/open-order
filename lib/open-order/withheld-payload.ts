@@ -130,9 +130,10 @@ export function isRegistryId(value: unknown): boolean {
  * The done event a withheld answer sends. The authority list is always present and empty; its count says how
  * many entries the route listed. Every other label list is empty, with its own count. Slot ids keep only
  * registry ids; a derived id carries a unit heading, so it is dropped and counted. No first-draft debug
- * record is sent, and the smoke and admission debug label lists are empty with their counts. The uncertainty
- * facets are sent as a count only, because the draft wrote them. The answer text is reduced by the caller
- * before this runs.
+ * record is sent, and the smoke and admission debug label lists are empty with their counts. The admission
+ * debug record is rebuilt from known fields only, so a field this code does not know is not sent. The
+ * uncertainty facets are sent as a count only, because the draft wrote them. The answer text is reduced by
+ * the caller before this runs.
  */
 export function withheldDonePayload(done: Record<string, unknown>, withheldAuthorityCount: number): Record<string, unknown> {
   const out: Record<string, unknown> = { ...done, authorities: [], withheldAuthorityCount };
@@ -154,13 +155,7 @@ export function withheldDonePayload(done: Record<string, unknown>, withheldAutho
   const admission = done.admissionDebug && typeof done.admissionDebug === "object" && !Array.isArray(done.admissionDebug)
     ? done.admissionDebug as Record<string, unknown>
     : null;
-  if (admission) {
-    out.admissionDebug = {
-      ...admission,
-      silentIneligible: [],
-      silentIneligibleCount: Array.isArray(admission.silentIneligible) ? admission.silentIneligible.length : 0,
-    };
-  }
+  if (admission) out.admissionDebug = withheldAdmissionDebug(admission);
   for (const [key, countKey] of WITHHELD_DONE_LISTS) {
     out[countKey] = Array.isArray(done[key]) ? (done[key] as unknown[]).length : 0;
     out[key] = [];
@@ -194,6 +189,31 @@ const record = (value: unknown): Record<string, unknown> | null =>
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 // The debug snapshot formats these with toFixed, so a withheld row always sends a finite number.
 const finite = (value: unknown): number => count(value) ?? 0;
+
+/** Admission debug fields a withheld answer keeps: closed codes only. */
+const WITHHELD_ADMISSION_CODES = ["packSource", "directAdmission", "operativeAdmission", "tieResolution"] as const;
+/** Admission debug lists that carry unit labels, each with its count field. */
+const WITHHELD_ADMISSION_LISTS = [["silentIneligible", "silentIneligibleCount"]] as const;
+
+/**
+ * The admission debug record a withheld answer sends, built from known fields only: closed codes, the
+ * recovery timing and flag, and each label list empty with its count. Any other field is dropped, so a
+ * field added to the server record later is not sent until it is listed here. The server record is not
+ * changed.
+ */
+export function withheldAdmissionDebug(admission: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const key of WITHHELD_ADMISSION_CODES) {
+    if (key in admission) out[key] = code(admission[key]);
+  }
+  if ("recoveryGateElapsedMs" in admission) out.recoveryGateElapsedMs = count(admission.recoveryGateElapsedMs) ?? null;
+  if ("recoveryRan" in admission) out.recoveryRan = flag(admission.recoveryRan) ?? false;
+  for (const [key, countKey] of WITHHELD_ADMISSION_LISTS) {
+    out[key] = [];
+    out[countKey] = list(admission[key]).length;
+  }
+  return out;
+}
 
 /** Scenario adjudication on a withheld row: every list empty; the existing counts and codes stay. */
 function withheldScenarioAdjudication(value: unknown): Record<string, unknown> | undefined {
