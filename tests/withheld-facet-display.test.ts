@@ -118,3 +118,14 @@ test("served: the done event carries the facet, but no rendered part of the card
   assert.deepEqual(facetHits(html), [], "panel markup");
   assert.deepEqual(facetHits(state.debugSnapshot), [], "debug copy");
 });
+
+// The hook keeps the status line the done event sent, unchanged: on a served answer the done event also carries
+// the facets, so this is the check that none of their text is folded into the line the card shows.
+for (const [name, input] of [["served", { draft: DRAFT, authorities: [SO] }], ...WITHHELD] as Array<[string, AskInput]>) {
+  test(`${name === "served" ? "served" : `withheld (${name})`}: the hook status line is the status line the done event sent`, async () => {
+    const { result, state } = await shown(input);
+    assert.deepEqual(state.statusLine, result.done.statusLine, "hook status line equals the done status line");
+    assert.deepEqual(facetHits(JSON.stringify(state.statusLine)), [], "no facet text");
+    assert.deepEqual(state.diagnostics.statusLine, result.done.statusLine, "debug status line equals the done status line");
+  });
+}
