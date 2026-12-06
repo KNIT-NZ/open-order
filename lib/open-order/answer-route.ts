@@ -14,7 +14,7 @@ import { AiProviderError } from "@/lib/ai/errors";
 import { generateJson, streamText } from "@/lib/ai";
 import { createGroqQuestionBudget } from "@/lib/ai/groq";
 import type { AiTask, GroqInputFit } from "@/lib/ai/types";
-import { rulingConferringGuard } from "@/lib/ai/ruling-guard";
+import { AUTHORITY_GUARD_NOT_REACHED, authorityGuardRecord, rulingConferringGuard, type AuthorityGuardTrace } from "@/lib/ai/ruling-guard";
 import {
   ANSWER_STREAM_DEADLINE_MS,
   ANSWER_STREAM_HEARTBEAT_MS,
@@ -358,6 +358,8 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
       };
       // Cite-target monitors for actor-power questions: counts, codes and unit labels only.
       let citeTargetTrace: CiteTargetMonitor | null = null;
+      // Authority-guard outcome on the debug record of every row: codes only.
+      let authorityGuardTrace: AuthorityGuardTrace = AUTHORITY_GUARD_NOT_REACHED;
       // `other` is a failed attempt that was not a 429, a 5xx, or a timeout.
       const providerAttempts: Array<{ model: string; outcome: "ok" | "429" | "5xx" | "timeout" | "other" }> = [];
       const stageModels: Array<{ task: string; model: string; outcome: "ok" | "429" | "5xx" | "timeout" | "other" }> = [];
@@ -425,6 +427,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           buildCommit,
           stageTimeline,
           incidentRepair,
+          authorityGuard: { ...authorityGuardTrace },
           ...(plannerFallbackUsed ? { plannerFallback: true } : {}),
           claimRemovalCounts: { ...claimRemovalCounts },
           officeRejections: officeRejectionTrace.slice(),
@@ -1329,6 +1332,13 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           // and a qualification-only pack) after every step that can add a unit, and only ever withholds.
           const rulingGuard = rulingConferringGuard({ question, served: forumKept, monitor: citeTargetTrace });
           if (rulingGuard.withheld) forumKept.splice(0, forumKept.length);
+          authorityGuardTrace = authorityGuardRecord({
+            outcome: rulingGuard.outcome,
+            path: citeTarget?.applies ? "cite_target"
+              : outcomeState.adjudicationRecovery ? "recovery"
+              : qualificationOnlyPack ? "qualification_only" : "none",
+            stop: citeTargetTrace?.stop,
+          });
           selected = { ...selected, finalAuthorities: forumKept };
           const finalAuthorities = forumKept;
           const forumCodes = [

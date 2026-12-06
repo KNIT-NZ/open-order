@@ -196,6 +196,8 @@ export type AiPipelineTrace = {
     /** Set when the main adjudication call was refused because the Groq input budget could not be met. */
     groqRefusalClass?: "input_budget" | null;
   };
+  /** Authority-guard outcome on every row: codes only, no text and no unit label. */
+  authorityGuard?: import("@/lib/ai/ruling-guard").AuthorityGuardTrace;
   shownAuthorities?: { count: number; unconfirmed: number };
   /** Cite-target monitors on an actor-power question: counts, codes and unit labels only. */
   citeTarget?: import("@/lib/ai/cite-target").CiteTargetMonitor;

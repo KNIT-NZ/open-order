@@ -10,6 +10,7 @@
  */
 import {
   RULING_WITHOUT_CONFERRING,
+  type CiteTargetStop,
   citeTargetCountRulingWithheld,
   citeTargetFailClosed,
   hasConferringNonRuling,
@@ -25,6 +26,37 @@ export type RulingGuardOutcome =
   | "no_ruling"
   | "ruling_with_conferring"
   | "withheld_ruling_without_conferring";
+
+/** Which serve path the final list came from. */
+export type AuthorityGuardPath = "cite_target" | "recovery" | "qualification_only" | "none";
+
+/**
+ * The authority-guard outcome on the debug record of every row: codes only, never question,
+ * answer or source text and never a unit label. not_reached marks a row that ended before the guard.
+ */
+export type AuthorityGuardTrace = {
+  outcome: RulingGuardOutcome | "not_reached";
+  path: AuthorityGuardPath;
+  stop: CiteTargetStop | null;
+};
+
+export const AUTHORITY_GUARD_NOT_REACHED: AuthorityGuardTrace = Object.freeze({ outcome: "not_reached", path: "none", stop: null });
+
+/**
+ * The record for a row. A withhold by the cite-target rule for the same reason leaves the guard an
+ * empty list; the record names the withhold rather than an empty serve.
+ */
+export function authorityGuardRecord(input: {
+  outcome: RulingGuardOutcome;
+  path: AuthorityGuardPath;
+  stop: CiteTargetStop | null | undefined;
+}): AuthorityGuardTrace {
+  const stop = input.stop ?? null;
+  const outcome = input.outcome === "not_served" && stop === "stop8_ruling_without_conferring"
+    ? "withheld_ruling_without_conferring"
+    : input.outcome;
+  return { outcome, path: input.path, stop };
+}
 
 export type RulingGuardResult<T extends CiteTargetUnit> = {
   outcome: RulingGuardOutcome;

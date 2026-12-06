@@ -17,13 +17,8 @@ import {
   type CiteTargetMonitor,
 } from "../lib/ai/cite-target";
 import { rulingConferringGuard } from "../lib/ai/ruling-guard";
-import { answerDraft, askRoute, authority } from "./answer-route-harness";
-import type { AiGenerateJsonRequest, AiStreamTextRequest } from "../lib/ai/types";
-
-type Corpus = "standing_orders" | "speakers_rulings";
-function unit(label: string, heading: string, content: string, corpus: Corpus = "standing_orders") {
-  return { ...authority(label, `syn-${label}`, corpus), heading, sectionContent: content };
-}
+import { askRoute } from "./answer-route-harness";
+import { draftCiting as draftLine, listed, providers, unit } from "./ruling-guard-harness";
 
 const SO990 = unit("SO 990", "Pause motion",
   "(1) A member may move that the review panel pause its review. On the motion being agreed to, the review resumes at the next meeting.\n\n"
@@ -155,53 +150,9 @@ test("guard: a withhold fails the cite-target monitor closed with the ruling STO
 });
 
 // Route level.
-type Pick = { label: string; quote: string; role?: "governing" | "qualification" };
-function providers(opts: { question: string; adjudicate: Pick[]; recover?: Pick[]; draft: string }) {
-  const witness = (picks: Pick[]) => ({
-    selected: picks.map((pick) => ({
-      citationLabel: pick.label, role: pick.role ?? "governing", exactQuote: pick.quote,
-      actorMatches: true, settingMatches: true, actionMatches: true, stageMatches: true, rationale: "synthetic",
-    })),
-    remainingUncertainties: [], explanation: "synthetic",
-  });
-  const generateJson = async <T,>(request: AiGenerateJsonRequest): Promise<T> => {
-    request.onProviderAttemptStart?.("gemini-3.5-flash-lite");
-    const ok = (value: unknown): T => {
-      request.validate?.(value);
-      request.onProviderAttempt?.({ model: "gemini-3.5-flash-lite", outcome: "ok" });
-      return value as T;
-    };
-    if (request.task === "source.recovery") return ok(witness(opts.recover ?? []));
-    if (request.systemInstruction.includes("PROCEDURAL SOURCE adjudicator")) return ok(witness(opts.adjudicate));
-    if (request.systemInstruction.includes("ONLY planning targeted retrieval")) {
-      return ok({
-        intent: "admissibility", preferredCorpus: null, searchQueries: ["pause motion"], salientTerms: ["pause"], notes: "synthetic",
-        situation: {
-          kind: "incident", actor: "member", setting: "Chamber", action: "", affectedPerson: "",
-          proceduralMoment: "debate", decisionQuestion: opts.question,
-          materialFacts: ["an occurrence was recorded"], verb: "move", object: "pause",
-        },
-      });
-    }
-    if (request.systemInstruction.includes("repair a missing Bottom line")) return ok({ bottomLine: opts.draft.split("\n")[1] ?? "" });
-    const found = [...request.prompt.matchAll(/^(claim-\d+)\nClaim: (.+)$/gm)];
-    return ok({
-      claims: found.map((match) => ({ id: match[1], supported: true, reason: "checked" })),
-      responsiveness: { answersUserQuestion: true, reason: "fits", unaddressedParts: [] as string[] },
-    });
-  };
-  const streamText = async (request: AiStreamTextRequest): Promise<string> => {
-    request.onProviderAttemptStart?.("gemini-3.5-flash-lite");
-    request.onProviderAttempt?.({ model: "gemini-3.5-flash-lite", outcome: "ok" });
-    return opts.draft;
-  };
-  return { generateJson, streamText };
-}
-
 const GRANT_LINE = "A member may move that the review panel pause its review";
-const draftCiting = (...cited: string[]) => answerDraft([["Bottom line", cited.map((label) => `${GRANT_LINE} [${label}].`)]]);
+const draftCiting = (...cited: string[]) => draftLine(GRANT_LINE, ...cited);
 type Trace = { citeTarget?: Record<string, unknown> };
-const listed = (done: Record<string, unknown>) => ((done.authorities ?? []) as Array<{ citationLabel: string }>).map((item) => item.citationLabel);
 
 test("route: the selector dropped the conferring unit, adjudication serves the ruling alone, and the item is withheld", async () => {
   const draft = draftCiting("SR 990/1");
