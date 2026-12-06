@@ -84,3 +84,46 @@ test("error event: every cite-target label list is empty with its count, even fo
   for (const value of Object.values(cite.mon5 as Record<string, unknown>)) assert.deepEqual(value, []);
   for (const label of ["SO 995B", "SO 997B", "SR 990/1"]) assert.equal(text.includes(label), false, `stream: ${label}`);
 });
+
+// A failure the inner fallback does not catch: the edition facts load fails after the answer was built and the
+// served test still holds. The error event must still send no unit labels: the served trace is for a done
+// event only, never for an error event.
+async function servedStateFailure(): Promise<{ text: string; error: Record<string, unknown>; events: string[] }> {
+  let text = "";
+  const input = withOfficeRejection(INPUT, false);
+  await assert.rejects(askRoute({
+    ...input,
+    route: async (request, deps) => {
+      const response = await input.route!(request, {
+        ...deps,
+        loadEditionFacts: async () => { throw new Error("synthetic edition facts failure"); },
+      });
+      text = await response.clone().text();
+      return response;
+    },
+  }), /done event/);
+  const errors = eventPayloads(text, "error") as Array<Record<string, unknown>>;
+  assert.equal(errors.length, 1, "one error event");
+  const events = text.split("\n").filter((line) => line.startsWith("event: ")).map((line) => line.slice(7).trim());
+  return { text, error: errors[0], events };
+}
+
+test("error event while the answer would be served: no office rejection label, only its count", async () => {
+  const { text, error, events } = await servedStateFailure();
+  assert.equal(events.includes("done"), false, "no done event");
+  assert.equal(events.includes("answer_delta"), false, "no answer text");
+  const trace = error.trace as Trace;
+  assert.deepEqual(trace.officeRejections, [], "trace.officeRejections is empty");
+  assert.equal(trace.officeRejectionCount, 1, "with its count");
+  assert.equal(text.includes(OFFICE_REJECTED), false, "the rejected unit is not named anywhere in the stream");
+});
+
+test("error event while the answer would be served: every cite-target label list is empty with its count", async () => {
+  const { text, error } = await servedStateFailure();
+  const cite = (error.trace as Trace).citeTarget;
+  assert.ok(cite, "the error trace carries the cite-target monitor");
+  assert.deepEqual(cite.changed, { before: [], after: [], paragraph: null, beforeCount: 3, afterCount: 1 });
+  assert.deepEqual([cite.added, cite.demoted], [[], []]);
+  for (const value of Object.values(cite.mon5 as Record<string, unknown>)) assert.deepEqual(value, []);
+  for (const label of ["SO 995B", "SO 997B", "SR 990/1"]) assert.equal(text.includes(label), false, `stream: ${label}`);
+});
