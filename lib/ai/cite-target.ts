@@ -21,6 +21,8 @@ export type CiteTargetUnit = {
   citationLabel: string;
   heading?: string | null;
   sectionContent?: string | null;
+  /** The corpus of the unit. A Speakers ruling regulates how a power is used; it never confers one. */
+  documentCorpus?: string | null;
 };
 
 export type ActorPowerAct = {
@@ -64,6 +66,7 @@ export type CiteTargetFlag =
 export type CiteTargetLabel = "full" | "qualified" | "partial" | "withheld";
 
 export type CiteTargetStop =
+  | "stop8_ruling_without_conferring"
   | "stop1_different_aspect"
   | "stop2_verb_without_object"
   | "stop3_outside_candidates"
@@ -92,7 +95,7 @@ export type CiteTargetMonitor = {
   flags: Partial<Record<CiteTargetFlag, number>>;
   stop: CiteTargetStop | null;
   /** MON5: unit label counts by reason. */
-  mon5: Partial<Record<CiteTargetMon5Reason, Record<string, number>>>;
+  mon5: Partial<Record<CiteTargetMon5Reason | CiteTargetRulingReason, Record<string, number>>>;
 };
 
 export type CiteTargetResult<T extends CiteTargetUnit> = {
@@ -409,6 +412,8 @@ export function citeTargetStop(input: {
   if (primaryClass.reason === "verb_without_object") return "stop2_verb_without_object";
   if (primaryClass.class === "different_aspect") return "stop1_different_aspect";
   if (primaryClass.class !== "conferring") return "primary_not_conferring";
+  // A ruling never leads: the unit that confers the act must be the primary, with any ruling beside it.
+  if (isRulingUnit(primary)) return "stop8_ruling_without_conferring";
   for (const unit of input.after) {
     if (unit.sectionId === primary.sectionId) continue;
     if (!candidateIds.has(unit.sectionId)) return "coserve_outside_candidates";
@@ -418,6 +423,32 @@ export function citeTargetStop(input: {
     if (unitClass.class !== "conferring") return "coserve_not_conferring";
   }
   return null;
+}
+
+/** Reason code: a Speakers ruling was proposed without a unit whose own text confers the act. */
+export const RULING_WITHOUT_CONFERRING = "ruling_without_conferring";
+export type CiteTargetRulingReason = typeof RULING_WITHOUT_CONFERRING;
+
+const RULING_LABEL = /^sr\s+\d+\/\d+/i;
+
+/**
+ * True for a Speakers ruling: by its corpus, or by a ruling label (SR number/number). A ruling
+ * regulates how a power is used. It is never the unit that confers the power.
+ */
+export function isRulingUnit(unit: CiteTargetUnit): boolean {
+  return unit.documentCorpus === "speakers_rulings" || RULING_LABEL.test(String(unit.citationLabel ?? "").trim());
+}
+
+/** True when a unit that is not a ruling confers the act by its own text. */
+export function hasConferringNonRuling(units: readonly CiteTargetUnit[], act: ActorPowerAct): boolean {
+  return units.some((unit) => !isRulingUnit(unit) && classifyCiteTarget(unit, act).class === "conferring");
+}
+
+/** Monitor: the withheld units, by label, under the ruling-without-conferring reason. Labels and counts only. */
+export function citeTargetCountRulingWithheld(monitor: CiteTargetMonitor, units: readonly CiteTargetUnit[]): void {
+  const row = monitor.mon5[RULING_WITHOUT_CONFERRING] ?? {};
+  for (const unit of units) row[unit.citationLabel] = (row[unit.citationLabel] ?? 0) + 1;
+  if (units.length > 0) monitor.mon5[RULING_WITHOUT_CONFERRING] = row;
 }
 
 function baseLabel(label: string): string {
@@ -509,8 +540,15 @@ export function applyCiteTargetRule<T extends CiteTargetUnit>(input: {
     && candidateIds.has(unit.sectionId)
     && (input.allowSwapIn !== false || servedIds.has(unit.sectionId)));
   if (eligible.length === 0) return withhold(null);
+  // A ruling that only regulates the act is not governing without the unit that confers it. The
+  // primary is never a ruling; when no unit other than a ruling confers the act, fail closed.
+  const conferringUnits = eligible.filter((unit) => !isRulingUnit(unit));
+  if (conferringUnits.length === 0) {
+    citeTargetCountRulingWithheld(monitor, served);
+    return withhold("stop8_ruling_without_conferring");
+  }
   const order = (unit: T) => pool.indexOf(unit);
-  const ranked = [...eligible].sort((a, b) => {
+  const ranked = [...conferringUnits].sort((a, b) => {
     const x = classOf(a);
     const y = classOf(b);
     return y.sentenceCover - x.sentenceCover

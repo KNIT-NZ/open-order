@@ -14,6 +14,7 @@ import { AiProviderError } from "@/lib/ai/errors";
 import { generateJson, streamText } from "@/lib/ai";
 import { createGroqQuestionBudget } from "@/lib/ai/groq";
 import type { AiTask, GroqInputFit } from "@/lib/ai/types";
+import { rulingConferringGuard } from "@/lib/ai/ruling-guard";
 import {
   ANSWER_STREAM_DEADLINE_MS,
   ANSWER_STREAM_HEARTBEAT_MS,
@@ -1323,6 +1324,11 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             else if (late.authorities.length === 0) citeTargetWithhold("primary_not_conferring");
             else if (late.partial && !outcomeState.partial.includes("partial")) outcomeState.partial.push("partial");
           }
+          // On an actor-power question a Speakers ruling that only regulates the act is not governing
+          // without the unit that confers it. This runs on every serve path (the rule, a recovery serve
+          // and a qualification-only pack) after every step that can add a unit, and only ever withholds.
+          const rulingGuard = rulingConferringGuard({ question, served: forumKept, monitor: citeTargetTrace });
+          if (rulingGuard.withheld) forumKept.splice(0, forumKept.length);
           selected = { ...selected, finalAuthorities: forumKept };
           const finalAuthorities = forumKept;
           const forumCodes = [
