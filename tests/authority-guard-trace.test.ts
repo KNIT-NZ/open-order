@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { askRoute } from "./answer-route-harness";
 import { draftCiting, providers, unit } from "./ruling-guard-harness";
 import { AUTHORITY_GUARD_NOT_REACHED, authorityGuardRecord } from "../lib/ai/ruling-guard";
+import { maskStream } from "./headD/identity-capture";
 
 const SO990 = unit("SO 990", "Pause motion",
   "(1) A member may move that the review panel pause its review. On the motion being agreed to, the review resumes at the next meeting.\n\n"
@@ -107,4 +108,13 @@ test("row: a question that is not about a power records not_actor_power", async 
 test("row: a failed draft still carries the record", async () => {
   const { done } = await askRoute({ question: Q, draft: draftCiting(LINE, "SO 990"), authorities: [SO990], drafter: "throw" });
   guardOf(done, Q);
+});
+
+test("identity digest: leaves out only the authority-guard record and keeps every other trace key", () => {
+  const line = (trace: Record<string, unknown>) => `data: ${JSON.stringify({ type: "done", trace })}`;
+  const withRecord = line({ citeTarget: { stop: null }, authorityGuard: { outcome: "no_ruling", path: "none", stop: null }, ok: 1 });
+  const without = line({ citeTarget: { stop: null }, ok: 1 });
+  assert.equal(maskStream(withRecord), maskStream(without));
+  assert.notEqual(maskStream(line({ citeTarget: { stop: "x" }, ok: 1 })), maskStream(without));
+  assert.match(maskStream(line({ requestId: "r", ok: 1 })), /"requestId":"<masked>"/);
 });

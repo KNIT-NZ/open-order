@@ -151,16 +151,21 @@ export async function captureL1(subset: Question[], variant: "A" | "B"): Promise
 }
 
 const MASK_KEY = /^(requestId|.*Ms|.*At)$/;
+/** Trace keys added after base. Each is left out of the digest and checked by its own tests. */
+const ADDED_AFTER_BASE = new Set(["authorityGuard"]);
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 
-/** Masks only request id, uuid strings and timing fields (keys ending Ms or At). */
+/** Masks only request id, uuid strings and timing fields (keys ending Ms or At), and leaves out trace keys added after base. */
 export function maskStream(text: string): string {
   const mask = (input: unknown): unknown => {
     if (typeof input === "string") return input.replace(UUID, "<uuid>");
     if (Array.isArray(input)) return input.map(mask);
     if (input && typeof input === "object") {
       const out: Record<string, unknown> = {};
-      for (const [key, value] of Object.entries(input)) out[key] = MASK_KEY.test(key) ? "<masked>" : mask(value);
+      for (const [key, value] of Object.entries(input)) {
+        if (ADDED_AFTER_BASE.has(key)) continue;
+        out[key] = MASK_KEY.test(key) ? "<masked>" : mask(value);
+      }
       return out;
     }
     return input;
