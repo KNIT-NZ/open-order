@@ -76,10 +76,10 @@ test("kill m32: STOP4 at the route withholds a swap-in the act guard would have 
     }),
   });
   const { done } = result;
-  // The full monitor stays in server memory; the browser trace keeps each entry of the withheld item with its label null.
+  // The full monitor stays in server memory; the browser trace of a withheld answer sends each label list empty, with its count.
   const trace = { citeTarget: result.serverCiteTarget ?? undefined } as Trace;
   const browser = (done.trace as Trace).citeTarget;
-  assert.deepEqual(browser?.changed, { before: [null], after: [], paragraph: null });
+  assert.deepEqual(browser?.changed, { before: [], after: [], paragraph: null, beforeCount: 1, afterCount: 0 });
   assert.equal(browser?.stop, "stop4_guard_withhold");
   assert.equal(trace.citeTarget?.acted, 1);
   // L1: after the fail-closed the monitor no longer lists the withdrawn swap-in.

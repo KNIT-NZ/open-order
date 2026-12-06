@@ -1,6 +1,7 @@
 import type { CiteTargetMonitor } from "@/lib/ai/cite-target";
 import { OUTAGE_DRAFT_MARKER, splitLeadNotices } from "@/lib/open-order/status-line";
 import { clientCheckNote } from "@/lib/open-order/client-check-note";
+import { CONCEPT_REGISTRY } from "@/lib/concept-registry";
 
 /**
  * Fail-closed answer gate, the same test the answer card uses: an answer is served only when the
@@ -23,21 +24,56 @@ export function withheldAnswerText(answerText: string): string {
 /** Label counts as sent to the browser: the server map, or its entries in order once a label is nulled. */
 export type BrowserLabelCounts = Record<string, number> | Array<[string | null, number]>;
 
-/** The cite-target monitor as sent to the browser. Labels of units that were not served are null. */
+/**
+ * The cite-target monitor as sent to the browser. On a served answer, labels of units that were not served are
+ * null; on a withheld or failed answer, every label list is empty and its count goes with it.
+ */
 export type BrowserCiteTargetMonitor = Omit<CiteTargetMonitor, "demoted" | "changed" | "added" | "mon5"> & {
   demoted: BrowserLabelCounts;
-  changed: { before: Array<string | null>; after: Array<string | null>; paragraph: string | null } | null;
+  changed: {
+    before: Array<string | null>;
+    after: Array<string | null>;
+    paragraph: string | null;
+    /** Withheld or failed answer only: the number of entries the empty list replaces. */
+    beforeCount?: number;
+    afterCount?: number;
+  } | null;
   added: Array<string | null>;
   mon5: Partial<Record<keyof CiteTargetMonitor["mon5"], BrowserLabelCounts>>;
+  /** Withheld or failed answer only: the number of entries each empty list replaces. */
+  demotedCount?: number;
+  addedCount?: number;
+  mon5Counts?: Partial<Record<keyof CiteTargetMonitor["mon5"], number>>;
 };
 
 /**
  * The cite-target monitor as sent to the browser. Unit labels are kept only for units that were served; the
- * label of a withheld or trimmed unit is replaced by null in place, so every entry keeps its count and order.
- * A label-keyed count map with a nulled label is sent as its entries, in order. On a withheld answer no unit
- * was served. The server monitor is not changed.
+ * label of a trimmed unit is replaced by null in place, so every entry keeps its count and order. A
+ * label-keyed count map with a nulled label is sent as its entries, in order. On a withheld or failed answer
+ * no unit was served: every label list is empty and its own count says how many entries it had. Codes and
+ * counts stay. The server monitor is not changed.
  */
 export function browserCiteTargetMonitor(monitor: CiteTargetMonitor, served: boolean): BrowserCiteTargetMonitor {
+  if (!served) {
+    const mon5: BrowserCiteTargetMonitor["mon5"] = {};
+    const mon5Counts: NonNullable<BrowserCiteTargetMonitor["mon5Counts"]> = {};
+    for (const [reason, map] of Object.entries(monitor.mon5) as Array<[keyof CiteTargetMonitor["mon5"], Record<string, number>]>) {
+      mon5[reason] = [];
+      mon5Counts[reason] = Object.keys(map).length;
+    }
+    return structuredClone({
+      ...monitor,
+      demoted: [],
+      changed: monitor.changed
+        ? { before: [], after: [], paragraph: null, beforeCount: monitor.changed.before.length, afterCount: monitor.changed.after.length }
+        : null,
+      added: [],
+      mon5,
+      demotedCount: Object.keys(monitor.demoted).length,
+      addedCount: monitor.added.length,
+      mon5Counts,
+    });
+  }
   const shown = new Set(served ? [...(monitor.changed?.after ?? []), ...monitor.added] : []);
   const label = (value: string) => (shown.has(value) ? value : null);
   const counts = (map: Record<string, number>): BrowserLabelCounts => {
@@ -64,23 +100,57 @@ export function browserCiteTargetMonitor(monitor: CiteTargetMonitor, served: boo
   });
 }
 
-/** Authority fields that are closed codes, counts or flags. Every other field of a withheld authority is null. */
-const AUTHORITY_CODE_KEYS = new Set(["documentSlug", "documentCorpus", "rank", "unconfirmed"]);
-
 /**
- * An authority entry as a withheld answer sends it: the same keys in the same order, with every label and
- * text field null (a path keeps its length, each part null). Closed codes stay.
+ * Lists in a withheld done event that can carry unit labels, ids or claim text, each with its count field.
+ * A withheld answer sends every one of them as an empty list, always present, with its count.
  */
-export function withheldAuthority(authority: Record<string, unknown>): Record<string, unknown> {
-  return Object.fromEntries(Object.entries(authority).map(([key, value]) => [
-    key,
-    AUTHORITY_CODE_KEYS.has(key) ? value : Array.isArray(value) ? value.map(() => null) : null,
-  ]));
+export const WITHHELD_DONE_LISTS = [
+  ["recoveredAuthorities", "recoveredAuthorityCount"],
+  ["answerEdits", "answerEditCount"],
+  ["invalidCitations", "invalidCitationCount"],
+  ["recoveryAttempts", "recoveryAttemptCount"],
+  ["evidenceGaps", "evidenceGapCount"],
+] as const;
+
+/** Concept ids and slot keys defined in the concept registry. A derived id (built from a unit heading) is not one. */
+const REGISTRY_IDS: ReadonlySet<string> = new Set([
+  ...CONCEPT_REGISTRY.map((concept) => concept.id),
+  ...CONCEPT_REGISTRY.flatMap((concept) => concept.slots.map((slot) => slot.key)),
+]);
+
+/** True for a concept id or slot key from the concept registry. */
+export function isRegistryId(value: unknown): boolean {
+  return typeof value === "string" && REGISTRY_IDS.has(value);
 }
 
-/** Recovered unit labels as a withheld answer sends them: one null per entry, in order. */
-export function withheldLabels(labels: readonly unknown[]): null[] {
-  return labels.map(() => null);
+/**
+ * The done event a withheld answer sends. The authority list is always present and empty; its count says how
+ * many entries the route listed. Every other label list is empty, with its own count. Slot ids keep only
+ * registry ids; a derived id carries a unit heading, so it is dropped and counted. The answer text is
+ * reduced by the caller before this runs.
+ */
+export function withheldDonePayload(done: Record<string, unknown>, withheldAuthorityCount: number): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...done, authorities: [], withheldAuthorityCount };
+  for (const [key, countKey] of WITHHELD_DONE_LISTS) {
+    out[countKey] = Array.isArray(done[key]) ? (done[key] as unknown[]).length : 0;
+    out[key] = [];
+  }
+  let derivedIdDroppedCount = 0;
+  if (Array.isArray(done.missingRequiredSlots)) {
+    const kept = done.missingRequiredSlots.filter(isRegistryId);
+    derivedIdDroppedCount = done.missingRequiredSlots.length - kept.length;
+    out.missingRequiredSlots = kept;
+  }
+  out.derivedIdDroppedCount = derivedIdDroppedCount;
+  return out;
+}
+
+/**
+ * The request trace a withheld or failed answer sends: the office rejection labels are replaced by an empty
+ * list with its count. Everything else in the trace is codes and counts, and stays as built.
+ */
+export function withheldTrace<T extends { officeRejections: string[] }>(trace: T): T & { officeRejectionCount: number } {
+  return { ...trace, officeRejections: [], officeRejectionCount: trace.officeRejections.length };
 }
 
 const CODE = /^[a-z0-9_.:-]{1,64}$/;
@@ -92,10 +162,30 @@ const flag = (value: unknown): boolean | undefined => (typeof value === "boolean
 const record = (value: unknown): Record<string, unknown> | null =>
   value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
+// The debug snapshot formats these with toFixed, so a withheld row always sends a finite number.
+const finite = (value: unknown): number => count(value) ?? 0;
+
+/** Scenario adjudication on a withheld row: every list empty; the existing counts and codes stay. */
+function withheldScenarioAdjudication(value: unknown): Record<string, unknown> | undefined {
+  const adjudication = record(value);
+  if (!adjudication) return undefined;
+  const recovery = record(adjudication.recovery);
+  return {
+    ...adjudication,
+    selected: [],
+    rejected: [],
+    gaps: [],
+    dossier: [],
+    retrievedOutsideDossier: [],
+    dispositions: [],
+    ...(recovery ? { recovery: { ...recovery, candidates: [], dispositions: [], selected: [], rejected: [] } } : {}),
+  };
+}
 
 /**
  * The diagnostics event a withheld answer sends: closed codes, counts and flags only. No selected labels,
- * no retrieval labels, headings, query text, slots, concepts or authority rows. The full diagnostics stay
+ * no retrieval labels, headings, query text, slots, concepts or authority rows. Each label list is present
+ * and empty, with its own count, and every coverage figure is a finite number. The full diagnostics stay
  * in server memory.
  */
 export function withheldDiagnostics(diagnostics: unknown): Record<string, unknown> {
@@ -105,24 +195,25 @@ export function withheldDiagnostics(diagnostics: unknown): Record<string, unknow
   return JSON.parse(JSON.stringify({
     effectiveCorpus: code(full.effectiveCorpus) ?? null,
     selectorSummary: summary ? {
-      candidateCount: count(summary.candidateCount),
-      minObligationCoverage: count(summary.minObligationCoverage),
-      allObligationsComplete: flag(summary.allObligationsComplete),
+      candidateCount: finite(summary.candidateCount),
+      minObligationCoverage: finite(summary.minObligationCoverage),
+      allObligationsComplete: flag(summary.allObligationsComplete) ?? false,
       obligationDetails: list(summary.obligationDetails).map((item) => ({
-        coverage: count(record(item)?.coverage),
-        complete: flag(record(item)?.complete),
+        coverage: finite(record(item)?.coverage),
+        complete: flag(record(item)?.complete) ?? false,
       })),
       prePruneCount: count(summary.prePruneCount),
       finalAuthoritySource: code(summary.finalAuthoritySource),
       adjudicatedAdmissionCount: count(summary.adjudicatedAdmissionCount),
       legacySelectedCount: count(summary.legacySelectedCount),
       // The selected labels are removed; their number stays.
+      selectedLabels: [],
       selectedCount: list(summary.selectedLabels).length,
       // Kept as built: a closed admission code.
       evidenceAdmission: summary.evidenceAdmission,
       legacyEvidenceAdmission: code(summary.legacyEvidenceAdmission),
-      // Already counts and reason codes (publicScenarioAdjudication); labels never reach it.
-      scenarioAdjudication: record(summary.scenarioAdjudication) ?? undefined,
+      // Counts and codes only; every list is empty.
+      scenarioAdjudication: withheldScenarioAdjudication(summary.scenarioAdjudication),
       forumCodes: clientCheckNote(list(summary.forumCodes).map(String))?.split(";") ?? [],
     } : undefined,
     planner: planner ? {
@@ -134,12 +225,19 @@ export function withheldDiagnostics(diagnostics: unknown): Record<string, unknow
     expandedQueries: [],
     expandedQueryCount: count(full.expandedQueryCount),
     blueprintSatisfied: flag(full.blueprintSatisfied),
+    recoveryAttempts: [],
+    recoveryAttemptCount: list(full.recoveryAttempts).length,
+    evidenceGaps: [],
+    evidenceGapCount: list(full.evidenceGaps).length,
     retrievals: list(full.retrievals).map((item) => {
       const retrieval = record(item) ?? {};
       return {
         query: "",
         corpus: code(retrieval.corpus) ?? null,
         provenance: code(retrieval.provenance),
+        // The discovery record names a heading and a source unit; only whether there was one stays.
+        discovery: null,
+        discoveryPresent: record(retrieval.discovery) !== null,
         resultCount: count(retrieval.resultCount) ?? 0,
         matchedRow: flag(retrieval.matchedRow),
         // The top results are removed; their number stays.
@@ -147,5 +245,9 @@ export function withheldDiagnostics(diagnostics: unknown): Record<string, unknow
         topResults: [],
       };
     }),
+    finalAuthoritySelection: [],
+    finalAuthoritySelectionCount: list(full.finalAuthoritySelection).length,
+    selectedSlotMatches: [],
+    selectedSlotMatchCount: list(full.selectedSlotMatches).length,
   }));
 }

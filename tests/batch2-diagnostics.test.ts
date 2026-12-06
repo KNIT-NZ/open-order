@@ -1268,7 +1268,9 @@ test("a claim-check rejection after a rewrite still records the removed mention"
   });
   assert.equal(done.answerState, "not_answered");
   assert.ok(done.fallbackCode === "validation_rejected" || done.fallbackCode === "bottom_line_lost");
-  assert.ok((done.answerEdits as string[]).includes("removed_mentions=1"));
+  // A withheld answer sends its edit list empty, with its count.
+  assert.deepEqual(done.answerEdits, []);
+  assert.ok((done.answerEditCount as number) >= 1, "the removed mention is counted");
 });
 
 test("a forged cross-reference suffix does not come back as supported", async () => {

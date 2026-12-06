@@ -6,6 +6,7 @@ import type { EditionFacts } from "../lib/edition-facts";
 import type { AiGenerateJsonRequest, AiStreamTextRequest } from "../lib/ai/types";
 import type { ProceduralSearchResponse, ProceduralSearchResult } from "../lib/procedural-search";
 import { classifyCiteTarget, parseActorPowerQuestion, type CiteTargetMonitor, type CiteTargetUnit } from "../lib/ai/cite-target";
+import { isRegistryId } from "../lib/open-order/withheld-payload";
 
 if (!process.env.DATABASE_URL) {
   process.env.DATABASE_URL = "postgresql://localhost/open_order_route_test?sslmode=disable";
@@ -267,26 +268,88 @@ export function eventPayloads(text: string, name: string): unknown[] {
   return out;
 }
 
-/** Authority fields a withheld entry keeps: closed codes, counts and flags. Every other field is null. */
-export const WITHHELD_AUTHORITY_CODE_KEYS = ["documentSlug", "documentCorpus", "rank", "unconfirmed"];
+const isCount = (value: unknown): boolean => typeof value === "number" && Number.isInteger(value) && value >= 0;
+
+/** A list a withheld row sends: present, empty, and next to its integer count. */
+export function assertEmptyWithCount(holder: Record<string, unknown>, key: string, countKey: string, where: string): void {
+  assert.deepEqual(holder[key], [], `${where}.${key} is present and empty`);
+  assert.equal(isCount(holder[countKey]), true, `${where}.${countKey} is an integer count`);
+}
 
 /**
- * A withheld answer reaches the browser as its lead notices only: no answer text event and no answer body
- * or cite list. Its authority entries keep their number and order with every label and text field null.
+ * Every label list of a withheld or failed row is present and empty with its count: the done lists, the
+ * request trace lists, the cite-target lists and the diagnostics lists.
+ */
+export function assertWithheldLists(result: AskResult): void {
+  const done = result.done;
+  for (const [key, countKey] of [
+    ["recoveredAuthorities", "recoveredAuthorityCount"],
+    ["answerEdits", "answerEditCount"],
+    ["invalidCitations", "invalidCitationCount"],
+    ["recoveryAttempts", "recoveryAttemptCount"],
+    ["evidenceGaps", "evidenceGapCount"],
+  ]) assertEmptyWithCount(done, key, countKey, "done");
+  assert.equal(isCount(done.derivedIdDroppedCount), true, "done.derivedIdDroppedCount is an integer count");
+  for (const id of (done.missingRequiredSlots ?? []) as unknown[]) assert.equal(isRegistryId(id), true, `done.missingRequiredSlots: ${String(id)}`);
+  const trace = done.trace as Record<string, unknown>;
+  assertEmptyWithCount(trace, "officeRejections", "officeRejectionCount", "trace");
+  const cite = trace.citeTarget as Record<string, unknown> | undefined;
+  if (cite) {
+    assertEmptyWithCount(cite, "demoted", "demotedCount", "citeTarget");
+    assertEmptyWithCount(cite, "added", "addedCount", "citeTarget");
+    const changed = cite.changed as Record<string, unknown> | null;
+    if (changed) {
+      assertEmptyWithCount(changed, "before", "beforeCount", "citeTarget.changed");
+      assertEmptyWithCount(changed, "after", "afterCount", "citeTarget.changed");
+      assert.equal(changed.paragraph, null);
+    }
+    for (const [reason, value] of Object.entries(cite.mon5 as Record<string, unknown>)) {
+      assert.deepEqual(value, [], `citeTarget.mon5.${reason} is empty`);
+      assert.equal(isCount((cite.mon5Counts as Record<string, unknown>)[reason]), true, `citeTarget.mon5Counts.${reason}`);
+    }
+  }
+  for (const diagnostics of eventPayloads(result.text, "diagnostics") as Array<Record<string, unknown>>) {
+    assertEmptyWithCount(diagnostics, "finalAuthoritySelection", "finalAuthoritySelectionCount", "diagnostics");
+    assertEmptyWithCount(diagnostics, "selectedSlotMatches", "selectedSlotMatchCount", "diagnostics");
+    assertEmptyWithCount(diagnostics, "recoveryAttempts", "recoveryAttemptCount", "diagnostics");
+    assertEmptyWithCount(diagnostics, "evidenceGaps", "evidenceGapCount", "diagnostics");
+    const summary = diagnostics.selectorSummary as Record<string, unknown> | undefined;
+    if (summary) {
+      assertEmptyWithCount(summary, "selectedLabels", "selectedCount", "selectorSummary");
+      const adjudication = summary.scenarioAdjudication as Record<string, unknown> | undefined;
+      if (adjudication) {
+        for (const key of ["selected", "rejected", "gaps", "dossier", "retrievedOutsideDossier", "dispositions"]) {
+          assert.deepEqual(adjudication[key], [], `scenarioAdjudication.${key} is empty`);
+        }
+        const recovery = adjudication.recovery as Record<string, unknown> | undefined;
+        for (const key of ["candidates", "dispositions", "selected", "rejected"]) {
+          if (recovery) assert.deepEqual(recovery[key], [], `scenarioAdjudication.recovery.${key} is empty`);
+        }
+      }
+    }
+    for (const key of ["inferredConcepts", "activeConcepts", "blueprintSlots", "requiredSlots", "optionalSlots", "satisfiedSlots", "missingRequiredSlots"]) {
+      for (const id of (diagnostics[key] ?? []) as unknown[]) assert.equal(isRegistryId(id), true, `diagnostics.${key}: ${String(id)}`);
+    }
+    for (const retrieval of (diagnostics.retrievals ?? []) as Array<Record<string, unknown>>) {
+      assertEmptyWithCount(retrieval, "topResults", "topResultCount", "retrievals[]");
+      assert.equal(retrieval.discovery, null, "retrievals[].discovery is null");
+      assert.equal(typeof retrieval.discoveryPresent, "boolean", "retrievals[].discoveryPresent is a flag");
+    }
+  }
+}
+
+/**
+ * A withheld answer reaches the browser as its lead notices only: no answer text event, no authorities event,
+ * and no answer body or cite list. The done authority list is always present and empty; withheldAuthorityCount
+ * holds the number of entries the route listed before the answer was withheld.
  */
 export function assertWithheldPayload(result: AskResult, notices: readonly string[], authorityCount?: number): void {
   assert.equal(result.done.abstained !== false || result.done.answerState === "not_answered", true, "the answer was withheld");
   assert.equal(result.events.includes("answer_delta"), false, "no answer text event");
+  assert.equal(result.events.includes("authorities"), false, "no authorities event");
   assert.equal(result.done.answerText, notices.join("\n\n"), "lead notices only");
-  const listed = result.done.authorities as Array<Record<string, unknown>>;
-  assert.ok(Array.isArray(listed), "authorities in done is a list");
-  if (authorityCount !== undefined) assert.equal(listed.length, authorityCount, "every authority entry is kept");
-  for (const entry of listed) {
-    for (const [key, value] of Object.entries(entry)) {
-      if (WITHHELD_AUTHORITY_CODE_KEYS.includes(key)) continue;
-      if (Array.isArray(value)) assert.equal(value.every((part) => part === null), true, `authority ${key} parts are null`);
-      else assert.equal(value, null, `authority ${key} is null`);
-    }
-  }
-  assert.deepEqual(eventPayloads(result.text, "authorities"), [{ authorities: listed }], "the authorities event matches done");
+  assert.deepEqual(result.done.authorities, [], "authorities in done is present and empty");
+  assert.equal(result.done.withheldAuthorityCount, result.serverAuthoritiesLength, "the count is the number the route listed");
+  if (authorityCount !== undefined) assert.equal(result.done.withheldAuthorityCount, authorityCount, "the count of listed entries");
+  assertWithheldLists(result);
 }

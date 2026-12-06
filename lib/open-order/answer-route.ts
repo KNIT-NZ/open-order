@@ -86,7 +86,7 @@ import {
 } from "@/lib/ai/scenario-adjudication";
 import { corroborateClaimAppeal, rejectedBottomLineClaims } from "@/lib/ai/claim-appeal";
 import { AI_UNAVAILABLE_NOTICE, buildStatusLine } from "@/lib/open-order/status-line";
-import { browserCiteTargetMonitor, isServedAnswer, withheldAnswerText, withheldAuthority, withheldDiagnostics, withheldLabels } from "@/lib/open-order/withheld-payload";
+import { browserCiteTargetMonitor, isServedAnswer, withheldAnswerText, withheldDiagnostics, withheldDonePayload, withheldTrace } from "@/lib/open-order/withheld-payload";
 import { loadEditionFacts, type EditionFacts } from "@/lib/edition-facts";
 import { searchProceduralAuthorities } from "@/lib/procedural-search";
 import { createRequestSearch, mapOrdered } from "@/lib/request-search.js";
@@ -459,6 +459,8 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             unconfirmed: shown.filter((item) => item?.unconfirmed === true).length,
           },
         };
+        // A withheld or failed answer sends no office rejection labels, only their count.
+        const browserTrace = event === "done" && answerServed() ? trace : withheldTrace(trace);
         if (event === "error") {
           const reason = typeof record.reason === "string"
             ? record.reason
@@ -472,7 +474,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             mixedModels: mixedModels(),
             stageModels: stageModels.slice(),
             providerAttempts,
-            trace,
+            trace: browserTrace,
           };
         }
         if (event === "done") {
@@ -489,8 +491,8 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             ...(outcomeState.adjudicationOutage === true ? ["adjudication_outage"] : []),
           ] : [];
           const traceWithEdition = editionFacts.ok && editionFacts.warning
-            ? { ...trace, editionWarning: editionFacts.warning }
-            : trace;
+            ? { ...browserTrace, editionWarning: editionFacts.warning }
+            : browserTrace;
           return {
             ...record,
             route: outcome.route,
@@ -523,8 +525,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               unansweredPart: outcomeState.unansweredFacet === true,
             }),
             uncertainty: outcomeState.uncertainty,
-            // A withheld answer names no recovered unit: each entry stays, its label null.
-            recoveredAuthorities: answerServed() ? outcomeState.recoveredAuthorities : withheldLabels(outcomeState.recoveredAuthorities),
+            recoveredAuthorities: outcomeState.recoveredAuthorities,
             servedModel: servedModel(),
             mixedModels: mixedModels(),
             stageModels: stageModels.slice(),
@@ -2737,8 +2738,8 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
         deadlineMs: ANSWER_STREAM_DEADLINE_MS,
         heartbeatMs: ANSWER_STREAM_HEARTBEAT_MS,
         bindSend(rawSend) {
-          // From the first answer text on, events wait for the terminal event. A withheld answer sends
-          // no answer text, no cite list and no authorities; a served answer sends the waiting events as they were.
+          // From the first answer text on, events wait for the terminal event. A withheld answer sends no answer
+          // text, no cite list and no authorities event; a served answer sends the waiting events as they were.
           let held: Array<{ event: string; data: unknown }> | null = null;
           // The diagnostics event waits for the served or withheld decision. It is copied as it would have
           // been sent; a withheld or failed answer sends codes and counts only. Memory only, never persisted.
@@ -2780,11 +2781,15 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               const record = data as { answerText?: unknown };
               const answerText = typeof record.answerText === "string" ? record.answerText : "";
               if (!answerServed()) {
-                // Each entry stays, in order, with its labels and text null.
-                const authorities = citationList(answerText).map(withheldAuthority);
+                // No authorities event: a browser still running an earlier client renders any entry it is sent.
+                // The done list is always present and empty, so no earlier list is shown in its place; the count
+                // of entries the route listed goes with it.
+                const withheldAuthorityCount = citationList(answerText).length;
                 release(false);
-                rawSend("authorities", decorate("authorities", { authorities }));
-                rawSend(event, decorate(event, { ...data, answerText: withheldAnswerText(answerText), authorities }));
+                rawSend(event, withheldDonePayload(
+                  decorate(event, { ...data, answerText: withheldAnswerText(answerText), authorities: [] }) as Record<string, unknown>,
+                  withheldAuthorityCount,
+                ));
                 return;
               }
               release(true);

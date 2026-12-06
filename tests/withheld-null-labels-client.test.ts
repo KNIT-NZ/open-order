@@ -1,5 +1,6 @@
-// Null labels from a withheld answer, and nulled trace labels on a served answer, pass through the client
-// without throwing: the hook mapping, the panel render, the debug snapshot and the status line. Mocks only.
+// A withheld payload (empty lists with counts), and nulled trace labels on a served answer, pass through the
+// client without throwing: the hook mapping, the panel render, the debug snapshot and the status line. A null
+// label still renders as empty text. Mocks only.
 import { createRequire } from "node:module";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -69,11 +70,12 @@ test("client: a null label renders as empty text and never throws", () => {
   assert.doesNotThrow(() => buildCanonicalCitationHref(null as unknown as string, "standing_orders", null as unknown as string));
 });
 
-test("client: a withheld payload with null labels passes the hook mapping, panel, snapshot and status line", async () => {
+test("client: a withheld payload passes the hook mapping, panel, snapshot and status line", async () => {
   const result = await askRoute({ draft: DRAFT, authorities: [SO, SR], validator: "throw" });
   assert.equal(result.done.answerText, FALLBACK_NOTICE);
   const listed = result.done.authorities as Array<{ citationLabel: unknown }>;
-  assert.ok(listed.length > 0 && listed.every((item) => item.citationLabel === null), "null-label entries reach the client");
+  assert.deepEqual(listed, [], "no entry reaches the client");
+  assert.equal(result.done.withheldAuthorityCount, 2, "the count of listed entries does");
   const authorities = hookAuthorities(listed);
   const html = await renderPanel(String(result.done.answerText), authorities, result.done.trace, "withheld");
   for (const label of ["SO 990", "SR 990/1"]) assert.equal(html.includes(label), false, label);

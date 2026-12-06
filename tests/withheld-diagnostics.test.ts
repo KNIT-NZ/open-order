@@ -54,15 +54,23 @@ test("withheld diagnostics: closed codes, counts and flags only", () => {
     selectorSummary: {
       candidateCount: 2, minObligationCoverage: 1, allObligationsComplete: true,
       obligationDetails: [{ coverage: 1, complete: true }], prePruneCount: 0,
-      finalAuthoritySource: "semantic_selector", legacySelectedCount: 1, selectedCount: 2,
+      finalAuthoritySource: "semantic_selector", legacySelectedCount: 1, selectedLabels: [], selectedCount: 2,
       evidenceAdmission: "v39_unique_operative_source", legacyEvidenceAdmission: "other",
-      scenarioAdjudication: { status: "not_invoked", candidateCount: 0, selected: [], rejected: [] },
+      scenarioAdjudication: {
+        status: "not_invoked", candidateCount: 0, selected: [], rejected: [], gaps: [], dossier: [], retrievedOutsideDossier: [], dispositions: [],
+      },
       forumCodes: ["selector_forum=forum-identity:1"],
     },
     planner: { hasMaterialFacts: true, hasAffectedPerson: false },
     routingReason: "planner_procedure",
     expandedQueries: [], expandedQueryCount: 1, blueprintSatisfied: true,
-    retrievals: [{ query: "", corpus: "standing_orders", provenance: "user_term", resultCount: 2, matchedRow: true, topResultCount: 2, topResults: [] }],
+    recoveryAttempts: [], recoveryAttemptCount: 1, evidenceGaps: [], evidenceGapCount: 1,
+    retrievals: [{
+      query: "", corpus: "standing_orders", provenance: "user_term", discovery: null, discoveryPresent: true,
+      resultCount: 2, matchedRow: true, topResultCount: 2, topResults: [],
+    }],
+    finalAuthoritySelection: [], finalAuthoritySelectionCount: 1,
+    selectedSlotMatches: [], selectedSlotMatchCount: 1,
   });
   assert.equal(full.selectorSummary.selectedLabels.length, 2, "the server copy is not changed");
 });
@@ -78,7 +86,7 @@ test("route: a withheld answer sends codes and counts only in its diagnostics", 
   assert.equal(sent.length, 1);
   assert.deepEqual(sent[0], withheldDiagnostics(full));
   noLabel(sent[0], LABELS, "diagnostics event");
-  assert.equal(JSON.stringify(sent[0]).includes("selectedLabels"), false);
+  assert.deepEqual((sent[0] as { selectorSummary: { selectedLabels: unknown } }).selectorSummary.selectedLabels, [], "the selected labels list is empty");
   // Kept present and as built.
   const shown = sent[0] as { routingReason: unknown; selectorSummary: { evidenceAdmission: unknown; scenarioAdjudication?: { status: unknown } } };
   const built = full as { routingReason: unknown; selectorSummary: { evidenceAdmission: unknown; scenarioAdjudication?: { status: unknown } } };
@@ -104,7 +112,8 @@ test("route: a withheld answer sends codes and counts only in its diagnostics", 
 
 test("route: diagnostics wait for the decision on a withheld answer", async () => {
   const result = await askRoute({ draft: DRAFT, authorities: [SO, SR], reject: ["claim-1", "claim-2"] });
-  assert.deepEqual(result.events.slice(-3), ["diagnostics", "authorities", "done"]);
+  assert.deepEqual(result.events.slice(-2), ["diagnostics", "done"]);
+  assert.equal(result.events.includes("authorities"), false, "no authorities event");
   assert.equal(result.events.lastIndexOf("stage") < result.events.indexOf("diagnostics"), true);
 });
 
@@ -155,7 +164,8 @@ test("route: a withheld answer names no recovered unit", async () => {
   });
   assert.equal(result.done.evidenceRecovery, true, "a unit was appended on the server");
   assertWithheldPayload(result, [FALLBACK_NOTICE]);
-  assert.deepEqual(result.done.recoveredAuthorities, [null], "the recovered entry stays, its label null");
+  assert.deepEqual(result.done.recoveredAuthorities, [], "no recovered label is sent");
+  assert.equal(result.done.recoveredAuthorityCount, 1, "its count is");
   assert.equal(result.text.includes("SO 1040"), false);
   assert.equal(result.done.fallbackReason, "validation_unavailable", "the closed-code fallback reason stays");
   assert.equal((result.done.operationFailure as { phase?: string }).phase, "claim_validation", "the closed-code failure stays");
@@ -166,8 +176,11 @@ test("seam: the authority count is reported in server memory only and never reac
   const served = await askRoute({ draft: DRAFT, authorities: [SO, SR] });
   for (const result of [withheld, served]) {
     assert.equal(typeof result.serverAuthoritiesLength, "number");
-    assert.equal(result.serverAuthoritiesLength, (result.done.authorities as unknown[]).length);
+    const sentCount = result === withheld ? result.done.withheldAuthorityCount : (result.done.authorities as unknown[]).length;
+    assert.equal(result.serverAuthoritiesLength, sentCount);
     assert.equal(result.text.includes("authoritiesLength"), false, "no stream field");
   }
   assert.ok((withheld.serverAuthoritiesLength ?? 0) > 0, "the withheld answer listed entries");
+  assert.deepEqual(withheld.done.authorities, []);
+  assert.equal("withheldAuthorityCount" in served.done, false, "a served answer carries no withheld count");
 });
