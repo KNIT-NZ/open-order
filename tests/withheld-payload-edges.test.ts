@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { CiteTargetMonitor } from "../lib/ai/cite-target";
 import { AI_UNAVAILABLE_NOTICE, FALLBACK_NOTICE } from "../lib/open-order/status-line";
-import { browserCiteTargetMonitor, withheldAnswerText, withheldDiagnostics } from "../lib/open-order/withheld-payload";
+import { browserCiteTargetMonitor, withheldAnswerText, withheldDiagnostics, withheldDonePayload } from "../lib/open-order/withheld-payload";
 import { QUOTE } from "./answer-route-harness";
 
 test("withheld text: every lead notice is kept, in order and joined as sent", () => {
@@ -50,4 +50,14 @@ test("withheld diagnostics: free text in a code field is sent as other", () => {
     [(closed.retrievals as Array<Record<string, unknown>>)[0].corpus, (closed.retrievals as Array<Record<string, unknown>>)[0].provenance],
     ["speakers_rulings", "user_term"],
   );
+});
+
+test("withheld done: the first-draft debug record is never sent", () => {
+  const firstDraft = { answerText: "Bottom line:\n" + QUOTE + " [SO 990]", claimVerdicts: [], citations: ["SO 990"] };
+  const done = { answerText: FALLBACK_NOTICE, authorities: [], abstained: true, answerState: "not_answered", firstDraft };
+  const shown = withheldDonePayload(done, 1);
+  assert.equal("firstDraft" in shown, false);
+  assert.equal(JSON.stringify(shown).includes("SO 990"), false);
+  assert.equal(JSON.stringify(shown).includes(QUOTE), false);
+  assert.equal(done.firstDraft, firstDraft, "the server payload is not changed");
 });

@@ -126,11 +126,14 @@ export function isRegistryId(value: unknown): boolean {
 /**
  * The done event a withheld answer sends. The authority list is always present and empty; its count says how
  * many entries the route listed. Every other label list is empty, with its own count. Slot ids keep only
- * registry ids; a derived id carries a unit heading, so it is dropped and counted. The answer text is
- * reduced by the caller before this runs.
+ * registry ids; a derived id carries a unit heading, so it is dropped and counted. No first-draft debug
+ * record is sent. The answer text is reduced by the caller before this runs.
  */
 export function withheldDonePayload(done: Record<string, unknown>, withheldAuthorityCount: number): Record<string, unknown> {
   const out: Record<string, unknown> = { ...done, authorities: [], withheldAuthorityCount };
+  // The first-draft debug record (local debug only, never in production) holds draft answer text and its
+  // cite list, so a withheld answer never sends it.
+  delete out.firstDraft;
   for (const [key, countKey] of WITHHELD_DONE_LISTS) {
     out[countKey] = Array.isArray(done[key]) ? (done[key] as unknown[]).length : 0;
     out[key] = [];
