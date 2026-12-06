@@ -158,8 +158,10 @@ test("route to render: a withheld row from the route renders its notice only", a
   const { done } = await askRoute({ draft: DRAFT, authorities: [authority("SO 990")], reject: ["claim-1", "claim-2"] });
   assert.equal(done.answerState, "not_answered");
   assert.equal(answerGateFromDone(done), "withheld");
-  // The route still sends the body and its citations; the client must not render them.
-  assert.ok(String(done.answerText).includes("[SO 990]"));
+  // The route sends the lead notice only, with an empty authority list and its count.
+  assert.equal(String(done.answerText).includes("[SO 990]"), false);
+  assert.deepEqual(done.authorities, []);
+  assert.equal(done.withheldAuthorityCount, 1);
   const html = await panel({
     answerGate: answerGateFromDone(done),
     answerText: String(done.answerText),

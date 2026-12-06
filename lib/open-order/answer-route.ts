@@ -86,6 +86,7 @@ import {
 } from "@/lib/ai/scenario-adjudication";
 import { corroborateClaimAppeal, rejectedBottomLineClaims } from "@/lib/ai/claim-appeal";
 import { AI_UNAVAILABLE_NOTICE, buildStatusLine } from "@/lib/open-order/status-line";
+import { browserCiteTargetMonitor, isServedAnswer, withheldAnswerText, withheldDiagnostics, withheldDonePayload, withheldTrace } from "@/lib/open-order/withheld-payload";
 import { loadEditionFacts, type EditionFacts } from "@/lib/edition-facts";
 import { searchProceduralAuthorities } from "@/lib/procedural-search";
 import { createRequestSearch, mapOrdered } from "@/lib/request-search.js";
@@ -217,6 +218,20 @@ type AnswerRouteDeps = {
   loadEditionFacts?: () => Promise<EditionFacts>;
   /** Test seam for the stage retry wrapper: clock and backoff wait. */
   retryClock?: { now?: () => number; sleep?: (ms: number) => Promise<void> };
+  /**
+   * Test seam: the terminal event as the route built it, before withheld text, unit labels and diagnostics
+   * labels are removed from the browser payload. Held in memory only and never persisted.
+   */
+  observeTerminal?: (terminal: {
+    event: "done" | "error";
+    answerText: string | null;
+    citeTarget: CiteTargetMonitor | null;
+    diagnostics: unknown;
+    /** The number of authority entries the done event lists, before any field is nulled. A count only. */
+    authoritiesLength: number | null;
+    /** The uncertainty facets the route recorded, before a withheld answer sends them as a count only. */
+    uncertainty: Array<{ class: string; facet: string }>;
+  }) => void;
 };
 
 /** Shown when the planner fails on a typed transient provider error after its bounded retry. */
@@ -404,6 +419,11 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
       // read providerAttempts for each outcome.
       const servedModel = () => resolveServedModel(answerModel, lastAttemptedModel);
       const exposeFirstDraft = firstDraftDebugEnabled(process.env);
+      // Same fields as the done payload below: abstained and answerState.
+      const answerServed = () => isServedAnswer({
+        abstained: deriveAnswerOutcome({ ...outcomeState, fallbackReason: outcomeState.fallbackCode }).abstained,
+        answerState: deriveAnswerState({ ...outcomeState, fallbackReason: outcomeState.fallbackCode, answerEdits }),
+      });
       const decorate = (event: string, data: unknown) => {
         if (event === "stage" && data && typeof data === "object") {
           const stage = data as { key?: unknown; label?: unknown };
@@ -416,8 +436,8 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
         const shown = event === "done" && Array.isArray(record.authorities)
           ? record.authorities as Array<{ unconfirmed?: boolean; documentCorpus?: unknown }>
           : [];
-        // Any Speakers' Rulings entry in the final served list, confirmed or not.
-        const srCited = shown.some((item) => item?.documentCorpus === "speakers_rulings");
+        // Any Speakers' Rulings entry in the final served list, confirmed or not. A withheld answer serves none.
+        const srCited = shown.some((item) => item?.documentCorpus === "speakers_rulings") && answerServed();
         const trace = {
           schemaVersion: 2,
           requestId,
@@ -435,12 +455,14 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               ? { groqTrimmedUnits: groqAdjudicationFit.trimmedUnits, groqRefusalClass: groqAdjudicationFit.refusalClass }
               : {}),
           },
-          ...(citeTargetTrace ? { citeTarget: structuredClone(citeTargetTrace) } : {}),
+          ...(citeTargetTrace ? { citeTarget: browserCiteTargetMonitor(citeTargetTrace, event === "done" && answerServed()) } : {}),
           shownAuthorities: {
             count: shown.length,
             unconfirmed: shown.filter((item) => item?.unconfirmed === true).length,
           },
         };
+        // A withheld or failed answer sends no office rejection labels, only their count.
+        const browserTrace = event === "done" && answerServed() ? trace : withheldTrace(trace);
         if (event === "error") {
           const reason = typeof record.reason === "string"
             ? record.reason
@@ -454,7 +476,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             mixedModels: mixedModels(),
             stageModels: stageModels.slice(),
             providerAttempts,
-            trace,
+            trace: browserTrace,
           };
         }
         if (event === "done") {
@@ -471,8 +493,8 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             ...(outcomeState.adjudicationOutage === true ? ["adjudication_outage"] : []),
           ] : [];
           const traceWithEdition = editionFacts.ok && editionFacts.warning
-            ? { ...trace, editionWarning: editionFacts.warning }
-            : trace;
+            ? { ...browserTrace, editionWarning: editionFacts.warning }
+            : browserTrace;
           return {
             ...record,
             route: outcome.route,
@@ -2718,15 +2740,68 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
         deadlineMs: ANSWER_STREAM_DEADLINE_MS,
         heartbeatMs: ANSWER_STREAM_HEARTBEAT_MS,
         bindSend(rawSend) {
+          // From the first answer text on, events wait for the terminal event. A withheld answer sends no answer
+          // text, no cite list and no authorities event; a served answer sends the waiting events as they were.
+          let held: Array<{ event: string; data: unknown }> | null = null;
+          // The diagnostics event waits for the served or withheld decision. It is copied as it would have
+          // been sent; a withheld or failed answer sends codes and counts only. Memory only, never persisted.
+          const heldDiagnostics: unknown[] = [];
+          const releaseDiagnostics = (served: boolean) => {
+            for (const full of heldDiagnostics.splice(0)) {
+              rawSend("diagnostics", served ? full : withheldDiagnostics(full));
+            }
+          };
+          const release = (served: boolean) => {
+            releaseDiagnostics(served);
+            for (const item of held ?? []) {
+              if (served || item.event !== "answer_delta") rawSend(item.event, item.data);
+            }
+            held = null;
+          };
           send = (event, data) => {
-            if (event === "done" || event === "error") markOperationalTerminal(event);
+            if (event === "done" || event === "error") {
+              markOperationalTerminal(event);
+              const answerText = (data as { answerText?: unknown } | undefined)?.answerText;
+              deps.observeTerminal?.({
+                event,
+                answerText: typeof answerText === "string" ? answerText : null,
+                citeTarget: citeTargetTrace ? structuredClone(citeTargetTrace) : null,
+                diagnostics: heldDiagnostics.length > 0 ? structuredClone(heldDiagnostics[0]) : null,
+                authoritiesLength: event === "done" ? citationList(typeof answerText === "string" ? answerText : "").length : null,
+                uncertainty: structuredClone(outcomeState.uncertainty),
+              });
+            }
+            if (event === "diagnostics") {
+              heldDiagnostics.push(JSON.parse(JSON.stringify(decorate(event, data) ?? {})));
+              return;
+            }
+            if (event === "answer_delta" && held === null) held = [];
+            if (held !== null && event !== "done" && event !== "error") {
+              held.push({ event, data: decorate(event, data) });
+              return;
+            }
             if (event === "done" && data && typeof data === "object") {
               const record = data as { answerText?: unknown };
-              const authorities = citationList(typeof record.answerText === "string" ? record.answerText : "");
+              const answerText = typeof record.answerText === "string" ? record.answerText : "";
+              if (!answerServed()) {
+                // No authorities event: a browser still running an earlier client renders any entry it is sent.
+                // The done list is always present and empty, so no earlier list is shown in its place; the count
+                // of entries the route listed goes with it.
+                const withheldAuthorityCount = citationList(answerText).length;
+                release(false);
+                rawSend(event, withheldDonePayload(
+                  decorate(event, { ...data, answerText: withheldAnswerText(answerText), authorities: [] }) as Record<string, unknown>,
+                  withheldAuthorityCount,
+                ));
+                return;
+              }
+              release(true);
+              const authorities = citationList(answerText);
               rawSend("authorities", decorate("authorities", { authorities }));
               rawSend(event, decorate(event, { ...data, authorities }));
               return;
             }
+            if (event === "done" || event === "error") release(false);
             rawSend(event, decorate(event, data));
           };
           return send;

@@ -71,6 +71,8 @@ function authority(row: SpecRow): ProceduralSearchResult {
 
 async function ask(row: SpecRow, route: "selector" | "adjudication") {
   const source = authority(row);
+  // The uncertainty facets the route recorded (server memory, via the test seam); a withheld answer sends a count only.
+  let uncertainty: Array<{ facet?: string }> = [];
   const kind = route === "selector" ? "procedure" : "incident";
   const draft = `Bottom line:\n${row.body} [SO 1]\n\nWhat this means:\n${row.body} [SO 1]\n\nSettlement: supported`;
   const generateJson = async <T,>(request: AiGenerateJsonRequest): Promise<T> => {
@@ -143,6 +145,7 @@ async function ask(row: SpecRow, route: "selector" | "adjudication") {
         query: row.action, corpus: null, limit: 10, offset: 0, total: 1, hasMore: false, results: [source],
       }),
       loadHeadings: async () => [],
+      observeTerminal: (seen) => { uncertainty = seen.uncertainty; },
       selectV517ProductionAuthorities: async () => ({
         finalAuthorities: [source],
         prePruneLabels: [], selectedLabels: [], prunedRedundant: [],
@@ -166,17 +169,17 @@ async function ask(row: SpecRow, route: "selector" | "adjudication") {
   const done = events.find((item) => item.event === "done");
   assert.ok(done, `${row.id} ${route} sent a done event`);
   const summary = events.find((item) => item.event === "diagnostics")?.data.selectorSummary as { forumCodes?: string[] } | undefined;
-  return { done: done.data, codes: summary?.forumCodes ?? [] };
+  return { done: done.data, codes: summary?.forumCodes ?? [], uncertainty };
 }
 
-function observed(done: Record<string, unknown>, codes: string[]): string {
+function observed(done: Record<string, unknown>, codes: string[], uncertainty: Array<{ facet?: string }>): string {
   const state = String(done.answerState ?? "");
   const authorities = (done.authorities ?? []) as Array<{ citationLabel?: string }>;
   const withheld = codes.some((code) => /^selector_forum=forum-identity:[1-9]\d*$/.test(code))
     && !authorities.some((item) => item.citationLabel === "SO 1")
     && state !== "supported";
   // An act the cited text does not attest is withheld too: nothing is served or listed and the facet is recorded.
-  const facets = (done.uncertainty ?? []) as Array<{ facet?: string }>;
+  const facets = uncertainty;
   const actWithheld = state === "not_answered" && authorities.length === 0
     && facets.some((item) => item.facet === "act_attestation_unconfirmed");
   if (withheld || actWithheld) return "withheld";
@@ -201,7 +204,7 @@ test("forum spec v2.34 matches the fixture on either route", async () => {
         const expected = row.expected[route];
         if (!expected) continue;
         const result = await ask(row, route);
-        const got = observed(result.done, result.codes);
+        const got = observed(result.done, result.codes, result.uncertainty);
         const bucket = counts[expected] ??= { pass: 0, fail: 0 };
         if (got === expected) bucket.pass += 1;
         else {

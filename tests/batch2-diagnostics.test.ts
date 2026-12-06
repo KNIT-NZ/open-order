@@ -711,6 +711,8 @@ function source(sectionContent = QUOTE, citationLabel = "SO 1"): ProceduralSearc
   };
 }
 
+/** The answer text the route built for the last probe, before a withheld answer drops it. Server memory only. */
+let lastServerAnswerText: string | null = null;
 async function probe(
   mode: "no_grounded_claims" | "no_authority_selected" | "named_admitted_source" | "forged_suffix",
   options?: { sectionContent?: string; draft?: string; repairText?: string; bottomLine?: string; admit?: boolean; citationLabel?: string; labels?: string[]; support?: boolean; bodies?: Record<string, string>; onRequest?: (kind: "json" | "text", budgetDeadlineAt: number | undefined) => void },
@@ -800,6 +802,7 @@ async function probe(
     {
       generateJson,
       streamText,
+      observeTerminal: (seen) => { lastServerAnswerText = seen.answerText; },
       searchProceduralAuthorities: async (): Promise<ProceduralSearchResponse> => ({
         query: "suspension", corpus: null, limit: 10, offset: 0, total: pack.length, hasMore: false, results: pack,
       }),
@@ -1265,7 +1268,9 @@ test("a claim-check rejection after a rewrite still records the removed mention"
   });
   assert.equal(done.answerState, "not_answered");
   assert.ok(done.fallbackCode === "validation_rejected" || done.fallbackCode === "bottom_line_lost");
-  assert.ok((done.answerEdits as string[]).includes("removed_mentions=1"));
+  // A withheld answer sends its edit list empty, with its count.
+  assert.deepEqual(done.answerEdits, []);
+  assert.ok((done.answerEditCount as number) >= 1, "the removed mention is counted");
 });
 
 test("a forged cross-reference suffix does not come back as supported", async () => {
@@ -1559,7 +1564,9 @@ test("OO-DEF-169 a bracketed marker is neutralised on the final, repair, and rec
     draft: `Bottom line:\nThe House may suspend the sitting [SO 1] [${marker}].\n\nSettlement: supported`,
   });
   assert.equal(String(finalAnswer.answerText).includes(marker), false);
-  assert.match(String(finalAnswer.answerText), /\[SO 1\]/);
+  // A withheld answer sends its lead notice only; the text the route built keeps the admitted cite.
+  assert.equal(String(lastServerAnswerText).includes(marker), false);
+  assert.match(String(lastServerAnswerText), /\[SO 1\]/);
   assert.notEqual(finalAnswer.fallbackCode, "invalid_citations");
   const repaired = await probe("named_admitted_source", {
     admit: true,

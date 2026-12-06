@@ -395,8 +395,12 @@ test("the route hides smoke for odd flags and does not cite a lone Deputy Speake
     setEnv("NODE_ENV", "test");
     const off = await ask();
     assert.equal("smoke" in off, false);
-    const trace = off.trace as { officeRejections?: string[] };
-    assert.ok(trace.officeRejections?.includes("SO 27"));
+    // This answer is withheld: the office rejection labels are not sent, only their count.
+    assert.equal(off.abstained !== false || off.answerState === "not_answered", true);
+    const trace = off.trace as { officeRejections?: string[]; officeRejectionCount?: number };
+    assert.deepEqual(trace.officeRejections, []);
+    assert.ok((trace.officeRejectionCount ?? 0) >= 1, "the office rejection is counted");
+    assert.equal(JSON.stringify(off).includes("SO 27"), false);
     assert.equal(String(off.answerText).includes("SO 27"), false);
     assert.equal(JSON.stringify(off.authorities ?? []).includes("SO 27"), false);
     for (const flag of ["true", " 1"]) {

@@ -4,7 +4,7 @@ import test from "node:test";
 import { parseOperationalEvent } from "../lib/open-order/operational-event";
 import { OUTAGE_DRAFT_MARKER, OUTAGE_NOTICE_SECTION } from "../lib/open-order/status-line";
 import { demoteOutageDraft, leadWithOutageNotice, outageOptionLeadText } from "../lib/procedural-reasoning";
-import { answerDraft, askRoute, authority, QUOTE, type AskInput } from "./answer-route-harness";
+import { answerDraft, askRoute, assertWithheldPayload, authority, QUOTE, type AskInput } from "./answer-route-harness";
 
 // Outage heading forms through the route: sections after the options section, emphasis forms, the
 // claim check where the draft has no plain Bottom line, the forum hedge and the repair path. Mocks only.
@@ -149,8 +149,11 @@ const NO_PLAIN_BOTTOM: Array<[string, string]> = [
 for (const [label, draft] of NO_PLAIN_BOTTOM) {
   for (const [mode, extra] of CHECK_MODES) {
     test(`outage headings: route, ${label}, claim check ${mode}: as the base serves it`, async () => {
-      const { done, validatorCalls } = await outage({ draft, ...extra });
-      assert.equal(String(done.answerText), BASE_NO_GROUNDED);
+      const result = await outage({ draft, ...extra });
+      const { done, validatorCalls } = result;
+      // The base fallback is still built in memory; the browser gets its lead notice only.
+      assert.equal(String(result.serverAnswerText), BASE_NO_GROUNDED);
+      assertWithheldPayload(result, [OUTAGE_NOTICE_SECTION]);
       assert.equal(done.fallbackCode, "no_grounded_claims");
       assert.equal(done.fallbackReason, "no_grounded_claims");
       assert.deepEqual(done.degradedReasons, ["fallback:no_grounded_claims", "abstained", "evidence_gap", "partial", "adjudication_outage"]);
@@ -170,14 +173,17 @@ const PLAIN_EXPECTED: Record<string, { code: string; calls: number; stages: numb
 };
 for (const [mode, extra] of CHECK_MODES) {
   test(`outage headings: route, plain Bottom line, claim check ${mode}: calls, stages and fallback as the base`, async () => {
-    const { done, validatorCalls } = await outage({ draft: PLAIN_BOTTOM, ...extra });
+    const result = await outage({ draft: PLAIN_BOTTOM, ...extra });
+    const { done, validatorCalls } = result;
     const expected = PLAIN_EXPECTED[mode];
     assert.equal(done.fallbackCode, expected.code);
     assert.equal(validatorCalls, expected.calls);
     assert.equal(stageCount(done), expected.stages);
     const answer = String(done.answerText);
-    if (expected.text !== undefined) assert.equal(answer, expected.text);
-    else {
+    if (expected.text !== undefined) {
+      assert.equal(String(result.serverAnswerText), expected.text);
+      assertWithheldPayload(result, [OUTAGE_NOTICE_SECTION]);
+    } else {
       assertServedOutage(answer, mode);
       assert.equal(exactLines(answer, "What this means:"), 1);
       assert.equal(exactLines(answer, "Risks or constraints:"), 1);

@@ -11,7 +11,8 @@ import {
   buildStatusLine,
   type StatusLine,
 } from "../lib/open-order/status-line";
-import { EF_OK, QUOTE, answerDraft, askRoute, authority } from "./answer-route-harness";
+import { EF_OK, QUOTE, answerDraft, askRoute, assertWithheldPayload, authority } from "./answer-route-harness";
+import { OUTAGE_NOTICE_SECTION } from "../lib/open-order/status-line";
 
 // The wording is pinned by digest because the strings may live only in status-line.ts.
 test("approved wording: SR_SEGMENT value is byte-exact", () => {
@@ -137,11 +138,13 @@ test("SR in the pack but not cited: no clause", async () => {
 });
 
 test("fallback with no SR in the final list: no clause, even when its text names one", async () => {
-  const { done } = await askRoute({ draft: CITES_SR, authorities: [SO, SR], incident: true, adjudicator: "throw", validator: "throw" });
+  const result = await askRoute({ draft: CITES_SR, authorities: [SO, SR], incident: true, adjudicator: "throw", validator: "throw" });
+  const { done } = result;
   const { listed, shown } = srState(done);
   assert.equal(done.fallbackCode, "validation_unavailable");
-  // WP2 B (E-4): the fallback names the ruling with the SR cue.
-  assert.equal(String(done.answerText).includes("[SR 49/5]"), true);
+  // WP2 B (E-4): the fallback names the ruling with the SR cue, in memory only; the browser gets the notice.
+  assert.equal(String(result.serverAnswerText).includes("[SR 49/5]"), true);
+  assertWithheldPayload(result, [OUTAGE_NOTICE_SECTION]);
   assert.equal(listed.length, 0);
   assert.equal(shown, false);
 });

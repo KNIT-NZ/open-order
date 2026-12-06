@@ -135,9 +135,11 @@ async function ask(scenario: Scenario): Promise<{ done: Record<string, unknown>;
 
 const caveats = (text: string) => text.split(`[SO 4] ${ACT}`).length - 1;
 // A2: every listed authority is within the code-admitted pack {s4, s5}.
+// A withheld answer keeps its entries with null labels; a null label serves nothing.
+const withheld = (done: Record<string, unknown>) => done.abstained !== false || done.answerState === "not_answered";
 const withinPack = (done: Record<string, unknown>) =>
-  ((done.authorities ?? []) as Array<{ sectionId?: string; citationLabel?: string }>)
-    .every((item) => ["SO 4", "SO 5"].includes(String(item.citationLabel)));
+  ((done.authorities ?? []) as Array<{ sectionId?: string | null; citationLabel?: string | null }>)
+    .every((item) => (item.citationLabel === null ? withheld(done) : ["SO 4", "SO 5"].includes(String(item.citationLabel))));
 
 // A1/A2 (review finding (a)): runs on a code-admitted pack; output stays within it.
 test("B-match route: a model-approved false count is pruned at the claim stage and never appealed", async () => {

@@ -186,11 +186,16 @@ const adjudicatorShown: string[][] = [];
 // Edition facts for a test that reads the status line; other tests keep the default loader.
 const EDITION_OK = { ok: true as const, edition: "2026", inForce: "2 Oct 2026", asAt: "29 Nov 2026", corpusId: "34b59245" };
 
+// The uncertainty facets the route recorded at the terminal event (server memory, via the test seam). A withheld
+// answer sends them as a count only.
+let serverUncertainty: Array<{ class?: string; facet?: string }> = [];
+
 async function ask(
   scenario: Scenario,
   options: { editionOk?: boolean } = {},
 ): Promise<Array<{ event: string; data: Record<string, unknown> }>> {
   adjudicatorShown.length = 0;
+  serverUncertainty = [];
   // trunc_drop is overlooked_soft with a second cross-reference to a unit that is not in the pool.
   const overlookedCase = scenario === "overlooked_soft" || scenario === "trunc_drop"; const appendWithheld = scenario === "codepack_append_withheld"; const appendMixed = scenario === "codepack_append_mixed" || appendWithheld;
   const incident = scenario === "repair" || scenario === "failed_adjudication" || scenario === "no_bodies"
@@ -344,6 +349,7 @@ async function ask(
       searchProceduralAuthorities: search,
       loadHeadings: async () => [],
       ...(options.editionOk ? { loadEditionFacts: async () => EDITION_OK } : {}),
+      observeTerminal: (seen) => { serverUncertainty = seen.uncertainty; },
       selectV517ProductionAuthorities: async () => ({
         finalAuthorities: selectedPack,
         prePruneLabels: [PRUNED_LABEL],
@@ -481,8 +487,10 @@ test("a lexical act miss is withheld", async () => {
   assert.equal(done.answerState, "not_answered");
   assert.equal(done.abstained, true);
   assert.equal(/has not been confirmed to govern the specific act asked about/.test(String(done.answerText)), false); // Withheld: the quote does not attest the asked act (act miss); previously served as a partial.
-  const facets = done.uncertainty as Array<{ class?: string; facet?: string }>;
-  assert.ok(facets.some((item) => item.class === "retrieval_uncertainty" && item.facet === "act_attestation_unconfirmed"));
+  // Withheld: the facets are sent as a count only; the route still recorded the act miss.
+  assert.deepEqual(done.uncertainty, []);
+  assert.equal(done.uncertaintyCount, serverUncertainty.length);
+  assert.ok(serverUncertainty.some((item) => item.class === "retrieval_uncertainty" && item.facet === "act_attestation_unconfirmed"));
   const planner = events.find((item) => item.event === "diagnostics")?.data.planner as {
     hasMaterialFacts?: boolean;
     hasAffectedPerson?: boolean;
@@ -577,8 +585,10 @@ test("a qualified source is not listed as an authority when the answer is withhe
   assert.equal(/has not been confirmed to govern the specific act asked about/.test(String(done.answerText)), false); // Withheld: an unattested act leaves no served text and no listed source; previously listed as possibly relevant.
   assert.equal(String(done.answerText).includes("Best authorities to inspect or cite:\n- [SO 1]"), false);
   assert.deepEqual(done.authorities, []);
-  const facets = done.uncertainty as Array<{ facet?: string }>;
-  assert.ok(facets.some((item) => item.facet === "act_attestation_unconfirmed"));
+  // Withheld: the facets are sent as a count only; the route still recorded the act miss.
+  assert.deepEqual(done.uncertainty, []);
+  assert.equal(done.uncertaintyCount, serverUncertainty.length);
+  assert.ok(serverUncertainty.some((item) => item.facet === "act_attestation_unconfirmed"));
 });
 
 const FORUM_CODE = /^(?:selector_forum|overlooked_forum)=forum-(?:identity|ambiguous):\d+$|^selector_forum_withheld=forum-identity:\d+$/;

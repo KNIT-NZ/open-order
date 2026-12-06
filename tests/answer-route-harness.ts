@@ -5,13 +5,14 @@ import { AiProviderError } from "../lib/ai/errors";
 import type { EditionFacts } from "../lib/edition-facts";
 import type { AiGenerateJsonRequest, AiStreamTextRequest } from "../lib/ai/types";
 import type { ProceduralSearchResponse, ProceduralSearchResult } from "../lib/procedural-search";
-import { classifyCiteTarget, parseActorPowerQuestion, type CiteTargetUnit } from "../lib/ai/cite-target";
+import { classifyCiteTarget, parseActorPowerQuestion, type CiteTargetMonitor, type CiteTargetUnit } from "../lib/ai/cite-target";
+import { isRegistryId } from "../lib/open-order/withheld-payload";
 
 if (!process.env.DATABASE_URL) {
   process.env.DATABASE_URL = "postgresql://localhost/open_order_route_test?sslmode=disable";
 }
 
-type RunAnswerRoute = typeof import("../lib/open-order/answer-route").runAnswerRoute;
+export type RunAnswerRoute = typeof import("../lib/open-order/answer-route").runAnswerRoute;
 let runAnswerRoute: RunAnswerRoute | undefined;
 async function loadAnswerRoute(): Promise<RunAnswerRoute> {
   runAnswerRoute ??= (await import("../lib/open-order/answer-route")).runAnswerRoute;
@@ -122,9 +123,26 @@ export type AskInput = {
   };
   /** Clock for the stage retry wait. */
   retryClock?: { now?: () => number; sleep?: (ms: number) => Promise<void> };
+  /** Route under test; the module route when absent. */
+  route?: RunAnswerRoute;
 };
 
-export type AskResult = { done: Record<string, unknown>; validatorCalls: number };
+export type AskResult = {
+  done: Record<string, unknown>;
+  validatorCalls: number;
+  /** The raw event stream the browser receives. */
+  text: string;
+  /** Event names in the order sent. */
+  events: string[];
+  /** The answer text the route built, before a withheld answer drops it from the browser payload. Server memory only. */
+  serverAnswerText: string | null;
+  /** The full cite-target monitor at the terminal event. Server memory only. */
+  serverCiteTarget: CiteTargetMonitor | null;
+  /** The full diagnostics event as the route built it, before a withheld answer reduces it to codes and counts. Server memory only. */
+  serverDiagnostics: Record<string, unknown> | null;
+  /** The authority count the route reported to the in-memory seam at done. Server memory only. */
+  serverAuthoritiesLength: number | null;
+};
 
 /** The units the route serves before the cite-target rule: the selector pack, or the adjudicated labels. */
 function servedFor(input: AskInput, pack: ProceduralSearchResult[]): ProceduralSearchResult[] {
@@ -183,7 +201,10 @@ export async function askRoute(input: AskInput): Promise<AskResult> {
     if (input.repair !== undefined && request.systemInstruction.includes("repair")) return input.repair;
     return input.draft;
   };
-  const response = await (await loadAnswerRoute())(
+  let terminal: { answerText: string | null; citeTarget: CiteTargetMonitor | null; diagnostics: unknown; authoritiesLength: number | null } = {
+    answerText: null, citeTarget: null, diagnostics: null, authoritiesLength: null,
+  };
+  const response = await (input.route ?? await loadAnswerRoute())(
     new NextRequest("http://localhost/api/ai/answer", {
       method: "POST",
       body: JSON.stringify({ question: input.question ?? questionFor(servedFor(input, pack)) }),
@@ -192,6 +213,7 @@ export async function askRoute(input: AskInput): Promise<AskResult> {
       generateJson: input.providers?.generateJson ?? generateJson,
       streamText: input.providers?.streamText ?? streamText,
       retryClock: input.retryClock,
+      observeTerminal: (seen) => { terminal = seen; },
       loadEditionFacts: async () => input.facts ?? EF_OK,
       searchProceduralAuthorities: async (): Promise<ProceduralSearchResponse> => ({
         query: "suspension", corpus: null, limit: 10, offset: 0, total: pack.length, hasMore: false, results: pack,
@@ -207,6 +229,7 @@ export async function askRoute(input: AskInput): Promise<AskResult> {
   );
   const text = await response.text();
   let done: Record<string, unknown> | undefined;
+  const events: string[] = [];
   for (const block of text.split("\n\n")) {
     let event = "";
     const data: string[] = [];
@@ -214,10 +237,13 @@ export async function askRoute(input: AskInput): Promise<AskResult> {
       if (line.startsWith("event: ")) event = line.slice(7).trim();
       else if (line.startsWith("data: ")) data.push(line.slice(6));
     }
+    if (event) events.push(event);
     if (event === "done" && data.length > 0) done = JSON.parse(data.join("\n")) as Record<string, unknown>;
   }
   assert.ok(done, "the route sent a done event");
-  return { done, validatorCalls };
+  return { done, validatorCalls, text, events, serverAnswerText: terminal.answerText, serverCiteTarget: terminal.citeTarget,
+    serverDiagnostics: (terminal.diagnostics ?? null) as Record<string, unknown> | null,
+    serverAuthoritiesLength: terminal.authoritiesLength };
 }
 
 export function answerDraft(sections: Array<[string, string[]]>, settlement = "supported"): string {
@@ -225,4 +251,108 @@ export function answerDraft(sections: Array<[string, string[]]>, settlement = "s
   for (const [heading, body] of sections) lines.push(heading, ...body, "");
   lines.push(`Settlement: ${settlement}`);
   return lines.join("\n");
+}
+
+/** Every data payload sent for an event name, in order. */
+export function eventPayloads(text: string, name: string): unknown[] {
+  const out: unknown[] = [];
+  for (const block of text.split("\n\n")) {
+    let event = "";
+    const data: string[] = [];
+    for (const line of block.split("\n")) {
+      if (line.startsWith("event: ")) event = line.slice(7).trim();
+      else if (line.startsWith("data: ")) data.push(line.slice(6));
+    }
+    if (event === name && data.length > 0) out.push(JSON.parse(data.join("\n")));
+  }
+  return out;
+}
+
+const isCount = (value: unknown): boolean => typeof value === "number" && Number.isInteger(value) && value >= 0;
+
+/** A list a withheld row sends: present, empty, and next to its integer count. */
+export function assertEmptyWithCount(holder: Record<string, unknown>, key: string, countKey: string, where: string): void {
+  assert.deepEqual(holder[key], [], `${where}.${key} is present and empty`);
+  assert.equal(isCount(holder[countKey]), true, `${where}.${countKey} is an integer count`);
+}
+
+/**
+ * Every label list of a withheld or failed row is present and empty with its count: the done lists, the
+ * request trace lists, the cite-target lists and the diagnostics lists.
+ */
+export function assertWithheldLists(result: AskResult): void {
+  const done = result.done;
+  for (const [key, countKey] of [
+    ["recoveredAuthorities", "recoveredAuthorityCount"],
+    ["answerEdits", "answerEditCount"],
+    ["invalidCitations", "invalidCitationCount"],
+    ["recoveryAttempts", "recoveryAttemptCount"],
+    ["evidenceGaps", "evidenceGapCount"],
+    ["uncertainty", "uncertaintyCount"],
+  ]) assertEmptyWithCount(done, key, countKey, "done");
+  assert.equal(isCount(done.derivedIdDroppedCount), true, "done.derivedIdDroppedCount is an integer count");
+  for (const id of (done.missingRequiredSlots ?? []) as unknown[]) assert.equal(isRegistryId(id), true, `done.missingRequiredSlots: ${String(id)}`);
+  const trace = done.trace as Record<string, unknown>;
+  assertEmptyWithCount(trace, "officeRejections", "officeRejectionCount", "trace");
+  const cite = trace.citeTarget as Record<string, unknown> | undefined;
+  if (cite) {
+    assertEmptyWithCount(cite, "demoted", "demotedCount", "citeTarget");
+    assertEmptyWithCount(cite, "added", "addedCount", "citeTarget");
+    const changed = cite.changed as Record<string, unknown> | null;
+    if (changed) {
+      assertEmptyWithCount(changed, "before", "beforeCount", "citeTarget.changed");
+      assertEmptyWithCount(changed, "after", "afterCount", "citeTarget.changed");
+      assert.equal(changed.paragraph, null);
+    }
+    for (const [reason, value] of Object.entries(cite.mon5 as Record<string, unknown>)) {
+      assert.deepEqual(value, [], `citeTarget.mon5.${reason} is empty`);
+      assert.equal(isCount((cite.mon5Counts as Record<string, unknown>)[reason]), true, `citeTarget.mon5Counts.${reason}`);
+    }
+  }
+  for (const diagnostics of eventPayloads(result.text, "diagnostics") as Array<Record<string, unknown>>) {
+    assertEmptyWithCount(diagnostics, "finalAuthoritySelection", "finalAuthoritySelectionCount", "diagnostics");
+    assertEmptyWithCount(diagnostics, "selectedSlotMatches", "selectedSlotMatchCount", "diagnostics");
+    assertEmptyWithCount(diagnostics, "recoveryAttempts", "recoveryAttemptCount", "diagnostics");
+    assertEmptyWithCount(diagnostics, "evidenceGaps", "evidenceGapCount", "diagnostics");
+    assert.deepEqual(diagnostics.expandedQueries, [], "diagnostics.expandedQueries is present and empty");
+    const summary = diagnostics.selectorSummary as Record<string, unknown> | undefined;
+    if (summary) {
+      assertEmptyWithCount(summary, "selectedLabels", "selectedCount", "selectorSummary");
+      const adjudication = summary.scenarioAdjudication as Record<string, unknown> | undefined;
+      if (adjudication) {
+        for (const key of ["selected", "rejected", "gaps", "dossier", "retrievedOutsideDossier", "dispositions"]) {
+          assert.deepEqual(adjudication[key], [], `scenarioAdjudication.${key} is empty`);
+        }
+        const recovery = adjudication.recovery as Record<string, unknown> | undefined;
+        for (const key of ["candidates", "dispositions", "selected", "rejected"]) {
+          if (recovery) assert.deepEqual(recovery[key], [], `scenarioAdjudication.recovery.${key} is empty`);
+        }
+      }
+    }
+    for (const key of ["inferredConcepts", "activeConcepts", "blueprintSlots", "requiredSlots", "optionalSlots", "satisfiedSlots", "missingRequiredSlots"]) {
+      for (const id of (diagnostics[key] ?? []) as unknown[]) assert.equal(isRegistryId(id), true, `diagnostics.${key}: ${String(id)}`);
+    }
+    for (const retrieval of (diagnostics.retrievals ?? []) as Array<Record<string, unknown>>) {
+      assertEmptyWithCount(retrieval, "topResults", "topResultCount", "retrievals[]");
+      assert.equal(retrieval.query, "", "retrievals[].query is empty");
+      assert.equal(retrieval.discovery, null, "retrievals[].discovery is null");
+      assert.equal(typeof retrieval.discoveryPresent, "boolean", "retrievals[].discoveryPresent is a flag");
+    }
+  }
+}
+
+/**
+ * A withheld answer reaches the browser as its lead notices only: no answer text event, no authorities event,
+ * and no answer body or cite list. The done authority list is always present and empty; withheldAuthorityCount
+ * holds the number of entries the route listed before the answer was withheld.
+ */
+export function assertWithheldPayload(result: AskResult, notices: readonly string[], authorityCount?: number): void {
+  assert.equal(result.done.abstained !== false || result.done.answerState === "not_answered", true, "the answer was withheld");
+  assert.equal(result.events.includes("answer_delta"), false, "no answer text event");
+  assert.equal(result.events.includes("authorities"), false, "no authorities event");
+  assert.equal(result.done.answerText, notices.join("\n\n"), "lead notices only");
+  assert.deepEqual(result.done.authorities, [], "authorities in done is present and empty");
+  assert.equal(result.done.withheldAuthorityCount, result.serverAuthoritiesLength, "the count is the number the route listed");
+  if (authorityCount !== undefined) assert.equal(result.done.withheldAuthorityCount, authorityCount, "the count of listed entries");
+  assertWithheldLists(result);
 }

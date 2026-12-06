@@ -36,6 +36,8 @@ const PACK = [
 
 const FORBIDDEN = ["[SO 12]", "[SO 55]", "[SO 55(2)]", "[2/9]", "[2/10]"];
 
+/** The answer text the route built for the last ask, before a withheld answer drops it. Server memory only. */
+let lastServerAnswerText: string | null = null;
 async function ask(line: string, authorities: ProceduralSearchResult[] = PACK) {
   const draft = `Bottom line:\n${line}\n\nSettlement: supported`;
   const generateJson = async <T,>(request: AiGenerateJsonRequest): Promise<T> => {
@@ -70,6 +72,7 @@ async function ask(line: string, authorities: ProceduralSearchResult[] = PACK) {
     {
       generateJson,
       streamText,
+      observeTerminal: (seen) => { lastServerAnswerText = seen.answerText; },
       loadHeadings: async () => [],
       loadEditionFacts: async () => ({ ok: false, reason: "query_failed" }),
       searchProceduralAuthorities: async () => ({
@@ -461,7 +464,9 @@ test("K2 a marker outside an admitted bracket is not served", async () => {
     source("SO 1", "The House sits."),
   ]);
   assert.equal(String(done.answerText).includes("oo-route-placeholder"), false);
-  assert.match(String(done.answerText), /\[SO 1\]/);
+  // A withheld answer sends its lead notice only; the text the route built keeps the admitted cite.
+  assert.equal(String(lastServerAnswerText).includes("oo-route-placeholder"), false);
+  assert.match(String(lastServerAnswerText), /\[SO 1\]/);
 });
 
 test("K2 a marker beside a grounded label is not served", async () => {

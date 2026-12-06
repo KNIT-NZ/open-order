@@ -68,14 +68,19 @@ const listed = (done: Record<string, unknown>) => ((done.authorities ?? []) as A
 // m32: adjudicated explain_rule route. Adjudication serves only the repeat bar; the rule swaps in the
 // conferring unit; the act guard would have withheld the pre-change set, so STOP4 must withhold.
 test("kill m32: STOP4 at the route withholds a swap-in the act guard would have withheld", async () => {
-  const { done } = await askRoute({
+  const result = await askRoute({
     question: Q, draft: cite("SO 990(2)"), authorities: [SR990_1, SO990_2],
     providers: providers({
       intent: "explain_rule", kind: "incident", verb: "move", object: "pause", action: "",
       adjudicate: [{ label: "SR 990/1", quote: SR990_1.sectionContent }], draft: cite("SO 990(2)"),
     }),
   });
-  const trace = done.trace as Trace;
+  const { done } = result;
+  // The full monitor stays in server memory; the browser trace of a withheld answer sends each label list empty, with its count.
+  const trace = { citeTarget: result.serverCiteTarget ?? undefined } as Trace;
+  const browser = (done.trace as Trace).citeTarget;
+  assert.deepEqual(browser?.changed, { before: [], after: [], paragraph: null, beforeCount: 1, afterCount: 0 });
+  assert.equal(browser?.stop, "stop4_guard_withhold");
   assert.equal(trace.citeTarget?.acted, 1);
   // L1: after the fail-closed the monitor no longer lists the withdrawn swap-in.
   assert.deepEqual(trace.citeTarget?.added, []);
@@ -93,10 +98,21 @@ test("kill m32: STOP4 at the route withholds a swap-in the act guard would have 
 const SO995B = unit("SO 995B", "Pause motion", `Subject to SO 997B, ${GRANT.charAt(0).toLowerCase()}${GRANT.slice(1)}`);
 const SO997B = unit("SO 997B", "Suspension", QUOTE);
 test("kill m33: the late pass drops a non-conferring unit re-added after the rule and keeps the item", async () => {
-  const { done } = await askRoute({
+  const result = await askRoute({
     question: Q, draft: cite("SO 995B"), authorities: [SO995B, SR990_1, SO997B], adjudicatorSelects: ["SO 997B"],
   });
-  const trace = done.trace as Trace;
+  const { done } = result;
+  // The full monitor stays in server memory; the browser trace keeps the served unit label and nulls the others in place.
+  const trace = { citeTarget: result.serverCiteTarget ?? undefined } as Trace;
+  const browser = (done.trace as Trace).citeTarget;
+  assert.deepEqual(browser?.changed, { before: ["SO 995B", null, null], after: ["SO 995B"], paragraph: "SO 995B" });
+  const nulled = (map: Record<string, number> | undefined) => Object.values(map ?? {}).map((count) => [null, count]);
+  const serverMon5 = (trace.citeTarget?.mon5 ?? {}) as Record<string, Record<string, number>>;
+  assert.ok(Object.keys(serverMon5).length > 0, "the server monitor recorded trimmed units");
+  assert.deepEqual(browser?.mon5, Object.fromEntries(Object.entries(serverMon5).map(([reason, map]) => [reason, nulled(map)])));
+  assert.deepEqual(browser?.demoted, nulled(trace.citeTarget?.demoted as Record<string, number> | undefined));
+  assert.equal(JSON.stringify(browser).includes("SR 990/1"), false);
+  assert.equal(JSON.stringify(browser).includes("SO 997B"), false);
   assert.equal(trace.citeTarget?.acted, 1);
   assert.deepEqual(trace.citeTarget?.changed, { before: ["SO 995B", "SR 990/1", "SO 997B"], after: ["SO 995B"], paragraph: "SO 995B" });
   assert.equal(trace.citeTarget?.stop, null);

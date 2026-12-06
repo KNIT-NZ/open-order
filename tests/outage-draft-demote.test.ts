@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { FALLBACK_NOTICE, OUTAGE_DRAFT_MARKER, OUTAGE_NOTICE_SECTION, type StatusLine } from "../lib/open-order/status-line";
 import { demoteOutageDraft, leadWithOutageNotice } from "../lib/procedural-reasoning";
-import { answerDraft, askRoute, authority, QUOTE } from "./answer-route-harness";
+import { answerDraft, askRoute, assertWithheldPayload, authority, QUOTE } from "./answer-route-harness";
 
 // After an adjudication outage the served draft has no Bottom line, leads with the
 // notice, and carries the do-not-quote marker once, ahead of every draft section. Mocks only.
@@ -67,8 +67,10 @@ test("outage draft: no outage keeps the Bottom line and adds no marker", async (
 });
 
 test("outage fallback: the fallback Bottom line is kept and carries no draft marker (Q1)", async () => {
-  const { done } = await askRoute({ draft: DRAFT, incident: true, adjudicator: "throw", validator: "throw" });
-  const answer = String(done.answerText);
+  const result = await askRoute({ draft: DRAFT, incident: true, adjudicator: "throw", validator: "throw" });
+  const { done } = result;
+  const answer = String(result.serverAnswerText);
+  assertWithheldPayload(result, [OUTAGE_NOTICE_SECTION]);
   assert.equal(done.fallbackCode, "validation_unavailable");
   assert.equal(bottomLineLines(answer), 1);
   assert.equal(count(answer, OUTAGE_DRAFT_MARKER), 0);

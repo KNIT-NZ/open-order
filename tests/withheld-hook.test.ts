@@ -5,7 +5,7 @@ import { createRequire } from "node:module";
 import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { WITHHELD_CARD_NOTICE, type StatusLine } from "../lib/open-order/status-line";
+import { FALLBACK_NOTICE, WITHHELD_CARD_NOTICE, type StatusLine } from "../lib/open-order/status-line";
 import type { UseOpenOrderAssistantReturn } from "../lib/open-order/types";
 import { NOT_VERIFIED, SERVED_TEXT, SO_990, SR_990, SUPPORTED, WITHHELD_TEXT } from "./withheld-render-fixtures";
 
@@ -148,4 +148,31 @@ test("hook: a done event without the abstained flag withholds, and a new ask res
   assert.equal(state.answerGate, "pending");
   assert.equal(state.answerText, "");
   await run.end();
+});
+
+test("hook: a server-withheld done (notice only, empty list) shows the notice and no earlier list", async () => {
+  // A served answer first, so the previous list is in hook state.
+  let run = await startAsk();
+  await run.push("answer_delta", { text: SERVED_TEXT });
+  await run.push("authorities", { authorities });
+  await run.push("done", {
+    ok: true, answerText: SERVED_TEXT, authorities, abstained: false, answerState: "supported", statusLine: SUPPORTED as StatusLine,
+  });
+  await run.end();
+  assert.equal((await render()).authorities.length, 2);
+  // The server now sends a withheld answer as its lead notice only: no answer text event, no authorities
+  // event, and an empty done list with the count of listed entries.
+  run = await startAsk();
+  await run.push("done", {
+    ok: true, answerText: FALLBACK_NOTICE, authorities: [], withheldAuthorityCount: 2,
+    abstained: true, answerState: "not_answered", statusLine: NOT_VERIFIED,
+  });
+  await run.end();
+  const state = await render();
+  assert.equal(state.answerGate, "withheld");
+  assert.deepEqual(state.authorities, [], "the previous list is not kept");
+  assert.equal(state.answerText, FALLBACK_NOTICE, "the notice from the done event is the answer text");
+  const html = await panelOf(state);
+  assert.ok(html.includes(WITHHELD_CARD_NOTICE));
+  assert.equal(hasLabel(html), false);
 });
