@@ -313,6 +313,7 @@ export function assertWithheldLists(result: AskResult): void {
     assertEmptyWithCount(diagnostics, "selectedSlotMatches", "selectedSlotMatchCount", "diagnostics");
     assertEmptyWithCount(diagnostics, "recoveryAttempts", "recoveryAttemptCount", "diagnostics");
     assertEmptyWithCount(diagnostics, "evidenceGaps", "evidenceGapCount", "diagnostics");
+    assert.deepEqual(diagnostics.expandedQueries, [], "diagnostics.expandedQueries is present and empty");
     const summary = diagnostics.selectorSummary as Record<string, unknown> | undefined;
     if (summary) {
       assertEmptyWithCount(summary, "selectedLabels", "selectedCount", "selectorSummary");
@@ -332,6 +333,7 @@ export function assertWithheldLists(result: AskResult): void {
     }
     for (const retrieval of (diagnostics.retrievals ?? []) as Array<Record<string, unknown>>) {
       assertEmptyWithCount(retrieval, "topResults", "topResultCount", "retrievals[]");
+      assert.equal(retrieval.query, "", "retrievals[].query is empty");
       assert.equal(retrieval.discovery, null, "retrievals[].discovery is null");
       assert.equal(typeof retrieval.discoveryPresent, "boolean", "retrievals[].discoveryPresent is a flag");
     }

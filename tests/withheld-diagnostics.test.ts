@@ -37,10 +37,10 @@ test("withheld diagnostics: closed codes, counts and flags only", () => {
     routingReason: "planner_procedure",
     inferredConcepts: ["suspension"], activeConcepts: ["suspension"],
     blueprintSlots: ["slot"], requiredSlots: ["slot"], satisfiedSlots: ["slot"], missingRequiredSlots: [],
-    expandedQueries: [], expandedQueryCount: 1, blueprintSatisfied: true,
+    expandedQueries: ["suspend the sitting SO 990"], expandedQueryCount: 1, blueprintSatisfied: true,
     recoveryAttempts: [{ query: "suspend SO 990" }], evidenceGaps: ["SR 990/1"],
     retrievals: [{
-      query: "", corpus: "standing_orders", provenance: "user_term", resultCount: 2, matchedRow: true,
+      query: "suspend the sitting under SO 990", corpus: "standing_orders", provenance: "user_term", resultCount: 2, matchedRow: true,
       discovery: { conceptId: "suspension", heading: "Suspension of SO 990", query: "" },
       topResults: [{ citationLabel: "SO 990", heading: "Suspension", rank: 1 }, { citationLabel: "SR 990/1", heading: "Ruling", rank: 1 }],
     }],
