@@ -1,0 +1,442 @@
+{
+  "note": "Served answer digests captured from main by tests/served-identity-capture.ts (the same code the test runs), with the route code of the base commit and the test harness of this branch. Offline mocks only; synthetic labels.",
+  "base": "924aaaad8e63b72753a9f99452e3fbcf87f286d5",
+  "cases": [
+    {
+      "id": "row-203:A",
+      "events": [
+        "stage",
+        "stage",
+        "stage",
+        "stage",
+        "stage",
+        "stage",
+        "stage",
+        "answer_delta",
+        "authorities",
+        "done"
+      ],
+      "diagnosticsIndex": 5,
+      "streamSha": "8382b1ebb7fa70d6c854f911876f6fbba646d4675059b409f1bd1b815d2b7d2f",
+      "answerSha": "6ae70289a1d2a02d54175e09a6b001879dcdd1a9213029dea305708dbfaee12f",
+      "authoritiesSha": "c8894c1cd722d749ce823abafe2fc11de594d49612161525ef5cf7fb9d15148b",
+      "doneSha": "c554ca86488fea5b797d905de3f55857f76aa78b8ed91163606a028a561bf21d",
+      "citeTarget": null,
+      "diagnosticsSha": "5a0bfe3fa6510d5e08725cddaa2e64fbc0eac32e3a0ab8618ebb7a51d4d8a221",
+      "abstained": false
+    },
+    {
+      "id": "row-311:A",
+      "events": [
+        "stage",
+        "stage",
+        "stage",
+        "stage",
+        "stage",
+        "stage",
+        "stage",
+        "answer_delta",
+        "authorities",
+        "done"
+      ],
+      "diagnosticsIndex": 5,
+      "streamSha": "3d8dfb0a7a60ae573be6f73649c71bacc9b581eab9b1da8a3f8799ba78e678e0",
+      "answerSha": "aadaae6d819a0f34ca9a8f8ee409171fe7a74d54b3661e1a3064f5bb50ec0f34",
+      "authoritiesSha": "f5aea6027fac884f3b66adaf7ede248d10c90819bbced5e9650c65e2161691c7",
+      "doneSha": "461c96f63d52694131b69e373b406f33301c875ab0f85101b2f9c5ac1c4b0d5f",
+      "citeTarget": null,
+      "diagnosticsSha": "d066742745faf1da0f8d90f4866b02255773fb9d3724f49da2ea038d8e5168e0",
+      "abstained": false
+    },
+    {
+      "id": "row-313:A",
+      "events": [
+        "stage",
+        "stage",
+        "stage",
+        "stage",
+        "stage",
+        "stage",
+        "stage",
+        "answer_delta",
+        "authorities",
+        "done"
+      ],
+      "diagnosticsIndex": 5,
+      "streamSha": "3d8dfb0a7a60ae573be6f73649c71bacc9b581eab9b1da8a3f8799ba78e678e0",
+      "answerSha": "aadaae6d819a0f34ca9a8f8ee409171fe7a74d54b3661e1a3064f5bb50ec0f34",
+      "authoritiesSha": "f5aea6027fac884f3b66adaf7ede248d10c90819bbced5e9650c65e2161691c7",
+      "doneSha": "5edff7ed71924f2e77f726998edd1645bfdf122a34065ce354b20effa3350618",
+      "citeTarget": null,
+      "diagnosticsSha": "5aaed11e799be5467ebc9c40a698f3d534acbbda355370d913643508d808e4cc",
+      "abstained": false
+    },
+    {
+      "id": "row-315:A",
+      "events": [
+        "stage",
+        "stage",
+        "stage",
+        "stage",
+        "stage",
+        "stage",
+        "stage",
+        "answer_delta",
+        "authorities",
+        "done"
+      ],
+      "diagnosticsIndex": 5,
+      "streamSha": "3d8dfb0a7a60ae573be6f73649c71bacc9b581eab9b1da8a3f8799ba78e678e0",
+      "answerSha": "aadaae6d819a0f34ca9a8f8ee409171fe7a74d54b3661e1a3064f5bb50ec0f34",
+      "authoritiesSha": "f5aea6027fac884f3b66adaf7ede248d10c90819bbced5e9650c65e2161691c7",
+      "doneSha": "5edff7ed71924f2e77f726998edd1645bfdf122a34065ce354b20effa3350618",
+      "citeTarget": null,
+      "diagnosticsSha": "5aaed11e799be5467ebc9c40a698f3d534acbbda355370d913643508d808e4cc",
+      "abstained": false
+    },
+    {
+      "id": "row-343:A",
+      "events": [
+        "stage",
+        "stage",
+        "stage",
+        "stage",
+        "stage",
+        "stage",
+        "stage",
+        "answer_delta",
+        "authorities",
+        "done"
+      ],
+      "diagnosticsIndex": 5,
+      "streamSha": "3d8dfb0a7a60ae573be6f73649c71bacc9b581eab9b1da8a3f8799ba78e678e0",
+      "answerSha": "aadaae6d819a0f34ca9a8f8ee409171fe7a74d54b3661e1a3064f5bb50ec0f34",
+      "authoritiesSha": "f5aea6027fac884f3b66adaf7ede248d10c90819bbced5e9650c65e2161691c7",
+      "doneSha": "cebc6d5008d9014a2724b0a248a6b9be11a54c914cdcf2cbaa2a73ab12dfd1ef",
+      "citeTarget": null,
+      "diagnosticsSha": "0591cc7ff79dc28749a0e13ff2563765598c138fd2f314eed35bdcfaa9e0b1a3",
+      "abstained": false
+    },
+    {
+      "id": "row-345:A",
+      "events": [
+        "stage",
+        "stage",
+        "stage",
+        "stage",
+        "stage",
+        "stage",
+        "stage",
+        "answer_delta",
+        "authorities",
+        "done"
+      ],
+      "diagnosticsIndex": 5,
+      "streamSha": "3d8dfb0a7a60ae573be6f73649c71bacc9b581eab9b1da8a3f8799ba78e678e0",
+      "answerSha": "aadaae6d819a0f34ca9a8f8ee409171fe7a74d54b3661e1a3064f5bb50ec0f34",
+      "authoritiesSha": "f5aea6027fac884f3b66adaf7ede248d10c90819bbced5e9650c65e2161691c7",
+      "doneSha": "cebc6d5008d9014a2724b0a248a6b9be11a54c914cdcf2cbaa2a73ab12dfd1ef",
+      "citeTarget": null,
+      "diagnosticsSha": "0591cc7ff79dc28749a0e13ff2563765598c138fd2f314eed35bdcfaa9e0b1a3",
+      "abstained": false
+    },
+    {
+      "id": "row-203:B",
+      "events": [
+        "stage",
+        "stage",
+        "stage",
+        "stage",
+        "stage",
+        "stage",
+        "stage",
+        "answer_delta",
+        "authorities",
+        "done"
+      ],
+      "diagnosticsIndex": 5,
+      "streamSha": "8382b1ebb7fa70d6c854f911876f6fbba646d4675059b409f1bd1b815d2b7d2f",
+      "answerSha": "6ae70289a1d2a02d54175e09a6b001879dcdd1a9213029dea305708dbfaee12f",
+      "authoritiesSha": "c8894c1cd722d749ce823abafe2fc11de594d49612161525ef5cf7fb9d15148b",
+      "doneSha": "c554ca86488fea5b797d905de3f55857f76aa78b8ed91163606a028a561bf21d",
+      "citeTarget": null,
+      "diagnosticsSha": "5a0bfe3fa6510d5e08725cddaa2e64fbc0eac32e3a0ab8618ebb7a51d4d8a221",
+      "abstained": false
+    },
+    {
+      "id": "row-311:B",
+      "events": [
+        "stage",
+        "stage",
+        "stage",
+        "stage",
+        "stage",
+        "stage",
+        "stage",
+        "answer_delta",
+        "authorities",
+        "done"
+      ],
+      "diagnosticsIndex": 5,
+      "streamSha": "3d8dfb0a7a60ae573be6f73649c71bacc9b581eab9b1da8a3f8799ba78e678e0",
+      "answerSha": "aadaae6d819a0f34ca9a8f8ee409171fe7a74d54b3661e1a3064f5bb50ec0f34",
+      "authoritiesSha": "f5aea6027fac884f3b66adaf7ede248d10c90819bbced5e9650c65e2161691c7",
+      "doneSha": "461c96f63d52694131b69e373b406f33301c875ab0f85101b2f9c5ac1c4b0d5f",
+      "citeTarget": null,
+      "diagnosticsSha": "d066742745faf1da0f8d90f4866b02255773fb9d3724f49da2ea038d8e5168e0",
+      "abstained": false
+    },
+    {
+      "id": "row-313:B",
+      "events": [
+        "stage",
+        "stage",
+        "stage",
+        "stage",
+        "stage",
+        "stage",
+        "stage",
+        "answer_delta",
+        "authorities",
+        "done"
+      ],
+      "diagnosticsIndex": 5,
+      "streamSha": "3d8dfb0a7a60ae573be6f73649c71bacc9b581eab9b1da8a3f8799ba78e678e0",
+      "answerSha": "aadaae6d819a0f34ca9a8f8ee409171fe7a74d54b3661e1a3064f5bb50ec0f34",
+      "authoritiesSha": "f5aea6027fac884f3b66adaf7ede248d10c90819bbced5e9650c65e2161691c7",
+      "doneSha": "5edff7ed71924f2e77f726998edd1645bfdf122a34065ce354b20effa3350618",
+      "citeTarget": null,
+      "diagnosticsSha": "5aaed11e799be5467ebc9c40a698f3d534acbbda355370d913643508d808e4cc",
+      "abstained": false
+    },
+    {
+      "id": "row-315:B",
+      "events": [
+        "stage",
+        "stage",
+        "stage",
+        "stage",
+        "stage",
+        "stage",
+        "stage",
+        "answer_delta",
+        "authorities",
+        "done"
+      ],
+      "diagnosticsIndex": 5,
+      "streamSha": "3d8dfb0a7a60ae573be6f73649c71bacc9b581eab9b1da8a3f8799ba78e678e0",
+      "answerSha": "aadaae6d819a0f34ca9a8f8ee409171fe7a74d54b3661e1a3064f5bb50ec0f34",
+      "authoritiesSha": "f5aea6027fac884f3b66adaf7ede248d10c90819bbced5e9650c65e2161691c7",
+      "doneSha": "5edff7ed71924f2e77f726998edd1645bfdf122a34065ce354b20effa3350618",
+      "citeTarget": null,
+      "diagnosticsSha": "5aaed11e799be5467ebc9c40a698f3d534acbbda355370d913643508d808e4cc",
+      "abstained": false
+    },
+    {
+      "id": "row-343:B",
+      "events": [
+        "stage",
+        "stage",
+        "stage",
+        "stage",
+        "stage",
+        "stage",
+        "stage",
+        "answer_delta",
+        "authorities",
+        "done"
+      ],
+      "diagnosticsIndex": 5,
+      "streamSha": "3d8dfb0a7a60ae573be6f73649c71bacc9b581eab9b1da8a3f8799ba78e678e0",
+      "answerSha": "aadaae6d819a0f34ca9a8f8ee409171fe7a74d54b3661e1a3064f5bb50ec0f34",
+      "authoritiesSha": "f5aea6027fac884f3b66adaf7ede248d10c90819bbced5e9650c65e2161691c7",
+      "doneSha": "cebc6d5008d9014a2724b0a248a6b9be11a54c914cdcf2cbaa2a73ab12dfd1ef",
+      "citeTarget": null,
+      "diagnosticsSha": "0591cc7ff79dc28749a0e13ff2563765598c138fd2f314eed35bdcfaa9e0b1a3",
+      "abstained": false
+    },
+    {
+      "id": "row-345:B",
+      "events": [
+        "stage",
+        "stage",
+        "stage",
+        "stage",
+        "stage",
+        "stage",
+        "stage",
+        "answer_delta",
+        "authorities",
+        "done"
+      ],
+      "diagnosticsIndex": 5,
+      "streamSha": "3d8dfb0a7a60ae573be6f73649c71bacc9b581eab9b1da8a3f8799ba78e678e0",
+      "answerSha": "aadaae6d819a0f34ca9a8f8ee409171fe7a74d54b3661e1a3064f5bb50ec0f34",
+      "authoritiesSha": "f5aea6027fac884f3b66adaf7ede248d10c90819bbced5e9650c65e2161691c7",
+      "doneSha": "cebc6d5008d9014a2724b0a248a6b9be11a54c914cdcf2cbaa2a73ab12dfd1ef",
+      "citeTarget": null,
+      "diagnosticsSha": "0591cc7ff79dc28749a0e13ff2563765598c138fd2f314eed35bdcfaa9e0b1a3",
+      "abstained": false
+    },
+    {
+      "id": "harness-so",
+      "events": [
+        "stage",
+        "stage",
+        "stage",
+        "stage",
+        "stage",
+        "stage",
+        "answer_delta",
+        "authorities",
+        "done"
+      ],
+      "diagnosticsIndex": 4,
+      "streamSha": "61cc9b4d6872526b676fe6e7ec909d91a9e4fbede7bbf1e8e029e6e47ac86481",
+      "answerSha": "c388fded5c4181a9dc861a865eb9bc74ef32ed5bbb496db5d492fb1c9b62a0ba",
+      "authoritiesSha": "9b11d46dd876a5b33e06c7772d751dcffde74cdb985e55eb14bcfda141fdba6b",
+      "doneSha": "9a8d2d2b8a7a64aba9de5cee6161a9d7baad110248f6c0242f18ba459863f30a",
+      "citeTarget": {
+        "actorPower": 1,
+        "acted": 1,
+        "servedConferring": 1,
+        "withheldNoConferring": 0,
+        "notServedBefore": 0,
+        "demoted": {},
+        "changed": null,
+        "coServed": 0,
+        "added": [],
+        "flags": {},
+        "stop": null,
+        "mon5": {}
+      },
+      "diagnosticsSha": "d36ea035c8ca7668964374e97703dd01af840087d67c0a1c6927e0ae073e7ab4",
+      "abstained": false
+    },
+    {
+      "id": "harness-sr",
+      "events": [
+        "stage",
+        "stage",
+        "stage",
+        "stage",
+        "stage",
+        "stage",
+        "answer_delta",
+        "authorities",
+        "done"
+      ],
+      "diagnosticsIndex": 4,
+      "streamSha": "fc3d3961b1d52ee17c0c5e71033654212f7ca125dc9d8c25acb27fd0cb953de0",
+      "answerSha": "8e572976f2b0d77ddbaae157ec12bb0e2aecb419edc86969f69bad96575b7046",
+      "authoritiesSha": "d61a87a1fe8b7b0de02361ae6e70d1e7aa4608e3cb4a9950ba3c84445658a8a6",
+      "doneSha": "593edd34d84f6e192a072a914e12451df315ddb6d6b8aa1ef7849f46b14a8487",
+      "citeTarget": {
+        "actorPower": 1,
+        "acted": 1,
+        "servedConferring": 1,
+        "withheldNoConferring": 0,
+        "notServedBefore": 0,
+        "demoted": {},
+        "changed": null,
+        "coServed": 1,
+        "added": [],
+        "flags": {},
+        "stop": null,
+        "mon5": {}
+      },
+      "diagnosticsSha": "b572a737436e8e8a93e0d31b8c938980577cfeea3a1e9d6e004bdd840d09d598",
+      "abstained": false
+    },
+    {
+      "id": "harness-trailer",
+      "events": [
+        "stage",
+        "stage",
+        "stage",
+        "stage",
+        "stage",
+        "stage",
+        "answer_delta",
+        "authorities",
+        "done"
+      ],
+      "diagnosticsIndex": 4,
+      "streamSha": "ab9a8a0c50b56140ade396529c96d717a69417dd500fdc95139d76f73be16203",
+      "answerSha": "efdbac6ebc04bf621a3b65c164ed19bd16408f287951cc024957345cc5824644",
+      "authoritiesSha": "9b11d46dd876a5b33e06c7772d751dcffde74cdb985e55eb14bcfda141fdba6b",
+      "doneSha": "07d548e255259b13402597a0fa6295932c2415ef5ff9b14f51c900e2063afd21",
+      "citeTarget": {
+        "actorPower": 1,
+        "acted": 1,
+        "servedConferring": 1,
+        "withheldNoConferring": 0,
+        "notServedBefore": 0,
+        "demoted": {},
+        "changed": null,
+        "coServed": 0,
+        "added": [],
+        "flags": {},
+        "stop": null,
+        "mon5": {}
+      },
+      "diagnosticsSha": "d36ea035c8ca7668964374e97703dd01af840087d67c0a1c6927e0ae073e7ab4",
+      "abstained": false
+    },
+    {
+      "id": "harness-cite-target",
+      "events": [
+        "stage",
+        "stage",
+        "stage",
+        "stage",
+        "stage",
+        "stage",
+        "answer_delta",
+        "authorities",
+        "done"
+      ],
+      "diagnosticsIndex": 4,
+      "streamSha": "ab9946b3b4a7ca7c6bab82f5c818143b36549fcf8b45b077667fd5c11ac5a1bf",
+      "answerSha": "eb91382d4c0da2d9a06c407db3575550b5567b61b71de9ec83a6ae0e22297a26",
+      "authoritiesSha": "41c6ce0e8a34812bf1778f453aca2b7fa586eee8dba71c4e149ce8b3353ca002",
+      "doneSha": "9db88a27755d8dd63ec09b7f08c59f407251737e7af3f13c62997e156e78f7c8",
+      "citeTarget": {
+        "actorPower": 1,
+        "acted": 1,
+        "servedConferring": 1,
+        "withheldNoConferring": 0,
+        "notServedBefore": 0,
+        "demoted": {
+          "SR 990/1": 1
+        },
+        "changed": {
+          "before": [
+            "SO 995B",
+            "SR 990/1",
+            "SO 997B"
+          ],
+          "after": [
+            "SO 995B"
+          ],
+          "paragraph": "SO 995B"
+        },
+        "coServed": 0,
+        "added": [],
+        "flags": {},
+        "stop": null,
+        "mon5": {
+          "trimmed_to_conferring": {
+            "SR 990/1": 1,
+            "SO 997B": 1
+          },
+          "late_added_dropped": {
+            "SO 997B": 1
+          }
+        }
+      },
+      "diagnosticsSha": "902334ef841a3e64e91722f2372236ddc7c888e0fefc1933169a852cb5722086",
+      "abstained": false
+    }
+  ]
+}

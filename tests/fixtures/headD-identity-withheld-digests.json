@@ -1,5 +1,5 @@
 {
-  "note": "Masked stream digests for rows withheld at base: a withheld answer sends its lead notices only, with no answer text event, no body, no cite list and no authorities event. Its done authority list is empty with withheldAuthorityCount, every other label list is empty with its own count, and diagnostics are codes and counts only, sent after the decision. Served rows still compare with the base manifest.",
+  "note": "Masked stream digests for rows withheld at base: a withheld answer sends its lead notices only, with no answer text event, no body, no cite list and no authorities event. Its done authority list is empty with withheldAuthorityCount, every other label list (and the uncertainty facets) is empty with its own count, and diagnostics are codes and counts only, sent after the decision. Every L2 row of the base manifest was withheld at base, so every L2 row is pinned here; no row compares with the base stream digest. mainDrift lists the rows where main 924aaaad already differs from the base manifest (stream bytes; at row-228 also the fallback code). That drift predates this change: the digests pinned here include it, and those rows compare their outcome with main. With HEADD_IDENTITY_FULL=1, main 924aaaad fails the base manifest first at row-210 (variant A) and at row-228 (variant B).",
   "l2": [
     {
       "id": "row-000",
@@ -445,6 +445,56 @@
       "id": "row-348",
       "variant": "B",
       "streamSha": "39e324e07ccccad1ca1048be0c1c706f8a1ec99b0ba3593a3dd4c1adea50d6b6"
+    }
+  ],
+  "mainDrift": [
+    {
+      "id": "row-210",
+      "variant": "A",
+      "baseOutcome": "done/not_answered/prune_emptied_draft",
+      "mainOutcome": "done/not_answered/prune_emptied_draft",
+      "baseStreamSha": "58723d719c5958df4bcbcf3fb649e09c5c675d506022380ddf51699dbee1c07b",
+      "mainStreamSha": "d8cc45b60dec2c1f7a794a10863cbc421a7b01e8b4d24e2cc04eba8546a7a957"
+    },
+    {
+      "id": "row-228",
+      "variant": "A",
+      "baseOutcome": "done/not_answered/prune_emptied_draft",
+      "mainOutcome": "done/not_answered/no_authority_selected",
+      "baseStreamSha": "2f387d9708279a397071d8995104ab2878e267a2bf4b44021fb515d008bddcb3",
+      "mainStreamSha": "391d443178639e13c9c8fb92d5da94016c3fbd4751ddd641fe45c736fec36d1e"
+    },
+    {
+      "id": "row-306",
+      "variant": "A",
+      "baseOutcome": "done/not_answered/prune_emptied_draft",
+      "mainOutcome": "done/not_answered/prune_emptied_draft",
+      "baseStreamSha": "f442b9d339b9c7e3ddc9740ff7f466334c8208b2a4b551bf56d7f5a160d73681",
+      "mainStreamSha": "792f2e99d6368e11edb03cd53a2145ad5f1a0780d99e7e49ae18d62674e2688c"
+    },
+    {
+      "id": "row-312",
+      "variant": "A",
+      "baseOutcome": "done/not_answered/prune_emptied_draft",
+      "mainOutcome": "done/not_answered/prune_emptied_draft",
+      "baseStreamSha": "4a334f105a0cbca2b21fc5b2f6e5c941f862aa4e14d28aed30badaffb8ee491a",
+      "mainStreamSha": "bef5cc6c567e4a085e418c3ae72d1f79b486e01371ccb8bbf2dd7e5f65d82f90"
+    },
+    {
+      "id": "row-228",
+      "variant": "B",
+      "baseOutcome": "done/not_answered/prune_emptied_draft",
+      "mainOutcome": "done/not_answered/no_authority_selected",
+      "baseStreamSha": "2f387d9708279a397071d8995104ab2878e267a2bf4b44021fb515d008bddcb3",
+      "mainStreamSha": "391d443178639e13c9c8fb92d5da94016c3fbd4751ddd641fe45c736fec36d1e"
+    },
+    {
+      "id": "row-312",
+      "variant": "B",
+      "baseOutcome": "done/not_answered/prune_emptied_draft",
+      "mainOutcome": "done/not_answered/prune_emptied_draft",
+      "baseStreamSha": "4a334f105a0cbca2b21fc5b2f6e5c941f862aa4e14d28aed30badaffb8ee491a",
+      "mainStreamSha": "bef5cc6c567e4a085e418c3ae72d1f79b486e01371ccb8bbf2dd7e5f65d82f90"
     }
   ]
 }

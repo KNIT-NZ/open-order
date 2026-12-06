@@ -204,9 +204,14 @@ function outcomeOf(text: string): string {
 
 /** Level 2: route stream bytes with the real selector and mocked models. */
 export async function captureL2(subset: Question[], variant: "A" | "B"): Promise<L2Case[]> {
+  return (await captureL2Streams(subset, variant)).map((item) => item.case);
+}
+
+/** Level 2 with the masked stream text of each case, for content checks. Memory only. */
+export async function captureL2Streams(subset: Question[], variant: "A" | "B"): Promise<Array<{ case: L2Case; maskedText: string }>> {
   const { runAnswerRoute } = await import("../../lib/open-order/answer-route");
   const all = questions();
-  const out: L2Case[] = [];
+  const out: Array<{ case: L2Case; maskedText: string }> = [];
   for (const item of subset) {
     const index = all.findIndex((q) => q.id === item.id);
     const plan = planFor(item.question, index);
@@ -265,17 +270,18 @@ export async function captureL2(subset: Question[], variant: "A" | "B"): Promise
     );
     const text = await response.text();
     const first = firstOccurrence(recorder.calls);
-    out.push({
+    const maskedText = maskStream(text);
+    out.push({ maskedText, case: {
       id: item.id,
       variant,
-      streamSha: sha(maskStream(text)),
+      streamSha: sha(maskedText),
       rawSeqSha: sha(JSON.stringify(recorder.calls)),
       firstSeqSha: sha(JSON.stringify(first)),
       uniqueSetSha: uniqueSet(recorder.calls),
       rawCalls: recorder.calls.length,
       uniqueCalls: first.length,
       outcome: outcomeOf(text),
-    });
+    } });
   }
   return out;
 }

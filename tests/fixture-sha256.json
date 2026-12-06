@@ -40,7 +40,7 @@
     "wp2/WP2-CITE-FIXTURES-v1.6-public.jsonl": "8229c3423f90c59f77c75cb2299c28c73d0590ed5ba55efa1806bda0b0603f83",
     "wp2/WP2-CITE-FIXTURES-v1.6-public.SHA256SUMS": "d54dfeb0d94660aa4a407b053f0fd16e39d34ef0b21e495e8aa2b461de433165",
     "m3-regression-v3.json": "c34ed783ed82c4e8d2011ddfe7f86f86d7d7fac3ba99186a0e964e1e462652a8",
-    "headD-identity-withheld-digests.json": "b564e36ebf440a349ee25f3843ab42b4eb42b0efb6086eef4f61afa89f0180e3",
+    "headD-identity-withheld-digests.json": "c44218eb17fc568b2b7c011aaddd29d626ea730049ab8aa07f37bea69feb5e76",
     "client-skew/b693d4a3/components/open-order/AnswerStatusLine.tsx": "7692b3ba4e1e2a0335527eff616239a43cf9c3d39a58017af42691fac9a9dedc",
     "client-skew/b693d4a3/components/open-order/AssistantPanel.tsx": "3f63e596f7ccb89d4b6b00897eb7283dc87b10fc28d3a51a03332034533b5629",
     "client-skew/b693d4a3/components/open-order/AuthorityCiteLink.tsx": "c2b7a4adc587aa93c85133cd0d4483df122402f2f89e2ad72590975cdf450546",
@@ -83,6 +83,7 @@
     "client-skew/f6d4b1f8/lib/open-order/format.ts": "aef9a2f663c40727eb1ecce0661b7dcbe3f91d5ee0b333cf3372051bebc00bcc",
     "client-skew/f6d4b1f8/lib/open-order/public-diagnostics.ts": "203882c6897cf00fb4c6a1b2ebc2c47ee20e8c118f56ac835dd80aadf678cf54",
     "client-skew/f6d4b1f8/lib/open-order/status-line.ts": "9d4634b08470f2245c8d7fcaa13a87e2eaa205c7bb80595328e0bfd143de3161",
-    "client-skew/f6d4b1f8/lib/open-order/types.ts": "53678e7aa09450a3b1034eb3dbf7e4bc8507edb88da11105161957d1ddac93ed"
+    "client-skew/f6d4b1f8/lib/open-order/types.ts": "53678e7aa09450a3b1034eb3dbf7e4bc8507edb88da11105161957d1ddac93ed",
+    "served-identity-main.json": "f306ea31fb64965c6829f3b237101ef41cf41fc75e53d2ad942bac31f52eea05"
   }
 }
