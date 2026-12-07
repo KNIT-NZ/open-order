@@ -23,7 +23,12 @@ const sig = (lexicalFit: number, routeFit = 0, flags = 0, searchRank = 0): RankS
 const SIGNALS = new Map<string, RankSignals>([
   ["so-3", sig(0.1)], ["so-10", sig(0.9)], ["so-11", sig(0.2)], ["so-12", sig(0.2)], ["so-14", sig(0.5)], ["so-20", sig(0.05)],
 ]);
-const fixture = (name: string) => readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8");
+// Synthetic edges files, inline so the shared fixture manifest is untouched: 7-column and v2 9-column forms.
+const FIXTURES: Record<string, string> = {
+  "qc1-edges-synthetic.tsv": "src_key\tdst_key\ttype\tanchor\tevidence\tconfidence\tstatus\nso-10\tso-11\tqualified_by\t0\tQ_SUBJECT_TO\theuristic\tresolved\nso-10\tso-12\toverridden_by\t0\tQ_DESPITE\theuristic\tresolved\nso-10\tso-13\tso_ref\t0\tP_STO_SINGLE\texact\tresolved\nso-10\tso-14\tsubject_to\t0\tQ_SUBJECT_TO\theuristic\tresolved\nso-10\tso-20\tso_ref\t0\tP_STO_SINGLE\texact\tdraft\nso-10\tso-3\tdefined_term\t0\tdt:clerk\theuristic\tresolved\nso-14\tso-11\tso_ref\t0\tP_STO_SINGLE:(1)\texact\tresolved\nso-14\tso-12\tso_ref\t0\tP_STO_SINGLE:(a)\texact\tresolved\n",
+  "qc1-edges-synthetic-v2.tsv": "src_key\tdst_key\ttype\tanchor\tdst_anchor\tevidence\tconfidence\tstatus\tflags\nso-10\tso-3\tdefined_term\t0\t1\tdt:clerk\theuristic\tresolved\t-\nso-10\tso-3\tdefined_term\t0\t2\tdt:member\theuristic\tresolved\tlow_precision\nso-10\tso-3\tdefined_term\t0\t3\tdt:quorum\theuristic\tresolved\t-\nso-10\tnull\topen_ref\t1\tnull\tP_OPEN_XREF\texact\tunresolved:unparsed\txref_unread\nso-10\tso-20\tscope_expansion\t0\tnull\tP_CHAPTER:6\texact\tresolved\tscope_expansion\nso-10\tso-11\tqualified_by\t0\tnull\tQ_SUBJECT_TO\theuristic\tresolved\t-\nso-10\tso-12\tso_ref\t0\tnull\tP_STO_SINGLE\texact\tdropped:revoked_target\trevoked_target\nso-14\tso-12\tso_ref\t0\tnull\tP_STO_SINGLE\texact\tresolved\tlow_precision\n",
+};
+const fixture = (name: string) => FIXTURES[name];
 
 test("rank key: explicit SO number, then lexicalFit, routeFit, flags, search rank, sectionId; pool is plain SO numbers not revoked", () => {
   const signals = new Map<string, RankSignals>([
@@ -124,10 +129,11 @@ test("units: pack-file, units-file and camel rows load; the revoked marker and p
   assert.throws(() => loadUnits({}), /units_unreadable/);
 });
 
-const EDGES_V2 = "/workspace/oo-delivery/redesign/RD1-XREF-EDGES-v2.tsv";
-const UNITS_V2 = "/workspace/oo-models/rd1-vr1-units/UNITS-6fc01c68-v2.json";
+// The real edges and units files are passed by path (QC1_REAL_EDGES, QC1_REAL_UNITS); skipped unless both are set and match.
+const EDGES_V2 = process.env.QC1_REAL_EDGES ?? "";
+const UNITS_V2 = process.env.QC1_REAL_UNITS ?? "";
 const sha = (path: string) => createHash("sha256").update(readFileSync(path)).digest("hex");
-const realAvailable = existsSync(EDGES_V2) && existsSync(UNITS_V2) && sha(EDGES_V2).startsWith("d41e47d8") && sha(UNITS_V2).startsWith("ead09f19");
+const realAvailable = EDGES_V2 !== "" && UNITS_V2 !== "" && existsSync(EDGES_V2) && existsSync(UNITS_V2) && sha(EDGES_V2).startsWith("d41e47d8") && sha(UNITS_V2).startsWith("ead09f19");
 
 test("real EDGES-v2 and UNITS-v2 (read only, when present): C2 revoked marker, C4 so-275 keeps its Chapter 6 words", { skip: !realAvailable }, () => {
   const units = loadUnits(JSON.parse(readFileSync(UNITS_V2, "utf8")));

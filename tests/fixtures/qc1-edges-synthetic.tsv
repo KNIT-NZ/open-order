@@ -1,9 +1,0 @@
-src_key	dst_key	type	anchor	evidence	confidence	status
-so-10	so-11	qualified_by	0	Q_SUBJECT_TO	heuristic	resolved
-so-10	so-12	overridden_by	0	Q_DESPITE	heuristic	resolved
-so-10	so-13	so_ref	0	P_STO_SINGLE	exact	resolved
-so-10	so-14	subject_to	0	Q_SUBJECT_TO	heuristic	resolved
-so-10	so-20	so_ref	0	P_STO_SINGLE	exact	draft
-so-10	so-3	defined_term	0	dt:clerk	heuristic	resolved
-so-14	so-11	so_ref	0	P_STO_SINGLE:(1)	exact	resolved
-so-14	so-12	so_ref	0	P_STO_SINGLE:(a)	exact	resolved
