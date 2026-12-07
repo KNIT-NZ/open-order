@@ -1,11 +1,13 @@
 /**
  * Spike pack builder. Pure: units and edges are passed in (the runner reads them from paths); no edge is built in.
  *
- * Rank key (planner off), in order: (1) explicit SO-number match, (2) max over obligations of planner-off lexicalFit,
- * (3) routeFit, (4) count of eligibility flags passed (a boost, never a filter), (5) search maxRank, (6) sectionId in
- * code-unit order. Pool: Standing Orders units with a plain SO number, not revoked by the pack marker.
- * Signals (2)-(5) are supplied per question by the caller (computed by a separate planner-off build); this module
- * computes only (1) and (6). A pool unit with no supplied signals stops the build (fail closed): no default ranking.
+ * Rank key (planner off), in order: (1) explicit SO match desc, (2) lexicalFit desc (eps 1e-9), (3) routeFit desc
+ * (eps 1e-9), (4) eligibility flags passed desc (a boost, never a filter), (5) search rank desc, (6) sectionId asc in
+ * code-unit order. Pool: every live Standing Orders unit keyed so-<n> or so-<n><letters> (lettered
+ * SOs included), not revoked by the pack marker; appendix keys are excluded; any other key shape in the Standing
+ * Orders corpus fails closed (units_unknown_key_shape). Signals (2)-(5) are supplied per question by the caller
+ * (computed by a separate planner-off build); this module computes only (1) and (6). A pool unit with no valid
+ * supplied signals stops the build (fail closed): no default ranking.
  *
  * Budget rule, in order: (1) ranked units whole, in rank order, until the next one does not fit; (2) remaining budget
  * to one-hop closure groups of the included ranked units, in rank order, every usable edge type except defined_term;
@@ -198,11 +200,29 @@ function unitTokens(unit: VerifierUnit): number {
   return estimateTokens(`${unit.sectionId} | ${unit.citationLabel} | ${unit.heading ?? ""}\n${unit.sectionContent}`) + 1;
 }
 
-const PLAIN_SO = /^SO\s+(\d+)$/;
+/** Standing Order unit keys: so-<n>, or so-<n> with one or two lower-case letters (lettered SOs such as so-14a). */
+export const SO_KEY = /^so-(\d+)([a-z]{0,2})$/;
+/** Known non-SO key prefix in the Standing Orders corpus (appendix units); excluded from the pool. */
+const NON_SO_KEY = /^appendix-[a-z0-9-]+$/;
 
-function explicitNumbers(question: string): Set<string> {
+/** The rank pool: live SO units by key. Fails closed on a Standing Orders key of unknown shape. */
+export function poolUnits(units: readonly PackUnit[]): PackUnit[] {
+  const pool: PackUnit[] = [];
+  for (const unit of units) {
+    if (unit.documentCorpus !== "standing_orders") continue;
+    if (SO_KEY.test(unit.sectionId)) {
+      if (!unit.revoked) pool.push(unit);
+    } else if (!NON_SO_KEY.test(unit.sectionId)) {
+      throw new Error("units_unknown_key_shape");
+    }
+  }
+  return pool;
+}
+
+/** Keys named in the question ("SO 14A", "Standing Order 14a"), as unit keys so-14a. */
+function explicitKeys(question: string): Set<string> {
   const out = new Set<string>();
-  for (const match of String(question ?? "").matchAll(/\b(?:SO|Standing\s+Orders?)\s+(\d+[A-Z]*)\b/gi)) out.add(match[1].toUpperCase());
+  for (const match of String(question ?? "").matchAll(/\b(?:SO|Standing\s+Orders?)\s+(\d+[A-Z]{0,2})\b/gi)) out.add(`so-${match[1].toLowerCase()}`);
   return out;
 }
 
@@ -210,12 +230,12 @@ export type RankedUnit = { unit: PackUnit; explicit: number } & RankSignals;
 
 /** Rank the SO pool by the planner-off key over supplied signals. Missing signals throw rank_signals_missing. */
 export function rankPool(question: string, units: readonly PackUnit[], signals: ReadonlyMap<string, RankSignals>): RankedUnit[] {
-  const pool = units.filter((unit) => unit.documentCorpus === "standing_orders" && PLAIN_SO.test(unit.citationLabel.trim()) && !unit.revoked);
-  const asked = explicitNumbers(question);
+  const pool = poolUnits(units);
+  const asked = explicitKeys(question);
   const ranked = pool.map((unit) => {
     const signal = signals.get(unit.sectionId);
     if (!signal || ![signal.lexicalFit, signal.routeFit, signal.flags, signal.searchRank].every(Number.isFinite)) throw new Error("rank_signals_missing");
-    return { unit, explicit: asked.has(String(PLAIN_SO.exec(unit.citationLabel.trim())?.[1] ?? "")) ? 1 : 0, ...signal };
+    return { unit, explicit: asked.has(unit.sectionId) ? 1 : 0, ...signal };
   });
   return ranked.sort((a, b) => {
     if (a.explicit !== b.explicit) return b.explicit - a.explicit;

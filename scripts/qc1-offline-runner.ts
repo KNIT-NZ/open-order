@@ -14,7 +14,7 @@ import { pathToFileURL } from "node:url";
 import { draftRow } from "../lib/ai/qc1-drafter";
 import type { DraftCaller } from "../lib/ai/qc1-gemini-adapter";
 import { createCallPacer } from "../lib/ai/qc1-pacing";
-import { buildPack, joinIdsEvidence, loadUnits, parseEdges, parseIds, type EdgeOptions, type RankSignals } from "../lib/ai/qc1-pack";
+import { buildPack, joinIdsEvidence, loadUnits, parseEdges, parseIds, poolUnits, type EdgeOptions, type RankSignals } from "../lib/ai/qc1-pack";
 import type { TimerClock } from "../lib/ai/qc1-timeouts";
 
 export const ROW_DEADLINE_MS = 270_000;
@@ -64,6 +64,7 @@ export function readSignals(text: string): Map<string, Map<string, RankSignals>>
 
 export async function runOffline(input: OfflineRunInput): Promise<{ rows: number; served: number; withheld: number }> {
   const units = loadUnits(JSON.parse(readFileSync(input.unitsPath, "utf8")));
+  poolUnits(units);
   const evidence = input.edgesPath ? parseEdges(readFileSync(input.edgesPath, "utf8")) : [];
   if (input.idsPath && !input.edgesPath) throw new Error("ids_without_edges");
   const ids = input.idsPath ? parseIds(readFileSync(input.idsPath, "utf8")) : null;
