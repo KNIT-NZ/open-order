@@ -5,6 +5,7 @@ import test from "node:test";
 import { NextRequest } from "next/server";
 import type { AiGenerateJsonRequest, AiStreamTextRequest } from "../lib/ai/types";
 import type { ProceduralSearchResponse, ProceduralSearchResult } from "../lib/procedural-search";
+import { EF_OK } from "./answer-route-harness";
 
 if (!process.env.DATABASE_URL) {
   process.env.DATABASE_URL = "postgresql://localhost/open_order_route_test?sslmode=disable";
@@ -111,6 +112,8 @@ async function ask(scenario: Scenario): Promise<{ done: Record<string, unknown>;
       new NextRequest("http://localhost/api/ai/answer", { method: "POST", body: JSON.stringify({ question: QUESTION }) }),
       {
         generateJson, streamText, searchProceduralAuthorities: search, loadHeadings: async () => [],
+        // Harness fixture: edition facts come from the shared harness, never from a database.
+        loadEditionFacts: async () => EF_OK,
         // A1/A2 (review finding (a)): the code pack must hold SO 4/SO 5; an empty pack no longer reaches the model.
         selectV517ProductionAuthorities: async () => ({
           finalAuthorities: pack, prePruneLabels: [], selectedLabels: [], prunedRedundant: [],

@@ -7,6 +7,7 @@ import { assessCitations, rewriteByGrammar, type RowVerdict, type RuleCode } fro
 import { runAnswerRoute } from "../lib/open-order/answer-route";
 import { claimRemovalCode, normalizeAnswerCitationLabels, validateAnswerCitations } from "../lib/procedural-reasoning";
 import type { ProceduralSearchResult } from "../lib/procedural-search";
+import { EF_OK } from "./answer-route-harness";
 
 const SO55 = ["SO 55(1)", "SO 55(2)", "SO 55(3)", "SO 55(3)(a)", "SO 55(3)(b)", "SO 55(4)"];
 const SO39 = ["SO 39(1)", "SO 39(1)(a)", "SO 39(1)(b)", "SO 39(1)(c)", "SO 39(2)"];
@@ -135,6 +136,8 @@ async function ask(draft: string, authorities: ProceduralSearchResult[]) {
       generateJson,
       streamText,
       loadHeadings: async () => [],
+      // Harness fixture: edition facts come from the shared harness, never from a database.
+      loadEditionFacts: async () => EF_OK,
       searchProceduralAuthorities: async () => ({
         query: "sitting", corpus: "standing_orders", limit: 10, offset: 0, total: authorities.length,
         hasMore: false, results: authorities,

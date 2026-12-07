@@ -12,6 +12,7 @@ import { formatAiDebugSnapshot } from "../lib/open-order/format";
 import { EMPTY_AI_DIAGNOSTICS, type AiSelectorSummary } from "../lib/open-order/types";
 import { deriveAnswerOutcome, deriveDegraded, deriveDegradedReasons } from "../lib/procedural-mechanisms";
 import { attachClaimQualifications } from "../lib/procedural-reasoning";
+import { EF_OK } from "./answer-route-harness";
 
 // The route module constructs the corpus pool on import. The stubs below never open a connection.
 if (!process.env.DATABASE_URL) {
@@ -124,6 +125,8 @@ async function askLiveAnswer1(codeAdmitted = false): Promise<Events> {
       new NextRequest("http://localhost/api/ai/answer", { method: "POST", body: JSON.stringify({ question: QUESTION }) }),
       {
         generateJson, streamText, searchProceduralAuthorities: search, loadHeadings: async () => [],
+        // Harness fixture: edition facts come from the shared harness, never from a database.
+        loadEditionFacts: async () => EF_OK,
         // The lexical selector chose nothing, as in the report: coverage 0 and an empty pre-pruning set.
         selectV517ProductionAuthorities: async () => ({
           // A1/A2 (review finding (a)): codeAdmitted gives the code a pack; the report shape keeps it empty.

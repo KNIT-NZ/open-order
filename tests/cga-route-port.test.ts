@@ -5,6 +5,7 @@ import type { AiGenerateJsonRequest, AiStreamTextRequest } from "../lib/ai/types
 import { runAnswerRoute } from "../lib/open-order/answer-route";
 import { readFileSync } from "node:fs";
 import type { ProceduralSearchResult } from "../lib/procedural-search";
+import { EF_OK } from "./answer-route-harness";
 
 function source(label: string, content: string): ProceduralSearchResult {
   return {
@@ -70,6 +71,8 @@ async function ask(input: {
       generateJson,
       streamText,
       loadHeadings: async () => [],
+      // Harness fixture: edition facts come from the shared harness, never from a database.
+      loadEditionFacts: async () => EF_OK,
       searchProceduralAuthorities: async () => ({
         query: "sitting", corpus: "standing_orders", limit: 10, offset: 0, total: input.authorities.length,
         hasMore: false, results: input.authorities,
