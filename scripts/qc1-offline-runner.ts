@@ -7,12 +7,13 @@
  * Rank signals (planner-off lexicalFit, routeFit, flags, searchRank per unit) come from a signals file by path; a row
  * with no signals is withheld with rank_signals_missing and no call is made.
  *
- * Usage: node --import tsx scripts/qc1-offline-runner.ts --units U.json --rows R.jsonl --signals S.jsonl --out OUT.jsonl [--edges E.tsv] [--ids IDS.tsv]
+ * Usage: node --import tsx scripts/qc1-offline-runner.ts --units U.json --rows R.jsonl --signals S.jsonl --out OUT.jsonl [--edges E.tsv] [--ids IDS.tsv] [--min-gap-ms 13000]
  */
 import { closeSync, openSync, readFileSync, writeSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { draftRow } from "../lib/ai/qc1-drafter";
 import type { DraftCaller } from "../lib/ai/qc1-gemini-adapter";
+import { createCallPacer } from "../lib/ai/qc1-pacing";
 import { buildPack, joinIdsEvidence, loadUnits, parseEdges, parseIds, type EdgeOptions, type RankSignals } from "../lib/ai/qc1-pack";
 import type { TimerClock } from "../lib/ai/qc1-timeouts";
 
@@ -29,6 +30,8 @@ export type OfflineRunInput = {
   caller: DraftCaller;
   clock?: TimerClock;
   edgeOptions?: EdgeOptions;
+  /** Minimum gap between call starts, in ms (default 13000). Waited before each attempt timer and off the row budget. */
+  minGapMs?: number;
 };
 
 /** Rows: a JSON array or JSON lines, each { id | row_id, question }. */
@@ -67,7 +70,8 @@ export async function runOffline(input: OfflineRunInput): Promise<{ rows: number
   const edges = ids ? joinIdsEvidence(ids, evidence) : evidence;
   const rows = readRows(readFileSync(input.rowsPath, "utf8"));
   const signals = readSignals(readFileSync(input.signalsPath, "utf8"));
-  const now = input.clock?.now ?? (() => Date.now());
+  const pacer = createCallPacer({ minGapMs: input.minGapMs, clock: input.clock });
+  const now = pacer.clock.now;
   const fd = openSync(input.outPath, "wx");
   let served = 0;
   try {
@@ -81,7 +85,7 @@ export async function runOffline(input: OfflineRunInput): Promise<{ rows: number
         continue;
       }
       const outcome = await draftRow({
-        question: row.question, pack: pack.units, caller: input.caller, clock: input.clock, budgetDeadlineAt: now() + ROW_DEADLINE_MS,
+        question: row.question, pack: pack.units, caller: input.caller, clock: pacer.clock, gate: pacer.gate, budgetDeadlineAt: now() + ROW_DEADLINE_MS,
       });
       if (outcome.status === "served") served += 1;
       const record = {
@@ -112,15 +116,17 @@ async function main(): Promise<void> {
   const rowsPath = argValue(args, "--rows");
   const outPath = argValue(args, "--out");
   const signalsPath = argValue(args, "--signals");
-  if (!unitsPath || !rowsPath || !outPath || !signalsPath) {
-    process.stderr.write("usage: --units PATH --rows PATH --signals PATH --out PATH [--edges PATH] [--ids PATH] [--include-low-precision]\n");
+  const gapArg = argValue(args, "--min-gap-ms");
+  const minGapMs = gapArg === null ? undefined : Number(gapArg);
+  if (!unitsPath || !rowsPath || !outPath || !signalsPath || (minGapMs !== undefined && !(Number.isInteger(minGapMs) && minGapMs >= 0))) {
+    process.stderr.write("usage: --units PATH --rows PATH --signals PATH --out PATH [--edges PATH] [--ids PATH] [--min-gap-ms N] [--include-low-precision]\n");
     process.exitCode = 2;
     return;
   }
   const { makeGeminiDraftCaller } = await import("../lib/ai/qc1-gemini-adapter");
   const summary = await runOffline({
     unitsPath, rowsPath, outPath, signalsPath, edgesPath: argValue(args, "--edges"), idsPath: argValue(args, "--ids"), caller: makeGeminiDraftCaller(),
-    edgeOptions: { includeLowPrecision: args.includes("--include-low-precision") },
+    edgeOptions: { includeLowPrecision: args.includes("--include-low-precision") }, minGapMs,
   });
   process.stdout.write(`rows=${summary.rows} served=${summary.served} withheld=${summary.withheld}\n`);
 }

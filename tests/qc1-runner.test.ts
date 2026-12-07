@@ -121,7 +121,7 @@ test("real files (read only, when passed by path): the runner reads --edges and 
   writeFileSync(signalsPath, units.map((unit) => JSON.stringify({ id: "r1", sectionId: unit.sectionId, lexicalFit: unit.sectionId === "so-275" ? 1 : 0, routeFit: 0, flags: 0, searchRank: 0 })).join("\n"));
   let calls = 0;
   const caller: DraftCaller = async () => { calls += 1; return { text: "{}", finishReason: "STOP" }; };
-  const base = { unitsPath: REAL.units, rowsPath, signalsPath, caller };
+  const base = { unitsPath: REAL.units, rowsPath, signalsPath, caller, minGapMs: 0 };
   await assert.rejects(runOffline({ ...base, outPath: join(dir, "a.jsonl"), edgesPath: REAL.ids }), /edges_is_ids_file/);
   const summary = await runOffline({ ...base, outPath: join(dir, "b.jsonl"), edgesPath: REAL.edges, idsPath: REAL.ids });
   assert.equal(summary.rows, 1);

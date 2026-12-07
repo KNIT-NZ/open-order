@@ -224,7 +224,7 @@ type AttemptResult = { ok: true; draft: Qc1Draft } | { ok: false; code: string }
 async function attemptDraft(caller: DraftCaller, prompt: string, task: "answer.generate" | "answer.repair", log: TimedAttempt[], options: DraftRowOptions): Promise<AttemptResult> {
   try {
     const result = await runTimed({
-      task, callerSignal: options.signal, budgetDeadlineAt: options.budgetDeadlineAt, clock: options.clock, attempts: log,
+      task, callerSignal: options.signal, budgetDeadlineAt: options.budgetDeadlineAt, clock: options.clock, attempts: log, gate: options.gate,
       attempt: (signal) => caller({ systemInstruction: SYSTEM_INSTRUCTION, prompt, signal, task }),
     });
     if (result.finishReason !== "STOP") return { ok: false, code: `draft_finish_${String(result.finishReason ?? "missing").toLowerCase()}` };
@@ -243,6 +243,8 @@ export type DraftRowOptions = {
   clock?: TimerClock;
   budgetDeadlineAt?: number | null;
   signal?: AbortSignal;
+  /** Pacing gate before each call start (see qc1-pacing.ts); pass the pacer clock as clock so waits stay off budget. */
+  gate?: (signal?: AbortSignal) => Promise<unknown>;
 };
 
 /** One row: draft, verify, at most one repair, assemble. Withholds on any failure. */

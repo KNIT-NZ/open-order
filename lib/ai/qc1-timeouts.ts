@@ -114,6 +114,8 @@ export type TimedRunOptions<T> = {
   /** 2 normally; 1 in tester mode (no retries). */
   maxAttempts?: number;
   attempts?: TimedAttempt[];
+  /** Pacing gate awaited before each attempt, before its timer is armed. Rejects only on caller abort. */
+  gate?: (signal?: AbortSignal) => Promise<unknown>;
 };
 
 /** Run attempts under per-attempt timers. Throws AbortError on caller abort, geminiTimeoutError on timer expiry. */
@@ -126,6 +128,14 @@ export async function runTimed<T>(options: TimedRunOptions<T>): Promise<T> {
     if (options.callerSignal?.aborted) {
       log.push({ outcome: "timeout", timeoutSource: "caller_abort", armedMs: 0, durationMs: 0 });
       throw abortError();
+    }
+    if (options.gate) {
+      try {
+        await options.gate(options.callerSignal);
+      } catch {
+        log.push({ outcome: "timeout", timeoutSource: "caller_abort", armedMs: 0, durationMs: 0 });
+        throw abortError();
+      }
     }
     const started = clock.now();
     const armed = armedTimeoutMs(options.task, started, options.budgetDeadlineAt);
