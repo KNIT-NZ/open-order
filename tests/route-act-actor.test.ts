@@ -327,3 +327,49 @@ for (const route of ALL_ROUTES) {
     assert.deepEqual(seen[seen.length - 1], { code: DIFFERENT_ACTOR_CODE, dropped: 1 });
   });
 }
+
+// Kill pins for three semantic edges, each with a twin on a different act word so the rule is not word-specific.
+
+test("gerund before by: any act gerund is the act the agent does", () => {
+  for (const [question, gerundUnit] of [
+    ["What happens when the Speaker names a member?", "A member must withdraw following naming by the House."],
+    ["What happens when the Speaker orders a member?", "A member must withdraw following ordering by the House."],
+  ]) {
+    assert.equal(unitGivesActToOtherActor(question, gerundUnit), true, gerundUnit);
+    assert.equal(unitGivesActToOtherActor(question, gerundUnit.replace("House", "Speaker")), false, gerundUnit);
+  }
+  assert.deepEqual(actAttributions("A member must withdraw following naming by the House."), [{ actor: "member", act: "withdraw" }, { actor: "house", act: "naming" }]);
+  // A prepositional -ing word is not an act.
+  assert.deepEqual(actAttributions("Notice is given following by the House."), []);
+});
+
+test("act length bound: a longer different word that only starts with the act stem is not the act", () => {
+  assert.equal(sameAct("refers", "referenced"), false);
+  assert.equal(sameAct("counts", "countermanded"), false);
+  assert.equal(sameAct("refers", "referred"), true);
+  assert.equal(sameAct("counts", "counted"), true);
+  assert.equal(unitGivesActToOtherActor("What happens when the Speaker refers a member?", "A member referenced by the House must withdraw."), false);
+  assert.equal(unitGivesActToOtherActor("What happens when the Speaker counts a member?", "A member countermanded by the House must withdraw."), false);
+  assert.equal(unitGivesActToOtherActor("What happens when the Speaker refers a member?", "A member referred by the House must withdraw."), true);
+});
+
+test("of-phrase: an actor inside an of-phrase is not the subject of the verb", () => {
+  for (const [question, ofUnit] of [
+    ["What happens when the Speaker suspends a member?", "A motion of the House may suspend a member."],
+    ["What happens when the Speaker names a member?", "A resolution of the Committee may name a member."],
+    ["What happens when the Speaker orders a member?", "A request of any member may order a member to withdraw."],
+  ]) {
+    assert.equal(unitGivesActToOtherActor(question, ofUnit), false, ofUnit);
+    assert.deepEqual(actAttributions(ofUnit), [], ofUnit);
+  }
+  // The same actor as the subject is read.
+  assert.equal(unitGivesActToOtherActor("What happens when the Speaker suspends a member?", "The House may suspend a member."), true);
+  assert.equal(unitGivesActToOtherActor("What happens when the Speaker names a member?", "The Committee may name a member."), true);
+});
+
+test("act length bound: a root under four letters matches only an equal root", () => {
+  assert.equal(sameAct("sets", "settled"), false);
+  assert.equal(sameAct("adds", "addled"), false);
+  assert.equal(sameAct("sets", "set"), true);
+  assert.equal(sameAct("adds", "added"), true);
+});

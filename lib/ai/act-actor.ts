@@ -33,8 +33,14 @@ const NOT_ACT = new Set([
   "while", "unless", "as", "than", "into", "upon", "after", "before", "during", "there", "here", "this",
   "these", "those", "what", "why", "how", "whether", "no", "all", "each", "every", "another", "poss",
 ]);
-/** A noun phrase after one of these is an object, not the subject of the next verb. */
+/**
+ * A noun phrase after one of these is an object, not the subject of the next verb. This is what stops a subject read
+ * inside an of-phrase: in "a motion of the House may ..." the subject is the motion, never the House, whichever actor
+ * or determiner follows "of".
+ */
 const OBJECT_PREPOSITIONS = new Set(["by", "of", "to", "from", "with", "against", "than", "for", "between", "among"]);
+/** -ing words that work as prepositions or plain nouns, never as an act. */
+const NON_ACT_ING = new Set(["during", "following", "concerning", "including", "regarding", "notwithstanding", "pending", "according", "excepting", "sitting"]);
 const IRREGULAR_PARTICIPLES = new Set([
   "made", "held", "set", "put", "laid", "led", "met", "read", "sent", "sought", "brought", "kept", "told",
   "paid", "done", "given", "taken", "chosen", "seen", "shown", "heard", "struck", "withdrawn", "begun", "bound",
@@ -62,7 +68,8 @@ function headOf(word: string | undefined): string | null {
 const isWord = (word: string | undefined): word is string => typeof word === "string" && /^[a-z]{3,}$/.test(word);
 const isParticiple = (word: string | undefined) => isWord(word) && (/^[a-z]{3,}(?:ed|en)$/.test(word) || IRREGULAR_PARTICIPLES.has(word));
 const isActNoun = (word: string | undefined) => isWord(word) && /^[a-z]{3,}(?:sion|tion|ment|al)s?$/.test(word);
-const isGerund = (word: string | undefined) => isWord(word) && /^[a-z]{3,}ing$/.test(word);
+/** Any -ing act word (naming, ordering, suspending), except the prepositional and noun -ing words above. */
+const isGerund = (word: string | undefined) => isWord(word) && /^[a-z]{3,}ing$/.test(word) && !NON_ACT_ING.has(word);
 
 const ROOT_SUFFIX = /(?:ations|ation|ments|ment|sions|sion|tions|tion|ings|ing|ied|ies|ed|es|al|s|e)$/;
 function actRoot(word: string): string {
@@ -70,13 +77,24 @@ function actRoot(word: string): string {
   return cut.length >= 3 ? cut : word;
 }
 
-/** True when two words name the same act: suspend, suspends, suspended and suspension share one act. */
+/** The shortest root that may match a longer root by prefix. */
+const MIN_PREFIX_ROOT = 4;
+/** The most letters a longer root may add to a shorter root and still name the same act. */
+const MAX_ROOT_EXTENSION = 2;
+
+/**
+ * True when two words name the same act: suspend, suspends, suspended and suspension share one act.
+ * The rule: strip one inflection or act-noun suffix from each word (its root). The words name the same act when the
+ * roots are equal, or when the shorter root has at least MIN_PREFIX_ROOT letters and the longer root is that root
+ * plus at most MAX_ROOT_EXTENSION letters (suspen + d, direc + t, nomin + at). A longer different word that only
+ * starts with the act stem (refer and referenc, count and countermand) is never the same act.
+ */
 export function sameAct(left: string, right: string): boolean {
   const a = actRoot(left);
   const b = actRoot(right);
   if (a === b) return true;
   const [short, long] = a.length <= b.length ? [a, b] : [b, a];
-  return short.length >= 4 && long.startsWith(short) && long.length - short.length <= 2;
+  return short.length >= MIN_PREFIX_ROOT && long.startsWith(short) && long.length - short.length <= MAX_ROOT_EXTENSION;
 }
 
 type ActorPhrase = { key: string; end: number };
