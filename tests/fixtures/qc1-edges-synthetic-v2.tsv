@@ -1,0 +1,9 @@
+src_key	dst_key	type	anchor	dst_anchor	evidence	confidence	status	flags
+so-10	so-3	defined_term	0	1	dt:clerk	heuristic	resolved	-
+so-10	so-3	defined_term	0	2	dt:member	heuristic	resolved	low_precision
+so-10	so-3	defined_term	0	3	dt:quorum	heuristic	resolved	-
+so-10	null	open_ref	1	null	P_OPEN_XREF	exact	unresolved:unparsed	xref_unread
+so-10	so-20	scope_expansion	0	null	P_CHAPTER:6	exact	resolved	scope_expansion
+so-10	so-11	qualified_by	0	null	Q_SUBJECT_TO	heuristic	resolved	-
+so-10	so-12	so_ref	0	null	P_STO_SINGLE	exact	dropped:revoked_target	revoked_target
+so-14	so-12	so_ref	0	null	P_STO_SINGLE	exact	resolved	low_precision
