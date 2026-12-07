@@ -1,0 +1,494 @@
+{
+  "note": "Mutants for the plan-parse fallback work. Each replaces one exact text (old, occurring once) in file with new, in memory only, through tests/mutants/apply.mjs. tests lists the test files that are expected to kill it. A mutant with an equivalent field changes no behaviour; the field gives the reason.",
+  "mutants": [
+    {
+      "id": "qa-who-actor-house",
+      "file": "lib/ai/question-act.ts",
+      "old": "if (who) return build(null, who[1], who[2]);",
+      "new": "if (who) return build(\"the house\", who[1], who[2]);",
+      "tests": [
+        "tests/question-act.test.ts",
+        "tests/planner-fallback-act.test.ts",
+        "tests/parse-schema-tolerance.test.ts"
+      ],
+      "what": "a who question names the House as actor"
+    },
+    {
+      "id": "qa-gate-removed",
+      "file": "lib/ai/question-act.ts",
+      "old": "if (parseActorPowerQuestion(question) === null) return noAct();",
+      "new": "if (false) return noAct();",
+      "tests": [
+        "tests/question-act.test.ts",
+        "tests/planner-fallback-act.test.ts",
+        "tests/parse-schema-tolerance.test.ts"
+      ],
+      "what": "the cite-target parser gate is dropped"
+    },
+    {
+      "id": "qa-act-verb-only",
+      "file": "lib/ai/question-act.ts",
+      "old": "act: `${verb} ${object}`.trim()",
+      "new": "act: verb",
+      "tests": [
+        "tests/question-act.test.ts",
+        "tests/planner-fallback-act.test.ts",
+        "tests/parse-schema-tolerance.test.ts"
+      ],
+      "what": "the act loses its object"
+    },
+    {
+      "id": "qa-curly-apostrophe",
+      "file": "lib/ai/question-act.ts",
+      "old": ".replace(/[\\u2018\\u2019]/g, \"\\u0027\")",
+      "new": ".replace(/[\\u2018]/g, \"\\u0027\")",
+      "tests": [
+        "tests/question-act.test.ts",
+        "tests/planner-fallback-act.test.ts",
+        "tests/parse-schema-tolerance.test.ts"
+      ],
+      "what": "a right curly apostrophe is not normalised"
+    },
+    {
+      "id": "qa-whether-actor-null",
+      "file": "lib/ai/question-act.ts",
+      "old": "if (whether) return build(whether[1], whether[2], whether[3]);",
+      "new": "if (whether) return build(null, whether[2], whether[3]);",
+      "tests": [
+        "tests/question-act.test.ts",
+        "tests/planner-fallback-act.test.ts",
+        "tests/parse-schema-tolerance.test.ts"
+      ],
+      "what": "a whether question loses the actor it names"
+    },
+    {
+      "id": "qa-trailing-punct",
+      "file": "lib/ai/question-act.ts",
+      "old": ".replace(/[?.!]+$/, \"\")",
+      "new": ".replace(/[!]+$/, \"\")",
+      "tests": [
+        "tests/question-act.test.ts",
+        "tests/planner-fallback-act.test.ts",
+        "tests/parse-schema-tolerance.test.ts",
+        "tests/planner-fallback-edges.test.ts"
+      ],
+      "what": "a trailing question mark stays in the object"
+    },
+    {
+      "id": "qa-actor-empty-kept",
+      "file": "lib/ai/question-act.ts",
+      "old": "actor: actor.length > 0 ? actor : null",
+      "new": "actor: actor",
+      "tests": [
+        "tests/question-act.test.ts",
+        "tests/planner-fallback-act.test.ts",
+        "tests/parse-schema-tolerance.test.ts"
+      ],
+      "what": "an empty actor is an empty string, not null"
+    },
+    {
+      "id": "rp-valid-not-short-circuited",
+      "file": "lib/ai/search-plan-schema.ts",
+      "old": "if (searchPlanSchema.safeParse(value).success) return { value, repairs: [] };",
+      "new": "if (false) return { value, repairs: [] };",
+      "tests": [
+        "tests/planner-format-repair.test.ts",
+        "tests/parse-schema-tolerance.test.ts",
+        "tests/planner-fallback-edges.test.ts"
+      ],
+      "what": "a valid reply goes through the repairs"
+    },
+    {
+      "id": "rp-unwrap-many-keys",
+      "file": "lib/ai/search-plan-schema.ts",
+      "old": "const inner = keys.length === 1 ? reply[keys[0]] : undefined;",
+      "new": "const inner = keys.length >= 1 ? reply[keys[0]] : undefined;",
+      "tests": [
+        "tests/planner-format-repair.test.ts",
+        "tests/parse-schema-tolerance.test.ts"
+      ],
+      "what": "a wrapper with several keys is unwrapped"
+    },
+    {
+      "id": "rp-unwrap-off",
+      "file": "lib/ai/search-plan-schema.ts",
+      "old": "reply = inner;",
+      "new": "void inner;",
+      "tests": [
+        "tests/planner-format-repair.test.ts",
+        "tests/parse-schema-tolerance.test.ts"
+      ],
+      "what": "a wrapped plan is not unwrapped"
+    },
+    {
+      "id": "rp-intent-spelling-off",
+      "file": "lib/ai/search-plan-schema.ts",
+      "old": "plan.intent = read;",
+      "new": "void read;",
+      "tests": [
+        "tests/planner-format-repair.test.ts",
+        "tests/parse-schema-tolerance.test.ts"
+      ],
+      "what": "an intent spelling is not repaired"
+    },
+    {
+      "id": "rp-no-corpus-words",
+      "file": "lib/ai/search-plan-schema.ts",
+      "old": "const NO_CORPUS = new Set([\"\", \"none\", \"null\"]);",
+      "new": "const NO_CORPUS = new Set([\"\"]);",
+      "tests": [
+        "tests/planner-format-repair.test.ts",
+        "tests/parse-schema-tolerance.test.ts"
+      ],
+      "what": "none and null corpus words are not read as no corpus"
+    },
+    {
+      "id": "rp-corpus-missing-off",
+      "file": "lib/ai/search-plan-schema.ts",
+      "old": "if (plan.preferredCorpus === undefined) {",
+      "new": "if (false) {",
+      "tests": [
+        "tests/planner-format-repair.test.ts",
+        "tests/parse-schema-tolerance.test.ts"
+      ],
+      "what": "a missing corpus is not set to null"
+    },
+    {
+      "id": "rp-corpus-spelling-off",
+      "file": "lib/ai/search-plan-schema.ts",
+      "old": "plan.preferredCorpus = read;",
+      "new": "void read;",
+      "tests": [
+        "tests/planner-format-repair.test.ts",
+        "tests/parse-schema-tolerance.test.ts"
+      ],
+      "what": "a corpus spelling is not repaired"
+    },
+    {
+      "id": "rp-queries-string-off",
+      "file": "lib/ai/search-plan-schema.ts",
+      "old": "plan.searchQueries = [plan.searchQueries];",
+      "new": "void 0;",
+      "tests": [
+        "tests/planner-format-repair.test.ts",
+        "tests/parse-schema-tolerance.test.ts"
+      ],
+      "what": "a single query string is not listed"
+    },
+    {
+      "id": "rp-queries-blank-off",
+      "file": "lib/ai/search-plan-schema.ts",
+      "old": "if (kept.length > 0 && kept.length < plan.searchQueries.length) {",
+      "new": "if (false) {",
+      "tests": [
+        "tests/planner-format-repair.test.ts",
+        "tests/parse-schema-tolerance.test.ts"
+      ],
+      "what": "blank queries are not dropped"
+    },
+    {
+      "id": "rp-queries-all-blank",
+      "file": "lib/ai/search-plan-schema.ts",
+      "old": "if (kept.length > 0 && kept.length < plan.searchQueries.length) {",
+      "new": "if (kept.length < plan.searchQueries.length) {",
+      "tests": [
+        "tests/planner-format-repair.test.ts",
+        "tests/parse-schema-tolerance.test.ts"
+      ],
+      "what": "a list of only blank queries is emptied",
+      "equivalent": "An emptied query list never meets the contract (at least one query), so the final contract check returns the reply as it is, as before."
+    },
+    {
+      "id": "rp-terms-string-dropped",
+      "file": "lib/ai/search-plan-schema.ts",
+      "old": "plan.salientTerms = typeof plan.salientTerms === \"string\" && plan.salientTerms.trim().length > 0 ? [plan.salientTerms] : [];",
+      "new": "plan.salientTerms = [];",
+      "tests": [
+        "tests/planner-format-repair.test.ts",
+        "tests/parse-schema-tolerance.test.ts"
+      ],
+      "what": "a single salient term string is dropped"
+    },
+    {
+      "id": "rp-terms-blank-off",
+      "file": "lib/ai/search-plan-schema.ts",
+      "old": "if (kept.length < plan.salientTerms.length) {",
+      "new": "if (false) {",
+      "tests": [
+        "tests/planner-format-repair.test.ts",
+        "tests/parse-schema-tolerance.test.ts"
+      ],
+      "what": "blank salient terms are not dropped"
+    },
+    {
+      "id": "rp-notes-off",
+      "file": "lib/ai/search-plan-schema.ts",
+      "old": "plan.notes = \"\";",
+      "new": "void 0;",
+      "tests": [
+        "tests/planner-format-repair.test.ts",
+        "tests/parse-schema-tolerance.test.ts"
+      ],
+      "what": "null notes are not repaired"
+    },
+    {
+      "id": "rp-final-check-off",
+      "file": "lib/ai/search-plan-schema.ts",
+      "old": "return repairs.length > 0 && searchPlanSchema.safeParse(plan).success ? { value: plan, repairs } : { value, repairs: [] };",
+      "new": "return repairs.length > 0 ? { value: plan, repairs } : { value, repairs: [] };",
+      "tests": [
+        "tests/planner-format-repair.test.ts",
+        "tests/parse-schema-tolerance.test.ts"
+      ],
+      "what": "a repair that still fails the contract is returned"
+    },
+    {
+      "id": "rp-validate-unrepaired",
+      "file": "lib/open-order/answer-route.ts",
+      "old": "validate: (value) => { searchPlanSchema.parse(repairSearchPlanReply(value).value); },",
+      "new": "validate: (value) => { searchPlanSchema.parse(value); },",
+      "tests": [
+        "tests/planner-format-repair.test.ts",
+        "tests/parse-schema-tolerance.test.ts"
+      ],
+      "what": "the provider validate hook does not repair"
+    },
+    {
+      "id": "rp-route-unrepaired",
+      "file": "lib/open-order/answer-route.ts",
+      "old": "const repairedPlan = plannerFallback ? undefined : repairSearchPlanReply(rawPlan);",
+      "new": "const repairedPlan = plannerFallback ? undefined : { value: rawPlan, repairs: [] as PlannerRepair[] };",
+      "tests": [
+        "tests/planner-format-repair.test.ts",
+        "tests/parse-schema-tolerance.test.ts"
+      ],
+      "what": "the route contract check does not repair"
+    },
+    {
+      "id": "rp-trace-codes-off",
+      "file": "lib/open-order/answer-route.ts",
+      "old": "plannerRepairs = parsedPlan?.success ? repairedPlan?.repairs ?? [] : [];",
+      "new": "plannerRepairs = [];",
+      "tests": [
+        "tests/planner-format-repair.test.ts",
+        "tests/parse-schema-tolerance.test.ts"
+      ],
+      "what": "repair codes are not traced"
+    },
+    {
+      "id": "rp-trace-spread-off",
+      "file": "lib/open-order/answer-route.ts",
+      "old": "...(plannerRepairs.length > 0 ? { plannerRepair: plannerRepairs.slice() } : {}),",
+      "new": "...({}),",
+      "tests": [
+        "tests/planner-format-repair.test.ts",
+        "tests/parse-schema-tolerance.test.ts"
+      ],
+      "what": "the plannerRepair trace field is not sent"
+    },
+    {
+      "id": "fb-situation-off",
+      "file": "lib/ai/search-plan-schema.ts",
+      "old": "...(carried ? {",
+      "new": "...(false ? {",
+      "tests": [
+        "tests/planner-fallback-act.test.ts",
+        "tests/parse-schema-tolerance.test.ts",
+        "tests/planner-format-repair.test.ts"
+      ],
+      "what": "the fixed plan carries no act"
+    },
+    {
+      "id": "fb-actor-house",
+      "file": "lib/ai/search-plan-schema.ts",
+      "old": "const actor = asked.actor ?? \"\";",
+      "new": "const actor = asked.actor ?? \"the house\";",
+      "tests": [
+        "tests/planner-fallback-act.test.ts",
+        "tests/parse-schema-tolerance.test.ts",
+        "tests/planner-format-repair.test.ts"
+      ],
+      "what": "an unknown actor becomes the House"
+    },
+    {
+      "id": "fb-action-limit-off",
+      "file": "lib/ai/search-plan-schema.ts",
+      "old": "&& asked.act.length <= FALLBACK_ACT_LIMITS.action",
+      "new": "&& asked.act.length <= 100000",
+      "tests": [
+        "tests/planner-fallback-act.test.ts",
+        "tests/parse-schema-tolerance.test.ts",
+        "tests/planner-format-repair.test.ts"
+      ],
+      "what": "an act longer than the contract is carried",
+      "equivalent": "The act is the verb, a space and the object, so the verb (80) and object (120) limits already keep it within 201 characters, under the action limit (240)."
+    },
+    {
+      "id": "fb-object-limit-off",
+      "file": "lib/ai/search-plan-schema.ts",
+      "old": "&& asked.object.length <= FALLBACK_ACT_LIMITS.object",
+      "new": "&& asked.object.length <= 100000",
+      "tests": [
+        "tests/planner-fallback-act.test.ts",
+        "tests/parse-schema-tolerance.test.ts",
+        "tests/planner-format-repair.test.ts"
+      ],
+      "what": "an object longer than the contract is carried"
+    },
+    {
+      "id": "fb-verb-empty",
+      "file": "lib/ai/search-plan-schema.ts",
+      "old": "const verb = asked.act.split(\" \")[0] ?? \"\";",
+      "new": "const verb = \"\";",
+      "tests": [
+        "tests/planner-fallback-act.test.ts",
+        "tests/parse-schema-tolerance.test.ts",
+        "tests/planner-format-repair.test.ts"
+      ],
+      "what": "the fixed plan carries no verb"
+    },
+    {
+      "id": "fb-object-empty",
+      "file": "lib/ai/search-plan-schema.ts",
+      "old": "verb, object: asked.object,",
+      "new": "verb, object: \"\",",
+      "tests": [
+        "tests/planner-fallback-act.test.ts",
+        "tests/parse-schema-tolerance.test.ts",
+        "tests/planner-format-repair.test.ts"
+      ],
+      "what": "the fixed plan carries no object"
+    },
+    {
+      "id": "fb-retrieval-unshielded",
+      "file": "lib/open-order/answer-route.ts",
+      "old": "const retrievalSituation = plannerFallback ? undefined : plan.situation;",
+      "new": "const retrievalSituation = plan.situation;",
+      "tests": [
+        "tests/planner-fallback-act.test.ts",
+        "tests/parse-schema-tolerance.test.ts",
+        "tests/planner-format-repair.test.ts"
+      ],
+      "what": "retrieval and selection see the fallback act"
+    },
+    {
+      "id": "fb-overlooked-gate-off",
+      "file": "lib/open-order/answer-route.ts",
+      "old": "askedAct && !plannerFallbackUsed && selected.finalAuthorities.length > 0",
+      "new": "askedAct && selected.finalAuthorities.length > 0",
+      "tests": [
+        "tests/planner-fallback-act.test.ts",
+        "tests/parse-schema-tolerance.test.ts",
+        "tests/planner-format-repair.test.ts"
+      ],
+      "what": "overlooked recovery (a model call) runs on the fallback"
+    },
+    {
+      "id": "tr-fallback-act-always",
+      "file": "lib/open-order/answer-route.ts",
+      "old": "plannerFallbackAct = plan.situation?.action ? \"question\" : \"none\";",
+      "new": "plannerFallbackAct = \"question\";",
+      "tests": [
+        "tests/planner-fallback-act.test.ts",
+        "tests/parse-schema-tolerance.test.ts",
+        "tests/planner-format-repair.test.ts"
+      ],
+      "what": "a fallback with no act is traced as asking one"
+    },
+    {
+      "id": "tr-fallback-act-spread-off",
+      "file": "lib/open-order/answer-route.ts",
+      "old": "...(plannerFallbackAct ? { plannerFallbackAct } : {}),",
+      "new": "...({}),",
+      "tests": [
+        "tests/planner-fallback-act.test.ts",
+        "tests/parse-schema-tolerance.test.ts",
+        "tests/planner-format-repair.test.ts"
+      ],
+      "what": "the plannerFallbackAct trace field is not sent"
+    },
+    {
+      "id": "mon-stop4-off",
+      "file": "lib/open-order/answer-route.ts",
+      "old": "citeTargetWithhold(\"stop4_guard_withhold\");",
+      "new": "void 0;",
+      "tests": [
+        "tests/planner-fallback-act.test.ts",
+        "tests/parse-schema-tolerance.test.ts",
+        "tests/planner-format-repair.test.ts"
+      ],
+      "what": "the act check withhold is not recorded in the monitor"
+    },
+    {
+      "id": "mon-stop4-wrong-code",
+      "file": "lib/open-order/answer-route.ts",
+      "old": "citeTargetWithhold(\"stop4_guard_withhold\");",
+      "new": "citeTargetWithhold(\"primary_not_conferring\");",
+      "tests": [
+        "tests/planner-fallback-act.test.ts",
+        "tests/parse-schema-tolerance.test.ts",
+        "tests/planner-format-repair.test.ts"
+      ],
+      "what": "the act check withhold is recorded under another stop"
+    },
+    {
+      "id": "mon-stop4-when-served",
+      "file": "lib/open-order/answer-route.ts",
+      "old": "} else if (citeTarget?.applies && citeTarget.authorities.length > 0 && kept.length === 0",
+      "new": "} else if (citeTarget?.applies && citeTarget.authorities.length > 0",
+      "tests": [
+        "tests/planner-fallback-act.test.ts",
+        "tests/parse-schema-tolerance.test.ts",
+        "tests/planner-format-repair.test.ts"
+      ],
+      "what": "the stop is recorded when units are kept",
+      "equivalent": "With units kept, the guard stop helper already returns stop4 when no pre-change unit attests, so this branch is reached with units kept only when a pre-change unit attests, which the remaining condition excludes."
+    },
+    {
+      "id": "mon-stop4-pre-attester",
+      "file": "lib/open-order/answer-route.ts",
+      "old": "&& !preCiteTargetSet.some(attests)) {",
+      "new": ") {",
+      "tests": [
+        "tests/planner-fallback-act.test.ts",
+        "tests/parse-schema-tolerance.test.ts",
+        "tests/planner-format-repair.test.ts"
+      ],
+      "what": "the stop is recorded when the pre-change set has an attesting unit"
+    },
+    {
+      "id": "wh-fallback-reason-restored",
+      "file": "lib/open-order/withheld-payload.ts",
+      "old": "delete out.fallbackReason;",
+      "new": "void 0;",
+      "tests": [
+        "tests/withheld-no-fallback-reason.test.ts",
+        "tests/withheld-diagnostics.test.ts",
+        "tests/live-answer-1.test.ts"
+      ],
+      "what": "a withheld done event carries fallbackReason again"
+    },
+    {
+      "id": "wh-client-code-fallback-off",
+      "file": "hooks/useOpenOrderAssistant.ts",
+      "old": "?? (typeof payload.fallbackCode === \"string\" && payload.fallbackCode !== \"none\" ? payload.fallbackCode : null),",
+      "new": "?? null,",
+      "tests": [
+        "tests/withheld-no-fallback-reason.test.ts",
+        "tests/withheld-diagnostics.test.ts",
+        "tests/live-answer-1.test.ts"
+      ],
+      "what": "the copy-debug snapshot no longer names the reason from fallbackCode"
+    },
+    {
+      "id": "tr-planner-fallback-flag-false",
+      "file": "lib/open-order/answer-route.ts",
+      "old": "...(plannerFallbackUsed ? { plannerFallback: true } : {}),",
+      "new": "...(plannerFallbackUsed ? { plannerFallback: false } : {}),",
+      "tests": [
+        "tests/planner-fallback-act.test.ts"
+      ],
+      "what": "the trace flag reads false on the plan-parse fallback"
+    }
+  ]
+}

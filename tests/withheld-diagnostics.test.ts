@@ -135,7 +135,8 @@ test("route: the claim validation note of a withheld answer is closed codes only
   assert.equal(clientCheckNote([String(note)]), note, "every token is an allowed code");
   noLabel(note, LABELS, "claim validation note");
   assert.equal(String(note).includes(QUOTE), false);
-  assert.equal(typeof result.done.fallbackReason, "string", "the fallback reason stays");
+  assert.equal(typeof result.done.fallbackReason, "undefined", "a withheld answer sends no fallback reason");
+  assert.equal(result.done.fallbackCode, "bottom_line_lost", "the closed-code fallback code stays");
 });
 
 // SO 990 cross-references SO 1040, which sits past the 32-entry dossier cap, so the overlooked judge admits
@@ -167,7 +168,8 @@ test("route: a withheld answer names no recovered unit", async () => {
   assert.deepEqual(result.done.recoveredAuthorities, [], "no recovered label is sent");
   assert.equal(result.done.recoveredAuthorityCount, 1, "its count is");
   assert.equal(result.text.includes("SO 1040"), false);
-  assert.equal(result.done.fallbackReason, "validation_unavailable", "the closed-code fallback reason stays");
+  assert.equal(result.done.fallbackReason, undefined, "a withheld answer sends no fallback reason");
+  assert.equal(result.done.fallbackCode, "validation_unavailable", "the closed-code fallback code stays");
   assert.equal((result.done.operationFailure as { phase?: string }).phase, "claim_validation", "the closed-code failure stays");
 });
 

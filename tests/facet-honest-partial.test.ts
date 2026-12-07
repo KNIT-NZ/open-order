@@ -157,7 +157,7 @@ test("R4 6b: a validator that says the draft does not answer still withholds as 
   assert.equal(done.fallbackCode, "not_responsive");
   assert.equal(done.answerState, "not_answered");
   assert.equal(statusOf(done)?.status, "not_verified");
-  assert.equal(String(done.fallbackReason ?? "").length > 0, true);
+  assert.equal(done.fallbackReason, undefined, "a withheld answer sends no fallback reason");
   assert.equal(String(done.answerText).includes(`${QUOTE} [SO 1]\n\nWhat this means`), false);
   const none = await ask({ answers: false, unaddressed: [] });
   assert.equal(none.done.fallbackCode, "not_responsive");

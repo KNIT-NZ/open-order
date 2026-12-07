@@ -213,6 +213,7 @@ export function useOpenOrderAssistant() {
               latencyMs?: number;
               degraded?: boolean;
               fallbackReason?: string;
+              fallbackCode?: string;
               degradedReasons?: unknown;
               rewriteNote?: string | null;
               pruneNote?: string | null;
@@ -262,7 +263,9 @@ export function useOpenOrderAssistant() {
               pipelineTrace: payload.trace ?? current.pipelineTrace,
               terminalValidation: {
                 degraded: payload.degraded === true,
-                fallbackReason: payload.fallbackReason ?? null,
+                // A withheld done event sends no fallbackReason; its fallbackCode holds the same code.
+                fallbackReason: payload.fallbackReason
+                  ?? (typeof payload.fallbackCode === "string" && payload.fallbackCode !== "none" ? payload.fallbackCode : null),
                 degradedReasons: Array.isArray(payload.degradedReasons)
                   ? payload.degradedReasons.filter((item): item is string => typeof item === "string" && /^[a-z0-9_:-]{1,60}$/.test(item)).slice(0, 8)
                   : [],
