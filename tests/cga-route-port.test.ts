@@ -156,3 +156,38 @@ test("M1-M6 a standing order and a ruling in one bracket: the may-clause standin
     assert.equal(String(done.answerText ?? "").includes("SO 39"), false, id);
   }
 });
+
+// Served control for the bracket split: a synthetic standing order whose may-clause contains the planner act (sit),
+// so the procedure act check keeps it and the split of a standing order beside a ruling is still served.
+const SO990_SIT = "(1) The House may sit on any day the Business Committee sets.\n(2) The House may sit beyond the usual hours on a motion without notice.";
+const RULING_990 = "The Speaker rules on every point of order raised during a sitting and states the decision to the House.";
+
+test("served control: a may-clause standing order that contains the planner act and a ruling in one bracket stay supported", async () => {
+  const authorities = [
+    source("SO 990", SO990_SIT),
+    { ...source("990/1", RULING_990), documentCorpus: "speakers_rulings", documentTitle: "Speakers' Rulings" },
+  ];
+  const cases = [
+    ["M1", "SO 990(2), 990/1", true],
+    ["M2", "990/1, SO 990(2)", true],
+    ["M3", "SO 990(2); 990/1", false],
+    ["M4", "SO 990(1), SO 990(2)", false],
+    ["M5", "SO 990(2) and 990/1", false],
+    ["M6", "SO 990(2), Speakers' ruling 990/1", true],
+  ] as const;
+  for (const [id, bracket, split] of cases) {
+    const done = await ask({
+      draft: `Bottom line:\nThe House may sit beyond the usual hours on a motion without notice [${bracket}].\n\nSettlement: supported`,
+      recovery: "",
+      authorities,
+    });
+    assert.equal(done.fallbackCode ?? "none", "none", id);
+    assert.equal(done.abstained, false, id);
+    assert.match(String(done.answerText), /sit beyond the usual hours/, id);
+    if (split) {
+      assert.equal(String(done.answerText).includes(`[${bracket}]`), false, id);
+      assert.match(String(done.answerText), /\[SO 990\(2\)\]/, id);
+      assert.match(String(done.answerText), /\[SR 990\/1\]/, id);
+    }
+  }
+});

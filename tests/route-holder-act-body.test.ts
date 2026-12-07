@@ -330,3 +330,29 @@ test("empty body, procedure: an empty pack with a retrieved null-content unit en
   assert.equal(r.events.includes("error"), false);
   assert.equal(r.served, false);
 });
+
+// Object half of the act check: a may-clause with the planner verb but another object does not attest the act.
+const VERB_ONLY = "The Speaker may suspend a member for the rest of the day.";
+const VERB_AND_OBJECT = "The Speaker may suspend the sitting for the rest of the day.";
+
+test("planner-only act, function: a may-clause with the planner verb but not its object is caught", () => {
+  assert.equal(mayClauseLacksAct(VERB_ONLY, "suspend the sitting", "suspend", "sitting"), true);
+});
+
+test("planner-only act, function: a may-clause with the planner verb and its object is not caught", () => {
+  assert.equal(mayClauseLacksAct(VERB_AND_OBJECT, "suspend the sitting", "suspend", "sitting"), false);
+});
+
+test("planner-only act, procedure, stubbed selector: a verb-only may-clause is withheld and one with the object is served", async () => {
+  const withheld = await run({ route: "procedure", question: NO_ACT_Q, stubSelector: true, claim: "The Speaker may suspend a member",
+    units: [unit("SO 990", "s990", VERB_ONLY)] });
+  assert.equal(withheld.routingReason, "planner_procedure");
+  assert.equal(withheld.served, false);
+  assert.equal(withheld.answerState, "not_answered");
+  assert.deepEqual(withheld.shown, []);
+  const served = await run({ route: "procedure", question: NO_ACT_Q, stubSelector: true, claim: "The Speaker may suspend the sitting",
+    units: [unit("SO 991", "s991", VERB_AND_OBJECT)] });
+  assert.equal(served.routingReason, "planner_procedure");
+  assert.equal(served.served, true);
+  assert.deepEqual(served.shown, ["SO 991"]);
+});

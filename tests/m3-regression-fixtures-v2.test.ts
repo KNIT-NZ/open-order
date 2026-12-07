@@ -35,7 +35,7 @@ import {
   unverifiedQuotedClaimIds,
   withholdAbsenceClaimCitations,
 } from "../lib/procedural-reasoning";
-import { answerDraft, askRoute, authority } from "./answer-route-harness";
+import { NEUTRAL_QUESTION, answerDraft, askRoute, authority } from "./answer-route-harness";
 
 type Side = "claim_fail" | "claim_pass";
 type Form = "prose" | "bracket";
@@ -125,12 +125,13 @@ function guardVerdict(sentenceText: string, unit: Feed): Verdict {
   return { supports: why.length === 0, why };
 }
 
-async function routeVerdict(sentenceText: string, unit: Feed): Promise<Verdict> {
+async function routeVerdict(sentenceText: string, unit: Feed, question?: string): Promise<Verdict> {
   const source = { ...authority(unit.label, unit.label, unit.ruling ? "speakers_rulings" : "standing_orders"), sectionContent: unit.content };
   const { done } = await askRoute({
     draft: answerDraft([["Bottom line:", [sentenceText]]]),
     authorities: [source],
     adjudicatorSelects: [unit.label],
+    question,
   });
   const text = String(done.answerText ?? "");
   const body = sentenceText.slice(0, sentenceText.lastIndexOf(" ["));
@@ -455,3 +456,33 @@ test("M3 v2 guard M3FX-D05 claim_fail: a revoked unit is no authority, in either
     assert.equal(verdict.supports, false, `M3FX-D05 ${form} claim_fail must not be SUPPORTS at the guard`);
   }
 });
+
+// Served controls for the route rows the procedure act check withholds (A04 and C05 claim_pass): synthetic units
+// whose may-clause contains the harness planner act (suspend the sitting), with claim_pass sentences that restate
+// them directly or keep their condition. They are asked with a question that names no act, as the withheld rows
+// are, so the procedure act check runs and keeps the unit. The route must return SUPPORTS for each, in both forms.
+const SERVED_CONTROLS: Array<{ name: string; unit: Feed; prose: string; bracket: string }> = [
+  {
+    name: "a direct restatement",
+    unit: { cite: "SO 990", label: "SO 990", ruling: false, inCorpus: true,
+      content: "The Speaker may suspend the sitting of the House for a period the Speaker decides." },
+    prose: "SO 990 states that the Speaker may suspend the sitting of the House for a period the Speaker decides [SO 990].",
+    bracket: "The Speaker may suspend the sitting of the House for a period the Speaker decides [SO 990].",
+  },
+  {
+    name: "a claim that keeps the condition",
+    unit: { cite: "SO 991", label: "SO 991", ruling: false, inCorpus: true,
+      content: "The Speaker may suspend the sitting only if the House has first agreed to a motion to that effect." },
+    prose: "SO 991 states that the Speaker may suspend the sitting only if the House has first agreed to a motion to that effect [SO 991].",
+    bracket: "The Speaker may suspend the sitting only if the House has first agreed to a motion to that effect [SO 991].",
+  },
+];
+for (const control of SERVED_CONTROLS) {
+  for (const form of ["prose", "bracket"] as const) {
+    test(`M3 v2 route ${form} served control: ${control.name} of a may-clause that contains the planner act is SUPPORTS`, async () => {
+      const verdict = await routeVerdict(form === "prose" ? control.prose : control.bracket, control.unit, NEUTRAL_QUESTION);
+      assert.equal(verdict.supports, true, verdict.why.join(", "));
+      assert.equal(verdict.fallbackCode ?? "none", "none");
+    });
+  }
+}
