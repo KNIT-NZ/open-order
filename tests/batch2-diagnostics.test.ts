@@ -591,7 +591,7 @@ test("a qualification stays on the uncertain claim and off the settled provision
 });
 
 test("the first-draft debug flag is off in every production environment", () => {
-  assert.equal(firstDraftDebugEnabled({ OPEN_ORDER_DEBUG_FIRST_DRAFT: "1", NODE_ENV: "test" }), true);
+  assert.equal(firstDraftDebugEnabled({ OPEN_ORDER_DEBUG_FIRST_DRAFT: "1", NODE_ENV: "test" }), false);
   assert.equal(firstDraftDebugEnabled({ OPEN_ORDER_DEBUG_FIRST_DRAFT: "1", NODE_ENV: "production" }), false);
   assert.equal(firstDraftDebugEnabled({ OPEN_ORDER_DEBUG_FIRST_DRAFT: "1", NODE_ENV: "test", VERCEL_ENV: "production" }), false);
   assert.equal(firstDraftDebugEnabled({ NODE_ENV: "test" }), false);

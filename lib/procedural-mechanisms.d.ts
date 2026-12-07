@@ -85,7 +85,36 @@ export function resolveServedModel(answerModel: string | null | undefined, lastA
 export function negativePowerWitnessScore(input: { actor?: string; act?: string; source?: string }): number;
 export function powerGrantedToDifferentBody(askedBody: string, source: string, options?: { question?: string; label?: string }): boolean;
 export function granteeGuard(askedBody: string, source: string, options?: { question?: string; label?: string }): { fires: boolean; reason: string; clause: unknown; positive?: boolean; serve?: { role: "qualified" | "limit"; carry: string[] } };
-export function granteeClauses(source: string): Array<{ modal: "may" | "must"; negative: boolean; passive: boolean; copula: boolean; verb: string; verbStem: string; universal: boolean; after: string; sentence: string }>;
+export type GranteeHead = { head: string; pre: string[] };
+export type GranteeConjunct = {
+  other: boolean;
+  heads: GranteeHead[];
+  restriction: { negative: boolean; nouns: string[]; required: string[] } | null;
+};
+export type GranteeClause = {
+  modal: "may" | "must";
+  negative: boolean;
+  passive: boolean;
+  copula: boolean;
+  verb: string;
+  verbStem: string;
+  subject: { universal: boolean; conjuncts: GranteeConjunct[] } | null;
+  universal: boolean;
+  byActors: GranteeConjunct[];
+  after: string;
+  sentence: string;
+};
+export function granteeClauses(source: string): GranteeClause[];
+/** Actor heads the grantee parse recognises. */
+export const GRANTEE_ACTOR_HEADS: ReadonlySet<string>;
+export function granteeWords(text: string): string[];
+export function granteeFold(word: string): string;
+/** The actor named after the first auxiliary of a question, or null. */
+export function granteeAskedActor(text: string): { head: string; pre: string[]; words: string[] } | null;
+/** Exact-office head match of a grantee against an asked actor. */
+export function granteeHeadMatches(grantee: GranteeHead, asked: GranteeHead): boolean;
+/** The grantees of a clause: by-actors of a passive, or subject conjuncts; null when none can be read. */
+export function granteeClauseGrantees(clause: GranteeClause): GranteeConjunct[] | null;
 export function granteeSelectClause<T>(clauses: T[], question: string): T | null;
 export function granteeOfficeExclusion(source: string, question: string, label?: string): boolean;
 export function granteePositivePass(source: string, question: string, label?: string): boolean;

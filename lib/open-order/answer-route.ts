@@ -23,7 +23,6 @@ import {
   actorClassQualificationQuery,
   authoritiesReferencedByAnswer,
   authorisingRuleQueries,
-  citationLabelsIn,
   collectRejectionKeys,
   deriveAnswerOutcome,
   deriveAnswerState,
@@ -33,7 +32,6 @@ import {
   dropUnreferencedCitationEntries,
   errorCorrectionQueries,
   followOperatorChain,
-  freezeFirstDraft,
   labelBareRulings,
   parseSettlement,
   obligationPartialFacets,
@@ -92,6 +90,8 @@ import { corroborateClaimAppeal, rejectedBottomLineClaims } from "@/lib/ai/claim
 import { AI_UNAVAILABLE_NOTICE, buildStatusLine } from "@/lib/open-order/status-line";
 import { browserCiteTargetMonitor, isServedAnswer, withheldAnswerText, withheldDiagnostics, withheldDonePayload, withheldTrace } from "@/lib/open-order/withheld-payload";
 import { loadEditionFacts, type EditionFacts } from "@/lib/edition-facts";
+import { producerView, servedTextVerified, type ProducerView, type VerifierInput, type VerifierResult } from "@/lib/ai/claim-support-verifier";
+import { claimSupportRouteLines, verifierUnits } from "@/lib/open-order/claim-support-input";
 import { searchProceduralAuthorities } from "@/lib/procedural-search";
 import { createRequestSearch, mapOrdered } from "@/lib/request-search.js";
 import { canonicalCitationBrackets } from "@/lib/citations/canonical-brackets";
@@ -114,7 +114,6 @@ import {
   buildAuthorityProfile,
   buildCorpusBridgeSearchRequests,
   buildFallbackAnswer,
-  firstDraftDebugEnabled,
   withholdingStage,
   buildMissingSlotRecoveryRequests,
   buildProceduralQueryPlan,
@@ -220,6 +219,12 @@ type AnswerRouteDeps = {
   selectV517ProductionAuthorities?: typeof selectV517ProductionAuthorities;
   loadHeadings?: () => Promise<string[]>;
   loadEditionFacts?: () => Promise<EditionFacts>;
+  /**
+   * Claim-support check of the exact text about to be served. Off when absent: no environment variable or
+   * setting turns it on, and the app entry passes no dependencies. When present, a failing verdict withholds
+   * through the existing withhold render and a served text that was not verified is withheld.
+   */
+  claimSupportVerifier?: (input: VerifierInput) => VerifierResult;
   /** Test seam for the stage retry wrapper: clock and backoff wait. */
   retryClock?: { now?: () => number; sleep?: (ms: number) => Promise<void> };
   /**
@@ -345,8 +350,12 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
         // R4b: set only by the facet-only honest partial below; never read from model text.
         unansweredFacet: false,
       };
-      let firstDraftRecord: ReturnType<typeof freezeFirstDraft> | null = null;
       let answerEdits: string[] = [];
+      const claimSupportVerifier = deps.claimSupportVerifier;
+      // What each producer of the served text saw, by unit. Fingerprints in memory only; recorded only when the
+      // claim-support check is on.
+      const producerViews: ProducerView[] = [];
+      let verifiedServeText: string | null = null;
       let mentionRewrites = 0;
       const claimRemovalCounts: Record<string, number> = {};
       const claimCheckTrace: string[] = [];
@@ -431,7 +440,6 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
       // Last model whose attempt started. This does not mean the attempt succeeded;
       // read providerAttempts for each outcome.
       const servedModel = () => resolveServedModel(answerModel, lastAttemptedModel);
-      const exposeFirstDraft = firstDraftDebugEnabled(process.env);
       // Same fields as the done payload below: abstained and answerState.
       const answerServed = () => isServedAnswer({
         abstained: deriveAnswerOutcome({ ...outcomeState, fallbackReason: outcomeState.fallbackCode }).abstained,
@@ -548,7 +556,6 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             stageModels: stageModels.slice(),
             providerAttempts,
             answerEdits,
-            ...(exposeFirstDraft && firstDraftRecord ? { firstDraft: firstDraftRecord } : {}),
             trace: traceWithEdition,
             ...(smokeDiagnosticsEnabled() ? {
               smoke: contentFreeSmokeDiagnostics({
@@ -1652,6 +1659,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           const aiOperationStartedAt = Date.now();
           let claimValidationAttempts = 0;
           try {
+            if (claimSupportVerifier) producerViews.push(producerView(finalAuthorities));
             const draftedAnswer = await callText({
               task: "answer.generate",
               systemInstruction: ANSWER_STREAM_SYSTEM_PROMPT,
@@ -2159,12 +2167,9 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                   const refusals = v402RepairRefusals(repairAdmission);
                   v401RepairDiagnostic = refusals.length ? `refused:${refusals.join(",")}` : "recheck_gate_refused";
                   if (v401AcceptIndependentRepair(repairAdmission)) {
-                    firstDraftRecord = freezeFirstDraft({
-                      answerText: finalAnswer,
-                      claimVerdicts: claimValidation.claims,
-                      citations: citationLabelsIn(finalAnswer),
-                    });
                     outcomeState.repairAccepted = true;
+                    // The repair prompt lists the first four units, each cut to 4,000 characters.
+                    if (claimSupportVerifier) producerViews.push(producerView(finalAuthorities, { limit: 4, slice: 4000 }));
                     outcomeState.settlement = null;
                     if (repairModel) answerModel = repairModel;
                     commitRewrites(repairedRewrite.removed);
@@ -2498,6 +2503,8 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                       outcomeState.repairAccepted = true;
                       outcomeState.settlement = null;
                       noteCheckedWithholding();
+                      // The rebuild prompt lists the first four units in full.
+                      if (claimSupportVerifier) producerViews.push(producerView(finalAuthorities, { limit: 4 }));
                       if (repairModel) answerModel = repairModel;
                       commitRewrites(recoveredRewrite.removed);
                       if (recoveredRewrite.removed > 0) {
@@ -2722,6 +2729,59 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 optionLeads: outageOptionLeads,
               });
             }
+            // Claim-support check on the exact text about to be served, after every text change. Withhold-only.
+            if (claimSupportVerifier) {
+              const verdict = claimSupportVerifier({
+                question,
+                answerText: finalAnswer,
+                authorities: verifierUnits(finalAuthorities),
+                askedAct: { action: plan.situation?.action ?? null, verb: plan.situation?.verb ?? null, object: plan.situation?.object ?? null },
+                corpus: { editionOk: editionFacts.ok === true },
+                producerViews,
+                routeAuthoredLines: claimSupportRouteLines({
+                  actLabels: [...actLabels],
+                  forumLabels: [...forumLabels],
+                  evidenceGaps: evidenceGaps.map((gap) => gap.description),
+                  authorities: finalAuthorities,
+                }),
+                unconfirmedLabels: [...actLabels, ...forumLabels, ...outageLabels, ...qualificationLabels],
+              });
+              if (!verdict.ok) {
+                noteClaimRemovals(verdict.codes);
+                outcomeState.fallbackCode = "validation_rejected";
+                outcomeState.abstained = true;
+                const fallbackReason = "The AI draft could not retain a valid set of grounded claims after semantic entailment validation.";
+                const fallbackAnswer = groundedFallback({
+                  question,
+                  planIntent: plan.intent,
+                  authorities: finalAuthorities,
+                  effectiveCorpus,
+                  fallbackReason,
+                });
+                send("stage", {
+                  key: "validating",
+                  label: "Claim check rejected the draft; returning fallback",
+                });
+                send("answer_delta", { text: fallbackAnswer });
+                send(markOperationalTerminal("done"), {
+                  ok: true,
+                  degraded: releaseDegraded(),
+                  question,
+                  corpus: effectiveCorpus,
+                  latencyMs: Date.now() - started,
+                  answerText: fallbackAnswer,
+                  authorities: listedAuthorities(authorityPayload),
+                  fallbackReason,
+                  claimValidationNote: clientCheckNote([
+                    "v29_semantic_fallback",
+                    `bottom_line_after=${answerSectionHasContent(finalAnswer, "Bottom line:")}`,
+                    `rejected_claims=${boundedCount(verdict.failedClaims, COUNT_DIGITS)}`,
+                  ]),
+                });
+                return;
+              }
+              verifiedServeText = finalAnswer;
+            }
             send("answer_delta", { text: finalAnswer });
 
             send(markOperationalTerminal("done"), {
@@ -2865,6 +2925,12 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             if (event === "done" && data && typeof data === "object") {
               const record = data as { answerText?: unknown };
               const answerText = typeof record.answerText === "string" ? record.answerText : "";
+              // Backstop: with the claim-support check on, a served text must be the text it passed.
+              if (claimSupportVerifier && answerServed() && !servedTextVerified(verifiedServeText, answerText)) {
+                outcomeState.abstained = true;
+                outcomeState.fallbackCode = "validation_rejected";
+                noteClaimRemovals(["verify_unverified_serve"]);
+              }
               if (!answerServed()) {
                 // No authorities event: a browser still running an earlier client renders any entry it is sent.
                 // The done list is always present and empty, so no earlier list is shown in its place; the count

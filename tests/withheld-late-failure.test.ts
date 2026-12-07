@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { runAnswerRoute } from "../lib/open-order/answer-route";
-import { answerDraft, askRoute, authority, eventPayloads, QUOTE, type AskInput } from "./answer-route-harness";
+import { answerDraft, askRoute, authority, EF_OK, eventPayloads, QUOTE, type AskInput } from "./answer-route-harness";
 
 const SO = authority("SO 990", "s990");
 const SR = authority("SR 990/1", "r990", "speakers_rulings");
@@ -22,6 +22,8 @@ async function lateFailure(input: AskInput): Promise<string> {
       ...input,
       route: async (request, deps?: Deps) => {
         const response = await runAnswerRoute(request, {
+          // Harness fixture: edition facts come from the shared harness, never from a database. The harness deps, spread next, keep any facts a case sets.
+          loadEditionFacts: async () => EF_OK,
           ...deps,
           observeTerminal: (seen) => {
             deps?.observeTerminal?.(seen);

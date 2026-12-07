@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { runAnswerRoute } from "../lib/open-order/answer-route";
 import { withheldAdmissionDebug, withheldDonePayload } from "../lib/open-order/withheld-payload";
-import { answerDraft, askRoute, authority, QUOTE, type AskInput } from "./answer-route-harness";
+import { answerDraft, askRoute, authority, EF_OK, QUOTE, type AskInput } from "./answer-route-harness";
 
 const SO = authority("SO 990", "s990");
 const DRAFT = answerDraft([
@@ -31,6 +31,8 @@ function withDebugSelection(input: AskInput): AskInput {
   return {
     ...input,
     route: (request, deps?: Deps) => runAnswerRoute(request, {
+      // Harness fixture: edition facts come from the shared harness, never from a database. The harness deps, spread next, keep any facts a case sets.
+      loadEditionFacts: async () => EF_OK,
       ...deps,
       selectV517ProductionAuthorities: async (...args) => ({
         ...(await deps!.selectV517ProductionAuthorities!(...args)),
