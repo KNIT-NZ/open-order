@@ -2968,7 +2968,7 @@ function toMention(item: Item, graded: { status: PartStatus; code: RuleCode; cpk
 }
 
 export const ACT_QUALIFICATION = "has not been confirmed to govern the specific act asked about.";
-const FORUM_QUALIFICATION = "has not been confirmed to be the body the question is about.";
+export const FORUM_QUALIFICATION = "has not been confirmed to be the body the question is about.";
 /**
  * Qualifiers a witness rendering carries verbatim, attached to the word
  * they govern, wherever they sit in the clause ("only by", "only after", "without leave").
