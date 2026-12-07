@@ -9,7 +9,7 @@ import { publicRetrievals } from "@/lib/open-order/public-search";
 import { boundedElapsed, operationalRelease, operationalStage, type OperationalOutcome } from "@/lib/open-order/operational-event";
 import { scheduleOperationalEvent } from "@/lib/open-order/operational-writer";
 import { z } from "zod";
-import { deterministicSearchPlan, searchPlanSchema, type SearchPlan } from "@/lib/ai/search-plan-schema";
+import { deterministicSearchPlan, repairSearchPlanReply, searchPlanSchema, type PlannerRepair, type SearchPlan } from "@/lib/ai/search-plan-schema";
 import { AiProviderError } from "@/lib/ai/errors";
 import { generateJson, streamText } from "@/lib/ai";
 import { createGroqQuestionBudget } from "@/lib/ai/groq";
@@ -296,6 +296,11 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
       let incidentRepair: string | null = null;
       // Set when the planner reply was unusable and the fixed plan was searched.
       let plannerFallbackUsed = false;
+      // On the fixed plan: whether it asks the act the question names ("question") or no act ("none"). Null
+      // when the planner plan was used. A code only: the question and its act are never put in the trace.
+      let plannerFallbackAct: "question" | "none" | null = null;
+      // The format repairs made to a planner reply that was then used as the plan. Codes only.
+      let plannerRepairs: PlannerRepair[] = [];
       // Capture only a closed, content-free projection of the existing stream lifecycle.
       let opsOutcome: OperationalOutcome = "incomplete";
       let opsElapsed: number | null = null;
@@ -445,6 +450,8 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           stageTimeline,
           incidentRepair,
           ...(plannerFallbackUsed ? { plannerFallback: true } : {}),
+          ...(plannerFallbackAct ? { plannerFallbackAct } : {}),
+          ...(plannerRepairs.length > 0 ? { plannerRepair: plannerRepairs.slice() } : {}),
           claimRemovalCounts: { ...claimRemovalCounts },
           officeRejections: officeRejectionTrace.slice(),
           adjudication: {
@@ -625,7 +632,8 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                   headingLabels,
                 }),
                 temperature: 0.1,
-                validate: (value) => { searchPlanSchema.parse(value); },
+                // The same deterministic repair as below, so a repairable reply is not failed by the provider.
+                validate: (value) => { searchPlanSchema.parse(repairSearchPlanReply(value).value); },
                 groqWrappedRetry: true,
               }),
             })).value;
@@ -669,10 +677,21 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             plannerFallback = true;
           }
 
-          const parsedPlan = plannerFallback ? undefined : searchPlanSchema.safeParse(rawPlan);
+          // Common planner format failures are repaired deterministically before the contract check: no
+          // retry and no model call. A reply the repair cannot bring onto the contract still falls back.
+          const repairedPlan = plannerFallback ? undefined : repairSearchPlanReply(rawPlan);
+          const parsedPlan = repairedPlan ? searchPlanSchema.safeParse(repairedPlan.value) : undefined;
           if (parsedPlan && !parsedPlan.success) plannerFallback = true;
           const plan: SearchPlan = parsedPlan?.success ? parsedPlan.data : deterministicSearchPlan(question);
           plannerFallbackUsed = plannerFallback;
+          plannerRepairs = parsedPlan?.success ? repairedPlan?.repairs ?? [] : [];
+          // The fallback keeps fallbackCode none: no existing code names a plan-parse fallback that still
+          // answers, and a code other than none would turn every such answer into not_answered.
+          if (plannerFallback) plannerFallbackAct = plan.situation?.action ? "question" : "none";
+          // On the fallback the act read from the question (deterministicSearchPlan) feeds the act checks
+          // only. Retrieval and selection see no situation, as before: the fixed plan searches the question
+          // as asked.
+          const retrievalSituation = plannerFallback ? undefined : plan.situation;
           // Only an explicit user corpus request may hard-filter retrieval.
           // The planner's preferredCorpus remains advisory metadata in the plan.
           const effectiveCorpus = corpus ?? null;
@@ -686,15 +705,15 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           // Permission to use equipment or be present is not authorisation for a
           // separately regulated act. Other expansions are relation-driven.
           const relationQueries = [
-            ...authorisingRuleQueries(plan.situation),
-            ...stageReopeningQueries(plan.situation),
-            ...proceedingConsequenceQueries(plan.situation),
-            ...errorCorrectionQueries(plan.situation),
-            ...[presidingOfficerAppealQuery(plan.situation), actorClassQualificationQuery(plan.situation?.actor ?? "")]
+            ...authorisingRuleQueries(retrievalSituation),
+            ...stageReopeningQueries(retrievalSituation),
+            ...proceedingConsequenceQueries(retrievalSituation),
+            ...errorCorrectionQueries(retrievalSituation),
+            ...[presidingOfficerAppealQuery(retrievalSituation), actorClassQualificationQuery(retrievalSituation?.actor ?? "")]
               .filter((query): query is string => Boolean(query)),
           ];
           const scenarioFacets = [
-            ...(plan.situation?.kind === "incident" ? plan.situation.evidenceQueries : []),
+            ...(retrievalSituation?.kind === "incident" ? retrievalSituation.evidenceQueries : []),
             ...relationQueries,
           ];
           const additionalScenarioQueries = scenarioFacets.filter((value, index, all) =>
@@ -882,13 +901,13 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           // concept/slot selector remains in place for bridge/recovery planning
           // and diagnostics, but it no longer determines the answer authority set.
           send("stage", { key: "selecting", label: "Qualifying procedural evidence" });
-          const plannerRelations = relationsFromPlanner({ intent: plan.intent, situation: plan.situation });
+          const plannerRelations = relationsFromPlanner({ intent: plan.intent, situation: retrievalSituation });
           const v517Selection = await selectAuthorities({
             searches,
             question,
             searchProceduralAuthorities: searchAuthorities,
             plannerRelations,
-            situation: plan.situation,
+            situation: retrievalSituation,
           });
           smokeSelectedLabels = v517Selection.selectedLabels.slice();
           smokeOfficeFiltered = Array.isArray(v517Selection.officeFiltered) ? v517Selection.officeFiltered.slice() : [];
@@ -1205,6 +1224,11 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             if (guardStop) {
               v40AuthoritySet = [];
               citeTargetWithhold(guardStop);
+            } else if (citeTarget?.applies && citeTarget.authorities.length > 0 && kept.length === 0
+              && !preCiteTargetSet.some(attests)) {
+              // The guard removed every unit the rule kept, and it withholds the pre-change set too: the item is
+              // withheld by this guard, so the monitor records the stop and drops its proposal (trace only).
+              citeTargetWithhold("stop4_guard_withhold");
             }
           }
           {
@@ -1245,7 +1269,9 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           const askedAct = [plan.situation?.action, plan.situation?.verb, plan.situation?.object]
             .some((value) => String(value ?? "").trim().length > 0);
           // A1: an empty pack is never refilled from retrieval by a model judgment.
-          if (!recoverySuppressed(v40Diagnostic) && askedAct && selected.finalAuthorities.length > 0) {
+          // The plan-parse fallback adds no model call: its act, read from the question, feeds the act checks
+          // only, so overlooked recovery (a model judgment) stays off on that path, as before.
+          if (!recoverySuppressed(v40Diagnostic) && askedAct && !plannerFallbackUsed && selected.finalAuthorities.length > 0) {
             const retrieved = searches.flatMap((search) => search.results);
             const chain = followOperatorChain({
               admitted: selected.finalAuthorities,

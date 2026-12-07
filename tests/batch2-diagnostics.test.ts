@@ -1048,7 +1048,7 @@ test("the route passes one 270s budget to json and text calls", async () => {
 test("no_grounded_claims records why every uncited claim was removed", async () => {
   const done = await probe("no_grounded_claims");
   assert.equal(done.fallbackCode, "no_grounded_claims");
-  assert.equal(done.fallbackReason, "no_grounded_claims");
+  assert.equal(done.fallbackReason, undefined, "a withheld answer sends no fallback reason");
   assert.equal(done.answerState, "not_answered");
   assert.equal(done.firstDraft, undefined);
   const trace = done.trace as {

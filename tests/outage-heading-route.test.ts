@@ -155,7 +155,7 @@ for (const [label, draft] of NO_PLAIN_BOTTOM) {
       assert.equal(String(result.serverAnswerText), BASE_NO_GROUNDED);
       assertWithheldPayload(result, [OUTAGE_NOTICE_SECTION]);
       assert.equal(done.fallbackCode, "no_grounded_claims");
-      assert.equal(done.fallbackReason, "no_grounded_claims");
+      assert.equal(done.fallbackReason, undefined, "a withheld answer sends no fallback reason");
       assert.deepEqual(done.degradedReasons, ["fallback:no_grounded_claims", "abstained", "evidence_gap", "partial", "adjudication_outage"]);
       assert.equal(validatorCalls, 0);
       assert.equal(stageCount(done), 8);
@@ -239,7 +239,8 @@ test("outage headings: the fallback reason is not logged or kept by the operatio
     assert.equal(parseOperationalEvent({ ...event, [key]: "no_grounded_claims" }), null, key);
   }
   const { done } = await outage({ draft: NO_PLAIN_BOTTOM[0][1] });
-  assert.equal(done.fallbackReason, "no_grounded_claims");
+  assert.equal(done.fallbackReason, undefined, "a withheld answer sends no fallback reason");
+  assert.equal(done.fallbackCode, "no_grounded_claims");
 });
 
 // A forum qualification that sat on a dropped option moves to the next claim citing that source.

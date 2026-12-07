@@ -140,6 +140,9 @@ export function withheldDonePayload(done: Record<string, unknown>, withheldAutho
   // The first-draft debug record (local debug only, never in production) holds draft answer text and its
   // cite list, so a withheld answer never sends it.
   delete out.firstDraft;
+  // A withheld answer sends no fallback reason: the route builds it from internal reason text and codes, and no
+  // screen shows it. fallbackCode stays, because the client derives the answer state from it.
+  delete out.fallbackReason;
   // The smoke and admission debug records (local smoke runs only, never in production) list unit labels.
   // A withheld answer sends each of those lists empty, with its count; their codes and counts stay.
   const smoke = done.smoke && typeof done.smoke === "object" && !Array.isArray(done.smoke) ? done.smoke as Record<string, unknown> : null;

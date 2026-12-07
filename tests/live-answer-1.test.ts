@@ -169,7 +169,8 @@ function snapshotOf(events: Events): string {
     selectorSummary: diagnostics.selectorSummary ?? null,
     terminalValidation: {
       degraded: done.degraded === true,
-      fallbackReason: (done.fallbackReason as string | null | undefined) ?? null,
+      fallbackReason: (done.fallbackReason as string | null | undefined)
+        ?? (typeof done.fallbackCode === "string" && done.fallbackCode !== "none" ? done.fallbackCode : null),
       degradedReasons: Array.isArray(done.degradedReasons) ? done.degradedReasons as string[] : [],
       rewriteNote: (done.rewriteNote as string | null | undefined) ?? null,
       pruneNote: (done.pruneNote as string | null | undefined) ?? null,
@@ -231,7 +232,9 @@ test("LIVE-ANSWER-1: outcome label, fallback reason, degradation reasons and cov
     assert.notEqual(why, "Degradation reasons: Not reported");
   }
   // The answer is withheld and replaced, so it is labelled a fallback and names its reason.
-  assert.notEqual(done.fallbackReason ?? null, null);
+  // The done event sends no fallback reason; the snapshot names it from fallbackCode, as the client does.
+  assert.equal(done.fallbackReason, undefined);
+  assert.equal(fallback, "Fallback reason: no_authority_selected");
   assert.equal(/Degraded\/fallback/.test(outcome), true);
 
   const selected = lineOf(snapshot, "Final authorities selected: ").slice("Final authorities selected: ".length);
