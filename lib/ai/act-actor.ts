@@ -111,8 +111,8 @@ function actorPhrase(words: string[], start: number, requireDeterminer: boolean)
     if (head) {
       let end = index;
       while (end + 1 < words.length && headOf(words[end + 1])) end += 1;
-      const office = modifiers.filter((word) => OFFICE_MODIFIERS.has(word));
-      return { key: [...office, headOf(words[end]) as string].join(" "), end };
+      const compound = words.slice(index, end).map((word) => headOf(word) as string);
+      return { key: [...modifiers, ...compound, headOf(words[end]) as string].join(" "), end };
     }
     const word = words[index];
     if (!isWord(word) || NOT_ACT.has(word) || PASSIVE.has(word) || AUXILIARIES.has(word)) return null;
@@ -160,6 +160,8 @@ function subjectAct(words: string[], start: number): string | null {
     if (AUXILIARIES.has(words[index] ?? "")) auxiliary = true;
     index += 1;
   }
+  if (words[index] === "the" && words[index + 1] === "power" && words[index + 2] === "to") index += 3;
+  else if (words[index] === "power" && words[index + 1] === "to") index += 2;
   const verb = words[index];
   if (!isWord(verb) || PASSIVE.has(verb) || NOT_ACT.has(verb) || AUXILIARIES.has(verb) || headOf(verb)) return null;
   // A participle followed by an agent phrase is passive: the subject is acted on.
@@ -194,6 +196,16 @@ export function actAttributions(text: string): ActAttribution[] {
   return found;
 }
 
+/** HN-1: the given actor covers the asked actor (same head, same office words, given modifiers within the asked ones). */
+function actorCovers(given: string, asked: string): boolean {
+  const g = given.split(" ");
+  const a = asked.split(" ");
+  if (g[g.length - 1] !== a[a.length - 1]) return false;
+  const office = (list: string[]) => list.slice(0, -1).filter((word) => OFFICE_MODIFIERS.has(word)).sort().join(" ");
+  if (office(g) !== office(a)) return false;
+  return g.slice(0, -1).filter((word) => !OFFICE_MODIFIERS.has(word)).every((word) => a.includes(word));
+}
+
 /**
  * True when the question gives an act to a named actor and the unit gives the same act to a different actor,
  * and never to the asked one. A question that names no actor, or a unit that names no actor for the act, is false.
@@ -206,8 +218,8 @@ export function unitGivesActToOtherActor(question: string, unitText: string): bo
   return asked.some((item) => {
     const sameActGiven = given.filter((entry) => sameAct(entry.act, item.act));
     if (sameActGiven.length === 0) return false;
-    const askedActors = new Set(asked.filter((entry) => sameAct(entry.act, item.act)).map((entry) => entry.actor));
-    return !sameActGiven.some((entry) => askedActors.has(entry.actor));
+    const askedActors = asked.filter((entry) => sameAct(entry.act, item.act)).map((entry) => entry.actor);
+    return !sameActGiven.some((entry) => askedActors.some((actor) => actorCovers(entry.actor, actor)));
   });
 }
 

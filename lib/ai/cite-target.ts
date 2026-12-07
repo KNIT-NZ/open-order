@@ -27,6 +27,8 @@ export type ActorPowerAct = {
   verbStem: string;
   objectStems: string[];
   namedActorStem: string | null;
+  /** HN-1: stems of the asked actor phrase before its head (determiners and stop words dropped). */
+  namedActorModifiers?: string[];
 };
 
 export type CiteTargetClass = "conferring" | "different_aspect" | "other";
@@ -182,10 +184,12 @@ function buildAct(actorPhrase: string | null, verb: string, rest: string): Actor
   if (objectStems.length === 0) return null;
   const actorWords = actorPhrase ? actorPhrase.trim().split(/\s+/) : [];
   const head = actorWords.length > 0 ? actorWords[actorWords.length - 1] : null;
+  const modifiers = actorWords.slice(0, -1).map((word) => word.toLowerCase()).filter((word) => /^[a-z]/.test(word) && !STOP.has(word)).map(citeTargetStem);
   return {
     verbStem: citeTargetStem(verb),
     objectStems,
     namedActorStem: head ? citeTargetStem(head) : null,
+    namedActorModifiers: modifiers,
   };
 }
 
@@ -285,6 +289,25 @@ function isObjectWord(stem: string, act: ActorPowerAct): boolean {
   return act.objectStems.some((wanted) => wanted === stem || (OBJECT_EQUIVALENTS.get(wanted) ?? []).includes(stem));
 }
 
+/** HN-1 office words, compared exactly. */
+const HN_OFFICE = new Set(["deputy", "assistant", "temporary", "acting", "prime", "vice", "under", "associate", "junior", "presiding"].map(citeTargetStem));
+/**
+ * HN-1: a grantee conjunct covers the asked actor when its head is the asked head and its modifiers are the asked
+ * modifiers. A bare grantee head ("the committee", "a member") covers an asked phrase with no office word, as before.
+ */
+function granteeCovers(grantee: string, act: ActorPowerAct): boolean {
+  const asked = act.namedActorModifiers ?? [];
+  for (const conjunct of normalise(grantee).split(/,|;|\s(?:or|and)\s/)) {
+    const stems = conjunct.split(/[^a-z0-9-]+/).filter((word) => /^[a-z]/.test(word) && !STOP.has(word)).map(citeTargetStem);
+    const at = stems.lastIndexOf(act.namedActorStem as string);
+    if (at < 0) continue;
+    const mods = stems.slice(Math.max(0, at - 3), at);
+    if (mods.length === 0 && !asked.some((word) => HN_OFFICE.has(word))) return true;
+    if (mods.length === asked.length && mods.every((word) => asked.includes(word))) return true;
+  }
+  return false;
+}
+
 type ParagraphReading = {
   label: string;
   text: string;
@@ -317,8 +340,7 @@ function readParagraph(paragraph: Paragraph, act: ActorPowerAct, revoked: boolea
       passiveNoActor = true;
     } else if (clause.verbStem === act.verbStem && cover >= 1) {
       const extras = [...clauseStems].filter((stem) => !isObjectWord(stem, act)).length;
-      const granteeMatch = act.namedActorStem === null
-        || contentStems(clause.grantee).includes(act.namedActorStem);
+      const granteeMatch = act.namedActorStem === null || granteeCovers(clause.grantee, act);
       const reading: ParagraphReading = {
         ...base, class: "conferring", reason: "grant", cover, sentenceCover, extras, granteeMatch, clause,
       };
