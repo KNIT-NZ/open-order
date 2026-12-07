@@ -160,7 +160,7 @@ export function buildV40Dossier<T extends V40Authority>(input: {
     const query = words(search.query);
     const ranked = [...search.results].map((source, index) => {
       const heading = words(`${source.heading ?? ""} ${(source.path ?? []).join(" ")}`);
-      const body = words(source.sectionContent.slice(0, 1800));
+      const body = words(String(source.sectionContent ?? "").slice(0, 1800));
       const headingAffinity = intersection(query, heading);
       const questionAffinity = intersection(question, heading);
       const bodyAffinity = intersection(question, body);
