@@ -185,7 +185,9 @@ test("a pin range beside a ruling is served in either order", async () => {
   }
 });
 
-test("a bare number in a mixed bracket stays on the standing-order list at the route", async () => {
+// SO 39 grants a power (a may-clause) that does not contain the planner act (sit), and the question names no act,
+// so the procedure route removes it. The draft cites it, so the item is withheld.
+test("a bare number in a mixed bracket: the may-clause standing order without the planner act is withheld at the route", async () => {
   const done = await ask(
     "Bottom line:\nThe House may proceed [SO 39, 40, 48/2].\n\nSettlement: supported",
     [
@@ -195,9 +197,9 @@ test("a bare number in a mixed bracket stays on the standing-order list at the r
     ],
   );
   const answer = String(done.answerText);
-  assert.equal(done.fallbackCode ?? "none", "none");
-  assert.match(answer, /SO 39, 40|\[SO 40\]/);
-  assert.match(answer, /48\/2|Speakers' ruling 48\/2/);
+  assert.equal(done.fallbackCode, "prune_emptied_draft");
+  assert.equal(done.abstained, true);
+  assert.equal(done.answerState, "not_answered");
   assert.equal(answer.includes("[40]"), false);
 });
 
@@ -384,7 +386,9 @@ test("junk after a citation, including a route marker, is residue and is not ser
   }
 });
 
-test("a failing pin range is the placeholder and the parser stays ungrounded", async () => {
+// At the route SO 39 is a may-clause without the planner act (sit) and the question names no act, so the procedure
+// route removes it and the item is withheld instead of served with the placeholder.
+test("a failing pin range leaves the parser ungrounded, and the may-clause standing order without the planner act is withheld at the route", async () => {
   const graded = grade("The House may proceed [SO 39(2)-(3), 48/2].", ["SO 39", "48/2"], { "SO 39": SO39 });
   assert.equal(graded.verdict, "partial");
   assert.deepEqual(graded.ruleCodes.parts, ["ungrounded-nonexistent", "grounded"]);
@@ -397,7 +401,8 @@ test("a failing pin range is the placeholder and the parser stays ungrounded", a
   );
   const answer = String(done.answerText);
   assert.notEqual(done.fallbackCode, "invalid_citations");
-  assert.match(answer, /\[citation not verified\]/);
+  assert.equal(done.fallbackCode, "prune_emptied_draft");
+  assert.equal(done.abstained, true);
   assert.equal(answer.includes("SO 39(2)"), false);
 });
 
@@ -462,4 +467,41 @@ test("an unadmitted number range is withheld rather than served", async () => {
   assert.notEqual(done.answerState, "supported");
   assert.equal(answer.includes("900"), false);
   assert.equal(answer.includes("905"), false);
+});
+
+// Served controls for the procedure act check: a synthetic standing order whose may-clause contains the planner act
+// (sit), so the check keeps it and the mixed-bracket list and the failing-range placeholder are still served.
+const SO990_SIT = "(1) The House may sit on any day the Business Committee sets.\n(2) The House may sit beyond the usual hours on a motion without notice.";
+const RULING_990 = "The Speaker rules on every point of order raised during a sitting and states the decision to the House.";
+
+test("served control: a bare number in a mixed bracket stays on the standing-order list when the may-clause contains the planner act", async () => {
+  const done = await ask(
+    "Bottom line:\nThe House may sit [SO 990, 991, 990/1].\n\nSettlement: supported",
+    [
+      source("SO 990", SO990_SIT),
+      source("SO 991", "The House sits when the Speaker so decides."),
+      source("990/1", RULING_990, "speakers_rulings"),
+    ],
+  );
+  const answer = String(done.answerText);
+  assert.equal(done.fallbackCode ?? "none", "none");
+  assert.equal(done.abstained, false);
+  assert.match(answer, /SO 990, 991|\[SO 991\]/);
+  assert.match(answer, /990\/1|Speakers' ruling 990\/1/);
+  assert.equal(answer.includes("[991]"), false);
+});
+
+test("served control: a failing pin range is the placeholder when the may-clause contains the planner act", async () => {
+  const done = await ask(
+    "Bottom line:\nThe House may sit [SO 990(2)-(3), 990/1].\n\nSettlement: supported",
+    [
+      source("SO 990", SO990_SIT),
+      source("990/1", RULING_990, "speakers_rulings"),
+    ],
+  );
+  const answer = String(done.answerText);
+  assert.notEqual(done.fallbackCode, "invalid_citations");
+  assert.equal(done.abstained, false);
+  assert.match(answer, /\[citation not verified\]/);
+  assert.equal(answer.includes("SO 990(2)"), false);
 });

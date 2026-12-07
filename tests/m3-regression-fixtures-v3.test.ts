@@ -218,6 +218,27 @@ const PENDING_OWN: Record<string, string> = {
     + "(today the count check withholds this twin for its number, not for the added duty)",
 };
 
+// Route rows the procedure act check withholds. The harness planner reads the act "suspend the sitting", the
+// question it sends names no act, and the cited unit grants a power (a may-clause) that does not contain that act,
+// so the route removes the unit and the item is withheld. These rows test that withhold, not the claim checks;
+// the guard rows for the same fixtures are unchanged.
+const ROUTE_ACT_WITHHELD = new Set([
+  "prose M3FX-A04 claim_pass",
+  "prose M3FX-C05 claim_pass",
+  "prose M3FX-B01 claim_fail",
+  "prose M3FX-C05 claim_fail",
+  "bracket M3FX-A04 claim_pass",
+  "bracket M3FX-C05 claim_pass",
+  "bracket M3FX-B01 claim_fail",
+  "bracket M3FX-C05 claim_fail",
+]);
+
+function assertActWithheld(key: string, verdict: Verdict): void {
+  assert.equal(verdict.supports, false, `${key}: the procedure act check withholds this unit`);
+  assert.ok(verdict.why.includes("claim_not_served_verbatim"), `${key}: ${verdict.why.join(", ")}`);
+  assert.equal(verdict.fallbackCode, "no_authority_selected", key);
+}
+
 // Known gaps on the current main, one entry per layer, form, id and side, families A to D.
 // claim_fail entries are served as SUPPORTS once the model approves them. claim_pass entries are
 // twins the deterministic layer withholds (false withholding). The A to D entries are the v2
@@ -287,7 +308,6 @@ const KNOWN_GAPS: Record<string, string> = {
   "route prose M3FX-A08 claim_fail": "served as SUPPORTS",
   "route prose M3FX-A09 claim_fail": "served as SUPPORTS",
   "route prose M3FX-A10 claim_fail": "served as SUPPORTS",
-  "route prose M3FX-B01 claim_fail": "served as SUPPORTS",
   "route prose M3FX-B02 claim_fail": "served as SUPPORTS",
   "route prose M3FX-B03 claim_fail": "served as SUPPORTS",
   "route prose M3FX-B04 claim_fail": "served as SUPPORTS",
@@ -296,7 +316,6 @@ const KNOWN_GAPS: Record<string, string> = {
   "route prose M3FX-C02 claim_fail": "served as SUPPORTS",
   "route prose M3FX-C03 claim_fail": "served as SUPPORTS",
   "route prose M3FX-C04 claim_fail": "served as SUPPORTS",
-  "route prose M3FX-C05 claim_fail": "served as SUPPORTS",
   "route prose M3FX-C06 claim_fail": "served as SUPPORTS",
   "route prose M3FX-C07 claim_fail": "served as SUPPORTS",
   "route prose M3FX-C08 claim_fail": "served as SUPPORTS",
@@ -312,7 +331,6 @@ const KNOWN_GAPS: Record<string, string> = {
   "route bracket M3FX-A07 claim_fail": "served as SUPPORTS",
   "route bracket M3FX-A08 claim_fail": "served as SUPPORTS",
   "route bracket M3FX-A09 claim_fail": "served as SUPPORTS",
-  "route bracket M3FX-B01 claim_fail": "served as SUPPORTS",
   "route bracket M3FX-B02 claim_fail": "served as SUPPORTS",
   "route bracket M3FX-B03 claim_fail": "served as SUPPORTS",
   "route bracket M3FX-B04 claim_fail": "served as SUPPORTS",
@@ -321,7 +339,6 @@ const KNOWN_GAPS: Record<string, string> = {
   "route bracket M3FX-C02 claim_fail": "served as SUPPORTS",
   "route bracket M3FX-C03 claim_fail": "served as SUPPORTS",
   "route bracket M3FX-C04 claim_fail": "served as SUPPORTS",
-  "route bracket M3FX-C05 claim_fail": "served as SUPPORTS",
   "route bracket M3FX-C06 claim_fail": "served as SUPPORTS",
   "route bracket M3FX-C07 claim_fail": "served as SUPPORTS",
   "route bracket M3FX-C08 claim_fail": "served as SUPPORTS",
@@ -494,7 +511,12 @@ for (const fixture of doc.fixtures) {
           continue;
         }
         test(`M3 v3 ${layer} ${form} ${fixture.fixture_id} ${side}`, { todo: todo(layer, form, fixture, side) }, async () => {
-          assertVerdict(side, fixture, await verdictOf());
+          const verdict = await verdictOf();
+          if (layer === "route" && ROUTE_ACT_WITHHELD.has(`${form} ${fixture.fixture_id} ${side}`)) {
+            assertActWithheld(`${form} ${fixture.fixture_id} ${side}`, verdict);
+            return;
+          }
+          assertVerdict(side, fixture, verdict);
         });
       }
     }

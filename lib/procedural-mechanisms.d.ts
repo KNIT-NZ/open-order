@@ -17,6 +17,7 @@ export function splitActAndObject(action: string): { act: string[]; object: stri
 export function suffixStem(word: string): string;
 export function actAttestation(quote: string, action?: string, verb?: string, objectText?: string): "clean" | "unconfirmed";
 export function quoteAttestsActAndObject(quote: string, action?: string, verb?: string, objectText?: string): boolean;
+export function mayClauseLacksAct(source: string | null | undefined, action?: string, verb?: string, objectText?: string): boolean;
 export function parseSettlement(answerText: string): {
   text: string;
   settlement: "supported" | "partial" | "not_answered" | null;

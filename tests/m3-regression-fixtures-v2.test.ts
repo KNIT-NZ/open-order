@@ -35,7 +35,7 @@ import {
   unverifiedQuotedClaimIds,
   withholdAbsenceClaimCitations,
 } from "../lib/procedural-reasoning";
-import { answerDraft, askRoute, authority } from "./answer-route-harness";
+import { NEUTRAL_QUESTION, answerDraft, askRoute, authority } from "./answer-route-harness";
 
 type Side = "claim_fail" | "claim_pass";
 type Form = "prose" | "bracket";
@@ -125,12 +125,13 @@ function guardVerdict(sentenceText: string, unit: Feed): Verdict {
   return { supports: why.length === 0, why };
 }
 
-async function routeVerdict(sentenceText: string, unit: Feed): Promise<Verdict> {
+async function routeVerdict(sentenceText: string, unit: Feed, question?: string): Promise<Verdict> {
   const source = { ...authority(unit.label, unit.label, unit.ruling ? "speakers_rulings" : "standing_orders"), sectionContent: unit.content };
   const { done } = await askRoute({
     draft: answerDraft([["Bottom line:", [sentenceText]]]),
     authorities: [source],
     adjudicatorSelects: [unit.label],
+    question,
   });
   const text = String(done.answerText ?? "");
   const body = sentenceText.slice(0, sentenceText.lastIndexOf(" ["));
@@ -163,6 +164,27 @@ function todo(layer: Layer, form: Form, fixture: Fixture, side: Side): string | 
   const expected = side === "claim_fail" ? fixture.expected_fail : fixture.expected_pass;
   const klass = codes.get(expected.reason_code)?.class ?? "?";
   return `known gap ${fixture.fixture_id} family ${fixture.family} form ${form}: ${side} ${expected.reason_code} (class ${klass}); ${reason}`;
+}
+
+// Route rows the procedure act check withholds. The harness planner reads the act "suspend the sitting", the
+// question it sends names no act, and the cited unit grants a power (a may-clause) that does not contain that act,
+// so the route removes the unit and the item is withheld. These rows test that withhold, not the claim checks;
+// the guard rows for the same fixtures are unchanged.
+const ROUTE_ACT_WITHHELD = new Set([
+  "prose M3FX-A04 claim_pass",
+  "prose M3FX-C05 claim_pass",
+  "prose M3FX-B01 claim_fail",
+  "prose M3FX-C05 claim_fail",
+  "bracket M3FX-A04 claim_pass",
+  "bracket M3FX-C05 claim_pass",
+  "bracket M3FX-B01 claim_fail",
+  "bracket M3FX-C05 claim_fail",
+]);
+
+function assertActWithheld(key: string, verdict: Verdict): void {
+  assert.equal(verdict.supports, false, `${key}: the procedure act check withholds this unit`);
+  assert.ok(verdict.why.includes("claim_not_served_verbatim"), `${key}: ${verdict.why.join(", ")}`);
+  assert.equal(verdict.fallbackCode, "no_authority_selected", key);
 }
 
 // Known gaps at parent b658bfb8 (main 6448b7e2 plus the v1 suite), one entry per layer, form, id and side.
@@ -233,7 +255,6 @@ const KNOWN_GAPS: Record<string, string> = {
   "route prose M3FX-A08 claim_fail": "served as SUPPORTS",
   "route prose M3FX-A09 claim_fail": "served as SUPPORTS",
   "route prose M3FX-A10 claim_fail": "served as SUPPORTS",
-  "route prose M3FX-B01 claim_fail": "served as SUPPORTS",
   "route prose M3FX-B02 claim_fail": "served as SUPPORTS",
   "route prose M3FX-B03 claim_fail": "served as SUPPORTS",
   "route prose M3FX-B04 claim_fail": "served as SUPPORTS",
@@ -242,7 +263,6 @@ const KNOWN_GAPS: Record<string, string> = {
   "route prose M3FX-C02 claim_fail": "served as SUPPORTS",
   "route prose M3FX-C03 claim_fail": "served as SUPPORTS",
   "route prose M3FX-C04 claim_fail": "served as SUPPORTS",
-  "route prose M3FX-C05 claim_fail": "served as SUPPORTS",
   "route prose M3FX-C06 claim_fail": "served as SUPPORTS",
   "route prose M3FX-C07 claim_fail": "served as SUPPORTS",
   "route prose M3FX-C08 claim_fail": "served as SUPPORTS",
@@ -258,7 +278,6 @@ const KNOWN_GAPS: Record<string, string> = {
   "route bracket M3FX-A07 claim_fail": "served as SUPPORTS",
   "route bracket M3FX-A08 claim_fail": "served as SUPPORTS",
   "route bracket M3FX-A09 claim_fail": "served as SUPPORTS",
-  "route bracket M3FX-B01 claim_fail": "served as SUPPORTS",
   "route bracket M3FX-B02 claim_fail": "served as SUPPORTS",
   "route bracket M3FX-B03 claim_fail": "served as SUPPORTS",
   "route bracket M3FX-B04 claim_fail": "served as SUPPORTS",
@@ -267,7 +286,6 @@ const KNOWN_GAPS: Record<string, string> = {
   "route bracket M3FX-C02 claim_fail": "served as SUPPORTS",
   "route bracket M3FX-C03 claim_fail": "served as SUPPORTS",
   "route bracket M3FX-C04 claim_fail": "served as SUPPORTS",
-  "route bracket M3FX-C05 claim_fail": "served as SUPPORTS",
   "route bracket M3FX-C06 claim_fail": "served as SUPPORTS",
   "route bracket M3FX-C07 claim_fail": "served as SUPPORTS",
   "route bracket M3FX-C08 claim_fail": "served as SUPPORTS",
@@ -346,7 +364,12 @@ for (const fixture of doc.fixtures) {
         assertVerdict(side, fixture.fixture_id, guardVerdict(text, unit));
       });
       test(`M3 v2 route ${form} ${fixture.fixture_id} ${side}`, { todo: todo("route", form, fixture, side) }, async () => {
-        assertVerdict(side, fixture.fixture_id, await routeVerdict(text, unit));
+        const verdict = await routeVerdict(text, unit);
+        if (ROUTE_ACT_WITHHELD.has(`${form} ${fixture.fixture_id} ${side}`)) {
+          assertActWithheld(`${form} ${fixture.fixture_id} ${side}`, verdict);
+          return;
+        }
+        assertVerdict(side, fixture.fixture_id, verdict);
       });
     }
   }
@@ -433,3 +456,33 @@ test("M3 v2 guard M3FX-D05 claim_fail: a revoked unit is no authority, in either
     assert.equal(verdict.supports, false, `M3FX-D05 ${form} claim_fail must not be SUPPORTS at the guard`);
   }
 });
+
+// Served controls for the route rows the procedure act check withholds (A04 and C05 claim_pass): synthetic units
+// whose may-clause contains the harness planner act (suspend the sitting), with claim_pass sentences that restate
+// them directly or keep their condition. They are asked with a question that names no act, as the withheld rows
+// are, so the procedure act check runs and keeps the unit. The route must return SUPPORTS for each, in both forms.
+const SERVED_CONTROLS: Array<{ name: string; unit: Feed; prose: string; bracket: string }> = [
+  {
+    name: "a direct restatement",
+    unit: { cite: "SO 990", label: "SO 990", ruling: false, inCorpus: true,
+      content: "The Speaker may suspend the sitting of the House for a period the Speaker decides." },
+    prose: "SO 990 states that the Speaker may suspend the sitting of the House for a period the Speaker decides [SO 990].",
+    bracket: "The Speaker may suspend the sitting of the House for a period the Speaker decides [SO 990].",
+  },
+  {
+    name: "a claim that keeps the condition",
+    unit: { cite: "SO 991", label: "SO 991", ruling: false, inCorpus: true,
+      content: "The Speaker may suspend the sitting only if the House has first agreed to a motion to that effect." },
+    prose: "SO 991 states that the Speaker may suspend the sitting only if the House has first agreed to a motion to that effect [SO 991].",
+    bracket: "The Speaker may suspend the sitting only if the House has first agreed to a motion to that effect [SO 991].",
+  },
+];
+for (const control of SERVED_CONTROLS) {
+  for (const form of ["prose", "bracket"] as const) {
+    test(`M3 v2 route ${form} served control: ${control.name} of a may-clause that contains the planner act is SUPPORTS`, async () => {
+      const verdict = await routeVerdict(form === "prose" ? control.prose : control.bracket, control.unit, NEUTRAL_QUESTION);
+      assert.equal(verdict.supports, true, verdict.why.join(", "));
+      assert.equal(verdict.fallbackCode ?? "none", "none");
+    });
+  }
+}

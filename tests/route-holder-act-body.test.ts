@@ -6,7 +6,7 @@ import { NextRequest } from "next/server";
 import type { AiGenerateJsonRequest, AiStreamTextRequest } from "../lib/ai/types";
 import type { ProceduralSearchResponse, ProceduralSearchResult } from "../lib/procedural-search";
 import { AiProviderError } from "../lib/ai/errors";
-import { granteeHolder } from "../lib/procedural-mechanisms";
+import { granteeHolder, mayClauseLacksAct } from "../lib/procedural-mechanisms";
 import { searchPlanSchema } from "../lib/ai/search-plan-schema";
 import { EF_OK, answerDraft } from "./answer-route-harness";
 
@@ -195,12 +195,11 @@ const NO_ACT_Q = "Is that allowed during the sitting of the House?";
 const LACKS_ACT = "The House may adjourn the sitting at any time on a motion moved without notice.";
 const HAS_ACT = "The Speaker may suspend the sitting of the House for a period the Speaker decides.";
 
-// The procedure route keeps no act check on the pack (an existing pinned expectation), so it is a known gap here.
-const PROCEDURE_GAP = "known gap: the procedure route serves a unit without a planner-only act";
+// On the procedure route a unit that grants a power (a positive may-clause) must contain the planner act, as on the
+// outage route. Units that grant no power keep their earlier behaviour on the procedure route.
 for (const route of ["procedure", "outage"] as const) {
   for (const stubSelector of [false, true]) {
-    test(`planner-only act, ${route}, ${stubSelector ? "stubbed" : "real"} selector: a unit without the act is withheld`,
-      route === "procedure" ? { todo: PROCEDURE_GAP } : {}, async () => {
+    test(`planner-only act, ${route}, ${stubSelector ? "stubbed" : "real"} selector: a unit without the act is withheld`, async () => {
       const r = await run({ route, question: NO_ACT_Q, units: [unit("SO 993", "s993", LACKS_ACT)], stubSelector, claim: "The House may adjourn the sitting" });
       assert.equal(r.routingReason, ROUTE_REASON[route]);
       assert.equal(r.served, false);
@@ -214,6 +213,69 @@ for (const route of ["procedure", "outage"] as const) {
     });
   }
 }
+
+const NO_GRANT = "The sitting of the House is adjourned at the time the Business Committee sets.";
+const NEGATIVE_GRANT = "No member may adjourn the sitting while a division is being held.";
+const DENIAL = "The House may not adjourn the sitting while a division is being held.";
+
+test("planner-only act, function: a may-clause without the planner act is caught; one with the act is not", () => {
+  assert.equal(mayClauseLacksAct(LACKS_ACT, "suspend the sitting", "suspend", "sitting"), true);
+  assert.equal(mayClauseLacksAct("The sitting may be adjourned by the House at any time.", "suspend the sitting", "suspend", "sitting"), true);
+  assert.equal(mayClauseLacksAct(HAS_ACT, "suspend the sitting", "suspend", "sitting"), false);
+  assert.equal(mayClauseLacksAct("The sitting may be suspended by the Speaker.", "suspend the sitting", "suspend", "sitting"), false);
+});
+
+test("planner-only act, function: a unit that grants no power is never caught", () => {
+  for (const body of [NO_GRANT, NEGATIVE_GRANT, DENIAL, "", null]) {
+    assert.equal(mayClauseLacksAct(body, "suspend the sitting", "suspend", "sitting"), false, String(body));
+  }
+});
+
+test("planner-only act, procedure, stubbed selector: a may-clause without the act beside one with it serves only the one with it, capped to partial", async () => {
+  const r = await run({ route: "procedure", question: NO_ACT_Q, stubSelector: true, claim: "The Speaker may suspend the sitting",
+    units: [unit("SO 993", "s993", LACKS_ACT), unit("SO 994", "s994", HAS_ACT)] });
+  assert.equal(r.routingReason, "planner_procedure");
+  assert.equal(r.served, true);
+  assert.deepEqual(r.shown, ["SO 994"]);
+  assert.equal(r.answerState, "partial");
+});
+
+test("planner-only act, procedure, real selector: when the selector keeps only the may-clause without the act, the item is withheld", async () => {
+  const r = await run({ route: "procedure", question: NO_ACT_Q, stubSelector: false, claim: "The Speaker may suspend the sitting",
+    units: [unit("SO 993", "s993", LACKS_ACT), unit("SO 994", "s994", HAS_ACT)] });
+  assert.equal(r.routingReason, "planner_procedure");
+  assert.equal(r.served, false);
+  assert.equal(r.answerState, "not_answered");
+  assert.equal(r.shown.includes("SO 993"), false);
+});
+
+for (const stubSelector of [false, true]) {
+  const sel = stubSelector ? "stubbed" : "real";
+  test(`planner-only act, procedure, ${sel} selector: a unit whose may-clause denies a power is unchanged by the act check`, async () => {
+    const r = await run({ route: "procedure", question: NO_ACT_Q, stubSelector, claim: "The House may not adjourn the sitting during a division",
+      units: [unit("SO 997", "s997", DENIAL)] });
+    assert.equal(r.routingReason, "planner_procedure");
+    assert.equal(r.served, true);
+    assert.equal(r.answerState, "supported");
+    assert.deepEqual(r.shown, ["SO 997"]);
+  });
+  test(`planner-only act, procedure, ${sel} selector: with no planner act the may-clause unit is unchanged`, async () => {
+    const r = await run({ route: "procedure", question: NO_ACT_Q, stubSelector, plannerAct: false, claim: "The House may adjourn the sitting",
+      units: [unit("SO 993", "s993", LACKS_ACT)] });
+    assert.equal(r.routingReason, "planner_procedure");
+    assert.equal(r.served, true);
+    assert.deepEqual(r.shown, ["SO 993"]);
+  });
+}
+
+test("planner-only act, procedure, stubbed selector: a unit with no may-clause is unchanged by the act check", async () => {
+  const r = await run({ route: "procedure", question: NO_ACT_Q, stubSelector: true, claim: "The sitting is adjourned at the set time",
+    units: [unit("SO 998", "s998", NO_GRANT)] });
+  assert.equal(r.routingReason, "planner_procedure");
+  assert.equal(r.served, true);
+  assert.equal(r.answerState, "supported");
+  assert.deepEqual(r.shown, ["SO 998"]);
+});
 
 test("planner-only act: kind_absent carries no planner act, because a situation without a kind is dropped", () => {
   const plan = searchPlanSchema.parse({ intent: "admissibility", preferredCorpus: null, searchQueries: ["q"],
@@ -267,4 +329,30 @@ test("empty body, procedure: an empty pack with a retrieved null-content unit en
   assert.ok(r.done, "the route sent a done event");
   assert.equal(r.events.includes("error"), false);
   assert.equal(r.served, false);
+});
+
+// Object half of the act check: a may-clause with the planner verb but another object does not attest the act.
+const VERB_ONLY = "The Speaker may suspend a member for the rest of the day.";
+const VERB_AND_OBJECT = "The Speaker may suspend the sitting for the rest of the day.";
+
+test("planner-only act, function: a may-clause with the planner verb but not its object is caught", () => {
+  assert.equal(mayClauseLacksAct(VERB_ONLY, "suspend the sitting", "suspend", "sitting"), true);
+});
+
+test("planner-only act, function: a may-clause with the planner verb and its object is not caught", () => {
+  assert.equal(mayClauseLacksAct(VERB_AND_OBJECT, "suspend the sitting", "suspend", "sitting"), false);
+});
+
+test("planner-only act, procedure, stubbed selector: a verb-only may-clause is withheld and one with the object is served", async () => {
+  const withheld = await run({ route: "procedure", question: NO_ACT_Q, stubSelector: true, claim: "The Speaker may suspend a member",
+    units: [unit("SO 990", "s990", VERB_ONLY)] });
+  assert.equal(withheld.routingReason, "planner_procedure");
+  assert.equal(withheld.served, false);
+  assert.equal(withheld.answerState, "not_answered");
+  assert.deepEqual(withheld.shown, []);
+  const served = await run({ route: "procedure", question: NO_ACT_Q, stubSelector: true, claim: "The Speaker may suspend the sitting",
+    units: [unit("SO 991", "s991", VERB_AND_OBJECT)] });
+  assert.equal(served.routingReason, "planner_procedure");
+  assert.equal(served.served, true);
+  assert.deepEqual(served.shown, ["SO 991"]);
 });
