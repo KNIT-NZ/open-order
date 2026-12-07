@@ -1,0 +1,128 @@
+/**
+ * Offline spike runner. Takes a units file, a rows file, an optional edges TSV and an output path, all by path.
+ * Writes ONLY to the output path (created exclusively; an existing file stops the run). Question and answer text go
+ * nowhere else: stdout carries one count line, and nothing is logged. Evidence spans are never written; per-item
+ * records carry codes, offsets and sha256 only. The model call is injected; tests pass a fake caller.
+ *
+ * Rank signals (planner-off lexicalFit, routeFit, flags, searchRank per unit) come from a signals file by path; a row
+ * with no signals is withheld with rank_signals_missing and no call is made.
+ *
+ * Usage: node --import tsx scripts/qc1-offline-runner.ts --units U.json --rows R.jsonl --signals S.jsonl --out OUT.jsonl [--edges E.tsv]
+ */
+import { closeSync, openSync, readFileSync, writeSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+import { draftRow } from "../lib/ai/qc1-drafter";
+import type { DraftCaller } from "../lib/ai/qc1-gemini-adapter";
+import { buildPack, loadUnits, parseEdges, type EdgeOptions, type RankSignals } from "../lib/ai/qc1-pack";
+import type { TimerClock } from "../lib/ai/qc1-timeouts";
+
+export const ROW_DEADLINE_MS = 270_000;
+
+export type OfflineRunInput = {
+  unitsPath: string;
+  rowsPath: string;
+  outPath: string;
+  edgesPath?: string | null;
+  signalsPath: string;
+  caller: DraftCaller;
+  clock?: TimerClock;
+  edgeOptions?: EdgeOptions;
+};
+
+/** Rows: a JSON array or JSON lines, each { id | row_id, question }. */
+export function readRows(text: string): Array<{ id: string; question: string }> {
+  const trimmed = text.trim();
+  const values: unknown[] = trimmed.startsWith("[") ? JSON.parse(trimmed) : trimmed.split(/\r?\n/).filter(Boolean).map((line) => JSON.parse(line));
+  return values.map((value) => {
+    const row = value as Record<string, unknown>;
+    const id = String(row.id ?? row.row_id ?? "");
+    const question = typeof row.question === "string" ? row.question : "";
+    if (!id || !question) throw new Error("rows_row_unreadable");
+    return { id, question };
+  });
+}
+
+/** Signals: JSON lines, each { id, sectionId, lexicalFit, routeFit, flags, searchRank }. */
+export function readSignals(text: string): Map<string, Map<string, RankSignals>> {
+  const out = new Map<string, Map<string, RankSignals>>();
+  for (const line of text.split(/\r?\n/).filter(Boolean)) {
+    const row = JSON.parse(line) as Record<string, unknown>;
+    const id = String(row.id ?? "");
+    const sectionId = String(row.sectionId ?? "");
+    const signal = { lexicalFit: Number(row.lexicalFit), routeFit: Number(row.routeFit), flags: Number(row.flags), searchRank: Number(row.searchRank ?? 0) };
+    if (!id || !sectionId) throw new Error("signals_row_unreadable");
+    if (!out.has(id)) out.set(id, new Map());
+    out.get(id)?.set(sectionId, signal);
+  }
+  return out;
+}
+
+export async function runOffline(input: OfflineRunInput): Promise<{ rows: number; served: number; withheld: number }> {
+  const units = loadUnits(JSON.parse(readFileSync(input.unitsPath, "utf8")));
+  const edges = input.edgesPath ? parseEdges(readFileSync(input.edgesPath, "utf8")) : [];
+  const rows = readRows(readFileSync(input.rowsPath, "utf8"));
+  const signals = readSignals(readFileSync(input.signalsPath, "utf8"));
+  const now = input.clock?.now ?? (() => Date.now());
+  const fd = openSync(input.outPath, "wx");
+  let served = 0;
+  try {
+    for (const row of rows) {
+      let pack: ReturnType<typeof buildPack>;
+      try {
+        pack = buildPack({ question: row.question, units, edges, edgeOptions: input.edgeOptions, signals: signals.get(row.id) ?? new Map() });
+      } catch (error) {
+        const code = error instanceof Error && /^[a-z_]+$/.test(error.message) ? error.message : "pack_failed";
+        writeSync(fd, `${JSON.stringify({ id: row.id, status: "withheld", code, answer_text: null, done_keys: [], pack: null, trace: null })}\n`);
+        continue;
+      }
+      const outcome = await draftRow({
+        question: row.question, pack: pack.units, caller: input.caller, clock: input.clock, budgetDeadlineAt: now() + ROW_DEADLINE_MS,
+      });
+      if (outcome.status === "served") served += 1;
+      const record = {
+        id: row.id,
+        status: outcome.status,
+        code: outcome.code,
+        answer_text: outcome.answerText,
+        done_keys: Object.keys(outcome.donePayload),
+        pack: { tokens: pack.tokens, budget: pack.budget, entries: pack.entries, skipped: pack.skipped },
+        trace: outcome.trace,
+      };
+      writeSync(fd, `${JSON.stringify(record)}\n`);
+    }
+  } finally {
+    closeSync(fd);
+  }
+  return { rows: rows.length, served, withheld: rows.length - served };
+}
+
+function argValue(args: string[], name: string): string | null {
+  const at = args.indexOf(name);
+  return at >= 0 && at + 1 < args.length ? args[at + 1] : null;
+}
+
+async function main(): Promise<void> {
+  const args = process.argv.slice(2);
+  const unitsPath = argValue(args, "--units");
+  const rowsPath = argValue(args, "--rows");
+  const outPath = argValue(args, "--out");
+  const signalsPath = argValue(args, "--signals");
+  if (!unitsPath || !rowsPath || !outPath || !signalsPath) {
+    process.stderr.write("usage: --units PATH --rows PATH --signals PATH --out PATH [--edges PATH] [--include-low-precision]\n");
+    process.exitCode = 2;
+    return;
+  }
+  const { makeGeminiDraftCaller } = await import("../lib/ai/qc1-gemini-adapter");
+  const summary = await runOffline({
+    unitsPath, rowsPath, outPath, signalsPath, edgesPath: argValue(args, "--edges"), caller: makeGeminiDraftCaller(),
+    edgeOptions: { includeLowPrecision: args.includes("--include-low-precision") },
+  });
+  process.stdout.write(`rows=${summary.rows} served=${summary.served} withheld=${summary.withheld}\n`);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch(() => {
+    process.stderr.write("qc1 runner failed\n");
+    process.exitCode = 1;
+  });
+}
