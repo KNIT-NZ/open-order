@@ -18,7 +18,7 @@ const UNITS: PackUnit[] = [
   u("appendix-a-table-1-row-2", "Appendix A"), u("appendix-b-cl-15", "Appendix B cl 15", true),
   u("sr-1", "SR 1/2026", false, "speakers_rulings"),
 ];
-const sig = (lexicalFit: number): RankSignals => ({ lexicalFit, routeFit: 0, flags: 0, searchRank: 0 });
+const sig = (lexicalFit: number): RankSignals => ({ lexicalFit, routeFit: 0, flags: 0, searchRank: 0, dvd_match: 0 });
 const signalsFor = (units: readonly PackUnit[]) => new Map(units.map((unit) => [unit.sectionId, sig(0)] as const));
 
 test("the pool keeps plain and lettered SOs, drops revoked ones, and excludes appendix and other-corpus keys (count on a synthetic fixture)", () => {
@@ -44,7 +44,7 @@ test("unknown key shapes in the Standing Orders corpus fail closed, in the pool 
   const paths = { unitsPath: join(dir, "u.json"), rowsPath: join(dir, "r.jsonl"), signalsPath: join(dir, "s.jsonl"), outPath: join(dir, "o.jsonl") };
   writeFileSync(paths.unitsPath, JSON.stringify({ units: [...UNITS, u("so-12-x", "SO 12")] }));
   writeFileSync(paths.rowsPath, JSON.stringify({ id: "a", question: "q?" }));
-  writeFileSync(paths.signalsPath, JSON.stringify({ id: "a", sectionId: "so-1", lexicalFit: 0, routeFit: 0, flags: 0, searchRank: 0 }));
+  writeFileSync(paths.signalsPath, JSON.stringify({ id: "a", sectionId: "so-1", lexicalFit: 0, routeFit: 0, flags: 0, searchRank: 0, dvd_match: 0 }));
   let calls = 0;
   await assert.rejects(runOffline({ ...paths, caller: async () => { calls += 1; return { text: "", finishReason: "STOP" }; } }), /units_unknown_key_shape/);
   assert.equal(existsSync(paths.outPath), false, "no output is written");

@@ -2,12 +2,12 @@
  * Spike pack builder. Pure: units and edges are passed in (the runner reads them from paths); no edge is built in.
  *
  * Rank key (planner off), in order: (1) explicit SO match desc, (2) lexicalFit desc (eps 1e-9), (3) routeFit desc
- * (eps 1e-9), (4) eligibility flags passed desc (a boost, never a filter), (5) search rank desc, (6) sectionId asc in
- * code-unit order. Pool: every live Standing Orders unit keyed so-<n> or so-<n><letters> (lettered
+ * (eps 1e-9), (4) eligibility flags passed desc (a boost, never a filter), (5) dvd_match desc, (6) search rank desc,
+ * (7) sectionId asc in code-unit order. Pool: every live Standing Orders unit keyed so-<n> or so-<n><letters> (lettered
  * SOs included), not revoked by the pack marker; appendix keys are excluded; any other key shape in the Standing
- * Orders corpus fails closed (units_unknown_key_shape). Signals (2)-(5) are supplied per question by the caller
- * (computed by a separate planner-off build); this module computes only (1) and (6). A pool unit with no valid
- * supplied signals stops the build (fail closed): no default ranking.
+ * Orders corpus fails closed (units_unknown_key_shape). Signals (2)-(6) are supplied per question by the caller
+ * (computed by a separate planner-off build; dvd_match is read, never recomputed); this module computes only (1) and
+ * (7). A pool unit with no valid supplied signals stops the build (fail closed): no default ranking.
  *
  * Budget rule, in order: (1) ranked units whole, in rank order, until the next one does not fit; (2) remaining budget
  * to one-hop closure groups of the included ranked units, in rank order, every usable edge type except defined_term;
@@ -22,7 +22,7 @@ export const QC1_PACK_BUDGET = 30_000;
 
 export type PackUnit = VerifierUnit & { revoked: boolean; path: string[] };
 /** Per-unit planner-off ranking signals for one question. */
-export type RankSignals = { lexicalFit: number; routeFit: number; flags: number; searchRank: number };
+export type RankSignals = { lexicalFit: number; routeFit: number; flags: number; dvd_match: number; searchRank: number };
 export type EdgeRow = {
   src: string; dst: string; type: string; anchor: string; dstAnchor: string; evidence: string; confidence: string; status: string; flags: string[];
   /** Pins already resolved by joinIdsEvidence (each with the pin as written). Absent: resolve from evidence in order. */
@@ -234,7 +234,8 @@ export function rankPool(question: string, units: readonly PackUnit[], signals: 
   const asked = explicitKeys(question);
   const ranked = pool.map((unit) => {
     const signal = signals.get(unit.sectionId);
-    if (!signal || ![signal.lexicalFit, signal.routeFit, signal.flags, signal.searchRank].every(Number.isFinite)) throw new Error("rank_signals_missing");
+    if (!signal || ![signal.lexicalFit, signal.routeFit, signal.flags, signal.searchRank].every(Number.isFinite) ||
+        (signal.dvd_match !== 0 && signal.dvd_match !== 1)) throw new Error("rank_signals_missing");
     return { unit, explicit: asked.has(unit.sectionId) ? 1 : 0, ...signal };
   });
   return ranked.sort((a, b) => {
@@ -242,6 +243,7 @@ export function rankPool(question: string, units: readonly PackUnit[], signals: 
     if (Math.abs(b.lexicalFit - a.lexicalFit) > 1e-9) return b.lexicalFit - a.lexicalFit;
     if (Math.abs(b.routeFit - a.routeFit) > 1e-9) return b.routeFit - a.routeFit;
     if (a.flags !== b.flags) return b.flags - a.flags;
+    if (a.dvd_match !== b.dvd_match) return b.dvd_match - a.dvd_match;
     if (a.searchRank !== b.searchRank) return b.searchRank - a.searchRank;
     return a.unit.sectionId < b.unit.sectionId ? -1 : a.unit.sectionId > b.unit.sectionId ? 1 : 0;
   });

@@ -23,7 +23,7 @@ function setup() {
     JSON.stringify({ id: "r1", question: `Who decides when a suspended sitting resumes ${MARK}?` }),
     JSON.stringify({ id: "r2", question: `A row with no signals ${MARK}?` }),
   ].join("\n"));
-  writeFileSync(signalsPath, `${JSON.stringify({ id: "r1", sectionId: "so-1", lexicalFit: 0.5, routeFit: 0, flags: 1, searchRank: 0 })}\n`);
+  writeFileSync(signalsPath, `${JSON.stringify({ id: "r1", sectionId: "so-1", lexicalFit: 0.5, routeFit: 0, flags: 1, searchRank: 0, dvd_match: 0 })}\n`);
   return { dir, unitsPath, rowsPath, signalsPath, outPath: join(dir, "out.jsonl") };
 }
 const draft = { bl: "Whenever the Speaker suspends a sitting, the Speaker decides when the sitting resumes.", items: [
@@ -84,8 +84,8 @@ function idsSetup() {
   units.units.push({ sectionId: "so-6", citationLabel: "SO 6", documentCorpus: "standing_orders", heading: "Linked", sectionContent: "(1) The Speaker may also adjourn the House.", path: [], revoked: false });
   writeFileSync(paths.unitsPath, JSON.stringify(units));
   writeFileSync(paths.signalsPath, [
-    JSON.stringify({ id: "r1", sectionId: "so-1", lexicalFit: 0.5, routeFit: 0, flags: 1, searchRank: 0 }),
-    JSON.stringify({ id: "r1", sectionId: "so-6", lexicalFit: 0, routeFit: 0, flags: 0, searchRank: 0 }),
+    JSON.stringify({ id: "r1", sectionId: "so-1", lexicalFit: 0.5, routeFit: 0, flags: 1, searchRank: 0, dvd_match: 0 }),
+    JSON.stringify({ id: "r1", sectionId: "so-6", lexicalFit: 0, routeFit: 0, flags: 0, searchRank: 0, dvd_match: 0 }),
   ].join("\n"));
   writeFileSync(paths.rowsPath, JSON.stringify({ id: "r1", question: `Who decides ${MARK}?` }));
   const idsPath = join(paths.dir, "ids.tsv");
@@ -118,7 +118,7 @@ test("real files (read only, when passed by path): the runner reads --edges and 
   const rowsPath = join(dir, "rows.jsonl");
   const signalsPath = join(dir, "signals.jsonl");
   writeFileSync(rowsPath, JSON.stringify({ id: "r1", question: `Synthetic row ${MARK}` }));
-  writeFileSync(signalsPath, units.map((unit) => JSON.stringify({ id: "r1", sectionId: unit.sectionId, lexicalFit: unit.sectionId === "so-275" ? 1 : 0, routeFit: 0, flags: 0, searchRank: 0 })).join("\n"));
+  writeFileSync(signalsPath, units.map((unit) => JSON.stringify({ id: "r1", sectionId: unit.sectionId, lexicalFit: unit.sectionId === "so-275" ? 1 : 0, routeFit: 0, flags: 0, searchRank: 0, dvd_match: 0 })).join("\n"));
   let calls = 0;
   const caller: DraftCaller = async () => { calls += 1; return { text: "{}", finishReason: "STOP" }; };
   const base = { unitsPath: REAL.units, rowsPath, signalsPath, caller, minGapMs: 0 };

@@ -69,7 +69,7 @@ test("runner output: per-attempt calls hold codes and numbers only, never text",
   const paths = { unitsPath: join(dir, "u.json"), rowsPath: join(dir, "r.jsonl"), signalsPath: join(dir, "s.jsonl"), outPath: join(dir, "o.jsonl") };
   writeFileSync(paths.unitsPath, JSON.stringify({ units: [{ ...UNIT, path: [], revoked: false }] }));
   writeFileSync(paths.rowsPath, JSON.stringify({ id: "a", question: "Who decides when a suspended sitting resumes? QMARK91" }));
-  writeFileSync(paths.signalsPath, JSON.stringify({ id: "a", sectionId: "so-1", lexicalFit: 1, routeFit: 0, flags: 0, searchRank: 0 }));
+  writeFileSync(paths.signalsPath, JSON.stringify({ id: "a", sectionId: "so-1", lexicalFit: 1, routeFit: 0, flags: 0, searchRank: 0, dvd_match: 0 }));
   await runOffline({ ...paths, minGapMs: 0, caller: async () => ({ text: JSON.stringify(DRAFT), finishReason: "STOP", usage: USAGE }) });
   const record = JSON.parse(readFileSync(paths.outPath, "utf8").trim());
   assert.deepEqual(record.calls, [{ task: "draft", outcome: "ok", timeoutSource: null, armedMs: record.calls[0].armedMs, durationMs: record.calls[0].durationMs, finishReason: "STOP", usage: USAGE }]);

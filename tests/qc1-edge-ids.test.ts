@@ -22,7 +22,7 @@ const UNITS: PackUnit[] = [
 ];
 // so-20 ranks just below the asked units and does not fit, so ranked filling stops and closure has room.
 const BUDGET = 200;
-const sig = (lexicalFit: number): RankSignals => ({ lexicalFit, routeFit: 0, flags: 0, searchRank: 0 });
+const sig = (lexicalFit: number): RankSignals => ({ lexicalFit, routeFit: 0, flags: 0, searchRank: 0, dvd_match: 0 });
 const SIGNALS = new Map<string, RankSignals>(UNITS.map((unit) => [unit.sectionId, sig(unit.sectionId === "so-41" ? 1 : unit.sectionId === "so-45" ? 0.9 : unit.sectionId === "so-20" ? 0.8 : 0)]));
 const IDS = [
   "src_key\tdst_key\ttype\tflags",

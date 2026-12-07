@@ -120,7 +120,7 @@ test("runner: call starts across rows are at least 13 s apart and every attempt 
   const paths = { unitsPath: join(dir, "u.json"), rowsPath: join(dir, "r.jsonl"), signalsPath: join(dir, "s.jsonl"), outPath: join(dir, "o.jsonl") };
   writeFileSync(paths.unitsPath, JSON.stringify({ units: [{ sectionId: "so-1", citationLabel: "SO 1", documentCorpus: "standing_orders", heading: "H", sectionContent: `(1) ${span}.`, path: [], revoked: false }] }));
   writeFileSync(paths.rowsPath, ["a", "b", "c"].map((id) => JSON.stringify({ id, question: "Who decides when a suspended sitting resumes?" })).join("\n"));
-  writeFileSync(paths.signalsPath, ["a", "b", "c"].map((id) => JSON.stringify({ id, sectionId: "so-1", lexicalFit: 1, routeFit: 0, flags: 0, searchRank: 0 })).join("\n"));
+  writeFileSync(paths.signalsPath, ["a", "b", "c"].map((id) => JSON.stringify({ id, sectionId: "so-1", lexicalFit: 1, routeFit: 0, flags: 0, searchRank: 0, dvd_match: 0 })).join("\n"));
   const draft = { bl: "Whenever the Speaker suspends a sitting, the Speaker decides when the sitting resumes.", items: [
     { k: "c", t: "If the Speaker suspends a sitting, the Speaker decides when it resumes.", u: "so-1", l: "(1)", s: span, u2: "", l2: "", s2: "" }] };
   const clock = fakeClock(1_000_000);

@@ -19,7 +19,7 @@ const UNITS: PackUnit[] = [
   u("so-20", "SO 20", `(1) ${"The House may sit. ".repeat(40)}`),
   { ...u("appendix-x", "Appendix X", "(1) Appendix text."), documentCorpus: "standing_orders" },
 ];
-const sig = (lexicalFit: number, routeFit = 0, flags = 0, searchRank = 0): RankSignals => ({ lexicalFit, routeFit, flags, searchRank });
+const sig = (lexicalFit: number, routeFit = 0, flags = 0, searchRank = 0, dvd_match = 0): RankSignals => ({ lexicalFit, routeFit, flags, searchRank, dvd_match });
 const SIGNALS = new Map<string, RankSignals>([
   ["so-3", sig(0.1)], ["so-10", sig(0.9)], ["so-11", sig(0.2)], ["so-12", sig(0.2)], ["so-14", sig(0.5)], ["so-20", sig(0.05)],
 ]);

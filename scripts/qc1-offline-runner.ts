@@ -4,7 +4,7 @@
  * nowhere else: stdout carries one count line, and nothing is logged. Evidence spans are never written; per-item
  * records carry codes, offsets and sha256 only. The model call is injected; tests pass a fake caller.
  *
- * Rank signals (planner-off lexicalFit, routeFit, flags, searchRank per unit) come from a signals file by path; a row
+ * Rank signals (planner-off lexicalFit, routeFit, flags, dvd_match, searchRank per unit) come from a signals file by path; a row
  * with no signals is withheld with rank_signals_missing and no call is made.
  *
  * Usage: node --import tsx scripts/qc1-offline-runner.ts --units U.json --rows R.jsonl --signals S.jsonl --out OUT.jsonl [--edges E.tsv] [--ids IDS.tsv] [--min-gap-ms 13000]
@@ -47,14 +47,15 @@ export function readRows(text: string): Array<{ id: string; question: string }> 
   });
 }
 
-/** Signals: JSON lines, each { id, sectionId, lexicalFit, routeFit, flags, searchRank }. */
+/** Signals: JSON lines, each { id, sectionId, lexicalFit, routeFit, flags, searchRank, dvd_match }; dvd_match is 0 or 1. */
 export function readSignals(text: string): Map<string, Map<string, RankSignals>> {
   const out = new Map<string, Map<string, RankSignals>>();
   for (const line of text.split(/\r?\n/).filter(Boolean)) {
     const row = JSON.parse(line) as Record<string, unknown>;
     const id = String(row.id ?? "");
     const sectionId = String(row.sectionId ?? "");
-    const signal = { lexicalFit: Number(row.lexicalFit), routeFit: Number(row.routeFit), flags: Number(row.flags), searchRank: Number(row.searchRank ?? 0) };
+    if (row.dvd_match !== 0 && row.dvd_match !== 1) throw new Error("signals_bad_dvd_match");
+    const signal = { lexicalFit: Number(row.lexicalFit), routeFit: Number(row.routeFit), flags: Number(row.flags), dvd_match: row.dvd_match, searchRank: Number(row.searchRank ?? 0) };
     if (!id || !sectionId) throw new Error("signals_row_unreadable");
     if (!out.has(id)) out.set(id, new Map());
     out.get(id)?.set(sectionId, signal);
