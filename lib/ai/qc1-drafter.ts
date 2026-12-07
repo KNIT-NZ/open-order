@@ -262,6 +262,17 @@ export type DraftRowOptions = {
   gate?: (signal?: AbortSignal) => Promise<unknown>;
 };
 
+/**
+ * Why a verified draft may not be served, or null: the Bottom line code, then any unverified qualification, then (for
+ * a repaired draft) any unverified claim.
+ */
+function unverifiedCode(check: VerifiedDraft, repaired: boolean): string | null {
+  if (!check.bottomLine.ok) return String(check.bottomLine.code);
+  if (check.items.some((item) => item.kind === "qualification" && !item.ok)) return "draft_qualification_unverified";
+  if (repaired && check.items.some((item) => item.kind === "claim" && !item.ok)) return "draft_claim_unverified";
+  return null;
+}
+
 /** One row: draft, verify, at most one repair, assemble. Withholds on any failure. */
 export async function draftRow(options: DraftRowOptions): Promise<Qc1Outcome> {
   const now = options.clock?.now ?? (() => Date.now());
@@ -274,9 +285,10 @@ export async function draftRow(options: DraftRowOptions): Promise<Qc1Outcome> {
   const first = await attemptDraft(options.caller, prompt, "answer.generate", draftLog, options);
   let current: AttemptResult = first;
   let verified: VerifiedDraft | null = first.ok ? verifyDraft(first.draft, options.pack, options.question) : null;
+  // A failed qualification at any stage triggers repair, as do precheck and span failures of any item.
   const needsRepair = (result: AttemptResult, check: VerifiedDraft | null) =>
     !result.ok ? (result.code === "draft_caller_abort" ? false : true)
-      : !check || !check.bottomLine.ok || check.items.some((item) => !item.ok && (item.stage === "precheck" || item.stage === "span"));
+      : !check || !check.bottomLine.ok || check.items.some((item) => !item.ok && (item.kind === "qualification" || item.stage === "precheck" || item.stage === "span"));
   if (needsRepair(first, verified)) {
     const remaining = options.budgetDeadlineAt === undefined || options.budgetDeadlineAt === null ? Infinity : options.budgetDeadlineAt - now();
     if (remaining < QC1_REPAIR_FLOOR_MS) {
@@ -288,19 +300,25 @@ export async function draftRow(options: DraftRowOptions): Promise<Qc1Outcome> {
       ];
       const second = await attemptDraft(options.caller, repairPrompt(prompt, codes), "answer.repair", repairLog, options);
       if (second.ok) {
+        // A repaired draft is used whole: every claim and qualification must verify, not only the Bottom line.
         const check = verifyDraft(second.draft, options.pack, options.question);
-        if (check.bottomLine.ok) { current = second; verified = check; repairState = "repaired_ok"; }
-        else { repairState = "repaired_failed"; repairCode = String(check.bottomLine.code); }
+        current = second;
+        verified = check;
+        const gap = unverifiedCode(check, true);
+        if (gap === null) repairState = "repaired_ok";
+        else { repairState = "repaired_failed"; repairCode = gap; }
       } else {
         repairState = "repaired_failed";
         repairCode = second.code;
       }
     }
   }
-  const served = current.ok && verified !== null && verified.bottomLine.ok;
+  // Never serve with a qualification dropped; after a repair, never serve with any claim dropped either.
+  const gap = current.ok && verified ? unverifiedCode(verified, repairState === "repaired_ok" || repairState === "repaired_failed") : null;
+  const served = current.ok && verified !== null && gap === null;
   const answerText = served && current.ok && verified ? renderAnswer(current.draft, verified, options.pack) : WITHHELD_TEXT;
   const withheldCount = verified ? verified.items.filter((item) => !item.ok).length : 0;
-  const code = served ? null : !current.ok ? current.code : String(verified?.bottomLine.code ?? "withheld");
+  const code = served ? null : !current.ok ? current.code : String(gap ?? "withheld");
   return {
     status: served ? "served" : "withheld",
     code,

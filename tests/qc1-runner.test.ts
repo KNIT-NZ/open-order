@@ -8,6 +8,10 @@ import test from "node:test";
 import type { DraftCaller } from "../lib/ai/qc1-gemini-adapter";
 import { readRows, runOffline } from "../scripts/qc1-offline-runner";
 
+// Synthetic inputs carry their own sha256 pins; the runner checks every given file against them.
+const shaOf = (path?: string | null) => (path ? createHash("sha256").update(readFileSync(path)).digest("hex") : "");
+const pinsOf = (paths: { unitsPath: string; edgesPath?: string | null; idsPath?: string | null }) => ({ units: shaOf(paths.unitsPath), edges: shaOf(paths.edgesPath), ids: shaOf(paths.idsPath) });
+
 const SPAN = "Whenever the Speaker suspends a sitting, the Speaker decides when the sitting should resume";
 const MARK = "QMARK7f3a";
 function setup() {
@@ -42,7 +46,7 @@ test("the runner writes only to the output path, logs no question or answer text
   process.stderr.write = ((chunk: string | Uint8Array) => { writes.push(String(chunk)); return true; }) as typeof process.stderr.write;
   let summary;
   try {
-    summary = await runOffline({ ...paths, caller });
+    summary = await runOffline({ ...paths, pins: pinsOf(paths), caller });
   } finally {
     process.stdout.write = original;
     process.stderr.write = originalErr;
@@ -65,7 +69,7 @@ test("the runner writes only to the output path, logs no question or answer text
 test("an existing output path stops the run before anything is written", async () => {
   const paths = setup();
   writeFileSync(paths.outPath, "keep");
-  await assert.rejects(runOffline({ ...paths, caller: async () => ({ text: "{}", finishReason: "STOP" }) }), /EEXIST/);
+  await assert.rejects(runOffline({ ...paths, pins: pinsOf(paths), caller: async () => ({ text: "{}", finishReason: "STOP" }) }), /EEXIST/);
   assert.equal(readFileSync(paths.outPath, "utf8"), "keep");
 });
 
@@ -101,7 +105,7 @@ test("--ids takes the ids file with its exact header; the same file passed as --
   await assert.rejects(runOffline({ ...paths, edgesPath: paths.idsPath, caller: fake }), /edges_is_ids_file/);
   await assert.rejects(runOffline({ ...paths, outPath: join(paths.dir, "b.jsonl"), idsPath: paths.idsPath, edgesPath: null, caller: fake }), /ids_without_edges/);
   await assert.rejects(runOffline({ ...paths, outPath: join(paths.dir, "c.jsonl"), idsPath: paths.edgesPath, caller: fake }), /ids_header/);
-  const summary = await runOffline({ ...paths, outPath: join(paths.dir, "d.jsonl"), idsPath: paths.idsPath, caller: fake });
+  const summary = await runOffline({ ...paths, pins: pinsOf(paths), outPath: join(paths.dir, "d.jsonl"), idsPath: paths.idsPath, caller: fake });
   assert.equal(summary.rows, 1);
   const record = JSON.parse(readFileSync(join(paths.dir, "d.jsonl"), "utf8").trim());
   assert.ok(record.pack.entries.some((entry: { key: string; role: string }) => entry.key === "so-6"), "so-6 is ranked or reached through the ids edge");

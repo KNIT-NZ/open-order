@@ -9,7 +9,7 @@ import { buildPack, rankPool, type PackUnit, type RankSignals } from "../lib/ai/
 import { readSignals, runOffline } from "../scripts/qc1-offline-runner";
 
 const u = (n: string): PackUnit => ({ sectionId: `so-${n}`, citationLabel: `SO ${n.toUpperCase()}`, documentCorpus: "standing_orders", heading: null, sectionContent: `(1) Text ${n}.`, revoked: false, path: [] });
-const UNITS = [u("1"), u("2"), u("3"), u("4"), u("14a")];
+const UNITS = [u("1"), u("2"), u("3"), u("4"), u("14a"), { ...u("9"), revoked: true }];
 const s = (lexicalFit: number, routeFit: number, flags: number, dvd_match: number, searchRank = 0): RankSignals => ({ lexicalFit, routeFit, flags, searchRank, dvd_match });
 const order = (question: string, signals: Map<string, RankSignals>) => rankPool(question, UNITS, signals).map((item) => item.unit.sectionId);
 

@@ -936,16 +936,8 @@ function verifySegment(segment: ClaimSegment, input: VerifierInput, answerCitati
   return segmentDetail(segment, input, answerCitations).code;
 }
 
-/**
- * The code reported for the cited leaf. The verdict code is unchanged; only the trace label differs: a holder_other
- * reached only by sentence or item spans naming another actor, while another candidate span failed coverage, is
- * reported as no_witness (the claim has no witness of its own; the other span is about a different holder).
- */
+/** The code reported for the cited leaf: always the verdict code itself (no relabelling). */
 function traceCodeOf(detail: { code: VerifyCode | null; spans: SpanTrace[] }): VerifyCode | null {
-  if (detail.code !== "verify_holder_other") return detail.code;
-  const other = detail.spans.filter((span) => span.code === "verify_holder_other");
-  const uncovered = detail.spans.some((span) => span.code === "verify_no_witness");
-  if (uncovered && other.length > 0 && other.every((span) => span.kind !== "paragraph")) return "verify_no_witness";
   return detail.code;
 }
 

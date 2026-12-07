@@ -1,6 +1,7 @@
 // Per-attempt usageMetadata token counts (numbers only) and finishReason (code only) in the trace and runner output.
 // Fake clients and callers only; zero calls.
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,6 +10,10 @@ import { draftRow } from "../lib/ai/qc1-drafter";
 import { finishReasonCode, makeGeminiDraftCaller, readGeminiResponse, readUsage, type DraftCaller } from "../lib/ai/qc1-gemini-adapter";
 import { setQc1TimeoutsForTests } from "../lib/ai/qc1-timeouts";
 import { runOffline } from "../scripts/qc1-offline-runner";
+
+// Synthetic inputs carry their own sha256 pins; the runner checks every given file against them.
+const shaOf = (path?: string | null) => (path ? createHash("sha256").update(readFileSync(path)).digest("hex") : "");
+const pinsOf = (paths: { unitsPath: string; edgesPath?: string | null; idsPath?: string | null }) => ({ units: shaOf(paths.unitsPath), edges: shaOf(paths.edgesPath), ids: shaOf(paths.idsPath) });
 
 const SPAN = "Whenever the Speaker suspends a sitting, the Speaker decides when the sitting should resume";
 const UNIT = { sectionId: "so-1", citationLabel: "SO 1", documentCorpus: "standing_orders", heading: "H", sectionContent: `(1) ${SPAN}.` };
@@ -67,10 +72,10 @@ test("a timed-out attempt records no finishReason and no usage (its reply is dis
 test("runner output: per-attempt calls hold codes and numbers only, never text", async () => {
   const dir = mkdtempSync(join(tmpdir(), "qc1-usage-"));
   const paths = { unitsPath: join(dir, "u.json"), rowsPath: join(dir, "r.jsonl"), signalsPath: join(dir, "s.jsonl"), outPath: join(dir, "o.jsonl") };
-  writeFileSync(paths.unitsPath, JSON.stringify({ units: [{ ...UNIT, path: [], revoked: false }] }));
+  writeFileSync(paths.unitsPath, JSON.stringify({ units: [{ ...UNIT, path: [], revoked: false }, { sectionId: "so-9", citationLabel: "SO 9", documentCorpus: "standing_orders", heading: "Revoked", sectionContent: "(1) [Revoked]", path: [], revoked: true }] }));
   writeFileSync(paths.rowsPath, JSON.stringify({ id: "a", question: "Who decides when a suspended sitting resumes? QMARK91" }));
   writeFileSync(paths.signalsPath, JSON.stringify({ id: "a", sectionId: "so-1", lexicalFit: 1, routeFit: 0, flags: 0, searchRank: 0, dvd_match: 0 }));
-  await runOffline({ ...paths, minGapMs: 0, caller: async () => ({ text: JSON.stringify(DRAFT), finishReason: "STOP", usage: USAGE }) });
+  await runOffline({ ...paths, pins: pinsOf(paths), minGapMs: 0, caller: async () => ({ text: JSON.stringify(DRAFT), finishReason: "STOP", usage: USAGE }) });
   const record = JSON.parse(readFileSync(paths.outPath, "utf8").trim());
   assert.deepEqual(record.calls, [{ task: "draft", outcome: "ok", timeoutSource: null, armedMs: record.calls[0].armedMs, durationMs: record.calls[0].durationMs, finishReason: "STOP", usage: USAGE }]);
   for (const call of record.calls) {

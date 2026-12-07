@@ -54,9 +54,23 @@ const IDS_FLAGS = new Set(["low_precision", "scope_expansion", "dst_has_revoked_
 const RANGE = /^\d+(?:-\d+)?$/;
 /** Subject-to types after the split; the unsplit draft type is refused. */
 export const SUBJECT_TO_TYPES = new Set(["overridden_by", "qualified_by"]);
+const REVOKED_HEADING = /\brevoked\b/i;
+
+/**
+ * Fail closed when Standing Orders units carry no revoked marker at all: a revoked read of 0 would silently widen the
+ * pool to every unit, revoked ones included.
+ */
+export function requireRevokedMarker(units: readonly PackUnit[]): void {
+  const corpus = units.filter((unit) => unit.documentCorpus === "standing_orders");
+  if (corpus.length > 0 && !corpus.some((unit) => unit.revoked)) throw new Error("units_revoked_marker_missing");
+}
 const TYPE_PRIORITY = (type: string) => (type === "overridden_by" ? 0 : type === "qualified_by" ? 1 : 2);
 
-/** Units from a JSON value: a pack file ({ sections: [...] }, snake case) or an array of camel or snake rows. */
+/**
+ * Units from a JSON value: a pack file ({ sections: [...] }, snake case) or an array of camel or snake rows. A unit is
+ * revoked when metadata.revokedHeading or row.revoked is true, or when its heading says revoked, so the exclusion does
+ * not depend on which shape the file uses.
+ */
 export function loadUnits(value: unknown): PackUnit[] {
   const record = value as { sections?: unknown; units?: unknown } | null;
   const rows = Array.isArray(value) ? value : (record?.units ?? record?.sections);
@@ -73,7 +87,7 @@ export function loadUnits(value: unknown): PackUnit[] {
       sectionId, citationLabel, documentCorpus,
       heading: row.heading === null || row.heading === undefined ? null : String(row.heading),
       sectionContent: String(row.sectionContent ?? row.content ?? ""),
-      revoked: meta.revokedHeading === true || row.revoked === true,
+      revoked: meta.revokedHeading === true || row.revoked === true || REVOKED_HEADING.test(String(row.heading ?? "")),
       path: Array.isArray(row.path) ? row.path.map(String) : [],
     };
   });
@@ -227,9 +241,34 @@ function explicitKeys(question: string): Set<string> {
 }
 
 export type RankedUnit = { unit: PackUnit; explicit: number } & RankSignals;
+/**
+ * K1 (default): explicit SO match, lexicalFit, routeFit, flags, dvd_match, searchRank, sectionId.
+ * K2: flags first, then lexicalFit, routeFit, searchRank (the max rank), sectionId; no explicit match or dvd_match step.
+ */
+export type RankKey = "K1" | "K2";
+const EPS = 1e-9;
+const bySectionId = (a: RankedUnit, b: RankedUnit) => (a.unit.sectionId < b.unit.sectionId ? -1 : a.unit.sectionId > b.unit.sectionId ? 1 : 0);
+function compareK1(a: RankedUnit, b: RankedUnit): number {
+  if (a.explicit !== b.explicit) return b.explicit - a.explicit;
+  if (Math.abs(b.lexicalFit - a.lexicalFit) > EPS) return b.lexicalFit - a.lexicalFit;
+  if (Math.abs(b.routeFit - a.routeFit) > EPS) return b.routeFit - a.routeFit;
+  if (a.flags !== b.flags) return b.flags - a.flags;
+  if (a.dvd_match !== b.dvd_match) return b.dvd_match - a.dvd_match;
+  if (a.searchRank !== b.searchRank) return b.searchRank - a.searchRank;
+  return bySectionId(a, b);
+}
+function compareK2(a: RankedUnit, b: RankedUnit): number {
+  if (a.flags !== b.flags) return b.flags - a.flags;
+  if (Math.abs(b.lexicalFit - a.lexicalFit) > EPS) return b.lexicalFit - a.lexicalFit;
+  if (Math.abs(b.routeFit - a.routeFit) > EPS) return b.routeFit - a.routeFit;
+  if (a.searchRank !== b.searchRank) return b.searchRank - a.searchRank;
+  return bySectionId(a, b);
+}
 
 /** Rank the SO pool by the planner-off key over supplied signals. Missing signals throw rank_signals_missing. */
-export function rankPool(question: string, units: readonly PackUnit[], signals: ReadonlyMap<string, RankSignals>): RankedUnit[] {
+export function rankPool(question: string, units: readonly PackUnit[], signals: ReadonlyMap<string, RankSignals>, key: RankKey = "K1"): RankedUnit[] {
+  if (key !== "K1" && key !== "K2") throw new Error("rank_key_unknown");
+  requireRevokedMarker(units);
   const pool = poolUnits(units);
   const asked = explicitKeys(question);
   const ranked = pool.map((unit) => {
@@ -238,15 +277,7 @@ export function rankPool(question: string, units: readonly PackUnit[], signals: 
         (signal.dvd_match !== 0 && signal.dvd_match !== 1)) throw new Error("rank_signals_missing");
     return { unit, explicit: asked.has(unit.sectionId) ? 1 : 0, ...signal };
   });
-  return ranked.sort((a, b) => {
-    if (a.explicit !== b.explicit) return b.explicit - a.explicit;
-    if (Math.abs(b.lexicalFit - a.lexicalFit) > 1e-9) return b.lexicalFit - a.lexicalFit;
-    if (Math.abs(b.routeFit - a.routeFit) > 1e-9) return b.routeFit - a.routeFit;
-    if (a.flags !== b.flags) return b.flags - a.flags;
-    if (a.dvd_match !== b.dvd_match) return b.dvd_match - a.dvd_match;
-    if (a.searchRank !== b.searchRank) return b.searchRank - a.searchRank;
-    return a.unit.sectionId < b.unit.sectionId ? -1 : a.unit.sectionId > b.unit.sectionId ? 1 : 0;
-  });
+  return ranked.sort(key === "K2" ? compareK2 : compareK1);
 }
 
 export type EdgeOptions = { includeLowPrecision?: boolean };
@@ -313,6 +344,8 @@ export type BuildPackInput = {
   budget?: number;
   signals: ReadonlyMap<string, RankSignals>;
   edgeOptions?: EdgeOptions;
+  /** Rank key, K1 by default. */
+  rankKey?: RankKey;
 };
 
 export function buildPack(input: BuildPackInput): PackResult {
@@ -324,7 +357,7 @@ export function buildPack(input: BuildPackInput): PackResult {
   const units: VerifierUnit[] = [];
   const included = new Set<string>();
   let tokens = 0;
-  const ranked = rankPool(input.question, input.units, input.signals);
+  const ranked = rankPool(input.question, input.units, input.signals, input.rankKey);
   for (const [index, item] of ranked.entries()) {
     const cost = unitTokens(item.unit);
     if (tokens + cost > budget) break;

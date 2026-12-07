@@ -7,17 +7,30 @@
  * Rank signals (planner-off lexicalFit, routeFit, flags, dvd_match, searchRank per unit) come from a signals file by path; a row
  * with no signals is withheld with rank_signals_missing and no call is made.
  *
- * Usage: node --import tsx scripts/qc1-offline-runner.ts --units U.json --rows R.jsonl --signals S.jsonl --out OUT.jsonl [--edges E.tsv] [--ids IDS.tsv] [--min-gap-ms 13000]
+ * Inputs are pinned by sha256 (units v2, edges v2, ids v2); a file with another sha stops the run before any output
+ * with units_sha_mismatch, edges_sha_mismatch or ids_sha_mismatch.
+ *
+ * Usage: node --import tsx scripts/qc1-offline-runner.ts --units U.json --rows R.jsonl --signals S.jsonl --out OUT.jsonl [--edges E.tsv] [--ids IDS.tsv] [--min-gap-ms 13000] [--rank-key K1|K2]
  */
+import { createHash } from "node:crypto";
 import { closeSync, openSync, readFileSync, writeSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { draftRow } from "../lib/ai/qc1-drafter";
 import type { DraftCaller } from "../lib/ai/qc1-gemini-adapter";
 import { createCallPacer } from "../lib/ai/qc1-pacing";
-import { buildPack, joinIdsEvidence, loadUnits, parseEdges, parseIds, poolUnits, type EdgeOptions, type RankSignals } from "../lib/ai/qc1-pack";
+import { buildPack, joinIdsEvidence, loadUnits, parseEdges, parseIds, poolUnits, requireRevokedMarker, type EdgeOptions, type RankKey, type RankSignals } from "../lib/ai/qc1-pack";
 import type { TimerClock } from "../lib/ai/qc1-timeouts";
 
 export const ROW_DEADLINE_MS = 270_000;
+
+export type InputPins = { units: string; edges: string; ids: string };
+/** sha256 of the only inputs a real run accepts. */
+export const QC1_INPUT_PINS: InputPins = {
+  units: "ead09f1977fa9194dce88b3adae02ac622879cf7be0f172d517a9aeab5d92d66",
+  edges: "d41e47d8652f6c1a220b196de790a058ddacb759f4c4747896df45851209e7a3",
+  ids: "7f6f30e5927d4048d6b29262233002828fffe6ce3cb26bfed593fb76a2a71a56",
+};
+const sha256 = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
 
 export type OfflineRunInput = {
   unitsPath: string;
@@ -32,6 +45,10 @@ export type OfflineRunInput = {
   edgeOptions?: EdgeOptions;
   /** Minimum gap between call starts, in ms (default 13000). Waited before each attempt timer and off the row budget. */
   minGapMs?: number;
+  /** Rank key (K1 by default). */
+  rankKey?: RankKey;
+  /** Input sha256 pins; QC1_INPUT_PINS unless given. Every given file is checked; there is no unpinned mode. */
+  pins?: InputPins;
 };
 
 /** Rows: a JSON array or JSON lines, each { id | row_id, question }. */
@@ -64,14 +81,23 @@ export function readSignals(text: string): Map<string, Map<string, RankSignals>>
 }
 
 export async function runOffline(input: OfflineRunInput): Promise<{ rows: number; served: number; withheld: number }> {
-  const units = loadUnits(JSON.parse(readFileSync(input.unitsPath, "utf8")));
+  const pins = input.pins ?? QC1_INPUT_PINS;
+  const unitsBytes = readFileSync(input.unitsPath);
+  const units = loadUnits(JSON.parse(unitsBytes.toString("utf8")));
+  requireRevokedMarker(units);
   poolUnits(units);
-  const evidence = input.edgesPath ? parseEdges(readFileSync(input.edgesPath, "utf8")) : [];
+  const edgesBytes = input.edgesPath ? readFileSync(input.edgesPath) : null;
+  const evidence = edgesBytes ? parseEdges(edgesBytes.toString("utf8")) : [];
   if (input.idsPath && !input.edgesPath) throw new Error("ids_without_edges");
-  const ids = input.idsPath ? parseIds(readFileSync(input.idsPath, "utf8")) : null;
+  const idsBytes = input.idsPath ? readFileSync(input.idsPath) : null;
+  const ids = idsBytes ? parseIds(idsBytes.toString("utf8")) : null;
   const edges = ids ? joinIdsEvidence(ids, evidence) : evidence;
   const rows = readRows(readFileSync(input.rowsPath, "utf8"));
   const signals = readSignals(readFileSync(input.signalsPath, "utf8"));
+  if (input.rankKey !== undefined && input.rankKey !== "K1" && input.rankKey !== "K2") throw new Error("rank_key_unknown");
+  if (sha256(unitsBytes) !== pins.units) throw new Error("units_sha_mismatch");
+  if (edgesBytes && sha256(edgesBytes) !== pins.edges) throw new Error("edges_sha_mismatch");
+  if (idsBytes && sha256(idsBytes) !== pins.ids) throw new Error("ids_sha_mismatch");
   const pacer = createCallPacer({ minGapMs: input.minGapMs, clock: input.clock });
   const now = pacer.clock.now;
   const fd = openSync(input.outPath, "wx");
@@ -80,7 +106,7 @@ export async function runOffline(input: OfflineRunInput): Promise<{ rows: number
     for (const row of rows) {
       let pack: ReturnType<typeof buildPack>;
       try {
-        pack = buildPack({ question: row.question, units, edges, edgeOptions: input.edgeOptions, signals: signals.get(row.id) ?? new Map() });
+        pack = buildPack({ question: row.question, units, edges, edgeOptions: input.edgeOptions, signals: signals.get(row.id) ?? new Map(), rankKey: input.rankKey });
       } catch (error) {
         const code = error instanceof Error && /^[a-z_]+$/.test(error.message) ? error.message : "pack_failed";
         writeSync(fd, `${JSON.stringify({ id: row.id, status: "withheld", code, answer_text: null, done_keys: [], pack: null, trace: null })}\n`);
@@ -125,15 +151,16 @@ async function main(): Promise<void> {
   const signalsPath = argValue(args, "--signals");
   const gapArg = argValue(args, "--min-gap-ms");
   const minGapMs = gapArg === null ? undefined : Number(gapArg);
-  if (!unitsPath || !rowsPath || !outPath || !signalsPath || (minGapMs !== undefined && !(Number.isInteger(minGapMs) && minGapMs >= 0))) {
-    process.stderr.write("usage: --units PATH --rows PATH --signals PATH --out PATH [--edges PATH] [--ids PATH] [--min-gap-ms N] [--include-low-precision]\n");
+  const keyArg = argValue(args, "--rank-key") ?? "K1";
+  if (!unitsPath || !rowsPath || !outPath || !signalsPath || (minGapMs !== undefined && !(Number.isInteger(minGapMs) && minGapMs >= 0)) || (keyArg !== "K1" && keyArg !== "K2")) {
+    process.stderr.write("usage: --units PATH --rows PATH --signals PATH --out PATH [--edges PATH] [--ids PATH] [--min-gap-ms N] [--rank-key K1|K2] [--include-low-precision]\n");
     process.exitCode = 2;
     return;
   }
   const { makeGeminiDraftCaller } = await import("../lib/ai/qc1-gemini-adapter");
   const summary = await runOffline({
     unitsPath, rowsPath, outPath, signalsPath, edgesPath: argValue(args, "--edges"), idsPath: argValue(args, "--ids"), caller: makeGeminiDraftCaller(),
-    edgeOptions: { includeLowPrecision: args.includes("--include-low-precision") }, minGapMs,
+    edgeOptions: { includeLowPrecision: args.includes("--include-low-precision") }, minGapMs, rankKey: keyArg,
   });
   process.stdout.write(`rows=${summary.rows} served=${summary.served} withheld=${summary.withheld}\n`);
 }

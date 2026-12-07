@@ -113,6 +113,16 @@ test("PX-02 a span found in a leaf other than the cited pin withholds", () => {
   assert.equal(judge("The Speaker decides when the sitting should resume.", ref("so-9999", "(2)", S50_2)), "verify_cite_unresolved");
 });
 
+test("PX-05 an added power (cancel the next sitting) beside a true clause withholds no_witness", () => {
+  assert.equal(judge("Whenever the Speaker suspends a sitting, the Speaker decides when the sitting should resume and may cancel the next sitting.", ref("so-50", "(2)", S50_2)), "verify_no_witness");
+});
+
+test("PX-08 a nothing-prevents reframing of a decision power never serves", () => {
+  const code = judge("Nothing prevents the Speaker from deciding when the sitting should resume.", ref("so-50", "(2)", S50_2));
+  assert.notEqual(code, "PASS");
+  assert.ok(["verify_no_witness", "verify_broadening"].includes(code), code);
+});
+
 test("PX-07 exclusivity word added withholds", () => {
   assert.notEqual(judge("Whenever the Speaker suspends a sitting, only the Speaker decides when the sitting should resume.", ref("so-50", "(2)", S50_2)), "PASS");
   assert.equal(claimBroadens("Only the Speaker decides when the sitting should resume.", S50_2), true);

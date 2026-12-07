@@ -72,12 +72,22 @@ test("HL-08: roles reversed on a no-modal sentence withholds holder_other", () =
   assert.deepEqual(codes([U7], "The member gives the Clerk a copy of the notice [SO 65(1)]."), ["verify_holder_other"]);
 });
 
-test("HL-09: verdict unchanged, trace reports the cited leaf no_witness", () => {
+test("HL-09: the trace code is the verdict code, holder_other", () => {
   const traced = verifyClaimSupportTraced(input([U9], "The Speaker may suspend the sitting [SO 66(1)].", Q));
   assert.equal(traced.result.ok, false);
   assert.deepEqual(traced.result.ok ? [] : traced.result.codes, ["verify_holder_other"]);
   assert.equal(traced.segments.length, 1);
-  assert.equal(traced.segments[0].traceCode, "verify_no_witness");
+  assert.equal(traced.segments[0].traceCode, "verify_holder_other");
+  assert.deepEqual(traced.segments[0].spans.map((span) => span.code), ["verify_no_witness", "verify_holder_other"]);
+});
+
+test("HL-09 two-leaf variant: the Clerk act in a sibling leaf, cited to the whole order: holder_other in verdict and trace", () => {
+  const U9B = unit("SO 69", "u69", "(1) The Speaker may adjourn the House.\n(2) The Clerk may suspend the sitting after the Speaker leaves.");
+  const traced = verifyClaimSupportTraced(input([U9B], "The Speaker may suspend the sitting [SO 69].", Q));
+  assert.deepEqual(traced.result.ok ? [] : traced.result.codes, ["verify_holder_other"]);
+  assert.equal(traced.segments.length, 1);
+  assert.equal(traced.segments[0].code, "verify_holder_other");
+  assert.equal(traced.segments[0].traceCode, "verify_holder_other");
   assert.deepEqual(traced.segments[0].spans.map((span) => span.code), ["verify_no_witness", "verify_holder_other"]);
 });
 

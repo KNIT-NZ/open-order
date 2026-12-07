@@ -141,6 +141,7 @@ test("real EDGES-v2 and UNITS-v2 (read only, when present): C2 revoked marker, C
   assert.equal(edges.length, 1390);
   const revoked = units.filter((unit) => unit.revoked).map((unit) => unit.sectionId);
   assert.ok(revoked.includes("so-135"));
+  assert.equal(revoked.length, 9);
   const signals = new Map<string, RankSignals>(units.map((unit) => [unit.sectionId, sig(unit.sectionId === "so-275" ? 1 : 0)]));
   const pack = buildPack({ question: "How are appropriation bills passed?", units, edges, signals, budget: 2_000 });
   assert.equal(pack.entries[0].key, "so-275");

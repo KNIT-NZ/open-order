@@ -1,6 +1,7 @@
 // Pre-timer pacing gate: a minimum gap between call starts, waited before the attempt timer and off the row budget.
 // Fake clock and fake callers only; zero calls.
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,6 +10,10 @@ import { draftRow } from "../lib/ai/qc1-drafter";
 import { createCallPacer, QC1_MIN_CALL_GAP_MS } from "../lib/ai/qc1-pacing";
 import { runTimed, type TimedAttempt, type TimerClock } from "../lib/ai/qc1-timeouts";
 import { runOffline } from "../scripts/qc1-offline-runner";
+
+// Synthetic inputs carry their own sha256 pins; the runner checks every given file against them.
+const shaOf = (path?: string | null) => (path ? createHash("sha256").update(readFileSync(path)).digest("hex") : "");
+const pinsOf = (paths: { unitsPath: string; edgesPath?: string | null; idsPath?: string | null }) => ({ units: shaOf(paths.unitsPath), edges: shaOf(paths.edgesPath), ids: shaOf(paths.idsPath) });
 
 const flush = () => new Promise<void>((resolve) => setImmediate(resolve));
 function fakeClock(start = 0) {
@@ -118,14 +123,14 @@ test("runner: call starts across rows are at least 13 s apart and every attempt 
   const dir = mkdtempSync(join(tmpdir(), "qc1-pacing-"));
   const span = "Whenever the Speaker suspends a sitting, the Speaker decides when the sitting should resume";
   const paths = { unitsPath: join(dir, "u.json"), rowsPath: join(dir, "r.jsonl"), signalsPath: join(dir, "s.jsonl"), outPath: join(dir, "o.jsonl") };
-  writeFileSync(paths.unitsPath, JSON.stringify({ units: [{ sectionId: "so-1", citationLabel: "SO 1", documentCorpus: "standing_orders", heading: "H", sectionContent: `(1) ${span}.`, path: [], revoked: false }] }));
+  writeFileSync(paths.unitsPath, JSON.stringify({ units: [{ sectionId: "so-1", citationLabel: "SO 1", documentCorpus: "standing_orders", heading: "H", sectionContent: `(1) ${span}.`, path: [], revoked: false }, { sectionId: "so-9", citationLabel: "SO 9", documentCorpus: "standing_orders", heading: "Revoked", sectionContent: "(1) [Revoked]", path: [], revoked: true }] }));
   writeFileSync(paths.rowsPath, ["a", "b", "c"].map((id) => JSON.stringify({ id, question: "Who decides when a suspended sitting resumes?" })).join("\n"));
   writeFileSync(paths.signalsPath, ["a", "b", "c"].map((id) => JSON.stringify({ id, sectionId: "so-1", lexicalFit: 1, routeFit: 0, flags: 0, searchRank: 0, dvd_match: 0 })).join("\n"));
   const draft = { bl: "Whenever the Speaker suspends a sitting, the Speaker decides when the sitting resumes.", items: [
     { k: "c", t: "If the Speaker suspends a sitting, the Speaker decides when it resumes.", u: "so-1", l: "(1)", s: span, u2: "", l2: "", s2: "" }] };
   const clock = fakeClock(1_000_000);
   const starts: number[] = [];
-  const run = runOffline({ ...paths, clock, caller: async () => { starts.push(clock.now()); return { text: JSON.stringify(draft), finishReason: "STOP" }; } });
+  const run = runOffline({ ...paths, pins: pinsOf(paths), clock, caller: async () => { starts.push(clock.now()); return { text: JSON.stringify(draft), finishReason: "STOP" }; } });
   let finished = false;
   void run.then(() => { finished = true; }, () => { finished = true; });
   for (let step = 0; step < 100 && !finished; step += 1) await clock.advance(1_000);
