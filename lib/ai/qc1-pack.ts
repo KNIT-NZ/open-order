@@ -23,6 +23,10 @@ export type PackUnit = VerifierUnit & { revoked: boolean; path: string[] };
 export type RankSignals = { lexicalFit: number; routeFit: number; flags: number; searchRank: number };
 export type EdgeRow = {
   src: string; dst: string; type: string; anchor: string; dstAnchor: string; evidence: string; confidence: string; status: string; flags: string[];
+  /** Pins already resolved by joinIdsEvidence (each with the pin as written). Absent: resolve from evidence in order. */
+  pins?: Array<{ pin: string | null; raw: string | null }>;
+  /** An ids-file edge with no evidence row: the pin is unknown, so the target is read whole and marked xref_unread. */
+  idsOnly?: boolean;
 };
 export type PackEntry = {
   key: string;
@@ -42,6 +46,10 @@ export type PackResult = {
 
 const HEADER_V1 = ["src_key", "dst_key", "type", "anchor", "evidence", "confidence", "status"];
 const HEADER_V2 = ["src_key", "dst_key", "type", "anchor", "dst_anchor", "evidence", "confidence", "status", "flags"];
+/** The ids file: one row per (src, dst, type), resolved edges only; defined_term rows list their entry ranges. */
+const HEADER_IDS = ["src_key", "dst_key", "type", "flags"];
+const IDS_FLAGS = new Set(["low_precision", "scope_expansion", "dst_has_revoked_leaf", "src_has_revoked_leaf"]);
+const RANGE = /^\d+(?:-\d+)?$/;
 /** Subject-to types after the split; the unsplit draft type is refused. */
 export const SUBJECT_TO_TYPES = new Set(["overridden_by", "qualified_by"]);
 const TYPE_PRIORITY = (type: string) => (type === "overridden_by" ? 0 : type === "qualified_by" ? 1 : 2);
@@ -69,11 +77,15 @@ export function loadUnits(value: unknown): PackUnit[] {
   });
 }
 
-/** Edges TSV, by header: the 7-column form or the v2 9-column form. Any other header fails closed. */
+/**
+ * Edges TSV, by header: the 7-column form or the v2 9-column form. The ids file is never edges: its header stops the
+ * parse with edges_is_ids_file (read it with parseIds). Any other header fails closed.
+ */
 export function parseEdges(tsv: string): EdgeRow[] {
   const lines = String(tsv ?? "").split(/\r?\n/).filter((line) => line.length > 0);
   if (lines.length === 0) throw new Error("edges_empty");
   const header = lines[0].split("\t");
+  if (header.join("\t") === HEADER_IDS.join("\t")) throw new Error("edges_is_ids_file");
   const v2 = header.join("\t") === HEADER_V2.join("\t");
   if (!v2 && header.join("\t") !== HEADER_V1.join("\t")) throw new Error("edges_header");
   return lines.slice(1).map((line) => {
@@ -89,6 +101,92 @@ export function parseEdges(tsv: string): EdgeRow[] {
       src: cell("src_key"), dst: cell("dst_key"), type: cell("type"), anchor: cell("anchor"), dstAnchor: v2 ? cell("dst_anchor") : "null",
       evidence: cell("evidence"), confidence: cell("confidence"), status, flags,
     };
+  });
+}
+
+/** The ids file (src_key, dst_key, type, flags): closure ids and flags only. Any other header fails closed. */
+export function parseIds(tsv: string): EdgeRow[] {
+  const lines = String(tsv ?? "").split(/\r?\n/).filter((line) => line.length > 0);
+  if (lines.length === 0) throw new Error("ids_empty");
+  if (lines[0] !== HEADER_IDS.join("\t")) throw new Error("ids_header");
+  return parseIdsRows(lines.slice(1));
+}
+
+/**
+ * Ids-file rows. A defined_term row becomes one edge per entry range: entries=... plain, lp_entries=... low precision
+ * (the row-level low_precision flag is an aggregate and is not copied). Unknown flags or a defined_term row with no
+ * entries fail closed.
+ */
+function parseIdsRows(lines: readonly string[]): EdgeRow[] {
+  const out: EdgeRow[] = [];
+  for (const line of lines) {
+    const cells = line.split("\t");
+    if (cells.length !== HEADER_IDS.length) throw new Error("edges_row_width");
+    const [src, dst, type, rawFlags] = cells;
+    const flags: string[] = [];
+    const entries: Array<{ range: string; low: boolean }> = [];
+    for (const token of rawFlags.split(";").map((flag) => flag.trim()).filter((flag) => flag && flag !== "-")) {
+      const listed = /^(entries|lp_entries)=(.+)$/.exec(token);
+      if (listed) {
+        for (const range of listed[2].split(",")) {
+          if (!RANGE.test(range)) throw new Error("edges_ids_entries");
+          entries.push({ range, low: listed[1] === "lp_entries" });
+        }
+      } else if (IDS_FLAGS.has(token)) {
+        flags.push(token);
+      } else {
+        throw new Error("edges_ids_flag");
+      }
+    }
+    const base = { src, dst, type, anchor: "null", evidence: "", confidence: "ids", status: "resolved", idsOnly: true };
+    if (type === "defined_term") {
+      if (entries.length === 0) throw new Error("edges_ids_entries");
+      for (const entry of entries) {
+        out.push({ ...base, dstAnchor: entry.range, flags: [...flags.filter((flag) => flag !== "low_precision"), ...(entry.low ? ["low_precision"] : [])] });
+      }
+    } else {
+      if (entries.length > 0) throw new Error("edges_ids_entries");
+      out.push({ ...base, dstAnchor: "null", flags });
+    }
+  }
+  return out;
+}
+
+const PIN_SUFFIX = /:((?:\([0-9A-Za-z]+\))+)$/;
+
+/**
+ * Join the ids file (the edge set) with the full edges file (the evidence). The ids file decides which edges exist;
+ * the edges file supplies pins and term names only. Pins are resolved over the full edges file in its own order per
+ * source, so a continuation pin resolves against the pin before it even when that edge is not in the ids file.
+ * An ids edge with no evidence row keeps idsOnly (whole unit, xref_unread). Matching evidence rows that are all
+ * unresolved or dropped carry their status, so the edge is refused. Flags are the union of both files.
+ */
+export function joinIdsEvidence(ids: readonly EdgeRow[], evidence: readonly EdgeRow[]): EdgeRow[] {
+  const resolvedPins = new Map<EdgeRow, { pin: string | null; raw: string | null }>();
+  const previous = new Map<string, string | null>();
+  for (const edge of evidence) {
+    const raw = PIN_SUFFIX.exec(edge.evidence)?.[1] ?? null;
+    const pin = resolveEvidencePin(edge.evidence, previous.get(edge.src) ?? null);
+    if (raw) previous.set(edge.src, pin);
+    resolvedPins.set(edge, { pin, raw });
+  }
+  const byKey = new Map<string, EdgeRow[]>();
+  for (const edge of evidence) {
+    const key = `${edge.src}\t${edge.dst}\t${edge.type}`;
+    byKey.set(key, [...(byKey.get(key) ?? []), edge]);
+  }
+  return ids.map((edge) => {
+    const matches = byKey.get(`${edge.src}\t${edge.dst}\t${edge.type}`) ?? [];
+    if (edge.type === "defined_term") {
+      const named = matches.find((match) => match.dstAnchor === edge.dstAnchor && match.status === "resolved");
+      return named ? { ...edge, evidence: named.evidence, idsOnly: false } : edge;
+    }
+    if (matches.length === 0) return edge;
+    const resolved = matches.filter((match) => match.status === "resolved");
+    if (resolved.length === 0) return { ...edge, status: matches[0].status, idsOnly: false };
+    const flags = [...new Set([...edge.flags, ...resolved.flatMap((match) => match.flags)])];
+    return { ...edge, anchor: resolved[0].anchor, evidence: resolved[0].evidence, confidence: resolved[0].confidence, flags, idsOnly: false,
+      pins: resolved.map((match) => resolvedPins.get(match) ?? { pin: null, raw: null }) };
   });
 }
 
@@ -171,6 +269,15 @@ function definedEntry(edge: EdgeRow, target: PackUnit): VerifierUnit | null {
   };
 }
 
+/** Term named by the first line of a defined_term entry ("X means ..."), for ids-file edges with no term name. */
+function definedTermOf(edge: EdgeRow, target: PackUnit | undefined): string {
+  if (!target) return "";
+  const lines = target.sectionContent.split("\n").map((line) => line.trim()).filter(Boolean);
+  const from = Number(/^(\d+)/.exec(edge.dstAnchor)?.[1] ?? NaN);
+  const line = Number.isInteger(from) ? lines[from] ?? "" : "";
+  return /^(.+?)\s+(?:means|includes|has the (?:same )?meaning)\b/i.exec(line)?.[1]?.trim() ?? "";
+}
+
 function termUsed(term: string, texts: readonly string[]): boolean {
   if (!term) return false;
   const pattern = new RegExp(`\\b${term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+")}\\b`, "i");
@@ -211,8 +318,8 @@ export function buildPack(input: BuildPackInput): PackResult {
     let previousPin: string | null = null;
     const outgoing = input.edges.filter((edge) => edge.src === source.key);
     for (const edge of outgoing) {
-      const rawPin = /:((?:\([0-9A-Za-z]+\))+)$/.exec(edge.evidence)?.[1] ?? null;
-      const pin = resolveEvidencePin(edge.evidence, previousPin);
+      const rawPin: string | null = edge.pins ? null : PIN_SUFFIX.exec(edge.evidence)?.[1] ?? null;
+      const pin: string | null = edge.pins ? null : resolveEvidencePin(edge.evidence, previousPin);
       if (rawPin) previousPin = pin;
       if (edge.type === "defined_term") { definedEdges.push(edge); continue; }
       const rejection = edgeRejection(edge, byKey, input.edgeOptions);
@@ -222,8 +329,12 @@ export function buildPack(input: BuildPackInput): PackResult {
       const flags: string[] = [];
       // Continuation pins resolve against the preceding pin; failing that, the pin as written; failing both, the
       // whole unit is kept and marked xref_unread. Closure targets are always read whole.
-      if (pin && citedSubitemText(target.sectionContent, `${target.citationLabel}${pin}`) === null &&
-          (rawPin === null || citedSubitemText(target.sectionContent, `${target.citationLabel}${rawPin}`) === null)) flags.push("xref_unread");
+      const unread = (resolved: string | null, written: string | null) => resolved !== null &&
+        citedSubitemText(target.sectionContent, `${target.citationLabel}${resolved}`) === null &&
+        (written === null || citedSubitemText(target.sectionContent, `${target.citationLabel}${written}`) === null);
+      if (edge.pins ? edge.pins.some((item) => unread(item.pin, item.raw)) : edge.idsOnly ? true : unread(pin, rawPin)) flags.push("xref_unread");
+      // A revoked leaf inside a live unit does not drop the unit (the pack marker decides); the marker travels.
+      for (const marker of ["dst_has_revoked_leaf", "src_has_revoked_leaf"]) if (edge.flags.includes(marker)) flags.push(marker);
       group.push({ unit: target, edge, flags });
     }
     group.sort((a, b) => TYPE_PRIORITY(a.edge.type) - TYPE_PRIORITY(b.edge.type));
@@ -241,7 +352,7 @@ export function buildPack(input: BuildPackInput): PackResult {
   for (const edge of definedEdges) {
     const rejection = edgeRejection({ ...edge, type: "defined_term_entry" }, byKey, input.edgeOptions);
     if (rejection) { skip(`defined_${rejection}`); continue; }
-    const term = /^dt:(.+)$/.exec(edge.evidence)?.[1]?.replace(/_/g, " ") ?? "";
+    const term = /^dt:(.+)$/.exec(edge.evidence)?.[1]?.replace(/_/g, " ") ?? definedTermOf(edge, byKey.get(edge.dst));
     const usedIn = units.filter((unit) => unit.sectionId !== edge.dst && !unit.sectionId.startsWith(`${edge.dst}#`)).map((unit) => unit.sectionContent);
     if (!termUsed(term, usedIn)) { skip("defined_term_unused"); continue; }
     const entry = definedEntry(edge, byKey.get(edge.dst) as PackUnit);

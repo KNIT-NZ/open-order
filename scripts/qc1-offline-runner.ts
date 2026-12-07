@@ -7,13 +7,13 @@
  * Rank signals (planner-off lexicalFit, routeFit, flags, searchRank per unit) come from a signals file by path; a row
  * with no signals is withheld with rank_signals_missing and no call is made.
  *
- * Usage: node --import tsx scripts/qc1-offline-runner.ts --units U.json --rows R.jsonl --signals S.jsonl --out OUT.jsonl [--edges E.tsv]
+ * Usage: node --import tsx scripts/qc1-offline-runner.ts --units U.json --rows R.jsonl --signals S.jsonl --out OUT.jsonl [--edges E.tsv] [--ids IDS.tsv]
  */
 import { closeSync, openSync, readFileSync, writeSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { draftRow } from "../lib/ai/qc1-drafter";
 import type { DraftCaller } from "../lib/ai/qc1-gemini-adapter";
-import { buildPack, loadUnits, parseEdges, type EdgeOptions, type RankSignals } from "../lib/ai/qc1-pack";
+import { buildPack, joinIdsEvidence, loadUnits, parseEdges, parseIds, type EdgeOptions, type RankSignals } from "../lib/ai/qc1-pack";
 import type { TimerClock } from "../lib/ai/qc1-timeouts";
 
 export const ROW_DEADLINE_MS = 270_000;
@@ -23,6 +23,8 @@ export type OfflineRunInput = {
   rowsPath: string;
   outPath: string;
   edgesPath?: string | null;
+  /** Optional ids file (closure ids and flags only); needs the edges file, which supplies pins and term names. */
+  idsPath?: string | null;
   signalsPath: string;
   caller: DraftCaller;
   clock?: TimerClock;
@@ -59,7 +61,10 @@ export function readSignals(text: string): Map<string, Map<string, RankSignals>>
 
 export async function runOffline(input: OfflineRunInput): Promise<{ rows: number; served: number; withheld: number }> {
   const units = loadUnits(JSON.parse(readFileSync(input.unitsPath, "utf8")));
-  const edges = input.edgesPath ? parseEdges(readFileSync(input.edgesPath, "utf8")) : [];
+  const evidence = input.edgesPath ? parseEdges(readFileSync(input.edgesPath, "utf8")) : [];
+  if (input.idsPath && !input.edgesPath) throw new Error("ids_without_edges");
+  const ids = input.idsPath ? parseIds(readFileSync(input.idsPath, "utf8")) : null;
+  const edges = ids ? joinIdsEvidence(ids, evidence) : evidence;
   const rows = readRows(readFileSync(input.rowsPath, "utf8"));
   const signals = readSignals(readFileSync(input.signalsPath, "utf8"));
   const now = input.clock?.now ?? (() => Date.now());
@@ -108,13 +113,13 @@ async function main(): Promise<void> {
   const outPath = argValue(args, "--out");
   const signalsPath = argValue(args, "--signals");
   if (!unitsPath || !rowsPath || !outPath || !signalsPath) {
-    process.stderr.write("usage: --units PATH --rows PATH --signals PATH --out PATH [--edges PATH] [--include-low-precision]\n");
+    process.stderr.write("usage: --units PATH --rows PATH --signals PATH --out PATH [--edges PATH] [--ids PATH] [--include-low-precision]\n");
     process.exitCode = 2;
     return;
   }
   const { makeGeminiDraftCaller } = await import("../lib/ai/qc1-gemini-adapter");
   const summary = await runOffline({
-    unitsPath, rowsPath, outPath, signalsPath, edgesPath: argValue(args, "--edges"), caller: makeGeminiDraftCaller(),
+    unitsPath, rowsPath, outPath, signalsPath, edgesPath: argValue(args, "--edges"), idsPath: argValue(args, "--ids"), caller: makeGeminiDraftCaller(),
     edgeOptions: { includeLowPrecision: args.includes("--include-low-precision") },
   });
   process.stdout.write(`rows=${summary.rows} served=${summary.served} withheld=${summary.withheld}\n`);
