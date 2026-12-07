@@ -2501,10 +2501,10 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                       hasBottomLine = answerSectionHasContent(finalAnswer,"Bottom line:");
                       reconstructionDiagnostic = "accepted_after_recheck";
                       outcomeState.repairAccepted = true;
-                      // The rebuild prompt lists the first four units in full.
-                      if (claimSupportVerifier) producerViews.push(producerView(finalAuthorities, { limit: 4 }));
                       outcomeState.settlement = null;
                       noteCheckedWithholding();
+                      // The rebuild prompt lists the first four units in full.
+                      if (claimSupportVerifier) producerViews.push(producerView(finalAuthorities, { limit: 4 }));
                       if (repairModel) answerModel = repairModel;
                       commitRewrites(recoveredRewrite.removed);
                       if (recoveredRewrite.removed > 0) {
