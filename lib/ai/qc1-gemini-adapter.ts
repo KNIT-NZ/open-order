@@ -43,7 +43,36 @@ export const QC1_RESPONSE_SCHEMA = {
   additionalProperties: false,
 } as const;
 
-export type DraftTransportResult = { text: string; finishReason: string | null };
+/** Token counts from usageMetadata: numbers only, null when absent or not a non-negative integer. */
+export type UsageCounts = {
+  promptTokens: number | null;
+  candidatesTokens: number | null;
+  thoughtsTokens: number | null;
+  cachedTokens: number | null;
+  totalTokens: number | null;
+};
+export type DraftTransportResult = { text: string; finishReason: string | null; usage?: UsageCounts | null };
+
+const count = (value: unknown): number | null => (typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : null);
+
+/** Numbers only from a usageMetadata object; anything else (details, modality names) is ignored. */
+export function readUsage(metadata: unknown): UsageCounts | null {
+  if (!metadata || typeof metadata !== "object") return null;
+  const record = metadata as Record<string, unknown>;
+  return {
+    promptTokens: count(record.promptTokenCount),
+    candidatesTokens: count(record.candidatesTokenCount),
+    thoughtsTokens: count(record.thoughtsTokenCount),
+    cachedTokens: count(record.cachedContentTokenCount),
+    totalTokens: count(record.totalTokenCount),
+  };
+}
+
+/** finishReason as a code: upper-case letters and underscores only, else UNRECOGNISED; null when absent. */
+export function finishReasonCode(value: unknown): string | null {
+  if (value === null || value === undefined) return null;
+  return typeof value === "string" && /^[A-Z][A-Z_]{0,39}$/.test(value) ? value : "UNRECOGNISED";
+}
 export type DraftRequest = { systemInstruction: string; prompt: string; signal: AbortSignal; task: TimedTask };
 export type DraftCaller = (request: DraftRequest) => Promise<DraftTransportResult>;
 
@@ -68,7 +97,7 @@ export function qc1GeminiRequest(model: string, request: Omit<DraftRequest, "tas
 
 /** finishReason and text of a generateContent response, read defensively. */
 export function readGeminiResponse(response: unknown): DraftTransportResult {
-  const record = (response ?? {}) as { text?: unknown; candidates?: Array<{ finishReason?: unknown }> };
+  const record = (response ?? {}) as { text?: unknown; candidates?: Array<{ finishReason?: unknown }>; usageMetadata?: unknown };
   const finish = record.candidates?.[0]?.finishReason;
   let text = "";
   try {
@@ -76,7 +105,7 @@ export function readGeminiResponse(response: unknown): DraftTransportResult {
   } catch {
     text = "";
   }
-  return { text, finishReason: typeof finish === "string" ? finish : null };
+  return { text, finishReason: typeof finish === "string" ? finish : null, usage: readUsage(record.usageMetadata) };
 }
 
 async function defaultClient(): Promise<GenerateClient> {

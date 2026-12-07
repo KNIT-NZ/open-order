@@ -9,7 +9,7 @@
  */
 import { createHash } from "node:crypto";
 import { verifyEvidenceClaim, type EvidenceRef, type VerifierUnit } from "./claim-support-verifier";
-import { QC1_MAX_ITEMS, type DraftCaller } from "./qc1-gemini-adapter";
+import { finishReasonCode, QC1_MAX_ITEMS, type DraftCaller, type DraftTransportResult, type UsageCounts } from "./qc1-gemini-adapter";
 import { runTimed, type TimedAttempt, type TimerClock } from "./qc1-timeouts";
 
 export type Qc1Item = { claim: string; unit_id: string; leaf_id: string; evidence_span: string; second: EvidenceRef | null };
@@ -24,14 +24,16 @@ export type Qc1ItemVerdict = {
   /** Offsets into the normalised leaf text and sha256 of the normalised span, computed in code. */
   spans: Array<{ unit_id: string; citation: string; start: number; end: number; sha256: string }>;
 };
+/** One provider attempt in the trace: timer outcome plus finishReason (code) and token counts (numbers) when it answered. */
+export type Qc1AttemptTrace = TimedAttempt & { finishReason: string | null; usage: UsageCounts | null };
 export type Qc1Outcome = {
   status: "served" | "withheld";
   code: string | null;
   answerText: string;
   donePayload: Record<string, unknown>;
   trace: {
-    draft: { attempts: TimedAttempt[]; code: string | null };
-    repair: { state: "repair_none" | "repaired_ok" | "repaired_failed" | "repair_skipped_budget"; attempts: TimedAttempt[]; code: string | null };
+    draft: { attempts: Qc1AttemptTrace[]; code: string | null };
+    repair: { state: "repair_none" | "repaired_ok" | "repaired_failed" | "repair_skipped_budget"; attempts: Qc1AttemptTrace[]; code: string | null };
     items: Qc1ItemVerdict[];
     bottomLine: { ok: boolean; code: string | null };
   };
@@ -221,15 +223,28 @@ function repairPrompt(prompt: string, codes: string[]): string {
 
 type AttemptResult = { ok: true; draft: Qc1Draft } | { ok: false; code: string };
 
-async function attemptDraft(caller: DraftCaller, prompt: string, task: "answer.generate" | "answer.repair", log: TimedAttempt[], options: DraftRowOptions): Promise<AttemptResult> {
+async function attemptDraft(caller: DraftCaller, prompt: string, task: "answer.generate" | "answer.repair", log: Qc1AttemptTrace[], options: DraftRowOptions): Promise<AttemptResult> {
+  const timed: TimedAttempt[] = [];
+  let answered: DraftTransportResult | null = null;
+  // Only the attempt whose reply runTimed returned has a finishReason and usage; a timed-out reply is discarded.
+  const record = () => {
+    for (const [index, attempt] of timed.entries()) {
+      const last = answered !== null && attempt.outcome === "ok" && index === timed.length - 1;
+      log.push({ ...attempt, finishReason: last ? finishReasonCode(answered?.finishReason) : null, usage: last ? answered?.usage ?? null : null });
+    }
+  };
   try {
     const result = await runTimed({
-      task, callerSignal: options.signal, budgetDeadlineAt: options.budgetDeadlineAt, clock: options.clock, attempts: log, gate: options.gate,
+      task, callerSignal: options.signal, budgetDeadlineAt: options.budgetDeadlineAt, clock: options.clock, attempts: timed, gate: options.gate,
       attempt: (signal) => caller({ systemInstruction: SYSTEM_INSTRUCTION, prompt, signal, task }),
     });
-    if (result.finishReason !== "STOP") return { ok: false, code: `draft_finish_${String(result.finishReason ?? "missing").toLowerCase()}` };
+    answered = result;
+    record();
+    const finish = finishReasonCode(result.finishReason);
+    if (finish !== "STOP") return { ok: false, code: `draft_finish_${String(finish ?? "missing").toLowerCase()}` };
     return parseDraft(result.text);
   } catch (error) {
+    if (answered === null) record();
     if (error instanceof Error && error.name === "AbortError") return { ok: false, code: "draft_caller_abort" };
     if (error instanceof Error && (error as { rawMessage?: string }).rawMessage === "gemini_timeout") return { ok: false, code: "draft_timeout" };
     return { ok: false, code: "draft_provider_error" };
@@ -252,8 +267,8 @@ export async function draftRow(options: DraftRowOptions): Promise<Qc1Outcome> {
   const now = options.clock?.now ?? (() => Date.now());
   const started = now();
   const prompt = buildDrafterPrompt(options.question, options.pack);
-  const draftLog: TimedAttempt[] = [];
-  const repairLog: TimedAttempt[] = [];
+  const draftLog: Qc1AttemptTrace[] = [];
+  const repairLog: Qc1AttemptTrace[] = [];
   let repairState: Qc1Outcome["trace"]["repair"]["state"] = "repair_none";
   let repairCode: string | null = null;
   const first = await attemptDraft(options.caller, prompt, "answer.generate", draftLog, options);

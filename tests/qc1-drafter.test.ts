@@ -163,9 +163,9 @@ test("adapter request: maxOutputTokens 8192, thinkingLevel MINIMAL, JSON mime ty
   for (const value of Object.values(QC1_RESPONSE_SCHEMA.properties.items.items.properties)) assert.equal(value.type, "string", "flat: strings only");
   const seen: Array<Record<string, unknown>> = [];
   const caller = makeGeminiDraftCaller({ model: "gemini-3.5-flash-lite", client: async () => ({ models: { generateContent: async (request) => { seen.push(request); return { text: "{}", candidates: [{ finishReason: "SAFETY" }] }; } } }) });
-  assert.deepEqual(await caller({ systemInstruction: "S", prompt: "P", signal, task: "answer.generate" }), { text: "{}", finishReason: "SAFETY" });
+  assert.deepEqual(await caller({ systemInstruction: "S", prompt: "P", signal, task: "answer.generate" }), { text: "{}", finishReason: "SAFETY", usage: null });
   assert.equal(seen.length, 1);
-  assert.deepEqual(readGeminiResponse(null), { text: "", finishReason: null });
+  assert.deepEqual(readGeminiResponse(null), { text: "", finishReason: null, usage: null });
 });
 
 test("the main prompt module is untouched by the spike", () => {

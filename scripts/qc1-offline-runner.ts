@@ -95,6 +95,11 @@ export async function runOffline(input: OfflineRunInput): Promise<{ rows: number
         answer_text: outcome.answerText,
         done_keys: Object.keys(outcome.donePayload),
         pack: { tokens: pack.tokens, budget: pack.budget, entries: pack.entries, skipped: pack.skipped },
+        // Per attempt: timer outcome, finishReason code and token counts. Numbers and codes only, no text.
+        calls: [
+          ...outcome.trace.draft.attempts.map((attempt) => ({ task: "draft", ...attempt })),
+          ...outcome.trace.repair.attempts.map((attempt) => ({ task: "repair", ...attempt })),
+        ],
         trace: outcome.trace,
       };
       writeSync(fd, `${JSON.stringify(record)}\n`);
