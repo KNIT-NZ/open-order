@@ -51,6 +51,7 @@ import {
   stageReopeningQueries,
   tallyForumOutcomes,
 } from "@/lib/procedural-mechanisms";
+import { DIFFERENT_ACTOR_CODE, dropDifferentActorUnits } from "@/lib/ai/act-actor";
 import {
   AiOperationFailure,
   failureDiagnostic,
@@ -234,6 +235,8 @@ type AnswerRouteDeps = {
     authoritiesLength: number | null;
     /** The uncertainty facets the route recorded, before a withheld answer sends them as a count only. */
     uncertainty: Array<{ class: string; facet: string }>;
+    /** Present only when the actor check dropped a unit: an internal code and a count. */
+    actorAttribution?: { code: string; dropped: number };
   }) => void;
 };
 
@@ -380,6 +383,8 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
       };
       // Cite-target monitors for actor-power questions: counts, codes and unit labels only.
       let citeTargetTrace: CiteTargetMonitor | null = null;
+      // Actor check: the internal code and the count of units dropped for giving the asked act to another actor.
+      let actorAttributionTrace: { code: string; dropped: number } | null = null;
       // `other` is a failed attempt that was not a 429, a 5xx, or a timeout.
       const providerAttempts: Array<{ model: string; outcome: "ok" | "429" | "5xx" | "timeout" | "other" }> = [];
       const stageModels: Array<{ task: string; model: string; outcome: "ok" | "429" | "5xx" | "timeout" | "other" }> = [];
@@ -1404,6 +1409,21 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               if (kept.length === 0 && citeTarget?.applies) citeTargetWithhold("stop4_guard_withhold");
               else if (kept.length < forumKept.length && !outcomeState.partial.includes("partial")) outcomeState.partial.push("partial");
               forumKept.splice(0, forumKept.length, ...kept);
+            }
+          }
+          // Actor check on the final list, every route and every question shape: when the question gives the act to
+          // a named actor and a unit gives that act only to a different actor (by an agent phrase, a participle or a
+          // subject), the unit is dropped, and the item is withheld when no unit remains. It only removes units.
+          // Where the cite target rule ran on an actor-power question, that rule and the holder check above already
+          // judged the grantee of every unit (a non-grantee serve keeps its existing partial label), so this check
+          // runs on every other served item: any other question shape, and recovery or qualification-only packs.
+          if (forumKept.length > 0 && !citeTarget?.applies) {
+            const actorChecked = dropDifferentActorUnits(question, forumKept);
+            if (actorChecked.dropped > 0) {
+              actorAttributionTrace = { code: DIFFERENT_ACTOR_CODE, dropped: actorChecked.dropped };
+              // A unit the draft cited is then an invalid citation and the draft is checked as before; a unit it did
+              // not cite leaves the answer as it was, so no label is added here.
+              forumKept.splice(0, forumKept.length, ...actorChecked.kept);
             }
           }
           selected = { ...selected, finalAuthorities: forumKept };
@@ -2830,6 +2850,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 diagnostics: heldDiagnostics.length > 0 ? structuredClone(heldDiagnostics[0]) : null,
                 authoritiesLength: event === "done" ? citationList(typeof answerText === "string" ? answerText : "").length : null,
                 uncertainty: structuredClone(outcomeState.uncertainty),
+                ...(actorAttributionTrace ? { actorAttribution: { ...actorAttributionTrace } } : {}),
               });
             }
             if (event === "diagnostics") {
