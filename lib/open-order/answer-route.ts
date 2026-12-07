@@ -38,6 +38,7 @@ import {
   parseSettlement,
   obligationPartialFacets,
   forumIdentityOutcome,
+  granteeHolder,
   presidingOfficerAppealQuery,
   proceedingConsequenceQueries,
   recoverySuppressed,
@@ -75,7 +76,8 @@ import {
 } from "@/lib/ai/prompts";
 import { findOmittedSourceQualifications } from "@/lib/ai/qualification-guard";
 import {
-  applyCiteTargetRule, citeTargetCountLateDrops, citeTargetFailClosed, citeTargetGuardStop, citeTargetLatePass, type CiteTargetMonitor,
+  applyCiteTargetRule, citeTargetCountLateDrops, citeTargetFailClosed, citeTargetGuardStop, citeTargetLatePass, parseActorPowerQuestion,
+  type CiteTargetMonitor,
 } from "@/lib/ai/cite-target";
 import {
   adjudicationRouting, admitJudgedOverlooked, applyCodeAdmission, buildV40Dossier, recoveryWithinBudget, validateV40Proposal,
@@ -1010,7 +1012,12 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             v40Diagnostic.status = "no_retrieved_source_bodies";
             noteEvidenceGap("no retrieved source body");
           };
-          if (v40IncidentGate) {
+          // A unit with no section body cannot be quoted or checked. On the adjudicated route a selected or retrieved
+          // unit without one withholds the item, and it is never served.
+          const bodiless = (authority: { sectionContent?: string | null }) => String(authority?.sectionContent ?? "").trim().length === 0;
+          if (v40IncidentGate && (v40AuthoritySet.some(bodiless) || searches.some((search) => search.results.some(bodiless)))) {
+            markNoSourceBodies();
+          } else if (v40IncidentGate) {
             const dossier = buildV40Dossier({
               question, searches, legacySelected: v40AuthoritySet,
             });
@@ -1191,7 +1198,12 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           };
           // A rule explanation serves only units whose text attests the asked act and object. On the adjudicated
           // path this runs after adjudication and only removes units, so it never serves what adjudication withheld.
-          if (adjudicationRoute.reason === "planner_explain_rule" || (v40IncidentGate && plan.intent === "explain_rule")) {
+          // The same check runs after an adjudication outage when only the planner reads the asked act (the question
+          // names none): no adjudicator judged the act, so the unit text must attest it.
+          const plannerOnlyAct = parseActorPowerQuestion(question) === null
+            && [plan.situation?.action, plan.situation?.verb, plan.situation?.object].some((value) => String(value ?? "").trim().length > 0)
+            && v40IncidentGate && outcomeState.adjudicationOutage === true;
+          if (adjudicationRoute.reason === "planner_explain_rule" || (v40IncidentGate && plan.intent === "explain_rule") || plannerOnlyAct) {
             const attests = (authority: (typeof v40AuthoritySet)[number]) => quoteAttestsActAndObject(
               authority.sectionContent ?? "", plan.situation?.action, plan.situation?.verb, plan.situation?.object,
             );
@@ -1344,6 +1356,19 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             if (late.stop) citeTargetWithhold(late.stop);
             else if (late.authorities.length === 0) citeTargetWithhold("primary_not_conferring");
             else if (late.partial && !outcomeState.partial.includes("partial")) outcomeState.partial.push("partial");
+          }
+          // Holder check on the final list, every route: when the question asks whether a named actor may do the
+          // act, a unit that grants it to another holder is dropped, and the item is withheld unless a unit names
+          // the asked actor as the holder. A "Subject to" companion clause is not a grant on its own.
+          if (parseActorPowerQuestion(question)?.namedActorStem && forumKept.length > 0) {
+            const holders = forumKept.map((authority) =>
+              granteeHolder(String(authority.sectionContent ?? ""), question, String(authority.citationLabel ?? "")));
+            if (!holders.includes("no-asked-actor")) {
+              const kept = holders.includes("holder") ? forumKept.filter((_, index) => holders[index] !== "other-holder") : [];
+              if (kept.length === 0 && citeTarget?.applies) citeTargetWithhold("stop4_guard_withhold");
+              else if (kept.length < forumKept.length && !outcomeState.partial.includes("partial")) outcomeState.partial.push("partial");
+              forumKept.splice(0, forumKept.length, ...kept);
+            }
           }
           selected = { ...selected, finalAuthorities: forumKept };
           const finalAuthorities = forumKept;
