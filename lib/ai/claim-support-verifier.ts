@@ -107,6 +107,8 @@ export type WitnessSpan = {
   kind: "sentence" | "item" | "paragraph";
   /** Items of a list paragraph span; every one must be carried. */
   listItems: string[];
+  /** Paragraph span only: each descendant item with its own lead-in chain inside the paragraph, markers removed. */
+  items?: string[];
 };
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -211,8 +213,13 @@ export function witnessCandidates(unit: VerifierUnit, citation: string): Witness
     if (children.length > 0) {
       const direct = children.filter((child) => child.ancestors[child.ancestors.length - 1] === leaf.text);
       const text = [stripMarker(leaf.text), ...children.map((child) => stripMarker(child.text))].join(" ");
+      const items = children.map((child) => {
+        const from = child.ancestors.indexOf(leaf.text);
+        const chain = from >= 0 ? child.ancestors.slice(from) : [leaf.text];
+        return [...chain, child.text].map(stripMarker).join(" ");
+      });
       spans.push({ unit, citation, text, scope: [...leaf.ancestors, text].join(" "), kind: "paragraph",
-        listItems: direct.map((child) => stripMarker(child.text)) });
+        listItems: direct.map((child) => stripMarker(child.text)), items });
     }
   }
   return spans;
@@ -232,9 +239,10 @@ const CONSONANT = /[bcdfghjkmnpqrtvwx]/;
 
 /** Lemma of one word: the suffix stem with a closed set of derivational and spelling folds. Exact equality only. */
 export function lemma(word: string): string {
-  let value = String(word ?? "").toLowerCase().replace(/[^a-z]/g, "");
+  let value = String(word ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z]/g, "");
   if (value.length < 3) return value;
   if (/(?:er|or)s$/.test(value) && value.length > 5) value = value.slice(0, -1);
+  if (value.endsWith("tions") && value.length > 7) value = value.slice(0, -1);
   const original = value;
   let stem = suffixStem(value);
   if (original.endsWith("tion") && !original.endsWith("ation") && original.length > 6 && stem === original.slice(0, -4)) {
@@ -250,7 +258,7 @@ export function lemma(word: string): string {
 }
 
 function words(text: string): string[] {
-  return normaliseQuoteStrict(text).toLowerCase().replace(/'s\b/g, "").split(/[^a-z0-9]+/).filter(Boolean);
+  return normaliseQuoteStrict(text).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/'s\b/g, "").split(/[^a-z0-9]+/).filter(Boolean);
 }
 
 function isNumberToken(token: string): boolean {
@@ -563,8 +571,64 @@ function readClauseHolder(clause: GranteeClause): HolderRead {
   return { kind: "named", actors: grantees.flatMap((conjunct) => conjunct.heads), joint };
 }
 
-function clauseForVerb(clauses: GranteeClause[], verbLemmas: Set<string>): GranteeClause | null {
-  return clauses.find((clause) => verbLemmas.has(lemma(clause.verb)) || verbLemmas.has(lemma(clause.verbStem))) ?? null;
+function clauseMatchesVerb(clause: GranteeClause, verbLemmas: Set<string>): boolean {
+  return verbLemmas.has(lemma(clause.verb)) || verbLemmas.has(lemma(clause.verbStem));
+}
+
+function sameRead(left: HolderRead, right: HolderRead): boolean {
+  if (left.kind !== right.kind) return false;
+  if (left.kind !== "named" || right.kind !== "named") return true;
+  if (left.joint !== right.joint) return false;
+  return left.actors.every((actor) => right.actors.some((other) => sameActor(actor, other))) &&
+    right.actors.every((actor) => left.actors.some((other) => sameActor(actor, other)));
+}
+
+// Fronted phrases that precede the grammatical subject: a prepositional or adverbial opener closed by a comma.
+const FRONTED_OPENER = /^(?:(?:to|for|on|at|in|after|before|during|under|with|without|from|upon|following|then|however|also|thereafter|subject\s+to|despite|notwithstanding|if|when|where|whenever|unless|once|while)\b[^,]*,\s*)+/i;
+const SUBJECT_LEADS = new Set(["the", "a", "an", "each", "every", "any", "another"]);
+
+/**
+ * Grammatical subject of a sentence with no modal clause: the actor that opens the clause after any fronted phrase.
+ * No actor anywhere is holder-neutral ("none"); actors present but none in subject position is unparsed. Never the
+ * first actor mention.
+ */
+export function subjectHolder(text: string): HolderRead {
+  const all = actorMentions(text);
+  if (all.length === 0) return { kind: "none" };
+  const value = normaliseQuoteStrict(text).replace(/^(?:and|but|or|so)\b[\s,]*/i, "").replace(FRONTED_OPENER, "");
+  const list = granteeWords(value);
+  let index = 0;
+  while (index < list.length && SUBJECT_LEADS.has(list[index])) index++;
+  const actors: GranteeHead[] = [];
+  let joint = false;
+  for (;;) {
+    let headAt = -1;
+    for (let probe = index; probe < Math.min(list.length, index + 4); probe++) {
+      if (GRANTEE_ACTOR_HEADS.has(granteeFold(list[probe]))) { headAt = probe; break; }
+      if (CLOSED_CLASS.has(list[probe])) break;
+    }
+    if (headAt < 0) break;
+    while (headAt + 1 < list.length && GRANTEE_ACTOR_HEADS.has(granteeFold(list[headAt + 1]))) headAt++;
+    actors.push({ head: granteeFold(list[headAt]), pre: list.slice(index, headAt).map(granteeFold) });
+    const next = list[headAt + 1];
+    if (next !== "and" && next !== "or") break;
+    if (next === "and") joint = true;
+    index = headAt + 2;
+    while (index < list.length && SUBJECT_LEADS.has(list[index])) index++;
+  }
+  if (actors.length === 0) return { kind: "unparsed" };
+  return { kind: "named", actors, joint: joint && actors.length > 1 };
+}
+
+/** Holder of a text for the claim verb: every clause with that verb must name the same holder, else unparsed. */
+function holderForVerb(text: string, verbs: Set<string>): { read: HolderRead; clause: GranteeClause | null } {
+  const clauses = modalClauses(text);
+  if (clauses.length === 0) return { read: subjectHolder(text), clause: null };
+  const matching = clauses.filter((clause) => clauseMatchesVerb(clause, verbs));
+  if (matching.length === 0) return { read: { kind: "unparsed" }, clause: null };
+  const reads = matching.map(readClauseHolder);
+  if (reads.some((read) => !sameRead(read, reads[0]))) return { read: { kind: "unparsed" }, clause: null };
+  return { read: reads[0], clause: matching[0] };
 }
 
 function claimHolder(proposition: string): { read: HolderRead; verbs: Set<string>; clause: GranteeClause | null } {
@@ -573,25 +637,35 @@ function claimHolder(proposition: string): { read: HolderRead; verbs: Set<string
     const clause = clauses[0];
     return { read: readClauseHolder(clause), verbs: new Set([lemma(clause.verb), lemma(clause.verbStem)]), clause };
   }
-  const actors = actorMentions(proposition);
-  return { read: actors.length > 0 ? { kind: "named", actors: actors.slice(0, 1), joint: false } : { kind: "none" }, verbs: contentLemmas(proposition), clause: null };
+  return { read: subjectHolder(proposition), verbs: contentLemmas(proposition), clause: null };
 }
 
-function spanHolder(span: WitnessSpan, verbs: Set<string>): { read: HolderRead; clause: GranteeClause | null } {
-  const clauses = modalClauses(span.text);
-  if (clauses.length > 0) {
-    const clause = clauseForVerb(clauses, verbs);
-    if (!clause) return { read: { kind: "unparsed" }, clause: null };
-    return { read: readClauseHolder(clause), clause };
+/** Content lemmas of the claim without its actor words: what an item must carry to be the covering item. */
+function claimContentWithoutActors(proposition: string): Set<string> {
+  const need = contentLemmas(coverageText(proposition));
+  for (const mention of actorMentions(proposition)) {
+    for (const word of [...mention.pre, mention.head]) need.delete(lemma(word));
   }
-  const actors = actorMentions(span.text);
-  return { read: actors.length > 0 ? { kind: "named", actors: actors.slice(0, 1), joint: false } : { kind: "none" }, clause: null };
+  return need;
+}
+
+function spanHolder(span: WitnessSpan, verbs: Set<string>, proposition: string): { read: HolderRead; clause: GranteeClause | null } {
+  if (span.kind === "paragraph" && span.items && span.items.length > 0) {
+    const need = claimContentWithoutActors(proposition);
+    const covering = need.size === 0 ? [] : span.items.filter((item) => {
+      const have = contentLemmas(item);
+      for (const word of need) if (!have.has(word)) return false;
+      return true;
+    });
+    if (covering.length === 1) return holderForVerb(covering[0], verbs);
+  }
+  return holderForVerb(span.text, verbs);
 }
 
 /** The claim holder is the span grantee; the asked actor, when the question names one, must be the holder. */
 export function checkHolder(claim: Pick<ClaimSegment, "proposition" | "isFirstBottomLine">, span: WitnessSpan, question: string): VerifyCode | null {
   const fromClaim = claimHolder(claim.proposition);
-  const fromSpan = spanHolder(span, fromClaim.verbs);
+  const fromSpan = spanHolder(span, fromClaim.verbs, claim.proposition);
   const asked = granteeAskedActor(question);
   const claimActors = fromClaim.read.kind === "named" ? fromClaim.read.actors : [];
   if (fromSpan.read.kind === "unparsed") return "verify_holder_null_parse";
@@ -762,7 +836,7 @@ function resolveUnit(token: string, authorities: readonly VerifierUnit[]): Verif
 
 function spanChecks(segment: ClaimSegment, span: WitnessSpan, input: VerifierInput, answerCitations: string[]): VerifyCode | null {
   if (!covers(segment, span)) return "verify_no_witness";
-  if (segment.quotes.length > 0 && !segment.quotes.every((quote) => normaliseQuoteStrict(span.text).includes(normaliseQuoteStrict(quote).replace(/[.,;:]$/, "")))) {
+  if (segment.quotes.length > 0 && !segment.quotes.every((quote) => normaliseQuoteStrict(span.text).includes(normaliseQuoteStrict(stripMarker(normaliseQuoteStrict(quote))).replace(/[.,;:]$/, "")))) {
     return "verify_no_witness";
   }
   const holder = checkHolder(segment, span, input.question);
@@ -804,7 +878,13 @@ function bottomLineChecks(segment: ClaimSegment, span: WitnessSpan, input: Verif
   return null;
 }
 
-function verifySegment(segment: ClaimSegment, input: VerifierInput, answerCitations: string[]): VerifyCode | null {
+/** One candidate span and the code it reached; null when it passed. Codes only, never text. */
+export type SpanTrace = { citation: string; kind: WitnessSpan["kind"]; code: VerifyCode | null };
+/** Per-segment trace: the verdict code, the code reported for the cited leaf, and every per-span code. */
+export type SegmentTrace = { index: number; code: VerifyCode | null; traceCode: VerifyCode | null; spans: SpanTrace[] };
+
+function segmentDetail(segment: ClaimSegment, input: VerifierInput, answerCitations: string[]): { code: VerifyCode | null; spans: SpanTrace[] } {
+  const traces: SpanTrace[] = [];
   for (const quote of segment.quotes) {
     let ok = false;
     let code: VerifyCode = "verify_quote_not_verbatim";
@@ -817,37 +897,56 @@ function verifySegment(segment: ClaimSegment, input: VerifierInput, answerCitati
       if (result.ok) { ok = true; break; }
       code = result.code;
     }
-    if (!ok) return code;
+    if (!ok) return { code, spans: traces };
   }
   let best: VerifyCode = "verify_no_witness";
   const supportBy = { standing: false, ruling: false };
   let bottomLineFailure: VerifyCode | null = null;
   for (const token of segment.citations) {
     const unit = resolveUnit(token, input.authorities);
-    if (!unit) return "verify_cite_unresolved";
+    if (!unit) return { code: "verify_cite_unresolved", spans: traces };
     const spans = witnessCandidates(unit, token);
-    if (spans === null) return "verify_cite_pin";
+    if (spans === null) return { code: "verify_cite_pin", spans: traces };
     for (const span of spans) {
       const code = spanChecks(segment, span, input, answerCitations);
       if (code === null) {
         if (segment.isFirstBottomLine) {
           const bottom = bottomLineChecks(segment, span, input);
-          if (bottom) { bottomLineFailure ??= bottom; continue; }
+          if (bottom) { traces.push({ citation: token, kind: span.kind, code: bottom }); bottomLineFailure ??= bottom; continue; }
         }
+        traces.push({ citation: token, kind: span.kind, code: null });
         if (unit.documentCorpus === "speakers_rulings") supportBy.ruling = true;
         else supportBy.standing = true;
         continue;
       }
+      traces.push({ citation: token, kind: span.kind, code });
       if (STAGE_ORDER.indexOf(code) > STAGE_ORDER.indexOf(best)) best = code;
     }
   }
-  if (supportBy.standing) return null;
+  if (supportBy.standing) return { code: null, spans: traces };
   if (supportBy.ruling) {
     const modality = claimModality(segment.proposition);
-    if (["permission", "duty", "prohibition", "no_duty"].includes(modality)) return "verify_regulating_only";
-    return null;
+    if (["permission", "duty", "prohibition", "no_duty"].includes(modality)) return { code: "verify_regulating_only", spans: traces };
+    return { code: null, spans: traces };
   }
-  return bottomLineFailure ?? best;
+  return { code: bottomLineFailure ?? best, spans: traces };
+}
+
+function verifySegment(segment: ClaimSegment, input: VerifierInput, answerCitations: string[]): VerifyCode | null {
+  return segmentDetail(segment, input, answerCitations).code;
+}
+
+/**
+ * The code reported for the cited leaf. The verdict code is unchanged; only the trace label differs: a holder_other
+ * reached only by sentence or item spans naming another actor, while another candidate span failed coverage, is
+ * reported as no_witness (the claim has no witness of its own; the other span is about a different holder).
+ */
+function traceCodeOf(detail: { code: VerifyCode | null; spans: SpanTrace[] }): VerifyCode | null {
+  if (detail.code !== "verify_holder_other") return detail.code;
+  const other = detail.spans.filter((span) => span.code === "verify_holder_other");
+  const uncovered = detail.spans.some((span) => span.code === "verify_no_witness");
+  if (uncovered && other.length > 0 && other.every((span) => span.kind !== "paragraph")) return "verify_no_witness";
+  return detail.code;
 }
 
 /** Withhold-only claim-support check of the exact text about to be served. */
@@ -859,7 +958,17 @@ export function verifyClaimSupport(input: VerifierInput): VerifierResult {
   }
 }
 
-function verifyUnsafe(input: VerifierInput): VerifierResult {
+/** The same verdict as verifyClaimSupport, plus per-segment and per-span codes. Codes only, never text. */
+export function verifyClaimSupportTraced(input: VerifierInput): { result: VerifierResult; segments: SegmentTrace[] } {
+  const segments: SegmentTrace[] = [];
+  try {
+    return { result: verifyUnsafe(input, segments), segments };
+  } catch {
+    return { result: { ok: false, claims: 0, failedClaims: 0, codes: ["verify_unparsed"] }, segments: [] };
+  }
+}
+
+function verifyUnsafe(input: VerifierInput, sink?: SegmentTrace[]): VerifierResult {
   const codes: VerifyCode[] = [];
   const add = (code: VerifyCode) => { if (!codes.includes(code)) codes.push(code); };
   const { segments, uncited } = claimSegments(input.answerText, input.routeAuthoredLines);
@@ -883,10 +992,239 @@ function verifyUnsafe(input: VerifierInput): VerifierResult {
       if (!seen || seen.length !== want.length || seen.sha256 !== want.sha256) add("verify_text_view");
     }
   }
-  for (const segment of segments) {
-    const code = verifySegment(segment, input, answerCitations);
-    if (code) { failedClaims += 1; add(code); }
-  }
+  segments.forEach((segment, index) => {
+    const detail = sink ? segmentDetail(segment, input, answerCitations) : { code: verifySegment(segment, input, answerCitations), spans: [] };
+    if (sink) sink.push({ index, code: detail.code, traceCode: traceCodeOf(detail), spans: detail.spans });
+    if (detail.code) { failedClaims += 1; add(detail.code); }
+  });
   if (codes.length === 0) return { ok: true, claims: segments.length };
   return { ok: false, claims: segments.length, failedClaims, codes };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Evidence-span path: a plain-language claim with one hidden verbatim span
+
+/** Where a claim says its evidence is. The span is internal: it is never rendered. */
+export type EvidenceRef = { unit_id: string; leaf_id: string; evidence_span: string };
+export type EvidenceCode =
+  | "verify_span_missing" | "verify_span_mismatch" | "verify_span_wrong_leaf" | "verify_span_truncated_qualifier"
+  | "verify_xref_uninvoked" | "verify_broadening";
+/** A located span: offsets into the normalised leaf text and the sha256 of the normalised span, computed here. */
+export type LocatedEvidence = {
+  unit: VerifierUnit;
+  citation: string;
+  start: number;
+  end: number;
+  sha256: string;
+  witness: WitnessSpan;
+};
+export type EvidenceClaimInput = {
+  question: string;
+  /** The plain-language claim (or qualification, partial or Bottom line text). */
+  claim: string;
+  primary: EvidenceRef;
+  /** Allowed only for a qualifier or cross-reference that the primary span invokes. */
+  second?: EvidenceRef | null;
+  authorities: readonly VerifierUnit[];
+  bottomLine?: boolean;
+  askedAct?: VerifierInput["askedAct"];
+  unconfirmedLabels?: readonly string[];
+};
+export type EvidenceVerdict =
+  | { ok: true; located: LocatedEvidence[]; holderCode: null }
+  | { ok: false; code: VerifyCode | EvidenceCode; stage: "span" | "coverage" | "checks"; holderCode: VerifyCode | null };
+
+const LEAD_IN_END = /[-\u2014\u2013:,]\s*$/;
+const TERMINAL_END = /[.;:?!\u2014\u2013,-]\s*$/;
+
+/** Exact-match needle: strict normalisation, no ellipsis, no inserts, trailing punctuation and a leading label removed. */
+export function evidenceNeedle(span: string): { ok: true; needle: string } | { ok: false; code: VerifyCode | EvidenceCode } {
+  const raw = normaliseQuoteStrict(span);
+  if (!raw) return { ok: false, code: "verify_span_missing" };
+  if (/\.\.\.|\u2026|\[\s*\.+\s*\]/.test(raw)) return { ok: false, code: "verify_quote_ellipsis" };
+  if (/\[[^\]]*\]/.test(raw)) return { ok: false, code: "verify_quote_insert" };
+  const needle = stripMarker(raw).replace(/[.,;:]$/, "").trim();
+  if (!needle) return { ok: false, code: "verify_span_missing" };
+  return { ok: true, needle };
+}
+
+type EvidenceText = { text: string; ancestors: string[]; leaf: Leaf; children: Leaf[] };
+
+/** Texts a span may lie in for one leaf: the leaf joined with hard-wrapped continuation lines, and lead-in + item. */
+function evidenceTexts(all: Leaf[], leaf: Leaf): EvidenceText[] {
+  let text = stripMarker(leaf.text);
+  for (let next = leaf.index + 1; next < all.length; next++) {
+    const line = all[next];
+    if (MARKER.test(line.text) || TERMINAL_END.test(text) || !/^[a-z]/.test(line.text)) break;
+    text = `${text} ${line.text}`;
+  }
+  const children = all.filter((other) => other.index > leaf.index && other.ancestors.includes(leaf.text));
+  const out: EvidenceText[] = [{ text: normaliseQuoteStrict(text), ancestors: leaf.ancestors, leaf, children }];
+  const lead = leaf.ancestors[leaf.ancestors.length - 1];
+  if (lead && LEAD_IN_END.test(lead)) {
+    out.push({ text: normaliseQuoteStrict(`${stripMarker(lead)} ${text}`), ancestors: leaf.ancestors.slice(0, -1), leaf, children });
+  }
+  return out;
+}
+
+/**
+ * Locate a span: it must lie wholly inside the cited leaf, or inside that leaf own lead-in chain. A span found
+ * elsewhere in the unit is wrong_leaf; a span found nowhere is a mismatch. Both withhold.
+ */
+export function locateEvidence(ref: EvidenceRef, authorities: readonly VerifierUnit[]): { ok: true; located: LocatedEvidence } | { ok: false; code: VerifyCode | EvidenceCode } {
+  const needleRead = evidenceNeedle(ref.evidence_span);
+  if (!needleRead.ok) return needleRead;
+  const needle = needleRead.needle;
+  const matches = authorities.filter((unit) => unit.sectionId === ref.unit_id);
+  const unit = matches.length === 1 ? matches[0] : null;
+  if (!unit) return { ok: false, code: "verify_cite_unresolved" };
+  const leafPin = String(ref.leaf_id ?? "").replace(/\s+/g, "");
+  const citation = `${unit.citationLabel}${leafPin}`;
+  const content = String(unit.sectionContent ?? "");
+  const region = citedSubitemText(content, citation);
+  if (region === null) return { ok: false, code: "verify_cite_pin" };
+  const all = provisionLeaves(content);
+  const regionLines = new Set(region.split("\n").map((line) => line.trim()).filter(Boolean));
+  const inRegion = all.filter((leaf) => regionLines.has(leaf.text));
+  const top = inRegion[0];
+  const chain = top ? all.filter((leaf) => top.ancestors.includes(leaf.text) && leaf.index < top.index) : [];
+  const heading = normaliseQuoteStrict(unit.heading ?? "");
+  for (const leaf of [...inRegion, ...chain]) {
+    for (const candidate of evidenceTexts(all, leaf)) {
+      const at = candidate.text.indexOf(needle);
+      if (at < 0) continue;
+      if (heading && candidate.text === heading) continue;
+      const sentences = itemSentences(candidate.text);
+      let offset = 0;
+      const covering: string[] = [];
+      for (const sentence of sentences) {
+        const from = candidate.text.indexOf(sentence, offset);
+        const to = from + sentence.length;
+        if (from < at + needle.length && to > at) covering.push(sentence);
+        offset = Math.max(offset, to);
+      }
+      const sentenceText = covering.length > 0 ? covering.join(" ") : candidate.text;
+      const spanEndsLeaf = candidate.text.slice(at + needle.length).replace(/^[.,;:\s\u2014\u2013-]*/, "") === "";
+      const direct = candidate.children.filter((child) => child.ancestors[child.ancestors.length - 1] === leaf.text);
+      const listItems = LEAD_IN_END.test(candidate.text) && spanEndsLeaf ? direct.map((child) => stripMarker(child.text)) : [];
+      const witness: WitnessSpan = {
+        unit, citation, text: needle, scope: [...candidate.ancestors, sentenceText].join(" "), kind: "sentence", listItems,
+      };
+      const located: LocatedEvidence = {
+        unit, citation, start: at, end: at + needle.length,
+        sha256: createHash("sha256").update(needle, "utf8").digest("hex"), witness,
+      };
+      const truncated = droppedSentenceQualifier(sentenceText, needle);
+      if (truncated) return { ok: false, code: "verify_span_truncated_qualifier" };
+      return { ok: true, located };
+    }
+  }
+  for (const leaf of all) {
+    for (const candidate of evidenceTexts(all, leaf)) {
+      if (candidate.text.includes(needle)) return { ok: false, code: "verify_span_wrong_leaf" };
+    }
+  }
+  return { ok: false, code: "verify_span_mismatch" };
+}
+
+/** A span that stops short of a qualifier marker present in the same leaf sentence has dropped it. */
+export function droppedSentenceQualifier(sentenceText: string, needle: string): boolean {
+  const sentence = normaliseQuoteStrict(sentenceText);
+  const at = sentence.indexOf(needle);
+  if (at < 0) return false;
+  const end = at + needle.length;
+  for (const match of sentence.matchAll(MARKER_PATTERN)) {
+    const from = match.index ?? 0;
+    const to = from + match[0].length;
+    if (from >= end || to <= at) return true;
+  }
+  return false;
+}
+
+// Claim words that broaden the span; each passes only when the same word or phrase is in the span scope.
+const BROADENING_WORDS = ["only", "solely", "exclusively", "sole", "always", "never", "every", "all", "automatically", "including", "any"];
+const BROADENING_PHRASES = [/\bat\s+any\s+time\b/i, /\bno\s+one\s+else\b/i, /\bnothing\s+prevents\b/i, /\bthere\s+is\s+no\s+rule\b/i];
+
+/** Deterministic broadening guard: it can only withhold. */
+export function claimBroadens(claim: string, scope: string): boolean {
+  const claimWords = new Set(words(claim));
+  const scopeWords = new Set(words(scope));
+  for (const word of BROADENING_WORDS) if (claimWords.has(word) && !scopeWords.has(word)) return true;
+  for (const phrase of BROADENING_PHRASES) if (phrase.test(claim) && !phrase.test(scope)) return true;
+  return false;
+}
+
+function secondInvoked(first: LocatedEvidence, second: LocatedEvidence): boolean {
+  const scope = first.witness.scope;
+  if (second.unit.sectionId === first.unit.sectionId) {
+    return /\b(?:subject\s+to|under|despite|notwithstanding)\s+this\s+Standing\s+Order\b|\bparagraph\s+\([0-9A-Za-z]+\)/i.test(scope);
+  }
+  for (const match of scope.matchAll(NAMED_XREF)) {
+    const label = match[3] !== undefined ? `Appendix ${match[3]}` : match[1] !== undefined ? `SO ${match[1]}` : null;
+    if (label && citationTokenMatchesLabel(label, second.unit.citationLabel)) return true;
+  }
+  return false;
+}
+
+/**
+ * Judge a plain-language claim against its hidden span. Order, any failure withholds: (1) the span is exact-matched
+ * inside the cited leaf or its lead-in chain; (2) content-word coverage of the claim by the span (the floor);
+ * (3) holder, qualification, negation and modality on the span. Any exception withholds.
+ */
+export function verifyEvidenceClaim(input: EvidenceClaimInput): EvidenceVerdict {
+  try {
+    return verifyEvidenceUnsafe(input);
+  } catch {
+    return { ok: false, code: "verify_unparsed", stage: "checks", holderCode: null };
+  }
+}
+
+function verifyEvidenceUnsafe(input: EvidenceClaimInput): EvidenceVerdict {
+  const first = locateEvidence(input.primary, input.authorities);
+  if (!first.ok) return { ok: false, code: first.code, stage: "span", holderCode: null };
+  const located = [first.located];
+  if (input.second) {
+    const second = locateEvidence(input.second, input.authorities);
+    if (!second.ok) return { ok: false, code: second.code, stage: "span", holderCode: null };
+    if (!secondInvoked(first.located, second.located)) return { ok: false, code: "verify_xref_uninvoked", stage: "span", holderCode: null };
+    located.push(second.located);
+  }
+  const { proposition, polarity } = propositionOf(input.claim);
+  const segment: ClaimSegment = {
+    text: input.claim, proposition, citations: located.map((item) => item.citation), section: input.bottomLine ? "Bottom line:" : null,
+    isBottomLine: Boolean(input.bottomLine), isFirstBottomLine: Boolean(input.bottomLine), answerPolarity: polarity, quotes: [],
+  };
+  const span = first.located.witness;
+  const coverageSpan = { text: located.map((item) => item.witness.text).join(" ") };
+  if (!covers(segment, coverageSpan)) return { ok: false, code: "verify_no_witness", stage: "coverage", holderCode: null };
+  const holder = checkHolder(segment, span, input.question);
+  if (holder) return { ok: false, code: holder, stage: "checks", holderCode: holder };
+  const verifierInput: VerifierInput = {
+    question: input.question, answerText: "", authorities: input.authorities, askedAct: input.askedAct ?? null,
+    corpus: { editionOk: true }, producerViews: [], routeAuthoredLines: new Set<string>(), unconfirmedLabels: input.unconfirmedLabels,
+  };
+  const qualification = checkQualifications(segment, span, { answerCitations: segment.citations, authorities: input.authorities, hop: 0 });
+  if (qualification) return { ok: false, code: qualification, stage: "checks", holderCode: null };
+  const negation = checkPolarity(segment, span);
+  if (negation) return { ok: false, code: negation, stage: "checks", holderCode: null };
+  if (!modalityCompatible(claimModality(segment.proposition), claimModality(span.scope))) {
+    return { ok: false, code: "verify_modality", stage: "checks", holderCode: null };
+  }
+  for (const extra of located.slice(1)) {
+    const verbs = contentLemmas(extra.witness.text);
+    const shared = [...contentLemmas(coverageText(proposition))].some((word) => verbs.has(word));
+    if (shared && checkPolarity(segment, extra.witness)) return { ok: false, code: "verify_negation", stage: "checks", holderCode: null };
+  }
+  if (claimBroadens(proposition, located.map((item) => item.witness.scope).join(" "))) {
+    return { ok: false, code: "verify_broadening", stage: "checks", holderCode: null };
+  }
+  if (located.every((item) => item.unit.documentCorpus === "speakers_rulings") &&
+      ["permission", "duty", "prohibition", "no_duty"].includes(claimModality(segment.proposition))) {
+    return { ok: false, code: "verify_regulating_only", stage: "checks", holderCode: null };
+  }
+  if (input.bottomLine) {
+    const bottom = bottomLineChecks(segment, span, verifierInput);
+    if (bottom) return { ok: false, code: bottom, stage: "checks", holderCode: null };
+  }
+  return { ok: true, located, holderCode: null };
 }
