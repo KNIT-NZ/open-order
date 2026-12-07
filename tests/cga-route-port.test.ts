@@ -129,7 +129,9 @@ const SO39 = (JSON.parse(readFileSync(new URL("./fixtures/so-pack.json", import.
 }).sections.find((section) => section.citation_label === "SO 39")?.content ?? "";
 const RULING = "The Speaker rules on every point of order raised during debate and states the decision to the House.";
 
-test("M1-M6 a standing order and a ruling in one bracket stay supported", async () => {
+// SO 39 grants a power (a may-clause) that does not contain the planner act (sit), and the question names no act,
+// so the procedure route removes it. Every draft cites it, so each item is withheld.
+test("M1-M6 a standing order and a ruling in one bracket: the may-clause standing order without the planner act is withheld", async () => {
   const authorities = [
     source("SO 39", SO39),
     { ...source("48/2", RULING), documentCorpus: "speakers_rulings", documentTitle: "Speakers' Rulings" },
@@ -142,18 +144,15 @@ test("M1-M6 a standing order and a ruling in one bracket stay supported", async 
     ["M5", "SO 39(2) and 48/2", false],
     ["M6", "SO 39(2), Speakers' ruling 48/2", true],
   ] as const;
-  for (const [id, bracket, split] of cases) {
+  for (const [id, bracket] of cases) {
     const done = await ask({
       draft: `Bottom line:\nA leader may grant a member permission to be absent from the House [${bracket}].\n\nSettlement: supported`,
       recovery: "",
       authorities,
     });
-    assert.equal(done.fallbackCode ?? "none", "none", id);
-    assert.match(String(done.answerText), /permission to be absent/, id);
-    if (split) {
-      assert.equal(String(done.answerText).includes(`[${bracket}]`), false, id);
-      assert.match(String(done.answerText), /\[SO 39\(2\)\]/, id);
-      assert.match(String(done.answerText), /\[SR 48\/2\]/, id);
-    }
+    assert.equal(done.fallbackCode, "prune_emptied_draft", id);
+    assert.equal(done.abstained, true, id);
+    assert.equal(done.answerState, "not_answered", id);
+    assert.equal(String(done.answerText ?? "").includes("SO 39"), false, id);
   }
 });

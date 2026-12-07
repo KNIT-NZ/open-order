@@ -141,7 +141,14 @@ const PASS_GAPS: Record<"guard" | "route", Record<string, string>> = {
   },
 };
 
+// Route rows the procedure act check withholds. The harness planner reads the act "suspend the sitting", the
+// question it sends names no act, and the cited unit grants a power (a may-clause) that does not contain that act,
+// so the route removes the unit and the item is withheld. These rows test that withhold, not the claim checks;
+// the guard rows for the same fixtures are unchanged.
+const ROUTE_ACT_WITHHELD = new Set(["M3FX-A04 claim_pass", "M3FX-C05 claim_pass", "M3FX-B01 claim_fail", "M3FX-C05 claim_fail"]);
+
 function todo(layer: "guard" | "route", fixture: Fixture, side: Side): string | undefined {
+  if (layer === "route" && ROUTE_ACT_WITHHELD.has(`${fixture.fixture_id} ${side}`)) return undefined;
   if (side === "claim_fail") {
     if (!FAIL_GAPS.has(fixture.fixture_id)) return undefined;
     const code = doc.reason_codes.find((item) => item.code === fixture.expected_fail.reason_code);
@@ -204,6 +211,11 @@ for (const fixture of doc.fixtures) {
     });
     test(`M3 route ${fixture.fixture_id} ${side}`, { todo: todo("route", fixture, side) }, async () => {
       const verdict = await routeVerdict(claimSentence, fixture.authority_label, unitText(fixture), fixture.corpus_file === "sr2023.txt");
+      if (ROUTE_ACT_WITHHELD.has(`${fixture.fixture_id} ${side}`)) {
+        assert.equal(verdict.supports, false, `${fixture.fixture_id} ${side}: the procedure act check withholds this unit`);
+        assert.ok(verdict.why.includes("claim_not_served_verbatim"), `${fixture.fixture_id} ${side}: ${verdict.why.join(", ")}`);
+        return;
+      }
       assertVerdict(side, fixture.fixture_id, verdict);
     });
   }

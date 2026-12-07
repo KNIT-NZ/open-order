@@ -45,6 +45,7 @@ import {
   relationsFromPlanner,
   reasonFromProviderKind,
   resolveServedModel,
+  mayClauseLacksAct,
   quoteAttestsActAndObject,
   selectOverlookedCandidates,
   stageReopeningQueries,
@@ -1200,13 +1201,22 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           // path this runs after adjudication and only removes units, so it never serves what adjudication withheld.
           // The same check runs after an adjudication outage when only the planner reads the asked act (the question
           // names none): no adjudicator judged the act, so the unit text must attest it.
-          const plannerOnlyAct = parseActorPowerQuestion(question) === null
-            && [plan.situation?.action, plan.situation?.verb, plan.situation?.object].some((value) => String(value ?? "").trim().length > 0)
-            && v40IncidentGate && outcomeState.adjudicationOutage === true;
-          if (adjudicationRoute.reason === "planner_explain_rule" || (v40IncidentGate && plan.intent === "explain_rule") || plannerOnlyAct) {
-            const attests = (authority: (typeof v40AuthoritySet)[number]) => quoteAttestsActAndObject(
+          const plannerReadsAct = parseActorPowerQuestion(question) === null
+            && [plan.situation?.action, plan.situation?.verb, plan.situation?.object].some((value) => String(value ?? "").trim().length > 0);
+          const plannerOnlyAct = plannerReadsAct && v40IncidentGate && outcomeState.adjudicationOutage === true;
+          // On the procedure route nothing judges the act either. When only the planner reads it, a unit that grants
+          // a power (a positive may-clause) serves only if its text attests that act; other units are left as they were.
+          const procedurePlannerOnlyAct = plannerReadsAct && adjudicationRoute.reason === "planner_procedure";
+          const fullActCheck = adjudicationRoute.reason === "planner_explain_rule" || (v40IncidentGate && plan.intent === "explain_rule") || plannerOnlyAct;
+          if (fullActCheck || procedurePlannerOnlyAct) {
+            const attestsAct = (authority: (typeof v40AuthoritySet)[number]) => quoteAttestsActAndObject(
               authority.sectionContent ?? "", plan.situation?.action, plan.situation?.verb, plan.situation?.object,
             );
+            const attests = fullActCheck
+              ? attestsAct
+              : (authority: (typeof v40AuthoritySet)[number]) => !mayClauseLacksAct(
+                authority.sectionContent, plan.situation?.action, plan.situation?.verb, plan.situation?.object,
+              );
             const kept = v40AuthoritySet.filter(attests);
             if (kept.length < v40AuthoritySet.length) noteActFacet();
             v40AuthoritySet = kept;

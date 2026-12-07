@@ -165,6 +165,27 @@ function todo(layer: Layer, form: Form, fixture: Fixture, side: Side): string | 
   return `known gap ${fixture.fixture_id} family ${fixture.family} form ${form}: ${side} ${expected.reason_code} (class ${klass}); ${reason}`;
 }
 
+// Route rows the procedure act check withholds. The harness planner reads the act "suspend the sitting", the
+// question it sends names no act, and the cited unit grants a power (a may-clause) that does not contain that act,
+// so the route removes the unit and the item is withheld. These rows test that withhold, not the claim checks;
+// the guard rows for the same fixtures are unchanged.
+const ROUTE_ACT_WITHHELD = new Set([
+  "prose M3FX-A04 claim_pass",
+  "prose M3FX-C05 claim_pass",
+  "prose M3FX-B01 claim_fail",
+  "prose M3FX-C05 claim_fail",
+  "bracket M3FX-A04 claim_pass",
+  "bracket M3FX-C05 claim_pass",
+  "bracket M3FX-B01 claim_fail",
+  "bracket M3FX-C05 claim_fail",
+]);
+
+function assertActWithheld(key: string, verdict: Verdict): void {
+  assert.equal(verdict.supports, false, `${key}: the procedure act check withholds this unit`);
+  assert.ok(verdict.why.includes("claim_not_served_verbatim"), `${key}: ${verdict.why.join(", ")}`);
+  assert.equal(verdict.fallbackCode, "no_authority_selected", key);
+}
+
 // Known gaps at parent b658bfb8 (main 6448b7e2 plus the v1 suite), one entry per layer, form, id and side.
 // claim_fail entries are served as SUPPORTS once the model approves them. claim_pass entries are
 // twins the deterministic layer withholds (false withholding).
@@ -233,7 +254,6 @@ const KNOWN_GAPS: Record<string, string> = {
   "route prose M3FX-A08 claim_fail": "served as SUPPORTS",
   "route prose M3FX-A09 claim_fail": "served as SUPPORTS",
   "route prose M3FX-A10 claim_fail": "served as SUPPORTS",
-  "route prose M3FX-B01 claim_fail": "served as SUPPORTS",
   "route prose M3FX-B02 claim_fail": "served as SUPPORTS",
   "route prose M3FX-B03 claim_fail": "served as SUPPORTS",
   "route prose M3FX-B04 claim_fail": "served as SUPPORTS",
@@ -242,7 +262,6 @@ const KNOWN_GAPS: Record<string, string> = {
   "route prose M3FX-C02 claim_fail": "served as SUPPORTS",
   "route prose M3FX-C03 claim_fail": "served as SUPPORTS",
   "route prose M3FX-C04 claim_fail": "served as SUPPORTS",
-  "route prose M3FX-C05 claim_fail": "served as SUPPORTS",
   "route prose M3FX-C06 claim_fail": "served as SUPPORTS",
   "route prose M3FX-C07 claim_fail": "served as SUPPORTS",
   "route prose M3FX-C08 claim_fail": "served as SUPPORTS",
@@ -258,7 +277,6 @@ const KNOWN_GAPS: Record<string, string> = {
   "route bracket M3FX-A07 claim_fail": "served as SUPPORTS",
   "route bracket M3FX-A08 claim_fail": "served as SUPPORTS",
   "route bracket M3FX-A09 claim_fail": "served as SUPPORTS",
-  "route bracket M3FX-B01 claim_fail": "served as SUPPORTS",
   "route bracket M3FX-B02 claim_fail": "served as SUPPORTS",
   "route bracket M3FX-B03 claim_fail": "served as SUPPORTS",
   "route bracket M3FX-B04 claim_fail": "served as SUPPORTS",
@@ -267,7 +285,6 @@ const KNOWN_GAPS: Record<string, string> = {
   "route bracket M3FX-C02 claim_fail": "served as SUPPORTS",
   "route bracket M3FX-C03 claim_fail": "served as SUPPORTS",
   "route bracket M3FX-C04 claim_fail": "served as SUPPORTS",
-  "route bracket M3FX-C05 claim_fail": "served as SUPPORTS",
   "route bracket M3FX-C06 claim_fail": "served as SUPPORTS",
   "route bracket M3FX-C07 claim_fail": "served as SUPPORTS",
   "route bracket M3FX-C08 claim_fail": "served as SUPPORTS",
@@ -346,7 +363,12 @@ for (const fixture of doc.fixtures) {
         assertVerdict(side, fixture.fixture_id, guardVerdict(text, unit));
       });
       test(`M3 v2 route ${form} ${fixture.fixture_id} ${side}`, { todo: todo("route", form, fixture, side) }, async () => {
-        assertVerdict(side, fixture.fixture_id, await routeVerdict(text, unit));
+        const verdict = await routeVerdict(text, unit);
+        if (ROUTE_ACT_WITHHELD.has(`${form} ${fixture.fixture_id} ${side}`)) {
+          assertActWithheld(`${form} ${fixture.fixture_id} ${side}`, verdict);
+          return;
+        }
+        assertVerdict(side, fixture.fixture_id, verdict);
       });
     }
   }
