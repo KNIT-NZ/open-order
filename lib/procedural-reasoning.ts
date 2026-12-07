@@ -2861,16 +2861,17 @@ export function pruneValidatedAnswerContent(input: {
   };
 }
 
-/** Off in any production environment, hosted or not. */
-export function firstDraftDebugEnabled(env: {
+/**
+ * Off on every environment, and no flag or setting turns it on: a rejected pre-repair draft must never reach a
+ * served payload. The argument is accepted for call-site compatibility and is not read.
+ */
+export function firstDraftDebugEnabled(env?: {
   OPEN_ORDER_DEBUG_FIRST_DRAFT?: string;
   NODE_ENV?: string;
   VERCEL_ENV?: string;
-} = process.env): boolean {
-  if (env.OPEN_ORDER_DEBUG_FIRST_DRAFT !== "1") return false;
-  if (env.NODE_ENV === "production") return false;
-  if (env.VERCEL_ENV === "production") return false;
-  return true;
+}): false {
+  void env;
+  return false;
 }
 
 // R5 (Option A): absence claims about the instrument or the pack as a whole. Matched on

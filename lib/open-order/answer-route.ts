@@ -23,7 +23,6 @@ import {
   actorClassQualificationQuery,
   authoritiesReferencedByAnswer,
   authorisingRuleQueries,
-  citationLabelsIn,
   collectRejectionKeys,
   deriveAnswerOutcome,
   deriveAnswerState,
@@ -33,7 +32,6 @@ import {
   dropUnreferencedCitationEntries,
   errorCorrectionQueries,
   followOperatorChain,
-  freezeFirstDraft,
   labelBareRulings,
   parseSettlement,
   obligationPartialFacets,
@@ -114,7 +112,6 @@ import {
   buildAuthorityProfile,
   buildCorpusBridgeSearchRequests,
   buildFallbackAnswer,
-  firstDraftDebugEnabled,
   withholdingStage,
   buildMissingSlotRecoveryRequests,
   buildProceduralQueryPlan,
@@ -345,7 +342,6 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
         // R4b: set only by the facet-only honest partial below; never read from model text.
         unansweredFacet: false,
       };
-      let firstDraftRecord: ReturnType<typeof freezeFirstDraft> | null = null;
       let answerEdits: string[] = [];
       let mentionRewrites = 0;
       const claimRemovalCounts: Record<string, number> = {};
@@ -431,7 +427,6 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
       // Last model whose attempt started. This does not mean the attempt succeeded;
       // read providerAttempts for each outcome.
       const servedModel = () => resolveServedModel(answerModel, lastAttemptedModel);
-      const exposeFirstDraft = firstDraftDebugEnabled(process.env);
       // Same fields as the done payload below: abstained and answerState.
       const answerServed = () => isServedAnswer({
         abstained: deriveAnswerOutcome({ ...outcomeState, fallbackReason: outcomeState.fallbackCode }).abstained,
@@ -548,7 +543,6 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             stageModels: stageModels.slice(),
             providerAttempts,
             answerEdits,
-            ...(exposeFirstDraft && firstDraftRecord ? { firstDraft: firstDraftRecord } : {}),
             trace: traceWithEdition,
             ...(smokeDiagnosticsEnabled() ? {
               smoke: contentFreeSmokeDiagnostics({
@@ -2159,11 +2153,6 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                   const refusals = v402RepairRefusals(repairAdmission);
                   v401RepairDiagnostic = refusals.length ? `refused:${refusals.join(",")}` : "recheck_gate_refused";
                   if (v401AcceptIndependentRepair(repairAdmission)) {
-                    firstDraftRecord = freezeFirstDraft({
-                      answerText: finalAnswer,
-                      claimVerdicts: claimValidation.claims,
-                      citations: citationLabelsIn(finalAnswer),
-                    });
                     outcomeState.repairAccepted = true;
                     outcomeState.settlement = null;
                     if (repairModel) answerModel = repairModel;
