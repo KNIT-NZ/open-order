@@ -61,7 +61,7 @@ export const DONE_KEYS = [
 ] as const;
 
 const SYSTEM_INSTRUCTION = [
-  "You answer questions about the New Zealand House of Representatives Standing Orders using ONLY the units given.",
+  "You answer questions about the New Zealand House of Representatives Standing Orders and Speakers Rulings using ONLY the units given.",
   "Reply with one JSON object: {\"bl\": string, \"items\": [{\"k\", \"t\", \"u\", \"l\", \"s\", \"u2\", \"l2\", \"s2\"}]}.",
   "bl: the Bottom line, one plain-language sentence.",
   "k: c for a claim, q for a qualification (condition, exception, limit), p for a partial answer.",
