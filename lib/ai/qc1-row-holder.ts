@@ -257,7 +257,7 @@ const LIMITERS: ReadonlyArray<{ name: string; span: RegExp; carry: RegExp }> = [
 
 const EXPRESS = /\b(?:only|solely|exclusively|no other)\b|\b(?:may|must|shall)\s+not\b|\bcannot\b|\bno\s+(?:[a-z]+\s+){1,3}may\b|\bnot\b[^.;:]*\bunless\b|\bexcept\b/i;
 const ALLOCATION = /\bbelongs?\s+to\b|\breserved\s+for\b|\brather\b|\binstead\b|\b(?:is|are)\s+for\b|\b(?:is|are)\s+a\s+matter\s+for\b|\bby\s+the\s+[a-z]+(?:\s+[a-z]+)?\s+itself\b/i;
-const ONLY_FRONT = /\b(?:only|solely|exclusively)\s+((?:the|a|an)\s+)?([a-z][a-z\u0027-]*(?:\s+[a-z][a-z\u0027-]*){0,4}?)\s+(?:may|can|must|shall|is\s+able\s+to|has\s+the\s+power\s+to)\b/gi;
+const ONLY_FRONT = /\b(?:only|solely|exclusively)\s+((?:the|a|an)\s+)?([a-z][a-z\u0027-]*(?:\s+[a-z][a-z\u0027-]*){0,7}?)\s+(?:may|can|must|shall|is\s+able\s+to|has\s+the\s+power\s+to)\b/gi;
 
 /** Holder, limiter and exclusivity checks in order; the first failure is returned, or null. Throws on unreadable input. */
 export function rowHolderCode(draft: Qc1Draft, verified: VerifiedDraft, pack: readonly VerifierUnit[], question: string): string | null {

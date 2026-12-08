@@ -68,6 +68,8 @@ test("exclusivity: an allocation needs an express term in the same span clause a
   const span = it("so-186", "(2)", "The Business Committee may determine the size of each committee.", S186_2);
   assert.equal(code("Only the Business Committee may determine the size of each committee.", [span], [SO186]), EXCLUSIVITY_UNSUPPORTED);
   assert.equal(code("The Business Committee may determine the size of each committee.", [span], [SO186]), null, "no allocation claimed");
+  const move = it("so-182", "(2)", "The member in charge of a bill may move to report progress.", "The member in charge of a bill may move that the committee report progress and sit again presently");
+  assert.equal(code("Only the member in charge of a bill may move to report progress and sit again.", [move], [unit("so-182", "(2) Invented.")]), EXCLUSIVITY_UNSUPPORTED, "a long only-holder phrase is still read");
   const removal = it("so-204", "(2)", "The committee may remove the chairperson only at a meeting with seven days notice.", S204_2);
   assert.equal(code("The chairperson cannot remove the chairperson; only the committee may remove the chairperson, at a meeting with seven days notice.", [removal], [SO204], "Can the chairperson remove the chairperson?"), null,
     "only in the same clause as the committee: clause-level match");
