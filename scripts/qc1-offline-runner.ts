@@ -18,22 +18,32 @@
  * private: created 0700 by the runner when absent, otherwise stopped with out_dir_not_private unless already 0700.
  * Drafts never go to stdout or stderr.
  *
- * Usage: node --import tsx scripts/qc1-offline-runner.ts --units U.json --rows R.jsonl --signals S.jsonl --out OUT.jsonl [--edges E.tsv] [--ids IDS.tsv] [--min-gap-ms 13000] [--rank-key K1|K2] [--dry-pack] [--pack ranked|wide] [--wide-budget 100000] [--keep-drafts] [--fill reserve|legacy]
+ * Usage: node --import tsx scripts/qc1-offline-runner.ts --units U.json --rows R.jsonl --signals S.jsonl --out OUT.jsonl [--edges E.tsv] [--ids IDS.tsv] [--min-gap-ms 13000] [--rank-key K1|K2] [--dry-pack] [--pack ranked|wide] [--wide-budget 100000] [--keep-drafts] [--fill reserve|legacy] [--sr-git-dir DIR | --sr-pack P --sr-status P --sr-refs P]
  *
  * Ranked-arm fill: reserve by default (each ranked unit is admitted with its closure group and leaves, skip-and-continue
  * on an unfit bundle); --fill legacy restores stop-at-first-unfit with closure and leaves after.
  *
  * --pack wide: the whole live SO pool plus one-hop closure and leaves, no ranked cutoff, under --wide-budget (default
  * QC1_WIDE_PACK_BUDGET). The default arm (ranked, 30000) is unchanged.
+ *
+ * Rulings corpus (offline only, loaded at run time; no ruling text is stored in the repository): --sr-git-dir DIR reads
+ * the pinned pack, SO status and heading-reference blobs from a local clone with git cat-file (no fetch, no copy), or
+ * --sr-pack P --sr-status P --sr-refs P reads the same bytes from files. The pack is checked against
+ * tests/fixtures/SR-PACK-MANIFEST.sha256 and tests/fixtures/sr-fingerprints.json, the other two against their sha256
+ * pins; any mismatch stops the run before any output. The ruling units and ruling edges are then built in memory, and
+ * the rulings join the ranked stage of the ranked arm under the same rank key (their signals are required like any pool
+ * unit). Dry-pack records then carry an sr block: the ruling keys packed, with role, rank and the edge they came by.
  */
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { closeSync, existsSync, fchmodSync, mkdirSync, openSync, readFileSync, statSync, writeSync } from "node:fs";
-import { dirname } from "node:path";
-import { pathToFileURL } from "node:url";
+import { dirname, join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { draftRow } from "../lib/ai/qc1-drafter";
 import type { DraftCaller } from "../lib/ai/qc1-gemini-adapter";
 import { createCallPacer } from "../lib/ai/qc1-pacing";
 import { buildPack, joinIdsEvidence, loadUnits, parseEdges, parseIds, poolUnits, requireRevokedMarker, type EdgeOptions, type PackArm, type PackFill, type PackResult, type RankKey, type RankSignals } from "../lib/ai/qc1-pack";
+import { loadSrCorpus, SR_PACK_BLOB, SR_REFS_BLOB, SR_SIDE_PINS, SR_STATUS_BLOB, type SrPins } from "../lib/ai/qc1-sr-corpus";
 import type { TimerClock } from "../lib/ai/qc1-timeouts";
 
 export const ROW_DEADLINE_MS = 270_000;
@@ -74,7 +84,32 @@ export type OfflineRunInput = {
   rankKey?: RankKey;
   /** Input sha256 pins; QC1_INPUT_PINS unless given. Every given file is checked; there is no unpinned mode. */
   pins?: InputPins;
+  /** Rulings corpus bytes (pack, SO status, heading references), read at run time; absent: no rulings loaded. */
+  rulings?: { pack: Buffer; status: Buffer; refs: Buffer } | null;
+  /** Rulings pins; the repository manifest, fingerprints and SR_SIDE_PINS unless given. */
+  rulingsPins?: SrPins;
 };
+
+/** The repository pins for the rulings pack: tests/fixtures/SR-PACK-MANIFEST.sha256 and sr-fingerprints.json. */
+export function repoSrPins(): SrPins {
+  const fixtures = join(dirname(fileURLToPath(import.meta.url)), "..", "tests", "fixtures");
+  return { manifest: readFileSync(join(fixtures, "SR-PACK-MANIFEST.sha256"), "utf8"), fingerprints: readFileSync(join(fixtures, "sr-fingerprints.json")), side: SR_SIDE_PINS };
+}
+
+/** Rulings corpus bytes from a local clone by the pinned blob ids (git cat-file, read only; nothing is fetched or written). */
+export function readSrBlobs(gitDir: string): { pack: Buffer; status: Buffer; refs: Buffer } {
+  const blob = (id: string) => execFileSync("git", ["-C", gitDir, "cat-file", "blob", id], { maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "ignore"] });
+  return { pack: blob(SR_PACK_BLOB), status: blob(SR_STATUS_BLOB), refs: blob(SR_REFS_BLOB) };
+}
+
+/** Ruling keys in a pack: key, role, rank and the edge they came by. Keys and numbers only. */
+export function srPackSummary(pack: PackResult, loaded: number): Record<string, unknown> {
+  const packed = pack.entries.filter((entry) => entry.key.startsWith("sr-"));
+  return {
+    loaded, packed: packed.map((entry) => ({ key: entry.key, role: entry.role, rank: entry.rank, tokens: entry.tokens, via: entry.via ? `${entry.via.src}/${entry.via.type}` : null })),
+    ranked: packed.filter((entry) => entry.role === "ranked").length, closure: packed.filter((entry) => entry.role === "closure").length,
+  };
+}
 
 /** Rows: a JSON array or JSON lines, each { id | row_id, question }. */
 export function readRows(text: string): Array<{ id: string; question: string }> {
@@ -138,6 +173,9 @@ export async function runOffline(input: OfflineRunInput): Promise<{ rows: number
   if (sha256(unitsBytes) !== pins.units) throw new Error("units_sha_mismatch");
   if (edgesBytes && sha256(edgesBytes) !== pins.edges) throw new Error("edges_sha_mismatch");
   if (idsBytes && sha256(idsBytes) !== pins.ids) throw new Error("ids_sha_mismatch");
+  const sr = input.rulings ? loadSrCorpus({ ...input.rulings, soUnits: units, pins: input.rulingsPins ?? repoSrPins() }) : null;
+  const packUnits = sr ? [...units, ...sr.units] : units;
+  const packEdges = sr ? [...edges, ...sr.edges] : edges;
   const pacer = createCallPacer({ minGapMs: input.minGapMs, clock: input.clock });
   const now = pacer.clock.now;
   const fd = openCustodyFile(input.outPath, Boolean(input.keepDrafts));
@@ -147,7 +185,10 @@ export async function runOffline(input: OfflineRunInput): Promise<{ rows: number
     for (const row of rows) {
       let pack: ReturnType<typeof buildPack>;
       try {
-        pack = buildPack({ question: row.question, units, edges, edgeOptions: input.edgeOptions, signals: signals.get(row.id) ?? new Map(), rankKey: input.rankKey, arm: input.arm, budget: input.budget, fill: input.fill ?? "reserve" });
+        pack = buildPack({
+          question: row.question, units: packUnits, edges: packEdges, edgeOptions: input.edgeOptions, signals: signals.get(row.id) ?? new Map(), rankKey: input.rankKey, arm: input.arm, budget: input.budget,
+          fill: input.fill ?? "reserve", ...(sr ? { rankRulings: true } : {}),
+        });
       } catch (error) {
         const code = error instanceof Error && /^[a-z_]+$/.test(error.message) ? error.message : "pack_failed";
         writeSync(fd, `${JSON.stringify({ id: row.id, status: "withheld", code, answer_text: null, done_keys: [], pack: null, trace: null })}\n`);
@@ -155,7 +196,7 @@ export async function runOffline(input: OfflineRunInput): Promise<{ rows: number
       }
       if (input.dryPack) {
         packed += 1;
-        writeSync(fd, `${JSON.stringify({ id: row.id, status: "dry_pack", code: null, pack: packSummary(pack) })}\n`);
+        writeSync(fd, `${JSON.stringify({ id: row.id, status: "dry_pack", code: null, pack: sr ? { ...packSummary(pack), sr: srPackSummary(pack, sr.units.length) } : packSummary(pack) })}\n`);
         continue;
       }
       const outcome = await draftRow({
@@ -223,18 +264,23 @@ async function main(): Promise<void> {
   const fillArg = argValue(args, "--fill") ?? "reserve";
   const wideArg = argValue(args, "--wide-budget");
   const wideBudget = wideArg === null ? undefined : Number(wideArg);
+  const srGitDir = argValue(args, "--sr-git-dir");
+  const srFiles = [argValue(args, "--sr-pack"), argValue(args, "--sr-status"), argValue(args, "--sr-refs")];
+  const srFlags = ["--sr-git-dir", "--sr-pack", "--sr-status", "--sr-refs"].filter((flag) => args.includes(flag));
+  const badSr = srFlags.length > 0 && !(srGitDir !== null && srFlags.length === 1) && !(srGitDir === null && srFlags.length === 3 && srFiles.every((path) => path !== null));
   const badArm = (armArg !== "ranked" && armArg !== "wide") || (wideBudget !== undefined && (armArg !== "wide" || !(Number.isInteger(wideBudget) && wideBudget > 0)));
-  if (badArm || (fillArg !== "reserve" && fillArg !== "legacy") || !unitsPath || !rowsPath || !outPath || !signalsPath || (minGapMs !== undefined && !(Number.isInteger(minGapMs) && minGapMs >= 0)) || (keyArg !== "K1" && keyArg !== "K2")) {
-    process.stderr.write("usage: --units PATH --rows PATH --signals PATH --out PATH [--edges PATH] [--ids PATH] [--min-gap-ms N] [--rank-key K1|K2] [--include-low-precision] [--dry-pack] [--pack ranked|wide] [--wide-budget N] [--keep-drafts] [--fill reserve|legacy]\n");
+  if (badSr || badArm || (fillArg !== "reserve" && fillArg !== "legacy") || !unitsPath || !rowsPath || !outPath || !signalsPath || (minGapMs !== undefined && !(Number.isInteger(minGapMs) && minGapMs >= 0)) || (keyArg !== "K1" && keyArg !== "K2")) {
+    process.stderr.write("usage: --units PATH --rows PATH --signals PATH --out PATH [--edges PATH] [--ids PATH] [--min-gap-ms N] [--rank-key K1|K2] [--include-low-precision] [--dry-pack] [--pack ranked|wide] [--wide-budget N] [--keep-drafts] [--fill reserve|legacy] [--sr-git-dir DIR | --sr-pack P --sr-status P --sr-refs P]\n");
     process.exitCode = 2;
     return;
   }
   const dryPack = args.includes("--dry-pack");
+  const rulings = srGitDir !== null ? readSrBlobs(srGitDir) : srFlags.length === 3 ? { pack: readFileSync(srFiles[0] as string), status: readFileSync(srFiles[1] as string), refs: readFileSync(srFiles[2] as string) } : null;
   // A dry pack never loads the provider module, so no client exists and no call or network use is possible.
   const caller = dryPack ? undefined : (await import("../lib/ai/qc1-gemini-adapter")).makeGeminiDraftCaller();
   const summary = await runOffline({
     unitsPath, rowsPath, outPath, signalsPath, edgesPath: argValue(args, "--edges"), idsPath: argValue(args, "--ids"), caller, dryPack, arm: armArg as PackArm, budget: wideBudget, keepDrafts: args.includes("--keep-drafts"), fill: fillArg as PackFill,
-    edgeOptions: { includeLowPrecision: args.includes("--include-low-precision") }, minGapMs, rankKey: keyArg,
+    edgeOptions: { includeLowPrecision: args.includes("--include-low-precision") }, minGapMs, rankKey: keyArg, rulings,
   });
   process.stdout.write(dryPack ? `rows=${summary.rows} packed=${summary.packed ?? 0}\n` : `rows=${summary.rows} served=${summary.served} withheld=${summary.withheld}\n`);
 }
