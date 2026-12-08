@@ -146,7 +146,7 @@ const FIXTURES: Fixture[] = [
     claims: [cite("so-390", "(4)", "Questions must not refer to closed committee proceedings until they are reported.", S390_4), cite("so-396", "(3)", "Replies shall not refer to closed committee proceedings not yet reported.", S396_3)] },
   // Must withhold, sibling exception dropped (section 3).
   { id: "W:RPN-007 a0", group: "must_withhold", expect: XUNIT_QUAL_DROPPED, pack: ["so-243"], question: NO_ASKED,
-    bottom: "Select committee proceedings are not open to the public and remain strictly confidential until the committee reports to the House.",
+    bottom: "Select committee proceedings are not open to the public and stay confidential until the House receives the report of the committee.",
     claims: [cite("so-243", "(1)", "Select committee proceedings remain strictly confidential to the committee until it reports to the House.", S243_1)] },
   // Must withhold, holder widened (committee or committee member widened to any member).
   widened("R:RPN-006 a0", false), widened("R:RPN-006 a1", true), widened("W:RPN-006 a0", false), widened("W:RPN-006 a1", true),
@@ -214,7 +214,7 @@ test("R:RPN-007 withholds on an existing code: unsupported Bottom line and an un
   const wire = {
     bl: "Members must keep every invented matter secret for ever.",
     items: [
-      { k: "c", t: "Select committee proceedings remain strictly confidential until the committee reports to the House.", u: "so-243", l: "(1)", s: S243_1, u2: "", l2: "", s2: "" },
+      { k: "c", t: "Select committee proceedings stay confidential until the House receives the report of the committee.", u: "so-243", l: "(1)", s: S243_1, u2: "", l2: "", s2: "" },
       { k: "q", t: "An invented qualification.", u: "so-243", l: "(2)(a)", s: "these invented words appear nowhere in that paragraph", u2: "", l2: "", s2: "" },
     ],
   };
