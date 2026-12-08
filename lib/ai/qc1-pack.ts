@@ -14,11 +14,18 @@
  * (3) defined_term targets only for terms that occur in included text, as individual entries, never a whole order;
  * (4) over budget: defined_term entries go first, then the lowest-ranked closure groups; a ranked unit is never
  * displaced.
+ *
+ * Wide arm (arm "wide"): the whole live SO pool in rank order with no ranked cutoff, then the same one-hop closure and
+ * defined_term steps, under its own budget (QC1_WIDE_PACK_BUDGET by default). A pool larger than that budget fails
+ * closed with pack_wide_over_budget.
  */
 import { citedSubitemText } from "./claim-appeal";
 import type { VerifierUnit } from "./claim-support-verifier";
 
 export const QC1_PACK_BUDGET = 30_000;
+/** Default budget of the wide arm: the live pool (about 64.5K estimated tokens on units v2) plus closure and leaves. */
+export const QC1_WIDE_PACK_BUDGET = 100_000;
+export type PackArm = "ranked" | "wide";
 
 export type PackUnit = VerifierUnit & { revoked: boolean; path: string[] };
 /** Per-unit planner-off ranking signals for one question. */
@@ -346,10 +353,15 @@ export type BuildPackInput = {
   edgeOptions?: EdgeOptions;
   /** Rank key, K1 by default. */
   rankKey?: RankKey;
+  /** Pack arm: "ranked" (default) or "wide" (whole pool, no ranked cutoff; budget defaults to QC1_WIDE_PACK_BUDGET). */
+  arm?: PackArm;
 };
 
 export function buildPack(input: BuildPackInput): PackResult {
-  const budget = input.budget ?? QC1_PACK_BUDGET;
+  const arm = input.arm ?? "ranked";
+  if (arm !== "ranked" && arm !== "wide") throw new Error("pack_arm_unknown");
+  const wide = arm === "wide";
+  const budget = input.budget ?? (wide ? QC1_WIDE_PACK_BUDGET : QC1_PACK_BUDGET);
   const byKey = new Map(input.units.map((unit) => [unit.sectionId, unit] as const));
   const skipped: Record<string, number> = {};
   const skip = (reason: string) => { skipped[reason] = (skipped[reason] ?? 0) + 1; };
@@ -360,12 +372,13 @@ export function buildPack(input: BuildPackInput): PackResult {
   const ranked = rankPool(input.question, input.units, input.signals, input.rankKey);
   for (const [index, item] of ranked.entries()) {
     const cost = unitTokens(item.unit);
-    if (tokens + cost > budget) break;
+    if (!wide && tokens + cost > budget) break;
     tokens += cost;
     included.add(item.unit.sectionId);
     units.push(item.unit);
     entries.push({ key: item.unit.sectionId, role: "ranked", rank: index + 1, tokens: cost, via: null, flags: [] });
   }
+  if (wide && tokens > budget) throw new Error("pack_wide_over_budget");
   const rankedIncluded = entries.filter((entry) => entry.role === "ranked");
   const definedEdges: EdgeRow[] = [];
   for (const source of rankedIncluded) {

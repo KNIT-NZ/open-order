@@ -13,7 +13,10 @@
  * Dry pack (--dry-pack): builds every row pack and writes one size record per row (tokens, units packed, ranked,
  * closure and leaf counts, misfits, skips); no model call is made and the provider module is never loaded.
  *
- * Usage: node --import tsx scripts/qc1-offline-runner.ts --units U.json --rows R.jsonl --signals S.jsonl --out OUT.jsonl [--edges E.tsv] [--ids IDS.tsv] [--min-gap-ms 13000] [--rank-key K1|K2] [--dry-pack]
+ * Usage: node --import tsx scripts/qc1-offline-runner.ts --units U.json --rows R.jsonl --signals S.jsonl --out OUT.jsonl [--edges E.tsv] [--ids IDS.tsv] [--min-gap-ms 13000] [--rank-key K1|K2] [--dry-pack] [--pack ranked|wide] [--wide-budget 100000]
+ *
+ * --pack wide: the whole live SO pool plus one-hop closure and leaves, no ranked cutoff, under --wide-budget (default
+ * QC1_WIDE_PACK_BUDGET). The default arm (ranked, 30000) is unchanged.
  */
 import { createHash } from "node:crypto";
 import { closeSync, openSync, readFileSync, writeSync } from "node:fs";
@@ -21,7 +24,7 @@ import { pathToFileURL } from "node:url";
 import { draftRow } from "../lib/ai/qc1-drafter";
 import type { DraftCaller } from "../lib/ai/qc1-gemini-adapter";
 import { createCallPacer } from "../lib/ai/qc1-pacing";
-import { buildPack, joinIdsEvidence, loadUnits, parseEdges, parseIds, poolUnits, requireRevokedMarker, type EdgeOptions, type PackResult, type RankKey, type RankSignals } from "../lib/ai/qc1-pack";
+import { buildPack, joinIdsEvidence, loadUnits, parseEdges, parseIds, poolUnits, requireRevokedMarker, type EdgeOptions, type PackArm, type PackResult, type RankKey, type RankSignals } from "../lib/ai/qc1-pack";
 import type { TimerClock } from "../lib/ai/qc1-timeouts";
 
 export const ROW_DEADLINE_MS = 270_000;
@@ -47,6 +50,9 @@ export type OfflineRunInput = {
   caller?: DraftCaller;
   /** Build packs only and write one size record per row; zero model calls. */
   dryPack?: boolean;
+  /** Pack arm (ranked by default) and its budget (the arm default when absent). */
+  arm?: PackArm;
+  budget?: number;
   clock?: TimerClock;
   edgeOptions?: EdgeOptions;
   /** Minimum gap between call starts, in ms (default 13000). Waited before each attempt timer and off the row budget. */
@@ -113,6 +119,8 @@ export async function runOffline(input: OfflineRunInput): Promise<{ rows: number
   const rows = readRows(readFileSync(input.rowsPath, "utf8"));
   const signals = readSignals(readFileSync(input.signalsPath, "utf8"));
   if (input.rankKey !== undefined && input.rankKey !== "K1" && input.rankKey !== "K2") throw new Error("rank_key_unknown");
+  if (input.arm !== undefined && input.arm !== "ranked" && input.arm !== "wide") throw new Error("pack_arm_unknown");
+  if (input.budget !== undefined && !(Number.isInteger(input.budget) && input.budget > 0)) throw new Error("pack_budget_invalid");
   if (sha256(unitsBytes) !== pins.units) throw new Error("units_sha_mismatch");
   if (edgesBytes && sha256(edgesBytes) !== pins.edges) throw new Error("edges_sha_mismatch");
   if (idsBytes && sha256(idsBytes) !== pins.ids) throw new Error("ids_sha_mismatch");
@@ -125,7 +133,7 @@ export async function runOffline(input: OfflineRunInput): Promise<{ rows: number
     for (const row of rows) {
       let pack: ReturnType<typeof buildPack>;
       try {
-        pack = buildPack({ question: row.question, units, edges, edgeOptions: input.edgeOptions, signals: signals.get(row.id) ?? new Map(), rankKey: input.rankKey });
+        pack = buildPack({ question: row.question, units, edges, edgeOptions: input.edgeOptions, signals: signals.get(row.id) ?? new Map(), rankKey: input.rankKey, arm: input.arm, budget: input.budget });
       } catch (error) {
         const code = error instanceof Error && /^[a-z_]+$/.test(error.message) ? error.message : "pack_failed";
         writeSync(fd, `${JSON.stringify({ id: row.id, status: "withheld", code, answer_text: null, done_keys: [], pack: null, trace: null })}\n`);
@@ -177,8 +185,12 @@ async function main(): Promise<void> {
   const gapArg = argValue(args, "--min-gap-ms");
   const minGapMs = gapArg === null ? undefined : Number(gapArg);
   const keyArg = argValue(args, "--rank-key") ?? "K1";
-  if (!unitsPath || !rowsPath || !outPath || !signalsPath || (minGapMs !== undefined && !(Number.isInteger(minGapMs) && minGapMs >= 0)) || (keyArg !== "K1" && keyArg !== "K2")) {
-    process.stderr.write("usage: --units PATH --rows PATH --signals PATH --out PATH [--edges PATH] [--ids PATH] [--min-gap-ms N] [--rank-key K1|K2] [--include-low-precision] [--dry-pack]\n");
+  const armArg = argValue(args, "--pack") ?? "ranked";
+  const wideArg = argValue(args, "--wide-budget");
+  const wideBudget = wideArg === null ? undefined : Number(wideArg);
+  const badArm = (armArg !== "ranked" && armArg !== "wide") || (wideBudget !== undefined && (armArg !== "wide" || !(Number.isInteger(wideBudget) && wideBudget > 0)));
+  if (badArm || !unitsPath || !rowsPath || !outPath || !signalsPath || (minGapMs !== undefined && !(Number.isInteger(minGapMs) && minGapMs >= 0)) || (keyArg !== "K1" && keyArg !== "K2")) {
+    process.stderr.write("usage: --units PATH --rows PATH --signals PATH --out PATH [--edges PATH] [--ids PATH] [--min-gap-ms N] [--rank-key K1|K2] [--include-low-precision] [--dry-pack] [--pack ranked|wide] [--wide-budget N]\n");
     process.exitCode = 2;
     return;
   }
@@ -186,7 +198,7 @@ async function main(): Promise<void> {
   // A dry pack never loads the provider module, so no client exists and no call or network use is possible.
   const caller = dryPack ? undefined : (await import("../lib/ai/qc1-gemini-adapter")).makeGeminiDraftCaller();
   const summary = await runOffline({
-    unitsPath, rowsPath, outPath, signalsPath, edgesPath: argValue(args, "--edges"), idsPath: argValue(args, "--ids"), caller, dryPack,
+    unitsPath, rowsPath, outPath, signalsPath, edgesPath: argValue(args, "--edges"), idsPath: argValue(args, "--ids"), caller, dryPack, arm: armArg as PackArm, budget: wideBudget,
     edgeOptions: { includeLowPrecision: args.includes("--include-low-precision") }, minGapMs, rankKey: keyArg,
   });
   process.stdout.write(dryPack ? `rows=${summary.rows} packed=${summary.packed ?? 0}\n` : `rows=${summary.rows} served=${summary.served} withheld=${summary.withheld}\n`);
