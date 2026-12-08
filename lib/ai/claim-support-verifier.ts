@@ -109,6 +109,8 @@ export type WitnessSpan = {
   listItems: string[];
   /** Paragraph span only: each descendant item with its own lead-in chain inside the paragraph, markers removed. */
   items?: string[];
+  /** Sentence span only: the lead-in chain above it (ancestor paragraph texts), credited toward coverage only. */
+  leadIn?: string;
 };
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -1151,6 +1153,7 @@ export function locateEvidence(ref: EvidenceRef, authorities: readonly VerifierU
       const listItems = LEAD_IN_END.test(candidate.text) && spanEndsLeaf ? direct.map((child) => stripMarker(child.text)) : [];
       const witness: WitnessSpan = {
         unit, citation, text: needle, scope: [...candidate.ancestors, sentenceText].join(" "), kind: "sentence", listItems,
+        leadIn: candidate.ancestors.join(" "),
       };
       const located: LocatedEvidence = {
         unit, citation, start: at, end: at + needle.length,
@@ -1266,7 +1269,10 @@ function verifyEvidenceUnsafe(input: EvidenceClaimInput): EvidenceVerdict {
     isBottomLine: Boolean(input.bottomLine), isFirstBottomLine: Boolean(input.bottomLine), answerPolarity: polarity, quotes: [],
   };
   const span = first.located.witness;
-  const coverageSpan = { text: located.map((item) => item.witness.text).join(" ") };
+  // QC1-LOOSENING:lead_in_credit: the lead-in chain of a sub-item span (e.g. "Paragraph (1) does not prevent" above
+  // (2)(a)) counts toward content-word coverage. It is credited to coverage only; every other check reads the span
+  // and its scope as before.
+  const coverageSpan = { text: located.map((item) => [item.witness.leadIn ?? "", item.witness.text].join(" ").trim()).join(" ") };
   if (!covers(segment, coverageSpan)) return { ok: false, code: "verify_no_witness", stage: "coverage", holderCode: null };
   const holder = checkHolder(segment, span, input.question);
   if (holder) return { ok: false, code: holder, stage: "checks", holderCode: holder };
