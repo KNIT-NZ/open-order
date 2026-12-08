@@ -662,8 +662,57 @@ function spanHolder(span: WitnessSpan, verbs: Set<string>, proposition: string):
   return holderForVerb(span.text, verbs);
 }
 
+const BODY_JOINERS = new Set(["and", "of", "for"]);
+
+/**
+ * Multiword body names whose words are joined by "and", "of", "for" or a comma before a capitalised actor head (the
+ * Finance and Expenditure Committee; the Foreign Affairs, Defence and Trade Committee) are read as ONE named body: the
+ * name words are fused into a single modifier ("FinanceAndExpenditure Committee") so the joiner is not read as two
+ * conjoined actors or a clause break. Only capitalised non-actor name words are fused; a run containing an actor head
+ * (the Speaker and Clerk) or a closed-class word is left as written, and a name with no joiner is unchanged.
+ */
+export function collapseNamedBodies(text: string): string {
+  const value = String(text ?? "");
+  const tokens = [...value.matchAll(/[\p{L}][\p{L}\p{M}\u2019\u0027-]*|,/gu)].map((match) => ({ text: match[0], start: match.index ?? 0, end: (match.index ?? 0) + match[0].length }));
+  type Token = (typeof tokens)[number];
+  const capital = (token: Token) => /^\p{Lu}/u.test(token.text);
+  const actorHead = (token: Token) => GRANTEE_ACTOR_HEADS.has(granteeFold(token.text.toLowerCase()));
+  const nameWord = (token: Token) => capital(token) && !actorHead(token) && !CLOSED_CLASS.has(token.text.toLowerCase());
+  const adjacent = (left: Token, right: Token) => /^\s*$/.test(value.slice(left.end, right.start));
+  const edits: Array<{ from: number; to: number; text: string }> = [];
+  for (let index = 1; index < tokens.length; index++) {
+    if (!capital(tokens[index]) || !actorHead(tokens[index])) continue;
+    let start = index;
+    let names = 0;
+    let joined = false;
+    for (let back = index - 1; back >= 0 && adjacent(tokens[back], tokens[back + 1]); back--) {
+      const token = tokens[back];
+      if (nameWord(token)) { names++; start = back; continue; }
+      if ((BODY_JOINERS.has(token.text) || token.text === ",") && names > 0 && back > 0 && nameWord(tokens[back - 1]) && adjacent(tokens[back - 1], token)) {
+        joined = true;
+        continue;
+      }
+      break;
+    }
+    if (!joined || names < 2) continue;
+    const fused = tokens.slice(start, index).map((token) => (token.text === "," ? "" : `${token.text.charAt(0).toUpperCase()}${token.text.slice(1).replace(/[\u2019\u0027-]/g, "")}`)).join("");
+    edits.push({ from: tokens[start].start, to: tokens[index - 1].end, text: fused });
+  }
+  let out = value;
+  for (const edit of edits.reverse()) out = `${out.slice(0, edit.from)}${edit.text}${out.slice(edit.to)}`;
+  return out;
+}
+
 /** The claim holder is the span grantee; the asked actor, when the question names one, must be the holder. */
 export function checkHolder(claim: Pick<ClaimSegment, "proposition" | "isFirstBottomLine">, span: WitnessSpan, question: string): VerifyCode | null {
+  return checkHolderRead(
+    { proposition: collapseNamedBodies(claim.proposition), isFirstBottomLine: claim.isFirstBottomLine },
+    { ...span, text: collapseNamedBodies(span.text), ...(span.items ? { items: span.items.map(collapseNamedBodies) } : {}) },
+    collapseNamedBodies(question),
+  );
+}
+
+function checkHolderRead(claim: Pick<ClaimSegment, "proposition" | "isFirstBottomLine">, span: WitnessSpan, question: string): VerifyCode | null {
   const fromClaim = claimHolder(claim.proposition);
   const fromSpan = spanHolder(span, fromClaim.verbs, claim.proposition);
   const asked = granteeAskedActor(question);
