@@ -1,0 +1,8 @@
+src_unit	src_leaf	gov_unit	gov_leaf	exception_leaves	basis	scope_class
+so-115	*	so-243	(1)	(2)(a),(2)(b),(3)(a),(3)(b),(3A)	lexical	rules_of_debate
+so-115	*	so-244	(1)	(2)(a),(2)(b)	lexical	rules_of_debate
+so-390	(4)	so-243	(1)	(2)(a),(2)(b),(3)(a),(3)(b),(3A)	lexical	questions
+so-396	(3)	so-243	(1)	(2)(a),(2)(b),(3)(a),(3)(b),(3A)	lexical	questions
+so-246	(3)	so-243	(1)	(2)(a),(2)(b),(3)(a),(3)(b),(3A)	explicit_xref	information_on_proceedings
+so-243	*	so-243	(1)	(2)(a),(2)(b),(3)(a),(3)(b),(3A)	structural	information_on_proceedings
+so-244	*	so-244	(1)	(2)(a),(2)(b)	structural	information_on_proceedings
