@@ -18,7 +18,10 @@
  * private: created 0700 by the runner when absent, otherwise stopped with out_dir_not_private unless already 0700.
  * Drafts never go to stdout or stderr.
  *
- * Usage: node --import tsx scripts/qc1-offline-runner.ts --units U.json --rows R.jsonl --signals S.jsonl --out OUT.jsonl [--edges E.tsv] [--ids IDS.tsv] [--min-gap-ms 13000] [--rank-key K1|K2] [--dry-pack] [--pack ranked|wide] [--wide-budget 100000] [--keep-drafts]
+ * Usage: node --import tsx scripts/qc1-offline-runner.ts --units U.json --rows R.jsonl --signals S.jsonl --out OUT.jsonl [--edges E.tsv] [--ids IDS.tsv] [--min-gap-ms 13000] [--rank-key K1|K2] [--dry-pack] [--pack ranked|wide] [--wide-budget 100000] [--keep-drafts] [--fill reserve|legacy]
+ *
+ * Ranked-arm fill: reserve by default (each ranked unit is admitted with its closure group and leaves, skip-and-continue
+ * on an unfit bundle); --fill legacy restores stop-at-first-unfit with closure and leaves after.
  *
  * --pack wide: the whole live SO pool plus one-hop closure and leaves, no ranked cutoff, under --wide-budget (default
  * QC1_WIDE_PACK_BUDGET). The default arm (ranked, 30000) is unchanged.
@@ -30,7 +33,7 @@ import { pathToFileURL } from "node:url";
 import { draftRow } from "../lib/ai/qc1-drafter";
 import type { DraftCaller } from "../lib/ai/qc1-gemini-adapter";
 import { createCallPacer } from "../lib/ai/qc1-pacing";
-import { buildPack, joinIdsEvidence, loadUnits, parseEdges, parseIds, poolUnits, requireRevokedMarker, type EdgeOptions, type PackArm, type PackResult, type RankKey, type RankSignals } from "../lib/ai/qc1-pack";
+import { buildPack, joinIdsEvidence, loadUnits, parseEdges, parseIds, poolUnits, requireRevokedMarker, type EdgeOptions, type PackArm, type PackFill, type PackResult, type RankKey, type RankSignals } from "../lib/ai/qc1-pack";
 import type { TimerClock } from "../lib/ai/qc1-timeouts";
 
 export const ROW_DEADLINE_MS = 270_000;
@@ -58,6 +61,8 @@ export type OfflineRunInput = {
   dryPack?: boolean;
   /** Keep every attempt draft in the output records (custody: private directory, file 0600). */
   keepDrafts?: boolean;
+  /** Ranked-arm fill, reserve by default. */
+  fill?: PackFill;
   /** Pack arm (ranked by default) and its budget (the arm default when absent). */
   arm?: PackArm;
   budget?: number;
@@ -128,6 +133,7 @@ export async function runOffline(input: OfflineRunInput): Promise<{ rows: number
   const signals = readSignals(readFileSync(input.signalsPath, "utf8"));
   if (input.rankKey !== undefined && input.rankKey !== "K1" && input.rankKey !== "K2") throw new Error("rank_key_unknown");
   if (input.arm !== undefined && input.arm !== "ranked" && input.arm !== "wide") throw new Error("pack_arm_unknown");
+  if (input.fill !== undefined && input.fill !== "reserve" && input.fill !== "legacy") throw new Error("pack_fill_unknown");
   if (input.budget !== undefined && !(Number.isInteger(input.budget) && input.budget > 0)) throw new Error("pack_budget_invalid");
   if (sha256(unitsBytes) !== pins.units) throw new Error("units_sha_mismatch");
   if (edgesBytes && sha256(edgesBytes) !== pins.edges) throw new Error("edges_sha_mismatch");
@@ -141,7 +147,7 @@ export async function runOffline(input: OfflineRunInput): Promise<{ rows: number
     for (const row of rows) {
       let pack: ReturnType<typeof buildPack>;
       try {
-        pack = buildPack({ question: row.question, units, edges, edgeOptions: input.edgeOptions, signals: signals.get(row.id) ?? new Map(), rankKey: input.rankKey, arm: input.arm, budget: input.budget });
+        pack = buildPack({ question: row.question, units, edges, edgeOptions: input.edgeOptions, signals: signals.get(row.id) ?? new Map(), rankKey: input.rankKey, arm: input.arm, budget: input.budget, fill: input.fill ?? "reserve" });
       } catch (error) {
         const code = error instanceof Error && /^[a-z_]+$/.test(error.message) ? error.message : "pack_failed";
         writeSync(fd, `${JSON.stringify({ id: row.id, status: "withheld", code, answer_text: null, done_keys: [], pack: null, trace: null })}\n`);
@@ -214,11 +220,12 @@ async function main(): Promise<void> {
   const minGapMs = gapArg === null ? undefined : Number(gapArg);
   const keyArg = argValue(args, "--rank-key") ?? "K1";
   const armArg = argValue(args, "--pack") ?? "ranked";
+  const fillArg = argValue(args, "--fill") ?? "reserve";
   const wideArg = argValue(args, "--wide-budget");
   const wideBudget = wideArg === null ? undefined : Number(wideArg);
   const badArm = (armArg !== "ranked" && armArg !== "wide") || (wideBudget !== undefined && (armArg !== "wide" || !(Number.isInteger(wideBudget) && wideBudget > 0)));
-  if (badArm || !unitsPath || !rowsPath || !outPath || !signalsPath || (minGapMs !== undefined && !(Number.isInteger(minGapMs) && minGapMs >= 0)) || (keyArg !== "K1" && keyArg !== "K2")) {
-    process.stderr.write("usage: --units PATH --rows PATH --signals PATH --out PATH [--edges PATH] [--ids PATH] [--min-gap-ms N] [--rank-key K1|K2] [--include-low-precision] [--dry-pack] [--pack ranked|wide] [--wide-budget N] [--keep-drafts]\n");
+  if (badArm || (fillArg !== "reserve" && fillArg !== "legacy") || !unitsPath || !rowsPath || !outPath || !signalsPath || (minGapMs !== undefined && !(Number.isInteger(minGapMs) && minGapMs >= 0)) || (keyArg !== "K1" && keyArg !== "K2")) {
+    process.stderr.write("usage: --units PATH --rows PATH --signals PATH --out PATH [--edges PATH] [--ids PATH] [--min-gap-ms N] [--rank-key K1|K2] [--include-low-precision] [--dry-pack] [--pack ranked|wide] [--wide-budget N] [--keep-drafts] [--fill reserve|legacy]\n");
     process.exitCode = 2;
     return;
   }
@@ -226,7 +233,7 @@ async function main(): Promise<void> {
   // A dry pack never loads the provider module, so no client exists and no call or network use is possible.
   const caller = dryPack ? undefined : (await import("../lib/ai/qc1-gemini-adapter")).makeGeminiDraftCaller();
   const summary = await runOffline({
-    unitsPath, rowsPath, outPath, signalsPath, edgesPath: argValue(args, "--edges"), idsPath: argValue(args, "--ids"), caller, dryPack, arm: armArg as PackArm, budget: wideBudget, keepDrafts: args.includes("--keep-drafts"),
+    unitsPath, rowsPath, outPath, signalsPath, edgesPath: argValue(args, "--edges"), idsPath: argValue(args, "--ids"), caller, dryPack, arm: armArg as PackArm, budget: wideBudget, keepDrafts: args.includes("--keep-drafts"), fill: fillArg as PackFill,
     edgeOptions: { includeLowPrecision: args.includes("--include-low-precision") }, minGapMs, rankKey: keyArg,
   });
   process.stdout.write(dryPack ? `rows=${summary.rows} packed=${summary.packed ?? 0}\n` : `rows=${summary.rows} served=${summary.served} withheld=${summary.withheld}\n`);

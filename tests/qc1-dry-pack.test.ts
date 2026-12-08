@@ -37,8 +37,8 @@ test("dry pack: one size record per row, zero calls, with or without a caller", 
     assert.equal(a.status, "dry_pack");
     assert.deepEqual(Object.keys(a.pack).sort(), ["budget", "closure", "entries", "leaves", "misfit_reasons", "misfits", "ranked", "skipped", "tokens", "units"]);
     assert.equal(a.pack.units, 3);
-    assert.equal(a.pack.ranked, 3, "the three live units fit the ranked stage");
-    assert.equal(a.pack.closure, 0, "so-2 is ranked, so closure does not add it again");
+    assert.equal(a.pack.ranked, 2, "the reserve fill admits so-1 with its closure group, then so-3");
+    assert.equal(a.pack.closure, 1, "so-2 enters as the closure of so-1 and is not added again as ranked");
     assert.equal(a.pack.ranked + a.pack.closure + a.pack.leaves, a.pack.units);
     assert.equal(a.pack.misfits, 0);
     assert.equal(b.status, "withheld");

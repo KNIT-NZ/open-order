@@ -15,6 +15,12 @@
  * (4) over budget: defined_term entries go first, then the lowest-ranked closure groups; a ranked unit is never
  * displaced.
  *
+ * Reserve fill (fill "reserve"; the runner default for the ranked arm): before a ranked unit is admitted, budget is
+ * reserved for its own one-hop closure group and its used defined-term leaves, and the unit is admitted only with
+ * them (a bundle); a bundle that does not fit is skipped and the next ranked unit is tried (skip-and-continue,
+ * ranked_unfit_skipped). Closure and leaves therefore never misfit. The legacy fill (stop at the first unfit ranked
+ * unit, then closure and leaves in the remaining budget) stays the library default.
+ *
  * Wide arm (arm "wide"): the whole live SO pool in rank order with no ranked cutoff, then the same one-hop closure and
  * defined_term steps, under its own budget (QC1_WIDE_PACK_BUDGET by default). A pool larger than that budget fails
  * closed with pack_wide_over_budget.
@@ -26,6 +32,7 @@ export const QC1_PACK_BUDGET = 30_000;
 /** Default budget of the wide arm: the live pool (about 64.5K estimated tokens on units v2) plus closure and leaves. */
 export const QC1_WIDE_PACK_BUDGET = 100_000;
 export type PackArm = "ranked" | "wide";
+export type PackFill = "legacy" | "reserve";
 
 export type PackUnit = VerifierUnit & { revoked: boolean; path: string[] };
 /** Per-unit planner-off ranking signals for one question. */
@@ -355,7 +362,91 @@ export type BuildPackInput = {
   rankKey?: RankKey;
   /** Pack arm: "ranked" (default) or "wide" (whole pool, no ranked cutoff; budget defaults to QC1_WIDE_PACK_BUDGET). */
   arm?: PackArm;
+  /** Ranked-arm fill: "legacy" (default) or "reserve" (closure and leaves reserved per ranked unit, skip-and-continue). */
+  fill?: PackFill;
 };
+
+type ClosureItem = { unit: PackUnit; edge: EdgeRow; flags: string[] };
+
+/** One-hop closure group of a source (every usable edge type except defined_term), and its defined_term edges. */
+function closureOf(sourceKey: string, input: BuildPackInput, byKey: ReadonlyMap<string, PackUnit>, isIn: (key: string) => boolean, skip: (reason: string) => void): { group: ClosureItem[]; defined: EdgeRow[] } {
+  const group: ClosureItem[] = [];
+  const defined: EdgeRow[] = [];
+  let previousPin: string | null = null;
+  for (const edge of input.edges.filter((item) => item.src === sourceKey)) {
+    const rawPin: string | null = edge.pins ? null : PIN_SUFFIX.exec(edge.evidence)?.[1] ?? null;
+    const pin: string | null = edge.pins ? null : resolveEvidencePin(edge.evidence, previousPin);
+    if (rawPin) previousPin = pin;
+    if (edge.type === "defined_term") { defined.push(edge); continue; }
+    const rejection = edgeRejection(edge, byKey, input.edgeOptions);
+    if (rejection) { skip(rejection); continue; }
+    const target = byKey.get(edge.dst) as PackUnit;
+    if (isIn(target.sectionId) || group.some((item) => item.unit.sectionId === target.sectionId)) continue;
+    const flags: string[] = [];
+    const unread = (resolved: string | null, written: string | null) => resolved !== null &&
+      citedSubitemText(target.sectionContent, `${target.citationLabel}${resolved}`) === null &&
+      (written === null || citedSubitemText(target.sectionContent, `${target.citationLabel}${written}`) === null);
+    if (edge.pins ? edge.pins.some((item) => unread(item.pin, item.raw)) : edge.idsOnly ? true : unread(pin, rawPin)) flags.push("xref_unread");
+    for (const marker of ["dst_has_revoked_leaf", "src_has_revoked_leaf"]) if (edge.flags.includes(marker)) flags.push(marker);
+    group.push({ unit: target, edge, flags });
+  }
+  group.sort((a, b) => TYPE_PRIORITY(a.edge.type) - TYPE_PRIORITY(b.edge.type));
+  return { group, defined };
+}
+
+/** Reserve fill for the ranked arm: each ranked unit is admitted only together with its closure group and leaves. */
+function buildReservePack(input: BuildPackInput, budget: number, byKey: ReadonlyMap<string, PackUnit>): PackResult {
+  const skipped: Record<string, number> = {};
+  const skip = (reason: string) => { skipped[reason] = (skipped[reason] ?? 0) + 1; };
+  const ranked: Array<{ unit: VerifierUnit; entry: PackEntry }> = [];
+  const closure: Array<{ unit: VerifierUnit; entry: PackEntry }> = [];
+  const leaves: Array<{ unit: VerifierUnit; entry: PackEntry }> = [];
+  const included = new Set<string>();
+  const packed: VerifierUnit[] = [];
+  let tokens = 0;
+  for (const [index, item] of rankPool(input.question, input.units, input.signals, input.rankKey).entries()) {
+    const key = item.unit.sectionId;
+    const local: Record<string, number> = {};
+    const localSkip = (reason: string) => { local[reason] = (local[reason] ?? 0) + 1; };
+    const self = included.has(key) ? [] : [item.unit];
+    const { group, defined } = closureOf(key, input, byKey, (target) => included.has(target) || target === key, localSkip);
+    const bundleLeaves: Array<{ entry: VerifierUnit; edge: EdgeRow }> = [];
+    for (const edge of defined) {
+      const rejection = edgeRejection({ ...edge, type: "defined_term_entry" }, byKey, input.edgeOptions);
+      if (rejection) { localSkip(`defined_${rejection}`); continue; }
+      const term = /^dt:(.+)$/.exec(edge.evidence)?.[1]?.replace(/_/g, " ") ?? definedTermOf(edge, byKey.get(edge.dst));
+      const usedIn = [...packed, ...self, ...group.map((entry) => entry.unit)]
+        .filter((unit) => unit.sectionId !== edge.dst && !unit.sectionId.startsWith(`${edge.dst}#`)).map((unit) => unit.sectionContent);
+      if (!termUsed(term, usedIn)) { localSkip("defined_term_unused"); continue; }
+      const entry = definedEntry(edge, byKey.get(edge.dst) as PackUnit);
+      if (!entry) { localSkip("defined_term_whole_order_refused"); continue; }
+      if (included.has(entry.sectionId) || bundleLeaves.some((leaf) => leaf.entry.sectionId === entry.sectionId)) continue;
+      bundleLeaves.push({ entry, edge });
+    }
+    const cost = [...self, ...group.map((entry) => entry.unit), ...bundleLeaves.map((leaf) => leaf.entry)].reduce((sum, unit) => sum + unitTokens(unit), 0);
+    if (cost === 0) continue;
+    if (tokens + cost > budget) { skip("ranked_unfit_skipped"); continue; }
+    for (const [reason, count] of Object.entries(local)) skipped[reason] = (skipped[reason] ?? 0) + count;
+    tokens += cost;
+    for (const unit of self) {
+      included.add(unit.sectionId);
+      packed.push(unit);
+      ranked.push({ unit, entry: { key: unit.sectionId, role: "ranked", rank: index + 1, tokens: unitTokens(unit), via: null, flags: [] } });
+    }
+    for (const member of group) {
+      included.add(member.unit.sectionId);
+      packed.push(member.unit);
+      closure.push({ unit: member.unit, entry: { key: member.unit.sectionId, role: "closure", rank: index + 1, tokens: unitTokens(member.unit), via: { src: key, type: member.edge.type }, flags: member.flags } });
+    }
+    for (const leaf of bundleLeaves) {
+      included.add(leaf.entry.sectionId);
+      packed.push(leaf.entry);
+      leaves.push({ unit: leaf.entry, entry: { key: leaf.entry.sectionId, role: "defined_term", rank: null, tokens: unitTokens(leaf.entry), via: { src: leaf.edge.src, type: leaf.edge.type }, flags: [] } });
+    }
+  }
+  const all = [...ranked, ...closure, ...leaves];
+  return { units: all.map((item) => item.unit), entries: all.map((item) => item.entry), tokens, budget, skipped };
+}
 
 export function buildPack(input: BuildPackInput): PackResult {
   const arm = input.arm ?? "ranked";
@@ -363,6 +454,8 @@ export function buildPack(input: BuildPackInput): PackResult {
   const wide = arm === "wide";
   const budget = input.budget ?? (wide ? QC1_WIDE_PACK_BUDGET : QC1_PACK_BUDGET);
   const byKey = new Map(input.units.map((unit) => [unit.sectionId, unit] as const));
+  if (input.fill !== undefined && input.fill !== "legacy" && input.fill !== "reserve") throw new Error("pack_fill_unknown");
+  if (!wide && input.fill === "reserve") return buildReservePack(input, budget, byKey);
   const skipped: Record<string, number> = {};
   const skip = (reason: string) => { skipped[reason] = (skipped[reason] ?? 0) + 1; };
   const entries: PackEntry[] = [];
