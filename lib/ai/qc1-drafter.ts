@@ -154,7 +154,7 @@ function itemRef(item: Qc1Item): EvidenceRef {
 }
 
 /** support: the verified claims whose spans together carry the Bottom line, when no single claim span does. */
-export type VerifiedDraft = { items: Qc1ItemVerdict[]; bottomLine: { ok: boolean; code: string | null; via: number | null; support?: number[] } };
+export type VerifiedDraft = { items: Qc1ItemVerdict[]; bottomLine: { ok: boolean; code: string | null; via: number | null; support?: number[]; qualSupport?: number[] } };
 
 /** Verify every item and the Bottom line. Pure: no call, no I/O. Any exception withholds everything. */
 export function verifyDraft(draft: Qc1Draft, pack: readonly VerifierUnit[], question: string): VerifiedDraft {
@@ -196,6 +196,24 @@ export function verifyDraft(draft: Qc1Draft, pack: readonly VerifierUnit[], ques
         if (support.length > 1) bottomLine = { ok: true, code: null, via: support[0], support };
       }
     }
+    // QC1-LOOSENING:qual_union: verified qualification spans may also carry a Bottom line sentence in the union, with
+    // the same per-sentence checks; at least one sentence must still rest on a verified claim. Unverified items never count.
+    const okQuals = verdicts.filter((item) => item.kind === "qualification" && item.ok).map((item) => item.index);
+    if (!bottomLine.ok && okClaims.length > 0 && okQuals.length > 0 && parts.length > 1) {
+      const pool: Array<{ kind: "claim" | "qualification"; index: number }> = [
+        ...okClaims.map((index) => ({ kind: "claim" as const, index })), ...okQuals.map((index) => ({ kind: "qualification" as const, index })),
+      ];
+      const carries = (part: string, anchor: { kind: "claim" | "qualification"; index: number }) => {
+        const item = anchor.kind === "claim" ? draft.claims[anchor.index] : draft.qualifications[anchor.index];
+        return verifyEvidenceClaim({ question, claim: part, primary: itemRef(item), second: item.second, authorities: pack, bottomLine: true }).ok;
+      };
+      const anchors = parts.map((part) => pool.find((anchor) => carries(part, anchor)));
+      if (anchors.every((anchor) => anchor !== undefined)) {
+        const support = okClaims.filter((index) => anchors.some((anchor) => anchor?.kind === "claim" && anchor.index === index));
+        const qualSupport = okQuals.filter((index) => anchors.some((anchor) => anchor?.kind === "qualification" && anchor.index === index));
+        if (support.length > 0 && support.length + qualSupport.length > 1) bottomLine = { ok: true, code: null, via: support[0], support, qualSupport };
+      }
+    }
     return { items: verdicts, bottomLine };
   } catch {
     return { items: [], bottomLine: { ok: false, code: "verify_unparsed", via: null } };
@@ -227,7 +245,10 @@ export function renderAnswer(draft: Qc1Draft, verified: VerifiedDraft, pack: rea
   const partials = okIndex("partial");
   const via = verified.bottomLine.via === null ? null : draft.claims[verified.bottomLine.via];
   const support = verified.bottomLine.support;
-  const bottomCite = support && support.length > 0 ? unionCite(support.map((index) => draft.claims[index]), pack) : via ? citeOf(via, pack) : "";
+  const qualSupport = verified.bottomLine.qualSupport ?? [];
+  const bottomCite = support && support.length > 0
+    ? unionCite([...support.map((index) => draft.claims[index]), ...qualSupport.map((index) => draft.qualifications[index])], pack)
+    : via ? citeOf(via, pack) : "";
   const lines: string[] = ["Bottom line:", `${draft.bottom_line} ${bottomCite}`.trim()];
   const block = (heading: string, list: Qc1Item[], keep: Set<number>) => {
     const kept = list.filter((_, index) => keep.has(index));

@@ -8,4 +8,4 @@
 export const QC1_LOOSENING_IDS = ["lead_in_credit", "qual_union", "compound_split", "agentless_verbatim"] as const;
 export type Qc1LooseningId = (typeof QC1_LOOSENING_IDS)[number];
 /** Loosenings landed, in order. */
-export const QC1_LOOSENINGS: readonly Qc1LooseningId[] = ["lead_in_credit"];
+export const QC1_LOOSENINGS: readonly Qc1LooseningId[] = ["lead_in_credit", "qual_union"];
