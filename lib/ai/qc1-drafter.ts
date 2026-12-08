@@ -11,6 +11,7 @@ import { createHash } from "node:crypto";
 import { verifyEvidenceClaim, type EvidenceRef, type VerifierUnit } from "./claim-support-verifier";
 import { finishReasonCode, QC1_MAX_ITEMS, type DraftCaller, type DraftTransportResult, type UsageCounts } from "./qc1-gemini-adapter";
 import { runTimed, type TimedAttempt, type TimerClock } from "./qc1-timeouts";
+import { loadXunitTable, xunitGate, XUNIT_TABLE_CODE, XUNIT_UNPARSED, type XunitGateResult, type XunitProposal, type XunitTable } from "./qc1-xunit";
 
 export type Qc1Item = { claim: string; unit_id: string; leaf_id: string; evidence_span: string; second: EvidenceRef | null };
 export type Qc1Draft = { bottom_line: string; claims: Qc1Item[]; qualifications: Qc1Item[]; partials: Qc1Item[] };
@@ -36,6 +37,8 @@ export type Qc1Outcome = {
     repair: { state: "repair_none" | "repaired_ok" | "repaired_failed" | "repair_skipped_budget"; attempts: Qc1AttemptTrace[]; code: string | null };
     items: Qc1ItemVerdict[];
     bottomLine: { ok: boolean; code: string | null };
+    /** Present only when the cross-unit gate proposes table rows: unit keys only, never question or draft text. */
+    xunit?: { proposed: XunitProposal[] };
   };
   /** Present only with keepDrafts: every attempt, draft and repair, served or withheld. */
   drafts?: Qc1KeptDraft[];
@@ -312,7 +315,17 @@ export type DraftRowOptions = {
   gate?: (signal?: AbortSignal) => Promise<unknown>;
   /** Keep every attempt draft (claims and evidence spans) in outcome.drafts for the custody file. */
   keepDrafts?: boolean;
+  /** Cross-unit table source, for tests; defaults to the checked-in pinned table. A throw withholds the row. */
+  xunitTable?: () => XunitTable;
 };
+
+let checkedInXunitTable: XunitTable | null = null;
+
+/** The checked-in table, read and pin-checked once per process; a failure is not cached and throws each time. */
+function defaultXunitTable(): XunitTable {
+  if (!checkedInXunitTable) checkedInXunitTable = loadXunitTable();
+  return checkedInXunitTable;
+}
 
 /**
  * Why a verified draft may not be served, or null: the Bottom line code, then any unverified qualification, then (for
@@ -335,6 +348,20 @@ export async function draftRow(options: DraftRowOptions): Promise<Qc1Outcome> {
   let repairState: Qc1Outcome["trace"]["repair"]["state"] = "repair_none";
   let repairCode: string | null = null;
   const kept: Qc1KeptDraft[] | undefined = options.keepDrafts ? [] : undefined;
+  // A missing, unparsable or off-pin cross-unit table withholds the row before any call is made.
+  let table: XunitTable;
+  try {
+    table = (options.xunitTable ?? defaultXunitTable)();
+  } catch {
+    return {
+      status: "withheld",
+      code: XUNIT_TABLE_CODE,
+      answerText: WITHHELD_TEXT,
+      donePayload: buildDonePayload({ question: options.question, answerText: WITHHELD_TEXT, served: false, latencyMs: now() - started, authorities: options.pack, withheldCount: 0 }),
+      trace: { draft: { attempts: [], code: null }, repair: { state: "repair_none", attempts: [], code: null }, items: [], bottomLine: { ok: false, code: null } },
+      ...(kept ? { drafts: kept } : {}),
+    };
+  }
   const first = await attemptDraft(options.caller, prompt, "answer.generate", draftLog, options, kept);
   let current: AttemptResult = first;
   let verified: VerifiedDraft | null = first.ok ? verifyDraft(first.draft, options.pack, options.question) : null;
@@ -368,10 +395,20 @@ export async function draftRow(options: DraftRowOptions): Promise<Qc1Outcome> {
   }
   // Never serve with a qualification dropped; after a repair, never serve with any claim dropped either.
   const gap = current.ok && verified ? unverifiedCode(verified, repairState === "repaired_ok" || repairState === "repaired_failed") : null;
-  const served = current.ok && verified !== null && gap === null;
+  // The cross-unit gate runs only on a row every existing check would serve, and can only withhold.
+  let xunit: XunitGateResult | null = null;
+  if (gap === null && current.ok && verified) {
+    try {
+      xunit = xunitGate(current.draft, verified, options.pack, options.question, table);
+    } catch {
+      xunit = { code: XUNIT_UNPARSED, proposed: [] };
+    }
+  }
+  const rowGap = gap ?? xunit?.code ?? null;
+  const served = current.ok && verified !== null && rowGap === null;
   const answerText = served && current.ok && verified ? renderAnswer(current.draft, verified, options.pack) : WITHHELD_TEXT;
   const withheldCount = verified ? verified.items.filter((item) => !item.ok).length : 0;
-  const code = served ? null : !current.ok ? current.code : String(gap ?? "withheld");
+  const code = served ? null : !current.ok ? current.code : String(rowGap ?? "withheld");
   return {
     status: served ? "served" : "withheld",
     code,
@@ -382,6 +419,7 @@ export async function draftRow(options: DraftRowOptions): Promise<Qc1Outcome> {
       repair: { state: repairState, attempts: repairLog, code: repairCode },
       items: verified?.items ?? [],
       bottomLine: { ok: Boolean(verified?.bottomLine.ok), code: verified?.bottomLine.code ?? null },
+      ...(xunit && xunit.proposed.length > 0 ? { xunit: { proposed: xunit.proposed } } : {}),
     },
     ...(kept ? { drafts: kept } : {}),
   };
