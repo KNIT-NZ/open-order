@@ -1,7 +1,7 @@
 /**
  * Spike pack builder. Pure: units and edges are passed in (the runner reads them from paths); no edge is built in.
  *
- * Rank key (planner off), in order: (1) explicit SO match desc, (2) lexicalFit desc (eps 1e-9), (3) routeFit desc
+ * Rank key (planner off), in order: (1) explicit SO (or ruling) match desc, (2) lexicalFit desc (eps 1e-9), (3) routeFit desc
  * (eps 1e-9), (4) eligibility flags passed desc (a boost, never a filter), (5) dvd_match desc, (6) search rank desc,
  * (7) sectionId asc in code-unit order. Pool: every live Standing Orders unit keyed so-<n> or so-<n><letters> (lettered
  * SOs included), not revoked by the pack marker; appendix keys are excluded; any other key shape in the Standing
@@ -24,9 +24,16 @@
  * Wide arm (arm "wide"): the whole live SO pool in rank order with no ranked cutoff, then the same one-hop closure and
  * defined_term steps, under its own budget (QC1_WIDE_PACK_BUDGET by default). A pool larger than that budget fails
  * closed with pack_wide_over_budget.
+ *
+ * Rulings (rankRulings, set by the runner only when the rulings corpus is loaded): speakers_rulings units keyed
+ * sr-<n>-<m> join the ranked pool of the ranked arm alongside the SO units, under the same rank key, and need supplied
+ * signals like any pool unit; any other key shape in the rulings corpus fails closed (units_unknown_key_shape). A
+ * ruling named in the question ("SR 84/2") is an explicit match. Without the flag the pool is the live SO pool only.
+ * The wide arm keeps the SO pool; rulings reach it, as they reach any pack, through closure edges.
  */
 import { citedSubitemText } from "./claim-appeal";
 import type { VerifierUnit } from "./claim-support-verifier";
+import { SR_CORPUS, SR_KEY } from "./qc1-sr-corpus";
 
 export const QC1_PACK_BUDGET = 30_000;
 /** Default budget of the wide arm: the live pool (about 64.5K estimated tokens on units v2) plus closure and leaves. */
@@ -247,10 +254,25 @@ export function poolUnits(units: readonly PackUnit[]): PackUnit[] {
   return pool;
 }
 
-/** Keys named in the question ("SO 14A", "Standing Order 14a"), as unit keys so-14a. */
+/**
+ * Ruling units for the ranked pool when the rulings corpus is loaded: every ruling keyed sr-<n>-<m>. Any other key
+ * shape in the rulings corpus fails closed (units_unknown_key_shape).
+ */
+export function rulingPool(units: readonly PackUnit[]): PackUnit[] {
+  const pool: PackUnit[] = [];
+  for (const unit of units) {
+    if (unit.documentCorpus !== SR_CORPUS) continue;
+    if (!SR_KEY.test(unit.sectionId)) throw new Error("units_unknown_key_shape");
+    if (!unit.revoked) pool.push(unit);
+  }
+  return pool;
+}
+
+/** Keys named in the question ("SO 14A", "Standing Order 14a"), as unit keys so-14a; rulings ("SR 84/2") as sr-84-2. */
 function explicitKeys(question: string): Set<string> {
   const out = new Set<string>();
   for (const match of String(question ?? "").matchAll(/\b(?:SO|Standing\s+Orders?)\s+(\d+[A-Z]{0,2})\b/gi)) out.add(`so-${match[1].toLowerCase()}`);
+  for (const match of String(question ?? "").matchAll(/\b(?:SR|Speakers?[\u0027\u2019]?s?\s+Rulings?)\s+(\d{1,3})\/(\d{1,2})\b/gi)) out.add(`sr-${match[1]}-${match[2]}`);
   return out;
 }
 
@@ -279,11 +301,14 @@ function compareK2(a: RankedUnit, b: RankedUnit): number {
   return bySectionId(a, b);
 }
 
-/** Rank the SO pool by the planner-off key over supplied signals. Missing signals throw rank_signals_missing. */
-export function rankPool(question: string, units: readonly PackUnit[], signals: ReadonlyMap<string, RankSignals>, key: RankKey = "K1"): RankedUnit[] {
+/**
+ * Rank the SO pool (plus the ruling units when options.rulings is set) by the planner-off key over supplied signals.
+ * Missing signals throw rank_signals_missing.
+ */
+export function rankPool(question: string, units: readonly PackUnit[], signals: ReadonlyMap<string, RankSignals>, key: RankKey = "K1", options: { rulings?: boolean } = {}): RankedUnit[] {
   if (key !== "K1" && key !== "K2") throw new Error("rank_key_unknown");
   requireRevokedMarker(units);
-  const pool = poolUnits(units);
+  const pool = options.rulings === true ? [...poolUnits(units), ...rulingPool(units)] : poolUnits(units);
   const asked = explicitKeys(question);
   const ranked = pool.map((unit) => {
     const signal = signals.get(unit.sectionId);
@@ -364,6 +389,8 @@ export type BuildPackInput = {
   arm?: PackArm;
   /** Ranked-arm fill: "legacy" (default) or "reserve" (closure and leaves reserved per ranked unit, skip-and-continue). */
   fill?: PackFill;
+  /** Rulings corpus loaded: ruling units join the ranked pool of the ranked arm under the same key. Off by default. */
+  rankRulings?: boolean;
 };
 
 type ClosureItem = { unit: PackUnit; edge: EdgeRow; flags: string[] };
@@ -404,7 +431,7 @@ function buildReservePack(input: BuildPackInput, budget: number, byKey: Readonly
   const included = new Set<string>();
   const packed: VerifierUnit[] = [];
   let tokens = 0;
-  for (const [index, item] of rankPool(input.question, input.units, input.signals, input.rankKey).entries()) {
+  for (const [index, item] of rankPool(input.question, input.units, input.signals, input.rankKey, { rulings: input.rankRulings === true }).entries()) {
     const key = item.unit.sectionId;
     const local: Record<string, number> = {};
     const localSkip = (reason: string) => { local[reason] = (local[reason] ?? 0) + 1; };
@@ -462,7 +489,7 @@ export function buildPack(input: BuildPackInput): PackResult {
   const units: VerifierUnit[] = [];
   const included = new Set<string>();
   let tokens = 0;
-  const ranked = rankPool(input.question, input.units, input.signals, input.rankKey);
+  const ranked = rankPool(input.question, input.units, input.signals, input.rankKey, { rulings: !wide && input.rankRulings === true });
   for (const [index, item] of ranked.entries()) {
     const cost = unitTokens(item.unit);
     if (!wide && tokens + cost > budget) break;
