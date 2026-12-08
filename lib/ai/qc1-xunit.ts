@@ -13,6 +13,7 @@ import { fileURLToPath } from "node:url";
 import { polarityKinds, type VerifierUnit } from "./claim-support-verifier";
 import type { Qc1Draft, Qc1Item, Qc1ItemKind, VerifiedDraft } from "./qc1-drafter";
 import { SO_KEY } from "./qc1-pack";
+import { rowHolderCode } from "./qc1-row-holder";
 
 export const XUNIT_TABLE_FILE = "qc1-xunit-table.tsv";
 /** sha256 of the checked-in table bytes. Any edit to the table must update this pin in the same change. */
@@ -284,5 +285,7 @@ function xunitGateInner(draft: Qc1Draft, verified: VerifiedDraft, pack: readonly
       if (!row.exception_leaves.every(carried)) return { code: XUNIT_QUAL_DROPPED, proposed };
     }
   }
-  return { code: null, proposed };
+
+  // Holder widening, holder shift, dropped limiters and exclusivity, in that order (qc1-row-holder.ts).
+  return { code: rowHolderCode(draft, verified, pack, question), proposed };
 }

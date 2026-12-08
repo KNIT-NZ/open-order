@@ -12,7 +12,7 @@ const unit = (key: string, content: string, part?: string): Unit => ({
   sectionId: key, citationLabel: key.toUpperCase(), documentCorpus: "standing_orders", heading: "Invented heading", sectionContent: content,
   ...(part ? { path: ["Chapter 9", "Invented chapter", part, key.toUpperCase(), "Invented heading"] } : {}),
 });
-const it = (unitId: string, leaf: string, claim = "Invented plain claim."): Qc1Item => ({ claim, unit_id: unitId, leaf_id: leaf, evidence_span: "invented span words for the fixture only", second: null });
+const it = (unitId: string, leaf: string, claim = "Invented plain claim."): Qc1Item => ({ claim, unit_id: unitId, leaf_id: leaf, evidence_span: "invented span words for this fixture here", second: null });
 const draft = (bottom: string, claims: Qc1Item[], qualifications: Qc1Item[] = []): Qc1Draft => ({ bottom_line: bottom, claims, qualifications, partials: [] });
 const verified = (d: Qc1Draft, fail: Array<[Qc1ItemKind, number]> = [], via = 0): VerifiedDraft => ({
   items: [
