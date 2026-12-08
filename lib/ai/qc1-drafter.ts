@@ -150,7 +150,8 @@ function itemRef(item: Qc1Item): EvidenceRef {
   return { unit_id: item.unit_id, leaf_id: item.leaf_id, evidence_span: item.evidence_span };
 }
 
-export type VerifiedDraft = { items: Qc1ItemVerdict[]; bottomLine: { ok: boolean; code: string | null; via: number | null } };
+/** support: the verified claims whose spans together carry the Bottom line, when no single claim span does. */
+export type VerifiedDraft = { items: Qc1ItemVerdict[]; bottomLine: { ok: boolean; code: string | null; via: number | null; support?: number[] } };
 
 /** Verify every item and the Bottom line. Pure: no call, no I/O. Any exception withholds everything. */
 export function verifyDraft(draft: Qc1Draft, pack: readonly VerifierUnit[], question: string): VerifiedDraft {
@@ -175,6 +176,23 @@ export function verifyDraft(draft: Qc1Draft, pack: readonly VerifierUnit[], ques
       if (check.ok) { bottomLine = { ok: true, code: null, via: verdict.index }; break; }
       if (bottomLine.code === "bottom_line_unsupported") bottomLine = { ok: false, code: check.code, via: null };
     }
+    // No single verified claim span carries the whole Bottom line: a Bottom line of several sentences is carried when
+    // every sentence is carried by some verified claim span (with its own invoked second span), so the union of the
+    // verified claim spans supports it. Each sentence keeps every check on its own span: words are never pooled across
+    // spans, and spans of withheld or unverified claims never count.
+    const okClaims = verdicts.filter((item) => item.kind === "claim" && item.ok).map((item) => item.index);
+    const parts = bottomLineParts(draft.bottom_line);
+    if (!bottomLine.ok && okClaims.length > 1 && parts.length > 1) {
+      const carriedBy = (part: string) => okClaims.find((index) => {
+        const item = draft.claims[index];
+        return verifyEvidenceClaim({ question, claim: part, primary: itemRef(item), second: item.second, authorities: pack, bottomLine: true }).ok;
+      });
+      const anchors = parts.map(carriedBy);
+      if (anchors.every((anchor) => anchor !== undefined)) {
+        const support = okClaims.filter((index) => anchors.includes(index));
+        if (support.length > 1) bottomLine = { ok: true, code: null, via: support[0], support };
+      }
+    }
     return { items: verdicts, bottomLine };
   } catch {
     return { items: [], bottomLine: { ok: false, code: "verify_unparsed", via: null } };
@@ -187,6 +205,17 @@ function citeOf(item: Qc1Item, pack: readonly VerifierUnit[]): string {
   return `[${cites.join("; ")}]`;
 }
 
+/** The sentences of a Bottom line: split after a full stop followed by a capital letter, or after a semicolon. */
+export function bottomLineParts(text: string): string[] {
+  return text.split(/(?<=\.)\s+(?=[A-Z])|(?<=;)\s+/).map((part) => part.trim().replace(/;$/, ".")).filter((part) => part.length > 0);
+}
+
+/** One bracket with every distinct cite of the given items, in order. */
+function unionCite(items: Qc1Item[], pack: readonly VerifierUnit[]): string {
+  const cites = items.flatMap((item) => citeOf(item, pack).slice(1, -1).split("; "));
+  return `[${[...new Set(cites)].join("; ")}]`;
+}
+
 /** Render served text from plain-language fields and cites only. evidence_span is never read here. */
 export function renderAnswer(draft: Qc1Draft, verified: VerifiedDraft, pack: readonly VerifierUnit[]): string {
   const okIndex = (kind: Qc1ItemKind) => new Set(verified.items.filter((item) => item.kind === kind && item.ok).map((item) => item.index));
@@ -194,7 +223,9 @@ export function renderAnswer(draft: Qc1Draft, verified: VerifiedDraft, pack: rea
   const quals = okIndex("qualification");
   const partials = okIndex("partial");
   const via = verified.bottomLine.via === null ? null : draft.claims[verified.bottomLine.via];
-  const lines: string[] = ["Bottom line:", `${draft.bottom_line} ${via ? citeOf(via, pack) : ""}`.trim()];
+  const support = verified.bottomLine.support;
+  const bottomCite = support && support.length > 0 ? unionCite(support.map((index) => draft.claims[index]), pack) : via ? citeOf(via, pack) : "";
+  const lines: string[] = ["Bottom line:", `${draft.bottom_line} ${bottomCite}`.trim()];
   const block = (heading: string, list: Qc1Item[], keep: Set<number>) => {
     const kept = list.filter((_, index) => keep.has(index));
     if (kept.length === 0) return;
