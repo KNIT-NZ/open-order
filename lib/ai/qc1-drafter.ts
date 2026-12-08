@@ -37,7 +37,15 @@ export type Qc1Outcome = {
     items: Qc1ItemVerdict[];
     bottomLine: { ok: boolean; code: string | null };
   };
+  /** Present only with keepDrafts: every attempt, draft and repair, served or withheld. */
+  drafts?: Qc1KeptDraft[];
 };
+
+/**
+ * One provider attempt kept for review when keepDrafts is set: the parsed draft (claims and evidence spans), or the
+ * reply text when it did not parse. Never put in the trace, the answer or the done payload.
+ */
+export type Qc1KeptDraft = { task: "draft" | "repair"; code: string | null; draft: Qc1Draft | null; reply: string | null };
 
 export const QC1_SPAN_MIN_WORDS = 6;
 export const QC1_SPAN_MAX_WORDS = 60;
@@ -223,7 +231,16 @@ function repairPrompt(prompt: string, codes: string[]): string {
 
 type AttemptResult = { ok: true; draft: Qc1Draft } | { ok: false; code: string };
 
-async function attemptDraft(caller: DraftCaller, prompt: string, task: "answer.generate" | "answer.repair", log: Qc1AttemptTrace[], options: DraftRowOptions): Promise<AttemptResult> {
+async function attemptDraft(caller: DraftCaller, prompt: string, task: "answer.generate" | "answer.repair", log: Qc1AttemptTrace[], options: DraftRowOptions, kept?: Qc1KeptDraft[]): Promise<AttemptResult> {
+  const result = await attemptDraftInner(caller, prompt, task, log, options);
+  if (kept) {
+    const label = task === "answer.generate" ? "draft" : "repair";
+    kept.push(result.ok ? { task: label, code: null, draft: result.draft, reply: null } : { task: label, code: result.code, draft: null, reply: result.reply });
+  }
+  return result.ok ? { ok: true, draft: result.draft } : { ok: false, code: result.code };
+}
+
+async function attemptDraftInner(caller: DraftCaller, prompt: string, task: "answer.generate" | "answer.repair", log: Qc1AttemptTrace[], options: DraftRowOptions): Promise<{ ok: true; draft: Qc1Draft } | { ok: false; code: string; reply: string | null }> {
   const timed: TimedAttempt[] = [];
   let answered: DraftTransportResult | null = null;
   // Only the attempt whose reply runTimed returned has a finishReason and usage; a timed-out reply is discarded.
@@ -241,13 +258,15 @@ async function attemptDraft(caller: DraftCaller, prompt: string, task: "answer.g
     answered = result;
     record();
     const finish = finishReasonCode(result.finishReason);
-    if (finish !== "STOP") return { ok: false, code: `draft_finish_${String(finish ?? "missing").toLowerCase()}` };
-    return parseDraft(result.text);
+    const reply = typeof result.text === "string" ? result.text : null;
+    if (finish !== "STOP") return { ok: false, code: `draft_finish_${String(finish ?? "missing").toLowerCase()}`, reply };
+    const parsed = parseDraft(result.text);
+    return parsed.ok ? parsed : { ok: false, code: parsed.code, reply };
   } catch (error) {
     if (answered === null) record();
-    if (error instanceof Error && error.name === "AbortError") return { ok: false, code: "draft_caller_abort" };
-    if (error instanceof Error && (error as { rawMessage?: string }).rawMessage === "gemini_timeout") return { ok: false, code: "draft_timeout" };
-    return { ok: false, code: "draft_provider_error" };
+    if (error instanceof Error && error.name === "AbortError") return { ok: false, code: "draft_caller_abort", reply: null };
+    if (error instanceof Error && (error as { rawMessage?: string }).rawMessage === "gemini_timeout") return { ok: false, code: "draft_timeout", reply: null };
+    return { ok: false, code: "draft_provider_error", reply: null };
   }
 }
 
@@ -260,6 +279,8 @@ export type DraftRowOptions = {
   signal?: AbortSignal;
   /** Pacing gate before each call start (see qc1-pacing.ts); pass the pacer clock as clock so waits stay off budget. */
   gate?: (signal?: AbortSignal) => Promise<unknown>;
+  /** Keep every attempt draft (claims and evidence spans) in outcome.drafts for the custody file. */
+  keepDrafts?: boolean;
 };
 
 /**
@@ -282,7 +303,8 @@ export async function draftRow(options: DraftRowOptions): Promise<Qc1Outcome> {
   const repairLog: Qc1AttemptTrace[] = [];
   let repairState: Qc1Outcome["trace"]["repair"]["state"] = "repair_none";
   let repairCode: string | null = null;
-  const first = await attemptDraft(options.caller, prompt, "answer.generate", draftLog, options);
+  const kept: Qc1KeptDraft[] | undefined = options.keepDrafts ? [] : undefined;
+  const first = await attemptDraft(options.caller, prompt, "answer.generate", draftLog, options, kept);
   let current: AttemptResult = first;
   let verified: VerifiedDraft | null = first.ok ? verifyDraft(first.draft, options.pack, options.question) : null;
   // A failed qualification at any stage triggers repair, as do precheck and span failures of any item.
@@ -298,7 +320,7 @@ export async function draftRow(options: DraftRowOptions): Promise<Qc1Outcome> {
         ...(verified && !verified.bottomLine.ok ? [String(verified.bottomLine.code)] : []),
         ...(verified?.items.filter((item) => !item.ok).map((item) => `${item.kind}${item.index}:${item.code}`) ?? []),
       ];
-      const second = await attemptDraft(options.caller, repairPrompt(prompt, codes), "answer.repair", repairLog, options);
+      const second = await attemptDraft(options.caller, repairPrompt(prompt, codes), "answer.repair", repairLog, options, kept);
       if (second.ok) {
         // A repaired draft is used whole: every claim and qualification must verify, not only the Bottom line.
         const check = verifyDraft(second.draft, options.pack, options.question);
@@ -330,6 +352,7 @@ export async function draftRow(options: DraftRowOptions): Promise<Qc1Outcome> {
       items: verified?.items ?? [],
       bottomLine: { ok: Boolean(verified?.bottomLine.ok), code: verified?.bottomLine.code ?? null },
     },
+    ...(kept ? { drafts: kept } : {}),
   };
 }
 

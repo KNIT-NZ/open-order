@@ -13,13 +13,19 @@
  * Dry pack (--dry-pack): builds every row pack and writes one size record per row (tokens, units packed, ranked,
  * closure and leaf counts, misfits, skips); no model call is made and the provider module is never loaded.
  *
- * Usage: node --import tsx scripts/qc1-offline-runner.ts --units U.json --rows R.jsonl --signals S.jsonl --out OUT.jsonl [--edges E.tsv] [--ids IDS.tsv] [--min-gap-ms 13000] [--rank-key K1|K2] [--dry-pack] [--pack ranked|wide] [--wide-budget 100000]
+ * Custody: the output file is created 0600 under umask 077. With --keep-drafts every attempt draft (claims and
+ * evidence spans, withheld rows and repairs included) is written to the output only, and the output directory must be
+ * private: created 0700 by the runner when absent, otherwise stopped with out_dir_not_private unless already 0700.
+ * Drafts never go to stdout or stderr.
+ *
+ * Usage: node --import tsx scripts/qc1-offline-runner.ts --units U.json --rows R.jsonl --signals S.jsonl --out OUT.jsonl [--edges E.tsv] [--ids IDS.tsv] [--min-gap-ms 13000] [--rank-key K1|K2] [--dry-pack] [--pack ranked|wide] [--wide-budget 100000] [--keep-drafts]
  *
  * --pack wide: the whole live SO pool plus one-hop closure and leaves, no ranked cutoff, under --wide-budget (default
  * QC1_WIDE_PACK_BUDGET). The default arm (ranked, 30000) is unchanged.
  */
 import { createHash } from "node:crypto";
-import { closeSync, openSync, readFileSync, writeSync } from "node:fs";
+import { closeSync, existsSync, fchmodSync, mkdirSync, openSync, readFileSync, statSync, writeSync } from "node:fs";
+import { dirname } from "node:path";
 import { pathToFileURL } from "node:url";
 import { draftRow } from "../lib/ai/qc1-drafter";
 import type { DraftCaller } from "../lib/ai/qc1-gemini-adapter";
@@ -50,6 +56,8 @@ export type OfflineRunInput = {
   caller?: DraftCaller;
   /** Build packs only and write one size record per row; zero model calls. */
   dryPack?: boolean;
+  /** Keep every attempt draft in the output records (custody: private directory, file 0600). */
+  keepDrafts?: boolean;
   /** Pack arm (ranked by default) and its budget (the arm default when absent). */
   arm?: PackArm;
   budget?: number;
@@ -126,7 +134,7 @@ export async function runOffline(input: OfflineRunInput): Promise<{ rows: number
   if (idsBytes && sha256(idsBytes) !== pins.ids) throw new Error("ids_sha_mismatch");
   const pacer = createCallPacer({ minGapMs: input.minGapMs, clock: input.clock });
   const now = pacer.clock.now;
-  const fd = openSync(input.outPath, "wx");
+  const fd = openCustodyFile(input.outPath, Boolean(input.keepDrafts));
   let served = 0;
   let packed = 0;
   try {
@@ -146,6 +154,7 @@ export async function runOffline(input: OfflineRunInput): Promise<{ rows: number
       }
       const outcome = await draftRow({
         question: row.question, pack: pack.units, caller: input.caller as DraftCaller, clock: pacer.clock, gate: pacer.gate, budgetDeadlineAt: now() + ROW_DEADLINE_MS,
+        keepDrafts: Boolean(input.keepDrafts),
       });
       if (outcome.status === "served") served += 1;
       const record = {
@@ -161,6 +170,7 @@ export async function runOffline(input: OfflineRunInput): Promise<{ rows: number
           ...outcome.trace.repair.attempts.map((attempt) => ({ task: "repair", ...attempt })),
         ],
         trace: outcome.trace,
+        ...(input.keepDrafts ? { drafts: outcome.drafts ?? [] } : {}),
       };
       writeSync(fd, `${JSON.stringify(record)}\n`);
     }
@@ -171,12 +181,30 @@ export async function runOffline(input: OfflineRunInput): Promise<{ rows: number
   return { rows: rows.length, served, withheld: rows.length - served };
 }
 
+/** Open the output exclusively, 0600 under umask 077; with drafts kept the directory must be private (0700). */
+function openCustodyFile(outPath: string, privateDir: boolean): number {
+  const previous = process.umask(0o077);
+  try {
+    if (privateDir) {
+      const dir = dirname(outPath);
+      if (!existsSync(dir)) mkdirSync(dir, { recursive: true, mode: 0o700 });
+      if ((statSync(dir).mode & 0o777) !== 0o700) throw new Error("out_dir_not_private");
+    }
+    const fd = openSync(outPath, "wx", 0o600);
+    fchmodSync(fd, 0o600);
+    return fd;
+  } finally {
+    process.umask(previous);
+  }
+}
+
 function argValue(args: string[], name: string): string | null {
   const at = args.indexOf(name);
   return at >= 0 && at + 1 < args.length ? args[at + 1] : null;
 }
 
 async function main(): Promise<void> {
+  process.umask(0o077);
   const args = process.argv.slice(2);
   const unitsPath = argValue(args, "--units");
   const rowsPath = argValue(args, "--rows");
@@ -190,7 +218,7 @@ async function main(): Promise<void> {
   const wideBudget = wideArg === null ? undefined : Number(wideArg);
   const badArm = (armArg !== "ranked" && armArg !== "wide") || (wideBudget !== undefined && (armArg !== "wide" || !(Number.isInteger(wideBudget) && wideBudget > 0)));
   if (badArm || !unitsPath || !rowsPath || !outPath || !signalsPath || (minGapMs !== undefined && !(Number.isInteger(minGapMs) && minGapMs >= 0)) || (keyArg !== "K1" && keyArg !== "K2")) {
-    process.stderr.write("usage: --units PATH --rows PATH --signals PATH --out PATH [--edges PATH] [--ids PATH] [--min-gap-ms N] [--rank-key K1|K2] [--include-low-precision] [--dry-pack] [--pack ranked|wide] [--wide-budget N]\n");
+    process.stderr.write("usage: --units PATH --rows PATH --signals PATH --out PATH [--edges PATH] [--ids PATH] [--min-gap-ms N] [--rank-key K1|K2] [--include-low-precision] [--dry-pack] [--pack ranked|wide] [--wide-budget N] [--keep-drafts]\n");
     process.exitCode = 2;
     return;
   }
@@ -198,7 +226,7 @@ async function main(): Promise<void> {
   // A dry pack never loads the provider module, so no client exists and no call or network use is possible.
   const caller = dryPack ? undefined : (await import("../lib/ai/qc1-gemini-adapter")).makeGeminiDraftCaller();
   const summary = await runOffline({
-    unitsPath, rowsPath, outPath, signalsPath, edgesPath: argValue(args, "--edges"), idsPath: argValue(args, "--ids"), caller, dryPack, arm: armArg as PackArm, budget: wideBudget,
+    unitsPath, rowsPath, outPath, signalsPath, edgesPath: argValue(args, "--edges"), idsPath: argValue(args, "--ids"), caller, dryPack, arm: armArg as PackArm, budget: wideBudget, keepDrafts: args.includes("--keep-drafts"),
     edgeOptions: { includeLowPrecision: args.includes("--include-low-precision") }, minGapMs, rankKey: keyArg,
   });
   process.stdout.write(dryPack ? `rows=${summary.rows} packed=${summary.packed ?? 0}\n` : `rows=${summary.rows} served=${summary.served} withheld=${summary.withheld}\n`);
