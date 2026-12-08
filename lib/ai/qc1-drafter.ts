@@ -184,7 +184,7 @@ export function verifyDraft(draft: Qc1Draft, pack: readonly VerifierUnit[], ques
     // verified claim spans supports it. Each sentence keeps every check on its own span: words are never pooled across
     // spans, and spans of withheld or unverified claims never count.
     const okClaims = verdicts.filter((item) => item.kind === "claim" && item.ok).map((item) => item.index);
-    const parts = bottomLineParts(draft.bottom_line);
+    const parts = compoundParts(bottomLineParts(draft.bottom_line));
     if (!bottomLine.ok && okClaims.length > 1 && parts.length > 1) {
       const carriedBy = (part: string) => okClaims.find((index) => {
         const item = draft.claims[index];
@@ -229,6 +229,19 @@ function citeOf(item: Qc1Item, pack: readonly VerifierUnit[]): string {
 /** The sentences of a Bottom line: split after a full stop followed by a capital letter, or after a semicolon. */
 export function bottomLineParts(text: string): string[] {
   return text.split(/(?<=\.)\s+(?=[A-Z])|(?<=;)\s+/).map((part) => part.trim().replace(/;$/, ".")).filter((part) => part.length > 0);
+}
+
+// QC1-LOOSENING:compound_split: a single-sentence Bottom line joining two clauses, each with its own subject and verb,
+// by "and" or "but" is split into those clauses for the union, so each clause must be carried by its own verified span.
+const COMPOUND_JOIN = /,?\s+(?:and|but)\s+(?=(?:[A-Za-z\u0027-]+\s+){1,4}?(?:may|must|shall|can|cannot|is|are|has|have|does|do|will)\b)/;
+const CLAUSE_VERB = /\b(?:may|must|shall|can|cannot|is|are|has|have|does|do|will|decides?|applies|apply)\b/;
+
+/** The parts of a Bottom line for the union: the sentences, or for one compound sentence its clauses (two or three). */
+export function compoundParts(parts: string[]): string[] {
+  if (parts.length !== 1) return parts;
+  const pieces = parts[0].split(COMPOUND_JOIN).map((piece) => piece.trim().replace(/[.;,]+$/, "")).filter((piece) => piece.length > 0);
+  if (pieces.length < 2 || pieces.length > 3 || !pieces.every((piece) => CLAUSE_VERB.test(piece))) return parts;
+  return pieces.map((piece) => `${piece.charAt(0).toUpperCase()}${piece.slice(1)}.`);
 }
 
 /** One bracket with every distinct cite of the given items, in order. */
