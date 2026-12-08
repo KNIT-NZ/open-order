@@ -25,7 +25,7 @@ test("union row: with no verified claim, verified qualifications carrying every 
   assert.deepEqual(outcome.trace.items.map((entry) => [entry.kind, entry.ok]), [["claim", false], ["qualification", true], ["qualification", true]]);
   assert.equal(outcome.trace.bottomLine.ok, false);
   assert.equal(outcome.status, "withheld");
-  assert.equal(outcome.status === "served", false);
+  assert.equal(String(outcome.status) === "served", false, "served is false");
   assert.equal(outcome.code, "bottom_line_unsupported");
   assert.equal(outcome.answerText, WITHHELD_TEXT);
 });
@@ -36,7 +36,7 @@ test("union row: a verified claim that carries no sentence leaves the union refu
   assert.deepEqual(outcome.trace.items.map((entry) => entry.ok), [true, true, true]);
   assert.equal(outcome.trace.bottomLine.ok, false);
   assert.equal(outcome.status, "withheld");
-  assert.equal(outcome.status === "served", false);
+  assert.equal(String(outcome.status) === "served", false, "served is false");
   assert.equal(outcome.code, "verify_no_witness");
   assert.equal(outcome.answerText, WITHHELD_TEXT);
 });
