@@ -1119,6 +1119,7 @@ export function locateEvidence(ref: EvidenceRef, authorities: readonly VerifierU
   const matches = authorities.filter((unit) => unit.sectionId === ref.unit_id);
   const unit = matches.length === 1 ? matches[0] : null;
   if (!unit) return { ok: false, code: "verify_cite_unresolved" };
+  if (unit.documentCorpus === "speakers_rulings") return locateRulingEvidence(unit, needle);
   const leafPin = String(ref.leaf_id ?? "").replace(/\s+/g, "");
   const citation = `${unit.citationLabel}${leafPin}`;
   const content = String(unit.sectionContent ?? "");
@@ -1164,6 +1165,35 @@ export function locateEvidence(ref: EvidenceRef, authorities: readonly VerifierU
     for (const candidate of evidenceTexts(all, leaf)) {
       if (candidate.text.includes(needle)) return { ok: false, code: "verify_span_wrong_leaf" };
     }
+  }
+  return { ok: false, code: "verify_span_mismatch" };
+}
+
+/**
+ * A ruling is one unit, so its span is matched against the whole ruling text, whatever leaf pin is given: each line
+ * (the body, then each note) is tried first, then the whole ruling with its lines joined, so a span running across
+ * lines still matches. A span found nowhere is a mismatch; a ruling has no wrong leaf and no pin to miss.
+ */
+function locateRulingEvidence(unit: VerifierUnit, needle: string): { ok: true; located: LocatedEvidence } | { ok: false; code: VerifyCode | EvidenceCode } {
+  const lines = String(unit.sectionContent ?? "").split("\n").map((line) => line.trim()).filter(Boolean);
+  const citation = unit.citationLabel;
+  for (const raw of [...lines, lines.join(" ")]) {
+    const text = normaliseQuoteStrict(raw);
+    const at = text.indexOf(needle);
+    if (at < 0) continue;
+    let offset = 0;
+    const covering: string[] = [];
+    for (const sentence of itemSentences(text)) {
+      const from = text.indexOf(sentence, offset);
+      const to = from + sentence.length;
+      if (from < at + needle.length && to > at) covering.push(sentence);
+      offset = Math.max(offset, to);
+    }
+    const sentenceText = covering.length > 0 ? covering.join(" ") : text;
+    if (droppedSentenceQualifier(sentenceText, needle)) return { ok: false, code: "verify_span_truncated_qualifier" };
+    const witness: WitnessSpan = { unit, citation, text: needle, scope: sentenceText, kind: "sentence", listItems: [] };
+    const sha256 = createHash("sha256").update(needle, "utf8").digest("hex");
+    return { ok: true, located: { unit, citation, start: at, end: at + needle.length, sha256, witness } };
   }
   return { ok: false, code: "verify_span_mismatch" };
 }
