@@ -705,6 +705,14 @@ export function collapseNamedBodies(text: string): string {
   return out;
 }
 
+/** The claim words (at least six) occur as one run, in order, inside the span words. */
+export function verbatimInSpan(claim: string, span: string): boolean {
+  const wordsOf = (text: string) => normaliseQuoteStrict(text).toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter(Boolean);
+  const need = wordsOf(claim);
+  if (need.length < 6) return false;
+  return ` ${wordsOf(span).join(" ")} `.includes(` ${need.join(" ")} `);
+}
+
 /** The claim holder is the span grantee; the asked actor, when the question names one, must be the holder. */
 export function checkHolder(claim: Pick<ClaimSegment, "proposition" | "isFirstBottomLine">, span: WitnessSpan, question: string): VerifyCode | null {
   return checkHolderRead(
@@ -729,7 +737,12 @@ function checkHolderRead(claim: Pick<ClaimSegment, "proposition" | "isFirstBotto
       for (const actor of spanActors) if (!claimActors.some((other) => sameActor(actor, other))) return "verify_holder_other";
     }
   } else if (claimActors.length > 0) {
-    return fromSpan.read.kind === "agentless" ? "verify_holder_agentless" : "verify_holder_null_parse";
+    // QC1-LOOSENING:agentless_verbatim: a claim whose words run verbatim inside an agentless span names no holder the
+    // span lacks (its actor words are the span own words), so the agentless refusal does not apply; the asked-holder
+    // check below still runs. A claim that drops an agent from a named span is not covered here.
+    if (!(fromSpan.read.kind === "agentless" && verbatimInSpan(claim.proposition, span.text))) {
+      return fromSpan.read.kind === "agentless" ? "verify_holder_agentless" : "verify_holder_null_parse";
+    }
   }
   if (asked) {
     const askedHead = { head: asked.head, pre: asked.pre };
