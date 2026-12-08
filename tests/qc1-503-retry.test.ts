@@ -1,5 +1,6 @@
 // HTTP 503 retry on the drafter caller path: 503 only, at most 3 attempts per stage, 13 s from the 503 arrival plus
-// jitter (0-10 s, then 0-20 s), one injected caller call per attempt, off in zero-billed-test mode. Fake clock and stub
+// jitter (0-10 s, then 0-20 s), one injected caller call per attempt, opt-in only (off by default), off in
+// zero-billed-test mode. Fake clock and stub
 // callers; globalThis.fetch is replaced by a guard for the whole file, so no request can leave the process.
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
@@ -86,7 +87,7 @@ test("503 then 200 succeeds on attempt 2, after at least 13 s from the 503 arriv
 
   const rowClock = fakeClock();
   const { caller, calls: rowCalls } = scripted([503, null], rowClock);
-  const row = draftRow({ question: QUESTION, pack: PACK, caller, clock: rowClock, random: () => 0.5 });
+  const row = draftRow({ question: QUESTION, pack: PACK, caller, clock: rowClock, random: () => 0.5, retry503: true });
   await rowClock.advance(200_000);
   const outcome = await row;
   assert.deepEqual(outcome.trace.draft.attempts.map((item) => item.outcome), ["other", "ok"]);
@@ -109,7 +110,7 @@ test("503 three times ends as draft_provider_error with attempts=3; the caller i
 
   const rowClock = fakeClock();
   const { caller, calls: rowCalls } = scripted([503, 503, 503, 503, 503, 503, 503], rowClock);
-  const row = draftRow({ question: QUESTION, pack: PACK, caller, clock: rowClock, random: () => 0 });
+  const row = draftRow({ question: QUESTION, pack: PACK, caller, clock: rowClock, random: () => 0, retry503: true });
   await rowClock.advance(400_000);
   const outcome = await row;
   assert.equal(outcome.status, "withheld");
@@ -136,7 +137,7 @@ test("429, billing, other 4xx and other 5xx are not retried (one call, draft_pro
     }
     const rowClock = fakeClock();
     const { caller } = scripted([code, null, null], rowClock);
-    const row = draftRow({ question: QUESTION, pack: PACK, caller, clock: rowClock, budgetDeadlineAt: 50_000 });
+    const row = draftRow({ question: QUESTION, pack: PACK, caller, clock: rowClock, budgetDeadlineAt: 50_000, retry503: true });
     await rowClock.advance(60_000);
     const outcome = await row;
     assert.equal(outcome.code, "draft_provider_error");
@@ -166,7 +167,7 @@ test("a timeout is not retried by the 503 rule: the same single timer retry, 700
   const clock = fakeClock();
   const { caller } = scripted([], clock);
   let calls = 0;
-  const row = draftRow({ question: QUESTION, pack: PACK, clock, budgetDeadlineAt: 80_000,
+  const row = draftRow({ question: QUESTION, pack: PACK, clock, budgetDeadlineAt: 80_000, retry503: true,
     caller: async (request) => { calls += 1; await stuck(request.signal); return caller(request); } });
   await clock.advance(80_000);
   const outcome = await row;
@@ -257,7 +258,7 @@ test("a caller abort during the 503 wait stops with no further call", async () =
   assert.equal(calls, 1);
 });
 
-test("runTimed leaves the 503 retry off unless asked; draftRow turns it on by default and retry503 false turns it off", async () => {
+test("the 503 retry is off by default in runTimed and draftRow; retry503 true turns it on, false keeps it off", async () => {
   const clock = fakeClock();
   let calls = 0;
   const entries: CallLogEntry[] = [];
@@ -268,12 +269,26 @@ test("runTimed leaves the 503 retry off unless asked; draftRow turns it on by de
   assert.equal(calls, 1);
   assert.deepEqual(entries, []);
 
-  const off = fakeClock();
-  const { caller, calls: offCalls } = scripted([503, null, null], off);
-  const row = draftRow({ question: QUESTION, pack: PACK, caller, clock: off, retry503: false, budgetDeadlineAt: 50_000 });
-  await off.advance(60_000);
-  assert.equal((await row).trace.draft.attempts.length, 1);
-  assert.equal(offCalls.length, 1);
+  for (const retry503 of [undefined, false]) {
+    const off = fakeClock();
+    const { caller, calls: offCalls } = scripted([503, null, null], off);
+    const offEntries: CallLogEntry[] = [];
+    const row = draftRow({ question: QUESTION, pack: PACK, caller, clock: off, random: () => 0, budgetDeadlineAt: 50_000,
+      onCall: (entry) => offEntries.push(entry), ...(retry503 === undefined ? {} : { retry503 }) });
+    await off.advance(60_000);
+    const outcome = await row;
+    assert.equal(outcome.code, "draft_provider_error", `retry503 ${String(retry503)}`);
+    assert.equal(outcome.trace.draft.attempts.length, 1);
+    assert.equal(offCalls.length, 1);
+    assert.deepEqual(offEntries, []);
+  }
+
+  const on = fakeClock();
+  const { caller, calls: onCalls } = scripted([503, null, null], on);
+  const row = draftRow({ question: QUESTION, pack: PACK, caller, clock: on, random: () => 0, budgetDeadlineAt: 50_000, retry503: true });
+  await on.advance(60_000);
+  assert.deepEqual((await row).trace.draft.attempts.map((item) => item.outcome), ["other", "ok"]);
+  assert.equal(onCalls.length, 2);
 });
 
 test("zero-billed-test mode makes exactly 1 attempt on 503, unchanged from today, with no call log", async () => {
@@ -292,7 +307,7 @@ test("zero-billed-test mode makes exactly 1 attempt on 503, unchanged from today
     assert.deepEqual(entries, []);
 
     const outcomes: string[] = [];
-    for (const retry503 of [undefined, false]) {
+    for (const retry503 of [true, undefined, false]) {
       const rowClock = fakeClock();
       const { caller, calls: rowCalls } = scripted([503, 503, 503, 503], rowClock);
       const row = draftRow({ question: QUESTION, pack: PACK, caller, clock: rowClock, random: () => 0, ...(retry503 === undefined ? {} : { retry503 }) });
@@ -303,27 +318,28 @@ test("zero-billed-test mode makes exactly 1 attempt on 503, unchanged from today
       assert.equal(rowCalls.length, 2, "one draft call and one repair call, as today");
       outcomes.push(JSON.stringify(outcome));
     }
-    assert.equal(outcomes[0], outcomes[1], "the default in this mode is byte-for-byte the retry-off outcome");
+    assert.equal(outcomes[0], outcomes[2], "an explicit retry503 true in this mode is byte-for-byte the retry-off outcome");
+    assert.equal(outcomes[1], outcomes[2], "the default in this mode is byte-for-byte the retry-off outcome");
   } finally {
     if (previous === undefined) delete process.env.OPEN_ORDER_INFERENCE_MODE;
     else process.env.OPEN_ORDER_INFERENCE_MODE = previous;
   }
 });
 
-test("the call log carries only task, attempt number, start time and status: no query content", async () => {
+test("the call log carries only attempt number, start time and status: no query content", async () => {
   const clock = fakeClock();
   const entries: Array<Record<string, unknown>> = [];
   const { caller } = scripted([503, 503, null], clock);
-  const row = draftRow({ question: QUESTION, pack: PACK, caller, clock, random: () => 0, budgetDeadlineAt: 100_000, onCall: (entry) => entries.push(entry) });
+  const row = draftRow({ question: QUESTION, pack: PACK, caller, clock, random: () => 0, budgetDeadlineAt: 100_000, retry503: true, onCall: (entry) => entries.push(entry) });
   await clock.advance(200_000);
   await row;
   assert.deepEqual(entries.slice(0, 3), [
-    { task: "answer.generate", attempt: 1, at: 0, status: 503 },
-    { task: "answer.generate", attempt: 2, at: 13_000, status: 503 },
-    { task: "answer.generate", attempt: 3, at: 26_000, status: 200 },
+    { attempt: 1, at: 0, status: 503 },
+    { attempt: 2, at: 13_000, status: 503 },
+    { attempt: 3, at: 26_000, status: 200 },
   ]);
   for (const entry of entries) {
-    assert.deepEqual(Object.keys(entry).sort(), ["at", "attempt", "status", "task"]);
+    assert.deepEqual(Object.keys(entry).sort(), ["at", "attempt", "status"]);
     assert.ok(typeof entry.attempt === "number" && typeof entry.at === "number" && (entry.status === null || typeof entry.status === "number"));
   }
   const text = JSON.stringify(entries);
@@ -335,6 +351,53 @@ test("the call log carries only task, attempt number, start time and status: no 
   await timed.advance(400_000);
   assert.equal(await settled, "failed");
   assert.deepEqual(timedEntries, [{ attempt: 1, at: 0, status: null }, { attempt: 2, at: 75_700, status: null }]);
+});
+
+test("each call log timestamp is that attempt start, not its completion, when attempts take time", async () => {
+  const clock = fakeClock();
+  const entries: CallLogEntry[] = [];
+  const starts: number[] = [];
+  const takes = (ms: number) => new Promise<void>((resolve) => { clock.setTimeout(() => resolve(), ms); });
+  let calls = 0;
+  const run = runTimed({ task: "answer.generate", clock, retry503: true, random: () => 0, onCall: (entry) => entries.push(entry),
+    attempt: async () => {
+      calls += 1;
+      starts.push(clock.now());
+      if (calls < 3) { await takes(2_000); throw status(503); }
+      await takes(4_000);
+      return "done";
+    } });
+  await clock.advance(200_000);
+  assert.equal(await run, "done");
+  assert.deepEqual(starts, [0, 15_000, 30_000], "each wait runs 13 s from the 503 arrival");
+  assert.deepEqual(entries, [
+    { attempt: 1, at: 0, status: 503 },
+    { attempt: 2, at: 15_000, status: 503 },
+    { attempt: 3, at: 30_000, status: 200 },
+  ]);
+});
+
+test("a timeout or abort logs status null even when the stub rejects with a status-carrying error", async () => {
+  const clock = fakeClock();
+  const entries: CallLogEntry[] = [];
+  const rejectsOnAbort = (signal: AbortSignal) => new Promise<never>((_, reject) => {
+    signal.addEventListener("abort", () => reject(status(503)), { once: true });
+  });
+  const settled = runTimed({ task: "answer.generate", clock, retry503: true, random: () => 0, onCall: (entry) => entries.push(entry), attempt: rejectsOnAbort })
+    .then(() => "ok", (error: { rawMessage?: string }) => error.rawMessage ?? "other");
+  await clock.advance(400_000);
+  assert.equal(await settled, "gemini_timeout");
+  assert.deepEqual(entries, [{ attempt: 1, at: 0, status: null }, { attempt: 2, at: 75_700, status: null }]);
+
+  const aborted = fakeClock();
+  const controller = new AbortController();
+  const abortEntries: CallLogEntry[] = [];
+  const stopped = runTimed({ task: "answer.generate", clock: aborted, retry503: true, random: () => 0, callerSignal: controller.signal,
+    onCall: (entry) => abortEntries.push(entry), attempt: rejectsOnAbort }).then(() => "ok", (error: Error) => error.name);
+  await aborted.advance(1_000);
+  controller.abort();
+  assert.equal(await stopped, "AbortError");
+  assert.deepEqual(abortEntries, [{ attempt: 1, at: 0, status: null }]);
 });
 
 test("providerHttpStatus reads status or statusCode integers only", () => {
@@ -360,7 +423,7 @@ test("adapter path: an SDK 503 then 200 through a stubbed fetch is retried once 
   try {
     const clock = fakeClock();
     const caller = makeGeminiDraftCaller({ model: "gemini-3.5-flash-lite", client: async () => new GoogleGenAI({ apiKey: "zero-call-test-key" }) as never });
-    const row = draftRow({ question: QUESTION, pack: PACK, caller, clock, random: () => 0, budgetDeadlineAt: 90_000 });
+    const row = draftRow({ question: QUESTION, pack: PACK, caller, clock, random: () => 0, budgetDeadlineAt: 90_000, retry503: true });
     await clock.advance(100_000);
     const outcome = await row;
     assert.deepEqual(outcome.trace.draft.attempts.map((item) => item.outcome), ["other", "ok"]);

@@ -321,8 +321,7 @@ async function attemptDraftInner(caller: DraftCaller, prompt: string, task: "ans
   try {
     const result = await runTimed({
       task, callerSignal: options.signal, budgetDeadlineAt: options.budgetDeadlineAt, clock: options.clock, attempts: timed, gate: options.gate,
-      retry503: options.retry503 ?? true, random: options.random,
-      onCall: options.onCall ? (entry) => options.onCall?.({ task, ...entry }) : undefined,
+      retry503: options.retry503 ?? false, random: options.random, onCall: options.onCall,
       attempt: (signal) => caller({ systemInstruction: SYSTEM_INSTRUCTION, prompt, signal, task }),
     });
     answered = result;
@@ -349,12 +348,12 @@ export type DraftRowOptions = {
   signal?: AbortSignal;
   /** Pacing gate before each call start (see qc1-pacing.ts); pass the pacer clock as clock so waits stay off budget. */
   gate?: (signal?: AbortSignal) => Promise<unknown>;
-  /** HTTP 503 retry on the draft and repair calls (see runTimed). On by default; always off in zero-billed-test mode. */
+  /** HTTP 503 retry on the draft and repair calls (see runTimed). Off by default (opt-in); always off in zero-billed-test mode. */
   retry503?: boolean;
   /** Jitter source for the 503 wait (tests). */
   random?: () => number;
-  /** Per provider call while the 503 retry is on: task, attempt number, start time and status. Never any text. */
-  onCall?: (entry: { task: "answer.generate" | "answer.repair" } & CallLogEntry) => void;
+  /** Per provider call while the 503 retry is on: attempt number, start time and status only. Never any text. */
+  onCall?: (entry: CallLogEntry) => void;
   /** Keep every attempt draft (claims and evidence spans) in outcome.drafts for the custody file. */
   keepDrafts?: boolean;
   /** Cross-unit table source, for tests; defaults to the checked-in pinned table. A throw withholds the row. */
