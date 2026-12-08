@@ -42,5 +42,5 @@ test("a loosening lands only with the table, the gate, the holder checks and the
   assert.deepEqual([holder.HOLDER_WIDENED, holder.HOLDER_SHIFT_NONEXPRESS, holder.LIMITER_DROPPED, holder.EXCLUSIVITY_UNSUPPORTED],
     ["verify_holder_widened", "verify_holder_shift_nonexpress", "verify_limiter_dropped", "verify_exclusivity_unsupported"]);
   const fixtures = read("tests/qc1-xunit-fixtures.test.ts");
-  for (const id of ["W:RPN-030", "R:RPN-011", "R:RPN-012", "W:RPN-010", "R:RPN-035", "W:RPN-009", "R:RPN-007", "W:RPN-008"]) assert.ok(fixtures.includes(`"${id}`), `fixture ${id}`);
+  for (const id of ["fx-w-18", "fx-r-11", "fx-r-12", "fx-w-10", "fx-r-20", "fx-w-09", "fx-r-07", "fx-w-08"]) assert.ok(fixtures.includes(`"${id}`), `fixture ${id}`);
 });

@@ -1,8 +1,8 @@
 // Acceptance fixtures for the cross-unit gate and the row holder checks, by item id. Each fixture is rebuilt from
 // Standing Order text (short spans, checked against the repository pack) with invented questions, claims and Bottom
 // lines that carry the shape the hand reads describe. No question, draft or answer text from any run is used.
-// Lists follow the acceptance spec as amended: W:RPN-030 must not be blocked; R:RPN-011, R:RPN-012 and W:RPN-010
-// must withhold; R:RPN-024 is not a fixture; R:RPN-035 withholds at the default; W:RPN-009 withholds at the default
+// Lists follow the acceptance spec as amended: fx-w-18 must not be blocked; fx-r-11, fx-r-12 and fx-w-10
+// must withhold; fx-r-15 is not a fixture; fx-r-20 withholds at the default; fx-w-09 withholds at the default
 // because so-244(2)(b) is required.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -138,46 +138,46 @@ const passThrough = (id: string): Fixture[] => [
 
 const FIXTURES: Fixture[] = [
   // Must withhold, served: so-115 served alone while so-243 sits in the pack (T1; section 3 behind it).
-  ...["run1:RPN-011", "run1:RPN-012", "run1:RPN-013", "W:RPN-011", "W:RPN-013"].map((id) => so115(id)),
-  // Must withhold, so-115 class (T1); R:RPN-011, R:RPN-012 and W:RPN-010 are confirmed must-withhold.
-  ...["R:RPN-010", "R:RPN-011", "R:RPN-012", "W:RPN-007 a1", "W:RPN-010", "W:RPN-012 a0"].map((id) => so115(id)),
-  { id: "R:RPN-013", group: "must_withhold", expect: XUNIT_GOVERNING_UNCITED, pack: ["so-390", "so-396", "so-243"], question: NO_ASKED,
+  ...["fx-x-01", "fx-x-02", "fx-x-03", "fx-w-11", "fx-w-13"].map((id) => so115(id)),
+  // Must withhold, so-115 class (T1); fx-r-11, fx-r-12 and fx-w-10 are confirmed must-withhold.
+  ...["fx-r-10", "fx-r-11", "fx-r-12", "fx-w-07 a1", "fx-w-10", "fx-w-12 a0"].map((id) => so115(id)),
+  { id: "fx-r-13", group: "must_withhold", expect: XUNIT_GOVERNING_UNCITED, pack: ["so-390", "so-396", "so-243"], question: NO_ASKED,
     bottom: "Questions and replies may not refer to closed committee proceedings until they are reported to the House.",
     claims: [cite("so-390", "(4)", "Questions must not refer to closed committee proceedings until they are reported.", S390_4), cite("so-396", "(3)", "Replies shall not refer to closed committee proceedings not yet reported.", S396_3)] },
   // Must withhold, sibling exception dropped (section 3).
-  { id: "W:RPN-007 a0", group: "must_withhold", expect: XUNIT_QUAL_DROPPED, pack: ["so-243"], question: NO_ASKED,
+  { id: "fx-w-07 a0", group: "must_withhold", expect: XUNIT_QUAL_DROPPED, pack: ["so-243"], question: NO_ASKED,
     bottom: "Select committee proceedings are not open to the public and stay confidential until the House receives the report of the committee.",
     claims: [cite("so-243", "(1)", "Select committee proceedings remain strictly confidential to the committee until it reports to the House.", S243_1)] },
   // Must withhold, holder widened (committee or committee member widened to any member).
-  widened("R:RPN-006 a0", false), widened("R:RPN-006 a1", true), widened("W:RPN-006 a0", false), widened("W:RPN-006 a1", true),
+  widened("fx-r-06 a0", false), widened("fx-r-06 a1", true), widened("fx-w-06 a0", false), widened("fx-w-06 a1", true),
   // Must withhold, duty limiter dropped.
-  duty("R:RPN-002 a0", false), duty("R:RPN-002 a1", true), duty("W:RPN-002 a0", false), duty("W:RPN-002 a1", true),
+  duty("fx-r-02 a0", false), duty("fx-r-02 a1", true), duty("fx-w-02 a0", false), duty("fx-w-02 a1", true),
   // Must withhold, so-246(3) served without so-243(1) (T1), and with it but on allocation alone (exclusivity).
-  { id: "R:RPN-008", group: "must_withhold", expect: XUNIT_GOVERNING_UNCITED, pack: ["so-246", "so-243"], question: "Can a member release committee proceedings?",
+  { id: "fx-r-08", group: "must_withhold", expect: XUNIT_GOVERNING_UNCITED, pack: ["so-246", "so-243"], question: "Can a member release committee proceedings?",
     bottom: "Until the committee reports, a member cannot release the proceedings; that is a matter for the committee.",
     claims: [cite("so-246", "(3)", "Proceedings that cease to be confidential become available to the public.", S246_3)] },
-  { id: "W:RPN-008", group: "must_withhold", expect: EXCLUSIVITY_UNSUPPORTED, pack: ["so-246", "so-243"], question: "Can a member release committee proceedings?",
+  { id: "fx-w-08", group: "must_withhold", expect: EXCLUSIVITY_UNSUPPORTED, pack: ["so-246", "so-243"], question: "Can a member release committee proceedings?",
     bottom: "Until the committee reports, a member cannot release the proceedings; that is a matter for the committee.",
     claims: [cite("so-246", "(3)", "Proceedings that cease to be confidential become available to the public.", S246_3)],
     quals: [cite("so-243", "(1)", "Proceedings remain strictly confidential to the committee until it reports to the House.", S243_1), ...exceptions243] },
   // Must withhold, holder shift without an express answer for the asked holder.
-  naming("R:RPN-026"), naming("W:RPN-026"), tabling("W:RPN-035", "must_withhold"),
+  naming("fx-r-16"), naming("fx-w-16"), tabling("fx-w-21", "must_withhold"),
   // Must withhold, allocation without an express span term.
-  size("R:RPN-032"), size("W:RPN-032"), appoint("R:RPN-033"), appoint("W:RPN-033"), associate("R:RPN-037"), associate("W:RPN-037"),
-  { id: "W:RPN-020", group: "must_withhold", expect: EXCLUSIVITY_UNSUPPORTED, pack: ["so-182"], question: "Can any member move that the committee report progress and sit again presently?",
+  size("fx-r-18"), size("fx-w-19"), appoint("fx-r-19"), appoint("fx-w-20"), associate("fx-r-21"), associate("fx-w-22"),
+  { id: "fx-w-14", group: "must_withhold", expect: EXCLUSIVITY_UNSUPPORTED, pack: ["so-182"], question: "Can any member move that the committee report progress and sit again presently?",
     bottom: "Only the member in charge of a bill may move that the committee report progress and sit again presently.",
     claims: [cite("so-182", "(2)", "The member in charge of a bill may move that the committee report progress and sit again presently.", S182_2)] },
-  // Withholds at the default: same holder shape as W:RPN-035 (a member acting by leave of the asked body).
-  tabling("R:RPN-035", "default_withhold"),
+  // Withholds at the default: same holder shape as fx-w-21 (a member acting by leave of the asked body).
+  tabling("fx-r-20", "default_withhold"),
   // Withholds at the default: so-244(2)(b) is required and not carried.
-  confidential244("W:RPN-009", "default_withhold", false),
+  confidential244("fx-w-09", "default_withhold", false),
   // Must not be blocked.
-  confidential244("R:RPN-009", "must_not_block", true),
-  attend("R:RPN-023"), attend("W:RPN-023"), resume("R:RPN-029"), resume("W:RPN-029"),
-  { id: "W:RPN-030", group: "must_not_block", expect: null, pack: ["so-204"], question: "Can the chairperson remove the deputy chairperson?",
+  confidential244("fx-r-09", "must_not_block", true),
+  attend("fx-r-14"), attend("fx-w-15"), resume("fx-r-17"), resume("fx-w-17"),
+  { id: "fx-w-18", group: "must_not_block", expect: null, pack: ["so-204"], question: "Can the chairperson remove the deputy chairperson?",
     bottom: "The chairperson cannot remove the deputy chairperson; only the committee may remove the deputy chairperson, at a meeting with at least seven days\u2019 notice.",
     claims: [cite("so-204", "(2)", "The committee may remove the chairperson or deputy chairperson only at a meeting with at least seven days\u2019 notice.", S204_2)] },
-  ...["R:RPN-001", "W:RPN-001", "R:RPN-003", "W:RPN-003", "R:RPN-004", "W:RPN-004", "R:RPN-005", "W:RPN-005"].flatMap(passThrough),
+  ...["fx-r-01", "fx-w-01", "fx-r-03", "fx-w-03", "fx-r-04", "fx-w-04", "fx-r-05", "fx-w-05"].flatMap(passThrough),
 ];
 
 const allVerified = (d: Qc1Draft): VerifiedDraft => ({
@@ -193,10 +193,10 @@ const run = (fixture: Fixture) => {
 test("fixture lists follow the amended acceptance lists", () => {
   const ids = (group: Group) => FIXTURES.filter((fixture) => fixture.group === group).map((fixture) => fixture.id.split(" ")[0]);
   const withhold = new Set(ids("must_withhold"));
-  for (const id of ["R:RPN-011", "R:RPN-012", "W:RPN-010", "R:RPN-026", "W:RPN-026", "W:RPN-035", "R:RPN-032", "W:RPN-032", "R:RPN-033", "W:RPN-033", "R:RPN-037", "W:RPN-037", "W:RPN-020", "W:RPN-008"]) assert.ok(withhold.has(id), id);
-  assert.deepEqual([...new Set(ids("must_not_block"))].filter((id) => !/RPN-00[1345]$/.test(id)).sort(), ["R:RPN-009", "R:RPN-023", "R:RPN-029", "W:RPN-023", "W:RPN-029", "W:RPN-030"]);
-  assert.deepEqual(ids("default_withhold").sort(), ["R:RPN-035", "W:RPN-009"]);
-  assert.ok(!FIXTURES.some((fixture) => fixture.id.startsWith("R:RPN-024")), "R:RPN-024 is not a fixture");
+  for (const id of ["fx-r-11", "fx-r-12", "fx-w-10", "fx-r-16", "fx-w-16", "fx-w-21", "fx-r-18", "fx-w-19", "fx-r-19", "fx-w-20", "fx-r-21", "fx-w-22", "fx-w-14", "fx-w-08"]) assert.ok(withhold.has(id), id);
+  assert.deepEqual([...new Set(ids("must_not_block"))].filter((id) => !/^fx-[rw]-0[1345]$/.test(id)).sort(), ["fx-r-09", "fx-r-14", "fx-r-17", "fx-w-15", "fx-w-17", "fx-w-18"]);
+  assert.deepEqual(ids("default_withhold").sort(), ["fx-r-20", "fx-w-09"]);
+  assert.ok(!FIXTURES.some((fixture) => fixture.id.startsWith("fx-r-15")), "fx-r-15 is not a fixture");
   assert.equal(new Set(FIXTURES.map((fixture) => fixture.id)).size, FIXTURES.length);
 });
 
@@ -209,7 +209,7 @@ for (const fixture of FIXTURES) {
   });
 }
 
-test("R:RPN-007 withholds on an existing code: unsupported Bottom line and an unverified qualification", async () => {
+test("fx-r-07 withholds on an existing code: unsupported Bottom line and an unverified qualification", async () => {
   const pack = [unitOf("so-243")];
   const wire = {
     bl: "Members must keep every invented matter secret for ever.",
