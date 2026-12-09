@@ -10,7 +10,10 @@
  * Inputs are pinned by sha256 (units v2, edges v2, ids v2); a file with another sha stops the run before any output
  * with units_sha_mismatch, edges_sha_mismatch or ids_sha_mismatch.
  *
- * Usage: node --import tsx scripts/qc1-offline-runner.ts --units U.json --rows R.jsonl --signals S.jsonl --out OUT.jsonl [--edges E.tsv] [--ids IDS.tsv] [--min-gap-ms 13000] [--rank-key K1|K2]
+ * Dry pack (--dry-pack): builds every row pack and writes one size record per row (tokens, units packed, ranked,
+ * closure and leaf counts, misfits, skips); no model call is made and the provider module is never loaded.
+ *
+ * Usage: node --import tsx scripts/qc1-offline-runner.ts --units U.json --rows R.jsonl --signals S.jsonl --out OUT.jsonl [--edges E.tsv] [--ids IDS.tsv] [--min-gap-ms 13000] [--rank-key K1|K2] [--dry-pack]
  */
 import { createHash } from "node:crypto";
 import { closeSync, openSync, readFileSync, writeSync } from "node:fs";
@@ -18,7 +21,7 @@ import { pathToFileURL } from "node:url";
 import { draftRow } from "../lib/ai/qc1-drafter";
 import type { DraftCaller } from "../lib/ai/qc1-gemini-adapter";
 import { createCallPacer } from "../lib/ai/qc1-pacing";
-import { buildPack, joinIdsEvidence, loadUnits, parseEdges, parseIds, poolUnits, requireRevokedMarker, type EdgeOptions, type RankKey, type RankSignals } from "../lib/ai/qc1-pack";
+import { buildPack, joinIdsEvidence, loadUnits, parseEdges, parseIds, poolUnits, requireRevokedMarker, type EdgeOptions, type PackResult, type RankKey, type RankSignals } from "../lib/ai/qc1-pack";
 import type { TimerClock } from "../lib/ai/qc1-timeouts";
 
 export const ROW_DEADLINE_MS = 270_000;
@@ -40,7 +43,10 @@ export type OfflineRunInput = {
   /** Optional ids file (closure ids and flags only); needs the edges file, which supplies pins and term names. */
   idsPath?: string | null;
   signalsPath: string;
-  caller: DraftCaller;
+  /** The model call; never used (and not needed) in a dry pack. */
+  caller?: DraftCaller;
+  /** Build packs only and write one size record per row; zero model calls. */
+  dryPack?: boolean;
   clock?: TimerClock;
   edgeOptions?: EdgeOptions;
   /** Minimum gap between call starts, in ms (default 13000). Waited before each attempt timer and off the row budget. */
@@ -80,7 +86,19 @@ export function readSignals(text: string): Map<string, Map<string, RankSignals>>
   return out;
 }
 
-export async function runOffline(input: OfflineRunInput): Promise<{ rows: number; served: number; withheld: number }> {
+/** Per-row pack size record for a dry pack: counts and keys only, no text. */
+export function packSummary(pack: PackResult): Record<string, unknown> {
+  const count = (role: string) => pack.entries.filter((entry) => entry.role === role).length;
+  const misfits = Object.fromEntries(Object.entries(pack.skipped).filter(([reason]) => reason.endsWith("_over_budget")));
+  return {
+    tokens: pack.tokens, budget: pack.budget, units: pack.units.length, ranked: count("ranked"), closure: count("closure"), leaves: count("defined_term"),
+    misfits: Object.values(misfits).reduce((sum, value) => sum + value, 0), misfit_reasons: misfits, skipped: pack.skipped,
+    entries: pack.entries.map((entry) => ({ key: entry.key, role: entry.role, tokens: entry.tokens })),
+  };
+}
+
+export async function runOffline(input: OfflineRunInput): Promise<{ rows: number; served: number; withheld: number; packed?: number }> {
+  if (!input.dryPack && !input.caller) throw new Error("caller_missing");
   const pins = input.pins ?? QC1_INPUT_PINS;
   const unitsBytes = readFileSync(input.unitsPath);
   const units = loadUnits(JSON.parse(unitsBytes.toString("utf8")));
@@ -102,6 +120,7 @@ export async function runOffline(input: OfflineRunInput): Promise<{ rows: number
   const now = pacer.clock.now;
   const fd = openSync(input.outPath, "wx");
   let served = 0;
+  let packed = 0;
   try {
     for (const row of rows) {
       let pack: ReturnType<typeof buildPack>;
@@ -112,8 +131,13 @@ export async function runOffline(input: OfflineRunInput): Promise<{ rows: number
         writeSync(fd, `${JSON.stringify({ id: row.id, status: "withheld", code, answer_text: null, done_keys: [], pack: null, trace: null })}\n`);
         continue;
       }
+      if (input.dryPack) {
+        packed += 1;
+        writeSync(fd, `${JSON.stringify({ id: row.id, status: "dry_pack", code: null, pack: packSummary(pack) })}\n`);
+        continue;
+      }
       const outcome = await draftRow({
-        question: row.question, pack: pack.units, caller: input.caller, clock: pacer.clock, gate: pacer.gate, budgetDeadlineAt: now() + ROW_DEADLINE_MS,
+        question: row.question, pack: pack.units, caller: input.caller as DraftCaller, clock: pacer.clock, gate: pacer.gate, budgetDeadlineAt: now() + ROW_DEADLINE_MS,
       });
       if (outcome.status === "served") served += 1;
       const record = {
@@ -135,6 +159,7 @@ export async function runOffline(input: OfflineRunInput): Promise<{ rows: number
   } finally {
     closeSync(fd);
   }
+  if (input.dryPack) return { rows: rows.length, served: 0, withheld: rows.length - packed, packed };
   return { rows: rows.length, served, withheld: rows.length - served };
 }
 
@@ -153,16 +178,18 @@ async function main(): Promise<void> {
   const minGapMs = gapArg === null ? undefined : Number(gapArg);
   const keyArg = argValue(args, "--rank-key") ?? "K1";
   if (!unitsPath || !rowsPath || !outPath || !signalsPath || (minGapMs !== undefined && !(Number.isInteger(minGapMs) && minGapMs >= 0)) || (keyArg !== "K1" && keyArg !== "K2")) {
-    process.stderr.write("usage: --units PATH --rows PATH --signals PATH --out PATH [--edges PATH] [--ids PATH] [--min-gap-ms N] [--rank-key K1|K2] [--include-low-precision]\n");
+    process.stderr.write("usage: --units PATH --rows PATH --signals PATH --out PATH [--edges PATH] [--ids PATH] [--min-gap-ms N] [--rank-key K1|K2] [--include-low-precision] [--dry-pack]\n");
     process.exitCode = 2;
     return;
   }
-  const { makeGeminiDraftCaller } = await import("../lib/ai/qc1-gemini-adapter");
+  const dryPack = args.includes("--dry-pack");
+  // A dry pack never loads the provider module, so no client exists and no call or network use is possible.
+  const caller = dryPack ? undefined : (await import("../lib/ai/qc1-gemini-adapter")).makeGeminiDraftCaller();
   const summary = await runOffline({
-    unitsPath, rowsPath, outPath, signalsPath, edgesPath: argValue(args, "--edges"), idsPath: argValue(args, "--ids"), caller: makeGeminiDraftCaller(),
+    unitsPath, rowsPath, outPath, signalsPath, edgesPath: argValue(args, "--edges"), idsPath: argValue(args, "--ids"), caller, dryPack,
     edgeOptions: { includeLowPrecision: args.includes("--include-low-precision") }, minGapMs, rankKey: keyArg,
   });
-  process.stdout.write(`rows=${summary.rows} served=${summary.served} withheld=${summary.withheld}\n`);
+  process.stdout.write(dryPack ? `rows=${summary.rows} packed=${summary.packed ?? 0}\n` : `rows=${summary.rows} served=${summary.served} withheld=${summary.withheld}\n`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
