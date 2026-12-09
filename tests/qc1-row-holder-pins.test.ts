@@ -75,7 +75,7 @@ test("limiters: each limiter in a span must be carried", () => {
   assert.equal(code("A member may table the invented paper.", [item("A member may table the invented paper by leave.")]), LIMITER_DROPPED, "leave");
   assert.equal(code("A member may move the invented motion.", [item("A member may move the invented motion on notice.")]), LIMITER_DROPPED, "notice");
   assert.equal(code("A member may move the invented motion.", [item("Subject to the invented rule, a member may move the invented motion.")]), LIMITER_DROPPED, "subject to");
-  assert.equal(code("A member may speak once on the invented motion.", [item("A member may speak only once on the invented motion.")]), LIMITER_DROPPED, "only");
+  assert.equal(code("A member may address the invented motion once.", [item("A member may address the invented motion only once.")]), LIMITER_DROPPED, "only");
 });
 
 test("limiters: a limiter in a second span must be carried", () => {

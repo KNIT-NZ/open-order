@@ -62,7 +62,7 @@ test("T2: a unit key step before the part heading is not the part", () => {
 });
 
 test("T2: a cited unit missing from the pack fails closed even when a later check would withhold otherwise", () => {
-  const cited = draft("A member may not refer to the invented report.", [it("so-115", "")], [it("so-243", "(1)")]);
+  const cited = draft("The clerk may not share the invented report.", [it("so-115", "")], [it("so-243", "(1)")]);
   assert.equal(gate(cited, [GOV]).code, XUNIT_UNPARSED);
 });
 
@@ -114,7 +114,7 @@ test("exceptions: support at the governing leaf asserts no exception even when a
 });
 
 test("exceptions: a verified claim at an exception leaf carries nothing; only qualifications carry", () => {
-  const rule = draft("A draft report is strictly confidential to the committee.", [it("so-244", "(1)"), it("so-244", "(2)(a)"), it("so-244", "(2)(b)")]);
+  const rule = draft("An invented draft stays strictly confidential within the panel.", [it("so-244", "(1)"), it("so-244", "(2)(a)"), it("so-244", "(2)(b)")]);
   assert.equal(gate(rule, [GOV2]).code, XUNIT_QUAL_DROPPED);
 });
 
