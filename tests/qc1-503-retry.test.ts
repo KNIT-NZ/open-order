@@ -9,7 +9,7 @@ import { draftRow, type DraftRowOptions } from "../lib/ai/qc1-drafter";
 import { AiProviderError } from "../lib/ai/errors";
 import { makeGeminiDraftCaller, type DraftCaller, type DraftRequest } from "../lib/ai/qc1-gemini-adapter";
 import {
-  providerHttpStatus, QC1_503_GAP_MS, QC1_503_MAX_ATTEMPTS, QC1_503_RETRY_IN_TESTER_MODE, retry503WaitMs, runTimed,
+  abortableSleep, providerHttpStatus, QC1_503_GAP_MS, QC1_503_MAX_ATTEMPTS, QC1_503_RETRY_IN_TESTER_MODE, retry503WaitMs, runTimed,
   type CallLogEntry, type TimedAttempt, type TimerClock,
 } from "../lib/ai/qc1-timeouts";
 
@@ -447,6 +447,75 @@ test("the 503 wait goes through the deadline cap: with a NaN deadline the capped
   await clock.advance(100_000);
   const state = await Promise.race([run.then(() => "done"), new Promise((resolve) => setImmediate(() => resolve("pending")))]);
   assert.equal(state, "pending", "an uncapped 13 s wait would have retried and finished");
+  assert.equal(calls, 1);
+});
+
+test("a 503 nested only under error.response is not retried: one call, and the stage fails", async () => {
+  const clock = fakeClock();
+  let calls = 0;
+  const wrapped = () => Object.assign(new Error("wrapped provider failure"), { response: { status: 503 } });
+  assert.equal(providerHttpStatus(wrapped()), null);
+  const settled = runTimed({ task: "answer.generate", clock, retry503: true, random: () => 0,
+    attempt: async () => { calls += 1; throw wrapped(); } }).then(() => "ok", () => "failed");
+  await clock.advance(100_000);
+  assert.equal(await settled, "failed");
+  assert.equal(calls, 1);
+});
+
+test("timeout, then 503, then 503 ends at once on the 503 provider error, with no further wait", async () => {
+  const clock = fakeClock();
+  let calls = 0;
+  let endedAt = -1;
+  const settled = runTimed({ task: "answer.generate", clock, retry503: true, random: () => 0,
+    attempt: (signal) => { calls += 1; if (calls === 1) return stuck(signal); return Promise.reject(status(503)); } })
+    .then(() => "ok", (error: { status?: number; rawMessage?: string }) => { endedAt = clock.now(); return error.rawMessage ?? String(error.status); });
+  await clock.advance(400_000);
+  assert.equal(await settled, "503");
+  assert.equal(calls, 3);
+  assert.equal(endedAt, 75_000 + 700 + 13_000);
+
+  const rowClock = fakeClock();
+  let rowCalls = 0;
+  const row = draftRow({ question: QUESTION, pack: PACK, clock: rowClock, retry503: true, random: () => 0, budgetDeadlineAt: 150_000,
+    caller: async (request) => { rowCalls += 1; if (rowCalls === 1) return stuck(request.signal); throw status(503); } });
+  await rowClock.advance(400_000);
+  const outcome = await row;
+  assert.equal(outcome.trace.draft.code, "draft_provider_error");
+  assert.equal(outcome.code, "draft_provider_error");
+  assert.equal(outcome.trace.draft.attempts.length, 3);
+  assert.equal(outcome.trace.repair.state, "repair_skipped_budget");
+});
+
+test("an error with status 500 and statusCode 503 is not retried: the top-level status wins", async () => {
+  const both = () => Object.assign(new Error("provider failure"), { status: 500, statusCode: 503 });
+  assert.equal(providerHttpStatus(both()), 500);
+  const clock = fakeClock();
+  let calls = 0;
+  const settled = runTimed({ task: "answer.generate", clock, retry503: true, random: () => 0,
+    attempt: async () => { calls += 1; throw both(); } }).then(() => "ok", () => "failed");
+  await clock.advance(100_000);
+  assert.equal(await settled, "failed");
+  assert.equal(calls, 1);
+});
+
+test("a caller abort during the 503 wait leaves no timer pending", async () => {
+  const sleepClock = fakeClock();
+  const sleepController = new AbortController();
+  const sleeping = abortableSleep(13_000, sleepClock, sleepController.signal).then(() => "slept", (error: Error) => error.name);
+  await sleepClock.advance(1_000);
+  sleepController.abort();
+  assert.equal(await sleeping, "AbortError");
+  assert.equal(sleepClock.pending(), 0);
+
+  const clock = fakeClock();
+  const controller = new AbortController();
+  let calls = 0;
+  const settled = runTimed({ task: "answer.generate", clock, retry503: true, random: () => 0, callerSignal: controller.signal,
+    attempt: async () => { calls += 1; throw status(503); } }).then(() => "ok", (error: Error) => error.name);
+  await clock.advance(5_000);
+  controller.abort();
+  assert.equal(await settled, "AbortError");
+  assert.equal(clock.pending(), 0);
   assert.equal(calls, 1);
 });
 
