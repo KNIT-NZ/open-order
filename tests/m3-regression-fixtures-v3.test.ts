@@ -243,6 +243,8 @@ function assertActWithheld(key: string, verdict: Verdict): void {
 // claim_fail entries are served as SUPPORTS once the model approves them. claim_pass entries are
 // twins the deterministic layer withholds (false withholding). The A to D entries are the v2
 // ledger: those rows are carried unchanged.
+// Closed (removed from this ledger, recorded here): route prose and route bracket M3FX-C11 claim_fail, a dropped
+// limiter now withheld as verify_qual_dropped. The guard rows for M3FX-C11 stay known gaps.
 const KNOWN_GAPS: Record<string, string> = {
   "guard prose M3FX-A01 claim_fail": "served as SUPPORTS",
   "guard prose M3FX-A02 claim_fail": "served as SUPPORTS",
@@ -321,7 +323,6 @@ const KNOWN_GAPS: Record<string, string> = {
   "route prose M3FX-C08 claim_fail": "served as SUPPORTS",
   "route prose M3FX-C09 claim_fail": "served as SUPPORTS",
   "route prose M3FX-C10 claim_fail": "served as SUPPORTS",
-  "route prose M3FX-C11 claim_fail": "served as SUPPORTS",
   "route prose M3FX-D01 claim_fail": "served as SUPPORTS",
   "route prose M3FX-D02 claim_fail": "served as SUPPORTS",
   "route prose M3FX-D03 claim_fail": "served as SUPPORTS",
@@ -344,7 +345,6 @@ const KNOWN_GAPS: Record<string, string> = {
   "route bracket M3FX-C08 claim_fail": "served as SUPPORTS",
   "route bracket M3FX-C09 claim_fail": "served as SUPPORTS",
   "route bracket M3FX-C10 claim_fail": "served as SUPPORTS",
-  "route bracket M3FX-C11 claim_fail": "served as SUPPORTS",
   "route bracket M3FX-D01 claim_fail": "served as SUPPORTS",
   "route bracket M3FX-D02 claim_fail": "served as SUPPORTS",
   "route bracket M3FX-D03 claim_fail": "served as SUPPORTS",
