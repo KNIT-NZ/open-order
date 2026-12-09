@@ -389,11 +389,17 @@ test("a timeout or abort logs status null even when the stub rejects with a stat
   assert.equal(await settled, "gemini_timeout");
   assert.deepEqual(entries, [{ attempt: 1, at: 0, status: null }, { attempt: 2, at: 75_700, status: null }]);
 
+  // The stub hooks its 503 rejection to the caller signal before runTimed hooks its own abort error, so the 503
+  // settles the race first and the null guard for caller aborts is what keeps the status out of the log.
   const aborted = fakeClock();
   const controller = new AbortController();
   const abortEntries: CallLogEntry[] = [];
+  const pending = new Promise<never>((_, reject) => {
+    controller.signal.addEventListener("abort", () => reject(status(503)), { once: true });
+  });
+  pending.catch(() => undefined);
   const stopped = runTimed({ task: "answer.generate", clock: aborted, retry503: true, random: () => 0, callerSignal: controller.signal,
-    onCall: (entry) => abortEntries.push(entry), attempt: rejectsOnAbort }).then(() => "ok", (error: Error) => error.name);
+    onCall: (entry) => abortEntries.push(entry), attempt: () => pending }).then(() => "ok", (error: Error) => error.name);
   await aborted.advance(1_000);
   controller.abort();
   assert.equal(await stopped, "AbortError");
