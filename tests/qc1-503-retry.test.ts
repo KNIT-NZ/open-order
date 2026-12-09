@@ -416,6 +416,40 @@ test("providerHttpStatus reads status or statusCode integers only", () => {
   assert.equal(providerHttpStatus({ status: undefined, statusCode: 503 }), 503);
 });
 
+test("a 503 nested only under error.cause is not retried: one call, and the stage fails", async () => {
+  const clock = fakeClock();
+  let calls = 0;
+  const wrapped = () => Object.assign(new Error("wrapped provider failure"), { cause: { status: 503 } });
+  assert.equal(providerHttpStatus(wrapped()), null);
+  const settled = runTimed({ task: "answer.generate", clock, retry503: true, random: () => 0,
+    attempt: async () => { calls += 1; throw wrapped(); } }).then(() => "ok", () => "failed");
+  await clock.advance(100_000);
+  assert.equal(await settled, "failed");
+  assert.equal(calls, 1);
+
+  const rowClock = fakeClock();
+  let rowCalls = 0;
+  const row = draftRow({ question: QUESTION, pack: PACK, clock: rowClock, budgetDeadlineAt: 50_000, retry503: true, random: () => 0,
+    caller: async () => { rowCalls += 1; throw wrapped(); } });
+  await rowClock.advance(60_000);
+  const outcome = await row;
+  assert.equal(outcome.code, "draft_provider_error");
+  assert.equal(outcome.trace.draft.attempts.length, 1);
+  assert.equal(rowCalls, 1);
+});
+
+test("the 503 wait goes through the deadline cap: with a NaN deadline the capped wait never fires on the fake clock", async () => {
+  const clock = fakeClock();
+  let calls = 0;
+  const run = runTimed({ task: "answer.generate", clock, retry503: true, random: () => 0, budgetDeadlineAt: Number.NaN,
+    attempt: async () => { calls += 1; if (calls === 1) throw status(503); return "done"; } });
+  run.catch(() => undefined);
+  await clock.advance(100_000);
+  const state = await Promise.race([run.then(() => "done"), new Promise((resolve) => setImmediate(() => resolve("pending")))]);
+  assert.equal(state, "pending", "an uncapped 13 s wait would have retried and finished");
+  assert.equal(calls, 1);
+});
+
 test("adapter path: an SDK 503 then 200 through a stubbed fetch is retried once by the drafter, one request per attempt", async () => {
   const reply = { candidates: [{ content: { parts: [{ text: REPLY.text }], role: "model" }, finishReason: "STOP" }] };
   const guard = globalThis.fetch;
