@@ -10,7 +10,7 @@
 import { createHash } from "node:crypto";
 import { verifyEvidenceClaim, type EvidenceRef, type VerifierUnit } from "./claim-support-verifier";
 import { finishReasonCode, QC1_MAX_ITEMS, type DraftCaller, type DraftTransportResult, type UsageCounts } from "./qc1-gemini-adapter";
-import { runTimed, type TimedAttempt, type TimerClock } from "./qc1-timeouts";
+import { runTimed, type CallLogEntry, type TimedAttempt, type TimerClock } from "./qc1-timeouts";
 import { loadXunitTable, xunitGate, XUNIT_TABLE_CODE, XUNIT_UNPARSED, type XunitGateResult, type XunitProposal, type XunitTable } from "./qc1-xunit";
 
 export type Qc1Item = { claim: string; unit_id: string; leaf_id: string; evidence_span: string; second: EvidenceRef | null };
@@ -321,6 +321,7 @@ async function attemptDraftInner(caller: DraftCaller, prompt: string, task: "ans
   try {
     const result = await runTimed({
       task, callerSignal: options.signal, budgetDeadlineAt: options.budgetDeadlineAt, clock: options.clock, attempts: timed, gate: options.gate,
+      retry503: options.retry503 ?? false, random: options.random, onCall: options.onCall,
       attempt: (signal) => caller({ systemInstruction: SYSTEM_INSTRUCTION, prompt, signal, task }),
     });
     answered = result;
@@ -347,6 +348,12 @@ export type DraftRowOptions = {
   signal?: AbortSignal;
   /** Pacing gate before each call start (see qc1-pacing.ts); pass the pacer clock as clock so waits stay off budget. */
   gate?: (signal?: AbortSignal) => Promise<unknown>;
+  /** HTTP 503 retry on the draft and repair calls (see runTimed). Off by default (opt-in); always off in zero-billed-test mode. */
+  retry503?: boolean;
+  /** Jitter source for the 503 wait (tests). */
+  random?: () => number;
+  /** Per provider call while the 503 retry is on: attempt number, start time and status only. Never any text. */
+  onCall?: (entry: CallLogEntry) => void;
   /** Keep every attempt draft (claims and evidence spans) in outcome.drafts for the custody file. */
   keepDrafts?: boolean;
   /** Cross-unit table source, for tests; defaults to the checked-in pinned table. A throw withholds the row. */
