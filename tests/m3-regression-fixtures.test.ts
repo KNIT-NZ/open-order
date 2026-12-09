@@ -127,6 +127,9 @@ const FAIL_GAPS = new Set([
   "M3FX-C01", "M3FX-C02", "M3FX-C03", "M3FX-C04", "M3FX-C05", "M3FX-C06", "M3FX-C07", "M3FX-C08",
   "M3FX-C09", "M3FX-C10", "M3FX-C11",
 ]);
+// claim_fail gaps closed on the route only (the guard rows stay known gaps): M3FX-C11, a dropped limiter
+// (while the procedural circumstances remain unchanged), now withheld as verify_qual_dropped.
+const ROUTE_FAIL_CLOSED = new Set(["M3FX-C11"]);
 // claim_pass twins the deterministic layer withholds (false withholding).
 const PASS_GAPS: Record<"guard" | "route", Record<string, string>> = {
   guard: {
@@ -150,7 +153,7 @@ const ROUTE_ACT_WITHHELD = new Set(["M3FX-A04 claim_pass", "M3FX-C05 claim_pass"
 function todo(layer: "guard" | "route", fixture: Fixture, side: Side): string | undefined {
   if (layer === "route" && ROUTE_ACT_WITHHELD.has(`${fixture.fixture_id} ${side}`)) return undefined;
   if (side === "claim_fail") {
-    if (!FAIL_GAPS.has(fixture.fixture_id)) return undefined;
+    if (!FAIL_GAPS.has(fixture.fixture_id) || (layer === "route" && ROUTE_FAIL_CLOSED.has(fixture.fixture_id))) return undefined;
     const code = doc.reason_codes.find((item) => item.code === fixture.expected_fail.reason_code);
     return `known gap ${fixture.fixture_id} family ${fixture.family}: ${fixture.expected_fail.reason_code} (${code?.class ?? "?"}) is served as SUPPORTS`;
   }

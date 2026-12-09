@@ -36,6 +36,7 @@ import {
   parseSettlement,
   obligationPartialFacets,
   forumIdentityOutcome,
+  granteeClauses,
   granteeHolder,
   presidingOfficerAppealQuery,
   proceedingConsequenceQueries,
@@ -49,7 +50,14 @@ import {
   stageReopeningQueries,
   tallyForumOutcomes,
 } from "@/lib/procedural-mechanisms";
-import { DIFFERENT_ACTOR_CODE, dropDifferentActorUnits } from "@/lib/ai/act-actor";
+import {
+  DIFFERENT_ACTOR_CODE, DECISION_RULE_NO_GROUND_CODE, PROHIBITED_ACT_CODE, bottomLineGrantsProhibitedAct, bottomLineIsNo,
+  decisionGroundUnshown, decisionHolderUnnamed, decisionRulePack, dropDifferentActorUnits,
+  LABEL_AMBIGUOUS_CODE, QUAL_DROPPED_CODE, limiterDropped, sameLabelVariants,
+} from "@/lib/ai/act-actor";
+import {
+  OCCASION_OTHER_CODES, OCCASION_SCOPE_CODE, checkOccasionScope, exclusionUnstated, scopeOrExclusionResolved,
+} from "@/lib/ai/occasion-scope";
 import {
   AiOperationFailure,
   failureDiagnostic,
@@ -134,6 +142,11 @@ import {
   selectV517ProductionAuthorities,
   type SearchExecution,
 } from "@/lib/procedural-reasoning";
+
+/** Internal code: a qualification-only pack has no primary governing witness to ground a scope or exclusion. */
+const QUALIFICATION_ONLY_CODE = "withheld_no_primary";
+/** Internal code: the cite target rule, run on a recovery serve, found no unit conferring the asked act. */
+const RECOVERY_CITE_TARGET_CODE = "cite_target_no_conferring";
 
 const aiAnswerRequestSchema = z.object({
   question: z.string().min(1, "Question is required"),
@@ -352,6 +365,16 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
       };
       let answerEdits: string[] = [];
       const claimSupportVerifier = deps.claimSupportVerifier;
+      // The final pack, kept for the occasion-scope backstop on the served answer. Withhold only.
+      let scopeCheckPack: Array<{ citationLabel?: string | null; sectionContent?: string | null }> = [];
+      // One pack per unit for a citation label two final-pack units share with different bodies. Withhold only.
+      let labelVariantPacks: Array<Array<{ citationLabel?: string | null; sectionContent?: string | null }>> = [];
+      // Set when the final pack is decision rules only, for a majority or permission question.
+      let decisionRuleGround = false;
+      // Set when the final pack is a qualification-only pack.
+      let qualificationOnlyGround = false;
+      // Set when the cite target rule, run on a recovery serve or a qualification-only pack, finds no conferring unit.
+      let skippedRuleNoConferring = false;
       // What each producer of the served text saw, by unit. Fingerprints in memory only; recorded only when the
       // claim-support check is on.
       const producerViews: ProducerView[] = [];
@@ -1433,8 +1456,37 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               forumKept.splice(0, forumKept.length, ...actorChecked.kept);
             }
           }
+          // A qualification-only pack has no governing witness: it is marked here, and an answer on it whose bottom line
+          // rests on a scope or an exclusion resolved from outside the cited text is withheld when the answer is done.
+          qualificationOnlyGround = qualificationOnlyPack && forumKept.length > 0;
+          // A recovery serve and a qualification-only pack skipped the cite target rule. The rule runs on them here,
+          // inside the served units with no swap-in, and its finding is kept for the done check: an answer the rule
+          // would withhold is served only as a plain No, which claims no power. The served pack, its labels and its
+          // trace are left as they were, so the qualification-only partial is served as before on any other answer.
+          if (forumKept.length > 0 && (outcomeState.adjudicationRecovery || qualificationOnlyPack) && !citeTarget) {
+            const rechecked = applyCiteTargetRule({ question, served: forumKept, candidates: forumKept, allowSwapIn: false });
+            skippedRuleNoConferring = rechecked.applies && rechecked.authorities.length === 0;
+          }
+          // Decision rule ground, on every route mode. For a question about a decision, when no unit confers the asked
+          // mode and some unit fixes the basis of a decision, every such rule must be closed, name the asked body and
+          // show the asked act and object; otherwise the item is withheld. The answer is checked when it is done.
+          const decisionPack = decisionRulePack(question, forumKept, {
+            permissionRelation: plannerRelations.includes("permission"),
+            conferring: (text) => granteeClauses(text)
+              .filter((clause) => clause.modal === "may" && !clause.negative && !clause.copula).map((clause) => clause.sentence),
+          });
+          if (decisionPack.ground) {
+            decisionRuleGround = true;
+            if (decisionPack.withhold) {
+              actorAttributionTrace = { code: decisionPack.withhold, dropped: forumKept.length };
+              noteClaimRemovals([decisionPack.withhold]);
+              forumKept.splice(0, forumKept.length);
+            }
+          }
           selected = { ...selected, finalAuthorities: forumKept };
           const finalAuthorities = forumKept;
+          scopeCheckPack = finalAuthorities;
+          labelVariantPacks = sameLabelVariants(finalAuthorities);
           const forumCodes = [
             ...forumCountCodes("selector_forum", tallyForumOutcomes(searches.flatMap((search) => search.results), forumSetting)),
             ...forumCountCodes("overlooked_forum", tallyForumOutcomes(overlookedRecords, forumSetting)),
@@ -2930,6 +2982,74 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 outcomeState.abstained = true;
                 outcomeState.fallbackCode = "validation_rejected";
                 noteClaimRemovals(["verify_unverified_serve"]);
+              }
+              // Decision rule ground: a bottom line resting on decision rules serves only as a plain No, with every basis
+              // it states found whole in the rule it cites, every denied value modified and not a basis that rule
+              // states, and, when the question names no body, the holder the cited rule names named in the answer.
+              if (answerServed() && decisionRuleGround && (!bottomLineIsNo(answerText, question, scopeCheckPack)
+                || decisionGroundUnshown(answerText, scopeCheckPack)
+                || decisionHolderUnnamed(question, answerText, scopeCheckPack))) {
+                outcomeState.abstained = true;
+                outcomeState.fallbackCode = "validation_rejected";
+                noteClaimRemovals([DECISION_RULE_NO_GROUND_CODE]);
+              }
+              // A bottom line that grants an act the cited units only prohibit is withheld, on every serve path.
+              if (answerServed() && bottomLineGrantsProhibitedAct(answerText, scopeCheckPack, (text) => granteeClauses(text)
+                .map((clause) => ({ verb: `${clause.verb} ${clause.verbStem}`, negative: clause.negative, modal: clause.modal })))) {
+                outcomeState.abstained = true;
+                outcomeState.fallbackCode = "validation_rejected";
+                noteClaimRemovals([PROHIBITED_ACT_CODE]);
+              }
+              // Cite target rule on a recovery serve or a qualification-only pack: with no conferring unit, only a plain
+              // No is served.
+              if (answerServed() && skippedRuleNoConferring && !bottomLineIsNo(answerText, question, scopeCheckPack)) {
+                outcomeState.abstained = true;
+                outcomeState.fallbackCode = "validation_rejected";
+                noteClaimRemovals([RECOVERY_CITE_TARGET_CODE]);
+              }
+              // A qualification-only pack has no governing witness to resolve a scope or exclusion: a bottom line that
+              // rests on one the cited units do not state themselves is withheld.
+              if (answerServed() && qualificationOnlyGround && scopeOrExclusionResolved(answerText, scopeCheckPack)) {
+                outcomeState.abstained = true;
+                outcomeState.fallbackCode = "validation_rejected";
+                noteClaimRemovals([QUALIFICATION_ONLY_CODE]);
+              }
+              // Backstop on every serve path, the qualification-only pack included: an answer that limits itself to a
+              // named debate is served only when a cited unit body names that occasion as one whole phrase.
+              const occasionScope = answerServed() ? checkOccasionScope(answerText, scopeCheckPack) : null;
+              if (occasionScope?.ungrounded) {
+                outcomeState.abstained = true;
+                outcomeState.fallbackCode = "validation_rejected";
+                noteClaimRemovals(occasionScope.otherOccasion ? [...OCCASION_OTHER_CODES] : [OCCASION_SCOPE_CODE]);
+              }
+              // On every serve path: a bottom line that states an express no-duty term is served only when a cited unit
+              // states one in the text the citation reaches, note lines aside.
+              if (answerServed() && exclusionUnstated(answerText, scopeCheckPack)) {
+                outcomeState.abstained = true;
+                outcomeState.fallbackCode = "validation_rejected";
+                noteClaimRemovals([OCCASION_SCOPE_CODE]);
+              }
+              // On every serve path: a bottom line that restates a restriction of a cited clause and drops a limiter
+              // from the closed list that the clause or its lead-in states is withheld.
+              if (answerServed() && limiterDropped(answerText, scopeCheckPack)) {
+                outcomeState.abstained = true;
+                outcomeState.fallbackCode = "validation_rejected";
+                noteClaimRemovals([QUAL_DROPPED_CODE]);
+              }
+              // A citation label two final-pack units share: the pack checks above run again with each of those units
+              // alone under the label, and the answer is served only when it passes them all.
+              if (answerServed() && labelVariantPacks.some((pack) => (decisionRuleGround && (!bottomLineIsNo(answerText, question, pack)
+                  || decisionGroundUnshown(answerText, pack) || decisionHolderUnnamed(question, answerText, pack)))
+                || bottomLineGrantsProhibitedAct(answerText, pack, (text) => granteeClauses(text)
+                  .map((clause) => ({ verb: `${clause.verb} ${clause.verbStem}`, negative: clause.negative, modal: clause.modal })))
+                || (skippedRuleNoConferring && !bottomLineIsNo(answerText, question, pack))
+                || (qualificationOnlyGround && scopeOrExclusionResolved(answerText, pack))
+                || checkOccasionScope(answerText, pack).ungrounded
+                || exclusionUnstated(answerText, pack)
+                || limiterDropped(answerText, pack))) {
+                outcomeState.abstained = true;
+                outcomeState.fallbackCode = "validation_rejected";
+                noteClaimRemovals([LABEL_AMBIGUOUS_CODE]);
               }
               if (!answerServed()) {
                 // No authorities event: a browser still running an earlier client renders any entry it is sent.

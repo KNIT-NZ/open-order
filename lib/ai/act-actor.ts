@@ -228,3 +228,582 @@ export function dropDifferentActorUnits<T extends { sectionContent?: string | nu
   const kept = units.filter((unit) => !unitGivesActToOtherActor(question, String(unit.sectionContent ?? "")));
   return { kept, dropped: units.length - kept.length };
 }
+
+type LabelledUnit = { citationLabel?: string | null; sectionContent?: string | null };
+const escapeLabel = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** True when the text cites the unit by its label (not as the prefix of a longer number). */
+function citedIn(text: string, unit: LabelledUnit): boolean {
+  const label = String(unit.citationLabel ?? "").trim();
+  return label.length > 0 && new RegExp(`${escapeLabel(label)}(?![0-9])`).test(text);
+}
+
+/** Internal code recorded when a decision rule names a body other than the asked one. */
+export const DECISION_RULE_HOLDER_CODE = "verify_holder_mismatch";
+/** Internal code recorded when a decision rule cannot ground the answer: open rule, no named body, another act, a Yes. */
+export const DECISION_RULE_NO_GROUND_CODE = "verify_no_ground";
+
+const DECISION_VERBS = new Set(["reach", "reaches", "make", "makes", "take", "takes", "arrive", "arrives"]);
+/** Verbs that fix a decision basis with no decision noun: "the X decides by ...". */
+const DIRECT_DECISION_VERBS = new Set(["decide", "decides", "determine", "determines"]);
+/** Words that name a decision as the asked act. */
+const DECISION_ACT_WORDS = new Set([
+  "decision", "decisions", "determination", "determinations", "decide", "decides", "decided", "determine", "determines", "determined",
+]);
+/** Words that state the value of a decision basis (the mode and its modifiers), never the asked act or object. */
+const DECISION_VALUE_WORDS = new Set([
+  "majority", "majorities", "unanimity", "unanimous", "unanimously", "consensus", "vote", "votes", "voting", "ballot",
+  "ordinary", "simple", "absolute", "overwhelming", "special", "qualified", "near", "two", "thirds", "three", "quarters",
+  "half", "per", "cent", "percent", "present",
+]);
+/** Words that frame a question about a decision and name no act or object. */
+const QUESTION_FRAME = new Set([
+  "what", "which", "how", "why", "whether", "is", "are", "was", "were", "be", "been", "being", "need", "needs", "needed",
+  "require", "requires", "required", "make", "makes", "made", "reach", "reaches", "reached", "take", "takes", "taken",
+  "kind", "type", "sort", "much", "many", "basis", "there", "get", "use", "used",
+]);
+const DECISION_NOUNS = new Set(["decision", "decisions", "determination", "determinations"]);
+/** Words that ask about the mode of a decision. */
+const DECISION_MODE_WORDS = new Set(["majority", "unanimity", "unanimous", "unanimously", "consensus", "vote", "votes", "voting", "ballot"]);
+/** An agentless decision rule: "decisions are made on the basis of ...". */
+const AGENTLESS_RULE = /\b(?:decisions?|determinations?) (?:are|is|must be|shall be|will be) (?:made|taken|reached|arrived at) (?:on the basis of|by)\b/;
+/** Forms that leave a decision rule open: a permission, an alternative left open, or an open list. */
+const OPEN_RULE = /\b(?:may|or such other|including|such as|etc|and other)\b/;
+
+/**
+ * The holders a decision rule names: a subject actor phrase whose verb fixes the basis of its decisions
+ * ("the X reaches decisions on the basis of ...", "the X makes its determinations by ..."). An agentless rule names none.
+ */
+export function decisionRuleHolders(text: string): string[] {
+  const words = tokens(text);
+  const holders: string[] = [];
+  for (let index = 0; index < words.length; index += 1) {
+    if (!DETERMINERS.has(words[index]) || OBJECT_PREPOSITIONS.has(words[index - 1] ?? "")) continue;
+    const subjects = actorList(words, index, true);
+    if (!subjects) continue;
+    let verb = subjects.end + 1;
+    while (AUXILIARIES.has(words[verb] ?? "") || ADVERBS.has(words[verb] ?? "")) verb += 1;
+    if (DIRECT_DECISION_VERBS.has(words[verb] ?? "") && /^(?:on the basis of|by)\b/.test(words.slice(verb + 1, verb + 5).join(" "))) {
+      for (const actor of subjects.actors) if (!holders.includes(actor)) holders.push(actor);
+      continue;
+    }
+    if (!DECISION_VERBS.has(words[verb] ?? "")) continue;
+    let noun = verb + 1;
+    if (["its", "their", "all"].includes(words[noun] ?? "")) noun += 1;
+    if (!DECISION_NOUNS.has(words[noun] ?? "")) continue;
+    const basis = words.slice(noun + 1, noun + 5).join(" ");
+    if (!/^(?:on the basis of|by)\b/.test(basis)) continue;
+    for (const actor of subjects.actors) if (!holders.includes(actor)) holders.push(actor);
+  }
+  return holders;
+}
+
+/** The sentences of a text that fix the basis of a decision, with or without a named holder. */
+function decisionRuleSentences(text: string): string[] {
+  return String(text ?? "").split(/[.;\n]+/).filter((sentence) =>
+    decisionRuleHolders(sentence).length > 0 || AGENTLESS_RULE.test(tokens(sentence).filter((word) => word !== BOUNDARY).join(" ")));
+}
+
+/** Every actor phrase the text names that is not inside an object phrase (an of-, by- or to-phrase). */
+function headActors(text: string): string[] {
+  const words = tokens(text);
+  const actors: string[] = [];
+  for (let index = 0; index < words.length; index += 1) {
+    if (!DETERMINERS.has(words[index]) || OBJECT_PREPOSITIONS.has(words[index - 1] ?? "")) continue;
+    const phrase = actorPhrase(words, index, true);
+    if (phrase && !actors.includes(phrase.key)) actors.push(phrase.key);
+  }
+  return actors;
+}
+
+/** Every actor phrase the text names, at any position (subject, object or of-phrase). */
+function namedActors(text: string): string[] {
+  const words = tokens(text);
+  const actors: string[] = [];
+  for (let index = 0; index < words.length; index += 1) {
+    if (!DETERMINERS.has(words[index])) continue;
+    const phrase = actorPhrase(words, index, true);
+    if (phrase && !actors.includes(phrase.key)) actors.push(phrase.key);
+  }
+  return actors;
+}
+
+/** True when the question asks about the mode of a decision (majority, unanimity, a vote). */
+export function questionAsksDecisionMode(question: string): boolean {
+  return tokens(question).some((word) => DECISION_MODE_WORDS.has(word));
+}
+
+/** True when the question names a decision as its act (a decision, a determination, to decide or determine). */
+export function questionNamesDecision(question: string): boolean {
+  return tokens(question).some((word) => DECISION_ACT_WORDS.has(word));
+}
+
+/** True when the question asks a permission in its wording (May / Can the X ...?, is X allowed or permitted to ...). */
+export function questionAsksPermission(question: string): boolean {
+  const text = String(question ?? "").trim().toLowerCase();
+  return /^(?:may|can|could|might)\b/.test(text) || /\b(?:is|are)\b[^?.;]*\b(?:allowed|permitted|entitled|empowered) to\b/.test(text);
+}
+
+/**
+ * True when a clause that confers a power covers the asked decision mode: with a mode word in the question, the part
+ * of the clause that carries its positive "may" (up to the next comma or semicolon) must state one of the asked mode
+ * words; a quorum or other rule joined on after it does not count. A question with no mode word leaves any conferring
+ * clause as before.
+ */
+export function conferralCoversAskedMode(question: string, clauseText: string): boolean {
+  const asked = tokens(question).filter((word) => DECISION_MODE_WORDS.has(word));
+  if (asked.length === 0) return true;
+  const parts = String(clauseText ?? "").split(/[,;]/).filter((part) => /\bmay\b(?!\s+not\b)/i.test(part));
+  return parts.some((part) => {
+    const words = new Set(tokens(part));
+    return asked.some((word) => words.has(word));
+  });
+}
+
+/**
+ * The bodies a question asks to decide: the actors it gives an act to (subject or agent), and an actor in an of- or
+ * by-phrase straight after a decision word ("a determination of the X"). With none, the actors it names outside an
+ * object phrase ("a committee of the X" asks about the committee); with none of those either, every actor it names.
+ */
+export function askedDecisionActors(question: string): string[] {
+  const words = tokens(question);
+  const found: string[] = [];
+  const add = (actor: string) => { if (!found.includes(actor)) found.push(actor); };
+  for (const entry of actAttributions(question)) add(entry.actor);
+  for (let index = 0; index < words.length; index += 1) {
+    if (!DECISION_ACT_WORDS.has(words[index]) || !["of", "by"].includes(words[index + 1] ?? "")) continue;
+    const phrase = actorList(words, index + 2, true);
+    if (phrase) for (const actor of phrase.actors) add(actor);
+  }
+  if (found.length > 0) return found;
+  const heads = headActors(question);
+  return heads.length > 0 ? heads : namedActors(question);
+}
+
+/** The same body: each actor phrase covers the other (same head, same office words, same other modifiers). */
+function sameActor(left: string, right: string): boolean {
+  return actorCovers(left, right) && actorCovers(right, left);
+}
+
+/**
+ * True when the unit shows the asked act and object: every content word of the question that is not a frame word, a
+ * decision value word or part of a named actor has the same act root in the unit text.
+ */
+export function decisionActShown(question: string, unitText: string): boolean {
+  const words = tokens(question);
+  const actorWords = new Set(askedDecisionActors(question).flatMap((actor) => actor.split(" ")));
+  const content = words.filter((word) => isWord(word) && !NOT_ACT.has(word) && !DETERMINERS.has(word) && !AUXILIARIES.has(word)
+    && !PASSIVE.has(word) && !ADVERBS.has(word) && !QUESTION_FRAME.has(word) && !DECISION_VALUE_WORDS.has(word)
+    && !actorWords.has(word) && !headOf(word));
+  const unit = tokens(unitText).filter(isWord);
+  return content.every((word) => unit.some((other) => sameAct(word, other)));
+}
+
+export type DecisionRuleStatus = "not_rule" | "ok" | "holder_mismatch" | "no_ground";
+
+/**
+ * How a unit stands as the ground for an answer about a decision. not_rule: the unit fixes no decision basis.
+ * holder_mismatch: the rule names a body and none is the body the question asks to decide. no_ground: the rule is open
+ * (a permission, an open alternative or an open list), the rule or the question names no body, or the unit does not
+ * show the asked act and object. ok: a closed rule for the asked body, on the asked act and object.
+ */
+export function decisionRuleStatus(question: string, unitText: string): DecisionRuleStatus {
+  const sentences = decisionRuleSentences(unitText);
+  if (sentences.length === 0) return "not_rule";
+  const holders = decisionRuleHolders(unitText);
+  const asked = askedDecisionActors(question);
+  if (holders.length > 0 && asked.length > 0 && !holders.some((holder) => asked.some((actor) => sameActor(holder, actor)))) return "holder_mismatch";
+  if (sentences.some((sentence) => OPEN_RULE.test(sentence.toLowerCase()))) return "no_ground";
+  if (holders.length === 0 && asked.length > 0) return "no_ground";
+  if (!decisionActShown(question, unitText)) return "no_ground";
+  return "ok";
+}
+
+/**
+ * How a final pack stands as a decision-rule ground. Read only for a question about a decision (a mode word, a planner
+ * permission relation, a decision word or permission wording). A pack where some unit confers the asked mode
+ * (conferring returns the sentences of a unit that confer a power) is not a decision-rule ground. Otherwise, when any
+ * unit is a decision rule, the pack is a decision-rule ground, and every rule in it must be ok: holder_mismatch when
+ * every rule names another body, no_ground when any rule is open, holderless, off the asked act or object, or for
+ * another body.
+ */
+export function decisionRulePack<T extends { sectionContent?: string | null }>(
+  question: string,
+  units: readonly T[],
+  options: { permissionRelation: boolean; conferring: (unitText: string) => string[] },
+): { ground: boolean; withhold: null | typeof DECISION_RULE_HOLDER_CODE | typeof DECISION_RULE_NO_GROUND_CODE } {
+  if (units.length === 0) return { ground: false, withhold: null };
+  if (!questionAsksDecisionMode(question) && !options.permissionRelation && !questionNamesDecision(question) && !questionAsksPermission(question)) {
+    return { ground: false, withhold: null };
+  }
+  const texts = units.map((unit) => String(unit.sectionContent ?? ""));
+  if (texts.some((text) => options.conferring(text).some((sentence) => conferralCoversAskedMode(question, sentence)))) return { ground: false, withhold: null };
+  const statuses = texts.map((text) => decisionRuleStatus(question, text)).filter((status) => status !== "not_rule");
+  if (statuses.length === 0) return { ground: false, withhold: null };
+  if (statuses.every((status) => status === "ok")) return { ground: true, withhold: null };
+  return { ground: true, withhold: statuses.every((status) => status === "holder_mismatch") ? DECISION_RULE_HOLDER_CODE : DECISION_RULE_NO_GROUND_CODE };
+}
+
+/**
+ * True when the question names no body to decide and the answer does not name the body its cited decision rule names:
+ * a rule for one named body is not a rule for decisions in general. An answer that names that holder is read as before.
+ */
+export function decisionHolderUnnamed(question: string, answerText: string, units: ReadonlyArray<{ citationLabel?: string | null; sectionContent?: string | null }>): boolean {
+  if (askedDecisionActors(question).length > 0) return false;
+  const answer = String(answerText ?? "");
+  const holders = units.filter((unit) => citedIn(answer, unit)).flatMap((unit) => decisionRuleHolders(String(unit.sectionContent ?? "")));
+  if (holders.length === 0) return false;
+  const named = namedActors(answer);
+  return !holders.some((holder) => named.some((actor) => sameActor(holder, actor)));
+}
+
+/** True when the unit text fixes the basis of a decision (a decision rule, with or without a named holder). */
+export function isDecisionRule(unitText: string): boolean {
+  return decisionRuleSentences(unitText).length > 0;
+}
+
+/** True for the old reading kept for callers: a decision rule that names only bodies other than the asked one. */
+export function decisionRuleForOtherHolder(question: string, unitText: string): boolean {
+  return decisionRuleStatus(question, unitText) === "holder_mismatch";
+}
+
+const flat = (text: string) => String(text ?? "").normalize("NFC").replace(/[\u2018\u2019]/g, "\u0027").replace(/[\u2010-\u2015\u2212]/g, "-")
+  .replace(/\s+/g, " ").trim().toLowerCase();
+
+/**
+ * The answer bottom line: the paragraph after "Bottom line:" (every line up to a blank line or the next labelled line),
+ * else the first paragraph of the answer.
+ */
+export function bottomLineText(answerText: string): string {
+  const text = String(answerText ?? "");
+  const header = /bottom line:[ \t]*/i.exec(text);
+  const rest = (header ? text.slice(header.index + header[0].length) : text).split("\n").map((item) => item.trim());
+  let start = 0;
+  while (start < rest.length && rest[start].length === 0) start += 1;
+  const lines: string[] = [];
+  for (let index = start; index < rest.length; index += 1) {
+    const line = rest[index];
+    if (line.length === 0 || (index > start && /^[A-Z][A-Za-z ]{0,40}:(?:\s|$)/.test(line))) break;
+    lines.push(line);
+  }
+  return lines.join(" ");
+}
+
+/** Words that may open a clause before a negator that governs its modal. */
+const CLAUSE_OPENERS = new Set(["and", "or", "but", "so", "then", "thereafter"]);
+/**
+ * After a negator, a closed exceptive and contrast list: an exception or a contrast names who may (no member other than X
+ * may, no member with the exception of X may, no member bar X may, no member aside from X may, not the Speaker but the
+ * Clerk may, not the Speaker yet the Clerk may).
+ */
+const EXCEPTIVE = /\b(?:except|excepting|exception|other than|but|yet|save|bar|unless|only|besides|apart|aside|instead)\b/;
+/** Participles that open an absolute phrase after a negator (no objection being taken the Clerk may). */
+const ABSOLUTE_PARTICIPLES = new Set(["being", "having"]);
+/** Words that open a new subject; one after an absolute phrase is the subject of the modal. */
+const SUBJECT_OPENERS = new Set(["the", "a", "an", "any", "each", "every", "this", "that"]);
+/** Prepositions: a determiner after one opens an object, not a new subject. */
+const OBJECT_LEADS = new Set(["by", "of", "to", "from", "with", "for", "in", "on", "at", "into", "under", "upon"]);
+/** A subordinate or relative clause in the span: the negator may sit inside it, not on the modal. */
+const SUBORDINATE = /\b(?:if|where|wherever|when|whenever|unless|while|whilst|who|whom|whose|which|that|once|until|provided|because|since|after|before|though|although|whether)\b/;
+const NEGATORS = new Set(["no", "not", "never", "neither", "nor", "none", "nothing", "cannot"]);
+
+/**
+ * True only when a negator governs the modal at index: the clause before it (back to the last comma, semicolon, colon
+ * or stop) opens with the negator (after at most a joining word), holds no exception after it and no subordinate or
+ * relative clause, so the modal states no power for anyone (no further such motion may be moved). Otherwise the modal
+ * is read as asserting a grant: a negator inside a conditional, an exceptive, or a negator on another noun phrase.
+ * "No" followed by a determiner or pronoun is the answer polarity, not a negator of the subject.
+ */
+function negatedBefore(text: string, index: number): boolean {
+  const start = Math.max(text.lastIndexOf(",", index - 1), text.lastIndexOf(";", index - 1), text.lastIndexOf(":", index - 1), text.lastIndexOf(".", index - 1));
+  const span = text.slice(start + 1, index).toLowerCase();
+  const words = span.split(/[^a-z\u0027-]+/).filter((word) => word.length > 0);
+  const at = CLAUSE_OPENERS.has(words[0] ?? "") ? 1 : 0;
+  const negator = words[at];
+  if (negator === undefined || !NEGATORS.has(negator)) return false;
+  const rest = words.slice(at + 1);
+  if (negator === "no" && rest.length > 0 && (DETERMINERS.has(rest[0]) || /^(?:i|you|he|she|it|we|they)$/.test(rest[0]))) return false;
+  if (EXCEPTIVE.test(rest.join(" ")) || SUBORDINATE.test(words.join(" "))) return false;
+  // An absolute phrase (no objection being taken) followed by a new subject: the negator is on the phrase, not the modal.
+  const absolute = rest.findIndex((word) => ABSOLUTE_PARTICIPLES.has(word));
+  if (absolute >= 0 && rest.some((word, at) => at > absolute && SUBJECT_OPENERS.has(word) && !OBJECT_LEADS.has(rest[at - 1]))) return false;
+  return true;
+}
+
+/** Exceptions after a governed modal, a closed list: the modal then grants the act on that exception. */
+const POST_MODAL_EXCEPTION = /\b(?:unless|except|other than|save|without (?:the )?leave|with (?:the )?leave|only if|subject to)\b/;
+/** Negative verbs after a governed modal: "no member may be denied (prevented from) X" asserts an entitlement to X. */
+const NEGATIVE_VERB = /^(?:deny|denies|denied|refuse|refuses|refused|prevent|prevents|prevented|prohibit|prohibits|prohibited|preclude|precludes|precluded|bar|bars|barred|stop|stops|stopped|exclude|excludes|excluded)$/;
+/** Words between a negative verb and the act it bars (prevented from referring, denied the right to refer). */
+const ENTITLEMENT_FILLER = new Set(["from", "the", "a", "an", "right", "opportunity", "chance", "to", "of", "his", "her", "its", "their"]);
+
+/**
+ * For a modal a negator governs, the act it still grants, else null. text is flat; end is the index just after the
+ * modal. A negative verb straight after it (no member may be denied, prevented from) grants the act it bars. An
+ * exception after it from the closed list (unless, except, other than, save, with or without leave, only if, subject
+ * to) grants the act on that exception, unless a cited body states the same exception whole (bodies are flat).
+ */
+function governedGrant(text: string, end: number, bodies: readonly string[]): string | null {
+  const tail = text.slice(end).split(/[.;[]/)[0];
+  const words = tail.split(/[^a-z\u0027-]+/).filter((word) => word.length > 0);
+  const verbAt = words[0] === "be" ? 1 : 0;
+  if (words[verbAt] !== undefined && NEGATIVE_VERB.test(words[verbAt])) {
+    const act = words.slice(verbAt + 1).find((word) => !ENTITLEMENT_FILLER.has(word));
+    return act ?? words[verbAt];
+  }
+  const exception = POST_MODAL_EXCEPTION.exec(tail);
+  if (!exception) return null;
+  const phrase = tail.slice(exception.index).replace(/[\s,]+$/, "").trim();
+  if (bodies.some((body) => body.includes(phrase))) return null;
+  return words[verbAt] ?? "";
+}
+
+/** The flat bodies of the units the answer cites. */
+function citedFlatBodies(answerText: string, units: readonly LabelledUnit[]): string[] {
+  const answer = String(answerText ?? "");
+  return units.filter((unit) => citedIn(answer, unit)).map((unit) => flat(String(unit.sectionContent ?? "")));
+}
+
+/** A power the bottom line asserts after its No: a positive modal or an express entitlement, with the words after it. */
+const INSTEAD_POWER = /\b(?:may|can|could|might|(?:is|are) (?:entitled|permitted|allowed|able|empowered) to|ha(?:s|ve) (?:the )?power to)(?! not\b)((?: [a-z0-9-]+){1,4})/g;
+
+/**
+ * True when the answer bottom line is a plain No: the whole bottom-line paragraph opens with No and no instead-leg
+ * asserts the asked act ("No, but the X may <asked act> ..." is not a plain No). A leg is read as asserting the asked
+ * act when a word in the four after its modal shares an act root with a content word of the question; with no
+ * question, any positive modal leg counts. A leg for another act (a point of order may be raised instead) is left.
+ * A leg a negator governs is skipped, unless an exception or a negative verb after its modal still grants an act
+ * (governedGrant); an exception the cited units (units) state whole is read as theirs.
+ */
+export function bottomLineIsNo(answerText: string, question = "", units: readonly LabelledUnit[] = []): boolean {
+  const line = bottomLineText(answerText);
+  const bodies = citedFlatBodies(answerText, units);
+  if (!/^no\b/i.test(line)) return false;
+  const asked = tokens(question).filter((word) => isWord(word) && !NOT_ACT.has(word) && !DETERMINERS.has(word)
+    && !AUXILIARIES.has(word) && !PASSIVE.has(word) && !ADVERBS.has(word) && !headOf(word));
+  const legs = flat(line).replace(/^no\b/, "");
+  for (const match of legs.matchAll(INSTEAD_POWER)) {
+    const at = match.index ?? 0;
+    if (negatedBefore(legs, at)) {
+      // A governed modal with an exception or a negative verb after it still grants an act: not a plain No.
+      if (governedGrant(legs, at + match[0].length - match[1].length, bodies) === null) continue;
+      return false;
+    }
+    if (question.trim().length === 0) return false;
+    const leg = match[1].trim().split(" ").filter((word) => isWord(word) && !NOT_ACT.has(word) && !PASSIVE.has(word) && !DETERMINERS.has(word));
+    if (leg.some((word) => asked.some((other) => sameAct(word, other)))) return false;
+  }
+  return true;
+}
+
+/** Words that leave a denied value unmodified: denying it denies every majority or vote. */
+const BARE_VALUE = /^(?:(?:a|an|the) )?(?:majority|majority vote|vote|ballot|unanimity|consensus)$/;
+
+/** True when the body states the value whole as a basis ("by X", "on the basis of X"), not negated, ending at a boundary. */
+function bodyStatesValue(body: string, value: string): boolean {
+  for (const lead of ["on the basis of ", "by "]) {
+    const phrase = lead + value;
+    for (let at = body.indexOf(phrase); at >= 0; at = body.indexOf(phrase, at + 1)) {
+      if (/\bnot $/.test(body.slice(Math.max(0, at - 4), at))) continue;
+      const next = body.charAt(at + phrase.length);
+      if (next === "" || /[.,;:)]/.test(next)) return true;
+    }
+  }
+  return false;
+}
+
+const BASIS_FORM = /\b(not )?on the basis of ([^[\].;]+?)(?=\s*(?:\[|[.;]|,\s*not\b|$))/g;
+const BY_FORM = /\b(not )?by ([^[\].;,]+?)(?=\s*(?:\[|[.;,]|$))/g;
+
+/**
+ * True when a decision-rule answer states a basis or a denied value that its own cited rule does not show. Each sentence
+ * is read against the decision rules it cites (else the rules the answer cites): every stated basis ("on the basis of X",
+ * "by X" with a mode word) must be in one of those rule units, whole; a denied value ("not by X") must carry a modifier
+ * (not a bare majority or vote) and must not be a basis those rules state. With no cited rule nothing can be shown.
+ */
+export function decisionGroundUnshown(answerText: string, units: readonly LabelledUnit[]): boolean {
+  const answer = String(answerText ?? "");
+  const rules = units.filter((unit) => isDecisionRule(String(unit.sectionContent ?? "")));
+  const answerRules = rules.filter((unit) => citedIn(answer, unit));
+  for (const sentence of answer.split(/(?<=[.;])\s+|\n+/)) {
+    const text = flat(sentence);
+    const bases: string[] = [];
+    const denied: string[] = [];
+    for (const match of text.matchAll(BASIS_FORM)) (match[1] ? denied : bases).push(match[2].trim());
+    for (const match of text.matchAll(BY_FORM)) {
+      const value = match[2].trim();
+      if (!value.split(" ").some((word) => DECISION_VALUE_WORDS.has(word))) continue;
+      (match[1] ? denied : bases).push(value);
+    }
+    if (bases.length === 0 && denied.length === 0) continue;
+    const sentenceRules = rules.filter((unit) => citedIn(sentence, unit));
+    const bodies = (sentenceRules.length > 0 ? sentenceRules : answerRules).map((unit) => flat(String(unit.sectionContent ?? "")));
+    if (bodies.length === 0) return true;
+    if (bases.some((value) => !bodies.some((body) => bodyStatesValue(body, value)))) return true;
+    if (denied.some((value) => BARE_VALUE.test(value) || bodies.some((body) => bodyStatesValue(body, value)))) return true;
+  }
+  return false;
+}
+
+/**
+ * True when the answer states a basis ("on the basis of X") that no unit states whole: the unit must carry the same
+ * phrase, with every modifier, ending at a phrase boundary. A basis the answer negates ("not on the basis of") is not read.
+ */
+export function basisPhraseUngrounded(answerText: string, unitTexts: readonly string[]): boolean {
+  const answer = flat(answerText);
+  const bodies = unitTexts.map(flat);
+  for (const match of answer.matchAll(/\bon the basis of ([^[\].;]+?)(?=\s*(?:\[|[.;]|,\s*not\b|$))/g)) {
+    if (/\bnot $/.test(answer.slice(Math.max(0, (match.index ?? 0) - 4), match.index ?? 0))) continue;
+    const phrase = `on the basis of ${match[1].trim()}`;
+    const whole = bodies.some((body) => {
+      for (let at = body.indexOf(phrase); at >= 0; at = body.indexOf(phrase, at + 1)) {
+        const next = body.charAt(at + phrase.length);
+        if (next === "" || /[.,;:)]/.test(next)) return true;
+      }
+      return false;
+    });
+    if (!whole) return true;
+  }
+  return false;
+}
+
+/** Internal code recorded when the bottom line grants an act that the cited units only prohibit. */
+export const PROHIBITED_ACT_CODE = "verify_prohibited_act";
+const POSITIVE_MODAL = /\b(?:may|can|could)(?! not\b)(?: be)? ([a-z]+)/g;
+
+/**
+ * True when the answer bottom line states an act may (or can) be done, and the cited units state that act only in a
+ * prohibition ("may not") with no clause that permits it. clauses returns the modal clauses of a unit text, each with
+ * its verb and whether it is negative. Withhold only; a bottom line with no positive modal is never caught.
+ */
+export function bottomLineGrantsProhibitedAct(
+  answerText: string,
+  units: readonly LabelledUnit[],
+  clauses: (unitText: string) => Array<{ verb: string; negative: boolean; modal: string }>,
+): boolean {
+  const line = flat(bottomLineText(answerText));
+  const bodies = citedFlatBodies(answerText, units);
+  const acts = [...line.matchAll(POSITIVE_MODAL)].flatMap((match) => {
+    const at = match.index ?? 0;
+    if (!negatedBefore(line, at)) return [match[1]];
+    const granted = governedGrant(line, at + match[0].search(/\s/), bodies);
+    return granted === null ? [] : [granted];
+  }).filter((word) => isWord(word) && !NOT_ACT.has(word) && !PASSIVE.has(word));
+  if (acts.length === 0) return false;
+  const answer = String(answerText ?? "");
+  const cited = units.filter((unit) => citedIn(answer, unit)).flatMap((unit) => clauses(String(unit.sectionContent ?? "")))
+    .filter((clause) => clause.modal === "may");
+  return acts.some((act) => {
+    const same = cited.filter((clause) => clause.verb.split(" ").some((word) => isWord(word) && sameAct(word, act)));
+    return same.length > 0 && same.every((clause) => clause.negative);
+  });
+}
+
+/** Internal code recorded when the bottom line restates a cited restriction and drops a limiter its clause states. */
+export const QUAL_DROPPED_CODE = "verify_qual_dropped";
+/** A restriction or requirement modal. */
+const RESTRICTION_MODAL = /\b(?:may not|must not|shall not|cannot|can not|need not|may only|can only|must|shall)\b/g;
+/** A positive may or can: a restriction when a negator governs it (no further such motion may be moved). */
+const PLAIN_MAY = /\b(?:may|can)\b(?! not\b)(?! only\b)/g;
+/**
+ * The closed limiter list: an exception or condition (unless, except, only, if, subject to, with or without leave), a
+ * time limit (until, while, within) and a referent word (further, such).
+ */
+const LIMITERS = ["unless", "except", "only", "until", "while", "within", "if", "subject to", "without leave", "without the leave",
+  "with leave", "with the leave", "further", "such"];
+/** Words skipped when reading the act after a restriction modal. */
+const MODAL_FILLER = new Set(["be", "been", "not", "only", "ever", "again", "then", "thereafter"]);
+/** Short words and frame words that do not make two clauses about the same subject. */
+const SUBJECT_STOP = new Set(["that", "this", "with", "from", "into", "under", "upon", "once", "when", "where", "which", "while",
+  "records", "provides", "states", "said", "such", "further", "there", "their", "them", "they", "have", "been", "being", "having",
+  "after", "before", "unless", "except", "only", "until", "within", "subject"]);
+
+type Restriction = { act: string; subject: Set<string>; sentence: string };
+
+const limiterPattern = (limiter: string) => new RegExp(`(?:^|[^a-z])${limiter.replace(/ /g, "\\s+")}(?![a-z])`);
+function hasLimiter(text: string, limiter: string): boolean {
+  return limiterPattern(limiter).test(text);
+}
+/** Referent limiters: kept only by the word itself. */
+const REFERENT_LIMITERS = new Set(["further", "such"]);
+
+/**
+ * True when the answer sentence carries the limiter: the limiter word itself, or, for an exception, condition or time
+ * limit, a content word of its arm (the text after it up to the next comma, semicolon or stop) that the clause does not
+ * already state before the limiter; an arm with no such word counts as carried. "who has been ordered to
+ * withdraw" carries "if he has been ordered to withdraw", and "during a division" carries "while a division is held".
+ */
+function carriesLimiter(said: string, source: string, limiter: string): boolean {
+  if (hasLimiter(said, limiter)) return true;
+  if (REFERENT_LIMITERS.has(limiter)) return false;
+  const found = limiterPattern(limiter).exec(source);
+  if (!found) return true;
+  // Arm words the clause already states before the limiter (its subject or act) are not evidence the arm is carried.
+  const before = subjectWords(source.slice(0, found.index));
+  const arm = [...subjectWords(source.slice(found.index + found[0].length).split(/[,;.]/)[0])].filter((word) => !before.has(word));
+  if (arm.length === 0) return true;
+  const words = subjectWords(said);
+  return arm.some((word) => words.has(word));
+}
+
+function subjectWords(text: string): Set<string> {
+  return new Set(text.split(/[^a-z]+/).filter((word) => word.length >= 4 && !SUBJECT_STOP.has(word) && !NOT_ACT.has(word)
+    && !PASSIVE.has(word) && !AUXILIARIES.has(word)));
+}
+
+/** The restrictions a flat sentence states: a restriction modal, or a positive modal a negator governs with no grant. */
+function restrictionsOf(sentence: string): Restriction[] {
+  const found: Restriction[] = [];
+  const add = (at: number, end: number) => {
+    const act = sentence.slice(end).split(/[^a-z\u0027-]+/).filter((word) => word.length > 0).find((word) => !MODAL_FILLER.has(word));
+    if (act === undefined || !isWord(act) || NOT_ACT.has(act) || PASSIVE.has(act)) return;
+    found.push({ act, subject: subjectWords(sentence.slice(0, at)), sentence });
+  };
+  for (const match of sentence.matchAll(RESTRICTION_MODAL)) add(match.index ?? 0, (match.index ?? 0) + match[0].length);
+  for (const match of sentence.matchAll(PLAIN_MAY)) {
+    const at = match.index ?? 0;
+    const end = at + match[0].length;
+    if (negatedBefore(sentence, at) && governedGrant(sentence, end, []) === null) add(at, end);
+  }
+  return found;
+}
+
+const flatSentences = (text: string) => String(text ?? "").split(/(?<=[.;])\s+|\n+/).map((sentence) => flat(sentence.replace(/\[[^\]]*\]/g, " ")))
+  .filter((sentence) => sentence.length > 0);
+
+/**
+ * True when a bottom-line sentence restates a restriction or requirement of a cited clause (the same act after the
+ * modal, and a subject word in common before it) and the cited sentence, its lead-in included, states a limiter from
+ * the closed list (LIMITERS) that the answer sentence does not carry (carriesLimiter). Cited units only; withhold only. Not a general
+ * qualifier check: a limiter outside the list, or a restatement with another act, is not read.
+ */
+export function limiterDropped(answerText: string, units: readonly LabelledUnit[]): boolean {
+  const answer = String(answerText ?? "");
+  const cited = units.filter((unit) => citedIn(answer, unit)).flatMap((unit) => flatSentences(String(unit.sectionContent ?? "")))
+    .flatMap(restrictionsOf);
+  if (cited.length === 0) return false;
+  for (const said of flatSentences(bottomLineText(answer)).flatMap(restrictionsOf)) {
+    for (const source of cited) {
+      if (!sameAct(said.act, source.act) || ![...said.subject].some((word) => source.subject.has(word))) continue;
+      if (LIMITERS.some((limiter) => hasLimiter(source.sentence, limiter) && !carriesLimiter(said.sentence, source.sentence, limiter))) return true;
+    }
+  }
+  return false;
+}
+
+/** Internal code recorded when an answer fails a pack check with one of the units that share a cited label. */
+export const LABEL_AMBIGUOUS_CODE = "verify_label_ambiguous";
+
+/**
+ * The packs to check again when two or more units share one citation label with different bodies: for each such label,
+ * one pack per unit, holding that unit and none of the others under the label. Empty when no label is shared.
+ */
+export function sameLabelVariants<T extends LabelledUnit>(units: readonly T[]): T[][] {
+  const variants: T[][] = [];
+  const labels = [...new Set(units.map((unit) => String(unit.citationLabel ?? "").trim()))].filter((label) => label.length > 0);
+  for (const label of labels) {
+    const group = units.filter((unit) => String(unit.citationLabel ?? "").trim() === label);
+    if (new Set(group.map((unit) => String(unit.sectionContent ?? ""))).size < 2) continue;
+    for (const kept of group) variants.push(units.filter((unit) => String(unit.citationLabel ?? "").trim() !== label || unit === kept));
+  }
+  return variants;
+}
