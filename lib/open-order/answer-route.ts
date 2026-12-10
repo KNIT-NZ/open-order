@@ -58,6 +58,7 @@ import {
 import {
   OCCASION_OTHER_CODES, OCCASION_SCOPE_CODE, checkOccasionScope, exclusionUnstated, scopeOrExclusionResolved,
 } from "@/lib/ai/occasion-scope";
+import { CONDITION_DROPPED_CODE, conditionalItemDropped } from "@/lib/ai/conditional-item";
 import {
   AiOperationFailure,
   failureDiagnostic,
@@ -3035,6 +3036,13 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 outcomeState.abstained = true;
                 outcomeState.fallbackCode = "validation_rejected";
                 noteClaimRemovals([QUAL_DROPPED_CODE]);
+              }
+              // On every serve path, the qualification-only pack included: a plain No that restates a list item of a cited
+              // witness unit and drops the condition its lead-in sets is withheld (conditional-item witness table).
+              if (answerServed() && conditionalItemDropped(answerText, scopeCheckPack)) {
+                outcomeState.abstained = true;
+                outcomeState.fallbackCode = "validation_rejected";
+                noteClaimRemovals([CONDITION_DROPPED_CODE]);
               }
               // A citation label two final-pack units share: the pack checks above run again with each of those units
               // alone under the label, and the answer is served only when it passes them all.
