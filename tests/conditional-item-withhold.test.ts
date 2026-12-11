@@ -392,3 +392,21 @@ test("read: an item that is only a connector word is read as that word, and a se
   assert.equal(conditionalItemDropped(bottom("No. The grandstand is shut [Appendix B cl 18(2)(a)]."), [unit]), true);
   assert.equal(conditionalItemDropped(bottom("No. The desk is shut [Appendix B cl 18(2)(a)]."), [unit]), false);
 });
+
+// Current marker reading pinned as it stands. SYNTHETIC unit bodies under a witness label, built to the REAL Appendix B
+// cl 18(2) shape: a marker with no space before its text is still stripped, and a marker with no text is no item.
+const shutterBody = (item: string) =>
+  `(2) The Registrar may close a shutter if, in the Registrar’s opinion,—\n\n${item}\n\n(b) the shutter is unused.`;
+test("read: a marker with no space before the item text is stripped, and the plain No restating it is withheld", () => {
+  const unit = { citationLabel: "Appendix B cl 18", sectionContent: shutterBody("(a)the shutter is stuck.") };
+  assert.equal(conditionalItemRead(unit.sectionContent, "Appendix B cl 18", "(2)(a)")?.item, "the shutter is stuck");
+  assert.equal(conditionalItemDropped(bottom("No. The shutter is stuck [Appendix B cl 18(2)(a)]."), [unit]), true);
+});
+
+test("read: a marker with no item text is no item, so nothing is withheld on it", () => {
+  for (const item of ["(a) ", "(a)"]) {
+    const unit = { citationLabel: "Appendix B cl 18", sectionContent: shutterBody(item) };
+    assert.equal(conditionalItemRead(unit.sectionContent, "Appendix B cl 18", "(2)(a)"), null, JSON.stringify(item));
+    assert.equal(conditionalItemDropped(bottom("No. Under limb (a) the shutter stays open [Appendix B cl 18(2)(a)]."), [unit]), false, JSON.stringify(item));
+  }
+});
