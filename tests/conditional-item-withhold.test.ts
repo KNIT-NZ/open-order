@@ -369,3 +369,26 @@ test("read: an item whose stop or connector is set off by a space is trimmed aft
     assert.equal(conditionalItemDropped(line, [{ citationLabel: "Appendix B cl 18", sectionContent: entryBody(end) }]), true, end);
   }
 });
+
+// Current reading pinned as it stands. SYNTHETIC unit bodies under a witness label, built to the REAL Appendix B
+// cl 18(2) shape. One trailing stop is stripped, not a run of them; the marker and the space after it are stripped
+// before the trailing connector is read.
+const deskBody = (item: string) =>
+  `(2) The Registrar may set aside a desk if, in the Registrar’s opinion,—\n\n(a) ${item}\n\n(b) the desk is unused.`;
+test("read: only the last of a run of stops is stripped, so the item keeps the stop before it", () => {
+  for (const [end, item] of [["..", "the desk is broken."], [".;", "the desk is broken."], [";.", "the desk is broken;"], [",,", "the desk is broken,"]]) {
+    const unit = { citationLabel: "Appendix B cl 18", sectionContent: deskBody(`the desk is broken${end}`) };
+    assert.equal(conditionalItemRead(unit.sectionContent, "Appendix B cl 18", "(2)(a)")?.item, item, end);
+    assert.equal(conditionalItemDropped(bottom("No. The desk is broken [Appendix B cl 18(2)(a)]."), [unit]), false, end);
+  }
+});
+
+test("read: an item that is only a connector word is read as that word, and a sentence containing it is withheld", () => {
+  for (const word of ["and", "or"]) {
+    const unit = { citationLabel: "Appendix B cl 18", sectionContent: deskBody(word) };
+    assert.equal(conditionalItemRead(unit.sectionContent, "Appendix B cl 18", "(2)(a)")?.item, word, word);
+  }
+  const unit = { citationLabel: "Appendix B cl 18", sectionContent: deskBody("and") };
+  assert.equal(conditionalItemDropped(bottom("No. The grandstand is shut [Appendix B cl 18(2)(a)]."), [unit]), true);
+  assert.equal(conditionalItemDropped(bottom("No. The desk is shut [Appendix B cl 18(2)(a)]."), [unit]), false);
+});
