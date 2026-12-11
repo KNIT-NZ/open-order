@@ -314,3 +314,58 @@ test("read: item text loses its marker, trailing connector and stop, and carrier
   assert.equal(conditionalItemDropped(B("No. The record is old, in the Registrar’s view [Appendix B cl 18(2)(a)]."), [unit]), false);
   assert.equal(conditionalItemDropped(B("No. The record is old, in the opinion held [Appendix B cl 18(2)(a)]."), [unit]), false);
 });
+
+// The withhold code is a fixed wire value in the trace: the tests above import the constant, so it is pinned here as
+// text. REAL unit SO 296A; SYNTHETIC question and line.
+test("the withhold code is the literal wire value verify_bottom_line_open_condition, directly and in the route trace", async () => {
+  assert.equal(CONDITION_DROPPED_CODE, "verify_bottom_line_open_condition");
+  const c = onReal("SO 296A", "Is written notice needed for a member’s nomination under subparagraph (b)(i)?",
+    "No. A nomination under subparagraph (b)(i) or (c) does not require written notice [SO 296A(4)].");
+  for (const mode of MODES) {
+    const result = await ask(c, mode);
+    assert.deepEqual([result.served, result.code, result.removals], [false, "validation_rejected", ["verify_bottom_line_open_condition"]], mode);
+  }
+});
+
+// A citation placed inside the restated item is not part of the item. REAL units, SYNTHETIC lines.
+test("a citation inside the restated item still reads as the item: withheld on both REAL units, directly and in all five modes", async () => {
+  const cases: Array<[string, string, string, string]> = [
+    ["SO 296A", "Is written notice needed for a member’s nomination under subparagraph (b)(i)?",
+      "No. A nomination under subparagraph (b)(i) or (c) does not [SO 296A(4)(d)] require written notice.", "member"],
+    ["Appendix B cl 18", "Must the Registrar put in the summary information the member was not required to declare?",
+      "No. The information is not required to be declared [Appendix B cl 18(2)(a)] by the member.", "Registrar"],
+  ];
+  for (const [label, question, line, actor] of cases) {
+    assert.equal(conditionalItemDropped(bottom(line), [real(label)]), true, line);
+    assert.deepEqual(await asAsked(onReal(label, question, line, actor)), Array(5).fill(WITHHELD), line);
+  }
+  // Bracket placement and spacing around it: at the start, middle or end of the item, with or without spaces.
+  const unit = real("Appendix B cl 18");
+  for (const line of [
+    "No. The information [Appendix B cl 18(2)(a)] is not required to be declared by the member.",
+    "No. The information is not required to be declared by the member [Appendix B cl 18(2)(a)].",
+    "No. The information is not required to be declared by the[Appendix B cl 18(2)(a)]member.",
+    "No. The information is not required [Appendix B cl 18] to be declared by the member.",
+  ]) {
+    assert.equal(conditionalItemDropped(bottom(line), [unit]), true, line);
+  }
+});
+
+// SYNTHETIC unit bodies under a witness label, built to the REAL Appendix B cl 18(2) shape.
+const entryBody = (end: string) =>
+  `(2) The Registrar may withhold an entry if, in the Registrar’s opinion,—\n\n(a) the entry is stale${end}\n\n(b) the entry is minor.`;
+test("read: an item ending in a semicolon, colon or comma with no connector loses that stop", () => {
+  const line = bottom("No. The entry is stale [Appendix B cl 18(2)(a)].");
+  for (const end of [";", ":", ",", ".", ", and", "; or"]) {
+    assert.equal(conditionalItemRead(entryBody(end), "Appendix B cl 18", "(2)(a)")?.item, "the entry is stale", end);
+    assert.equal(conditionalItemDropped(line, [{ citationLabel: "Appendix B cl 18", sectionContent: entryBody(end) }]), true, end);
+  }
+});
+
+test("read: an item whose stop or connector is set off by a space is trimmed after the strip", () => {
+  const line = bottom("No. The entry is stale, see [Appendix B cl 18(2)(a)].");
+  for (const end of [" .", " ;", " :", " ,", " , and", " ; or"]) {
+    assert.equal(conditionalItemRead(entryBody(end), "Appendix B cl 18", "(2)(a)")?.item, "the entry is stale", end);
+    assert.equal(conditionalItemDropped(line, [{ citationLabel: "Appendix B cl 18", sectionContent: entryBody(end) }]), true, end);
+  }
+});
