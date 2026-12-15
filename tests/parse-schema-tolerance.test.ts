@@ -174,7 +174,9 @@ test("planner keeps the first 4 salient terms instead of failing, and notes may 
   assert.equal(parsed.notes, "");
   // The fixed plan carries the act this question names (read from the question text alone), as a procedure situation.
   assert.deepEqual(deterministicSearchPlan("May the House suspend the sitting?"), {
-    intent: "explain_rule", preferredCorpus: null, searchQueries: ["May the House suspend the sitting?"],
+    intent: "explain_rule", preferredCorpus: null,
+    // The question as asked, then its salient phrases, each searched on its own (fallbackSearchPhrases).
+    searchQueries: ["May the House suspend the sitting?", "house suspend", "sitting"],
     salientTerms: [], notes: "",
     situation: {
       kind: "procedure", actor: "the house", setting: "", action: "suspend the sitting", affectedPerson: "",

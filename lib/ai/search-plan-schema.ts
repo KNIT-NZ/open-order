@@ -4,6 +4,7 @@
  * retrieval with a valid core plan. Zod 4 output normalises absent people.
  */
 import { z } from "zod";
+import { fallbackSearchPhrases } from "@/lib/ai/fallback-phrases";
 import { parseQuestionAct } from "@/lib/ai/question-act";
 
 export const searchPlanSchema = z.object({
@@ -150,8 +151,10 @@ const FALLBACK_ACT_LIMITS = { action: 240, verb: 80, object: 120, actor: 180 } a
 
 /**
  * Fixed plan used when the planner reply cannot be parsed or does not match
- * the contract. It searches the question as asked, names no corpus, and needs
- * no model call. Every later gate still runs.
+ * the contract. It searches the question as asked and, because search ANDs every
+ * word of a query, each salient phrase of the question (fallbackSearchPhrases) as a
+ * query of its own: the first two after the question, the rest as salient terms.
+ * It names no corpus and needs no model call. Every later gate still runs.
  * When the question asks an act (parseQuestionAct, read from the question text
  * alone), the plan carries that act as a procedure situation: the action, its
  * verb and object, and the actor the question names, or an empty actor when it
@@ -161,6 +164,7 @@ const FALLBACK_ACT_LIMITS = { action: 240, verb: 80, object: 120, actor: 180 } a
  */
 export function deterministicSearchPlan(question: string): SearchPlan {
   const asked = parseQuestionAct(question);
+  const phrases = fallbackSearchPhrases(question);
   const verb = asked.act.split(" ")[0] ?? "";
   const actor = asked.actor ?? "";
   const carried = asked.act.length > 0
@@ -171,8 +175,9 @@ export function deterministicSearchPlan(question: string): SearchPlan {
   return searchPlanSchema.parse({
     intent: "explain_rule",
     preferredCorpus: null,
-    searchQueries: [question],
-    salientTerms: [],
+    // A blank question keeps one blank query, which the query plan drops (cleanQuery), instead of failing.
+    searchQueries: [question.length > 0 ? question : " ", ...phrases.slice(0, 2)],
+    salientTerms: phrases.slice(2),
     notes: "",
     ...(carried ? {
       situation: {
