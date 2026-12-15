@@ -16,8 +16,17 @@ function unit(label: string, content: string): ProceduralSearchResult {
   return { ...authority(label, `syn-${label}`), heading: "Synthetic", sectionContent: content };
 }
 
+/** The question as asked, then the salient phrases read from it (each searched on its own). */
+const PHRASES: Record<string, string[]> = {
+  "May the Speaker name a member?": ["speaker name"],
+  "Who may suspend the sitting?": ["suspend", "sitting"],
+  "What does the cited provision provide?": ["cited provision provide"],
+  "How long may a member speak?": ["member speak"],
+  "May the House be adjourned?": ["adjourned"],
+  x: [],
+};
 const FIXED = (question: string) => ({
-  intent: "explain_rule", preferredCorpus: null, searchQueries: [question], salientTerms: [], notes: "",
+  intent: "explain_rule", preferredCorpus: null, searchQueries: [question, ...(PHRASES[question] ?? [])], salientTerms: [], notes: "",
 });
 const SITUATION = { affectedPerson: "", decisionQuestion: "", evidenceQueries: [], kind: "procedure", materialFacts: [], proceduralMoment: "", setting: "" };
 
