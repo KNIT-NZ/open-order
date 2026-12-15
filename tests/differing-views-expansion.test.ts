@@ -32,8 +32,11 @@ function offlinePlan(question: string) {
   });
 }
 
-function plan(plannerQueries: string[], salientTerms: string[] = []) {
-  return buildProceduralQueryPlan({ question: MINORITY_QUESTION, plannerQueries, salientTerms, effectiveCorpus: null });
+// A question with none of the wording, so the planner-term cases below isolate the planner-term path.
+const NEUTRAL_QUESTION = "How many readings does a bill need before it is passed?";
+
+function plan(plannerQueries: string[], salientTerms: string[] = [], question = NEUTRAL_QUESTION) {
+  return buildProceduralQueryPlan({ question, plannerQueries, salientTerms, effectiveCorpus: null });
 }
 
 test("fixture holds the select committee section headed Differing views", () => {
@@ -109,4 +112,50 @@ test("unrelated wording, and the wording only inside a longer word, does not pla
 test("a plan without the wording is unchanged", () => {
   const queries = plan(["select committee report"]).map((d) => d.query);
   assert.deepEqual(queries, ["select committee report"]);
+});
+
+test("the question text alone plans the heading when planner queries and terms are empty", () => {
+  for (const question of [MINORITY_QUESTION, DISSENT_QUESTION]) {
+    const dimensions = plan([], [], question);
+    assert.deepEqual(
+      dimensions.map((d) => d.query),
+      ["differing views"],
+      question,
+    );
+    assert.equal(dimensions[0]?.provenance, "registry_expansion");
+  }
+});
+
+test("planner terms and question wording together plan the heading once", () => {
+  const dimensions = plan(["select committee report minority report"], ["dissent"], MINORITY_QUESTION);
+  assert.equal(dimensions.filter((d) => d.query.toLowerCase() === "differing views").length, 1);
+  const again = plan(["differing views"], [], MINORITY_QUESTION);
+  assert.equal(again.filter((d) => d.query.toLowerCase() === "differing views").length, 1);
+});
+
+test("the question scan keeps the same word boundaries as the planner-term path", () => {
+  for (const wording of [
+    "minority party",
+    "dissection",
+    "nondissenting",
+    "antidissent",
+    "dissentient",
+    "minority reporter",
+    "antiminority view",
+  ]) {
+    const queries = plan([], [], "May a member of a select committee raise " + wording + " in the House?").map((d) => d.query);
+    assert.ok(!queries.includes("differing views"), wording);
+  }
+  assert.deepEqual(plan([], [], NEUTRAL_QUESTION), []);
+});
+
+test("the heading survives the eight-dimension cap in the empty-planner case", () => {
+  const dimensions = plan([], [], MINORITY_QUESTION);
+  assert.equal(dimensions.length, 1);
+  assert.equal(dimensions[0]?.query, "differing views");
+  // With seven unrelated planner queries it is still the eighth dimension kept.
+  const seven = Array.from({ length: 7 }, (_, i) => "unrelated query " + String(i + 1));
+  const withSeven = plan(seven, [], MINORITY_QUESTION).map((d) => d.query);
+  assert.equal(withSeven.length, 8);
+  assert.equal(withSeven[7], "differing views");
 });

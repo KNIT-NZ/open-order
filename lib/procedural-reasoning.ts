@@ -380,6 +380,10 @@ export function buildProceduralQueryPlan(input: {
     addCanonicalExpansions(output, seen, term);
   }
 
+  // The question's own wording counts too, so an empty or unrelated planner
+  // reply still reaches the heading. Same matcher, same dedupe.
+  addCanonicalExpansions(output, seen, input.question);
+
   for (const query of [...conceptQueries, ...additions]) {
     addSearchDimension(output, seen, query, "registry_expansion");
   }
