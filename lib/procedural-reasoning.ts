@@ -253,9 +253,16 @@ function deriveFrame(
   };
 }
 
+// Everyday wording for a member's disagreement being recorded in a select
+// committee report. Search ANDs every term, so these phrases never reach the
+// standing order's own heading ("Differing views") without an explicit mapping.
+const DIFFERING_VIEWS_WORDING =
+  /\b(?:minority\s+(?:view|report)s?|dissent(?:s|ing|ed)?)\b/i;
+
 function canonicalizeProceduralQuery(query: string): string[] {
   const q = cleanQuery(query);
-  return q ? [q] : [];
+  if (!q) return [];
+  return DIFFERING_VIEWS_WORDING.test(q) ? [q, "differing views"] : [q];
 }
 
 function addSearchDimension(
