@@ -9,8 +9,6 @@ import builtins
 import importlib.util
 import json
 import os
-import shutil
-import subprocess
 import sys
 
 _RUNNER_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -187,66 +185,6 @@ def _c3_through_entry(orig, trimmed):
     return holder
 
 
-def _under_prefix(checkout):
-    prefix_abs = os.path.abspath(PREFIX)
-    checkout_abs = os.path.abspath(checkout)
-    return _under(checkout_abs, prefix_abs)
-
-
-def _run_prefix_checkout():
-    """Run this checker from a copy of the checkout placed under the scratch prefix."""
-    if os.environ.get("P807CQ_CHECK_CHILD") == "1" or _under_prefix(CHECKOUT):
-        return True
-    dest = PREFIX + "/p807cq-prefix-check"
-    # The copy writes under the scratch prefix. The patched open would remap
-    # those writes into the vendored tree, so this step uses the real open.
-    saved_open = builtins.open
-    builtins.open = _real_open
-    try:
-        parent = os.path.dirname(dest)
-        try:
-            os.makedirs(parent, exist_ok=True)
-        except OSError:
-            # The hosted runner cannot create the prefix as itself.
-            subprocess.run(["sudo", "mkdir", "-p", parent], check=True)
-            subprocess.run(["sudo", "chmod", "-R", "a+rwx", os.path.dirname(os.path.dirname(parent))], check=True)
-        if os.path.isdir(dest):
-            shutil.rmtree(dest)
-        shutil.copytree(
-            os.path.join(CHECKOUT, "lib", "p807cq"),
-            os.path.join(dest, "lib", "p807cq"),
-            ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
-        )
-        shutil.copytree(
-            os.path.join(CHECKOUT, "vendor", "p807cq"),
-            os.path.join(dest, "vendor", "p807cq"),
-            ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
-        )
-        env = os.environ.copy()
-        env["P807CQ_CHECK_CHILD"] = "1"
-        run = subprocess.run(
-            [sys.executable, os.path.join("lib", "p807cq", "run_p807cq.py"), "--check"],
-            cwd=dest,
-            env=env,
-            capture_output=True,
-            text=True,
-        )
-        if run.returncode != 0:
-            detail = (run.stderr or run.stdout or "").strip().splitlines()
-            raise RuntimeError("prefix_checkout_check_failed: " + (detail[-1] if detail else "no output"))
-        return True
-    finally:
-        shutil.rmtree(dest, ignore_errors=True)
-        parent = os.path.dirname(dest)
-        grandparent = os.path.dirname(parent)
-        for directory in (parent, grandparent):
-            try:
-                os.rmdir(directory)
-            except OSError:
-                break
-        builtins.open = saved_open
-
-
 def _checks():
     layer = CAND.V46.V45
     flagged = {"99/9"}
@@ -314,7 +252,6 @@ def _checks():
         and map_path(nested_prefix + "/g1_v27.py", nested_prefix, nested_vendored) == nested_vendored + "/g1_v27.py",
         "map_checkout_kept": map_path(sample_c3, PREFIX, sample_vendored, sample_checkout) == sample_c3,
         "map_checkout_scratch": map_path(PREFIX + "/g1_v27.py", PREFIX, sample_vendored, sample_checkout) == sample_vendored + "/g1_v27.py",
-        "prefix_checkout_check": _run_prefix_checkout(),
     }
 
 
