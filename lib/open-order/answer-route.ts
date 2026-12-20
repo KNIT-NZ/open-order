@@ -99,7 +99,7 @@ import { browserCiteTargetMonitor, isServedAnswer, withheldAnswerText, withheldD
 import { loadEditionFacts, type EditionFacts } from "@/lib/edition-facts";
 import { producerView, servedTextVerified, type ProducerView, type VerifierInput, type VerifierResult } from "@/lib/ai/claim-support-verifier";
 import { applyP807cq, answerCheckUnavailableReport, p807NeedsRegen, p807Unavailable, textAfterP807, type P807Result } from "@/lib/p807cq/apply";
-import { buildP807Exchange } from "@/lib/p807cq/q04-prompt";
+import { buildP807Exchange, isThreePartDraft, part3AnswerText } from "@/lib/p807cq/q04-prompt";
 import { claimSupportRouteLines, verifierUnits } from "@/lib/open-order/claim-support-input";
 import { searchProceduralAuthorities } from "@/lib/procedural-search";
 import { createRequestSearch, mapOrdered } from "@/lib/request-search.js";
@@ -1723,15 +1723,16 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               prompt: p807Exchange.prompt,
               temperature: 0.2,
             });
-
-            let finalAnswer = stripNonIdentifierBracketLabels(neutraliseForgedMarkers(normalizeAnswerFormatting(
+            const prepareModelDraft = (text: string) => stripNonIdentifierBracketLabels(neutraliseForgedMarkers(normalizeAnswerFormatting(
               normalizeAnswerCitationLabels({
                 // Outage only: headings in another form are made plain before any prune, so the
                 // options section is found and the risks lines keep their section.
-                answerText: outcomeState.adjudicationOutage ? canonicalOutageDraftHeadings(draftedAnswer) : draftedAnswer,
+                answerText: outcomeState.adjudicationOutage ? canonicalOutageDraftHeadings(text) : text,
                 authorities: authorityPayload,
               }),
             )).split(`[${placeholderToken}]`).join("[citation not verified]"));
+
+            let finalAnswer = prepareModelDraft(draftedAnswer);
             // Outage only: the option text the draft wrote under its options heading, read before the prune.
             let outageOptionLeads = outcomeState.adjudicationOutage ? outageOptionLeadText(canonicalOutageDraftHeadings(draftedAnswer)) : [];
             let routePlaceholderSpans: PlaceholderSpan[] = [];
@@ -1745,6 +1746,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             let rewriteNote: string | null = null;
             let pruneNote: string | null = null;
             let claimValidationNote: string | null = null;
+            let part3Answer = false;
 
             if (!finalAnswer.trim()) {
               outcomeState.fallbackCode = "empty_draft";
@@ -1785,6 +1787,144 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               label: "Checking claims against cited sources",
             });
             activeAiOperation = "post_validation";
+
+            // Same withhold checks as the done-event backstop, recording only the first
+            // code. Used when a residual draft is replaced by the abstain sentence, so
+            // the sentence stays visible and the code is still reported.
+            const notePriorWithhold = (answerText: string) => {
+              let withheld = false;
+              const stillServed = () => !withheld && answerServed();
+              const hit = (codes: readonly string[]) => {
+                withheld = true;
+                noteClaimRemovals(codes);
+              };
+              if (stillServed() && decisionRuleGround && (!bottomLineIsNo(answerText, question, scopeCheckPack)
+                || decisionGroundUnshown(answerText, scopeCheckPack)
+                || decisionHolderUnnamed(question, answerText, scopeCheckPack))) {
+                hit([DECISION_RULE_NO_GROUND_CODE]);
+              }
+              if (stillServed() && bottomLineGrantsProhibitedAct(answerText, scopeCheckPack, (text) => granteeClauses(text)
+                .map((clause) => ({ verb: `${clause.verb} ${clause.verbStem}`, negative: clause.negative, modal: clause.modal })))) {
+                hit([PROHIBITED_ACT_CODE]);
+              }
+              if (stillServed() && skippedRuleNoConferring && !bottomLineIsNo(answerText, question, scopeCheckPack)) {
+                hit([RECOVERY_CITE_TARGET_CODE]);
+              }
+              if (stillServed() && qualificationOnlyGround && scopeOrExclusionResolved(answerText, scopeCheckPack)) {
+                hit([QUALIFICATION_ONLY_CODE]);
+              }
+              const occasionScope = stillServed() ? checkOccasionScope(answerText, scopeCheckPack) : null;
+              if (occasionScope?.ungrounded) {
+                hit(occasionScope.otherOccasion ? [...OCCASION_OTHER_CODES] : [OCCASION_SCOPE_CODE]);
+              }
+              if (stillServed() && exclusionUnstated(answerText, scopeCheckPack)) hit([OCCASION_SCOPE_CODE]);
+              if (stillServed() && limiterDropped(answerText, scopeCheckPack)) hit([QUAL_DROPPED_CODE]);
+              if (stillServed() && conditionalItemDropped(answerText, scopeCheckPack)) hit([CONDITION_DROPPED_CODE]);
+              if (stillServed() && labelVariantPacks.some((pack) => (decisionRuleGround && (!bottomLineIsNo(answerText, question, pack)
+                  || decisionGroundUnshown(answerText, pack) || decisionHolderUnnamed(question, answerText, pack)))
+                || bottomLineGrantsProhibitedAct(answerText, pack, (text) => granteeClauses(text)
+                  .map((clause) => ({ verb: `${clause.verb} ${clause.verbStem}`, negative: clause.negative, modal: clause.modal })))
+                || (skippedRuleNoConferring && !bottomLineIsNo(answerText, question, pack))
+                || (qualificationOnlyGround && scopeOrExclusionResolved(answerText, pack))
+                || checkOccasionScope(answerText, pack).ungrounded
+                || exclusionUnstated(answerText, pack)
+                || limiterDropped(answerText, pack))) {
+                hit([LABEL_AMBIGUOUS_CODE]);
+              }
+            };
+            // The condition check reads the raw three-part draft. Part 3 is what
+            // the later citation and claim checks see, and what is displayed.
+            if (isThreePartDraft(finalAnswer)) {
+              let guarded: P807Result;
+              try {
+                let guardAnswer = finalAnswer;
+                let regensUsed = 0;
+                guarded = await applyAnswerCheck({
+                  answer: guardAnswer,
+                  body: p807Exchange.body,
+                  rowVerdicts: p807Exchange.verdicts,
+                });
+                while (p807NeedsRegen(guarded.status, regensUsed)) {
+                  regensUsed += 1;
+                  guardAnswer = parseSettlement(prepareModelDraft(await callText({
+                    task: "answer.generate",
+                    systemInstruction: p807Exchange.systemInstruction,
+                    prompt: p807Exchange.prompt,
+                    temperature: 0.2,
+                  }))).text;
+                  guarded = await applyAnswerCheck({
+                    answer: guardAnswer,
+                    body: p807Exchange.body,
+                    rowVerdicts: p807Exchange.verdicts,
+                  });
+                }
+              } catch (error) {
+                if (!p807Unavailable(error)) throw error;
+                outcomeState.abstained = true;
+                outcomeState.fallbackCode = "answer_check_unavailable";
+                send("stage", { key: "validating", label: "Answer check could not run" });
+                send(markOperationalTerminal("error"), answerCheckUnavailableReport());
+                return;
+              }
+              if (guarded.status === "residual" || !guarded.text.trim()) {
+                notePriorWithhold(finalAnswer);
+                outcomeState.settlement = "not_answered";
+                const abstain = textAfterP807(guarded);
+                const abstainAuthorities = shownAuthorities;
+                verifiedServeText = abstain;
+                send("answer_delta", { text: abstain });
+                send(markOperationalTerminal("done"), {
+                  ok: true,
+                  degraded: releaseDegraded(evidenceGaps.length),
+                  question,
+                  corpus: effectiveCorpus,
+                  latencyMs: Date.now() - started,
+                  answerText: abstain,
+                  authorities: abstainAuthorities,
+                  rewriteNote,
+                  pruneNote,
+                  claimValidationNote,
+                  recoveryAttempts,
+                  evidenceGaps,
+                  missingRequiredSlots: selected.missingRequiredSlots,
+                });
+                return;
+              }
+              const checkedText = parseSettlement(prepareModelDraft(guarded.text)).text;
+              const part3 = part3AnswerText(checkedText) ?? part3AnswerText(guarded.text);
+              if (!part3) {
+                outcomeState.fallbackCode = "no_grounded_claims";
+                outcomeState.abstained = true;
+                const fallbackReason =
+                  "The AI draft contained no substantive grounded claims after deterministic validation.";
+                const fallbackAnswer = groundedFallback({
+                  question,
+                  planIntent: plan.intent,
+                  authorities: finalAuthorities,
+                  effectiveCorpus,
+                  fallbackReason,
+                });
+                send("stage", {
+                  key: "validating",
+                  label: "No grounded claims remained; returning fallback",
+                });
+                send("answer_delta", { text: fallbackAnswer });
+                send(markOperationalTerminal("done"), {
+                  ok: true,
+                  degraded: releaseDegraded(),
+                  question,
+                  corpus: effectiveCorpus,
+                  latencyMs: Date.now() - started,
+                  answerText: fallbackAnswer,
+                  authorities: listedAuthorities(authorityPayload),
+                  fallbackReason,
+                });
+                return;
+              }
+              finalAnswer = part3;
+              part3Answer = true;
+            }
+            const readClaims = (text: string) => extractAnswerClaims(text, part3Answer ? { part3: true } : undefined);
 
             const prePruneCitations = citeCheck(finalAnswer);
             const initialPrune = pruneValidatedAnswerContent({
@@ -2019,7 +2159,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             }
 
             finalAnswer = renderInsertedPlaceholders(finalAnswer, placeholderToken);
-            let answerClaims = extractAnswerClaims(finalAnswer);
+            let answerClaims = readClaims(finalAnswer);
 
             if (answerClaims.length === 0) {
               outcomeState.fallbackCode = "no_grounded_claims";
@@ -2098,8 +2238,9 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             // question's decision or its required Bottom line. Never accept a
             // replacement until ALL its claims and responsiveness are validated
             // independently against the same selected authority pack.
+            const missingBottomLineHeading = () => !part3Answer && !answerSectionHasContent(finalAnswer, "Bottom line:");
             const v401NeedsRepair = v40IncidentGate && (
-              !answerSectionHasContent(finalAnswer, "Bottom line:") ||
+              missingBottomLineHeading() ||
               claimValidation.responsiveness?.answersUserQuestion !== true ||
               (claimValidation.responsiveness?.unaddressedParts.length ?? 0) > 0
             );
@@ -2116,7 +2257,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                   prompt: buildV401IncidentRepairPrompt({
                     question, currentAnswer: finalAnswer,
                     missingParts: [
-                      ...(!answerSectionHasContent(finalAnswer, "Bottom line:")
+                      ...(missingBottomLineHeading()
                         ? ["A substantive Bottom line directly answering the question"] : []),
                       ...(claimValidation.responsiveness?.unaddressedParts ?? []),
                       ...(claimValidation.responsiveness?.reason
@@ -2142,7 +2283,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 const repairedRewrite = rewriteDraft(repairedAnswer);
                 repairedAnswer = renderInsertedPlaceholders(repairedRewrite.text, placeholderToken);
                 noteClaimRemovals(repairedPrune.removalCodes);
-                const repairedClaims = extractAnswerClaims(repairedAnswer);
+                const repairedClaims = readClaims(repairedAnswer);
                 const repairedCitations = citeCheck(repairedAnswer);
                 const repairedMentions = checkMentions(repairedAnswer);
                 const qualificationVetoes = findOmittedSourceQualifications({
@@ -2254,7 +2395,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             // when every drafted claim passes below. The facet strings are never served.
             const facetOnlyGap = v40IncidentGate &&
               claimValidation.responsiveness?.answersUserQuestion === true &&
-              answerSectionHasContent(finalAnswer, "Bottom line:") &&
+              !missingBottomLineHeading() &&
               (claimValidation.responsiveness?.unaddressedParts.length ?? 0) > 0;
             const withholdNotResponsive = () => {
               outcomeState.fallbackCode = "not_responsive";
@@ -2281,7 +2422,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             };
             if (v40IncidentGate && !facetOnlyGap && (
                 claimValidation.responsiveness?.answersUserQuestion !== true ||
-                !answerSectionHasContent(finalAnswer, "Bottom line:") ||
+                missingBottomLineHeading() ||
                 (claimValidation.responsiveness?.unaddressedParts.length ?? 0) > 0)) {
               withholdNotResponsive();
               return;
@@ -2448,7 +2589,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               if (appealDiagnostic) claimValidationNote = clientCheckNote([appealDiagnostic]);
             }
 
-            let remainingClaims = extractAnswerClaims(finalAnswer);
+            let remainingClaims = readClaims(finalAnswer);
             let finalCitationValidation = citeCheck(finalAnswer);
             let finalMentionValidation = checkMentions(finalAnswer);
 
@@ -2462,7 +2603,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             // The new line must independently pass citation, mention, semantic
             // entailment and deterministic exception checks or we fail closed.
             let reconstructionDiagnostic = "not_needed";
-            if (!hasBottomLine && remainingClaims.length > 0 &&
+            if (!part3Answer && !hasBottomLine && remainingClaims.length > 0 &&
                 finalCitationValidation.ok && finalMentionValidation.ok) {
               send("stage", {key:"validating",label:"Reconstructing a grounded Bottom line"});
               reconstructionDiagnostic = "attempted_rejected";
@@ -2536,7 +2677,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                         decisions.claims[0].id === candidateClaims[0].id &&
                         decisions.claims[0].supported === true) {
                       finalAnswer = removeEmptyAnswerSections(candidate);
-                      remainingClaims = extractAnswerClaims(finalAnswer);
+                      remainingClaims = readClaims(finalAnswer);
                       finalCitationValidation = citeCheck(finalAnswer);
                       finalMentionValidation = checkMentions(finalAnswer);
                       hasBottomLine = answerSectionHasContent(finalAnswer,"Bottom line:");
@@ -2576,7 +2717,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             }
             if (retainedProse.removed.length > 0) {
               finalAnswer = removeEmptyAnswerSections(retainedProse.text);
-              remainingClaims = extractAnswerClaims(finalAnswer);
+              remainingClaims = readClaims(finalAnswer);
               finalCitationValidation = citeCheck(finalAnswer);
               finalMentionValidation = checkMentions(finalAnswer);
               hasBottomLine = answerSectionHasContent(finalAnswer, "Bottom line:");
@@ -2597,10 +2738,11 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               finalMentionValidation.ok &&
               // B-match (M-BR5): checked lines are served only when every count in them is verified.
               unverifiedCountClaimIds({ claims: remainingClaims, authorities: finalAuthorities }).length === 0;
+            const answerSectionPresent = part3Answer || hasBottomLine;
             if (
               !serveCheckedLines && (
                 remainingClaims.length === 0 ||
-                !hasBottomLine ||
+                !answerSectionPresent ||
                 !finalCitationValidation.ok ||
                 !finalMentionValidation.ok
               )
@@ -2621,11 +2763,11 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 appealDiagnostic ?? "appeal=not_attempted",
                 reconstructionDiagnostic === "rejected_unmapped" ? "bottom_line_recovery=rejected_unmapped" : null,
               ]);
-              outcomeState.fallbackCode = !hasBottomLine ? "bottom_line_lost" : "validation_rejected";
+              outcomeState.fallbackCode = !answerSectionPresent ? "bottom_line_lost" : "validation_rejected";
               outcomeState.abstained = true;
               const rejectionEdit = mentionRewriteEdit(mentionRewrites);
               if (rejectionEdit) answerEdits = [rejectionEdit];
-              const fallbackReason = !hasBottomLine
+              const fallbackReason = !answerSectionPresent
                 ? "The AI draft lost its grounded Bottom line during semantic entailment validation."
                 : "The AI draft could not retain a valid set of grounded claims after semantic entailment validation.";
 
@@ -2715,10 +2857,11 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               }
             }
             const gateBottomLine = answerSectionHasContent(finalAnswer, "Bottom line:");
-            if (countGate.failing || !finalAnswer.trim() || (countGate.removedClaimIds.length > 0 && !gateBottomLine)) {
-              outcomeState.fallbackCode = !gateBottomLine ? "bottom_line_lost" : "validation_rejected";
+            const gateAnswerSection = part3Answer || gateBottomLine;
+            if (countGate.failing || !finalAnswer.trim() || (countGate.removedClaimIds.length > 0 && !gateAnswerSection)) {
+              outcomeState.fallbackCode = !gateAnswerSection ? "bottom_line_lost" : "validation_rejected";
               outcomeState.abstained = true;
-              const fallbackReason = !gateBottomLine
+              const fallbackReason = !gateAnswerSection
                 ? "The AI draft lost its grounded Bottom line during semantic entailment validation."
                 : "The AI draft could not retain a valid set of grounded claims after semantic entailment validation.";
               const fallbackAnswer = groundedFallback({
@@ -2823,50 +2966,9 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               }
               verifiedServeText = finalAnswer;
             }
-            // Same withhold checks as the done-event backstop, recording only the first
-            // code. Used when a residual draft is replaced by the abstain sentence, so
-            // the sentence stays visible and the code is still reported.
-            const notePriorWithhold = (answerText: string) => {
-              let withheld = false;
-              const stillServed = () => !withheld && answerServed();
-              const hit = (codes: readonly string[]) => {
-                withheld = true;
-                noteClaimRemovals(codes);
-              };
-              if (stillServed() && decisionRuleGround && (!bottomLineIsNo(answerText, question, scopeCheckPack)
-                || decisionGroundUnshown(answerText, scopeCheckPack)
-                || decisionHolderUnnamed(question, answerText, scopeCheckPack))) {
-                hit([DECISION_RULE_NO_GROUND_CODE]);
-              }
-              if (stillServed() && bottomLineGrantsProhibitedAct(answerText, scopeCheckPack, (text) => granteeClauses(text)
-                .map((clause) => ({ verb: `${clause.verb} ${clause.verbStem}`, negative: clause.negative, modal: clause.modal })))) {
-                hit([PROHIBITED_ACT_CODE]);
-              }
-              if (stillServed() && skippedRuleNoConferring && !bottomLineIsNo(answerText, question, scopeCheckPack)) {
-                hit([RECOVERY_CITE_TARGET_CODE]);
-              }
-              if (stillServed() && qualificationOnlyGround && scopeOrExclusionResolved(answerText, scopeCheckPack)) {
-                hit([QUALIFICATION_ONLY_CODE]);
-              }
-              const occasionScope = stillServed() ? checkOccasionScope(answerText, scopeCheckPack) : null;
-              if (occasionScope?.ungrounded) {
-                hit(occasionScope.otherOccasion ? [...OCCASION_OTHER_CODES] : [OCCASION_SCOPE_CODE]);
-              }
-              if (stillServed() && exclusionUnstated(answerText, scopeCheckPack)) hit([OCCASION_SCOPE_CODE]);
-              if (stillServed() && limiterDropped(answerText, scopeCheckPack)) hit([QUAL_DROPPED_CODE]);
-              if (stillServed() && conditionalItemDropped(answerText, scopeCheckPack)) hit([CONDITION_DROPPED_CODE]);
-              if (stillServed() && labelVariantPacks.some((pack) => (decisionRuleGround && (!bottomLineIsNo(answerText, question, pack)
-                  || decisionGroundUnshown(answerText, pack) || decisionHolderUnnamed(question, answerText, pack)))
-                || bottomLineGrantsProhibitedAct(answerText, pack, (text) => granteeClauses(text)
-                  .map((clause) => ({ verb: `${clause.verb} ${clause.verbStem}`, negative: clause.negative, modal: clause.modal })))
-                || (skippedRuleNoConferring && !bottomLineIsNo(answerText, question, pack))
-                || (qualificationOnlyGround && scopeOrExclusionResolved(answerText, pack))
-                || checkOccasionScope(answerText, pack).ungrounded
-                || exclusionUnstated(answerText, pack)
-                || limiterDropped(answerText, pack))) {
-                hit([LABEL_AMBIGUOUS_CODE]);
-              }
-            };
+            // A three-part draft was checked on its raw text. This pass is the same
+            // check for an answer that was not written in that form.
+            if (!part3Answer) {
             // Post-generation check on the text about to be sent, then up to two
             // regenerations on the same prompt. A residual is not served unchanged:
             // each regeneration is checked the same way, and the frozen abstain
@@ -2938,6 +3040,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             }
             // The claim-support check already ran on the pre-guard text. It does not
             // get a second rejection of the guard's edit, so this is the text it may serve.
+            }
             verifiedServeText = finalAnswer;
             send("answer_delta", { text: finalAnswer });
 
