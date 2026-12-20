@@ -1,6 +1,10 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  reactStrictMode: true
+  reactStrictMode: true,
+  // The answer route shells out to the vendored P807CQ tree. Trace it into the server bundle.
+  outputFileTracingIncludes: {
+    "/api/ai/answer": ["./lib/p807cq/**/*", "./vendor/p807cq/**/*"],
+  },
 }
 
 export default nextConfig

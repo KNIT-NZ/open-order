@@ -100,6 +100,8 @@ import { AI_UNAVAILABLE_NOTICE, buildStatusLine } from "@/lib/open-order/status-
 import { browserCiteTargetMonitor, isServedAnswer, withheldAnswerText, withheldDiagnostics, withheldDonePayload, withheldTrace } from "@/lib/open-order/withheld-payload";
 import { loadEditionFacts, type EditionFacts } from "@/lib/edition-facts";
 import { producerView, servedTextVerified, type ProducerView, type VerifierInput, type VerifierResult } from "@/lib/ai/claim-support-verifier";
+import { applyP807cq, p807Unavailable, servedTextAfterP807 } from "@/lib/p807cq/apply";
+import { sourceBodyFromAuthorities } from "@/lib/p807cq/source-body";
 import { claimSupportRouteLines, verifierUnits } from "@/lib/open-order/claim-support-input";
 import { searchProceduralAuthorities } from "@/lib/procedural-search";
 import { createRequestSearch, mapOrdered } from "@/lib/request-search.js";
@@ -2834,6 +2836,42 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 return;
               }
               verifiedServeText = finalAnswer;
+            }
+            // P807CQ post-generation, after the draft is the text about to be sent.
+            // A residual is left unchanged: the live test regenerates before abstaining,
+            // and that model loop is not part of this path. An edit the claim-support
+            // verifier rejects is also left unchanged.
+            const beforeP807 = finalAnswer;
+            try {
+              const p807 = await applyP807cq({
+                answer: finalAnswer,
+                body: sourceBodyFromAuthorities(finalAuthorities),
+              });
+              const nextText = servedTextAfterP807(finalAnswer, p807);
+              if (nextText !== beforeP807) {
+                if (claimSupportVerifier) {
+                  const editedVerdict = claimSupportVerifier({
+                    question,
+                    answerText: nextText,
+                    authorities: verifierUnits(finalAuthorities),
+                    askedAct: { action: plan.situation?.action ?? null, verb: plan.situation?.verb ?? null, object: plan.situation?.object ?? null },
+                    corpus: { editionOk: editionFacts.ok === true },
+                    producerViews,
+                    routeAuthoredLines: claimSupportRouteLines({
+                      actLabels: [...actLabels],
+                      forumLabels: [...forumLabels],
+                      evidenceGaps: evidenceGaps.map((gap) => gap.description),
+                      authorities: finalAuthorities,
+                    }),
+                    unconfirmedLabels: [...actLabels, ...forumLabels, ...outageLabels, ...qualificationLabels],
+                  });
+                  if (editedVerdict.ok) finalAnswer = nextText;
+                } else {
+                  finalAnswer = nextText;
+                }
+              }
+            } catch (error) {
+              if (!p807Unavailable(error)) throw error;
             }
             send("answer_delta", { text: finalAnswer });
 

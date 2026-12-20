@@ -1,0 +1,6 @@
+sha256	551ea3646b7b718084b3ac58df7e32f9a7fb16b704bee60cfb21d1f58c3604f5
+v23_rules_sha256	cdd51e64620b1605e74caf327102f43627a64b9d3399da6f77933be0392849c5
+v22_rules_sha256	1a05639f513df439ed5fd4a43d746d687bbc0a0ff684222b91acb6c6cc273e60
+freeze_time	2026-12-17 10:51:51 NZDT
+label	tuned on H13
+note	G1 v2.4 = v2.3 + A9/B8 (G1-e closing LEAVE/CONSENT participle and noun forms) + B9 (G1-f post-trim re-scan, cause dangling). Frozen before any v2.4 code or test; only a regex syntax compile of the 7 new patterns (no data) was run before freezing.

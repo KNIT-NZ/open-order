@@ -1,0 +1,7 @@
+sha256	1a05639f513df439ed5fd4a43d746d687bbc0a0ff684222b91acb6c6cc273e60
+frozen_at	2026-12-17 09:14:34 NZDT
+records_scanned_at_freeze_by_v22	0
+code_written_at_freeze	0
+label	tuned on H13
+v21_rules_sha256	934b1e7ef6ba4b43023c795d8c1a3850f25711f98f9c1500e2e9a2eba8f32197
+v2_rules_sha256	e4d961f03f44133e0a41500dbc792faf7c2fa9cde8154c12b195c8718a300c96

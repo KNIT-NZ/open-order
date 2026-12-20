@@ -1,0 +1,7 @@
+file	G1-RULES-v1.md
+sha256	a0129c544f071f48c4efdaae1b8004613ea62e6e5f49dc93e1e8b282ca78fe72
+frozen_at	2026-12-17 03:16:30 NZDT (UTC+1300)
+records_scanned_before_freeze	0
+superseded_freeze1_sha256	e64d11b508ae6c0dbb853b63252966960b76c045c97a40abc6ed4039758bae13
+superseded_freeze1_at	2026-12-17 03:14:55 NZDT (UTC+1300)
+revision_reason	synthetic self-test found REQ list missed needs-leave and can-only; amended before any record was scanned
