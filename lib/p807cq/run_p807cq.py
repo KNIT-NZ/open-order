@@ -130,6 +130,12 @@ def p730_wrap(outcome, body, row_verdicts):
     return outcome
 
 
+def _closing_clause_trimmed(outcome):
+    """True when the closing sentence was shortened by dropping a clause."""
+    edit = outcome.get("edit") or {}
+    return edit.get("closing") == "trimmed" and edit.get("closing_method") == "clause"
+
+
 def apply_once(answer, body, row_verdicts):
     if not (answer or "").strip():
         return {"status": "residual", "text": ""}
@@ -138,6 +144,11 @@ def apply_once(answer, body, row_verdicts):
     if status == "residual":
         return {"status": "residual", "text": outcome.get("new_answer") or ""}
     served_status = "clean" if status == "clean" else "g1v28_edited"
+    if served_status == "g1v28_edited" and _closing_clause_trimmed(outcome):
+        # A clause trim can drop a limit together with its citation. Keep the
+        # original closing, with its condition and citation, rather than serve
+        # the shortened sentence.
+        return {"status": "clean", "text": answer}
     return {"status": served_status, "text": outcome.get("new_answer") or ""}
 
 

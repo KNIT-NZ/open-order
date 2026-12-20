@@ -237,7 +237,6 @@ const ROUTE_ANSWER_CHECK = new Set([
   "prose M3FX-A01 claim_pass",
   "bracket M3FX-A01 claim_pass",
   "prose M3FX-A02 claim_pass",
-  "bracket M3FX-A02 claim_pass",
   "bracket M3FX-C08 claim_pass",
 ]);
 
