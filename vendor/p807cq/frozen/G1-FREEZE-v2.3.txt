@@ -1,0 +1,7 @@
+sha256	cdd51e64620b1605e74caf327102f43627a64b9d3399da6f77933be0392849c5
+draft2_sha256	cdd51e64620b1605e74caf327102f43627a64b9d3399da6f77933be0392849c5
+v22_rules_sha256	1a05639f513df439ed5fd4a43d746d687bbc0a0ff684222b91acb6c6cc273e60
+freeze_time	2026-12-17 09:47:25 NZDT
+label	tuned on H13
+draft2_validation_tsv_sha256	4cda6b44f111655780dc959937edbc7c88b88facbd1087ffbefa39ca73ccdd57
+note	G1 v2.3: v2.2 + A8 (closing requirement supported only through ties (1),(2),(3),(3')); frozen byte-identical to G1-RULES-v2.3-DRAFT2.md

@@ -123,6 +123,10 @@ export type AskInput = {
   };
   /** Clock for the stage retry wait. */
   retryClock?: { now?: () => number; sleep?: (ms: number) => Promise<void> };
+  /** Replaces the post-generation check. Absent uses the real check. */
+  applyAnswerCheck?: NonNullable<Parameters<RunAnswerRoute>[1]>["applyAnswerCheck"];
+  /** Which terminal event the harness reads. The done event when absent. */
+  terminal?: "done" | "error";
   /** Route under test; the module route when absent. */
   route?: RunAnswerRoute;
 };
@@ -213,6 +217,7 @@ export async function askRoute(input: AskInput): Promise<AskResult> {
       generateJson: input.providers?.generateJson ?? generateJson,
       streamText: input.providers?.streamText ?? streamText,
       retryClock: input.retryClock,
+      applyAnswerCheck: input.applyAnswerCheck,
       observeTerminal: (seen) => { terminal = seen; },
       loadEditionFacts: async () => input.facts ?? EF_OK,
       searchProceduralAuthorities: async (): Promise<ProceduralSearchResponse> => ({
@@ -238,9 +243,9 @@ export async function askRoute(input: AskInput): Promise<AskResult> {
       else if (line.startsWith("data: ")) data.push(line.slice(6));
     }
     if (event) events.push(event);
-    if (event === "done" && data.length > 0) done = JSON.parse(data.join("\n")) as Record<string, unknown>;
+    if (event === (input.terminal ?? "done") && data.length > 0) done = JSON.parse(data.join("\n")) as Record<string, unknown>;
   }
-  assert.ok(done, "the route sent a done event");
+  assert.ok(done, input.terminal === "error" ? "the route sent an error event" : "the route sent a done event");
   return { done, validatorCalls, text, events, serverAnswerText: terminal.answerText, serverCiteTarget: terminal.citeTarget,
     serverDiagnostics: (terminal.diagnostics ?? null) as Record<string, unknown> | null,
     serverAuthoritiesLength: terminal.authoritiesLength };

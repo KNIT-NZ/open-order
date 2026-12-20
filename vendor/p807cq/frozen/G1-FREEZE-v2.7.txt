@@ -1,0 +1,7 @@
+sha256	5daa788d3d8bb23aaecb62f67e6f127a423cbdab2b94c0f33adbbb2708b0da74
+v26_rules_sha256	be01a4970e523c5f1986513e8315d65d6a006dae958c2b7e4ebd6ec7eb1c156c
+v27_tail_sha256	f1a8c878a16f039b7320a3843d1504c14c9a102a7f6b4877e6be8068722dc5a0
+v26_bytes	9338
+freeze_time	2026-12-17 14:18:04 NZDT
+label	tuned on H13
+note	G1-RULES-v2.7.md = G1-RULES-v2.6.md bytes 1-9338 + P-731 v2.7 hygiene rule text (3 fixes only); frozen before any v2.7 code or test

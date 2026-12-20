@@ -1,0 +1,7 @@
+sha256	76ad1a234e6089f50b88aa051db654958b2645c999edcecab2bf781157e95b3e
+ak_rule_text_sha256	bcc70e1cd267729a19e82c06e70474c0a3beeb2c21c0bc00fc3bcab60eaff170
+v24_rules_sha256	551ea3646b7b718084b3ac58df7e32f9a7fb16b704bee60cfb21d1f58c3604f5
+v23_rules_sha256	cdd51e64620b1605e74caf327102f43627a64b9d3399da6f77933be0392849c5
+freeze_time	2026-12-17 11:18:02 NZDT
+label	tuned on H13
+note	G1 v2.5 = v2.4 + AK rule text (A10 (g), B10 (h), HLEAD, HREQ_EXTRA, NEGSPLIT, DANGLE_LEFTOVER25, DANGLE_MID25) verbatim (first 4689 bytes byte-identical to the AK file) + Delivery Lead rulings Q1 (a), Q2 (a), Q3 (b) 2026-12-17 11:17 NZDT. Frozen before any v2.5 code or test.

@@ -1,0 +1,5 @@
+file	G1-ACTION-RULES-v3n.md
+sha256	eaee1ab5f1804175d9fa1dc9868f46031cfcd3c1802c941cadad879327936fa1
+frozen_at	2026-12-17 06:15:13 NZDT
+records_scanned_at_freeze	0
+code_written_at_freeze	0

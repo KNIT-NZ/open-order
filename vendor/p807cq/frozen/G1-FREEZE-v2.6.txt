@@ -1,0 +1,7 @@
+sha256	be01a4970e523c5f1986513e8315d65d6a006dae958c2b7e4ebd6ec7eb1c156c
+v25_rules_sha256	76ad1a234e6089f50b88aa051db654958b2645c999edcecab2bf781157e95b3e
+ak_v26_rule_text_sha256	d927cbcd810283ac8d53a6200bd93ad5c529ac76014c0036ac3f4f03c553f1bc
+v25_bytes	6257
+freeze_time	2026-12-17 12:30:35 NZDT
+label	tuned on H13
+note	G1-RULES-v2.6.md = G1-RULES-v2.5.md bytes 1-6257 + the AK v2.6 rule text (G1-V26-RULE-TEXT-AK-20261217.md) appended verbatim; frozen before any v2.6 code or test
