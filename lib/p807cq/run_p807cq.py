@@ -136,6 +136,48 @@ def _closing_clause_trimmed(outcome):
     return edit.get("closing") == "trimmed" and edit.get("closing_method") == "clause"
 
 
+def _has_body_edit_or_caveat(outcome, original_answer, edited_answer):
+    """True when the same pass replaced a body sentence or appended a caveat."""
+    edit = outcome.get("edit") or {}
+    if (edit.get("replaced") or 0) > 0 or outcome.get("inserted"):
+        return True
+    if outcome.get("caveat_appended") or outcome.get("caveat_candidate"):
+        return True
+    return "\n\nScope caveat (" in edited_answer and "\n\nScope caveat (" not in original_answer
+
+
+def _restore_closing_safe(original_answer, edited_answer, outcome):
+    """Restore the original closing in edited_answer without altering body edits or caveats."""
+    if not edited_answer:
+        return None
+    caveat_marker = "\n\nScope caveat ("
+    body_part = edited_answer
+    caveat_part = ""
+    if caveat_marker in edited_answer and caveat_marker not in original_answer:
+        split_at = edited_answer.rfind(caveat_marker)
+        body_part = edited_answer[:split_at]
+        caveat_part = edited_answer[split_at:]
+    orig_closing = C3.Z._last_sentence(original_answer)
+    trimmed_closing = C3.Z._last_sentence(body_part)
+    if not orig_closing or not trimmed_closing or orig_closing == trimmed_closing:
+        return None
+    idx = body_part.rfind(trimmed_closing)
+    if idx < 0 or body_part[idx + len(trimmed_closing):].strip():
+        return None
+    prefix = body_part[:idx]
+    for inserted in outcome.get("inserted") or []:
+        if not inserted:
+            continue
+        if prefix.count(inserted) != body_part.count(inserted) or prefix.count(inserted) == 0:
+            return None
+    restored = prefix + orig_closing + body_part[idx + len(trimmed_closing):] + caveat_part
+    if restored == original_answer or restored == edited_answer:
+        return None
+    if caveat_part and not restored.endswith(caveat_part):
+        return None
+    return restored
+
+
 def apply_once(answer, body, row_verdicts):
     if not (answer or "").strip():
         return {"status": "residual", "text": ""}
@@ -144,12 +186,18 @@ def apply_once(answer, body, row_verdicts):
     if status == "residual":
         return {"status": "residual", "text": outcome.get("new_answer") or ""}
     served_status = "clean" if status == "clean" else "g1v28_edited"
+    edited_text = outcome.get("new_answer") or ""
     if served_status == "g1v28_edited" and _closing_clause_trimmed(outcome):
+        if _has_body_edit_or_caveat(outcome, answer, edited_text):
+            restored = _restore_closing_safe(answer, edited_text, outcome)
+            if restored is None:
+                return {"status": "residual", "text": ""}
+            return {"status": "g1v28_edited", "text": restored}
         # A clause trim can drop a limit together with its citation. Keep the
         # original closing, with its condition and citation, rather than serve
         # the shortened sentence.
         return {"status": "clean", "text": answer}
-    return {"status": served_status, "text": outcome.get("new_answer") or ""}
+    return {"status": served_status, "text": edited_text}
 
 
 def _c3_through_entry(orig, trimmed):
