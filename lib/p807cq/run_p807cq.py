@@ -203,9 +203,15 @@ def _run_prefix_checkout():
     saved_open = builtins.open
     builtins.open = _real_open
     try:
+        parent = os.path.dirname(dest)
+        try:
+            os.makedirs(parent, exist_ok=True)
+        except OSError:
+            # The hosted runner cannot create the prefix as itself.
+            subprocess.run(["sudo", "mkdir", "-p", parent], check=True)
+            subprocess.run(["sudo", "chmod", "-R", "a+rwx", os.path.dirname(os.path.dirname(parent))], check=True)
         if os.path.isdir(dest):
             shutil.rmtree(dest)
-        os.makedirs(os.path.dirname(dest), exist_ok=True)
         shutil.copytree(
             os.path.join(CHECKOUT, "lib", "p807cq"),
             os.path.join(dest, "lib", "p807cq"),
@@ -226,7 +232,8 @@ def _run_prefix_checkout():
             text=True,
         )
         if run.returncode != 0:
-            raise RuntimeError("prefix_checkout_check_failed")
+            detail = (run.stderr or run.stdout or "").strip().splitlines()
+            raise RuntimeError("prefix_checkout_check_failed: " + (detail[-1] if detail else "no output"))
         return True
     finally:
         shutil.rmtree(dest, ignore_errors=True)
@@ -339,6 +346,9 @@ if __name__ == "__main__":
         raise SystemExit(main(sys.argv[1:]))
     except SystemExit:
         raise
-    except Exception:
-        sys.stderr.write("p807cq_unavailable\n")
+    except Exception as error:
+        if "--check" in sys.argv:
+            sys.stderr.write(type(error).__name__ + ": " + str(error) + "\n")
+        else:
+            sys.stderr.write("p807cq_unavailable\n")
         raise SystemExit(1)
