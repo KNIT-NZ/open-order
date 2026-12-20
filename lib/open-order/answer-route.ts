@@ -72,9 +72,7 @@ import {
   ANSWER_BOTTOM_LINE_RECOVERY_SYSTEM_PROMPT,
   buildBottomLineRecoveryPrompt,
   buildAnswerClaimAppealPrompt,
-  ANSWER_STREAM_SYSTEM_PROMPT,
   buildAnswerClaimValidationPrompt,
-  buildGroundedAnswerPrompt,
   buildSearchPlannerPrompt,
   SEARCH_PLANNER_SYSTEM_PROMPT,
   V40_SOURCE_ADJUDICATION_SYSTEM_PROMPT,
@@ -96,12 +94,12 @@ import {
   type V402Disposition, type V40Situation,
 } from "@/lib/ai/scenario-adjudication";
 import { corroborateClaimAppeal, rejectedBottomLineClaims } from "@/lib/ai/claim-appeal";
-import { AI_UNAVAILABLE_NOTICE, buildStatusLine } from "@/lib/open-order/status-line";
+import { AI_UNAVAILABLE_NOTICE, buildStatusLine, splitLeadNotices } from "@/lib/open-order/status-line";
 import { browserCiteTargetMonitor, isServedAnswer, withheldAnswerText, withheldDiagnostics, withheldDonePayload, withheldTrace } from "@/lib/open-order/withheld-payload";
 import { loadEditionFacts, type EditionFacts } from "@/lib/edition-facts";
 import { producerView, servedTextVerified, type ProducerView, type VerifierInput, type VerifierResult } from "@/lib/ai/claim-support-verifier";
-import { applyP807cq, p807Unavailable, servedTextAfterP807 } from "@/lib/p807cq/apply";
-import { sourceBodyFromAuthorities } from "@/lib/p807cq/source-body";
+import { applyP807cq, answerCheckUnavailableReport, p807NeedsRegen, p807Unavailable, textAfterP807, type P807Result } from "@/lib/p807cq/apply";
+import { buildP807Exchange } from "@/lib/p807cq/q04-prompt";
 import { claimSupportRouteLines, verifierUnits } from "@/lib/open-order/claim-support-input";
 import { searchProceduralAuthorities } from "@/lib/procedural-search";
 import { createRequestSearch, mapOrdered } from "@/lib/request-search.js";
@@ -241,6 +239,8 @@ type AnswerRouteDeps = {
    * through the existing withhold render and a served text that was not verified is withheld.
    */
   claimSupportVerifier?: (input: VerifierInput) => VerifierResult;
+  /** Test seam for the post-generation check. The real check runs when absent. */
+  applyAnswerCheck?: typeof applyP807cq;
   /** Test seam for the stage retry wrapper: clock and backoff wait. */
   retryClock?: { now?: () => number; sleep?: (ms: number) => Promise<void> };
   /**
@@ -1715,26 +1715,12 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           let claimValidationAttempts = 0;
           try {
             if (claimSupportVerifier) producerViews.push(producerView(finalAuthorities));
+            const p807Exchange = buildP807Exchange({ question, authorities: finalAuthorities });
+            const applyAnswerCheck = deps.applyAnswerCheck ?? applyP807cq;
             const draftedAnswer = await callText({
               task: "answer.generate",
-              systemInstruction: ANSWER_STREAM_SYSTEM_PROMPT,
-              prompt: buildGroundedAnswerPrompt({
-                question,
-                // This field is labelled "Requested corpus filter" in the prompt.
-                // Do not misreport the final authority corpus as a user constraint.
-                corpus,
-                intent: plan.intent,
-                evidenceGaps: [...evidenceGaps.map((gap) => gap.description),
-                  ...(v40Diagnostic.status === "v402_recheck_governing_recovery" ? v40Diagnostic.gaps : [])],
-                searches: [
-                  {
-                    query: "final_authority_pack",
-                    corpus: finalAuthorityCorpus,
-                    results: finalAuthorities,
-                  },
-                ],
-                concepts: selected.activeConceptIds,
-              }),
+              systemInstruction: p807Exchange.systemInstruction,
+              prompt: p807Exchange.prompt,
               temperature: 0.2,
             });
 
@@ -2837,42 +2823,122 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               }
               verifiedServeText = finalAnswer;
             }
-            // P807CQ post-generation, after the draft is the text about to be sent.
-            // A residual is left unchanged: the live test regenerates before abstaining,
-            // and that model loop is not part of this path. An edit the claim-support
-            // verifier rejects is also left unchanged.
-            const beforeP807 = finalAnswer;
+            // Same withhold checks as the done-event backstop, recording only the first
+            // code. Used when a residual draft is replaced by the abstain sentence, so
+            // the sentence stays visible and the code is still reported.
+            const notePriorWithhold = (answerText: string) => {
+              let withheld = false;
+              const stillServed = () => !withheld && answerServed();
+              const hit = (codes: readonly string[]) => {
+                withheld = true;
+                noteClaimRemovals(codes);
+              };
+              if (stillServed() && decisionRuleGround && (!bottomLineIsNo(answerText, question, scopeCheckPack)
+                || decisionGroundUnshown(answerText, scopeCheckPack)
+                || decisionHolderUnnamed(question, answerText, scopeCheckPack))) {
+                hit([DECISION_RULE_NO_GROUND_CODE]);
+              }
+              if (stillServed() && bottomLineGrantsProhibitedAct(answerText, scopeCheckPack, (text) => granteeClauses(text)
+                .map((clause) => ({ verb: `${clause.verb} ${clause.verbStem}`, negative: clause.negative, modal: clause.modal })))) {
+                hit([PROHIBITED_ACT_CODE]);
+              }
+              if (stillServed() && skippedRuleNoConferring && !bottomLineIsNo(answerText, question, scopeCheckPack)) {
+                hit([RECOVERY_CITE_TARGET_CODE]);
+              }
+              if (stillServed() && qualificationOnlyGround && scopeOrExclusionResolved(answerText, scopeCheckPack)) {
+                hit([QUALIFICATION_ONLY_CODE]);
+              }
+              const occasionScope = stillServed() ? checkOccasionScope(answerText, scopeCheckPack) : null;
+              if (occasionScope?.ungrounded) {
+                hit(occasionScope.otherOccasion ? [...OCCASION_OTHER_CODES] : [OCCASION_SCOPE_CODE]);
+              }
+              if (stillServed() && exclusionUnstated(answerText, scopeCheckPack)) hit([OCCASION_SCOPE_CODE]);
+              if (stillServed() && limiterDropped(answerText, scopeCheckPack)) hit([QUAL_DROPPED_CODE]);
+              if (stillServed() && conditionalItemDropped(answerText, scopeCheckPack)) hit([CONDITION_DROPPED_CODE]);
+              if (stillServed() && labelVariantPacks.some((pack) => (decisionRuleGround && (!bottomLineIsNo(answerText, question, pack)
+                  || decisionGroundUnshown(answerText, pack) || decisionHolderUnnamed(question, answerText, pack)))
+                || bottomLineGrantsProhibitedAct(answerText, pack, (text) => granteeClauses(text)
+                  .map((clause) => ({ verb: `${clause.verb} ${clause.verbStem}`, negative: clause.negative, modal: clause.modal })))
+                || (skippedRuleNoConferring && !bottomLineIsNo(answerText, question, pack))
+                || (qualificationOnlyGround && scopeOrExclusionResolved(answerText, pack))
+                || checkOccasionScope(answerText, pack).ungrounded
+                || exclusionUnstated(answerText, pack)
+                || limiterDropped(answerText, pack))) {
+                hit([LABEL_AMBIGUOUS_CODE]);
+              }
+            };
+            // Post-generation check on the text about to be sent, then up to two
+            // regenerations on the same prompt. A residual is not served unchanged:
+            // each regeneration is checked the same way, and the frozen abstain
+            // sentence follows the second residual. An edited result is served. The
+            // claim-support verifier does not get a second veto of that edit.
+            const routeLines = claimSupportRouteLines({
+              actLabels: [...actLabels],
+              forumLabels: [...forumLabels],
+              evidenceGaps: evidenceGaps.map((gap) => gap.description),
+              authorities: finalAuthorities,
+            });
+            const substantiveAnswer = (text: string) => text
+              .split("\n")
+              .filter((line) => !routeLines.has(line.trim()))
+              .join("\n");
+            // Settlement is route metadata, already removed from the text about to be
+            // served. A regeneration comes back as model text, so the same removal
+            // runs before it is checked. Leaving it on made the last claim a body
+            // sentence and a residual answer look clean.
+            const textForGuard = (text: string) => {
+              const noticed = splitLeadNotices(parseSettlement(text).text);
+              return substantiveAnswer(noticed.body);
+            };
+            const beforeGuard = finalAnswer;
+            const lead = splitLeadNotices(beforeGuard);
+            let guardAnswer = textForGuard(beforeGuard);
+            const originalSubstantive = guardAnswer;
+            let regensUsed = 0;
+            let guarded: P807Result;
             try {
-              const p807 = await applyP807cq({
-                answer: finalAnswer,
-                body: sourceBodyFromAuthorities(finalAuthorities),
+              guarded = await applyAnswerCheck({
+                answer: guardAnswer,
+                body: p807Exchange.body,
+                rowVerdicts: p807Exchange.verdicts,
               });
-              const nextText = servedTextAfterP807(finalAnswer, p807);
-              if (nextText !== beforeP807) {
-                if (claimSupportVerifier) {
-                  const editedVerdict = claimSupportVerifier({
-                    question,
-                    answerText: nextText,
-                    authorities: verifierUnits(finalAuthorities),
-                    askedAct: { action: plan.situation?.action ?? null, verb: plan.situation?.verb ?? null, object: plan.situation?.object ?? null },
-                    corpus: { editionOk: editionFacts.ok === true },
-                    producerViews,
-                    routeAuthoredLines: claimSupportRouteLines({
-                      actLabels: [...actLabels],
-                      forumLabels: [...forumLabels],
-                      evidenceGaps: evidenceGaps.map((gap) => gap.description),
-                      authorities: finalAuthorities,
-                    }),
-                    unconfirmedLabels: [...actLabels, ...forumLabels, ...outageLabels, ...qualificationLabels],
-                  });
-                  if (editedVerdict.ok) finalAnswer = nextText;
-                } else {
-                  finalAnswer = nextText;
-                }
+              while (p807NeedsRegen(guarded.status, regensUsed)) {
+                regensUsed += 1;
+                guardAnswer = textForGuard(await callText({
+                  task: "answer.generate",
+                  systemInstruction: p807Exchange.systemInstruction,
+                  prompt: p807Exchange.prompt,
+                  temperature: 0.2,
+                }));
+                guarded = await applyAnswerCheck({
+                  answer: guardAnswer,
+                  body: p807Exchange.body,
+                  rowVerdicts: p807Exchange.verdicts,
+                });
               }
             } catch (error) {
               if (!p807Unavailable(error)) throw error;
+              outcomeState.abstained = true;
+              outcomeState.fallbackCode = "answer_check_unavailable";
+              send("stage", { key: "validating", label: "Answer check could not run" });
+              send(markOperationalTerminal("error"), answerCheckUnavailableReport());
+              return;
             }
+            if (guarded.status === "residual") {
+              // The abstain sentence replaces the draft. Record the withhold the
+              // draft would have had, without hiding the abstain sentence.
+              notePriorWithhold(beforeGuard);
+              outcomeState.settlement = "not_answered";
+            }
+            const guardedText = textAfterP807(guarded);
+            const unchanged = regensUsed === 0 && guarded.status === "clean" && guarded.text.trim() === originalSubstantive.trim();
+            if (!unchanged) {
+              const keptNotices = regensUsed === 0 ? lead.notices : [];
+              finalAnswer = keptNotices.length > 0 ? `${keptNotices.join("\n\n")}\n\n${guardedText}` : guardedText;
+            }
+            // The claim-support check already ran on the pre-guard text. It does not
+            // get a second rejection of the guard's edit, so this is the text it may serve.
+            verifiedServeText = finalAnswer;
             send("answer_delta", { text: finalAnswer });
 
             send(markOperationalTerminal("done"), {

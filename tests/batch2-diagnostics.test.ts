@@ -5,6 +5,7 @@ import { NextRequest } from "next/server";
 import type { AiGenerateJsonRequest, AiStreamTextRequest } from "../lib/ai/types";
 import type { ProceduralSearchResponse, ProceduralSearchResult } from "../lib/procedural-search";
 import { ANSWER_STREAM_DEADLINE_MS } from "../lib/open-order/answer-stream";
+import { P807_ABSTAIN_TEXT } from "../lib/p807cq/apply";
 import { EMPTY_AI_DIAGNOSTICS } from "../lib/open-order/types";
 import { formatAiDebugSnapshot } from "../lib/open-order/format";
 import { publicFailureReason } from "../lib/ai/provider-resilience";
@@ -1460,13 +1461,14 @@ test("a route-inserted placeholder stays partial and keeps the supported line", 
     ].join("\n"),
   });
   const text = String(done.answerText);
+  // The closing "must give written notice" is an unsupported requirement, so the
+  // answer check regenerates and then serves the abstain sentence. The range cite
+  // is not served.
   assert.equal(done.answerState, "partial");
-  assert.match(text, /The House may suspend the sitting \[SO 1\]/);
-  assert.match(text, /\(see \[citation not verified\]\)/);
-  assert.equal(/oo-route-placeholder/i.test(text), false);
-  assert.equal(/\bph[a-j]{16,}\b/.test(text), false);
-  assert.equal(text.includes("[citation not verified] )"), false);
+  assert.equal(text, P807_ABSTAIN_TEXT);
   assert.equal(text.includes("(9)"), false);
+  assert.equal(text.includes("[SO 7"), false);
+  assert.equal(/oo-route-placeholder/i.test(text), false);
 });
 
 test("an exception stated only in the next sentence is withheld and the rest of the answer stays", async () => {

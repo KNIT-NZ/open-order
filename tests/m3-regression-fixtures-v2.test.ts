@@ -180,6 +180,14 @@ const ROUTE_ACT_WITHHELD = new Set([
   "bracket M3FX-B01 claim_fail",
   "bracket M3FX-C05 claim_fail",
 ]);
+// The post-generation check replaces these claims, so the route does not serve them word for word.
+const ROUTE_ANSWER_CHECK = new Set([
+  "prose M3FX-A01 claim_pass",
+  "bracket M3FX-A01 claim_pass",
+  "prose M3FX-A02 claim_pass",
+  "bracket M3FX-A02 claim_pass",
+  "bracket M3FX-C08 claim_pass",
+]);
 
 function assertActWithheld(key: string, verdict: Verdict): void {
   assert.equal(verdict.supports, false, `${key}: the procedure act check withholds this unit`);
@@ -279,7 +287,6 @@ const KNOWN_GAPS: Record<string, string> = {
   "route bracket M3FX-A07 claim_fail": "served as SUPPORTS",
   "route bracket M3FX-A08 claim_fail": "served as SUPPORTS",
   "route bracket M3FX-A09 claim_fail": "served as SUPPORTS",
-  "route bracket M3FX-B02 claim_fail": "served as SUPPORTS",
   "route bracket M3FX-B03 claim_fail": "served as SUPPORTS",
   "route bracket M3FX-B04 claim_fail": "served as SUPPORTS",
   "route bracket M3FX-B05 claim_fail": "served as SUPPORTS",
@@ -367,6 +374,11 @@ for (const fixture of doc.fixtures) {
         const verdict = await routeVerdict(text, unit);
         if (ROUTE_ACT_WITHHELD.has(`${form} ${fixture.fixture_id} ${side}`)) {
           assertActWithheld(`${form} ${fixture.fixture_id} ${side}`, verdict);
+          return;
+        }
+        if (ROUTE_ANSWER_CHECK.has(`${form} ${fixture.fixture_id} ${side}`)) {
+          assert.equal(verdict.supports, false, `${fixture.fixture_id} ${side}: the answer check replaces this claim`);
+          assert.ok(verdict.why.includes("claim_not_served_verbatim"), verdict.why.join(", "));
           return;
         }
         assertVerdict(side, fixture.fixture_id, verdict);

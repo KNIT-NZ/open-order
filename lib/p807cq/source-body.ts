@@ -12,6 +12,9 @@ export function frozenSourceHeader(label: string | null | undefined): string | n
   if (standingOrder) return `[SO ${standingOrder[1]}]`;
   const ruling = /^(?:SR|Speakers?['\u2019]?s? rulings?)\s+(\d+\/\d+)$/i.exec(flat);
   if (ruling) return `[Speaker ruling ${ruling[1]}]`;
+  // Stored ruling keys are the bare n/m label.
+  const bareRuling = /^(\d+\/\d+)$/.exec(flat);
+  if (bareRuling) return `[Speaker ruling ${bareRuling[1]}]`;
   const appendix = /^Appendix\s+([A-F])\s+([a-z][a-z0-9-]*)\b(.*)$/i.exec(flat);
   if (appendix) {
     const rest = `${appendix[2]}${appendix[3]}`.trim();

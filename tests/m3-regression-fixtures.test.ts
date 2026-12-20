@@ -149,6 +149,9 @@ const PASS_GAPS: Record<"guard" | "route", Record<string, string>> = {
 // so the route removes the unit and the item is withheld. These rows test that withhold, not the claim checks;
 // the guard rows for the same fixtures are unchanged.
 const ROUTE_ACT_WITHHELD = new Set(["M3FX-A04 claim_pass", "M3FX-C05 claim_pass", "M3FX-B01 claim_fail", "M3FX-C05 claim_fail"]);
+// The post-generation check replaces these claims, so the route does not serve them word for word.
+// The guard rows for the same fixtures are unchanged.
+const ROUTE_ANSWER_CHECK = new Set(["M3FX-A01 claim_pass", "M3FX-A02 claim_pass"]);
 
 function todo(layer: "guard" | "route", fixture: Fixture, side: Side): string | undefined {
   if (layer === "route" && ROUTE_ACT_WITHHELD.has(`${fixture.fixture_id} ${side}`)) return undefined;
@@ -216,6 +219,11 @@ for (const fixture of doc.fixtures) {
       const verdict = await routeVerdict(claimSentence, fixture.authority_label, unitText(fixture), fixture.corpus_file === "sr2023.txt");
       if (ROUTE_ACT_WITHHELD.has(`${fixture.fixture_id} ${side}`)) {
         assert.equal(verdict.supports, false, `${fixture.fixture_id} ${side}: the procedure act check withholds this unit`);
+        assert.ok(verdict.why.includes("claim_not_served_verbatim"), `${fixture.fixture_id} ${side}: ${verdict.why.join(", ")}`);
+        return;
+      }
+      if (ROUTE_ANSWER_CHECK.has(`${fixture.fixture_id} ${side}`)) {
+        assert.equal(verdict.supports, false, `${fixture.fixture_id} ${side}: the answer check replaces this claim`);
         assert.ok(verdict.why.includes("claim_not_served_verbatim"), `${fixture.fixture_id} ${side}: ${verdict.why.join(", ")}`);
         return;
       }

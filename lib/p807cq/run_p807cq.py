@@ -18,10 +18,27 @@ _real_open = builtins.open
 _real_spec = importlib.util.spec_from_file_location
 
 
-def _map(path):
-    if isinstance(path, str) and (path == PREFIX or path.startswith(PREFIX + os.sep)):
-        return VENDORED + path[len(PREFIX):]
+def map_path(path, prefix, vendored):
+    """Point scratch paths at the vendored tree.
+
+    A path that already lives in the vendored tree is returned unchanged.
+    That happens when this checkout itself sits under the scratch prefix:
+    the loader opens the vendored file, and rewriting it again nests the
+    tree inside itself.
+    """
+    if not isinstance(path, str):
+        return path
+    vendored_abs = os.path.abspath(vendored)
+    path_abs = os.path.abspath(path)
+    if path_abs == vendored_abs or path_abs.startswith(vendored_abs + os.sep):
+        return path
+    if path == prefix or path.startswith(prefix + os.sep):
+        return vendored + path[len(prefix):]
     return path
+
+
+def _map(path):
+    return map_path(path, PREFIX, VENDORED)
 
 
 def _open(path, *args, **kwargs):
@@ -51,10 +68,33 @@ def _load(name, scratch_path):
     return module
 
 
-CAND = _load(
-    "g1_p807_abstention_dropped_citation_cand",
-    PREFIX + "/p807-abstention-dropped-citation-followup/g1_p807_abstention_dropped_citation_cand.py",
+C3 = _load(
+    "g1_p825_c3_p807cq_fix_cand",
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "g1_p825_c3_p807cq_fix_cand.py"),
 )
+CAND = C3.P807
+# The candidate patches V45._mid_increase_TF and V45._post_hits_TF onto helpers
+# that call those same attributes. Under the patch the helpers call themselves.
+# Point the helpers at the original functions they extend. The candidate file
+# itself is unchanged apart from its load path.
+_ORIG_MID = C3.V45._mid_increase_TF
+_ORIG_POST = C3.V45._post_hits_TF
+
+
+def _mid_increase_c3(o, n):
+    return _ORIG_MID(o, n) or C3._trailing_sub_increase_c3(o, n)
+
+
+def _post_hits_c3(o, n):
+    tags, res = _ORIG_POST(o, n)
+    if C3._trailing_sub_increase_c3(C3.V45._norm_keepcase_TF(o), C3.V45._norm_keepcase_TF(n)):
+        if "ORPHAN_SUB_MID" not in tags:
+            tags.append("ORPHAN_SUB_MID")
+    return tags, res
+
+
+C3._mid_increase_c3 = _mid_increase_c3
+C3._post_hits_c3 = _post_hits_c3
 GUARD = _load(
     "guard_p730_v13_fa4",
     PREFIX + "/p730/guard_p730_v13_fa4.py",
@@ -80,12 +120,56 @@ def p730_wrap(outcome, body, row_verdicts):
 def apply_once(answer, body, row_verdicts):
     if not (answer or "").strip():
         return {"status": "residual", "text": ""}
-    outcome = p730_wrap(CAND.act_v27(answer, body, row_verdicts or {}), body, row_verdicts or {})
+    outcome = p730_wrap(C3.act_p825_c3_p807cq(answer, body, row_verdicts or {}), body, row_verdicts or {})
     status = outcome.get("status")
     if status == "residual":
         return {"status": "residual", "text": outcome.get("new_answer") or ""}
     served_status = "clean" if status == "clean" else "g1v28_edited"
     return {"status": served_status, "text": outcome.get("new_answer") or ""}
+
+
+def _c3_through_entry(orig, trimmed):
+    """Run one clause-trim through act_p825_c3_p807cq.
+
+    The entry point patches the trim layer for the duration of the act. The
+    case is the original closing and the trimmed closing the candidate would
+    hand to that layer. The patched layer decides the status.
+    """
+    holder = {}
+    real = C3.P807.act_v27
+
+    def wrapped(answer, body, row_verdicts, *args, **kwargs):
+        out = {
+            "status": "g1v28_edited",
+            "new_answer": trimmed,
+            "edit": {"closing": "trimmed", "closing_method": "clause"},
+            "items": [],
+            "causes": [],
+            "chars_removed": 0,
+            "dangling": [],
+            "residue": 0,
+            "bare_only": 0,
+            "orphan_if": 0,
+            "orphan_sub": 0,
+            "c1_tags": [],
+            "caveat_candidate": None,
+        }
+        holder["patched"] = C3.P807.V45.trimfix_layer is C3.trimfix_layer
+        holder["out"] = C3.P807.V45.trimfix_layer(out, orig, "", {})
+        return {
+            "status": "clean",
+            "new_answer": answer,
+            "causes": [],
+            "edit": {"closing": "none", "closing_method": "none"},
+            "items": [],
+        }
+
+    C3.P807.act_v27 = wrapped
+    try:
+        C3.act_p825_c3_p807cq("probe", "", {})
+    finally:
+        C3.P807.act_v27 = real
+    return holder
 
 
 def _checks():
@@ -97,12 +181,18 @@ def _checks():
     )
     multi = layer._filter_refs_TF("Speaker rulings 99/9 and 41/2 remain", flagged)
     bracketed = layer._filter_refs_TF("[Speaker ruling 99/9, 41/2]", flagged)
-    comma_orig = "The member may speak, where the House has given leave, the member must sit."
-    comma_new = "The member may speak, where the House has given leave."
-    _comma_repaired, comma_info = layer.trimfix_plan(comma_orig, comma_new, set())
-    major_orig = "The House sits; where the member has leave, the member must bow."
-    major_new = "The House sits; where the member has leave."
-    major_repaired, major_info = layer.trimfix_plan(major_orig, major_new, set())
+    comma = _c3_through_entry(
+        "The member may speak, where the House has given leave, the member must sit.",
+        "The member may speak, where the House has given leave.",
+    )
+    semi = _c3_through_entry(
+        "The House sits; where the member has leave, the member must bow.",
+        "The House sits; where the member has leave.",
+    )
+    control = _c3_through_entry(
+        "The member may speak, the member must bow, where the House has given leave.",
+        "The member may speak, where the House has given leave.",
+    )
     body = "\n".join([
         "[SO 85]",
         "A member may speak in the House when called by the Speaker.",
@@ -110,8 +200,19 @@ def _checks():
     ])
     plain = "Bottom line: A member may speak in the House when called by the Speaker [SO 85]."
     plain_out = apply_once(plain, body, {})
+    vendored_file = os.path.join(VENDORED, "g1_v27.py")
+    nested_prefix = "/simulated/scratch"
+    nested_vendored = nested_prefix + "/vendor/p807cq/frozen"
+    nested_file = nested_vendored + "/g1_v27.py"
+    with _open(vendored_file, "rb") as vendored_handle:
+        vendored_handle.read(1)
+    with _open(PREFIX + "/g1_v27.py", "rb") as scratch_handle:
+        scratch_handle.read(1)
+    comma_out = comma["out"]
+    semi_out = semi["out"]
+    control_out = control["out"]
     return {
-        "entry": CAND.act_v27.__name__,
+        "entry": C3.act_p825_c3_p807cq.__name__,
         "p807_active": CAND.P807_ACTIVE is True,
         "guard_version": GUARD.VERSION,
         "rules_sha256": CAND.RULES_SHA,
@@ -121,10 +222,18 @@ def _checks():
         "c1_glued": "andSpeaker" in separate or "941" in separate.replace(" ", ""),
         "c2_unflagged_kept": "41/2" in multi,
         "c2_stub": bracketed.endswith("41/2]") and not bracketed.endswith("[Speaker ruling 41/2]"),
-        "c3_comma_orphan_removed": comma_info.get("orphan_removed", 0),
-        "c3_major_orphan_removed": major_info.get("orphan_removed", 0),
-        "c3_major_where_removed": bool(major_repaired) and "where the member has leave" not in major_repaired,
+        "c3_entry_patched": comma["patched"] is True and semi["patched"] is True and control["patched"] is True,
+        "c3_comma_where_kept": "where the House has given leave" in comma_out["new_answer"],
+        "c3_comma_status": comma_out["status"],
+        "c3_semi_where_kept": "where the member has leave" in semi_out["new_answer"],
+        "c3_semi_status": semi_out["status"],
+        "c3_control_where_kept": "where the House has given leave" in control_out["new_answer"],
+        "c3_control_status": control_out["status"],
         "clean_unchanged": plain_out["status"] == "clean" and plain_out["text"] == plain,
+        "map_keeps_vendored": map_path(vendored_file, PREFIX, VENDORED) == vendored_file,
+        "map_scratch_file_opens": os.path.isfile(map_path(PREFIX + "/g1_v27.py", PREFIX, VENDORED)),
+        "map_no_double_rewrite": map_path(nested_file, nested_prefix, nested_vendored) == nested_file
+        and map_path(nested_prefix + "/g1_v27.py", nested_prefix, nested_vendored) == nested_vendored + "/g1_v27.py",
     }
 
 

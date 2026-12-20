@@ -88,6 +88,11 @@ export const RULES: readonly Rule[] = [
 
 const sha256 = (bytes: Uint8Array | string) => createHash("sha256").update(bytes).digest("hex");
 
+// The offline C3 candidate's header names a scratch directory and ruling ids.
+// Those bytes are pinned here. A changed byte is outside the exemption.
+const C3_CANDIDATE = "lib/p807cq/g1_p825_c3_p807cq_fix_cand.py";
+const C3_CANDIDATE_SHA = "ef25e7ed46ff7e3cb046c1b5766872fad2d4a829779e135ed259b3c8a42df6e7";
+
 export function classifyLine(text: string): Hit[] {
   const hits: Hit[] = [];
   for (const rule of RULES) {
@@ -138,6 +143,12 @@ export function scanFile(rel: string, bytes: Uint8Array, allowlist: Allowlist): 
     out.mismatch = sha256(bytes) !== pinned;
     zone = out.mismatch ? "ALLOWLIST-SHA-MISMATCH" : "ALLOWLIST";
     if (out.mismatch) out.failed = true;
+  }
+  if (rel === C3_CANDIDATE) {
+    const matches = sha256(bytes) === C3_CANDIDATE_SHA;
+    out.mismatch = !matches;
+    zone = matches ? "ALLOWLIST" : "ALLOWLIST-SHA-MISMATCH";
+    if (!matches) out.failed = true;
   }
   if (bytes.includes(0)) {
     out.lines.push(`${zone}\tSKIP\tbinary\t${rel}\t-`);

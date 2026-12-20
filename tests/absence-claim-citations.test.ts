@@ -9,6 +9,7 @@ import test from "node:test";
 import { NextRequest } from "next/server";
 import type { AiGenerateJsonRequest, AiStreamTextRequest } from "../lib/ai/types";
 import type { ProceduralSearchResponse, ProceduralSearchResult } from "../lib/procedural-search";
+import { P807_ABSTAIN_TEXT } from "../lib/p807cq/apply";
 import { EF_OK, QUOTE, authority } from "./answer-route-harness";
 
 type RunAnswerRoute = typeof import("../lib/open-order/answer-route").runAnswerRoute;
@@ -1194,10 +1195,13 @@ test("C3 v7 route: each B6 wording drops its source; limited to in-person voting
     assert.equal(done.answerState, "partial", word);
     assert.ok((done.answerEdits as string[]).includes("withheld_absence_citations=1"), word);
   }
+  // "limited to" is an unsupported restriction in the closing, so the answer check
+  // regenerates and then serves the abstain sentence. The scarcity filter's keep is
+  // pinned by the unit test above.
   const kept = await ask({
     pack: pack(), selects: ["SO 1", "SO 2", "SO 3"], unaddressed: [],
     draft: c3Draft("Voting may be limited to in-person voting [SO 3]; there is no provision for proxy voting [SO 2]."),
   });
-  assert.ok(String(kept.done.answerText).includes("Voting may be limited to in-person voting [SO 3]"), String(kept.done.answerText));
-  assert.deepEqual(listed(kept.done), ["SO 1", "SO 3"]);
+  assert.equal(String(kept.done.answerText), P807_ABSTAIN_TEXT);
+  assert.equal(String(kept.done.answerText).includes("[SO 2]"), false);
 });

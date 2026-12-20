@@ -5,6 +5,25 @@ import { fileURLToPath } from "node:url";
 const runnerPath = path.join(path.dirname(fileURLToPath(import.meta.url)), "run_p807cq.py");
 const UNAVAILABLE = "p807cq_unavailable";
 
+/** The frozen abstain sentence served after two residual regenerations. */
+export const P807_ABSTAIN_TEXT = "No answer is given: the supplied sources do not support an answer that passes the G1 condition check for this question.";
+/** The live test regenerates a residual at most twice. */
+export const P807_MAX_REGENS = 2;
+export const ANSWER_CHECK_UNAVAILABLE_MESSAGE = "The answer check could not run. Please try again.";
+
+export function p807NeedsRegen(status: P807Status, regensUsed: number): boolean {
+  return status === "residual" && regensUsed < P807_MAX_REGENS;
+}
+
+export function textAfterP807(result: P807Result): string {
+  if (result.status === "residual" || !result.text.trim()) return P807_ABSTAIN_TEXT;
+  return result.text;
+}
+
+export function answerCheckUnavailableReport(): { message: string; retryable: true; kind: "answer_check_unavailable" } {
+  return { message: ANSWER_CHECK_UNAVAILABLE_MESSAGE, retryable: true, kind: "answer_check_unavailable" };
+}
+
 export type P807Status = "clean" | "g1v28_edited" | "residual";
 
 export type P807Result = {
@@ -123,18 +142,6 @@ export async function applyP807cq(input: {
     throw unavailable();
   }
   return { status: parsed.status, text: typeof parsed.text === "string" ? parsed.text : "" };
-}
-
-/**
- * Serve a clean or edited P807CQ result. A residual is not substituted:
- * the live test regenerates before it abstains, and that model loop is not
- * part of this application path.
- */
-export function servedTextAfterP807(current: string, result: P807Result): string {
-  if ((result.status === "clean" || result.status === "g1v28_edited") && result.text.trim()) {
-    return result.text;
-  }
-  return current;
 }
 
 export function p807Unavailable(error: unknown): boolean {
