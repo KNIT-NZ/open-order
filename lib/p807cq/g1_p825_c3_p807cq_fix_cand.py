@@ -1,8 +1,8 @@
-"""g1_p825_c3_p807cq_fix_cand.py: OFFLINE CANDIDATE (P-759(3)/(4) + P-825(4) + P-826(2) C3 fix).
+"""g1_p825_c3_p807cq_fix_cand.py: offline candidate for the C3 closing fix.
 
 Not staged, not merged, not wired, zero model calls.
 Composes onto the unchanged P807CQ candidate
-  /workspace/oo-delivery/scratch-p708/p807-abstention-dropped-citation-followup/g1_p807_abstention_dropped_citation_cand.py
+  the vendored copy of g1_p807_abstention_dropped_citation_cand.py
   sha256 24fffcdcfb4e8cf094168666e66c4a692cd1d75bc1923f39e31dfa0a92499cc6
 and leaves it and its entire dependency chain unchanged on disk.
 
@@ -352,7 +352,7 @@ def _scoped_c3_patch():
 
 
 def act_p825_c3_p807cq(answer, body, row_verdicts, *args, c3_fix_active=None, **kwargs):
-    """P807CQ candidate composed with the offline P-759(3)/(4) C3 fix."""
+    """P807CQ candidate composed with the offline C3 fix."""
     if c3_fix_active is None:
         c3_fix_active = P825_C3_ACTIVE
     if not c3_fix_active:

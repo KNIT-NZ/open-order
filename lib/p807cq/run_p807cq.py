@@ -9,36 +9,51 @@ import builtins
 import importlib.util
 import json
 import os
+import shutil
+import subprocess
 import sys
 
-VENDORED = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "vendor", "p807cq", "frozen"))
+_RUNNER_DIR = os.path.dirname(os.path.abspath(__file__))
+CHECKOUT = os.path.abspath(os.path.join(_RUNNER_DIR, "..", ".."))
+VENDORED = os.path.abspath(os.path.join(CHECKOUT, "vendor", "p807cq", "frozen"))
 # Built at runtime so this file does not contain the scratch path as a literal.
 PREFIX = "/".join([chr(47) + "workspace", "oo-delivery", "scratch-p708"])
 _real_open = builtins.open
 _real_spec = importlib.util.spec_from_file_location
 
 
-def map_path(path, prefix, vendored):
+def _under(path, root):
+    return path == root or path.startswith(root + os.sep)
+
+
+def map_path(path, prefix, vendored, checkout=None):
     """Point scratch paths at the vendored tree.
 
-    A path that already lives in the vendored tree is returned unchanged.
-    That happens when this checkout itself sits under the scratch prefix:
-    the loader opens the vendored file, and rewriting it again nests the
-    tree inside itself.
+    A path already inside the vendored tree is unchanged. A path that belongs
+    to this checkout is unchanged too, including when the checkout itself sits
+    under the scratch prefix. Only the scratch paths named inside the frozen
+    files are rewritten, and they are rewritten once.
     """
     if not isinstance(path, str):
         return path
     vendored_abs = os.path.abspath(vendored)
     path_abs = os.path.abspath(path)
-    if path_abs == vendored_abs or path_abs.startswith(vendored_abs + os.sep):
+    if _under(path_abs, vendored_abs):
         return path
-    if path == prefix or path.startswith(prefix + os.sep):
+    if checkout:
+        checkout_abs = os.path.abspath(checkout)
+        if _under(path_abs, checkout_abs):
+            return path
+    if _under(path, prefix):
         return vendored + path[len(prefix):]
+    prefix_abs = os.path.abspath(prefix)
+    if _under(path_abs, prefix_abs):
+        return vendored + path_abs[len(prefix_abs):]
     return path
 
 
 def _map(path):
-    return map_path(path, PREFIX, VENDORED)
+    return map_path(path, PREFIX, VENDORED, CHECKOUT)
 
 
 def _open(path, *args, **kwargs):
@@ -172,6 +187,59 @@ def _c3_through_entry(orig, trimmed):
     return holder
 
 
+def _under_prefix(checkout):
+    prefix_abs = os.path.abspath(PREFIX)
+    checkout_abs = os.path.abspath(checkout)
+    return _under(checkout_abs, prefix_abs)
+
+
+def _run_prefix_checkout():
+    """Run this checker from a copy of the checkout placed under the scratch prefix."""
+    if os.environ.get("P807CQ_CHECK_CHILD") == "1" or _under_prefix(CHECKOUT):
+        return True
+    dest = PREFIX + "/p807cq-prefix-check"
+    # The copy writes under the scratch prefix. The patched open would remap
+    # those writes into the vendored tree, so this step uses the real open.
+    saved_open = builtins.open
+    builtins.open = _real_open
+    try:
+        if os.path.isdir(dest):
+            shutil.rmtree(dest)
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        shutil.copytree(
+            os.path.join(CHECKOUT, "lib", "p807cq"),
+            os.path.join(dest, "lib", "p807cq"),
+            ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
+        )
+        shutil.copytree(
+            os.path.join(CHECKOUT, "vendor", "p807cq"),
+            os.path.join(dest, "vendor", "p807cq"),
+            ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
+        )
+        env = os.environ.copy()
+        env["P807CQ_CHECK_CHILD"] = "1"
+        run = subprocess.run(
+            [sys.executable, os.path.join("lib", "p807cq", "run_p807cq.py"), "--check"],
+            cwd=dest,
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+        if run.returncode != 0:
+            raise RuntimeError("prefix_checkout_check_failed")
+        return True
+    finally:
+        shutil.rmtree(dest, ignore_errors=True)
+        parent = os.path.dirname(dest)
+        grandparent = os.path.dirname(parent)
+        for directory in (parent, grandparent):
+            try:
+                os.rmdir(directory)
+            except OSError:
+                break
+        builtins.open = saved_open
+
+
 def _checks():
     layer = CAND.V46.V45
     flagged = {"99/9"}
@@ -211,6 +279,9 @@ def _checks():
     comma_out = comma["out"]
     semi_out = semi["out"]
     control_out = control["out"]
+    sample_checkout = PREFIX + "/sample-checkout"
+    sample_vendored = sample_checkout + "/vendor/p807cq/frozen"
+    sample_c3 = sample_checkout + "/lib/p807cq/g1_p825_c3_p807cq_fix_cand.py"
     return {
         "entry": C3.act_p825_c3_p807cq.__name__,
         "p807_active": CAND.P807_ACTIVE is True,
@@ -234,6 +305,9 @@ def _checks():
         "map_scratch_file_opens": os.path.isfile(map_path(PREFIX + "/g1_v27.py", PREFIX, VENDORED)),
         "map_no_double_rewrite": map_path(nested_file, nested_prefix, nested_vendored) == nested_file
         and map_path(nested_prefix + "/g1_v27.py", nested_prefix, nested_vendored) == nested_vendored + "/g1_v27.py",
+        "map_checkout_kept": map_path(sample_c3, PREFIX, sample_vendored, sample_checkout) == sample_c3,
+        "map_checkout_scratch": map_path(PREFIX + "/g1_v27.py", PREFIX, sample_vendored, sample_checkout) == sample_vendored + "/g1_v27.py",
+        "prefix_checkout_check": _run_prefix_checkout(),
     }
 
 
