@@ -1,6 +1,8 @@
 // A permission claim over a provision that only prohibits that act is withheld.
 // Synthetic units and labels only. Search and models are not called.
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import test from "node:test";
 import * as actActor from "../lib/ai/act-actor";
 import { answerDraft, askRoute, authority, QUOTE, type AskInput, type AskResult } from "./answer-route-harness";
@@ -185,32 +187,50 @@ function punctuated(size: number): { answer: string; units: Unit[] } {
 }
 
 /**
- * Characters walked by indexOf and lastIndexOf during run. A scan that restarts from the
- * beginning charges a quadratic total; a single pass stays within a linear ceiling.
+ * Characters walked by indexOf, lastIndexOf, slice and substring during run.
+ * A scan that restarts, or slices the same text inside a loop, charges a quadratic total.
+ * A single pass stays within a linear ceiling.
  */
 function scanSteps(run: () => void): number {
   const proto = String.prototype;
   const indexOf = proto.indexOf;
   const lastIndexOf = proto.lastIndexOf;
+  const slice = proto.slice;
+  const substring = proto.substring;
   let steps = 0;
+  const charge = (count: number) => {
+    steps += Math.max(0, count);
+  };
   proto.indexOf = function (this: string, search: string, from?: number): number {
     const start = from ?? 0;
     const found = indexOf.call(this, search, start);
-    steps += Math.max(0, found < 0 ? this.length - start : found - start);
+    charge(found < 0 ? this.length - start : found - start);
     return found;
   } as typeof proto.indexOf;
   proto.lastIndexOf = function (this: string, search: string, from?: number): number {
     const end = from ?? this.length - 1;
     const found = lastIndexOf.call(this, search, end);
-    steps += Math.max(0, found < 0 ? end + 1 : end - found);
+    charge(found < 0 ? end + 1 : end - found);
     return found;
   } as typeof proto.lastIndexOf;
+  proto.slice = function (this: string, start?: number, end?: number): string {
+    const piece = slice.call(this, start, end);
+    charge(piece.length);
+    return piece;
+  } as typeof proto.slice;
+  proto.substring = function (this: string, start: number, end?: number): string {
+    const piece = substring.call(this, start, end);
+    charge(piece.length);
+    return piece;
+  } as typeof proto.substring;
   try {
     run();
     return steps;
   } finally {
     proto.indexOf = indexOf;
     proto.lastIndexOf = lastIndexOf;
+    proto.slice = slice;
+    proto.substring = substring;
   }
 }
 
@@ -477,14 +497,22 @@ test("an if arm ends at the comma", () => {
   assert.equal(grants(claim(line), [unit]), true);
 });
 
-test("an empty without leave arm is not excused by a cited grant", () => {
+test("an empty without leave arm is met only by a claim that states leave", () => {
   const grant = ban("A member may refer to a synthetic matter.", PERMIT_LABEL);
   const bare = ban("A member must not refer to a synthetic matter without leave.", LABEL);
   const line = `A member may refer to a synthetic matter [${LABEL}] [${PERMIT_LABEL}].`;
   assert.equal(grants(claim(line), [grant, bare]), true);
+  const withLeave = `A member may refer to a synthetic matter with the leave of the House [${LABEL}] [${PERMIT_LABEL}].`;
+  assert.equal(grants(claim(withLeave), [grant, bare]), false);
+  const byLeave = `A member may refer to a synthetic matter by leave [${LABEL}] [${PERMIT_LABEL}].`;
+  assert.equal(grants(claim(byLeave), [grant, bare]), false);
   const stated = ban("A member must not refer to a synthetic matter without leave of the House.", LABEL);
   const carried = `A member may refer to a synthetic matter with leave of the House [${LABEL}] [${PERMIT_LABEL}].`;
   assert.equal(grants(claim(carried), [grant, stated]), false);
+  const bareByLeave = `A member may refer to a synthetic matter by leave [${LABEL}] [${PERMIT_LABEL}].`;
+  assert.equal(grants(claim(bareByLeave), [grant, stated]), true);
+  const emptyUnless = ban("A member must not refer to a synthetic matter unless.", LABEL);
+  assert.equal(grants(claim(`A member may refer to a synthetic matter if the Chair agrees [${LABEL}] [${PERMIT_LABEL}].`), [grant, emptyUnless]), true);
 });
 
 test("an unpunctuated negator subject is not read as a permission", () => {
@@ -498,6 +526,47 @@ test("an unpunctuated negator subject is not read as a permission", () => {
   assert.equal(grants(claim(`A member may ask a question [${LABEL}].`), [ban(open)]), false);
   const longer = "No member may ask a question. The Chair may speak and no longer a member may ask a question.";
   assert.equal(grants(claim(`A member may ask a question [${LABEL}].`), [ban(longer)]), false);
+  const direct = "No member may ask a question. The Chair may speak and no longer may ask a question.";
+  assert.equal(grants(claim(`A member may ask a question [${LABEL}].`), [ban(direct)]), true);
+  const laterThan = "No member may ask a question. The Chair may speak and no later than the vote a member may ask a question.";
+  assert.equal(grants(claim(`A member may ask a question [${LABEL}].`), [ban(laterThan)]), false);
+  const fewer = "No member may ask a question. The Chair may speak and no fewer than 5 members may ask a question.";
+  assert.equal(grants(claim(`A member may ask a question [${LABEL}].`), [ban(fewer)]), false);
+  const earlier = "No member may ask a question. The Chair may speak and no earlier than noon a member may ask a question.";
+  assert.equal(grants(claim(`A member may ask a question [${LABEL}].`), [ban(earlier)]), false);
+});
+
+for (const [name, sentence] of [
+  ["nobody", "The Chair may speak and nobody may ask a question."],
+  ["no-one", "The Chair may speak and no-one may ask a question."],
+  ["no one", "The Chair may speak and no one may ask a question."],
+  ["never", "The Chair may speak and never may ask a question."],
+] as const) {
+  test(`a coordinator before ${name} does not grant the act`, () => {
+    const unit = ban(`No member may ask a question. ${sentence}`);
+    assert.equal(grants(claim(`A member may ask a question [${LABEL}].`), [unit]), true, name);
+  });
+}
+
+for (const [name, sentence] of [
+  ["no longer may", `The Chair may speak and no longer may ask a question [${LABEL}].`],
+  ["no later may", `The Chair may speak and no later may ask a question [${LABEL}].`],
+  ["no sooner may", `The Chair may speak and no sooner may ask a question [${LABEL}].`],
+  ["no more may", `The Chair may speak and no more may ask a question [${LABEL}].`],
+  ["no less may", `The Chair may speak and no less may ask a question [${LABEL}].`],
+  ["nobody", `The Chair may speak and nobody may ask a question [${LABEL}].`],
+  ["no-one", `The Chair may speak and no-one may ask a question [${LABEL}].`],
+  ["no one", `The Chair may speak and no one may ask a question [${LABEL}].`],
+  ["never", `The Chair may speak and never may ask a question [${LABEL}].`],
+] as const) {
+  test(`a claim that states the ban with ${name} is not a grant`, () => {
+    assert.equal(grants(claim(sentence), [ban("No member may ask a question.")]), false, name);
+  });
+}
+
+test("a subordinate word keeps a later modal from being negated", () => {
+  const unit = ban("No member may ask a question. The Chair may speak and no member who objects may ask a question.");
+  assert.equal(grants(claim(`A member may ask a question [${LABEL}].`), [unit]), false);
 });
 
 for (const [name, sentence] of [
@@ -522,7 +591,7 @@ for (const opener of ["if", "when", "where"]) {
     const met = `A member may interrupt a speaker ${opener} the House is in committee [${LABEL}] [${PERMIT_LABEL}].`;
     assert.equal(grants(claim(met), [grant, ban(limit)]), true, opener);
     const unless = `A member may interrupt a speaker unless the House is in committee [${LABEL}] [${PERMIT_LABEL}].`;
-    assert.equal(grants(claim(unless), [grant, ban(limit)]), true, opener);
+    assert.equal(grants(claim(unless), [grant, ban(limit)]), false, opener);
   });
   test(`a claim that ${opener} the condition is not met lets the grant stand`, () => {
     const grant = ban("A member may interrupt a speaker.", PERMIT_LABEL);
@@ -531,11 +600,77 @@ for (const opener of ["if", "when", "where"]) {
   });
 }
 
-test("a fronted if before must not stays a timing ban a grant may excuse", () => {
+for (const opener of ["if", "when", "where", "while"]) {
+  test(`a fronted ${opener} before must not is a conditional ban`, () => {
+    const grant = ban("A member may interrupt a speaker.", PERMIT_LABEL);
+    const titled = opener[0].toUpperCase() + opener.slice(1);
+    const withComma = ban(`${titled} the House is in committee, a member must not interrupt a speaker.`, LABEL);
+    const bare = `A member may interrupt a speaker [${LABEL}] [${PERMIT_LABEL}].`;
+    assert.equal(grants(claim(bare), [grant, withComma]), true, opener);
+    const withoutComma = ban(`${titled} the House is in committee a member must not interrupt a speaker.`, LABEL);
+    assert.equal(grants(claim(bare), [grant, withoutComma]), true, `${opener} without comma`);
+  });
+}
+
+for (const mark of ["may not", "shall not", "cannot", "can not"]) {
+  test(`a fronted if before ${mark} is a conditional ban`, () => {
+    const grant = ban("A member may interrupt a speaker.", PERMIT_LABEL);
+    const limit = ban(`If the House is in committee, a member ${mark} interrupt a speaker.`, LABEL);
+    const line = `A member may interrupt a speaker [${LABEL}] [${PERMIT_LABEL}].`;
+    assert.equal(grants(claim(line), [grant, limit]), true, mark);
+  });
+}
+
+test("an unless opener is an exception arm, not a fronted conditional", () => {
   const grant = ban("A member may interrupt a speaker.", PERMIT_LABEL);
-  const limit = ban("If the House is in committee, a member must not interrupt a speaker.", LABEL);
+  const limit = ban("Unless the House is in committee, no member may interrupt a speaker.", LABEL);
+  const line = `A member may interrupt a speaker [${LABEL}] [${PERMIT_LABEL}].`;
+  assert.equal(grants(claim(line), [grant, limit]), true);
+});
+
+test("outside is not a fronted conditional opener", () => {
+  const grant = ban("A member may interrupt a speaker.", PERMIT_LABEL);
+  const limit = ban("Outside a sitting a member must not interrupt a speaker.", LABEL);
   const line = `A member may interrupt a speaker [${LABEL}] [${PERMIT_LABEL}].`;
   assert.equal(grants(claim(line), [grant, limit]), false);
+});
+
+test("a bare if so is not a fronted conditional", () => {
+  const grant = ban("A member may interrupt a speaker.", PERMIT_LABEL);
+  const limit = ban("If so, no member may interrupt a speaker.", LABEL);
+  const line = `A member may interrupt a speaker [${LABEL}] [${PERMIT_LABEL}].`;
+  assert.equal(grants(claim(line), [grant, limit]), false);
+  const mustNot = ban("If so, a member must not interrupt a speaker.", LABEL);
+  assert.equal(grants(claim(line), [grant, mustNot]), false);
+});
+
+test("a negator later in the arm does not govern earlier condition words", () => {
+  const grant = ban("A member may interrupt a speaker.", PERMIT_LABEL);
+  const limit = ban("If the debate is underway, no member may interrupt a speaker.", LABEL);
+  const line = `A member may interrupt a speaker if the debate is underway and not adjourned [${LABEL}] [${PERMIT_LABEL}].`;
+  assert.equal(grants(claim(line), [grant, limit]), true);
+});
+
+test("a negator must govern every condition word", () => {
+  const grant = ban("A member may interrupt a speaker.", PERMIT_LABEL);
+  const limit = ban("If the debate is underway, no member may interrupt a speaker.", LABEL);
+  const partial = `A member may interrupt a speaker if the debate is not adjourned [${LABEL}] [${PERMIT_LABEL}].`;
+  assert.equal(grants(claim(partial), [grant, limit]), true);
+  const both = `A member may interrupt a speaker if the debate is not underway [${LABEL}] [${PERMIT_LABEL}].`;
+  assert.equal(grants(claim(both), [grant, limit]), false);
+});
+
+test("standing order 196 withholds a meeting during oral questions", () => {
+  const packPath = path.join(process.cwd(), "data/sources/standing-orders-2026-old-pack-sections.json");
+  const pack = JSON.parse(fs.readFileSync(packPath, "utf8")) as { sections: Array<{ section_key?: string; content?: string }> };
+  const section = pack.sections.find((item) => item.section_key === "so-196");
+  assert.ok(section?.content);
+  const body = section.content;
+  assert.match(body, /When meeting within the Wellington area, a select committee may not meet—/);
+  assert.match(body, /\(a\) during oral questions:/);
+  assert.match(body, /Despite paragraph \(1\)\(b\), the following committees may meet during a sitting of the House:/);
+  const line = "A select committee may meet during oral questions [SO 196].";
+  assert.equal(grants(claim(line), [ban(body, "SO 196")]), true);
 });
 
 test("known gap: whether or not earlier in the sentence is not read as a permission", () => {
