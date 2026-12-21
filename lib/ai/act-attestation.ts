@@ -10,15 +10,22 @@ import { foldPlural } from "@/lib/plural-fold.js";
  *   only from the closed tables. No stemmer and no prefix or suffix stripping:
  *   remove is not a form of move, and suspension is not a form of suspend.
  * - Object: at least one later content word of the action must occur in the
- *   quote. A singular or plural of that same word counts. Regular number is
- *   -s, -es or -ies, with the same length guards as the proceeding-kind plural
- *   fold. Irregular number comes from a closed table. No other derivation:
- *   noticed is not notice, and a shared prefix is not a match.
- * - Negation: an object word that the quote negates (without, not, no, never, non
- *   within the two words before it, or a whole token generated from the asked word:
- *   non-word, nonword, unword, not-word) and the action does not, or the reverse,
- *   never attests, so without notice cannot attest with notice. These negated forms are
- *   generated from the action only and compared as whole tokens.
+ *   quote. A singular or plural of that same word counts only when the plural
+ *   is the same sense. Regular number is -s, -es or -ies, with the same length
+ *   guards as the proceeding-kind plural fold. Irregular number comes from a
+ *   closed table. Words whose plural is a different word (orders, means, leaves,
+ *   and the rest of the closed list) do not fold. A word ending in -us, -is or
+ *   -as is not stripped to a non-word. No other derivation: noticed is not
+ *   notice, and a shared prefix is not a match.
+ * - Verb and noun: a noun token does not satisfy the verb, and a finite verb
+ *   token does not satisfy the object. names of members does not attest name a
+ *   member. The verb reports does not by itself attest the noun report.
+ * - Negation: every occurrence of the verb and of a matched object must have
+ *   the polarity asked for, not merely one of them. A word is negated by
+ *   without, not, no, never or non within the two words before it, or by a
+ *   whole token generated from the asked word (non-word, nonword, unword,
+ *   not-word). without notice cannot attest with notice, and not suspend cannot
+ *   attest suspend. Those negated forms are generated from the asked word only.
  *
  * The older suffix stem is not used. It also strips -ed, -ing and -ment, which
  * would treat noticed as notice and movement as move.
@@ -271,7 +278,25 @@ function buildIrregularVerbs(rows: readonly (readonly string[])[]): Readonly<Rec
   return table;
 }
 
-export const IRREGULAR_VERB_FORMS: Readonly<Record<string, readonly string[]>> = buildIrregularVerbs(IRREGULAR_PARADIGMS);
+/** Forms that are a different word from the paradigm they were generated for. */
+const DROPPED_VERB_FORMS: Readonly<Record<string, readonly string[]>> = {
+  grind: ["ground"],
+};
+
+function disjointVerbForms(
+  table: Readonly<Record<string, readonly string[]>>,
+): Readonly<Record<string, readonly string[]>> {
+  const bases = new Set<string>([...Object.keys(LISTED_VERB_FORMS), ...Object.keys(table)]);
+  const out: Record<string, readonly string[]> = {};
+  for (const [base, forms] of Object.entries(table)) {
+    const dropped = new Set(DROPPED_VERB_FORMS[base] ?? []);
+    out[base] = forms.filter((form) => !bases.has(form) && !dropped.has(form));
+  }
+  return out;
+}
+
+export const IRREGULAR_VERB_FORMS: Readonly<Record<string, readonly string[]>> =
+  disjointVerbForms(buildIrregularVerbs(IRREGULAR_PARADIGMS));
 
 /**
  * Singular to its plurals. An entry whose only plural is itself is invariant
@@ -356,12 +381,21 @@ export const IRREGULAR_OBJECT_PLURALS: Readonly<Record<string, readonly string[]
   woman: ["women"],
 };
 
+/**
+ * Plurals that are a different word from the singular, not a number of it.
+ * Neither direction is folded.
+ */
+const DISTINCT_SENSE = new Set([
+  "means", "orders", "leaves", "lives", "minutes", "customs", "damages",
+  "goods", "arms", "premises", "dies", "names", "status",
+]);
+
 const INVARIANT_NUMBER = new Set<string>();
 const PLURAL_TO_SINGULAR = new Map<string, string>();
 for (const [singular, plurals] of Object.entries(IRREGULAR_OBJECT_PLURALS)) {
   if (plurals.length > 0 && plurals.every((plural) => plural === singular)) INVARIANT_NUMBER.add(singular);
   for (const plural of plurals) {
-    if (plural === singular) continue;
+    if (plural === singular || DISTINCT_SENSE.has(plural)) continue;
     const prior = PLURAL_TO_SINGULAR.get(plural);
     if (prior) throw new Error(`plural ${plural} is ${prior} and ${singular}`);
     PLURAL_TO_SINGULAR.set(plural, singular);
@@ -369,6 +403,10 @@ for (const [singular, plurals] of Object.entries(IRREGULAR_OBJECT_PLURALS)) {
 }
 
 const NEGATORS = new Set(["without", "not", "no", "never", "non"]);
+const AUXILIARIES = new Set([
+  "am", "is", "are", "was", "were", "be", "been", "being",
+  "has", "have", "had", "do", "does", "did",
+]);
 
 function tokens(text: string): string[] {
   return String(text ?? "").toLowerCase().split(/[^a-z-]+/)
@@ -398,46 +436,93 @@ export function negatedForms(word: string): ReadonlySet<string> {
 }
 
 function regularPlural(word: string): string | null {
-  if (word.length < 3 || !/^[a-z]+$/.test(word) || CLOSED_CLASS.has(word)) return null;
+  // Length guard: a stem shorter than 3 has no regular plural here.
+  if (word.length < 3 || !/^[a-z]+$/.test(word)) return null;
+  // Closed-class words are not object nouns. Their plural is not generated.
+  if (CLOSED_CLASS.has(word)) return null;
+  if (DISTINCT_SENSE.has(word)) return null;
+  // -us, -is and -as are not English plurals. Do not build one by adding -s either
+  // when the only singular would be a clipped non-word.
+  if (/(?:us|is|as)$/.test(word)) return null;
   const plural = /[^aeiou]y$/.test(word)
     ? `${word.slice(0, -1)}ies`
     : /(?:s|x|z|ch|sh)$/.test(word)
       ? `${word}es`
       : `${word}s`;
-  if (INVARIANT_NUMBER.has(plural) || CLOSED_CLASS.has(plural)) return null;
+  // Invariant rule: news, series and the other unchanged nouns are not plurals of a shorter stem.
+  if (INVARIANT_NUMBER.has(plural) || DISTINCT_SENSE.has(plural) || CLOSED_CLASS.has(plural)) return null;
+  const owner = PLURAL_TO_SINGULAR.get(plural);
+  if (owner && owner !== word) return null;
   return plural;
 }
 
+/** foldPlural, except distinct-sense plurals and -us/-is/-as words, which stay whole. */
+function foldObject(word: string): string {
+  if (DISTINCT_SENSE.has(word)) return word;
+  if (/(?:us|is|as)$/.test(word)) return word;
+  return foldPlural(word);
+}
+
 function addStemFamily(stem: string, out: Set<string>): void {
-  if (stem.length < 3 || !/^[a-z]+$/.test(stem) || CLOSED_CLASS.has(stem)) return;
+  if (CLOSED_CLASS.has(stem) || !/^[a-z]+$/.test(stem)) return;
   out.add(stem);
   const irregular = IRREGULAR_OBJECT_PLURALS[stem];
   if (irregular) {
-    for (const plural of irregular) out.add(plural);
+    for (const plural of irregular) if (!DISTINCT_SENSE.has(plural)) out.add(plural);
     return;
   }
   const plural = regularPlural(stem);
   if (plural) out.add(plural);
 }
 
+/** Plural spelling only. Closed-class inputs have no plural, so "these" is not a stem of "theses". */
+function plainPlural(word: string): string | null {
+  if (word.length < 3 || !/^[a-z]+$/.test(word) || CLOSED_CLASS.has(word)) return null;
+  if (/(?:us|is|as)$/.test(word)) return null;
+  return /[^aeiou]y$/.test(word)
+    ? `${word.slice(0, -1)}ies`
+    : /(?:s|x|z|ch|sh)$/.test(word)
+      ? `${word}es`
+      : `${word}s`;
+}
+
+/**
+ * Whether a fold of an irregular plural may be added beside that plural's singular.
+ * A different word that also pluralises to this surface (base beside basis) is refused.
+ * A closed-class fold is refused here, before that comparison, so removing the
+ * closed-class guard would admit it.
+ */
+function acceptDifferentFold(folded: string, plural: string, singular: string): boolean {
+  if (CLOSED_CLASS.has(folded)) return false;
+  if (folded.length < 3) return false;
+  // Folded-equals-singular guard.
+  if (folded !== singular && plainPlural(folded) === plural) return false;
+  return true;
+}
+
 /** Surface forms of one object word: itself, its regular number, and a closed irregular plural. */
 function numberSurfaces(word: string): ReadonlySet<string> {
   const out = new Set<string>([word]);
-  if (!/^[a-z]+$/.test(word)) return out;
+  if (!/^[a-z]+$/.test(word) || DISTINCT_SENSE.has(word)) return out;
   const own = IRREGULAR_OBJECT_PLURALS[word];
   if (own) {
-    for (const plural of own) out.add(plural);
+    // Irregular branch: children, people, indices and the other listed plurals.
+    for (const plural of own) {
+      if (DISTINCT_SENSE.has(plural)) continue;
+      out.add(plural);
+      const folded = foldObject(plural);
+      if (folded !== plural && folded !== word && acceptDifferentFold(folded, plural, word)) out.add(folded);
+    }
     return out;
   }
   const singular = PLURAL_TO_SINGULAR.get(word);
   if (singular) {
     addStemFamily(singular, out);
-    const folded = foldPlural(word);
-    if (folded !== singular && regularPlural(folded) === word) addStemFamily(folded, out);
+    const folded = foldObject(word);
+    if (folded !== word && acceptDifferentFold(folded, word, singular)) out.add(folded);
     return out;
   }
-  if (word.length < 3) return out;
-  const folded = foldPlural(word);
+  const folded = foldObject(word);
   if (folded !== word) addStemFamily(folded, out);
   else {
     const plural = regularPlural(word);
@@ -446,16 +531,60 @@ function numberSurfaces(word: string): ReadonlySet<string> {
   return out;
 }
 
-/** Per object word: the polarities it occurs with (true = negated). */
-function polarities(words: string[], word: string): Set<boolean> {
+function finiteVerbToken(words: string[], index: number, verbForms: ReadonlySet<string>): boolean {
+  const prev = words[index - 1] ?? "";
+  const next = words[index + 1] ?? "";
+  if (next === "of") return false;
+  if (prev === "and" || prev === "or") return true;
+  if (!prev || CLOSED_CLASS.has(prev) || verbForms.has(prev) || AUXILIARIES.has(next)) return false;
+  return next === "" || CLOSED_CLASS.has(next);
+}
+
+function countsAsObject(words: string[], index: number, verbForms: ReadonlySet<string>): boolean {
+  const token = words[index];
+  const next = words[index + 1] ?? "";
+  if (token === "order" && next === "in" && words[index + 2] === "which") return false;
+  if (finiteVerbToken(words, index, verbForms)) return false;
+  return true;
+}
+
+function countsAsVerb(words: string[], index: number): boolean {
+  return (words[index + 1] ?? "") !== "of";
+}
+
+/** Polarities (true = negated) of one object word. Every matched token is recorded. */
+function objectPolarities(words: string[], word: string, verbForms: ReadonlySet<string>, inQuote: boolean): Set<boolean> {
   const out = new Set<boolean>();
   const negated = negatedForms(word);
   const surfaces = numberSurfaces(word);
   words.forEach((item, index) => {
-    if (surfaces.has(item)) out.add(negatedAt(words, index));
+    if (surfaces.has(item) && (!inQuote || countsAsObject(words, index, verbForms))) out.add(negatedAt(words, index));
     else if (negated.has(item)) out.add(true);
   });
   return out;
+}
+
+function verbPolarities(words: string[], forms: ReadonlySet<string>): Set<boolean> {
+  const out = new Set<boolean>();
+  words.forEach((item, index) => {
+    if (forms.has(item) && countsAsVerb(words, index)) out.add(negatedAt(words, index));
+  });
+  return out;
+}
+
+/** Every object occurrence must carry the asked polarity. One agreeing token is not enough. */
+function objectPolarityAgrees(seen: Set<boolean>, asked: Set<boolean>): boolean {
+  return seen.size > 0 && [...seen].every((value) => asked.has(value));
+}
+
+/**
+ * A negated act is not attested by a positive verb. A positive act may still be
+ * attested by a negated verb in the unit: that unit prohibits the act, and the
+ * prohibition check is separate from attestation.
+ */
+function verbPolarityAgrees(seen: Set<boolean>, asked: Set<boolean>): boolean {
+  if (seen.size === 0) return false;
+  return !(asked.has(true) && !asked.has(false) && [...seen].some((value) => !value));
 }
 
 export function quoteAttestsPlannerAct(quote: string, action: string | undefined): boolean {
@@ -466,13 +595,13 @@ export function quoteAttestsPlannerAct(quote: string, action: string | undefined
   const [verb, ...objects] = content;
   const quoteWords = tokens(quote);
   const forms = plannerVerbForms(verb);
-  if (!quoteWords.some((word) => forms.has(word))) return false;
+  if (!verbPolarityAgrees(verbPolarities(quoteWords, forms), verbPolarities(actionWords, forms))) return false;
   let objectOk = false;
   for (const object of new Set(objects)) {
-    const inQuote = polarities(quoteWords, object);
+    const inQuote = objectPolarities(quoteWords, object, forms, true);
     if (inQuote.size === 0) continue;
-    const asked = polarities(actionWords, object);
-    if (![...inQuote].some((value) => asked.has(value))) return false;
+    const asked = objectPolarities(actionWords, object, forms, false);
+    if (!objectPolarityAgrees(inQuote, asked)) return false;
     objectOk = true;
   }
   return objectOk;

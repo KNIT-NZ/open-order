@@ -80,7 +80,6 @@ const singularQuote = (noun: string, past: string) => `The ${noun} was ${past} b
 
 test("singular and plural object forms attest in either direction", () => {
   const pairs: Array<[string, string, string, string]> = [
-    ["order", "orders", "read", "read"],
     ["body", "bodies", "consult", "consulted"],
     ["box", "boxes", "open", "opened"],
     ["house", "houses", "adjourn", "adjourned"],
@@ -95,13 +94,14 @@ test("singular and plural object forms attest in either direction", () => {
     ["committee", "committees", "appoint", "appointed"],
     ["man", "men", "name", "named"],
     ["woman", "women", "name", "named"],
-    ["base", "bases", "state", "stated"],
     ["basis", "bases", "state", "stated"],
-    ["life", "lives", "record", "recorded"],
-    ["leave", "leaves", "grant", "granted"],
-    ["leaf", "leaves", "rake", "raked"],
+    ["matter", "matters", "refer", "referred"],
+    ["determination", "determinations", "make", "made"],
+    ["report", "reports", "print", "printed"],
+    ["record", "records", "alter", "altered"],
     ["cache", "caches", "clear", "cleared"],
     ["bus", "buses", "count", "counted"],
+    ["ox", "oxen", "count", "counted"],
   ];
   for (const [singular, plural, verb, past] of pairs) {
     assert.equal(Q(pluralQuote(plural, past), `${verb} the ${singular}`), true, `${plural} attests ${singular}`);
@@ -109,6 +109,92 @@ test("singular and plural object forms attest in either direction", () => {
   }
   assert.equal(Q(singularQuote("series", "printed"), "print the series"), true);
   assert.equal(Q(pluralQuote("sheep", "counted"), "count the sheep"), true);
+});
+
+test("genuine inflections still attest", () => {
+  assert.equal(Q("The House may refer matters to the committee before the sitting ends.", "refer the matter"), true);
+  assert.equal(Q("The committee may make determinations on the petition before the vote.", "make a determination"), true);
+  assert.equal(Q("The office will print reports before the sitting begins today.", "print the report"), true);
+  assert.equal(Q("The clerk may alter records of the sitting before the vote is taken.", "alter the record"), true);
+  assert.equal(Q("The member goes home after the sitting has ended for the day.", "go home"), true);
+  assert.equal(Q("Members may be seated in the gallery before the vote.", "seat the member"), true);
+  assert.equal(Q("The Speaker named the member before the sitting began today.", "name a member"), true);
+  assert.equal(Q("The House may suspend a sitting when the Speaker so decides.", "suspend a sitting"), true);
+  assert.equal(Q("A general debate is held on the question before the vote.", "hold a debate"), true);
+});
+
+test("a plural is not folded when it is a different sense", () => {
+  const refused: Array<[string, string, string]> = [
+    ["The means were adopted before the sitting began today.", "adopt the mean", "means"],
+    ["The orders were read before the sitting began today.", "read an order", "orders"],
+    ["The leaves were granted before the sitting began today.", "grant leave", "leaves"],
+    ["The leaves were raked before the sitting began today.", "rake the leaf", "leaves/leaf"],
+    ["The lives were recorded before the sitting began today.", "record the life", "lives"],
+    ["The minutes were read before the sitting began today.", "read the minute", "minutes"],
+    ["The customs were noted before the sitting began today.", "note the custom", "customs"],
+    ["The damages were awarded before the sitting began today.", "award the damage", "damages"],
+    ["The goods were seized before the sitting began today.", "seize the good", "goods"],
+    ["The arms were laid on the Table before the sitting began.", "lay the arm", "arms"],
+    ["The premises were vacated before the sitting began today.", "vacate the premise", "premises"],
+    ["The dies were cast before the sitting began today.", "cast the die", "dies"],
+    ["The names were read before the sitting began today.", "read the name", "names"],
+    ["The statu was read before the sitting began today.", "read the status", "status"],
+    ["The alia was read before the sitting began today.", "read the alias", "alias"],
+  ];
+  for (const [quote, action, label] of refused) assert.equal(Q(quote, action), false, label);
+});
+
+test("a noun form does not count as the verb", () => {
+  assert.equal(Q("Names of members are recorded in the journal of the sitting.", "name a member"), false);
+  assert.equal(Q("The committee considers the bill and reports to the House before the vote.", "consider the report"), false);
+  assert.equal(Q("The committee reports.", "consider the report"), false);
+});
+
+test("shared verb forms do not cross paradigms", () => {
+  assert.equal(forms("lie").includes("lay"), false);
+  assert.equal(forms("grind").includes("ground"), false);
+  assert.equal(Q("A member may lay a paper on the Table.", "lie a paper"), false);
+  assert.equal(Q("The committee ground the bill into an amendment today.", "grind the bill"), false);
+  assert.equal(Q("A member may lay a paper on the Table.", "lay a paper"), true);
+});
+
+test("the order in which business was moved does not attest an order", () => {
+  assert.equal(Q("The order in which they were moved is set out below for the sitting.", "move the order"), false);
+  assert.equal(Q("Standing Orders were moved at the start of the sitting today.", "move an order"), false);
+  assert.equal(Q("The order was read before the sitting began today.", "read the order"), true);
+});
+
+test("every occurrence of the act must have the asked polarity", () => {
+  assert.equal(Q("No general debate is held on the question before the vote.", "hold a debate"), false);
+  assert.equal(Q("No clause or clauses may be passed at that sitting of the House.", "pass a clause"), false);
+  assert.equal(Q("The House may suspend a sitting when the Speaker so decides.", "not suspend a sitting"), false);
+  assert.equal(Q("The House may not suspend a sitting when the Speaker so decides.", "not suspend a sitting"), true);
+  assert.equal(Q("A debate is held and no debate is held on the same question today.", "hold a debate"), false);
+});
+
+test("number guards still refuse the folds they exist to block", () => {
+  // foldPlural family: -ies, -es after a sibilant, and a single -s.
+  assert.equal(Q(pluralQuote("bodies", "consulted"), "consult the body"), true);
+  assert.equal(Q(pluralQuote("boxes", "opened"), "open the box"), true);
+  assert.equal(Q(pluralQuote("churches", "named"), "name the church"), true);
+  assert.equal(Q("The House may refer matters to the committee before the sitting ends.", "refer the matter"), true);
+  // Closed-class guard: "these" is not a stem of "theses".
+  assert.equal(Q("These rules were stated before the sitting began today.", "state the thesis"), false);
+  assert.equal(Q("These rules were stated before the sitting began today.", "state the theses"), false);
+  // Invariant rule: news is not the plural of new, and series does not fold to sery.
+  assert.equal(Q("The news was read before the sitting began today.", "read the new"), false);
+  assert.equal(Q("The sery was printed before the sitting began today.", "print the series"), false);
+  // Length guard: a two-letter stem has no regular plural, and a bad fold is not kept.
+  assert.equal(Q("The ids were listed before the sitting began today.", "list the id"), false);
+  assert.equal(Q("The id was listed before the sitting began today.", "list the ids"), false);
+  assert.equal(Q(pluralQuote("oxen", "counted"), "count the ox"), true);
+  // Irregular branch: children is not a regular -s plural.
+  assert.equal(Q(pluralQuote("children", "seated"), "seat the child"), true);
+  // Folded-equals-singular guard: bases belongs to basis, not to base.
+  assert.equal(Q(pluralQuote("bases", "stated"), "state the base"), false);
+  assert.equal(Q(singularQuote("base", "stated"), "state the bases"), false);
+  assert.equal(Q(singularQuote("base", "stated"), "state the basis"), false);
+  assert.equal(Q(pluralQuote("bases", "stated"), "state the basis"), true);
 });
 
 test("a quote that does not mention the act does not attest", () => {
