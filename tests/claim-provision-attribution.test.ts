@@ -6,6 +6,8 @@ import {
   pruneUnattributedClaimSentences,
   verbLemma,
 } from "../lib/ai/claim-provision-attribution";
+import { FALLBACK_NOTICE } from "../lib/open-order/status-line";
+import { answerDraft, askRoute, assertWithheldPayload, QUOTE } from "./answer-route-harness";
 
 const SR_195_1 = {
   citationLabel: "195/1",
@@ -112,11 +114,61 @@ test("when every sentence fails attribution, prunedText is empty so caller withh
   assert.equal(result.prunedText, "");
 });
 
+test("a clause boundary before the verb is not the prohibited verb", () => {
+  const verbs = extractProhibitionPredicates(
+    "A member cannot if the Speaker consents ask a supplementary question.",
+  ).map((item) => item.verb);
+  assert.deepEqual(verbs, []);
+});
+
+test("an uncited prohibition sentence is kept", () => {
+  const sentence = "A member cannot ask a supplementary question on behalf of another member.";
+  const result = pruneUnattributedClaimSentences({
+    answerText: `Bottom line:\n${sentence}`,
+    authorities: [SR_195_1],
+  });
+  assert.equal(result.removedSentences.length, 0);
+  assert.equal(result.checkedSentenceCount, 0);
+  assert.ok(result.prunedText.includes(sentence));
+});
+
 test("a negative subject does not cross a subordinate clause into a later modal", () => {
   const verbs = extractProhibitionPredicates(
     "The House has no rule on whether a member may postpone a notice of motion.",
   ).map((item) => item.verb);
   assert.deepEqual(verbs, []);
+});
+
+const UNATTRIBUTED = "A member cannot ask a supplementary question on behalf of another member [SO 1].";
+
+test("a prohibition the post-generation guard introduces is removed and a supported sentence stays", async () => {
+  const result = await askRoute({
+    draft: answerDraft([["Bottom line:", [`${QUOTE} [SO 1].`]]]),
+    applyAnswerCheck: async () => ({
+      status: "g1v28_edited",
+      text: `Bottom line:\n${QUOTE} [SO 1]. ${UNATTRIBUTED}`,
+    }),
+  });
+  assert.equal(result.done.abstained, false);
+  const served = String(result.done.answerText);
+  assert.ok(served.includes(QUOTE));
+  assert.equal(served.includes("cannot ask a supplementary question on behalf"), false);
+});
+
+test("a bare verdict left after an unattributed prohibition is withheld", async () => {
+  for (const verdict of ["No.", "Yes."]) {
+    const result = await askRoute({
+      draft: answerDraft([["Bottom line:", [`${QUOTE} [SO 1].`]]]),
+      applyAnswerCheck: async () => ({
+        status: "g1v28_edited",
+        text: `Bottom line:\n${verdict} ${UNATTRIBUTED}`,
+      }),
+    });
+    assertWithheldPayload(result, [FALLBACK_NOTICE]);
+    assert.equal(result.done.fallbackCode, "prune_emptied_draft");
+    assert.equal(String(result.serverAnswerText).includes("cannot ask a supplementary question on behalf"), false);
+    assert.equal(String(result.serverAnswerText).includes(`Bottom line:\n${verdict}`), false);
+  }
 });
 
 test("source meta-discourse is not misclassified as an unattributed prohibition", () => {

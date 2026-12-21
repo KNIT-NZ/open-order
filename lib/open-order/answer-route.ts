@@ -1815,7 +1815,11 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               noteClaimRemovals(attributionPrune.removedSentences.map((item) => item.code));
               outcomeState.pruned = true;
               noteCheckedWithholding();
-              return removeEmptyAnswerSections(normalizeAnswerFormatting(attributionPrune.prunedText));
+              const pruned = removeEmptyAnswerSections(normalizeAnswerFormatting(attributionPrune.prunedText));
+              // A bare "Yes." or "No." left behind is not a cited claim. The existing empty-draft
+              // fallback withholds it. A sentence that still cites a provision stays.
+              if (extractAnswerClaims(pruned).length === 0) return "";
+              return pruned;
             };
             finalAnswer = dropUnattributedProhibitions(finalAnswer);
             if (initialPrune.removedLines.length > 0) {

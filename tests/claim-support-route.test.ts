@@ -97,7 +97,7 @@ test("with the check on, the deterministic cases the existing checks miss are wi
     draft: draft(["No. A member must not rise when a division is called [SO 7(3)]."]),
   });
   assertWithheldPayload(negation, [FALLBACK_NOTICE]);
-  assert.equal(negation.done.fallbackCode, "no_grounded_claims");
+  assert.equal(negation.done.fallbackCode, "prune_emptied_draft");
   assert.equal(trace(negation.done).unattributed_prohibition, 1);
 });
 
