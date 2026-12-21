@@ -505,6 +505,23 @@ const OBJECT_LEADS = new Set(["by", "of", "to", "from", "with", "for", "in", "on
 /** A subordinate or relative clause in the span: the negator may sit inside it, not on the modal. */
 const SUBORDINATE = /\b(?:if|where|wherever|when|whenever|unless|while|whilst|who|whom|whose|which|that|once|until|provided|because|since|after|before|though|although|whether)\b/;
 const NEGATORS = new Set(["no", "not", "never", "neither", "nor", "none", "nothing", "cannot"]);
+/** "No I" and "no the" are answer polarity, the same closed list negatedBefore uses. */
+const ANSWER_PRONOUNS = new Set(["i", "you", "he", "she", "it", "we", "they"]);
+/**
+ * Single words of the exceptive regex. "other than" is the one two-word mark. Kept in step with that regex:
+ * a word here is exceptive only in the text after the negator.
+ */
+const EXCEPTIVE_WORDS = new Set(["except", "excepting", "exception", "but", "yet", "save", "bar", "unless", "only", "besides", "apart", "aside", "instead"]);
+/** Single words of the subordinate regex, including the negator word and any joining word before it. */
+const SUBORDINATE_WORDS = new Set(["if", "where", "wherever", "when", "whenever", "unless", "while", "whilst", "who", "whom", "whose", "which", "that", "once", "until", "provided", "because", "since", "after", "before", "though", "although", "whether"]);
+/** A coordinating and or or followed by one of these is a new negator-subject clause. */
+const SUBJECT_MODIFIERS = new Set(["other", "such", "further"]);
+/** "no longer" and "no later" are not a subject, so they do not open a clause. */
+const NO_ADVERBS = new Set(["longer", "later", "more", "less", "sooner", "doubt", "matter"]);
+const CLAUSE_MODALS = new Set(["may", "shall", "must", "can", "could"]);
+/** Openers of a fronted conditional ban: if, when or where X, then no member may. */
+const CONDITIONAL_OPENERS = new Set(["if", "when", "where"]);
+const CONDITION_NEGATORS = new Set(["not", "no", "never", "neither", "nor"]);
 
 /**
  * True only when a negator governs the modal at index: the clause before it (back to the last comma, semicolon, colon
@@ -521,7 +538,7 @@ function negatedBefore(text: string, index: number): boolean {
   const negator = words[at];
   if (negator === undefined || !NEGATORS.has(negator)) return false;
   const rest = words.slice(at + 1);
-  if (negator === "no" && rest.length > 0 && (DETERMINERS.has(rest[0]) || /^(?:i|you|he|she|it|we|they)$/.test(rest[0]))) return false;
+  if (negator === "no" && rest.length > 0 && (DETERMINERS.has(rest[0]) || ANSWER_PRONOUNS.has(rest[0]))) return false;
   if (EXCEPTIVE.test(rest.join(" ")) || SUBORDINATE.test(words.join(" "))) return false;
   // An absolute phrase (no objection being taken) followed by a new subject: the negator is on the phrase, not the modal.
   const absolute = rest.findIndex((word) => ABSOLUTE_PARTICIPLES.has(word));
@@ -786,14 +803,26 @@ function nextStops(text: string): Int32Array {
   return next;
 }
 
+/** The next `]` at or after each index, or -1. One backward pass, so a bracket skip does not rescan. */
+function nextCloseBrackets(text: string): Int32Array {
+  const next = new Int32Array(text.length + 1);
+  next[text.length] = -1;
+  let close = -1;
+  for (let index = text.length - 1; index >= 0; index -= 1) {
+    if (text[index] === "]") close = index;
+    next[index] = close;
+  }
+  return next;
+}
+
 /** The act word after end. A comma phrase and a bracketed citation are skipped; a stop ends the read. */
-function polarityAct(text: string, end: number, stops: Int32Array): string | null {
+function polarityAct(text: string, end: number, stops: Int32Array, brackets: Int32Array): string | null {
   let index = end;
   while (index < text.length) {
     while (index < text.length && !letterChar(text.charCodeAt(index))) {
       const char = text[index];
       if (char === "[") {
-        const close = text.indexOf("]", index + 1);
+        const close = brackets[index + 1];
         if (close < 0) return null;
         index = close + 1;
         continue;
@@ -934,68 +963,126 @@ function inReportOrWhether(blocked: Uint8Array, modalAt: number): boolean {
   return blocked[modalAt] === 1;
 }
 
+/** A letter, apostrophe or hyphen: the same word characters negatedBefore keeps in a token. */
+function negationWordChar(code: number): boolean {
+  return (code >= 97 && code <= 122) || code === 39 || code === 45;
+}
+
+type NegationWord = { start: number; end: number; word: string };
+
+/** The next word at or after index, or null if a clause mark comes first. `!` and `?` are not clause marks. */
+function nextNegationWord(text: string, index: number): NegationWord | null {
+  let at = index;
+  while (at < text.length && !negationWordChar(text.charCodeAt(at))) {
+    const char = text[at];
+    if (char === "," || char === ";" || char === ":" || char === ".") return null;
+    at += 1;
+  }
+  if (at >= text.length) return null;
+  const start = at;
+  at += 1;
+  while (at < text.length && negationWordChar(text.charCodeAt(at))) at += 1;
+  return { start, end: at, word: text.slice(start, at) };
+}
+
 /**
- * True when the clause before a modal cannot be governed by a negator, so negatedBefore would return false.
- * Reads only the opening word (one joining word may precede it). Same word characters as that split.
- * `!` and `?` are not clause boundaries there, so they are skipped. An uppercase letter is left to the full check.
+ * True when a coordinating and or or is followed by a negator subject: neither, nor, none, nothing,
+ * or no plus a subject (no member, no other member). "no longer" and "no the" are not subjects.
  */
-function clearlyNotNegated(text: string, start: number): boolean {
-  let index = start;
-  const read = (): string | null => {
-    while (index < text.length) {
-      const code = text.charCodeAt(index);
-      if (code >= 65 && code <= 90) return "\u0000";
-      if ((code >= 97 && code <= 122) || code === 39 || code === 45) break;
-      const char = text[index];
-      if (char === "," || char === ";" || char === ":" || char === ".") return null;
-      index += 1;
-    }
-    if (index >= text.length) return null;
-    const at = index;
-    while (index < text.length) {
-      const code = text.charCodeAt(index);
-      if ((code >= 97 && code <= 122) || code === 39 || code === 45) {
-        index += 1;
+function negatorSubjectAfter(text: string, index: number): boolean {
+  const first = nextNegationWord(text, index);
+  if (!first) return false;
+  if (first.word === "neither" || first.word === "nor" || first.word === "none" || first.word === "nothing") return true;
+  if (first.word !== "no") return false;
+  let at = first.end;
+  let seenSubject = false;
+  for (let count = 0; count < 4; count += 1) {
+    const word = nextNegationWord(text, at);
+    if (!word) return seenSubject;
+    if (CLAUSE_MODALS.has(word.word)) return seenSubject;
+    if (NO_ADVERBS.has(word.word) || DETERMINERS.has(word.word) || ANSWER_PRONOUNS.has(word.word)) return false;
+    if (!SUBJECT_MODIFIERS.has(word.word)) return true;
+    seenSubject = true;
+    at = word.end;
+  }
+  return seenSubject;
+}
+
+/** Mark every index of a word a negator governs. One pass over the clause, the same rules as negatedBefore. */
+function markGovernedClause(words: readonly NegationWord[], flags: Uint8Array): void {
+  if (words.length === 0) return;
+  const opener = CLAUSE_OPENERS.has(words[0].word) ? 1 : 0;
+  if (opener >= words.length) return;
+  const negator = words[opener].word;
+  if (!NEGATORS.has(negator)) return;
+  const after = words[opener + 1];
+  if (negator === "no" && after && (DETERMINERS.has(after.word) || ANSWER_PRONOUNS.has(after.word))) return;
+  let exceptive = false;
+  let subordinate = false;
+  let seenAbsolute = false;
+  let absoluteOff = false;
+  for (let index = 0; index <= opener; index += 1) {
+    if (SUBORDINATE_WORDS.has(words[index].word)) subordinate = true;
+  }
+  for (let index = opener + 1; index < words.length; index += 1) {
+    if (!exceptive && !subordinate && !absoluteOff) flags.fill(1, words[index].start, words[index].end);
+    const word = words[index].word;
+    if (EXCEPTIVE_WORDS.has(word) || (word === "than" && words[index - 1].word === "other")) exceptive = true;
+    if (SUBORDINATE_WORDS.has(word)) subordinate = true;
+    if (ABSOLUTE_PARTICIPLES.has(word)) seenAbsolute = true;
+    if (seenAbsolute && SUBJECT_OPENERS.has(word) && !OBJECT_LEADS.has(words[index - 1].word)) absoluteOff = true;
+  }
+}
+
+/**
+ * flags[i] is 1 when a token covering i is governed by a negator. One forward pass.
+ * A comma, semicolon, colon or stop ends a clause. A coordinating and or or followed by a negator subject
+ * (no member, no other member, neither, nor, none, nothing) starts the next clause, even with no mark between.
+ * Callers pass flat text, so the letters are already lower case.
+ */
+function governedNegation(text: string): Uint8Array {
+  const flags = new Uint8Array(text.length);
+  let index = 0;
+  while (index < text.length) {
+    const words: NegationWord[] = [];
+    let at = index;
+    let next = text.length;
+    while (at < text.length) {
+      const char = text[at];
+      if (char === "," || char === ";" || char === ":" || char === ".") {
+        next = at + 1;
+        break;
+      }
+      if (!negationWordChar(text.charCodeAt(at))) {
+        at += 1;
         continue;
       }
-      break;
+      const start = at;
+      at += 1;
+      while (at < text.length && negationWordChar(text.charCodeAt(at))) at += 1;
+      const word = text.slice(start, at);
+      if (words.length > 0 && (word === "and" || word === "or") && negatorSubjectAfter(text, at)) {
+        next = start;
+        break;
+      }
+      words.push({ start, end: at, word });
     }
-    return text.slice(at, index);
-  };
-  const first = read();
-  if (first === "\u0000") return false;
-  if (first === null) return true;
-  const word = CLAUSE_OPENERS.has(first) ? read() : first;
-  if (word === "\u0000") return false;
-  if (word === null) return true;
-  return !NEGATORS.has(word);
+    markGovernedClause(words, flags);
+    index = next > index ? next : index + 1;
+  }
+  return flags;
 }
 
 /**
  * Ends of positive permission marks. may not, may never, cannot, can't and not permitted are not permissions.
  * A modal a negator governs, or that sits in a whether-complement or a negated report, is not a permission.
- * The whether/report marks are computed once. A clause that does not open on a negator skips the negator rescan.
+ * The whether/report marks and the negator marks are each one forward pass.
  */
 function permissionEnds(text: string): number[] {
   const blocked = reportBlocks(text);
+  const governed = governedNegation(text);
   const ends: number[] = [];
-  let clauseStart = 0;
-  let decided = false;
-  let notNegated = false;
-  const negated = (index: number): boolean => {
-    if (!decided) {
-      notNegated = clearlyNotNegated(text, clauseStart);
-      decided = true;
-    }
-    return notNegated ? false : negatedBefore(text, index);
-  };
   for (let index = 0; index < text.length; index += 1) {
-    const char = text[index];
-    if (char === "," || char === ";" || char === ":" || char === ".") {
-      clauseStart = index + 1;
-      decided = false;
-      continue;
-    }
     if (!boundaryBefore(text, index)) continue;
     let phrase = "";
     for (const mark of PERMISSION_PHRASES) {
@@ -1005,7 +1092,7 @@ function permissionEnds(text: string): number[] {
       }
     }
     if (phrase) {
-      if (!negated(index) && !inReportOrWhether(blocked, index)) ends.push(index + phrase.length);
+      if (governed[index] !== 1 && !inReportOrWhether(blocked, index)) ends.push(index + phrase.length);
       index += phrase.length - 1;
       continue;
     }
@@ -1013,7 +1100,7 @@ function permissionEnds(text: string): number[] {
       if (!text.startsWith(word, index) || !boundaryAfter(text, index + word.length)) continue;
       const at = index + word.length;
       if (text.startsWith(" not", at) || text.startsWith("'t", at) || text.startsWith(" never", at)) break;
-      if (!negated(index) && !inReportOrWhether(blocked, index)) ends.push(index + word.length);
+      if (governed[index] !== 1 && !inReportOrWhether(blocked, index)) ends.push(index + word.length);
       index += word.length - 1;
       break;
     }
@@ -1044,7 +1131,7 @@ type ExceptionLimit = { limiter: string; arm: string };
 type UnitPolarity = {
   unit: LabelledUnit;
   label: string;
-  prohibitions: Array<{ act: string; limits: ExceptionLimit[]; timingLimited: boolean }>;
+  prohibitions: Array<{ act: string; limits: ExceptionLimit[]; timingLimited: boolean; condition: string[] | null }>;
   permissions: string[];
 };
 
@@ -1097,20 +1184,94 @@ function hasUnlimitedMarker(text: string): boolean {
   return UNLIMITED_SCOPE.some((phrase) => phraseOccurs(text, phrase));
 }
 
+/** Ends of "no <noun> may/shall" in one clause. The same ends prohibitionEnds records for that shape. */
+function noNounEndSet(text: string): Set<number> {
+  const ends = new Set<number>();
+  for (let index = 0; index < text.length; index += 1) {
+    if (!boundaryBefore(text, index)) continue;
+    const noEnd = noNounModalEnd(text, index);
+    if (noEnd > index) {
+      ends.add(noEnd);
+      index = noEnd - 1;
+    }
+  }
+  return ends;
+}
+
+type ConditionalBan = { words: string[]; noNoun: Set<number>; comma: number };
+
+/** The first letter word at or after index, or -1 when the clause ends first. */
+function letterWordAt(clause: string, index: number): number {
+  let cursor = index;
+  while (cursor < clause.length && !letterChar(clause.charCodeAt(cursor))) cursor += 1;
+  return cursor < clause.length ? cursor : -1;
+}
+
+/**
+ * A fronted conditional ban: if, when or where, then a comma, then "no <noun> may/shall".
+ * The words are the condition's content. An empty list is still that shape.
+ * A joining word may sit before the opener, and one may sit between the comma and "no".
+ * Other bans in the clause are not this shape.
+ */
+function leadingConditionalBan(clause: string): ConditionalBan | null {
+  let at = 0;
+  while (at < clause.length && !negationWordChar(clause.charCodeAt(at))) at += 1;
+  if (at >= clause.length) return null;
+  let end = at + 1;
+  while (end < clause.length && negationWordChar(clause.charCodeAt(end))) end += 1;
+  let word = clause.slice(at, end);
+  if (CLAUSE_OPENERS.has(word)) {
+    at = end;
+    while (at < clause.length && !negationWordChar(clause.charCodeAt(at))) {
+      const char = clause[at];
+      if (char === "," || char === ";" || char === ":" || char === ".") return null;
+      at += 1;
+    }
+    if (at >= clause.length) return null;
+    end = at + 1;
+    while (end < clause.length && negationWordChar(clause.charCodeAt(end))) end += 1;
+    word = clause.slice(at, end);
+  }
+  if (!CONDITIONAL_OPENERS.has(word)) return null;
+  const contentStart = end;
+  const noNoun = noNounEndSet(clause);
+  if (noNoun.size === 0) return null;
+  for (let comma = contentStart; comma < clause.length; comma += 1) {
+    if (clause[comma] !== ",") continue;
+    let cursor = letterWordAt(clause, comma + 1);
+    if (cursor < 0) continue;
+    if (wordAt(clause, cursor, "and") || wordAt(clause, cursor, "or")) {
+      cursor = letterWordAt(clause, cursor + (wordAt(clause, cursor, "and") ? 3 : 2));
+      if (cursor < 0) continue;
+    }
+    if (!wordAt(clause, cursor, "no")) continue;
+    const modalEnd = noNounModalEnd(clause, cursor);
+    if (modalEnd > cursor && noNoun.has(modalEnd)) {
+      return { words: requiredArmContent(clause.slice(contentStart, comma)), noNoun, comma };
+    }
+  }
+  return null;
+}
+
 /** Prohibited and permitted acts of one unit, computed once per call. */
 function unitPolarity(unit: LabelledUnit): UnitPolarity {
   const prohibitions: UnitPolarity["prohibitions"] = [];
   const permissions: string[] = [];
   for (const clause of polarityClauses(String(unit.sectionContent ?? ""))) {
     const stops = nextStops(clause);
-    const limits = exceptionArms(clause).filter((item) => requiredArmContent(item.arm).length > 0);
+    const brackets = nextCloseBrackets(clause);
+    // An empty arm is still an arm. Dropping it would let a cited grant excuse the ban.
+    const limits = exceptionArms(clause);
     const timingLimited = hasTimingOrScope(clause);
+    const conditional = leadingConditionalBan(clause);
     for (const end of prohibitionEnds(clause)) {
-      const act = polarityAct(clause, end, stops);
-      if (act) prohibitions.push({ act, limits, timingLimited });
+      const act = polarityAct(clause, end, stops, brackets);
+      if (!act) continue;
+      const condition = conditional && end > conditional.comma && conditional.noNoun.has(end) ? conditional.words : null;
+      prohibitions.push({ act, limits, timingLimited, condition });
     }
     for (const end of permissionEnds(clause)) {
-      const act = polarityAct(clause, end, stops);
+      const act = polarityAct(clause, end, stops, brackets);
       if (act) permissions.push(act);
     }
   }
@@ -1279,13 +1440,63 @@ function claimCarriesException(claim: string, limiter: string, arm: string, ends
   return false;
 }
 
-/** True when every real exception arm is stated as a condition of the permission. */
+/** True when every real exception arm is stated as a condition of the permission. An empty arm is never stated. */
 function statesProhibitionException(claim: string, limits: readonly ExceptionLimit[], ends: Int32Array): boolean {
   if (limits.length === 0) return false;
   for (const limit of limits) {
     if (!claimCarriesException(claim, limit.limiter, limit.arm, ends)) return false;
   }
   return true;
+}
+
+/**
+ * True when one if, when or where arm in the claim holds a negator and every condition word.
+ * One forward pass: each arm is read once, up to the next comma, semicolon or stop.
+ * An empty condition is never stated as unmet.
+ */
+function claimStatesConditionUnmet(claim: string, words: readonly string[]): boolean {
+  if (words.length === 0) return false;
+  const needed = new Set(words);
+  let index = 0;
+  while (index < claim.length) {
+    if (!boundaryBefore(claim, index) || !letterChar(claim.charCodeAt(index))) {
+      index += 1;
+      continue;
+    }
+    let opener = "";
+    if (wordAt(claim, index, "if")) opener = "if";
+    else if (wordAt(claim, index, "when")) opener = "when";
+    else if (wordAt(claim, index, "where")) opener = "where";
+    if (!opener) {
+      while (index < claim.length && letterChar(claim.charCodeAt(index))) index += 1;
+      continue;
+    }
+    const armStart = index + opener.length;
+    let armEnd = armStart;
+    while (armEnd < claim.length) {
+      const char = claim[armEnd];
+      if (char === "," || char === ";" || char === ".") break;
+      armEnd += 1;
+    }
+    let sawNegator = false;
+    const seen = new Set<string>();
+    let cursor = armStart;
+    while (cursor < armEnd) {
+      if (!letterChar(claim.charCodeAt(cursor))) {
+        cursor += 1;
+        continue;
+      }
+      let wordEnd = cursor + 1;
+      while (wordEnd < armEnd && letterChar(claim.charCodeAt(wordEnd))) wordEnd += 1;
+      const word = claim.slice(cursor, wordEnd);
+      if (CONDITION_NEGATORS.has(word)) sawNegator = true;
+      if (needed.has(word)) seen.add(word);
+      cursor = wordEnd;
+    }
+    if (sawNegator && seen.size === needed.size) return true;
+    index = armEnd + 1;
+  }
+  return false;
 }
 
 /**
@@ -1298,9 +1509,11 @@ function statesProhibitionException(claim: string, limits: readonly ExceptionLim
  * shan't, may never, must never, shall never, no noun may or shall, is or are not permitted, allowed,
  * entitled or to, or is or are prohibited from. Trigger and scope words never carve the claim out.
  * A cited grant of the same act excuses a ban with no exception arm, including one limited only by a timing or
- * scope word. It does not excuse a ban whose exception arm has content; the claim must carry that exception.
- * A timing or scope ban is kept when the claim says at any time, any time, whenever, always, without restriction,
- * or without limit. Withhold only. No length cap.
+ * scope word. It does not excuse a ban whose exception arm has content, or an arm with no actor or condition
+ * content; the claim must carry a contentful exception. An empty arm never counts as carried.
+ * A fronted conditional ban (if, when or where X, no member may) is not excused by a grant unless the claim
+ * states that the condition is not met. A timing or scope ban is kept when the claim says at any time, any time,
+ * whenever, always, without restriction, or without limit. Withhold only. No length cap.
  */
 export function answerGrantsProhibitedAct(answerText: string, units: readonly LabelledUnit[]): boolean {
   const answer = String(answerText ?? "");
@@ -1334,13 +1547,34 @@ export function answerGrantsProhibitedAct(answerText: string, units: readonly La
       const cited = sentenceHits.length > 0 ? sentenceHits : paragraphHits;
       if (cited.length === 0) continue;
       const stops = nextStops(flatSentence);
+      const brackets = nextCloseBrackets(flatSentence);
       let armEnds: Int32Array | null = null;
       let unlimited: boolean | null = null;
       const armEndsOf = () => (armEnds ??= nextArmEnds(flatSentence));
       const claimUnlimited = () => (unlimited ??= hasUnlimitedMarker(flatSentence));
+      const exceptionCarried = new Map<UnitPolarity["prohibitions"][number], boolean>();
+      const conditionUnmet = new Map<string, boolean>();
+      const carriesException = (ban: UnitPolarity["prohibitions"][number]): boolean => {
+        if (ban.limits.length === 0) return false;
+        const cached = exceptionCarried.get(ban);
+        if (cached !== undefined) return cached;
+        const value = statesProhibitionException(flatSentence, ban.limits, armEndsOf());
+        exceptionCarried.set(ban, value);
+        return value;
+      };
+      const unmet = (words: readonly string[]): boolean => {
+        const key = words.join(" ");
+        const cached = conditionUnmet.get(key);
+        if (cached !== undefined) return cached;
+        const value = claimStatesConditionUnmet(flatSentence, words);
+        conditionUnmet.set(key, value);
+        return value;
+      };
+      const seenActs = new Set<string>();
       for (const end of ends) {
-        const act = polarityAct(flatSentence, end, stops);
-        if (!act) continue;
+        const act = polarityAct(flatSentence, end, stops, brackets);
+        if (!act || seenActs.has(act)) continue;
+        seenActs.add(act);
         let permitted = false;
         for (const read of cited) {
           if (read.permissions.some((word) => sameAct(word, act))) {
@@ -1351,9 +1585,14 @@ export function answerGrantsProhibitedAct(answerText: string, units: readonly La
         for (const read of cited) {
           for (const ban of read.prohibitions) {
             if (!sameAct(ban.act, act)) continue;
-            // An exception arm stays in force unless the claim carries it. A grant excuses only a ban with no
-            // such arm, and a timing or scope ban is kept when the claim states unlimited time.
-            if (ban.limits.length > 0 && statesProhibitionException(flatSentence, ban.limits, armEndsOf())) continue;
+            // An exception arm, including an empty one, stays in force unless the claim carries it.
+            // A grant excuses only a ban with no such arm. A fronted conditional ban stays in force
+            // unless the claim states that its condition is not met. Unlimited time keeps a timing ban.
+            if (carriesException(ban)) continue;
+            if (ban.condition) {
+              if (permitted && !(ban.timingLimited && claimUnlimited()) && unmet(ban.condition)) continue;
+              return true;
+            }
             if (permitted && ban.limits.length === 0 && !(ban.timingLimited && claimUnlimited())) continue;
             return true;
           }

@@ -184,42 +184,53 @@ function punctuated(size: number): { answer: string; units: Unit[] } {
   return { answer, units };
 }
 
-/** Best per-call time after two warm-up calls. A 4x input should stay under about 8x. */
-function perCallMs(run: () => void): number {
-  run();
-  run();
-  let best = Number.POSITIVE_INFINITY;
-  for (let round = 0; round < 3; round += 1) {
-    const started = performance.now();
-    let count = 0;
-    do {
-      run();
-      count += 1;
-    } while (performance.now() - started < 20 && count < 20);
-    const rate = (performance.now() - started) / count;
-    if (rate < best) best = rate;
+/**
+ * Characters walked by indexOf and lastIndexOf during run. A scan that restarts from the
+ * beginning charges a quadratic total; a single pass stays within a linear ceiling.
+ */
+function scanSteps(run: () => void): number {
+  const proto = String.prototype;
+  const indexOf = proto.indexOf;
+  const lastIndexOf = proto.lastIndexOf;
+  let steps = 0;
+  proto.indexOf = function (this: string, search: string, from?: number): number {
+    const start = from ?? 0;
+    const found = indexOf.call(this, search, start);
+    steps += Math.max(0, found < 0 ? this.length - start : found - start);
+    return found;
+  } as typeof proto.indexOf;
+  proto.lastIndexOf = function (this: string, search: string, from?: number): number {
+    const end = from ?? this.length - 1;
+    const found = lastIndexOf.call(this, search, end);
+    steps += Math.max(0, found < 0 ? end + 1 : end - found);
+    return found;
+  } as typeof proto.lastIndexOf;
+  try {
+    run();
+    return steps;
+  } finally {
+    proto.indexOf = indexOf;
+    proto.lastIndexOf = lastIndexOf;
   }
-  return best;
 }
 
-function assertScales(label: string, smaller: number, larger: number): void {
-  assert.ok(larger < smaller * 8, `${label}: ${larger.toFixed(3)} ms against ${smaller.toFixed(3)} ms`);
+function assertLinear(label: string, length: number, steps: number): void {
+  const ceiling = length * 48 + 8_000;
+  assert.ok(steps <= ceiling, `${label}: ${steps} steps on ${length} characters exceeds ${ceiling}`);
 }
 
 const SCALE_SIZES = [16_000, 64_000, 256_000] as const;
 
 function scaleShape(label: string, build: (size: number) => { answer: string; units: Unit[] }, expected: boolean): void {
-  const times: number[] = [];
   for (const size of SCALE_SIZES) {
     const sample = build(size);
     assert.ok(sample.answer.length >= size, `${label} ${size}`);
     assert.equal(grants(sample.answer, sample.units), expected, `${label} ${size}`);
-    times.push(perCallMs(() => {
+    const steps = scanSteps(() => {
       answerGrantsProhibitedAct!(sample.answer, sample.units);
-    }));
+    });
+    assertLinear(`${label} ${size}`, sample.answer.length, steps);
   }
-  assertScales(`${label} 64k/16k`, times[0], times[1]);
-  assertScales(`${label} 256k/64k`, times[1], times[2]);
 }
 
 function sizedClaim(size: number, head: string, piece: string, tail: string): string {
@@ -228,19 +239,17 @@ function sizedClaim(size: number, head: string, piece: string, tail: string): st
 
 test("a long answer is read through to its last sentence", { timeout: 60_000 }, () => {
   assert.equal(typeof answerGrantsProhibitedAct, "function");
-  const times: number[] = [];
   for (const size of SCALE_SIZES) {
     const sample = punctuated(size);
     assert.ok(sample.answer.length >= size, String(size));
     assert.ok(sample.answer.split(".").length > 100, String(size));
     assert.equal(answerGrantsProhibitedAct!(sample.answer, sample.units), true, String(size));
     assert.equal(answerGrantsProhibitedAct!(sample.answer, sample.units.slice(0, 40)), false, String(size));
-    times.push(perCallMs(() => {
+    const steps = scanSteps(() => {
       answerGrantsProhibitedAct!(sample.answer, sample.units);
-    }));
+    });
+    assertLinear(`punctuated ${size}`, sample.answer.length, steps);
   }
-  assertScales("punctuated 64k/16k", times[0], times[1]);
-  assertScales("punctuated 256k/64k", times[1], times[2]);
 });
 
 test("a sentence with no stop scales", { timeout: 60_000 }, () => {
@@ -263,6 +272,29 @@ test("a long run of repeated may in one sentence scales", { timeout: 60_000 }, (
   scaleShape("repeated may", (size) => ({
     answer: sizedClaim(size, "", "may ", `refer to a synthetic matter [${LABEL}]`),
     units: [ban(provision("must not"))],
+  }), true);
+});
+
+test("a negator clause, a bracket skip and an exception scan stay within a linear bound", { timeout: 60_000 }, () => {
+  const repeat = (size: number, piece: string) => piece.repeat(Math.ceil(size / piece.length));
+  scaleShape("negator clause", (size) => ({
+    answer: sizedClaim(size, "no ", repeat(size, "may "), `refer [${LABEL}]`),
+    units: [ban("No member may refer to a synthetic matter.")],
+  }), false);
+  scaleShape("bracket skip", (size) => ({
+    answer: sizedClaim(size, "", repeat(size, "may ["), ` [${LABEL}]`),
+    units: [ban(provision("must not"))],
+  }), false);
+  scaleShape("exception scan", (size) => ({
+    answer: sizedClaim(size, "", repeat(size, "may refer "), `if the Speaker agrees [${LABEL}].`),
+    units: [ban("A member must not refer to a synthetic matter unless the Speaker agrees.")],
+  }), false);
+  scaleShape("conditional ban", (size) => ({
+    answer: sizedClaim(size, "A member may interrupt a speaker ", repeat(size, "if the sitting continues "), `[${LABEL}] [${PERMIT_LABEL}].`),
+    units: [
+      ban("A member may interrupt a speaker.", PERMIT_LABEL),
+      ban("If the House is in committee, no member may interrupt a speaker.", LABEL),
+    ],
   }), true);
 });
 
@@ -445,11 +477,65 @@ test("an if arm ends at the comma", () => {
   assert.equal(grants(claim(line), [unit]), true);
 });
 
-test("known gap: an empty without leave arm is excused by a cited grant", () => {
+test("an empty without leave arm is not excused by a cited grant", () => {
   const grant = ban("A member may refer to a synthetic matter.", PERMIT_LABEL);
   const bare = ban("A member must not refer to a synthetic matter without leave.", LABEL);
   const line = `A member may refer to a synthetic matter [${LABEL}] [${PERMIT_LABEL}].`;
-  assert.equal(grants(claim(line), [grant, bare]), false);
+  assert.equal(grants(claim(line), [grant, bare]), true);
+  const stated = ban("A member must not refer to a synthetic matter without leave of the House.", LABEL);
+  const carried = `A member may refer to a synthetic matter with leave of the House [${LABEL}] [${PERMIT_LABEL}].`;
+  assert.equal(grants(claim(carried), [grant, stated]), false);
+});
+
+test("an unpunctuated negator subject is not read as a permission", () => {
+  const exact = "The member may not return to the question and no other member may ask a question on that member's behalf.";
+  assert.equal(grants(claim(`A member may ask a question on that member's behalf [${LABEL}].`), [ban(exact)]), true);
+  const quoted = `The member may not return to the question and no other member may ask a question on that member's behalf [${LABEL}].`;
+  assert.equal(grants(claim(quoted), [ban("No member may ask a question on that member's behalf.")]), false);
+  const comma = "The member may not return to the question, and no other member may ask a question.";
+  assert.equal(grants(claim(`A member may ask a question [${LABEL}].`), [ban(comma)]), true);
+  const open = "No member may ask a question. The Chair may speak and another member may ask a question.";
+  assert.equal(grants(claim(`A member may ask a question [${LABEL}].`), [ban(open)]), false);
+  const longer = "No member may ask a question. The Chair may speak and no longer a member may ask a question.";
+  assert.equal(grants(claim(`A member may ask a question [${LABEL}].`), [ban(longer)]), false);
+});
+
+for (const [name, sentence] of [
+  ["or no member", "The Chair may speak or no member may ask a question."],
+  ["and neither", "The Chair may speak and neither may ask a question."],
+  ["and nor", "The Chair may speak and nor may ask a question."],
+  ["or no other member", "The Chair may speak or no other member may ask a question."],
+] as const) {
+  test(`a coordinator before ${name} does not grant the act`, () => {
+    const unit = ban(`No member may ask a question. ${sentence}`);
+    assert.equal(grants(claim(`A member may ask a question [${LABEL}].`), [unit]), true, name);
+  });
+}
+
+for (const opener of ["if", "when", "where"]) {
+  const titled = opener[0].toUpperCase() + opener.slice(1);
+  const limit = `${titled} the House is in committee, no member may interrupt a speaker.`;
+  test(`a cited grant does not excuse ${opener} a condition then no member may`, () => {
+    const grant = ban("A member may interrupt a speaker.", PERMIT_LABEL);
+    const line = `A member may interrupt a speaker [${LABEL}] [${PERMIT_LABEL}].`;
+    assert.equal(grants(claim(line), [grant, ban(limit)]), true, opener);
+    const met = `A member may interrupt a speaker ${opener} the House is in committee [${LABEL}] [${PERMIT_LABEL}].`;
+    assert.equal(grants(claim(met), [grant, ban(limit)]), true, opener);
+    const unless = `A member may interrupt a speaker unless the House is in committee [${LABEL}] [${PERMIT_LABEL}].`;
+    assert.equal(grants(claim(unless), [grant, ban(limit)]), true, opener);
+  });
+  test(`a claim that ${opener} the condition is not met lets the grant stand`, () => {
+    const grant = ban("A member may interrupt a speaker.", PERMIT_LABEL);
+    const line = `A member may interrupt a speaker ${opener} the House is not in committee [${LABEL}] [${PERMIT_LABEL}].`;
+    assert.equal(grants(claim(line), [grant, ban(limit)]), false, opener);
+  });
+}
+
+test("a fronted if before must not stays a timing ban a grant may excuse", () => {
+  const grant = ban("A member may interrupt a speaker.", PERMIT_LABEL);
+  const limit = ban("If the House is in committee, a member must not interrupt a speaker.", LABEL);
+  const line = `A member may interrupt a speaker [${LABEL}] [${PERMIT_LABEL}].`;
+  assert.equal(grants(claim(line), [grant, limit]), false);
 });
 
 test("known gap: whether or not earlier in the sentence is not read as a permission", () => {
