@@ -34,13 +34,13 @@
     "SR-PACK-MANIFEST.sha256": "8b813818150c461d5aba53c6b328c1631aad65f5d891b5c575a5d026ad68a1b1",
     "build-sr-pack.mjs": "a31cd37f7bf3b51b6f719837ed433766ff1935f510a28f458ef30ba41ab203b7",
     "sr-fingerprints.json": "c33a830c6d442dffaedd8643680484dabf8fd6605bdc44fbfa09284a083de41f",
-    "headD-identity-digests.json": "3b73cc31f5c3c0ac2fef0af3e97bc92595934c8af7724861cb799a1837f18752",
+    "headD-identity-digests.json": "5f86c864d2f32e12d43185b0720b66254b48fd7877ce79ff8e6db88c911ff3f4",
     "m3-regression-v1.json": "b67802b874185d7c4626c20369fa62619ee23236a2f812f54db72803539920f8",
     "m3-regression-v2.json": "bd60fe9685b6cd63d6878b99cd5af404d62e1c4f1fa01a7fb0270b9e5097178d",
     "wp2/WP2-CITE-FIXTURES-v1.6-public.jsonl": "8229c3423f90c59f77c75cb2299c28c73d0590ed5ba55efa1806bda0b0603f83",
     "wp2/WP2-CITE-FIXTURES-v1.6-public.SHA256SUMS": "d54dfeb0d94660aa4a407b053f0fd16e39d34ef0b21e495e8aa2b461de433165",
     "m3-regression-v3.json": "c34ed783ed82c4e8d2011ddfe7f86f86d7d7fac3ba99186a0e964e1e462652a8",
-    "headD-identity-withheld-digests.json": "aebdb8fbd3d1bd7e854e98b149bbd36f7b5cac3bfae20785d1e4549a0437befc",
+    "headD-identity-withheld-digests.json": "c753f1b027de284e56e3172edbc63a130449bd15330eda9848314fb342c2d878",
     "client-skew/b693d4a3/components/open-order/AnswerStatusLine.tsx": "7692b3ba4e1e2a0335527eff616239a43cf9c3d39a58017af42691fac9a9dedc",
     "client-skew/b693d4a3/components/open-order/AssistantPanel.tsx": "3f63e596f7ccb89d4b6b00897eb7283dc87b10fc28d3a51a03332034533b5629",
     "client-skew/b693d4a3/components/open-order/AuthorityCiteLink.tsx": "c2b7a4adc587aa93c85133cd0d4483df122402f2f89e2ad72590975cdf450546",
@@ -84,6 +84,6 @@
     "client-skew/f6d4b1f8/lib/open-order/public-diagnostics.ts": "203882c6897cf00fb4c6a1b2ebc2c47ee20e8c118f56ac835dd80aadf678cf54",
     "client-skew/f6d4b1f8/lib/open-order/status-line.ts": "9d4634b08470f2245c8d7fcaa13a87e2eaa205c7bb80595328e0bfd143de3161",
     "client-skew/f6d4b1f8/lib/open-order/types.ts": "53678e7aa09450a3b1034eb3dbf7e4bc8507edb88da11105161957d1ddac93ed",
-    "served-identity-main.json": "f306ea31fb64965c6829f3b237101ef41cf41fc75e53d2ad942bac31f52eea05"
+    "served-identity-main.json": "596d0a6508eb78d31c73a47c44ed9834ce46a4b2cfe252bfe878b1cd191e8648"
   }
 }
