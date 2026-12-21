@@ -1,4 +1,4 @@
-import { ARTICLES, CLOSED_CLASS, DETERMINERS, PRONOUNS } from "@/lib/closed-class.js";
+import { ARTICLES, CLOSED_CLASS, DETERMINERS, PREPOSITIONS, PRONOUNS } from "@/lib/closed-class.js";
 import { foldPlural } from "@/lib/plural-fold.js";
 
 /**
@@ -404,6 +404,9 @@ for (const [singular, plurals] of Object.entries(IRREGULAR_OBJECT_PLURALS)) {
 }
 
 const NEGATORS = new Set(["without", "not", "no", "never", "non"]);
+const BE_FORMS = new Set(["am", "is", "are", "was", "were", "be", "been", "being"]);
+const RELATIVE_WORDS = new Set(["who", "whom", "whose", "which", "that"]);
+const PREPOSITION_SET = new Set<string>(PREPOSITIONS);
 const PRONOUN_SET = new Set<string>(PRONOUNS);
 const DETERMINER_SET = new Set<string>([...ARTICLES, ...DETERMINERS, ...PRONOUNS]);
 /** Nouns that can be the subject of a finite verb in these texts. Modifiers are not included. */
@@ -509,6 +512,8 @@ function acceptDifferentFold(folded: string, plural: string, singular: string): 
 function numberSurfaces(word: string): ReadonlySet<string> {
   const out = new Set<string>([word]);
   if (!/^[a-z]+$/.test(word) || DISTINCT_SENSE.has(word)) return out;
+  // Invariant words stay whole. fish is not invariant: it also has fishes.
+  if (INVARIANT_NUMBER.has(word)) return out;
   const own = IRREGULAR_OBJECT_PLURALS[word];
   if (own) {
     // Irregular branch: children, people, indices and the other listed plurals.
@@ -584,16 +589,196 @@ function countsAsVerb(words: string[], index: number, base: string): boolean {
   return true;
 }
 
-/** Polarities (true = negated) of one object word. Every matched token is recorded. */
-function objectPolarities(words: string[], word: string, verbForms: ReadonlySet<string>, inQuote: boolean): Set<boolean> {
-  const out = new Set<boolean>();
-  const negated = negatedForms(word);
+/** A form main already accepted: the base, the closed listed table, or a regular ending. */
+function legacyVerbForm(base: string, token: string): boolean {
+  if (token === base) return true;
+  if (LISTED_VERB_FORMS[base]?.includes(token)) return true;
+  const root = base.endsWith("e") ? base.slice(0, -1) : base;
+  return token === `${base}s` || token === `${root}ed` || token === `${root}ing`;
+}
+
+function addHead(into: Set<number>, head: number): void {
+  if (head >= 0) into.add(head);
+}
+
+/** Object heads of one verb: its noun phrase, a passive subject, or the noun an infinitive controls. No distance cap. */
+function adjectiveAfterCopula(base: string, token: string): boolean {
+  if (token !== base) return false;
+  const forms = plannerVerbForms(base);
+  const root = base.endsWith("e") ? base.slice(0, -1) : base;
+  return forms.has(`${base}ed`) || forms.has(`${root}ed`);
+}
+
+function governedByVerb(words: string[], verbAt: number, base: string): Set<number> {
+  const into = new Set<number>();
+  let beAt = -1;
+  for (let i = verbAt - 1; i >= 0 && (CLOSED_CLASS.has(words[i]) || NEGATORS.has(words[i])); i -= 1) {
+    if (BE_FORMS.has(words[i])) { beAt = i; break; }
+  }
+  if (beAt >= 0 && adjectiveAfterCopula(base, words[verbAt])) return into;
+  const beforeVerb = words[verbAt - 1] ?? "";
+  // A passive ("is presented") takes its subject, not the next clause's noun.
+  // It still takes a with or without complement ("moved without notices").
+  // An infinitive ("to withdraw") takes the noun it controls, not the next clause.
+  if (beAt < 0 && beforeVerb !== "to") {
+  let head = -1;
+  for (let i = verbAt + 1; i < words.length; i += 1) {
+    const word = words[i];
+    if (word === "and" || word === "or") {
+      addHead(into, head);
+      head = -1;
+      const later = words[i + 1] ?? "";
+      if (/(?:ed|ing)$/.test(later)) break;
+      continue;
+    }
+    if (head >= 0 && /(?:ed|ing|s)$/.test(word) && word.length > 3 && !word.endsWith("ss")) {
+      const prev = words[head - 1] ?? "";
+      if (DETERMINER_SET.has(prev) || prev === "") {
+        addHead(into, head);
+        head = -1;
+        break;
+      }
+    }
+    if (head >= 0 && RELATIVE_WORDS.has(word)) {
+      addHead(into, head);
+      head = -1;
+      break;
+    }
+    const next = words[i + 1] ?? "";
+    if (word === "to" && next !== "" && !CLOSED_CLASS.has(next) && !NEGATORS.has(next)) {
+      addHead(into, head);
+      head = -1;
+      break;
+    }
+    if (word === "with" || word === "without") continue;
+    if (PREPOSITION_SET.has(word)) {
+      addHead(into, head);
+      head = -1;
+      break;
+    }
+    if (CLOSED_CLASS.has(word) || NEGATORS.has(word)) {
+      if (head >= 0) {
+        addHead(into, head);
+        if (next !== "and" && next !== "or") { head = -1; break; }
+        head = -1;
+      }
+      continue;
+    }
+    head = i;
+  }
+  addHead(into, head);
+  } else {
+    for (let i = verbAt + 1; i < words.length; i += 1) {
+      const word = words[i];
+      if (word !== "with" && word !== "without") {
+        if (!CLOSED_CLASS.has(word) && !NEGATORS.has(word)) break;
+        if (PREPOSITION_SET.has(word)) break;
+        continue;
+      }
+      let head = -1;
+      for (let j = i + 1; j < words.length; j += 1) {
+        const next = words[j];
+        if (CLOSED_CLASS.has(next) || NEGATORS.has(next)) {
+          if (head >= 0) break;
+          continue;
+        }
+        head = j;
+      }
+      addHead(into, head);
+      break;
+    }
+  }
+
+  const before = words[verbAt - 1] ?? "";
+  if (before === "to") {
+    let relative = -1;
+    for (let i = verbAt - 2; i >= 0; i -= 1) {
+      const word = words[i];
+      if (word === "and" || word === "but") break;
+      if (RELATIVE_WORDS.has(word)) { relative = i; break; }
+    }
+    if (relative >= 0) {
+      let noun = relative - 1;
+      while (noun >= 0 && (CLOSED_CLASS.has(words[noun]) || NEGATORS.has(words[noun]))) noun -= 1;
+      addHead(into, noun);
+      return into;
+    }
+  }
+  const participle = words[verbAt] !== "" && words[verbAt] !== before
+    && (words[verbAt].endsWith("ed") || words[verbAt].endsWith("en") || words[verbAt].endsWith("ing"));
+  if (beAt >= 0 || participle || before === "to") {
+    const from = beAt >= 0 ? beAt - 1 : verbAt - 1;
+    addHead(into, nounPhraseHeadBefore(words, from));
+  }
+  return into;
+}
+
+/** Head of the noun phrase ending at `from`, so "reports of progress" is reports. */
+function nounPhraseHeadBefore(words: string[], from: number): number {
+  for (let i = from; i >= 0; i -= 1) {
+    const word = words[i];
+    if (word === "and" || word === "but" || word === "or") return -1;
+    if ((words[i - 1] ?? "") === "of") { i -= 1; continue; }
+    if (CLOSED_CLASS.has(word) || NEGATORS.has(word)) continue;
+    return i;
+  }
+  return -1;
+}
+
+type ObjectHit = { negated: boolean; folded: boolean; governed: boolean; legacy: boolean };
+
+/** Object hits. A folded hit counts only when a verb form governs that token. */
+function objectHits(words: string[], word: string, verbForms: ReadonlySet<string>, base: string, inQuote: boolean): ObjectHit[] {
   const surfaces = numberSurfaces(word);
+  const verbs: number[] = [];
+  let legacyVerb = false;
+  if (inQuote) {
+    words.forEach((item, index) => {
+      if (verbForms.has(item) && countsAsVerb(words, index, base)) {
+        verbs.push(index);
+        if (legacyVerbForm(base, item)) legacyVerb = true;
+      }
+    });
+  }
+  const governed = new Set<number>();
+  for (const verbAt of verbs) for (const objectAt of governedByVerb(words, verbAt, base)) {
+    if (objectAt !== verbAt) governed.add(objectAt);
+  }
+  const hits: ObjectHit[] = [];
+  const negated = negatedForms(word);
   words.forEach((item, index) => {
-    if (surfaces.has(item) && (!inQuote || countsAsObject(words, index, verbForms, word))) out.add(negatedAt(words, index));
-    else if (negated.has(item)) out.add(true);
+    if (surfaces.has(item) && (!inQuote || countsAsObject(words, index, verbForms, word))) {
+      hits.push({
+        negated: negatedAt(words, index),
+        folded: item !== word,
+        governed: governed.has(index) || (!inQuote),
+        legacy: legacyVerb,
+      });
+    } else if (negated.has(item)) hits.push({ negated: true, folded: false, governed: false, legacy: legacyVerb });
   });
+  return hits;
+}
+
+/** Polarities (true = negated) of one object word in the action. */
+function objectPolarities(words: string[], word: string, verbForms: ReadonlySet<string>): Set<boolean> {
+  const out = new Set<boolean>();
+  for (const hit of objectHits(words, word, verbForms, "", false)) out.add(hit.negated);
   return out;
+}
+
+/**
+ * A governing occurrence decides the object. An exact token the verb does not govern
+ * still counts, which is the loose co-occurrence of an unfolded form. A folded token
+ * counts only when the verb governs it.
+ */
+function objectAttests(words: string[], word: string, verbForms: ReadonlySet<string>, base: string, asked: Set<boolean>): "absent" | "agree" | "disagree" {
+  const hits = objectHits(words, word, verbForms, base, true);
+  const governedHits = hits.filter((hit) => hit.governed);
+  const exactHits = hits.filter((hit) => !hit.folded);
+  const legacy = hits.some((hit) => hit.legacy);
+  const chosen = governedHits.length > 0 ? governedHits : (legacy ? exactHits : []);
+  if (chosen.length === 0) return "absent";
+  return chosen.every((hit) => asked.has(hit.negated)) ? "agree" : "disagree";
 }
 
 function verbPolarities(words: string[], forms: ReadonlySet<string>, base: string): Set<boolean> {
@@ -602,11 +787,6 @@ function verbPolarities(words: string[], forms: ReadonlySet<string>, base: strin
     if (forms.has(item) && countsAsVerb(words, index, base)) out.add(negatedAt(words, index));
   });
   return out;
-}
-
-/** Every object occurrence must carry the asked polarity. One agreeing token is not enough. */
-function objectPolarityAgrees(seen: Set<boolean>, asked: Set<boolean>): boolean {
-  return seen.size > 0 && [...seen].every((value) => asked.has(value));
 }
 
 /**
@@ -630,11 +810,10 @@ export function quoteAttestsPlannerAct(quote: string, action: string | undefined
   if (!verbPolarityAgrees(verbPolarities(quoteWords, forms, verb), verbPolarities(actionWords, forms, verb))) return false;
   let objectOk = false;
   for (const object of new Set(objects)) {
-    const inQuote = objectPolarities(quoteWords, object, forms, true);
-    if (inQuote.size === 0) continue;
-    const asked = objectPolarities(actionWords, object, forms, false);
-    if (!objectPolarityAgrees(inQuote, asked)) return false;
-    objectOk = true;
+    const asked = objectPolarities(actionWords, object, forms);
+    const found = objectAttests(quoteWords, object, forms, verb, asked);
+    if (found === "disagree") return false;
+    if (found === "agree") objectOk = true;
   }
   return objectOk;
 }

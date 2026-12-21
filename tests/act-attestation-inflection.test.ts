@@ -322,6 +322,45 @@ function admit(action: string, quote: string, id: string) {
   return { validated, admitted: applyCodeAdmission(validated, new Set([id])) };
 }
 
+test("a plural quote attests the singular act, and a short stem has no plural", () => {
+  assert.equal(Q(pluralQuote("bodies", "consulted"), "consult the body"), true);
+  assert.equal(Q(pluralQuote("boxes", "opened"), "open the box"), true);
+  assert.equal(Q(pluralQuote("churches", "named"), "name the church"), true);
+  assert.equal(Q(pluralQuote("children", "seated"), "seat the child"), true);
+  assert.equal(Q(pluralQuote("matters", "referred"), "refer the matter"), true);
+  assert.equal(Q("The ids were listed before the sitting began today.", "list the id"), false);
+  assert.equal(Q("The id was listed before the sitting began today.", "list the ids"), false);
+});
+
+test("a positive governing object attests beside a negated sibling", () => {
+  const sentence = "The Speaker may order any member whose conduct is highly disorderly to withdraw immediately from the House";
+  const section = [
+    "The Speaker may order any member whose conduct is highly disorderly to withdraw immediately from the House during the period up to the remainder of that day's sitting that the Speaker decides, except that a member ordered to withdraw before or during oral questions may not return to the Chamber to ask or answer a question and no other member may ask a question on that member's behalf.",
+    "Any member ordered to withdraw from the House may not enter the Chamber but may vote.",
+  ].join(" ");
+  assert.equal(Q(sentence, "withdraw member"), true);
+  assert.equal(Q(section, "withdraw member"), true);
+});
+
+test("a folded noun the verb does not govern does not attest", () => {
+  assert.equal(Q(
+    "On the first day of the meeting of a new Parliament the Royal commissioners have withdrawn and the Clerk reads the names of the members elected.",
+    "withdraw member",
+  ), false);
+  assert.equal(Q(
+    "If the House resolves that strangers be ordered to withdraw, all members of the parliamentary press gallery must leave that gallery.",
+    "withdraw member",
+  ), false);
+});
+
+test("fish keeps its other plural, and coordinated or literal nouns stay objects", () => {
+  assert.equal(Q(pluralQuote("fishes", "counted"), "count the fish"), true);
+  assert.equal(Q("The House may seat a member or children before the vote.", "seat a child"), true);
+  assert.equal(Q("Chair meetings are held before the sitting.", "chair a meeting"), true);
+  assert.equal(Q("Select committee reports were tabled before the sitting.", "table a report"), true);
+  assert.equal(Q("The House may state these before the sitting.", "state the theses"), false);
+});
+
 test("applyCodeAdmission still rejects a governing witness the matcher does not confirm", () => {
   const quote = "The weather was calm and the clock struck noon in the chamber today.";
   const { validated, admitted } = admit("wear a badge", quote, "syn-act-miss");
