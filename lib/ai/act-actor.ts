@@ -711,10 +711,14 @@ const PROHIBITION_MARKS = [
   "may never", "must never", "shall never", "is not to", "are not to",
   "mustn't", "shan't", "cannot", "can't", "must not", "shall not", "may not", "can not",
 ];
-/** Exception limiters that can carve a permission out. Longest first at a shared start. */
+/**
+ * Exception limiters that can carve a permission out. Longest first at a shared start.
+ * "other than" excludes an actor or an object in this drafting, so it is not an arm here.
+ * "no member other than X may" stays on the pre-modal exceptive path.
+ */
 const EXCEPTION_LIMITERS = [
   "without the leave", "without leave", "with the leave", "with leave",
-  "only with", "subject to", "other than", "unless", "except",
+  "only with", "subject to", "unless", "except",
 ];
 /**
  * Permission-form of an exception limiter. "unless" and "except" are the ban's exception, so the claim
@@ -723,7 +727,6 @@ const EXCEPTION_LIMITERS = [
 const PERMISSION_FORMS: Readonly<Record<string, readonly string[]>> = {
   "unless": ["if"],
   "except": ["if", "with the leave", "with leave"],
-  "other than": ["if", "with the leave", "with leave"],
   "without the leave": ["with the leave", "with leave"],
   "without leave": ["with the leave", "with leave"],
   "with the leave": ["with the leave", "with leave"],

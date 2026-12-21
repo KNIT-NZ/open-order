@@ -218,7 +218,6 @@ function scaleShape(label: string, build: (size: number) => { answer: string; un
       answerGrantsProhibitedAct!(sample.answer, sample.units);
     }));
   }
-  console.log(`${label} ms ${SCALE_SIZES.map((size, index) => `${size}=${times[index].toFixed(3)}`).join(" ")}`);
   assertScales(`${label} 64k/16k`, times[0], times[1]);
   assertScales(`${label} 256k/64k`, times[1], times[2]);
 }
@@ -240,7 +239,6 @@ test("a long answer is read through to its last sentence", { timeout: 60_000 }, 
       answerGrantsProhibitedAct!(sample.answer, sample.units);
     }));
   }
-  console.log(`punctuated ms ${SCALE_SIZES.map((size, index) => `${size}=${times[index].toFixed(3)}`).join(" ")}`);
   assertScales("punctuated 64k/16k", times[0], times[1]);
   assertScales("punctuated 256k/64k", times[1], times[2]);
 });
@@ -387,7 +385,6 @@ for (const marker of ["any time", "whenever", "always", "without restriction", "
 }
 
 for (const [name, body] of [
-  ["other than", "A member must not refer to a synthetic matter other than with the leave of the Chair."],
   ["subject to", "A member must not refer to a synthetic matter subject to the leave of the Chair."],
   ["only with", "A member must not refer to a synthetic matter only with the leave of the Chair."],
 ] as const) {
@@ -398,6 +395,55 @@ for (const [name, body] of [
     assert.equal(grants(claim(line), [grant, limit]), true, name);
   });
 }
+
+test("a member other than a minister must not is excused by a cited grant", () => {
+  const grant = ban("A Minister may refer to a synthetic matter.", PERMIT_LABEL);
+  const excluded = ban("A member other than a Minister must not refer to a synthetic matter.", LABEL);
+  const line = `A Minister may refer to a synthetic matter [${LABEL}] [${PERMIT_LABEL}].`;
+  assert.equal(grants(claim(line), [grant, excluded]), false);
+});
+
+test("no member other than the speaker may is still a permission", () => {
+  const unit = ban("No member other than the Speaker may refer to a synthetic matter awaiting decision.");
+  assert.equal(grants(claim(`A member may refer to a synthetic matter awaiting decision [${LABEL}].`), [unit]), false);
+});
+
+const SO57 = [
+  "(1) A Minister may move, without notice, a motion to accord urgency to certain business.",
+  "(2) A motion for urgency may not be moved until after the completion of general business.",
+].join("\n\n");
+
+test("standing order urgency: the grant is served and unlimited time is withheld", () => {
+  const unit = ban(SO57, "SO 57");
+  const restatement = "A Minister may move, without notice, a motion to accord urgency to certain business [SO 57].";
+  assert.equal(grants(claim(restatement), [unit]), false);
+  const afterBusiness = "A Minister may move urgency after general business is completed [SO 57].";
+  assert.equal(grants(claim(afterBusiness), [unit]), false);
+  assert.equal(grants(claim("A Minister may move urgency at any time [SO 57]."), [unit]), true);
+});
+
+test("a joining word before no member may does not hide the prohibition", () => {
+  const unit = ban("And no member may refer to a synthetic matter awaiting decision.");
+  assert.equal(grants(claim(`Yes. A member may refer to a synthetic matter awaiting decision [${LABEL}].`), [unit]), true);
+});
+
+test("a negated report without that is still a permission", () => {
+  const unit = ban(provision("must not"));
+  const line = `The provisions do not establish a member may refer to a synthetic matter awaiting decision [${LABEL}].`;
+  assert.equal(grants(claim(line), [unit]), true);
+});
+
+test("a semicolon ends the act read before a later comma", () => {
+  const unit = ban(provision("must not"));
+  const line = `Yes. A member may, with leave;the Chair, refer to a synthetic matter awaiting decision [${LABEL}].`;
+  assert.equal(grants(claim(line), [unit]), false);
+});
+
+test("an if arm ends at the comma", () => {
+  const unit = ban("A member must not refer to a synthetic matter unless the Chair agrees.");
+  const line = `A member may refer if the House sits, and the Chair agrees [${LABEL}].`;
+  assert.equal(grants(claim(line), [unit]), true);
+});
 
 test("known gap: an empty without leave arm is excused by a cited grant", () => {
   const grant = ban("A member may refer to a synthetic matter.", PERMIT_LABEL);
@@ -656,6 +702,30 @@ test("a cited grant does not excuse an unless ban on the route", async () => {
     draft: answerDraft([["Bottom line:", [line]]]),
   });
   assertWithheld(result, "unless");
+});
+
+test("standing order urgency on the route serves the grant and withholds unlimited time", async () => {
+  const authorities = [routeUnit("SO 57", SO57)];
+  const restatement = "A Minister may move, without notice, a motion to accord urgency to certain business [SO 57].";
+  const restated = await ask({
+    question: NEUTRAL,
+    authorities,
+    draft: answerDraft([["Bottom line:", [restatement]]]),
+  });
+  assertServed(restated, "without notice", "restatement");
+  const afterBusiness = "A Minister may move urgency after general business is completed [SO 57].";
+  const after = await ask({
+    question: NEUTRAL,
+    authorities,
+    draft: answerDraft([["Bottom line:", [afterBusiness]]]),
+  });
+  assertServed(after, "after general business is completed", "after business");
+  const unlimited = await ask({
+    question: NEUTRAL,
+    authorities,
+    draft: answerDraft([["Bottom line:", ["A Minister may move urgency at any time [SO 57]." ]]]),
+  });
+  assertWithheld(unlimited, "at any time");
 });
 
 test("a plain restatement of a grant stays served on the route against a timing limit", async () => {
