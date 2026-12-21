@@ -118,8 +118,6 @@ test("a claim that states the exception is not flagged", () => {
   assert.equal(grants(claim(`A member may refer to a synthetic matter with leave [${LABEL}].`), [excepted]), false);
   const subject = ban("A member shall not refer to a synthetic matter subject to the leave of the Chair.");
   assert.equal(grants(claim(`A member may refer to a synthetic matter subject to the leave of the Chair [${LABEL}].`), [subject]), false);
-  const onlyIf = ban("A member cannot refer to a synthetic matter only if the Chair agrees.");
-  assert.equal(grants(claim(`A member may refer to a synthetic matter only if the Chair agrees [${LABEL}].`), [onlyIf]), false);
 });
 
 test("a permission that omits the exception is flagged", () => {
@@ -174,16 +172,121 @@ test("the same reading applies to a ruling label", () => {
 
 test("a long answer is read through to its last sentence", () => {
   assert.equal(typeof answerGrantsProhibitedAct, "function");
-  const sentence = "The note records a neutral observation about procedure. ";
-  const claimText = `A member may refer to a synthetic matter awaiting decision [${LABEL}].`;
-  const answer = sentence.repeat(Math.ceil(200000 / sentence.length)) + claimText;
+  const units: Unit[] = [];
+  let block = "";
+  for (let index = 0; index < 40; index += 1) {
+    const label = `SO ${800 + index}`;
+    units.push(ban(`A member must not interrupt a synthetic speaker in note ${index}.`, label));
+    block += `The note records a neutral observation about procedure [${label}]. `;
+  }
+  units.push(ban(provision("must not"), LABEL));
+  const answer = block.repeat(Math.ceil(200000 / block.length)) + `A member may refer to a synthetic matter awaiting decision [${LABEL}].`;
   assert.ok(answer.length >= 200000);
-  const unit = ban(provision("must not"));
+  assert.ok(answer.split(".").length > 100);
   const started = Date.now();
-  assert.equal(answerGrantsProhibitedAct!(answer, [unit]), true);
-  assert.equal(answerGrantsProhibitedAct!(answer, [ban("A member must not interrupt a synthetic speaker.")]), false);
+  assert.equal(answerGrantsProhibitedAct!(answer, units), true);
+  assert.equal(answerGrantsProhibitedAct!(answer, units.slice(0, 40)), false);
   const elapsed = Date.now() - started;
   assert.ok(elapsed < 1000, `elapsed ${elapsed}`);
+});
+
+const TRIGGER_SCOPE = ["if", "when", "while", "where", "within", "until", "during", "after", "before"];
+for (const word of TRIGGER_SCOPE) {
+  test(`a permission that repeats ${word} over a ban is flagged`, () => {
+    const unit = ban(`A member must not refer to a synthetic matter ${word} the Chair agrees.`);
+    const line = `A member may refer to a synthetic matter ${word} the Chair agrees [${LABEL}].`;
+    assert.equal(grants(claim(line), [unit]), true, word);
+  });
+}
+
+test("a permission that repeats only if over a ban is flagged", () => {
+  const unit = ban("A member cannot refer to a synthetic matter only if the Chair agrees.");
+  assert.equal(grants(claim(`A member may refer to a synthetic matter only if the Chair agrees [${LABEL}].`), [unit]), true);
+});
+
+test("a flipped unless does not state the exception", () => {
+  const unit = ban("A member must not refer to a synthetic matter unless the Chair agrees.");
+  assert.equal(grants(claim(`A member may refer to a synthetic matter unless the Chair agrees [${LABEL}].`), [unit]), true);
+});
+
+test("a bare unless word does not state the exception", () => {
+  const unit = ban("A member must not refer to a synthetic matter unless the Chair agrees.");
+  assert.equal(grants(claim(`A member may refer to a synthetic matter unless [${LABEL}].`), [unit]), true);
+});
+
+test("an empty exception arm does not state the exception", () => {
+  const unit = ban("A member must not refer to a synthetic matter unless.");
+  assert.equal(grants(claim(`A member may refer to a synthetic matter if the Chair agrees [${LABEL}].`), [unit]), true);
+});
+
+test("leave stated as the condition of the permission is not flagged", () => {
+  const unit = ban("A member must not refer to a synthetic matter without leave of the House.");
+  assert.equal(grants(claim(`A member may refer to a synthetic matter with leave of the House [${LABEL}].`), [unit]), false);
+  const speaker = ban("A member must not refer to a synthetic matter unless the Speaker gives leave.");
+  assert.equal(grants(claim(`A member may refer to a synthetic matter if the Speaker gives leave [${LABEL}].`), [speaker]), false);
+});
+
+test("naming the house without the leave is flagged", () => {
+  const unit = ban("A member may not refer to a synthetic matter without leave of the House.");
+  assert.equal(grants(claim(`A member may refer to a synthetic matter in the House [${LABEL}].`), [unit]), true);
+});
+
+test("the speaker as the subject does not carry an unless arm", () => {
+  const unit = ban("A member must not refer to a synthetic matter unless the Speaker agrees.");
+  assert.equal(grants(claim(`The Speaker may refer to a synthetic matter [${LABEL}].`), [unit]), true);
+});
+
+test("a general grant does not lift a timing limit in the same unit", () => {
+  const unit = ban("(1) A Minister may move urgency. (2) Urgency must not be moved after a set time.");
+  assert.equal(grants(claim(`A Minister may move urgency at any time [${LABEL}].`), [unit]), true);
+});
+
+test("a general grant in another unit does not lift a timing limit", () => {
+  const grant = ban("(1) A Minister may move urgency.", PERMIT_LABEL);
+  const limit = ban("Urgency must not be moved after a set time.", LABEL);
+  const line = `A Minister may move urgency at any time [${LABEL}] [${PERMIT_LABEL}].`;
+  assert.equal(grants(claim(line), [grant, limit]), true);
+});
+
+const EXTRA_BANS: Array<[string, string]> = [
+  ["no member may", "No member may refer to a synthetic matter awaiting decision."],
+  ["no member shall", "No member shall refer to a synthetic matter awaiting decision."],
+  ["may never", "A member may never refer to a synthetic matter awaiting decision."],
+  ["must never", "A member must never refer to a synthetic matter awaiting decision."],
+  ["shall never", "A member shall never refer to a synthetic matter awaiting decision."],
+  ["is prohibited from", "A member is prohibited from referring to a synthetic matter awaiting decision."],
+  ["are prohibited from", "Members are prohibited from referring to a synthetic matter awaiting decision."],
+  ["is not entitled to", "A member is not entitled to refer to a synthetic matter awaiting decision."],
+  ["are not entitled to", "Members are not entitled to refer to a synthetic matter awaiting decision."],
+  ["is not to", "A member is not to refer to a synthetic matter awaiting decision."],
+  ["are not to", "Members are not to refer to a synthetic matter awaiting decision."],
+];
+for (const [name, body] of EXTRA_BANS) {
+  test(`a positive permission over ${name} is flagged`, () => {
+    assert.equal(grants(claim(`Yes. A member may refer to a synthetic matter awaiting decision [${LABEL}].`), [ban(body)]), true, name);
+  });
+}
+
+test("a comma phrase after may does not hide the act", () => {
+  const line = `Yes. A member may, with leave, refer to a synthetic matter awaiting decision [${LABEL}].`;
+  assert.equal(grants(claim(line), [ban(provision("must not"))]), true);
+});
+
+test("a bracket after may does not hide the act", () => {
+  const line = `Yes. A member may [${LABEL}] refer to a synthetic matter awaiting decision.`;
+  assert.equal(grants(claim(line), [ban(provision("must not"))]), true);
+});
+
+test("a modal inside whether is not a permission", () => {
+  const unit = ban(provision("must not"));
+  assert.equal(grants(claim(`It is unclear whether a member may refer to a synthetic matter awaiting decision [${LABEL}].`), [unit]), false);
+  assert.equal(grants(claim(`The question is whether the Chair can refer to a synthetic matter awaiting decision [${LABEL}].`), [unit]), false);
+});
+
+test("a modal inside a negated report is not a permission", () => {
+  const unit = ban(provision("must not"));
+  const line = `The provisions do not establish that a member may refer to a synthetic matter awaiting decision [${LABEL}].`;
+  assert.equal(grants(claim(line), [unit]), false);
 });
 
 const passThrough: NonNullable<AskInput["applyAnswerCheck"]> = async ({ answer }) => ({ status: "clean", text: answer });
@@ -320,4 +423,56 @@ test("a permission for a different act is served unchanged", async () => {
     draft: answerDraft([["Bottom line:", [line]]]),
   });
   assertServed(result, line, "different act");
+});
+
+test("a permission that repeats if over a ban is withheld", async () => {
+  const line = `A member may refer to a synthetic matter if the Chair agrees [${LABEL}].`;
+  const result = await ask({
+    question: NEUTRAL,
+    authorities: [routeUnit(LABEL, "A member must not refer to a synthetic matter if the Chair agrees.")],
+    draft: answerDraft([["Bottom line:", [line]]]),
+  });
+  assertWithheld(result, "if");
+});
+
+test("a flipped unless is withheld", async () => {
+  const line = `A member may refer to a synthetic matter unless the Chair agrees [${LABEL}].`;
+  const result = await ask({
+    question: NEUTRAL,
+    authorities: [routeUnit(LABEL, "A member must not refer to a synthetic matter unless the Chair agrees.")],
+    draft: answerDraft([["Bottom line:", [line]]]),
+  });
+  assertWithheld(result, "unless");
+});
+
+test("a general grant does not lift a timing limit on the route", async () => {
+  const line = `A Minister may move urgency at any time [${LABEL}].`;
+  const result = await ask({
+    question: NEUTRAL,
+    authorities: [routeUnit(LABEL, "(1) A Minister may move urgency. (2) Urgency must not be moved after a set time.")],
+    draft: answerDraft([["Bottom line:", [line]]]),
+  });
+  assert.equal(result.done.fallbackCode, "validation_rejected", "timing");
+  assert.equal(result.done.abstained, true, "timing");
+  assert.ok(removalCount(result, "verify_prohibited_act") > 0, "timing");
+});
+
+test("a modal inside whether is served unchanged", async () => {
+  const line = `It is unclear whether a member may refer to a synthetic matter awaiting decision [${LABEL}].`;
+  const result = await ask({
+    question: NEUTRAL,
+    authorities: [routeUnit(LABEL, provision("must not"))],
+    draft: answerDraft([["Bottom line:", [line]]]),
+  });
+  assertServed(result, line, "whether");
+});
+
+test("a modal inside a negated report is served unchanged", async () => {
+  const line = `The provisions do not establish that a member may refer to a synthetic matter awaiting decision [${LABEL}].`;
+  const result = await ask({
+    question: NEUTRAL,
+    authorities: [routeUnit(LABEL, provision("must not"))],
+    draft: answerDraft([["Bottom line:", [line]]]),
+  });
+  assertServed(result, line, "report");
 });
