@@ -497,20 +497,20 @@ test("an if arm ends at the comma", () => {
   assert.equal(grants(claim(line), [unit]), true);
 });
 
-test("an empty without leave arm is met only by a claim that states leave", () => {
+test("an empty without leave arm is not met by a claim that states leave", () => {
   const grant = ban("A member may refer to a synthetic matter.", PERMIT_LABEL);
   const bare = ban("A member must not refer to a synthetic matter without leave.", LABEL);
   const line = `A member may refer to a synthetic matter [${LABEL}] [${PERMIT_LABEL}].`;
   assert.equal(grants(claim(line), [grant, bare]), true);
   const withLeave = `A member may refer to a synthetic matter with the leave of the House [${LABEL}] [${PERMIT_LABEL}].`;
-  assert.equal(grants(claim(withLeave), [grant, bare]), false);
+  assert.equal(grants(claim(withLeave), [grant, bare]), true);
   const byLeave = `A member may refer to a synthetic matter by leave [${LABEL}] [${PERMIT_LABEL}].`;
-  assert.equal(grants(claim(byLeave), [grant, bare]), false);
+  assert.equal(grants(claim(byLeave), [grant, bare]), true);
+  const onlyWith = `A member may refer to a synthetic matter only with leave [${LABEL}] [${PERMIT_LABEL}].`;
+  assert.equal(grants(claim(onlyWith), [grant, bare]), true);
   const stated = ban("A member must not refer to a synthetic matter without leave of the House.", LABEL);
   const carried = `A member may refer to a synthetic matter with leave of the House [${LABEL}] [${PERMIT_LABEL}].`;
   assert.equal(grants(claim(carried), [grant, stated]), false);
-  const bareByLeave = `A member may refer to a synthetic matter by leave [${LABEL}] [${PERMIT_LABEL}].`;
-  assert.equal(grants(claim(bareByLeave), [grant, stated]), true);
   const emptyUnless = ban("A member must not refer to a synthetic matter unless.", LABEL);
   assert.equal(grants(claim(`A member may refer to a synthetic matter if the Chair agrees [${LABEL}] [${PERMIT_LABEL}].`), [grant, emptyUnless]), true);
 });
@@ -633,6 +633,15 @@ test("outside is not a fronted conditional opener", () => {
   const limit = ban("Outside a sitting a member must not interrupt a speaker.", LABEL);
   const line = `A member may interrupt a speaker [${LABEL}] [${PERMIT_LABEL}].`;
   assert.equal(grants(claim(line), [grant, limit]), false);
+  const anytime = `A member may interrupt a speaker at any time [${LABEL}] [${PERMIT_LABEL}].`;
+  assert.equal(grants(claim(anytime), [grant, limit]), true);
+});
+
+test("a negated unless arm does not state that the condition is unmet", () => {
+  const grant = ban("A member may interrupt a speaker.", PERMIT_LABEL);
+  const limit = ban("If the House is in committee, no member may interrupt a speaker.", LABEL);
+  const line = `A member may interrupt a speaker unless the House is not in committee [${LABEL}] [${PERMIT_LABEL}].`;
+  assert.equal(grants(claim(line), [grant, limit]), true);
 });
 
 test("a bare if so is not a fronted conditional", () => {
@@ -658,19 +667,53 @@ test("a negator must govern every condition word", () => {
   assert.equal(grants(claim(partial), [grant, limit]), true);
   const both = `A member may interrupt a speaker if the debate is not underway [${LABEL}] [${PERMIT_LABEL}].`;
   assert.equal(grants(claim(both), [grant, limit]), false);
+  const one = `A member may interrupt a speaker if the motion is not underway [${LABEL}] [${PERMIT_LABEL}].`;
+  assert.equal(grants(claim(one), [grant, limit]), true);
 });
 
-test("standing order 196 withholds a meeting during oral questions", () => {
+function sourceSection(key: string): string {
   const packPath = path.join(process.cwd(), "data/sources/standing-orders-2026-old-pack-sections.json");
   const pack = JSON.parse(fs.readFileSync(packPath, "utf8")) as { sections: Array<{ section_key?: string; content?: string }> };
-  const section = pack.sections.find((item) => item.section_key === "so-196");
-  assert.ok(section?.content);
-  const body = section.content;
+  const section = pack.sections.find((item) => item.section_key === key);
+  const content = section?.content;
+  if (typeof content !== "string") throw new Error(key);
+  return content;
+}
+
+test("standing order 196 withholds a meeting during oral questions", () => {
+  const body = sourceSection("so-196");
   assert.match(body, /When meeting within the Wellington area, a select committee may not meet—/);
   assert.match(body, /\(a\) during oral questions:/);
   assert.match(body, /Despite paragraph \(1\)\(b\), the following committees may meet during a sitting of the House:/);
-  const line = "A select committee may meet during oral questions [SO 196].";
-  assert.equal(grants(claim(line), [ban(body, "SO 196")]), true);
+  const unit = ban(body, "SO 196");
+  assert.equal(grants(claim("A select committee may meet during oral questions [SO 196]."), [unit]), true);
+  assert.equal(grants(claim("A select committee may meet during a sitting of the House [SO 196]."), [unit]), true);
+  assert.equal(grants(claim("The Petitions Committee may meet during a sitting of the House [SO 196]."), [unit]), true);
+  assert.equal(grants(claim("A select committee may meet during a sitting of the House by leave of the committee [SO 196]."), [unit]), true);
+});
+
+test("standing order 90 restatement is not read as a grant of asking", () => {
+  const body = sourceSection("so-90");
+  const line = "(1) The Speaker may order any member whose conduct is highly disorderly to withdraw immediately from the House during the period (up to the remainder of that day’s sitting) that the Speaker decides, except that a member ordered to withdraw before or during oral questions may not return to the Chamber to ask or answer a question and no other member may ask a question on that member’s behalf [SO 90].";
+  assert.equal(body.includes(line.slice(0, line.indexOf(" [SO 90]"))), true);
+  assert.equal(grants(claim(line), [ban(body, "SO 90")]), false);
+});
+
+test("standing order 55 grant restatements stay served", () => {
+  const body = sourceSection("so-55");
+  const unit = ban(body, "SO 55");
+  const speaker = "(4) The Speaker, on being informed under paragraph (3), may postpone the next sitting of the House and notify members accordingly [SO 55].";
+  const emergency = "No, if the House is adjourned and an emergency has occurred, the Speaker may postpone the next sitting of the House [SO 55].";
+  assert.equal(grants(claim(speaker), [unit]), false);
+  assert.equal(grants(claim(emergency), [unit]), false);
+});
+
+test("a cited grant still excuses a subject scoped ban", () => {
+  const body = sourceSection("so-116");
+  assert.match(body, /Matters awaiting or under adjudication in, or suppressed by an order of, any New Zealand court may not be referred to/);
+  const grant = ban("A member may refer to a matter in any motion, debate, or question.", PERMIT_LABEL);
+  const line = `A member may refer to a matter awaiting or under adjudication [${LABEL}] [${PERMIT_LABEL}].`;
+  assert.equal(grants(claim(line), [ban(body, LABEL), grant]), false);
 });
 
 test("known gap: whether or not earlier in the sentence is not read as a permission", () => {

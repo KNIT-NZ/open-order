@@ -757,10 +757,10 @@ const EXCEPTION_LIMITERS = [
 const PERMISSION_FORMS: Readonly<Record<string, readonly string[]>> = {
   "unless": ["if"],
   "except": ["if", "with the leave", "with leave"],
-  "without the leave": ["with the leave", "with leave", "by leave"],
-  "without leave": ["with the leave", "with leave", "by leave"],
-  "with the leave": ["with the leave", "with leave", "by leave"],
-  "with leave": ["with the leave", "with leave", "by leave"],
+  "without the leave": ["with the leave", "with leave"],
+  "without leave": ["with the leave", "with leave"],
+  "with the leave": ["with the leave", "with leave"],
+  "with leave": ["with the leave", "with leave"],
   "subject to": ["subject to"],
   "only with": ["only with"],
 };
@@ -782,7 +782,7 @@ const PERMISSION_PHRASES = [
 ];
 const PERMISSION_WORDS = ["may", "can", "could"];
 /** A ban limited only by one of these is still excused by a cited grant of the same act. */
-const TIMING_SCOPE = ["within", "during", "before", "after", "until", "while", "where", "when", "if"];
+const TIMING_SCOPE = ["within", "during", "before", "after", "until", "while", "where", "when", "if", "outside"];
 /**
  * Unlimited-scope markers. A claim that carries one keeps a timing or scope ban, even when a grant of the act is cited.
  * Longest first is unnecessary: any one match is enough, and boundaries keep "limit" off "limitation".
@@ -1286,15 +1286,21 @@ function unitPolarity(unit: LabelledUnit): UnitPolarity {
     const limits = exceptionArms(clause);
     const timingLimited = hasTimingOrScope(clause);
     const conditional = leadingConditionalBan(clause);
+    const clausePermissions: Array<{ end: number; act: string }> = [];
+    for (const end of permissionEnds(clause)) {
+      const act = polarityAct(clause, end, stops, brackets);
+      if (!act) continue;
+      clausePermissions.push({ end, act });
+      permissions.push(act);
+    }
     for (const end of prohibitionEnds(clause)) {
       const act = polarityAct(clause, end, stops, brackets);
       if (!act) continue;
-      const condition = conditional && end > conditional.from ? conditional.words : null;
+      // "If X, the Speaker may postpone, provided that a sitting may not be postponed" is a grant
+      // with a proviso. The later ban stays on the timing path so the grant can still excuse it.
+      const earlierGrant = clausePermissions.some((item) => item.end < end && sameAct(item.act, act));
+      const condition = conditional && end > conditional.from && !earlierGrant ? conditional.words : null;
       prohibitions.push({ act, limits, timingLimited, condition });
-    }
-    for (const end of permissionEnds(clause)) {
-      const act = polarityAct(clause, end, stops, brackets);
-      if (act) permissions.push(act);
     }
   }
   return { unit, label: String(unit.citationLabel ?? "").trim(), prohibitions, permissions };
@@ -1434,32 +1440,16 @@ function nextArmEnds(text: string): Int32Array {
   return next;
 }
 
-/** True when a bare "without leave" arm is met by with leave, with the leave, or by leave. Other empty arms are not. */
-function claimStatesBareLeave(claim: string, limiter: string): boolean {
-  if (limiter !== "without leave" && limiter !== "without the leave") return false;
-  const forms = PERMISSION_FORMS[limiter] ?? [];
-  for (const form of forms) {
-    let at = 0;
-    while (at < claim.length) {
-      const found = claim.indexOf(form, at);
-      if (found < 0) break;
-      if (boundaryBefore(claim, found) && boundaryAfter(claim, found + form.length)) return true;
-      at = found + 1;
-    }
-  }
-  return false;
-}
-
 /**
  * True when the claim makes this exception the condition of the permission: a content word of the arm
- * sits at or after the permission-form of the limiter (if, with leave, by leave, subject to, only with).
- * Repeating unless does not count. An empty arm never counts, except a bare without-leave arm stated as leave.
+ * sits at or after the permission-form of the limiter (if, with leave, subject to, only with).
+ * Repeating unless does not count. An empty arm never counts, including a bare without-leave arm.
  * Trigger and scope words are not exceptions.
  * Arm ends are computed once. A match advances past that arm, so a later "if" inside it is not scanned again.
  */
 function claimCarriesException(claim: string, limiter: string, arm: string, ends: Int32Array): boolean {
   const required = requiredArmContent(arm);
-  if (required.length === 0) return claimStatesBareLeave(claim, limiter);
+  if (required.length === 0) return false;
   const forms = PERMISSION_FORMS[limiter] ?? [];
   for (const form of forms) {
     let at = 0;
@@ -1479,7 +1469,7 @@ function claimCarriesException(claim: string, limiter: string, arm: string, ends
   return false;
 }
 
-/** True when every exception arm is stated. A bare without-leave arm is stated by leave; any other empty arm is not. */
+/** True when every exception arm is stated. An empty arm, including a bare without-leave arm, is never stated. */
 function statesProhibitionException(claim: string, limits: readonly ExceptionLimit[], ends: Int32Array): boolean {
   if (limits.length === 0) return false;
   for (const limit of limits) {
@@ -1607,8 +1597,8 @@ function claimStatesConditionUnmet(claim: string, words: readonly string[]): boo
  * shan't, may never, must never, shall never, no noun may or shall, is or are not permitted, allowed,
  * entitled or to, or is or are prohibited from. Trigger and scope words never carve the claim out.
  * A cited grant of the same act excuses a ban with no exception arm, including one limited only by a timing or
- * scope word. It does not excuse a ban whose exception arm has content. A bare "without leave" arm is met by
- * with leave, with the leave, or by leave. Any other empty arm stays unexcused.
+ * scope word, and by "outside". It does not excuse a ban whose exception arm has content. An empty arm,
+ * including a bare "without leave", is never carried, so a claim that merely states leave does not excuse it.
  * A fronted conditional ban (if, when, where or while, with or without a comma, then must not, may not,
  * shall not, cannot, or no noun may) is not excused by a grant unless the claim states that the condition
  * is not met. "unless" and "outside" are not that shape, and a bare "If so" has no condition words.
