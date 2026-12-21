@@ -7,7 +7,7 @@ import {
   verbLemma,
 } from "../lib/ai/claim-provision-attribution";
 import { FALLBACK_NOTICE } from "../lib/open-order/status-line";
-import { answerDraft, askRoute, assertWithheldPayload, QUOTE } from "./answer-route-harness";
+import { answerDraft, askRoute, assertWithheldPayload, EDITED_STATUS, QUOTE } from "./answer-route-harness";
 
 const SR_195_1 = {
   citationLabel: "195/1",
@@ -151,7 +151,7 @@ test("a prohibition the post-generation guard introduces is removed and a suppor
   const result = await askRoute({
     draft: answerDraft([["Bottom line:", [`${QUOTE} [SO 1].`]]]),
     applyAnswerCheck: async () => ({
-      status: "clean",
+      status: EDITED_STATUS,
       text: `Bottom line:\n${QUOTE} [SO 1]. ${UNATTRIBUTED}`,
     }),
   });
@@ -166,7 +166,7 @@ test("a bare verdict left after an unattributed prohibition is withheld", async 
     const result = await askRoute({
       draft: answerDraft([["Bottom line:", [`${QUOTE} [SO 1].`]]]),
       applyAnswerCheck: async () => ({
-        status: "clean",
+        status: EDITED_STATUS,
         text: `Bottom line:\n${verdict} ${UNATTRIBUTED}`,
       }),
     });
@@ -194,7 +194,7 @@ test("a bare verdict is served unchanged when nothing was removed", async () => 
     const result = await askRoute({
       draft: answerDraft([["Bottom line:", [`${QUOTE} [SO 1].`]]]),
       applyAnswerCheck: async () => ({
-        status: "clean",
+        status: EDITED_STATUS,
         text: `Bottom line:\n${verdict}`,
       }),
     });
@@ -207,7 +207,7 @@ test("a bare bottom line is withheld after a removal when another section still 
   const result = await askRoute({
     draft: answerDraft([["Bottom line:", [`${QUOTE} [SO 1].`]]]),
     applyAnswerCheck: async () => ({
-      status: "clean",
+      status: EDITED_STATUS,
       text: `Bottom line:\nNo. ${UNATTRIBUTED}\n\nWhat this means:\n${QUOTE} [SO 1].`,
     }),
   });
@@ -222,7 +222,7 @@ test("a prohibition under a bold or hash heading is removed and that heading is 
     const result = await askRoute({
       draft: answerDraft([["Bottom line:", [`${QUOTE} [SO 1].`]]]),
       applyAnswerCheck: async () => ({
-        status: "clean",
+        status: EDITED_STATUS,
         text: `${heading}\n${QUOTE} [SO 1]. ${UNATTRIBUTED}`,
       }),
     });
@@ -253,7 +253,7 @@ test("a marked bottom line is withheld when another section loses a sentence", a
     const result = await askRoute({
       draft: answerDraft([["Bottom line:", [`${QUOTE} [SO 1].`]]]),
       applyAnswerCheck: async () => ({
-        status: "clean",
+        status: EDITED_STATUS,
         text: `${heading}\n${QUOTE} [SO 1].\n\nWhat this means:\n${UNATTRIBUTED}`,
       }),
     });
@@ -269,7 +269,7 @@ test("an underscore or hash-bold heading is kept when a prohibition under it is 
     const result = await askRoute({
       draft: answerDraft([["Bottom line:", [`${QUOTE} [SO 1].`]]]),
       applyAnswerCheck: async () => ({
-        status: "clean",
+        status: EDITED_STATUS,
         text: `${heading}\n${QUOTE} [SO 1]. ${UNATTRIBUTED}`,
       }),
     });
@@ -286,7 +286,7 @@ test("a repeated heading keeps the marks it was written with when a sentence is 
   const result = await askRoute({
     draft: answerDraft([["Bottom line:", [`${QUOTE} [SO 1].`]]]),
     applyAnswerCheck: async () => ({
-      status: "clean",
+      status: EDITED_STATUS,
       text: `Bottom line:\n${quote}\n\n**Bottom line:**\n${quote} ${UNATTRIBUTED}`,
     }),
   });
@@ -302,7 +302,7 @@ test("a star bullet is unchanged when a sentence under a marked heading is remov
   const result = await askRoute({
     draft: answerDraft([["Bottom line:", [`${QUOTE} [SO 1].`]]]),
     applyAnswerCheck: async () => ({
-      status: "clean",
+      status: EDITED_STATUS,
       text: `**Bottom line:**\n${quoteLine}\n* ${UNATTRIBUTED}`,
     }),
   });
@@ -314,7 +314,7 @@ test("a remainder cited only in parentheses is withheld after a removal", async 
   const result = await askRoute({
     draft: answerDraft([["Bottom line:", [`${QUOTE} [SO 1].`]]]),
     applyAnswerCheck: async () => ({
-      status: "clean",
+      status: EDITED_STATUS,
       text: "Bottom line:\nNo. The Speaker ruled that members must ask for themselves (Speaker ruling 195/1). " + UNATTRIBUTED,
     }),
   });
@@ -329,7 +329,7 @@ test("a prohibition under a bold or hash heading is withheld when nothing cited 
     const result = await askRoute({
       draft: answerDraft([["Bottom line:", [`${QUOTE} [SO 1].`]]]),
       applyAnswerCheck: async () => ({
-        status: "clean",
+        status: EDITED_STATUS,
         text: `${heading}\nNo. ${UNATTRIBUTED}`,
       }),
     });
@@ -349,11 +349,11 @@ test("an emptied bottom line is withheld when a later section still cites", asyn
     ]) }) },
     { where: "plain", run: () => askRoute({
       draft: answerDraft([["Bottom line:", [`${QUOTE} [SO 1].`]]]),
-      applyAnswerCheck: async () => ({ status: "clean", text: plain }),
+      applyAnswerCheck: async () => ({ status: EDITED_STATUS, text: plain }),
     }) },
     { where: "marked", run: () => askRoute({
       draft: answerDraft([["Bottom line:", [`${QUOTE} [SO 1].`]]]),
-      applyAnswerCheck: async () => ({ status: "clean", text: marked }),
+      applyAnswerCheck: async () => ({ status: EDITED_STATUS, text: marked }),
     }) },
   ];
   for (const item of cases) {
@@ -376,14 +376,14 @@ test("an emptied heading is dropped when its sentences are removed", async () =>
     { where: "plain", run: () => askRoute({
       draft: answerDraft([["Bottom line:", [quote]]]),
       applyAnswerCheck: async () => ({
-        status: "clean",
+        status: EDITED_STATUS,
         text: `Bottom line:\n${quote}\n\nWhat this means:\n${UNATTRIBUTED}`,
       }),
     }) },
     { where: "marked", run: () => askRoute({
       draft: answerDraft([["Bottom line:", [quote]]]),
       applyAnswerCheck: async () => ({
-        status: "clean",
+        status: EDITED_STATUS,
         text: `**Bottom line:**\n${quote}\n\n**What this means:**\n${UNATTRIBUTED}`,
       }),
     }) },
@@ -405,7 +405,7 @@ test("a repeated marked heading keeps the marks it was written with when a sente
   const result = await askRoute({
     draft: answerDraft([["Bottom line:", [quote]]]),
     applyAnswerCheck: async () => ({
-      status: "clean",
+      status: EDITED_STATUS,
       text: `**Bottom line:**\n${quote}\n\n## Bottom line\n${quote} ${UNATTRIBUTED}`,
     }),
   });
@@ -422,7 +422,7 @@ test("a bullet marker stays when the first sentence on its line is removed", asy
     const result = await askRoute({
       draft: answerDraft([["Bottom line:", [kept]]]),
       applyAnswerCheck: async () => ({
-        status: "clean",
+        status: EDITED_STATUS,
         text: `**Bottom line:**\n${prefix}${UNATTRIBUTED} ${kept}`,
       }),
     });
@@ -437,7 +437,7 @@ test("a bullet marker stays when a middle sentence on its line is removed", asyn
     const result = await askRoute({
       draft: answerDraft([["Bottom line:", [kept]]]),
       applyAnswerCheck: async () => ({
-        status: "clean",
+        status: EDITED_STATUS,
         text: `**Bottom line:**\n${prefix}${kept} ${UNATTRIBUTED} ${kept}`,
       }),
     });
@@ -462,7 +462,7 @@ test("a marked bottom line with no cited claim is withheld when another marked s
   const result = await askRoute({
     draft: answerDraft([["Bottom line:", [`${QUOTE} [SO 1].`]]]),
     applyAnswerCheck: async () => ({
-      status: "clean",
+      status: EDITED_STATUS,
       text: `**Bottom line:**\nNo.\n\n**What this means:**\n${QUOTE} [SO 1]. ${UNATTRIBUTED}`,
     }),
   });
@@ -477,7 +477,7 @@ test("a no under a marked bottom line stays when the removed sentence was under 
   const result = await askRoute({
     draft: answerDraft([["Bottom line:", [quote]]]),
     applyAnswerCheck: async () => ({
-      status: "clean",
+      status: EDITED_STATUS,
       text: `**Bottom line:**\nNo.\n\nWhat this means:\n${quote} ${UNATTRIBUTED}`,
     }),
   });
