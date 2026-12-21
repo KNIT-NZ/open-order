@@ -318,10 +318,63 @@ function samePart3(before: string, after: string): boolean {
   return fold(part3AnswerText(before) ?? "") === fold(part3AnswerText(after) ?? "");
 }
 
-/** Part 3 text for the later-edit comparison. Trailing bracketed citation labels are not edits. */
-function comparablePart3(text: string): string {
-  const portion = part3AnswerText(text) ?? "";
-  return portion.replace(/(?:\s*\[[^\]\n]+\])+\s*$/g, "").replace(/\s+/g, " ").trim();
+const PART3_LATER_SECTION = String.raw`(?:bottom\s+line|what\s+this\s+means|your\s+options|risks\s+or\s+constraints)\s*:`;
+const PART3_CITATION_TOKEN = String.raw`(?:(?:standing\s+orders?|s\.?\s*o\.?s?)\s+\d+[a-z]?(?:\s*\([^)]+\))*|(?:s\.?\s*r\.?|speakers?'?\s+rulings?|rulings?)\s+\d+\s*\/\s*\d+(?:\s*\([^)]+\))*|\d+\s*\/\s*\d+(?:\s*\([^)]+\))*|appendix(?:\s+[a-z0-9][^[\],;]*){1,8})`;
+
+function isCitationBracket(inner: string): boolean {
+  const parts = inner.replace(/\s+/g, " ").trim().split(/\s*[,;]\s*/).filter(Boolean);
+  if (parts.length === 0) return false;
+  const token = new RegExp(`^${PART3_CITATION_TOKEN}$`, "i");
+  return parts.every((part) => token.test(part));
+}
+
+/** Citation labels sitting at the end, or directly before a later answer section. */
+function appendedCitationRuns(text: string): Array<{ start: number; end: number; labels: string[] }> {
+  const pattern = new RegExp(String.raw`(?:\s*\[[^\]\n]+\])+(?=\s*(?:${PART3_LATER_SECTION}|$))`, "gi");
+  const runs = [];
+  for (const match of text.matchAll(pattern)) {
+    const labels: string[] = [];
+    for (const bracket of match[0].matchAll(/\[([^\]\n]+)\]/g)) {
+      if (isCitationBracket(bracket[1])) labels.push(bracket[1].replace(/\s+/g, " ").trim().toLowerCase());
+    }
+    if (labels.length > 0) runs.push({ start: match.index ?? 0, end: (match.index ?? 0) + match[0].length, labels });
+  }
+  return runs;
+}
+
+function withoutAddedCitationLabels(before: string, served: string): string {
+  const counts = new Map<string, number>();
+  for (const run of appendedCitationRuns(before)) {
+    for (const label of run.labels) counts.set(label, (counts.get(label) ?? 0) + 1);
+  }
+  let text = served;
+  for (const run of appendedCitationRuns(served).reverse()) {
+    const slice = text.slice(run.start, run.end);
+    const next = slice.replace(/\[([^\]\n]+)\]/g, (whole, inner: string) => {
+      if (!isCitationBracket(inner)) return whole;
+      const key = inner.replace(/\s+/g, " ").trim().toLowerCase();
+      const left = counts.get(key) ?? 0;
+      if (left > 0) {
+        counts.set(key, left - 1);
+        return whole;
+      }
+      return "";
+    });
+    text = text.slice(0, run.start) + next + text.slice(run.end);
+  }
+  return text;
+}
+
+/**
+ * True when the served Part 3 differs from the Part 3 text after the check.
+ * An appended citation label, including one placed before a later section, is not a change.
+ * Other trailing bracketed text is.
+ */
+export function part3LaterChanged(afterCheck: string, served: string): boolean {
+  const fold = (text: string) => text.replace(/\s+/g, " ").trim();
+  const before = part3AnswerText(afterCheck) ?? "";
+  const after = part3AnswerText(served) ?? "";
+  return fold(withoutAddedCitationLabels(before, before)) !== fold(withoutAddedCitationLabels(before, after));
 }
 
 export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps = {}) {
@@ -544,7 +597,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             p807cqTrace = {
               ...p807cqTrace,
               part3Withheld: false,
-              part3ChangedLater: comparablePart3(answerText) !== comparablePart3(part3AfterCheck),
+              part3ChangedLater: part3LaterChanged(part3AfterCheck, answerText),
             };
           }
         }

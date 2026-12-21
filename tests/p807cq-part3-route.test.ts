@@ -3,6 +3,7 @@ import test from "node:test";
 import { P807_ABSTAIN_TEXT } from "../lib/p807cq/apply";
 import { extractPart3Answer, isThreePartDraft, part3AnswerText } from "../lib/p807cq/q04-prompt";
 import { Q04_INSTRUCTION_LINES } from "../lib/p807cq/q04-instructions";
+import { part3LaterChanged } from "../lib/open-order/answer-route";
 import { deriveAnswerState } from "../lib/procedural-mechanisms";
 import { extractAnswerClaims, pruneValidatedAnswerContent, unverifiedCountClaimIds } from "../lib/procedural-reasoning";
 import { QUOTE, askRoute, authority } from "./answer-route-harness";
@@ -252,6 +253,16 @@ test("a three-part draft with no Settlement line is not partial for that reason 
   assert.equal(facet.done.abstained, false);
   assert.equal(facet.done.answerState, "partial");
   assert.ok(((facet.done.uncertainty ?? []) as Array<{ facet?: string }>).some((item) => item.facet === "claim withheld after checking"));
+});
+
+test("only an appended citation label is ignored when Part 3 is compared", () => {
+  const sentence = "The House may suspend the sitting when the Speaker so decides.";
+  const risks = `${sentence}\n\nRisks or constraints:\nThe sitting may resume.`;
+  assert.equal(part3LaterChanged(`${sentence} [side note]`, `${sentence} [other note]`), true);
+  assert.equal(part3LaterChanged(risks, `${sentence} [SO 387]\n\nRisks or constraints:\nThe sitting may resume.`), false);
+  assert.equal(part3LaterChanged(sentence, `${sentence} [SO 387]`), false);
+  assert.equal(part3LaterChanged(sentence, `${sentence} [SO 387] [SR 48/2]`), false);
+  assert.equal(part3LaterChanged(`${sentence}\nThe committee must report.`, sentence), true);
 });
 
 test("the trace records only content-free condition-check metadata", async () => {
