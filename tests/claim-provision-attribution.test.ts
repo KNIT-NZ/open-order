@@ -339,6 +339,152 @@ test("a prohibition under a bold or hash heading is withheld when nothing cited 
   }
 });
 
+test("an emptied bottom line is withheld when a later section still cites", async () => {
+  const marked = `**Bottom line:**\n${UNATTRIBUTED}\n\n**What this means:**\n${QUOTE} [SO 1].`;
+  const plain = `Bottom line:\n${UNATTRIBUTED}\n\nWhat this means:\n${QUOTE} [SO 1].`;
+  const cases = [
+    { where: "draft", run: () => askRoute({ draft: answerDraft([
+      ["Bottom line:", [UNATTRIBUTED]],
+      ["What this means:", [`${QUOTE} [SO 1].`]],
+    ]) }) },
+    { where: "plain", run: () => askRoute({
+      draft: answerDraft([["Bottom line:", [`${QUOTE} [SO 1].`]]]),
+      applyAnswerCheck: async () => ({ status: "g1v28_edited", text: plain }),
+    }) },
+    { where: "marked", run: () => askRoute({
+      draft: answerDraft([["Bottom line:", [`${QUOTE} [SO 1].`]]]),
+      applyAnswerCheck: async () => ({ status: "g1v28_edited", text: marked }),
+    }) },
+  ];
+  for (const item of cases) {
+    const result = await item.run();
+    assertWithheldPayload(result, [FALLBACK_NOTICE]);
+    assert.equal(result.done.fallbackCode, "prune_emptied_draft", item.where);
+    assert.equal(String(result.serverAnswerText).includes(QUOTE), false, item.where);
+    assert.equal(String(result.serverAnswerText).includes("cannot ask a supplementary question on behalf"), false, item.where);
+    assert.equal(String(result.serverAnswerText).includes("What this means:\n" + QUOTE), false, item.where);
+  }
+});
+
+test("an emptied heading is dropped when its sentences are removed", async () => {
+  const quote = `${QUOTE} [SO 1].`;
+  const cases = [
+    { where: "draft", run: () => askRoute({ draft: answerDraft([
+      ["Bottom line:", [quote]],
+      ["What this means:", [UNATTRIBUTED]],
+    ]) }) },
+    { where: "plain", run: () => askRoute({
+      draft: answerDraft([["Bottom line:", [quote]]]),
+      applyAnswerCheck: async () => ({
+        status: "g1v28_edited",
+        text: `Bottom line:\n${quote}\n\nWhat this means:\n${UNATTRIBUTED}`,
+      }),
+    }) },
+    { where: "marked", run: () => askRoute({
+      draft: answerDraft([["Bottom line:", [quote]]]),
+      applyAnswerCheck: async () => ({
+        status: "g1v28_edited",
+        text: `**Bottom line:**\n${quote}\n\n**What this means:**\n${UNATTRIBUTED}`,
+      }),
+    }) },
+  ];
+  for (const item of cases) {
+    const result = await item.run();
+    assert.equal(result.done.abstained, false, item.where);
+    const served = String(result.done.answerText);
+    assert.equal(served.includes("cannot ask a supplementary question on behalf"), false, item.where);
+    assert.equal(served.includes("What this means"), false, item.where);
+    assert.equal(served.includes(quote), true, item.where);
+    if (item.where === "marked") assert.equal(served, `**Bottom line:**\n${quote}`);
+    else assert.equal(served, `Bottom line:\n${quote}`);
+  }
+});
+
+test("a repeated marked heading keeps the marks it was written with when a sentence is removed", async () => {
+  const quote = `${QUOTE} [SO 1].`;
+  const result = await askRoute({
+    draft: answerDraft([["Bottom line:", [quote]]]),
+    applyAnswerCheck: async () => ({
+      status: "g1v28_edited",
+      text: `**Bottom line:**\n${quote}\n\n## Bottom line\n${quote} ${UNATTRIBUTED}`,
+    }),
+  });
+  assert.equal(result.done.abstained, false);
+  assert.equal(
+    result.done.answerText,
+    `**Bottom line:**\n${quote}\n\n## Bottom line\n${quote}`,
+  );
+});
+
+test("a bullet marker stays when the first sentence on its line is removed", async () => {
+  const kept = `${QUOTE} [SO 1].`;
+  for (const prefix of ["* ", "- ", "+ ", "1. ", "  * "]) {
+    const result = await askRoute({
+      draft: answerDraft([["Bottom line:", [kept]]]),
+      applyAnswerCheck: async () => ({
+        status: "g1v28_edited",
+        text: `**Bottom line:**\n${prefix}${UNATTRIBUTED} ${kept}`,
+      }),
+    });
+    assert.equal(result.done.abstained, false, JSON.stringify(prefix));
+    assert.equal(result.done.answerText, `**Bottom line:**\n${prefix}${kept}`, JSON.stringify(prefix));
+  }
+});
+
+test("a bullet marker stays when a middle sentence on its line is removed", async () => {
+  const kept = `${QUOTE} [SO 1].`;
+  for (const prefix of ["* ", "- ", "+ ", "1. ", "  * "]) {
+    const result = await askRoute({
+      draft: answerDraft([["Bottom line:", [kept]]]),
+      applyAnswerCheck: async () => ({
+        status: "g1v28_edited",
+        text: `**Bottom line:**\n${prefix}${kept} ${UNATTRIBUTED} ${kept}`,
+      }),
+    });
+    assert.equal(result.done.abstained, false, JSON.stringify(prefix));
+    assert.equal(result.done.answerText, `**Bottom line:**\n${prefix}${kept} ${kept}`, JSON.stringify(prefix));
+  }
+});
+
+test("a remainder cited only in parentheses in the draft is withheld after a removal", async () => {
+  const result = await askRoute({
+    draft: answerDraft([["Bottom line:", [
+      "No. The Speaker ruled that members must ask for themselves (Speaker ruling 195/1). " + UNATTRIBUTED,
+    ]]]),
+  });
+  assertWithheldPayload(result, [FALLBACK_NOTICE]);
+  assert.equal(result.done.fallbackCode, "prune_emptied_draft");
+  assert.equal(String(result.serverAnswerText).includes("Speaker ruling 195/1"), false);
+  assert.equal(String(result.serverAnswerText).includes("cannot ask a supplementary question on behalf"), false);
+});
+
+test("a marked bottom line with no cited claim is withheld when another marked section loses a sentence", async () => {
+  const result = await askRoute({
+    draft: answerDraft([["Bottom line:", [`${QUOTE} [SO 1].`]]]),
+    applyAnswerCheck: async () => ({
+      status: "g1v28_edited",
+      text: `**Bottom line:**\nNo.\n\n**What this means:**\n${QUOTE} [SO 1]. ${UNATTRIBUTED}`,
+    }),
+  });
+  assertWithheldPayload(result, [FALLBACK_NOTICE]);
+  assert.equal(result.done.fallbackCode, "prune_emptied_draft");
+  assert.equal(String(result.serverAnswerText).includes("cannot ask a supplementary question on behalf"), false);
+  assert.equal(String(result.serverAnswerText).includes(QUOTE), false);
+});
+
+test("a no under a marked bottom line stays when the removed sentence was under a plain heading", async () => {
+  const quote = `${QUOTE} [SO 1].`;
+  const result = await askRoute({
+    draft: answerDraft([["Bottom line:", [quote]]]),
+    applyAnswerCheck: async () => ({
+      status: "g1v28_edited",
+      text: `**Bottom line:**\nNo.\n\nWhat this means:\n${quote} ${UNATTRIBUTED}`,
+    }),
+  });
+  assert.equal(result.done.abstained, false);
+  assert.equal(result.done.answerText, `**Bottom line:**\nNo.\n\nWhat this means:\n${quote}`);
+});
+
 test("source meta-discourse is not misclassified as an unattributed prohibition", () => {
   const auth = {
     citationLabel: "SO 295",
