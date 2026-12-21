@@ -84,9 +84,50 @@ test("a withheld answer keeps its notice and not-verified status", () => {
   assert.match(shown.statusLine?.text ?? "", /Status: not verified$/);
 });
 
+const Q04_ANSWER = [
+  "The supplied sources do not define a general difference between a first reading and a second reading, but they provide specific procedural requirements for a first reading.",
+  "Under Standing Order 295(1), the member moving a bill's first reading must, on the commencement of that member's speech, nominate the select committee to consider the bill, and, if it is proposed to move for any special powers or instruction in respect of the committee's consideration of the bill, indicate the terms of that proposed motion.",
+  "Following the member's speech, written notice of any special powers or instruction to be moved must be delivered to the Clerk at the Table pursuant to Standing Order 295(2).",
+  Q04,
+].join(" ");
+
+test("Q04 falls back because the removed sentence qualifies Standing Order 295", () => {
+  const shown = presentCitedPart3Answer({
+    answerText: Q04_ANSWER,
+    answerState: "partial",
+    authorityCount: 1,
+    statusLine: notVerifiedLine(),
+  });
+  assert.equal(shown.fallback, true);
+  assert.equal(shown.abstained, true);
+  assert.equal(shown.answerState, "not_answered");
+  assert.equal(shown.answerText, FALLBACK_NOTICE);
+  assert.equal(shown.answerText.includes("295"), false);
+  assert.equal(shown.answerText.includes("citation not verified"), false);
+});
+
+test("a placeholder sentence with no qualifier and an unrelated provision is only dropped", () => {
+  const text = "Under Standing Order 1, the House may suspend the sitting. [SO 1]. The notice is published on Tuesday [citation not verified]. [SO 40]";
+  const dropped = dropUnverifiedCitationClaims(text);
+  assert.equal(dropped.grounded, true);
+  assert.equal(dropped.text.includes("citation not verified"), false);
+  assert.equal(dropped.text.includes("Tuesday"), false);
+  assert.match(dropped.text, /Standing Order 1/);
+  assert.match(dropped.text, /\[SO 1\]/);
+});
+
+test("a qualifier about a different provision is only dropped", () => {
+  const text = "Under Standing Order 1, the House may suspend the sitting. [SO 1]. Standing Order 99 does not apply unless the House agrees [citation not verified].";
+  const dropped = dropUnverifiedCitationClaims(text);
+  assert.equal(dropped.grounded, true);
+  assert.equal(dropped.text.includes("citation not verified"), false);
+  assert.equal(dropped.text.includes("Standing Order 99"), false);
+  assert.match(dropped.text, /Standing Order 1/);
+});
+
 test("Q04 served text renders without a placeholder", async () => {
   const rendered = presentCitedPart3Answer({
-    answerText: `${QUOTE} [SO 295]. ${Q04}`,
+    answerText: `${QUOTE} [SO 1]. ${Q04}`,
     answerState: "partial",
     authorityCount: 1,
     statusLine: notVerifiedLine(),
