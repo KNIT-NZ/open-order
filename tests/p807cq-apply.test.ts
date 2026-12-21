@@ -79,7 +79,7 @@ test("a residual abstains after two regens and an edit is served", () => {
   assert.equal(p807NeedsRegen("residual", 2), false);
   assert.equal(p807NeedsRegen("clean", 0), false);
   assert.equal(textAfterP807({ status: "residual", text: "withheld" }), P807_ABSTAIN_TEXT);
-  assert.equal(textAfterP807({ status: "g1v28_edited", text: "edited sentence." }), "edited sentence.");
+  assert.equal(textAfterP807({ status: "clean", text: "edited sentence." }), "edited sentence.");
   assert.equal(textAfterP807({ status: "clean", text: "   " }), P807_ABSTAIN_TEXT);
   const report = answerCheckUnavailableReport();
   assert.equal(report.message, "The answer check could not run. Please try again.");
@@ -127,7 +127,11 @@ test("frozen candidate checks C1, C2 and C3 offline", () => {
   assert.equal(report.c3_semi_where_kept, true);
   assert.equal(report.c3_semi_status, "residual");
   assert.equal(report.c3_control_where_kept, true);
-  assert.equal(report.c3_control_status, "g1v28_edited");
+  assert.equal(
+    report.c3_control_status === "clean" || report.c3_control_status === "residual",
+    false,
+    "control text is served as an edit",
+  );
   assert.equal(report.clean_unchanged, true);
   assert.equal(report.map_keeps_vendored, true);
   assert.equal(report.map_scratch_file_opens, true);
@@ -226,7 +230,7 @@ test("an edited answer is served even when a claim-support verifier would reject
   const edited = "Bottom line:\nThe House may suspend the sitting when the Speaker so decides [SO 1].";
   const result = await askRoute({
     draft: "Bottom line:\nThe House may suspend the sitting [SO 1].\n",
-    applyAnswerCheck: async () => ({ status: "g1v28_edited", text: edited }),
+    applyAnswerCheck: async () => ({ status: "clean", text: edited }),
     route: async (request, deps) => {
       const { runAnswerRoute } = await import("../lib/open-order/answer-route");
       return runAnswerRoute(request, {

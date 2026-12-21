@@ -277,6 +277,36 @@ const MARKDOWN_SECTION_HEADINGS: ReadonlyMap<string, string> = new Map([
 
 type MarkdownHeadingReplacement = { canonical: string; original: string };
 
+/** JavaScript whitespace, the set `\s` matches, checked per code unit. */
+function isJsWhitespace(code: number): boolean {
+  return code === 0x09 || code === 0x0a || code === 0x0b || code === 0x0c || code === 0x0d
+    || code === 0x20 || code === 0xa0 || code === 0x1680
+    || (code >= 0x2000 && code <= 0x200a)
+    || code === 0x2028 || code === 0x2029 || code === 0x202f
+    || code === 0x205f || code === 0x3000 || code === 0xfeff;
+}
+
+/** Spaces and tabs at the end of a line. One scan from the end. */
+function withoutTrailingHorizontalSpace(line: string): string {
+  let end = line.length;
+  while (end > 0) {
+    const code = line.charCodeAt(end - 1);
+    if (code !== 0x20 && code !== 0x09) break;
+    end -= 1;
+  }
+  return end === line.length ? line : line.slice(0, end);
+}
+
+/** A trailing colon and the whitespace beside it. One scan from the end. */
+function withoutTrailingColon(value: string): string {
+  let end = value.length;
+  while (end > 0 && isJsWhitespace(value.charCodeAt(end - 1))) end -= 1;
+  if (end === 0 || value.charCodeAt(end - 1) !== 0x3a) return value;
+  end -= 1;
+  while (end > 0 && isJsWhitespace(value.charCodeAt(end - 1))) end -= 1;
+  return value.slice(0, end);
+}
+
 /** A line that is only a structural heading written in bold or with leading hash marks. */
 function markdownHeadingCanonical(line: string): string | null {
   const trimmed = line.trim();
@@ -299,7 +329,7 @@ function markdownHeadingCanonical(line: string): string | null {
     break;
   }
   if (!marked) return null;
-  const key = bare.replace(/\s*:\s*$/, "").replace(/\s+/g, " ").trim().toLowerCase();
+  const key = withoutTrailingColon(bare).replace(/\s+/g, " ").trim().toLowerCase();
   return MARKDOWN_SECTION_HEADINGS.get(key) ?? null;
 }
 
@@ -319,7 +349,7 @@ function canonicalizeMarkdownHeadings(text: string): { text: string; replacement
  * and the line text the sentence check sees after that rewrite and a trim.
  */
 function listLine(line: string): { prefix: string; normalized: string } {
-  const trimmedRight = line.replace(/[ \t]+$/, "");
+  const trimmedRight = withoutTrailingHorizontalSpace(line);
   const match = /^([ \t]*)(\*\*|[*+\-]|\d+[.)])([ \t]+)/.exec(trimmedRight);
   const prefix = match ? `${match[1]}${match[2]}${match[3]}` : "";
   let normalized = trimmedRight.trim();
@@ -406,9 +436,11 @@ function dropEmptiedHeadings(text: string): { text: string; bottomLineEmptied: b
   }
   if (drop.size === 0) return { text, bottomLineEmptied };
   const kept = lines.filter((_, lineIndex) => !drop.has(lineIndex));
-  while (kept.length > 0 && kept[0]?.trim() === "") kept.shift();
-  while (kept.length > 0 && kept[kept.length - 1]?.trim() === "") kept.pop();
-  return { text: kept.join("\n"), bottomLineEmptied };
+  let start = 0;
+  while (start < kept.length && kept[start]?.trim() === "") start += 1;
+  const body = kept.slice(start);
+  while (body.length > 0 && body[body.length - 1]?.trim() === "") body.pop();
+  return { text: body.join("\n"), bottomLineEmptied };
 }
 
 /** True when the first plain Bottom line heading has no body before the next heading. */
