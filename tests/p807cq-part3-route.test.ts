@@ -187,6 +187,9 @@ test("Part 3 keeps an explicit prose citation of an admitted order, including a 
     assert.equal(served.done.abstained, false, sentence);
     assert.equal(answer.includes(sentence), true, answer);
     assert.equal(answer.includes("citation not verified"), false, answer);
+    const servedTrace = (served.done.trace as { p807cq: { part3ChangedLater: boolean; part3Withheld: boolean } }).p807cq;
+    assert.equal(servedTrace.part3ChangedLater, false, answer);
+    assert.equal(servedTrace.part3Withheld, false, answer);
   }
 
   const unadmitted = await askRoute({
@@ -199,6 +202,11 @@ test("Part 3 keeps an explicit prose citation of an admitted order, including a 
   assert.equal(String(unadmitted.done.answerText).includes("Standing Order 99"), false);
   assert.equal(String(unadmitted.serverAnswerText).includes("Standing Order 99"), false);
   assert.ok((removals(unadmitted.done).citation_not_admitted ?? 0) >= 1);
+  const withheldTrace = (unadmitted.done.trace as { p807cq: { part3ChangedLater: boolean; part3Withheld: boolean } }).p807cq;
+  assert.equal(withheldTrace.part3Withheld, true);
+  assert.equal(withheldTrace.part3ChangedLater, false);
+  assert.equal(JSON.stringify(unadmitted.done.trace).includes("Standing Order 99"), false);
+  assert.equal(JSON.stringify(unadmitted.done.trace).includes("May the House suspend the sitting?"), false);
 
   const counted = await askRoute({
     draft: threePart("Under Standing Order 387(1), a committee must report within 30 working days."),
@@ -258,7 +266,7 @@ test("the trace records only content-free condition-check metadata", async () =>
   const trace = clean.done.trace as {
     p807cq?: { ran: boolean; status: string; regenerations: number; part3Changed: boolean };
   };
-  assert.deepEqual(trace.p807cq, { ran: true, status: "clean", regenerations: 0, part3Changed: false, part3ChangedLater: false });
+  assert.deepEqual(trace.p807cq, { ran: true, status: "clean", regenerations: 0, part3Changed: false, part3ChangedLater: false, part3Withheld: false });
   assert.equal(JSON.stringify(trace.p807cq).includes(question), false);
   assert.equal(JSON.stringify(trace.p807cq).includes(marker), false);
   assert.equal(JSON.stringify(trace.p807cq).includes("CONDITION"), false);
@@ -283,11 +291,14 @@ test("the trace records only content-free condition-check metadata", async () =>
     draft: threePart(`${GOOD}\n${UNADMITTED}`),
     applyAnswerCheck: pass,
   });
-  const laterTrace = (later.done.trace as { p807cq: { part3Changed: boolean; part3ChangedLater: boolean; status: string } }).p807cq;
+  const laterTrace = (later.done.trace as { p807cq: { part3Changed: boolean; part3ChangedLater: boolean; part3Withheld: boolean; status: string } }).p807cq;
   assert.equal(laterTrace.status, "clean");
   assert.equal(laterTrace.part3Changed, false, "the check returned the draft unchanged");
   assert.equal(laterTrace.part3ChangedLater, true, "pruning removed a sentence after the check");
+  assert.equal(laterTrace.part3Withheld, false);
   assert.equal(String(later.done.answerText).includes("SO 99"), false);
+  assert.equal(JSON.stringify(later.done.trace).includes(question), false);
+  assert.equal(JSON.stringify(later.done.trace).includes("SO 99"), false);
 
   let checks = 0;
   const residual = await askRoute({
@@ -300,7 +311,7 @@ test("the trace records only content-free condition-check metadata", async () =>
   });
   const residualTrace = (residual.done.trace as { p807cq: { ran: boolean; status: string; regenerations: number; part3Changed: boolean } }).p807cq;
   assert.equal(checks, 3);
-  assert.deepEqual(residualTrace, { ran: true, status: "residual", regenerations: 2, part3Changed: false, part3ChangedLater: false });
+  assert.deepEqual(residualTrace, { ran: true, status: "residual", regenerations: 2, part3Changed: false, part3ChangedLater: false, part3Withheld: true });
   assert.equal(JSON.stringify(residual.done.trace).includes(marker), false);
   assert.equal(JSON.stringify(residual.done.trace).includes(question), false);
   assert.equal(String(residual.done.answerText).includes(marker), false);

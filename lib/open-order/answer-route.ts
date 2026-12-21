@@ -307,13 +307,21 @@ type P807Trace = {
   regenerations: number;
   /** The check itself changed Part 3. */
   part3Changed: boolean;
-  /** Repair, pruning, validation or citation rewriting changed Part 3 after the check. */
+  /** Repair, pruning, validation or citation rewriting changed the Part 3 text after the check. */
   part3ChangedLater: boolean;
+  /** The response was withheld. Fallback text is not an edit to Part 3. */
+  part3Withheld: boolean;
 };
 
 function samePart3(before: string, after: string): boolean {
   const fold = (text: string) => text.replace(/\s+/g, " ").trim();
   return fold(part3AnswerText(before) ?? "") === fold(part3AnswerText(after) ?? "");
+}
+
+/** Part 3 text for the later-edit comparison. Trailing bracketed citation labels are not edits. */
+function comparablePart3(text: string): string {
+  const portion = part3AnswerText(text) ?? "";
+  return portion.replace(/(?:\s*\[[^\]\n]+\])+\s*$/g, "").replace(/\s+/g, " ").trim();
 }
 
 export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps = {}) {
@@ -527,10 +535,18 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
         }
         if (!(data && typeof data === "object")) return data;
         const record = data as Record<string, unknown>;
-        if (event === "done" && p807cqTrace && part3AfterCheck !== null && p807cqTrace.status !== "residual") {
-          const answerText = typeof record.answerText === "string" ? record.answerText : "";
-          const fold = (text: string) => text.replace(/\s+/g, " ").trim();
-          p807cqTrace = { ...p807cqTrace, part3ChangedLater: fold(answerText) !== fold(part3AfterCheck) };
+        if (event === "done" && p807cqTrace) {
+          const withheld = p807cqTrace.status === "residual" || !answerServed();
+          if (withheld || part3AfterCheck === null) {
+            p807cqTrace = { ...p807cqTrace, part3Withheld: withheld, part3ChangedLater: false };
+          } else {
+            const answerText = typeof record.answerText === "string" ? record.answerText : "";
+            p807cqTrace = {
+              ...p807cqTrace,
+              part3Withheld: false,
+              part3ChangedLater: comparablePart3(answerText) !== comparablePart3(part3AfterCheck),
+            };
+          }
         }
         const shown = event === "done" && Array.isArray(record.authorities)
           ? record.authorities as Array<{ unconfirmed?: boolean; documentCorpus?: unknown }>
@@ -1947,6 +1963,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 regenerations: regensUsed,
                 part3Changed: false,
                 part3ChangedLater: false,
+                part3Withheld: true,
               };
                 notePriorWithhold(finalAnswer);
                 outcomeState.settlement = "not_answered";
@@ -1980,6 +1997,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 regenerations: regensUsed,
                 part3Changed: part3 !== null && !samePart3(checkedInput, part3),
                 part3ChangedLater: false,
+                part3Withheld: false,
               };
               if (!part3) {
                 outcomeState.fallbackCode = "no_grounded_claims";
