@@ -314,19 +314,28 @@ function canonicalizeMarkdownHeadings(text: string): { text: string; replacement
   return { text: rewritten, replacements };
 }
 
-/** The bullet prefix normalizeAnswerFormatting would rewrite, and the line it would check. */
-function normalizedBulletLine(line: string): { prefix: string; normalized: string } {
+/**
+ * The list marker normalizeAnswerFormatting would rewrite, including its indentation,
+ * and the line text the sentence check sees after that rewrite and a trim.
+ */
+function listLine(line: string): { prefix: string; normalized: string } {
   const trimmedRight = line.replace(/[ \t]+$/, "");
-  const paired = /^(\*\*\s+)(.*)$/.exec(trimmedRight);
-  if (paired) return { prefix: paired[1], normalized: `- ${paired[2].replace(/^\s+/, "")}` };
-  const single = /^(\*\s+)(.*)$/.exec(trimmedRight);
-  if (single) return { prefix: single[1], normalized: `- ${single[2].replace(/^\s+/, "")}` };
-  return { prefix: "", normalized: trimmedRight };
+  const match = /^([ \t]*)(\*\*|[*+\-]|\d+[.)])([ \t]+)/.exec(trimmedRight);
+  const prefix = match ? `${match[1]}${match[2]}${match[3]}` : "";
+  let normalized = trimmedRight.trim();
+  if (/^\*\*\s+/.test(trimmedRight)) normalized = `- ${trimmedRight.replace(/^\*\*\s+/, "").replace(/^\s+/, "")}`;
+  else if (/^\*\s+/.test(trimmedRight)) normalized = `- ${trimmedRight.replace(/^\*\s+/, "").replace(/^\s+/, "")}`;
+  return { prefix, normalized };
+}
+
+function withoutListMarker(text: string): string {
+  return text.replace(/^(?:\*\*|[*+\-]|\d+[.)])[ \t]+/, "");
 }
 
 /**
- * Drop removed sentences from text. Every other line, heading mark and bullet
- * character stays as it was written. A line whose sentences are all removed is dropped.
+ * Drop removed sentences from text. Heading lines stay as written. A list marker
+ * and its indentation stay when other text on that line remains. A line whose
+ * sentences are all removed is dropped.
  */
 function exciseRemovedSentences(text: string, sentences: readonly string[]): string {
   const pending = [...sentences];
@@ -336,7 +345,7 @@ function exciseRemovedSentences(text: string, sentences: readonly string[]): str
       out.push(line);
       continue;
     }
-    const { prefix, normalized } = normalizedBulletLine(line);
+    const { prefix, normalized } = listLine(line);
     const parts = normalized ? splitSentences(normalized) : [];
     let changed = false;
     const kept: string[] = [];
@@ -355,9 +364,64 @@ function exciseRemovedSentences(text: string, sentences: readonly string[]): str
     }
     if (kept.length === 0) continue;
     const rebuilt = kept.join(" ");
-    out.push(prefix && rebuilt.startsWith("- ") ? `${prefix}${rebuilt.slice(2)}` : rebuilt);
+    out.push(prefix ? `${prefix}${withoutListMarker(rebuilt)}` : rebuilt);
   }
   return out.join("\n");
+}
+
+function sectionHeadingKind(line: string): string | null {
+  const trimmed = line.trim();
+  if (isStructuralHeading(trimmed)) return trimmed;
+  return markdownHeadingCanonical(line);
+}
+
+/**
+ * A first Bottom line with no body is reported so the answer can be withheld.
+ * Later text is not moved up under it. Any other heading with no body is removed.
+ */
+function dropEmptiedHeadings(text: string): { text: string; bottomLineEmptied: boolean } {
+  const lines = text.split("\n");
+  const kinds = lines.map((line) => sectionHeadingKind(line));
+  const drop = new Set<number>();
+  let seenBottomLine = false;
+  let bottomLineEmptied = false;
+  let index = 0;
+  while (index < lines.length) {
+    const kind = kinds[index];
+    if (!kind) {
+      index += 1;
+      continue;
+    }
+    let next = index + 1;
+    while (next < lines.length && !kinds[next]) next += 1;
+    const hasBody = lines.slice(index + 1, next).some((line) => line.trim().length > 0);
+    if (kind === "Bottom line:") {
+      if (!seenBottomLine && !hasBody) bottomLineEmptied = true;
+      seenBottomLine = true;
+    }
+    if (!hasBody) {
+      for (let cursor = index; cursor < next; cursor += 1) drop.add(cursor);
+    }
+    index = next;
+  }
+  if (drop.size === 0) return { text, bottomLineEmptied };
+  const kept = lines.filter((_, lineIndex) => !drop.has(lineIndex));
+  while (kept.length > 0 && kept[0]?.trim() === "") kept.shift();
+  while (kept.length > 0 && kept[kept.length - 1]?.trim() === "") kept.pop();
+  return { text: kept.join("\n"), bottomLineEmptied };
+}
+
+/** True when the first plain Bottom line heading has no body before the next heading. */
+function plainBottomLineEmptied(formatted: string): boolean {
+  const lines = formatted.split("\n");
+  const start = lines.findIndex((line) => line.trim() === "Bottom line:");
+  if (start < 0) return false;
+  for (let index = start + 1; index < lines.length; index += 1) {
+    const trimmed = lines[index]?.trim() ?? "";
+    if (isStructuralHeading(trimmed)) return true;
+    if (trimmed.length > 0) return false;
+  }
+  return true;
 }
 
 /** True when a Bottom line section is present and none of its lines is a cited claim. */
@@ -1927,14 +1991,22 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 answerText: text,
                 authorities: finalAuthorities,
               });
-              const plainPruned = plain.removedSentences.length === 0
-                ? text
-                : removeEmptyAnswerSections(normalizeAnswerFormatting(plain.prunedText));
+              // Normalized even when nothing was removed. Callers that excise in that case
+              // pass the original text, so a list marker is not rewritten.
+              const plainFormatted = normalizeAnswerFormatting(plain.prunedText);
+              const plainPruned = removeEmptyAnswerSections(plainFormatted);
               // Same decision the route made before marked headings were read. A marked
               // heading can add a removal or a withhold. It cannot turn this withhold into a served answer.
+              // A Bottom line left with no body is withheld. The following section is not served in its place.
               const plainWithholds = plain.removedSentences.length > 0 && (
-                extractAnswerClaims(plainPruned).length === 0 || bottomLineLacksCitedClaim(plainPruned)
+                extractAnswerClaims(plainPruned).length === 0
+                || bottomLineLacksCitedClaim(plainPruned)
+                || plainBottomLineEmptied(plainFormatted)
               );
+              const withoutEmptiedHeadings = (value: string): string => {
+                const cleaned = dropEmptiedHeadings(value);
+                return cleaned.bottomLineEmptied ? "" : cleaned.text;
+              };
               if (plainWithholds) {
                 noteRemoved(plain.removedSentences.map((item) => item.code));
                 return "";
@@ -1942,13 +2014,13 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               if (!readMarkdownHeadings) {
                 if (plain.removedSentences.length === 0) return text;
                 noteRemoved(plain.removedSentences.map((item) => item.code));
-                return plainPruned;
+                return withoutEmptiedHeadings(plainPruned);
               }
               const prepared = canonicalizeMarkdownHeadings(text);
               if (prepared.replacements.length === 0) {
                 if (plain.removedSentences.length === 0) return text;
                 noteRemoved(plain.removedSentences.map((item) => item.code));
-                return plainPruned;
+                return withoutEmptiedHeadings(plainPruned);
               }
               const marked = pruneUnattributedClaimSentences({
                 answerText: prepared.text,
@@ -1959,7 +2031,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               if (extra.length === 0) {
                 if (plain.removedSentences.length === 0) return text;
                 noteRemoved(plain.removedSentences.map((item) => item.code));
-                return plainPruned;
+                return withoutEmptiedHeadings(plainPruned);
               }
               noteRemoved([
                 ...plain.removedSentences.map((item) => item.code),
@@ -1973,7 +2045,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 normalizeAnswerFormatting(canonicalizeMarkdownHeadings(excised).text),
               );
               if (extractAnswerClaims(visible).length === 0 || bottomLineLacksCitedClaim(visible)) return "";
-              return excised;
+              return withoutEmptiedHeadings(excised);
             };
             finalAnswer = dropUnattributedProhibitions(finalAnswer);
             if (initialPrune.removedLines.length > 0) {
@@ -3112,7 +3184,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             }
             // The guard can replace the draft. Read bold and hash headings so a prohibition
             // under them can be removed. That can only remove sentences or withhold. A result
-            // the plain headings would withhold stays withheld, and every other byte stays.
+            // the plain headings would withhold stays withheld. A kept heading keeps its marks.
             finalAnswer = dropUnattributedProhibitions(finalAnswer, true);
             if (!finalAnswer.trim()) {
               outcomeState.fallbackCode = "prune_emptied_draft";
