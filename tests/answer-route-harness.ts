@@ -125,6 +125,8 @@ export type AskInput = {
   retryClock?: { now?: () => number; sleep?: (ms: number) => Promise<void> };
   /** Replaces the post-generation check. Absent uses the real check. */
   applyAnswerCheck?: NonNullable<Parameters<RunAnswerRoute>[1]>["applyAnswerCheck"];
+  /** When false, the selector reports an incomplete obligation and the answer stays partial. */
+  obligationsComplete?: boolean;
   /** Which terminal event the harness reads. The done event when absent. */
   terminal?: "done" | "error";
   /** Route under test; the module route when absent. */
@@ -226,8 +228,9 @@ export async function askRoute(input: AskInput): Promise<AskResult> {
       loadHeadings: async () => [],
       selectV517ProductionAuthorities: async () => ({
         finalAuthorities: input.selected ?? pack, prePruneLabels: [], selectedLabels: [], prunedRedundant: [],
-        minObligationCoverage: 1, allObligationsComplete: true,
-        obligationDetails: [{ coverage: 1, complete: true }],
+        minObligationCoverage: input.obligationsComplete === false ? 0 : 1,
+        allObligationsComplete: input.obligationsComplete !== false,
+        obligationDetails: [{ coverage: input.obligationsComplete === false ? 0 : 1, complete: input.obligationsComplete !== false }],
         candidateCount: pack.length, evidenceAdmission: "synthetic", rejectedAuthorities: [],
       }),
     },

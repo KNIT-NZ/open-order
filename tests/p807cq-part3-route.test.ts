@@ -3,6 +3,7 @@ import test from "node:test";
 import { P807_ABSTAIN_TEXT } from "../lib/p807cq/apply";
 import { extractPart3Answer, isThreePartDraft, part3AnswerText } from "../lib/p807cq/q04-prompt";
 import { Q04_INSTRUCTION_LINES } from "../lib/p807cq/q04-instructions";
+import { deriveAnswerState } from "../lib/procedural-mechanisms";
 import { extractAnswerClaims, pruneValidatedAnswerContent, unverifiedCountClaimIds } from "../lib/procedural-reasoning";
 import { QUOTE, askRoute, authority } from "./answer-route-harness";
 
@@ -11,7 +12,7 @@ const UNADMITTED = "The House may also adjourn without a question [SO 99].";
 const UNVERIFIED_COUNT = "A committee must report within 30 working days [SO 1].";
 const COUNT_ONLY = "A committee reports [30 working days].";
 
-function threePart(answer: string): string {
+function threePart(answer: string, settlement?: string): string {
   return [
     "Part 1, CONDITIONS.",
     "CONDITION 1: suspending the sitting | matching sources: [SO 1]",
@@ -23,8 +24,7 @@ function threePart(answer: string): string {
     "Part 3, ANSWER.",
     "",
     answer,
-    "",
-    "Settlement: supported",
+    ...(settlement ? ["", `Settlement: ${settlement}`] : []),
   ].join("\n");
 }
 
@@ -165,4 +165,130 @@ test("unadmitted citations and unverified counts in Part 3 are still rejected", 
   assert.equal(uncited.done.abstained, true);
   assert.ok((removals(uncited.done).no_citation ?? 0) >= 1);
   assert.equal(String(uncited.done.answerText).includes("suspend the sitting"), false);
+});
+
+test("Part 3 treats an explicit prose citation of an admitted order as that sentence's citation", async () => {
+  const source = "The House may suspend the sitting when the Speaker so decides.";
+  const admitted = { ...authority("SO 387", "s387"), sectionContent: source };
+  const prose = `Under Standing Order 387(1), ${source}`;
+  const kept = pruneValidatedAnswerContent({ answerText: prose, authorities: [admitted], part3: true });
+  assert.match(kept.prunedText, /\[SO 387\]/);
+  assert.equal(kept.removalCodes.includes("no_citation"), false);
+  const withoutPart3 = pruneValidatedAnswerContent({ answerText: prose, authorities: [admitted] });
+  assert.equal(withoutPart3.prunedText, "");
+  const pass = async ({ answer }: { answer: string }) => ({ status: "clean" as const, text: answer });
+  const served = await askRoute({
+    draft: threePart(prose),
+    authorities: [admitted],
+    question: "May the House suspend the sitting?",
+    applyAnswerCheck: pass,
+  });
+  assert.equal(served.done.abstained, false);
+  assert.match(String(served.done.answerText), /\[SO 387\]/);
+  assert.match(String(served.done.answerText), /suspend the sitting/);
+  assert.ok(served.validatorCalls >= 1);
+
+  const unadmitted = await askRoute({
+    draft: threePart(`Under Standing Order 99, ${source}`),
+    authorities: [admitted],
+    question: "May the House suspend the sitting?",
+    applyAnswerCheck: pass,
+  });
+  assert.equal(unadmitted.done.abstained, true);
+  assert.equal(String(unadmitted.done.answerText).includes("Standing Order 99"), false);
+  assert.equal(String(unadmitted.serverAnswerText).includes("Standing Order 99"), false);
+  assert.ok((removals(unadmitted.done).citation_not_admitted ?? 0) >= 1);
+
+  const counted = await askRoute({
+    draft: threePart("Under Standing Order 387(1), a committee must report within 30 working days."),
+    authorities: [admitted],
+    question: "May the House suspend the sitting?",
+    applyAnswerCheck: pass,
+  });
+  assert.equal(counted.done.abstained, true);
+  assert.equal(String(counted.done.answerText).includes("30 working days"), false);
+  assert.equal(String(counted.serverAnswerText).includes("30 working days"), false);
+  assert.ok((removals(counted.done).unverified_count ?? 0) >= 1);
+});
+
+test("a three-part draft with no Settlement line is not partial for that reason alone", async () => {
+  assert.equal(deriveAnswerState({ settlement: null }), "partial");
+  assert.equal(deriveAnswerState({
+    settlement: "supported",
+    uncertainty: [{ class: "retrieval_uncertainty", facet: "claim withheld after checking" }],
+  }), "partial");
+  const pass = async ({ answer }: { answer: string }) => ({ status: "clean" as const, text: answer });
+  const clean = await askRoute({ draft: threePart(GOOD), applyAnswerCheck: pass });
+  assert.equal(clean.done.abstained, false);
+  assert.equal(clean.done.answerState, "supported");
+  const uncertainty = (clean.done.uncertainty ?? []) as Array<{ facet?: string }>;
+  assert.equal(uncertainty.length, 0);
+
+  const stated = await askRoute({ draft: threePart(GOOD, "partial"), applyAnswerCheck: pass });
+  assert.equal(stated.done.answerState, "partial");
+
+  const coverage = await askRoute({
+    draft: threePart(GOOD),
+    obligationsComplete: false,
+    applyAnswerCheck: pass,
+  });
+  assert.equal(coverage.done.abstained, false);
+  assert.equal(coverage.done.answerState, "partial");
+  assert.ok((coverage.done.partial as string[]).some((item) => item.startsWith("obligation:")));
+
+  const facet = await askRoute({
+    draft: threePart(`${GOOD}\n${UNADMITTED}`),
+    applyAnswerCheck: pass,
+  });
+  assert.equal(facet.done.abstained, false);
+  assert.equal(facet.done.answerState, "partial");
+  assert.ok(((facet.done.uncertainty ?? []) as Array<{ facet?: string }>).some((item) => item.facet === "claim withheld after checking"));
+});
+
+test("the trace records only content-free condition-check metadata", async () => {
+  const marker = "UNIQUE-DRAFT-MARKER";
+  const question = "May the House suspend the sitting?";
+  const pass = async ({ answer }: { answer: string }) => ({ status: "clean" as const, text: answer });
+  const clean = await askRoute({
+    question,
+    draft: threePart(`${GOOD} ${marker}`),
+    applyAnswerCheck: pass,
+  });
+  const trace = clean.done.trace as {
+    p807cq?: { ran: boolean; status: string; regenerations: number; part3Changed: boolean };
+  };
+  assert.deepEqual(trace.p807cq, { ran: true, status: "clean", regenerations: 0, part3Changed: false });
+  assert.equal(JSON.stringify(trace.p807cq).includes(question), false);
+  assert.equal(JSON.stringify(trace.p807cq).includes(marker), false);
+  assert.equal(JSON.stringify(trace.p807cq).includes("CONDITION"), false);
+
+  const edited = await askRoute({
+    question,
+    draft: threePart(GOOD),
+    applyAnswerCheck: async () => ({
+      status: "g1v28_edited",
+      text: threePart(`${GOOD}\n${GOOD}`),
+    }),
+  });
+  const editedTrace = (edited.done.trace as { p807cq: { status: string; part3Changed: boolean; regenerations: number } }).p807cq;
+  assert.equal(editedTrace.status, "g1v28_edited");
+  assert.equal(editedTrace.part3Changed, true);
+  assert.equal(editedTrace.regenerations, 0);
+  assert.equal(edited.done.abstained, false);
+
+  let checks = 0;
+  const residual = await askRoute({
+    question,
+    draft: threePart(`${GOOD} ${marker}`),
+    applyAnswerCheck: async () => {
+      checks += 1;
+      return { status: "residual", text: `still residual ${marker}` };
+    },
+  });
+  const residualTrace = (residual.done.trace as { p807cq: { ran: boolean; status: string; regenerations: number; part3Changed: boolean } }).p807cq;
+  assert.equal(checks, 3);
+  assert.deepEqual(residualTrace, { ran: true, status: "residual", regenerations: 2, part3Changed: false });
+  assert.equal(JSON.stringify(residual.done.trace).includes(marker), false);
+  assert.equal(JSON.stringify(residual.done.trace).includes(question), false);
+  assert.equal(String(residual.done.answerText).includes(marker), false);
 });

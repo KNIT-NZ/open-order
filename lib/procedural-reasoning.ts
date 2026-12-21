@@ -2557,6 +2557,7 @@ function keepOrRemoveSubstantiveLine(
   placeholderToken?: string,
   attachNamed = true,
   authorities: Array<{ citationLabel: string; sectionContent?: string }> = [],
+  part3 = false,
 ): { keep: string } | { removeCode: ClaimRemovalCode } {
   const closed = closeDanglingBracket(line);
   const closedTrimmed = closed.trim();
@@ -2574,7 +2575,28 @@ function keepOrRemoveSubstantiveLine(
     : [];
   if (named.length > 0 && markerOutsideBrackets(closed)) return { removeCode: "citation_not_admitted" };
   if (named.length > 0) return { keep: `${closed} ${named.map((label) => `[${label}]`).join(" ")}` };
+  if (part3 && extractInlineCitations(closedTrimmed).length === 0) {
+    const prose = explicitAdmittedProseCitation(closedTrimmed, allowedLabels, allowedForms);
+    if (prose) return prose;
+  }
   return { removeCode: claimRemovalCode(trimmed, allowedLabels) };
+}
+
+/** An explicit "Standing Order 387(1)" or "SO 387" names that admitted order, pin included. An unadmitted name does not. */
+function explicitAdmittedProseCitation(
+  line: string,
+  allowedLabels: Set<string>,
+  allowedForms: Set<string>,
+): { keep: string } | { removeCode: ClaimRemovalCode } | null {
+  const spans = mentionSpans(line, allowedForms).filter((span) =>
+    /^(?:standing\s+orders?|s\.?\s*o\.?|so|speakers?'?\s+rulings?|s\.?\s*r\.?)\b/i.test(span.mention.trim())
+    || /^\d+\s*\/\s*\d+$/.test(span.mention.trim()),
+  );
+  if (spans.length === 0) return null;
+  if (spans.some((span) => !span.admitted || span.suffix)) return { removeCode: "citation_not_admitted" };
+  const named = admittedLabelsNamedIn(line, allowedLabels);
+  if (named.length === 0) return { removeCode: "citation_not_admitted" };
+  return { keep: `${line} ${named.map((label) => `[${label}]`).join(" ")}` };
 }
 
 type GlossSource = { citationLabel: string; heading?: string | null; path?: string[] };
@@ -2770,6 +2792,8 @@ export function pruneValidatedAnswerContent(input: {
   authorities: Array<{ citationLabel: string; heading?: string | null; path?: string[]; sectionContent?: string }>;
   placeholderSpans?: PlaceholderSpan[];
   placeholderToken?: string;
+  /** Part 3 may treat an explicit prose citation of an admitted source as that sentence's citation. */
+  part3?: boolean;
 }): {
   prunedText: string;
   removedLines: string[];
@@ -2820,6 +2844,7 @@ export function pruneValidatedAnswerContent(input: {
           input.placeholderToken,
           false,
           input.authorities,
+          input.part3 === true,
         );
         if ("keep" in decision) kept.push(decision.keep);
         else {
@@ -2847,6 +2872,7 @@ export function pruneValidatedAnswerContent(input: {
           input.placeholderToken,
           currentSection !== "Best authorities to inspect or cite:",
           input.authorities,
+          input.part3 === true,
         );
         if ("keep" in decision) kept.push(decision.keep);
         else {

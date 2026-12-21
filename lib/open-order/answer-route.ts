@@ -51,9 +51,9 @@ import {
   tallyForumOutcomes,
 } from "@/lib/procedural-mechanisms";
 import {
-  DIFFERENT_ACTOR_CODE, DECISION_RULE_NO_GROUND_CODE, PROHIBITED_ACT_CODE, bottomLineGrantsProhibitedAct, bottomLineIsNo,
+  DIFFERENT_ACTOR_CODE, DECISION_RULE_NO_GROUND_CODE, PROHIBITED_ACT_CODE, actAttributions, bottomLineGrantsProhibitedAct, bottomLineIsNo,
   decisionGroundUnshown, decisionHolderUnnamed, decisionRulePack, dropDifferentActorUnits,
-  LABEL_AMBIGUOUS_CODE, QUAL_DROPPED_CODE, limiterDropped, sameLabelVariants,
+  LABEL_AMBIGUOUS_CODE, QUAL_DROPPED_CODE, limiterDropped, sameAct, sameLabelVariants,
 } from "@/lib/ai/act-actor";
 import {
   OCCASION_OTHER_CODES, OCCASION_SCOPE_CODE, checkOccasionScope, exclusionUnstated, scopeOrExclusionResolved,
@@ -86,6 +86,7 @@ import {
   applyCiteTargetRule, citeTargetCountLateDrops, citeTargetFailClosed, citeTargetGuardStop, citeTargetLatePass, parseActorPowerQuestion,
   type CiteTargetMonitor,
 } from "@/lib/ai/cite-target";
+import { parseQuestionAct } from "@/lib/ai/question-act";
 import {
   adjudicationRouting, admitJudgedOverlooked, applyCodeAdmission, buildV40Dossier, recoveryWithinBudget, validateV40Proposal,
   verifiedQualificationUnits,
@@ -271,6 +272,46 @@ function isPlannerFormatFailure(error: unknown): boolean {
   return upstream instanceof AiProviderError && upstream.kind === "parse";
 }
 
+/**
+ * Rule-explanation route only. A source whose own act is a different procedural act from the
+ * act the question asks does not support the answer. When the question and the source name the
+ * same act, a planner paraphrase of that act does not remove the source. A question that names
+ * no act keeps the planner verb-and-object check.
+ */
+function explainRuleSourceMaySupport(
+  question: string,
+  sectionContent: string,
+  action?: string | null,
+  verb?: string | null,
+  objectText?: string | null,
+): boolean {
+  // The planner's own verb and object still admit the source, as before.
+  if (quoteAttestsActAndObject(sectionContent, action ?? undefined, verb ?? undefined, objectText ?? undefined)) return true;
+  // A planner paraphrase does not remove a source that attests the act the question itself asks.
+  // A source whose act is a different one from the question's act does not.
+  const parsed = parseQuestionAct(question);
+  if (!parsed.act) return false;
+  const asked = actAttributions(question);
+  const given = actAttributions(sectionContent);
+  if (asked.length > 0 && given.length > 0 && !asked.some((item) => given.some((entry) => sameAct(entry.act, item.act)))) {
+    return false;
+  }
+  const questionVerb = parsed.act.split(/\s+/)[0] ?? "";
+  return quoteAttestsActAndObject(sectionContent, parsed.act, questionVerb, parsed.object);
+}
+
+type P807Trace = {
+  ran: true;
+  status: "clean" | "g1v28_edited" | "residual";
+  regenerations: number;
+  part3Changed: boolean;
+};
+
+function samePart3(before: string, after: string): boolean {
+  const fold = (text: string) => text.replace(/\s+/g, " ").trim();
+  return fold(part3AnswerText(before) ?? "") === fold(part3AnswerText(after) ?? "");
+}
+
 export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps = {}) {
   const generate = deps.generateJson ?? generateJson;
   const streamAnswer = deps.streamText ?? streamText;
@@ -384,6 +425,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
       let verifiedServeText: string | null = null;
       let mentionRewrites = 0;
       const claimRemovalCounts: Record<string, number> = {};
+      let p807cqTrace: P807Trace | null = null;
       const claimCheckTrace: string[] = [];
       let smokeSelectedLabels: string[] = [];
       let officeRejectionTrace: string[] = [];
@@ -495,6 +537,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           ...(plannerFallbackAct ? { plannerFallbackAct } : {}),
           ...(plannerRepairs.length > 0 ? { plannerRepair: plannerRepairs.slice() } : {}),
           claimRemovalCounts: { ...claimRemovalCounts },
+          ...(p807cqTrace ? { p807cq: p807cqTrace } : {}),
           officeRejections: officeRejectionTrace.slice(),
           adjudication: {
             nominationCount: adjudicationTrace.nominationCount,
@@ -1264,13 +1307,19 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           // On the procedure route nothing judges the act either. When only the planner reads it, a unit that grants
           // a power (a positive may-clause) serves only if its text attests that act; other units are left as they were.
           const procedurePlannerOnlyAct = plannerReadsAct && adjudicationRoute.reason === "planner_procedure";
-          const fullActCheck = adjudicationRoute.reason === "planner_explain_rule" || (v40IncidentGate && plan.intent === "explain_rule") || plannerOnlyAct;
+          const explainRuleRoute = adjudicationRoute.reason === "planner_explain_rule";
+          const strictActCheck = (v40IncidentGate && plan.intent === "explain_rule") || plannerOnlyAct;
+          const fullActCheck = explainRuleRoute || strictActCheck;
           if (fullActCheck || procedurePlannerOnlyAct) {
             const attestsAct = (authority: (typeof v40AuthoritySet)[number]) => quoteAttestsActAndObject(
               authority.sectionContent ?? "", plan.situation?.action, plan.situation?.verb, plan.situation?.object,
             );
-            const attests = fullActCheck
+            const attests = strictActCheck
               ? attestsAct
+              : explainRuleRoute
+                ? (authority: (typeof v40AuthoritySet)[number]) => explainRuleSourceMaySupport(
+                  question, authority.sectionContent ?? "", plan.situation?.action, plan.situation?.verb, plan.situation?.object,
+                )
               : (authority: (typeof v40AuthoritySet)[number]) => !mayClauseLacksAct(
                 authority.sectionContent, plan.situation?.action, plan.situation?.verb, plan.situation?.object,
               );
@@ -1738,9 +1787,12 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             let routePlaceholderSpans: PlaceholderSpan[] = [];
             const draftedSettlement = parseSettlement(finalAnswer);
             finalAnswer = draftedSettlement.text;
-            outcomeState.settlement = draftedSettlement.settlement;
+            // A three-part draft has no Settlement line. That absence is not a partial on its own.
+            // A Settlement line that says partial or not_answered still is.
+            const omittedSettlement = isThreePartDraft(finalAnswer) && draftedSettlement.settlement == null;
+            outcomeState.settlement = omittedSettlement ? "supported" : draftedSettlement.settlement;
             for (const item of draftedSettlement.uncertainty) outcomeState.uncertainty.push(item);
-            if (draftedSettlement.settlement !== "supported" && !outcomeState.partial.includes("partial")) {
+            if (!omittedSettlement && draftedSettlement.settlement !== "supported" && !outcomeState.partial.includes("partial")) {
               outcomeState.partial.push("partial");
             }
             let rewriteNote: string | null = null;
@@ -1836,9 +1888,10 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             // the later citation and claim checks see, and what is displayed.
             if (isThreePartDraft(finalAnswer)) {
               let guarded: P807Result;
+              const checkedInput = finalAnswer;
+              let regensUsed = 0;
               try {
-                let guardAnswer = finalAnswer;
-                let regensUsed = 0;
+                let guardAnswer = checkedInput;
                 guarded = await applyAnswerCheck({
                   answer: guardAnswer,
                   body: p807Exchange.body,
@@ -1867,6 +1920,12 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 return;
               }
               if (guarded.status === "residual" || !guarded.text.trim()) {
+                p807cqTrace = {
+                  ran: true,
+                  status: guarded.status === "g1v28_edited" ? "g1v28_edited" : guarded.status === "clean" ? "clean" : "residual",
+                  regenerations: regensUsed,
+                  part3Changed: false,
+                };
                 notePriorWithhold(finalAnswer);
                 outcomeState.settlement = "not_answered";
                 const abstain = textAfterP807(guarded);
@@ -1892,6 +1951,12 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               }
               const checkedText = parseSettlement(prepareModelDraft(guarded.text)).text;
               const part3 = part3AnswerText(checkedText) ?? part3AnswerText(guarded.text);
+              p807cqTrace = {
+                ran: true,
+                status: guarded.status,
+                regenerations: regensUsed,
+                part3Changed: part3 !== null && !samePart3(checkedInput, part3),
+              };
               if (!part3) {
                 outcomeState.fallbackCode = "no_grounded_claims";
                 outcomeState.abstained = true;
@@ -1930,6 +1995,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             const initialPrune = pruneValidatedAnswerContent({
               answerText: finalAnswer,
               authorities: pruneAuthorities,
+              part3: part3Answer,
             });
 
             finalAnswer = removeEmptyAnswerSections(normalizeAnswerFormatting(initialPrune.prunedText));
@@ -2093,6 +2159,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 authorities: pruneAuthorities,
                 placeholderSpans: routePlaceholderSpans,
                 placeholderToken,
+                part3: part3Answer,
               });
 
               finalAnswer = removeEmptyAnswerSections(normalizeAnswerFormatting(secondPrune.prunedText));
@@ -2275,7 +2342,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                   }),
                 )).split(`[${placeholderToken}]`).join("[citation not verified]"));
                 const repairedPrune = pruneValidatedAnswerContent({
-                  answerText: repairedAnswer, authorities: pruneAuthorities,
+                  answerText: repairedAnswer, authorities: pruneAuthorities, part3: part3Answer,
                 });
                 repairedAnswer = removeEmptyAnswerSections(
                   normalizeAnswerFormatting(repairedPrune.prunedText),
