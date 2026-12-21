@@ -1,5 +1,5 @@
 {
-  "note": "Served answer digests captured from main by tests/served-identity-capture.ts (the same code the test runs), with the route code of the base commit and the test harness of this branch. Offline mocks only; synthetic labels. Done and diagnostics digests were re-pinned after lexical gate scores changed. The answer and authority digests are the same.",
+  "note": "Served answer digests captured from main by tests/served-identity-capture.ts (the same code the test runs), with the route code of the base commit and the test harness of this branch. Offline mocks only; synthetic labels.",
   "base": "924aaaad8e63b72753a9f99452e3fbcf87f286d5",
   "cases": [
     {
@@ -43,9 +43,9 @@
       "streamSha": "3d8dfb0a7a60ae573be6f73649c71bacc9b581eab9b1da8a3f8799ba78e678e0",
       "answerSha": "aadaae6d819a0f34ca9a8f8ee409171fe7a74d54b3661e1a3064f5bb50ec0f34",
       "authoritiesSha": "f5aea6027fac884f3b66adaf7ede248d10c90819bbced5e9650c65e2161691c7",
-      "doneSha": "01cc27289ffec3d40fb41ff3f5389970d0d64950a3b427ccf954cdb32c37dcf4",
+      "doneSha": "461c96f63d52694131b69e373b406f33301c875ab0f85101b2f9c5ac1c4b0d5f",
       "citeTarget": null,
-      "diagnosticsSha": "3a5480e7b692e40b013de3840a2ad2f457713637ca16e80e1c6ebacf7f7e50ab",
+      "diagnosticsSha": "d066742745faf1da0f8d90f4866b02255773fb9d3724f49da2ea038d8e5168e0",
       "abstained": false
     },
     {
@@ -66,9 +66,9 @@
       "streamSha": "3d8dfb0a7a60ae573be6f73649c71bacc9b581eab9b1da8a3f8799ba78e678e0",
       "answerSha": "aadaae6d819a0f34ca9a8f8ee409171fe7a74d54b3661e1a3064f5bb50ec0f34",
       "authoritiesSha": "f5aea6027fac884f3b66adaf7ede248d10c90819bbced5e9650c65e2161691c7",
-      "doneSha": "7967bfaf3e31edd9afd02a38c56a3576cdd8c26028064d3ce9da652b4e34a6c0",
+      "doneSha": "5edff7ed71924f2e77f726998edd1645bfdf122a34065ce354b20effa3350618",
       "citeTarget": null,
-      "diagnosticsSha": "27c718eb3305b64ad920b626c7c2d61e07be44a05b84ef55d63a8edf51c9ea66",
+      "diagnosticsSha": "5aaed11e799be5467ebc9c40a698f3d534acbbda355370d913643508d808e4cc",
       "abstained": false
     },
     {
@@ -89,9 +89,9 @@
       "streamSha": "3d8dfb0a7a60ae573be6f73649c71bacc9b581eab9b1da8a3f8799ba78e678e0",
       "answerSha": "aadaae6d819a0f34ca9a8f8ee409171fe7a74d54b3661e1a3064f5bb50ec0f34",
       "authoritiesSha": "f5aea6027fac884f3b66adaf7ede248d10c90819bbced5e9650c65e2161691c7",
-      "doneSha": "7967bfaf3e31edd9afd02a38c56a3576cdd8c26028064d3ce9da652b4e34a6c0",
+      "doneSha": "5edff7ed71924f2e77f726998edd1645bfdf122a34065ce354b20effa3350618",
       "citeTarget": null,
-      "diagnosticsSha": "27c718eb3305b64ad920b626c7c2d61e07be44a05b84ef55d63a8edf51c9ea66",
+      "diagnosticsSha": "5aaed11e799be5467ebc9c40a698f3d534acbbda355370d913643508d808e4cc",
       "abstained": false
     },
     {
@@ -112,9 +112,9 @@
       "streamSha": "3d8dfb0a7a60ae573be6f73649c71bacc9b581eab9b1da8a3f8799ba78e678e0",
       "answerSha": "aadaae6d819a0f34ca9a8f8ee409171fe7a74d54b3661e1a3064f5bb50ec0f34",
       "authoritiesSha": "f5aea6027fac884f3b66adaf7ede248d10c90819bbced5e9650c65e2161691c7",
-      "doneSha": "de5fe651ed79abc8c862bbb904baea0d044f35a55ec22aa9c1bf9634df55e4e8",
+      "doneSha": "cebc6d5008d9014a2724b0a248a6b9be11a54c914cdcf2cbaa2a73ab12dfd1ef",
       "citeTarget": null,
-      "diagnosticsSha": "5b72ac79b58ff8670d49d1fcd0a8b1fae772c23b4858d4874f8dff77afc61f77",
+      "diagnosticsSha": "0591cc7ff79dc28749a0e13ff2563765598c138fd2f314eed35bdcfaa9e0b1a3",
       "abstained": false
     },
     {
@@ -135,9 +135,9 @@
       "streamSha": "3d8dfb0a7a60ae573be6f73649c71bacc9b581eab9b1da8a3f8799ba78e678e0",
       "answerSha": "aadaae6d819a0f34ca9a8f8ee409171fe7a74d54b3661e1a3064f5bb50ec0f34",
       "authoritiesSha": "f5aea6027fac884f3b66adaf7ede248d10c90819bbced5e9650c65e2161691c7",
-      "doneSha": "de5fe651ed79abc8c862bbb904baea0d044f35a55ec22aa9c1bf9634df55e4e8",
+      "doneSha": "cebc6d5008d9014a2724b0a248a6b9be11a54c914cdcf2cbaa2a73ab12dfd1ef",
       "citeTarget": null,
-      "diagnosticsSha": "5b72ac79b58ff8670d49d1fcd0a8b1fae772c23b4858d4874f8dff77afc61f77",
+      "diagnosticsSha": "0591cc7ff79dc28749a0e13ff2563765598c138fd2f314eed35bdcfaa9e0b1a3",
       "abstained": false
     },
     {
@@ -181,9 +181,9 @@
       "streamSha": "3d8dfb0a7a60ae573be6f73649c71bacc9b581eab9b1da8a3f8799ba78e678e0",
       "answerSha": "aadaae6d819a0f34ca9a8f8ee409171fe7a74d54b3661e1a3064f5bb50ec0f34",
       "authoritiesSha": "f5aea6027fac884f3b66adaf7ede248d10c90819bbced5e9650c65e2161691c7",
-      "doneSha": "01cc27289ffec3d40fb41ff3f5389970d0d64950a3b427ccf954cdb32c37dcf4",
+      "doneSha": "461c96f63d52694131b69e373b406f33301c875ab0f85101b2f9c5ac1c4b0d5f",
       "citeTarget": null,
-      "diagnosticsSha": "3a5480e7b692e40b013de3840a2ad2f457713637ca16e80e1c6ebacf7f7e50ab",
+      "diagnosticsSha": "d066742745faf1da0f8d90f4866b02255773fb9d3724f49da2ea038d8e5168e0",
       "abstained": false
     },
     {
@@ -204,9 +204,9 @@
       "streamSha": "3d8dfb0a7a60ae573be6f73649c71bacc9b581eab9b1da8a3f8799ba78e678e0",
       "answerSha": "aadaae6d819a0f34ca9a8f8ee409171fe7a74d54b3661e1a3064f5bb50ec0f34",
       "authoritiesSha": "f5aea6027fac884f3b66adaf7ede248d10c90819bbced5e9650c65e2161691c7",
-      "doneSha": "7967bfaf3e31edd9afd02a38c56a3576cdd8c26028064d3ce9da652b4e34a6c0",
+      "doneSha": "5edff7ed71924f2e77f726998edd1645bfdf122a34065ce354b20effa3350618",
       "citeTarget": null,
-      "diagnosticsSha": "27c718eb3305b64ad920b626c7c2d61e07be44a05b84ef55d63a8edf51c9ea66",
+      "diagnosticsSha": "5aaed11e799be5467ebc9c40a698f3d534acbbda355370d913643508d808e4cc",
       "abstained": false
     },
     {
@@ -227,9 +227,9 @@
       "streamSha": "3d8dfb0a7a60ae573be6f73649c71bacc9b581eab9b1da8a3f8799ba78e678e0",
       "answerSha": "aadaae6d819a0f34ca9a8f8ee409171fe7a74d54b3661e1a3064f5bb50ec0f34",
       "authoritiesSha": "f5aea6027fac884f3b66adaf7ede248d10c90819bbced5e9650c65e2161691c7",
-      "doneSha": "7967bfaf3e31edd9afd02a38c56a3576cdd8c26028064d3ce9da652b4e34a6c0",
+      "doneSha": "5edff7ed71924f2e77f726998edd1645bfdf122a34065ce354b20effa3350618",
       "citeTarget": null,
-      "diagnosticsSha": "27c718eb3305b64ad920b626c7c2d61e07be44a05b84ef55d63a8edf51c9ea66",
+      "diagnosticsSha": "5aaed11e799be5467ebc9c40a698f3d534acbbda355370d913643508d808e4cc",
       "abstained": false
     },
     {
@@ -250,9 +250,9 @@
       "streamSha": "3d8dfb0a7a60ae573be6f73649c71bacc9b581eab9b1da8a3f8799ba78e678e0",
       "answerSha": "aadaae6d819a0f34ca9a8f8ee409171fe7a74d54b3661e1a3064f5bb50ec0f34",
       "authoritiesSha": "f5aea6027fac884f3b66adaf7ede248d10c90819bbced5e9650c65e2161691c7",
-      "doneSha": "de5fe651ed79abc8c862bbb904baea0d044f35a55ec22aa9c1bf9634df55e4e8",
+      "doneSha": "cebc6d5008d9014a2724b0a248a6b9be11a54c914cdcf2cbaa2a73ab12dfd1ef",
       "citeTarget": null,
-      "diagnosticsSha": "5b72ac79b58ff8670d49d1fcd0a8b1fae772c23b4858d4874f8dff77afc61f77",
+      "diagnosticsSha": "0591cc7ff79dc28749a0e13ff2563765598c138fd2f314eed35bdcfaa9e0b1a3",
       "abstained": false
     },
     {
@@ -273,9 +273,9 @@
       "streamSha": "3d8dfb0a7a60ae573be6f73649c71bacc9b581eab9b1da8a3f8799ba78e678e0",
       "answerSha": "aadaae6d819a0f34ca9a8f8ee409171fe7a74d54b3661e1a3064f5bb50ec0f34",
       "authoritiesSha": "f5aea6027fac884f3b66adaf7ede248d10c90819bbced5e9650c65e2161691c7",
-      "doneSha": "de5fe651ed79abc8c862bbb904baea0d044f35a55ec22aa9c1bf9634df55e4e8",
+      "doneSha": "cebc6d5008d9014a2724b0a248a6b9be11a54c914cdcf2cbaa2a73ab12dfd1ef",
       "citeTarget": null,
-      "diagnosticsSha": "5b72ac79b58ff8670d49d1fcd0a8b1fae772c23b4858d4874f8dff77afc61f77",
+      "diagnosticsSha": "0591cc7ff79dc28749a0e13ff2563765598c138fd2f314eed35bdcfaa9e0b1a3",
       "abstained": false
     },
     {

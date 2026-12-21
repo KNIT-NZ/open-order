@@ -1,5 +1,5 @@
 {
- "note": "Head D identity digests generated at the base commit by tests/headD/identity-capture.ts. Offline mocks only. Speakers Rulings rows are CONSTRUCTED. Levels 1 and 2 re-pinned on the admission head (intended selection change: grantee parse, exclusion-first, v39 unmask); level 3, corpora and the base search facts unchanged. Levels 1 and 2 re-pinned again after obligation terms absent from the Standing Orders vocabulary were left out of the lexical-gate denominators.",
+ "note": "Head D identity digests generated at the base commit by tests/headD/identity-capture.ts. Offline mocks only. Speakers Rulings rows are CONSTRUCTED. Levels 1 and 2 re-pinned on the admission head (intended selection change: grantee parse, exclusion-first, v39 unmask); level 3, corpora and the base search facts unchanged.",
  "base": "7fcf6a7f4e86249abc9ca020224ee2c8eab2fdf1",
  "corpora": {
   "tests/fixtures/so-pack.json": "34b592454f44b03c69159aff140868c6c3c8b0b05faa91266676c21333533a80",
@@ -137,7 +137,7 @@
   {
    "id": "row-016",
    "variant": "A",
-   "outSha": "b367904296b5f046b416f7dce6500db3f61e3c24065304a8c5bcbe1ab989368f",
+   "outSha": "a538fffb76701b495fb99e0246a48b673a6a8ab058537367ad2b35abaed9df51",
    "callSeqSha": "a0116fed9aa106fb5cf12f0c9323474307b2d191d5503d19c36c0e89a5a1a784",
    "uniqueSetSha": "e4b731d8b36782e1833119cb038119e0642d06f544f29f8807d484424cadae0f",
    "calls": 10
@@ -1033,7 +1033,7 @@
   {
    "id": "row-128",
    "variant": "A",
-   "outSha": "87d5436dd2e6f2b52b1780cee35673d29c966c7bebf3faf47f7c2a6ccce610d5",
+   "outSha": "234c6448429653b854a03b7c295d608c9957215ef675bee59a9d274e80c14037",
    "callSeqSha": "c95f59e0f1c429338494b5d14215b9742e4b55d44bf365ef848b3fdd1058c596",
    "uniqueSetSha": "816246f37b55d2cc09c5213010074fbff2fc473d32dc73094566bf99a43d9b67",
    "calls": 10
@@ -1417,7 +1417,7 @@
   {
    "id": "row-176",
    "variant": "A",
-   "outSha": "f92c0c42690d8b02dd40b3b2d2fd294d197c54874090a787fe376fbc9954560c",
+   "outSha": "07df9f65578b6d74c613e45dd5ec58ea322f5a9ef8fb4f1a4bb2a3272fbba608",
    "callSeqSha": "8af44f63ac834ff19fc4dc650c9ef73d3acd6d8aec3333cd65bada4b0147aa13",
    "uniqueSetSha": "0ca8af1579d90cd508ca052291feb70b25971a3dd32967580dd4e2d56a170217",
    "calls": 10
@@ -1673,7 +1673,7 @@
   {
    "id": "row-208",
    "variant": "A",
-   "outSha": "79d417c155916b5299d2b2539bf99947a389dd404a61ff98a28d60e30eb94a45",
+   "outSha": "4c0149c21556d1b407cd208d3f130c7bb2149da8ec199648257ea7daa7a3aa04",
    "callSeqSha": "f9d3c908cbfda64c97ec515c2725028d78d89cd0ae6f9d91106e82acaf5f34af",
    "uniqueSetSha": "b958735b58146cdc2920f56769051b6b0ecb0c7e0a784433b001c4cea02b106d",
    "calls": 10
@@ -1801,7 +1801,7 @@
   {
    "id": "row-224",
    "variant": "A",
-   "outSha": "f92c0c42690d8b02dd40b3b2d2fd294d197c54874090a787fe376fbc9954560c",
+   "outSha": "07df9f65578b6d74c613e45dd5ec58ea322f5a9ef8fb4f1a4bb2a3272fbba608",
    "callSeqSha": "0593693778e044b3c10472965b7287036ad75037065c7e76d27043a6c1bcaf04",
    "uniqueSetSha": "9645cd323f54f3a95c9e93df161ea4fc86c2ee82bbf4308f9c1a231ca6bf80f1",
    "calls": 10
@@ -1929,7 +1929,7 @@
   {
    "id": "row-240",
    "variant": "A",
-   "outSha": "b48a5e1c06841ef1af7d8b04a6b41eeb4f7d80604bc4d02dbfe54bd440d39b83",
+   "outSha": "935bcd209f496198efd1e58ebe7b985cd18c887bd64710db5b40aceca5305ba5",
    "callSeqSha": "ca3687b5bafb27a4d1f8359a5ee1b34f6dbafc1329c8065b759ea545e3b9483a",
    "uniqueSetSha": "dc700731d1dd41aea6b65103d3bf6db4c46da18e67fd407b498b6b6438fc3e91",
    "calls": 11
@@ -2185,7 +2185,7 @@
   {
    "id": "row-272",
    "variant": "A",
-   "outSha": "b48a5e1c06841ef1af7d8b04a6b41eeb4f7d80604bc4d02dbfe54bd440d39b83",
+   "outSha": "935bcd209f496198efd1e58ebe7b985cd18c887bd64710db5b40aceca5305ba5",
    "callSeqSha": "d4923c026ee28f29fa036292b0ddfe2844872f2f92c39ed901dd4598d4c2564c",
    "uniqueSetSha": "fb6ac377326655014701a8818fe806dbdc3e91cc29d6d8862107728d41ac3b26",
    "calls": 10
@@ -2313,7 +2313,7 @@
   {
    "id": "row-288",
    "variant": "A",
-   "outSha": "b48a5e1c06841ef1af7d8b04a6b41eeb4f7d80604bc4d02dbfe54bd440d39b83",
+   "outSha": "935bcd209f496198efd1e58ebe7b985cd18c887bd64710db5b40aceca5305ba5",
    "callSeqSha": "da05a0c4c1ca9dca2d3e831e5592fdfac655f1846a7ce48ed23d246fba15b353",
    "uniqueSetSha": "5b3e472f38ec2d7ab1397df042513f60e39ad5ab2635fc9e5627f1d8803381a0",
    "calls": 11
@@ -2441,7 +2441,7 @@
   {
    "id": "row-304",
    "variant": "A",
-   "outSha": "b48a5e1c06841ef1af7d8b04a6b41eeb4f7d80604bc4d02dbfe54bd440d39b83",
+   "outSha": "935bcd209f496198efd1e58ebe7b985cd18c887bd64710db5b40aceca5305ba5",
    "callSeqSha": "da05a0c4c1ca9dca2d3e831e5592fdfac655f1846a7ce48ed23d246fba15b353",
    "uniqueSetSha": "5b3e472f38ec2d7ab1397df042513f60e39ad5ab2635fc9e5627f1d8803381a0",
    "calls": 11
@@ -3081,7 +3081,7 @@
   {
    "id": "row-128",
    "variant": "B",
-   "outSha": "87d5436dd2e6f2b52b1780cee35673d29c966c7bebf3faf47f7c2a6ccce610d5",
+   "outSha": "234c6448429653b854a03b7c295d608c9957215ef675bee59a9d274e80c14037",
    "callSeqSha": "c95f59e0f1c429338494b5d14215b9742e4b55d44bf365ef848b3fdd1058c596",
    "uniqueSetSha": "816246f37b55d2cc09c5213010074fbff2fc473d32dc73094566bf99a43d9b67",
    "calls": 10
