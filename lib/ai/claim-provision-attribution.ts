@@ -112,7 +112,8 @@ const SILENT_E_STEMS = new Set([
 export function verbLemma(raw: string): string {
   const word = raw.toLowerCase().replace(/[^a-z]/g, "");
   if (!word) return "";
-  if (IRREGULAR_VERBS[word]) return IRREGULAR_VERBS[word];
+  // Own keys only: a plain object lookup would return an inherited value such as constructor.
+  if (Object.hasOwn(IRREGULAR_VERBS, word)) return IRREGULAR_VERBS[word];
   if (word.length <= 3) return word;
 
   if (word.endsWith("ies") && word.length > 4) {
