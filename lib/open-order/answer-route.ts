@@ -51,7 +51,7 @@ import {
   tallyForumOutcomes,
 } from "@/lib/procedural-mechanisms";
 import {
-  DIFFERENT_ACTOR_CODE, DECISION_RULE_NO_GROUND_CODE, PROHIBITED_ACT_CODE, bottomLineGrantsProhibitedAct, bottomLineIsNo,
+  DIFFERENT_ACTOR_CODE, DECISION_RULE_NO_GROUND_CODE, PROHIBITED_ACT_CODE, answerGrantsProhibitedAct, bottomLineGrantsProhibitedAct, bottomLineIsNo,
   decisionGroundUnshown, decisionHolderUnnamed, decisionRulePack, dropDifferentActorUnits,
   LABEL_AMBIGUOUS_CODE, QUAL_DROPPED_CODE, limiterDropped, sameLabelVariants,
 } from "@/lib/ai/act-actor";
@@ -3116,8 +3116,9 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 || decisionHolderUnnamed(question, answerText, scopeCheckPack))) {
                 hit([DECISION_RULE_NO_GROUND_CODE]);
               }
-              if (stillServed() && bottomLineGrantsProhibitedAct(answerText, scopeCheckPack, (text) => granteeClauses(text)
-                .map((clause) => ({ verb: `${clause.verb} ${clause.verbStem}`, negative: clause.negative, modal: clause.modal })))) {
+              if (stillServed() && (bottomLineGrantsProhibitedAct(answerText, scopeCheckPack, (text) => granteeClauses(text)
+                .map((clause) => ({ verb: `${clause.verb} ${clause.verbStem}`, negative: clause.negative, modal: clause.modal })))
+                || answerGrantsProhibitedAct(answerText, scopeCheckPack))) {
                 hit([PROHIBITED_ACT_CODE]);
               }
               if (stillServed() && skippedRuleNoConferring && !bottomLineIsNo(answerText, question, scopeCheckPack)) {
@@ -3137,6 +3138,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                   || decisionGroundUnshown(answerText, pack) || decisionHolderUnnamed(question, answerText, pack)))
                 || bottomLineGrantsProhibitedAct(answerText, pack, (text) => granteeClauses(text)
                   .map((clause) => ({ verb: `${clause.verb} ${clause.verbStem}`, negative: clause.negative, modal: clause.modal })))
+                || answerGrantsProhibitedAct(answerText, pack)
                 || (skippedRuleNoConferring && !bottomLineIsNo(answerText, question, pack))
                 || (qualificationOnlyGround && scopeOrExclusionResolved(answerText, pack))
                 || checkOccasionScope(answerText, pack).ungrounded
@@ -3409,9 +3411,10 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 outcomeState.fallbackCode = "validation_rejected";
                 noteClaimRemovals([DECISION_RULE_NO_GROUND_CODE]);
               }
-              // A bottom line that grants an act the cited units only prohibit is withheld, on every serve path.
-              if (answerServed() && bottomLineGrantsProhibitedAct(answerText, scopeCheckPack, (text) => granteeClauses(text)
-                .map((clause) => ({ verb: `${clause.verb} ${clause.verbStem}`, negative: clause.negative, modal: clause.modal })))) {
+              // A permission the cited units only prohibit is withheld, on every serve path, including a demoted outage draft.
+              if (answerServed() && (bottomLineGrantsProhibitedAct(answerText, scopeCheckPack, (text) => granteeClauses(text)
+                .map((clause) => ({ verb: `${clause.verb} ${clause.verbStem}`, negative: clause.negative, modal: clause.modal })))
+                || answerGrantsProhibitedAct(answerText, scopeCheckPack))) {
                 outcomeState.abstained = true;
                 outcomeState.fallbackCode = "validation_rejected";
                 noteClaimRemovals([PROHIBITED_ACT_CODE]);
@@ -3465,6 +3468,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                   || decisionGroundUnshown(answerText, pack) || decisionHolderUnnamed(question, answerText, pack)))
                 || bottomLineGrantsProhibitedAct(answerText, pack, (text) => granteeClauses(text)
                   .map((clause) => ({ verb: `${clause.verb} ${clause.verbStem}`, negative: clause.negative, modal: clause.modal })))
+                || answerGrantsProhibitedAct(answerText, pack)
                 || (skippedRuleNoConferring && !bottomLineIsNo(answerText, question, pack))
                 || (qualificationOnlyGround && scopeOrExclusionResolved(answerText, pack))
                 || checkOccasionScope(answerText, pack).ungrounded

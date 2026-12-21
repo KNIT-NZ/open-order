@@ -698,6 +698,254 @@ export function bottomLineGrantsProhibitedAct(
   });
 }
 
+/**
+ * Words skipped between a permission or prohibition and its act, the same fillers the restriction reader skips.
+ * The first word that remains is the act, as the bottom-line guard takes the word after may, can or could.
+ */
+const POLARITY_FILLER = new Set(["be", "been", "not", "only", "ever", "again", "then", "thereafter"]);
+/** A prohibition, longest first so a longer mark is taken at the same start. */
+const PROHIBITION_MARKS = [
+  "is not permitted to", "are not permitted to", "is not allowed to", "are not allowed to",
+  "mustn't", "shan't", "cannot", "can't", "must not", "shall not", "may not", "can not",
+];
+/** A positive permission phrase, longest first. */
+const PERMISSION_PHRASES = [
+  "is permitted to", "are permitted to", "is allowed to", "are allowed to",
+  "is entitled to", "are entitled to", "is able to", "are able to",
+];
+const PERMISSION_WORDS = ["may", "can", "could"];
+
+function tokenChar(code: number): boolean {
+  return (code >= 97 && code <= 122) || (code >= 48 && code <= 57) || code === 39;
+}
+function boundaryBefore(text: string, index: number): boolean {
+  return index <= 0 || !tokenChar(text.charCodeAt(index - 1));
+}
+function boundaryAfter(text: string, index: number): boolean {
+  return index >= text.length || !tokenChar(text.charCodeAt(index));
+}
+
+/** The act word after end, skipping fillers. Stops at a clause boundary. No act when the next word is not one. */
+function polarityAct(text: string, end: number): string | null {
+  let index = end;
+  while (index < text.length) {
+    while (index < text.length && !tokenChar(text.charCodeAt(index))) {
+      const char = text[index];
+      if (char === "." || char === ";" || char === "!" || char === "?" || char === "[") return null;
+      index += 1;
+    }
+    if (index >= text.length) return null;
+    let next = index;
+    while (next < text.length && ((text.charCodeAt(next) >= 97 && text.charCodeAt(next) <= 122) || (text.charCodeAt(next) >= 48 && text.charCodeAt(next) <= 57))) next += 1;
+    const word = text.slice(index, next);
+    if (!POLARITY_FILLER.has(word)) {
+      return isWord(word) && !NOT_ACT.has(word) && !PASSIVE.has(word) ? word : null;
+    }
+    index = next;
+  }
+  return null;
+}
+
+/** Ends of prohibition marks in flat text. Linear in the text; the mark list is fixed. */
+function prohibitionEnds(text: string): number[] {
+  const ends: number[] = [];
+  for (let index = 0; index < text.length; index += 1) {
+    if (!boundaryBefore(text, index)) continue;
+    for (const mark of PROHIBITION_MARKS) {
+      if (text.startsWith(mark, index) && boundaryAfter(text, index + mark.length)) {
+        ends.push(index + mark.length);
+        index += mark.length - 1;
+        break;
+      }
+    }
+  }
+  return ends;
+}
+
+/**
+ * Ends of positive permission marks. may not, cannot, can't and not permitted are not permissions.
+ * A modal a negator governs is not a permission.
+ */
+function permissionEnds(text: string): number[] {
+  const ends: number[] = [];
+  for (let index = 0; index < text.length; index += 1) {
+    if (!boundaryBefore(text, index)) continue;
+    let phrase = "";
+    for (const mark of PERMISSION_PHRASES) {
+      if (text.startsWith(mark, index) && boundaryAfter(text, index + mark.length)) {
+        phrase = mark;
+        break;
+      }
+    }
+    if (phrase) {
+      if (!negatedBefore(text, index)) ends.push(index + phrase.length);
+      index += phrase.length - 1;
+      continue;
+    }
+    for (const word of PERMISSION_WORDS) {
+      if (!text.startsWith(word, index) || !boundaryAfter(text, index + word.length)) continue;
+      const after = text.slice(index + word.length, index + word.length + 4);
+      if (after.startsWith(" not") || after.startsWith("'t")) break;
+      if (!negatedBefore(text, index)) ends.push(index + word.length);
+      index += word.length - 1;
+      break;
+    }
+  }
+  return ends;
+}
+
+/** Clauses of a unit after flat(), so capitals, apostrophes and line breaks are already folded. Stops separate clauses. */
+function polarityClauses(text: string): string[] {
+  const flatText = flat(text);
+  const clauses: string[] = [];
+  let start = 0;
+  const push = (end: number) => {
+    const clause = flatText.slice(start, end).trim();
+    if (clause) clauses.push(clause);
+    start = end + 1;
+  };
+  for (let index = 0; index < flatText.length; index += 1) {
+    const char = flatText[index];
+    if (char === "." || char === ";" || char === "!" || char === "?") push(index);
+  }
+  push(flatText.length);
+  return clauses;
+}
+
+type UnitPolarity = {
+  unit: LabelledUnit;
+  prohibitions: Array<{ act: string; clause: string }>;
+  permissions: string[];
+};
+
+/** Prohibited and permitted acts of one unit, computed once per call. */
+function unitPolarity(unit: LabelledUnit): UnitPolarity {
+  const prohibitions: UnitPolarity["prohibitions"] = [];
+  const permissions: string[] = [];
+  for (const clause of polarityClauses(String(unit.sectionContent ?? ""))) {
+    for (const end of prohibitionEnds(clause)) {
+      const act = polarityAct(clause, end);
+      if (act) prohibitions.push({ act, clause });
+    }
+    for (const end of permissionEnds(clause)) {
+      const act = polarityAct(clause, end);
+      if (act) permissions.push(act);
+    }
+  }
+  return { unit, prohibitions, permissions };
+}
+
+function unitCited(text: string, unit: LabelledUnit): boolean {
+  const label = String(unit.citationLabel ?? "").trim();
+  return label.length > 0 && text.includes(label) && citedIn(text, unit);
+}
+
+/** Paragraphs, split on a blank line. Linear in the text. */
+function answerParagraphs(text: string): string[] {
+  const parts: string[] = [];
+  let start = 0;
+  for (let index = 0; index < text.length; index += 1) {
+    if (text[index] !== "\n") continue;
+    let next = index + 1;
+    while (next < text.length && (text[next] === " " || text[next] === "\t" || text[next] === "\r")) next += 1;
+    if (next >= text.length || text[next] !== "\n") continue;
+    const piece = text.slice(start, index).trim();
+    if (piece) parts.push(piece);
+    while (next < text.length && (text[next] === "\n" || text[next] === " " || text[next] === "\t" || text[next] === "\r")) next += 1;
+    start = next;
+    index = next - 1;
+  }
+  const tail = text.slice(start).trim();
+  if (tail) parts.push(tail);
+  return parts.length > 0 ? parts : (text.trim() ? [text.trim()] : []);
+}
+
+/** Sentences of a paragraph: a stop or a line break. Linear in the paragraph. */
+function answerSentences(paragraph: string): string[] {
+  const parts: string[] = [];
+  let start = 0;
+  const push = (end: number) => {
+    const piece = paragraph.slice(start, end).trim();
+    if (piece) parts.push(piece);
+    start = end + 1;
+  };
+  for (let index = 0; index < paragraph.length; index += 1) {
+    const char = paragraph[index];
+    if (char === "\n") {
+      push(index);
+      continue;
+    }
+    if (char !== "." && char !== "!" && char !== "?" && char !== ";") continue;
+    const next = paragraph[index + 1];
+    if (next === undefined || next === " " || next === "\n" || next === "\t") push(index + 1);
+  }
+  push(paragraph.length);
+  return parts;
+}
+
+/**
+ * True when the prohibiting clause states an exception or condition and the claim carries every one of them.
+ * A referent word (further, such) is not an exception. An absolute prohibition states none, so this is false.
+ */
+function statesProhibitionException(claim: string, clause: string): boolean {
+  let saw = false;
+  for (const limiter of LIMITERS) {
+    if (REFERENT_LIMITERS.has(limiter) || !hasLimiter(clause, limiter)) continue;
+    saw = true;
+    if (!carriesLimiter(claim, clause, limiter)) return false;
+  }
+  return saw;
+}
+
+/**
+ * True when any sentence, in any section, states a permission to do an act that a unit it cites only prohibits.
+ * A positive may, can, could, or is or are permitted, allowed, entitled or able to, is a permission claim
+ * unless a negator governs it (may not, cannot, can't and not permitted are not claims). The cited units are
+ * the labels in the sentence, or in its paragraph when the sentence cites none. A cited clause prohibits the
+ * act on must not, shall not, may not, cannot, can not, can't, mustn't, shan't, or is or are not permitted
+ * or allowed to. A cited clause permits it on a positive may, can, could, or permitted, allowed, entitled
+ * or able to, whatever the modal. A claim that carries every exception or condition of the prohibiting
+ * clause states that exception and is not flagged. Withhold only. Reads the whole answer; no length cap.
+ */
+export function answerGrantsProhibitedAct(answerText: string, units: readonly LabelledUnit[]): boolean {
+  const answer = String(answerText ?? "");
+  if (units.length === 0) return false;
+  const reads = units.map(unitPolarity);
+  if (!reads.some((read) => read.prohibitions.length > 0)) return false;
+  for (const paragraph of answerParagraphs(answer)) {
+    const sentences = answerSentences(paragraph);
+    const paragraphHits = reads.filter((read) => unitCited(paragraph, read.unit));
+    for (const sentence of sentences) {
+      const flatSentence = flat(sentence);
+      const ends = permissionEnds(flatSentence);
+      if (ends.length === 0) continue;
+      const sentenceHits = reads.filter((read) => unitCited(sentence, read.unit));
+      const cited = sentenceHits.length > 0 ? sentenceHits : paragraphHits;
+      if (cited.length === 0) continue;
+      for (const end of ends) {
+        const act = polarityAct(flatSentence, end);
+        if (!act) continue;
+        let permitted = false;
+        for (const read of cited) {
+          if (read.permissions.some((word) => sameAct(word, act))) {
+            permitted = true;
+            break;
+          }
+        }
+        if (permitted) continue;
+        for (const read of cited) {
+          for (const ban of read.prohibitions) {
+            if (!sameAct(ban.act, act)) continue;
+            if (statesProhibitionException(flatSentence, ban.clause)) continue;
+            return true;
+          }
+        }
+      }
+    }
+  }
+  return false;
+}
+
 /** Internal code recorded when the bottom line restates a cited restriction and drops a limiter its clause states. */
 export const QUAL_DROPPED_CODE = "verify_qual_dropped";
 /** A restriction or requirement modal. */
