@@ -96,12 +96,13 @@ import {
   type V402Disposition, type V40Situation,
 } from "@/lib/ai/scenario-adjudication";
 import { corroborateClaimAppeal, rejectedBottomLineClaims } from "@/lib/ai/claim-appeal";
-import { AI_UNAVAILABLE_NOTICE, buildStatusLine, splitLeadNotices } from "@/lib/open-order/status-line";
+import { AI_UNAVAILABLE_NOTICE, FALLBACK_NOTICE, buildStatusLine, splitLeadNotices } from "@/lib/open-order/status-line";
 import { browserCiteTargetMonitor, isServedAnswer, withheldAnswerText, withheldDiagnostics, withheldDonePayload, withheldTrace } from "@/lib/open-order/withheld-payload";
 import { loadEditionFacts, type EditionFacts } from "@/lib/edition-facts";
 import { producerView, servedTextVerified, type ProducerView, type VerifierInput, type VerifierResult } from "@/lib/ai/claim-support-verifier";
 import { applyP807cq, answerCheckUnavailableReport, p807NeedsRegen, p807Unavailable, textAfterP807, type P807Result } from "@/lib/p807cq/apply";
 import { buildP807Exchange, isThreePartDraft, part3AnswerText } from "@/lib/p807cq/q04-prompt";
+import { dropUnverifiedCitationClaims, suppressCitedServedNotices } from "@/lib/open-order/served-part3-display";
 import { claimSupportRouteLines, verifierUnits } from "@/lib/open-order/claim-support-input";
 import { searchProceduralAuthorities } from "@/lib/procedural-search";
 import { createRequestSearch, mapOrdered } from "@/lib/request-search.js";
@@ -492,6 +493,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
       const claimRemovalCounts: Record<string, number> = {};
       let p807cqTrace: P807Trace | null = null;
       let part3AfterCheck: string | null = null;
+      let citedPart3Serve = false;
       const claimCheckTrace: string[] = [];
       let smokeSelectedLabels: string[] = [];
       let officeRejectionTrace: string[] = [];
@@ -666,7 +668,9 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           const traceWithEdition = editionFacts.ok && editionFacts.warning
             ? { ...browserTrace, editionWarning: editionFacts.warning }
             : browserTrace;
-          return {
+          const servedAnswerText = typeof record.answerText === "string" ? record.answerText : "";
+          const servedAuthorityCount = Array.isArray(record.authorities) ? record.authorities.length : 0;
+          const done = {
             ...record,
             route: outcome.route,
             providerRetries: outcome.providerRetries,
@@ -715,6 +719,14 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               ...(admissionDebugTrace ? { admissionDebug: { ...admissionDebugTrace, silentIneligible: admissionDebugTrace.silentIneligible.slice() } } : {}),
             } : {}),
           };
+          if (!citedPart3Serve) return done;
+          const presented = suppressCitedServedNotices({
+            answerText: servedAnswerText,
+            answerState: displayAnswerState,
+            authorityCount: servedAuthorityCount,
+            statusLine: done.statusLine,
+          });
+          return { ...done, answerText: presented.answerText, statusLine: presented.statusLine ?? done.statusLine };
         }
         return data;
       };
@@ -3202,6 +3214,34 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             }
             // The claim-support check already ran on the pre-guard text. It does not
             // get a second rejection of the guard's edit, so this is the text it may serve.
+            }
+            if (part3Answer && !outcomeState.abstained) {
+              const dropped = dropUnverifiedCitationClaims(finalAnswer);
+              if (!dropped.grounded) {
+                outcomeState.abstained = true;
+                outcomeState.fallbackCode = "no_grounded_claims";
+                outcomeState.settlement = "not_answered";
+                const fallbackAnswer = FALLBACK_NOTICE;
+                send("answer_delta", { text: fallbackAnswer });
+                send(markOperationalTerminal("done"), {
+                  ok: true,
+                  degraded: releaseDegraded(evidenceGaps.length),
+                  question,
+                  corpus: effectiveCorpus,
+                  latencyMs: Date.now() - started,
+                  answerText: fallbackAnswer,
+                  authorities: shownAuthorities,
+                  rewriteNote,
+                  pruneNote,
+                  claimValidationNote,
+                  recoveryAttempts,
+                  evidenceGaps,
+                  missingRequiredSlots: selected.missingRequiredSlots,
+                });
+                return;
+              }
+              finalAnswer = dropped.text;
+              citedPart3Serve = shownAuthorities.length > 0;
             }
             verifiedServeText = finalAnswer;
             send("answer_delta", { text: finalAnswer });
