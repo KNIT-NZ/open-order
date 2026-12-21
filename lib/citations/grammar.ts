@@ -123,6 +123,12 @@ function isSep(cp: number): boolean {
     || cp === 0x205f || cp === 0x3000 || (cp >= 0x2000 && cp <= 0x200a);
 }
 
+/** JavaScript whitespace, the set `\s` matches, checked per code unit. */
+function isJsWhitespace(code: number): boolean {
+  return code === 0x09 || code === 0x0a || code === 0x0b || code === 0x0c || code === 0x0d
+    || isSep(code) || code === 0xfeff;
+}
+
 function isSlash(cp: number): boolean {
   return cp === 0x2f || cp === 0x2044 || cp === 0xff0f;
 }
@@ -153,6 +159,12 @@ function normalizeGrammarTextStable(input: string): Norm {
   let orig = 0;
   const chars = [...input];
   const cps = chars.map((ch) => ch.codePointAt(0) ?? 0);
+  // Index of the next code point that is neither a separator nor a format mark. One backward pass.
+  const nextSig = new Int32Array(chars.length + 1);
+  nextSig[chars.length] = -1;
+  for (let i = chars.length - 1; i >= 0; i -= 1) {
+    nextSig[i] = (!FORMAT.has(cps[i]) && !isSep(cps[i])) ? i : nextSig[i + 1];
+  }
   for (let i = 0; i < chars.length; i += 1) {
     const ch = chars[i];
     const cp = cps[i];
@@ -160,7 +172,8 @@ function normalizeGrammarTextStable(input: string): Norm {
     orig += ch.length;
     if (isSep(cp)) {
       const prev = out[out.length - 1] ?? "";
-      const nextCp = nextSignificant(cps, i + 1);
+      const nextAt = nextSig[i + 1];
+      const nextCp = nextAt < 0 ? 0 : cps[nextAt];
       if (isSlash(nextCp) || isSlash(prev.codePointAt(0) ?? 0)) continue;
       if (prev !== " ") {
         out.push(" ");
@@ -170,7 +183,8 @@ function normalizeGrammarTextStable(input: string): Norm {
     }
     if (FORMAT.has(cp)) {
       const prev = out[out.length - 1] ?? "";
-      const nextCh = nextSignificantChar(chars, cps, i + 1);
+      const nextAt = nextSig[i + 1];
+      const nextCh = nextAt < 0 ? "" : chars[nextAt];
       const prevClass = prev ? classOf(prev) : "other";
       const nextClass = nextCh ? classOf(nextCh) : "other";
       const bothLetters = (prevClass === "letter" || prevClass === "upper") && (nextClass === "letter" || nextClass === "upper");
@@ -203,20 +217,6 @@ function normalizeGrammarTextStable(input: string): Norm {
   if (out[out.length - 1] === " ") { out.pop(); starts.pop(); }
   starts.push(input.length);
   return { text: out.join(""), starts };
-}
-
-function nextSignificant(cps: number[], from: number): number {
-  for (let i = from; i < cps.length; i += 1) {
-    if (!FORMAT.has(cps[i]) && !isSep(cps[i])) return cps[i];
-  }
-  return 0;
-}
-
-function nextSignificantChar(chars: string[], cps: number[], from: number): string {
-  for (let i = from; i < chars.length; i += 1) {
-    if (!FORMAT.has(cps[i]) && !isSep(cps[i])) return chars[i];
-  }
-  return "";
 }
 
 function origSpan(norm: Norm, start: number, end: number): { start: number; end: number } {
@@ -1517,6 +1517,18 @@ function isJoinTailResidue(text: string, at: number, group: string): boolean {
   return true;
 }
 
+/**
+ * Move past a whitespace run whose patterns already failed at its first character.
+ * A pattern that can match later in the run starts with `\s` and would have matched from the first character.
+ */
+function advancePastUnmatchedWhitespace(text: string, cursor: number, limit: number): number {
+  if (cursor >= limit) return limit;
+  if (!isJsWhitespace(text.charCodeAt(cursor))) return cursor + 1;
+  let next = cursor + 1;
+  while (next < limit && isJsWhitespace(text.charCodeAt(next))) next += 1;
+  return next;
+}
+
 function scanRegion(text: string, from: number, to: number, where: "bracket" | "prose", rawGap?: RawGap): { items: Item[]; end: number } {
   const items: Item[] = [];
   let cursor = from;
@@ -1733,7 +1745,7 @@ function scanRegion(text: string, from: number, to: number, where: "bracket" | "
         continue;
       }
     }
-    cursor += 1;
+    cursor = advancePastUnmatchedWhitespace(text, cursor, to);
   }
   bindListYear(text, items);
   return { items, end: to };
@@ -2489,6 +2501,39 @@ function sentenceCountFailure(sentence: string, authorities: CountCheckAuthority
   return null;
 }
 
+function isAsciiWordCode(code: number): boolean {
+  return (code >= 48 && code <= 57) || (code >= 65 && code <= 90) || (code >= 97 && code <= 122) || code === 95;
+}
+
+/** The edges `/^(?:[\s(,;&]|and\b|or\b)+|[\s),;.]+$/gi` removes. One pass from each end. */
+export function stripCountPhraseEdges(phrase: string): string {
+  let start = 0;
+  let end = phrase.length;
+  const leadChar = (index: number) => {
+    const code = phrase.charCodeAt(index);
+    const ch = phrase[index];
+    return isJsWhitespace(code) || ch === "(" || ch === "," || ch === ";" || ch === "&";
+  };
+  const wordAt = (index: number, word: string) => {
+    if (phrase.slice(index, index + word.length).toLowerCase() !== word) return false;
+    const after = index + word.length;
+    return after >= phrase.length || !isAsciiWordCode(phrase.charCodeAt(after));
+  };
+  while (start < end) {
+    if (leadChar(start)) { start += 1; continue; }
+    if (wordAt(start, "and")) { start += 3; continue; }
+    if (wordAt(start, "or")) { start += 2; continue; }
+    break;
+  }
+  while (end > start) {
+    const code = phrase.charCodeAt(end - 1);
+    const ch = phrase[end - 1];
+    if (!(isJsWhitespace(code) || ch === ")" || ch === "," || ch === ";" || ch === ".")) break;
+    end -= 1;
+  }
+  return phrase.slice(start, end);
+}
+
 /**
  * List and count rule (b): a count inside a citation bracket (a gloss or a bare member) is served only when the section
  * text of the label it follows has the same count, in the same form and unit. When the count is written
@@ -2511,7 +2556,7 @@ function checkCounts(text: string, start: number, end: number, parts: Array<{ it
     const source = cpk ? texts.get(ancestorOf(cpk, admitted) ?? cpk) ?? "" : "";
     const count = readCount(text, part.item.textStart);
     const next = parts[index + 1]?.item.textStart ?? end;
-    const phrase = text.slice(label ? label.item.textEnd : part.item.textStart, next).replace(/^(?:[\s(,;&]|and\b|or\b)+|[\s),;.]+$/gi, "").replace(/\s+/g, " ");
+    const phrase = stripCountPhraseEdges(text.slice(label ? label.item.textEnd : part.item.textStart, next)).replace(/\s+/g, " ");
     const bare = phrase === written.trim().replace(/\s+/g, " ");
     // By-value rule: digits and number words are equal by value, in the verbatim check too.
     const verbatim = phraseInText(bmDigits(source), bmDigits(phrase));

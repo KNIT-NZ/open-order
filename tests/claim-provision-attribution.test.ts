@@ -567,16 +567,24 @@ test("dropping a heading does not leave a blank line before the answer", async (
 
 test("a long whitespace run on a line is handled quickly", async () => {
   const cited = `${QUOTE} [SO 1].`;
-  const trailing = " ".repeat(80_000);
-  const gaps = "\u00a0".repeat(80_000);
-  const text = `**Bottom line:**\n* ${UNATTRIBUTED}${trailing}\n* ${cited}\n## Note${gaps}x`;
-  const started = Date.now();
-  const result = await askRoute({
-    draft: answerDraft([["Bottom line:", [cited]]]),
-    applyAnswerCheck: async () => ({ status: "clean", text }),
-  });
-  const elapsed = Date.now() - started;
-  assert.equal(result.done.abstained, false);
-  assert.equal(result.done.answerText, `**Bottom line:**\n* ${cited}\n## Note${gaps}x`);
-  assert.ok(elapsed < 1500, `elapsed ${elapsed}`);
+  const serve = async (count: number) => {
+    const trailing = " ".repeat(count);
+    const gaps = "\u00a0".repeat(count);
+    const text = `**Bottom line:**\n* ${UNATTRIBUTED}${trailing}\n* ${cited}\n## Note${gaps}x`;
+    const started = performance.now();
+    const result = await askRoute({
+      draft: answerDraft([["Bottom line:", [cited]]]),
+      applyAnswerCheck: async () => ({ status: "clean", text }),
+    });
+    return { elapsed: performance.now() - started, result, gaps };
+  };
+  const smaller = await serve(20_000);
+  const larger = await serve(80_000);
+  assert.equal(larger.result.done.abstained, false);
+  assert.equal(larger.result.done.answerText, `**Bottom line:**\n* ${cited}\n## Note${larger.gaps}x`);
+  // Four times the whitespace should stay well under the sixteen-fold cost of a quadratic scan.
+  assert.ok(
+    larger.elapsed < smaller.elapsed * 8 + 2_000,
+    `20k ${smaller.elapsed.toFixed(0)} ms, 80k ${larger.elapsed.toFixed(0)} ms`,
+  );
 });

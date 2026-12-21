@@ -20,7 +20,6 @@
  * Pure, safe in the browser, and idempotent.
  */
 
-const BRACKET = /[ \t]*\[([^[\]\n]*)\]/g;
 const IDENTIFIER = /\d|\bappendix\b/i;
 const PLACEHOLDER = /citation\s+not\s+verified/i;
 const CITATION_POSITION = /^[ \t]*(?:$|[.,;:!?)\]…*—–]|\[)/;
@@ -37,10 +36,42 @@ export function isDoubtMarker(inner: string): boolean {
   return DOUBT.test(text);
 }
 
+export type HorizontalBracket = { match: string; inner: string; offset: number };
+
+/** Brackets with the spaces and tabs directly before them. Same matches as `/[ \t]*\[([^[\]\n]*)\]/g`. */
+export function horizontalBrackets(text: string): HorizontalBracket[] {
+  const found: HorizontalBracket[] = [];
+  const source = String(text ?? "");
+  let index = 0;
+  while (index < source.length) {
+    const open = source.indexOf("[", index);
+    if (open < 0) break;
+    let start = open;
+    while (start > index) {
+      const code = source.charCodeAt(start - 1);
+      if (code !== 0x20 && code !== 0x09) break;
+      start -= 1;
+    }
+    let end = open + 1;
+    while (end < source.length) {
+      const code = source.charCodeAt(end);
+      if (code === 0x5d || code === 0x0a || code === 0x5b) break;
+      end += 1;
+    }
+    if (end < source.length && source.charCodeAt(end) === 0x5d) {
+      found.push({ match: source.slice(start, end + 1), inner: source.slice(open + 1, end), offset: start });
+      index = end + 1;
+    } else {
+      index = open + 1;
+    }
+  }
+  return found;
+}
+
 /** True when any bracket on the text, nested or not, is a doubt marker. */
 export function hasDoubtMarker(text: string): boolean {
-  for (const match of String(text ?? "").matchAll(BRACKET)) {
-    if (isDoubtMarker(match[1] ?? "")) return true;
+  for (const bracket of horizontalBrackets(text)) {
+    if (isDoubtMarker(bracket.inner)) return true;
   }
   return false;
 }
@@ -75,15 +106,22 @@ export function stripNonIdentifierBracketLabels(text: string): string {
 function stripLine(line: string): string {
   if (hasDoubtMarker(line)) return line;
   const quoted = quoteRanges(line);
-  return line.replace(BRACKET, (match: string, inner: string, offset: number) => {
-    const open = offset + match.indexOf("[");
-    const close = offset + match.length;
-    if (!isNonIdentifierBracketLabel(inner)) return match;
-    if (line.slice(0, open).trim() === "") return match;
-    if (!CITATION_POSITION.test(line.slice(close))) return match;
-    if (quoted.some((range) => open > range.start && open < range.end)) return match;
-    return "";
-  });
+  const brackets = horizontalBrackets(line);
+  if (brackets.length === 0) return line;
+  let out = "";
+  let cursor = 0;
+  for (const bracket of brackets) {
+    const open = bracket.offset + bracket.match.indexOf("[");
+    const close = bracket.offset + bracket.match.length;
+    out += line.slice(cursor, bracket.offset);
+    const keep = !isNonIdentifierBracketLabel(bracket.inner)
+      || line.slice(0, open).trim() === ""
+      || !CITATION_POSITION.test(line.slice(close))
+      || quoted.some((range) => open > range.start && open < range.end);
+    if (keep) out += bracket.match;
+    cursor = close;
+  }
+  return out + line.slice(cursor);
 }
 
 type Range = { start: number; end: number };
