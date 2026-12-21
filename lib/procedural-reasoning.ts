@@ -1861,7 +1861,7 @@ function isDecorativeCitation(inner: string): boolean {
   return /^(?:\.{3}|…+|\.\s+\.\s+\.)$/.test(inner.trim());
 }
 
-function extractInlineCitations(answerText: string): string[] {
+export function extractInlineCitations(answerText: string): string[] {
   const citations: string[] = [];
   let quote: "double" | "single" | null = null;
   for (let index = 0; index < answerText.length; index += 1) {
@@ -2305,7 +2305,7 @@ export function validateAnswerCitations(input: {
   return { ok: true };
 }
 
-function isStructuralHeading(line: string): boolean {
+export function isStructuralHeading(line: string): boolean {
   return [
     "Bottom line:",
     "What this means:",
@@ -2387,7 +2387,7 @@ function isBestAuthorityPointer(line: string): boolean {
 }
 
 /** Lines that must take the Bottom line's citation and entailment checks. */
-function lineRequiresClaimVerification(section: string | null, line: string): boolean {
+export function lineRequiresClaimVerification(section: string | null, line: string): boolean {
   const trimmed = line.trim();
   if (!trimmed || isStructuralHeading(trimmed)) return false;
   if (section === "Best authorities to inspect or cite:") return !isBestAuthorityPointer(trimmed);
@@ -2636,7 +2636,7 @@ function verificationUnits(line: string): Array<{ text: string; drop: boolean }>
   return units.length > 0 ? units : [{ text: line, drop: false }];
 }
 
-function splitSentences(line: string): string[] {
+export function splitSentences(line: string): string[] {
   const parts: string[] = [];
   let start = 0;
   let depth = 0;

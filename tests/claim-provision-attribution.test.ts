@@ -1,0 +1,132 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  checkClaimSentenceAttribution,
+  extractProhibitionPredicates,
+  pruneUnattributedClaimSentences,
+  verbLemma,
+} from "../lib/ai/claim-provision-attribution";
+
+const SR_195_1 = {
+  citationLabel: "195/1",
+  heading: "Asking supplementary questions",
+  sectionContent:
+    "A member cannot seek leave that another member ask a supplementary question. " +
+    "Members must act for themselves in such a situation. " +
+    "The action of a member in seeking leave on behalf of someone else could put that member in a position in which he or she should not be put.",
+};
+
+const SO_397 = {
+  citationLabel: "SO 397",
+  heading: "Supplementary questions",
+  sectionContent:
+    "(1) At the discretion of the Speaker, a supplementary question may be asked by any member to elucidate or clarify a matter raised in an oral question or in an answer given to a question.\n\n" +
+    "(2) Supplementary questions cannot be asked on behalf of another member.",
+};
+
+test("verbLemma normalises regular and irregular English verb forms", () => {
+  assert.equal(verbLemma("asked"), "ask");
+  assert.equal(verbLemma("asking"), "ask");
+  assert.equal(verbLemma("sought"), "seek");
+  assert.equal(verbLemma("applies"), "apply");
+  assert.equal(verbLemma("applied"), "apply");
+  assert.equal(verbLemma("nominated"), "nominate");
+  assert.equal(verbLemma("put"), "put");
+});
+
+test("extractProhibitionPredicates respects clause boundaries and active/passive voice", () => {
+  const srPreds = extractProhibitionPredicates(SR_195_1.sectionContent).map((p) => p.verb);
+  assert.ok(srPreds.includes("seek"), "cannot seek leave -> seek");
+  assert.ok(srPreds.includes("put"), "should not be put -> put");
+  assert.ok(!srPreds.includes("ask"), "embedded subordinate 'that another member ask' is not governed by cannot");
+
+  const soPreds = extractProhibitionPredicates(SO_397.sectionContent).map((p) => p.verb);
+  assert.ok(soPreds.includes("ask"), "passive 'cannot be asked' -> ask");
+});
+
+test("P840B-02 confirmed case: strips mis-attributed Sentence 2 and preserves supported Sentence 1", () => {
+  const served =
+    "A member cannot seek leave that another member ask a supplementary question, because members must act for themselves in such a situation, and the action of a member in seeking leave on behalf of someone else could put that member in a position in which he or she should not be put, as provided by [SR 195/1]. " +
+    "A member cannot ask a supplementary question on behalf of another member [SR 195/1].";
+
+  const result = pruneUnattributedClaimSentences({
+    answerText: served,
+    authorities: [SR_195_1],
+    part3: true,
+  });
+
+  assert.equal(result.checkedSentenceCount, 2);
+  assert.equal(result.keptSentenceCount, 1);
+  assert.equal(result.removedSentences.length, 1);
+  assert.equal(result.removedSentences[0]?.code, "unattributed_prohibition");
+  assert.deepEqual(result.removedSentences[0]?.unattributedVerbs, ["ask"]);
+  assert.ok(result.prunedText.includes("cannot seek leave"), "Sentence 1 is preserved");
+  assert.ok(!result.prunedText.includes("cannot ask a supplementary question on behalf"), "Sentence 2 is removed");
+});
+
+test("positive control: active claim citing passive SO 397(2) passes attribution", () => {
+  const failure = checkClaimSentenceAttribution({
+    sentence: "A member cannot ask a supplementary question on behalf of another member [SO 397(2)].",
+    authorities: [SO_397],
+  });
+  assert.equal(failure, null);
+});
+
+test("provision isolation: claim citing SR 195/1 fails even when SO 397 is also in the pack", () => {
+  const failure = checkClaimSentenceAttribution({
+    sentence: "A member cannot ask a supplementary question on behalf of another member [SR 195/1].",
+    authorities: [SR_195_1, SO_397],
+  });
+  assert.notEqual(failure, null);
+  assert.deepEqual(failure?.unattributedVerbs, ["ask"]);
+});
+
+test("coordinated verbs and negative-subject deontic clauses are supported", () => {
+  const auth = {
+    citationLabel: "SO 999",
+    sectionContent: "No member may table or distribute an unapproved document.",
+  };
+  assert.equal(
+    checkClaimSentenceAttribution({
+      sentence: "A member cannot table an unapproved document [SO 999].",
+      authorities: [auth],
+    }),
+    null,
+  );
+  assert.equal(
+    checkClaimSentenceAttribution({
+      sentence: "A member cannot distribute an unapproved document [SO 999].",
+      authorities: [auth],
+    }),
+    null,
+  );
+});
+
+test("when every sentence fails attribution, prunedText is empty so caller withholds", () => {
+  const result = pruneUnattributedClaimSentences({
+    answerText: "A member cannot ask a supplementary question on behalf of another member [SR 195/1].",
+    authorities: [SR_195_1],
+    part3: true,
+  });
+  assert.equal(result.removedSentences.length, 1);
+  assert.equal(result.prunedText, "");
+});
+
+test("a negative subject does not cross a subordinate clause into a later modal", () => {
+  const verbs = extractProhibitionPredicates(
+    "The House has no rule on whether a member may postpone a notice of motion.",
+  ).map((item) => item.verb);
+  assert.deepEqual(verbs, []);
+});
+
+test("source meta-discourse is not misclassified as an unattributed prohibition", () => {
+  const auth = {
+    citationLabel: "SO 295",
+    sectionContent: "(3) This Standing Order does not apply in respect of a bill if urgency has been accorded.",
+  };
+  const failure = checkClaimSentenceAttribution({
+    sentence: "The supplied sources do not define a general difference between readings [SO 295].",
+    authorities: [auth],
+  });
+  assert.equal(failure, null);
+});

@@ -82,6 +82,7 @@ import {
   buildV401IncidentRepairPrompt,
 } from "@/lib/ai/prompts";
 import { findOmittedSourceQualifications } from "@/lib/ai/qualification-guard";
+import { pruneUnattributedClaimSentences } from "@/lib/ai/claim-provision-attribution";
 import {
   applyCiteTargetRule, citeTargetCountLateDrops, citeTargetFailClosed, citeTargetGuardStop, citeTargetLatePass, parseActorPowerQuestion,
   type CiteTargetMonitor,
@@ -1802,6 +1803,21 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               outcomeState.pruned = true;
               noteCheckedWithholding();
             }
+            // A cited prohibition is kept only when that provision's own clause
+            // governs the same main verb. Part 3 is not a served format on this route.
+            // The same removal runs again after the post-generation guard, which can replace this text.
+            const dropUnattributedProhibitions = (text: string): string => {
+              const attributionPrune = pruneUnattributedClaimSentences({
+                answerText: text,
+                authorities: finalAuthorities,
+              });
+              if (attributionPrune.removedSentences.length === 0) return text;
+              noteClaimRemovals(attributionPrune.removedSentences.map((item) => item.code));
+              outcomeState.pruned = true;
+              noteCheckedWithholding();
+              return removeEmptyAnswerSections(normalizeAnswerFormatting(attributionPrune.prunedText));
+            };
+            finalAnswer = dropUnattributedProhibitions(finalAnswer);
             if (initialPrune.removedLines.length > 0) {
               pruneNote = clientCheckNote([`pruned_lines=${boundedCount(initialPrune.removedLines.length, COUNT_DIGITS)}`]);
               outcomeState.pruned = true;
@@ -2935,6 +2951,38 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             if (!unchanged) {
               const keptNotices = regensUsed === 0 ? lead.notices : [];
               finalAnswer = keptNotices.length > 0 ? `${keptNotices.join("\n\n")}\n\n${guardedText}` : guardedText;
+            }
+            // The guard can replace the draft. Remove an unattributed prohibition from that
+            // text before it is served. An empty result withholds; a supported sentence stays.
+            finalAnswer = dropUnattributedProhibitions(finalAnswer);
+            if (!finalAnswer.trim()) {
+              outcomeState.fallbackCode = "prune_emptied_draft";
+              outcomeState.abstained = true;
+              const fallbackReason =
+                "The AI draft could not be checked against its sources after pruning unsupported content.";
+              const fallbackAnswer = groundedFallback({
+                question,
+                planIntent: plan.intent,
+                authorities: finalAuthorities,
+                effectiveCorpus,
+                fallbackReason,
+              });
+              send("stage", {
+                key: "validating",
+                label: "Draft empty after pruning; returning grounded fallback",
+              });
+              send("answer_delta", { text: fallbackAnswer });
+              send(markOperationalTerminal("done"), {
+                ok: true,
+                degraded: releaseDegraded(),
+                question,
+                corpus: effectiveCorpus,
+                latencyMs: Date.now() - started,
+                answerText: fallbackAnswer,
+                authorities: listedAuthorities(authorityPayload),
+                fallbackReason,
+              });
+              return;
             }
             // The claim-support check already ran on the pre-guard text. It does not
             // get a second rejection of the guard's edit, so this is the text it may serve.
