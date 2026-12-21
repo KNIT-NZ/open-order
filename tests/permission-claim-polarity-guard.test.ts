@@ -236,13 +236,29 @@ test("the speaker as the subject does not carry an unless arm", () => {
   assert.equal(grants(claim(`The Speaker may refer to a synthetic matter [${LABEL}].`), [unit]), true);
 });
 
-test("known gap: a general grant leaves a timing limit unenforced", () => {
+// A cited grant of an act excuses every ban on that act: a timing limit and an exception arm
+// (unless, without, except). "may refer" stays unflagged against "must not refer unless the Speaker agrees"
+// when a grant of refer is also cited.
+test("known gap: a cited grant excuses every ban on the act, including a timing limit", () => {
   const unit = ban("(1) A Minister may move urgency. (2) Urgency must not be moved after a set time.");
   assert.equal(grants(claim(`A Minister may move urgency at any time [${LABEL}].`), [unit]), false);
   const grant = ban("(1) A Minister may move urgency.", PERMIT_LABEL);
   const limit = ban("Urgency must not be moved after a set time.", LABEL);
   const line = `A Minister may move urgency at any time [${LABEL}] [${PERMIT_LABEL}].`;
   assert.equal(grants(claim(line), [grant, limit]), false);
+});
+
+test("known gap: a cited grant excuses an unless ban on the same act", () => {
+  const unit = ban("(1) A member may refer to a synthetic matter. (2) A member must not refer to a synthetic matter unless the Speaker agrees.");
+  assert.equal(grants(claim(`A member may refer to a synthetic matter [${LABEL}].`), [unit]), false);
+  const grant = ban("A member may refer to a synthetic matter.", PERMIT_LABEL);
+  const unless = ban("A member must not refer to a synthetic matter unless the Speaker agrees.", LABEL);
+  const line = `A member may refer to a synthetic matter [${LABEL}] [${PERMIT_LABEL}].`;
+  assert.equal(grants(claim(line), [grant, unless]), false);
+  const without = ban("A member must not refer to a synthetic matter without leave of the House.", LABEL);
+  assert.equal(grants(claim(line), [grant, without]), false);
+  const excepted = ban("A member must not refer to a synthetic matter except with leave.", LABEL);
+  assert.equal(grants(claim(line), [grant, excepted]), false);
 });
 
 const EXTRA_BANS: Array<[string, string]> = [
@@ -272,6 +288,25 @@ test("a comma phrase after may does not hide the act", () => {
 test("a bracket after may does not hide the act", () => {
   const line = `Yes. A member may [${LABEL}] refer to a synthetic matter awaiting decision.`;
   assert.equal(grants(claim(line), [ban(provision("must not"))]), true);
+});
+
+test("a shorter label is not cited inside a longer one", () => {
+  const shorter = ban(provision("must not"), "SO 5");
+  assert.equal(grants(claim(`Yes. A member may refer to a synthetic matter awaiting decision [SO 5A].`), [shorter]), false);
+  assert.equal(grants(claim(`Yes. A member may refer to a synthetic matter awaiting decision [SO 5].`), [shorter]), true);
+  const longer = ban(provision("must not"), "SO 5A");
+  const grant = ban("A member may refer to a synthetic matter awaiting decision.", "SO 5");
+  assert.equal(grants(claim(`Yes. A member may refer to a synthetic matter awaiting decision [SO 5A].`), [longer, grant]), true);
+});
+
+test("a bare number is not cited inside a longer number", () => {
+  const exact = ban(provision("must not"), "84/2");
+  assert.equal(grants(claim(`Yes. A member may refer to a synthetic matter awaiting decision [184/2].`), [exact]), false);
+  assert.equal(grants(claim(`Yes. A member may refer to a synthetic matter awaiting decision [84/2].`), [exact]), true);
+  const inner = ban(provision("must not"), "4/2");
+  assert.equal(grants(claim(`Yes. A member may refer to a synthetic matter awaiting decision [84/2].`), [inner]), false);
+  assert.equal(grants(claim(`Yes. A member may refer to a synthetic matter awaiting decision [184/2].`), [inner]), false);
+  assert.equal(grants(claim(`Yes. A member may refer to a synthetic matter awaiting decision [4/2].`), [inner]), true);
 });
 
 test("a modal inside whether is not a permission", () => {
@@ -442,7 +477,7 @@ test("a flipped unless is withheld", async () => {
   assertWithheld(result, "unless");
 });
 
-test("known gap: a general grant leaves a timing limit unenforced on the route", async () => {
+test("known gap: a cited grant excuses every ban on the act on the route, including a timing limit", async () => {
   const line = `A Minister may move urgency at any time [${LABEL}].`;
   const result = await ask({
     question: NEUTRAL,
@@ -450,6 +485,26 @@ test("known gap: a general grant leaves a timing limit unenforced on the route",
     draft: answerDraft([["Bottom line:", [line]]]),
   });
   assertServed(result, line, "timing");
+});
+
+test("known gap: a cited grant excuses an unless ban on the route", async () => {
+  const line = `A member may refer to a synthetic matter [${LABEL}].`;
+  const result = await ask({
+    question: NEUTRAL,
+    authorities: [routeUnit(LABEL, "(1) A member may refer to a synthetic matter. (2) A member must not refer to a synthetic matter unless the Speaker agrees.")],
+    draft: answerDraft([["Bottom line:", [line]]]),
+  });
+  assertServed(result, line, "unless");
+});
+
+test("known gap: a different person in the condition is served", async () => {
+  const line = `A member may refer to a synthetic matter if the Clerk agrees [${LABEL}].`;
+  const result = await ask({
+    question: NEUTRAL,
+    authorities: [routeUnit(LABEL, "A member must not refer to a synthetic matter unless the Speaker agrees.")],
+    draft: answerDraft([["Bottom line:", [line]]]),
+  });
+  assertServed(result, line, "clerk");
 });
 
 test("a modal inside whether is served unchanged", async () => {

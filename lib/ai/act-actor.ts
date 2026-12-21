@@ -1025,9 +1025,15 @@ function labelTrie(labels: readonly string[]): LabelNode {
   return root;
 }
 
-/** Unit ids whose label occurs in text and is not the prefix of a longer number. */
+/** A letter or digit. A label match cannot start or end against one, so SO 5 is not SO 5A and 84/2 is not 184/2. */
+function labelEdge(code: number): boolean {
+  return (code >= 48 && code <= 57) || (code >= 65 && code <= 90) || (code >= 97 && code <= 122);
+}
+
+/** Unit ids whose label occurs as its own token: not after a letter or digit, and not before one. */
 function citedIds(text: string, trie: LabelNode, stamp: Int32Array, generation: number, out: number[]): void {
   for (let start = 0; start < text.length; start += 1) {
+    if (start > 0 && labelEdge(text.charCodeAt(start - 1))) continue;
     let node = trie;
     let index = start;
     while (index < text.length) {
@@ -1037,7 +1043,7 @@ function citedIds(text: string, trie: LabelNode, stamp: Int32Array, generation: 
       index += 1;
       if (node.hits.length === 0) continue;
       const after = text.charCodeAt(index);
-      if (after >= 48 && after <= 57) continue;
+      if (labelEdge(after)) continue;
       for (const id of node.hits) {
         if (stamp[id] === generation) continue;
         stamp[id] = generation;
@@ -1160,8 +1166,7 @@ function statesProhibitionException(claim: string, clause: string): boolean {
  * A cited clause prohibits the act on must not, shall not, may not, cannot, can not, can't, mustn't,
  * shan't, may never, must never, shall never, no noun may or shall, is or are not permitted, allowed,
  * entitled or to, or is or are prohibited from. Trigger and scope words never carve the claim out.
- * A permission elsewhere excuses the act. A grant beside a timing limit is left as it was: the limit is not
- * enforced against the grant. Withhold only. No length cap.
+ * Withhold only. No length cap.
  */
 export function answerGrantsProhibitedAct(answerText: string, units: readonly LabelledUnit[]): boolean {
   const answer = String(answerText ?? "");
@@ -1207,6 +1212,9 @@ export function answerGrantsProhibitedAct(answerText: string, units: readonly La
         for (const read of cited) {
           for (const ban of read.prohibitions) {
             if (!sameAct(ban.act, act)) continue;
+            // A cited grant of the same act excuses every ban on it: a timing limit and an exception arm
+            // (unless, without, except) alike. "may refer" stays served against "must not refer unless the Speaker agrees"
+            // when a grant of refer is also cited.
             if (permitted || statesProhibitionException(flatSentence, ban.clause)) continue;
             return true;
           }
