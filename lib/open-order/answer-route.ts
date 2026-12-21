@@ -287,7 +287,7 @@ function isJsWhitespace(code: number): boolean {
 }
 
 /** Spaces and tabs at the end of a line. One scan from the end. */
-function withoutTrailingHorizontalSpace(line: string): string {
+export function withoutTrailingHorizontalSpace(line: string): string {
   let end = line.length;
   while (end > 0) {
     const code = line.charCodeAt(end - 1);
@@ -298,7 +298,7 @@ function withoutTrailingHorizontalSpace(line: string): string {
 }
 
 /** A trailing colon and the whitespace beside it. One scan from the end. */
-function withoutTrailingColon(value: string): string {
+export function withoutTrailingColon(value: string): string {
   let end = value.length;
   while (end > 0 && isJsWhitespace(value.charCodeAt(end - 1))) end -= 1;
   if (end === 0 || value.charCodeAt(end - 1) !== 0x3a) return value;
