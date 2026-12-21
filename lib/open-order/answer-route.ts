@@ -52,7 +52,7 @@ import {
   tallyForumOutcomes,
 } from "@/lib/procedural-mechanisms";
 import {
-  DIFFERENT_ACTOR_CODE, DECISION_RULE_NO_GROUND_CODE, PROHIBITED_ACT_CODE, actAttributions, bottomLineGrantsProhibitedAct, bottomLineIsNo,
+  DIFFERENT_ACTOR_CODE, DECISION_RULE_NO_GROUND_CODE, PROHIBITED_ACT_CODE, actAttributions, answerGrantsProhibitedAct, bottomLineGrantsProhibitedAct, bottomLineIsNo,
   decisionGroundUnshown, decisionHolderUnnamed, decisionRulePack, dropDifferentActorUnits,
   LABEL_AMBIGUOUS_CODE, QUAL_DROPPED_CODE, limiterDropped, sameAct, sameLabelVariants,
 } from "@/lib/ai/act-actor";
@@ -83,6 +83,7 @@ import {
   buildV401IncidentRepairPrompt,
 } from "@/lib/ai/prompts";
 import { findOmittedSourceQualifications } from "@/lib/ai/qualification-guard";
+import { pruneUnattributedClaimSentences } from "@/lib/ai/claim-provision-attribution";
 import {
   applyCiteTargetRule, citeTargetCountLateDrops, citeTargetFailClosed, citeTargetGuardStop, citeTargetLatePass, parseActorPowerQuestion,
   type CiteTargetMonitor,
@@ -131,12 +132,14 @@ import {
   buildProceduralQueryPlan,
   describeMissingAuthoritySlots,
   extractAnswerClaims,
+  isStructuralHeading,
   inferConcepts,
   normalizeAnswerCitationLabels,
   normalizeAnswerFormatting,
   pruneUnsupportedAnswerClaims,
   removeEmptyAnswerSections,
   retainVerifiedProse,
+  splitSentences,
   unverifiedQuotedClaimIds,
   unverifiedCountClaimIds,
   finalCountGate,
@@ -266,6 +269,210 @@ type AnswerRouteDeps = {
 
 /** Shown when the planner fails on a typed transient provider error after its bounded retry. */
 const PLANNING_RETRY_LATER_TEXT = AI_UNAVAILABLE_NOTICE;
+
+const MARKDOWN_SECTION_HEADINGS: ReadonlyMap<string, string> = new Map([
+  ["bottom line", "Bottom line:"],
+  ["what this means", "What this means:"],
+  ["your options", "Your options:"],
+  ["risks or constraints", "Risks or constraints:"],
+  ["best authorities to inspect or cite", "Best authorities to inspect or cite:"],
+]);
+
+type MarkdownHeadingReplacement = { canonical: string; original: string };
+
+/** JavaScript whitespace, the set `\s` matches, checked per code unit. */
+function isJsWhitespace(code: number): boolean {
+  return code === 0x09 || code === 0x0a || code === 0x0b || code === 0x0c || code === 0x0d
+    || code === 0x20 || code === 0xa0 || code === 0x1680
+    || (code >= 0x2000 && code <= 0x200a)
+    || code === 0x2028 || code === 0x2029 || code === 0x202f
+    || code === 0x205f || code === 0x3000 || code === 0xfeff;
+}
+
+/** Spaces and tabs at the end of a line. One scan from the end. */
+export function withoutTrailingHorizontalSpace(line: string): string {
+  let end = line.length;
+  while (end > 0) {
+    const code = line.charCodeAt(end - 1);
+    if (code !== 0x20 && code !== 0x09) break;
+    end -= 1;
+  }
+  return end === line.length ? line : line.slice(0, end);
+}
+
+/** A trailing colon and the whitespace beside it. One scan from the end. */
+export function withoutTrailingColon(value: string): string {
+  let end = value.length;
+  while (end > 0 && isJsWhitespace(value.charCodeAt(end - 1))) end -= 1;
+  if (end === 0 || value.charCodeAt(end - 1) !== 0x3a) return value;
+  end -= 1;
+  while (end > 0 && isJsWhitespace(value.charCodeAt(end - 1))) end -= 1;
+  return value.slice(0, end);
+}
+
+/** A line that is only a structural heading written in bold or with leading hash marks. */
+function markdownHeadingCanonical(line: string): string | null {
+  const trimmed = line.trim();
+  if (!trimmed || isStructuralHeading(trimmed)) return null;
+  let bare = trimmed;
+  let marked = false;
+  for (let step = 0; step < 4; step += 1) {
+    const hashed = /^(#{1,6})\s*(.+)$/.exec(bare);
+    if (hashed) {
+      marked = true;
+      bare = hashed[2].trim();
+      continue;
+    }
+    const wrapped = /^(\*\*|__)(.+?)\1(\s*:)?$/.exec(bare);
+    if (wrapped) {
+      marked = true;
+      bare = `${wrapped[2].trim()}${wrapped[3] ?? ""}`.trim();
+      continue;
+    }
+    break;
+  }
+  if (!marked) return null;
+  const key = withoutTrailingColon(bare).replace(/\s+/g, " ").trim().toLowerCase();
+  return MARKDOWN_SECTION_HEADINGS.get(key) ?? null;
+}
+
+function canonicalizeMarkdownHeadings(text: string): { text: string; replacements: MarkdownHeadingReplacement[] } {
+  const replacements: MarkdownHeadingReplacement[] = [];
+  const rewritten = text.split("\n").map((line) => {
+    const canonical = markdownHeadingCanonical(line);
+    if (!canonical) return line;
+    replacements.push({ canonical, original: line });
+    return canonical;
+  }).join("\n");
+  return { text: rewritten, replacements };
+}
+
+/**
+ * The list marker normalizeAnswerFormatting would rewrite, including its indentation,
+ * and the line text the sentence check sees after that rewrite and a trim.
+ */
+function listLine(line: string): { prefix: string; normalized: string } {
+  const trimmedRight = withoutTrailingHorizontalSpace(line);
+  const match = /^([ \t]*)(\*\*|[*+\-]|\d+[.)])([ \t]+)/.exec(trimmedRight);
+  const prefix = match ? `${match[1]}${match[2]}${match[3]}` : "";
+  let normalized = trimmedRight.trim();
+  if (/^\*\*\s+/.test(trimmedRight)) normalized = `- ${trimmedRight.replace(/^\*\*\s+/, "").replace(/^\s+/, "")}`;
+  else if (/^\*\s+/.test(trimmedRight)) normalized = `- ${trimmedRight.replace(/^\*\s+/, "").replace(/^\s+/, "")}`;
+  return { prefix, normalized };
+}
+
+function withoutListMarker(text: string): string {
+  return text.replace(/^(?:\*\*|[*+\-]|\d+[.)])[ \t]+/, "");
+}
+
+/**
+ * Drop removed sentences from text. Heading lines stay as written. A list marker
+ * and its indentation stay when other text on that line remains. A line whose
+ * sentences are all removed is dropped.
+ */
+function exciseRemovedSentences(text: string, sentences: readonly string[]): string {
+  const pending = [...sentences];
+  const out: string[] = [];
+  for (const line of text.split("\n")) {
+    if (pending.length === 0 || markdownHeadingCanonical(line) || isStructuralHeading(line.trim())) {
+      out.push(line);
+      continue;
+    }
+    const { prefix, normalized } = listLine(line);
+    const parts = normalized ? splitSentences(normalized) : [];
+    let changed = false;
+    const kept: string[] = [];
+    for (const part of parts) {
+      const index = pending.indexOf(part);
+      if (index >= 0) {
+        pending.splice(index, 1);
+        changed = true;
+        continue;
+      }
+      kept.push(part);
+    }
+    if (!changed) {
+      out.push(line);
+      continue;
+    }
+    if (kept.length === 0) continue;
+    const rebuilt = kept.join(" ");
+    out.push(prefix ? `${prefix}${withoutListMarker(rebuilt)}` : rebuilt);
+  }
+  return out.join("\n");
+}
+
+function sectionHeadingKind(line: string): string | null {
+  const trimmed = line.trim();
+  if (isStructuralHeading(trimmed)) return trimmed;
+  return markdownHeadingCanonical(line);
+}
+
+/**
+ * A first Bottom line with no body is reported so the answer can be withheld.
+ * Later text is not moved up under it. Any other heading with no body is removed.
+ */
+function dropEmptiedHeadings(text: string): { text: string; bottomLineEmptied: boolean } {
+  const lines = text.split("\n");
+  const kinds = lines.map((line) => sectionHeadingKind(line));
+  const drop = new Set<number>();
+  let seenBottomLine = false;
+  let bottomLineEmptied = false;
+  let index = 0;
+  while (index < lines.length) {
+    const kind = kinds[index];
+    if (!kind) {
+      index += 1;
+      continue;
+    }
+    let next = index + 1;
+    while (next < lines.length && !kinds[next]) next += 1;
+    const hasBody = lines.slice(index + 1, next).some((line) => line.trim().length > 0);
+    if (kind === "Bottom line:") {
+      if (!seenBottomLine && !hasBody) bottomLineEmptied = true;
+      seenBottomLine = true;
+    }
+    if (!hasBody) {
+      for (let cursor = index; cursor < next; cursor += 1) drop.add(cursor);
+    }
+    index = next;
+  }
+  if (drop.size === 0) return { text, bottomLineEmptied };
+  const kept = lines.filter((_, lineIndex) => !drop.has(lineIndex));
+  let start = 0;
+  while (start < kept.length && kept[start]?.trim() === "") start += 1;
+  const body = kept.slice(start);
+  while (body.length > 0 && body[body.length - 1]?.trim() === "") body.pop();
+  return { text: body.join("\n"), bottomLineEmptied };
+}
+
+/** True when the first plain Bottom line heading has no body before the next heading. */
+function plainBottomLineEmptied(formatted: string): boolean {
+  const lines = formatted.split("\n");
+  const start = lines.findIndex((line) => line.trim() === "Bottom line:");
+  if (start < 0) return false;
+  for (let index = start + 1; index < lines.length; index += 1) {
+    const trimmed = lines[index]?.trim() ?? "";
+    if (isStructuralHeading(trimmed)) return true;
+    if (trimmed.length > 0) return false;
+  }
+  return true;
+}
+
+/** True when a Bottom line section is present and none of its lines is a cited claim. */
+function bottomLineLacksCitedClaim(answerText: string): boolean {
+  const lines = normalizeAnswerFormatting(answerText).split("\n");
+  const start = lines.findIndex((line) => line.trim() === "Bottom line:");
+  if (start < 0) return false;
+  let end = lines.length;
+  for (let index = start + 1; index < lines.length; index += 1) {
+    if (isStructuralHeading(lines[index]?.trim() ?? "")) {
+      end = index;
+      break;
+    }
+  }
+  return !extractAnswerClaims(answerText).some((claim) => claim.lineIndex > start && claim.lineIndex < end);
+}
 
 /** True when the planner reply was unreadable JSON or failed the plan contract. */
 function isPlannerFormatFailure(error: unknown): boolean {
@@ -1957,8 +2164,9 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 || decisionHolderUnnamed(question, answerText, scopeCheckPack))) {
                 hit([DECISION_RULE_NO_GROUND_CODE]);
               }
-              if (stillServed() && bottomLineGrantsProhibitedAct(answerText, scopeCheckPack, (text) => granteeClauses(text)
-                .map((clause) => ({ verb: `${clause.verb} ${clause.verbStem}`, negative: clause.negative, modal: clause.modal })))) {
+              if (stillServed() && (bottomLineGrantsProhibitedAct(answerText, scopeCheckPack, (text) => granteeClauses(text)
+                .map((clause) => ({ verb: `${clause.verb} ${clause.verbStem}`, negative: clause.negative, modal: clause.modal })))
+                || answerGrantsProhibitedAct(answerText, scopeCheckPack))) {
                 hit([PROHIBITED_ACT_CODE]);
               }
               if (stillServed() && skippedRuleNoConferring && !bottomLineIsNo(answerText, question, scopeCheckPack)) {
@@ -1978,6 +2186,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                   || decisionGroundUnshown(answerText, pack) || decisionHolderUnnamed(question, answerText, pack)))
                 || bottomLineGrantsProhibitedAct(answerText, pack, (text) => granteeClauses(text)
                   .map((clause) => ({ verb: `${clause.verb} ${clause.verbStem}`, negative: clause.negative, modal: clause.modal })))
+                || answerGrantsProhibitedAct(answerText, pack)
                 || (skippedRuleNoConferring && !bottomLineIsNo(answerText, question, pack))
                 || (qualificationOnlyGround && scopeOrExclusionResolved(answerText, pack))
                 || checkOccasionScope(answerText, pack).ungrounded
@@ -2115,6 +2324,77 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               outcomeState.pruned = true;
               noteCheckedWithholding();
             }
+            // A cited prohibition is kept only when that provision's own clause
+            // governs the same main verb. Part 3 is not a served format on this route.
+            // The same removal runs again after the post-generation guard, which can replace this text.
+            const dropUnattributedProhibitions = (text: string, readMarkdownHeadings = false): string => {
+              const noteRemoved = (codes: readonly string[]) => {
+                if (codes.length === 0) return;
+                noteClaimRemovals(codes);
+                outcomeState.pruned = true;
+                noteCheckedWithholding();
+              };
+              const plain = pruneUnattributedClaimSentences({
+                answerText: text,
+                authorities: finalAuthorities,
+              });
+              // Normalized even when nothing was removed. Callers that excise in that case
+              // pass the original text, so a list marker is not rewritten.
+              const plainFormatted = normalizeAnswerFormatting(plain.prunedText);
+              const plainPruned = removeEmptyAnswerSections(plainFormatted);
+              // Same decision the route made before marked headings were read. A marked
+              // heading can add a removal or a withhold. It cannot turn this withhold into a served answer.
+              // A Bottom line left with no body is withheld. The following section is not served in its place.
+              const plainWithholds = plain.removedSentences.length > 0 && (
+                extractAnswerClaims(plainPruned).length === 0
+                || bottomLineLacksCitedClaim(plainPruned)
+                || plainBottomLineEmptied(plainFormatted)
+              );
+              const withoutEmptiedHeadings = (value: string): string => {
+                const cleaned = dropEmptiedHeadings(value);
+                return cleaned.bottomLineEmptied ? "" : cleaned.text;
+              };
+              if (plainWithholds) {
+                noteRemoved(plain.removedSentences.map((item) => item.code));
+                return "";
+              }
+              if (!readMarkdownHeadings) {
+                if (plain.removedSentences.length === 0) return text;
+                noteRemoved(plain.removedSentences.map((item) => item.code));
+                return withoutEmptiedHeadings(plainPruned);
+              }
+              const prepared = canonicalizeMarkdownHeadings(text);
+              if (prepared.replacements.length === 0) {
+                if (plain.removedSentences.length === 0) return text;
+                noteRemoved(plain.removedSentences.map((item) => item.code));
+                return withoutEmptiedHeadings(plainPruned);
+              }
+              const marked = pruneUnattributedClaimSentences({
+                answerText: prepared.text,
+                authorities: finalAuthorities,
+              });
+              const alreadyRemoved = new Set(plain.removedSentences.map((item) => item.sentence));
+              const extra = marked.removedSentences.filter((item) => !alreadyRemoved.has(item.sentence));
+              if (extra.length === 0) {
+                if (plain.removedSentences.length === 0) return text;
+                noteRemoved(plain.removedSentences.map((item) => item.code));
+                return withoutEmptiedHeadings(plainPruned);
+              }
+              noteRemoved([
+                ...plain.removedSentences.map((item) => item.code),
+                ...extra.map((item) => item.code),
+              ]);
+              const excised = exciseRemovedSentences(
+                plain.removedSentences.length === 0 ? text : plainPruned,
+                extra.map((item) => item.sentence),
+              );
+              const visible = removeEmptyAnswerSections(
+                normalizeAnswerFormatting(canonicalizeMarkdownHeadings(excised).text),
+              );
+              if (extractAnswerClaims(visible).length === 0 || bottomLineLacksCitedClaim(visible)) return "";
+              return withoutEmptiedHeadings(excised);
+            };
+            finalAnswer = dropUnattributedProhibitions(finalAnswer);
             if (initialPrune.removedLines.length > 0) {
               pruneNote = clientCheckNote([`pruned_lines=${boundedCount(initialPrune.removedLines.length, COUNT_DIGITS)}`]);
               outcomeState.pruned = true;
@@ -3212,6 +3492,39 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               const keptNotices = regensUsed === 0 ? lead.notices : [];
               finalAnswer = keptNotices.length > 0 ? `${keptNotices.join("\n\n")}\n\n${guardedText}` : guardedText;
             }
+            // The guard can replace the draft. Read bold and hash headings so a prohibition
+            // under them can be removed. That can only remove sentences or withhold. A result
+            // the plain headings would withhold stays withheld. A kept heading keeps its marks.
+            finalAnswer = dropUnattributedProhibitions(finalAnswer, true);
+            if (!finalAnswer.trim()) {
+              outcomeState.fallbackCode = "prune_emptied_draft";
+              outcomeState.abstained = true;
+              const fallbackReason =
+                "The AI draft could not be checked against its sources after pruning unsupported content.";
+              const fallbackAnswer = groundedFallback({
+                question,
+                planIntent: plan.intent,
+                authorities: finalAuthorities,
+                effectiveCorpus,
+                fallbackReason,
+              });
+              send("stage", {
+                key: "validating",
+                label: "Draft empty after pruning; returning grounded fallback",
+              });
+              send("answer_delta", { text: fallbackAnswer });
+              send(markOperationalTerminal("done"), {
+                ok: true,
+                degraded: releaseDegraded(),
+                question,
+                corpus: effectiveCorpus,
+                latencyMs: Date.now() - started,
+                answerText: fallbackAnswer,
+                authorities: listedAuthorities(authorityPayload),
+                fallbackReason,
+              });
+              return;
+            }
             // The claim-support check already ran on the pre-guard text. It does not
             // get a second rejection of the guard's edit, so this is the text it may serve.
             }
@@ -3403,9 +3716,10 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 outcomeState.fallbackCode = "validation_rejected";
                 noteClaimRemovals([DECISION_RULE_NO_GROUND_CODE]);
               }
-              // A bottom line that grants an act the cited units only prohibit is withheld, on every serve path.
-              if (answerServed() && bottomLineGrantsProhibitedAct(answerText, scopeCheckPack, (text) => granteeClauses(text)
-                .map((clause) => ({ verb: `${clause.verb} ${clause.verbStem}`, negative: clause.negative, modal: clause.modal })))) {
+              // A permission the cited units only prohibit is withheld, on every serve path, including a demoted outage draft.
+              if (answerServed() && (bottomLineGrantsProhibitedAct(answerText, scopeCheckPack, (text) => granteeClauses(text)
+                .map((clause) => ({ verb: `${clause.verb} ${clause.verbStem}`, negative: clause.negative, modal: clause.modal })))
+                || answerGrantsProhibitedAct(answerText, scopeCheckPack))) {
                 outcomeState.abstained = true;
                 outcomeState.fallbackCode = "validation_rejected";
                 noteClaimRemovals([PROHIBITED_ACT_CODE]);
@@ -3459,6 +3773,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                   || decisionGroundUnshown(answerText, pack) || decisionHolderUnnamed(question, answerText, pack)))
                 || bottomLineGrantsProhibitedAct(answerText, pack, (text) => granteeClauses(text)
                   .map((clause) => ({ verb: `${clause.verb} ${clause.verbStem}`, negative: clause.negative, modal: clause.modal })))
+                || answerGrantsProhibitedAct(answerText, pack)
                 || (skippedRuleNoConferring && !bottomLineIsNo(answerText, question, pack))
                 || (qualificationOnlyGround && scopeOrExclusionResolved(answerText, pack))
                 || checkOccasionScope(answerText, pack).ungrounded

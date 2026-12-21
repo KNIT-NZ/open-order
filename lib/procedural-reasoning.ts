@@ -1775,12 +1775,45 @@ export function normalizeAnswerCitationLabels(input: {
   );
 }
 
+/** JavaScript whitespace, the set `\s` matches, checked per code unit. */
+function isJsWhitespace(code: number): boolean {
+  return code === 0x09 || code === 0x0a || code === 0x0b || code === 0x0c || code === 0x0d
+    || code === 0x20 || code === 0xa0 || code === 0x1680
+    || (code >= 0x2000 && code <= 0x200a)
+    || code === 0x2028 || code === 0x2029 || code === 0x202f
+    || code === 0x205f || code === 0x3000 || code === 0xfeff;
+}
+
+function isAsciiLetter(code: number): boolean {
+  return (code >= 65 && code <= 90) || (code >= 97 && code <= 122);
+}
+
+const OUTAGE_PUNCT = new Set([0x3a, 0x2013, 0x2014, 0x2d]);
+
+/** Spaces and tabs immediately before a newline. One pass. Same as `/[ \t]+\n/g` replaced with a newline. */
+export function withoutHorizontalSpaceBeforeNewline(text: string): string {
+  const parts: string[] = [];
+  let start = 0;
+  for (let index = 0; index < text.length; index += 1) {
+    if (text.charCodeAt(index) !== 0x0a) continue;
+    let end = index;
+    while (end > start) {
+      const code = text.charCodeAt(end - 1);
+      if (code !== 0x20 && code !== 0x09) break;
+      end -= 1;
+    }
+    parts.push(text.slice(start, end), "\n");
+    start = index + 1;
+  }
+  parts.push(text.slice(start));
+  return parts.join("");
+}
+
 export function normalizeAnswerFormatting(text: string): string {
-  const normalized = text
+  const normalized = withoutHorizontalSpaceBeforeNewline(text
     .replace(/^\*\s+/gm, "- ")
     .replace(/^\*\*\s+/gm, "- ")
-    .replace(/^\*\s{2,}/gm, "- ")
-    .replace(/[ \t]+\n/g, "\n")
+    .replace(/^\*\s{2,}/gm, "- "))
     .trim();
 
   const headingMap: Array<[RegExp, string]> = [
@@ -1861,7 +1894,7 @@ function isDecorativeCitation(inner: string): boolean {
   return /^(?:\.{3}|…+|\.\s+\.\s+\.)$/.test(inner.trim());
 }
 
-function extractInlineCitations(answerText: string): string[] {
+export function extractInlineCitations(answerText: string): string[] {
   const citations: string[] = [];
   let quote: "double" | "single" | null = null;
   for (let index = 0; index < answerText.length; index += 1) {
@@ -2305,7 +2338,7 @@ export function validateAnswerCitations(input: {
   return { ok: true };
 }
 
-function isStructuralHeading(line: string): boolean {
+export function isStructuralHeading(line: string): boolean {
   return [
     "Bottom line:",
     "What this means:",
@@ -2387,7 +2420,7 @@ function isBestAuthorityPointer(line: string): boolean {
 }
 
 /** Lines that must take the Bottom line's citation and entailment checks. */
-function lineRequiresClaimVerification(section: string | null, line: string): boolean {
+export function lineRequiresClaimVerification(section: string | null, line: string): boolean {
   const trimmed = line.trim();
   if (!trimmed || isStructuralHeading(trimmed)) return false;
   if (section === "Best authorities to inspect or cite:") return !isBestAuthorityPointer(trimmed);
@@ -2658,7 +2691,7 @@ function verificationUnits(line: string): Array<{ text: string; drop: boolean }>
   return units.length > 0 ? units : [{ text: line, drop: false }];
 }
 
-function splitSentences(line: string): string[] {
+export function splitSentences(line: string): string[] {
   const parts: string[] = [];
   let start = 0;
   let depth = 0;
@@ -3768,22 +3801,118 @@ function outageHeadingFor(words: string): string | null {
  * that already has a Bottom line heading the answer pipeline reads; any other draft is returned as it
  * is, so its pruning, claim check and fallback stay as they were.
  */
+/** Words of a line that is only a heading, as `/^([A-Za-z][A-Za-z ]*?)\s*[:\u2013\u2014-]?$/` captures them. */
+export function outageWholeHeadingWords(bare: string): string | null {
+  if (!bare) return null;
+  let end = bare.length;
+  const last = bare.charCodeAt(end - 1);
+  if (OUTAGE_PUNCT.has(last)) end -= 1;
+  while (end > 0 && isJsWhitespace(bare.charCodeAt(end - 1))) end -= 1;
+  if (end === 0 || !isAsciiLetter(bare.charCodeAt(0))) return null;
+  for (let index = 0; index < end; index += 1) {
+    const code = bare.charCodeAt(index);
+    if (code !== 0x20 && !isAsciiLetter(code)) return null;
+  }
+  return bare.slice(0, end);
+}
+
+function outageEmphasisEnds(line: string, index: number): number[] {
+  const ends: number[] = [];
+  if (line.startsWith("**", index)) ends.push(index + 2);
+  if (line.startsWith("__", index)) ends.push(index + 2);
+  if (line.startsWith("*", index)) ends.push(index + 1);
+  ends.push(index);
+  return ends;
+}
+
+function skipJsWhitespace(line: string, index: number): number {
+  while (index < line.length && isJsWhitespace(line.charCodeAt(index))) index += 1;
+  return index;
+}
+
+const OUTAGE_LINE_END = /[\n\r\u2028\u2029]/;
+
+/**
+ * The heading words and the text after the colon or dash, as the inline heading pattern captures them.
+ * One pass over punctuation marks. The pattern is
+ * `/^\s*(?:#{1,6}\s*)?(?:\*\*|__|\*)?\s*([A-Za-z][A-Za-z ]*?)\s*(?:\*\*|__|\*)?\s*[:\u2013\u2014-]\s*(?:\*\*|__|\*)?\s*(\S.*)$/`.
+ */
+export function outageInlineHeadingParts(line: string): { words: string; rest: string } | null {
+  const start = skipJsWhitespace(line, 0);
+  const afterHashes: number[] = [];
+  if (line[start] === "#") {
+    let count = 0;
+    while (start + count < line.length && line[start + count] === "#" && count < 6) count += 1;
+    for (let taken = count; taken >= 1; taken -= 1) afterHashes.push(start + taken);
+  }
+  afterHashes.push(start);
+  for (const afterHash of afterHashes) {
+    const afterHashSpace = skipJsWhitespace(line, afterHash);
+    for (const afterMark of outageEmphasisEnds(line, afterHashSpace)) {
+      const wordsAt = skipJsWhitespace(line, afterMark);
+      if (wordsAt >= line.length || !isAsciiLetter(line.charCodeAt(wordsAt))) continue;
+      for (let punct = wordsAt + 1; punct < line.length; punct += 1) {
+        if (!OUTAGE_PUNCT.has(line.charCodeAt(punct))) continue;
+        for (const takeClosing of [true, false]) {
+          const words = outageWordsBeforePunct(line, wordsAt, punct, takeClosing);
+          if (words === null) continue;
+          const rest = outageRestAfterPunct(line, punct + 1);
+          if (rest === null) continue;
+          return { words, rest };
+        }
+      }
+    }
+  }
+  return null;
+}
+
+function outageWordsBeforePunct(line: string, wordsAt: number, punct: number, takeClosing: boolean): string | null {
+  let end = punct;
+  while (end > wordsAt && isJsWhitespace(line.charCodeAt(end - 1))) end -= 1;
+  if (takeClosing) {
+    let cut = -1;
+    if (end - wordsAt >= 2 && (line.startsWith("**", end - 2) || line.startsWith("__", end - 2))) cut = end - 2;
+    else if (end - wordsAt >= 1 && line[end - 1] === "*") cut = end - 1;
+    if (cut < 0) return null;
+    end = cut;
+    while (end > wordsAt && isJsWhitespace(line.charCodeAt(end - 1))) end -= 1;
+  }
+  if (end <= wordsAt || !isAsciiLetter(line.charCodeAt(wordsAt))) return null;
+  for (let index = wordsAt; index < end; index += 1) {
+    const code = line.charCodeAt(index);
+    if (code !== 0x20 && !isAsciiLetter(code)) return null;
+  }
+  return line.slice(wordsAt, end);
+}
+
+function outageRestAfterPunct(line: string, index: number): string | null {
+  const afterSpace = skipJsWhitespace(line, index);
+  for (const afterMark of outageEmphasisEnds(line, afterSpace)) {
+    const restAt = skipJsWhitespace(line, afterMark);
+    if (restAt >= line.length || isJsWhitespace(line.charCodeAt(restAt))) continue;
+    const rest = line.slice(restAt);
+    if (OUTAGE_LINE_END.test(rest)) continue;
+    return rest;
+  }
+  return null;
+}
+
 export function canonicalOutageDraftHeadings(answerText: string): string {
   const text = String(answerText ?? "");
   if (!normalizeAnswerFormatting(text).split("\n").some((line) => line.trim() === "Bottom line:")) return text;
   const out: string[] = [];
   for (const line of text.split("\n")) {
     const bare = stripPairedEmphasis(line).trim().replace(/^#{1,6}\s*/, "");
-    const whole = /^([A-Za-z][A-Za-z ]*?)\s*[:\u2013\u2014-]?$/.exec(bare);
-    const heading = whole ? outageHeadingFor(whole[1]) : null;
+    const words = outageWholeHeadingWords(bare);
+    const heading = words ? outageHeadingFor(words) : null;
     if (heading) {
       out.push(heading);
       continue;
     }
-    const inline = /^\s*(?:#{1,6}\s*)?(?:\*\*|__|\*)?\s*([A-Za-z][A-Za-z ]*?)\s*(?:\*\*|__|\*)?\s*[:\u2013\u2014-]\s*(?:\*\*|__|\*)?\s*(\S.*)$/.exec(line);
-    const inlineHeading = inline ? outageHeadingFor(inline[1]) : null;
+    const inline = outageInlineHeadingParts(line);
+    const inlineHeading = inline ? outageHeadingFor(inline.words) : null;
     if (inline && inlineHeading && OUTAGE_INLINE_HEADINGS.has(inlineHeading)) {
-      out.push(inlineHeading, inline[2]);
+      out.push(inlineHeading, inline.rest);
       continue;
     }
     out.push(line);

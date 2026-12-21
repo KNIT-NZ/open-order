@@ -79,7 +79,6 @@ test("with the check on, the deterministic cases the existing checks miss are wi
     [{ draft: draft(["The House must suspend the sitting when the Speaker so decides [SO 1]."]) }, "verify_modality"],
     [{ question: "May the Speaker suspend the sitting?", authorities: [RICH], draft: draft(["Yes. The Speaker may suspend the sitting [SO 7(1)]."]) }, "verify_qual_dropped"],
     [{ question: "May the Speaker suspend the sitting?", authorities: [RICH], draft: draft([`The text says "if grave disorder arises in the House. (2) No member may interrupt" [SO 7].`]) }, "verify_quote_span"],
-    [{ question: "Must a member rise when a division is called?", authorities: [RICH], draft: draft(["No. A member must not rise when a division is called [SO 7(3)]."]) }, "verify_negation"],
     [{ draft: draft([`${QUOTE} [SO 1] This is common practice.`]) }, "verify_uncited_sentence"],
   ];
   for (const [input, code] of cases) {
@@ -90,6 +89,16 @@ test("with the check on, the deterministic cases the existing checks miss are wi
     const drafted = input.draft.split("\n").filter((line) => line.includes("["));
     for (const line of drafted) assert.equal(result.text.includes(line.replace(/\s*\[[^\]]*\]\.?$/, "")), false, `no draft text in the stream: ${line}`);
   }
+  // "must not rise" is not the prohibition in "need not rise", so the attribution check
+  // removes that sentence before the optional verifier runs. Nothing grounded remains.
+  const negation = await on({
+    question: "Must a member rise when a division is called?",
+    authorities: [RICH],
+    draft: draft(["No. A member must not rise when a division is called [SO 7(3)]."]),
+  });
+  assertWithheldPayload(negation, [FALLBACK_NOTICE]);
+  assert.equal(negation.done.fallbackCode, "prune_emptied_draft");
+  assert.equal(trace(negation.done).unattributed_prohibition, 1);
 });
 
 test("with the check on: edition query failure, absence claims, open conditions and a lost Bottom line withhold", async () => {

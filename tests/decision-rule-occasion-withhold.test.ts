@@ -619,13 +619,16 @@ const AFTER_MODAL = [
 ] as const;
 for (const mode of ["recovery", "qualification"] as const) {
   for (const [name, line] of [...GOVERNED_CLOSED, ...AFTER_MODAL]) {
+    // "may be prevented from" / "may be denied" prohibit that verb, which the cited unit does not.
+    // The attribution check removes the sentence before the later backstop.
+    const attribution = name.startsWith("a negative verb ");
     test(`a No with ${name} grants the prohibited act and withholds (${mode})`, async () => {
       const result = await withheld({ ...PROHIBITION, draft: bottom(`${line} [SO 963].`) }, mode);
-      assert.deepEqual(result.removals, ["verify_prohibited_act"]);
+      assert.deepEqual(result.removals, [attribution ? "unattributed_prohibition" : "verify_prohibited_act"]);
     });
     test(`a No with ${name} is not a plain No when no unit confers the act (${mode})`, async () => {
       const result = await withheld({ ...NEUTRAL, draft: bottom(`${line} [SO 960(1)].`) }, mode);
-      assert.deepEqual(result.removals, ["cite_target_no_conferring"]);
+      assert.deepEqual(result.removals, [attribution ? "unattributed_prohibition" : "cite_target_no_conferring"]);
     });
   }
   test(`control: an exception after the modal that the cited clause states whole is a plain No and is served (${mode})`, async () => {

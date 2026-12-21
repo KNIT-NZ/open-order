@@ -20,6 +20,8 @@ async function loadAnswerRoute(): Promise<RunAnswerRoute> {
 }
 
 export const QUOTE = "The House may suspend the sitting when the Speaker so decides.";
+/** The post-generation check rewrote the answer. */
+export const EDITED_STATUS = "g1v28_edited" as const;
 /** The default question; the default authority body confers the act it asks about. */
 export const DEFAULT_QUESTION = "May the House suspend the sitting?";
 /** A question that is not actor-power (2.1), for packs with a served unit in which questionFor finds no grant it can phrase as a who-question. */
