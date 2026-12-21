@@ -1,4 +1,4 @@
-import { CLOSED_CLASS } from "@/lib/closed-class.js";
+import { ARTICLES, CLOSED_CLASS, DETERMINERS, PRONOUNS } from "@/lib/closed-class.js";
 import { foldPlural } from "@/lib/plural-fold.js";
 
 /**
@@ -388,6 +388,7 @@ export const IRREGULAR_OBJECT_PLURALS: Readonly<Record<string, readonly string[]
 const DISTINCT_SENSE = new Set([
   "means", "orders", "leaves", "lives", "minutes", "customs", "damages",
   "goods", "arms", "premises", "dies", "names", "status",
+  "estimates", "returns", "terms", "interests", "contents", "authorities",
 ]);
 
 const INVARIANT_NUMBER = new Set<string>();
@@ -403,9 +404,13 @@ for (const [singular, plurals] of Object.entries(IRREGULAR_OBJECT_PLURALS)) {
 }
 
 const NEGATORS = new Set(["without", "not", "no", "never", "non"]);
-const AUXILIARIES = new Set([
-  "am", "is", "are", "was", "were", "be", "been", "being",
-  "has", "have", "had", "do", "does", "did",
+const PRONOUN_SET = new Set<string>(PRONOUNS);
+const DETERMINER_SET = new Set<string>([...ARTICLES, ...DETERMINERS, ...PRONOUNS]);
+/** Nouns that can be the subject of a finite verb in these texts. Modifiers are not included. */
+const SUBJECT_NOUNS = new Set([
+  "member", "members", "clerk", "chair", "chairman", "chairperson",
+  "speaker", "deputy", "minister", "committee", "house", "officer",
+  "president", "senator", "whip",
 ]);
 
 function tokens(text: string): string[] {
@@ -436,9 +441,8 @@ export function negatedForms(word: string): ReadonlySet<string> {
 }
 
 function regularPlural(word: string): string | null {
-  // Length guard: a stem shorter than 3 has no regular plural here.
-  if (word.length < 3 || !/^[a-z]+$/.test(word)) return null;
-  // Closed-class words are not object nouns. Their plural is not generated.
+  if (!/^[a-z]+$/.test(word)) return null;
+  // Closed-class guard outside acceptDifferentFold: "one" is not given a plural here.
   if (CLOSED_CLASS.has(word)) return null;
   if (DISTINCT_SENSE.has(word)) return null;
   // -us, -is and -as are not English plurals. Do not build one by adding -s either
@@ -464,6 +468,7 @@ function foldObject(word: string): string {
 }
 
 function addStemFamily(stem: string, out: Set<string>): void {
+  // Closed-class guard outside acceptDifferentFold.
   if (CLOSED_CLASS.has(stem) || !/^[a-z]+$/.test(stem)) return;
   out.add(stem);
   const irregular = IRREGULAR_OBJECT_PLURALS[stem];
@@ -522,6 +527,8 @@ function numberSurfaces(word: string): ReadonlySet<string> {
     if (folded !== word && acceptDifferentFold(folded, word, singular)) out.add(folded);
     return out;
   }
+  // Length guard outside regularPlural. Irregulars such as ox return above.
+  if (word.length < 3) return out;
   const folded = foldObject(word);
   if (folded !== word) addStemFamily(folded, out);
   else {
@@ -531,25 +538,50 @@ function numberSurfaces(word: string): ReadonlySet<string> {
   return out;
 }
 
-function finiteVerbToken(words: string[], index: number, verbForms: ReadonlySet<string>): boolean {
+function subjectNounBefore(words: string[], index: number): boolean {
   const prev = words[index - 1] ?? "";
-  const next = words[index + 1] ?? "";
-  if (next === "of") return false;
-  if (prev === "and" || prev === "or") return true;
-  if (!prev || CLOSED_CLASS.has(prev) || verbForms.has(prev) || AUXILIARIES.has(next)) return false;
-  return next === "" || CLOSED_CLASS.has(next);
+  if (!SUBJECT_NOUNS.has(prev)) return false;
+  const before = words[index - 2] ?? "";
+  return DETERMINER_SET.has(before) || before === "";
 }
 
-function countsAsObject(words: string[], index: number, verbForms: ReadonlySet<string>): boolean {
+/** True when the token is a finite verb, so it is not the object noun. */
+function finiteVerbToken(words: string[], index: number, verbForms: ReadonlySet<string>, asked: string): boolean {
   const token = words[index];
+  const prev = words[index - 1] ?? "";
   const next = words[index + 1] ?? "";
-  if (token === "order" && next === "in" && words[index + 2] === "which") return false;
-  if (finiteVerbToken(words, index, verbForms)) return false;
+  // Never the literal asked word: "oral question" and "select committee" stay nouns.
+  if (token === asked) return false;
+  // Never after and/or for a noun. A coordinated verb inflection still is a verb:
+  // "considers the bill and reports" does not name the noun report.
+  if (prev === "and" || prev === "or") return plannerVerbForms(asked).has(token);
+  if (!prev || verbForms.has(prev)) return false;
+  const prevIsSubject = PRONOUN_SET.has(prev) || subjectNounBefore(words, index);
+  if (!prevIsSubject) return false;
+  // of-guard: once a pronoun or subject noun is in front, "reports of" is still a noun.
+  if (next === "of") return false;
   return true;
 }
 
-function countsAsVerb(words: string[], index: number): boolean {
-  return (words[index + 1] ?? "") !== "of";
+function countsAsObject(words: string[], index: number, verbForms: ReadonlySet<string>, asked: string): boolean {
+  const token = words[index];
+  const next = words[index + 1] ?? "";
+  if (token === "order" && next === "in" && words[index + 2] === "which") return false;
+  if (finiteVerbToken(words, index, verbForms, asked)) return false;
+  return true;
+}
+
+function countsAsVerb(words: string[], index: number, base: string): boolean {
+  const token = words[index];
+  const prev = words[index - 1] ?? "";
+  const next = words[index + 1] ?? "";
+  // of-guard on the verb: "names of members" is a noun.
+  if (next === "of") return false;
+  // "members' names" is the noun names, not the verb name.
+  if (base === "name" && token === "names" && (prev === "member" || prev === "members" || next === "member" || next === "members")) {
+    return false;
+  }
+  return true;
 }
 
 /** Polarities (true = negated) of one object word. Every matched token is recorded. */
@@ -558,16 +590,16 @@ function objectPolarities(words: string[], word: string, verbForms: ReadonlySet<
   const negated = negatedForms(word);
   const surfaces = numberSurfaces(word);
   words.forEach((item, index) => {
-    if (surfaces.has(item) && (!inQuote || countsAsObject(words, index, verbForms))) out.add(negatedAt(words, index));
+    if (surfaces.has(item) && (!inQuote || countsAsObject(words, index, verbForms, word))) out.add(negatedAt(words, index));
     else if (negated.has(item)) out.add(true);
   });
   return out;
 }
 
-function verbPolarities(words: string[], forms: ReadonlySet<string>): Set<boolean> {
+function verbPolarities(words: string[], forms: ReadonlySet<string>, base: string): Set<boolean> {
   const out = new Set<boolean>();
   words.forEach((item, index) => {
-    if (forms.has(item) && countsAsVerb(words, index)) out.add(negatedAt(words, index));
+    if (forms.has(item) && countsAsVerb(words, index, base)) out.add(negatedAt(words, index));
   });
   return out;
 }
@@ -595,7 +627,7 @@ export function quoteAttestsPlannerAct(quote: string, action: string | undefined
   const [verb, ...objects] = content;
   const quoteWords = tokens(quote);
   const forms = plannerVerbForms(verb);
-  if (!verbPolarityAgrees(verbPolarities(quoteWords, forms), verbPolarities(actionWords, forms))) return false;
+  if (!verbPolarityAgrees(verbPolarities(quoteWords, forms, verb), verbPolarities(actionWords, forms, verb))) return false;
   let objectOk = false;
   for (const object of new Set(objects)) {
     const inQuote = objectPolarities(quoteWords, object, forms, true);

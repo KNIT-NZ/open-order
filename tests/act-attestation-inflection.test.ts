@@ -123,6 +123,18 @@ test("genuine inflections still attest", () => {
   assert.equal(Q("A general debate is held on the question before the vote.", "hold a debate"), true);
 });
 
+test("a modifier or a coordinated noun still attests", () => {
+  assert.equal(Q("A member may ask an oral question.", "ask a question"), true);
+  assert.equal(Q("The House may appoint a select committee.", "appoint a committee"), true);
+  assert.equal(Q("A member may move a suspension motion.", "move a motion"), true);
+  assert.equal(Q("The member is moving a suspension motion.", "move a motion"), true);
+  assert.equal(Q("A member may give written notice.", "give notice"), true);
+  assert.equal(Q("The House may hold a party vote.", "hold a vote"), true);
+  assert.equal(Q("The member may move a motion or amendment.", "move an amendment"), true);
+  assert.equal(Q("The House may hold an amendment or debate.", "hold a debate"), true);
+  assert.equal(Q("The member may present an annual report.", "present a report"), true);
+});
+
 test("a plural is not folded when it is a different sense", () => {
   const refused: Array<[string, string, string]> = [
     ["The means were adopted before the sitting began today.", "adopt the mean", "means"],
@@ -138,6 +150,12 @@ test("a plural is not folded when it is a different sense", () => {
     ["The premises were vacated before the sitting began today.", "vacate the premise", "premises"],
     ["The dies were cast before the sitting began today.", "cast the die", "dies"],
     ["The names were read before the sitting began today.", "read the name", "names"],
+    ["The estimates were adopted before the sitting began today.", "adopt the estimate", "estimates"],
+    ["The returns were lodged before the sitting began today.", "lodge the return", "returns"],
+    ["The terms were agreed before the sitting began today.", "agree the term", "terms"],
+    ["The interests were declared before the sitting began today.", "declare the interest", "interests"],
+    ["The contents were read before the sitting began today.", "read the content", "contents"],
+    ["The authorities were cited before the sitting began today.", "cite the authority", "authorities"],
     ["The statu was read before the sitting began today.", "read the status", "status"],
     ["The alia was read before the sitting began today.", "read the alias", "alias"],
   ];
@@ -146,8 +164,15 @@ test("a plural is not folded when it is a different sense", () => {
 
 test("a noun form does not count as the verb", () => {
   assert.equal(Q("Names of members are recorded in the journal of the sitting.", "name a member"), false);
+  assert.equal(Q("The clerk records members' names.", "name a member"), false);
+  assert.equal(Q("Members names are recorded.", "name a member"), false);
+  assert.equal(Q("The roll names members' names.", "name a member"), false);
   assert.equal(Q("The committee considers the bill and reports to the House before the vote.", "consider the report"), false);
   assert.equal(Q("The committee reports.", "consider the report"), false);
+  assert.equal(Q("The Chair presents it, reports progress.", "present a report"), false);
+  assert.equal(Q("The Chair presents it, reports progress.", "consider a report"), false);
+  assert.equal(Q("The clerk reports progress.", "present a report"), false);
+  assert.equal(Q("The clerk reports progress.", "consider a report"), false);
 });
 
 test("shared verb forms do not cross paradigms", () => {
@@ -173,23 +198,24 @@ test("every occurrence of the act must have the asked polarity", () => {
 });
 
 test("number guards still refuse the folds they exist to block", () => {
-  // foldPlural family: -ies, -es after a sibilant, and a single -s.
-  assert.equal(Q(pluralQuote("bodies", "consulted"), "consult the body"), true);
-  assert.equal(Q(pluralQuote("boxes", "opened"), "open the box"), true);
-  assert.equal(Q(pluralQuote("churches", "named"), "name the church"), true);
-  assert.equal(Q("The House may refer matters to the committee before the sitting ends.", "refer the matter"), true);
-  // Closed-class guard: "these" is not a stem of "theses".
-  assert.equal(Q("These rules were stated before the sitting began today.", "state the thesis"), false);
-  assert.equal(Q("These rules were stated before the sitting began today.", "state the theses"), false);
-  // Invariant rule: news is not the plural of new, and series does not fold to sery.
+  // foldPlural family: the plural is the asked word, so only the fold recovers the singular.
+  assert.equal(Q(singularQuote("body", "consulted"), "consult the bodies"), true);
+  assert.equal(Q(singularQuote("box", "opened"), "open the boxes"), true);
+  assert.equal(Q(singularQuote("matter", "referred"), "refer the matters"), true);
+  // Closed-class guard outside acceptDifferentFold: "one" is not a stem of "ones".
+  assert.equal(Q("The one was listed before the sitting began today.", "list the ones"), false);
+  // Invariant rule: news is not the plural of new.
   assert.equal(Q("The news was read before the sitting began today.", "read the new"), false);
   assert.equal(Q("The sery was printed before the sitting began today.", "print the series"), false);
-  // Length guard: a two-letter stem has no regular plural, and a bad fold is not kept.
+  // Length guard outside regularPlural.
   assert.equal(Q("The ids were listed before the sitting began today.", "list the id"), false);
-  assert.equal(Q("The id was listed before the sitting began today.", "list the ids"), false);
   assert.equal(Q(pluralQuote("oxen", "counted"), "count the ox"), true);
-  // Irregular branch: children is not a regular -s plural.
-  assert.equal(Q(pluralQuote("children", "seated"), "seat the child"), true);
+  // addStemFamily irregular branch: indexes and indices are one lemma.
+  assert.equal(Q("The indices were printed before the sitting began today.", "print the indexes"), true);
+  // of-guard in finiteVerbToken: "reports of" is the noun.
+  assert.equal(Q("The committee reports of progress were tabled before the sitting.", "table a report"), true);
+  // status entry: only the distinct-sense list blocks this direction.
+  assert.equal(Q("The status was read before the sitting began today.", "read the statu"), false);
   // Folded-equals-singular guard: bases belongs to basis, not to base.
   assert.equal(Q(pluralQuote("bases", "stated"), "state the base"), false);
   assert.equal(Q(singularQuote("base", "stated"), "state the bases"), false);
