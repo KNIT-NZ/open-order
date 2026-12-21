@@ -36,6 +36,12 @@ test("verbLemma normalises regular and irregular English verb forms", () => {
   assert.equal(verbLemma("put"), "put");
 });
 
+test("verbLemma returns a string for constructor", () => {
+  const lemma = verbLemma("constructor");
+  assert.equal(typeof lemma, "string");
+  assert.equal(lemma, "constructor");
+});
+
 test("extractProhibitionPredicates respects clause boundaries and active/passive voice", () => {
   const srPreds = extractProhibitionPredicates(SR_195_1.sectionContent).map((p) => p.verb);
   assert.ok(srPreds.includes("seek"), "cannot seek leave -> seek");
@@ -168,6 +174,79 @@ test("a bare verdict left after an unattributed prohibition is withheld", async 
     assert.equal(result.done.fallbackCode, "prune_emptied_draft");
     assert.equal(String(result.serverAnswerText).includes("cannot ask a supplementary question on behalf"), false);
     assert.equal(String(result.serverAnswerText).includes(`Bottom line:\n${verdict}`), false);
+  }
+});
+
+test("a bare yes left in the draft after an unattributed prohibition is withheld", async () => {
+  const result = await askRoute({
+    draft: answerDraft([["Bottom line:", [`Yes. ${UNATTRIBUTED}`]]]),
+  });
+  assertWithheldPayload(result, [FALLBACK_NOTICE]);
+  assert.equal(result.done.fallbackCode, "prune_emptied_draft");
+  const trace = result.done.trace as { claimRemovalCounts?: Record<string, number> };
+  assert.equal(trace.claimRemovalCounts?.unattributed_prohibition, 1);
+  assert.equal(String(result.serverAnswerText).includes("cannot ask a supplementary question on behalf"), false);
+  assert.equal(String(result.serverAnswerText).includes("Bottom line:\nYes."), false);
+});
+
+test("a bare verdict is served unchanged when nothing was removed", async () => {
+  for (const verdict of ["No.", "Yes."]) {
+    const result = await askRoute({
+      draft: answerDraft([["Bottom line:", [`${QUOTE} [SO 1].`]]]),
+      applyAnswerCheck: async () => ({
+        status: "g1v28_edited",
+        text: `Bottom line:\n${verdict}`,
+      }),
+    });
+    assert.equal(result.done.abstained, false, verdict);
+    assert.equal(result.done.answerText, `Bottom line:\n${verdict}`, verdict);
+  }
+});
+
+test("a bare bottom line is withheld after a removal when another section still cites", async () => {
+  const result = await askRoute({
+    draft: answerDraft([["Bottom line:", [`${QUOTE} [SO 1].`]]]),
+    applyAnswerCheck: async () => ({
+      status: "g1v28_edited",
+      text: `Bottom line:\nNo. ${UNATTRIBUTED}\n\nWhat this means:\n${QUOTE} [SO 1].`,
+    }),
+  });
+  assertWithheldPayload(result, [FALLBACK_NOTICE]);
+  assert.equal(result.done.fallbackCode, "prune_emptied_draft");
+  assert.equal(String(result.serverAnswerText).includes("cannot ask a supplementary question on behalf"), false);
+  assert.equal(String(result.serverAnswerText).includes("Bottom line:\nNo."), false);
+});
+
+test("a prohibition under a bold or hash heading is removed and that heading is kept", async () => {
+  for (const heading of ["**Bottom line:**", "## Bottom line"]) {
+    const result = await askRoute({
+      draft: answerDraft([["Bottom line:", [`${QUOTE} [SO 1].`]]]),
+      applyAnswerCheck: async () => ({
+        status: "g1v28_edited",
+        text: `${heading}\n${QUOTE} [SO 1]. ${UNATTRIBUTED}`,
+      }),
+    });
+    assert.equal(result.done.abstained, false, heading);
+    const served = String(result.done.answerText);
+    assert.equal(served.includes("cannot ask a supplementary question on behalf"), false, heading);
+    assert.equal(served.includes(QUOTE), true, heading);
+    assert.equal(served.split("\n").some((line) => line.trim() === heading), true, heading);
+    assert.equal(served.split("\n").some((line) => line.trim() === "Bottom line:"), false, heading);
+  }
+});
+
+test("a prohibition under a bold or hash heading is withheld when nothing cited remains", async () => {
+  for (const heading of ["**Bottom line:**", "## Bottom line"]) {
+    const result = await askRoute({
+      draft: answerDraft([["Bottom line:", [`${QUOTE} [SO 1].`]]]),
+      applyAnswerCheck: async () => ({
+        status: "g1v28_edited",
+        text: `${heading}\nNo. ${UNATTRIBUTED}`,
+      }),
+    });
+    assertWithheldPayload(result, [FALLBACK_NOTICE]);
+    assert.equal(result.done.fallbackCode, "prune_emptied_draft", heading);
+    assert.equal(String(result.serverAnswerText).includes("cannot ask a supplementary question on behalf"), false, heading);
   }
 });
 
