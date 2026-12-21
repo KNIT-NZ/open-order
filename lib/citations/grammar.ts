@@ -271,11 +271,22 @@ function readOrdinal(text: string, index: number): { value: number; end: number 
   if (digit) return { value: Number(digit[1]), end: index + digit[0].length };
   const word = /^(ninety|eighty|seventy|sixty|fifty|forty|thirty|twenty)[-\s](first|second|third|fourth|fifth|sixth|seventh|eighth|ninth)\b/i.exec(text.slice(index));
   if (word) return { value: TENS[word[1].toLowerCase()] + ONES[word[2].toLowerCase().replace(/th$/, "")], end: index + word[0].length };
-  const simple = /^([a-z]+)\b/i.exec(text.slice(index));
-  if (simple && ORDINALS[simple[1].toLowerCase()] !== undefined) {
-    return { value: ORDINALS[simple[1].toLowerCase()], end: index + simple[0].length };
+  // Ordinal words are a fixed list. A longer letter run is not one of them, so the scan stops at that length.
+  const limit = Math.min(text.length, index + 13);
+  let end = index;
+  while (end < limit) {
+    const code = text.charCodeAt(end);
+    if (!((code >= 65 && code <= 90) || (code >= 97 && code <= 122))) break;
+    end += 1;
   }
-  return null;
+  if (end === index) return null;
+  if (end < text.length) {
+    const code = text.charCodeAt(end);
+    if ((code >= 65 && code <= 90) || (code >= 97 && code <= 122) || (code >= 48 && code <= 57) || code === 95) return null;
+  }
+  const key = text.slice(index, end).toLowerCase();
+  if (ORDINALS[key] === undefined) return null;
+  return { value: ORDINALS[key], end };
 }
 
 type Item = {
@@ -649,14 +660,51 @@ function isPlainGloss(chunk: string): boolean {
   return !/\b(?:appendix|ruling|rulings|order|orders|clause|clauses|note|notes|speaker|speakers|above|infra|supra|ibid|ff)\b/i.test(word);
 }
 
+function skippedJoiner(text: string): boolean {
+  return /^(?:see(?:\s+also)?|cf\.?|with)$/i.test(text.trim());
+}
+
+let joinerMemoText: string | null = null;
+let joinerMemoTo = -1;
+let joinerMemoFrom = -1;
+let joinerMemoAt = -1;
+
 function nextJoinerFrom(text: string, from: number, to: number): number {
-  for (let index = from; index < to; index += 1) {
+  if (text === joinerMemoText && to === joinerMemoTo && from >= joinerMemoFrom && from <= joinerMemoAt) return joinerMemoAt;
+  let index = from;
+  while (index < to) {
+    if (isJsWhitespace(text.charCodeAt(index))) {
+      let end = index + 1;
+      while (end < to && isJsWhitespace(text.charCodeAt(end))) end += 1;
+      const join = joinerAt(text, index);
+      if (!join) {
+        index = end;
+        continue;
+      }
+      if (!skippedJoiner(join.text)) {
+        joinerMemoText = text;
+        joinerMemoTo = to;
+        joinerMemoFrom = from;
+        joinerMemoAt = index;
+        return index;
+      }
+      index = Math.min(to, Math.max(join.end, end));
+      continue;
+    }
     const join = joinerAt(text, index);
-    if (!join) continue;
-    // "see note" is one gloss or one residue, not a new part.
-    if (/^(?:see(?:\s+also)?|cf\.?|with)$/i.test(join.text.trim())) continue;
-    return index;
+    if (join && !skippedJoiner(join.text)) {
+      joinerMemoText = text;
+      joinerMemoTo = to;
+      joinerMemoFrom = from;
+      joinerMemoAt = index;
+      return index;
+    }
+    index = join ? Math.min(to, join.end) : index + 1;
   }
+  joinerMemoText = text;
+  joinerMemoTo = to;
+  joinerMemoFrom = from;
+  joinerMemoAt = to;
   return to;
 }
 
@@ -751,12 +799,38 @@ function applyRangeTail(text: string, item: Item, cursor: number, currentYear: n
 
 const RANGE_DASH = "--|[‐‑‒–—−-]";
 
+function hasParenRangeOpen(text: string): boolean {
+  let from = 0;
+  while (from < text.length) {
+    const open = text.indexOf("(", from);
+    if (open < 0) return false;
+    const close = text.indexOf(")", open + 1);
+    if (close < 0) return false;
+    if (close > open + 1 && /^\s*(?:-|to|through)\s*\(/i.test(text.slice(close + 1))) return true;
+    from = close + 1;
+  }
+  return false;
+}
+
 /** Any pin or section range, including a letter range and a unicode dash. */
 export function isNumberRangeBracket(text: string): boolean {
   const flat = text.replace(new RegExp(RANGE_DASH, "g"), "-").replace(/\s+/g, " ");
-  if (/\([^)]+\)\s*(?:-|to|through)\s*\(/i.test(flat)) return true;
-  if (/\bso\s*\d+[a-z]*\([^)]+\)\s*(?:-|to|through)\s*so\s*\d+/i.test(flat)) return true;
+  if (hasParenRangeOpen(flat)) return true;
+  if (hasSoPinRange(flat)) return true;
   return /\d+[A-Za-z]*(?:\s*\/\s*\d+)?\s*(?:-|to|through)\s*\d+/i.test(flat);
+}
+
+function hasSoPinRange(text: string): boolean {
+  const lead = /\bso\s*\d+[a-z]*/gi;
+  let match: RegExpExecArray | null;
+  while ((match = lead.exec(text))) {
+    const open = match.index + match[0].length;
+    if (text[open] !== "(") continue;
+    const close = text.indexOf(")", open + 1);
+    if (close < 0) return false;
+    if (close > open + 1 && /^\s*(?:-|to|through)\s*so\s*\d+/i.test(text.slice(close + 1))) return true;
+  }
+  return false;
 }
 
 function rangeAt(text: string, index: number): { end: number } | null {
@@ -805,14 +879,37 @@ function isListLabel(item: Item): boolean {
  * standing orders or rulings, one prefix or several). After a list that mixes standing orders
  * and rulings any year binds every label (list and count rule (1)), because the two have different current editions.
  * Labels are one list when only a joiner separates them.
+ * The joiner is optional whitespace, an optional comma or semicolon, optional whitespace, an optional
+ * and, or, or ampersand, and optional whitespace. One pass, the same strings as
+ * `/^\s*[,;]?\s*(?:and|or|&)?\s*$/i`.
  */
-const LIST_JOINER = /^\s*[,;]?\s*(?:and|or|&)?\s*$/i;
+export function isListJoiner(text: string): boolean {
+  let index = 0;
+  while (index < text.length && isJsWhitespace(text.charCodeAt(index))) index += 1;
+  if (index < text.length && (text[index] === "," || text[index] === ";")) index += 1;
+  while (index < text.length && isJsWhitespace(text.charCodeAt(index))) index += 1;
+  if (index < text.length) {
+    const folded = (code: number) => (code >= 65 && code <= 90 ? code + 32 : code);
+    const word = (spell: string) => {
+      for (let i = 0; i < spell.length; i += 1) {
+        if (folded(text.charCodeAt(index + i)) !== spell.charCodeAt(i)) return false;
+      }
+      return true;
+    };
+    if (word("and")) index += 3;
+    else if (word("or")) index += 2;
+    else if (text[index] === "&") index += 1;
+    else return false;
+  }
+  while (index < text.length && isJsWhitespace(text.charCodeAt(index))) index += 1;
+  return index === text.length;
+}
 
 function bindListYear(text: string, items: Item[]): void {
   let start = 0;
   for (let i = 1; i <= items.length; i += 1) {
-    // B-4: a joiner gap is a comma or semicolon, a word joiner (and, or, &), or both (", and", ", or").
-    if (i < items.length && LIST_JOINER.test(text.slice(items[i - 1].textEnd, items[i].textStart))) continue;
+    // A joiner gap is a comma or semicolon, a word joiner (and, or, &), or both (", and", ", or").
+    if (i < items.length && isListJoiner(text.slice(items[i - 1].textEnd, items[i].textStart))) continue;
     const run = items.slice(start, i).filter(isListLabel);
     const last = items[i - 1];
     const mixed = run.some((item) => item.kind === "standing_order") && run.some((item) => item.kind === "speakers_ruling");
@@ -822,39 +919,160 @@ function bindListYear(text: string, items: Item[]): void {
   }
 }
 
-function readProvisionAt(text: string, index: number, inBracket: boolean, singularComma: boolean): { items: Item[]; end: number; plural: boolean } | null {
+type ProvisionParse = { items: Item[]; end: number; plural: boolean; seq: ItemSeq | null };
+
+class ItemSeq {
+  private parts: Array<Item | ItemSeq> = [];
+  count = 0;
+  first: Item | null = null;
+  last: Item | null = null;
+  get length(): number { return this.count; }
+  push(item: Item): void {
+    this.parts.push(item);
+    this.count += 1;
+    if (!this.first) this.first = item;
+    this.last = item;
+  }
+  pushAll(list: readonly Item[]): void {
+    for (const item of list) this.push(item);
+  }
+  append(seq: ItemSeq): void {
+    if (seq.count === 0) return;
+    this.parts.push(seq);
+    this.count += seq.count;
+    if (!this.first) this.first = seq.first;
+    this.last = seq.last;
+  }
+  pop(): Item | undefined {
+    while (this.parts.length > 0) {
+      const tail = this.parts[this.parts.length - 1];
+      if (tail instanceof ItemSeq) {
+        const popped = tail.pop();
+        if (!popped) {
+          this.parts.pop();
+          continue;
+        }
+        this.count -= 1;
+        this.last = this.computeLast();
+        if (this.count === 0) this.first = null;
+        return popped;
+      }
+      this.parts.pop();
+      this.count -= 1;
+      this.last = this.computeLast();
+      if (this.count === 0) this.first = null;
+      return tail;
+    }
+    return undefined;
+  }
+  private computeLast(): Item | null {
+    for (let index = this.parts.length - 1; index >= 0; index -= 1) {
+      const part = this.parts[index];
+      if (part instanceof ItemSeq) {
+        if (part.last) return part.last;
+        continue;
+      }
+      return part;
+    }
+    return null;
+  }
+  toArray(): Item[] {
+    const out: Item[] = [];
+    const stack: Array<Item | ItemSeq> = [];
+    for (let index = this.parts.length - 1; index >= 0; index -= 1) stack.push(this.parts[index]);
+    while (stack.length > 0) {
+      const part = stack.pop();
+      if (!part) continue;
+      if (part instanceof ItemSeq) {
+        for (let index = part.parts.length - 1; index >= 0; index -= 1) stack.push(part.parts[index]);
+      } else out.push(part);
+    }
+    return out;
+  }
+}
+
+type ProvisionFrame = {
+  index: number;
+  inBracket: boolean;
+  singularComma: boolean;
+  prefix: Prefix | null;
+  items: ItemSeq;
+  cursor: number;
+  plural: boolean;
+  started: boolean;
+  applyChild: boolean;
+  child: ProvisionParse | null;
+  result: ProvisionParse | null;
+};
+
+function blankFrame(index: number, inBracket: boolean, singularComma: boolean): ProvisionFrame {
+  return {
+    index, inBracket, singularComma, prefix: null, items: new ItemSeq(), cursor: index, plural: false,
+    started: false, applyChild: false, child: null, result: null,
+  };
+}
+
+function flatProvision(result: ProvisionParse | null): { items: Item[]; end: number; plural: boolean } | null {
+  if (!result) return null;
+  return { items: result.seq ? result.seq.toArray() : result.items, end: result.end, plural: result.plural };
+}
+
+function provisionResult(seq: ItemSeq | null, items: Item[], end: number, plural: boolean): ProvisionParse {
+  return { seq, items, end, plural };
+}
+
+function finishProvision(text: string, frame: ProvisionFrame): void {
+  const items = frame.items;
+  const listYear = items.length > 1 && items.last !== null && items.last.year !== null;
+  if (items.first && !items.first.yearBound && !listYear) finishYear(text, items.first);
+  if (items.last) items.last.textEnd = Math.max(items.last.textEnd, frame.cursor);
+  frame.result = provisionResult(items, [], frame.cursor, frame.plural);
+}
+
+function openProvision(text: string, frame: ProvisionFrame): boolean {
+  const index = frame.index;
+  const inBracket = frame.inBracket;
   const ordinal = readOrdinal(text, index);
   if (ordinal && /^\s+standing\s+order\b/i.test(text.slice(ordinal.end))) {
     const tail = /^\s+standing\s+order\b/i.exec(text.slice(ordinal.end));
     const end = ordinal.end + (tail?.[0].length ?? 0);
-    return {
-      plural: false,
-      end,
-      items: [makeItem({ kind: "standing_order", ref: `SO ${ordinal.value}`, cpk: `SO ${ordinal.value}`, number: ordinal.value, textStart: index, textEnd: end })],
-    };
+    frame.result = provisionResult(null, [makeItem({ kind: "standing_order", ref: `SO ${ordinal.value}`, cpk: `SO ${ordinal.value}`, number: ordinal.value, textStart: index, textEnd: end })], end, false);
+    return true;
   }
   const prefix = readPrefix(text, index);
-  if (!prefix) return readBare(text, index, inBracket);
-  if (prefix.family === "sr") return readRuling(text, index, prefix.end, inBracket);
+  if (!prefix) {
+    const bare = readBare(text, index, inBracket);
+    frame.result = bare ? provisionResult(null, bare.items, bare.end, bare.plural) : null;
+    return true;
+  }
+  if (prefix.family === "sr") {
+    const ruling = readRuling(text, index, prefix.end, inBracket);
+    frame.result = ruling ? provisionResult(null, ruling.items, ruling.end, ruling.plural) : null;
+    return true;
+  }
   let cursor = skipNumberWord(text, prefix.end);
   const slash = readSlash(text, cursor);
   if (slash) {
     slash.textStart = index;
-    return { plural: prefix.plural, end: slash.textEnd, items: [finishYear(text, slash)] };
+    frame.result = provisionResult(null, [finishYear(text, slash)], slash.textEnd, prefix.plural);
+    return true;
   }
   const prefixedDate = readNumericDate(text, cursor);
   if (prefixedDate) {
-    return { plural: false, end: prefixedDate.end, items: [dateResidue(text, index, prefixedDate.end)] };
+    frame.result = provisionResult(null, [dateResidue(text, index, prefixedDate.end)], prefixedDate.end, false);
+    return true;
   }
   const first = readSoNumber(text, cursor, true);
   if (!first) {
     if (inBracket) {
-      return { plural: prefix.plural, end: prefix.end, items: [makeItem({ kind: "unresolvable", ref: text.slice(index, prefix.end).trim(), residue: true, textStart: index, textEnd: prefix.end })] };
+      frame.result = provisionResult(null, [makeItem({ kind: "unresolvable", ref: text.slice(index, prefix.end).trim(), residue: true, textStart: index, textEnd: prefix.end })], prefix.end, prefix.plural);
+    } else {
+      frame.result = null;
     }
-    return null;
+    return true;
   }
   cursor = first.end;
-  const items: Item[] = [makeItem({
+  frame.items.push(makeItem({
     kind: "standing_order",
     ref: soCpk(first.raw, first.pins),
     cpk: soCpk(first.raw, first.pins),
@@ -862,51 +1080,63 @@ function readProvisionAt(text: string, index: number, inBracket: boolean, singul
     number: first.value,
     textStart: index,
     textEnd: first.residueStart ?? cursor,
-  })];
-  if (first.residueStart !== null) items.push(pinResidue(text, first.residueStart, first.end));
-  let plural = prefix.plural;
-  for (;;) {
+  }));
+  if (first.residueStart !== null) frame.items.push(pinResidue(text, first.residueStart, first.end));
+  frame.cursor = cursor;
+  frame.plural = prefix.plural;
+  frame.prefix = prefix;
+  frame.started = true;
+  return false;
+}
+
+function provisionPass(text: string, frame: ProvisionFrame): "break" | "continue" | number {
+  const index = frame.index;
+  const inBracket = frame.inBracket;
+  const prefix = frame.prefix as Prefix;
+  let cursor = frame.cursor;
+  const items = frame.items;
+  let plural = frame.plural;
     const xref = readXrefSuffix(text, cursor);
     if (xref) {
-      items[items.length - 1].suffixStart = cursor;
-      items[items.length - 1].textEnd = xref.end;
+      items.last!.suffixStart = cursor;
+      items.last!.textEnd = xref.end;
       cursor = xref.end;
-      break;
+      { frame.cursor = cursor; frame.plural = plural; return "break"; }
     }
     const numericDate = readNumericDate(text, cursor);
     if (numericDate && numericDate.end > cursor) {
       items.push(dateResidue(text, cursor, numericDate.end));
       cursor = numericDate.end;
-      break;
+      { frame.cursor = cursor; frame.plural = plural; return "break"; }
     }
     const year = readYear(text, cursor) ?? readEditionPhrase(text, cursor);
     if (year && items.length === 1) {
-      const item = items[0];
+      const item = items.first!;
       item.year = year.year;
       item.yearBound = editionIsBound(year, 2026);
       item.textEnd = year.end;
       cursor = year.end;
-      if (item.yearBound) break;
-    } else if (year && listYearTarget(items)) {
+      if (item.yearBound) { frame.cursor = cursor; frame.plural = plural; return "break"; }
+    } else if (year && listYearTarget(items.length > 1 ? [items.first!, items.last!] : [])) {
       // List-year fix: a current year straight after the last label of a list qualifies that label only.
       // List and count rule (a): a non-current year then binds every label of the list (bindListYear), so none is served.
-      const item = items[items.length - 1];
+      const item = items.last!;
       item.year = year.year;
       item.yearBound = editionIsBound(year, 2026);
       item.textEnd = year.end;
       cursor = year.end;
-      if (item.yearBound) break;
+      if (item.yearBound) { frame.cursor = cursor; frame.plural = plural; return "break"; }
     }
     const open = /^\s*(?:et\s+seq\.?|ff\.?|and\s+following)\b/i.exec(text.slice(cursor));
     if (open) {
       let end = cursor + open[0].length;
       if (text[end] === ".") end += 1;
-      const start = items[0]?.textStart ?? cursor + (open[0].length - open[0].trimStart().length);
+      const start = items.first!?.textStart ?? cursor + (open[0].length - open[0].trimStart().length);
       items.push(makeItem({ kind: "open_range", ref: "OPEN", open: true, textStart: start, textEnd: end }));
       cursor = end;
-      break;
+      { frame.cursor = cursor; frame.plural = plural; return "break"; }
     }
-    const continued = items[items.length - 1];
+    const continued = items.last!;
     const soNumber = /SO\s+(\d+)/i.exec(continued?.cpk ?? "")?.[1] ?? "";
     const pinRange = continued?.pins
       ? (readPinRange(text, cursor) ?? (soNumber ? readSameLabelPinRange(text, cursor, soNumber) : null))
@@ -922,7 +1152,7 @@ function readProvisionAt(text: string, index: number, inBracket: boolean, singul
       const tail = applyRangeTail(text, continued, pinRange.end, 2026);
       cursor = tail.end;
       if (tail.residue) items.push(tail.residue);
-      break;
+      { frame.cursor = cursor; frame.plural = plural; return "break"; }
     }
     const dangling = continued?.pins ? readDanglingPinRange(text, cursor) : null;
     if (dangling && continued) {
@@ -936,7 +1166,7 @@ function readProvisionAt(text: string, index: number, inBracket: boolean, singul
       continued.open = true;
       continued.textEnd = end;
       cursor = end;
-      break;
+      { frame.cursor = cursor; frame.plural = plural; return "break"; }
     }
     // [SO 55(2)-(2019)] is a year where the end pin should be. The start pin is not credited.
     const yearDash = /^\s*(?:-|to|through)\s*\(((?:1[8-9]\d{2}|20\d{2}))\)/i.exec(text.slice(cursor));
@@ -944,19 +1174,19 @@ function readProvisionAt(text: string, index: number, inBracket: boolean, singul
       continued.open = true;
       continued.textEnd = cursor + yearDash[0].length;
       cursor = continued.textEnd;
-      break;
+      { frame.cursor = cursor; frame.plural = plural; return "break"; }
     }
     const range = rangeAt(text, cursor);
-    if (range && items[items.length - 1].number !== null) {
+    if (range && items.last!.number !== null) {
       const next = readSoNumber(text, range.end, false);
       if (next && next.value !== null && isQuantityTail(text, next.end, false, "")) {
         const start = skipSpace(text, range.end);
         items.push(makeItem({ kind: "quantity", ref: "QTY", quantity: true, textStart: start, textEnd: endOfQuantity(text, next.end) }));
         cursor = endOfQuantity(text, next.end);
-        break;
+        { frame.cursor = cursor; frame.plural = plural; return "break"; }
       }
-      if (next && next.value !== null && items[items.length - 1].number !== null) {
-        const from = items[items.length - 1].number as number;
+      if (next && next.value !== null && items.last!.number !== null) {
+        const from = items.last!.number as number;
         const to = next.value;
         items.pop();
         if (to < from || to - from > 100) {
@@ -970,31 +1200,31 @@ function readProvisionAt(text: string, index: number, inBracket: boolean, singul
           for (const group of grouped) items.push({ ...group, textStart: index, textEnd: next.end });
         }
         cursor = next.end;
-        continue;
+        { frame.cursor = cursor; frame.plural = plural; return "continue"; }
       }
     }
     const join = joinerAt(text, cursor);
-    if (!join) break;
+    if (!join) { frame.cursor = cursor; frame.plural = plural; return "break"; }
     const after = join.end;
     const joinedDate = readNumericDate(text, after);
     if (joinedDate && joinedDate.end > skipSpace(text, after)) {
       const start = skipSpace(text, after);
       items.push(dateResidue(text, start, joinedDate.end));
       cursor = joinedDate.end;
-      break;
+      { frame.cursor = cursor; frame.plural = plural; return "break"; }
     }
     const qtyNum = readNumberToken(text, after) ?? (readCardinal(text, after) ? { value: readCardinal(text, after)!.value, raw: "", end: readCardinal(text, after)!.end, suffix: "" } : null);
     if (qtyNum && !qtyNum.suffix && isQuantityTail(text, qtyNum.end, prefix.singular && !plural, join.text)) {
       items.push(makeItem({ kind: "quantity", ref: "QTY", quantity: true, textStart: after, textEnd: endOfQuantity(text, qtyNum.end) }));
       cursor = endOfQuantity(text, qtyNum.end);
-      break;
+      { frame.cursor = cursor; frame.plural = plural; return "break"; }
     }
     const majority = (prefix.family === "so" ? FRACTION_TAIL : /^\s*\d+\s*\/\s*\d+\s+majority\b/i).exec(text.slice(after));
     if (majority) {
       const start = skipSpace(text, after);
       items.push(makeItem({ kind: "quantity", ref: "QTY", quantity: true, textStart: start, textEnd: after + majority[0].length }));
       cursor = after + majority[0].length;
-      break;
+      { frame.cursor = cursor; frame.plural = plural; return "break"; }
     }
     const bareRuling = /^\s*\d+\s*\/\s*\d+(?![A-Za-z0-9/])/.exec(text.slice(after));
     if (bareRuling) {
@@ -1002,9 +1232,9 @@ function readProvisionAt(text: string, index: number, inBracket: boolean, singul
       const atRuling = after + lead;
       const ruling = readRuling(text, atRuling, atRuling, inBracket);
       if (ruling) {
-        items.push(...ruling.items);
+        items.pushAll(ruling.items);
         cursor = ruling.end;
-        continue;
+        { frame.cursor = cursor; frame.plural = plural; return "continue"; }
       }
     }
     const continuedSlash = /^\s*\d+(?:\([^)]+\))?\/\d+(?!\s*\/)/.exec(text.slice(after));
@@ -1019,38 +1249,36 @@ function readProvisionAt(text: string, index: number, inBracket: boolean, singul
         textEnd: after + continuedSlash[0].length,
       }));
       cursor = after + continuedSlash[0].length;
-      continue;
+      { frame.cursor = cursor; frame.plural = plural; return "continue"; }
     }
     const pinOnly = readPins(text, after);
     if (pinOnly.pins && pinOnly.end > after && items.length > 0) {
-      const prev = items[items.length - 1];
+      const prev = items.last!;
       const tail = unreadablePinTail(text, pinOnly.end);
       items.push(continuationItem("standing_order", prev.cpk ?? "", pinOnly.pins, skipSpace(text, after), pinOnly.end));
       if (tail.end > tail.start) items.push(pinResidue(text, tail.start, tail.end));
       cursor = tail.end;
-      continue;
+      { frame.cursor = cursor; frame.plural = plural; return "continue"; }
     }
     const atPin = skipSpace(text, after);
     const badPin = unreadablePinTail(text, atPin);
     if (badPin.end > badPin.start) {
       items.push(pinResidue(text, badPin.start, badPin.end));
       cursor = badPin.end;
-      continue;
+      { frame.cursor = cursor; frame.plural = plural; return "continue"; }
     }
     const at = skipSpace(text, after);
     const nested = readPrefix(text, at);
     if (nested) {
-      const inner = readProvisionAt(text, at, inBracket, false);
-      if (!inner) break;
-      items.push(...inner.items);
-      cursor = inner.end;
-      continue;
+      frame.cursor = cursor;
+      frame.plural = plural;
+      return at;
     }
     const appendix = readAppendix(text, at);
     if (appendix) {
-      items.push(...appendix.items);
+      items.pushAll(appendix.items);
       cursor = appendix.end;
-      continue;
+      { frame.cursor = cursor; frame.plural = plural; return "continue"; }
     }
     const nextNum = readSoNumber(text, at, false);
     if (!nextNum) {
@@ -1061,12 +1289,12 @@ function readProvisionAt(text: string, index: number, inBracket: boolean, singul
         items.push(makeItem({ kind: "residue", ref: tight[1], residue: true, textStart: start, textEnd: end }));
         cursor = end;
       }
-      break;
+      { frame.cursor = cursor; frame.plural = plural; return "break"; }
     }
     if (nextNum.value !== null && isQuantityTail(text, nextNum.end, prefix.singular && /^\s*,/.test(join.text), join.text)) {
       items.push(makeItem({ kind: "quantity", ref: "QTY", quantity: true, textStart: at, textEnd: endOfQuantity(text, nextNum.end) }));
       cursor = endOfQuantity(text, nextNum.end);
-      break;
+      { frame.cursor = cursor; frame.plural = plural; return "break"; }
     }
     items.push(makeItem({
       kind: "standing_order",
@@ -1080,12 +1308,52 @@ function readProvisionAt(text: string, index: number, inBracket: boolean, singul
     if (nextNum.residueStart !== null) items.push(pinResidue(text, nextNum.residueStart, nextNum.end));
     cursor = nextNum.end;
     plural = true;
+
+  frame.cursor = cursor;
+  frame.plural = plural;
+  return "continue";
+}
+
+function readProvisionAt(text: string, index: number, inBracket: boolean, singularComma: boolean): { items: Item[]; end: number; plural: boolean } | null {
+  const stack: ProvisionFrame[] = [blankFrame(index, inBracket, singularComma)];
+  while (stack.length > 0) {
+    const frame = stack[stack.length - 1];
+    if (!frame.started) {
+      if (openProvision(text, frame)) {
+        stack.pop();
+        if (stack.length === 0) return flatProvision(frame.result);
+        stack[stack.length - 1].child = frame.result;
+        continue;
+      }
+    }
+    if (frame.applyChild) {
+      frame.applyChild = false;
+      if (!frame.child) {
+        finishProvision(text, frame);
+        stack.pop();
+        if (stack.length === 0) return flatProvision(frame.result);
+        stack[stack.length - 1].child = frame.result;
+        continue;
+      }
+      if (frame.child.seq) frame.items.append(frame.child.seq);
+      else frame.items.pushAll(frame.child.items);
+      frame.cursor = frame.child.end;
+      frame.child = null;
+    }
+    const action = provisionPass(text, frame);
+    if (typeof action === "number") {
+      frame.applyChild = true;
+      stack.push(blankFrame(action, frame.inBracket, false));
+      continue;
+    }
+    if (action === "break") {
+      finishProvision(text, frame);
+      stack.pop();
+      if (stack.length === 0) return flatProvision(frame.result);
+      stack[stack.length - 1].child = frame.result;
+    }
   }
-  // List-year fix: a year already bound to the last item of a list is not read again for the first.
-  const listYear = items.length > 1 && items[items.length - 1].year !== null;
-  if (items[0] && !items[0].yearBound && !listYear) items[0] = finishYear(text, items[0]);
-  items[items.length - 1].textEnd = Math.max(items[items.length - 1].textEnd, cursor);
-  return { items, end: cursor, plural };
+  return null;
 }
 
 function groupRange(from: number, to: number): Item[] {
@@ -1478,29 +1746,34 @@ function plainIntegerCount(text: string, at: number): boolean {
  * counts as a number, unless it opens a quantity (readQuantityAt). A digit is skipped only as a
  * plain integer count; fractions, ratios, decimals, percentages and times stay residue.
  */
-function hasNumberToken(text: string, from: number, to: number): boolean {
+function hasNumberToken(text: string, from: number, to: number): { found: boolean; freeFrom: number } {
+  let freeFrom = from;
   for (let at = from; at < to; at += 1) {
     if (/\d/.test(text[at])) {
       const quantity = (at === 0 || !/[A-Za-z0-9]/.test(text[at - 1])) && plainIntegerCount(text, at) ? readQuantityAt(text, at) : null;
       if (quantity) {
         at = quantity.textEnd - 1;
+        freeFrom = quantity.textEnd;
         continue;
       }
-      return true;
+      return { found: true, freeFrom };
     }
     if (!/[A-Za-z]/.test(text[at]) || (at > 0 && /[A-Za-z]/.test(text[at - 1]))) continue;
     const ordinal = readOrdinal(text, at);
-    if (ordinal && ordinal.end <= to && [COUNT_NOUN, UNIT, GATED].some((unit) => unit.test(text.slice(ordinal.end, to).replace(/^\s+/, "")))) return true;
+    if (ordinal && ordinal.end <= to && [COUNT_NOUN, UNIT, GATED].some((unit) => unit.test(text.slice(ordinal.end, to).replace(/^\s+/, "")))) {
+      return { found: true, freeFrom };
+    }
     const cardinal = readCardinal(text, at);
     if (!cardinal || cardinal.end > to) continue;
     const quantity = readQuantityAt(text, at);
     if (quantity) {
       at = quantity.textEnd - 1;
+      freeFrom = quantity.textEnd;
       continue;
     }
-    return true;
+    return { found: true, freeFrom };
   }
-  return false;
+  return { found: false, freeFrom };
 }
 
 /** FC-3: a group after a join that the grammar does not read as a year_q, xref suffix or nested citation.
@@ -1518,20 +1791,74 @@ function isJoinTailResidue(text: string, at: number, group: string): boolean {
 }
 
 /**
- * Move past a whitespace run whose patterns already failed at its first character.
- * A pattern that can match later in the run starts with `\s` and would have matched from the first character.
+ * Move past a whitespace run whose patterns already failed at this character.
+ * A pattern that starts with whitespace matches from the first character where boundary()
+ * accepts. boundary() rejects only an alphanumeric predecessor, so after a letter the next
+ * whitespace is tried, and the rest of the run is then skipped.
  */
 function advancePastUnmatchedWhitespace(text: string, cursor: number, limit: number): number {
   if (cursor >= limit) return limit;
   if (!isJsWhitespace(text.charCodeAt(cursor))) return cursor + 1;
-  let next = cursor + 1;
-  while (next < limit && isJsWhitespace(text.charCodeAt(next))) next += 1;
-  return next;
+  const next = cursor + 1;
+  if (next < limit && isJsWhitespace(text.charCodeAt(next)) && !boundary(text, cursor)) return next;
+  let end = next;
+  while (end < limit && isJsWhitespace(text.charCodeAt(end))) end += 1;
+  return end;
+}
+
+const EMBEDDED_PHRASES = ["cited in", "mentioned in", "referred to in", "set out in", "specified in"];
+
+function embeddedCrossReference(text: string, cursor: number): number {
+  let index = cursor;
+  while (index < text.length && isJsWhitespace(text.charCodeAt(index))) index += 1;
+  if (text[index] !== "(") return -1;
+  index += 1;
+  while (index < text.length && isJsWhitespace(text.charCodeAt(index))) index += 1;
+  const phraseEnd = (phraseAt: number) => {
+    const head = text.slice(phraseAt, phraseAt + 16).toLowerCase();
+    for (const words of EMBEDDED_PHRASES) {
+      if (!head.startsWith(words)) continue;
+      const after = phraseAt + words.length;
+      const code = text.charCodeAt(after);
+      const word = (code >= 48 && code <= 57) || (code >= 65 && code <= 90) || (code >= 97 && code <= 122) || code === 95;
+      if (!word) return after;
+    }
+    return -1;
+  };
+  const asLead = /^as\s+/i.exec(text.slice(index));
+  const matched = (asLead ? phraseEnd(index + asLead[0].length) : -1);
+  const phraseClose = matched >= 0 ? matched : phraseEnd(index);
+  if (phraseClose < 0) return -1;
+  const close = text.indexOf(")", phraseClose);
+  if (close < 0) return -1;
+  return close + 1;
+}
+
+function oneLevelGroup(text: string, cursor: number): { end: number; body: string; at: number } | null {
+  let index = cursor;
+  while (index < text.length && isJsWhitespace(text.charCodeAt(index))) index += 1;
+  if (text[index] !== "(") return null;
+  const at = index;
+  index += 1;
+  while (index < text.length) {
+    const ch = text[index];
+    if (ch === ")") return { end: index + 1, body: text.slice(at, index + 1), at };
+    if (ch === "(") {
+      index += 1;
+      while (index < text.length && text[index] !== "(" && text[index] !== ")") index += 1;
+      if (text[index] !== ")") return null;
+      index += 1;
+      continue;
+    }
+    index += 1;
+  }
+  return null;
 }
 
 function scanRegion(text: string, from: number, to: number, where: "bracket" | "prose", rawGap?: RawGap): { items: Item[]; end: number } {
   const items: Item[] = [];
   let cursor = from;
+  let numberFreeFrom = Number.POSITIVE_INFINITY;
   while (cursor < to) {
     while (text[cursor] === " ") cursor += 1;
     if (cursor >= to) break;
@@ -1654,11 +1981,10 @@ function scanRegion(text: string, from: number, to: number, where: "bracket" | "
       cursor = numericDate.end;
       continue;
     }
-    const embedded = /^\s*\(\s*(?:as\s+)?(?:cited\s+in|mentioned\s+in|referred\s+to\s+in|set\s+out\s+in|specified\s+in)\b[^)]*\)/i.exec(text.slice(cursor));
-    if (embedded && !/not\s+retrieved\s*\)/i.test(embedded[0])) {
-      const end = cursor + embedded[0].length;
-      items.push(dateResidue(text, cursor, end));
-      cursor = end;
+    const embeddedEnd = embeddedCrossReference(text, cursor);
+    if (embeddedEnd > cursor && !/not\s+retrieved\s*\)/i.test(text.slice(cursor, embeddedEnd))) {
+      items.push(dateResidue(text, cursor, embeddedEnd));
+      cursor = embeddedEnd;
       continue;
     }
     const wrapped = /^\s*\(\s*/.exec(text.slice(cursor));
@@ -1674,15 +2000,19 @@ function scanRegion(text: string, from: number, to: number, where: "bracket" | "
         continue;
       }
     }
-    if (where === "bracket" && items.length > 0 && hasNumberToken(text, cursor, to)) {
-      items.push(makeItem({
-        kind: "residue",
-        ref: text.slice(cursor, to).trim().slice(0, 40),
-        residue: true,
-        textStart: cursor,
-        textEnd: to,
-      }));
-      break;
+    if (where === "bracket" && items.length > 0 && cursor < numberFreeFrom) {
+      const numbers = hasNumberToken(text, cursor, to);
+      if (!numbers.found) numberFreeFrom = numbers.freeFrom;
+      else {
+        items.push(makeItem({
+          kind: "residue",
+          ref: text.slice(cursor, to).trim().slice(0, 40),
+          residue: true,
+          textStart: cursor,
+          textEnd: to,
+        }));
+        break;
+      }
     }
     if (where === "bracket" && items.length === 0) {
       const semiAt = text.indexOf(";", cursor);
@@ -1730,18 +2060,16 @@ function scanRegion(text: string, from: number, to: number, where: "bracket" | "
     // residue unless it is a pin, a year qualifier, an xref suffix or a nested citation.
     // A real roman pin was already read as a pin, so a roman spelling is no exemption.
     if (where === "bracket") {
-      const group = /^\s*(\((?:[^()]|\([^()]*\))*\))/.exec(text.slice(cursor));
-      const groupAt = group ? cursor + (group[0].length - group[0].trimStart().length) : cursor;
-      if (group && isJoinTailResidue(text, groupAt, group[1]) && /(?:^|[^A-Za-z])(?:and|or|plus)\b|[,;&+]/i.test(text.slice(from, cursor))) {
-        const end = cursor + group[0].length;
+      const group = oneLevelGroup(text, cursor);
+      if (group && isJoinTailResidue(text, group.at, group.body) && /(?:^|[^A-Za-z])(?:and|or|plus)\b|[,;&+]/i.test(text.slice(from, cursor))) {
         items.push(makeItem({
           kind: "residue",
-          ref: group[1].slice(0, 40),
+          ref: group.body.slice(0, 40),
           residue: true,
-          textStart: groupAt,
-          textEnd: end,
+          textStart: group.at,
+          textEnd: group.end,
         }));
-        cursor = end;
+        cursor = group.end;
         continue;
       }
     }
@@ -2109,8 +2437,8 @@ function bmNumbers(text: string): Array<{ start: number; end: number }> {
 // Words that may sit in a bound before a count. The bound is the run of these words that ends at the count.
 const BM_BOUND_WORDS = new Set(["not", "no", "fewer", "less", "more", "most", "least", "at", "up", "to", "within", "later", "earlier", "than", "about", "around", "approximately", "roughly", "nearly", "almost", "beyond", "over", "under", "above", "below", "exceeding", "exceed", "exceeds", "excess", "in", "of", "maximum", "minimum", "max", "min", "until", "before", "after", "between", "only", "just", "upwards", "plus", "a", "the", "for", "greater", "lesser", "or", "equal", "exactly"]);
 const BM_LEAD_FILLER = new Set(["a", "the", "of", "in", "for", "to"]);
-// B-3, B-6: a bound written after the count.
-const BM_TRAIL = /^\s*,?\s*(or\s+(?:more|fewer|less|over|under|above|greater|longer|later|earlier|thereabouts|so)|and\s+(?:over|above|upwards|more)|at\s+(?:the\s+)?(?:least|most)|as\s+a\s+(?:minimum|maximum)|at\s+a\s+(?:minimum|maximum))\b/i;
+// A bound written after the count. Leading whitespace, an optional comma, and whitespace are skipped in one pass.
+const BM_TRAIL_BODY = /^(or\s+(?:more|fewer|less|over|under|above|greater|longer|later|earlier|thereabouts|so)|and\s+(?:over|above|upwards|more)|at\s+(?:the\s+)?(?:least|most)|as\s+a\s+(?:minimum|maximum)|at\s+a\s+(?:minimum|maximum))\b/i;
 // Count rule 6: a qualifying tail that lets the House or another body fix a different value.
 const BM_SUCH_TAIL = /\bsuch\s+(?:other|longer|shorter|lesser|later|earlier|further)\b/i;
 
@@ -2133,9 +2461,19 @@ function bmBoundBefore(text: string, at: number): { phrase: string; start: numbe
   return { phrase, start: words[0].index };
 }
 
+function skipWhitespaceComma(text: string): number {
+  let index = 0;
+  while (index < text.length && isJsWhitespace(text.charCodeAt(index))) index += 1;
+  if (text[index] === ",") index += 1;
+  while (index < text.length && isJsWhitespace(text.charCodeAt(index))) index += 1;
+  return index;
+}
+
 function bmTrail(text: string, end: number): { phrase: string; length: number } {
-  const match = BM_TRAIL.exec(text.slice(end));
-  return match ? { phrase: match[1].toLowerCase().replace(/\s+/g, " "), length: match[0].length } : { phrase: "", length: 0 };
+  const slice = text.slice(end);
+  const at = skipWhitespaceComma(slice);
+  const match = BM_TRAIL_BODY.exec(slice.slice(at));
+  return match ? { phrase: match[1].toLowerCase().replace(/\s+/g, " "), length: at + match[0].length } : { phrase: "", length: 0 };
 }
 
 /** The whole bound of a count: before and after, as one string to compare (same-bound rule: identical words only). */
@@ -2246,10 +2584,10 @@ const BM_NUM_WORD = String.raw`(?:\d+|one|two|three|four|five|six|seven|eight|ni
 const BM_RANGE_AFTER = new RegExp(String.raw`^\s*(?:to|or|and|-|\u2013|\u2014)\s*${BM_NUM_WORD}\b`, "i");
 
 // Strict anchor rule: an anchor after the count (what the period runs from) and a procedural condition are qualifications.
-const BM_ANCHOR = /^\s*,?\s*((?:of|from|after|following|commencing|since|before)\b[^,;:.\u2014\u2013]*)/i;
+const BM_ANCHOR_BODY = /^((?:of|from|after|following|commencing|since|before)\b[^,;:.\u2014\u2013]*)/i;
 const BM_LEAD_CONDITION = /^((?:if|when|where|once|after|before|following|on|upon|during|while|until|for\s+the\s+purposes?\s+of|in\s+the\s+case\s+of)\b[^,;:\u2014\u2013]*)/i;
-// Count rule (b): a period scope after the count ("in the calendar year", "in each session") is an anchor too.
-const BM_PERIOD_SCOPE = /^\s*,?\s*((?:in|during|per)\s+(?:(?:the|each|any|a|every|that|one)\s+)?(?:(?:calendar|financial|parliamentary)\s+)?(?:year|session|term|parliament)\b)/i;
+// A period scope after the count ("in the calendar year", "in each session") is an anchor too.
+const BM_PERIOD_BODY = /^((?:in|during|per)\s+(?:(?:the|each|any|a|every|that|one)\s+)?(?:(?:calendar|financial|parliamentary)\s+)?(?:year|session|term|parliament)\b)/i;
 // Count rule (d): a restrictive referent word in the words that lead up to the count.
 const BM_REFERENT = /\b(?:other|remaining|such)\b/gi;
 const BM_INLINE_CONDITION = /\b(?:after\s+consultation\s+with|by\s+order\s+of|on\s+the\s+motion\s+of|with\s+the\s+(?:leave|agreement|consent)\s+of|at\s+the\s+request\s+of|on\s+the\s+recommendation\s+of|if\s+requested|by\s+leave)\b[^,;:.\u2014\u2013]*/gi;
@@ -2263,9 +2601,10 @@ function bmPlain(text: string): string {
 function bmQualifications(sentence: string, found: { end: number }): string[] {
   const out: string[] = [];
   const after = sentence.slice(found.end + bmTrail(sentence, found.end).length);
-  const anchor = BM_ANCHOR.exec(after);
+  const anchorAt = skipWhitespaceComma(after);
+  const anchor = BM_ANCHOR_BODY.exec(after.slice(anchorAt));
   if (anchor) out.push(anchor[1]);
-  const period = BM_PERIOD_SCOPE.exec(after);
+  const period = BM_PERIOD_BODY.exec(after.slice(anchorAt));
   if (period) out.push(period[1]);
   const lead = BM_LEAD_CONDITION.exec(sentence.trim());
   if (lead) out.push(lead[1]);
@@ -2855,6 +3194,10 @@ export function assessCitations(text: string, authorities: GrammarAuthority[], o
     if (item.notHeld && heldText.includes(foldHeldPhrase(item.ref))) item.notHeld = false;
   };
   const bracketsRaw = findBrackets(norm.text);
+  const nestedAt = new Set<number>();
+  for (const outer of bracketsRaw) {
+    if (norm.text[outer.end] === "[" && outer.contentEnd === outer.end) nestedAt.add(outer.end);
+  }
   const masked = norm.text.split("");
   for (const bracket of bracketsRaw) {
     for (let i = bracket.start; i < bracket.end && i < masked.length; i += 1) masked[i] = " ";
@@ -2900,7 +3243,7 @@ export function assessCitations(text: string, authorities: GrammarAuthority[], o
     }
     for (const item of parsed.items) releaseHeld(item);
     const parts = parsed.items.map((item) => ({ item, graded: gradeItem(item, admitted, trees, tags, "bracket") }));
-    const nestedIn = bracketsRaw.some((outer) => outer.end === bracket.start && norm.text[outer.end] === "[" && outer.contentEnd === outer.end);
+    const nestedIn = nestedAt.has(bracket.start);
     checkCounts(norm.text, bracket.contentStart, bracket.contentEnd, parts, admitted, texts, nestedIn);
     for (const part of parts) rememberSpan(part.item, part.graded);
     for (const part of parts) {
