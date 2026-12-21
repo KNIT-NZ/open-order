@@ -688,6 +688,12 @@ test("standing order 196 withholds a meeting during oral questions", () => {
   const unit = ban(body, "SO 196");
   assert.equal(grants(claim("A select committee may meet during oral questions [SO 196]."), [unit]), true);
   assert.equal(grants(claim("A select committee may meet during a sitting of the House [SO 196]."), [unit]), true);
+});
+
+// False withholds kept for a follow-up. Paragraph (2) lets the Petitions Committee meet during a sitting,
+// and paragraph (1)(b) excepts a sitting by leave of the committee.
+test("known gap: standing order 196 withholds a permitted sitting and a sitting by leave", () => {
+  const unit = ban(sourceSection("so-196"), "SO 196");
   assert.equal(grants(claim("The Petitions Committee may meet during a sitting of the House [SO 196]."), [unit]), true);
   assert.equal(grants(claim("A select committee may meet during a sitting of the House by leave of the committee [SO 196]."), [unit]), true);
 });
@@ -703,17 +709,30 @@ test("standing order 55 grant restatements stay served", () => {
   const body = sourceSection("so-55");
   const unit = ban(body, "SO 55");
   const speaker = "(4) The Speaker, on being informed under paragraph (3), may postpone the next sitting of the House and notify members accordingly [SO 55].";
-  const emergency = "No, if the House is adjourned and an emergency has occurred, the Speaker may postpone the next sitting of the House [SO 55].";
   assert.equal(grants(claim(speaker), [unit]), false);
-  assert.equal(grants(claim(emergency), [unit]), false);
 });
 
-test("a cited grant still excuses a subject scoped ban", () => {
+// Over-serve, same as main: the answer drops the necessity condition and the seven-day proviso in Standing Order 55(6).
+test("known gap: an adjourned house postponement drops the standing order 55 limits", () => {
+  const unit = ban(sourceSection("so-55"), "SO 55");
+  const line = "No, if the House is adjourned and an emergency has occurred, the Speaker may postpone the next sitting of the House [SO 55].";
+  assert.equal(grants(claim(line), [unit]), false);
+});
+
+// Highest-priority follow-up, ranked above the false-withholding gaps.
+// A subject-scoped ban is still excused by a cited grant of the same act.
+test("known gap: a cited grant excuses the sub judice ban", () => {
   const body = sourceSection("so-116");
   assert.match(body, /Matters awaiting or under adjudication in, or suppressed by an order of, any New Zealand court may not be referred to/);
   const grant = ban("A member may refer to a matter in any motion, debate, or question.", PERMIT_LABEL);
   const line = `A member may refer to a matter awaiting or under adjudication [${LABEL}] [${PERMIT_LABEL}].`;
   assert.equal(grants(claim(line), [ban(body, LABEL), grant]), false);
+});
+
+test("a later ban with a content exception stays withheld when the claim omits it", () => {
+  const unit = ban("A member may refer to a synthetic matter, provided that a member may not refer to a synthetic matter unless the Chair agrees.");
+  const line = `A member may refer to a synthetic matter [${LABEL}].`;
+  assert.equal(grants(claim(line), [unit]), true);
 });
 
 test("known gap: whether or not earlier in the sentence is not read as a permission", () => {
