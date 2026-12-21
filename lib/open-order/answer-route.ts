@@ -136,6 +136,7 @@ import {
   pruneUnsupportedAnswerClaims,
   removeEmptyAnswerSections,
   retainVerifiedProse,
+  splitSentences,
   unverifiedQuotedClaimIds,
   unverifiedCountClaimIds,
   finalCountGate,
@@ -313,18 +314,50 @@ function canonicalizeMarkdownHeadings(text: string): { text: string; replacement
   return { text: rewritten, replacements };
 }
 
-function restoreMarkdownHeadings(pruned: string, replacements: readonly MarkdownHeadingReplacement[]): string {
-  const queues = new Map<string, string[]>();
-  for (const item of replacements) {
-    const queue = queues.get(item.canonical) ?? [];
-    queue.push(item.original);
-    queues.set(item.canonical, queue);
+/** The bullet prefix normalizeAnswerFormatting would rewrite, and the line it would check. */
+function normalizedBulletLine(line: string): { prefix: string; normalized: string } {
+  const trimmedRight = line.replace(/[ \t]+$/, "");
+  const paired = /^(\*\*\s+)(.*)$/.exec(trimmedRight);
+  if (paired) return { prefix: paired[1], normalized: `- ${paired[2].replace(/^\s+/, "")}` };
+  const single = /^(\*\s+)(.*)$/.exec(trimmedRight);
+  if (single) return { prefix: single[1], normalized: `- ${single[2].replace(/^\s+/, "")}` };
+  return { prefix: "", normalized: trimmedRight };
+}
+
+/**
+ * Drop removed sentences from text. Every other line, heading mark and bullet
+ * character stays as it was written. A line whose sentences are all removed is dropped.
+ */
+function exciseRemovedSentences(text: string, sentences: readonly string[]): string {
+  const pending = [...sentences];
+  const out: string[] = [];
+  for (const line of text.split("\n")) {
+    if (pending.length === 0 || markdownHeadingCanonical(line) || isStructuralHeading(line.trim())) {
+      out.push(line);
+      continue;
+    }
+    const { prefix, normalized } = normalizedBulletLine(line);
+    const parts = normalized ? splitSentences(normalized) : [];
+    let changed = false;
+    const kept: string[] = [];
+    for (const part of parts) {
+      const index = pending.indexOf(part);
+      if (index >= 0) {
+        pending.splice(index, 1);
+        changed = true;
+        continue;
+      }
+      kept.push(part);
+    }
+    if (!changed) {
+      out.push(line);
+      continue;
+    }
+    if (kept.length === 0) continue;
+    const rebuilt = kept.join(" ");
+    out.push(prefix && rebuilt.startsWith("- ") ? `${prefix}${rebuilt.slice(2)}` : rebuilt);
   }
-  return pruned.split("\n").map((line) => {
-    const queue = queues.get(line.trim());
-    if (!queue || queue.length === 0) return line;
-    return queue.shift() ?? line;
-  }).join("\n");
+  return out.join("\n");
 }
 
 /** True when a Bottom line section is present and none of its lines is a cited claim. */
@@ -1884,25 +1917,63 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             // governs the same main verb. Part 3 is not a served format on this route.
             // The same removal runs again after the post-generation guard, which can replace this text.
             const dropUnattributedProhibitions = (text: string, readMarkdownHeadings = false): string => {
-              const prepared = readMarkdownHeadings
-                ? canonicalizeMarkdownHeadings(text)
-                : { text, replacements: [] as MarkdownHeadingReplacement[] };
-              const attributionPrune = pruneUnattributedClaimSentences({
+              const noteRemoved = (codes: readonly string[]) => {
+                if (codes.length === 0) return;
+                noteClaimRemovals(codes);
+                outcomeState.pruned = true;
+                noteCheckedWithholding();
+              };
+              const plain = pruneUnattributedClaimSentences({
+                answerText: text,
+                authorities: finalAuthorities,
+              });
+              const plainPruned = plain.removedSentences.length === 0
+                ? text
+                : removeEmptyAnswerSections(normalizeAnswerFormatting(plain.prunedText));
+              // Same decision the route made before marked headings were read. A marked
+              // heading can add a removal or a withhold. It cannot turn this withhold into a served answer.
+              const plainWithholds = plain.removedSentences.length > 0 && (
+                extractAnswerClaims(plainPruned).length === 0 || bottomLineLacksCitedClaim(plainPruned)
+              );
+              if (plainWithholds) {
+                noteRemoved(plain.removedSentences.map((item) => item.code));
+                return "";
+              }
+              if (!readMarkdownHeadings) {
+                if (plain.removedSentences.length === 0) return text;
+                noteRemoved(plain.removedSentences.map((item) => item.code));
+                return plainPruned;
+              }
+              const prepared = canonicalizeMarkdownHeadings(text);
+              if (prepared.replacements.length === 0) {
+                if (plain.removedSentences.length === 0) return text;
+                noteRemoved(plain.removedSentences.map((item) => item.code));
+                return plainPruned;
+              }
+              const marked = pruneUnattributedClaimSentences({
                 answerText: prepared.text,
                 authorities: finalAuthorities,
               });
-              if (attributionPrune.removedSentences.length === 0) return text;
-              noteClaimRemovals(attributionPrune.removedSentences.map((item) => item.code));
-              outcomeState.pruned = true;
-              noteCheckedWithholding();
-              const pruned = removeEmptyAnswerSections(normalizeAnswerFormatting(attributionPrune.prunedText));
-              // A bare verdict, or a Bottom line whose cited sentence was removed, is not a grounded
-              // answer. A citation that remains only in another section does not keep it. A Bottom line
-              // sentence that still cites a provision stays. When a heading was written in bold or with
-              // hash marks, the served line stays in that form.
-              if (extractAnswerClaims(pruned).length === 0 || bottomLineLacksCitedClaim(pruned)) return "";
-              if (prepared.replacements.length === 0) return pruned;
-              return restoreMarkdownHeadings(pruned, prepared.replacements);
+              const alreadyRemoved = new Set(plain.removedSentences.map((item) => item.sentence));
+              const extra = marked.removedSentences.filter((item) => !alreadyRemoved.has(item.sentence));
+              if (extra.length === 0) {
+                if (plain.removedSentences.length === 0) return text;
+                noteRemoved(plain.removedSentences.map((item) => item.code));
+                return plainPruned;
+              }
+              noteRemoved([
+                ...plain.removedSentences.map((item) => item.code),
+                ...extra.map((item) => item.code),
+              ]);
+              const excised = exciseRemovedSentences(
+                plain.removedSentences.length === 0 ? text : plainPruned,
+                extra.map((item) => item.sentence),
+              );
+              const visible = removeEmptyAnswerSections(
+                normalizeAnswerFormatting(canonicalizeMarkdownHeadings(excised).text),
+              );
+              if (extractAnswerClaims(visible).length === 0 || bottomLineLacksCitedClaim(visible)) return "";
+              return excised;
             };
             finalAnswer = dropUnattributedProhibitions(finalAnswer);
             if (initialPrune.removedLines.length > 0) {
@@ -3039,9 +3110,9 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               const keptNotices = regensUsed === 0 ? lead.notices : [];
               finalAnswer = keptNotices.length > 0 ? `${keptNotices.join("\n\n")}\n\n${guardedText}` : guardedText;
             }
-            // The guard can replace the draft. Remove an unattributed prohibition from that
-            // text before it is served, including one under a bold or hash heading. An empty
-            // result withholds; a supported sentence stays, and its heading line is unchanged.
+            // The guard can replace the draft. Read bold and hash headings so a prohibition
+            // under them can be removed. That can only remove sentences or withhold. A result
+            // the plain headings would withhold stays withheld, and every other byte stays.
             finalAnswer = dropUnattributedProhibitions(finalAnswer, true);
             if (!finalAnswer.trim()) {
               outcomeState.fallbackCode = "prune_emptied_draft";
