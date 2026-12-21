@@ -96,15 +96,6 @@ export function selectV517AuthorityPack(input: {
 export const selectorTextFunctionsForTest: Readonly<{
   normalize: (text: unknown) => string;
   canonicalToken: (token: unknown) => string;
-  termInCorpus: (term: string) => boolean;
-  lexicalGateView: (obligation: any) => {
-    referentTerms: string[];
-    stateTerms: string[];
-    subjectTerms: string[];
-    predicateObjects: string[];
-    predicateEvents: string[];
-    omittedOutOfCorpus: string[];
-  };
   obligationHasLongNarrative: (text: string) => boolean;
   v4EvidenceProfile: (obligation: any, fullQuestion: string, candidate: any) => any;
 }>;
