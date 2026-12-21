@@ -43,6 +43,7 @@ const PROVIDERS: Record<AiProviderId, ProviderRuntime> = {
         onProviderAttemptStart: request.onProviderAttemptStart,
         signal: request.signal,
         validate: request.validate,
+        deadlineAt: request.budgetDeadlineAt,
       }),
     streamText: (request: AiStreamTextRequest) =>
       gemini.streamText({
@@ -54,6 +55,7 @@ const PROVIDERS: Record<AiProviderId, ProviderRuntime> = {
         onProviderAttempt: request.onProviderAttempt,
         onProviderAttemptStart: request.onProviderAttemptStart,
         signal: request.signal,
+        deadlineAt: request.budgetDeadlineAt,
       }),
   },
   "openai-compatible": {

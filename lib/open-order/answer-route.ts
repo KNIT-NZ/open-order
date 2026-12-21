@@ -647,8 +647,8 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               headingLabels = [];
             }
           }
-          // The planner shares the stage retry bound: one retry on a typed
-          // transient provider error only, never on a parse or schema failure.
+          // The planner shares the single retry: one retry on HTTP 500, 502, 503
+          // or 504 only, never on 429, a parse, or a schema failure.
           let rawPlan: unknown;
           let plannerFallback = false;
           try {
@@ -2056,7 +2056,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               return;
             }
 
-            // v38.1: retry ONLY a structured, transient provider error from
+            // v38.1: one retry, and only for HTTP 500, 502, 503 or 504 from
             // claim validation. A successful draft must never be regenerated.
             activeAiOperation = "claim_validation";
             const validationResult = await runClaimValidationWithRetry({

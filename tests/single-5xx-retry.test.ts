@@ -1,0 +1,328 @@
+// Single provider retry. Mocked failures only: no model or network call.
+import assert from "node:assert/strict";
+import { mock, describe, test } from "node:test";
+import { AiProviderError } from "../lib/ai/errors";
+import { deliverStreamChunk, runGeminiChain } from "../lib/ai/gemini";
+import {
+  AiOperationFailure,
+  runClaimValidationWithRetry,
+  STAGE_RETRY_DELAY_MAX_MS,
+  STAGE_RETRY_DELAY_MIN_MS,
+} from "../lib/ai/provider-resilience";
+import { ANSWER_STREAM_DEADLINE_MS } from "../lib/open-order/answer-stream";
+
+const START = 1_000_000;
+const DEADLINE = START + ANSWER_STREAM_DEADLINE_MS;
+
+function statusError(status: number): AiProviderError {
+  return new AiProviderError({
+    message: "synthetic",
+    kind: status === 429 ? "rate_limited" : "unavailable",
+    statusCode: status,
+    retryable: status === 429 || status === 500 || status === 502 || status === 503 || status === 504,
+    provider: "gemini",
+  });
+}
+
+describe("single 5xx retry", { concurrency: 1 }, () => {
+  test("a 503 then success makes 2 calls", async () => {
+    await withProductionMode(async () => {
+      let calls = 0;
+      const result = await runClaimValidationWithRetry({
+        requestStartedAt: START,
+        deadlineAt: DEADLINE,
+        now: () => START,
+        sleep: async () => undefined,
+        invoke: async () => {
+          calls += 1;
+          if (calls === 1) throw statusError(503);
+          return "ok";
+        },
+      });
+      assert.equal(calls, 2);
+      assert.equal(result.value, "ok");
+      assert.equal(result.attempts, 2);
+    });
+  });
+
+  test("a 503 then 503 makes 2 calls and fails", async () => {
+    await withProductionMode(async () => {
+      let calls = 0;
+      const error = await runClaimValidationWithRetry({
+        requestStartedAt: START,
+        deadlineAt: DEADLINE,
+        now: () => START,
+        sleep: async () => undefined,
+        invoke: async () => {
+          calls += 1;
+          throw statusError(503);
+        },
+      }).catch((caught: unknown) => caught);
+      assert.equal(calls, 2);
+      assert.ok(error instanceof AiOperationFailure);
+      assert.equal(error.diagnostic.httpStatus, 503);
+      assert.equal(error.diagnostic.attempts, 2);
+    });
+  });
+
+  test("a 429 makes 1 call", async () => {
+    await withProductionMode(async () => {
+      let calls = 0;
+      const error = await runClaimValidationWithRetry({
+        requestStartedAt: START,
+        deadlineAt: DEADLINE,
+        now: () => START,
+        sleep: async () => undefined,
+        invoke: async () => {
+          calls += 1;
+          throw statusError(429);
+        },
+      }).catch((caught: unknown) => caught);
+      assert.equal(calls, 1);
+      assert.ok(error instanceof AiOperationFailure);
+      assert.equal(error.diagnostic.httpStatus, 429);
+      assert.equal(error.diagnostic.retryable, true);
+    });
+  });
+
+  test("a 500, 502 or 504 is retried once", async () => {
+    await withProductionMode(async () => {
+      for (const status of [500, 502, 504]) {
+        let calls = 0;
+        const result = await runClaimValidationWithRetry({
+          requestStartedAt: START,
+          deadlineAt: DEADLINE,
+          now: () => START,
+          sleep: async () => undefined,
+          invoke: async () => {
+            calls += 1;
+            if (calls === 1) throw statusError(status);
+            return "ok";
+          },
+        });
+        assert.equal(calls, 2, String(status));
+        assert.equal(result.attempts, 2, String(status));
+      }
+    });
+  });
+
+  test("a 501 is not retried", async () => {
+    await withProductionMode(async () => {
+      let calls = 0;
+      const error = await runClaimValidationWithRetry({
+        requestStartedAt: START,
+        deadlineAt: DEADLINE,
+        now: () => START,
+        sleep: async () => undefined,
+        invoke: async () => {
+          calls += 1;
+          throw statusError(501);
+        },
+      }).catch((caught: unknown) => caught);
+      assert.equal(calls, 1);
+      assert.ok(error instanceof AiOperationFailure);
+      assert.equal(error.diagnostic.retryable, false);
+    });
+  });
+
+  test("malformed output and a validation rejection are not retried", async () => {
+    await withProductionMode(async () => {
+      let calls = 0;
+      const malformed = await runClaimValidationWithRetry({
+        requestStartedAt: START,
+        deadlineAt: DEADLINE,
+        now: () => START,
+        sleep: async () => undefined,
+        invoke: async () => {
+          calls += 1;
+          throw new AiProviderError({ message: "bad json", kind: "parse", retryable: false, provider: "gemini" });
+        },
+      }).catch((caught: unknown) => caught);
+      assert.equal(calls, 1);
+      assert.ok(malformed instanceof AiOperationFailure);
+      const validation = await runClaimValidationWithRetry({
+        requestStartedAt: START,
+        deadlineAt: DEADLINE,
+        now: () => START,
+        sleep: async () => undefined,
+        invoke: async () => {
+          calls += 1;
+          const error = new Error("schema");
+          error.name = "ZodError";
+          throw error;
+        },
+      }).catch((caught: unknown) => caught);
+      assert.equal(calls, 2);
+      assert.ok(validation instanceof AiOperationFailure);
+      assert.equal(validation.diagnostic.kind, "validation_format");
+    });
+  });
+
+  test("no retry happens after the first streamed chunk", async () => {
+    await withProductionMode(async () => {
+      let calls = 0;
+      let sent = false;
+      const seen: string[] = [];
+      const error = await runClaimValidationWithRetry({
+        requestStartedAt: START,
+        deadlineAt: DEADLINE,
+        now: () => START,
+        sleep: async () => undefined,
+        emitted: () => sent,
+        invoke: async () => {
+          calls += 1;
+          deliverStreamChunk("partial answer", (text) => seen.push(text), () => { sent = true; });
+          throw statusError(503);
+        },
+      }).catch((caught: unknown) => caught);
+      assert.equal(calls, 1);
+      assert.deepEqual(seen, ["partial answer"]);
+      assert.ok(error instanceof AiOperationFailure);
+      assert.equal(error.diagnostic.httpStatus, 503);
+
+      let before = 0;
+      const recovered = await runClaimValidationWithRetry({
+        requestStartedAt: START,
+        deadlineAt: DEADLINE,
+        now: () => START,
+        sleep: async () => undefined,
+        emitted: () => false,
+        invoke: async () => {
+          before += 1;
+          if (before === 1) throw statusError(503);
+          return "served";
+        },
+      });
+      assert.equal(before, 2);
+      assert.equal(recovered.value, "served");
+    });
+  });
+
+  test("an empty stream chunk does not count as text sent to the user", () => {
+    let sent = false;
+    deliverStreamChunk("", () => { throw new Error("empty chunk was delivered"); }, () => { sent = true; });
+    assert.equal(sent, false);
+  });
+
+  test("timeouts are not retried", async () => {
+    await withProductionMode(async () => {
+      for (const failWith of [
+        () => new DOMException("The answer deadline elapsed.", "AbortError"),
+        () => Object.assign(new Error("timed out"), { code: "ETIMEDOUT" }),
+        () => Object.assign(new Error("deadline"), { code: "DEADLINE_EXCEEDED" }),
+      ]) {
+        let calls = 0;
+        const error = await runClaimValidationWithRetry({
+          requestStartedAt: START,
+          deadlineAt: DEADLINE,
+          now: () => START,
+          sleep: async () => undefined,
+          invoke: async () => {
+            calls += 1;
+            throw failWith();
+          },
+        }).catch((caught: unknown) => caught);
+        assert.equal(calls, 1);
+        assert.ok(error instanceof AiOperationFailure);
+      }
+    });
+  });
+
+  test("the backoff stays within 1.5 to 2.5 s", async () => {
+    await withProductionMode(async () => {
+      await assertBackoff(0, STAGE_RETRY_DELAY_MIN_MS);
+      await assertBackoff(0.999999999, STAGE_RETRY_DELAY_MAX_MS);
+    });
+  });
+
+  test("the stacked layers no longer multiply attempts", async () => {
+    await withProductionMode(async () => {
+      let providerCalls = 0;
+      const failure = await runClaimValidationWithRetry({
+        requestStartedAt: START,
+        deadlineAt: DEADLINE,
+        now: () => START,
+        sleep: async () => undefined,
+        invoke: () => runGeminiChain(async () => {
+          providerCalls += 1;
+          throw Object.assign(new Error("synthetic upstream failure"), { status: 503 });
+        }, { sleep: async () => undefined }),
+      }).catch((error: unknown) => error);
+      assert.ok(failure instanceof AiOperationFailure);
+      assert.equal(providerCalls, 2);
+
+      let nested = 0;
+      const nestedFailure = await runClaimValidationWithRetry({
+        requestStartedAt: START,
+        deadlineAt: DEADLINE,
+        now: () => START,
+        sleep: async () => undefined,
+        invoke: () => runClaimValidationWithRetry({
+          requestStartedAt: START,
+          deadlineAt: DEADLINE,
+          now: () => START,
+          sleep: async () => undefined,
+          invoke: async () => {
+            nested += 1;
+            throw statusError(503);
+          },
+        }).then((result) => result.value),
+      }).catch((error: unknown) => error);
+      assert.ok(nestedFailure instanceof AiOperationFailure);
+      assert.equal(nested, 2);
+    });
+  });
+});
+
+async function flushMicrotasks(): Promise<void> {
+  for (let i = 0; i < 8; i += 1) await Promise.resolve();
+}
+
+/** Fake timers: the retry must not run until the whole jitter delay has elapsed. */
+async function assertBackoff(randomValue: number, delayMs: number): Promise<void> {
+  mock.timers.enable({ apis: ["setTimeout"] });
+  const random = mock.method(Math, "random", () => randomValue);
+  try {
+    let calls = 0;
+    let settled = false;
+    const pending = runClaimValidationWithRetry({
+      requestStartedAt: START,
+      deadlineAt: DEADLINE,
+      now: () => START,
+      invoke: async () => {
+        calls += 1;
+        if (calls === 1) throw statusError(503);
+        return "ok";
+      },
+    }).then((result) => {
+      settled = true;
+      return result;
+    });
+    await flushMicrotasks();
+    assert.equal(calls, 1);
+    assert.equal(settled, false);
+    mock.timers.tick(delayMs - 1);
+    await flushMicrotasks();
+    assert.equal(calls, 1, `retried before ${delayMs} ms`);
+    assert.equal(settled, false);
+    mock.timers.tick(1);
+    const result = await pending;
+    assert.equal(calls, 2);
+    assert.equal(settled, true);
+    assert.equal(result.value, "ok");
+  } finally {
+    random.mock.restore();
+    mock.timers.reset();
+  }
+}
+
+async function withProductionMode<T>(run: () => Promise<T>): Promise<T> {
+  const previous = process.env.OPEN_ORDER_INFERENCE_MODE;
+  delete process.env.OPEN_ORDER_INFERENCE_MODE;
+  try {
+    return await run();
+  } finally {
+    if (previous === undefined) delete process.env.OPEN_ORDER_INFERENCE_MODE;
+    else process.env.OPEN_ORDER_INFERENCE_MODE = previous;
+  }
+}

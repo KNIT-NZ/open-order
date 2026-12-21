@@ -8,7 +8,8 @@ import { generateJson as groqGenerateJson, resetGroqForTests, setGroqSleepForTes
 import {
   AiOperationFailure,
   runClaimValidationWithRetry,
-  STAGE_RETRY_BACKOFF_MS,
+  STAGE_RETRY_DELAY_MAX_MS,
+  STAGE_RETRY_DELAY_MIN_MS,
   STAGE_RETRY_RESERVE_MS,
 } from "../lib/ai/provider-resilience";
 import { ANSWER_STREAM_DEADLINE_MS } from "../lib/open-order/answer-stream";
@@ -64,30 +65,43 @@ async function wrapped(input: { at: number; failures: number; status?: number; f
   return { calls, sleeps, outcome };
 }
 
+function assertDelay(ms: number): void {
+  assert.ok(ms >= STAGE_RETRY_DELAY_MIN_MS && ms <= STAGE_RETRY_DELAY_MAX_MS, String(ms));
+}
+
 test("stage retry: a transient 503 more than 30s into the request is retried once", async () => {
   const result = await wrapped({ at: START + 45_000, failures: 1 });
   assert.equal(result.calls, 2);
-  assert.deepEqual(result.sleeps, [STAGE_RETRY_BACKOFF_MS]);
+  assert.equal(result.sleeps.length, 1);
+  assertDelay(result.sleeps[0]);
   assert.deepEqual(result.outcome, { value: "ok", attempts: 2 });
 });
 
 test("stage retry: no retry once the retry would enter the reserve before the deadline", async () => {
-  const inside = await wrapped({ at: DEADLINE - STAGE_RETRY_RESERVE_MS - STAGE_RETRY_BACKOFF_MS, failures: 1 });
+  const inside = await wrapped({ at: DEADLINE - STAGE_RETRY_RESERVE_MS - STAGE_RETRY_DELAY_MAX_MS, failures: 1 });
   assert.equal(inside.calls, 1);
   assert.ok(inside.outcome instanceof AiOperationFailure);
   assert.equal(inside.outcome.diagnostic.retryable, true);
   assert.equal(inside.outcome.diagnostic.attempts, 1);
-  const justOutside = await wrapped({ at: DEADLINE - STAGE_RETRY_RESERVE_MS - STAGE_RETRY_BACKOFF_MS - 1, failures: 1 });
+  const justOutside = await wrapped({ at: DEADLINE - STAGE_RETRY_RESERVE_MS - STAGE_RETRY_DELAY_MAX_MS - 1, failures: 1 });
   assert.equal(justOutside.calls, 2);
 });
 
-test("stage retry: persistent transient failure stops after exactly 2 invokes", async () => {
-  for (const status of [429, 502, 503, 504, 520, 529]) {
+test("stage retry: persistent HTTP 500, 502, 503 and 504 stop after exactly 2 invokes", async () => {
+  for (const status of [500, 502, 503, 504]) {
     const result = await wrapped({ at: START + 1_000, failures: Infinity, status });
     assert.equal(result.calls, 2, `status ${status}`);
     assert.ok(result.outcome instanceof AiOperationFailure, `status ${status}`);
     assert.equal(result.outcome.diagnostic.kind, "provider_transient");
     assert.equal(result.outcome.diagnostic.attempts, 2);
+  }
+});
+
+test("stage retry: 429 and non-5xx statuses are not retried", async () => {
+  for (const status of [429, 408, 501, 520, 529]) {
+    const result = await wrapped({ at: START + 1_000, failures: Infinity, status });
+    assert.equal(result.calls, 1, `status ${status}`);
+    assert.equal(result.sleeps.length, 0, `status ${status}`);
   }
 });
 
@@ -113,7 +127,7 @@ test("stage retry: the zero-billed tester lane never retries", async () => {
   assert.equal(result.outcome.diagnostic.retryable, true);
 });
 
-test("stage retry: wrapper over the same-model layer makes at most 4 provider calls", async () => {
+test("stage retry: wrapper over the same-model layer makes exactly 2 provider calls", async () => {
   await withEnv("GEMINI_FREE_TIER_MODELS", undefined, () => withEnv("GEMINI_MODEL", undefined, async () => {
     let providerCalls = 0;
     const failure = await runClaimValidationWithRetry({
@@ -125,7 +139,7 @@ test("stage retry: wrapper over the same-model layer makes at most 4 provider ca
       }, { sleep: async () => undefined }),
     }).catch((error: unknown) => error);
     assert.ok(failure instanceof AiOperationFailure);
-    assert.equal(providerCalls, 4);
+    assert.equal(providerCalls, 2);
   }));
 });
 
@@ -253,10 +267,9 @@ async function route(input: { fault?: Fault; incident?: boolean; offsetMs?: numb
   return { calls, streamCalls, sleeps, events, terminal: terminal[0] };
 }
 
-test("planner: persistent 503 makes at most 4 provider calls and ends with a retry-later done event", async () => {
+test("planner: persistent 503 makes exactly 2 provider calls and ends with a retry-later done event", async () => {
   const result = await route({ fault: { task: "query.plan", status: 503 } });
-  assert.equal(result.calls["query.plan"], 4);
-  assert.ok(result.calls["query.plan"] <= 4);
+  assert.equal(result.calls["query.plan"], 2);
   assert.deepEqual(Object.keys(result.calls), ["query.plan"]);
   assert.equal(result.streamCalls, 0);
   assert.equal(result.terminal.event, "done");
@@ -265,7 +278,8 @@ test("planner: persistent 503 makes at most 4 provider calls and ends with a ret
   assert.equal(result.terminal.data.degraded, true);
   assert.match(String(result.terminal.data.answerText), /temporarily unavailable.*retry in a moment/);
   assert.deepEqual(result.terminal.data.authorities, []);
-  assert.deepEqual(result.sleeps, [STAGE_RETRY_BACKOFF_MS]);
+  assert.equal(result.sleeps.length, 1);
+  assertDelay(result.sleeps[0]);
 });
 
 test("planner: success makes exactly 1 planner call", async () => {
@@ -287,14 +301,14 @@ test("planner: a non-transient failure makes exactly 1 call and is never retried
   assert.equal(parse.sleeps.length, 0);
 });
 
-test("wrapped stages: persistent 503 stays within 4 calls per stage and still ends with a done event", async () => {
+test("wrapped stages: persistent 503 makes exactly 2 calls per stage and still ends with a done event", async () => {
   const validation = await route({ fault: { task: "answer.validate", status: 503 } });
-  assert.equal(validation.calls["answer.validate"], 4);
+  assert.equal(validation.calls["answer.validate"], 2);
   assert.equal(validation.terminal.event, "done");
   assert.equal(validation.terminal.data.fallbackCode, "validation_unavailable");
   assert.match(String(validation.terminal.data.claimValidationNote), /retryable=true/);
   const adjudication = await route({ incident: true, fault: { task: "scenario.adjudication", status: 503 } });
-  assert.equal(adjudication.calls["scenario.adjudication"], 4);
+  assert.equal(adjudication.calls["scenario.adjudication"], 2);
   assert.equal(adjudication.terminal.event, "done");
   assert.equal(adjudication.terminal.data.degraded, true);
 });
@@ -302,7 +316,7 @@ test("wrapped stages: persistent 503 stays within 4 calls per stage and still en
 test("wrapped stages: inside the reserve near the request deadline there is no stage retry", async () => {
   const late = ANSWER_STREAM_DEADLINE_MS - STAGE_RETRY_RESERVE_MS;
   const result = await route({ offsetMs: late, fault: { task: "answer.validate", status: 503 } });
-  assert.equal(result.calls["answer.validate"], 2);
+  assert.equal(result.calls["answer.validate"], 1);
   assert.equal(result.sleeps.length, 0);
   assert.equal(result.terminal.event, "done");
 });
@@ -321,8 +335,8 @@ test("planner: the retry stage label is the exact busy notice ending in a single
   assert.equal([...label].length, 38);
 });
 
-test("stage retry: literal deadline boundary with the 270s request budget and 1s backoff", async () => {
-  // Deadline 270_000 ms after the request start; a retry needs 1_000 ms backoff plus the 60_000 ms reserve.
+test("stage retry: literal deadline boundary with the 270s request budget and 2.5s max backoff", async () => {
+  // Deadline 270_000 ms after the request start. A retry needs up to 2_500 ms plus the 60_000 ms reserve.
   const at = async (elapsed: number) => {
     let calls = 0;
     await runClaimValidationWithRetry({
@@ -337,11 +351,11 @@ test("stage retry: literal deadline boundary with the 270s request budget and 1s
     }).catch(() => undefined);
     return calls;
   };
-  assert.equal(await at(208_999), 2);
-  assert.equal(await at(209_000), 1);
+  assert.equal(await at(207_499), 2);
+  assert.equal(await at(207_500), 1);
 });
 
-test("planner: in the Groq lane persistent 503 stays within 4 provider calls", async () => {
+test("planner: in the Groq lane persistent 503 makes exactly 2 provider calls", async () => {
   const keys = ["OPEN_ORDER_GROQ_ENABLED", "GROQ_API_KEY", "GROQ_MODEL", "OPEN_ORDER_INFERENCE_MODE"] as const;
   const saved = new Map(keys.map((key) => [key, process.env[key]]));
   try {
@@ -351,7 +365,7 @@ test("planner: in the Groq lane persistent 503 stays within 4 provider calls", a
     process.env.GROQ_MODEL = "openai/gpt-oss-20b";
     setGroqSleepForTests(async () => undefined);
     const groq = await route({ lane: "groq", fault: { task: "query.plan", status: 503 } });
-    assert.ok(groq.calls["query.plan"] <= 4);
+    assert.ok(groq.calls["query.plan"] <= 2);
     // Wrapped like the other stages: the adapter makes no inner retry, so 2 wrapper attempts = 2 calls.
     assert.equal(groq.calls["query.plan"], 2);
     assert.deepEqual(Object.keys(groq.calls), ["query.plan"]);

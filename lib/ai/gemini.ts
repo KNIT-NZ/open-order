@@ -2,6 +2,7 @@ import { reserveTesterModelAttempt } from "./tester-admission";
 // lib/ai/gemini.ts
 import { GoogleGenAI } from "@google/genai";
 import { AiProviderError } from "./errors";
+import { runClaimValidationWithRetry } from "./provider-resilience";
 
 export const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 
@@ -40,13 +41,6 @@ export function providerAttemptOutcome(error: unknown, signal?: AbortSignal): Pr
   if (classified.statusCode !== null && classified.statusCode >= 500 && classified.statusCode <= 599) return "5xx";
   return "other";
 }
-
-// Disable application-managed retries for the zero-billed tester mode.
-// An SDK-level retry audit is still required before live tester authorisation.
-const GEMINI_MAX_RETRIES =
-  process.env.OPEN_ORDER_INFERENCE_MODE?.trim() === "zero-billed-test" ? 0 : 2;
-const GEMINI_INITIAL_BACKOFF_MS = 700;
-const GEMINI_MAX_BACKOFF_MS = 2500;
 
 export { AiProviderError } from "./errors";
 export type { AiErrorKind } from "./errors";
@@ -150,20 +144,6 @@ export function extractLikelyJson(input: string): string {
 
 function isJsonObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-function computeBackoffMs(attempt: number): number {
-  const base = Math.min(
-    GEMINI_INITIAL_BACKOFF_MS * Math.pow(2, attempt),
-    GEMINI_MAX_BACKOFF_MS,
-  );
-
-  const jitter = Math.floor(Math.random() * 250);
-  return base + jitter;
 }
 
 function safeJsonParse(input: string): unknown | null {
@@ -276,6 +256,13 @@ function classifyError(error: unknown): AiProviderError {
     kind: "unknown", provider: "gemini", retryable: false, rawMessage, cause: error });
 }
 
+/**
+ * One call per model. Provider retries are runClaimValidationWithRetry, not this
+ * loop. `sleep` and `onRetry` remain so existing callers still type-check.
+ * A 429 or 5xx moves to the next allow-listed model. A 400, JSON parse, or schema
+ * mismatch falls through once. 401, 403 and 404 throw this model's error.
+ * A timeout, or a failure after streamed text was sent, is not tried again.
+ */
 export async function runGeminiChain<T>(
   operation: (model: string) => Promise<T>,
   hooks?: {
@@ -284,9 +271,10 @@ export async function runGeminiChain<T>(
     signal?: AbortSignal;
     onAttempt?: (attempt: { model: string; outcome: ProviderAttemptOutcome }) => void;
     onAttemptStart?: (model: string) => void;
+    /** True once a streamed chunk was handed to the caller. */
+    chunkSent?: () => boolean;
   },
 ): Promise<T> {
-  const pause = hooks?.sleep ?? sleep;
   const chain = geminiFreeTierChain();
   let lastError: AiProviderError | null = null;
   for (const model of chain) {
@@ -295,37 +283,22 @@ export async function runGeminiChain<T>(
       hooks.onAttempt?.({ model, outcome: "timeout" });
       throw new DOMException("The answer deadline elapsed.", "AbortError");
     }
-    const attempts = GEMINI_MAX_RETRIES > 0 ? 2 : 1;
-    for (let attempt = 0; attempt < attempts; attempt += 1) {
-      if (hooks?.signal?.aborted) {
-        hooks.onAttemptStart?.(model);
-        hooks.onAttempt?.({ model, outcome: "timeout" });
-        throw new DOMException("The answer deadline elapsed.", "AbortError");
-      }
-      hooks?.onAttemptStart?.(model);
-      try {
-        const value = await operation(model);
-        hooks?.onAttempt?.({ model, outcome: "ok" });
-        return value;
-      } catch (error) {
-        const outcome = providerAttemptOutcome(error, hooks?.signal);
-        hooks?.onAttempt?.({ model, outcome });
-        if (outcome === "timeout") throw error;
-        const classified = classifyError(error);
-        lastError = classified;
-        if (classified.kind === "configuration") throw classified;
-        const rateLimited = outcome === "429";
-        if (classified.retryable && attempt + 1 < attempts) {
-          hooks?.onRetry?.();
-          await pause(computeBackoffMs(attempt));
-          continue;
-        }
-        // 429/5xx move on after the same-model retry. A 400, JSON parse, or schema
-        // mismatch falls through once. 401, 403 and 404 throw this model's error.
-        const structuredFallback = outcome === "other" && (classified.statusCode === 400 || classified.kind === "parse");
-        if (rateLimited || classified.retryable || structuredFallback) break;
-        throw classified;
-      }
+    hooks?.onAttemptStart?.(model);
+    try {
+      const value = await operation(model);
+      hooks?.onAttempt?.({ model, outcome: "ok" });
+      return value;
+    } catch (error) {
+      const outcome = providerAttemptOutcome(error, hooks?.signal);
+      hooks?.onAttempt?.({ model, outcome });
+      if (outcome === "timeout" || hooks?.chunkSent?.()) throw error;
+      const classified = classifyError(error);
+      lastError = classified;
+      if (classified.kind === "configuration") throw classified;
+      const rateLimited = outcome === "429";
+      const structuredFallback = outcome === "other" && (classified.statusCode === 400 || classified.kind === "parse");
+      if (rateLimited || classified.retryable || structuredFallback) continue;
+      throw classified;
     }
   }
   throw lastError ?? new AiProviderError({
@@ -334,6 +307,17 @@ export async function runGeminiChain<T>(
     retryable: false,
     provider: "gemini",
   });
+}
+
+/** Hands one non-empty stream chunk to the user, and records that before the callback runs. */
+export function deliverStreamChunk(
+  text: string,
+  onChunk: ((text: string) => void) | undefined,
+  markSent: () => void,
+): void {
+  if (!text) return;
+  markSent();
+  onChunk?.(text);
 }
 
 export async function generateJson<T>({
@@ -345,6 +329,7 @@ export async function generateJson<T>({
   onProviderAttemptStart,
   signal,
   validate,
+  deadlineAt,
 }: {
   systemInstruction: string;
   prompt: string;
@@ -354,8 +339,15 @@ export async function generateJson<T>({
   onProviderAttemptStart?: (model: string) => void;
   signal?: AbortSignal;
   validate?: (value: unknown) => void;
+  /** Absolute answer-stream deadline. Ignored when a caller already owns the retry. */
+  deadlineAt?: number;
 }): Promise<T> {
-  return runGeminiChain(async (model) => {
+  const startedAt = Date.now();
+  const outcome = await runClaimValidationWithRetry({
+    requestStartedAt: startedAt,
+    deadlineAt,
+    onRetry: onProviderRetry,
+    invoke: () => runGeminiChain(async (model) => {
     const gemini = await getClient();
 
     const response = await gemini.models.generateContent({
@@ -399,7 +391,9 @@ export async function generateJson<T>({
       }
     }
     return parsed;
-  }, { onRetry: onProviderRetry, onAttempt: onProviderAttempt, onAttemptStart: onProviderAttemptStart, signal });
+  }, { onAttempt: onProviderAttempt, onAttemptStart: onProviderAttemptStart, signal }),
+  });
+  return outcome.value;
 }
 
 export async function streamText({
@@ -411,6 +405,7 @@ export async function streamText({
   onProviderAttempt,
   onProviderAttemptStart,
   signal,
+  deadlineAt,
 }: {
   systemInstruction: string;
   prompt: string;
@@ -420,8 +415,18 @@ export async function streamText({
   onProviderAttempt?: (attempt: { model: string; outcome: ProviderAttemptOutcome }) => void;
   onProviderAttemptStart?: (model: string) => void;
   signal?: AbortSignal;
+  /** Absolute answer-stream deadline. Ignored when a caller already owns the retry. */
+  deadlineAt?: number;
 }): Promise<string> {
-  return runGeminiChain(async (model) => {
+  const startedAt = Date.now();
+  let streamedToUser = false;
+  const outcome = await runClaimValidationWithRetry({
+    requestStartedAt: startedAt,
+    deadlineAt,
+    phase: "drafting",
+    onRetry: onProviderRetry,
+    emitted: () => streamedToUser,
+    invoke: () => runGeminiChain(async (model) => {
     const gemini = await getClient();
 
     // The answer route has no onChunk consumer: avoid an unnecessary streaming
@@ -448,9 +453,16 @@ export async function streamText({
       if (!text) continue;
 
       fullText += text;
-      onChunk?.(text);
+      deliverStreamChunk(text, onChunk, () => { streamedToUser = true; });
     }
 
     return fullText;
-  }, { onRetry: onProviderRetry, onAttempt: onProviderAttempt, onAttemptStart: onProviderAttemptStart, signal });
+  }, {
+    onAttempt: onProviderAttempt,
+    onAttemptStart: onProviderAttemptStart,
+    signal,
+    chunkSent: () => streamedToUser,
+  }),
+  });
+  return outcome.value;
 }
