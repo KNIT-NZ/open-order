@@ -584,7 +584,7 @@ test("a long whitespace run on a line is handled quickly", async () => {
   assert.equal(larger.result.done.answerText, `**Bottom line:**\n* ${cited}\n## Note${larger.gaps}x`);
   // Four times the whitespace should stay well under the sixteen-fold cost of a quadratic scan.
   assert.ok(
-    larger.elapsed < smaller.elapsed * 8 + 2_000,
+    larger.elapsed < smaller.elapsed * 8 + 2_000 && larger.elapsed < 20_000,
     `20k ${smaller.elapsed.toFixed(0)} ms, 80k ${larger.elapsed.toFixed(0)} ms`,
   );
 });

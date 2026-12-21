@@ -1,0 +1,220 @@
+// Citation scans stay equivalent to the patterns they replaced and stay linear.
+import assert from "node:assert/strict";
+import test from "node:test";
+import { assessCitations, isListJoiner, isNumberRangeBracket, stripCountPhraseEdges } from "../lib/citations/grammar";
+import { outageInlineHeadingParts, splitSentences } from "../lib/procedural-reasoning";
+
+const JS_WHITESPACE = [
+  0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x20, 0xa0, 0x1680,
+  0x2000, 0x2001, 0x2002, 0x2003, 0x2004, 0x2005, 0x2006, 0x2007, 0x2008, 0x2009, 0x200a,
+  0x2028, 0x2029, 0x202f, 0x205f, 0x3000, 0xfeff,
+].map((code) => String.fromCharCode(code));
+
+const FRACTION_TAIL = /^\s*\d+\s*\/\s*\d+\s+(?:majority|of|members?|mps?|people|persons?|seats?|ministers?|part(?:y|ies)|electorates?|seconds?|minutes?|hours?|days?|(?:sitting|working|calendar)\s+days?|weeks?|months?|years?)\b/i;
+const PAREN_RANGE = /\([^)]+\)\s*(?:-|to|through)\s*\(/i;
+const SO_PIN_RANGE = /\bso\s*\d+[a-z]*\([^)]+\)\s*(?:-|to|through)\s*so\s*\d+/i;
+const NUMBER_RANGE = /\d+[A-Za-z]*(?:\s*\/\s*\d+)?\s*(?:-|to|through)\s*\d+/i;
+const RANGE_DASH = /--|[‐‑‒–—−-]/g;
+const INLINE_HEADING = /^\s*(?:#{1,6}\s*)?(?:\*\*|__|\*)?\s*([A-Za-z][A-Za-z ]*?)\s*(?:\*\*|__|\*)?\s*[:\u2013\u2014-]\s*(?:\*\*|__|\*)?\s*(\S.*)$/;
+const COUNT_EDGES = /^(?:[\s(,;&]|and\b|or\b)+|[\s),;.]+$/gi;
+
+let seed = 0x6d2b79f5;
+function random(): number {
+  seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+  return seed / 2 ** 32;
+}
+
+function pick<T>(items: readonly T[]): T {
+  return items[Math.floor(random() * items.length)]!;
+}
+
+const SHORT_ALPHABET = [
+  ..."abcorAndORx,;&()[]/- \t\n",
+  "\u2014", "\u2013",
+  ...JS_WHITESPACE,
+];
+
+function randomText(maxLength: number): string {
+  const length = Math.floor(random() * (maxLength + 1));
+  let text = "";
+  for (let index = 0; index < length; index += 1) text += pick(SHORT_ALPHABET);
+  return text;
+}
+
+function shortStrings(): string[] {
+  const out = ["", "a", " ", "(", ")", "[", "]", "so", "SO 1", "so 1(2) - so 3", "(a) - (", "(a) to (", "() - (", "1-2", "1 to 2"];
+  for (const space of JS_WHITESPACE) {
+    out.push(space, space.repeat(3), `${space}and${space}`, `,${space}or`, `${space},${space}&${space}`);
+    out.push(`(${space}a${space}) - (`, `so 1(${space}2) - so 4`, `Note${space}: rest`);
+    out.push(`(a)${space}-${space}(`, `(a)${space}to${space}(`, `(a)${space}through${space}(`);
+  }
+  for (let index = 0; index < 400; index += 1) out.push(randomText(12));
+  return out;
+}
+
+function previousRange(text: string): boolean {
+  const flat = text.replace(RANGE_DASH, "-").replace(/\s+/g, " ");
+  return PAREN_RANGE.test(flat) || SO_PIN_RANGE.test(flat) || NUMBER_RANGE.test(flat);
+}
+
+function boundary(text: string, index: number): boolean {
+  if (index <= 0) return true;
+  return !/[A-Za-z0-9]/.test(text[index - 1] ?? "");
+}
+
+/** Per-character fraction scan. Ordinary spaces are skipped first, as the region scan does. */
+function fractionStarts(text: string): number[] {
+  const starts: number[] = [];
+  let index = 0;
+  while (index < text.length) {
+    while (text[index] === " ") index += 1;
+    if (index >= text.length) break;
+    if (boundary(text, index)) {
+      const match = FRACTION_TAIL.exec(text.slice(index));
+      if (match) {
+        starts.push(index);
+        index += match[0].length;
+        continue;
+      }
+    }
+    index += 1;
+  }
+  return starts;
+}
+
+function assertNearLinear(work: (count: number) => void, count: number, slackMs = 1_500, capMs = 8_000): void {
+  work(Math.min(count, 500));
+  const elapsed = (size: number) => {
+    const started = performance.now();
+    work(size);
+    return performance.now() - started;
+  };
+  const base = elapsed(count);
+  const wider = elapsed(count * 4);
+  assert.ok(
+    wider < base * 8 + slackMs && wider < capMs,
+    `${count} ${base.toFixed(1)} ms, ${count * 4} ${wider.toFixed(1)} ms`,
+  );
+}
+
+test("a list gap of whitespace, a comma and and or an ampersand matches the previous joiner", () => {
+  const previous = /^\s*[,;]?\s*(?:and|or|&)?\s*$/i;
+  for (const gap of shortStrings()) assert.equal(isListJoiner(gap), previous.test(gap), JSON.stringify(gap));
+  const heavy = `${"\t".repeat(40)}${"\n".repeat(40)}x`;
+  assert.equal(isListJoiner(heavy), previous.test(heavy));
+  assert.equal(isListJoiner(`${"\t".repeat(40)}${"\n".repeat(40)}`), true);
+});
+
+test("range brackets match the previous opener patterns", () => {
+  for (const text of shortStrings()) assert.equal(isNumberRangeBracket(text), previousRange(text), JSON.stringify(text));
+});
+
+test("inline headings match the previous pattern, including line breaks", () => {
+  const cases = [
+    ...shortStrings(),
+    "**Your options:** Seek leave.",
+    "Risks - the Speaker decides.",
+    "## Your options: more text",
+    `Note${"\r".repeat(4)}: kept`,
+    `Note: kept${"\u2028"}tail`,
+    `Note: kept${"\u2029"}tail`,
+    `A${"-".repeat(12)}\r`,
+    "Hello * : rest",
+    "Hello**: rest",
+  ];
+  for (const text of cases) {
+    const found = outageInlineHeadingParts(text);
+    const previous = INLINE_HEADING.exec(text);
+    assert.deepEqual(
+      found ? [found.words, found.rest] : null,
+      previous ? [previous[1], previous[2]] : null,
+      JSON.stringify(text),
+    );
+  }
+});
+
+test("and and or keep a word boundary and ignore case", () => {
+  const previous = (text: string) => text.replace(COUNT_EDGES, "");
+  for (const text of ["AND more", "Or more", "android", "order", "AND,", "Or.", "  AND\tand more", "orderly", "ANDY", "OR"]) {
+    assert.equal(stripCountPhraseEdges(text), previous(text), text);
+  }
+  assert.equal(stripCountPhraseEdges("AND more"), "more");
+  assert.equal(stripCountPhraseEdges("Or more"), "more");
+  assert.equal(stripCountPhraseEdges("android"), "android");
+  assert.equal(stripCountPhraseEdges("order"), "order");
+});
+
+test("prose fraction quantities start where a word boundary accepts", () => {
+  const cases: Array<[string, number, string]> = [
+    ["The vote needs 2/3 of members.", 15, "2/3 of"],
+    ["The vote needs\t2/3 of members.", 15, "2/3 of"],
+    ["The vote needs\t\t2/3 of members.", 15, "\t2/3 of"],
+    ["The vote needs\t\t\t2/3 of members.", 15, "\t\t2/3 of"],
+    ["2/3 of members sit.", 0, "2/3 of"],
+    ["\t\t2/3 of members sit.", 0, "\t\t2/3 of"],
+  ];
+  for (const [text, start, slice] of cases) {
+    const mention = assessCitations(text, []).mentions.find((item) => item.kind === "quantity");
+    assert.ok(mention, text);
+    assert.equal(mention.start, start, text);
+    assert.equal(text.slice(mention.start, mention.end), slice, text);
+  }
+});
+
+test("a fraction in whitespace-heavy bracket text matches a per-character scan", () => {
+  const kept = ["\t", "\v", "\f", " "];
+  const bodies = ["Note", "See the vote", "Members", "[SO 1]", "[SO 1, SO 2]", "and", ""];
+  const texts = ["2/3 of members."];
+  for (const space of kept) {
+    texts.push(`Note${space.repeat(3)}2/3 of members.`);
+    texts.push(`${space}2/3 of members sit [SO 1].`);
+  }
+  for (let index = 0; index < 80; index += 1) {
+    const lead = pick(bodies);
+    const gap = pick(kept).repeat(Math.floor(random() * 6));
+    const tail = pick([".", " [SO 1].", " today."]);
+    texts.push(`${lead}${gap}2/3 of members${tail}`);
+  }
+  for (const text of texts) {
+    if (/[\n\r\u2028\u2029]/.test(text)) continue;
+    const expected = fractionStarts(text);
+    const actual = assessCitations(text, []).mentions
+      .filter((item) => item.kind === "quantity" && FRACTION_TAIL.test(text.slice(item.start, item.end)))
+      .map((item) => item.start);
+    assert.deepEqual(actual, expected, JSON.stringify(text));
+  }
+});
+
+test("repeated openers without a closer stay linear", () => {
+  assertNearLinear((count) => {
+    isNumberRangeBracket(`(${"(".repeat(count)}`);
+    assessCitations(`[SO 1${"(".repeat(count)}]`, []);
+    splitSentences(`${"a'".repeat(count)}x`);
+    assessCitations("[".repeat(count), []);
+    assessCitations(`${"[".repeat(count)}]`, []);
+  }, 5_000, 2_000, 12_000);
+});
+
+test("bracket items separated by tabs and newlines stay linear", () => {
+  assertNearLinear((count) => {
+    const gap = `${"\t".repeat(count)}${"\n".repeat(Math.min(count, 20))}`;
+    assessCitations(`[SO 1${gap}SO 2]`, []);
+    assessCitations(`SO 1${"\t".repeat(count)}SO 2 (1990).`, []);
+  }, 5_000, 2_000, 12_000);
+});
+
+test("a long letter run and a chained provision stay linear", () => {
+  assertNearLinear((count) => {
+    assessCitations("a".repeat(count), []);
+    assessCitations(`[SO 1, three members${", and".repeat(Math.floor(count / 20))}]`, []);
+    assessCitations(("SO 1 and ").repeat(Math.floor(count / 4)), []);
+  }, 8_000, 3_000, 15_000);
+});
+
+test("an inline heading with a line separator stays linear", () => {
+  assertNearLinear((count) => {
+    outageInlineHeadingParts(`${"A".repeat(Math.floor(count / 2))}${"-".repeat(Math.ceil(count / 2))}\r`);
+    outageInlineHeadingParts(`Note${"\u2028".repeat(count)}x`);
+    outageInlineHeadingParts(`Note${"\u2029".repeat(count)}: kept`);
+  }, 5_000, 1_500, 8_000);
+});
