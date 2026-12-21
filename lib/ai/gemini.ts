@@ -330,6 +330,7 @@ export async function generateJson<T>({
   signal,
   validate,
   deadlineAt,
+  retryOwned,
 }: {
   systemInstruction: string;
   prompt: string;
@@ -341,11 +342,14 @@ export async function generateJson<T>({
   validate?: (value: unknown) => void;
   /** Absolute answer-stream deadline. Ignored when a caller already owns the retry. */
   deadlineAt?: number;
+  /** The answer route already retries this call. Do not start another. */
+  retryOwned?: boolean;
 }): Promise<T> {
   const startedAt = Date.now();
   const outcome = await runClaimValidationWithRetry({
     requestStartedAt: startedAt,
     deadlineAt,
+    retryOwned,
     onRetry: onProviderRetry,
     invoke: () => runGeminiChain(async (model) => {
     const gemini = await getClient();
@@ -406,6 +410,7 @@ export async function streamText({
   onProviderAttemptStart,
   signal,
   deadlineAt,
+  retryOwned,
 }: {
   systemInstruction: string;
   prompt: string;
@@ -417,12 +422,15 @@ export async function streamText({
   signal?: AbortSignal;
   /** Absolute answer-stream deadline. Ignored when a caller already owns the retry. */
   deadlineAt?: number;
+  /** The answer route already retries this call. Do not start another. */
+  retryOwned?: boolean;
 }): Promise<string> {
   const startedAt = Date.now();
   let streamedToUser = false;
   const outcome = await runClaimValidationWithRetry({
     requestStartedAt: startedAt,
     deadlineAt,
+    retryOwned,
     phase: "drafting",
     onRetry: onProviderRetry,
     emitted: () => streamedToUser,

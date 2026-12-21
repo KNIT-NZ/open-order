@@ -262,6 +262,7 @@ describe("single 5xx retry", { concurrency: 1 }, () => {
           deadlineAt: DEADLINE,
           now: () => START,
           sleep: async () => undefined,
+          retryOwned: true,
           invoke: async () => {
             nested += 1;
             throw statusError(503);

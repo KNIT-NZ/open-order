@@ -5,7 +5,6 @@
  * Only typed statuses/codes are sufficient for retry.  Never record upstream
  * error bodies or messages, because they can contain prompt/source material.
  */
-import { AsyncLocalStorage } from "node:async_hooks";
 import { ANSWER_STREAM_DEADLINE_MS } from "../open-order/answer-stream";
 
 export type AiOperationPhase =
@@ -229,9 +228,6 @@ export const STAGE_RETRY_RESERVE_MS = 60_000;
 /** HTTP statuses that may be retried once. 429, 501, other 4xx, and 520–529 are not. */
 const RETRYABLE_HTTP_STATUSES = new Set([500, 502, 503, 504]);
 
-/** Set while the single retry layer is already running, so a nested helper does not retry again. */
-const retryOwner = new AsyncLocalStorage<true>();
-
 function stageRetryDelayMs(random: () => number = Math.random): number {
   const span = STAGE_RETRY_DELAY_MAX_MS - STAGE_RETRY_DELAY_MIN_MS + 1;
   return STAGE_RETRY_DELAY_MIN_MS + Math.floor(random() * span);
@@ -258,8 +254,9 @@ export function zeroBilledTesterMode(): boolean {
  * validation rejections, or a failure after streamed text was sent.
  * The wait is 1,500–2,500 ms with uniform jitter. The retry is skipped when
  * that wait plus the reserve would meet the stream deadline, and in the
- * zero-billed tester lane. A call already inside this function does not retry
- * again: Gemini and the answer route share this layer.
+ * zero-billed tester lane. Callers that already sit inside this function pass
+ * retryOwned so they do not start a second retry. This module stays free of
+ * Node-only imports because the browser bundle loads it for diagnostic codes.
  */
 export async function runClaimValidationWithRetry<T>(input: {
   invoke: () => Promise<T>;
@@ -272,11 +269,13 @@ export async function runClaimValidationWithRetry<T>(input: {
   sleep?: (ms: number) => Promise<void>;
   /** True once answer text has been sent to the user. A later failure is not retried. */
   emitted?: () => boolean;
+  /** The caller already owns the single retry. Invoke once and do not retry. */
+  retryOwned?: boolean;
 }): Promise<{ value: T; attempts: number }> {
-  if (retryOwner.getStore()) {
+  if (input.retryOwned) {
     return { value: await input.invoke(), attempts: 1 };
   }
-  return retryOwner.run(true, () => performProviderRetry(input));
+  return performProviderRetry(input);
 }
 
 async function performProviderRetry<T>(input: {
