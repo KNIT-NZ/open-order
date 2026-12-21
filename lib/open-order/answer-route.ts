@@ -46,6 +46,7 @@ import {
   resolveServedModel,
   mayClauseLacksAct,
   quoteAttestsActAndObject,
+  citationTokenMatchesLabel,
   selectOverlookedCandidates,
   stageReopeningQueries,
   tallyForumOutcomes,
@@ -304,7 +305,10 @@ type P807Trace = {
   ran: true;
   status: "clean" | "g1v28_edited" | "residual";
   regenerations: number;
+  /** The check itself changed Part 3. */
   part3Changed: boolean;
+  /** Repair, pruning, validation or citation rewriting changed Part 3 after the check. */
+  part3ChangedLater: boolean;
 };
 
 function samePart3(before: string, after: string): boolean {
@@ -426,6 +430,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
       let mentionRewrites = 0;
       const claimRemovalCounts: Record<string, number> = {};
       let p807cqTrace: P807Trace | null = null;
+      let part3AfterCheck: string | null = null;
       const claimCheckTrace: string[] = [];
       let smokeSelectedLabels: string[] = [];
       let officeRejectionTrace: string[] = [];
@@ -522,6 +527,11 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
         }
         if (!(data && typeof data === "object")) return data;
         const record = data as Record<string, unknown>;
+        if (event === "done" && p807cqTrace && part3AfterCheck !== null && p807cqTrace.status !== "residual") {
+          const answerText = typeof record.answerText === "string" ? record.answerText : "";
+          const fold = (text: string) => text.replace(/\s+/g, " ").trim();
+          p807cqTrace = { ...p807cqTrace, part3ChangedLater: fold(answerText) !== fold(part3AfterCheck) };
+        }
         const shown = event === "done" && Array.isArray(record.authorities)
           ? record.authorities as Array<{ unconfirmed?: boolean; documentCorpus?: unknown }>
           : [];
@@ -1581,16 +1591,28 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               ? { ok: true as const }
               : { ok: false as const, invalidCitations: invalid.map((bracket) => bracket.text) };
           };
+          let part3Answer = false;
+          const admittedExplicitProse = (mention: { where: string; status: string; ref: string; cpk: string | null }) =>
+            part3Answer && mention.where === "prose" && mention.status === "ungrounded"
+            && finalAuthorities.some((authority) =>
+              citationTokenMatchesLabel(mention.cpk ?? mention.ref, authority.citationLabel)
+              || citationTokenMatchesLabel(mention.ref, authority.citationLabel));
           const checkMentions = (answerText: string) => {
             const assessed = assessCitations(answerText, grammarAuthorities);
-            const invalid = assessed.mentions.filter((mention) => mention.where === "prose" && mention.status === "ungrounded");
+            const invalid = assessed.mentions.filter((mention) =>
+              mention.where === "prose" && mention.status === "ungrounded" && !admittedExplicitProse(mention));
             if (invalid.length === 0 && assessed.stripSpans.length === 0) return { ok: true as const };
             return { ok: false as const, invalidAuthorityMentions: invalid.map((mention) => mention.ref) };
           };
           const placeholderToken = mintPlaceholderToken();
           const rewriteDraft = (answerText: string, priorSpans: PlaceholderSpan[] = []) => {
             const assessed = assessCitations(answerText, grammarAuthorities);
-            const rewrite = rewriteByGrammar(answerText, assessed, placeholderToken, priorSpans);
+            const protectedSpans = new Set(assessed.mentions.filter(admittedExplicitProse).map((mention) => `${mention.start}:${mention.end}`));
+            const forRewrite = protectedSpans.size === 0 ? assessed : {
+              ...assessed,
+              rewriteSpans: assessed.rewriteSpans.filter((span) => !protectedSpans.has(`${span.start}:${span.end}`)),
+            };
+            const rewrite = rewriteByGrammar(answerText, forRewrite, placeholderToken, priorSpans);
             if (rewrite.text === answerText) return { text: answerText, removed: 0, placeholderSpans: priorSpans };
             const text = normalizeAnswerFormatting(rewrite.text);
             return {
@@ -1798,7 +1820,6 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             let rewriteNote: string | null = null;
             let pruneNote: string | null = null;
             let claimValidationNote: string | null = null;
-            let part3Answer = false;
 
             if (!finalAnswer.trim()) {
               outcomeState.fallbackCode = "empty_draft";
@@ -1920,12 +1941,13 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 return;
               }
               if (guarded.status === "residual" || !guarded.text.trim()) {
-                p807cqTrace = {
-                  ran: true,
-                  status: guarded.status === "g1v28_edited" ? "g1v28_edited" : guarded.status === "clean" ? "clean" : "residual",
-                  regenerations: regensUsed,
-                  part3Changed: false,
-                };
+              p807cqTrace = {
+                ran: true,
+                status: guarded.status === "g1v28_edited" ? "g1v28_edited" : guarded.status === "clean" ? "clean" : "residual",
+                regenerations: regensUsed,
+                part3Changed: false,
+                part3ChangedLater: false,
+              };
                 notePriorWithhold(finalAnswer);
                 outcomeState.settlement = "not_answered";
                 const abstain = textAfterP807(guarded);
@@ -1951,11 +1973,13 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               }
               const checkedText = parseSettlement(prepareModelDraft(guarded.text)).text;
               const part3 = part3AnswerText(checkedText) ?? part3AnswerText(guarded.text);
+              part3AfterCheck = part3;
               p807cqTrace = {
                 ran: true,
                 status: guarded.status,
                 regenerations: regensUsed,
                 part3Changed: part3 !== null && !samePart3(checkedInput, part3),
+                part3ChangedLater: false,
               };
               if (!part3) {
                 outcomeState.fallbackCode = "no_grounded_claims";

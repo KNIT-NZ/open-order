@@ -167,29 +167,30 @@ test("unadmitted citations and unverified counts in Part 3 are still rejected", 
   assert.equal(String(uncited.done.answerText).includes("suspend the sitting"), false);
 });
 
-test("Part 3 treats an explicit prose citation of an admitted order as that sentence's citation", async () => {
+test("Part 3 keeps an explicit prose citation of an admitted order, including a subparagraph", async () => {
   const source = "The House may suspend the sitting when the Speaker so decides.";
   const admitted = { ...authority("SO 387", "s387"), sectionContent: source };
-  const prose = `Under Standing Order 387(1), ${source}`;
-  const kept = pruneValidatedAnswerContent({ answerText: prose, authorities: [admitted], part3: true });
-  assert.match(kept.prunedText, /\[SO 387\]/);
-  assert.equal(kept.removalCodes.includes("no_citation"), false);
-  const withoutPart3 = pruneValidatedAnswerContent({ answerText: prose, authorities: [admitted] });
-  assert.equal(withoutPart3.prunedText, "");
   const pass = async ({ answer }: { answer: string }) => ({ status: "clean" as const, text: answer });
-  const served = await askRoute({
-    draft: threePart(prose),
-    authorities: [admitted],
-    question: "May the House suspend the sitting?",
-    applyAnswerCheck: pass,
-  });
-  assert.equal(served.done.abstained, false);
-  assert.match(String(served.done.answerText), /\[SO 387\]/);
-  assert.match(String(served.done.answerText), /suspend the sitting/);
-  assert.ok(served.validatorCalls >= 1);
+  const sentences = [
+    "Under Standing Order 387(1), The House may suspend the sitting when the Speaker so decides.",
+    "Under Standing Order 387, The House may suspend the sitting when the Speaker so decides.",
+    "Under SO 387(1), The House may suspend the sitting when the Speaker so decides.",
+  ];
+  for (const sentence of sentences) {
+    const served = await askRoute({
+      draft: threePart(sentence),
+      authorities: [admitted],
+      question: "May the House suspend the sitting?",
+      applyAnswerCheck: pass,
+    });
+    const answer = String(served.done.answerText);
+    assert.equal(served.done.abstained, false, sentence);
+    assert.equal(answer.includes(sentence), true, answer);
+    assert.equal(answer.includes("citation not verified"), false, answer);
+  }
 
   const unadmitted = await askRoute({
-    draft: threePart(`Under Standing Order 99, ${source}`),
+    draft: threePart("Under Standing Order 99, The House may suspend the sitting when the Speaker so decides."),
     authorities: [admitted],
     question: "May the House suspend the sitting?",
     applyAnswerCheck: pass,
@@ -251,13 +252,13 @@ test("the trace records only content-free condition-check metadata", async () =>
   const pass = async ({ answer }: { answer: string }) => ({ status: "clean" as const, text: answer });
   const clean = await askRoute({
     question,
-    draft: threePart(`${GOOD} ${marker}`),
+    draft: threePart(GOOD).replace("CONDITION 1: suspending the sitting", `CONDITION 1: suspending the sitting ${marker}`),
     applyAnswerCheck: pass,
   });
   const trace = clean.done.trace as {
     p807cq?: { ran: boolean; status: string; regenerations: number; part3Changed: boolean };
   };
-  assert.deepEqual(trace.p807cq, { ran: true, status: "clean", regenerations: 0, part3Changed: false });
+  assert.deepEqual(trace.p807cq, { ran: true, status: "clean", regenerations: 0, part3Changed: false, part3ChangedLater: false });
   assert.equal(JSON.stringify(trace.p807cq).includes(question), false);
   assert.equal(JSON.stringify(trace.p807cq).includes(marker), false);
   assert.equal(JSON.stringify(trace.p807cq).includes("CONDITION"), false);
@@ -270,11 +271,23 @@ test("the trace records only content-free condition-check metadata", async () =>
       text: threePart(`${GOOD}\n${GOOD}`),
     }),
   });
-  const editedTrace = (edited.done.trace as { p807cq: { status: string; part3Changed: boolean; regenerations: number } }).p807cq;
+  const editedTrace = (edited.done.trace as { p807cq: { status: string; part3Changed: boolean; part3ChangedLater: boolean; regenerations: number } }).p807cq;
   assert.equal(editedTrace.status, "g1v28_edited");
-  assert.equal(editedTrace.part3Changed, true);
+  assert.equal(editedTrace.part3Changed, true, "the check itself changed Part 3");
+  assert.equal(editedTrace.part3ChangedLater, false, "nothing after the check changed Part 3");
   assert.equal(editedTrace.regenerations, 0);
   assert.equal(edited.done.abstained, false);
+
+  const later = await askRoute({
+    question,
+    draft: threePart(`${GOOD}\n${UNADMITTED}`),
+    applyAnswerCheck: pass,
+  });
+  const laterTrace = (later.done.trace as { p807cq: { part3Changed: boolean; part3ChangedLater: boolean; status: string } }).p807cq;
+  assert.equal(laterTrace.status, "clean");
+  assert.equal(laterTrace.part3Changed, false, "the check returned the draft unchanged");
+  assert.equal(laterTrace.part3ChangedLater, true, "pruning removed a sentence after the check");
+  assert.equal(String(later.done.answerText).includes("SO 99"), false);
 
   let checks = 0;
   const residual = await askRoute({
@@ -287,7 +300,7 @@ test("the trace records only content-free condition-check metadata", async () =>
   });
   const residualTrace = (residual.done.trace as { p807cq: { ran: boolean; status: string; regenerations: number; part3Changed: boolean } }).p807cq;
   assert.equal(checks, 3);
-  assert.deepEqual(residualTrace, { ran: true, status: "residual", regenerations: 2, part3Changed: false });
+  assert.deepEqual(residualTrace, { ran: true, status: "residual", regenerations: 2, part3Changed: false, part3ChangedLater: false });
   assert.equal(JSON.stringify(residual.done.trace).includes(marker), false);
   assert.equal(JSON.stringify(residual.done.trace).includes(question), false);
   assert.equal(String(residual.done.answerText).includes(marker), false);
