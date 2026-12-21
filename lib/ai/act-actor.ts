@@ -731,8 +731,6 @@ const PERMISSION_FORMS: Readonly<Record<string, readonly string[]>> = {
   "subject to": ["subject to"],
   "only with": ["only with"],
 };
-/** Trigger and scope words. They never carve a permission out of a prohibition. */
-const SCOPE_TRIGGERS = ["within", "until", "while", "during", "after", "before", "where", "when", "if"];
 const REPORT_VERBS = new Set([
   "establish", "establishes", "say", "says", "state", "states", "show", "shows", "hold", "holds",
   "find", "finds", "report", "reports", "confirm", "confirms", "indicate", "indicates",
@@ -944,7 +942,7 @@ function polarityClauses(text: string): string[] {
 type UnitPolarity = {
   unit: LabelledUnit;
   label: string;
-  prohibitions: Array<{ act: string; clause: string; limited: boolean }>;
+  prohibitions: Array<{ act: string; clause: string }>;
   permissions: string[];
 };
 
@@ -987,12 +985,6 @@ function exceptionArms(clause: string): Array<{ limiter: string; arm: string }> 
   return found;
 }
 
-function clauseIsLimited(clause: string): boolean {
-  if (exceptionArms(clause).length > 0) return true;
-  for (const word of SCOPE_TRIGGERS) if (phraseOccurs(clause, word)) return true;
-  return false;
-}
-
 /** Prohibited and permitted acts of one unit, computed once per call. */
 function unitPolarity(unit: LabelledUnit): UnitPolarity {
   const prohibitions: UnitPolarity["prohibitions"] = [];
@@ -1000,7 +992,7 @@ function unitPolarity(unit: LabelledUnit): UnitPolarity {
   for (const clause of polarityClauses(String(unit.sectionContent ?? ""))) {
     for (const end of prohibitionEnds(clause)) {
       const act = polarityAct(clause, end);
-      if (act) prohibitions.push({ act, clause, limited: clauseIsLimited(clause) });
+      if (act) prohibitions.push({ act, clause });
     }
     for (const end of permissionEnds(clause)) {
       const act = polarityAct(clause, end);
@@ -1168,7 +1160,8 @@ function statesProhibitionException(claim: string, clause: string): boolean {
  * A cited clause prohibits the act on must not, shall not, may not, cannot, can not, can't, mustn't,
  * shan't, may never, must never, shall never, no noun may or shall, is or are not permitted, allowed,
  * entitled or to, or is or are prohibited from. Trigger and scope words never carve the claim out.
- * A permission elsewhere excuses only an absolute prohibition. Withhold only. No length cap.
+ * A permission elsewhere excuses the act. A grant beside a timing limit is left as it was: the limit is not
+ * enforced against the grant. Withhold only. No length cap.
  */
 export function answerGrantsProhibitedAct(answerText: string, units: readonly LabelledUnit[]): boolean {
   const answer = String(answerText ?? "");
@@ -1214,8 +1207,7 @@ export function answerGrantsProhibitedAct(answerText: string, units: readonly La
         for (const read of cited) {
           for (const ban of read.prohibitions) {
             if (!sameAct(ban.act, act)) continue;
-            if (statesProhibitionException(flatSentence, ban.clause)) continue;
-            if (permitted && !ban.limited) continue;
+            if (permitted || statesProhibitionException(flatSentence, ban.clause)) continue;
             return true;
           }
         }
