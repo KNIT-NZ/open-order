@@ -6,7 +6,15 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { SideRunOutput } from "./corpora/types";
-import { differentialGate } from "./gate";
+import {
+  decideDifferentialGate,
+  formatWsCountLines,
+  initialSyntheticGridN,
+  readFlipManifest,
+  shouldReevaluateFullGrid,
+  FULL_SYNTHETIC_GRID_N,
+  type FlipManifest,
+} from "./gate";
 
 function getArg(flag: string, envName: string, fallback?: string): string {
   const idx = process.argv.indexOf(flag);
@@ -91,23 +99,11 @@ function runSide(
   return JSON.parse(fs.readFileSync(outFile, "utf8")) as SideRunOutput;
 }
 
-function main() {
-  const baseDir = path.resolve(getArg("--base-dir", "BASE_DIR"));
-  const headDir = path.resolve(getArg("--head-dir", "HEAD_DIR"));
-  const repoRoot = path.resolve(getArg("--repo-root", "REPO_ROOT", headDir));
-  const outDir = path.resolve(getArg("--out-dir", "OUT_DIR"));
-  const seed = getArg("--seed", "SEED", "2026");
-  const gridN = getArg("--grid-n", "GRID_N", "500");
-
-  fs.mkdirSync(outDir, { recursive: true });
-  const here = path.dirname(fileURLToPath(import.meta.url));
-  const workerPath = path.join(here, "side-worker.mts");
-
-  const t0 = performance.now();
-  const baseOut = runSide(baseDir, repoRoot, path.join(outDir, "side-base.json"), seed, gridN, workerPath);
-  const headOut = runSide(headDir, repoRoot, path.join(outDir, "side-head.json"), seed, gridN, workerPath);
-  const wallMs = Math.round(performance.now() - t0);
-
+function compareSides(baseOut: SideRunOutput, headOut: SideRunOutput): {
+  summaries: CorpusSummary[];
+  wsRows: DiffRow[];
+  swRows: DiffRow[];
+} {
   const headByCorpus = new Map(headOut.corpora.map((c) => [c.name, c]));
   const summaries: CorpusSummary[] = [];
   const wsRows: DiffRow[] = [];
@@ -149,6 +145,42 @@ function main() {
       headMs: hc.elapsedMs,
     });
   }
+  return { summaries, wsRows, swRows };
+}
+
+function main() {
+  const baseDir = path.resolve(getArg("--base-dir", "BASE_DIR"));
+  const headDir = path.resolve(getArg("--head-dir", "HEAD_DIR"));
+  const repoRoot = path.resolve(getArg("--repo-root", "REPO_ROOT", headDir));
+  const outDir = path.resolve(getArg("--out-dir", "OUT_DIR"));
+  const seed = getArg("--seed", "SEED", "2026");
+  const requestedGridN = getArg("--grid-n", "GRID_N", "500");
+
+  fs.mkdirSync(outDir, { recursive: true });
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  const workerPath = path.join(here, "side-worker.mts");
+  const manifest: FlipManifest = readFlipManifest(path.join(here, "flip-manifest.json"));
+  let gridN = initialSyntheticGridN(requestedGridN, manifest.entries.length);
+  if (gridN !== requestedGridN) {
+    console.log("synthetic grid rows: requested=" + requestedGridN + " effective=" + gridN + " reason=manifest");
+  }
+
+  const t0 = performance.now();
+  let baseOut = runSide(baseDir, repoRoot, path.join(outDir, "side-base.json"), seed, gridN, workerPath);
+  let headOut = runSide(headDir, repoRoot, path.join(outDir, "side-head.json"), seed, gridN, workerPath);
+  let compared = compareSides(baseOut, headOut);
+  // The 500-row pull-request sample cannot vouch for a grid id past that sample.
+  if (shouldReevaluateFullGrid(Number(gridN), compared.wsRows.length)) {
+    const widened = String(FULL_SYNTHETIC_GRID_N);
+    console.log("synthetic grid rows: requested=" + gridN + " effective=" + widened + " reason=w->s");
+    gridN = widened;
+    baseOut = runSide(baseDir, repoRoot, path.join(outDir, "side-base.json"), seed, gridN, workerPath);
+    headOut = runSide(headDir, repoRoot, path.join(outDir, "side-head.json"), seed, gridN, workerPath);
+    compared = compareSides(baseOut, headOut);
+  }
+  const wallMs = Math.round(performance.now() - t0);
+  const { summaries, wsRows, swRows } = compared;
+  const decision = decideDifferentialGate(summaries.map((s) => s.total), [...wsRows, ...swRows], manifest);
 
   const totalCases = summaries.reduce((a, s) => a + s.total, 0);
   const totalWS = wsRows.length;
@@ -163,7 +195,10 @@ function main() {
     totalCases,
     totalWS,
     totalSW,
-    gate: differentialGate(summaries.map((s) => s.total), totalWS),
+    wsListed: decision.listedWs,
+    wsUnlisted: decision.unlistedWs,
+    wsNotObserved: decision.stale,
+    gate: decision.result,
     corpora: summaries,
     wsFlips: wsRows,
     swFlips: swRows,
@@ -189,6 +224,7 @@ function main() {
     ),
     "",
     "Totals: cases=" + totalCases + " w->s=" + totalWS + " s->w=" + totalSW + " wallMs=" + wallMs + " gate=" + report.gate,
+    ...formatWsCountLines(decision),
   ];
   const md = mdLines.join("\n") + "\n";
   fs.writeFileSync(path.join(outDir, "differential-summary.md"), md, "utf8");
@@ -207,8 +243,8 @@ function main() {
           ").",
       );
     }
-    if (totalWS > 0) {
-      console.error("HARD FAIL: " + totalWS + " withhold->serve flip(s) detected.");
+    if (decision.unlistedWs > 0) {
+      console.error("HARD FAIL: " + decision.unlistedWs + " withhold->serve flip(s) detected.");
     }
     process.exit(1);
   }

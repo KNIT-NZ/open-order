@@ -9,6 +9,7 @@ import { buildUnitPolarityCases } from "./corpora/unit-polarity";
 import { buildMatrixScenarios, buildG4Scenarios, buildGridScenarios } from "./corpora/route-matrix";
 import { buildSoPackCases, buildTargetedSoCases, buildCorpusMatrixV12Cases } from "./corpora/so-pack";
 import { buildGrid484Cases, buildGrid8000Cases } from "./corpora/synthetic-grids";
+import { DIFFERENTIAL_CORPUS } from "./corpora/names";
 import type { DirectCase, RouteScenario, SideCorpusOutput, SideRunOutput } from "./corpora/types";
 
 function getArg(flag: string, envName: string, fallback?: string): string {
@@ -52,17 +53,17 @@ async function main() {
 
   const tAll = performance.now();
   const corpora: SideCorpusOutput[] = [];
-  corpora.push(runDirectCorpus("ow2", buildOw2Cases(repoRoot)));
-  corpora.push(await runRouteCorpus("matrix", buildMatrixScenarios()));
-  corpora.push(await runRouteCorpus("g4", buildG4Scenarios()));
-  corpora.push(runDirectCorpus("blind", buildBlindSoCases(repoRoot)));
-  corpora.push(runDirectCorpus("unit", buildUnitPolarityCases()));
-  corpora.push(await runRouteCorpus("grid", buildGridScenarios(seed, gridN)));
-  corpora.push(runDirectCorpus("so-pack", buildSoPackCases(repoRoot)));
-  corpora.push(runDirectCorpus("targeted-so", buildTargetedSoCases(repoRoot)));
-  corpora.push(runDirectCorpus("corpus-matrix-v1.2", buildCorpusMatrixV12Cases(repoRoot)));
-  corpora.push(runDirectCorpus("grid484", buildGrid484Cases()));
-  corpora.push(runDirectCorpus("grid8000", buildGrid8000Cases(seed)));
+  corpora.push(runDirectCorpus(DIFFERENTIAL_CORPUS.ow2, buildOw2Cases(repoRoot)));
+  corpora.push(await runRouteCorpus(DIFFERENTIAL_CORPUS.matrix, buildMatrixScenarios()));
+  corpora.push(await runRouteCorpus(DIFFERENTIAL_CORPUS.g4, buildG4Scenarios()));
+  corpora.push(runDirectCorpus(DIFFERENTIAL_CORPUS.blind, buildBlindSoCases(repoRoot)));
+  corpora.push(runDirectCorpus(DIFFERENTIAL_CORPUS.unit, buildUnitPolarityCases()));
+  corpora.push(await runRouteCorpus(DIFFERENTIAL_CORPUS.grid, buildGridScenarios(seed, gridN)));
+  corpora.push(runDirectCorpus(DIFFERENTIAL_CORPUS.soPack, buildSoPackCases(repoRoot)));
+  corpora.push(runDirectCorpus(DIFFERENTIAL_CORPUS.targetedSo, buildTargetedSoCases(repoRoot)));
+  corpora.push(runDirectCorpus(DIFFERENTIAL_CORPUS.corpusMatrixV12, buildCorpusMatrixV12Cases(repoRoot)));
+  corpora.push(runDirectCorpus(DIFFERENTIAL_CORPUS.grid484, buildGrid484Cases()));
+  corpora.push(runDirectCorpus(DIFFERENTIAL_CORPUS.grid8000, buildGrid8000Cases(seed)));
 
   const output: SideRunOutput = {
     sideDir: process.cwd(),

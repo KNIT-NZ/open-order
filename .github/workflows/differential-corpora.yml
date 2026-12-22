@@ -75,6 +75,8 @@ jobs:
 
       - name: Run differential corpora
         env:
+          # Pull requests sample 500 grid rows. run.mts evaluates the scheduled 8000-row
+          # set when flip-manifest.json is non-empty or the sample observes any w->s flip.
           GRID_N: ${{ github.event_name == 'pull_request' && '500' || '8000' }}
         run: |
           set -euo pipefail
