@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import path from "node:path";
 import test from "node:test";
 import { compareCorpus, FIXED_PACK_SHA256, type LiveCorpus } from "../scripts/so-cutover-start-state.mjs";
 import {
@@ -203,6 +205,28 @@ test("the host guard rejects non-loopback hosts before any query", async () => {
     await assert.rejects(() => run(databaseUrl, true, client), /non-loopback|not a loopback/);
     assert.equal(queried, false, databaseUrl);
   }
+});
+
+test("the CLI entry refuses a non-local URL before connecting", { timeout: 20_000 }, () => {
+  const tsx = path.join(process.cwd(), "node_modules", ".bin", "tsx");
+  const script = path.join(process.cwd(), "scripts", "bootstrap-local-standing-orders.ts");
+  const runCli = (databaseUrl: string) => spawnSync(tsx, [script, "--dry-run"], {
+    cwd: process.cwd(),
+    encoding: "utf8",
+    timeout: 5_000,
+    killSignal: "SIGKILL",
+    env: { ...process.env, DATABASE_URL: databaseUrl },
+  });
+  const remote = runCli("postgres://192.0.2.1/db");
+  assert.equal(remote.error, undefined);
+  assert.equal(remote.signal, null);
+  assert.notEqual(remote.status, 0);
+  assert.match(remote.stderr, /Refusing non-loopback DATABASE_URL host/);
+  const query = runCli("postgres://192.0.2.1/db?");
+  assert.equal(query.error, undefined);
+  assert.equal(query.signal, null);
+  assert.notEqual(query.status, 0);
+  assert.match(query.stderr, /DATABASE_URL query parameters aren't allowed/);
 });
 
 test("query parameters are refused before a client is created", async () => {
