@@ -2,6 +2,7 @@
 // Synthetic units and labels only. Search and models are not called.
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { pathToFileURL } from "node:url";
@@ -560,8 +561,13 @@ async function loadMutant(name: string, from: string, to: string): Promise<typeo
   const sourcePath = path.join(process.cwd(), "lib/ai/act-actor.ts");
   const source = fs.readFileSync(sourcePath, "utf8");
   assert.equal(source.includes(from), true, name);
-  const file = path.join(process.cwd(), "lib/ai", `act-actor-mutant-${name}.ts`);
-  fs.writeFileSync(file, source.replace(from, to));
+  const mechanisms = pathToFileURL(path.join(process.cwd(), "lib/procedural-mechanisms.js")).href;
+  const rewritten = source.replace(from, to).replace(
+    'from "../procedural-mechanisms.js"',
+    `from ${JSON.stringify(mechanisms)}`,
+  );
+  const file = path.join(os.tmpdir(), `act-actor-mutant-${name}-${process.pid}.ts`);
+  fs.writeFileSync(file, rewritten);
   try {
     return await import(pathToFileURL(file).href);
   } finally {
@@ -587,17 +593,20 @@ test("a bare yes over a leave exception is dropped for an explanation and qualif
   const unit = ban(LEAVE_BAN, "SO 901");
   const withLeave = "Bottom line:\nYes, the Speaker may suspend a sitting of the House with leave [SO 901].";
   const onlyLeave = "Bottom line:\nYes, the Speaker may suspend a sitting of the House only with leave [SO 901].";
-  assert.equal(shapeLeave!(withLeave, EXPLAIN, [unit]), "Bottom line:\nThe Speaker may suspend a sitting of the House with leave [SO 901].");
-  assert.equal(shapeLeave!(onlyLeave, EXPLAIN, [unit]), "Bottom line:\nThe Speaker may suspend a sitting of the House only with leave [SO 901].");
-  assert.equal(shapeLeave!(withLeave, YES_NO, [unit]), "Bottom line:\nWith leave: the Speaker may suspend a sitting of the House with leave [SO 901].");
-  assert.equal(shapeLeave!(onlyLeave, YES_NO, [unit]), "Bottom line:\nOnly with leave: the Speaker may suspend a sitting of the House only with leave [SO 901].");
+  assert.equal(shapeLeave!(withLeave, EXPLAIN, [unit]), "Bottom line:\nthe Speaker may suspend a sitting of the House with leave [SO 901].");
+  assert.equal(shapeLeave!(onlyLeave, EXPLAIN, [unit]), "Bottom line:\nthe Speaker may suspend a sitting of the House only with leave [SO 901].");
+  assert.equal(shapeLeave!(withLeave, YES_NO, [unit]), "Bottom line:\nwith leave: the Speaker may suspend a sitting of the House with leave [SO 901].");
+  assert.equal(shapeLeave!(onlyLeave, YES_NO, [unit]), "Bottom line:\nonly with leave: the Speaker may suspend a sitting of the House only with leave [SO 901].");
+  assert.equal(shapeLeave!(withLeave, YES_NO, [unit]).includes("only"), false);
+  const noQualifier = "Bottom line:\nYes, the Speaker may suspend a sitting of the House [SO 901].";
+  assert.equal(shapeLeave!(noQualifier, YES_NO, [unit]), "Bottom line:\nthe Speaker may suspend a sitting of the House [SO 901].");
   for (const shaped of [shapeLeave!(withLeave, EXPLAIN, [unit]), shapeLeave!(onlyLeave, YES_NO, [unit])]) {
     assert.equal(answerGrantsProhibitedAct!(shaped, [unit]), false);
   }
   const gerund = ban("The Speaker is prohibited from suspending a sitting of the House without leave.", "SO 901");
-  assert.equal(shapeLeave!(withLeave, EXPLAIN, [gerund]), "Bottom line:\nThe Speaker may suspend a sitting of the House with leave [SO 901].");
+  assert.equal(shapeLeave!(withLeave, EXPLAIN, [gerund]), "Bottom line:\nthe Speaker may suspend a sitting of the House with leave [SO 901].");
   const exceptLeave = ban("The Speaker may not suspend a sitting of the House except with leave.", "SO 901");
-  assert.equal(shapeLeave!(onlyLeave, EXPLAIN, [exceptLeave]), "Bottom line:\nThe Speaker may suspend a sitting of the House only with leave [SO 901].");
+  assert.equal(shapeLeave!(onlyLeave, EXPLAIN, [exceptLeave]), "Bottom line:\nthe Speaker may suspend a sitting of the House only with leave [SO 901].");
   const grant = ban("The Speaker may suspend a sitting of the House.", "SO 901");
   assert.equal(shapeLeave!(withLeave, EXPLAIN, [grant]), withLeave);
   const mutant = await loadMutant(
@@ -617,12 +626,44 @@ test("except before leave does not state the leave", async () => {
   assert.equal(grants(claim(stated), [unit]), false);
   const mutant = await withheldByMutant(
     "except",
-    '["not", "no", "never", "nor", "neither", "without", "except"]',
-    '["not", "no", "never", "nor", "neither", "without"]',
+    '["not", "no", "never", "nor", "neither", "without", "except", "excepting", "save", "unless"]',
+    '["not", "no", "never", "nor", "neither", "without", "excepting", "save", "unless"]',
     claim(reversed),
     [unit],
   );
   assert.equal(mutant, false);
+});
+
+test("excepting, save and unless do not state leave", async () => {
+  const grant = ban("A member may refer to a synthetic matter.", PERMIT_LABEL);
+  const bare = ban("A member must not refer to a synthetic matter without leave.", LABEL);
+  const full = '["not", "no", "never", "nor", "neither", "without", "except", "excepting", "save", "unless"]';
+  const forms: Array<[string, string, string]> = [
+    ["excepting", "excepting by leave", '["not", "no", "never", "nor", "neither", "without", "except", "save", "unless"]'],
+    ["save", "save by leave", '["not", "no", "never", "nor", "neither", "without", "except", "excepting", "unless"]'],
+    ["unless", "unless by leave", '["not", "no", "never", "nor", "neither", "without", "except", "excepting", "save"]'],
+  ];
+  const stated = `A member may refer to a synthetic matter except that by leave [${LABEL}] [${PERMIT_LABEL}].`;
+  assert.equal(grants(claim(stated), [grant, bare]), true, "except that");
+  assert.equal(grants(claim(`A member may refer to a synthetic matter except that by leave of the Speaker [${LABEL}] [${PERMIT_LABEL}].`), [grant, bare]), true, "except that speaker");
+  for (const [name, phrase, without] of forms) {
+    const sentence = `A member may refer to a synthetic matter ${phrase} [${LABEL}] [${PERMIT_LABEL}].`;
+    assert.equal(grants(claim(sentence), [grant, bare]), true, name);
+    const speaker = `A member may refer to a synthetic matter ${phrase} of the Speaker [${LABEL}] [${PERMIT_LABEL}].`;
+    assert.equal(grants(claim(speaker), [grant, bare]), true, name + " speaker");
+    const mutant = await withheldByMutant(name, full, without, claim(sentence), [grant, bare]);
+    assert.equal(mutant, false, name);
+  }
+  const speaker = `A member may refer to a synthetic matter unless by leave of the Speaker [${LABEL}] [${PERMIT_LABEL}].`;
+  const speakerMutant = await withheldByMutant(
+    "unless-speaker",
+    full,
+    '["not", "no", "never", "nor", "neither", "without", "except", "excepting", "save"]',
+    claim(speaker),
+    [grant, bare],
+  );
+  assert.equal(speakerMutant, true);
+  assert.equal(grants(claim(`A member may refer to a synthetic matter by leave [${LABEL}] [${PERMIT_LABEL}].`), [grant, bare]), false);
 });
 
 test("bare leave is not leave of another actor", async () => {

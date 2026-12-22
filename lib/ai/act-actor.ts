@@ -504,24 +504,96 @@ function yesNoQuestion(question: string): boolean {
 }
 
 function bareYesLength(line: string): number {
-  if (line.length < 5 || line.slice(0, 3).toLowerCase() !== "yes" || line[3] !== ",") return 0;
-  let index = 4;
-  while (index < line.length && line[index] === " ") index += 1;
-  return index > 4 ? index : 0;
+  return line.startsWith("Yes, ") ? 5 : 0;
 }
 
-function positiveLeavePhrase(text: string): string {
-  const flatText = flat(text);
-  for (const form of ["only with leave", "with the leave", "by leave", "with leave"]) {
-    let at = 0;
-    while (at < flatText.length) {
-      const found = flatText.indexOf(form, at);
-      if (found < 0) break;
-      if (boundaryBefore(flatText, found) && boundaryAfter(flatText, found + form.length) && !leaveFormNegated(flatText, found)) return form;
+function wordEnd(text: string, index: number): number {
+  let next = index + 1;
+  while (next < text.length && letterChar(text.charCodeAt(next))) next += 1;
+  return next;
+}
+
+function actIndex(text: string, act: string): number {
+  const stem = suffixStem(act);
+  let index = 0;
+  while (index < text.length) {
+    while (index < text.length && !letterChar(text.charCodeAt(index))) index += 1;
+    if (index >= text.length) return -1;
+    const next = wordEnd(text, index);
+    const token = text.slice(index, next);
+    if (token === act || suffixStem(token) === stem) return index;
+    index = next;
+  }
+  return -1;
+}
+
+function hasPermissionMark(text: string, index: number): boolean {
+  if (!boundaryBefore(text, index)) return false;
+  for (const mark of ["is permitted to", "are permitted to", "is allowed to", "are allowed to", "is entitled to", "are entitled to", "is able to", "are able to", "may", "can", "could"]) {
+    if (text.startsWith(mark, index) && boundaryAfter(text, index + mark.length)) return true;
+  }
+  return false;
+}
+
+/**
+ * The leave qualifier of this act, copied from the sentence.
+ * "only" is included only when the sentence writes it immediately before the leave.
+ * A leave form on another permission in the same sentence is not this act's qualifier.
+ */
+function leaveQualifierSlice(sentence: string, act: string): string {
+  const lower = sentence.toLowerCase();
+  const actAt = actIndex(lower, act);
+  if (actAt < 0) return "";
+  let clauseFrom = 0;
+  for (let index = actAt - 1; index >= 0; index -= 1) {
+    const char = lower[index];
+    if (char === "." || char === ";" || char === "!" || char === "?") {
+      clauseFrom = index + 1;
+      break;
+    }
+  }
+  let clauseTo = lower.length;
+  for (let index = actAt; index < lower.length; index += 1) {
+    const char = lower[index];
+    if (char === "." || char === ";" || char === "!" || char === "?" || char === "[") {
+      clauseTo = index;
+      break;
+    }
+  }
+  let modalAt = -1;
+  let earlierPermission = false;
+  for (let index = clauseFrom; index < actAt; index += 1) {
+    if (!hasPermissionMark(lower, index)) continue;
+    if (modalAt >= 0) earlierPermission = true;
+    modalAt = index;
+  }
+  const regionFrom = earlierPermission && modalAt >= 0 ? modalAt : clauseFrom;
+  let regionTo = clauseTo;
+  for (let index = actAt; index < clauseTo; index += 1) {
+    if (hasPermissionMark(lower, index)) {
+      regionTo = index;
+      break;
+    }
+  }
+  const forms = ["only with leave", "with the leave", "by leave", "with leave"];
+  let bestStart = -1;
+  let bestEnd = -1;
+  for (const form of forms) {
+    let at = regionFrom;
+    while (at < regionTo) {
+      const found = lower.indexOf(form, at);
+      if (found < 0 || found >= regionTo) break;
+      const end = found + form.length;
+      if (boundaryBefore(lower, found) && boundaryAfter(lower, end) && !leaveFormNegated(lower, found)
+        && (bestStart < 0 || found < bestStart || (found === bestStart && end > bestEnd))) {
+        bestStart = found;
+        bestEnd = end;
+      }
       at = found + 1;
     }
   }
-  return "";
+  if (bestStart < 0) return "";
+  return sentence.slice(bestStart, bestEnd);
 }
 
 function claimHasAct(claim: string, word: string): boolean {
@@ -539,7 +611,7 @@ function claimHasAct(claim: string, word: string): boolean {
   return false;
 }
 
-function unitProhibitsActWithLeave(content: string, claim: string): boolean {
+function prohibitedLeaveAct(content: string, claim: string): string {
   const claimFlat = flat(claim);
   for (const clause of polarityClauses(content)) {
     if (prohibitionSpans(clause).length === 0) continue;
@@ -552,16 +624,17 @@ function unitProhibitsActWithLeave(content: string, claim: string): boolean {
     const brackets = nextCloseBrackets(clause);
     for (const span of prohibitionSpans(clause)) {
       const read = polarityAct(clause, span.end, stops, brackets);
-      if (read && claimHasAct(claimFlat, read.word)) return true;
+      if (read && claimHasAct(claimFlat, read.word)) return read.word;
     }
   }
-  return false;
+  return "";
 }
 
 /**
  * A bare "Yes," over a prohibition that states a leave exception.
- * An explanatory question drops the lead. A yes/no question leads with the leave qualification.
- * The rest of the sentence, including the leave words and the citation, stays as written.
+ * An explanatory question drops that token and the one space after it. The rest stays as written.
+ * A yes/no question leads with the qualifier copied from this act, or with nothing when the sentence has none.
+ * The label does not add "only". The qualifier inside the sentence stays, citation included.
  */
 export function shapeProhibitionLeaveLead(
   answerText: string,
@@ -573,12 +646,16 @@ export function shapeProhibitionLeaveLead(
   const lead = bareYesLength(bottom);
   if (lead === 0) return answer;
   const rest = bottom.slice(lead);
-  const phrase = positiveLeavePhrase(rest);
-  if (!phrase) return answer;
-  if (!units.some((unit) => citedIn(answer, unit) && unitProhibitsActWithLeave(String(unit.sectionContent ?? ""), rest))) return answer;
-  const shaped = yesNoQuestion(question)
-    ? `${phrase[0].toUpperCase()}${phrase.slice(1)}: ${rest}`
-    : rest[0].toUpperCase() + rest.slice(1);
+  let act = "";
+  for (const unit of units) {
+    if (!citedIn(answer, unit)) continue;
+    act = prohibitedLeaveAct(String(unit.sectionContent ?? ""), rest);
+    if (act) break;
+  }
+  if (!act) return answer;
+  const qualifier = leaveQualifierSlice(rest, act);
+  if (!yesNoQuestion(question) && !qualifier) return answer;
+  const shaped = yesNoQuestion(question) && qualifier ? `${qualifier}: ${rest}` : rest;
   const at = answer.indexOf(bottom);
   if (at < 0) return answer;
   return answer.slice(0, at) + shaped + answer.slice(at + bottom.length);
@@ -911,8 +988,8 @@ const PERMISSION_FORMS: Readonly<Record<string, readonly string[]>> = {
 };
 /** Leave a claim can state in place of a bare without-leave arm. Longest first. */
 const LEAVE_FORMS = ["with the leave", "with leave", "by leave"];
-const LEAVE_NEGATORS = new Set(["not", "no", "never", "nor", "neither", "without", "except"]);
-const LEAVE_SKIP = new Set(["only", "the", "just", "merely", "solely"]);
+const LEAVE_NEGATORS = new Set(["not", "no", "never", "nor", "neither", "without", "except", "excepting", "save", "unless"]);
+const LEAVE_SKIP = new Set(["only", "the", "just", "merely", "solely", "that"]);
 const REPORT_VERBS = new Set([
   "establish", "establishes", "say", "says", "state", "states", "show", "shows", "hold", "holds",
   "find", "finds", "report", "reports", "confirm", "confirms", "indicate", "indicates",
@@ -2109,7 +2186,7 @@ function formHasWord(form: string, word: string): boolean {
   return false;
 }
 
-/** True when a negator governs this leave form. "only" and "the" do not, so "only with leave" still states leave. "except" does, so "except by leave" does not state leave. */
+/** True when a negator governs this leave form. "only", "the" and "that" do not, so "only with leave" still states leave and "except that by leave" is still read as except. "except", "excepting", "save" and "unless" do, so "except by leave" does not state leave. */
 function leaveFormNegated(claim: string, index: number): boolean {
   let cursor = index;
   for (let hop = 0; hop < 3; hop += 1) {
