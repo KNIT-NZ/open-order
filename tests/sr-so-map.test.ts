@@ -1,12 +1,17 @@
 // The reviewed ruling-to-order map: both gate limbs, the pinned bytes, and the two consumers.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import test from "node:test";
 import { producerView, verifyClaimSupport, type VerifierInput, type VerifierUnit } from "../lib/ai/claim-support-verifier";
 import {
   governingSoForRuling,
   loadMapRows,
+  mapCandidatePaths,
+  readMapFile,
+  resolveSoPin,
   reviewStateAllowsGoverning,
   rowMayGovern,
   soPinAllowsGoverning,
@@ -95,6 +100,35 @@ test("limb 2 guard mutation: removing the pin check admits a general-practice ro
   assert.doesNotThrow(() => assertEligibleUse(rows, rowMayGovern));
 });
 
+test("limb 2 guard mutation: Unknown and spaced unknown stay unset", () => {
+  const probes: SrSoMapRow[] = [
+    { ruling: "probe-unknown-case", so_pin: "Unknown", confidence: "none", reason: "case", evidence_line: "L1", review_state: "reviewed" },
+    { ruling: "probe-unknown-space", so_pin: " unknown ", confidence: "none", reason: "space", evidence_line: "L1", review_state: "reviewed" },
+  ];
+  const exactOnly = (row: SrSoMapRow) => reviewStateAllowsGoverning(row.review_state)
+    && row.so_pin !== "unknown"
+    && row.so_pin.trim() !== "";
+  assert.equal(probes.filter(exactOnly).length, 2);
+  assert.equal(probes.filter(rowMayGovern).length, 0);
+  assert.equal(soPinAllowsGoverning("Unknown"), false);
+  assert.equal(soPinAllowsGoverning(" unknown "), false);
+});
+
+test("the loader reads the fallback path when the primary path is missing", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "sr-so-map-"));
+  const fallback = path.join(dir, "SR-SO-MAP-v1d.tsv");
+  writeFileSync(fallback, mapBytes);
+  const missing = path.join(dir, "absent.tsv");
+  const bytes = readMapFile([missing, fallback]);
+  assert.ok(bytes);
+  assert.equal(createHash("sha256").update(bytes).digest("hex"), MAP_SHA256);
+  assert.equal(readMapFile([missing]), null);
+  const candidates = mapCandidatePaths();
+  assert.equal(candidates[1], path.join(process.cwd(), "data/authority/SR-SO-MAP-v1d.tsv"));
+  assert.equal(candidates[0].endsWith(`${path.sep}data${path.sep}authority${path.sep}SR-SO-MAP-v1d.tsv`), true);
+  rmSync(dir, { recursive: true });
+});
+
 const MINUTES = "A member may speak for 10 minutes.";
 const ruling = (label: string, body = MINUTES) => ({ citationLabel: label, sectionContent: body, documentCorpus: "speakers_rulings" });
 const order = (label: string, body = MINUTES) => ({ citationLabel: label, sectionContent: body, documentCorpus: "standing_orders" });
@@ -120,6 +154,29 @@ test("sentenceCountFailure: a pin whose order is outside the admitted pack stays
 
 test("sentenceCountFailure: a pinned order whose text does not support the count stays withheld", () => {
   assert.equal(countClaimFailure(COUNT_CLAIM, [ruling("2/3"), order("SO 6", "A member may speak for 5 minutes.")]), "no_match");
+});
+
+const COUNT_SENTENCE = "The report must be presented not more than 15 working days after referral";
+const OTHER_SENTENCE = "The report must be presented not more than 5 working days after referral";
+
+test("sentenceCountFailure: each applied pin serves only when its order is admitted and the text passes", () => {
+  const applied = loadMapRows().filter((row) => rowMayGovern(row) && resolveSoPin(row.so_pin) !== null);
+  assert.equal(applied.length, 133);
+  for (const id of ["162/1", "181/5", "226/1"]) assert.equal(governingSoForRuling(id), null, id);
+  for (const row of applied) {
+    const resolved = governingSoForRuling(row.ruling);
+    assert.ok(resolved, row.ruling);
+    const marker = /\(([^)]+)\)$/.exec(resolved.cpk)?.[1];
+    const supporting = marker ? `(${marker}) ${COUNT_SENTENCE}.` : `${COUNT_SENTENCE}.`;
+    const other = marker ? `(${marker}) ${OTHER_SENTENCE}.` : `${OTHER_SENTENCE}.`;
+    const claim = `${COUNT_SENTENCE} [SR ${row.ruling}].`;
+    const cited = ruling(row.ruling, `${COUNT_SENTENCE}.`);
+    const admitted = order(resolved.parentCpk, supporting);
+    const mismatched = order(resolved.parentCpk, other);
+    assert.notEqual(countClaimFailure(claim, [cited]), null, `${row.ruling} outside the pack`);
+    assert.notEqual(countClaimFailure(claim, [cited, mismatched]), null, `${row.ruling} text does not pass`);
+    assert.equal(countClaimFailure(claim, [cited, admitted]), null, `${row.ruling} admitted and supported`);
+  }
 });
 
 const QUOTE = "The House may suspend the sitting when the Speaker so decides.";

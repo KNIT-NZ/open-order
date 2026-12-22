@@ -3,18 +3,19 @@
  *
  * A row may supply governing authority only when both limbs hold:
  * the review state is one of the two allowlisted states, and the pin is set.
- * "unknown" is unset. A general-practice row is reviewed and still unset, so the
+ * "unknown", in any case and with surrounding spaces, is unset. A general-practice row is reviewed and still unset, so the
  * pin limb is required. An act-id pin is not a Standing Order provision key, so
  * it stays eligible for the count and does not attest a Standing Order.
  * The file is read once. Nothing from a question, answer or prompt is logged.
  */
 import { readFileSync } from "node:fs";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const GOVERNING_REVIEW_STATES = ["reviewed", "explicit-so-ref-verified-v2"] as const;
 
 const REVIEW_ALLOWLIST: ReadonlySet<string> = new Set(GOVERNING_REVIEW_STATES);
-const MAP_URL = new URL("../../data/authority/SR-SO-MAP-v1d.tsv", import.meta.url);
+const MAP_FILE = "data/authority/SR-SO-MAP-v1d.tsv";
 const HEADER = ["ruling", "so_pin", "confidence", "reason", "evidence_line", "review_state"];
 const SO_PIN = /^so-(\d+[A-Za-z]*)((?:\([^)]+\))*)$/;
 
@@ -39,9 +40,10 @@ export function reviewStateAllowsGoverning(reviewState: string): boolean {
   return REVIEW_ALLOWLIST.has(reviewState);
 }
 
-/** Limb 2: the pin is present. "unknown" is unset, and so is a blank pin. */
+/** Limb 2: the pin is present. Blank, and "unknown" in any case, are unset. */
 export function soPinAllowsGoverning(soPin: string): boolean {
-  return soPin !== "unknown" && soPin.trim() !== "";
+  const pin = soPin.trim().toLowerCase();
+  return pin !== "" && pin !== "unknown";
 }
 
 /** Both limbs. Removing either one admits a row the other limb still excludes. */
@@ -70,6 +72,26 @@ export function citationMatchesResolvedSo(citationLabel: string, resolved: Resol
   if (!so || so[1].includes("/")) return false;
   const cpk = `SO ${so[1]}${so[2].replace(/\s+/g, "")}`;
   return cpk === resolved.parentCpk || cpk === resolved.cpk;
+}
+
+/** The path beside this module, then the path from the process working directory. */
+export function mapCandidatePaths(): readonly string[] {
+  return [
+    fileURLToPath(new URL(`../../${MAP_FILE}`, import.meta.url)),
+    path.join(process.cwd(), MAP_FILE),
+  ];
+}
+
+/** The first path that can be read, or null when every path is missing. */
+export function readMapFile(paths: readonly string[]): Buffer | null {
+  for (const candidate of paths) {
+    try {
+      return readFileSync(candidate);
+    } catch {
+      // The bundled module may not sit next to data/. Try the next path.
+    }
+  }
+  return null;
 }
 
 let cache: Map<string, SrSoMapRow> | null | undefined;
@@ -103,7 +125,8 @@ function parseMap(bytes: Buffer): Map<string, SrSoMapRow> {
 function rowsOrNull(): Map<string, SrSoMapRow> | null {
   if (cache !== undefined) return cache;
   try {
-    cache = parseMap(readFileSync(MAP_URL));
+    const bytes = readMapFile(mapCandidatePaths());
+    cache = bytes ? parseMap(bytes) : null;
   } catch {
     cache = null;
   }
