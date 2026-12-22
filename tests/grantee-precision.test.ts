@@ -72,14 +72,91 @@ test("passive and subjectless may clauses are blocked before the selector and pa
   }
 });
 
-test("a subjectless prohibition is blocked before the selector and passes after it", () => {
-  const question = "May a member announce the result?";
-  const before = guard(question, SUBJECTLESS_BAN);
+test("a subjectless prohibition of the asked act is blocked before the selector and passes after it", () => {
+  const question = "May a member record the tally?";
+  const source = "The tally may not be entered before the roll is called.";
+  const before = guard(question, source);
   assert.equal(before.fires, true);
   assert.equal(before.reason, "unmatched-negative-only");
-  const after = precise(question, SUBJECTLESS_BAN);
+  const after = precise(question, source);
   assert.equal(after.fires, false);
   assert.equal(after.reason, "subjectless-prohibition");
+  const otherAct = precise("May a member announce the result?", SUBJECTLESS_BAN);
+  assert.equal(otherAct.fires, true);
+  assert.equal(otherAct.reason, "unmatched-negative-only");
+});
+
+test("a parsed passive or subjectless may clears when the act and object match", () => {
+  const entered = "The tally may be entered when the roll is called.";
+  const beforeEntered = guard("May a member record the tally?", entered);
+  assert.equal(beforeEntered.fires, true);
+  assert.equal(beforeEntered.reason, "unmatched-verb");
+  const afterEntered = precise("May a member record the tally?", entered);
+  assert.equal(afterEntered.fires, false);
+  assert.equal(afterEntered.reason, "subjectless-may");
+  const paper = "The paper may record the tally when the roll is called.";
+  const beforePaper = guard("May a member record the tally?", paper);
+  assert.equal(beforePaper.fires, true);
+  assert.equal(beforePaper.reason, "different-body");
+  const afterPaper = precise("May a member record the tally?", paper);
+  assert.equal(afterPaper.fires, false);
+  assert.equal(afterPaper.reason, "subjectless-may");
+  const wrongObject = precise("May a member record the roll?", PASSIVE);
+  assert.equal(wrongObject.fires, true);
+});
+
+test("timing and procedure rules for the asked act pass, including notice and step order", () => {
+  const notice = "The clerk may receive notice at least two days before a member records the tally.";
+  const beforeNotice = guard("May a member record the tally?", notice);
+  assert.equal(beforeNotice.fires, true);
+  const afterNotice = precise("May a member record the tally?", notice);
+  assert.equal(afterNotice.fires, false);
+  assert.equal(afterNotice.reason, "timing-procedure");
+  const limit = "Notice may be lodged no later than two days before the tally is recorded.";
+  const beforeLimit = guard("May a member record the tally?", limit);
+  assert.equal(beforeLimit.fires, true);
+  const afterLimit = precise("May a member record the tally?", limit);
+  assert.equal(afterLimit.fires, false);
+  assert.equal(afterLimit.reason, "timing-procedure");
+  const steps = "The clerk may call the roll before a member records the tally.";
+  const afterSteps = precise("May a member record the tally?", steps);
+  assert.equal(afterSteps.fires, false);
+  assert.equal(afterSteps.reason, "timing-procedure");
+});
+
+test("an unmatched verb clears only for a close act with the same object", () => {
+  const synonym = "A member must enter the tally when the roll is called. The Speaker may suspend the sitting.";
+  const before = guard("Must a member record the tally?", synonym);
+  assert.equal(before.fires, true);
+  assert.equal(before.reason, "unmatched-verb");
+  const after = precise("Must a member record the tally?", synonym);
+  assert.equal(after.fires, false);
+  assert.equal(after.reason, "duty-not-power");
+  const nominal = "A recording of the tally may be made when the roll is called. The Speaker may suspend the sitting.";
+  const afterNominal = precise("May a member record the tally?", nominal);
+  assert.equal(afterNominal.fires, false);
+  assert.equal(afterNominal.reason, "subjectless-may");
+  const objectOnly = "A member must announce the tally. The Speaker may suspend the sitting.";
+  const kept = precise("Must a member record the tally?", objectOnly);
+  assert.equal(kept.fires, true);
+  assert.equal(kept.reason, "unmatched-verb");
+});
+
+test("a unit that does not govern the asked act stays blocked", () => {
+  const question = "May a member record the tally?";
+  const cases: Array<[string, string]> = [
+    ["different act", "The Speaker may publish the tally."],
+    ["definition", "Tally means the count of votes cast. The Speaker may publish the tally."],
+    ["cross reference", "See the provision on the tally. The Speaker may correct the tally."],
+    ["different body", "The Speaker may record the tally."],
+  ];
+  for (const [name, source] of cases) {
+    const before = guard(question, source);
+    assert.equal(before.fires, true, name);
+    const after = precise(question, source);
+    assert.equal(after.fires, true, name);
+    assert.equal(after.reason, before.reason, name);
+  }
 });
 
 test("a timetable rule is blocked before the selector and passes after it", () => {

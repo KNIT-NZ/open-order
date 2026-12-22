@@ -1,8 +1,10 @@
 import {
+  GRANTEE_ACTOR_HEADS,
   granteeAskedActor,
   granteeClauses,
   granteeGuard,
-  granteeSelectClause,
+  granteeWords,
+  stem,
 } from "@/lib/procedural-mechanisms";
 
 /**
@@ -15,8 +17,38 @@ const TIMETABLE_VERBS = new Set([
   "meet", "sit", "rise", "adjourn", "commence", "resume", "lapse", "expire", "begin", "close", "open",
 ]);
 
+const LIGHT_VERBS = new Set(["make", "made", "be", "have", "do", "take", "taken"]);
+
+const ACT_SYNONYMS: readonly (readonly string[])[] = [
+  ["record", "enter", "log"],
+  ["move", "motion"],
+  ["suspend", "suspension"],
+  ["postpone", "defer"],
+  ["file", "lodge"],
+];
+
+const OBJECT_STOP = new Set([
+  "when", "before", "after", "until", "while", "where", "once", "if", "unless", "provided",
+  "during", "following", "prior", "then",
+]);
+
+const SKIP_OBJECT = new Set([
+  "the", "a", "an", "any", "this", "that", "these", "those", "be", "is", "are", "was", "were",
+  "to", "of", "for", "on", "in", "at", "by", "and", "or",
+]);
+
+const QUESTION_SKIP = new Set([
+  ...SKIP_OBJECT,
+  "when", "what", "who", "whom", "how", "where", "why", "which",
+  "do", "does", "did", "been", "being", "can", "could", "may", "might", "must", "shall", "should", "will", "would",
+]);
+
 const QUALIFIER_SENTENCE = /\b(?:provided that|provided always|unless\b|subject to\b|except when\b|except where\b|with the leave\b|by leave\b|\bif\b)\b/i;
 
+const TIMING_TEXT = /\b(?:no later than|not later than|not less than|at least|within|notice|before|after|until|during|once|following|prior|o'clock|days)\b|\bat\s+(?:\d|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b/i;
+
+type GuardHead = { head?: string; pre?: string[] };
+type GuardConjunct = { heads?: GuardHead[] };
 type GuardClause = {
   modal?: string;
   negative?: boolean;
@@ -26,8 +58,8 @@ type GuardClause = {
   verbStem?: string;
   after?: string;
   sentence?: string;
-  subject?: { universal?: boolean; conjuncts?: unknown[] } | null;
-  byActors?: unknown[];
+  subject?: { universal?: boolean; conjuncts?: GuardConjunct[] } | null;
+  byActors?: GuardConjunct[];
 };
 
 type GuardResult = {
@@ -58,19 +90,159 @@ function asResult(value: { fires: boolean; reason: string; clause?: unknown; pos
   };
 }
 
-function statedSubject(clause: GuardClause | null): boolean {
-  if (!clause) return false;
-  if (clause.passive) return Array.isArray(clause.byActors) && clause.byActors.length > 0;
-  if (!clause.subject) return false;
-  if (clause.subject.universal) return true;
-  return Array.isArray(clause.subject.conjuncts) && clause.subject.conjuncts.length > 0;
+function nominalBase(value: string): string {
+  return value.replace(/(tion|sion|ment|ance|ence|ing|al)$/, "");
 }
 
-function isTimingProcedure(clause: GuardClause | null): boolean {
-  if (!clause || clause.negative) return false;
-  const stem = String(clause.verbStem || clause.verb || "");
-  if (!TIMETABLE_VERBS.has(stem)) return false;
-  return /\b(?:at|on|before|after|during|until|from|by|when|once)\b/i.test(String(clause.after ?? ""));
+function closeAct(left: string, right: string): boolean {
+  const a = stem(String(left ?? ""));
+  const b = stem(String(right ?? ""));
+  if (!a || !b) return false;
+  if (a === b) return true;
+  const na = nominalBase(a);
+  const nb = nominalBase(b);
+  if (na.length >= 4 && nb.length >= 4 && (na === nb || na.startsWith(nb) || nb.startsWith(na))) return true;
+  return ACT_SYNONYMS.some((group) => group.some((item) => item === a || item === na) && group.some((item) => item === b || item === nb));
+}
+
+function contentStems(text: string, stopAtTemporal = false): string[] {
+  const out: string[] = [];
+  for (const word of granteeWords(text)) {
+    if (stopAtTemporal && OBJECT_STOP.has(word)) break;
+    if (SKIP_OBJECT.has(word) || word.length < 3) continue;
+    out.push(stem(word));
+  }
+  return out;
+}
+
+function clauseObjectStems(clause: GuardClause): string[] {
+  const stems: string[] = [];
+  if (clause.passive) {
+    const before = String(clause.sentence ?? "").split(/\b(?:may|must|shall)\b/i)[0] ?? "";
+    stems.push(...contentStems(before, true));
+  }
+  stems.push(...contentStems(String(clause.after ?? ""), true));
+  return stems;
+}
+
+function objectMatches(asked: readonly string[], clause: GuardClause): boolean {
+  if (asked.length === 0) return true;
+  const have = new Set(clauseObjectStems(clause));
+  return asked.every((item) => have.has(item));
+}
+
+function sentenceHasAct(text: string, verb: string, objects: readonly string[]): boolean {
+  const words = granteeWords(text);
+  const verbOk = words.some((word) => closeAct(word, verb));
+  if (!verbOk) return false;
+  if (objects.length === 0) return true;
+  const stems = new Set(words.map((word) => stem(word)));
+  return objects.every((item) => stems.has(item));
+}
+
+function operativeAct(clause: GuardClause, verb: string): boolean {
+  if (closeAct(String(clause.verbStem || clause.verb || ""), verb)) return true;
+  if (!LIGHT_VERBS.has(String(clause.verbStem || ""))) return false;
+  return granteeWords(String(clause.sentence ?? "")).some((word) => word !== clause.verb && closeAct(word, verb));
+}
+
+function actorHeads(clause: GuardClause): string[] {
+  const heads: string[] = [];
+  const take = (conjuncts: GuardConjunct[] | undefined) => {
+    for (const conjunct of conjuncts ?? []) {
+      for (const head of conjunct.heads ?? []) {
+        const name = String(head.head ?? "");
+        if (GRANTEE_ACTOR_HEADS.has(name)) heads.push(name);
+      }
+    }
+  };
+  if (!clause.passive) take(clause.subject?.conjuncts);
+  take(clause.byActors);
+  return heads;
+}
+
+function explicitActor(clause: GuardClause): boolean {
+  return actorHeads(clause).length > 0;
+}
+
+function differentBodyGovernsAct(clauses: readonly GuardClause[], askedHead: string | null, verb: string, objects: readonly string[]): boolean {
+  for (const clause of clauses) {
+    if (!operativeAct(clause, verb) || !objectMatches(objects, clause)) continue;
+    const heads = actorHeads(clause);
+    if (heads.length === 0 || !askedHead) continue;
+    if (TIMETABLE_VERBS.has(String(clause.verbStem || "")) && TIMING_TEXT.test(`${clause.sentence ?? ""} ${clause.after ?? ""}`)) continue;
+    if (heads.some((head) => head !== askedHead)) return true;
+  }
+  return false;
+}
+
+function subjectlessMatch(clauses: readonly GuardClause[], verb: string, objects: readonly string[]): GuardClause | null {
+  for (const clause of clauses) {
+    if (clause.modal !== "may") continue;
+    if (explicitActor(clause)) continue;
+    if (!operativeAct(clause, verb) || !objectMatches(objects, clause)) continue;
+    return clause;
+  }
+  return null;
+}
+
+function equivalentClause(clauses: readonly GuardClause[], verb: string, objects: readonly string[], askedHead: string | null): GuardClause | null {
+  for (const clause of clauses) {
+    if (!operativeAct(clause, verb) || !objectMatches(objects, clause)) continue;
+    const heads = actorHeads(clause);
+    if (askedHead && heads.some((head) => head !== askedHead)) continue;
+    return clause;
+  }
+  return null;
+}
+
+function timingClause(clauses: readonly GuardClause[], verb: string, objects: readonly string[], askedHead: string | null): GuardClause | null {
+  for (const clause of clauses) {
+    const text = `${clause.sentence ?? ""} ${clause.after ?? ""}`;
+    if (!TIMING_TEXT.test(text) || !sentenceHasAct(text, verb, objects)) continue;
+    if (operativeAct(clause, verb) && askedHead && actorHeads(clause).some((head) => head !== askedHead)) {
+      if (!TIMETABLE_VERBS.has(String(clause.verbStem || ""))) continue;
+    }
+    return clause;
+  }
+  return null;
+}
+
+function actFromWords(words: readonly string[], verbFirst: boolean): { verb: string; objects: string[] } {
+  const kept = words.filter((word) => !QUESTION_SKIP.has(word) && word.length >= 3 && !OBJECT_STOP.has(word));
+  const last = kept[kept.length - 1] ?? "";
+  const trailingVerb = !verbFirst && /(?:ed|ing|en)$/.test(last) && kept.length > 1;
+  if (trailingVerb) {
+    return { verb: stem(last), objects: kept.slice(0, -1).map((word) => stem(word)) };
+  }
+  return { verb: stem(kept[0] ?? ""), objects: kept.slice(1).map((word) => stem(word)) };
+}
+
+function parseAskedAct(question: string, askedBody: string): { head: string | null; verb: string; objects: string[] } {
+  const asked = granteeAskedActor(question) ?? granteeAskedActor(askedBody);
+  const parsed = asked?.words?.length ? actFromWords(asked.words, true) : actFromWords(granteeWords(question), false);
+  return { head: asked?.head ?? null, verb: parsed.verb, objects: parsed.objects };
+}
+
+function exemption(base: GuardResult, source: string, question: string, askedBody: string): string | null {
+  if (!base.fires) return null;
+  const clauses = (granteeClauses(source) as GuardClause[]).filter((clause) => !clause.copula);
+  const asked = parseAskedAct(question, askedBody);
+  if (!asked.verb) return null;
+  if (differentBodyGovernsAct(clauses, asked.head, asked.verb, asked.objects)) return null;
+  const subjectless = subjectlessMatch(clauses, asked.verb, asked.objects);
+  if (subjectless && (base.reason === "unparseable" || base.reason === "different-body" || base.reason === "unmatched-verb" || base.reason === "unmatched-negative-only")) {
+    return subjectless.negative ? "subjectless-prohibition" : "subjectless-may";
+  }
+  if (base.reason === "unmatched-verb") {
+    const hit = equivalentClause(clauses, asked.verb, asked.objects, asked.head);
+    if (hit) return hit.modal === "must" ? "duty-not-power" : "act-equivalent";
+  }
+  if ((base.reason === "different-body" || base.reason === "negative-different-body" || base.reason === "unmatched-verb" || base.reason === "unparseable")
+    && timingClause(clauses, asked.verb, asked.objects, asked.head)) {
+    return "timing-procedure";
+  }
+  return null;
 }
 
 /** Sentences in the same provision that a served grant has to keep. */
@@ -89,29 +261,10 @@ export function qualifiersPreserved(served: string, source: string): boolean {
   return qualifiers.every((sentence) => text.includes(sentence));
 }
 
-function exemption(base: GuardResult, source: string, question: string): string | null {
-  if (!base.fires) return null;
-  const clauses = (granteeClauses(source) as GuardClause[]).filter((clause) => !clause.copula);
-  const questionHasActor = granteeAskedActor(question) !== null;
-  if (base.reason === "unmatched-verb") {
-    const duty = granteeSelectClause(clauses.filter((clause) => clause.modal === "must"), question);
-    if (duty) return "duty-not-power";
-    if (!questionHasActor && clauses.some((clause) => clause.modal === "must")) return "duty-not-power";
-  }
-  if (base.reason === "unparseable" && !statedSubject(base.clause)) return "subjectless-may";
-  if (base.reason === "unmatched-negative-only") {
-    const mays = clauses.filter((clause) => clause.modal === "may");
-    if (mays.length > 0 && mays.every((clause) => clause.negative && !statedSubject(clause))) return "subjectless-prohibition";
-  }
-  if ((base.reason === "different-body" || base.reason === "negative-different-body") && isTimingProcedure(base.clause)) {
-    return "timing-procedure";
-  }
-  return null;
-}
-
 /**
  * Re-read a guard result. The base guard is unchanged; this only runs when the
  * precision selector is on. A pass keeps the whole provision, qualifiers included.
+ * A unit that does not govern the asked act is never cleared.
  */
 export function refineGranteeDecision(input: {
   question: string;
@@ -121,13 +274,14 @@ export function refineGranteeDecision(input: {
 }): PrecisionDecision {
   const source = String(input.source ?? "");
   const question = String(input.question ?? "");
-  const base = asResult(granteeGuard(String(input.askedBody ?? ""), source, {
+  const askedBody = String(input.askedBody ?? "");
+  const base = asResult(granteeGuard(askedBody, source, {
     question,
     label: input.label,
   }));
   const qualifiers = attachedQualifiers(source);
   const servedText = source;
-  const reason = exemption(base, source, question);
+  const reason = exemption(base, source, question, askedBody);
   if (!reason) return { ...base, qualifiers, servedText };
   return { ...base, fires: false, reason, qualifiers, servedText };
 }
