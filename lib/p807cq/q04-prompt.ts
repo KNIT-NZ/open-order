@@ -98,3 +98,72 @@ export function buildP807Exchange(input: {
     verdicts,
   };
 }
+
+const PART3_HEADING = /^\s*part\s+3\s*,\s*answer\b\.?\s*/i;
+const PART1_HEADING = /^\s*part\s+1\s*,\s*conditions\b/i;
+const PART2_HEADING = /^\s*part\s+2\s*,/i;
+/** Scratchpad lines that must not be shown or checked as the answer. */
+const SCRATCHPAD_LINE = /^\s*(?:part\s+[12]\s*,|part\s+3\s*,\s*answer\b|condition\s+\d+\s*:|placement\s+question_conditions\b|question-act\s+|scope\s+|sweep\s+)/i;
+
+function partHeadingKind(line: string): 1 | 2 | 3 | null {
+  if (PART1_HEADING.test(line)) return 1;
+  if (PART2_HEADING.test(line)) return 2;
+  if (PART3_HEADING.test(line)) return 3;
+  return null;
+}
+
+/** True when the draft uses the three-part Q04 headings, including "Part 3, ANSWER." */
+export function isThreePartDraft(draft: string): boolean {
+  const lines = String(draft ?? "").replace(/\r\n/g, "\n").split("\n");
+  return lines.some((line) => partHeadingKind(line) === 1) && lines.some((line) => partHeadingKind(line) === 3);
+}
+
+/**
+ * True when a Part 1, Part 2, or Part 3 heading is present, including a partial
+ * draft that has only one of them. A standalone "Part 2," heading counts.
+ * A complete three-part draft is also matched.
+ */
+export function hasThreePartHeading(draft: string): boolean {
+  const lines = String(draft ?? "").replace(/\r\n/g, "\n").split("\n");
+  return lines.some((line) => partHeadingKind(line) !== null);
+}
+
+/**
+ * Part 3 body lines only, or null when that heading is absent or has no body.
+ * A Part 1 or Part 2 section, including its unprefixed continuation lines, ends
+ * at the next part heading and is left out. Heading lines themselves are not
+ * part of the answer, including a later "Part 3, ANSWER." line.
+ */
+export function extractPart3Answer(draft: string): string | null {
+  const lines = String(draft ?? "").replace(/\r\n/g, "\n").split("\n");
+  const body: string[] = [];
+  let inPart3 = false;
+  let sawPart3 = false;
+  for (const line of lines) {
+    const kind = partHeadingKind(line);
+    if (kind !== null) {
+      inPart3 = kind === 3;
+      if (kind === 3) {
+        sawPart3 = true;
+        const inline = line.replace(PART3_HEADING, "").trim();
+        if (inline) body.push(inline);
+      }
+      continue;
+    }
+    if (inPart3) body.push(line);
+  }
+  if (!sawPart3) return null;
+  const text = body.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  return text || null;
+}
+
+/** Drop part headings and Part 1 or Part 2 scratchpad lines so they cannot be checked or served. */
+export function stripPartScratchpad(text: string): string {
+  return String(text ?? "")
+    .replace(/\r\n/g, "\n")
+    .split("\n")
+    .filter((line) => !SCRATCHPAD_LINE.test(line))
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
