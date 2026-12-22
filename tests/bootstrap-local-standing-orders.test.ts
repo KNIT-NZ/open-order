@@ -5,6 +5,7 @@ import {
   assertCommittedFixtureChecksum,
   assertLoopbackDatabaseUrl,
   bootstrapLocalStandingOrders,
+  localClientOptions,
   planLocalStandingOrders,
   type LocalPack,
   type Provenance,
@@ -167,7 +168,7 @@ function run(databaseUrl: string, dryRun: boolean, client: Queryable) {
 
 test("the host guard rejects non-loopback hosts before any query", async () => {
   const accepted = [
-    "postgres://USER@127.0.0.1:5432/open_order_dev?sslmode=disable",
+    "postgres://USER@127.0.0.1:5432/open_order_dev",
     "postgres://USER@localhost:5432/open_order_dev",
     "postgresql://USER@[::1]:5432/open_order_dev",
     "postgres://127.0.0.1@127.0.0.1/open_order_dev",
@@ -185,7 +186,6 @@ test("the host guard rejects non-loopback hosts before any query", async () => {
     "postgres://user@localhost.example.com/open_order_dev",
     "postgres://127.0.0.1@example.com/open_order_dev",
     "postgres://user@example.com/127.0.0.1",
-    "postgres://user@example.com/db?host=127.0.0.1",
     "postgres://user@127.0.0.1.example.com/db",
     "postgres://user@localhost.localdomain/db",
     "postgres://user@127.0.0.2/db",
@@ -203,6 +203,45 @@ test("the host guard rejects non-loopback hosts before any query", async () => {
     await assert.rejects(() => run(databaseUrl, true, client), /non-loopback|not a loopback/);
     assert.equal(queried, false, databaseUrl);
   }
+});
+
+test("query parameters are refused before a client is created", async () => {
+  const rejected = [
+    "postgresql://localhost/db?host=db.example",
+    "postgresql://localhost/db?host=/tmp/socket",
+    "postgresql://localhost/db?host=",
+    "postgresql://localhost/db?HOST=db.example",
+    "postgresql://localhost/db?hostaddr=192.0.2.1",
+    "postgresql://localhost/db?service=remote",
+  ];
+  for (const databaseUrl of rejected) {
+    let queried = false;
+    const client: Queryable = {
+      query: () => {
+        queried = true;
+        return Promise.resolve({ rows: [] });
+      },
+    };
+    await assert.rejects(() => run(databaseUrl, true, client), /query parameters aren't allowed/);
+    assert.equal(queried, false, databaseUrl);
+    assert.throws(() => localClientOptions(databaseUrl, {}), /query parameters aren't allowed/);
+  }
+});
+
+test("client options come from the checked URL and omit connectionString", () => {
+  const options = localClientOptions("postgres://us%65r@127.0.0.1:5432/open%5Forder", { PGHOST: "db.example" });
+  assert.equal(Object.hasOwn(options, "connectionString"), false);
+  assert.equal(options.host, "127.0.0.1");
+  assert.equal(options.port, 5432);
+  assert.equal(options.user, "user");
+  assert.equal(options.database, "open_order");
+  assert.equal(options.ssl, false);
+  const v6 = localClientOptions("postgresql://user@[::1]/db", {});
+  assert.equal(v6.host, "::1");
+  assert.equal(v6.port, 5432);
+  assert.equal(Object.hasOwn(v6, "connectionString"), false);
+  assert.throws(() => localClientOptions("postgres://user@127.0.0.1/db", { PGSERVICE: "remote" }), /PGSERVICE and PGHOSTADDR aren't allowed/);
+  assert.throws(() => localClientOptions("postgres://user@localhost/db", { PGHOSTADDR: "192.0.2.1" }), /PGSERVICE and PGHOSTADDR aren't allowed/);
 });
 
 test("an existing standing-orders document is refused before any write", async () => {
@@ -245,7 +284,7 @@ test("--dry-run writes nothing", async () => {
 
 test("a committed synthetic load matches the replacement check and stores no embedding", async () => {
   const client = new MemoryClient();
-  const result = await run("postgres://user@127.0.0.1:5432/open_order_dev?sslmode=disable", false, client);
+  const result = await run("postgres://user@127.0.0.1:5432/open_order_dev", false, client);
   assert.equal(result.status, "committed");
   assert.equal(result.embeddings, "skipped");
   assert.equal(client.committed.documents.length, 1);

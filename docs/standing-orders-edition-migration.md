@@ -8,14 +8,14 @@ The `db:` scripts in `package.json` load `DATABASE_URL` from `.env.local` (`node
 
 Run these in order for an empty local database:
 
-1. Create the database and set `DATABASE_URL` in `.env.local`. The host has to be exactly `127.0.0.1`, `localhost`, or `::1` (`[::1]` in the URL). `sslmode=disable` matches a local server that does not speak TLS.
+1. Create the database and set `DATABASE_URL` in `.env.local`. For `db:bootstrap-local` the host has to be exactly `127.0.0.1`, `localhost`, or `::1` (`[::1]` in the URL), and the URL must not have a query string. That client turns TLS off. Other `db:` scripts still follow `lib/db-transport.ts`: a non-production loopback URL may use `sslmode=disable`, and any other host is rewritten to `sslmode=verify-full`.
 2. `npm run db:apply` reads `infra/sql/*.sql` in lexical order, from `000_readme.sql` through `006_admission_cap_480.sql`, and applies each file. This creates the schema. It does not insert Standing Orders or Speakers' Rulings text.
 3. `npm run db:bootstrap-local` loads the committed fixture `tests/fixtures/so-pack.json` into that empty schema: one `standing_orders` document, its sections, and its chunks. `npm run db:bootstrap-local -- --dry-run` runs the same transaction and rolls it back, so the database is unchanged.
 4. `npm run db:seed-documents` reads `data/sources/source-manifest.json`. For each source whose `corpus` is `standing_orders` it prints `Standing Orders are managed by the edition replacement workflow; skipping metadata seed.` and inserts nothing. Every other source, including Speakers' Rulings 2023, is inserted or updated on `slug`. Run it when you also want those other document rows. It does not replace the Standing Orders rows from the bootstrap.
 
 `db:bootstrap-local` fails closed before it writes any row unless every guard below holds. The existence check and the inserts share one transaction. A failure rolls that transaction back.
 
-- The `DATABASE_URL` host is exactly `127.0.0.1`, `localhost`, or `::1`, read from the URL host. The comparison is case-insensitive for `localhost`. A lookalike such as `localhost.example.com` is refused. An address that only appears in the user, password, path, or query is refused. The script does not open a connection until this check passes.
+- The `DATABASE_URL` host is exactly `127.0.0.1`, `localhost`, or `::1`, read from the URL host. The comparison is case-insensitive for `localhost`. A lookalike such as `localhost.example.com` is refused. An address that only appears in the user, password, or path is refused. Query parameters aren't allowed: `?host=`, `?hostaddr=`, `?service=`, `?sslmode=`, and every other search string is refused before a client is created. The client is built from that host (IPv6 brackets removed), the port, the percent-decoded user and password, and the database name. The connection string is not passed to the client. `PGHOST` cannot replace the host because the host is set explicitly. `PGSERVICE` and `PGHOSTADDR` are refused. The script does not open a connection until these checks pass.
 - No `documents` row with `corpus` `standing_orders` already exists. This is an initial load. It does not replace a pack that is already there.
 - `--dry-run` rolls the transaction back after the inserts. Without that flag the script commits.
 

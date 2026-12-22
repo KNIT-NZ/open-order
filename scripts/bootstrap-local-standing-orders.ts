@@ -114,7 +114,7 @@ function fail(message: string): never {
   throw new Error(message);
 }
 
-/** Host only. A loopback address in the user, password, path, or query is not the host. */
+/** Host only. Any query string is refused before a client exists. */
 export function assertLoopbackDatabaseUrl(connectionString: string): string {
   if (typeof connectionString !== "string" || connectionString.length === 0 || /[\u0000\r\n]/.test(connectionString)) {
     fail("DATABASE_URL is not a loopback PostgreSQL URL");
@@ -128,9 +128,62 @@ export function assertLoopbackDatabaseUrl(connectionString: string): string {
   if (url.protocol !== "postgres:" && url.protocol !== "postgresql:") {
     fail("DATABASE_URL is not a loopback PostgreSQL URL");
   }
+  if (url.search.length > 0 || url.searchParams.size > 0) {
+    fail("DATABASE_URL query parameters aren't allowed");
+  }
   const host = url.hostname.replace(/^\[|\]$/g, "").toLowerCase();
   if (!LOOPBACK_HOSTS.has(host)) fail("Refusing non-loopback DATABASE_URL host");
   return host;
+}
+
+function percentDecode(value: string, label: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    fail(`DATABASE_URL ${label} is not valid percent-encoding`);
+  }
+}
+
+export type LocalPgClientOptions = {
+  host: string;
+  port: number;
+  user?: string;
+  password?: string;
+  database?: string;
+  ssl: false;
+  connectionTimeoutMillis: number;
+  application_name: string;
+};
+
+/**
+ * Fields taken from the checked URL. No connectionString, so pg cannot apply
+ * search params. Host is always set, so PGHOST cannot replace it. This pg
+ * client does not apply PGSERVICE or PGHOSTADDR once host is set; those
+ * variables are still refused so a later client cannot.
+ */
+export function localClientOptions(databaseUrl: string, env?: Record<string, string | undefined>): LocalPgClientOptions {
+  assertLoopbackDatabaseUrl(databaseUrl);
+  const source = env ?? (process.env as Record<string, string | undefined>);
+  if (typeof source.PGSERVICE === "string" || typeof source.PGHOSTADDR === "string") {
+    fail("PGSERVICE and PGHOSTADDR aren't allowed");
+  }
+  const url = new URL(databaseUrl);
+  const port = url.port === "" ? 5432 : Number(url.port);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) fail("DATABASE_URL port is invalid");
+  const options: LocalPgClientOptions = {
+    host: url.hostname.replace(/^\[|\]$/g, "").toLowerCase(),
+    port,
+    ssl: false,
+    connectionTimeoutMillis: 10_000,
+    application_name: "open_order_local_standing_orders_bootstrap",
+  };
+  const user = percentDecode(url.username, "user");
+  if (user.length > 0) options.user = user;
+  const password = percentDecode(url.password, "password");
+  if (password.length > 0) options.password = password;
+  const database = percentDecode(url.pathname.replace(/^\/+/, ""), "database");
+  if (database.length > 0) options.database = database;
+  return options;
 }
 
 export function assertCommittedFixtureChecksum(packSha256: string, provenanceCandidateSha256: string): void {
@@ -374,23 +427,6 @@ function readPack(value: unknown): LocalPack {
 function parseArgs(argv: readonly string[]): { dryRun: boolean } {
   if (argv.length > 1 || (argv.length === 1 && argv[0] !== "--dry-run")) fail("Expected only an optional --dry-run");
   return { dryRun: argv.length === 1 };
-}
-
-function localClientOptions(databaseUrl: string): {
-  connectionString: string;
-  ssl?: false;
-  connectionTimeoutMillis: number;
-  application_name: string;
-} {
-  assertLoopbackDatabaseUrl(databaseUrl);
-  const sslmode = new URL(databaseUrl).searchParams.get("sslmode");
-  const options = {
-    connectionString: databaseUrl,
-    connectionTimeoutMillis: 10_000,
-    application_name: "open_order_local_standing_orders_bootstrap",
-  };
-  if (sslmode === null || sslmode === "disable") return { ...options, ssl: false };
-  return options;
 }
 
 function publicError(error: unknown): string {
