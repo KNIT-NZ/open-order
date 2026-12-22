@@ -299,3 +299,20 @@ test("a malformed or partial three-part draft withholds and does not serve Part 
     assertNoScratchpad(result.text, "event stream");
   }
 });
+
+test("a scratchpad line that begins with Scope is stripped and a mid-sentence SCOPE is kept", () => {
+  const scopeLine = "Scope note for the draft.";
+  const indentedScopeLine = "   Scope note for the draft.";
+  const embeddedScope = "This falls within the SCOPE of the rule.";
+
+  assert.equal(stripPartScratchpad(scopeLine), "");
+  assert.equal(stripPartScratchpad(indentedScopeLine), "");
+  assert.equal(stripPartScratchpad(` ${scopeLine}`), "");
+  assert.equal(stripPartScratchpad(embeddedScope), embeddedScope);
+
+  const combined = [indentedScopeLine, scopeLine, embeddedScope].join("\n");
+  const stripped = stripPartScratchpad(combined);
+  assert.equal(stripped, embeddedScope);
+  assert.equal(stripped.includes(scopeLine), false);
+  assert.equal(stripped.includes("SCOPE"), true);
+});
