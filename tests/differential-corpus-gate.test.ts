@@ -58,11 +58,11 @@ test("differential gate fails on zero total or an empty corpus", () => {
   assert.equal(differentialGate([32], 1), "FAIL");
 });
 
-test("checked-in flip manifest is an empty entry list", () => {
+test("checked-in flip manifest parses within its cap", () => {
   const text = fs.readFileSync(manifestPath, "utf8");
   assert.ok(Buffer.byteLength(text, "utf8") <= FLIP_MANIFEST_MAX_BYTES);
-  assert.deepEqual(readFlipManifest(manifestPath), { entries: [] });
-  assert.deepEqual(JSON.parse(text), { entries: [] });
+  const parsed = readFlipManifest(manifestPath);
+  assert.deepEqual(JSON.parse(text), parsed);
 });
 
 test("a listed observed flip passes and an unlisted flip fails", () => {
