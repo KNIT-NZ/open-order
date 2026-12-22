@@ -12,6 +12,7 @@ import {
   normalizeWhitespace,
   retrieveHybridCandidates,
   runHybridRetrieval,
+  tokenizeCorpusText,
   truncateAtSentenceBoundary,
   verifyOperativeQuote,
   type CorpusIndex,
@@ -104,7 +105,9 @@ test("frozen retrieval parameters keep the measured caps", () => {
   assert.equal(HYBRID_RETRIEVAL_PARAMS.bm25B, 0.75);
   assert.equal(HYBRID_RETRIEVAL_PARAMS.minMatchedIdf, 4.811);
   assert.equal(HYBRID_RETRIEVAL_PARAMS.minIdfCoverage, 0.2);
+  assert.equal(HYBRID_RETRIEVAL_PARAMS.highIdfFloorBypass, 14);
   assert.equal(HYBRID_RETRIEVAL_PARAMS.maxPlannerQueries, 8);
+  assert.equal(HYBRID_RETRIEVAL_PARAMS.perQueryTopN, 12);
   assert.equal(HYBRID_RETRIEVAL_PARAMS.citationSeedCount, 6);
   assert.equal(HYBRID_RETRIEVAL_PARAMS.maxCitationNeighborsPerSeed, 4);
   assert.equal(HYBRID_RETRIEVAL_PARAMS.maxCitationAdded, 4);
@@ -120,6 +123,7 @@ test("frozen retrieval parameters keep the measured caps", () => {
   assert.equal(HYBRID_RETRIEVAL_PARAMS.perHeadingCap, 3);
   assert.equal(HYBRID_RETRIEVAL_PARAMS.perQuerySeedQuota, 2);
   assert.equal(HYBRID_RETRIEVAL_PARAMS.adjacentOrderEdge, true);
+  assert.equal(HYBRID_RETRIEVAL_PARAMS.rankCitationNeighborsByBm25, true);
   assert.equal(HYBRID_RETRIEVAL_PARAMS.quoteLengthCapParam, "maxCandidateChars");
   assert.equal(HYBRID_RETRIEVAL_PARAMS.excerptCandidates, false);
 });
@@ -403,6 +407,177 @@ test("scope and office guards reject a source before admission", () => {
   const benign = searchResult("sec-02", "Item 02", QUOTE);
   benign.heading = "Tally";
   assert.equal(createHybridAdmissionGuards("What tally is recorded?")(benign), null);
+});
+
+test("a rare term match clears the floor when coverage is below the ratio", () => {
+  const matched = ["zephyrwick", "quorntail", "blimshaw"];
+  const unmatched = [
+    "cinderplow", "waxmallow", "flintgrove", "nimbuskey", "tornhollow", "velvetarc", "copperlane",
+    "brindlefox", "yarrowmint", "spindleoak", "marlowick", "pebbledune", "ambercoil",
+  ];
+  const highQuery = [...matched, ...unmatched].join(" ");
+  assert.equal(tokenizeCorpusText(highQuery).length, 16);
+  const high = retrieveHybridCandidates({
+    question: highQuery,
+    index: withFillers([
+      row({
+        sectionId: "sec-gov",
+        citationLabel: "Item gov",
+        heading: "Governing note",
+        sectionContent: `${matched.join(" ")} ${QUOTE}`,
+      }),
+    ], 119),
+  });
+  const governing = high.candidates.find((candidate) => candidate.sectionId === "sec-gov");
+  assert.equal(high.clearedFloor, true);
+  assert.ok(governing);
+  assert.equal(governing.matchedIdf >= 14, true);
+  assert.equal(governing.idfCoverage < 0.2, true);
+
+  const lowTokens = ["clerkship", ...unmatched, "glintbark", "mossridge"];
+  assert.equal(lowTokens.length, 16);
+  const lowRows = [
+    row({
+      sectionId: "sec-low",
+      citationLabel: "Item low",
+      heading: "Common note",
+      sectionContent: `clerkship ${QUOTE}`,
+    }),
+    ...Array.from({ length: 119 }, (_, index) => row({
+      sectionId: `low-fill-${index}`,
+      citationLabel: `Note L${index}`,
+      heading: `Low filler ${index}`,
+      sectionContent: `clerkship filleritem${index} remains unused in this synthetic note.`,
+    })),
+  ];
+  const low = retrieveHybridCandidates({ question: lowTokens.join(" "), index: buildCorpusIndex(lowRows) });
+  const weak = low.candidates.find((candidate) => candidate.sectionId === "sec-low");
+  assert.equal(low.clearedFloor, false);
+  assert.equal(weak, undefined);
+});
+
+test("a tenth ranked section fills a slot the citation list does not use", () => {
+  const sections = Array.from({ length: 12 }, (_, index) => {
+    const number = index + 1;
+    const sectionId = `sec-${String(number).padStart(2, "0")}`;
+    return row({
+      sectionId,
+      citationLabel: `SO ${number}`,
+      heading: `Topic ${number}`,
+      sectionContent: `${repeat("alphaquark", number === 1 ? 80 : 40 - number)}${number === 1 ? " see SO 90." : ""}`,
+    });
+  });
+  sections.push(row({
+    sectionId: "sec-90",
+    citationLabel: "SO 90",
+    heading: "Outside topic",
+    sectionContent: "This synthetic note has no query term in it.",
+  }));
+  const retrieved = retrieveHybridCandidates({ question: "alphaquark", index: withFillers(sections, 650) });
+  assert.equal(retrieved.clearedFloor, true);
+  assert.equal(retrieved.citationNeighbors.length, 1);
+  assert.equal(retrieved.hybridCount >= 10, true);
+  assert.equal(retrieved.candidates.some((candidate) => candidate.sectionId === "sec-10"), true);
+  assert.equal(retrieved.candidates.some((candidate) => candidate.sectionId === "sec-90"), true);
+});
+
+test("citation neighbors are ordered by the best query score", () => {
+  const plain = "This synthetic note has no query term in it.";
+  const ranked = [
+    row({
+      sectionId: "sec-seed",
+      citationLabel: "SO 10",
+      heading: "Seed topic",
+      sectionContent: `${repeat("brassbound", 80)} see SO 30 see SO 31 see SO 32 see SO 33.`,
+    }),
+    ...Array.from({ length: 11 }, (_, index) => row({
+      sectionId: `sec-h${index + 2}`,
+      citationLabel: `Item h${index + 2}`,
+      heading: `Holder ${index + 2}`,
+      sectionContent: repeat("brassbound", 28 - index),
+    })),
+    row({
+      sectionId: "sec-11",
+      citationLabel: "SO 11",
+      heading: "Adjacent topic",
+      sectionContent: repeat("brassbound", 2),
+    }),
+    ...[30, 31, 32, 33].map((number) => row({
+      sectionId: `sec-${number}`,
+      citationLabel: `SO ${number}`,
+      heading: `Cited ${number}`,
+      sectionContent: plain,
+    })),
+  ];
+  const retrieved = retrieveHybridCandidates({ question: "brassbound", index: withFillers(ranked, 700) });
+  assert.deepEqual(retrieved.citationNeighbors.map((candidate) => candidate.sectionId), [
+    "sec-11", "sec-30", "sec-31", "sec-32",
+  ]);
+  assert.equal(retrieved.citationNeighbors.some((candidate) => candidate.sectionId === "sec-33"), false);
+
+  const tied = retrieveHybridCandidates({
+    question: "brassbound",
+    index: withFillers([
+      row({
+        sectionId: "sec-50",
+        citationLabel: "SO 10",
+        heading: "Tie seed",
+        sectionContent: `${repeat("brassbound", 8)} see SO 30.`,
+      }),
+      row({ sectionId: "sec-01", citationLabel: "SO 11", heading: "Adjacent tie", sectionContent: plain }),
+      row({ sectionId: "sec-90", citationLabel: "SO 30", heading: "Explicit tie", sectionContent: plain }),
+    ]),
+  });
+  assert.deepEqual(tied.citationNeighbors.map((candidate) => candidate.sectionId), ["sec-90", "sec-01"]);
+
+  const laterSeed = retrieveHybridCandidates({
+    question: "brassbound",
+    index: withFillers([
+      row({
+        sectionId: "sec-20",
+        citationLabel: "SO 10",
+        heading: "Earlier seed",
+        sectionContent: `${repeat("brassbound", 24)} see SO 40.`,
+      }),
+      row({
+        sectionId: "sec-21",
+        citationLabel: "SO 20",
+        heading: "Later seed",
+        sectionContent: `${repeat("brassbound", 6)} see SO 41.`,
+      }),
+      row({ sectionId: "sec-80", citationLabel: "SO 40", heading: "Earlier neighbour", sectionContent: plain }),
+      row({ sectionId: "sec-10", citationLabel: "SO 41", heading: "Later neighbour", sectionContent: plain }),
+    ]),
+  });
+  assert.deepEqual(laterSeed.citationNeighbors.map((candidate) => candidate.sectionId), ["sec-80", "sec-10"]);
+
+  const alpha = Array.from({ length: 12 }, (_, index) => row({
+    sectionId: `sec-a${index}`,
+    citationLabel: index === 0 ? "SR 1/1" : `Item a${index}`,
+    heading: `Alpha ${index}`,
+    sectionContent: `${repeat("alphaquark", index === 0 ? 400 : 20 - index)}${index === 0 ? " see SR 3/1 see SR 3/2 see SR 4/1 see SR 4/2 see SR 4/3." : ""}`,
+  }));
+  const beta = Array.from({ length: 12 }, (_, index) => row({
+    sectionId: `sec-b${index}`,
+    citationLabel: `Item b${index}`,
+    heading: `Beta ${index}`,
+    sectionContent: repeat("betaquark", 20 - index),
+  }));
+  const across = retrieveHybridCandidates({
+    question: "alphaquark",
+    plan: { searchQueries: ["alphaquark", "betaquark"] },
+    index: withFillers([
+      ...alpha,
+      ...beta,
+      row({ sectionId: "sec-focus", citationLabel: "SR 3/1", heading: "Focused neighbour", sectionContent: repeat("betaquark", 3) }),
+      row({ sectionId: "sec-weak", citationLabel: "SR 3/2", heading: "Weak neighbour", sectionContent: repeat("alphaquark", 1) }),
+      row({ sectionId: "sec-z1", citationLabel: "SR 4/1", heading: "Zero one", sectionContent: plain }),
+      row({ sectionId: "sec-z2", citationLabel: "SR 4/2", heading: "Zero two", sectionContent: plain }),
+      row({ sectionId: "sec-z3", citationLabel: "SR 4/3", heading: "Zero three", sectionContent: plain }),
+    ], 700),
+  });
+  assert.equal(across.citationNeighbors[0]?.sectionId, "sec-focus");
+  assert.equal(across.candidates.some((candidate) => candidate.sectionId === "sec-focus"), true);
 });
 
 test("the full section text is sent when excerpts are off", async () => {

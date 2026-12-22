@@ -15,6 +15,7 @@ export type HybridRetrievalParams = {
   bm25B: number;
   minMatchedIdf: number;
   minIdfCoverage: number;
+  highIdfFloorBypass: number;
   maxPlannerQueries: number;
   perQueryTopN: number;
   citationSeedCount: number;
@@ -32,6 +33,7 @@ export type HybridRetrievalParams = {
   perHeadingCap: number;
   perQuerySeedQuota: number;
   adjacentOrderEdge: boolean;
+  rankCitationNeighborsByBm25: boolean;
   quoteLengthCapParam: "maxCandidateChars" | "maxQuoteChars";
   excerptCandidates: boolean;
 };
@@ -450,7 +452,8 @@ function scoreSection(section: IndexedSection, query: string, index: CorpusIndex
 }
 
 function sectionClearsFloor(score: SectionScore, params: HybridRetrievalParams): boolean {
-  return score.matchedIdf >= params.minMatchedIdf && score.idfCoverage >= params.minIdfCoverage;
+  if (score.matchedIdf >= params.minMatchedIdf && score.idfCoverage >= params.minIdfCoverage) return true;
+  return params.highIdfFloorBypass > 0 && score.matchedIdf >= params.highIdfFloorBypass;
 }
 
 function isEmptySection(section: IndexedSection): boolean {
@@ -582,35 +585,92 @@ function citationSeedIds(hybridList: readonly RankedHybridCandidate[], baselineI
   return ids;
 }
 
+function maxScoreAcrossQueries(section: IndexedSection, queries: readonly string[], index: CorpusIndex): SectionScore {
+  let best: SectionScore = { bm25: 0, matchedIdf: 0, idfCoverage: 0 };
+  for (const query of queries) {
+    const score = scoreSection(section, query, index);
+    if (score.bm25 > best.bm25) best = score;
+  }
+  return best;
+}
+
+type NeighborPoolItem = {
+  section: IndexedSection;
+  score: SectionScore;
+  seedRank: number;
+  explicit: boolean;
+};
+
+function betterNeighbor(next: NeighborPoolItem, prior: NeighborPoolItem): boolean {
+  if (next.score.bm25 !== prior.score.bm25) return next.score.bm25 > prior.score.bm25;
+  if (next.seedRank !== prior.seedRank) return next.seedRank < prior.seedRank;
+  if (next.explicit !== prior.explicit) return next.explicit;
+  return false;
+}
+
 function selectCitationNeighbors(
   index: CorpusIndex,
+  queries: readonly string[],
   seedIds: readonly string[],
   blocked: ReadonlySet<string>,
 ): RankedHybridCandidate[] {
   const params = index.params;
-  const added: RankedHybridCandidate[] = [];
-  const seen = new Set<string>();
-  const zero: SectionScore = { bm25: 0, matchedIdf: 0, idfCoverage: 0 };
+  if (!params.rankCitationNeighborsByBm25) {
+    const added: RankedHybridCandidate[] = [];
+    const seen = new Set<string>();
+    const zero: SectionScore = { bm25: 0, matchedIdf: 0, idfCoverage: 0 };
+    for (let seedRank = 0; seedRank < seedIds.length; seedRank += 1) {
+      const seedId = seedIds[seedRank];
+      if (!seedId) continue;
+      const seed = index.byId.get(seedId);
+      if (!seed) continue;
+      const neighborIds = [...seed.explicitNeighborIds, ...seed.adjacentNeighborIds];
+      let taken = 0;
+      for (const neighborId of neighborIds) {
+        if (taken >= params.maxCitationNeighborsPerSeed) break;
+        if (added.length >= params.maxCitationAdded) return added;
+        if (seen.has(neighborId) || blocked.has(neighborId)) continue;
+        const neighbor = index.byId.get(neighborId);
+        if (!neighbor || isEmptySection(neighbor)) continue;
+        seen.add(neighborId);
+        taken += 1;
+        added.push(toCandidate(neighbor, zero, "citation", seedRank, seed.explicitNeighborIds.includes(neighborId)));
+      }
+    }
+    return added;
+  }
+
+  const pool = new Map<string, NeighborPoolItem>();
   for (let seedRank = 0; seedRank < seedIds.length; seedRank += 1) {
     const seedId = seedIds[seedRank];
     if (!seedId) continue;
     const seed = index.byId.get(seedId);
     if (!seed) continue;
-    const neighborIds = [...seed.explicitNeighborIds, ...seed.adjacentNeighborIds];
-    let taken = 0;
-    for (const neighborId of neighborIds) {
-      if (taken >= params.maxCitationNeighborsPerSeed) break;
-      if (added.length >= params.maxCitationAdded) return added;
-      if (seen.has(neighborId) || blocked.has(neighborId)) continue;
-      const neighbor = index.byId.get(neighborId);
+    const considered = [
+      ...seed.explicitNeighborIds.map((id) => ({ id, explicit: true })),
+      ...seed.adjacentNeighborIds.map((id) => ({ id, explicit: false })),
+    ];
+    for (const item of considered) {
+      if (blocked.has(item.id)) continue;
+      const neighbor = index.byId.get(item.id);
       if (!neighbor || isEmptySection(neighbor)) continue;
-      seen.add(neighborId);
-      taken += 1;
-      const explicit = seed.explicitNeighborIds.includes(neighborId);
-      added.push(toCandidate(neighbor, zero, "citation", seedRank, explicit));
+      const next: NeighborPoolItem = {
+        section: neighbor,
+        score: maxScoreAcrossQueries(neighbor, queries, index),
+        seedRank,
+        explicit: item.explicit,
+      };
+      const prior = pool.get(item.id);
+      if (!prior || betterNeighbor(next, prior)) pool.set(item.id, next);
     }
   }
-  return added;
+  return [...pool.values()]
+    .sort((left, right) => right.score.bm25 - left.score.bm25
+      || left.seedRank - right.seedRank
+      || Number(right.explicit) - Number(left.explicit)
+      || compareSectionId(left.section.sectionId, right.section.sectionId))
+    .slice(0, params.maxCitationAdded)
+    .map((item) => toCandidate(item.section, item.score, "citation", item.seedRank, item.explicit));
 }
 
 export type HybridCandidateSet = {
@@ -649,9 +709,13 @@ export function retrieveHybridCandidates(input: {
   if (!clearedFloor) return empty;
   const { hybridList, seedKept } = mergeQueryLists(ranked.map((entry) => entry.kept), params);
   const blocked = new Set<string>([...baselineIds, ...hybridList.map((candidate) => candidate.sectionId)]);
-  const citationNeighbors = selectCitationNeighbors(input.index, citationSeedIds(hybridList, baselineIds, params), blocked);
-  const seedBudget = Math.max(0, Math.min(params.maxVerifyCandidates, params.maxVerifyCandidates - params.maxCitationAdded));
-  const hybridSlots = seedBudget;
+  const citationNeighbors = selectCitationNeighbors(
+    input.index,
+    queries,
+    citationSeedIds(hybridList, baselineIds, params),
+    blocked,
+  );
+  const hybridSlots = Math.max(seedKept, Math.max(0, params.maxVerifyCandidates - citationNeighbors.length));
   const hybridSlice = hybridList.slice(0, hybridSlots);
   const candidates = [...hybridSlice, ...citationNeighbors].slice(0, params.maxVerifyCandidates);
   const hybridCount = candidates.filter((candidate) => candidate.origin === "hybrid").length;

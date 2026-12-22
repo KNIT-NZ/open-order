@@ -8,8 +8,9 @@
   "bm25B": 0.75,
   "minMatchedIdf": 4.811,
   "minIdfCoverage": 0.2,
+  "highIdfFloorBypass": 14.0,
   "maxPlannerQueries": 8,
-  "perQueryTopN": 8,
+  "perQueryTopN": 12,
   "citationSeedCount": 6,
   "maxCitationNeighborsPerSeed": 4,
   "maxCitationAdded": 4,
@@ -25,6 +26,7 @@
   "perHeadingCap": 3,
   "perQuerySeedQuota": 2,
   "adjacentOrderEdge": true,
+  "rankCitationNeighborsByBm25": true,
   "quoteLengthCapParam": "maxCandidateChars",
   "excerptCandidates": false
 }
