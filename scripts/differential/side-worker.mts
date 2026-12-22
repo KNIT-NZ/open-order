@@ -9,6 +9,7 @@ import { buildUnitPolarityCases } from "./corpora/unit-polarity";
 import { buildMatrixScenarios, buildG4Scenarios, buildGridScenarios } from "./corpora/route-matrix";
 import { buildSoPackCases, buildTargetedSoCases, buildCorpusMatrixV12Cases } from "./corpora/so-pack";
 import { buildGrid484Cases, buildGrid8000Cases } from "./corpora/synthetic-grids";
+import { buildGoverningRoleScenarios } from "./corpora/governing-role-grid";
 import { DIFFERENTIAL_CORPUS } from "./corpora/names";
 import type { DirectCase, RouteScenario, SideCorpusOutput, SideRunOutput } from "./corpora/types";
 
@@ -64,6 +65,7 @@ async function main() {
   corpora.push(runDirectCorpus(DIFFERENTIAL_CORPUS.corpusMatrixV12, buildCorpusMatrixV12Cases(repoRoot)));
   corpora.push(runDirectCorpus(DIFFERENTIAL_CORPUS.grid484, buildGrid484Cases()));
   corpora.push(runDirectCorpus(DIFFERENTIAL_CORPUS.grid8000, buildGrid8000Cases(seed)));
+  corpora.push(await runRouteCorpus(DIFFERENTIAL_CORPUS.governingRole, buildGoverningRoleScenarios()));
 
   const output: SideRunOutput = {
     sideDir: process.cwd(),
