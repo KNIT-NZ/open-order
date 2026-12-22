@@ -12,6 +12,9 @@ import { z } from "zod";
 import { deterministicSearchPlan, repairSearchPlanReply, searchPlanSchema, type PlannerRepair, type SearchPlan } from "@/lib/ai/search-plan-schema";
 import { AiProviderError } from "@/lib/ai/errors";
 import { generateJson, streamText } from "@/lib/ai";
+import { buildCorpusIndex, runHybridRetrieval, type CorpusIndex, type HybridRetrievalReport } from "@/lib/ai/hybrid-retrieval";
+import { loadHybridCorpusIndex } from "@/lib/ai/hybrid-retrieval-db";
+import { createHybridAdmissionGuards } from "@/lib/ai/hybrid-retrieval-guards";
 import { createGroqQuestionBudget } from "@/lib/ai/groq";
 import type { AiTask, GroqInputFit } from "@/lib/ai/types";
 import {
@@ -53,6 +56,7 @@ import {
 } from "@/lib/procedural-mechanisms";
 import {
   DIFFERENT_ACTOR_CODE, DECISION_RULE_NO_GROUND_CODE, PROHIBITED_ACT_CODE, actAttributions, answerGrantsProhibitedAct, bottomLineGrantsProhibitedAct, bottomLineIsNo,
+  shapeProhibitionLeaveLead,
   decisionGroundUnshown, decisionHolderUnnamed, decisionRulePack, dropDifferentActorUnits,
   LABEL_AMBIGUOUS_CODE, QUAL_DROPPED_CODE, limiterDropped, sameAct, sameLabelVariants,
 } from "@/lib/ai/act-actor";
@@ -237,6 +241,8 @@ type AnswerRouteDeps = {
   streamText?: typeof streamText;
   searchProceduralAuthorities?: typeof searchProceduralAuthorities;
   selectV517ProductionAuthorities?: typeof selectV517ProductionAuthorities;
+  runHybridRetrieval?: typeof runHybridRetrieval;
+  loadHybridCorpusIndex?: typeof loadHybridCorpusIndex;
   loadHeadings?: () => Promise<string[]>;
   loadEditionFacts?: () => Promise<EditionFacts>;
   /**
@@ -247,8 +253,8 @@ type AnswerRouteDeps = {
   claimSupportVerifier?: (input: VerifierInput) => VerifierResult;
   /** Test seam for the post-generation check. The real check runs when absent. */
   applyAnswerCheck?: typeof applyP807cq;
-  /** Test seam for the stage retry wrapper: clock and backoff wait. */
-  retryClock?: { now?: () => number; sleep?: (ms: number) => Promise<void> };
+  /** Test seam for the stage retry wrapper: clock and backoff wait. The wait is passed the caller signal. */
+  retryClock?: { now?: () => number; sleep?: (ms: number, signal?: AbortSignal) => Promise<void> };
   /**
    * Test seam: the terminal event as the route built it, before withheld text, unit labels and diagnostics
    * labels are removed from the browser payload. Held in memory only and never persisted.
@@ -472,6 +478,58 @@ function bottomLineLacksCitedClaim(answerText: string): boolean {
     }
   }
   return !extractAnswerClaims(answerText).some((claim) => claim.lineIndex > start && claim.lineIndex < end);
+}
+
+function abortSignalAny(signals: readonly AbortSignal[]): AbortSignal {
+  const controller = new AbortController();
+  const abort = () => {
+    if (!controller.signal.aborted) controller.abort();
+  };
+  for (const signal of signals) {
+    if (signal.aborted) {
+      abort();
+      return controller.signal;
+    }
+    signal.addEventListener("abort", abort, { once: true });
+  }
+  return controller.signal;
+}
+
+function hybridSmokeLabel(value: string): boolean {
+  return value.length > 0 && value.length <= 40 && !/[.!?]/.test(value) && value.split(/\s+/).length <= 6;
+}
+
+function hybridSmokeCount(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  return Math.min(99, Math.max(0, Math.trunc(value)));
+}
+
+function hybridRetrievalSmoke(report: HybridRetrievalReport): {
+  clearedFloor: boolean;
+  queryCount: number;
+  hybridCount: number;
+  citationCount: number;
+  candidateCount: number;
+  verifyCalls: number;
+  admittedCount: number;
+  skippedReason: string | null;
+  candidateLabels: string[];
+  admittedLabels: string[];
+} {
+  const skipped = report.skippedReason;
+  const code = skipped !== null && /^[a-z0-9_:-]{1,40}$/.test(skipped) ? skipped : null;
+  return {
+    clearedFloor: report.clearedFloor === true,
+    queryCount: hybridSmokeCount(report.queryCount),
+    hybridCount: hybridSmokeCount(report.hybridCount),
+    citationCount: hybridSmokeCount(report.citationCount),
+    candidateCount: hybridSmokeCount(report.candidateCount),
+    verifyCalls: hybridSmokeCount(report.verifyCalls),
+    admittedCount: hybridSmokeCount(report.admittedCount),
+    skippedReason: code,
+    candidateLabels: report.candidateLabels.filter(hybridSmokeLabel).slice(0, 12),
+    admittedLabels: report.admittedLabels.filter(hybridSmokeLabel).slice(0, 4),
+  };
 }
 
 /** True when the planner reply was unreadable JSON or failed the plan contract. */
@@ -716,6 +774,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
         recoveryGateElapsedMs: number | null;
         recoveryRan: boolean;
       } | null = null;
+      let hybridRetrievalReport: HybridRetrievalReport | null = null;
       const noteClaimRemovals = (codes: readonly string[]) => {
         for (const code of codes) {
           if (!/^[a-z0-9_]{1,40}$/.test(code)) continue;
@@ -772,7 +831,8 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
         }
         lastAttemptedModel = attempt.model;
         if (task === "query.plan" || task === "scenario.adjudication" || task === "source.recovery"
-          || task === "answer.generate" || task === "answer.validate" || task === "answer.repair") {
+          || task === "answer.generate" || task === "answer.validate" || task === "answer.repair"
+          || task === "source.verify") {
           stageModels.push({ task, model: attempt.model, outcome: attempt.outcome });
         }
         if (task === "answer.generate" && attempt.outcome === "ok") answerModel = attempt.model;
@@ -917,12 +977,15 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             answerEdits,
             trace: traceWithEdition,
             ...(smokeDiagnosticsEnabled() ? {
-              smoke: contentFreeSmokeDiagnostics({
-                claimCheckTrace,
-                claimRemovalCounts,
-                selectedLabels: smokeSelectedLabels,
-                officeFiltered: smokeOfficeFiltered,
-              }),
+              smoke: {
+                ...contentFreeSmokeDiagnostics({
+                  claimCheckTrace,
+                  claimRemovalCounts,
+                  selectedLabels: smokeSelectedLabels,
+                  officeFiltered: smokeOfficeFiltered,
+                }),
+                ...(hybridRetrievalReport ? { hybridRetrieval: hybridRetrievalSmoke(hybridRetrievalReport) } : {}),
+              },
               ...(admissionDebugTrace ? { admissionDebug: { ...admissionDebugTrace, silentIneligible: admissionDebugTrace.silentIneligible.slice() } } : {}),
             } : {}),
           };
@@ -950,7 +1013,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           || gapCount > 0
           || deriveDegraded(deriveAnswerOutcome({ ...outcomeState, fallbackReason: outcomeState.fallbackCode }));
         const budgetDeadlineAt = started + ANSWER_STREAM_DEADLINE_MS;
-        const callJson = <T,>(request: { task: AiTask; systemInstruction: string; prompt: string; temperature?: number; validate?: (value: unknown) => void; groqWrappedRetry?: boolean; onGroqInputFit?: (fit: GroqInputFit) => void }) =>
+        const callJson = <T,>(request: { task: AiTask; systemInstruction: string; prompt: string; temperature?: number; validate?: (value: unknown) => void; retryOwned?: boolean; onGroqInputFit?: (fit: GroqInputFit) => void }) =>
           generate<T>({
             ...request,
             signal: activeSignal,
@@ -988,8 +1051,8 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               headingLabels = [];
             }
           }
-          // The planner shares the stage retry bound: one retry on a typed
-          // transient provider error only, never on a parse or schema failure.
+          // The planner shares the single retry: one retry on HTTP 500, 502, 503
+          // or 504 only, never on 429, a parse, or a schema failure.
           let rawPlan: unknown;
           let plannerFallback = false;
           try {
@@ -999,6 +1062,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               deadlineAt: budgetDeadlineAt,
               now: deps.retryClock?.now,
               sleep: deps.retryClock?.sleep,
+              signal: activeSignal,
               onRetry: () => {
                 send("stage", {
                   key: "planning",
@@ -1016,7 +1080,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 temperature: 0.1,
                 // The same deterministic repair as below, so a repairable reply is not failed by the provider.
                 validate: (value) => { searchPlanSchema.parse(repairSearchPlanReply(value).value); },
-                groqWrappedRetry: true,
+                retryOwned: true,
               }),
             })).value;
           } catch (planError) {
@@ -1284,13 +1348,64 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           // and diagnostics, but it no longer determines the answer authority set.
           send("stage", { key: "selecting", label: "Qualifying procedural evidence" });
           const plannerRelations = relationsFromPlanner({ intent: plan.intent, situation: retrievalSituation });
-          const v517Selection = await selectAuthorities({
+          const v517BaseSelection = await selectAuthorities({
             searches,
             question,
             searchProceduralAuthorities: searchAuthorities,
             plannerRelations,
             situation: retrievalSituation,
           });
+          let v517Selection = v517BaseSelection;
+          // The loader and verifier stay idle unless this flag is exactly "1", or a test injects the runner.
+          // An empty baseline is not refilled. Admitted hybrid units are not copied into the code-admitted pack.
+          if ((process.env.OPEN_ORDER_HYBRID_RETRIEVAL === "1" || deps.runHybridRetrieval) && v517BaseSelection.finalAuthorities.length > 0) {
+            try {
+              const loadIndex = deps.loadHybridCorpusIndex ?? loadHybridCorpusIndex;
+              let index: CorpusIndex;
+              try {
+                index = await loadIndex();
+              } catch {
+                index = buildCorpusIndex([]);
+              }
+              const retrieve = deps.runHybridRetrieval ?? runHybridRetrieval;
+              const hybrid = await retrieve({
+                question,
+                plan: {
+                  searchQueries: plan.searchQueries,
+                  salientTerms: plan.salientTerms,
+                  situation: retrievalSituation,
+                },
+                baseline: v517BaseSelection.finalAuthorities,
+                index,
+                callModel: (request) => {
+                  const timeoutSignal = AbortSignal.timeout(request.timeoutMs);
+                  const signal = activeSignal ? abortSignalAny([activeSignal, timeoutSignal]) : timeoutSignal;
+                  return generate({
+                    task: request.task,
+                    systemInstruction: request.systemInstruction,
+                    prompt: request.prompt,
+                    temperature: request.temperature,
+                    signal,
+                    budgetDeadlineAt,
+                    groqQuestionBudget,
+                    onProviderRetry: noteRetry,
+                    onProviderAttempt: (attempt) => recordAttempt(request.task, attempt),
+                    onProviderAttemptStart: beginAttempt,
+                  });
+                },
+                guards: createHybridAdmissionGuards(question, {
+                  setting: retrievalSituation?.setting,
+                  actor: retrievalSituation?.actor,
+                }),
+                deadlineAt: budgetDeadlineAt,
+                now: deps.retryClock?.now,
+              });
+              hybridRetrievalReport = hybrid.report;
+            } catch {
+              v517Selection = v517BaseSelection;
+              hybridRetrievalReport = null;
+            }
+          }
           smokeSelectedLabels = v517Selection.selectedLabels.slice();
           smokeOfficeFiltered = Array.isArray(v517Selection.officeFiltered) ? v517Selection.officeFiltered.slice() : [];
           admissionDebugTrace = smokeDiagnosticsEnabled() && v517Selection.admissionDebug
@@ -1381,7 +1496,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           };
           let v40AuthoritySet = [...v517Selection.finalAuthorities];
           // A2: model output may reject, rank or phrase within the code-admitted set; it never adds or swaps a unit.
-          const codeAdmittedById = new Map(v517Selection.finalAuthorities.map((authority) => [authority.sectionId, authority]));
+          const codeAdmittedById = new Map(v517BaseSelection.finalAuthorities.map((authority) => [authority.sectionId, authority]));
           const codeAdmittedIds: ReadonlySet<string> = new Set(codeAdmittedById.keys());
           const withinCodeAdmitted = (list: Array<{ sectionId: string }>) =>
             list.flatMap((item) => {
@@ -1436,6 +1551,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                   deadlineAt: budgetDeadlineAt,
                   now: deps.retryClock?.now,
                   sleep: deps.retryClock?.sleep,
+                  signal: activeSignal,
                   invoke: () => callJson<unknown>({
                     task: "scenario.adjudication",
                     systemInstruction: V40_SOURCE_ADJUDICATION_SYSTEM_PROMPT,
@@ -1445,7 +1561,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                     }),
                     temperature: 0,
                     validate: (value) => { v40SourceAdjudicationSchema.parse(value); },
-                    groqWrappedRetry: true,
+                    retryOwned: true,
                     // Counts only: candidateCount reports the units actually sent after a Groq trim.
                     onGroqInputFit: (fit) => {
                       groqAdjudicationFit.reported = true;
@@ -2650,7 +2766,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               return;
             }
 
-            // v38.1: retry ONLY a structured, transient provider error from
+            // v38.1: one retry, and only for HTTP 500, 502, 503 or 504 from
             // claim validation. A successful draft must never be regenerated.
             activeAiOperation = "claim_validation";
             const validationResult = await runClaimValidationWithRetry({
@@ -2658,6 +2774,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               deadlineAt: budgetDeadlineAt,
               now: deps.retryClock?.now,
               sleep: deps.retryClock?.sleep,
+              signal: activeSignal,
               invoke: () => callJson<unknown>({
                 task: "answer.validate",
                 systemInstruction: ANSWER_CLAIM_VALIDATOR_SYSTEM_PROMPT,
@@ -2669,7 +2786,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 }),
                 temperature: 0,
                 validate: (value) => { claimValidationSchema.parse(value); },
-                groqWrappedRetry: true,
+                retryOwned: true,
               }),
               onRetry: () => {
                 send("stage", {
@@ -2772,6 +2889,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                     deadlineAt: budgetDeadlineAt,
                     now: deps.retryClock?.now,
                     sleep: deps.retryClock?.sleep,
+                    signal: activeSignal,
                     invoke: () => callJson<unknown>({
                       task: "answer.validate",
                       systemInstruction: ANSWER_CLAIM_VALIDATOR_SYSTEM_PROMPT,
@@ -2781,7 +2899,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                       }),
                       temperature: 0,
                       validate: (value) => { claimValidationSchema.parse(value); },
-                      groqWrappedRetry: true,
+                      retryOwned: true,
                     }),
                     onRetry: () => send("stage", {
                       key:"validating", label:"Retrying the incident-repair check",
@@ -3556,6 +3674,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               finalAnswer = dropped.text;
               citedPart3Serve = shownAuthorities.length > 0;
             }
+            finalAnswer = shapeProhibitionLeaveLead(finalAnswer, question, scopeCheckPack);
             verifiedServeText = finalAnswer;
             send("answer_delta", { text: finalAnswer });
 

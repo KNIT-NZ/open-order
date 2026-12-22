@@ -216,3 +216,14 @@ test("privacy page: asks for a description or public source only, with no reques
   assert.equal(/request reference/i.test(html), false);
   assert.equal(/retained trace/i.test(html), false);
 });
+
+const PRIVACY_OPENING = "Answers can be wrong or incomplete. Do not submit confidential, privileged or identifying information. AI requests are processed by external providers.";
+
+test("privacy page: the opening paragraph does not link to this page", () => {
+  const html = renderToStaticMarkup(createElement(PrivacyContent));
+  const opening = html.slice(0, html.indexOf("</p>"));
+  assert.equal(/href\s*=\s*["']\/privacy["']/.test(opening), false);
+  assert.equal(opening.includes("Read the privacy notice"), false);
+  assert.equal(decode(opening.replace(/<[^>]*>/g, "")), PRIVACY_OPENING);
+  assert.equal(html.split(PRIVACY_OPENING).length - 1, 1);
+});

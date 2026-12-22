@@ -3446,17 +3446,46 @@ function isInternalApostrophe(text: string, index: number): boolean {
   return /[A-Za-z]/.test(prev) && /[A-Za-z]/.test(next);
 }
 
-function longApostropheQuote(text: string, index: number): boolean {
-  let end = -1;
-  for (let cursor = index + 1; cursor < text.length; cursor += 1) {
-    if (text[cursor] === "\n") break;
-    if ((text[cursor] === "'" || text[cursor] === "\u2019") && !isInternalApostrophe(text, cursor)) {
-      end = cursor;
-      break;
+let apostropheText: string | null = null;
+let apostropheCloser: Int32Array | null = null;
+let apostropheWords: Int32Array | null = null;
+
+function apostropheTables(text: string): { closer: Int32Array; words: Int32Array } {
+  if (text === apostropheText && apostropheCloser && apostropheWords) return { closer: apostropheCloser, words: apostropheWords };
+  const closer = new Int32Array(text.length + 1);
+  const words = new Int32Array(text.length + 1);
+  closer[text.length] = -1;
+  let count = 0;
+  let inWord = false;
+  for (let index = text.length - 1; index >= 0; index -= 1) {
+    const ch = text[index];
+    const closes = ch === "\n" || ((ch === "'" || ch === "\u2019") && !isInternalApostrophe(text, index));
+    if (closes) {
+      closer[index] = ch === "\n" ? -1 : index;
+      count = 0;
+      inWord = false;
+      words[index] = 0;
+      continue;
     }
+    closer[index] = closer[index + 1];
+    if (isJsWhitespace(text.charCodeAt(index))) inWord = false;
+    else if (!inWord) {
+      count += 1;
+      inWord = true;
+    }
+    words[index] = count;
   }
+  apostropheText = text;
+  apostropheCloser = closer;
+  apostropheWords = words;
+  return { closer, words };
+}
+
+function longApostropheQuote(text: string, index: number): boolean {
+  const tables = apostropheTables(text);
+  const end = tables.closer[index + 1] ?? -1;
   if (end < 0) return false;
-  return text.slice(index + 1, end).trim().split(/\s+/).filter(Boolean).length >= 3;
+  return tables.words[index + 1] >= 3;
 }
 
 function skipAsApostrophe(text: string, index: number): boolean {
@@ -3837,6 +3866,29 @@ const OUTAGE_LINE_END = /[\n\r\u2028\u2029]/;
  * One pass over punctuation marks. The pattern is
  * `/^\s*(?:#{1,6}\s*)?(?:\*\*|__|\*)?\s*([A-Za-z][A-Za-z ]*?)\s*(?:\*\*|__|\*)?\s*[:\u2013\u2014-]\s*(?:\*\*|__|\*)?\s*(\S.*)$/`.
  */
+function inlineHeadingAt(line: string, wordsAt: number): { words: string; rest: string } | null {
+  if (wordsAt >= line.length || !isAsciiLetter(line.charCodeAt(wordsAt))) return null;
+  let scan = wordsAt + 1;
+  while (scan < line.length) {
+    const code = line.charCodeAt(scan);
+    if (code !== 0x20 && !isAsciiLetter(code)) break;
+    scan += 1;
+  }
+  let pos = scan;
+  while (pos > wordsAt && line.charCodeAt(pos - 1) === 0x20) pos -= 1;
+  pos = skipJsWhitespace(line, pos);
+  for (const afterEm of outageEmphasisEnds(line, pos)) {
+    const punctAt = skipJsWhitespace(line, afterEm);
+    if (punctAt >= line.length || !OUTAGE_PUNCT.has(line.charCodeAt(punctAt))) continue;
+    const words = outageWordsBeforePunct(line, wordsAt, punctAt, afterEm !== pos);
+    if (words === null) continue;
+    const rest = outageRestAfterPunct(line, punctAt + 1);
+    if (rest === null) continue;
+    return { words, rest };
+  }
+  return null;
+}
+
 export function outageInlineHeadingParts(line: string): { words: string; rest: string } | null {
   const start = skipJsWhitespace(line, 0);
   const afterHashes: number[] = [];
@@ -3849,18 +3901,8 @@ export function outageInlineHeadingParts(line: string): { words: string; rest: s
   for (const afterHash of afterHashes) {
     const afterHashSpace = skipJsWhitespace(line, afterHash);
     for (const afterMark of outageEmphasisEnds(line, afterHashSpace)) {
-      const wordsAt = skipJsWhitespace(line, afterMark);
-      if (wordsAt >= line.length || !isAsciiLetter(line.charCodeAt(wordsAt))) continue;
-      for (let punct = wordsAt + 1; punct < line.length; punct += 1) {
-        if (!OUTAGE_PUNCT.has(line.charCodeAt(punct))) continue;
-        for (const takeClosing of [true, false]) {
-          const words = outageWordsBeforePunct(line, wordsAt, punct, takeClosing);
-          if (words === null) continue;
-          const rest = outageRestAfterPunct(line, punct + 1);
-          if (rest === null) continue;
-          return { words, rest };
-        }
-      }
+      const found = inlineHeadingAt(line, skipJsWhitespace(line, afterMark));
+      if (found) return found;
     }
   }
   return null;

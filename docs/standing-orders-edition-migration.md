@@ -2,6 +2,39 @@
 
 The indexed 2026 candidate is reconciled against Parliament's official Word volume and all eight chapter and six appendix pages. The edition manifest pins the candidate payload and original source checksums. The full reviewed candidate is a separately retained public-source artifact, not an unreviewed runtime download. The database `documents.source_checksum` identifies the exact imported candidate payload; its metadata carries the Word and HTML manifest checksums. The effective date is not asserted to be the publication date.
 
+## Fresh local database
+
+The `db:` scripts in `package.json` load `DATABASE_URL` from `.env.local` (`node --env-file=.env.local`). A non-production loopback URL (`localhost`, `127.0.0.1`, or `[::1]`) may omit TLS. `lib/db-transport.ts` then sets `sslmode=disable`. Any other host is rewritten to `sslmode=verify-full`.
+
+Run these in order for an empty local database:
+
+1. Create the database and set `DATABASE_URL` in `.env.local`.
+2. `npm run db:apply` reads `infra/sql/*.sql` in lexical order, from `000_readme.sql` through `006_admission_cap_480.sql`, and applies each file. This creates the schema. It does not insert Standing Orders or Speakers' Rulings text.
+3. `npm run db:seed-documents` reads `data/sources/source-manifest.json`. For each source whose `corpus` is `standing_orders` it prints `Standing Orders are managed by the edition replacement workflow; skipping metadata seed.` and inserts nothing. Every other source, including Speakers' Rulings 2023, is inserted or updated on `slug`.
+4. `npm run db:ingest-standing-orders-html` throws before it opens the database. The error is `Use the reconciled edition replacement workflow in docs/standing-orders-edition-migration.md; no database changes made.` It is not a loader.
+
+Standing Orders text is written only by `node scripts/replace-standing-orders-corpus.mjs`. That process does not read `.env.local`. `DATABASE_URL` has to be in the environment already. The script then refuses the connection unless all of the following hold:
+
+- The host is a remote PostgreSQL host. Loopback names (`localhost`, `localhost.localdomain`, `ip6-localhost`, `ip6-loopback`, and any name ending in `.localhost`), `0.0.0.0/8`, `127.0.0.0/8`, IPv6 unspecified and loopback, and link-local addresses fail with `Remote PostgreSQL required`.
+- The socket is TLS, the certificate is authorised, and `sslmode` is omitted or one of `require`, `verify-ca`, or `verify-full`.
+- The database already contains the previous Standing Orders pack described under [Workflow](#workflow): one `standing-orders-2026` document whose stored checksum is that old pack, with the section and chunk columns that pack defines.
+- Speakers' Rulings are exactly one document, edition `2023`, with 1,337 sections and 1,341 chunks.
+- `documents` has exactly two rows, and `query_logs` is empty.
+
+The script updates that existing Standing Orders document and replaces its sections and chunks. It does not insert a first Standing Orders document into an empty schema. A database you just created with `npm run db:apply` fails these checks, whether or not it is on localhost.
+
+There is no script in this repository that loads Standing Orders into a fresh local database. Search against Standing Orders needs a database that already holds the previous pack and has then been replaced with `tests/fixtures/so-pack.json`.
+
+When those checks can pass, export `DATABASE_URL` and run the replacement in this order. `--rehearse` rolls back. `--cutover` commits only after that rehearsal. `--check` is read-only. The guards, the receipt, and rollback are specified under [Workflow](#workflow).
+
+```
+node scripts/replace-standing-orders-corpus.mjs --rehearse tests/fixtures/so-pack.json backups/so-cutover-rehearse.json
+node scripts/replace-standing-orders-corpus.mjs --cutover tests/fixtures/so-pack.json backups/so-cutover.json
+node scripts/replace-standing-orders-corpus.mjs --check tests/fixtures/so-pack.json
+```
+
+Speakers' Rulings can be loaded locally after step 3, and that still does not load Standing Orders. `npm run db:ingest-speakers-rulings-html` fetches the index URL from the manifest, requires the `speakers-rulings-2023` document row from `db:seed-documents`, and replaces that document's sections. It does not write chunks. `npm run db:chunk-sections` then deletes every chunk in the database and rebuilds chunks from the sections that are present. The replacement script still rejects that database: the host is local, and the rulings row counts will not match the baseline above unless the fetched pages happen to be exactly those counts.
+
 ## Workflow
 
 1. Acquire official sources and compare against the authoritative volume, including numbered clauses, revoked orders, table relationships and source anchors. Retain the exact capture and candidate artifacts. Never import competing versions or silently fill missing text.
@@ -34,4 +67,4 @@ node scripts/replace-standing-orders-corpus.mjs --check backups/so-pack-34771e4a
 
 5. Verify actual production direct search, citation links, Sources page and synthetic AI questions. Source and database acceptance are distinct. Preserve the backup.
 
-The previous chapter-only write importer is retired and metadata seeding skips Standing Orders to prevent a second active edition. Its parser remains available for offline historical comparison. This replacement workflow targets the existing database, not fresh-install bootstrap. Future editions need fresh source reconciliation, updated provenance and an explicit baseline review; do not blindly change the edition label or reuse this 2026 approval. Session-specific orders and later changes need separate currency assurance.
+The previous chapter-only write importer is retired and metadata seeding skips Standing Orders to prevent a second active edition. Its parser remains available for offline historical comparison. This replacement workflow targets the existing database, not a fresh local install. The command order, and the checks a new database fails, are in [Fresh local database](#fresh-local-database). Future editions need fresh source reconciliation, updated provenance and an explicit baseline review; do not blindly change the edition label or reuse this 2026 approval. Session-specific orders and later changes need separate currency assurance.

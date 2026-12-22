@@ -168,6 +168,11 @@ test("prohibited act: a bottom line granting what the cited units only prohibit"
   const both = { citationLabel: "SO 937", sectionContent: "(1) A member may not refer to it.\n(2) It may be referred to with the leave of the Chair." };
   assert.equal(bottomLineGrantsProhibitedAct("Bottom line:\nYes. It may be referred to in debate [SO 963].", [ban], clauses), true);
   assert.equal(bottomLineGrantsProhibitedAct("Bottom line:\nYes. It may be referred to with leave [SO 937(2)].", [both], clauses), false);
+  const leaveBan = { citationLabel: "SO 901", sectionContent: "The Speaker may not suspend a sitting of the House without leave." };
+  assert.equal(bottomLineGrantsProhibitedAct("Bottom line:\nYes, the Speaker may suspend a sitting of the House with leave [SO 901].", [leaveBan], clauses), false);
+  assert.equal(bottomLineGrantsProhibitedAct("Bottom line:\nYes, the Speaker may suspend a sitting of the House only with leave [SO 901].", [leaveBan], clauses), false);
+  assert.equal(bottomLineGrantsProhibitedAct("Bottom line:\nYes, the Speaker may suspend a sitting of the House [SO 901].", [leaveBan], clauses), true);
+  assert.equal(bottomLineGrantsProhibitedAct("Bottom line:\nYes, the Speaker may suspend a sitting of the House not with leave [SO 901].", [leaveBan], clauses), true);
   assert.equal(bottomLineGrantsProhibitedAct("Bottom line:\nNo. A member may not refer to it [SO 963].", [ban], clauses), false);
   assert.equal(bottomLineGrantsProhibitedAct("Bottom line:\nYes. It may be referred to in debate [SO 999].", [ban], clauses), false);
   assert.equal(bottomLineGrantsProhibitedAct("Bottom line:\nNo further reference may be made, and no member may refer to it [SO 963].", [ban], clauses), false);

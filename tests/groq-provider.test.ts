@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { AiProviderError } from "../lib/ai/errors";
 import { generateJson as routeGenerateJson } from "../lib/ai";
-import { classifyAiError, runClaimValidationWithRetry } from "../lib/ai/provider-resilience";
+import { AiOperationFailure, classifyAiError, runClaimValidationWithRetry } from "../lib/ai/provider-resilience";
 import { getAiCandidates } from "../lib/ai/routes";
 import type { AiTask } from "../lib/ai/types";
 import { clientCheckNote } from "../lib/open-order/client-check-note";
@@ -516,7 +516,8 @@ test("timeouts follow the fetch provider defaults and stay bounded", async () =>
     assert.equal(timeoutDiagnostic.kind, "provider_transient");
     assert.equal(timeoutDiagnostic.retryable, true);
     let validationCalls = 0;
-    const retried = await runClaimValidationWithRetry({
+    // A Groq timeout is DEADLINE_EXCEEDED, not an HTTP 5xx, so the single retry layer does not repeat it.
+    const notRetried = await runClaimValidationWithRetry({
       requestStartedAt: Date.now(),
       sleep: async () => undefined,
       invoke: async () => {
@@ -524,9 +525,11 @@ test("timeouts follow the fetch provider defaults and stay bounded", async () =>
         if (validationCalls === 1) throw timedOut;
         return "ok";
       },
-    });
-    assert.equal(retried.attempts, 2);
-    assert.equal(retried.value, "ok");
+    }).catch((error: unknown) => error);
+    assert.ok(notRetried instanceof AiOperationFailure);
+    assert.equal(notRetried.diagnostic.code, "DEADLINE_EXCEEDED");
+    assert.equal(notRetried.diagnostic.httpStatus, null);
+    assert.equal(validationCalls, 1);
     assert.equal(calls, 3);
     assert.equal(sleeps.length, 2);
     assert.ok(sleeps.every((ms) => ms <= 2500));
@@ -847,7 +850,7 @@ test("one question caps Groq 429s at nine and does not nest the validation retry
     const rateLimited = () => jsonResponse(429, { error: { message: SECRET } }, { "retry-after": "1" });
     const route = readFileSync(new URL("../lib/open-order/answer-route.ts", import.meta.url), "utf8");
     assert.equal(route.includes("createGroqQuestionBudget()"), true);
-    assert.equal(route.split("groqWrappedRetry: true").length - 1, 4);
+    assert.equal(route.split("retryOwned: true").length - 1, 4);
 
     let single = 0;
     const singleBudget = createGroqQuestionBudget();
@@ -876,20 +879,21 @@ test("one question caps Groq 429s at nine and does not nest the validation retry
       invoke: () => generateJson({
         ...request("scenario.adjudication"),
         groqQuestionBudget: wrappedBudget,
-        groqWrappedRetry: true,
+        retryOwned: true,
       }, fetchWrapped),
     }).catch((error: unknown) => error);
-    assert.equal(wrapped, 2);
+    // HTTP 429 is not retried, and the wrapped adapter does not add its own attempts.
+    assert.equal(wrapped, 1);
     await runClaimValidationWithRetry({
       requestStartedAt: Date.now(),
       sleep: async () => undefined,
       invoke: () => generateJson({
         ...request("answer.validate"),
         groqQuestionBudget: wrappedBudget,
-        groqWrappedRetry: true,
+        retryOwned: true,
       }, fetchWrapped),
     }).catch((error: unknown) => error);
-    assert.equal(wrapped, 4);
+    assert.equal(wrapped, 2);
     assert.ok(wrapped <= 9);
 
     let flood = 0;
@@ -1162,7 +1166,7 @@ test("wrapped stages share one question budget and a new question does not", asy
       invoke: () => generateJson({
         ...request("answer.validate"),
         groqQuestionBudget: wrappedBudget,
-        groqWrappedRetry: true,
+        retryOwned: true,
       }, fetchWrapped),
     }).catch(() => undefined);
     assert.equal(wrappedCalls, 1);

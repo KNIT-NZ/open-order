@@ -139,7 +139,7 @@ function randomText(maxLength: number): string {
 }
 
 function samples(): string[] {
-  const out = ["", "a", " ", "\t", "\n", "Note", "Note:", "Note: rest", "A: B", "SO 1", "[SO 1]", "  [label]", "and or hello.", "(and, hello)."];
+  const out = ["", "a", " ", "\t", "\n", "Note", "Note:", "Note: rest", "A: B", "SO 1", "[SO 1]", "  [label]", "and or hello.", "(and, hello).", "AND more", "Or more", "android", "order", "AND,", "Or."];
   for (const space of JS_WHITESPACE) {
     out.push(space, space.repeat(4), `Note${space}`, `Note${space}:`, `${space}Note${space}x`, `A${space}B`, `## Note${space}x`);
     out.push(`Your options:${space}rest`, `**Bottom line**${space}`, `[${space}SO 1${space}]`, `and${space}or${space}hello${space}.`);

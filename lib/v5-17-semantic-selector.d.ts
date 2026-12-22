@@ -113,3 +113,7 @@ export const selectorAdmissionForTest: Readonly<{
   v38ConditionMarkers: (text: string) => Set<string>;
   sameRuleTieDefault: boolean;
 }>;
+
+export const selectorAdmissionGuards: Readonly<{
+  presidingOfficeMismatch: (question: string, authorityText: string) => boolean;
+}>;

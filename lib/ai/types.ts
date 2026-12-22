@@ -4,7 +4,8 @@ export type AiTask =
   | "source.recovery"
   | "answer.generate"
   | "answer.validate"
-  | "answer.repair";
+  | "answer.repair"
+  | "source.verify";
 
 export type AiLane = "development" | "staging" | "production";
 
@@ -39,8 +40,8 @@ export type AiGenerateJsonRequest = {
   budgetDeadlineAt?: number;
   /** Shared Groq HTTP budget for one question. Other providers ignore it. */
   groqQuestionBudget?: { remaining: number };
-  /** The validation wrapper already retries this call, so Groq does not retry under it. */
-  groqWrappedRetry?: boolean;
+  /** The caller already owns the single provider retry, so this call must not start another. */
+  retryOwned?: boolean;
   /** Groq adjudication only: reports the input fit as counts. Other providers ignore it. */
   onGroqInputFit?: (fit: GroqInputFit) => void;
   validate?: (value: unknown) => void;
@@ -60,8 +61,8 @@ export type AiStreamTextRequest = {
   budgetDeadlineAt?: number;
   /** Shared Groq HTTP budget for one question. Other providers ignore it. */
   groqQuestionBudget?: { remaining: number };
-  /** The validation wrapper already retries this call, so Groq does not retry under it. */
-  groqWrappedRetry?: boolean;
+  /** The caller already owns the single provider retry, so this call must not start another. */
+  retryOwned?: boolean;
   /** Groq adjudication only: reports the input fit as counts. Other providers ignore it. */
   onGroqInputFit?: (fit: GroqInputFit) => void;
 };

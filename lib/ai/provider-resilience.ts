@@ -216,10 +216,32 @@ export function failureDiagnostic(
 
 /** Most calls one wrapped stage makes to its invoke: the first try and one retry. */
 export const STAGE_MAX_ATTEMPTS = 2;
-/** Fixed wait before the single retry. */
-export const STAGE_RETRY_BACKOFF_MS = 1_000;
+/**
+ * Uniform wait before the single retry, inclusive. The deadline check uses the
+ * upper bound so a retry is not started when the longest wait would miss it.
+ */
+export const STAGE_RETRY_DELAY_MIN_MS = 1_500;
+export const STAGE_RETRY_DELAY_MAX_MS = 2_500;
 /** Time kept free after a retry so the request can still finish with a terminal event. */
 export const STAGE_RETRY_RESERVE_MS = 60_000;
+
+/** HTTP statuses that may be retried once. 429, 501, other 4xx, and 520–529 are not. */
+const RETRYABLE_HTTP_STATUSES = new Set([500, 502, 503, 504]);
+
+function stageRetryDelayMs(random: () => number = Math.random): number {
+  const span = STAGE_RETRY_DELAY_MAX_MS - STAGE_RETRY_DELAY_MIN_MS + 1;
+  return STAGE_RETRY_DELAY_MIN_MS + Math.floor(random() * span);
+}
+
+/**
+ * True only for a typed transient HTTP 500, 502, 503, or 504.
+ * Timeouts, abort errors, and transient codes without one of those statuses
+ * are not retried: existing classifiers keep them distinct from HTTP 5xx.
+ */
+function shouldRetryOnce(diagnostic: Omit<AiFailureDiagnostic, "attempts" | "elapsedMs">): boolean {
+  if (!diagnostic.retryable || diagnostic.kind === "validation_format") return false;
+  return diagnostic.httpStatus !== null && RETRYABLE_HTTP_STATUSES.has(diagnostic.httpStatus);
+}
 
 /** True in the opt-in zero-billed tester lane, where application retries are disabled. */
 export function zeroBilledTesterMode(): boolean {
@@ -227,11 +249,17 @@ export function zeroBilledTesterMode(): boolean {
 }
 
 /**
- * Retry exactly once for a typed transient provider error, provided the retry
- * still leaves the reserve before the request deadline. The deadline is the
- * request stream budget (maxDuration less its safety margin), not a fixed 30s.
- * Never repeat an otherwise successful draft or an invalid-format response, and
- * never retry in the zero-billed tester lane.
+ * The only provider retry. One retry, so two attempts, and only for HTTP 500,
+ * 502, 503, or 504. Never retries 429, 501, other 4xx, malformed output,
+ * validation rejections, or a failure after streamed text was sent.
+ * The wait is 1,500–2,500 ms with uniform jitter. The retry is skipped when
+ * that wait plus the reserve would meet the stream deadline, when the caller's
+ * AbortSignal has already aborted, and in the zero-billed tester lane. An abort
+ * during the wait clears the timer and rejects with that signal's AbortError,
+ * or with the deadline AbortError when the signal has none. Callers that already
+ * sit inside this function pass retryOwned so they do not start a second retry.
+ * This module stays free of Node-only imports because the browser bundle loads
+ * it for diagnostic codes.
  */
 export async function runClaimValidationWithRetry<T>(input: {
   invoke: () => Promise<T>;
@@ -241,11 +269,68 @@ export async function runClaimValidationWithRetry<T>(input: {
   phase?: AiOperationPhase;
   onRetry?: (diagnostic: AiFailureDiagnostic) => void;
   now?: () => number;
-  sleep?: (ms: number) => Promise<void>;
+  sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
+  /** True once answer text has been sent to the user. A later failure is not retried. */
+  emitted?: () => boolean;
+  /** The caller already owns the single retry. Invoke once and do not retry. */
+  retryOwned?: boolean;
+  /** Aborts the backoff. An abort skips the retry and rejects without a second attempt. */
+  signal?: AbortSignal;
+}): Promise<{ value: T; attempts: number }> {
+  if (input.retryOwned) {
+    return { value: await input.invoke(), attempts: 1 };
+  }
+  return performProviderRetry(input);
+}
+
+function elapsedAbort(): DOMException {
+  return new DOMException("The answer deadline elapsed.", "AbortError");
+}
+
+/**
+ * Rejection for an aborted backoff. The signal's own AbortError when it has
+ * one, so a disconnect is not reported as the deadline. Any other value,
+ * including a missing reason, stays the deadline AbortError callers already read.
+ */
+function backoffAbort(signal?: AbortSignal): DOMException {
+  const reason = signal?.reason;
+  if (reason instanceof DOMException && reason.name === "AbortError") return reason;
+  return elapsedAbort();
+}
+
+/**
+ * The jittered wait. With no signal this is a plain timer. An abort clears that
+ * timer and rejects at once, so the retry does not start a second attempt.
+ */
+function retryBackoff(ms: number, signal?: AbortSignal): Promise<void> {
+  if (signal?.aborted) return Promise.reject(backoffAbort(signal));
+  return new Promise((resolve, reject) => {
+    let timer: ReturnType<typeof setTimeout>;
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(backoffAbort(signal));
+    };
+    timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    if (signal) signal.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
+async function performProviderRetry<T>(input: {
+  invoke: () => Promise<T>;
+  requestStartedAt: number;
+  deadlineAt?: number;
+  phase?: AiOperationPhase;
+  onRetry?: (diagnostic: AiFailureDiagnostic) => void;
+  now?: () => number;
+  sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
+  emitted?: () => boolean;
+  signal?: AbortSignal;
 }): Promise<{ value: T; attempts: number }> {
   const now = input.now ?? Date.now;
-  const sleep = input.sleep ?? ((ms: number) =>
-    new Promise<void>((resolve) => { setTimeout(resolve, ms); }));
+  const sleep = input.sleep ?? retryBackoff;
   const deadlineAt = input.deadlineAt ?? input.requestStartedAt + ANSWER_STREAM_DEADLINE_MS;
   const phase = input.phase ?? "claim_validation";
   const maxAttempts = zeroBilledTesterMode() ? 1 : STAGE_MAX_ATTEMPTS;
@@ -259,14 +344,16 @@ export async function runClaimValidationWithRetry<T>(input: {
         attempts: attempt,
         elapsedMs: Math.max(0, now() - operationStartedAt),
       };
-      // Do not keep a streaming response open for a retry that could run
-      // into the request deadline; the reserve keeps room for a terminal event.
-      if (!diagnostic.retryable || attempt >= maxAttempts ||
-          now() + STAGE_RETRY_BACKOFF_MS + STAGE_RETRY_RESERVE_MS >= deadlineAt) {
+      const delayMs = stageRetryDelayMs();
+      // The reserve keeps room for a terminal event. The upper bound of the
+      // jitter is what must fit, so a started retry cannot sleep past it.
+      const outOfTime = now() + STAGE_RETRY_DELAY_MAX_MS + STAGE_RETRY_RESERVE_MS >= deadlineAt;
+      if (!shouldRetryOnce(diagnostic) || attempt >= maxAttempts || outOfTime || input.emitted?.()) {
         throw new AiOperationFailure(diagnostic, error);
       }
+      if (input.signal?.aborted) throw backoffAbort(input.signal);
       input.onRetry?.(diagnostic);
-      await sleep(STAGE_RETRY_BACKOFF_MS);
+      await sleep(delayMs, input.signal);
     }
   }
   throw new Error("Unreachable validation retry state");
