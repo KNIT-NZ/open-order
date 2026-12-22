@@ -188,8 +188,10 @@ function punctuated(size: number): { answer: string; units: Unit[] } {
 
 /**
  * Characters walked by indexOf, lastIndexOf, slice and substring during run.
+ * It counts only those four. It does not count charCodeAt, indexing, startsWith or regex.
  * A scan that restarts, or slices the same text inside a loop, charges a quadratic total.
  * A single pass stays within a linear ceiling.
+ * The counter patches String.prototype, so these tests must run sequentially.
  */
 function scanSteps(run: () => void): number {
   const proto = String.prototype;
@@ -293,6 +295,19 @@ test("a long run of repeated may in one sentence scales", { timeout: 60_000 }, (
     answer: sizedClaim(size, "", "may ", `refer to a synthetic matter [${LABEL}]`),
     units: [ban(provision("must not"))],
   }), true);
+});
+
+test("repeated permissions and prohibitions stay within a linear bound", { timeout: 180_000 }, () => {
+  for (const size of SCALE_SIZES) {
+    const body = "may speak ".repeat(size) + "must not refer ".repeat(size);
+    const units = [ban(body)];
+    const answer = claim(`A member may speak [${LABEL}].`);
+    assert.equal(grants(answer, units), false, String(size));
+    const steps = scanSteps(() => {
+      answerGrantsProhibitedAct!(answer, units);
+    });
+    assertLinear(`repeated marks ${size}`, body.length + answer.length, steps);
+  }
 });
 
 test("a negator clause, a bracket skip and an exception scan stay within a linear bound", { timeout: 60_000 }, () => {
@@ -671,10 +686,14 @@ test("a negator must govern every condition word", () => {
   assert.equal(grants(claim(one), [grant, limit]), true);
 });
 
+let sourcePack: { sections: Array<{ section_key?: string; content?: string }> } | null = null;
+
 function sourceSection(key: string): string {
-  const packPath = path.join(process.cwd(), "data/sources/standing-orders-2026-old-pack-sections.json");
-  const pack = JSON.parse(fs.readFileSync(packPath, "utf8")) as { sections: Array<{ section_key?: string; content?: string }> };
-  const section = pack.sections.find((item) => item.section_key === key);
+  if (!sourcePack) {
+    const packPath = path.join(process.cwd(), "data/sources/standing-orders-2026-old-pack-sections.json");
+    sourcePack = JSON.parse(fs.readFileSync(packPath, "utf8")) as { sections: Array<{ section_key?: string; content?: string }> };
+  }
+  const section = sourcePack.sections.find((item) => item.section_key === key);
   const content = section?.content;
   if (typeof content !== "string") throw new Error(key);
   return content;
@@ -712,21 +731,76 @@ test("standing order 55 grant restatements stay served", () => {
   assert.equal(grants(claim(speaker), [unit]), false);
 });
 
-// Over-serve, same as main: the answer drops the necessity condition and the seven-day proviso in Standing Order 55(6).
-test("known gap: an adjourned house postponement drops the standing order 55 limits", () => {
+// The claim drops the necessity condition and the seven-day proviso on the same postponement.
+test("an adjourned house postponement that drops the standing order 55 limits is withheld", () => {
   const unit = ban(sourceSection("so-55"), "SO 55");
   const line = "No, if the House is adjourned and an emergency has occurred, the Speaker may postpone the next sitting of the House [SO 55].";
-  assert.equal(grants(claim(line), [unit]), false);
+  assert.equal(grants(claim(line), [unit]), true);
 });
 
-// Highest-priority follow-up, ranked above the false-withholding gaps.
-// A subject-scoped ban is still excused by a cited grant of the same act.
-test("known gap: a cited grant excuses the sub judice ban", () => {
+test("a full restatement of the emergency postponement stays served", () => {
+  const body = sourceSection("so-55");
+  const start = body.indexOf("(6) If the House is adjourned");
+  const end = body.indexOf("The House sits at the time", start);
+  const sentence = body.slice(start, end).trim();
+  assert.ok(sentence.includes("provided that"));
+  assert.ok(sentence.includes("seven days"));
+  assert.equal(grants(claim(`${sentence} [SO 55].`), [ban(body, "SO 55")]), false);
+});
+
+test("a cited grant does not excuse a ban on matters awaiting adjudication", () => {
   const body = sourceSection("so-116");
   assert.match(body, /Matters awaiting or under adjudication in, or suppressed by an order of, any New Zealand court may not be referred to/);
   const grant = ban("A member may refer to a matter in any motion, debate, or question.", PERMIT_LABEL);
   const line = `A member may refer to a matter awaiting or under adjudication [${LABEL}] [${PERMIT_LABEL}].`;
+  assert.equal(grants(claim(line), [ban(body, LABEL), grant]), true);
+});
+
+test("a claim whose object does not match the ban subject stays served", () => {
+  const body = sourceSection("so-116");
+  const grant = ban("A member may refer to a matter in any motion, debate, or question.", PERMIT_LABEL);
+  const line = `A member may refer to the budget [${LABEL}] [${PERMIT_LABEL}].`;
   assert.equal(grants(claim(line), [ban(body, LABEL), grant]), false);
+  const bare = `A member may refer to a matter [${LABEL}] [${PERMIT_LABEL}].`;
+  assert.equal(grants(claim(bare), [ban(body, LABEL), grant]), false);
+});
+
+test("a subject match never turns a withheld claim into a served one", () => {
+  const matchingGrant = ban("A matter awaiting or under adjudication may be referred to in debate.", PERMIT_LABEL);
+  const unlessBan = ban("A member must not refer to a synthetic matter unless the Chair agrees.", LABEL);
+  const matchingClaim = `A member may refer to a matter awaiting or under adjudication [${LABEL}] [${PERMIT_LABEL}].`;
+  assert.equal(grants(claim(matchingClaim), [unlessBan, matchingGrant]), true);
+  const plainBan = ban("A member must not refer to a synthetic matter unless the Chair agrees.", LABEL);
+  const plainGrant = ban("A member may refer to a synthetic matter.", PERMIT_LABEL);
+  const plainClaim = `A member may refer to a synthetic matter [${LABEL}] [${PERMIT_LABEL}].`;
+  assert.equal(grants(claim(plainClaim), [plainBan, plainGrant]), true);
+  const mismatchedBan = ban("Matters awaiting or under adjudication may not be referred to unless the Chair agrees.", LABEL);
+  const mismatchedGrant = ban("A member may refer to a matter.", PERMIT_LABEL);
+  const mismatchedClaim = `A member may refer to the budget [${LABEL}] [${PERMIT_LABEL}].`;
+  assert.equal(grants(claim(mismatchedClaim), [mismatchedBan, mismatchedGrant]), true);
+  const unmatchedWithoutGrant = `A member may refer to the budget [${LABEL}].`;
+  assert.equal(grants(claim(unmatchedWithoutGrant), [ban(sourceSection("so-116"), LABEL)]), true);
+});
+
+test("a claim that drops a provided that limit on the same act is withheld", () => {
+  const unit = ban("The Speaker may postpone the next sitting, provided that a sitting may not be postponed for more than seven days.");
+  assert.equal(grants(claim(`The Speaker may postpone the next sitting [${LABEL}].`), [unit]), true);
+  const carried = "The Speaker may postpone the next sitting, provided that a sitting may not be postponed for more than seven days.";
+  assert.equal(grants(claim(`${carried} [${LABEL}].`), [unit]), false);
+});
+
+test("a claim that drops a later ban worded without provided that is withheld", () => {
+  const unit = ban("The Speaker may postpone the next sitting, but a sitting may not be postponed for more than seven days.");
+  assert.equal(grants(claim(`The Speaker may postpone the next sitting [${LABEL}].`), [unit]), true);
+  const carried = "The Speaker may postpone the next sitting, but a sitting may not be postponed for more than seven days.";
+  assert.equal(grants(claim(`${carried} [${LABEL}].`), [unit]), false);
+});
+
+test("a claim that drops a necessity condition on the same act is withheld", () => {
+  const unit = ban("If it is necessary for alternative arrangements to be made, the Speaker may postpone the next sitting.");
+  assert.equal(grants(claim(`The Speaker may postpone the next sitting [${LABEL}].`), [unit]), true);
+  const carried = "If it is necessary for alternative arrangements to be made, the Speaker may postpone the next sitting.";
+  assert.equal(grants(claim(`${carried} [${LABEL}].`), [unit]), false);
 });
 
 test("a later ban with a content exception stays withheld when the claim omits it", () => {

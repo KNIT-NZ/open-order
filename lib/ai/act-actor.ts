@@ -828,8 +828,8 @@ function nextCloseBrackets(text: string): Int32Array {
   return next;
 }
 
-/** The act word after end. A comma phrase and a bracketed citation are skipped; a stop ends the read. */
-function polarityAct(text: string, end: number, stops: Int32Array, brackets: Int32Array): string | null {
+/** The act word after end, and the index just after that word. A comma phrase and a bracketed citation are skipped; a stop ends the read. */
+function polarityAct(text: string, end: number, stops: Int32Array, brackets: Int32Array): { word: string; to: number } | null {
   let index = end;
   while (index < text.length) {
     while (index < text.length && !letterChar(text.charCodeAt(index))) {
@@ -858,7 +858,7 @@ function polarityAct(text: string, end: number, stops: Int32Array, brackets: Int
     while (next < text.length && letterChar(text.charCodeAt(next))) next += 1;
     const word = text.slice(index, next);
     if (!POLARITY_FILLER.has(word)) {
-      return isWord(word) && !NOT_ACT.has(word) && !PASSIVE.has(word) ? word : null;
+      return isWord(word) && !NOT_ACT.has(word) && !PASSIVE.has(word) ? { word, to: next } : null;
     }
     index = next;
   }
@@ -892,15 +892,15 @@ function noNounModalEnd(text: string, index: number): number {
   return -1;
 }
 
-/** Ends of prohibition marks in flat text. Linear in the text; the mark list is fixed. */
-function prohibitionEnds(text: string): number[] {
-  const ends: number[] = [];
+/** Spans of prohibition marks in flat text. Linear in the text; the mark list is fixed. */
+function prohibitionSpans(text: string): Array<{ start: number; end: number }> {
+  const spans: Array<{ start: number; end: number }> = [];
   for (let index = 0; index < text.length; index += 1) {
     if (!boundaryBefore(text, index)) continue;
     let taken = false;
     for (const mark of PROHIBITION_MARKS) {
       if (text.startsWith(mark, index) && boundaryAfter(text, index + mark.length)) {
-        ends.push(index + mark.length);
+        spans.push({ start: index, end: index + mark.length });
         index += mark.length - 1;
         taken = true;
         break;
@@ -909,11 +909,11 @@ function prohibitionEnds(text: string): number[] {
     if (taken) continue;
     const noEnd = noNounModalEnd(text, index);
     if (noEnd > index) {
-      ends.push(noEnd);
+      spans.push({ start: index, end: noEnd });
       index = noEnd - 1;
     }
   }
-  return ends;
+  return spans;
 }
 
 function wordAt(text: string, index: number, word: string): boolean {
@@ -1108,14 +1108,14 @@ function governedNegation(text: string): Uint8Array {
 }
 
 /**
- * Ends of positive permission marks. may not, may never, cannot, can't and not permitted are not permissions.
+ * Spans of positive permission marks. may not, may never, cannot, can't and not permitted are not permissions.
  * A modal a negator governs, or that sits in a whether-complement or a negated report, is not a permission.
  * The whether/report marks and the negator marks are each one forward pass.
  */
-function permissionEnds(text: string): number[] {
+function permissionSpans(text: string): Array<{ start: number; end: number }> {
   const blocked = reportBlocks(text);
   const governed = governedNegation(text);
-  const ends: number[] = [];
+  const spans: Array<{ start: number; end: number }> = [];
   for (let index = 0; index < text.length; index += 1) {
     if (!boundaryBefore(text, index)) continue;
     let phrase = "";
@@ -1126,7 +1126,7 @@ function permissionEnds(text: string): number[] {
       }
     }
     if (phrase) {
-      if (governed[index] !== 1 && !inReportOrWhether(blocked, index)) ends.push(index + phrase.length);
+      if (governed[index] !== 1 && !inReportOrWhether(blocked, index)) spans.push({ start: index, end: index + phrase.length });
       index += phrase.length - 1;
       continue;
     }
@@ -1134,12 +1134,12 @@ function permissionEnds(text: string): number[] {
       if (!text.startsWith(word, index) || !boundaryAfter(text, index + word.length)) continue;
       const at = index + word.length;
       if (text.startsWith(" not", at) || text.startsWith("'t", at) || text.startsWith(" never", at)) break;
-      if (governed[index] !== 1 && !inReportOrWhether(blocked, index)) ends.push(index + word.length);
+      if (governed[index] !== 1 && !inReportOrWhether(blocked, index)) spans.push({ start: index, end: index + word.length });
       index += word.length - 1;
       break;
     }
   }
-  return ends;
+  return spans;
 }
 
 /** Clauses of a unit after flat(), so capitals, apostrophes and line breaks are already folded. Stops separate clauses. */
@@ -1162,12 +1162,144 @@ function polarityClauses(text: string): string[] {
 
 type ExceptionLimit = { limiter: string; arm: string };
 
+type NamedSubject = { head: string; mods: string[] };
+
+/**
+ * A qualification on one grant of an act. condition words come from a fronted if, when, where or while.
+ * proviso words come from a later ban of the same act in that clause. anchors are condition words that
+ * no other grant of the act in the unit uses. Subject words are not stored here: a grant's subject is never read.
+ */
+type ActQualification = { act: string; condition: string[]; anchors: string[]; proviso: string[]; clauseIndex: number };
+
 type UnitPolarity = {
   unit: LabelledUnit;
   label: string;
-  prohibitions: Array<{ act: string; limits: ExceptionLimit[]; timingLimited: boolean; condition: string[] | null }>;
+  prohibitions: Array<{
+    act: string;
+    limits: ExceptionLimit[];
+    timingLimited: boolean;
+    condition: string[] | null;
+    subject: NamedSubject | null;
+  }>;
   permissions: string[];
+  qualifications: ActQualification[];
 };
+
+/** Words that sit inside a noun phrase and are not part of the named subject or its modifiers. */
+const SUBJECT_SKIP = new Set([
+  "of", "or", "and", "in", "on", "to", "for", "by", "any", "under", "with", "from", "than", "into", "upon",
+  "after", "before", "during", "such", "other", "over", "about", "without", "within", "between", "among",
+  "provided", "providing", "proviso", "also", "only", "into", "onto", "per", "via", "out",
+]);
+
+type IndexedWord = { word: string; start: number; end: number };
+
+/** One pass. Each word is sliced once, so a later window does not walk the clause again. */
+function indexedWords(text: string): IndexedWord[] {
+  const words: IndexedWord[] = [];
+  let index = 0;
+  while (index < text.length) {
+    if (!letterChar(text.charCodeAt(index))) {
+      index += 1;
+      continue;
+    }
+    let next = index + 1;
+    while (next < text.length && letterChar(text.charCodeAt(next))) next += 1;
+    words.push({ word: text.slice(index, next), start: index, end: next });
+    index = next;
+  }
+  return words;
+}
+
+/** First word whose start is at or after mark. The word list is ordered, so the search is logarithmic. */
+function wordIndexAt(words: readonly IndexedWord[], mark: number): number {
+  let lo = 0;
+  let hi = words.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (words[mid].start < mark) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+function keepContentWord(word: string): boolean {
+  return word.length >= 4
+    && !SUBJECT_SKIP.has(word)
+    && !ARM_STOP.has(word)
+    && !NOT_ACT.has(word)
+    && !PASSIVE.has(word)
+    && !AUXILIARIES.has(word)
+    && !POLARITY_FILLER.has(word)
+    && !CONDITIONAL_OPENERS.has(word)
+    && !CLAUSE_OPENERS.has(word);
+}
+
+function nounStem(word: string): string {
+  if (word.length > 5 && word.endsWith("ies")) return `${word.slice(0, -3)}y`;
+  if (word.length > 3 && word.endsWith("s") && !word.endsWith("ss")) return word.slice(0, -1);
+  return word;
+}
+
+function uniqueContent(words: readonly IndexedWord[], dropActors = false): string[] {
+  const found: string[] = [];
+  const seen = new Set<string>();
+  for (const item of words) {
+    if (!keepContentWord(item.word)) continue;
+    if (dropActors && headOf(item.word)) continue;
+    const stem = nounStem(item.word);
+    if (seen.has(stem)) continue;
+    seen.add(stem);
+    found.push(item.word);
+  }
+  return found;
+}
+
+/**
+ * The ban names a subject only when that subject opens the clause and the ban is its first modal:
+ * a head noun that is not an actor, plus at least one following modifier. A later ban, a bare noun,
+ * and an actor are not named subjects. The window is the opening words, so a long clause is not reread per ban.
+ */
+function openingNamedSubject(words: readonly IndexedWord[], banWordIndex: number): NamedSubject | null {
+  if (banWordIndex <= 0 || banWordIndex > 48) return null;
+  const content = uniqueContent(words.slice(0, banWordIndex));
+  if (content.length < 2) return null;
+  const head = content[0];
+  if (headOf(head)) return null;
+  return { head, mods: content.slice(1) };
+}
+
+/** True when the claim's object is the ban's named subject. A bare head, or any modifier the subject does not name, is not a match. */
+function objectMatchesSubject(object: NamedSubject | null, subject: NamedSubject | null): boolean {
+  if (!object || !subject || object.mods.length === 0 || subject.mods.length === 0) return false;
+  if (nounStem(object.head) !== nounStem(subject.head)) return false;
+  const mods = new Set(subject.mods.map(nounStem));
+  const lead = nounStem(subject.mods[0]);
+  if (!object.mods.some((word) => nounStem(word) === lead)) return false;
+  return object.mods.every((word) => mods.has(nounStem(word)));
+}
+
+/** The object after an act word, up to the next comma or stop. One slice of that span's words, already indexed. */
+function objectAfter(words: readonly IndexedWord[], actEnd: number, text: string): NamedSubject | null {
+  const begin = wordIndexAt(words, actEnd);
+  const picked: IndexedWord[] = [];
+  for (let index = begin; index < words.length && picked.length < 24; index += 1) {
+    const previous = index === begin ? actEnd : words[index - 1].end;
+    let comma = false;
+    for (let at = previous; at < words[index].start; at += 1) {
+      const char = text[at];
+      if (char === "," || char === ";" || char === "." || char === "!" || char === "?") {
+        comma = true;
+        break;
+      }
+    }
+    if (comma) break;
+    picked.push(words[index]);
+  }
+  const content = uniqueContent(picked);
+  if (content.length === 0) return null;
+  return { head: content[0], mods: content.slice(1) };
+}
 
 function phraseOccurs(text: string, phrase: string): boolean {
   let at = 0;
@@ -1275,35 +1407,105 @@ function leadingConditionalBan(clause: string): ConditionalBan | null {
   return null;
 }
 
+/**
+ * Condition words of a fronted if, when, where or while that governs this permission.
+ * The permission has to be the first modal in the clause. A fronted ban keeps its own condition.
+ * At most the opening 120 words, so a repeated modal does not reread the clause.
+ */
+function grantConditionWords(words: readonly IndexedWord[], permissionStart: number, firstBanStart: number): string[] {
+  if (firstBanStart >= 0 && firstBanStart < permissionStart) return [];
+  const openerAt = wordIndexAt(words, 0);
+  const opener = words[openerAt];
+  if (!opener || !CONDITIONAL_OPENERS.has(opener.word)) return [];
+  if (opener.start > permissionStart) return [];
+  const modalAt = wordIndexAt(words, permissionStart);
+  if (modalAt <= openerAt || modalAt - openerAt > 120) return [];
+  // Actor words are the grant's subject, not the condition. They never adopt the grant and never count as carried.
+  return uniqueContent(words.slice(openerAt + 1, modalAt), true);
+}
+
 /** Prohibited and permitted acts of one unit, computed once per call. */
 function unitPolarity(unit: LabelledUnit): UnitPolarity {
   const prohibitions: UnitPolarity["prohibitions"] = [];
   const permissions: string[] = [];
+  const qualifications: ActQualification[] = [];
+  const clauseTexts: string[] = [];
+  const permissionClauses: number[][] = [];
   for (const clause of polarityClauses(String(unit.sectionContent ?? ""))) {
+    const clauseIndex = clauseTexts.length;
+    clauseTexts.push(clause);
+    permissionClauses.push([]);
     const stops = nextStops(clause);
     const brackets = nextCloseBrackets(clause);
+    const words = indexedWords(clause);
     // An empty arm is still an arm. Dropping it would let a cited grant excuse the ban.
     const limits = exceptionArms(clause);
     const timingLimited = hasTimingOrScope(clause);
     const conditional = leadingConditionalBan(clause);
-    const clausePermissions: Array<{ end: number; act: string }> = [];
-    for (const end of permissionEnds(clause)) {
-      const act = polarityAct(clause, end, stops, brackets);
-      if (!act) continue;
-      clausePermissions.push({ end, act });
-      permissions.push(act);
+    const bans = prohibitionSpans(clause);
+    const firstBanStart = bans.length > 0 ? bans[0].start : -1;
+    // Earliest permission-mark end for each act word. One entry per act, so a later ban does not rescan every grant.
+    const earliestGrantEnd = new Map<string, number>();
+    let clauseQual: ActQualification | null = null;
+    let conditionUsed = false;
+    for (const span of permissionSpans(clause)) {
+      const read = polarityAct(clause, span.end, stops, brackets);
+      if (!read) continue;
+      const prior = earliestGrantEnd.get(read.word);
+      if (prior === undefined || span.end < prior) earliestGrantEnd.set(read.word, span.end);
+      permissions.push(read.word);
+      permissionClauses[clauseIndex].push(permissions.length - 1);
+      if (conditionUsed) continue;
+      const condition = grantConditionWords(words, span.start, firstBanStart);
+      conditionUsed = true;
+      if (condition.length === 0) continue;
+      clauseQual = { act: read.word, condition, anchors: [], proviso: [], clauseIndex };
+      qualifications.push(clauseQual);
     }
-    for (const end of prohibitionEnds(clause)) {
-      const act = polarityAct(clause, end, stops, brackets);
-      if (!act) continue;
-      // "If X, the Speaker may postpone, provided that a sitting may not be postponed" is a grant
-      // with a proviso. The later ban stays on the timing path so the grant can still excuse it.
-      const earlierGrant = clausePermissions.some((item) => item.end < end && sameAct(item.act, act));
-      const condition = conditional && end > conditional.from && !earlierGrant ? conditional.words : null;
-      prohibitions.push({ act, limits, timingLimited, condition });
+    for (const span of bans) {
+      const read = polarityAct(clause, span.end, stops, brackets);
+      if (!read) continue;
+      // A later ban of the same act is a proviso on the earlier grant. Its fronted condition stays unset,
+      // so a different grant of the act can still excuse a timing ban. The proviso words stay on the grant.
+      let earlierGrant = false;
+      for (const [granted, at] of earliestGrantEnd) {
+        if (at < span.end && sameAct(granted, read.word)) {
+          earlierGrant = true;
+          break;
+        }
+      }
+      const condition = conditional && span.end > conditional.from && !earlierGrant ? conditional.words : null;
+      const banWords = wordIndexAt(words, span.start);
+      const subject = span.start === firstBanStart && !earlierGrant
+        ? openingNamedSubject(words, banWords)
+        : null;
+      if (earlierGrant) {
+        const after = wordIndexAt(words, span.end);
+        const proviso = uniqueContent(words.slice(after, Math.min(words.length, after + 40)), true)
+          .filter((word) => !sameAct(word, read.word));
+        if (proviso.length > 0) {
+          if (clauseQual && sameAct(clauseQual.act, read.word)) {
+            if (clauseQual.proviso.length === 0) clauseQual.proviso = proviso;
+          } else {
+            qualifications.push({ act: read.word, condition: [], anchors: [], proviso, clauseIndex });
+          }
+        }
+      }
+      prohibitions.push({ act: read.word, limits, timingLimited, condition, subject });
     }
   }
-  return { unit, label: String(unit.citationLabel ?? "").trim(), prohibitions, permissions };
+  for (const qual of qualifications) {
+    if (qual.condition.length === 0) continue;
+    const elsewhere: string[] = [];
+    for (let index = 0; index < clauseTexts.length; index += 1) {
+      if (index === qual.clauseIndex) continue;
+      const acts = permissionClauses[index].map((at) => permissions[at]);
+      if (!acts.some((word) => sameAct(word, qual.act))) continue;
+      elsewhere.push(clauseTexts[index]);
+    }
+    qual.anchors = qual.condition.filter((word) => elsewhere.every((text) => !phraseOccurs(text, word)));
+  }
+  return { unit, label: String(unit.citationLabel ?? "").trim(), prohibitions, permissions, qualifications };
 }
 
 type LabelNode = { child: Map<number, LabelNode>; hits: number[] };
@@ -1587,6 +1789,46 @@ function claimStatesConditionUnmet(claim: string, words: readonly string[]): boo
   return false;
 }
 
+/** How many cited grants name this act. A single grant is the only one the claim can be using. */
+function citedPermissionCount(cited: readonly UnitPolarity[], act: string): number {
+  let count = 0;
+  for (const read of cited) {
+    for (const word of read.permissions) if (sameAct(word, act)) count += 1;
+  }
+  return count;
+}
+
+/** True when at least half of the words, rounded up, occur in the claim. Fewer than that is an omission. */
+function carriesMostWords(claim: string, words: readonly string[]): boolean {
+  if (words.length === 0) return true;
+  let present = 0;
+  for (const word of words) if (phraseOccurs(claim, word)) present += 1;
+  return present * 2 >= words.length;
+}
+
+/**
+ * True when the claim drops a condition or a proviso attached to this act.
+ * A grant's subject is never read. An omission only withholds: it never excuses a ban and never serves.
+ * With several grants of the act, the claim adopts a qualified grant only by a condition word none of the
+ * others use. The only grant of the act is adopted even when the claim repeats none of its condition.
+ * Carrying at least half of the words counts. A paraphrase that keeps the condition is not an omission.
+ * Dropping the necessity words, or the words of a later ban, is.
+ */
+function omitsActQualification(cited: readonly UnitPolarity[], act: string, claim: string): boolean {
+  const sole = citedPermissionCount(cited, act) <= 1;
+  for (const read of cited) {
+    for (const qual of read.qualifications) {
+      if (!sameAct(qual.act, act)) continue;
+      if (qual.condition.length === 0 && qual.proviso.length === 0) continue;
+      const adopted = sole || qual.anchors.some((word) => phraseOccurs(claim, word));
+      if (!adopted) continue;
+      if (!carriesMostWords(claim, qual.condition)) return true;
+      if (!carriesMostWords(claim, qual.proviso)) return true;
+    }
+  }
+  return false;
+}
+
 /**
  * True when any sentence, in any section, states a permission to do an act that a unit it cites prohibits,
  * and the claim does not state that prohibition's exception as the condition of the permission.
@@ -1602,6 +1844,11 @@ function claimStatesConditionUnmet(claim: string, words: readonly string[]): boo
  * A fronted conditional ban (if, when, where or while, with or without a comma, then must not, may not,
  * shall not, cannot, or no noun may) is not excused by a grant unless the claim states that the condition
  * is not met. "unless" and "outside" are not that shape, and a bare "If so" has no condition words.
+ * A ban that opens its clause with a named subject is not excused by a grant when the claim's object matches
+ * that subject. A match only withholds. It never serves a claim, never drops a ban, and never excuses a grant,
+ * including a grant whose own subject matches, a ban with no named subject, and a claim whose object does not match.
+ * A fronted condition on a grant, and a later ban of the same act in that clause, are qualifications. The claim
+ * is withheld when it omits one. The later ban is not read only from the words "provided that".
  * A timing or scope ban is kept when the claim says at any time, any time, whenever, always, without restriction,
  * or without limit. Withhold only. No length cap.
  */
@@ -1609,7 +1856,7 @@ export function answerGrantsProhibitedAct(answerText: string, units: readonly La
   const answer = String(answerText ?? "");
   if (units.length === 0) return false;
   const reads = units.map(unitPolarity);
-  if (!reads.some((read) => read.prohibitions.length > 0)) return false;
+  if (!reads.some((read) => read.prohibitions.length > 0 || read.qualifications.length > 0)) return false;
   const trie = labelTrie(reads.map((read) => read.label));
   const stamp = new Int32Array(reads.length);
   let generation = 1;
@@ -1631,13 +1878,14 @@ export function answerGrantsProhibitedAct(answerText: string, units: readonly La
     const paragraphHits = citedReads(paragraph);
     for (const sentence of sentences) {
       const flatSentence = flat(sentence);
-      const ends = permissionEnds(flatSentence);
-      if (ends.length === 0) continue;
+      const spans = permissionSpans(flatSentence);
+      if (spans.length === 0) continue;
       const sentenceHits = citedReads(sentence);
       const cited = sentenceHits.length > 0 ? sentenceHits : paragraphHits;
       if (cited.length === 0) continue;
       const stops = nextStops(flatSentence);
       const brackets = nextCloseBrackets(flatSentence);
+      const sentenceWords = indexedWords(flatSentence);
       let armEnds: Int32Array | null = null;
       let unlimited: boolean | null = null;
       const armEndsOf = () => (armEnds ??= nextArmEnds(flatSentence));
@@ -1661,10 +1909,14 @@ export function answerGrantsProhibitedAct(answerText: string, units: readonly La
         return value;
       };
       const seenActs = new Set<string>();
-      for (const end of ends) {
-        const act = polarityAct(flatSentence, end, stops, brackets);
-        if (!act || seenActs.has(act)) continue;
-        seenActs.add(act);
+      for (const span of spans) {
+        const readAct = polarityAct(flatSentence, span.end, stops, brackets);
+        if (!readAct || seenActs.has(readAct.word)) continue;
+        seenActs.add(readAct.word);
+        const act = readAct.word;
+        // A dropped condition or proviso withholds before any grant can excuse a ban.
+        if (omitsActQualification(cited, act, flatSentence)) return true;
+        const claimObject = objectAfter(sentenceWords, readAct.to, flatSentence);
         let permitted = false;
         for (const read of cited) {
           if (read.permissions.some((word) => sameAct(word, act))) {
@@ -1678,7 +1930,9 @@ export function answerGrantsProhibitedAct(answerText: string, units: readonly La
             // An exception arm, including an empty one, stays in force unless the claim carries it.
             // A grant excuses only a ban with no such arm. A fronted conditional ban stays in force
             // unless the claim states that its condition is not met. Unlimited time keeps a timing ban.
+            // A named subject the claim's object matches is not excused. Anything short of a match leaves the old result.
             if (carriesException(ban)) continue;
+            if (objectMatchesSubject(claimObject, ban.subject)) return true;
             if (ban.condition) {
               if (permitted && !(ban.timingLimited && claimUnlimited()) && unmet(ban.condition)) continue;
               return true;
