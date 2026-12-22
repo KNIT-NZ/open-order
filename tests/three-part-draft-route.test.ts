@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { AiGenerateJsonRequest, AiStreamTextRequest } from "../lib/ai/types";
 import { FALLBACK_NOTICE } from "../lib/open-order/status-line";
-import { extractPart3Answer, isThreePartDraft, stripPartScratchpad } from "../lib/p807cq/q04-prompt";
+import { extractPart3Answer, hasThreePartHeading, isThreePartDraft, stripPartScratchpad } from "../lib/p807cq/q04-prompt";
 import { QUOTE, askRoute, assertWithheldPayload, authority, type AskResult } from "./answer-route-harness";
 
 const PART3_SENTENCE = `${QUOTE} [SO 1]`;
@@ -51,9 +51,10 @@ function assertNoScratchpad(text: string, where: string): void {
 
 type ValidatorPass = { answer: string | null; claims: string[] };
 
-async function askDraft(draft: string): Promise<{ result: AskResult; passes: ValidatorPass[]; recovered: boolean }> {
+async function askDraft(draft: string): Promise<{ result: AskResult; passes: ValidatorPass[]; recovered: boolean; recoveryPrompts: string[] }> {
   const pack = [authority("SO 1", "s1")];
   const passes: ValidatorPass[] = [];
+  const recoveryPrompts: string[] = [];
   let recovered = false;
   const generateJson = async <T,>(request: AiGenerateJsonRequest): Promise<T> => {
     request.onProviderAttemptStart?.("gemini-3.5-flash-lite");
@@ -100,7 +101,9 @@ async function askDraft(draft: string): Promise<{ result: AskResult; passes: Val
       });
     }
     if (request.systemInstruction.includes("repair a missing Bottom line")) {
+      assert.equal(request.task, "answer.repair");
       recovered = true;
+      recoveryPrompts.push(request.prompt);
       return ok({ bottomLine: `${QUOTE} [${pack[0].citationLabel}]` });
     }
     if (request.systemInstruction.includes("strict evidence-entailment validator")) {
@@ -126,7 +129,7 @@ async function askDraft(draft: string): Promise<{ result: AskResult; passes: Val
     question: "May the House suspend the sitting?",
     providers: { generateJson, streamText },
   });
-  return { result, passes, recovered };
+  return { result, passes, recovered, recoveryPrompts };
 }
 
 test("a three-part draft without a Bottom line heading recovers from Part 3", async () => {
@@ -175,6 +178,86 @@ test("a three-part draft that already has a Bottom line heading keeps Part 3", a
   assertNoScratchpad(served, "served answer");
   assertNoScratchpad(String(result.serverAnswerText), "server answer");
   assertNoScratchpad(result.text, "event stream");
+});
+
+test("bottom-line recovery is prompted with the Part 3 body and no Part 1 or Part 2 lines", async () => {
+  const { recoveryPrompts } = await askDraft(threePart(PART3_SENTENCE));
+  assert.equal(recoveryPrompts.length, 1);
+  const prompt = recoveryPrompts[0] ?? "";
+  assert.equal(prompt.includes(PART3_SENTENCE), true);
+  for (const token of ["CONDITION", "SCOPE", "SWEEP", "Part 1,", "Part 2,"]) {
+    assert.equal(prompt.includes(token), false, token);
+  }
+});
+
+test("a draft with only a Part 2 heading is emptied and withheld", async () => {
+  const draft = [
+    "Part 2, PLACEMENT.",
+    PLACEMENT_LINE,
+    "the quill continues without a prefix.",
+    QUESTION_ACT_LINE,
+    SWEEP_LINE,
+  ].join("\n");
+  assert.equal(hasThreePartHeading(draft), true);
+  assert.equal(isThreePartDraft(draft), false);
+  assert.equal(extractPart3Answer(draft), null);
+  const { result, passes, recovered } = await askDraft(draft);
+  assert.equal(recovered, false);
+  assert.equal(passes.length, 0);
+  assert.equal(result.done.fallbackCode, "empty_draft");
+  assertWithheldPayload(result, [FALLBACK_NOTICE]);
+  assertNoScratchpad(String(result.done.answerText), "browser answer");
+  assertNoScratchpad(String(result.serverAnswerText), "server answer");
+  assertNoScratchpad(result.text, "event stream");
+  assert.equal(String(result.serverAnswerText).includes("quill continues"), false);
+});
+
+test("Part 3 before Part 1 or Part 2 keeps only Part 3 body lines", () => {
+  const draft = [
+    "Part 3, ANSWER.",
+    PART3_SENTENCE,
+    "The Speaker returns the member to the debate.",
+    "",
+    "Part 1, CONDITIONS.",
+    CONDITION_LINE,
+    "the indigo bell continues without a label.",
+    "",
+    "Part 2, PLACEMENT.",
+    PLACEMENT_LINE,
+    "a quill continuation without a prefix.",
+    "",
+    "Part 3, ANSWER.",
+    "A later part three sentence remains. [SO 1]",
+  ].join("\n");
+  const extracted = stripPartScratchpad(extractPart3Answer(draft) ?? "");
+  assert.match(extracted, /The Speaker returns the member to the debate\./);
+  assert.match(extracted, /A later part three sentence remains\. \[SO 1\]/);
+  assert.equal(extracted.includes(PART3_SENTENCE), true);
+  assert.equal(extracted.includes("Part 3, ANSWER"), false);
+  assert.equal(extracted.includes("Part 1,"), false);
+  assert.equal(extracted.includes("Part 2,"), false);
+  assert.equal(extracted.includes("indigo bell"), false);
+  assert.equal(extracted.includes("quill continuation"), false);
+  assert.equal(extracted.includes("CONDITION"), false);
+  assert.equal(extracted.includes("SCOPE"), false);
+  assert.equal(extracted.includes("SWEEP"), false);
+  assert.equal(stripPartScratchpad("Part 3, ANSWER.\nThe sentence stays. [SO 1]").includes("Part 3, ANSWER"), false);
+  assert.equal(stripPartScratchpad("Part 3, ANSWER.\nThe sentence stays. [SO 1]").includes("The sentence stays. [SO 1]"), true);
+});
+
+test("prose, numbered lists, and quoted headings are not part headings", () => {
+  const samples = [
+    "Part 3 of the Standing Orders explains the sitting. [SO 1]",
+    "1. Part 2, PLACEMENT is only a list label.",
+    "2. Part 1, CONDITIONS appears inside a numbered item.",
+    'The note quotes "Part 1, CONDITIONS." and "Part 3, ANSWER." inside the sentence.',
+    "Bottom line:\nThe House may suspend the sitting when the Speaker so decides. [SO 1]",
+  ];
+  for (const sample of samples) {
+    assert.equal(hasThreePartHeading(sample), false, sample);
+    assert.equal(isThreePartDraft(sample), false, sample);
+    assert.equal(extractPart3Answer(sample), null, sample);
+  }
 });
 
 test("a malformed or partial three-part draft withholds and does not serve Part 1 or Part 2", async () => {
