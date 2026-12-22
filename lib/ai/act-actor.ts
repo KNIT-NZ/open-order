@@ -1169,7 +1169,15 @@ type NamedSubject = { head: string; mods: string[] };
  * proviso words come from a later ban of the same act in that clause. anchors are condition words that
  * no other grant of the act in the unit uses. Subject words are not stored here: a grant's subject is never read.
  */
-type ActQualification = { act: string; condition: string[]; anchors: string[]; proviso: string[]; clauseIndex: number };
+type ActQualification = {
+  act: string;
+  condition: string[];
+  anchors: string[];
+  proviso: string[];
+  clauseIndex: number;
+  /** Citation forms that carry the condition, such as "178(1)(c)" or "(1)(c)". */
+  crossRefs: string[];
+};
 
 type UnitPolarity = {
   unit: LabelledUnit;
@@ -1239,6 +1247,14 @@ function nounStem(word: string): string {
   if (word.length > 5 && word.endsWith("ies")) return `${word.slice(0, -3)}y`;
   if (word.length > 3 && word.endsWith("s") && !word.endsWith("ss")) return word.slice(0, -1);
   return word;
+}
+
+/** Plural, then one -ed or -ing. "proceedings" and "proceeding" meet, and so do "suspended" and "suspending". */
+function lightStem(word: string): string {
+  let stem = nounStem(word);
+  if (stem.length > 5 && stem.endsWith("ing")) stem = stem.slice(0, -3);
+  else if (stem.length > 4 && stem.endsWith("ed")) stem = stem.slice(0, -2);
+  return stem;
 }
 
 function uniqueContent(words: readonly IndexedWord[], dropActors = false): string[] {
@@ -1407,14 +1423,108 @@ function leadingConditionalBan(clause: string): ConditionalBan | null {
   return null;
 }
 
-/** A parenthesized letter marking a list item, such as "(c)". Digits and longer tokens are not markers. */
+/** A parenthesized letter marking a list item, such as "(c)". Digits, longer tokens, and the "(c)" in "(1)(c)" are not markers. */
 function isListMarker(text: string, index: number): boolean {
   if (text[index] !== "(") return false;
   const letter = text.charCodeAt(index + 1);
   if (letter < 97 || letter > 122 || text[index + 2] !== ")") return false;
   if (index > 0 && tokenChar(text.charCodeAt(index - 1))) return false;
   const after = index + 3;
-  return after >= text.length || !tokenChar(text.charCodeAt(after));
+  if (after < text.length && tokenChar(text.charCodeAt(after))) return false;
+  // "(1)(c)" is a cross-reference, not a sibling list item.
+  if (index >= 3 && text[index - 1] === ")") {
+    let cursor = index - 2;
+    while (cursor >= 0 && text.charCodeAt(cursor) >= 48 && text.charCodeAt(cursor) <= 57) cursor -= 1;
+    if (text[cursor] === "(" && cursor < index - 2) return false;
+  }
+  return true;
+}
+
+/** "(1)(c)" or "(1)" starting at index, after optional spaces. Empty when none. */
+function markerChainAt(text: string, index: number): string {
+  let at = index;
+  while (at < text.length && text[at] === " ") at += 1;
+  let chain = "";
+  while (text[at] === "(") {
+    let end = at + 1;
+    const body = end;
+    while (end < text.length) {
+      const code = text.charCodeAt(end);
+      if (!((code >= 48 && code <= 57) || (code >= 97 && code <= 122))) break;
+      end += 1;
+    }
+    if (end === body || text[end] !== ")") break;
+    chain += text.slice(at, end + 1);
+    at = end + 1;
+    while (at < text.length && text[at] === " ") at += 1;
+  }
+  return chain;
+}
+
+function labelNumber(label: string): string {
+  const folded = flat(label);
+  let start = 0;
+  while (start < folded.length && (folded.charCodeAt(start) < 48 || folded.charCodeAt(start) > 57)) start += 1;
+  let end = start;
+  while (end < folded.length && folded.charCodeAt(end) >= 48 && folded.charCodeAt(end) <= 57) end += 1;
+  return end > start ? folded.slice(start, end) : "";
+}
+
+/** True when this word is only there to point at a paragraph or item, as in "paragraph (1)(c)". */
+function isCrossRefToken(text: string, word: IndexedWord): boolean {
+  if (word.word !== "paragraph" && word.word !== "subparagraph" && word.word !== "clause" && word.word !== "item" && word.word !== "standing" && word.word !== "order") {
+    return false;
+  }
+  if (word.word === "standing") {
+    let at = word.end;
+    while (at < text.length && text[at] === " ") at += 1;
+    return text.startsWith("order", at) && boundaryAfter(text, at + 5);
+  }
+  const chain = markerChainAt(text, word.end);
+  if (chain.length > 0) return true;
+  if (word.word !== "order") return false;
+  let at = word.end;
+  while (at < text.length && text[at] === " ") at += 1;
+  let digits = at;
+  while (digits < text.length && text.charCodeAt(digits) >= 48 && text.charCodeAt(digits) <= 57) digits += 1;
+  return digits > at && markerChainAt(text, digits).length > 0;
+}
+
+/** Cross-references inside a condition span, plus the same item under this unit's number ("178(1)(c)"). */
+function crossReferenceForms(text: string, from: number, to: number, label: string): string[] {
+  const forms: string[] = [];
+  const seen = new Set<string>();
+  const add = (form: string) => {
+    if (!form || seen.has(form)) return;
+    seen.add(form);
+    forms.push(form);
+  };
+  const number = labelNumber(label);
+  for (let index = from; index < to; index += 1) {
+    if (!boundaryBefore(text, index)) continue;
+    let key = "";
+    if (text.startsWith("paragraph", index) && boundaryAfter(text, index + 9)) key = "paragraph";
+    else if (text.startsWith("subparagraph", index) && boundaryAfter(text, index + 12)) key = "subparagraph";
+    else if (text.startsWith("order", index) && boundaryAfter(text, index + 5)) key = "order";
+    if (!key) continue;
+    let chain = "";
+    if (key === "order") {
+      let at = index + key.length;
+      while (at < text.length && text[at] === " ") at += 1;
+      let digits = at;
+      while (digits < to && text.charCodeAt(digits) >= 48 && text.charCodeAt(digits) <= 57) digits += 1;
+      if (digits > at) {
+        chain = text.slice(at, digits) + markerChainAt(text, digits);
+        add(chain);
+      }
+      continue;
+    }
+    chain = markerChainAt(text, index + key.length);
+    if (!chain || chain[1] < "0" || chain[1] > "9") continue;
+    add(chain);
+    if (number) add(number + chain);
+  }
+  return forms;
 }
 
 /**
@@ -1440,18 +1550,26 @@ function conditionWordEnd(text: string, words: readonly IndexedWord[], openerEnd
  * At most the opening 120 words, so a repeated modal does not reread the clause.
  * A lettered list whose later item holds the modal does not fold the earlier items into the condition.
  */
-function grantConditionWords(text: string, words: readonly IndexedWord[], permissionStart: number, firstBanStart: number): string[] {
-  if (firstBanStart >= 0 && firstBanStart < permissionStart) return [];
+function grantConditionWords(
+  text: string,
+  words: readonly IndexedWord[],
+  permissionStart: number,
+  firstBanStart: number,
+  label: string,
+): { words: string[]; crossRefs: string[] } {
+  const empty = { words: [] as string[], crossRefs: [] as string[] };
+  if (firstBanStart >= 0 && firstBanStart < permissionStart) return empty;
   const openerAt = wordIndexAt(words, 0);
   const opener = words[openerAt];
-  if (!opener || !CONDITIONAL_OPENERS.has(opener.word)) return [];
-  if (opener.start > permissionStart) return [];
+  if (!opener || !CONDITIONAL_OPENERS.has(opener.word)) return empty;
+  if (opener.start > permissionStart) return empty;
   const modalAt = wordIndexAt(words, permissionStart);
-  if (modalAt <= openerAt || modalAt - openerAt > 120) return [];
+  if (modalAt <= openerAt || modalAt - openerAt > 120) return empty;
   const limit = conditionWordEnd(text, words, opener.end, permissionStart);
   const limitAt = wordIndexAt(words, limit);
+  const span = words.slice(openerAt + 1, limitAt).filter((word) => !isCrossRefToken(text, word));
   // Actor words are the grant's subject, not the condition. They never adopt the grant and never count as carried.
-  return uniqueContent(words.slice(openerAt + 1, limitAt), true);
+  return { words: uniqueContent(span, true), crossRefs: crossReferenceForms(text, opener.end, limit, label) };
 }
 
 /** The actor head nearest the modal, or null when the modal names none. Looks a few words back and inside a "no noun may" mark. */
@@ -1505,10 +1623,10 @@ function unitPolarity(unit: LabelledUnit): UnitPolarity {
       permissionClauses[clauseIndex].push(permissions.length - 1);
       clauseGrants.push({ act: read.word, end: span.end, actor: actorNearModal(words, span.start, span.end) });
       if (conditionUsed) continue;
-      const condition = grantConditionWords(clause, words, span.start, firstBanStart);
+      const condition = grantConditionWords(clause, words, span.start, firstBanStart, String(unit.citationLabel ?? ""));
       conditionUsed = true;
-      if (condition.length === 0) continue;
-      clauseQual = { act: read.word, condition, anchors: [], proviso: [], clauseIndex };
+      if (condition.words.length === 0 && condition.crossRefs.length === 0) continue;
+      clauseQual = { act: read.word, condition: condition.words, anchors: [], proviso: [], clauseIndex, crossRefs: condition.crossRefs };
       qualifications.push(clauseQual);
     }
     for (const span of bans) {
@@ -1552,7 +1670,7 @@ function unitPolarity(unit: LabelledUnit): UnitPolarity {
           if (clauseQual && sameAct(clauseQual.act, read.word)) {
             if (clauseQual.proviso.length === 0) clauseQual.proviso = proviso;
           } else {
-            qualifications.push({ act: read.word, condition: [], anchors: [], proviso, clauseIndex });
+            qualifications.push({ act: read.word, condition: [], anchors: [], proviso, clauseIndex, crossRefs: [] });
           }
         }
       }
@@ -1863,12 +1981,54 @@ function citedPermissionCount(cited: readonly UnitPolarity[], act: string): numb
   return count;
 }
 
-/** True when at least half of the words, rounded up, occur in the claim. Fewer than that is an omission. */
+/** Stems of the claim's words. One pass, so a later half-word check does not rescan. */
+function claimStems(claim: string): Set<string> {
+  const stems = new Set<string>();
+  let index = 0;
+  while (index < claim.length) {
+    if (!letterChar(claim.charCodeAt(index))) {
+      index += 1;
+      continue;
+    }
+    let end = index + 1;
+    while (end < claim.length && letterChar(claim.charCodeAt(end))) end += 1;
+    stems.add(lightStem(claim.slice(index, end)));
+    index = end;
+  }
+  return stems;
+}
+
+/** True when at least half of the words, rounded up, occur in the claim after light stemming. Fewer than that is an omission. */
 function carriesMostWords(claim: string, words: readonly string[]): boolean {
   if (words.length === 0) return true;
+  const stems = claimStems(claim);
   let present = 0;
-  for (const word of words) if (phraseOccurs(claim, word)) present += 1;
+  for (const word of words) if (stems.has(lightStem(word))) present += 1;
   return present * 2 >= words.length;
+}
+
+/** True when the claim cites this cross-reference, ignoring spaces. A longer marker chain does not count. */
+function claimCites(claim: string, ref: string): boolean {
+  for (let index = 0; index < claim.length; index += 1) {
+    if (index > 0 && tokenChar(claim.charCodeAt(index - 1))) continue;
+    let cursor = index;
+    let matched = 0;
+    while (matched < ref.length && cursor < claim.length) {
+      if (claim[cursor] === " ") {
+        cursor += 1;
+        continue;
+      }
+      if (claim[cursor] !== ref[matched]) break;
+      cursor += 1;
+      matched += 1;
+    }
+    if (matched !== ref.length) continue;
+    while (cursor < claim.length && claim[cursor] === " ") cursor += 1;
+    if (cursor >= claim.length) return true;
+    if (claim[cursor] === "(") continue;
+    if (!tokenChar(claim.charCodeAt(cursor))) return true;
+  }
+  return false;
 }
 
 /**
@@ -1885,9 +2045,13 @@ function omitsActQualification(cited: readonly UnitPolarity[], act: string, clai
     for (const qual of read.qualifications) {
       if (!sameAct(qual.act, act)) continue;
       if (qual.condition.length === 0 && qual.proviso.length === 0) continue;
-      const adopted = sole || qual.anchors.some((word) => phraseOccurs(claim, word));
+      const adopted = sole || qual.anchors.some((word) => phraseOccurs(claim, word)) || qual.crossRefs.some((ref) => claimCites(claim, ref));
       if (!adopted) continue;
-      if (!carriesMostWords(claim, qual.condition)) return true;
+      const citedRef = qual.crossRefs.some((ref) => claimCites(claim, ref));
+      const conditionCarried = qual.condition.length === 0
+        ? qual.crossRefs.length === 0 || citedRef
+        : citedRef || carriesMostWords(claim, qual.condition);
+      if (!conditionCarried) return true;
       if (!carriesMostWords(claim, qual.proviso)) return true;
     }
   }

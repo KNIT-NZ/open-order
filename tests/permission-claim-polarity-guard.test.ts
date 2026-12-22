@@ -811,6 +811,41 @@ test("a lettered list does not fold sibling items into the fronted condition", (
   assert.equal(grants(claim(dropped), [unit]), true);
 });
 
+test("standing order 178 restatements of the cross reference are served", () => {
+  const unit = ban(sourceSection("so-178"), "SO 178");
+  const cited = "Under Standing Order 178(1)(c), the Speaker may decide that the sitting is adjourned [SO 178].";
+  assert.equal(grants(claim(cited), [unit]), false);
+  const words = "Where a proceeding has been suspending temporarily in an emergency, the Speaker may decide that the sitting is adjourned [SO 178].";
+  assert.equal(grants(claim(words), [unit]), false);
+  const dropped = "The Speaker may decide that the sitting is adjourned [SO 178].";
+  assert.equal(grants(claim(dropped), [unit]), true);
+});
+
+test("a claim object that adds a word the subject does not name stays served", () => {
+  const named = ban("Matters awaiting adjudication may not be referred to.");
+  const grant = ban("A member may refer to a matter.", PERMIT_LABEL);
+  const extra = `A member may refer to a matter awaiting adjudication in the budget [${LABEL}] [${PERMIT_LABEL}].`;
+  assert.equal(grants(claim(extra), [named, grant]), false);
+});
+
+test("a long gap after a lettered list keeps those items in the condition", () => {
+  const unit = ban("If the river is high (a) the clerk records the water level before noon and (b) the whip notifies every member in the building about the rising water before the speaker may postpone the next sitting.");
+  const onlyFront = `If the river is high, the speaker may postpone the next sitting [${LABEL}].`;
+  assert.equal(grants(claim(onlyFront), [unit]), true);
+});
+
+test("known gap: a sitting of the house is read as the house and chair differs from chairperson", () => {
+  const sitting = ban("The Speaker may postpone the sitting, but a sitting of the House may not be postponed for more than seven days.");
+  assert.equal(grants(claim(`The Speaker may postpone the sitting [${LABEL}].`), [sitting]), false);
+  const chairs = ban("The chairperson may postpone the sitting, but the chair may not postpone the sitting for more than seven days.");
+  assert.equal(grants(claim(`The chairperson may postpone the sitting [${LABEL}].`), [chairs]), false);
+});
+
+test("known gap: a conjunctive if list with a short second item is not read as a condition", () => {
+  const unit = ban("If (a) the river is high, and (b) the bridge is closed, the speaker may postpone the next sitting.");
+  assert.equal(grants(claim(`The speaker may postpone the next sitting [${LABEL}].`), [unit]), false);
+});
+
 test("a proviso stated in the next sentence of the paragraph is served", () => {
   const unit = ban("The Speaker may postpone the next sitting, provided that a sitting may not be postponed for more than seven days.");
   const answer = [
