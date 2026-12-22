@@ -3262,12 +3262,14 @@ export type AnswerClaim = {
   citations: string[];
 };
 
-export function extractAnswerClaims(answerText: string): AnswerClaim[] {
+export function extractAnswerClaims(answerText: string, options?: { part3?: boolean }): AnswerClaim[] {
   const lines = normalizeAnswerFormatting(answerText).split("\n");
   // A cited sentence with no Bottom line is not an answer. Leave it for the
   // existing no-grounded-claims withhold. Once a Bottom line exists, that
-  // sentence is a claim and cannot bypass entailment.
+  // sentence is a claim and cannot bypass entailment. Part 3 of a three-part
+  // draft has no Bottom line heading; part3 reads its cited sentences anyway.
   const hasBottomLine = lines.some((line) => line.trim() === "Bottom line:");
+  const part3 = options?.part3 === true;
   const claims: AnswerClaim[] = [];
   let currentSection: string | null = null;
   let claimNumber = 0;
@@ -3281,7 +3283,7 @@ export function extractAnswerClaims(answerText: string): AnswerClaim[] {
       continue;
     }
 
-    if (currentSection === null && !hasBottomLine) continue;
+    if (currentSection === null && !hasBottomLine && !part3) continue;
 
     if (!lineRequiresClaimVerification(currentSection, trimmed)) continue;
 

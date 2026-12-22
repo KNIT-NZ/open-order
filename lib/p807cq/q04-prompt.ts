@@ -98,3 +98,47 @@ export function buildP807Exchange(input: {
     verdicts,
   };
 }
+
+const PART3_HEADING = /^\s*part\s+3\s*,\s*answer\b\.?\s*/im;
+const PART1_HEADING = /^\s*part\s+1\s*,\s*conditions\b/im;
+/** Scratchpad lines that must not be shown or checked as the answer. */
+const SCRATCHPAD_LINE = /^\s*(?:part\s+[12]\s*,|condition\s+\d+\s*:|placement\s+question_conditions\b|question-act\s+|scope\s+|sweep\s+)/im;
+
+/** True when the draft uses the three-part Q04 headings, including "Part 3, ANSWER." */
+export function isThreePartDraft(draft: string): boolean {
+  return PART1_HEADING.test(String(draft ?? "")) && PART3_HEADING.test(String(draft ?? ""));
+}
+
+/**
+ * True when a Part 1 or Part 3 heading is present, including a partial draft
+ * that has only one of them. A complete three-part draft is also matched.
+ */
+export function hasThreePartHeading(draft: string): boolean {
+  const text = String(draft ?? "");
+  return isThreePartDraft(text) || PART1_HEADING.test(text) || PART3_HEADING.test(text);
+}
+
+/**
+ * The text after "Part 3, ANSWER.", or null when that heading is absent or has no body.
+ * The heading itself is not part of the answer.
+ */
+export function extractPart3Answer(draft: string): string | null {
+  const lines = String(draft ?? "").replace(/\r\n/g, "\n").split("\n");
+  const index = lines.findIndex((line) => PART3_HEADING.test(line));
+  if (index < 0) return null;
+  const inline = (lines[index] ?? "").replace(PART3_HEADING, "").trim();
+  const body = lines.slice(index + 1).join("\n").trim();
+  const text = [inline, body].filter(Boolean).join("\n").trim();
+  return text || null;
+}
+
+/** Drop Part 1 and Part 2 scratchpad lines so they cannot be checked or served. */
+export function stripPartScratchpad(text: string): string {
+  return String(text ?? "")
+    .replace(/\r\n/g, "\n")
+    .split("\n")
+    .filter((line) => !SCRATCHPAD_LINE.test(line))
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
