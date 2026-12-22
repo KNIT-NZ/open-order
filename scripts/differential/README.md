@@ -8,7 +8,7 @@ Deterministic, offline differential corpus suite comparing a base worktree again
 3. `g4` — 36 route-level exception/actor scenarios
 4. `blind` — 15 Standing Orders blind-check set (reads `data/sources/standing-orders-2026-old-pack-sections.json`)
 5. `unit` — 155 direct polarity and label-boundary cases
-6. `grid` — 500 seeded route-level scenarios (default `SEED=2026`, configurable `--grid-n`)
+6. `grid` — seeded route-level scenarios (default `SEED=2026`, `--grid-n` 500; the scheduled run uses 8000)
 7. `so-pack` — 561 Standing Orders pack sections (reads `tests/fixtures/so-pack.json`)
 8. `targeted-so` — 5 targeted Standing Orders 55, 116, and 118 cases (reads `tests/fixtures/so-pack.json`)
 9. `corpus-matrix-v1.2` — 1,033 joined matrix cases (reads `tests/fixtures/corpus-matrix-v1.2.json` + `tests/fixtures/so-pack.json`)
@@ -39,6 +39,9 @@ Written into `--out-dir`:
 - `side-base.json` / `side-head.json` — raw single-side decision snapshots
 
 ## Gate Contract & Determinism
-- **Exit 1 (HARD FAIL):** any corpus has one or more `withhold -> serve` (`w->s > 0`) flips relative to base, the total case count is 0, or any corpus yields 0 cases. A missing answer-route `done` event throws and fails the run.
-- **Exit 0 (PASS):** every corpus has at least one case and `w->s === 0`. `serve -> withhold` (`s->w`) flips are reported in the summary and TSV artifact for review without failing the exit code.
+- **Exit 1 (HARD FAIL):** an unlisted `withhold -> serve` (`w->s`) flip, a manifest entry that was evaluated but not observed as `w->s`, a listed id that is not in the evaluated corpus, a total case count of 0, any corpus with 0 cases, or an invalid `flip-manifest.json`. A missing answer-route `done` event throws and fails the run.
+- **Exit 0 (PASS):** every corpus has at least one case, every observed `w->s` flip is listed, and every manifest entry was observed as `w->s`. `serve -> withhold` (`s->w`) flips are reported in the summary and TSV artifact and do not change the exit code.
+- **Reviewed flip manifest:** `flip-manifest.json` is `{ "entries": [] }`, at most 16 KiB, with at most 64 entries. Each entry has `corpus` (one of the corpus names above), `id` (that corpus's case id, at most 120 characters, matching the id shape that corpus's loader emits), `direction` (`w->s` only), and `listing` matching `records/<path>@<sha>` (`^records/[A-Za-z0-9._/-]{1,160}@[0-9a-f]{8,64}$`). There is no note field. Unknown fields, a duplicate corpus+id, an empty or ill-formed listing, an unknown corpus, an id that does not match its corpus, or any other direction fail the job. A `w->s` flip passes only when both corpus and id match an entry exactly and that id was evaluated. Any other `w->s` flip fails the job.
+- **Counts:** the job prints `w->s total=<n> listed=<n> unlisted=<n> not_observed=<n>`. Each evaluated manifest entry that did not flip prints `w->s not observed: corpus=<corpus> id=<id>` and fails the job. Each listed id missing from the evaluated corpus prints `w->s id absent: corpus=<corpus> id=<id>` and fails the job.
+- **Full grid rows:** when the manifest has one or more entries, or a run observes any `w->s` flip, the `grid` corpus is evaluated at the scheduled 8000-row set (`--grid-n 8000`) so every listed grid id is in the evaluated set. An empty manifest with no `w->s` flip keeps the requested sample.
 - **Zero network / zero model calls:** `network-guard.ts` replaces `globalThis.fetch` and Node `http`/`https` request functions so any outbound attempt throws `NETWORK_FORBIDDEN_IN_DIFFERENTIAL_CI`. All route scenarios use in-memory stubs.
