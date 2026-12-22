@@ -829,6 +829,51 @@ test("a noun form restatement that cites only the parent order is served", () =>
   assert.equal(grants(claim(dropped), [unit]), true);
 });
 
+test("a base verb matches the participle in the condition", () => {
+  const unit = ban(sourceSection("so-178"), "SO 178");
+  const line = "Where proceedings temporarily suspend in an emergency, the Speaker may decide that the sitting is adjourned [SO 178].";
+  assert.equal(grants(claim(line), [unit]), false);
+});
+
+test("a noun phrase spread over two paragraphs still carries the condition", () => {
+  const unit = ban(sourceSection("so-178"), "SO 178");
+  const answer = [
+    "Bottom line:",
+    "The temporary suspension follows an emergency [SO 178].",
+    "",
+    "Under Standing Order 178(3), committee proceedings lead the Speaker to decide that the sitting is adjourned, and the Speaker may decide that [SO 178].",
+  ].join("\n");
+  assert.equal(grants(answer, [unit]), false);
+});
+
+test("a three letter stem does not carry a longer condition word", () => {
+  const unit = ban("If the section stands, the speaker may postpone the next sitting.");
+  assert.equal(grants(claim(`If the sec remains, the speaker may postpone the next sitting [${LABEL}].`), [unit]), true);
+});
+
+test("a cross reference marker is not a list cut", () => {
+  const unit = ban("If alpha beta under paragraph (1)(c) for a gamma delta emergency, (a) the clerk notes the fact and (b) the whip calls members (c) the speaker may postpone the next sitting.");
+  const line = `If there is a gamma delta emergency, the speaker may postpone the next sitting [${LABEL}].`;
+  assert.equal(grants(claim(line), [unit]), false);
+});
+
+test("a mismatched object stays served", () => {
+  const grant = ban("A member may refer to a matter.", PERMIT_LABEL);
+  const actor = ban("A member awaiting adjudication may not be referred to.");
+  const actorClaim = `A member may refer to a member awaiting adjudication [${LABEL}] [${PERMIT_LABEL}].`;
+  assert.equal(grants(claim(actorClaim), [actor, grant]), false);
+  const bareSubject = ban("The motion must not be moved after a set time.");
+  const bareSubjectClaim = `A minister may move a motion [${LABEL}] [${PERMIT_LABEL}].`;
+  assert.equal(grants(claim(bareSubjectClaim), [bareSubject, ban("A minister may move a motion.", PERMIT_LABEL)]), false);
+  const named = ban("Matters awaiting adjudication may not be referred to.");
+  const bareObject = `A member may refer to a matter [${LABEL}] [${PERMIT_LABEL}].`;
+  assert.equal(grants(claim(bareObject), [named, grant]), false);
+  const otherHead = `A member may refer to the budget [${LABEL}] [${PERMIT_LABEL}].`;
+  assert.equal(grants(claim(otherHead), [named, grant]), false);
+  const missingLead = `A member may refer to a matter of adjudication [${LABEL}] [${PERMIT_LABEL}].`;
+  assert.equal(grants(claim(missingLead), [named, grant]), false);
+});
+
 test("government does not match govern and statement does not match state", () => {
   const government = ban("If the government consents, the speaker may postpone the next sitting.");
   assert.equal(grants(claim(`If they govern, the speaker may postpone the next sitting [${LABEL}].`), [government]), true);
@@ -844,7 +889,7 @@ test("known gap: a citation of 178(1)(c) that denies the condition is served", (
 
 test("known gap: a bare paragraph (1)(c) citation carries another order's condition", () => {
   const unit = ban("Where the river is high under paragraph (1)(c), the clerk may postpone the next sitting.", "SO 200");
-  const line = "Under paragraph (1)(c), the clerk may postpone the next sitting [SO 200].";
+  const line = "Under paragraph (1)(c) of SO 99, the clerk may postpone the next sitting [SO 200].";
   assert.equal(grants(claim(line), [unit]), false);
 });
 

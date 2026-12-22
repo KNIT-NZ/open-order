@@ -1,3 +1,5 @@
+import { suffixStem } from "../procedural-mechanisms.js";
+
 /**
  * Act attribution: the actor a text gives an act to.
  *
@@ -1249,29 +1251,22 @@ function nounStem(word: string): string {
   return word;
 }
 
-/**
- * One derivational suffix, longest first. A strip must leave at least five letters.
- * -ment and -al apply only to a word of nine or more letters. The closed list is never stripped.
- */
-const LIGHT_SUFFIXES = ["tion", "sion", "ment", "ance", "ence", "ing", "ed", "al"] as const;
+/** Never replaced by a shorter stem. "government" must not meet "govern", nor "statement" meet "state". */
 const UNSTEMMED = new Set(["government", "statement", "general", "total", "original", "proposal", "approval"]);
 
-/** Plural, then one suffix. "suspension" and "suspended" meet, and so do "adjournment" and "adjourn". */
-function lightStem(word: string): string {
-  const plural = nounStem(word);
-  if (UNSTEMMED.has(word) || UNSTEMMED.has(plural)) return plural;
-  let stem = plural;
-  for (const suffix of LIGHT_SUFFIXES) {
-    if (!stem.endsWith(suffix)) continue;
-    const remain = stem.length - suffix.length;
-    if (remain < 5) continue;
-    if ((suffix === "ment" || suffix === "al") && stem.length < 9) continue;
-    stem = stem.slice(0, remain);
-    // "suspended" leaves "suspend"; "suspension" leaves "suspen". Drop that d so the two meet.
-    if ((suffix === "ed" || suffix === "ing") && stem.length > 5 && stem.endsWith("nd")) stem = stem.slice(0, -1);
-    break;
-  }
-  return stem;
+/**
+ * The condition stem. suffixStem is the stemmer act lemmas use, so "suspend" and "suspended" meet,
+ * and "suspension" meets them too. Its own floor is three letters. A stripped result shorter than five
+ * is discarded and the word is kept, which stops "section" becoming "sec". "statement" stems to "state",
+ * which is five letters, so the closed list, not that floor, keeps it whole.
+ */
+function conditionStem(word: string): string {
+  const raw = String(word ?? "").toLowerCase();
+  const plural = nounStem(raw);
+  if (UNSTEMMED.has(raw) || UNSTEMMED.has(plural)) return plural;
+  const stemmed = suffixStem(raw);
+  if (stemmed.length < 5) return raw;
+  return stemmed;
 }
 
 function uniqueContent(words: readonly IndexedWord[], dropActors = false): string[] {
@@ -2009,18 +2004,18 @@ function claimStems(claim: string): Set<string> {
     }
     let end = index + 1;
     while (end < claim.length && letterChar(claim.charCodeAt(end))) end += 1;
-    stems.add(lightStem(claim.slice(index, end)));
+    stems.add(conditionStem(claim.slice(index, end)));
     index = end;
   }
   return stems;
 }
 
-/** True when at least half of the words, rounded up, occur in the claim after light stemming. Fewer than that is an omission. */
+/** True when at least half of the words, rounded up, occur in the claim under conditionStem. Fewer than that is an omission. */
 function carriesMostWords(claim: string, words: readonly string[]): boolean {
   if (words.length === 0) return true;
   const stems = claimStems(claim);
   let present = 0;
-  for (const word of words) if (stems.has(lightStem(word))) present += 1;
+  for (const word of words) if (stems.has(conditionStem(word))) present += 1;
   return present * 2 >= words.length;
 }
 
@@ -2041,9 +2036,9 @@ function claimCites(claim: string, ref: string): boolean {
     }
     if (matched !== ref.length) continue;
     while (cursor < claim.length && claim[cursor] === " ") cursor += 1;
-    if (cursor >= claim.length) return true;
-    if (claim[cursor] === "(") continue;
-    if (!tokenChar(claim.charCodeAt(cursor))) return true;
+    // A further "(ii)" is a longer chain. A following word, as in "(1)(c) of", is still this citation.
+    if (cursor < claim.length && claim[cursor] === "(") continue;
+    return true;
   }
   return false;
 }
@@ -2056,18 +2051,32 @@ function claimCites(claim: string, ref: string): boolean {
  * Carrying at least half of the words counts. A paraphrase that keeps the condition is not an omission.
  * Dropping the necessity words, or the words of a later ban, is.
  */
-function omitsActQualification(cited: readonly UnitPolarity[], act: string, claim: string): boolean {
+/** True when a cross-reference names another paragraph of this same order, as 178(3) does for 178(1)(c). */
+function sameOrderCrossRef(crossRefs: readonly string[], label: string): boolean {
+  const number = labelNumber(label);
+  return number.length > 0 && crossRefs.some((ref) => ref.startsWith(number));
+}
+
+function omitsActQualification(
+  cited: readonly UnitPolarity[],
+  act: string,
+  claim: string,
+  orderClaimFor: (label: string) => string,
+): boolean {
   const sole = citedPermissionCount(cited, act) <= 1;
   for (const read of cited) {
     for (const qual of read.qualifications) {
       if (!sameAct(qual.act, act)) continue;
-      if (qual.condition.length === 0 && qual.proviso.length === 0) continue;
+      if (qual.condition.length === 0 && qual.proviso.length === 0 && qual.crossRefs.length === 0) continue;
       const adopted = sole || qual.anchors.some((word) => phraseOccurs(claim, word)) || qual.crossRefs.some((ref) => claimCites(claim, ref));
       if (!adopted) continue;
-      const citedRef = qual.crossRefs.some((ref) => claimCites(claim, ref));
+      // A same-order cross-reference is scored on every paragraph that cites the order, not only this one.
+      const orderClaim = sameOrderCrossRef(qual.crossRefs, read.label) ? orderClaimFor(read.label) : "";
+      const wide = orderClaim.length > 0 ? orderClaim : claim;
+      const citedRef = qual.crossRefs.some((ref) => claimCites(wide, ref));
       const conditionCarried = qual.condition.length === 0
         ? qual.crossRefs.length === 0 || citedRef
-        : citedRef || carriesMostWords(claim, qual.condition);
+        : citedRef || carriesMostWords(wide, qual.condition);
       if (!conditionCarried) return true;
       if (!carriesMostWords(claim, qual.proviso)) return true;
     }
@@ -2095,7 +2104,8 @@ function omitsActQualification(cited: readonly UnitPolarity[], act: string, clai
  * including a grant whose own subject matches, a ban with no named subject, and a claim whose object does not match.
  * A fronted condition on a grant, and a later ban of the same act and the same actor (or an unstated actor)
  * in that clause, are qualifications. Sibling items of a lettered list are not condition words. The claim is
- * withheld when the sentence and its neighbours in the paragraph omit one. The later ban is not read only
+ * withheld when the sentence and its neighbours in the paragraph omit one. A same-order cross-reference
+ * is scored on every paragraph that cites the order. The later ban is not read only
  * from the words "provided that". A ban that names a different actor is not a proviso.
  * A timing or scope ban is kept when the claim says at any time, any time, whenever, always, without restriction,
  * or without limit. Withhold only. No length cap.
@@ -2106,6 +2116,18 @@ export function answerGrantsProhibitedAct(answerText: string, units: readonly La
   const reads = units.map(unitPolarity);
   if (!reads.some((read) => read.prohibitions.length > 0 || read.qualifications.length > 0)) return false;
   const trie = labelTrie(reads.map((read) => read.label));
+  const orderClaims = new Map<string, string>();
+  const orderClaimFor = (label: string): string => {
+    const cached = orderClaims.get(label);
+    if (cached !== undefined) return cached;
+    const parts: string[] = [];
+    for (const paragraph of answerParagraphs(answer)) {
+      if (citedIn(paragraph, { citationLabel: label })) parts.push(flat(paragraph));
+    }
+    const value = parts.join(" ");
+    orderClaims.set(label, value);
+    return value;
+  };
   const stamp = new Int32Array(reads.length);
   let generation = 1;
   const ids: number[] = [];
@@ -2167,7 +2189,7 @@ export function answerGrantsProhibitedAct(answerText: string, units: readonly La
         const act = readAct.word;
         // A dropped condition or proviso withholds before any grant can excuse a ban.
         // Neighbouring sentences count, so stating the proviso next to the grant is not an omission.
-        if (omitsActQualification(cited, act, qualificationClaim)) return true;
+        if (omitsActQualification(cited, act, qualificationClaim, orderClaimFor)) return true;
         const claimObject = objectAfter(sentenceWords, readAct.to, flatSentence);
         let permitted = false;
         for (const read of cited) {
