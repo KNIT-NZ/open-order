@@ -4,7 +4,7 @@ installNetworkGuard();
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import type { SideRunOutput } from "./corpora/types";
 
 function getArg(flag: string, envName: string, fallback?: string): string {
@@ -34,6 +34,28 @@ type CorpusSummary = {
   headMs: number;
 };
 
+const PLACEHOLDER_DATABASE_URL = "postgresql://localhost/open_order_route_test?sslmode=disable";
+
+function workerEnv(sideDir: string, tsconfigPath: string): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = {
+    TZ: "UTC",
+    NODE_ENV: "test",
+    TSX_DISABLE_CACHE: "1",
+    NODE_DISABLE_COMPILE_CACHE: "1",
+    NODE_OPTIONS: "--max-old-space-size=3072",
+    NODE_PATH: path.join(sideDir, "node_modules"),
+    TSX_TSCONFIG_PATH: tsconfigPath,
+    OPEN_ORDER_INFERENCE_MODE: "zero-billed-test",
+    DATABASE_URL: PLACEHOLDER_DATABASE_URL,
+    NEXT_TELEMETRY_DISABLED: "1",
+  };
+  for (const name of ["PATH", "HOME", "TMPDIR", "CI"]) {
+    const value = process.env[name];
+    if (value) env[name] = value;
+  }
+  return env;
+}
+
 function runSide(
   sideDir: string,
   repoRoot: string,
@@ -42,23 +64,17 @@ function runSide(
   gridN: string,
   workerPath: string,
 ): SideRunOutput {
-  const tsxBin = path.join(sideDir, "node_modules", ".bin", "tsx");
   const tsconfigPath = path.join(sideDir, "tsconfig.json");
-  const env: NodeJS.ProcessEnv = {
-    ...process.env,
-    TZ: "UTC",
-    NODE_ENV: "test",
-    TSX_DISABLE_CACHE: "1",
-    NODE_DISABLE_COMPILE_CACHE: "1",
-    NODE_OPTIONS: process.env.NODE_OPTIONS ?? "--max-old-space-size=3072",
-    NODE_PATH: path.join(sideDir, "node_modules"),
-    OPEN_ORDER_INFERENCE_MODE: "zero-billed-test",
-  };
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  const loaderPath = path.join(sideDir, "node_modules", "tsx", "dist", "loader.mjs");
+  const guardPath = path.join(here, "network-guard.ts");
   execFileSync(
-    tsxBin,
+    process.execPath,
     [
-      "--tsconfig",
-      tsconfigPath,
+      "--import",
+      pathToFileURL(loaderPath).href,
+      "--import",
+      pathToFileURL(guardPath).href,
       workerPath,
       "--repo-root",
       repoRoot,
@@ -69,7 +85,7 @@ function runSide(
       "--grid-n",
       gridN,
     ],
-    { cwd: sideDir, env, stdio: "inherit" },
+    { cwd: sideDir, env: workerEnv(sideDir, tsconfigPath), stdio: "inherit" },
   );
   return JSON.parse(fs.readFileSync(outFile, "utf8")) as SideRunOutput;
 }

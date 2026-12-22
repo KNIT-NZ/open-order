@@ -1,6 +1,4 @@
-import { installNetworkGuard } from "./network-guard";
-installNetworkGuard();
-
+// The network guard is preloaded with node --import before this module loads.
 import fs from "node:fs";
 import path from "node:path";
 import { answerGrantsProhibitedAct } from "@/lib/ai/act-actor";
