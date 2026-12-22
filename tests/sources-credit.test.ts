@@ -5,6 +5,8 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { COVERAGE_STATEMENT_LINES } from "../lib/open-order/corrections-wording";
+import { SR_SEGMENT } from "../lib/open-order/status-line";
 
 // The component imports a CSS module; stub it so the page renders under node.
 const nodeRequire = createRequire(import.meta.url);
@@ -37,6 +39,34 @@ function pageText(reconciled: boolean): string {
     .replace(/&gt;/g, ">")
     .replace(/&amp;/g, "&");
 }
+
+const SPEAKERS_RULINGS_CAVEAT = `${SR_SEGMENT.slice(3)}. ${COVERAGE_STATEMENT_LINES[2]}`;
+
+test("the Sources page shows the Speakers’ Rulings 2023 caveat from the existing wording", () => {
+  const source = readFileSync(new URL("../components/open-order/LaunchNotice.tsx", import.meta.url), "utf8");
+  assert.ok(source.includes("{SR_SEGMENT.slice(3)}"), "the page reuses the status-line caveat");
+  assert.ok(source.includes("{COVERAGE_STATEMENT_LINES[2]}"), "the page reuses the corrections coverage sentence");
+  assert.equal(source.includes(SR_SEGMENT.trim()), false, "the status-line caveat string stays in its wording module");
+  assert.equal(source.includes("keeps no record of that"), false, "the corrections sentence is not copied into the page");
+  for (const speakersRulings of ["2023 (database edition label)", "not verified"]) {
+    for (const reconciled of [true, false]) {
+      const html = renderToStaticMarkup(createElement(SourcesContent, { standingOrders: "2026", speakersRulings, reconciled }));
+      const text = html
+        .replace(/<[^>]*>/g, "")
+        .replace(/&#x27;/g, "\u0027")
+        .replace(/&quot;/g, "\u0022")
+        .replace(/&lt;/g, "<")
+        .replace(/&gt;/g, ">")
+        .replace(/&amp;/g, "&");
+      const label = `Indexed Speakers’ Rulings: ${speakersRulings}.`;
+      const labelAt = text.indexOf(label);
+      const caveatAt = text.indexOf(SPEAKERS_RULINGS_CAVEAT);
+      assert.ok(labelAt >= 0, label);
+      assert.equal(text.split(SPEAKERS_RULINGS_CAVEAT).length - 1, 1, `${speakersRulings} reconciled=${reconciled}`);
+      assert.ok(labelAt < caveatAt, "the caveat follows the indexed Speakers’ Rulings label");
+    }
+  }
+});
 
 test("the Sources page shows the NOTICE credit lines verbatim, Standing Orders then Speakers Rulings", () => {
   const standingOrders = notice[6];
