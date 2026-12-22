@@ -278,6 +278,77 @@ describe("single 5xx retry", { concurrency: 1 }, () => {
     await withProductionMode(async () => {
       await assertBackoff(0, STAGE_RETRY_DELAY_MIN_MS);
       await assertBackoff(0.999999999, STAGE_RETRY_DELAY_MAX_MS);
+      const live = new AbortController();
+      await assertBackoff(0, STAGE_RETRY_DELAY_MIN_MS, live.signal);
+    });
+  });
+
+  test("abort during backoff stops with no second attempt and no dangling timer", async () => {
+    await withProductionMode(async () => {
+      mock.timers.enable({ apis: ["setTimeout"] });
+      let clears = 0;
+      const originalClear = globalThis.clearTimeout;
+      globalThis.clearTimeout = ((id: Parameters<typeof clearTimeout>[0]) => {
+        clears += 1;
+        return originalClear(id);
+      }) as typeof clearTimeout;
+      const controller = new AbortController();
+      try {
+        let calls = 0;
+        const pending = runClaimValidationWithRetry({
+          requestStartedAt: START,
+          deadlineAt: DEADLINE,
+          now: () => START,
+          signal: controller.signal,
+          invoke: async () => {
+            calls += 1;
+            if (calls === 1) throw statusError(503);
+            return "ok";
+          },
+        }).then(
+          () => { throw new Error("retry resolved after abort"); },
+          (error: unknown) => error,
+        );
+        await flushMicrotasks();
+        assert.equal(calls, 1);
+        assert.equal(clears, 0);
+        controller.abort();
+        const error = await pending;
+        assert.equal(calls, 1);
+        assert.ok(error instanceof DOMException);
+        assert.equal(error.name, "AbortError");
+        assert.equal(clears, 1);
+        mock.timers.tick(STAGE_RETRY_DELAY_MAX_MS);
+        await flushMicrotasks();
+        assert.equal(calls, 1);
+      } finally {
+        globalThis.clearTimeout = originalClear;
+        mock.timers.reset();
+      }
+    });
+  });
+
+  test("an already aborted signal skips the retry and does not sleep", async () => {
+    await withProductionMode(async () => {
+      const controller = new AbortController();
+      controller.abort();
+      let calls = 0;
+      let slept = 0;
+      const error = await runClaimValidationWithRetry({
+        requestStartedAt: START,
+        deadlineAt: DEADLINE,
+        now: () => START,
+        signal: controller.signal,
+        sleep: async () => { slept += 1; },
+        invoke: async () => {
+          calls += 1;
+          throw statusError(503);
+        },
+      }).catch((caught: unknown) => caught);
+      assert.equal(calls, 1);
+      assert.equal(slept, 0);
+      assert.ok(error instanceof DOMException);
+      assert.equal(error.name, "AbortError");
     });
   });
 
@@ -326,7 +397,7 @@ async function flushMicrotasks(): Promise<void> {
 }
 
 /** Fake timers: the retry must not run until the whole jitter delay has elapsed. */
-async function assertBackoff(randomValue: number, delayMs: number): Promise<void> {
+async function assertBackoff(randomValue: number, delayMs: number, signal?: AbortSignal): Promise<void> {
   mock.timers.enable({ apis: ["setTimeout"] });
   const random = mock.method(Math, "random", () => randomValue);
   try {
@@ -336,6 +407,7 @@ async function assertBackoff(randomValue: number, delayMs: number): Promise<void
       requestStartedAt: START,
       deadlineAt: DEADLINE,
       now: () => START,
+      signal,
       invoke: async () => {
         calls += 1;
         if (calls === 1) throw statusError(503);

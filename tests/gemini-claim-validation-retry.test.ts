@@ -57,8 +57,10 @@ type Settled =
   | { ok: false; error: unknown };
 
 // Statuses repeat after the script ends, so a stacked retry shows up as extra fetches.
-async function runWrapped(statuses: number[]): Promise<{ calls: number; callsBeforeBackoff: number; settled: Settled }> {
+async function runWrapped(statuses: number[]): Promise<{ calls: number; callsBeforeBackoff: number; settled: Settled; outerRetries: number; innerRetries: number }> {
   let calls = 0;
+  let outerRetries = 0;
+  let innerRetries = 0;
   const original = globalThis.fetch;
   globalThis.fetch = (async () => {
     calls += 1;
@@ -71,12 +73,14 @@ async function runWrapped(statuses: number[]): Promise<{ calls: number; callsBef
       requestStartedAt: START,
       deadlineAt: START + ANSWER_STREAM_DEADLINE_MS,
       now: () => START,
+      onRetry: () => { outerRetries += 1; },
       invoke: () => generateJson<{ ok: boolean }>({
         task: "answer.validate",
         systemInstruction: "Reply with JSON.",
         prompt: "May the House sit?",
         temperature: 0,
-        groqWrappedRetry: true,
+        retryOwned: true,
+        onProviderRetry: () => { innerRetries += 1; },
       }),
     }).then(
       (result) => { settled = { ok: true, attempts: result.attempts, value: result.value }; },
@@ -90,7 +94,7 @@ async function runWrapped(statuses: number[]): Promise<{ calls: number; callsBef
     }
     if (settled === undefined) throw new Error(`the provider call did not finish after ${calls} fetches`);
     await pending;
-    return { calls, callsBeforeBackoff, settled };
+    return { calls, callsBeforeBackoff, settled, outerRetries, innerRetries };
   } finally {
     globalThis.fetch = original;
     mock.timers.reset();
@@ -126,6 +130,9 @@ describe("gemini claim validation", { concurrency: 1 }, () => {
     if (!outcome.settled.ok) throw new Error("unreachable");
     assert.equal(outcome.settled.value.ok, true);
     assert.equal(outcome.settled.attempts, 2);
+    // The outer wrapper owns the one retry. The provider must not start another.
+    assert.equal(outcome.outerRetries, 1);
+    assert.equal(outcome.innerRetries, 0);
   });
 
   test("a gemini 429 makes one fetch", async () => {

@@ -816,7 +816,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           || gapCount > 0
           || deriveDegraded(deriveAnswerOutcome({ ...outcomeState, fallbackReason: outcomeState.fallbackCode }));
         const budgetDeadlineAt = started + ANSWER_STREAM_DEADLINE_MS;
-        const callJson = <T,>(request: { task: AiTask; systemInstruction: string; prompt: string; temperature?: number; validate?: (value: unknown) => void; groqWrappedRetry?: boolean; onGroqInputFit?: (fit: GroqInputFit) => void }) =>
+        const callJson = <T,>(request: { task: AiTask; systemInstruction: string; prompt: string; temperature?: number; validate?: (value: unknown) => void; retryOwned?: boolean; onGroqInputFit?: (fit: GroqInputFit) => void }) =>
           generate<T>({
             ...request,
             signal: activeSignal,
@@ -865,6 +865,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               deadlineAt: budgetDeadlineAt,
               now: deps.retryClock?.now,
               sleep: deps.retryClock?.sleep,
+              signal: activeSignal,
               onRetry: () => {
                 send("stage", {
                   key: "planning",
@@ -882,7 +883,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 temperature: 0.1,
                 // The same deterministic repair as below, so a repairable reply is not failed by the provider.
                 validate: (value) => { searchPlanSchema.parse(repairSearchPlanReply(value).value); },
-                groqWrappedRetry: true,
+                retryOwned: true,
               }),
             })).value;
           } catch (planError) {
@@ -1302,6 +1303,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                   deadlineAt: budgetDeadlineAt,
                   now: deps.retryClock?.now,
                   sleep: deps.retryClock?.sleep,
+                  signal: activeSignal,
                   invoke: () => callJson<unknown>({
                     task: "scenario.adjudication",
                     systemInstruction: V40_SOURCE_ADJUDICATION_SYSTEM_PROMPT,
@@ -1311,7 +1313,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                     }),
                     temperature: 0,
                     validate: (value) => { v40SourceAdjudicationSchema.parse(value); },
-                    groqWrappedRetry: true,
+                    retryOwned: true,
                     // Counts only: candidateCount reports the units actually sent after a Groq trim.
                     onGroqInputFit: (fit) => {
                       groqAdjudicationFit.reported = true;
@@ -2342,6 +2344,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               deadlineAt: budgetDeadlineAt,
               now: deps.retryClock?.now,
               sleep: deps.retryClock?.sleep,
+              signal: activeSignal,
               invoke: () => callJson<unknown>({
                 task: "answer.validate",
                 systemInstruction: ANSWER_CLAIM_VALIDATOR_SYSTEM_PROMPT,
@@ -2353,7 +2356,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 }),
                 temperature: 0,
                 validate: (value) => { claimValidationSchema.parse(value); },
-                groqWrappedRetry: true,
+                retryOwned: true,
               }),
               onRetry: () => {
                 send("stage", {
@@ -2455,6 +2458,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                     deadlineAt: budgetDeadlineAt,
                     now: deps.retryClock?.now,
                     sleep: deps.retryClock?.sleep,
+                    signal: activeSignal,
                     invoke: () => callJson<unknown>({
                       task: "answer.validate",
                       systemInstruction: ANSWER_CLAIM_VALIDATOR_SYSTEM_PROMPT,
@@ -2464,7 +2468,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                       }),
                       temperature: 0,
                       validate: (value) => { claimValidationSchema.parse(value); },
-                      groqWrappedRetry: true,
+                      retryOwned: true,
                     }),
                     onRetry: () => send("stage", {
                       key:"validating", label:"Retrying the incident-repair check",

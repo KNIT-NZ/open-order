@@ -850,7 +850,7 @@ test("one question caps Groq 429s at nine and does not nest the validation retry
     const rateLimited = () => jsonResponse(429, { error: { message: SECRET } }, { "retry-after": "1" });
     const route = readFileSync(new URL("../lib/open-order/answer-route.ts", import.meta.url), "utf8");
     assert.equal(route.includes("createGroqQuestionBudget()"), true);
-    assert.equal(route.split("groqWrappedRetry: true").length - 1, 4);
+    assert.equal(route.split("retryOwned: true").length - 1, 4);
 
     let single = 0;
     const singleBudget = createGroqQuestionBudget();
@@ -879,7 +879,7 @@ test("one question caps Groq 429s at nine and does not nest the validation retry
       invoke: () => generateJson({
         ...request("scenario.adjudication"),
         groqQuestionBudget: wrappedBudget,
-        groqWrappedRetry: true,
+        retryOwned: true,
       }, fetchWrapped),
     }).catch((error: unknown) => error);
     // HTTP 429 is not retried, and the wrapped adapter does not add its own attempts.
@@ -890,7 +890,7 @@ test("one question caps Groq 429s at nine and does not nest the validation retry
       invoke: () => generateJson({
         ...request("answer.validate"),
         groqQuestionBudget: wrappedBudget,
-        groqWrappedRetry: true,
+        retryOwned: true,
       }, fetchWrapped),
     }).catch((error: unknown) => error);
     assert.equal(wrapped, 2);
@@ -1166,7 +1166,7 @@ test("wrapped stages share one question budget and a new question does not", asy
       invoke: () => generateJson({
         ...request("answer.validate"),
         groqQuestionBudget: wrappedBudget,
-        groqWrappedRetry: true,
+        retryOwned: true,
       }, fetchWrapped),
     }).catch(() => undefined);
     assert.equal(wrappedCalls, 1);
