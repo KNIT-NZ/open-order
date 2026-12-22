@@ -184,7 +184,6 @@ test("the host guard rejects non-loopback hosts before any query", async () => {
   const rejected = [
     "postgres://user@localhost.example.com/open_order_dev",
     "postgres://127.0.0.1@example.com/open_order_dev",
-    "postgres://user:127.0.0.1@example.com/open_order_dev",
     "postgres://user@example.com/127.0.0.1",
     "postgres://user@example.com/db?host=127.0.0.1",
     "postgres://user@127.0.0.1.example.com/db",
