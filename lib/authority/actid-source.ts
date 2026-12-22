@@ -4,7 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 /** File SHA-256 of the adopted act-id source. */
-export const PINNED_ACTID_SOURCE_SHA256 = "59f1678a169f4f777fa13b8512ca3793bafaa98dfd51e85b919a6e6e7d481cd2";
+export const PINNED_ACTID_SOURCE_SHA256 = "ba3651cb338509709d2ca9b9b00168d47540d3de9a7125512c54cc6a1507243d";
 
 /** Repo-relative path of the adopted act-id source. */
 export const DEFAULT_ACTID_SOURCE_PATH = "data/authority/ACTID-SOURCE-v2-rev-c.json";

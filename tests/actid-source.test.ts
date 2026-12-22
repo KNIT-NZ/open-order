@@ -326,6 +326,17 @@ test("a missing act-id source file returns null and does not throw", () => {
   }
 });
 
+test("the default loader reads the committed act-id source", () => {
+  const source = loadActIdSource();
+  assert.ok(source);
+  assert.equal(source.source_sha256, "8f2e872248e15bbe7e3c8f5248442bf52e94d66a6dc8d5a252398b6dc97a2739");
+  assert.equal(Object.keys(source.units).length, 511);
+  assert.equal(Object.keys(source.rulings).length, 1337);
+  const committed = readFileSync(path.resolve(path.dirname(fileURLToPath(new URL("../lib/authority/actid-source.ts", import.meta.url))), "..", "..", DEFAULT_ACTID_SOURCE_PATH));
+  assert.equal(sha256(committed), PINNED_ACTID_SOURCE_SHA256);
+  assert.equal(verifyAndParseActIdSource(committed).source_sha256, source.source_sha256);
+});
+
 test("an unreadable document returns null from the loader", () => {
   withTempFile(new TextEncoder().encode("{"), (filePath) => {
     assert.equal(loadActIdSource(filePath, sha256(readFileSync(filePath))), null);
