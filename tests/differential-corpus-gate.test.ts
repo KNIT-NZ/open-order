@@ -158,6 +158,26 @@ test("65 manifest entries fail and 64 parse", () => {
   );
 });
 
+test("a so-pack id of 120 characters is accepted", () => {
+  const id = "so:" + "a".repeat(117);
+  assert.equal(id.length, FLIP_ID_MAX);
+  const parsed = parseFlipManifest({
+    entries: [{ corpus: "so-pack", id, direction: "w->s", listing: LISTING }],
+  });
+  assert.equal(parsed.entries[0]?.id, id);
+  assert.equal(isDifferentialCaseId("so-pack", id), true);
+});
+
+test("a so-pack id of 121 characters is rejected", () => {
+  const id = "so:" + "a".repeat(118);
+  assert.equal(id.length, FLIP_ID_MAX + 1);
+  assert.throws(
+    () => parseFlipManifest({ entries: [{ corpus: "so-pack", id, direction: "w->s", listing: LISTING }] }),
+    /invalid id/,
+  );
+  assert.equal(isDifferentialCaseId("so-pack", id), false);
+});
+
 test("a bad id format fails", () => {
   assert.throws(
     () => reviewed("grid", "grid:1extra"),
@@ -231,6 +251,20 @@ test("a note field is rejected", () => {
       }),
     /unknown field "note"/,
   );
+});
+
+test("a multibyte file over 16384 bytes fails", () => {
+  const body = "\u2603".repeat(6000);
+  assert.ok(body.length <= FLIP_MANIFEST_MAX_BYTES);
+  assert.ok(Buffer.byteLength(body, "utf8") > FLIP_MANIFEST_MAX_BYTES);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "flip-manifest-"));
+  const file = path.join(dir, "flip-manifest.json");
+  try {
+    fs.writeFileSync(file, body);
+    assert.throws(() => readFlipManifest(file), /file exceeds 16384 bytes/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("an oversize file fails", () => {
