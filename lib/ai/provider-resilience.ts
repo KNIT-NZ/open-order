@@ -253,10 +253,12 @@ export function zeroBilledTesterMode(): boolean {
  * 502, 503, or 504. Never retries 429, 501, other 4xx, malformed output,
  * validation rejections, or a failure after streamed text was sent.
  * The wait is 1,500–2,500 ms with uniform jitter. The retry is skipped when
- * that wait plus the reserve would meet the stream deadline, and in the
- * zero-billed tester lane. Callers that already sit inside this function pass
- * retryOwned so they do not start a second retry. This module stays free of
- * Node-only imports because the browser bundle loads it for diagnostic codes.
+ * that wait plus the reserve would meet the stream deadline, when the caller's
+ * AbortSignal has already aborted, and in the zero-billed tester lane. An abort
+ * during the wait clears the timer and rejects at once. Callers that already
+ * sit inside this function pass retryOwned so they do not start a second retry.
+ * This module stays free of Node-only imports because the browser bundle loads
+ * it for diagnostic codes.
  */
 export async function runClaimValidationWithRetry<T>(input: {
   invoke: () => Promise<T>;
@@ -266,16 +268,42 @@ export async function runClaimValidationWithRetry<T>(input: {
   phase?: AiOperationPhase;
   onRetry?: (diagnostic: AiFailureDiagnostic) => void;
   now?: () => number;
-  sleep?: (ms: number) => Promise<void>;
+  sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
   /** True once answer text has been sent to the user. A later failure is not retried. */
   emitted?: () => boolean;
   /** The caller already owns the single retry. Invoke once and do not retry. */
   retryOwned?: boolean;
+  /** Aborts the backoff. An abort skips the retry and rejects without a second attempt. */
+  signal?: AbortSignal;
 }): Promise<{ value: T; attempts: number }> {
   if (input.retryOwned) {
     return { value: await input.invoke(), attempts: 1 };
   }
   return performProviderRetry(input);
+}
+
+function elapsedAbort(): DOMException {
+  return new DOMException("The answer deadline elapsed.", "AbortError");
+}
+
+/**
+ * The jittered wait. With no signal this is a plain timer. An abort clears that
+ * timer and rejects at once, so the retry does not start a second attempt.
+ */
+function retryBackoff(ms: number, signal?: AbortSignal): Promise<void> {
+  if (signal?.aborted) return Promise.reject(elapsedAbort());
+  return new Promise((resolve, reject) => {
+    let timer: ReturnType<typeof setTimeout>;
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(elapsedAbort());
+    };
+    timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    if (signal) signal.addEventListener("abort", onAbort, { once: true });
+  });
 }
 
 async function performProviderRetry<T>(input: {
@@ -285,12 +313,12 @@ async function performProviderRetry<T>(input: {
   phase?: AiOperationPhase;
   onRetry?: (diagnostic: AiFailureDiagnostic) => void;
   now?: () => number;
-  sleep?: (ms: number) => Promise<void>;
+  sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
   emitted?: () => boolean;
+  signal?: AbortSignal;
 }): Promise<{ value: T; attempts: number }> {
   const now = input.now ?? Date.now;
-  const sleep = input.sleep ?? ((ms: number) =>
-    new Promise<void>((resolve) => { setTimeout(resolve, ms); }));
+  const sleep = input.sleep ?? retryBackoff;
   const deadlineAt = input.deadlineAt ?? input.requestStartedAt + ANSWER_STREAM_DEADLINE_MS;
   const phase = input.phase ?? "claim_validation";
   const maxAttempts = zeroBilledTesterMode() ? 1 : STAGE_MAX_ATTEMPTS;
@@ -311,8 +339,9 @@ async function performProviderRetry<T>(input: {
       if (!shouldRetryOnce(diagnostic) || attempt >= maxAttempts || outOfTime || input.emitted?.()) {
         throw new AiOperationFailure(diagnostic, error);
       }
+      if (input.signal?.aborted) throw elapsedAbort();
       input.onRetry?.(diagnostic);
-      await sleep(delayMs);
+      await sleep(delayMs, input.signal);
     }
   }
   throw new Error("Unreachable validation retry state");

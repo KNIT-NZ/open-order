@@ -844,7 +844,7 @@ export async function generateJson<T>(
     drafting: false,
     model,
     hooks: request,
-    wrapped: request.groqWrappedRetry,
+    wrapped: request.retryOwned,
     budget,
     run: async (signal) => {
       const response = await postChat({
@@ -894,7 +894,7 @@ export async function streamText(
       drafting: true,
       model,
       hooks: request,
-      wrapped: request.groqWrappedRetry,
+      wrapped: request.retryOwned,
       budget,
       run: async (signal) => {
         const response = await postChat({
@@ -922,7 +922,7 @@ export async function streamText(
     drafting: true,
     model,
     hooks: request,
-    wrapped: request.groqWrappedRetry,
+    wrapped: request.retryOwned,
     budget,
     emitted: () => emittedText,
     run: async (signal) => {

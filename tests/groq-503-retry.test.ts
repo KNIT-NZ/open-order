@@ -177,7 +177,7 @@ test("groq 503: with one request left a 503 is not retried and the budget failur
     await runClaimValidationWithRetry({
       requestStartedAt: Date.now(),
       sleep: async () => undefined,
-      invoke: () => generateJson({ ...jsonRequest("answer.validate"), groqQuestionBudget: wrappedBudget, groqWrappedRetry: true }, wrapped.fetch),
+      invoke: () => generateJson({ ...jsonRequest("answer.validate"), groqQuestionBudget: wrappedBudget, retryOwned: true }, wrapped.fetch),
     }).catch(() => undefined);
     assert.equal(wrapped.calls(), 1);
     assert.equal(wrappedBudget.remaining, 0);
@@ -246,7 +246,7 @@ test("groq 503: planner and draft calls together never pass the question cap", a
         phase: "planning",
         requestStartedAt: Date.now(),
         sleep: async () => undefined,
-        invoke: () => generateJson({ ...jsonRequest("query.plan"), groqQuestionBudget: budget, groqWrappedRetry: true }, always503),
+        invoke: () => generateJson({ ...jsonRequest("query.plan"), groqQuestionBudget: budget, retryOwned: true }, always503),
       }).catch(() => undefined);
       await streamText({
         task: "answer.generate", systemInstruction: "Draft.", prompt: "May the House sit?", groqQuestionBudget: budget,

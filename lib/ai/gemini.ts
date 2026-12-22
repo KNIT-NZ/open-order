@@ -309,7 +309,10 @@ export async function runGeminiChain<T>(
   });
 }
 
-/** Hands one non-empty stream chunk to the user, and records that before the callback runs. */
+/**
+ * Hands one non-empty stream chunk to the user, and records that before the callback runs.
+ * @internal Exported for the single-retry tests. Production calls stay in this module.
+ */
 export function deliverStreamChunk(
   text: string,
   onChunk: ((text: string) => void) | undefined,
@@ -350,6 +353,7 @@ export async function generateJson<T>({
     requestStartedAt: startedAt,
     deadlineAt,
     retryOwned,
+    signal,
     onRetry: onProviderRetry,
     invoke: () => runGeminiChain(async (model) => {
     const gemini = await getClient();
@@ -431,6 +435,7 @@ export async function streamText({
     requestStartedAt: startedAt,
     deadlineAt,
     retryOwned,
+    signal,
     phase: "drafting",
     onRetry: onProviderRetry,
     emitted: () => streamedToUser,

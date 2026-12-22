@@ -44,7 +44,7 @@ const PROVIDERS: Record<AiProviderId, ProviderRuntime> = {
         signal: request.signal,
         validate: request.validate,
         deadlineAt: request.budgetDeadlineAt,
-        retryOwned: request.groqWrappedRetry === true,
+        retryOwned: request.retryOwned === true,
       }),
     streamText: (request: AiStreamTextRequest) =>
       gemini.streamText({
@@ -57,7 +57,7 @@ const PROVIDERS: Record<AiProviderId, ProviderRuntime> = {
         onProviderAttemptStart: request.onProviderAttemptStart,
         signal: request.signal,
         deadlineAt: request.budgetDeadlineAt,
-        retryOwned: request.groqWrappedRetry === true,
+        retryOwned: request.retryOwned === true,
       }),
   },
   "openai-compatible": {

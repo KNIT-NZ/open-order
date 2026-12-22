@@ -1993,8 +1993,12 @@ function citedPermissionCount(cited: readonly UnitPolarity[], act: string): numb
   return count;
 }
 
-/** Stems of the claim's words. One pass, so a later half-word check does not rescan. */
-function claimStems(claim: string): Set<string> {
+/**
+ * Stems of the claim's words. One pass, so a later half-word check does not rescan.
+ * onEvaluate runs once per call so a test can count evaluations. Production omits it.
+ */
+function claimStems(claim: string, onEvaluate?: () => void): Set<string> {
+  onEvaluate?.();
   const stems = new Set<string>();
   let index = 0;
   while (index < claim.length) {
@@ -2011,9 +2015,8 @@ function claimStems(claim: string): Set<string> {
 }
 
 /** True when at least half of the words, rounded up, occur in the claim under conditionStem. Fewer than that is an omission. */
-function carriesMostWords(claim: string, words: readonly string[]): boolean {
+function carriesMostWords(words: readonly string[], stems: ReadonlySet<string>): boolean {
   if (words.length === 0) return true;
-  const stems = claimStems(claim);
   let present = 0;
   for (const word of words) if (stems.has(conditionStem(word))) present += 1;
   return present * 2 >= words.length;
@@ -2061,7 +2064,8 @@ function omitsActQualification(
   cited: readonly UnitPolarity[],
   act: string,
   claim: string,
-  orderClaimFor: (label: string) => string,
+  orderClaimFor: (label: string) => { text: string; stems: Set<string> },
+  onClaimStems?: () => void,
 ): boolean {
   const sole = citedPermissionCount(cited, act) <= 1;
   for (const read of cited) {
@@ -2071,14 +2075,16 @@ function omitsActQualification(
       const adopted = sole || qual.anchors.some((word) => phraseOccurs(claim, word)) || qual.crossRefs.some((ref) => claimCites(claim, ref));
       if (!adopted) continue;
       // A same-order cross-reference is scored on every paragraph that cites the order, not only this one.
-      const orderClaim = sameOrderCrossRef(qual.crossRefs, read.label) ? orderClaimFor(read.label) : "";
-      const wide = orderClaim.length > 0 ? orderClaim : claim;
+      // The order claim's stems were taken once, when that claim was built.
+      const prepared = sameOrderCrossRef(qual.crossRefs, read.label) ? orderClaimFor(read.label) : undefined;
+      const wide = prepared && prepared.text.length > 0 ? prepared.text : claim;
       const citedRef = qual.crossRefs.some((ref) => claimCites(wide, ref));
+      const wideStems = prepared && prepared.text.length > 0 ? prepared.stems : undefined;
       const conditionCarried = qual.condition.length === 0
         ? qual.crossRefs.length === 0 || citedRef
-        : citedRef || carriesMostWords(wide, qual.condition);
+        : citedRef || carriesMostWords(qual.condition, wideStems ?? claimStems(claim, onClaimStems));
       if (!conditionCarried) return true;
-      if (!carriesMostWords(claim, qual.proviso)) return true;
+      if (qual.proviso.length > 0 && !carriesMostWords(qual.proviso, claimStems(claim, onClaimStems))) return true;
     }
   }
   return false;
@@ -2109,22 +2115,28 @@ function omitsActQualification(
  * from the words "provided that". A ban that names a different actor is not a proviso.
  * A timing or scope ban is kept when the claim says at any time, any time, whenever, always, without restriction,
  * or without limit. Withhold only. No length cap.
+ * onClaimStems, when passed, runs once per claimStems read. Callers omit it.
  */
-export function answerGrantsProhibitedAct(answerText: string, units: readonly LabelledUnit[]): boolean {
+export function answerGrantsProhibitedAct(
+  answerText: string,
+  units: readonly LabelledUnit[],
+  onClaimStems?: () => void,
+): boolean {
   const answer = String(answerText ?? "");
   if (units.length === 0) return false;
   const reads = units.map(unitPolarity);
   if (!reads.some((read) => read.prohibitions.length > 0 || read.qualifications.length > 0)) return false;
   const trie = labelTrie(reads.map((read) => read.label));
-  const orderClaims = new Map<string, string>();
-  const orderClaimFor = (label: string): string => {
+  const orderClaims = new Map<string, { text: string; stems: Set<string> }>();
+  const orderClaimFor = (label: string): { text: string; stems: Set<string> } => {
     const cached = orderClaims.get(label);
     if (cached !== undefined) return cached;
     const parts: string[] = [];
     for (const paragraph of answerParagraphs(answer)) {
       if (citedIn(paragraph, { citationLabel: label })) parts.push(flat(paragraph));
     }
-    const value = parts.join(" ");
+    const text = parts.join(" ");
+    const value = { text, stems: claimStems(text, onClaimStems) };
     orderClaims.set(label, value);
     return value;
   };
@@ -2189,7 +2201,7 @@ export function answerGrantsProhibitedAct(answerText: string, units: readonly La
         const act = readAct.word;
         // A dropped condition or proviso withholds before any grant can excuse a ban.
         // Neighbouring sentences count, so stating the proviso next to the grant is not an omission.
-        if (omitsActQualification(cited, act, qualificationClaim, orderClaimFor)) return true;
+        if (omitsActQualification(cited, act, qualificationClaim, orderClaimFor, onClaimStems)) return true;
         const claimObject = objectAfter(sentenceWords, readAct.to, flatSentence);
         let permitted = false;
         for (const read of cited) {
