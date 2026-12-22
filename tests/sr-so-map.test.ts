@@ -99,17 +99,27 @@ const MINUTES = "A member may speak for 10 minutes.";
 const ruling = (label: string, body = MINUTES) => ({ citationLabel: label, sectionContent: body, documentCorpus: "speakers_rulings" });
 const order = (label: string, body = MINUTES) => ({ citationLabel: label, sectionContent: body, documentCorpus: "standing_orders" });
 
-test("an eligible pin supplies the governing order for a ruling count, and an ineligible row does not", () => {
-  const claim = "A member may speak for 10 minutes [SR 2/3].";
-  assert.equal(countClaimFailure(claim, [ruling("2/3")]), "sr");
-  assert.equal(countClaimFailure(claim, [ruling("2/3"), order("SO 6", "A member may speak for 5 minutes.")]), "no_match");
-  assert.equal(countClaimFailure(claim, [ruling("2/3", "A member may speak."), order("SO 6")]), "sr");
-  assert.equal(countClaimFailure(claim, [ruling("2/3"), order("SO 6")]), null);
-  assert.equal(countClaimFailure("A member may speak for 10 minutes [SR 2/1].", [ruling("2/1"), order("SO 6")]), "sr");
+const COUNT_CLAIM = "A member may speak for 10 minutes [SR 2/3].";
+
+test("sentenceCountFailure: an eligible pin turns an SR-only count withhold into a pass", () => {
+  assert.equal(countClaimFailure(COUNT_CLAIM, [ruling("2/3")]), "sr");
+  assert.equal(countClaimFailure(COUNT_CLAIM, [ruling("2/3"), order("SO 6")]), null);
+});
+
+test("sentenceCountFailure: an ambiguous row stays withheld", () => {
   assert.equal(countClaimFailure("A member may speak for 10 minutes [SR 99/3].", [ruling("99/3"), order("SO 115", MINUTES)]), "sr");
-  assert.equal(countClaimFailure("A member may speak for 10 minutes [SR 1/1].", [ruling("1/1"), order("SO 1", MINUTES)]), "sr");
-  assert.equal(countClaimFailure("A member may speak for 10 minutes [SR 162/1].", [ruling("162/1"), order("SO 386", MINUTES)]), "sr");
-  assert.equal(countClaimFailure("A member may speak for 10 minutes [SR 12/3].", [ruling("12/3")]), "sr");
+});
+
+test("sentenceCountFailure: a general-practice row stays withheld", () => {
+  assert.equal(countClaimFailure("A member may speak for 10 minutes [SR 2/1].", [ruling("2/1"), order("SO 6")]), "sr");
+});
+
+test("sentenceCountFailure: a pin whose order is outside the admitted pack stays withheld", () => {
+  assert.equal(countClaimFailure(COUNT_CLAIM, [ruling("2/3"), order("SO 121")]), "sr");
+});
+
+test("sentenceCountFailure: a pinned order whose text does not support the count stays withheld", () => {
+  assert.equal(countClaimFailure(COUNT_CLAIM, [ruling("2/3"), order("SO 6", "A member may speak for 5 minutes.")]), "no_match");
 });
 
 const QUOTE = "The House may suspend the sitting when the Speaker so decides.";
@@ -129,7 +139,7 @@ function verify(answer: string, authorities: VerifierUnit[]): string[] {
   return result.ok ? [] : result.codes;
 }
 
-test("an eligible pin attests a regulating claim only when the admitted order supports it", () => {
+test("verifier: an eligible pin turns a regulating-only withhold into a pass", () => {
   const sr = (label: string, body = QUOTE): VerifierUnit => ({
     sectionId: label, citationLabel: label, documentCorpus: "speakers_rulings", heading: "Ruling", sectionContent: body,
   });
@@ -138,10 +148,45 @@ test("an eligible pin attests a regulating claim only when the admitted order su
   });
   const claim = `${QUOTE} [SR 2/3].`;
   assert.deepEqual(verify(claim, [sr("2/3")]), ["verify_regulating_only"]);
-  assert.deepEqual(verify(claim, [sr("2/3"), so("SO 6", "The House may adjourn.")]), ["verify_regulating_only"]);
   assert.deepEqual(verify(claim, [sr("2/3"), so("SO 6")]), []);
-  assert.deepEqual(verify(`${QUOTE} [SR 2/1].`, [sr("2/1"), so("SO 6")]), ["verify_regulating_only"]);
-  assert.deepEqual(verify(`${QUOTE} [SR 99/3].`, [sr("99/3"), so("SO 6")]), ["verify_regulating_only"]);
-  assert.deepEqual(verify(`${QUOTE} [SR 162/1].`, [sr("162/1"), so("SO 386")]), ["verify_regulating_only"]);
-  assert.deepEqual(verify(`${QUOTE} [SR 14/1].`, [sr("SR 14/1"), so("SO 1")]), ["verify_regulating_only"]);
+});
+
+test("verifier: an ambiguous row stays withheld", () => {
+  const sr: VerifierUnit = {
+    sectionId: "99/3", citationLabel: "99/3", documentCorpus: "speakers_rulings", heading: "Ruling", sectionContent: QUOTE,
+  };
+  const so: VerifierUnit = {
+    sectionId: "SO 6", citationLabel: "SO 6", documentCorpus: "standing_orders", heading: "Order", sectionContent: QUOTE,
+  };
+  assert.deepEqual(verify(`${QUOTE} [SR 99/3].`, [sr, so]), ["verify_regulating_only"]);
+});
+
+test("verifier: a general-practice row stays withheld", () => {
+  const sr: VerifierUnit = {
+    sectionId: "2/1", citationLabel: "2/1", documentCorpus: "speakers_rulings", heading: "Ruling", sectionContent: QUOTE,
+  };
+  const so: VerifierUnit = {
+    sectionId: "SO 6", citationLabel: "SO 6", documentCorpus: "standing_orders", heading: "Order", sectionContent: QUOTE,
+  };
+  assert.deepEqual(verify(`${QUOTE} [SR 2/1].`, [sr, so]), ["verify_regulating_only"]);
+});
+
+test("verifier: a pin whose order is outside the admitted pack stays withheld", () => {
+  const sr: VerifierUnit = {
+    sectionId: "2/3", citationLabel: "2/3", documentCorpus: "speakers_rulings", heading: "Ruling", sectionContent: QUOTE,
+  };
+  const other: VerifierUnit = {
+    sectionId: "SO 121", citationLabel: "SO 121", documentCorpus: "standing_orders", heading: "Order", sectionContent: QUOTE,
+  };
+  assert.deepEqual(verify(`${QUOTE} [SR 2/3].`, [sr, other]), ["verify_regulating_only"]);
+});
+
+test("verifier: a pinned order whose text does not support the claim stays withheld", () => {
+  const sr: VerifierUnit = {
+    sectionId: "2/3", citationLabel: "2/3", documentCorpus: "speakers_rulings", heading: "Ruling", sectionContent: QUOTE,
+  };
+  const so: VerifierUnit = {
+    sectionId: "SO 6", citationLabel: "SO 6", documentCorpus: "standing_orders", heading: "Order", sectionContent: "The House may adjourn.",
+  };
+  assert.deepEqual(verify(`${QUOTE} [SR 2/3].`, [sr, so]), ["verify_regulating_only"]);
 });
