@@ -511,36 +511,29 @@ test("the same verb with a different object is withheld", async () => {
 test("an overlooked soft act miss is not appended outside the code-admitted pack", async () => {
   const events = await ask("overlooked_soft");
   const done = doneOf(events);
-  assert.equal((done.recoveredAuthorities as string[] | undefined ?? []).includes("SO 2"), false);
-  const listed = events.find((item) => item.event === "authorities")?.data.authorities as Array<{
-    citationLabel?: string;
-    unconfirmed?: boolean;
-  }>;
-  const labels = listed.map((item) => item.citationLabel);
-  assert.ok(labels.includes("SO 1"));
-  assert.ok(labels.every((label) => label === "SO 1"), "listed authorities are a subset of the code pack");
-  const doneAuthorities = done.authorities as Array<{ citationLabel?: string; unconfirmed?: boolean }>;
-  assert.ok(doneAuthorities.every((item) => item.citationLabel === "SO 1"), "done authorities are a subset of the code pack");
+  assert.equal(done.answerState, "not_answered");
+  assert.equal(done.fallbackCode, "no_authority_selected");
+  assert.deepEqual(done.recoveredAuthorities ?? [], []);
+  assert.deepEqual(done.authorities, []);
+  assert.equal(events.some((item) => item.event === "authorities"), false);
+  assert.equal(String(done.answerText).includes("SO 2"), false);
 });
 
 // N1: with code pack {SO 1}, SO 2 is nominated only by the overlooked judge and the A2 filter drops it.
 // The answer is downgraded to partial with the existing truncated-chain facet, and the dropped unit is never named.
-test("N1: an overlooked-judge nomination dropped by A2 makes the answer partial without naming the dropped unit", async () => {
+test("N1: an overlooked-judge nomination dropped by A2 withholds the pack without naming the dropped unit", async () => {
   const events = await ask("overlooked_soft", { editionOk: true });
   const done = doneOf(events);
   assert.deepEqual(adjudicatorShown, [["SO 2"]], "only the overlooked judge ran, and it was shown SO 2");
-  assert.equal(done.answerState, "partial");
-  assert.ok((done.partial as string[]).includes("partial"));
-  const facets = (done.uncertainty as Array<{ facet?: string }>).map((item) => item.facet);
-  assert.ok(facets.includes("cross-reference chain truncated"));
-  assert.deepEqual((done.authorities as Array<{ citationLabel?: string }>).map((item) => item.citationLabel), ["SO 1"]);
-  const listed = events.find((item) => item.event === "authorities")?.data.authorities as Array<{ citationLabel?: string }>;
-  assert.deepEqual(listed.map((item) => item.citationLabel), ["SO 1"]);
+  assert.equal(done.answerState, "not_answered");
+  assert.equal(done.fallbackCode, "no_authority_selected");
+  assert.deepEqual(done.authorities, []);
+  assert.deepEqual(done.uncertainty, []);
+  assert.ok(serverUncertainty.some((item) => item.facet === "act_attestation_unconfirmed"));
+  assert.ok(serverUncertainty.some((item) => item.facet === "cross-reference chain truncated"));
   assert.deepEqual(done.recoveredAuthorities ?? [], []);
   assert.equal(String(done.answerText).includes("SO 2"), false, "the dropped unit is not named in the answer");
   const statusLine = done.statusLine as { text: string; status: string };
-  assert.equal(statusLine.status, "partial");
-  assert.match(statusLine.text, /Status: partial$/);
   assert.equal(statusLine.text.includes("SO 2"), false, "the dropped unit is not named in the status line");
   assert.equal(JSON.stringify(done.uncertainty).includes("SO 2"), false, "the dropped unit is not named in the facets");
 });
@@ -563,14 +556,13 @@ test("N1: an overlooked-judge nomination inside the code pack is appended withou
 
 // N1: a truncated chain (SO 9 is not in the pool) and an A2 drop of SO 2 both call for the truncated-chain facet.
 // The facet and the partial reason are each recorded once.
-test("N1: a truncated chain and an A2 drop record the truncated-chain facet once", async () => {
+test("N1: a truncated chain and an A2 drop withhold the pack and record the truncated-chain facet once", async () => {
   const events = await ask("trunc_drop", { editionOk: true });
   const done = doneOf(events);
   assert.deepEqual(adjudicatorShown, [["SO 2"]], "only the overlooked judge ran, and it was shown SO 2");
-  assert.equal(done.answerState, "partial");
-  const facets = (done.uncertainty as Array<{ facet?: string }>).map((item) => item.facet);
-  assert.equal(facets.filter((facet) => facet === "cross-reference chain truncated").length, 1);
-  assert.equal((done.partial as string[]).filter((reason) => reason === "partial").length, 1);
+  assert.equal(done.answerState, "not_answered");
+  assert.equal(done.fallbackCode, "no_authority_selected");
+  assert.equal(serverUncertainty.filter((item) => item.facet === "cross-reference chain truncated").length, 1);
   assert.deepEqual(done.recoveredAuthorities ?? [], []);
   assert.equal(String(done.answerText).includes("SO 2"), false, "the dropped unit is not named in the answer");
   const statusLine = done.statusLine as { text: string; status: string };

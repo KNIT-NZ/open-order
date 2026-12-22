@@ -7,7 +7,13 @@ if (!process.env.DATABASE_URL) {
   process.env.DATABASE_URL = "postgresql://localhost/open_order_route_test?sslmode=disable";
 }
 
-function makeUnit(label: string, id: string, body: string) {
+function makeUnit(
+  label: string,
+  id: string,
+  body: string,
+  corpus: "standing_orders" | "speakers_rulings" = "standing_orders",
+) {
+  const ruling = corpus === "speakers_rulings";
   return {
     sectionId: id,
     sectionKey: id,
@@ -15,9 +21,9 @@ function makeUnit(label: string, id: string, body: string) {
     heading: "Sittings",
     path: ["Sittings"],
     pathText: "Sittings",
-    documentSlug: "standing-orders",
-    documentTitle: "Standing Orders",
-    documentCorpus: "standing_orders",
+    documentSlug: ruling ? "speakers-rulings" : "standing-orders",
+    documentTitle: ruling ? "Speakers' Rulings" : "Standing Orders",
+    documentCorpus: corpus,
     sourceUrl: null,
     sourceAnchor: null,
     rank: 1,
@@ -66,8 +72,18 @@ export async function runRouteScenario(s: RouteScenario): Promise<{
   fallbackCode: string | null;
   answerState: string | null;
 }> {
-  const L = s.label ?? "SO 901";
-  const U = makeUnit(L, "s901", s.body);
+  const L = s.label ?? s.units?.[0]?.citationLabel ?? "SO 901";
+  const built = s.units && s.units.length > 0
+    ? s.units.map((unit, index) => makeUnit(
+      unit.citationLabel,
+      unit.sectionId ?? `u${index}`,
+      unit.body,
+      unit.documentCorpus ?? "standing_orders",
+    ))
+    : [makeUnit(L, "s901", s.body)];
+  const packed = s.units && s.units.length > 0
+    ? built.filter((_, index) => s.units?.[index]?.inPack !== false)
+    : built;
 
   const generateJson = async <T,>(request: AiGenerateJsonRequest): Promise<T> => {
     request.onProviderAttemptStart?.("mock");
@@ -77,44 +93,95 @@ export async function runRouteScenario(s: RouteScenario): Promise<{
       return value as T;
     };
     const sys = request.systemInstruction;
+    if (request.task === "source.verify") {
+      const direct = s.verifyDirect === true;
+      return ok({
+        forumCheck: "parliamentary_procedure",
+        forumMismatchReason: null,
+        assessments: packed.map((unit) => ({
+          id: unit.sectionId,
+          operativeRuleQuote: s.quote,
+          governsDirectly: direct,
+          scopeMismatchReason: null,
+        })),
+      });
+    }
     if (sys.includes("fresh bounded review")) {
       return ok({ selected: [], remainingUncertainties: [], explanation: "c" });
     }
     if (sys.includes("PROCEDURAL SOURCE adjudicator")) {
       if (s.throwAdj) throw new Error("constructed outage");
-      return ok({
-        selected: [
-          {
-            citationLabel: L,
+      const unadjudicated = s.adjudicationRoute === "planner_procedure" || s.adjudicationRoute === "planner_explain_rule";
+      if (unadjudicated) {
+        const quoted = s.overlookedQuote
+          ? (s.units ?? []).find((unit) => unit.body.includes(s.overlookedQuote ?? ""))
+          : undefined;
+        return ok({
+          selected: quoted ? [{
+            citationLabel: quoted.citationLabel,
             role: "governing",
-            exactQuote: s.quote,
+            exactQuote: s.overlookedQuote,
             actorMatches: true,
             settingMatches: true,
             actionMatches: true,
             stageMatches: true,
             rationale: "constructed",
-          },
-        ],
+          }] : [],
+          remainingUncertainties: [],
+          explanation: "constructed",
+        });
+      }
+      if (!s.units) {
+        return ok({
+          selected: [
+            {
+              citationLabel: L,
+              role: "governing",
+              exactQuote: s.quote,
+              actorMatches: true,
+              settingMatches: true,
+              actionMatches: true,
+              stageMatches: true,
+              rationale: "constructed",
+            },
+          ],
+          remainingUncertainties: [],
+          explanation: "constructed",
+        });
+      }
+      return ok({
+        selected: packed.map((unit) => ({
+          citationLabel: unit.citationLabel,
+          role: "governing" as const,
+          exactQuote: unit.sectionContent.length >= 24 ? unit.sectionContent.slice(0, 240) : s.quote,
+          actorMatches: true,
+          settingMatches: true,
+          actionMatches: true,
+          stageMatches: true,
+          rationale: "constructed",
+        })),
         remainingUncertainties: [],
         explanation: "constructed",
       });
     }
     if (sys.includes("ONLY planning targeted")) {
+      const procedure = s.adjudicationRoute === "planner_procedure";
+      const explain = s.adjudicationRoute === "planner_explain_rule";
       return ok({
-        intent: "explain_rule",
+        intent: procedure ? "admissibility" : "explain_rule",
         preferredCorpus: null,
         searchQueries: ["suspend sitting"],
         salientTerms: ["suspend"],
         notes: "constructed",
         situation: {
-          kind: "incident",
+          kind: procedure || explain ? "procedure" : "incident",
           actor: "Speaker",
           setting: "Chamber",
           action: s.action,
           affectedPerson: "",
           proceduralMoment: "debate",
           decisionQuestion: s.question,
-          materialFacts: ["a sitting is under way"],
+          materialFacts: procedure || explain ? [] : ["a sitting is under way"],
           verb: s.verb,
           object: s.object,
         },
@@ -143,25 +210,59 @@ export async function runRouteScenario(s: RouteScenario): Promise<{
       corpus: null,
       limit: 10,
       offset: 0,
-      total: 1,
+      total: built.length,
       hasMore: false,
-      results: [U],
+      results: built,
     }),
     selectV517ProductionAuthorities: async () => ({
-      finalAuthorities: [U],
+      finalAuthorities: packed,
       prePruneLabels: [],
-      selectedLabels: [L],
+      selectedLabels: packed.map((unit) => unit.citationLabel),
       prunedRedundant: [],
       minObligationCoverage: 1,
       allObligationsComplete: true,
       obligationDetails: [{ coverage: 1, complete: true }],
-      candidateCount: 1,
+      candidateCount: packed.length,
       evidenceAdmission: "constructed",
       rejectedAuthorities: [],
     }),
   };
 
-  if (s.check) {
+  if (typeof s.verifyDirect === "boolean") {
+    deps.runHybridRetrieval = async (input: {
+      baseline: typeof built;
+      callModel: (request: { task: "source.verify"; systemInstruction: string; prompt: string; temperature: number; timeoutMs: number }) => Promise<unknown>;
+    }) => {
+      await input.callModel({
+        task: "source.verify",
+        systemInstruction: "source verify",
+        prompt: "verify",
+        temperature: 0,
+        timeoutMs: 1000,
+      });
+      return {
+        authorities: input.baseline.slice(),
+        newAdmissions: [],
+        report: {
+          clearedFloor: true,
+          queryCount: 1,
+          hybridCount: packed.length,
+          citationCount: 0,
+          candidateCount: packed.length,
+          verifyCalls: 1,
+          admittedCount: 0,
+          skippedReason: null,
+          candidateLabels: packed.map((unit) => unit.citationLabel),
+          admittedLabels: [],
+          outcomes: [],
+        },
+      };
+    };
+  }
+
+  if (s.check === "clean") {
+    deps.applyAnswerCheck = async (input: { answer: string }) => ({ status: "clean", text: input.answer });
+  } else if (s.check) {
     deps.applyAnswerCheck = async () => {
       if (s.check === "edited") {
         return { status: "g1v28_edited", text: "Bottom line:\n" + (s.editedBottom ?? s.bottom) };

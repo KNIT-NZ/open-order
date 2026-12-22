@@ -12,6 +12,15 @@ export type DirectCase = {
   note?: string;
 };
 
+export type RouteUnit = {
+  citationLabel: string;
+  body: string;
+  documentCorpus?: "standing_orders" | "speakers_rulings";
+  sectionId?: string;
+  /** Retrieved, but not part of the code-admitted pack. */
+  inPack?: boolean;
+};
+
 export type RouteScenario = {
   id: string;
   label?: string;
@@ -25,9 +34,20 @@ export type RouteScenario = {
   extraSections?: Array<[string, string[]]>;
   throwAdj?: boolean;
   rejectClaims?: boolean;
-  check?: "edited" | "residual";
+  check?: "edited" | "residual" | "clean";
   editedBottom?: string;
   noQuote?: boolean;
+  /** When set, replaces the single default unit. */
+  units?: RouteUnit[];
+  /** Default keeps the harness's adjudicated planner. */
+  adjudicationRoute?: "planner_procedure" | "planner_explain_rule" | "adjudicated";
+  /**
+   * When set, a mocked source.verify call runs. False means the call returned
+   * no direct governing assessment.
+   */
+  verifyDirect?: boolean;
+  /** Verbatim quote the overlooked adjudicator returns for the unit that contains it. */
+  overlookedQuote?: string;
 };
 
 export type CaseOutcome = {

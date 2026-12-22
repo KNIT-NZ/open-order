@@ -231,13 +231,14 @@ test("planner-only act, function: a unit that grants no power is never caught", 
   }
 });
 
-test("planner-only act, procedure, stubbed selector: a may-clause without the act beside one with it serves only the one with it, capped to partial", async () => {
+test("planner-only act, procedure, stubbed selector: a may-clause without the act beside one with it is withheld", async () => {
   const r = await run({ route: "procedure", question: NO_ACT_Q, stubSelector: true, claim: "The Speaker may suspend the sitting",
     units: [unit("SO 993", "s993", LACKS_ACT), unit("SO 994", "s994", HAS_ACT)] });
   assert.equal(r.routingReason, "planner_procedure");
-  assert.equal(r.served, true);
-  assert.deepEqual(r.shown, ["SO 994"]);
-  assert.equal(r.answerState, "partial");
+  assert.equal(r.served, false);
+  assert.deepEqual(r.shown, []);
+  assert.equal(r.answerState, "not_answered");
+  assert.equal(r.done?.fallbackCode, "no_authority_selected");
 });
 
 test("planner-only act, procedure, real selector: when the selector keeps only the may-clause without the act, the item is withheld", async () => {

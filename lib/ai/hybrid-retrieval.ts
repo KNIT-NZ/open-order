@@ -236,7 +236,7 @@ function labelKeys(label: string): string[] {
   return keys;
 }
 
-function citationKeys(text: string): string[] {
+export function citationKeys(text: string): string[] {
   const found: Array<{ index: number; key: string }> = [];
   const standing = /\b(?:Standing\s+Orders?|SO)\s+(\d+[A-Z]{0,2})\b/gi;
   const ruling = /\b(?:Speakers['’]?\s+Rulings?\s+|SR\s+)(\d{1,3}\/\d{1,2})\b/gi;

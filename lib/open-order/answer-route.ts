@@ -13,6 +13,7 @@ import { deterministicSearchPlan, repairSearchPlanReply, searchPlanSchema, type 
 import { AiProviderError } from "@/lib/ai/errors";
 import { generateJson, streamText } from "@/lib/ai";
 import { buildCorpusIndex, runHybridRetrieval, type CorpusIndex, type HybridRetrievalReport } from "@/lib/ai/hybrid-retrieval";
+import { countDirectGovernAdmissions, withholdForUnverifiedGoverningAuthority } from "@/lib/ai/governing-authority-guard";
 import { loadHybridCorpusIndex } from "@/lib/ai/hybrid-retrieval-db";
 import { createHybridAdmissionGuards } from "@/lib/ai/hybrid-retrieval-guards";
 import { createGroqQuestionBudget } from "@/lib/ai/groq";
@@ -665,6 +666,8 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
         recoveryRan: boolean;
       } | null = null;
       let hybridRetrievalReport: HybridRetrievalReport | null = null;
+      let sourceVerifyRan = false;
+      let governsDirectlyTrue = 0;
       const noteClaimRemovals = (codes: readonly string[]) => {
         for (const code of codes) {
           if (!/^[a-z0-9_]{1,40}$/.test(code)) continue;
@@ -1243,10 +1246,10 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 },
                 baseline: v517BaseSelection.finalAuthorities,
                 index,
-                callModel: (request) => {
+                callModel: async (request) => {
                   const timeoutSignal = AbortSignal.timeout(request.timeoutMs);
                   const signal = activeSignal ? abortSignalAny([activeSignal, timeoutSignal]) : timeoutSignal;
-                  return generate({
+                  const value = await generate({
                     task: request.task,
                     systemInstruction: request.systemInstruction,
                     prompt: request.prompt,
@@ -1258,6 +1261,11 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                     onProviderAttempt: (attempt) => recordAttempt(request.task, attempt),
                     onProviderAttemptStart: beginAttempt,
                   });
+                  if (request.task === "source.verify") {
+                    sourceVerifyRan = true;
+                    governsDirectlyTrue += countDirectGovernAdmissions(value);
+                  }
+                  return value;
                 },
                 guards: createHybridAdmissionGuards(question, {
                   setting: retrievalSituation?.setting,
@@ -1722,6 +1730,20 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 if (!outcomeState.partial.includes("partial")) outcomeState.partial.push("partial");
               }
             }
+          }
+          // A related pack is not drafted when nothing nominated or recovered a governing witness.
+          // Clearing the pack here uses the existing no-authority fallback and never restores a unit.
+          if (withholdForUnverifiedGoverningAuthority({
+            nominationCount: adjudicationTrace.nominationCount,
+            evidenceRecovery: outcomeState.evidenceRecovery === true,
+            actAttestationUnconfirmed: outcomeState.uncertainty.some((item) => item.facet === "act_attestation_unconfirmed"),
+            authorities: selected.finalAuthorities,
+            action: plan.situation?.action,
+            verb: plan.situation?.verb,
+            object: plan.situation?.object,
+            governsDirectlyCount: sourceVerifyRan ? governsDirectlyTrue : null,
+          })) {
+            selected = { ...selected, finalAuthorities: [] };
           }
           const admittedBeforeForumFilter = selected.finalAuthorities.length;
           const forumSetting = plan.situation?.setting ?? "";
