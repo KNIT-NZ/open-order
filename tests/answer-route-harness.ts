@@ -123,8 +123,8 @@ export type AskInput = {
     generateJson: <T>(request: AiGenerateJsonRequest) => Promise<T>;
     streamText: (request: AiStreamTextRequest) => Promise<string>;
   };
-  /** Clock for the stage retry wait. */
-  retryClock?: { now?: () => number; sleep?: (ms: number) => Promise<void> };
+  /** Clock for the stage retry wait. The wait is passed the caller signal. */
+  retryClock?: { now?: () => number; sleep?: (ms: number, signal?: AbortSignal) => Promise<void> };
   /** Replaces the post-generation check. Absent uses the real check. */
   applyAnswerCheck?: NonNullable<Parameters<RunAnswerRoute>[1]>["applyAnswerCheck"];
   /** Which terminal event the harness reads. The done event when absent. */

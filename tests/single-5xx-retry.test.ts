@@ -1,5 +1,6 @@
 // Single provider retry. Mocked failures only: no model or network call.
 import assert from "node:assert/strict";
+import { getEventListeners } from "node:events";
 import { mock, describe, test } from "node:test";
 import { AiProviderError } from "../lib/ai/errors";
 import { deliverStreamChunk, runGeminiChain } from "../lib/ai/gemini";
@@ -328,6 +329,78 @@ describe("single 5xx retry", { concurrency: 1 }, () => {
     });
   });
 
+  test("backoff abort keeps a caller AbortError and the deadline AbortError otherwise", async () => {
+    await withProductionMode(async () => {
+      const disconnect = new DOMException("The client disconnected.", "AbortError");
+      const during = await abortDuringBackoff(disconnect);
+      assert.equal(during, disconnect);
+      assert.equal(during.name, "AbortError");
+
+      const already = new AbortController();
+      already.abort(disconnect);
+      let slept = 0;
+      let calls = 0;
+      const skipped = await runClaimValidationWithRetry({
+        requestStartedAt: START,
+        deadlineAt: DEADLINE,
+        now: () => START,
+        signal: already.signal,
+        sleep: async () => { slept += 1; },
+        invoke: async () => {
+          calls += 1;
+          throw statusError(503);
+        },
+      }).catch((caught: unknown) => caught);
+      assert.equal(calls, 1);
+      assert.equal(slept, 0);
+      assert.equal(skipped, disconnect);
+
+      const missing = await abortDuringBackoff(undefined, true);
+      assert.ok(missing instanceof DOMException);
+      assert.equal(missing.name, "AbortError");
+      assert.equal(missing.message, "The answer deadline elapsed.");
+
+      const plain = new Error("The client disconnected.");
+      const shaped = await abortDuringBackoff(plain);
+      assert.ok(shaped instanceof DOMException);
+      assert.equal(shaped.name, "AbortError");
+      assert.equal(shaped.message, "The answer deadline elapsed.");
+    });
+  });
+
+  test("a completed retry removes its abort listener", async () => {
+    await withProductionMode(async () => {
+      mock.timers.enable({ apis: ["setTimeout"] });
+      const random = mock.method(Math, "random", () => 0);
+      const controller = new AbortController();
+      try {
+        let calls = 0;
+        const pending = runClaimValidationWithRetry({
+          requestStartedAt: START,
+          deadlineAt: DEADLINE,
+          now: () => START,
+          signal: controller.signal,
+          invoke: async () => {
+            calls += 1;
+            if (calls === 1) throw statusError(503);
+            return "ok";
+          },
+        });
+        await flushMicrotasks();
+        assert.equal(calls, 1);
+        assert.equal(getEventListeners(controller.signal, "abort").length, 1);
+        mock.timers.tick(STAGE_RETRY_DELAY_MIN_MS);
+        const result = await pending;
+        assert.equal(calls, 2);
+        assert.equal(result.value, "ok");
+        assert.equal(getEventListeners(controller.signal, "abort").length, 0);
+      } finally {
+        random.mock.restore();
+        mock.timers.reset();
+      }
+    });
+  });
+
   test("an already aborted signal skips the retry and does not sleep", async () => {
     await withProductionMode(async () => {
       const controller = new AbortController();
@@ -431,6 +504,67 @@ async function assertBackoff(randomValue: number, delayMs: number, signal?: Abor
     assert.equal(result.value, "ok");
   } finally {
     random.mock.restore();
+    mock.timers.reset();
+  }
+}
+
+/** A signal whose reason stays at the value passed here, including undefined. */
+function openSignal(reason: unknown): { signal: AbortSignal; abort: () => void } {
+  const target = new EventTarget();
+  let aborted = false;
+  let current: unknown;
+  const signal = {
+    get aborted() { return aborted; },
+    get reason() { return current; },
+    addEventListener: target.addEventListener.bind(target),
+    removeEventListener: target.removeEventListener.bind(target),
+    dispatchEvent: target.dispatchEvent.bind(target),
+  } as unknown as AbortSignal;
+  return {
+    signal,
+    abort() {
+      if (aborted) return;
+      current = reason;
+      aborted = true;
+      target.dispatchEvent(new Event("abort"));
+    },
+  };
+}
+
+/** First attempt fails, then the signal aborts during the backoff. No second attempt. */
+async function abortDuringBackoff(reason: unknown, blank = false): Promise<DOMException> {
+  mock.timers.enable({ apis: ["setTimeout"] });
+  const opened = blank ? openSignal(undefined) : null;
+  const controller = opened ? null : new AbortController();
+  const signal = opened ? opened.signal : controller!.signal;
+  try {
+    let calls = 0;
+    const pending = runClaimValidationWithRetry({
+      requestStartedAt: START,
+      deadlineAt: DEADLINE,
+      now: () => START,
+      signal,
+      invoke: async () => {
+        calls += 1;
+        if (calls === 1) throw statusError(503);
+        return "ok";
+      },
+    }).then(
+      () => { throw new Error("retry resolved after abort"); },
+      (error: unknown) => error,
+    );
+    await flushMicrotasks();
+    assert.equal(calls, 1);
+    if (opened) opened.abort();
+    else controller!.abort(reason);
+    const error = await pending;
+    assert.equal(calls, 1);
+    mock.timers.tick(STAGE_RETRY_DELAY_MAX_MS);
+    await flushMicrotasks();
+    assert.equal(calls, 1);
+    assert.ok(error instanceof DOMException);
+    return error;
+  } finally {
     mock.timers.reset();
   }
 }

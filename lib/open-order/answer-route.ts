@@ -244,8 +244,8 @@ type AnswerRouteDeps = {
   claimSupportVerifier?: (input: VerifierInput) => VerifierResult;
   /** Test seam for the post-generation check. The real check runs when absent. */
   applyAnswerCheck?: typeof applyP807cq;
-  /** Test seam for the stage retry wrapper: clock and backoff wait. */
-  retryClock?: { now?: () => number; sleep?: (ms: number) => Promise<void> };
+  /** Test seam for the stage retry wrapper: clock and backoff wait. The wait is passed the caller signal. */
+  retryClock?: { now?: () => number; sleep?: (ms: number, signal?: AbortSignal) => Promise<void> };
   /**
    * Test seam: the terminal event as the route built it, before withheld text, unit labels and diagnostics
    * labels are removed from the browser payload. Held in memory only and never persisted.
