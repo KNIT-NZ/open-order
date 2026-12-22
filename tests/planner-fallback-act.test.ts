@@ -186,15 +186,14 @@ test("fallback: a who question is served on a unit that attests the act; the unk
   assert.equal(hasActFacet(run), false, "both units attest the act, so none is withheld for the act");
 });
 
-test("fallback: a unit the act check keeps beside one it withholds is withheld when nothing nominated a governing witness", async () => {
+test("fallback: a unit the act check keeps beside one it withholds is served and the answer is capped to partial", async () => {
   const so998 = unit("SO 998", "A convener may grant leave.");
   const so997 = unit("SO 997", "A convener may grant a delegate permission to be away from the Assembly.");
   const run = await route({ question: "May a convener grant leave?", planner: "junk", retrieved: [so998, so997], cite: "SO 998" });
-  assert.equal(run.done.abstained, true);
-  assert.equal(run.done.fallbackCode, "no_authority_selected");
-  assert.deepEqual(labels(run.done), []);
+  assert.equal(run.done.abstained, false);
+  assert.deepEqual(labels(run.done), ["SO 998"]);
   assert.equal(hasActFacet(run), true, "the withheld unit records the act facet");
-  assert.equal(run.done.answerState, "not_answered");
+  assert.equal(run.done.answerState, "partial");
 });
 
 test("fallback: a question with no parseable act keeps the pack, as before", async () => {
@@ -323,9 +322,7 @@ test("monitor, controls: no stop when a unit is served, or when the check keeps 
   const so998 = unit("SO 998", "A convener may grant leave.");
   const so997 = unit("SO 997", "A convener may grant a delegate permission to be away from the Assembly.");
   const kept = await route({ question: "May a convener grant leave?", planner: "junk", retrieved: [so998, so997], cite: "SO 998" });
-  // The act check keeps one unit, so it records no cite-target stop. The act facet then withholds the pack.
-  assert.equal(kept.done.abstained, true);
-  assert.equal(kept.done.fallbackCode, "no_authority_selected");
+  assert.equal(kept.done.abstained, false);
   assert.equal(kept.citeTarget?.stop ?? null, null);
 });
 

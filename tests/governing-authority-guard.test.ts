@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  countDirectGovernAdmissions,
   withholdForUnverifiedGoverningAuthority,
   type GoverningAuthorityGuardInput,
   type GoverningAuthorityUnit,
@@ -9,7 +8,6 @@ import {
 
 const ORDER = "The office does adjourn the debate after written notice.";
 const RULING = "The office does adjourn the debate after written notice. The note records SO 812.";
-const MINUTE = "A written minute of the proceeding is kept by the office.";
 
 function unit(label: string, body: string, corpus: "standing_orders" | "speakers_rulings" = "standing_orders"): GoverningAuthorityUnit {
   return { citationLabel: label, sectionContent: body, documentCorpus: corpus };
@@ -21,46 +19,87 @@ function input(overrides: Partial<GoverningAuthorityGuardInput> = {}): Governing
     evidenceRecovery: false,
     actAttestationUnconfirmed: false,
     authorities: [unit("SO 712", ORDER)],
-    action: "adjourn the debate",
-    verb: "adjourn",
-    object: "debate",
-    governsDirectlyCount: null,
+    verification: null,
     ...overrides,
   };
 }
 
-test("an attesting order with no facet is left in place", () => {
-  assert.equal(withholdForUnverifiedGoverningAuthority(input()), false);
+const completed = (admittedLabels: string[]) => ({
+  verifyCalls: 1,
+  skippedReason: null,
+  admittedCount: admittedLabels.length,
+  admittedLabels,
+  verifyStatus: "completed" as const,
 });
 
-test("the act facet withholds an attesting survivor when nothing was nominated or recovered", () => {
+test("shape A withholds when a verified label is absent from the pack", () => {
   assert.equal(withholdForUnverifiedGoverningAuthority(input({
+    authorities: [unit("SO 712", ORDER)],
+    verification: completed(["SO 844"]),
     actAttestationUnconfirmed: true,
-    authorities: [unit("SO 712", ORDER), unit("SO 713", MINUTE)],
+  })), true);
+  assert.equal(withholdForUnverifiedGoverningAuthority(input({
+    authorities: [unit("SO 712", ORDER)],
+    verification: completed(["SO 844"]),
+    actAttestationUnconfirmed: false,
   })), true);
 });
 
-test("the act facet does not withhold a nominated or recovered pack", () => {
-  const authorities = [unit("SO 712", ORDER)];
+test("shape B serves when a verified label remains", () => {
   assert.equal(withholdForUnverifiedGoverningAuthority(input({
+    authorities: [unit("SO 712", ORDER), unit("SO 713", "A member may reserve the gallery.")],
+    verification: completed(["SO 712"]),
     actAttestationUnconfirmed: true,
-    nominationCount: 1,
-    authorities,
-  })), false);
-  assert.equal(withholdForUnverifiedGoverningAuthority(input({
-    actAttestationUnconfirmed: true,
-    evidenceRecovery: true,
-    authorities,
   })), false);
 });
 
-test("a ruling that cites an absent order is withheld", () => {
+test("shape C serves when verification never ran or was skipped", () => {
+  assert.equal(withholdForUnverifiedGoverningAuthority(input({
+    verification: null,
+    actAttestationUnconfirmed: true,
+  })), false);
+  assert.equal(withholdForUnverifiedGoverningAuthority(input({
+    verification: {
+      verifyCalls: 0,
+      skippedReason: "no_candidates",
+      admittedCount: 0,
+      admittedLabels: [],
+      verifyStatus: "skipped",
+    },
+    actAttestationUnconfirmed: true,
+  })), false);
+});
+
+test("shape D serves when verification completed with no admissions, with or without the act facet", () => {
+  for (const facet of [false, true]) {
+    assert.equal(withholdForUnverifiedGoverningAuthority(input({
+      verification: completed([]),
+      actAttestationUnconfirmed: facet,
+    })), false, String(facet));
+  }
+});
+
+test("shape E never restores an empty, nominated, or recovered pack", () => {
+  const verification = completed(["SO 844"]);
+  assert.equal(withholdForUnverifiedGoverningAuthority(input({
+    authorities: [],
+    verification,
+    actAttestationUnconfirmed: true,
+  })), false);
+  assert.equal(withholdForUnverifiedGoverningAuthority(input({
+    nominationCount: 2,
+    verification,
+  })), false);
+  assert.equal(withholdForUnverifiedGoverningAuthority(input({
+    evidenceRecovery: true,
+    verification,
+  })), false);
+});
+
+test("shape F withholds a ruling that cites an order absent from the pack", () => {
   assert.equal(withholdForUnverifiedGoverningAuthority(input({
     authorities: [unit("SR 712/1", RULING, "speakers_rulings")],
   })), true);
-});
-
-test("a ruling co-served with the order it cites is left in place", () => {
   assert.equal(withholdForUnverifiedGoverningAuthority(input({
     authorities: [
       unit("SR 712/1", RULING, "speakers_rulings"),
@@ -69,59 +108,20 @@ test("a ruling co-served with the order it cites is left in place", () => {
   })), false);
 });
 
-test("a ruling that cites no order is left in place", () => {
+test("a failed verify withholds only when the act facet is set", () => {
+  const failed = {
+    verifyCalls: 1,
+    skippedReason: null,
+    admittedCount: 0,
+    admittedLabels: [] as string[],
+    verifyStatus: "failed" as const,
+  };
   assert.equal(withholdForUnverifiedGoverningAuthority(input({
-    authorities: [unit("SR 714/1", ORDER, "speakers_rulings")],
-  })), false);
-});
-
-test("verify with no direct governing assessment withholds only when no survivor attests", () => {
-  assert.equal(withholdForUnverifiedGoverningAuthority(input({
-    authorities: [unit("SO 715", MINUTE)],
-    governsDirectlyCount: 0,
+    verification: failed,
+    actAttestationUnconfirmed: true,
   })), true);
   assert.equal(withholdForUnverifiedGoverningAuthority(input({
-    authorities: [unit("SO 715", ORDER)],
-    governsDirectlyCount: 0,
+    verification: failed,
+    actAttestationUnconfirmed: false,
   })), false);
-  assert.equal(withholdForUnverifiedGoverningAuthority(input({
-    authorities: [unit("SO 715", MINUTE)],
-    governsDirectlyCount: 1,
-  })), false);
-  assert.equal(withholdForUnverifiedGoverningAuthority(input({
-    authorities: [unit("SO 716", MINUTE)],
-    governsDirectlyCount: null,
-  })), false);
-});
-
-test("an empty pack is not flipped", () => {
-  assert.equal(withholdForUnverifiedGoverningAuthority(input({
-    authorities: [],
-    actAttestationUnconfirmed: true,
-  })), false);
-});
-
-test("the same shape withholds for another order number", () => {
-  const first = withholdForUnverifiedGoverningAuthority(input({
-    actAttestationUnconfirmed: true,
-    authorities: [unit("SO 720", ORDER)],
-  }));
-  const second = withholdForUnverifiedGoverningAuthority(input({
-    actAttestationUnconfirmed: true,
-    authorities: [unit("SO 844", ORDER)],
-  }));
-  assert.equal(first, true);
-  assert.equal(second, true);
-});
-
-test("direct governing admissions count only boolean true", () => {
-  assert.equal(countDirectGovernAdmissions({
-    assessments: [
-      { governsDirectly: false },
-      { governsDirectly: true },
-      { governsDirectly: "true" },
-    ],
-  }), 1);
-  assert.equal(countDirectGovernAdmissions(null), 0);
-  assert.equal(countDirectGovernAdmissions({ assessments: "no" }), 0);
 });

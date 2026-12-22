@@ -850,7 +850,7 @@ test("one question caps Groq 429s at nine and does not nest the validation retry
     const rateLimited = () => jsonResponse(429, { error: { message: SECRET } }, { "retry-after": "1" });
     const route = readFileSync(new URL("../lib/open-order/answer-route.ts", import.meta.url), "utf8");
     assert.equal(route.includes("createGroqQuestionBudget()"), true);
-    assert.equal(route.split("retryOwned: true").length - 1, 4);
+    assert.equal(route.split("retryOwned: true").length - 1, 5);
 
     let single = 0;
     const singleBudget = createGroqQuestionBudget();

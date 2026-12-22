@@ -24,16 +24,22 @@ test("governing role grid decides each labelled case offline", async () => {
     byClause.set(item.clause, tally);
   }
   assert.deepEqual(failures, []);
-  for (const clause of ["act_facet", "absent_order", "verify", "nomination", "recovery", "overlooked", "none"] as const) {
+  for (const clause of ["act_facet", "absent_order", "verify", "verified_admission", "verify_failed", "nomination", "recovery", "overlooked", "none"] as const) {
     assert.equal(seen.has(clause), true, clause);
   }
-  assert.ok((byClause.get("act_facet")?.withhold ?? 0) > 0);
+  assert.equal(byClause.get("act_facet")?.withhold ?? 0, 0);
+  assert.ok((byClause.get("act_facet")?.serve ?? 0) > 0);
   assert.ok((byClause.get("absent_order")?.withhold ?? 0) > 0);
-  assert.ok((byClause.get("verify")?.withhold ?? 0) > 0 && (byClause.get("verify")?.serve ?? 0) > 0);
+  assert.ok((byClause.get("verified_admission")?.withhold ?? 0) > 0);
+  assert.ok((byClause.get("verified_admission")?.serve ?? 0) > 0);
+  assert.ok((byClause.get("verify_failed")?.withhold ?? 0) > 0);
+  assert.ok((byClause.get("verify_failed")?.serve ?? 0) > 0);
+  assert.equal(byClause.get("verify")?.withhold ?? 0, 0);
+  assert.ok((byClause.get("verify")?.serve ?? 0) > 0);
   assert.equal(byClause.get("nomination")?.withhold ?? 0, 0);
   assert.ok((byClause.get("nomination")?.serve ?? 0) > 0);
   assert.equal(byClause.get("recovery")?.withhold ?? 0, 0);
   assert.ok((byClause.get("recovery")?.serve ?? 0) > 0);
-  assert.ok((byClause.get("overlooked")?.withhold ?? 0) > 0);
+  assert.equal(byClause.get("overlooked")?.withhold ?? 0, 0);
   assert.ok((byClause.get("none")?.serve ?? 0) > 0);
 });

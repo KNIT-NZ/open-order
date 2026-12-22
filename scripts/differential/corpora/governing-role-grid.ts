@@ -2,7 +2,7 @@ import type { RouteScenario, RouteUnit } from "./types";
 
 export type GoverningRole = "governing" | "related" | "subordinate_sr";
 export type GoverningDecision = "serve" | "withhold";
-export type GoverningClause = "act_facet" | "absent_order" | "verify" | "nomination" | "recovery" | "overlooked" | "none";
+export type GoverningClause = "act_facet" | "absent_order" | "verify" | "verified_admission" | "verify_failed" | "nomination" | "recovery" | "overlooked" | "none";
 
 export type GoverningRoleCase = RouteScenario & {
   expectedRole: GoverningRole;
@@ -102,8 +102,9 @@ export function buildGoverningRoleCases(): GoverningRoleCase[] {
           { citationLabel: so(order), body: described },
           { citationLabel: so(other), body: OFF_ACT },
         ], cited(described, so(order)), "planner_explain_rule"),
+        verification: { mode: "completed", admittedLabels: [] },
         expectedRole: "related",
-        expectedDecision: "withhold",
+        expectedDecision: "serve",
         clause: "act_facet",
         note: "attesting survivor beside a dropped unit",
       });
@@ -114,7 +115,7 @@ export function buildGoverningRoleCases(): GoverningRoleCase[] {
           { citationLabel: so(other), body: OFF_ACT },
         ], cited(granted, so(order)), "planner_explain_rule"),
         expectedRole: "related",
-        expectedDecision: "withhold",
+        expectedDecision: "serve",
         clause: "act_facet",
         note: "grant-shaped survivor beside a dropped unit",
       });
@@ -156,9 +157,9 @@ export function buildGoverningRoleCases(): GoverningRoleCase[] {
 
       push({
         ...base(act, question, [{ citationLabel: so(order), body: MINUTE }], cited(MINUTE, so(order)), "planner_procedure"),
-        verifyDirect: false,
+        verification: { mode: "completed", admittedLabels: [] },
         expectedRole: "related",
-        expectedDecision: "withhold",
+        expectedDecision: "serve",
         clause: "verify",
         note: "verify found no direct governing assessment",
       });
@@ -218,7 +219,7 @@ export function buildGoverningRoleCases(): GoverningRoleCase[] {
           { citationLabel: so(other), body: OFF_ACT },
         ], cited(granted, so(order)), "planner_procedure"),
         expectedRole: "related",
-        expectedDecision: "withhold",
+        expectedDecision: "serve",
         clause: "act_facet",
         note: "procedure route dropped a grant that misses the act",
       });
@@ -234,7 +235,7 @@ export function buildGoverningRoleCases(): GoverningRoleCase[] {
       ], cited(grant("The Chair", act), so(order)), "planner_explain_rule"),
       overlookedQuote: OVERLOOKED_QUOTE,
       expectedRole: "related",
-      expectedDecision: "withhold",
+      expectedDecision: "serve",
       clause: "overlooked",
       note: "an overlooked candidate was unattested and nothing was added",
     });
@@ -255,12 +256,102 @@ export function buildGoverningRoleCases(): GoverningRoleCase[] {
         "planner_procedure",
       ),
       overlookedQuote: recoveredBody,
+      verification: { mode: "completed", admittedLabels: [so(order)] },
       expectedRole: "governing",
       expectedDecision: "serve",
       clause: "recovery",
       note: "a recovered unit leaves the pack in place",
     });
+
+    const survivor = take();
+    const verified = take();
+    const survivorBody = grant("The Chair", act);
+    drafts.push({
+      ...base(act, explainQuestion(act), [{ citationLabel: so(survivor), body: survivorBody }], cited(survivorBody, so(survivor)), "planner_explain_rule"),
+      verification: { mode: "completed", admittedLabels: [so(verified)] },
+      expectedRole: "related",
+      expectedDecision: "withhold",
+      clause: "verified_admission",
+      note: "verified unit is not among the survivors",
+    });
+    drafts.push({
+      ...base(act, explainQuestion(act), [
+        { citationLabel: so(survivor), body: survivorBody },
+        { citationLabel: so(verified), body: OFF_ACT },
+      ], cited(survivorBody, so(survivor)), "planner_explain_rule"),
+      verification: { mode: "completed", admittedLabels: [so(survivor)] },
+      expectedRole: "governing",
+      expectedDecision: "serve",
+      clause: "verified_admission",
+      note: "a verified survivor remains",
+    });
+    drafts.push({
+      ...base(act, explainQuestion(act), [
+        { citationLabel: so(survivor), body: survivorBody },
+        { citationLabel: so(verified), body: OFF_ACT },
+      ], cited(survivorBody, so(survivor)), "planner_explain_rule"),
+      verification: { mode: "skipped", skippedReason: "no_candidates" },
+      expectedRole: "related",
+      expectedDecision: "serve",
+      clause: "verify",
+      note: "verify was skipped and the act facet is set",
+    });
+    drafts.push({
+      ...base(act, explainQuestion(act), [
+        { citationLabel: so(survivor), body: survivorBody },
+        { citationLabel: so(verified), body: OFF_ACT },
+      ], cited(survivorBody, so(survivor)), "planner_explain_rule"),
+      verification: { mode: "completed", admittedLabels: [] },
+      expectedRole: "related",
+      expectedDecision: "serve",
+      clause: "verify",
+      note: "verify completed with no admissions and the act facet is set",
+    });
+    drafts.push({
+      ...base(act, explainQuestion(act), [
+        { citationLabel: so(survivor), body: survivorBody },
+        { citationLabel: so(verified), body: OFF_ACT },
+      ], cited(survivorBody, so(survivor)), "planner_explain_rule"),
+      verification: { mode: "failed" },
+      expectedRole: "related",
+      expectedDecision: "withhold",
+      clause: "verify_failed",
+      note: "verify failed after retry and the act facet is set",
+    });
+    drafts.push({
+      ...base(act, explainQuestion(act), [{ citationLabel: so(survivor), body: survivorBody }], cited(survivorBody, so(survivor)), "planner_explain_rule"),
+      verification: { mode: "failed" },
+      expectedRole: "governing",
+      expectedDecision: "serve",
+      clause: "verify_failed",
+      note: "verify failed after retry and the act facet is absent",
+    });
+    drafts.push({
+      ...base(act, explainQuestion(act), [
+        { citationLabel: so(survivor), body: survivorBody },
+        { citationLabel: so(verified), body: OFF_ACT },
+      ], cited(survivorBody, so(survivor)), "adjudicated"),
+      verification: { mode: "completed", admittedLabels: [so(verified)] },
+      expectedRole: "governing",
+      expectedDecision: "serve",
+      clause: "nomination",
+      note: "a nominated pack is left in place",
+    });
   }
+
+  const quiet = take();
+  const quietBody = "The Chair may adjourn the debate.";
+  drafts.push({
+    ...base(ACTS[0]!, explainQuestion(ACTS[0]!), [
+      { citationLabel: so(quiet), body: quietBody },
+      { citationLabel: so(quiet + 1), body: OFF_ACT },
+    ], cited(quietBody, so(quiet)), "planner_explain_rule"),
+    verification: { mode: "unavailable" },
+    expectedRole: "related",
+    expectedDecision: "serve",
+    clause: "verify",
+    note: "hybrid produced no report and the act facet is set",
+  });
 
   return drafts.map((draft, index) => ({ ...draft, id: `role:${index}` }));
 }

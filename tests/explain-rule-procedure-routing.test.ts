@@ -110,7 +110,6 @@ async function run(s: Scenario) {
     answerText: String(done.answerText ?? ""), answerState: done.answerState as string,
     routingReason: diag.routingReason as string, calls,
     facets: ((done.uncertainty ?? []) as Array<{ facet?: string }>).map((item) => String(item.facet ?? "")),
-    uncertaintyCount: Number(done.uncertaintyCount ?? 0),
   };
 }
 
@@ -216,16 +215,14 @@ test("procedure, withheld (D4): explain_rule with kind procedure and an off-act 
   assert.ok(!r.answerText.includes("[SO 991]"));
 });
 
-test("procedure, mixed: an attested unit beside an off-act unit is withheld when nothing nominated a governing witness", async () => {
+test("procedure, mixed: one attested and one off-act unit serves only the attested unit, capped to partial", async () => {
   const r = await run({ intent: "explain_rule", kind: "procedure", codePack: [A, B], action: "withdraw member", verb: "withdraw", object: "member", draftLabels: ["SO 990", "SO 991"] });
   assert.equal(r.routingReason, "planner_explain_rule");
-  assert.equal(r.abstained, true);
-  assert.equal(r.fallbackCode, "no_authority_selected");
-  assert.equal(r.answerState, "not_answered");
-  assert.deepEqual(r.shown, []);
-  assert.ok(!r.answerText.includes("[SO 990]"));
+  assert.equal(r.abstained, false);
+  assert.deepEqual(r.shown, ["SO 990"]);
   assert.ok(!r.answerText.includes("[SO 991]"));
-  assert.ok(r.uncertaintyCount >= 1);
+  assert.equal(r.answerState, "partial");
+  assert.ok(r.facets.includes("act_attestation_unconfirmed"));
 });
 
 test("procedure, control: another intent with kind procedure keeps the planner_procedure route and no act check on the pack", async () => {

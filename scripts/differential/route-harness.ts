@@ -94,6 +94,10 @@ export async function runRouteScenario(s: RouteScenario): Promise<{
     };
     const sys = request.systemInstruction;
     if (request.task === "source.verify") {
+      if (s.verification?.mode === "failed") {
+        const error = new Error("synthetic verify failure");
+        throw Object.assign(error, { statusCode: 503, kind: "unavailable", retryable: true, provider: "gemini", name: "AiProviderError" });
+      }
       const direct = s.verifyDirect === true;
       return ok({
         forumCheck: "parliamentary_procedure",
@@ -228,19 +232,19 @@ export async function runRouteScenario(s: RouteScenario): Promise<{
     }),
   };
 
-  if (typeof s.verifyDirect === "boolean") {
+  const verification = s.verification ?? (typeof s.verifyDirect === "boolean"
+    ? { mode: "completed" as const, admittedLabels: [] as string[], skippedReason: null }
+    : undefined);
+  if (verification?.mode === "failed") {
+    deps.retryClock = { sleep: async () => undefined };
+  }
+  if (verification && verification.mode !== "unavailable") {
     deps.runHybridRetrieval = async (input: {
       baseline: typeof built;
       callModel: (request: { task: "source.verify"; systemInstruction: string; prompt: string; temperature: number; timeoutMs: number }) => Promise<unknown>;
     }) => {
-      await input.callModel({
-        task: "source.verify",
-        systemInstruction: "source verify",
-        prompt: "verify",
-        temperature: 0,
-        timeoutMs: 1000,
-      });
-      return {
+      const labels = verification.admittedLabels ?? [];
+      const failedReport = {
         authorities: input.baseline.slice(),
         newAdmissions: [],
         report: {
@@ -252,9 +256,45 @@ export async function runRouteScenario(s: RouteScenario): Promise<{
           verifyCalls: 1,
           admittedCount: 0,
           skippedReason: null,
+          verifyStatus: "failed" as const,
           candidateLabels: packed.map((unit) => unit.citationLabel),
-          admittedLabels: [],
+          admittedLabels: [] as string[],
           outcomes: [],
+        },
+      };
+      if (verification.mode === "skipped") {
+        return {
+          authorities: input.baseline.slice(),
+          newAdmissions: [],
+          report: {
+            ...failedReport.report,
+            verifyCalls: 0,
+            skippedReason: verification.skippedReason ?? "no_candidates",
+            verifyStatus: "skipped" as const,
+          },
+        };
+      }
+      try {
+        await input.callModel({
+          task: "source.verify",
+          systemInstruction: "source verify",
+          prompt: "verify",
+          temperature: 0,
+          timeoutMs: 1000,
+        });
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") throw error;
+        return failedReport;
+      }
+      return {
+        authorities: input.baseline.slice(),
+        newAdmissions: [],
+        report: {
+          ...failedReport.report,
+          admittedCount: labels.length,
+          skippedReason: null,
+          verifyStatus: "completed" as const,
+          admittedLabels: labels,
         },
       };
     };

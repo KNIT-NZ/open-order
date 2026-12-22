@@ -200,7 +200,7 @@ test("a bare number in a mixed bracket: the may-clause standing order without th
     ],
   );
   const answer = String(done.answerText);
-  assert.equal(done.fallbackCode, "no_authority_selected");
+  assert.equal(done.fallbackCode, "prune_emptied_draft");
   assert.equal(done.abstained, true);
   assert.equal(done.answerState, "not_answered");
   assert.equal(answer.includes("[40]"), false);
@@ -404,7 +404,7 @@ test("a failing pin range leaves the parser ungrounded, and the may-clause stand
   );
   const answer = String(done.answerText);
   assert.notEqual(done.fallbackCode, "invalid_citations");
-  assert.equal(done.fallbackCode, "no_authority_selected");
+  assert.equal(done.fallbackCode, "prune_emptied_draft");
   assert.equal(done.abstained, true);
   assert.equal(answer.includes("SO 39(2)"), false);
 });

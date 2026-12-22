@@ -153,7 +153,7 @@ test("M1-M6 a standing order and a ruling in one bracket: the may-clause standin
       recovery: "",
       authorities,
     });
-    assert.equal(done.fallbackCode, "no_authority_selected", id);
+    assert.equal(done.fallbackCode, "prune_emptied_draft", id);
     assert.equal(done.abstained, true, id);
     assert.equal(done.answerState, "not_answered", id);
     assert.equal(String(done.answerText ?? "").includes("SO 39"), false, id);

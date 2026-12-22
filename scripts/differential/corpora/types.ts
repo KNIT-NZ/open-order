@@ -43,9 +43,15 @@ export type RouteScenario = {
   adjudicationRoute?: "planner_procedure" | "planner_explain_rule" | "adjudicated";
   /**
    * When set, a mocked source.verify call runs. False means the call returned
-   * no direct governing assessment.
+   * no direct governing assessment. Prefer `verification` for the report shape.
    */
   verifyDirect?: boolean;
+  /** Mocked hybrid report. `unavailable` leaves the report null. */
+  verification?: {
+    mode: "completed" | "skipped" | "failed" | "unavailable";
+    admittedLabels?: string[];
+    skippedReason?: string | null;
+  };
   /** Verbatim quote the overlooked adjudicator returns for the unit that contains it. */
   overlookedQuote?: string;
 };

@@ -13,7 +13,7 @@ import { deterministicSearchPlan, repairSearchPlanReply, searchPlanSchema, type 
 import { AiProviderError } from "@/lib/ai/errors";
 import { generateJson, streamText } from "@/lib/ai";
 import { buildCorpusIndex, runHybridRetrieval, type CorpusIndex, type HybridRetrievalReport } from "@/lib/ai/hybrid-retrieval";
-import { countDirectGovernAdmissions, withholdForUnverifiedGoverningAuthority } from "@/lib/ai/governing-authority-guard";
+import { withholdForUnverifiedGoverningAuthority } from "@/lib/ai/governing-authority-guard";
 import { loadHybridCorpusIndex } from "@/lib/ai/hybrid-retrieval-db";
 import { createHybridAdmissionGuards } from "@/lib/ai/hybrid-retrieval-guards";
 import { createGroqQuestionBudget } from "@/lib/ai/groq";
@@ -666,8 +666,6 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
         recoveryRan: boolean;
       } | null = null;
       let hybridRetrievalReport: HybridRetrievalReport | null = null;
-      let sourceVerifyRan = false;
-      let governsDirectlyTrue = 0;
       const noteClaimRemovals = (codes: readonly string[]) => {
         for (const code of codes) {
           if (!/^[a-z0-9_]{1,40}$/.test(code)) continue;
@@ -1246,26 +1244,36 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 },
                 baseline: v517BaseSelection.finalAuthorities,
                 index,
-                callModel: async (request) => {
+                callModel: (request) => {
                   const timeoutSignal = AbortSignal.timeout(request.timeoutMs);
                   const signal = activeSignal ? abortSignalAny([activeSignal, timeoutSignal]) : timeoutSignal;
-                  const value = await generate({
+                  const invoke = () => generate({
                     task: request.task,
                     systemInstruction: request.systemInstruction,
                     prompt: request.prompt,
                     temperature: request.temperature,
                     signal,
+                    retryOwned: true,
                     budgetDeadlineAt,
                     groqQuestionBudget,
                     onProviderRetry: noteRetry,
                     onProviderAttempt: (attempt) => recordAttempt(request.task, attempt),
                     onProviderAttemptStart: beginAttempt,
                   });
-                  if (request.task === "source.verify") {
-                    sourceVerifyRan = true;
-                    governsDirectlyTrue += countDirectGovernAdmissions(value);
-                  }
-                  return value;
+                  if (request.task !== "source.verify") return invoke();
+                  return runClaimValidationWithRetry({
+                    sourceVerification: true,
+                    requestStartedAt: started,
+                    deadlineAt: budgetDeadlineAt,
+                    now: deps.retryClock?.now,
+                    sleep: deps.retryClock?.sleep,
+                    signal: activeSignal,
+                    invoke,
+                    onRetry: () => send("stage", {
+                      key: "selecting",
+                      label: "Retrying source verification after a transient AI-service error",
+                    }),
+                  }).then((result) => result.value);
                 },
                 guards: createHybridAdmissionGuards(question, {
                   setting: retrievalSituation?.setting,
@@ -1275,7 +1283,8 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 now: deps.retryClock?.now,
               });
               hybridRetrievalReport = hybrid.report;
-            } catch {
+            } catch (error) {
+              if (error instanceof DOMException && error.name === "AbortError") throw error;
               v517Selection = v517BaseSelection;
               hybridRetrievalReport = null;
             }
@@ -1738,10 +1747,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             evidenceRecovery: outcomeState.evidenceRecovery === true,
             actAttestationUnconfirmed: outcomeState.uncertainty.some((item) => item.facet === "act_attestation_unconfirmed"),
             authorities: selected.finalAuthorities,
-            action: plan.situation?.action,
-            verb: plan.situation?.verb,
-            object: plan.situation?.object,
-            governsDirectlyCount: sourceVerifyRan ? governsDirectlyTrue : null,
+            verification: hybridRetrievalReport,
           })) {
             selected = { ...selected, finalAuthorities: [] };
           }

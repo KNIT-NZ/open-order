@@ -129,6 +129,9 @@ export type HybridCandidateOutcome = {
   reason: string;
 };
 
+/** Whether source.verify was not asked, skipped, finished, or attempted and failed. */
+export type HybridVerifyStatus = "not_run" | "skipped" | "completed" | "failed";
+
 export type HybridRetrievalReport = {
   clearedFloor: boolean;
   queryCount: number;
@@ -138,6 +141,8 @@ export type HybridRetrievalReport = {
   verifyCalls: number;
   admittedCount: number;
   skippedReason: string | null;
+  /** Not copied into streamed diagnostics. */
+  verifyStatus: HybridVerifyStatus;
   candidateLabels: string[];
   admittedLabels: string[];
   outcomes: HybridCandidateOutcome[];
@@ -823,6 +828,17 @@ function parseVerifyResponse(value: unknown): VerifyResponse | null {
   };
 }
 
+function verifyStatusFor(
+  verifyCalls: number,
+  skippedReason: string | null,
+  explicit?: HybridVerifyStatus,
+): HybridVerifyStatus {
+  if (explicit) return explicit;
+  if (verifyCalls > 0 && skippedReason === null) return "completed";
+  if (skippedReason !== null) return "skipped";
+  return "not_run";
+}
+
 function reportFrom(
   retrieved: HybridCandidateSet,
   extra: Partial<HybridRetrievalReport> & Pick<HybridRetrievalReport, "verifyCalls" | "admittedCount" | "skippedReason" | "admittedLabels" | "outcomes">,
@@ -837,6 +853,7 @@ function reportFrom(
     verifyCalls: extra.verifyCalls,
     admittedCount: extra.admittedCount,
     skippedReason: extra.skippedReason,
+    verifyStatus: verifyStatusFor(extra.verifyCalls, extra.skippedReason, extra.verifyStatus),
     admittedLabels: extra.admittedLabels,
     outcomes: extra.outcomes,
   };
@@ -867,6 +884,7 @@ export async function runHybridRetrieval(input: {
         verifyCalls: 0,
         admittedCount: 0,
         skippedReason: "empty_baseline",
+        verifyStatus: "skipped",
         candidateLabels: [],
         admittedLabels: [],
         outcomes: [],
@@ -933,21 +951,43 @@ export async function runHybridRetrieval(input: {
   let parsed: VerifyResponse | null = null;
   if (verifyCalls < params.maxExtraRequests) {
     verifyCalls += 1;
-    const raw = await input.callModel({
-      task: "source.verify",
-      systemInstruction: SOURCE_VERIFY_SYSTEM_PROMPT,
-      prompt: buildSourceVerifyPrompt(input.question, presented.map((item) => ({
-        id: item.candidate.sectionId,
-        citationLabel: item.candidate.citationLabel,
-        documentCorpus: item.candidate.result.documentCorpus,
-        retrievalOrigin: item.candidate.origin,
-        heading: item.candidate.heading,
-        path: item.candidate.path,
-        text: item.text,
-      }))),
-      temperature: params.verifyTemperature,
-      timeoutMs: params.verifyTimeoutMs,
-    });
+    let raw: unknown;
+    try {
+      raw = await input.callModel({
+        task: "source.verify",
+        systemInstruction: SOURCE_VERIFY_SYSTEM_PROMPT,
+        prompt: buildSourceVerifyPrompt(input.question, presented.map((item) => ({
+          id: item.candidate.sectionId,
+          citationLabel: item.candidate.citationLabel,
+          documentCorpus: item.candidate.result.documentCorpus,
+          retrievalOrigin: item.candidate.origin,
+          heading: item.candidate.heading,
+          path: item.candidate.path,
+          text: item.text,
+        }))),
+        temperature: params.verifyTemperature,
+        timeoutMs: params.verifyTimeoutMs,
+      });
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") throw error;
+      return {
+        authorities: baseline,
+        newAdmissions: [],
+        report: reportFrom(retrieved, {
+          verifyCalls,
+          admittedCount: 0,
+          skippedReason: null,
+          verifyStatus: "failed",
+          admittedLabels: [],
+          outcomes: presented.map((item) => ({
+            sectionId: item.candidate.sectionId,
+            citationLabel: item.candidate.citationLabel,
+            admitted: false,
+            reason: "verify_failed",
+          })),
+        }),
+      };
+    }
     parsed = parseVerifyResponse(raw);
   }
 
