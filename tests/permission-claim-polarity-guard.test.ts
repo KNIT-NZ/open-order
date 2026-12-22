@@ -556,20 +556,58 @@ test("a bare without-leave arm is met by leave stated on the same act", () => {
   assert.equal(grants(claim(`A member may refer to a synthetic matter if the Chair agrees [${LABEL}] [${PERMIT_LABEL}].`), [grant, emptyUnless]), true);
 });
 
-async function withheldByMutant(name: string, from: string, to: string, answer: string, units: Unit[]): Promise<boolean> {
+async function loadMutant(name: string, from: string, to: string): Promise<typeof import("../lib/ai/act-actor")> {
   const sourcePath = path.join(process.cwd(), "lib/ai/act-actor.ts");
   const source = fs.readFileSync(sourcePath, "utf8");
   assert.equal(source.includes(from), true, name);
   const file = path.join(process.cwd(), "lib/ai", `act-actor-mutant-${name}.ts`);
   fs.writeFileSync(file, source.replace(from, to));
   try {
-    const loaded = await import(pathToFileURL(file).href);
-    const check = loaded.answerGrantsProhibitedAct as (text: string, cited: Unit[]) => boolean;
-    return check(answer, units);
+    return await import(pathToFileURL(file).href);
   } finally {
     fs.unlinkSync(file);
   }
 }
+
+async function withheldByMutant(name: string, from: string, to: string, answer: string, units: Unit[]): Promise<boolean> {
+  const loaded = await loadMutant(name, from, to);
+  return loaded.answerGrantsProhibitedAct(answer, units);
+}
+
+const shapeLeave = (actActor as {
+  shapeProhibitionLeaveLead?: (answer: string, question: string, units: Unit[]) => string;
+}).shapeProhibitionLeaveLead;
+
+const LEAVE_BAN = "The Speaker must not suspend a sitting of the House without leave.";
+const EXPLAIN = "Explain the rule on suspending a sitting.";
+const YES_NO = "Can the Speaker suspend a sitting of the House?";
+
+test("a bare yes over a leave exception is dropped for an explanation and qualified for a yes or no", async () => {
+  assert.equal(typeof shapeLeave, "function");
+  const unit = ban(LEAVE_BAN, "SO 901");
+  const withLeave = "Bottom line:\nYes, the Speaker may suspend a sitting of the House with leave [SO 901].";
+  const onlyLeave = "Bottom line:\nYes, the Speaker may suspend a sitting of the House only with leave [SO 901].";
+  assert.equal(shapeLeave!(withLeave, EXPLAIN, [unit]), "Bottom line:\nThe Speaker may suspend a sitting of the House with leave [SO 901].");
+  assert.equal(shapeLeave!(onlyLeave, EXPLAIN, [unit]), "Bottom line:\nThe Speaker may suspend a sitting of the House only with leave [SO 901].");
+  assert.equal(shapeLeave!(withLeave, YES_NO, [unit]), "Bottom line:\nWith leave: the Speaker may suspend a sitting of the House with leave [SO 901].");
+  assert.equal(shapeLeave!(onlyLeave, YES_NO, [unit]), "Bottom line:\nOnly with leave: the Speaker may suspend a sitting of the House only with leave [SO 901].");
+  for (const shaped of [shapeLeave!(withLeave, EXPLAIN, [unit]), shapeLeave!(onlyLeave, YES_NO, [unit])]) {
+    assert.equal(answerGrantsProhibitedAct!(shaped, [unit]), false);
+  }
+  const gerund = ban("The Speaker is prohibited from suspending a sitting of the House without leave.", "SO 901");
+  assert.equal(shapeLeave!(withLeave, EXPLAIN, [gerund]), "Bottom line:\nThe Speaker may suspend a sitting of the House with leave [SO 901].");
+  const exceptLeave = ban("The Speaker may not suspend a sitting of the House except with leave.", "SO 901");
+  assert.equal(shapeLeave!(onlyLeave, EXPLAIN, [exceptLeave]), "Bottom line:\nThe Speaker may suspend a sitting of the House only with leave [SO 901].");
+  const grant = ban("The Speaker may suspend a sitting of the House.", "SO 901");
+  assert.equal(shapeLeave!(withLeave, EXPLAIN, [grant]), withLeave);
+  const mutant = await loadMutant(
+    "yes-lead",
+    "if (lead === 0) return answer;",
+    "if (lead === 0 || lead >= 0) return answer;",
+  );
+  assert.equal(mutant.shapeProhibitionLeaveLead(withLeave, EXPLAIN, [unit]), withLeave);
+  assert.equal(mutant.shapeProhibitionLeaveLead(onlyLeave, YES_NO, [unit]), onlyLeave);
+});
 
 test("except before leave does not state the leave", async () => {
   const unit = ban(sourceSection("so-193"), "SO 193");

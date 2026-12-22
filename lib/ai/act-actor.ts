@@ -490,6 +490,100 @@ export function bottomLineText(answerText: string): string {
   return lines.join(" ");
 }
 
+const YES_NO_OPENERS = new Set([
+  "can", "may", "could", "might", "does", "do", "did", "is", "are", "was", "were",
+  "must", "should", "shall", "will", "would",
+]);
+
+function yesNoQuestion(question: string): boolean {
+  const text = String(question ?? "").trim().toLowerCase();
+  if (!text.endsWith("?")) return false;
+  const space = text.indexOf(" ");
+  const first = (space < 0 ? text : text.slice(0, space)).replace("?", "");
+  return YES_NO_OPENERS.has(first);
+}
+
+function bareYesLength(line: string): number {
+  if (line.length < 5 || line.slice(0, 3).toLowerCase() !== "yes" || line[3] !== ",") return 0;
+  let index = 4;
+  while (index < line.length && line[index] === " ") index += 1;
+  return index > 4 ? index : 0;
+}
+
+function positiveLeavePhrase(text: string): string {
+  const flatText = flat(text);
+  for (const form of ["only with leave", "with the leave", "by leave", "with leave"]) {
+    let at = 0;
+    while (at < flatText.length) {
+      const found = flatText.indexOf(form, at);
+      if (found < 0) break;
+      if (boundaryBefore(flatText, found) && boundaryAfter(flatText, found + form.length) && !leaveFormNegated(flatText, found)) return form;
+      at = found + 1;
+    }
+  }
+  return "";
+}
+
+function claimHasAct(claim: string, word: string): boolean {
+  const stem = suffixStem(word);
+  let index = 0;
+  while (index < claim.length) {
+    while (index < claim.length && !letterChar(claim.charCodeAt(index))) index += 1;
+    if (index >= claim.length) return false;
+    let next = index + 1;
+    while (next < claim.length && letterChar(claim.charCodeAt(next))) next += 1;
+    const token = claim.slice(index, next);
+    if (token === word || suffixStem(token) === stem) return true;
+    index = next;
+  }
+  return false;
+}
+
+function unitProhibitsActWithLeave(content: string, claim: string): boolean {
+  const claimFlat = flat(claim);
+  for (const clause of polarityClauses(content)) {
+    if (prohibitionSpans(clause).length === 0) continue;
+    const leave = exceptionArms(clause).some((limit) => limit.limiter === "without leave" || limit.limiter === "without the leave"
+      || limit.limiter === "with leave" || limit.limiter === "with the leave"
+      || (limit.limiter === "except" && limit.arm.includes("leave"))
+      || (limit.limiter === "only with" && limit.arm.includes("leave")));
+    if (!leave) continue;
+    const stops = nextStops(clause);
+    const brackets = nextCloseBrackets(clause);
+    for (const span of prohibitionSpans(clause)) {
+      const read = polarityAct(clause, span.end, stops, brackets);
+      if (read && claimHasAct(claimFlat, read.word)) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * A bare "Yes," over a prohibition that states a leave exception.
+ * An explanatory question drops the lead. A yes/no question leads with the leave qualification.
+ * The rest of the sentence, including the leave words and the citation, stays as written.
+ */
+export function shapeProhibitionLeaveLead(
+  answerText: string,
+  question: string,
+  units: readonly LabelledUnit[],
+): string {
+  const answer = String(answerText ?? "");
+  const bottom = bottomLineText(answer);
+  const lead = bareYesLength(bottom);
+  if (lead === 0) return answer;
+  const rest = bottom.slice(lead);
+  const phrase = positiveLeavePhrase(rest);
+  if (!phrase) return answer;
+  if (!units.some((unit) => citedIn(answer, unit) && unitProhibitsActWithLeave(String(unit.sectionContent ?? ""), rest))) return answer;
+  const shaped = yesNoQuestion(question)
+    ? `${phrase[0].toUpperCase()}${phrase.slice(1)}: ${rest}`
+    : rest[0].toUpperCase() + rest.slice(1);
+  const at = answer.indexOf(bottom);
+  if (at < 0) return answer;
+  return answer.slice(0, at) + shaped + answer.slice(at + bottom.length);
+}
+
 /** Words that may open a clause before a negator that governs its modal. */
 const CLAUSE_OPENERS = new Set(["and", "or", "but", "so", "then", "thereafter"]);
 /**
