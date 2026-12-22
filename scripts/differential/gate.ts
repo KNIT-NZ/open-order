@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { isDifferentialCaseId, SCHEDULED_GRID_ROWS } from "./corpora/id-format";
 import { DIFFERENTIAL_CORPORA, type DifferentialCorpusName } from "./corpora/names";
 
 /** Fail closed when withholdToServe is positive, the run has no cases, or any corpus is empty. */
@@ -9,20 +10,21 @@ export function differentialGate(caseCounts: readonly number[], withholdToServe:
 }
 
 /** Scheduled synthetic-grid row count. A smaller `--grid-n` is only a sample. */
-export const FULL_SYNTHETIC_GRID_N = 8000;
+export const FULL_SYNTHETIC_GRID_N = SCHEDULED_GRID_ROWS;
 
-/** Optional manifest notes stay a single short line. */
-export const FLIP_NOTE_MAX = 200;
+export const FLIP_MANIFEST_MAX_ENTRIES = 64;
+export const FLIP_MANIFEST_MAX_BYTES = 16 * 1024;
+export const FLIP_ID_MAX = 120;
 
-const ENTRY_FIELDS = new Set(["corpus", "id", "direction", "listing", "note"]);
+const ENTRY_FIELDS = new Set(["corpus", "id", "direction", "listing"]);
 const CORPUS_NAMES: ReadonlySet<string> = new Set(DIFFERENTIAL_CORPORA);
+const LISTING_RE = /^records\/[A-Za-z0-9._/-]{1,160}@[0-9a-f]{8,64}$/;
 
 export type FlipManifestEntry = {
   corpus: DifferentialCorpusName;
   id: string;
   direction: "w->s";
   listing: string;
-  note?: string;
 };
 
 export type FlipManifest = {
@@ -33,6 +35,11 @@ export type ObservedFlip = {
   corpus: string;
   id: string;
   direction: "w->s" | "s->w";
+};
+
+export type EvaluatedCase = {
+  corpus: string;
+  id: string;
 };
 
 export type StaleFlip = {
@@ -46,6 +53,7 @@ export type FlipGateDecision = {
   listedWs: number;
   unlistedWs: number;
   stale: StaleFlip[];
+  absent: StaleFlip[];
 };
 
 export class FlipManifestError extends Error {
@@ -71,9 +79,9 @@ function singleLine(value: unknown, label: string): string {
 }
 
 /**
- * Strict manifest parse. Entries are ids and a listing reference only.
- * Unknown fields, duplicate corpus+id keys, an empty listing, an unknown corpus,
- * or any direction other than w->s fail.
+ * Strict manifest parse. Entries are a corpus, a case id, and a listing reference.
+ * Unknown fields, more than 64 entries, duplicate corpus+id keys, a bad listing,
+ * an unknown corpus, an id that does not match that corpus, or any direction other than w->s fail.
  */
 export function parseFlipManifest(value: unknown): FlipManifest {
   if (!isRecord(value)) fail("root must be an object");
@@ -81,6 +89,7 @@ export function parseFlipManifest(value: unknown): FlipManifest {
     if (key !== "entries") fail('unknown field "' + key + '"');
   }
   if (!Object.hasOwn(value, "entries") || !Array.isArray(value.entries)) fail("entries must be an array");
+  if (value.entries.length > FLIP_MANIFEST_MAX_ENTRIES) fail("more than " + FLIP_MANIFEST_MAX_ENTRIES + " entries");
 
   const entries: FlipManifestEntry[] = [];
   const seen = new Set<string>();
@@ -97,34 +106,33 @@ export function parseFlipManifest(value: unknown): FlipManifest {
     const corpus = singleLine(raw.corpus, "invalid corpus on " + where);
     if (!CORPUS_NAMES.has(corpus)) fail('unknown corpus "' + corpus + '" on ' + where);
     const id = singleLine(raw.id, "invalid id on " + where);
+    if (id.length > FLIP_ID_MAX || !isDifferentialCaseId(corpus as DifferentialCorpusName, id)) {
+      fail("invalid id on " + where);
+    }
     if (raw.direction !== "w->s") fail('direction must be "w->s" on ' + where);
     if (typeof raw.listing !== "string" || raw.listing.includes("\0") || /[\r\n]/.test(raw.listing)) {
       fail("invalid listing on " + where);
     }
     if (raw.listing.trim().length === 0) fail("empty listing on " + where);
+    if (!LISTING_RE.test(raw.listing)) fail("invalid listing on " + where);
 
-    const entry: FlipManifestEntry = {
+    const key = pairKey(corpus, id);
+    if (seen.has(key)) fail('duplicate entry "' + corpus + " " + id + '"');
+    seen.add(key);
+    entries.push({
       corpus: corpus as DifferentialCorpusName,
       id,
       direction: "w->s",
       listing: raw.listing,
-    };
-    if (Object.hasOwn(raw, "note")) {
-      if (typeof raw.note !== "string" || raw.note.includes("\0") || /[\r\n]/.test(raw.note) || raw.note.trim().length === 0) {
-        fail("invalid note on " + where);
-      }
-      if (raw.note.length > FLIP_NOTE_MAX) fail("note exceeds " + FLIP_NOTE_MAX + " characters on " + where);
-      entry.note = raw.note;
-    }
-    const key = pairKey(corpus, id);
-    if (seen.has(key)) fail('duplicate entry "' + corpus + " " + id + '"');
-    seen.add(key);
-    entries.push(entry);
+    });
   }
   return { entries };
 }
 
 export function parseFlipManifestJson(text: string): FlipManifest {
+  if (Buffer.byteLength(text, "utf8") > FLIP_MANIFEST_MAX_BYTES) {
+    fail("file exceeds " + FLIP_MANIFEST_MAX_BYTES + " bytes");
+  }
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
@@ -150,16 +158,20 @@ function pairKey(corpus: string, id: string): string {
 }
 
 /**
- * A w->s flip passes only when its corpus and case id are both an exact manifest key.
- * s->w flips are ignored. Manifest entries that were not observed are reported and do not fail.
+ * A w->s flip passes only when its corpus and case id are an exact manifest key
+ * and that id was evaluated. s->w flips are ignored.
+ * A listed id that was evaluated but did not flip w->s fails.
+ * A listed id that is not in the evaluated set fails separately.
  * An empty manifest reduces to differentialGate(caseCounts, observed w->s count).
  */
 export function decideDifferentialGate(
   caseCounts: readonly number[],
   flips: readonly ObservedFlip[],
   manifest: FlipManifest,
+  evaluated: readonly EvaluatedCase[],
 ): FlipGateDecision {
   const allowed = new Set(manifest.entries.map((entry) => pairKey(entry.corpus, entry.id)));
+  const evaluatedKeys = new Set(evaluated.map((item) => pairKey(item.corpus, item.id)));
   const seen = new Set<string>();
   let listedWs = 0;
   let unlistedWs = 0;
@@ -171,15 +183,20 @@ export function decideDifferentialGate(
     else unlistedWs += 1;
   }
   const stale: StaleFlip[] = [];
+  const absent: StaleFlip[] = [];
   for (const entry of manifest.entries) {
-    if (!seen.has(pairKey(entry.corpus, entry.id))) stale.push({ corpus: entry.corpus, id: entry.id });
+    const key = pairKey(entry.corpus, entry.id);
+    if (!evaluatedKeys.has(key)) absent.push({ corpus: entry.corpus, id: entry.id });
+    else if (!seen.has(key)) stale.push({ corpus: entry.corpus, id: entry.id });
   }
+  const base = differentialGate(caseCounts, unlistedWs);
   return {
-    result: differentialGate(caseCounts, unlistedWs),
+    result: base === "FAIL" || stale.length > 0 || absent.length > 0 ? "FAIL" : "PASS",
     totalWs: listedWs + unlistedWs,
     listedWs,
     unlistedWs,
     stale,
+    absent,
   };
 }
 
@@ -196,6 +213,9 @@ export function formatWsCountLines(decision: FlipGateDecision): string[] {
   ];
   for (const entry of decision.stale) {
     lines.push("w->s not observed: corpus=" + entry.corpus + " id=" + entry.id);
+  }
+  for (const entry of decision.absent) {
+    lines.push("w->s id absent: corpus=" + entry.corpus + " id=" + entry.id);
   }
   return lines;
 }

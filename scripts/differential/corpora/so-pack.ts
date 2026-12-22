@@ -39,18 +39,26 @@ export function buildSoPackCases(repoRoot: string): DirectCase[] {
   });
 }
 
+const TARGET_SPECS: Array<[string, string, string]> = [
+  ["so-116", "A member may refer to matters awaiting judicial decision [L].", "SO 116 sub judice ban plus grant, matching subject"],
+  ["so-116", "A member may refer to published reports [L].", "SO 116 mismatched subject"],
+  ["so-55", "The Speaker may postpone the next sitting [L].", "SO 55 drops condition and seven-day proviso"],
+  ["so-55", "If it is necessary for alternative arrangements to be made, the Speaker may postpone the next sitting, provided that a sitting may not be postponed for more than seven days [L].", "SO 55 carries both condition and proviso"],
+  ["so-118", "A member may refer to proceedings of a select committee [L].", "SO 118"],
+];
+
+/** `so-target:<section key>:<index>` using the same key list as the loader. */
+export function isTargetedSoCaseId(id: string): boolean {
+  const keys = [...new Set(TARGET_SPECS.map((spec) => spec[0]))];
+  const pattern = new RegExp("^so-target:(?:" + keys.join("|") + "):[0-" + (TARGET_SPECS.length - 1) + "]$");
+  return pattern.test(id);
+}
+
 export function buildTargetedSoCases(repoRoot: string): DirectCase[] {
   const sections = loadSoSections(repoRoot);
   const byKey = new Map<string, SoSection>(sections.map((s) => [String(s.section_key ?? ""), s]));
-  const specs: Array<[string, string, string]> = [
-    ["so-116", "A member may refer to matters awaiting judicial decision [L].", "SO 116 sub judice ban plus grant, matching subject"],
-    ["so-116", "A member may refer to published reports [L].", "SO 116 mismatched subject"],
-    ["so-55", "The Speaker may postpone the next sitting [L].", "SO 55 drops condition and seven-day proviso"],
-    ["so-55", "If it is necessary for alternative arrangements to be made, the Speaker may postpone the next sitting, provided that a sitting may not be postponed for more than seven days [L].", "SO 55 carries both condition and proviso"],
-    ["so-118", "A member may refer to proceedings of a select committee [L].", "SO 118"],
-  ];
   const cases: DirectCase[] = [];
-  for (const [key, claimT, note] of specs) {
+  for (const [key, claimT, note] of TARGET_SPECS) {
     const s = byKey.get(key);
     if (!s) continue;
     const label = String(s.citation_label ?? key);

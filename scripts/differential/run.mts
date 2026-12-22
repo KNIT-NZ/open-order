@@ -103,11 +103,13 @@ function compareSides(baseOut: SideRunOutput, headOut: SideRunOutput): {
   summaries: CorpusSummary[];
   wsRows: DiffRow[];
   swRows: DiffRow[];
+  evaluated: Array<{ corpus: string; id: string }>;
 } {
   const headByCorpus = new Map(headOut.corpora.map((c) => [c.name, c]));
   const summaries: CorpusSummary[] = [];
   const wsRows: DiffRow[] = [];
   const swRows: DiffRow[] = [];
+  const evaluated: Array<{ corpus: string; id: string }> = [];
 
   for (const bc of baseOut.corpora) {
     const hc = headByCorpus.get(bc.name);
@@ -123,6 +125,7 @@ function compareSides(baseOut: SideRunOutput, headOut: SideRunOutput): {
       const b = bc.cases[i]!;
       const h = hc.cases[i]!;
       if (b.id !== h.id) throw new Error("Case id mismatch in " + bc.name + " at " + i + ": " + b.id + " vs " + h.id);
+      evaluated.push({ corpus: bc.name, id: b.id });
       if (b.withheld === h.withheld) {
         if (b.withheld) sameW += 1;
         else sameS += 1;
@@ -145,7 +148,7 @@ function compareSides(baseOut: SideRunOutput, headOut: SideRunOutput): {
       headMs: hc.elapsedMs,
     });
   }
-  return { summaries, wsRows, swRows };
+  return { summaries, wsRows, swRows, evaluated };
 }
 
 function main() {
@@ -179,8 +182,11 @@ function main() {
     compared = compareSides(baseOut, headOut);
   }
   const wallMs = Math.round(performance.now() - t0);
-  const { summaries, wsRows, swRows } = compared;
-  const decision = decideDifferentialGate(summaries.map((s) => s.total), [...wsRows, ...swRows], manifest);
+  const { summaries, wsRows, swRows, evaluated } = compared;
+  if (manifest.entries.some((entry) => entry.corpus === "grid") && Number(gridN) < FULL_SYNTHETIC_GRID_N) {
+    throw new Error("listed grid ids were not evaluated on the full row set");
+  }
+  const decision = decideDifferentialGate(summaries.map((s) => s.total), [...wsRows, ...swRows], manifest, evaluated);
 
   const totalCases = summaries.reduce((a, s) => a + s.total, 0);
   const totalWS = wsRows.length;
@@ -198,6 +204,7 @@ function main() {
     wsListed: decision.listedWs,
     wsUnlisted: decision.unlistedWs,
     wsNotObserved: decision.stale,
+    wsAbsent: decision.absent,
     gate: decision.result,
     corpora: summaries,
     wsFlips: wsRows,
@@ -245,6 +252,12 @@ function main() {
     }
     if (decision.unlistedWs > 0) {
       console.error("HARD FAIL: " + decision.unlistedWs + " withhold->serve flip(s) detected.");
+    }
+    if (decision.stale.length > 0) {
+      console.error("HARD FAIL: " + decision.stale.length + " listed withhold->serve flip(s) not observed.");
+    }
+    if (decision.absent.length > 0) {
+      console.error("HARD FAIL: " + decision.absent.length + " listed id(s) not in corpus.");
     }
     process.exit(1);
   }
