@@ -55,12 +55,12 @@ Use Node.js 24 (the CI baseline) and npm.
 
 ```bash
 npm ci
-npm test            # offline regression suite
+npm test            # regression suite
 npm run typecheck
 npm run lint
 ```
 
-Tests use synthetic data, require no database or AI credentials, and do not invoke model providers.
+Tests use synthetic data, require no database or AI credentials, and do not invoke model providers. The Speakers’ Rulings PDF rebuild in `tests/sr-pack.test.ts` downloads only when `OO_NETWORK_TESTS=1`. `npm test` does not load a network guard. The differential corpus runner does, and that guard rejects outbound calls.
 
 To run the app, create `.env.local` with a separate development database:
 
