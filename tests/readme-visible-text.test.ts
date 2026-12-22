@@ -8,7 +8,7 @@ const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.ur
 
 test("README is the 17A text with the LIM-A block, marks removed", () => {
   const readme = read("README.md");
-  assert.equal(createHash("sha256").update(readme).digest("hex"), "883076f6d97ea84b96947f48adc0f1253f57865798c1fb9210aed5164d370e7b");
+  assert.equal(createHash("sha256").update(readme).digest("hex"), "be903c63c5563f67e30e7e9b92b990ba28d060544ddab4c049405f5581120167");
   assert.ok(readme.startsWith("# Open Order\n"));
   assert.ok(readme.includes("## Status and limits\n\nIndependent experimental guidance \u2014 AI can be wrong. Verify official sources. Do not submit confidential, privileged or identifying information.\n"));
   assert.equal(/\[(?:reused|kept|adapted|NEW)\b/.test(readme), false);

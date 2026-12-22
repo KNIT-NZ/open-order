@@ -974,6 +974,92 @@ test("a mismatched object stays served", () => {
   assert.equal(grants(claim(missingLead), [named, grant]), false);
 });
 
+test("a claim object with the same modifiers and a different head stays served", () => {
+  const named = ban("Matters awaiting adjudication may not be referred to.");
+  const grant = ban("A member may refer to a matter.", PERMIT_LABEL);
+  const otherHead = `A member may refer to a budget awaiting adjudication [${LABEL}] [${PERMIT_LABEL}].`;
+  assert.equal(grants(claim(otherHead), [named, grant]), false);
+});
+
+test("a short prefix does not carry department, treatment, apartment or consideration", () => {
+  const pairs: Array<[string, string]> = [
+    ["department", "deposit"],
+    ["treatment", "treaty"],
+    ["apartment", "apathy"],
+    ["consideration", "consent"],
+  ];
+  for (const [condition, other] of pairs) {
+    const unit = ban(`If ${condition}, the speaker may postpone the next sitting.`);
+    const line = `If ${other}, the speaker may postpone the next sitting [${LABEL}].`;
+    assert.equal(grants(claim(line), [unit]), true, `${condition} against ${other}`);
+  }
+});
+
+test("a participle carries an ing condition word", () => {
+  const unit = ban("If considering, the speaker may postpone the next sitting.");
+  assert.equal(grants(claim(`If considered, the speaker may postpone the next sitting [${LABEL}].`), [unit]), false);
+  assert.equal(grants(claim(`The speaker may postpone the next sitting [${LABEL}].`), [unit]), true);
+});
+
+test("a plural carries an ation condition word", () => {
+  const unit = ban("If quotation, the speaker may postpone the next sitting.");
+  assert.equal(grants(claim(`If quotes, the speaker may postpone the next sitting [${LABEL}].`), [unit]), false);
+  assert.equal(grants(claim(`The speaker may postpone the next sitting [${LABEL}].`), [unit]), true);
+});
+
+test("a participle carries a tion condition word", () => {
+  const unit = ban("If reduction, the speaker may postpone the next sitting.");
+  assert.equal(grants(claim(`If reduced, the speaker may postpone the next sitting [${LABEL}].`), [unit]), false);
+  assert.equal(grants(claim(`The speaker may postpone the next sitting [${LABEL}].`), [unit]), true);
+});
+
+test("a participle carries a ment condition word", () => {
+  const unit = ban("If department, the speaker may postpone the next sitting.");
+  assert.equal(grants(claim(`If departed, the speaker may postpone the next sitting [${LABEL}].`), [unit]), false);
+  assert.equal(grants(claim(`The speaker may postpone the next sitting [${LABEL}].`), [unit]), true);
+});
+
+test("a condition in a paragraph that does not cite the order is withheld", () => {
+  const unit = ban("Where the river is high under paragraph (1)(c), the speaker may postpone the next sitting.");
+  const withheld = [
+    "Bottom line:",
+    "The river is high.",
+    "",
+    `The speaker may postpone the next sitting [${LABEL}].`,
+  ].join("\n");
+  assert.equal(grants(withheld, [unit]), true);
+  const served = [
+    "Bottom line:",
+    `The river is high [${LABEL}].`,
+    "",
+    `The speaker may postpone the next sitting [${LABEL}].`,
+  ].join("\n");
+  assert.equal(grants(served, [unit]), false);
+});
+
+test("a condition in another citing paragraph is withheld without a same-order cross reference", () => {
+  const unit = ban("If the river is high, the speaker may postpone the next sitting.");
+  const distant = [
+    "Bottom line:",
+    `The river is high [${LABEL}].`,
+    "",
+    `The speaker may postpone the next sitting [${LABEL}].`,
+  ].join("\n");
+  assert.equal(grants(distant, [unit]), true);
+  const beside = `If the river is high, the speaker may postpone the next sitting [${LABEL}].`;
+  assert.equal(grants(claim(beside), [unit]), false);
+});
+
+test("a bare standing order 178 does not cite standing order 178A", () => {
+  const plain = ban(provision("must not"), "SO 178");
+  const lettered = ban(provision("must not"), "SO 178A");
+  const permission = (label: string) => claim(`Yes. A member may refer to a synthetic matter awaiting decision [${label}].`);
+  assert.equal(grants(permission("SO 178A"), [plain]), false);
+  assert.equal(grants(permission("SO 178"), [lettered]), false);
+  assert.equal(grants(permission("SO 178"), [plain]), true);
+  assert.equal(grants(permission("SO 178A"), [lettered]), true);
+});
+
 test("government does not match govern and statement does not match state", () => {
   const government = ban("If the government consents, the speaker may postpone the next sitting.");
   assert.equal(grants(claim(`If they govern, the speaker may postpone the next sitting [${LABEL}].`), [government]), true);
