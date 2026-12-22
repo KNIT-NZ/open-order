@@ -4,7 +4,8 @@ export type AiTask =
   | "source.recovery"
   | "answer.generate"
   | "answer.validate"
-  | "answer.repair";
+  | "answer.repair"
+  | "source.verify";
 
 export type AiLane = "development" | "staging" | "production";
 

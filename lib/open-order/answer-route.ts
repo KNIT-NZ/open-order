@@ -12,6 +12,9 @@ import { z } from "zod";
 import { deterministicSearchPlan, repairSearchPlanReply, searchPlanSchema, type PlannerRepair, type SearchPlan } from "@/lib/ai/search-plan-schema";
 import { AiProviderError } from "@/lib/ai/errors";
 import { generateJson, streamText } from "@/lib/ai";
+import { buildCorpusIndex, runHybridRetrieval, type CorpusIndex, type HybridRetrievalReport } from "@/lib/ai/hybrid-retrieval";
+import { loadHybridCorpusIndex } from "@/lib/ai/hybrid-retrieval-db";
+import { createHybridAdmissionGuards } from "@/lib/ai/hybrid-retrieval-guards";
 import { createGroqQuestionBudget } from "@/lib/ai/groq";
 import type { AiTask, GroqInputFit } from "@/lib/ai/types";
 import {
@@ -234,6 +237,8 @@ type AnswerRouteDeps = {
   streamText?: typeof streamText;
   searchProceduralAuthorities?: typeof searchProceduralAuthorities;
   selectV517ProductionAuthorities?: typeof selectV517ProductionAuthorities;
+  runHybridRetrieval?: typeof runHybridRetrieval;
+  loadHybridCorpusIndex?: typeof loadHybridCorpusIndex;
   loadHeadings?: () => Promise<string[]>;
   loadEditionFacts?: () => Promise<EditionFacts>;
   /**
@@ -471,6 +476,58 @@ function bottomLineLacksCitedClaim(answerText: string): boolean {
   return !extractAnswerClaims(answerText).some((claim) => claim.lineIndex > start && claim.lineIndex < end);
 }
 
+function abortSignalAny(signals: readonly AbortSignal[]): AbortSignal {
+  const controller = new AbortController();
+  const abort = () => {
+    if (!controller.signal.aborted) controller.abort();
+  };
+  for (const signal of signals) {
+    if (signal.aborted) {
+      abort();
+      return controller.signal;
+    }
+    signal.addEventListener("abort", abort, { once: true });
+  }
+  return controller.signal;
+}
+
+function hybridSmokeLabel(value: string): boolean {
+  return value.length > 0 && value.length <= 40 && !/[.!?]/.test(value) && value.split(/\s+/).length <= 6;
+}
+
+function hybridSmokeCount(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  return Math.min(99, Math.max(0, Math.trunc(value)));
+}
+
+function hybridRetrievalSmoke(report: HybridRetrievalReport): {
+  clearedFloor: boolean;
+  queryCount: number;
+  hybridCount: number;
+  citationCount: number;
+  candidateCount: number;
+  verifyCalls: number;
+  admittedCount: number;
+  skippedReason: string | null;
+  candidateLabels: string[];
+  admittedLabels: string[];
+} {
+  const skipped = report.skippedReason;
+  const code = skipped !== null && /^[a-z0-9_:-]{1,40}$/.test(skipped) ? skipped : null;
+  return {
+    clearedFloor: report.clearedFloor === true,
+    queryCount: hybridSmokeCount(report.queryCount),
+    hybridCount: hybridSmokeCount(report.hybridCount),
+    citationCount: hybridSmokeCount(report.citationCount),
+    candidateCount: hybridSmokeCount(report.candidateCount),
+    verifyCalls: hybridSmokeCount(report.verifyCalls),
+    admittedCount: hybridSmokeCount(report.admittedCount),
+    skippedReason: code,
+    candidateLabels: report.candidateLabels.filter(hybridSmokeLabel).slice(0, 12),
+    admittedLabels: report.admittedLabels.filter(hybridSmokeLabel).slice(0, 4),
+  };
+}
+
 /** True when the planner reply was unreadable JSON or failed the plan contract. */
 function isPlannerFormatFailure(error: unknown): boolean {
   if (error instanceof AiOperationFailure && error.diagnostic.kind === "validation_format") return true;
@@ -606,6 +663,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
         recoveryGateElapsedMs: number | null;
         recoveryRan: boolean;
       } | null = null;
+      let hybridRetrievalReport: HybridRetrievalReport | null = null;
       const noteClaimRemovals = (codes: readonly string[]) => {
         for (const code of codes) {
           if (!/^[a-z0-9_]{1,40}$/.test(code)) continue;
@@ -662,7 +720,8 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
         }
         lastAttemptedModel = attempt.model;
         if (task === "query.plan" || task === "scenario.adjudication" || task === "source.recovery"
-          || task === "answer.generate" || task === "answer.validate" || task === "answer.repair") {
+          || task === "answer.generate" || task === "answer.validate" || task === "answer.repair"
+          || task === "source.verify") {
           stageModels.push({ task, model: attempt.model, outcome: attempt.outcome });
         }
         if (task === "answer.generate" && attempt.outcome === "ok") answerModel = attempt.model;
@@ -791,12 +850,15 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             answerEdits,
             trace: traceWithEdition,
             ...(smokeDiagnosticsEnabled() ? {
-              smoke: contentFreeSmokeDiagnostics({
-                claimCheckTrace,
-                claimRemovalCounts,
-                selectedLabels: smokeSelectedLabels,
-                officeFiltered: smokeOfficeFiltered,
-              }),
+              smoke: {
+                ...contentFreeSmokeDiagnostics({
+                  claimCheckTrace,
+                  claimRemovalCounts,
+                  selectedLabels: smokeSelectedLabels,
+                  officeFiltered: smokeOfficeFiltered,
+                }),
+                ...(hybridRetrievalReport ? { hybridRetrieval: hybridRetrievalSmoke(hybridRetrievalReport) } : {}),
+              },
               ...(admissionDebugTrace ? { admissionDebug: { ...admissionDebugTrace, silentIneligible: admissionDebugTrace.silentIneligible.slice() } } : {}),
             } : {}),
           };
@@ -1151,13 +1213,64 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           // and diagnostics, but it no longer determines the answer authority set.
           send("stage", { key: "selecting", label: "Qualifying procedural evidence" });
           const plannerRelations = relationsFromPlanner({ intent: plan.intent, situation: retrievalSituation });
-          const v517Selection = await selectAuthorities({
+          const v517BaseSelection = await selectAuthorities({
             searches,
             question,
             searchProceduralAuthorities: searchAuthorities,
             plannerRelations,
             situation: retrievalSituation,
           });
+          let v517Selection = v517BaseSelection;
+          // The loader and verifier stay idle unless this flag is exactly "1", or a test injects the runner.
+          // An empty baseline is not refilled. Admitted hybrid units are not copied into the code-admitted pack.
+          if ((process.env.OPEN_ORDER_HYBRID_RETRIEVAL === "1" || deps.runHybridRetrieval) && v517BaseSelection.finalAuthorities.length > 0) {
+            try {
+              const loadIndex = deps.loadHybridCorpusIndex ?? loadHybridCorpusIndex;
+              let index: CorpusIndex;
+              try {
+                index = await loadIndex();
+              } catch {
+                index = buildCorpusIndex([]);
+              }
+              const retrieve = deps.runHybridRetrieval ?? runHybridRetrieval;
+              const hybrid = await retrieve({
+                question,
+                plan: {
+                  searchQueries: plan.searchQueries,
+                  salientTerms: plan.salientTerms,
+                  situation: retrievalSituation,
+                },
+                baseline: v517BaseSelection.finalAuthorities,
+                index,
+                callModel: (request) => {
+                  const timeoutSignal = AbortSignal.timeout(request.timeoutMs);
+                  const signal = activeSignal ? abortSignalAny([activeSignal, timeoutSignal]) : timeoutSignal;
+                  return generate({
+                    task: request.task,
+                    systemInstruction: request.systemInstruction,
+                    prompt: request.prompt,
+                    temperature: request.temperature,
+                    signal,
+                    budgetDeadlineAt,
+                    groqQuestionBudget,
+                    onProviderRetry: noteRetry,
+                    onProviderAttempt: (attempt) => recordAttempt(request.task, attempt),
+                    onProviderAttemptStart: beginAttempt,
+                  });
+                },
+                guards: createHybridAdmissionGuards(question, {
+                  setting: retrievalSituation?.setting,
+                  actor: retrievalSituation?.actor,
+                }),
+                deadlineAt: budgetDeadlineAt,
+                now: deps.retryClock?.now,
+              });
+              hybridRetrievalReport = hybrid.report;
+            } catch {
+              v517Selection = v517BaseSelection;
+              hybridRetrievalReport = null;
+            }
+          }
           smokeSelectedLabels = v517Selection.selectedLabels.slice();
           smokeOfficeFiltered = Array.isArray(v517Selection.officeFiltered) ? v517Selection.officeFiltered.slice() : [];
           admissionDebugTrace = smokeDiagnosticsEnabled() && v517Selection.admissionDebug
@@ -1248,7 +1361,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           };
           let v40AuthoritySet = [...v517Selection.finalAuthorities];
           // A2: model output may reject, rank or phrase within the code-admitted set; it never adds or swaps a unit.
-          const codeAdmittedById = new Map(v517Selection.finalAuthorities.map((authority) => [authority.sectionId, authority]));
+          const codeAdmittedById = new Map(v517BaseSelection.finalAuthorities.map((authority) => [authority.sectionId, authority]));
           const codeAdmittedIds: ReadonlySet<string> = new Set(codeAdmittedById.keys());
           const withinCodeAdmitted = (list: Array<{ sectionId: string }>) =>
             list.flatMap((item) => {
