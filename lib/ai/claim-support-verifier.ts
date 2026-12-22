@@ -1,5 +1,6 @@
 /**
- * Claim-support verifier. Pure and synchronous: no I/O, no environment read, no model call.
+ * Claim-support verifier. Synchronous: no environment read and no model call.
+ * The only file it reads is the pinned ruling-to-order map, and only to resolve an eligible pin.
  *
  * It reads the exact answer text about to be served and returns either "supported" or a list of reason codes.
  * It never edits, drops or adds text: the only outcomes are "serve the text unchanged" or "withhold through the
@@ -26,6 +27,8 @@
  * - the denylists named in the scoping record are not in the repository, so no denylist is applied;
  * - defined terms are not followed to the definitions unit;
  * - Speakers' Rulings have no pinned version in the repository, so the corpus check covers Standing Orders only;
+ * - a regulating claim cited only to a ruling stays withheld unless an eligible pin names a Standing Order
+ *   already in the pack and that order's own text passes the same span checks;
  * - the label-keyed unit rule in the grantee parse is never used (the unit label is always passed as empty), so a
  *   unit that rule would serve may be withheld here.
  */
@@ -49,6 +52,7 @@ import {
 } from "@/lib/procedural-mechanisms.js";
 import { citedSubitemText } from "@/lib/ai/claim-appeal";
 import { parseQuestionAct } from "@/lib/ai/question-act";
+import { citationMatchesResolvedSo, governingSoForRuling, rulingKeyFromLabel } from "@/lib/authority/sr-so-map";
 
 export type VerifierUnit = {
   sectionId: string;
@@ -821,6 +825,7 @@ function verifySegment(segment: ClaimSegment, input: VerifierInput, answerCitati
   }
   let best: VerifyCode = "verify_no_witness";
   const supportBy = { standing: false, ruling: false };
+  const supportingRulings: VerifierUnit[] = [];
   let bottomLineFailure: VerifyCode | null = null;
   for (const token of segment.citations) {
     const unit = resolveUnit(token, input.authorities);
@@ -834,8 +839,10 @@ function verifySegment(segment: ClaimSegment, input: VerifierInput, answerCitati
           const bottom = bottomLineChecks(segment, span, input);
           if (bottom) { bottomLineFailure ??= bottom; continue; }
         }
-        if (unit.documentCorpus === "speakers_rulings") supportBy.ruling = true;
-        else supportBy.standing = true;
+        if (unit.documentCorpus === "speakers_rulings") {
+          supportBy.ruling = true;
+          supportingRulings.push(unit);
+        } else supportBy.standing = true;
         continue;
       }
       if (STAGE_ORDER.indexOf(code) > STAGE_ORDER.indexOf(best)) best = code;
@@ -844,10 +851,40 @@ function verifySegment(segment: ClaimSegment, input: VerifierInput, answerCitati
   if (supportBy.standing) return null;
   if (supportBy.ruling) {
     const modality = claimModality(segment.proposition);
-    if (["permission", "duty", "prohibition", "no_duty"].includes(modality)) return "verify_regulating_only";
+    if (["permission", "duty", "prohibition", "no_duty"].includes(modality)) {
+      if (governingSoAttests(segment, input, answerCitations, supportingRulings)) return null;
+      return "verify_regulating_only";
+    }
     return null;
   }
   return bottomLineFailure ?? best;
+}
+
+/**
+ * True when a ruling that already supports the claim has an eligible pin, and the
+ * Standing Order that pin names is in the pack and passes the same span checks.
+ * A missing pin, an act-id pin, or an order that is not admitted stays withheld.
+ */
+function governingSoAttests(segment: ClaimSegment, input: VerifierInput, answerCitations: string[], rulings: readonly VerifierUnit[]): boolean {
+  const seen = new Set<string>();
+  for (const ruling of rulings) {
+    const key = rulingKeyFromLabel(ruling.citationLabel);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    const resolved = governingSoForRuling(key);
+    if (!resolved) continue;
+    const order = input.authorities.find((unit) => unit.documentCorpus !== "speakers_rulings"
+      && citationMatchesResolvedSo(unit.citationLabel, resolved));
+    if (!order) continue;
+    const spans = witnessCandidates(order, resolved.cpk);
+    if (!spans) continue;
+    for (const span of spans) {
+      if (spanChecks(segment, span, input, answerCitations) !== null) continue;
+      if (segment.isFirstBottomLine && bottomLineChecks(segment, span, input) !== null) continue;
+      return true;
+    }
+  }
+  return false;
 }
 
 /** Withhold-only claim-support check of the exact text about to be served. */

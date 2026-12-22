@@ -3,6 +3,7 @@
  * in the reason codes. Trees come from full section text or, in tests, from
  * the corpus provision_tree.
  */
+import { governingSoForRuling } from "@/lib/authority/sr-so-map";
 import { emissionLabel } from "@/lib/citations/emission-label";
 import { PLACEHOLDER_CITATION, provisionPlaceholder, shiftPlaceholderSpans, type PlaceholderSpan } from "@/lib/citations/placeholder";
 
@@ -2768,6 +2769,38 @@ export function countClaimFailure(claimText: string, authorities: CountCheckAuth
   return null;
 }
 
+/**
+ * The admitted Standing Order an eligible ruling pin names, when the ruling text itself
+ * states this count. A ruling pinpoint, an ineligible row, an act-id pin, or an order
+ * that is not in the admitted pack leaves the ruling label in place.
+ */
+function governingCountLabel(label: GrammarMention, count: BmCount, authorities: CountCheckAuthority[], admitted: Set<string>): GrammarMention | null {
+  if (!label.cpk || label.cpk.includes("(")) return null;
+  const ruling = /^R (\d+\/\d+)$/.exec(label.cpk)?.[1];
+  if (!ruling) return null;
+  const owns = authorities.some((authority) => labelToCpk(authority.citationLabel) === label.cpk
+    && bmCounts(String(authority.sectionContent ?? "")).some((found) => found.value === count.value && found.unit === count.unit));
+  if (!owns) return null;
+  const resolved = governingSoForRuling(ruling);
+  if (!resolved) return null;
+  const owner = authorities.find((authority) => {
+    if (authority.documentCorpus === "speakers_rulings") return false;
+    const key = labelToCpk(authority.citationLabel);
+    return key === resolved.parentCpk || key === resolved.cpk;
+  });
+  if (!owner || !String(owner.sectionContent ?? "").trim()) return null;
+  if (!admitted.has(resolved.parentCpk) && !admitted.has(resolved.cpk)) return null;
+  const pinpoint = resolved.cpk.includes("(");
+  return {
+    ...label,
+    ref: resolved.cpk,
+    kind: "standing_order",
+    status: "grounded",
+    code: pinpoint ? "grounded-pinpoint" : "grounded",
+    cpk: resolved.cpk,
+  };
+}
+
 function sentenceCountFailure(sentence: string, authorities: CountCheckAuthority[], grammarAuthorities: GrammarAuthority[], admitted: Set<string>): CountFailure | null {
   if (!BM_SCREEN.test(sentence)) return null;
   const assessed = assessCitations(sentence, grammarAuthorities);
@@ -2817,14 +2850,22 @@ function sentenceCountFailure(sentence: string, authorities: CountCheckAuthority
       ? [...labels].reverse().find((mention) => mention.start > bracket.start && mention.start < count.at) ?? null
       : unique(counted(labels.filter((mention) => clauseOf(mention.start) === clauseOf(count.at)), count)) ?? unique(counted(labels, count));
     if (!label) return "no_label";
-    if (label.kind === "speakers_ruling") return "sr";
-    const pinned = label.code === "grounded-pinpoint" || (label.cpk !== null && label.cpk.includes("("));
+    // A ruling label is not a governing Standing Order. An eligible pin may supply that
+    // order when the ruling's own text states this count and the admitted order's text
+    // passes the same source check. Anything short of that stays a ruling label.
+    let active = label;
+    if (active.kind === "speakers_ruling") {
+      const governing = governingCountLabel(active, count, authorities, admitted);
+      if (!governing) return "sr";
+      active = governing;
+    }
+    const pinned = active.code === "grounded-pinpoint" || (active.cpk !== null && active.cpk.includes("("));
     // A pinned label serves only a comparator bound, or any count when it is the most specific label of an
     // ancestor chain, checked against the pinned sub-unit alone.
-    const subUnit = pinned && BM_BOUND_UNIT_KINDS.has(label.kind) && label.status === "grounded" && label.cpk !== null && (chained || bmComparatorBound(masked, count));
+    const subUnit = pinned && BM_BOUND_UNIT_KINDS.has(active.kind) && active.status === "grounded" && active.cpk !== null && (chained || bmComparatorBound(masked, count));
     if (pinned && !subUnit) return "pinned";
-    if (label.status !== "grounded" || label.cpk === null) return "ungrounded";
-    const cpk = label.cpk;
+    if (active.status !== "grounded" || active.cpk === null) return "ungrounded";
+    const cpk = active.cpk;
     const owners = authorities.filter((authority) => {
       const key = labelToCpk(authority.citationLabel);
       return key === cpk || (key !== null && key === ancestorOf(cpk, admitted));
