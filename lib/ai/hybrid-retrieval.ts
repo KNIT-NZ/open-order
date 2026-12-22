@@ -90,6 +90,8 @@ export type PlannerQueryInput = {
   } | null;
 };
 
+export type HybridRetrievalOrigin = "seed" | "explicit-edge" | "adjacency" | "bm25-neighbour";
+
 export type RankedHybridCandidate = {
   sectionId: string;
   citationLabel: string;
@@ -98,7 +100,7 @@ export type RankedHybridCandidate = {
   bm25: number;
   matchedIdf: number;
   idfCoverage: number;
-  origin: "hybrid" | "citation";
+  origin: HybridRetrievalOrigin;
   seedRank: number | null;
   explicit: boolean;
   result: ProceduralSearchResult;
@@ -237,7 +239,7 @@ function labelKeys(label: string): string[] {
 function citationKeys(text: string): string[] {
   const found: Array<{ index: number; key: string }> = [];
   const standing = /\b(?:Standing\s+Orders?|SO)\s+(\d+[A-Z]{0,2})\b/gi;
-  const ruling = /\b(?:Speakers['’]?\s+Rulings?\s+|SR\s+)?(\d{1,3}\/\d{1,2})\b/gi;
+  const ruling = /\b(?:Speakers['’]?\s+Rulings?\s+|SR\s+)(\d{1,3}\/\d{1,2})\b/gi;
   for (const match of text.matchAll(standing)) {
     if (match.index === undefined || !match[1]) continue;
     found.push({ index: match.index, key: soKey(match[1]) });
@@ -372,7 +374,6 @@ export function buildCorpusIndex(
       const target = keyToId.get(key);
       if (!target) continue;
       pushLink(draft.sectionId, target);
-      pushLink(target, draft.sectionId);
     }
   }
 
@@ -427,13 +428,16 @@ function termIdf(index: CorpusIndex, term: string): number {
   return Math.log((index.n + 1) / (df + 1)) + 1;
 }
 
-type SectionScore = { bm25: number; matchedIdf: number; idfCoverage: number };
+type SectionScore = { bm25: number; matchedIdf: number; idfCoverage: number; matchedTerms: number };
+
+const MIN_BYPASS_MATCHED_TERMS = 2;
 
 function scoreSection(section: IndexedSection, query: string, index: CorpusIndex): SectionScore {
   const params = index.params;
   const terms = [...new Set(tokenizeCorpusText(query, params.minTokenLen))];
   let bm25 = 0;
   let matchedIdf = 0;
+  let matchedTerms = 0;
   let totalQueryIdf = 0;
   const k1 = params.bm25K1;
   for (const term of terms) {
@@ -441,19 +445,31 @@ function scoreSection(section: IndexedSection, query: string, index: CorpusIndex
     totalQueryIdf += idf;
     const tf = section.tf.get(term) ?? 0;
     if (tf <= 0) continue;
+    matchedTerms += 1;
     matchedIdf += idf;
     bm25 += idf * ((tf * (k1 + 1)) / (tf + k1 * section.normLen));
   }
   return {
     bm25,
     matchedIdf,
+    matchedTerms,
     idfCoverage: totalQueryIdf > 0 ? matchedIdf / totalQueryIdf : 0,
   };
 }
 
-function sectionClearsFloor(score: SectionScore, params: HybridRetrievalParams): boolean {
+/** A high summed IDF clears the coverage floor only when more than one query term matched. */
+export function clearsHybridFloor(
+  score: { matchedIdf: number; idfCoverage: number; matchedTerms: number },
+  params: HybridRetrievalParams = HYBRID_RETRIEVAL_PARAMS,
+): boolean {
   if (score.matchedIdf >= params.minMatchedIdf && score.idfCoverage >= params.minIdfCoverage) return true;
-  return params.highIdfFloorBypass > 0 && score.matchedIdf >= params.highIdfFloorBypass;
+  return params.highIdfFloorBypass > 0
+    && score.matchedIdf >= params.highIdfFloorBypass
+    && score.matchedTerms >= MIN_BYPASS_MATCHED_TERMS;
+}
+
+function sectionClearsFloor(score: SectionScore, params: HybridRetrievalParams): boolean {
+  return clearsHybridFloor(score, params);
 }
 
 function isEmptySection(section: IndexedSection): boolean {
@@ -491,7 +507,7 @@ export function extractPlannerQueries(
 function toCandidate(
   section: IndexedSection,
   score: SectionScore,
-  origin: "hybrid" | "citation",
+  origin: HybridRetrievalOrigin,
   seedRank: number | null,
   explicit: boolean,
 ): RankedHybridCandidate {
@@ -536,7 +552,7 @@ function rankQuery(
       if (count >= params.perHeadingCap) continue;
       headings.set(key, count + 1);
     }
-    kept.push(toCandidate(item.section, item.score, "hybrid", null, false));
+    kept.push(toCandidate(item.section, item.score, "seed", null, false));
   }
   return { kept, cleared };
 }
@@ -586,7 +602,7 @@ function citationSeedIds(hybridList: readonly RankedHybridCandidate[], baselineI
 }
 
 function maxScoreAcrossQueries(section: IndexedSection, queries: readonly string[], index: CorpusIndex): SectionScore {
-  let best: SectionScore = { bm25: 0, matchedIdf: 0, idfCoverage: 0 };
+  let best: SectionScore = { bm25: 0, matchedIdf: 0, idfCoverage: 0, matchedTerms: 0 };
   for (const query of queries) {
     const score = scoreSection(section, query, index);
     if (score.bm25 > best.bm25) best = score;
@@ -618,7 +634,7 @@ function selectCitationNeighbors(
   if (!params.rankCitationNeighborsByBm25) {
     const added: RankedHybridCandidate[] = [];
     const seen = new Set<string>();
-    const zero: SectionScore = { bm25: 0, matchedIdf: 0, idfCoverage: 0 };
+    const headings = new Map<string, number>();
     for (let seedRank = 0; seedRank < seedIds.length; seedRank += 1) {
       const seedId = seedIds[seedRank];
       if (!seedId) continue;
@@ -632,15 +648,25 @@ function selectCitationNeighbors(
         if (seen.has(neighborId) || blocked.has(neighborId)) continue;
         const neighbor = index.byId.get(neighborId);
         if (!neighbor || isEmptySection(neighbor)) continue;
+        const score = maxScoreAcrossQueries(neighbor, queries, index);
+        if (!sectionClearsFloor(score, params)) continue;
+        const key = headingKey(neighbor.result.heading);
+        if (key) {
+          const count = headings.get(key) ?? 0;
+          if (count >= params.perHeadingCap) continue;
+          headings.set(key, count + 1);
+        }
         seen.add(neighborId);
         taken += 1;
-        added.push(toCandidate(neighbor, zero, "citation", seedRank, seed.explicitNeighborIds.includes(neighborId)));
+        const explicit = seed.explicitNeighborIds.includes(neighborId);
+        added.push(toCandidate(neighbor, score, explicit ? "explicit-edge" : "adjacency", seedRank, explicit));
       }
     }
     return added;
   }
 
-  const pool = new Map<string, NeighborPoolItem>();
+  const pooled: NeighborPoolItem[] = [];
+  const seen = new Set<string>();
   for (let seedRank = 0; seedRank < seedIds.length; seedRank += 1) {
     const seedId = seedIds[seedRank];
     if (!seedId) continue;
@@ -650,27 +676,55 @@ function selectCitationNeighbors(
       ...seed.explicitNeighborIds.map((id) => ({ id, explicit: true })),
       ...seed.adjacentNeighborIds.map((id) => ({ id, explicit: false })),
     ];
+    const fromSeed: NeighborPoolItem[] = [];
+    const seenHere = new Set<string>();
     for (const item of considered) {
-      if (blocked.has(item.id)) continue;
+      if (blocked.has(item.id) || seen.has(item.id) || seenHere.has(item.id)) continue;
       const neighbor = index.byId.get(item.id);
       if (!neighbor || isEmptySection(neighbor)) continue;
-      const next: NeighborPoolItem = {
-        section: neighbor,
-        score: maxScoreAcrossQueries(neighbor, queries, index),
-        seedRank,
-        explicit: item.explicit,
-      };
-      const prior = pool.get(item.id);
-      if (!prior || betterNeighbor(next, prior)) pool.set(item.id, next);
+      const score = maxScoreAcrossQueries(neighbor, queries, index);
+      if (!sectionClearsFloor(score, params)) continue;
+      const next: NeighborPoolItem = { section: neighbor, score, seedRank, explicit: item.explicit };
+      const prior = fromSeed.find((entry) => entry.section.sectionId === item.id);
+      if (!prior) {
+        seenHere.add(item.id);
+        fromSeed.push(next);
+      } else if (betterNeighbor(next, prior)) {
+        fromSeed[fromSeed.indexOf(prior)] = next;
+      }
+    }
+    fromSeed.sort(compareNeighborPool);
+    for (const item of fromSeed.slice(0, params.maxCitationNeighborsPerSeed)) {
+      seen.add(item.section.sectionId);
+      pooled.push(item);
     }
   }
-  return [...pool.values()]
-    .sort((left, right) => right.score.bm25 - left.score.bm25
-      || left.seedRank - right.seedRank
-      || Number(right.explicit) - Number(left.explicit)
-      || compareSectionId(left.section.sectionId, right.section.sectionId))
-    .slice(0, params.maxCitationAdded)
-    .map((item) => toCandidate(item.section, item.score, "citation", item.seedRank, item.explicit));
+  const kept: NeighborPoolItem[] = [];
+  const headings = new Map<string, number>();
+  for (const item of [...pooled].sort(compareNeighborPool)) {
+    if (kept.length >= params.maxCitationAdded) break;
+    const key = headingKey(item.section.result.heading);
+    if (key) {
+      const count = headings.get(key) ?? 0;
+      if (count >= params.perHeadingCap) continue;
+      headings.set(key, count + 1);
+    }
+    kept.push(item);
+  }
+  return kept.map((item) => toCandidate(
+    item.section,
+    item.score,
+    item.explicit ? "bm25-neighbour" : "adjacency",
+    item.seedRank,
+    item.explicit,
+  ));
+}
+
+function compareNeighborPool(left: NeighborPoolItem, right: NeighborPoolItem): number {
+  return right.score.bm25 - left.score.bm25
+    || left.seedRank - right.seedRank
+    || Number(right.explicit) - Number(left.explicit)
+    || compareSectionId(left.section.sectionId, right.section.sectionId);
 }
 
 export type HybridCandidateSet = {
@@ -718,8 +772,8 @@ export function retrieveHybridCandidates(input: {
   const hybridSlots = Math.max(seedKept, Math.max(0, params.maxVerifyCandidates - citationNeighbors.length));
   const hybridSlice = hybridList.slice(0, hybridSlots);
   const candidates = [...hybridSlice, ...citationNeighbors].slice(0, params.maxVerifyCandidates);
-  const hybridCount = candidates.filter((candidate) => candidate.origin === "hybrid").length;
-  const citationCount = candidates.filter((candidate) => candidate.origin === "citation").length;
+  const hybridCount = candidates.filter((candidate) => candidate.origin === "seed").length;
+  const citationCount = candidates.filter((candidate) => candidate.origin !== "seed").length;
   return {
     queries,
     clearedFloor,
@@ -735,23 +789,29 @@ export function retrieveHybridCandidates(input: {
 const FORUM_CHECKS = new Set(["parliamentary_procedure", "other_body", "non_procedural"]);
 
 function parseVerifyResponse(value: unknown): VerifyResponse | null {
-  if (!value || typeof value !== "object") return null;
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const record = value as Record<string, unknown>;
   const forumCheck = record.forumCheck;
   if (typeof forumCheck !== "string" || !FORUM_CHECKS.has(forumCheck)) return null;
+  if (record.forumMismatchReason !== null && record.forumMismatchReason !== undefined && typeof record.forumMismatchReason !== "string") return null;
   if (!Array.isArray(record.assessments)) return null;
   const assessments: VerifyAssessment[] = [];
+  const seen = new Set<string>();
   for (const item of record.assessments) {
-    if (!item || typeof item !== "object") continue;
+    if (!item || typeof item !== "object" || Array.isArray(item)) return null;
     const assessment = item as Record<string, unknown>;
-    if (typeof assessment.id !== "string" || typeof assessment.operativeRuleQuote !== "string") continue;
-    if (typeof assessment.governsDirectly !== "boolean") continue;
+    if (typeof assessment.id !== "string" || assessment.id.length === 0) return null;
+    if (typeof assessment.operativeRuleQuote !== "string") return null;
+    if (typeof assessment.governsDirectly !== "boolean") return null;
+    if (assessment.scopeMismatchReason !== null && assessment.scopeMismatchReason !== undefined && typeof assessment.scopeMismatchReason !== "string") return null;
+    if (seen.has(assessment.id)) return null;
+    seen.add(assessment.id);
     assessments.push({
       id: assessment.id,
       operativeRuleQuote: assessment.operativeRuleQuote,
-      actorInRule: typeof assessment.actorInRule === "string" ? assessment.actorInRule : null,
-      actionInRule: typeof assessment.actionInRule === "string" ? assessment.actionInRule : null,
-      forumInRule: typeof assessment.forumInRule === "string" ? assessment.forumInRule : null,
+      actorInRule: null,
+      actionInRule: null,
+      forumInRule: null,
       governsDirectly: assessment.governsDirectly,
       scopeMismatchReason: typeof assessment.scopeMismatchReason === "string" ? assessment.scopeMismatchReason : null,
     });
@@ -794,6 +854,25 @@ export async function runHybridRetrieval(input: {
 }): Promise<HybridRetrievalResult> {
   const params = input.index.params;
   const baseline = input.baseline.slice();
+  if (baseline.length === 0) {
+    return {
+      authorities: [],
+      newAdmissions: [],
+      report: {
+        clearedFloor: false,
+        queryCount: 0,
+        hybridCount: 0,
+        citationCount: 0,
+        candidateCount: 0,
+        verifyCalls: 0,
+        admittedCount: 0,
+        skippedReason: "empty_baseline",
+        candidateLabels: [],
+        admittedLabels: [],
+        outcomes: [],
+      },
+    };
+  }
   const retrieved = retrieveHybridCandidates({
     question: input.question,
     plan: input.plan,
@@ -860,6 +939,8 @@ export async function runHybridRetrieval(input: {
       prompt: buildSourceVerifyPrompt(input.question, presented.map((item) => ({
         id: item.candidate.sectionId,
         citationLabel: item.candidate.citationLabel,
+        documentCorpus: item.candidate.result.documentCorpus,
+        retrievalOrigin: item.candidate.origin,
         heading: item.candidate.heading,
         path: item.candidate.path,
         text: item.text,
@@ -904,6 +985,15 @@ export async function runHybridRetrieval(input: {
         citationLabel: candidate.citationLabel,
         admitted: false,
         reason: "baseline",
+      });
+      continue;
+    }
+    if (candidate.origin !== "seed") {
+      outcomes.push({
+        sectionId: candidate.sectionId,
+        citationLabel: candidate.citationLabel,
+        admitted: false,
+        reason: "non_seed",
       });
       continue;
     }

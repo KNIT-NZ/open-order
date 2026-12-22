@@ -1220,8 +1220,9 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             situation: retrievalSituation,
           });
           let v517Selection = v517BaseSelection;
-          // Additive only. The loader and verifier stay idle unless this flag is exactly "1", or a test injects the runner.
-          if (process.env.OPEN_ORDER_HYBRID_RETRIEVAL === "1" || deps.runHybridRetrieval) {
+          // The loader and verifier stay idle unless this flag is exactly "1", or a test injects the runner.
+          // An empty baseline is not refilled. Admitted hybrid units are not copied into the code-admitted pack.
+          if ((process.env.OPEN_ORDER_HYBRID_RETRIEVAL === "1" || deps.runHybridRetrieval) && v517BaseSelection.finalAuthorities.length > 0) {
             try {
               const loadIndex = deps.loadHybridCorpusIndex ?? loadHybridCorpusIndex;
               let index: CorpusIndex;
@@ -1263,13 +1264,6 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 deadlineAt: budgetDeadlineAt,
                 now: deps.retryClock?.now,
               });
-              if (hybrid.newAdmissions.length > 0) {
-                v517Selection = {
-                  ...v517BaseSelection,
-                  finalAuthorities: hybrid.authorities,
-                  selectedLabels: hybrid.authorities.map((authority) => authority.citationLabel),
-                };
-              }
               hybridRetrievalReport = hybrid.report;
             } catch {
               v517Selection = v517BaseSelection;
@@ -1366,7 +1360,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           };
           let v40AuthoritySet = [...v517Selection.finalAuthorities];
           // A2: model output may reject, rank or phrase within the code-admitted set; it never adds or swaps a unit.
-          const codeAdmittedById = new Map(v517Selection.finalAuthorities.map((authority) => [authority.sectionId, authority]));
+          const codeAdmittedById = new Map(v517BaseSelection.finalAuthorities.map((authority) => [authority.sectionId, authority]));
           const codeAdmittedIds: ReadonlySet<string> = new Set(codeAdmittedById.keys());
           const withinCodeAdmitted = (list: Array<{ sectionId: string }>) =>
             list.flatMap((item) => {

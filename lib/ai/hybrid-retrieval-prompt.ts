@@ -24,14 +24,17 @@ Rules:
 1. Set forumCheck to "parliamentary_procedure" only when the presented text is parliamentary procedure. Use "other_body" when it governs a different body. Use "non_procedural" when it is not a procedural rule.
 2. forumMismatchReason is null when forumCheck is "parliamentary_procedure". Otherwise it is a short reason.
 3. Return one assessment for every presented candidate. Copy each id exactly. Do not invent an id and do not add a candidate.
-4. operativeRuleQuote is an exact verbatim quotation from that candidate's presented text, 16 to 400 characters, with no paraphrase.
-5. actorInRule, actionInRule, and forumInRule name only what that quotation states. Use null when the quotation does not state that element.
-6. governsDirectly is true only when the quotation states the rule that governs the question. Otherwise it is false and scopeMismatchReason states the mismatch. scopeMismatchReason is null when governsDirectly is true.
-7. Use only the question and the presented text. Do not add citations or facts that are not written there.`;
+4. operativeRuleQuote is an exact verbatim quotation from that candidate's presented text, 16 to 400 characters, with no paraphrase. Keep every qualifier in that span, including a condition, an exception, an actor, and a limit. Do not drop a qualifier to make the quotation govern.
+5. actorInRule, actionInRule, and forumInRule are unused. Set each to null.
+6. Standing Orders bind. Speakers' Rulings interpret; a ruling does not replace the order it explains. Read documentCorpus on each unit before deciding.
+7. governsDirectly is true only for a unit whose retrievalOrigin is seed and whose quotation states the rule that governs the question. A unit whose retrievalOrigin is explicit-edge, adjacency, or bm25-neighbour is context only. Do not present it as the cited governing authority, and set governsDirectly false. Otherwise governsDirectly is false and scopeMismatchReason states the mismatch. scopeMismatchReason is null when governsDirectly is true.
+8. Use only the question and the presented text. Do not add citations or facts that are not written there.`;
 
 export type SourceVerifyPromptCandidate = {
   id: string;
   citationLabel: string;
+  documentCorpus: string;
+  retrievalOrigin: "seed" | "explicit-edge" | "adjacency" | "bm25-neighbour";
   heading: string | null;
   path: readonly string[];
   text: string;
@@ -41,6 +44,8 @@ export function buildSourceVerifyPrompt(question: string, candidates: readonly S
   const blocks = candidates.map((candidate) => [
     `id: ${candidate.id}`,
     `label: ${candidate.citationLabel}`,
+    `documentCorpus: ${candidate.documentCorpus}`,
+    `retrievalOrigin: ${candidate.retrievalOrigin}`,
     `heading: ${candidate.heading ?? ""}`,
     `path: ${candidate.path.join(" > ")}`,
     "text:",
