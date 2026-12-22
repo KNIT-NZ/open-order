@@ -593,20 +593,20 @@ test("a bare yes over a leave exception is dropped for an explanation and qualif
   const unit = ban(LEAVE_BAN, "SO 901");
   const withLeave = "Bottom line:\nYes, the Speaker may suspend a sitting of the House with leave [SO 901].";
   const onlyLeave = "Bottom line:\nYes, the Speaker may suspend a sitting of the House only with leave [SO 901].";
-  assert.equal(shapeLeave!(withLeave, EXPLAIN, [unit]), "Bottom line:\nthe Speaker may suspend a sitting of the House with leave [SO 901].");
-  assert.equal(shapeLeave!(onlyLeave, EXPLAIN, [unit]), "Bottom line:\nthe Speaker may suspend a sitting of the House only with leave [SO 901].");
-  assert.equal(shapeLeave!(withLeave, YES_NO, [unit]), "Bottom line:\nwith leave: the Speaker may suspend a sitting of the House with leave [SO 901].");
-  assert.equal(shapeLeave!(onlyLeave, YES_NO, [unit]), "Bottom line:\nonly with leave: the Speaker may suspend a sitting of the House only with leave [SO 901].");
+  assert.equal(shapeLeave!(withLeave, EXPLAIN, [unit]), "Bottom line:\nThe Speaker may suspend a sitting of the House with leave [SO 901].");
+  assert.equal(shapeLeave!(onlyLeave, EXPLAIN, [unit]), "Bottom line:\nThe Speaker may suspend a sitting of the House only with leave [SO 901].");
+  assert.equal(shapeLeave!(withLeave, YES_NO, [unit]), "Bottom line:\nWith leave: the Speaker may suspend a sitting of the House with leave [SO 901].");
+  assert.equal(shapeLeave!(onlyLeave, YES_NO, [unit]), "Bottom line:\nOnly with leave: the Speaker may suspend a sitting of the House only with leave [SO 901].");
   assert.equal(shapeLeave!(withLeave, YES_NO, [unit]).includes("only"), false);
   const noQualifier = "Bottom line:\nYes, the Speaker may suspend a sitting of the House [SO 901].";
-  assert.equal(shapeLeave!(noQualifier, YES_NO, [unit]), "Bottom line:\nthe Speaker may suspend a sitting of the House [SO 901].");
+  assert.equal(shapeLeave!(noQualifier, YES_NO, [unit]), "Bottom line:\nThe Speaker may suspend a sitting of the House [SO 901].");
   for (const shaped of [shapeLeave!(withLeave, EXPLAIN, [unit]), shapeLeave!(onlyLeave, YES_NO, [unit])]) {
     assert.equal(answerGrantsProhibitedAct!(shaped, [unit]), false);
   }
   const gerund = ban("The Speaker is prohibited from suspending a sitting of the House without leave.", "SO 901");
-  assert.equal(shapeLeave!(withLeave, EXPLAIN, [gerund]), "Bottom line:\nthe Speaker may suspend a sitting of the House with leave [SO 901].");
+  assert.equal(shapeLeave!(withLeave, EXPLAIN, [gerund]), "Bottom line:\nThe Speaker may suspend a sitting of the House with leave [SO 901].");
   const exceptLeave = ban("The Speaker may not suspend a sitting of the House except with leave.", "SO 901");
-  assert.equal(shapeLeave!(onlyLeave, EXPLAIN, [exceptLeave]), "Bottom line:\nthe Speaker may suspend a sitting of the House only with leave [SO 901].");
+  assert.equal(shapeLeave!(onlyLeave, EXPLAIN, [exceptLeave]), "Bottom line:\nThe Speaker may suspend a sitting of the House only with leave [SO 901].");
   const grant = ban("The Speaker may suspend a sitting of the House.", "SO 901");
   assert.equal(shapeLeave!(withLeave, EXPLAIN, [grant]), withLeave);
   const mutant = await loadMutant(
@@ -616,6 +616,30 @@ test("a bare yes over a leave exception is dropped for an explanation and qualif
   );
   assert.equal(mutant.shapeProhibitionLeaveLead(withLeave, EXPLAIN, [unit]), withLeave);
   assert.equal(mutant.shapeProhibitionLeaveLead(onlyLeave, YES_NO, [unit]), onlyLeave);
+});
+
+test("a rewritten bottom line starts with an uppercase letter", async () => {
+  const unit = ban(LEAVE_BAN, "SO 901");
+  const withLeave = "Bottom line:\nYes, the Speaker may suspend a sitting of the House with leave [SO 901].";
+  const onlyLeave = "Bottom line:\nYes, the Speaker may suspend a sitting of the House only with leave [SO 901].";
+  const withRest = "the Speaker may suspend a sitting of the House with leave [SO 901].";
+  const onlyRest = "the Speaker may suspend a sitting of the House only with leave [SO 901].";
+  const none = "Bottom line:\nYes, the text does not establish that the Speaker may suspend a sitting [SO 901].";
+  assert.equal(shapeLeave!(withLeave, EXPLAIN, [unit]), "Bottom line:\nT" + withRest.slice(1));
+  assert.equal(shapeLeave!(onlyLeave, EXPLAIN, [unit]), "Bottom line:\nT" + onlyRest.slice(1));
+  assert.equal(shapeLeave!(withLeave, YES_NO, [unit]), "Bottom line:\nWith leave: " + withRest);
+  assert.equal(shapeLeave!(onlyLeave, YES_NO, [unit]), "Bottom line:\nOnly with leave: " + onlyRest);
+  assert.equal(shapeLeave!(none, YES_NO, [unit]), "Bottom line:\nThe text does not establish that the Speaker may suspend a sitting [SO 901].");
+  const mutant = await loadMutant(
+    "lead-case",
+    "return line[0].toUpperCase() + line.slice(1);",
+    "return line;",
+  );
+  assert.equal(mutant.shapeProhibitionLeaveLead(withLeave, EXPLAIN, [unit]), "Bottom line:\n" + withRest);
+  assert.equal(mutant.shapeProhibitionLeaveLead(onlyLeave, EXPLAIN, [unit]), "Bottom line:\n" + onlyRest);
+  assert.equal(mutant.shapeProhibitionLeaveLead(withLeave, YES_NO, [unit]), "Bottom line:\nwith leave: " + withRest);
+  assert.equal(mutant.shapeProhibitionLeaveLead(onlyLeave, YES_NO, [unit]), "Bottom line:\nonly with leave: " + onlyRest);
+  assert.equal(mutant.shapeProhibitionLeaveLead(none, YES_NO, [unit]), "Bottom line:\nthe text does not establish that the Speaker may suspend a sitting [SO 901].");
 });
 
 test("except before leave does not state the leave", async () => {

@@ -630,11 +630,20 @@ function prohibitedLeaveAct(content: string, claim: string): string {
   return "";
 }
 
+/** Uppercase the first letter of a rewritten bottom line. Every later character stays as written. */
+function capitaliseLead(line: string): string {
+  if (line.length === 0) return line;
+  const code = line.charCodeAt(0);
+  if (code < 97 || code > 122) return line;
+  return line[0].toUpperCase() + line.slice(1);
+}
+
 /**
  * A bare "Yes," over a prohibition that states a leave exception.
- * An explanatory question drops that token and the one space after it. The rest stays as written.
+ * An explanatory question drops that token and the one space after it.
  * A yes/no question leads with the qualifier copied from this act, or with nothing when the sentence has none.
- * The label does not add "only". The qualifier inside the sentence stays, citation included.
+ * The label does not add "only". Only the first letter of the line is uppercased.
+ * The qualifier inside the sentence stays, citation included.
  */
 export function shapeProhibitionLeaveLead(
   answerText: string,
@@ -655,7 +664,7 @@ export function shapeProhibitionLeaveLead(
   if (!act) return answer;
   const qualifier = leaveQualifierSlice(rest, act);
   if (!yesNoQuestion(question) && !qualifier) return answer;
-  const shaped = yesNoQuestion(question) && qualifier ? `${qualifier}: ${rest}` : rest;
+  const shaped = capitaliseLead(yesNoQuestion(question) && qualifier ? `${qualifier}: ${rest}` : rest);
   const at = answer.indexOf(bottom);
   if (at < 0) return answer;
   return answer.slice(0, at) + shaped + answer.slice(at + bottom.length);
