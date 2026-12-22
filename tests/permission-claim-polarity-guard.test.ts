@@ -821,6 +821,40 @@ test("standing order 178 restatements of the cross reference are served", () => 
   assert.equal(grants(claim(dropped), [unit]), true);
 });
 
+test("a noun form restatement that cites only the parent order is served", () => {
+  const unit = ban(sourceSection("so-178"), "SO 178");
+  const noun = "Where the temporary suspension of proceedings follows an emergency, the Speaker may decide that the sitting is adjourned [SO 178].";
+  assert.equal(grants(claim(noun), [unit]), false);
+  const dropped = "The Speaker may decide that the sitting is adjourned [SO 178].";
+  assert.equal(grants(claim(dropped), [unit]), true);
+});
+
+test("government does not match govern and statement does not match state", () => {
+  const government = ban("If the government consents, the speaker may postpone the next sitting.");
+  assert.equal(grants(claim(`If they govern, the speaker may postpone the next sitting [${LABEL}].`), [government]), true);
+  const statement = ban("If the statement arrives, the speaker may postpone the next sitting.");
+  assert.equal(grants(claim(`If the state changes, the speaker may postpone the next sitting [${LABEL}].`), [statement]), true);
+});
+
+test("known gap: a citation of 178(1)(c) that denies the condition is served", () => {
+  const unit = ban(sourceSection("so-178"), "SO 178");
+  const line = "Under SO 178(1)(c), the Speaker may decide that the sitting is adjourned even without an emergency [SO 178].";
+  assert.equal(grants(claim(line), [unit]), false);
+});
+
+test("known gap: a bare paragraph (1)(c) citation carries another order's condition", () => {
+  const unit = ban("Where the river is high under paragraph (1)(c), the clerk may postpone the next sitting.", "SO 200");
+  const line = "Under paragraph (1)(c), the clerk may postpone the next sitting [SO 200].";
+  assert.equal(grants(claim(line), [unit]), false);
+});
+
+test("known gap: a negated noun phrase still carries the condition", () => {
+  const consent = ban("If the speaker gives consent, a member may postpone the next sitting.");
+  assert.equal(grants(claim(`Without the Speaker's consent, a member may postpone the next sitting [${LABEL}].`), [consent]), false);
+  const notice = ban("If notice is given, a member may postpone the next sitting.");
+  assert.equal(grants(claim(`In the absence of notice, a member may postpone the next sitting [${LABEL}].`), [notice]), false);
+});
+
 test("a claim object that adds a word the subject does not name stays served", () => {
   const named = ban("Matters awaiting adjudication may not be referred to.");
   const grant = ban("A member may refer to a matter.", PERMIT_LABEL);

@@ -1249,11 +1249,28 @@ function nounStem(word: string): string {
   return word;
 }
 
-/** Plural, then one -ed or -ing. "proceedings" and "proceeding" meet, and so do "suspended" and "suspending". */
+/**
+ * One derivational suffix, longest first. A strip must leave at least five letters.
+ * -ment and -al apply only to a word of nine or more letters. The closed list is never stripped.
+ */
+const LIGHT_SUFFIXES = ["tion", "sion", "ment", "ance", "ence", "ing", "ed", "al"] as const;
+const UNSTEMMED = new Set(["government", "statement", "general", "total", "original", "proposal", "approval"]);
+
+/** Plural, then one suffix. "suspension" and "suspended" meet, and so do "adjournment" and "adjourn". */
 function lightStem(word: string): string {
-  let stem = nounStem(word);
-  if (stem.length > 5 && stem.endsWith("ing")) stem = stem.slice(0, -3);
-  else if (stem.length > 4 && stem.endsWith("ed")) stem = stem.slice(0, -2);
+  const plural = nounStem(word);
+  if (UNSTEMMED.has(word) || UNSTEMMED.has(plural)) return plural;
+  let stem = plural;
+  for (const suffix of LIGHT_SUFFIXES) {
+    if (!stem.endsWith(suffix)) continue;
+    const remain = stem.length - suffix.length;
+    if (remain < 5) continue;
+    if ((suffix === "ment" || suffix === "al") && stem.length < 9) continue;
+    stem = stem.slice(0, remain);
+    // "suspended" leaves "suspend"; "suspension" leaves "suspen". Drop that d so the two meet.
+    if ((suffix === "ed" || suffix === "ing") && stem.length > 5 && stem.endsWith("nd")) stem = stem.slice(0, -1);
+    break;
+  }
   return stem;
 }
 
