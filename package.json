@@ -24,7 +24,7 @@
     "db:null-heading-samples": "node --env-file=.env.local --import tsx scripts/null-heading-samples.ts",
     "db:tail-sections": "node --env-file=.env.local --import tsx scripts/tail-sections.ts",
     "db:ingest-speakers-rulings-html": "node --env-file=.env.local --import tsx scripts/ingest-speakers-rulings-html.ts",
-    "db:ingest-standing-orders-html": "node --env-file=.env.local --import tsx scripts/ingest-standing-orders-html.ts",
+    "db:bootstrap-local": "node --env-file=.env.local --import tsx scripts/bootstrap-local-standing-orders.ts",
     "db:chunk-sections": "node --env-file=.env.local --import tsx scripts/chunk-sections.ts",
     "db:count-chunks": "node --env-file=.env.local --import tsx scripts/count-chunks.ts",
     "test": "node --import tsx --test tests/*.test.ts",

@@ -21,9 +21,33 @@ npm test
 
 `poppler-utils` is a development and test dependency. It is not an npm package. It provides `pdftotext`. Continuous integration installs it before `npm test`. `tests/sr-pack.test.ts` runs `pdftotext -layout` when it can download the Speakers' Rulings PDF. The download test is opt-in and runs only when `OO_NETWORK_TESTS=1`. `CI=true` alone does not run it. If the test runs and `pdftotext` is missing, it skips on a local machine and fails when `CI=true`. If `pdftotext` runs, the extracted text must match the SHA-256 recorded for poppler 24.02.0 or poppler 25.03.0. Any other poppler version fails with `pdftotext sha256 ... is not a recorded pin`.
 
-A local database is not loaded with Standing Orders by `npm run db:seed-documents` or `npm run db:ingest-standing-orders-html`. The scripts, the order, and the reason a fresh database is refused are in [Standing Orders edition replacement](docs/standing-orders-edition-migration.md#fresh-local-database). The authority model (status labels, and when an answer is withheld) is in [architecture](docs/architecture.md).
+After `npm run db:apply` on an empty local database, load Standing Orders with `npm run db:bootstrap-local`. That command reads `DATABASE_URL` from `.env.local` and inserts `tests/fixtures/so-pack.json` only when the host is `127.0.0.1`, `localhost`, or `::1`, and only when no standing-orders document exists. It runs in one transaction. `npm run db:bootstrap-local -- --dry-run` rolls that transaction back. It does not call a model or write embeddings; lexical search uses the generated `search_tsv` columns. `npm run db:seed-documents` still skips Standing Orders. The guards and the column shape are in [Standing Orders edition replacement](docs/standing-orders-edition-migration.md#fresh-local-database). The authority model (status labels, and when an answer is withheld) is in [architecture](docs/architecture.md).
 
 Before submitting a pull request, run the applicable checks defined in `.github/workflows/ci.yml`. Explain what was tested, what was not tested and any remaining limitations. Include appropriate regression coverage or reproducible evidence for behavioural changes. Keep dependency and lockfile changes intentional.
+
+## Differential corpora
+
+Pull requests to `main` run [`.github/workflows/differential-corpora.yml`](.github/workflows/differential-corpora.yml). The job checks out the pull request with full history, adds a detached worktree of the base commit, and runs `npm ci --ignore-scripts` in both trees. It then runs `scripts/differential/run.mts` with `--seed 2026` and `--grid-n 500`. The scheduled run uses `8000`. The runner compares the eleven corpora on the base worktree and the head worktree. It fails the job when a corpus has no cases, when a withhold-to-serve flip is not listed in `scripts/differential/flip-manifest.json`, when a listed flip was evaluated but not observed, or when a listed id is absent from the evaluated set. Serve-to-withhold flips are written into the report and do not fail the job. If the manifest has any entries, or the sample observes a withhold-to-serve flip, the runner repeats the comparison at the 8000-row grid. The run makes no network calls. Reports go to the output directory the workflow creates under the runner temp directory, and the job uploads `differential-sw-delta.tsv` and `differential-report.json`.
+
+The committed manifest is `{ "entries": [] }`. A listing string, when one is added, has the form `records/<path>@<sha>`. That prefix is a field the gate checks. It is not a directory the runner opens. This repository has no `records/` directory, and a local run does not need one. `run.mts` creates `--out-dir` itself.
+
+To run the same pull-request sample locally, from a checkout that can see the base commit:
+
+```bash
+git worktree add --detach /tmp/open-order-differential-base <base-sha>
+npm ci --ignore-scripts
+( cd /tmp/open-order-differential-base && npm ci --ignore-scripts )
+out=$(mktemp -d)
+./node_modules/.bin/tsx scripts/differential/run.mts \
+  --repo-root "$PWD" \
+  --base-dir /tmp/open-order-differential-base \
+  --head-dir "$PWD" \
+  --out-dir "$out" \
+  --seed 2026 \
+  --grid-n 500
+```
+
+Each tree needs its own `node_modules`, because each side runs with that tree's `NODE_PATH`. Use the `tsx` binary in `node_modules/.bin`.
 
 ## README text is pinned
 
