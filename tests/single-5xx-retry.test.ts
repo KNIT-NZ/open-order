@@ -125,6 +125,52 @@ describe("single 5xx retry", { concurrency: 1 }, () => {
     });
   });
 
+  test("a 400, 403 or 404 makes 1 call", async () => {
+    await withProductionMode(async () => {
+      for (const status of [400, 403, 404]) {
+        let calls = 0;
+        const error = await runClaimValidationWithRetry({
+          requestStartedAt: START,
+          deadlineAt: DEADLINE,
+          now: () => START,
+          sleep: async () => undefined,
+          invoke: async () => {
+            calls += 1;
+            throw statusError(status);
+          },
+        }).catch((caught: unknown) => caught);
+        assert.equal(calls, 1, String(status));
+        assert.ok(error instanceof AiOperationFailure, String(status));
+        assert.equal(error.diagnostic.httpStatus, status, String(status));
+        assert.equal(error.diagnostic.retryable, false, String(status));
+      }
+    });
+  });
+
+  test("a network failure makes 1 call", async () => {
+    await withProductionMode(async () => {
+      const failures: Array<[string, () => Error]> = [
+        ["ECONNRESET", () => Object.assign(new Error("connection reset"), { code: "ECONNRESET" })],
+        ["fetch failed", () => new TypeError("fetch failed")],
+      ];
+      for (const [label, failWith] of failures) {
+        let calls = 0;
+        const error = await runClaimValidationWithRetry({
+          requestStartedAt: START,
+          deadlineAt: DEADLINE,
+          now: () => START,
+          sleep: async () => undefined,
+          invoke: async () => {
+            calls += 1;
+            throw failWith();
+          },
+        }).catch((caught: unknown) => caught);
+        assert.equal(calls, 1, label);
+        assert.ok(error instanceof AiOperationFailure, label);
+      }
+    });
+  });
+
   test("malformed output and a validation rejection are not retried", async () => {
     await withProductionMode(async () => {
       let calls = 0;
