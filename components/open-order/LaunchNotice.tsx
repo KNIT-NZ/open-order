@@ -16,7 +16,6 @@ import {
   TRIAGE_LINE,
   correctionMailto,
 } from "../../lib/open-order/corrections-wording";
-import { SR_SEGMENT } from "../../lib/open-order/status-line";
 
 // Public notice only. No user data or telemetry is collected here.
 const privacyContact = "admin@knit.nz";
@@ -62,7 +61,7 @@ export function PrivacyContent() {
 
 export function SourcesContent({ standingOrders, speakersRulings, reconciled }: { standingOrders: string; speakersRulings: string; reconciled: boolean }) {
   return <>
-    <p>Indexed Standing Orders: {standingOrders}. Indexed Speakers’ Rulings: {speakersRulings}. {SR_SEGMENT.slice(3)}. {COVERAGE_STATEMENT_LINES[2]} {reconciled ? "The indexed 2026 edition was reconciled against the official Word volume and includes all six appendices. Table row labels are Open Order retrieval locators, not official clause numbers. Online variants, later amendments and sessional orders should be checked against Parliament." : "Parliament publishes the 2026 Standing Orders; the active reconciled migration has not been established here."} Check the <a href="https://www3.parliament.nz/en/pb/parliamentary-rules/standing-orders/">official Standing Orders</a> and <a href="https://www3.parliament.nz/en/pb/parliamentary-rules/speakers-rulings/">Speakers’ Rulings</a> before relying on results.</p>
+    <p>Indexed Standing Orders: {standingOrders}. Indexed Speakers’ Rulings: {speakersRulings}. {COVERAGE_STATEMENT_LINES[2]} {reconciled ? "The indexed 2026 edition was reconciled against the official Word volume and includes all six appendices. Table row labels are Open Order retrieval locators, not official clause numbers. Online variants, later amendments and sessional orders should be checked against Parliament." : "Parliament publishes the 2026 Standing Orders; the active reconciled migration has not been established here."} Check the <a href="https://www3.parliament.nz/en/pb/parliamentary-rules/standing-orders/">official Standing Orders</a> and <a href="https://www3.parliament.nz/en/pb/parliamentary-rules/speakers-rulings/">Speakers’ Rulings</a> before relying on results.</p>
     <p>Source attribution: Open Order includes and adapts Standing Orders and Speakers’ Rulings material from the Office of the Clerk and Parliamentary Service. {"This work includes part of Office of the Clerk/Parliamentary Service's Standing Orders of the House of Representatives 2026, which is licensed by the Clerk of the House of Representatives and/or the Parliamentary Corporation on behalf of Parliamentary Service for re-use under the Creative Commons Attribution 4.0 International licence. Full licence available at https://creativecommons.org/licenses/by/4.0/."} {"This work includes part of Office of the Clerk/Parliamentary Service's Speakers' Rulings 2023, which is licensed by the Clerk of the House of Representatives and/or the Parliamentary Corporation on behalf of Parliamentary Service for re-use under the Creative Commons Attribution 4.0 International licence. Full licence available at https://creativecommons.org/licenses/by/4.0/."} Open Order indexes, excerpts and transforms this material; consult <a href="https://www.parliament.nz/Copyright">Parliament’s copyright policy</a> and the original authorities. The software licence does not relicense parliamentary material or third-party content.</p>
   </>;
 }
