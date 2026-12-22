@@ -2478,10 +2478,13 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               return;
             }
 
-            // v38.1: one retry, and only for HTTP 500, 502, 503 or 504 from
-            // claim validation. A successful draft must never be regenerated.
+            // One retry, and only for HTTP 500, 502, 503 or 504 from claim
+            // validation, including the zero-billed tester lane. A successful
+            // draft must never be regenerated.
             activeAiOperation = "claim_validation";
             const validationResult = await runClaimValidationWithRetry({
+              phase: "claim_validation",
+              answerValidation: true,
               requestStartedAt: started,
               deadlineAt: budgetDeadlineAt,
               now: deps.retryClock?.now,
@@ -2596,6 +2599,8 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                     answerSectionHasContent(repairedAnswer, "Bottom line:")) {
                   repairPhase = "recheck_validation";
                   const repairedReview = await runClaimValidationWithRetry({
+                    phase: "claim_validation",
+                    answerValidation: true,
                     requestStartedAt: started,
                     deadlineAt: budgetDeadlineAt,
                     now: deps.retryClock?.now,
@@ -2785,22 +2790,36 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               if (disputed.length > 0) {
                 send("stage", { key: "validating", label: "Checking disputed source support again" });
                 try {
-                  const rawAppeal = await callJson<unknown>({
-                    task: "answer.validate",
-                    systemInstruction: ANSWER_CLAIM_APPEAL_SYSTEM_PROMPT,
-                    prompt: buildAnswerClaimAppealPrompt({
-                      claims: disputed.map((claim) => ({
-                        id: claim.id,
-                        text: claim.text,
-                        citations: claim.citations,
-                        originalReason: validationById.get(claim.id)?.reason ?? "Unspecified rejection",
-                      })),
-                      authorities: finalAuthorities,
+                  const appealReview = await runClaimValidationWithRetry({
+                    phase: "claim_validation",
+                    answerValidation: true,
+                    requestStartedAt: started,
+                    deadlineAt: budgetDeadlineAt,
+                    now: deps.retryClock?.now,
+                    sleep: deps.retryClock?.sleep,
+                    signal: activeSignal,
+                    invoke: () => callJson<unknown>({
+                      task: "answer.validate",
+                      systemInstruction: ANSWER_CLAIM_APPEAL_SYSTEM_PROMPT,
+                      prompt: buildAnswerClaimAppealPrompt({
+                        claims: disputed.map((claim) => ({
+                          id: claim.id,
+                          text: claim.text,
+                          citations: claim.citations,
+                          originalReason: validationById.get(claim.id)?.reason ?? "Unspecified rejection",
+                        })),
+                        authorities: finalAuthorities,
+                      }),
+                      temperature: 0,
+                      validate: (value) => { claimAppealSchema.parse(value); },
+                      retryOwned: true,
                     }),
-                    temperature: 0,
-                    validate: (value) => { claimAppealSchema.parse(value); },
+                    onRetry: () => send("stage", {
+                      key: "validating",
+                      label: "Retrying the claim check after a transient AI-service error",
+                    }),
                   });
-                  const reviewed = claimAppealSchema.parse(rawAppeal);
+                  const reviewed = claimAppealSchema.parse(appealReview.value);
                   for (const claim of disputed) {
                     const verdict = reviewed.claims.find((item) => item.id === claim.id);
                     if (!verdict || nonAppealableIds.has(claim.id)) continue;
@@ -2943,17 +2962,31 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                     authorities: finalAuthorities,
                   }).length === 0;
                   if (candidateClaims.length === 1 && citationOK && mentionOK && qualificationOK && quoteOK && countOK) {
-                    const rawReview = await callJson<unknown>({
-                      task: "answer.validate",
-                      systemInstruction: ANSWER_CLAIM_VALIDATOR_SYSTEM_PROMPT,
-                      prompt: buildAnswerClaimValidationPrompt({
-                        claims: candidateClaims,
-                        authorities: finalAuthorities,
+                    const lineReview = await runClaimValidationWithRetry({
+                      phase: "claim_validation",
+                      answerValidation: true,
+                      requestStartedAt: started,
+                      deadlineAt: budgetDeadlineAt,
+                      now: deps.retryClock?.now,
+                      sleep: deps.retryClock?.sleep,
+                      signal: activeSignal,
+                      invoke: () => callJson<unknown>({
+                        task: "answer.validate",
+                        systemInstruction: ANSWER_CLAIM_VALIDATOR_SYSTEM_PROMPT,
+                        prompt: buildAnswerClaimValidationPrompt({
+                          claims: candidateClaims,
+                          authorities: finalAuthorities,
+                        }),
+                        temperature: 0,
+                        validate: (value) => { claimValidationSchema.parse(value); },
+                        retryOwned: true,
                       }),
-                      temperature: 0,
-                      validate: (value) => { claimValidationSchema.parse(value); },
+                      onRetry: () => send("stage", {
+                        key: "validating",
+                        label: "Retrying the claim check after a transient AI-service error",
+                      }),
                     });
-                    const decisions = claimValidationSchema.parse(rawReview);
+                    const decisions = claimValidationSchema.parse(lineReview.value);
                     // Require one complete and unambiguous fresh judgement.
                     // Duplicate/extra claim IDs do not constitute validation.
                     if (decisions.claims.length === 1 &&
