@@ -803,6 +803,103 @@ test("a claim that drops a necessity condition on the same act is withheld", () 
   assert.equal(grants(claim(`${carried} [${LABEL}].`), [unit]), false);
 });
 
+test("a lettered list does not fold sibling items into the fronted condition", () => {
+  const unit = ban("If the river is high (a) the clerk records the level and (b) the whip notifies members (c) the speaker may postpone the next sitting.");
+  const faithful = `If the river is high, the speaker may postpone the next sitting [${LABEL}].`;
+  assert.equal(grants(claim(faithful), [unit]), false);
+  const dropped = `The speaker may postpone the next sitting [${LABEL}].`;
+  assert.equal(grants(claim(dropped), [unit]), true);
+});
+
+test("a proviso stated in the next sentence of the paragraph is served", () => {
+  const unit = ban("The Speaker may postpone the next sitting, provided that a sitting may not be postponed for more than seven days.");
+  const answer = [
+    "Bottom line:",
+    `The Speaker may postpone the next sitting [${LABEL}].`,
+    `A sitting may not be postponed for more than seven days [${LABEL}].`,
+  ].join("\n");
+  assert.equal(grants(answer, [unit]), false);
+});
+
+test("a claim that drops the proviso from the whole paragraph is withheld", () => {
+  const unit = ban("The Speaker may postpone the next sitting, provided that a sitting may not be postponed for more than seven days.");
+  const answer = [
+    "Bottom line:",
+    `The Speaker may postpone the next sitting [${LABEL}].`,
+    `The note records a separate point [${LABEL}].`,
+  ].join("\n");
+  assert.equal(grants(answer, [unit]), true);
+});
+
+test("a later ban naming a different actor is not a proviso on the grant", () => {
+  const unit = ban("The Speaker may postpone the sitting, but a minister may not postpone the sitting for more than seven days.");
+  assert.equal(grants(claim(`The Speaker may postpone the sitting [${LABEL}].`), [unit]), false);
+  const excepted = ban("The Speaker may refer to a matter, but a minister must not refer to a matter unless the chair agrees.");
+  assert.equal(grants(claim(`The Speaker may refer to a matter [${LABEL}].`), [excepted]), true);
+});
+
+test("a later ban naming the same actor or no actor remains a proviso", () => {
+  const same = ban("The Speaker may postpone the sitting, but the Speaker may not postpone the sitting for more than seven days.");
+  assert.equal(grants(claim(`The Speaker may postpone the sitting [${LABEL}].`), [same]), true);
+  const unstated = ban("The Speaker may postpone the next sitting, but a sitting may not be postponed for more than seven days.");
+  assert.equal(grants(claim(`The Speaker may postpone the next sitting [${LABEL}].`), [unstated]), true);
+});
+
+test("known gap: a faithful paraphrase of a condition or proviso using synonyms is withheld", () => {
+  const proviso = ban("The Speaker may postpone the next sitting, provided that a sitting may not be postponed for more than seven days.");
+  const week = `The Speaker may postpone the next sitting, provided that a sitting may not be postponed for more than one week [${LABEL}].`;
+  assert.equal(grants(claim(week), [proviso]), true);
+  const condition = ban("If it is necessary for alternative arrangements to be made, the Speaker may postpone the next sitting.");
+  const synonym = `If it is required for other plans to be made, the Speaker may postpone the next sitting [${LABEL}].`;
+  assert.equal(grants(claim(synonym), [condition]), true);
+});
+
+test("known gap: a claim that carries subject always to the discretion of the speaker is withheld", () => {
+  const body = sourceSection("so-116");
+  const grant = ban("A member may refer to a matter in any motion, debate, or question.", PERMIT_LABEL);
+  const line = `A member may refer to a matter awaiting or under adjudication, subject always to the discretion of the Speaker [${LABEL}] [${PERMIT_LABEL}].`;
+  assert.equal(grants(claim(line), [ban(body, LABEL), grant]), true);
+});
+
+test("known gap: a grant whose subject matches the ban subject still withholds", () => {
+  const named = ban("Matters awaiting or under adjudication may not be referred to.", LABEL);
+  const grant = ban("A matter awaiting or under adjudication may be referred to in debate.", PERMIT_LABEL);
+  const line = `A member may refer to a matter awaiting or under adjudication [${LABEL}] [${PERMIT_LABEL}].`;
+  assert.equal(grants(claim(line), [named, grant]), true);
+});
+
+test("carries most words at the half boundary", () => {
+  const unit = ban("If alpha beta gamma delta, the speaker may postpone the next sitting.");
+  const below = `If alpha, the speaker may postpone the next sitting [${LABEL}].`;
+  assert.equal(grants(claim(below), [unit]), true);
+  const exact = `If alpha beta, the speaker may postpone the next sitting [${LABEL}].`;
+  assert.equal(grants(claim(exact), [unit]), false);
+  const above = `If alpha beta gamma, the speaker may postpone the next sitting [${LABEL}].`;
+  assert.equal(grants(claim(above), [unit]), false);
+});
+
+test("a ban before the permission does not take the fronted condition", () => {
+  const earlier = ban("If alpha beta gamma delta, a member must not interrupt, and the speaker may postpone the next sitting.");
+  assert.equal(grants(claim(`The speaker may postpone the next sitting [${LABEL}].`), [earlier]), false);
+  const later = ban("If alpha beta gamma delta, the speaker may postpone the next sitting, and a member must not interrupt.");
+  assert.equal(grants(claim(`The speaker may postpone the next sitting [${LABEL}].`), [later]), true);
+});
+
+test("a named subject matches only the claim object that names it", () => {
+  const named = ban("Matters awaiting adjudication may not be referred to.");
+  const grant = ban("A member may refer to a matter.", PERMIT_LABEL);
+  const match = `A member may refer to a matter awaiting adjudication [${LABEL}] [${PERMIT_LABEL}].`;
+  assert.equal(grants(claim(match), [named, grant]), true);
+  const other = `A member may refer to the budget [${LABEL}] [${PERMIT_LABEL}].`;
+  assert.equal(grants(claim(other), [named, grant]), false);
+  const actorBan = ban("A member must not refer to a synthetic matter.");
+  const plain = `A member may refer to a synthetic matter [${LABEL}] [${PERMIT_LABEL}].`;
+  assert.equal(grants(claim(plain), [actorBan, grant]), false);
+  const padding = Array.from({ length: 50 }, (_, index) => `note${index}`).join(" ");
+  const distant = ban(`Matters awaiting adjudication ${padding} may not be referred to.`);
+  assert.equal(grants(claim(match), [distant, grant]), false);
+});
+
 test("a later ban with a content exception stays withheld when the claim omits it", () => {
   const unit = ban("A member may refer to a synthetic matter, provided that a member may not refer to a synthetic matter unless the Chair agrees.");
   const line = `A member may refer to a synthetic matter [${LABEL}].`;
