@@ -405,7 +405,7 @@ test("selector B1 copies a hybrid admission into the pack and refills an empty b
         newAdmissions: [extra],
         report: {
           clearedFloor: true, queryCount: 1, hybridCount: 1, citationCount: 0, candidateCount: 1,
-          verifyCalls: 1, admittedCount: 1, skippedReason: null, candidateLabels: ["SO 99"], admittedLabels: ["SO 99"],
+          verifyCalls: 1, admittedCount: 1, skippedReason: null, verifyStatus: "completed", candidateLabels: ["SO 99"], admittedLabels: ["SO 99"],
           outcomes: [],
         },
       };
