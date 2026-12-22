@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
+import { pathToFileURL } from "node:url";
 import * as actActor from "../lib/ai/act-actor";
 import { answerDraft, askRoute, authority, QUOTE, type AskInput, type AskResult } from "./answer-route-harness";
 
@@ -553,6 +554,53 @@ test("a bare without-leave arm is met by leave stated on the same act", () => {
   assert.equal(grants(claim(droppedHouse), [grant, stated]), true);
   const emptyUnless = ban("A member must not refer to a synthetic matter unless.", LABEL);
   assert.equal(grants(claim(`A member may refer to a synthetic matter if the Chair agrees [${LABEL}] [${PERMIT_LABEL}].`), [grant, emptyUnless]), true);
+});
+
+async function withheldByMutant(name: string, from: string, to: string, answer: string, units: Unit[]): Promise<boolean> {
+  const sourcePath = path.join(process.cwd(), "lib/ai/act-actor.ts");
+  const source = fs.readFileSync(sourcePath, "utf8");
+  assert.equal(source.includes(from), true, name);
+  const file = path.join(process.cwd(), "lib/ai", `act-actor-mutant-${name}.ts`);
+  fs.writeFileSync(file, source.replace(from, to));
+  try {
+    const loaded = await import(pathToFileURL(file).href);
+    const check = loaded.answerGrantsProhibitedAct as (text: string, cited: Unit[]) => boolean;
+    return check(answer, units);
+  } finally {
+    fs.unlinkSync(file);
+  }
+}
+
+test("except before leave does not state the leave", async () => {
+  const unit = ban(sourceSection("so-193"), "SO 193");
+  const reversed = "except by leave of the committee, a select committee may meet on a Friday in a week in which there has been a sitting of the House [SO 193].";
+  assert.equal(grants(claim(reversed), [unit]), true);
+  const stated = "a select committee may meet on a Friday in a week in which there has been a sitting of the House by leave of the committee [SO 193].";
+  assert.equal(grants(claim(stated), [unit]), false);
+  const mutant = await withheldByMutant(
+    "except",
+    '["not", "no", "never", "nor", "neither", "without", "except"]',
+    '["not", "no", "never", "nor", "neither", "without"]',
+    claim(reversed),
+    [unit],
+  );
+  assert.equal(mutant, false);
+});
+
+test("bare leave is not leave of another actor", async () => {
+  const unit = ban("A member must not refer to matters without leave. A member may refer to published reports.", "SO 99");
+  const speaker = "A member may refer to matters awaiting judicial decision with the leave of the Speaker [SO 99].";
+  assert.equal(grants(claim(speaker), [unit]), true);
+  const house = "A member may refer to matters awaiting judicial decision with the leave of the House [SO 99].";
+  assert.equal(grants(claim(house), [unit]), false);
+  const mutant = await withheldByMutant(
+    "actor",
+    "&& !nonHouseActorFollows(claim, found + form.length, to)",
+    "",
+    claim(speaker),
+    [unit],
+  );
+  assert.equal(mutant, false);
 });
 
 test("leave stated before the permission meets a bare without-leave arm", () => {

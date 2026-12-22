@@ -817,7 +817,7 @@ const PERMISSION_FORMS: Readonly<Record<string, readonly string[]>> = {
 };
 /** Leave a claim can state in place of a bare without-leave arm. Longest first. */
 const LEAVE_FORMS = ["with the leave", "with leave", "by leave"];
-const LEAVE_NEGATORS = new Set(["not", "no", "never", "nor", "neither", "without"]);
+const LEAVE_NEGATORS = new Set(["not", "no", "never", "nor", "neither", "without", "except"]);
 const LEAVE_SKIP = new Set(["only", "the", "just", "merely", "solely"]);
 const REPORT_VERBS = new Set([
   "establish", "establishes", "say", "says", "state", "states", "show", "shows", "hold", "holds",
@@ -2015,7 +2015,7 @@ function formHasWord(form: string, word: string): boolean {
   return false;
 }
 
-/** True when a negator governs this leave form. "only" and "the" do not, so "only with leave" still states leave. */
+/** True when a negator governs this leave form. "only" and "the" do not, so "only with leave" still states leave. "except" does, so "except by leave" does not state leave. */
 function leaveFormNegated(claim: string, index: number): boolean {
   let cursor = index;
   for (let hop = 0; hop < 3; hop += 1) {
@@ -2032,7 +2032,33 @@ function leaveFormNegated(claim: string, index: number): boolean {
 }
 
 /**
+ * True when an actor other than the House follows this leave form before a comma or stop.
+ * A bare without-leave arm is the House's leave. Leave of another actor is not that arm.
+ */
+function nonHouseActorFollows(claim: string, from: number, to: number): boolean {
+  let index = from;
+  const end = to < claim.length ? to : claim.length;
+  let seen = 0;
+  while (index < end && seen < 8) {
+    if (!letterChar(claim.charCodeAt(index))) {
+      const char = claim[index];
+      if (char === "," || char === ";" || char === "." || char === "!" || char === "?" || char === "[") return false;
+      index += 1;
+      continue;
+    }
+    let next = index + 1;
+    while (next < end && letterChar(claim.charCodeAt(next))) next += 1;
+    const head = headOf(claim.slice(index, next));
+    if (head && head !== "house") return true;
+    seen += 1;
+    index = next;
+  }
+  return false;
+}
+
+/**
  * True when [from, to) states with the leave, with leave, or by leave, and a negator does not govern it.
+ * A following actor other than the House keeps it from being bare leave.
  * A bare without-leave arm is the only empty arm this meets. The search starts at from and stops at to.
  */
 function claimStatesBareLeave(claim: string, limiter: string, from: number, to: number): boolean {
@@ -2042,7 +2068,9 @@ function claimStatesBareLeave(claim: string, limiter: string, from: number, to: 
     while (at < to) {
       const found = claim.indexOf(form, at);
       if (found < 0 || found >= to) break;
-      if (boundaryBefore(claim, found) && boundaryAfter(claim, found + form.length) && !leaveFormNegated(claim, found)) return true;
+      if (boundaryBefore(claim, found) && boundaryAfter(claim, found + form.length)
+        && !leaveFormNegated(claim, found)
+        && !nonHouseActorFollows(claim, found + form.length, to)) return true;
       at = found + 1;
     }
   }
