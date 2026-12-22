@@ -6,6 +6,7 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { SideRunOutput } from "./corpora/types";
+import { differentialGate } from "./gate";
 
 function getArg(flag: string, envName: string, fallback?: string): string {
   const idx = process.argv.indexOf(flag);
@@ -162,7 +163,7 @@ function main() {
     totalCases,
     totalWS,
     totalSW,
-    gate: totalWS === 0 ? "PASS" : "FAIL",
+    gate: differentialGate(summaries.map((s) => s.total), totalWS),
     corpora: summaries,
     wsFlips: wsRows,
     swFlips: swRows,
@@ -196,11 +197,31 @@ function main() {
   }
   console.log(md);
 
-  if (totalWS > 0) {
-    console.error("HARD FAIL: " + totalWS + " withhold->serve flip(s) detected.");
+  if (report.gate === "FAIL") {
+    const empty = summaries.filter((s) => s.total === 0).map((s) => s.name);
+    if (totalCases === 0 || empty.length > 0) {
+      console.error(
+        "HARD FAIL: incomplete differential run (cases=" +
+          totalCases +
+          (empty.length > 0 ? ", empty=" + empty.join(",") : "") +
+          ").",
+      );
+    }
+    if (totalWS > 0) {
+      console.error("HARD FAIL: " + totalWS + " withhold->serve flip(s) detected.");
+    }
     process.exit(1);
   }
   process.exit(0);
 }
 
-main();
+const invokedDirectly =
+  process.argv[1] !== undefined && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (invokedDirectly) {
+  try {
+    main();
+  } catch (err) {
+    console.error(err);
+    process.exit(1);
+  }
+}

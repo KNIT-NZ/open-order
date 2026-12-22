@@ -39,6 +39,6 @@ Written into `--out-dir`:
 - `side-base.json` / `side-head.json` — raw single-side decision snapshots
 
 ## Gate Contract & Determinism
-- **Exit 1 (HARD FAIL):** any corpus has one or more `withhold -> serve` (`w->s > 0`) flips relative to base.
-- **Exit 0 (PASS):** `w->s === 0` across all 11 corpora. `serve -> withhold` (`s->w`) flips are reported in the summary and TSV artifact for review without failing the exit code.
+- **Exit 1 (HARD FAIL):** any corpus has one or more `withhold -> serve` (`w->s > 0`) flips relative to base, the total case count is 0, or any corpus yields 0 cases. A missing answer-route `done` event throws and fails the run.
+- **Exit 0 (PASS):** every corpus has at least one case and `w->s === 0`. `serve -> withhold` (`s->w`) flips are reported in the summary and TSV artifact for review without failing the exit code.
 - **Zero network / zero model calls:** `network-guard.ts` replaces `globalThis.fetch` and Node `http`/`https` request functions so any outbound attempt throws `NETWORK_FORBIDDEN_IN_DIFFERENTIAL_CI`. All route scenarios use in-memory stubs.

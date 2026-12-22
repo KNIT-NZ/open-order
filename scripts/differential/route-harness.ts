@@ -38,6 +38,27 @@ function makeUnit(label: string, id: string, body: string) {
   };
 }
 
+/** Reads the answer route's SSE `done` payload. A missing event is a harness failure, not a withhold. */
+export function readAnswerDoneEvent(text: string, id = ""): Record<string, unknown> {
+  let done: Record<string, unknown> | undefined;
+  for (const block of text.split("\n\n")) {
+    let ev = "";
+    const data: string[] = [];
+    for (const line of block.split("\n")) {
+      if (line.startsWith("event: ")) ev = line.slice(7).trim();
+      else if (line.startsWith("data: ")) data.push(line.slice(6));
+    }
+    if (ev === "done" && data.length) {
+      const parsed = JSON.parse(data.join("\n")) as unknown;
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) done = parsed as Record<string, unknown>;
+    }
+  }
+  if (!done) {
+    throw new Error("Harness error: answer route produced no SSE done event" + (id ? " for " + id : ""));
+  }
+  return done;
+}
+
 export async function runRouteScenario(s: RouteScenario): Promise<{
   id: string;
   served: boolean;
@@ -158,16 +179,7 @@ export async function runRouteScenario(s: RouteScenario): Promise<{
     deps as Parameters<typeof runAnswerRoute>[1],
   );
   const text = await response.text();
-  let done: Record<string, unknown> = {};
-  for (const block of text.split("\n\n")) {
-    let ev = "";
-    const data: string[] = [];
-    for (const line of block.split("\n")) {
-      if (line.startsWith("event: ")) ev = line.slice(7).trim();
-      else if (line.startsWith("data: ")) data.push(line.slice(6));
-    }
-    if (ev === "done" && data.length) done = JSON.parse(data.join("\n"));
-  }
+  const done = readAnswerDoneEvent(text, s.id);
   const served = done.abstained === false && done.answerState !== "not_answered";
   return {
     id: s.id,
