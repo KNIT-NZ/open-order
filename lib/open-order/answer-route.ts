@@ -103,7 +103,7 @@ import { AI_UNAVAILABLE_NOTICE, buildStatusLine, splitLeadNotices } from "@/lib/
 import { browserCiteTargetMonitor, isServedAnswer, withheldAnswerText, withheldDiagnostics, withheldDonePayload, withheldTrace } from "@/lib/open-order/withheld-payload";
 import { loadEditionFacts, type EditionFacts } from "@/lib/edition-facts";
 import { producerView, servedTextVerified, type ProducerView, type VerifierInput, type VerifierResult } from "@/lib/ai/claim-support-verifier";
-import { applyP807cq, answerCheckUnavailableReport, p807NeedsRegen, p807Unavailable, textAfterP807, type P807Result } from "@/lib/p807cq/apply";
+import { applyP807cq, answerCheckUnavailableReport, P807_ABSTAIN_TEXT, p807NeedsRegen, p807Unavailable, textAfterP807, type P807Result } from "@/lib/p807cq/apply";
 import { buildP807Exchange } from "@/lib/p807cq/q04-prompt";
 import { claimSupportRouteLines, verifierUnits } from "@/lib/open-order/claim-support-input";
 import { searchProceduralAuthorities } from "@/lib/procedural-search";
@@ -3325,8 +3325,11 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             if (guarded.status === "residual") {
               // The abstain sentence replaces the draft. Record the withhold the
               // draft would have had, without hiding the abstain sentence.
+              // Same flags as a pre-serve abstain, so the state is not_answered.
               notePriorWithhold(beforeGuard);
               outcomeState.settlement = "not_answered";
+              outcomeState.abstained = true;
+              outcomeState.fallbackCode = "sources_insufficient";
             }
             const guardedText = textAfterP807(guarded);
             const unchanged = regensUsed === 0 && guarded.status === "clean" && guarded.text.trim() === originalSubstantive.trim();
@@ -3600,11 +3603,12 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               if (!answerServed()) {
                 // No authorities event: a browser still running an earlier client renders any entry it is sent.
                 // The done list is always present and empty, so no earlier list is shown in its place; the count
-                // of entries the route listed goes with it.
+                // of entries the route listed goes with it. The post-draft abstain sentence stays as written.
                 const withheldAuthorityCount = citationList(answerText).length;
                 release(false);
+                const visibleAnswer = answerText.trim() === P807_ABSTAIN_TEXT ? P807_ABSTAIN_TEXT : withheldAnswerText(answerText);
                 rawSend(event, withheldDonePayload(
-                  decorate(event, { ...data, answerText: withheldAnswerText(answerText), authorities: [] }) as Record<string, unknown>,
+                  decorate(event, { ...data, answerText: visibleAnswer, authorities: [] }) as Record<string, unknown>,
                   withheldAuthorityCount,
                 ));
                 return;

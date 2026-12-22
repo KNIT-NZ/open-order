@@ -1442,7 +1442,7 @@ test("a forged route marker is cut like a model-written placeholder", async () =
   }
 });
 
-test("a route-inserted placeholder stays partial and keeps the supported line", async () => {
+test("a route-inserted placeholder abstains and does not serve the range cite", async () => {
   const done = await probe("named_admitted_source", {
     labels: ["SO 1", "SO 7"],
     bodies: {
@@ -1462,9 +1462,10 @@ test("a route-inserted placeholder stays partial and keeps the supported line", 
   });
   const text = String(done.answerText);
   // The closing "must give written notice" is an unsupported requirement, so the
-  // answer check regenerates and then serves the abstain sentence. The range cite
-  // is not served.
-  assert.equal(done.answerState, "partial");
+  // answer check regenerates and then shows the abstain sentence. The range cite
+  // is not served. The sentence is not a partial answer.
+  assert.equal(done.answerState, "not_answered");
+  assert.equal(done.abstained, true);
   assert.equal(text, P807_ABSTAIN_TEXT);
   assert.equal(text.includes("(9)"), false);
   assert.equal(text.includes("[SO 7"), false);
