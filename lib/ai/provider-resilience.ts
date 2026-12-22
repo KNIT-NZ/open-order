@@ -255,7 +255,8 @@ export function zeroBilledTesterMode(): boolean {
  * The wait is 1,500–2,500 ms with uniform jitter. The retry is skipped when
  * that wait plus the reserve would meet the stream deadline, when the caller's
  * AbortSignal has already aborted, and in the zero-billed tester lane. An abort
- * during the wait clears the timer and rejects at once. Callers that already
+ * during the wait clears the timer and rejects with that signal's AbortError,
+ * or with the deadline AbortError when the signal has none. Callers that already
  * sit inside this function pass retryOwned so they do not start a second retry.
  * This module stays free of Node-only imports because the browser bundle loads
  * it for diagnostic codes.
@@ -287,16 +288,27 @@ function elapsedAbort(): DOMException {
 }
 
 /**
+ * Rejection for an aborted backoff. The signal's own AbortError when it has
+ * one, so a disconnect is not reported as the deadline. Any other value,
+ * including a missing reason, stays the deadline AbortError callers already read.
+ */
+function backoffAbort(signal?: AbortSignal): DOMException {
+  const reason = signal?.reason;
+  if (reason instanceof DOMException && reason.name === "AbortError") return reason;
+  return elapsedAbort();
+}
+
+/**
  * The jittered wait. With no signal this is a plain timer. An abort clears that
  * timer and rejects at once, so the retry does not start a second attempt.
  */
 function retryBackoff(ms: number, signal?: AbortSignal): Promise<void> {
-  if (signal?.aborted) return Promise.reject(elapsedAbort());
+  if (signal?.aborted) return Promise.reject(backoffAbort(signal));
   return new Promise((resolve, reject) => {
     let timer: ReturnType<typeof setTimeout>;
     const onAbort = () => {
       clearTimeout(timer);
-      reject(elapsedAbort());
+      reject(backoffAbort(signal));
     };
     timer = setTimeout(() => {
       signal?.removeEventListener("abort", onAbort);
@@ -339,7 +351,7 @@ async function performProviderRetry<T>(input: {
       if (!shouldRetryOnce(diagnostic) || attempt >= maxAttempts || outOfTime || input.emitted?.()) {
         throw new AiOperationFailure(diagnostic, error);
       }
-      if (input.signal?.aborted) throw elapsedAbort();
+      if (input.signal?.aborted) throw backoffAbort(input.signal);
       input.onRetry?.(diagnostic);
       await sleep(delayMs, input.signal);
     }

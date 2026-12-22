@@ -1994,11 +1994,16 @@ function citedPermissionCount(cited: readonly UnitPolarity[], act: string): numb
 }
 
 /**
- * Stems of the claim's words. One pass, so a later half-word check does not rescan.
- * onEvaluate runs once per call so a test can count evaluations. Production omits it.
+ * @internal Test hook for tests/claim-stem-memo.test.ts.
+ * Production leaves notify unset. Each claimStems evaluation calls it once.
  */
-function claimStems(claim: string, onEvaluate?: () => void): Set<string> {
-  onEvaluate?.();
+export const claimStemReads: { notify?: () => void } = {};
+
+/**
+ * Stems of the claim's words. One pass, so a later half-word check does not rescan.
+ */
+function claimStems(claim: string): Set<string> {
+  claimStemReads.notify?.();
   const stems = new Set<string>();
   let index = 0;
   while (index < claim.length) {
@@ -2065,7 +2070,6 @@ function omitsActQualification(
   act: string,
   claim: string,
   orderClaimFor: (label: string) => { text: string; stems: Set<string> },
-  onClaimStems?: () => void,
 ): boolean {
   const sole = citedPermissionCount(cited, act) <= 1;
   for (const read of cited) {
@@ -2082,9 +2086,9 @@ function omitsActQualification(
       const wideStems = prepared && prepared.text.length > 0 ? prepared.stems : undefined;
       const conditionCarried = qual.condition.length === 0
         ? qual.crossRefs.length === 0 || citedRef
-        : citedRef || carriesMostWords(qual.condition, wideStems ?? claimStems(claim, onClaimStems));
+        : citedRef || carriesMostWords(qual.condition, wideStems ?? claimStems(claim));
       if (!conditionCarried) return true;
-      if (qual.proviso.length > 0 && !carriesMostWords(qual.proviso, claimStems(claim, onClaimStems))) return true;
+      if (qual.proviso.length > 0 && !carriesMostWords(qual.proviso, claimStems(claim))) return true;
     }
   }
   return false;
@@ -2115,12 +2119,10 @@ function omitsActQualification(
  * from the words "provided that". A ban that names a different actor is not a proviso.
  * A timing or scope ban is kept when the claim says at any time, any time, whenever, always, without restriction,
  * or without limit. Withhold only. No length cap.
- * onClaimStems, when passed, runs once per claimStems read. Callers omit it.
  */
 export function answerGrantsProhibitedAct(
   answerText: string,
   units: readonly LabelledUnit[],
-  onClaimStems?: () => void,
 ): boolean {
   const answer = String(answerText ?? "");
   if (units.length === 0) return false;
@@ -2136,7 +2138,7 @@ export function answerGrantsProhibitedAct(
       if (citedIn(paragraph, { citationLabel: label })) parts.push(flat(paragraph));
     }
     const text = parts.join(" ");
-    const value = { text, stems: claimStems(text, onClaimStems) };
+    const value = { text, stems: claimStems(text) };
     orderClaims.set(label, value);
     return value;
   };
@@ -2201,7 +2203,7 @@ export function answerGrantsProhibitedAct(
         const act = readAct.word;
         // A dropped condition or proviso withholds before any grant can excuse a ban.
         // Neighbouring sentences count, so stating the proviso next to the grant is not an omission.
-        if (omitsActQualification(cited, act, qualificationClaim, orderClaimFor, onClaimStems)) return true;
+        if (omitsActQualification(cited, act, qualificationClaim, orderClaimFor)) return true;
         const claimObject = objectAfter(sentenceWords, readAct.to, flatSentence);
         let permitted = false;
         for (const read of cited) {

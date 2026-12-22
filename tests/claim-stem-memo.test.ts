@@ -1,7 +1,7 @@
 // Order-claim stems are read once per claim. Synthetic units only. No model or network call.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { answerGrantsProhibitedAct } from "../lib/ai/act-actor";
+import { answerGrantsProhibitedAct, claimStemReads } from "../lib/ai/act-actor";
 
 type Unit = { citationLabel: string; sectionContent: string };
 
@@ -50,8 +50,12 @@ const bothDroppedSpeaker = bothCarried.replace(
 
 function check(answer: string, units: readonly Unit[]): { withheld: boolean; stems: number } {
   let stems = 0;
-  const withheld = answerGrantsProhibitedAct(answer, units, () => { stems += 1; });
-  return { withheld, stems };
+  claimStemReads.notify = () => { stems += 1; };
+  try {
+    return { withheld: answerGrantsProhibitedAct(answer, units), stems };
+  } finally {
+    claimStemReads.notify = undefined;
+  }
 }
 
 test("order-claim stem reads keep the served and withheld results", () => {
