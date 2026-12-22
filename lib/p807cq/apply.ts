@@ -1,12 +1,13 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { P807_ABSTAIN_TEXT } from "./abstain-text";
 
 const runnerPath = path.join(path.dirname(fileURLToPath(import.meta.url)), "run_p807cq.py");
 const UNAVAILABLE = "p807cq_unavailable";
 
 /** The frozen abstain sentence served after two residual regenerations. */
-export const P807_ABSTAIN_TEXT = "No answer is given: the supplied sources do not support an answer that passes the G1 condition check for this question.";
+export { P807_ABSTAIN_TEXT };
 /** The live test regenerates a residual at most twice. */
 export const P807_MAX_REGENS = 2;
 export const ANSWER_CHECK_UNAVAILABLE_MESSAGE = "The answer check could not run. Please try again.";
