@@ -779,6 +779,28 @@ test("runHybridRetrieval with an empty baseline admits nothing and does not veri
   assert.deepEqual(result.authorities, []);
   assert.equal(result.report.admittedCount, 0);
   assert.equal(result.report.skippedReason, "empty_baseline");
+  assert.equal(result.report.verifyStatus, "skipped");
+});
+
+test("a thrown verify call is a failed attempt and leaves the baseline pack", async () => {
+  const index = withFillers([
+    row({ sectionId: "sec-01", citationLabel: "Item 01", heading: "Tally", sectionContent: `alphaquark ${QUOTE}` }),
+  ]);
+  const baseline = [searchResult("sec-base", "Item base")];
+  const result = await runHybridRetrieval({
+    question: "alphaquark",
+    baseline,
+    index,
+    guards: () => null,
+    callModel: async () => {
+      throw Object.assign(new Error("synthetic"), { statusCode: 503 });
+    },
+  });
+  assert.equal(result.report.verifyStatus, "failed");
+  assert.equal(result.report.verifyCalls, 1);
+  assert.equal(result.report.skippedReason, null);
+  assert.equal(result.report.admittedCount, 0);
+  assert.deepEqual(result.authorities, baseline);
 });
 
 test("an empty baseline is not refilled and a hybrid unit stays outside the admitted pack", async () => {
@@ -799,7 +821,7 @@ test("an empty baseline is not refilled and a hybrid unit stays outside the admi
         newAdmissions: [extra],
         report: {
           clearedFloor: true, queryCount: 1, hybridCount: 1, citationCount: 0, candidateCount: 1,
-          verifyCalls: 1, admittedCount: 1, skippedReason: null, candidateLabels: ["SO 99"], admittedLabels: ["SO 99"], outcomes: [],
+          verifyCalls: 1, admittedCount: 1, skippedReason: null, verifyStatus: "completed", candidateLabels: ["SO 99"], admittedLabels: ["SO 99"], outcomes: [],
         },
       };
     },
@@ -837,7 +859,7 @@ test("a draft citation outside the baseline is not code-admitted", async () => {
       newAdmissions: [so99],
       report: {
         clearedFloor: true, queryCount: 1, hybridCount: 1, citationCount: 0, candidateCount: 1,
-        verifyCalls: 1, admittedCount: 1, skippedReason: null, candidateLabels: ["SO 99"], admittedLabels: ["SO 99"],
+        verifyCalls: 1, admittedCount: 1, skippedReason: null, verifyStatus: "completed", candidateLabels: ["SO 99"], admittedLabels: ["SO 99"],
         outcomes: [],
       },
     }),

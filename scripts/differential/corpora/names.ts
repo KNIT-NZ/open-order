@@ -11,6 +11,7 @@ export const DIFFERENTIAL_CORPUS = {
   corpusMatrixV12: "corpus-matrix-v1.2",
   grid484: "grid484",
   grid8000: "grid8000",
+  governingRole: "governing-role-grid",
 } as const;
 
 export const DIFFERENTIAL_CORPORA = [
@@ -25,6 +26,7 @@ export const DIFFERENTIAL_CORPORA = [
   DIFFERENTIAL_CORPUS.corpusMatrixV12,
   DIFFERENTIAL_CORPUS.grid484,
   DIFFERENTIAL_CORPUS.grid8000,
+  DIFFERENTIAL_CORPUS.governingRole,
 ] as const;
 
 export type DifferentialCorpusName = (typeof DIFFERENTIAL_CORPORA)[number];
