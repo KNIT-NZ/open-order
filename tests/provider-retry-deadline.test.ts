@@ -119,12 +119,30 @@ test("stage retry: non-transient failures are never retried", async () => {
   assert.equal(parse.calls, 1);
 });
 
-test("stage retry: the zero-billed tester lane never retries", async () => {
-  const result = await withEnv("OPEN_ORDER_INFERENCE_MODE", "zero-billed-test",
-    () => wrapped({ at: START + 1_000, failures: Infinity }));
-  assert.equal(result.calls, 1);
-  assert.ok(result.outcome instanceof AiOperationFailure);
-  assert.equal(result.outcome.diagnostic.retryable, true);
+test("stage retry: the zero-billed tester lane retries only answer validation", async () => {
+  const result = await withEnv("OPEN_ORDER_INFERENCE_MODE", "zero-billed-test", async () => {
+    const blocked = await wrapped({ at: START + 1_000, failures: Infinity });
+    let calls = 0;
+    const recovered = await runClaimValidationWithRetry({
+      phase: "claim_validation",
+      answerValidation: true,
+      requestStartedAt: START,
+      deadlineAt: DEADLINE,
+      now: () => START + 1_000,
+      sleep: async () => undefined,
+      invoke: async () => {
+        calls += 1;
+        if (calls === 1) throw providerError(503);
+        return "ok";
+      },
+    });
+    return { blocked, calls, recovered };
+  });
+  assert.equal(result.blocked.calls, 1);
+  assert.ok(result.blocked.outcome instanceof AiOperationFailure);
+  assert.equal(result.blocked.outcome.diagnostic.retryable, true);
+  assert.equal(result.calls, 2);
+  assert.deepEqual(result.recovered, { value: "ok", attempts: 2 });
 });
 
 test("stage retry: wrapper over the same-model layer makes exactly 2 provider calls", async () => {

@@ -243,7 +243,10 @@ function shouldRetryOnce(diagnostic: Omit<AiFailureDiagnostic, "attempts" | "ela
   return diagnostic.httpStatus !== null && RETRYABLE_HTTP_STATUSES.has(diagnostic.httpStatus);
 }
 
-/** True in the opt-in zero-billed tester lane, where application retries are disabled. */
+/**
+ * True in the opt-in zero-billed tester lane. Application retries are disabled
+ * there, except one HTTP 5xx retry for answer validation.
+ */
 export function zeroBilledTesterMode(): boolean {
   return process.env.OPEN_ORDER_INFERENCE_MODE?.trim() === "zero-billed-test";
 }
@@ -251,15 +254,16 @@ export function zeroBilledTesterMode(): boolean {
 /**
  * The only provider retry. One retry, so two attempts, and only for HTTP 500,
  * 502, 503, or 504. Never retries 429, 501, other 4xx, malformed output,
- * validation rejections, or a failure after streamed text was sent.
+ * validation rejections, timeouts, or a failure after streamed text was sent.
  * The wait is 1,500–2,500 ms with uniform jitter. The retry is skipped when
- * that wait plus the reserve would meet the stream deadline, when the caller's
- * AbortSignal has already aborted, and in the zero-billed tester lane. An abort
- * during the wait clears the timer and rejects with that signal's AbortError,
- * or with the deadline AbortError when the signal has none. Callers that already
- * sit inside this function pass retryOwned so they do not start a second retry.
- * This module stays free of Node-only imports because the browser bundle loads
- * it for diagnostic codes.
+ * that wait plus the reserve would meet the stream deadline, or when the
+ * caller's AbortSignal has already aborted. The zero-billed tester lane skips
+ * it too, except answer validation, which keeps this one HTTP 5xx retry.
+ * An abort during the wait clears the timer and rejects with that signal's
+ * AbortError, or with the deadline AbortError when the signal has none.
+ * Callers that already sit inside this function pass retryOwned so they do not
+ * start a second retry. This module stays free of Node-only imports because
+ * the browser bundle loads it for diagnostic codes.
  */
 export async function runClaimValidationWithRetry<T>(input: {
   invoke: () => Promise<T>;
@@ -274,6 +278,16 @@ export async function runClaimValidationWithRetry<T>(input: {
   emitted?: () => boolean;
   /** The caller already owns the single retry. Invoke once and do not retry. */
   retryOwned?: boolean;
+  /**
+   * Set only for answer.validate. With phase claim_validation, the zero-billed
+   * tester lane still allows one retry, and only for HTTP 500, 502, 503, or 504.
+   */
+  answerValidation?: boolean;
+  /**
+   * Overrides the process lane for this call. Tests pass it so they do not
+   * change OPEN_ORDER_INFERENCE_MODE. Production callers leave it unset.
+   */
+  testerLane?: boolean;
   /** Aborts the backoff. An abort skips the retry and rejects without a second attempt. */
   signal?: AbortSignal;
 }): Promise<{ value: T; attempts: number }> {
@@ -327,13 +341,20 @@ async function performProviderRetry<T>(input: {
   now?: () => number;
   sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
   emitted?: () => boolean;
+  answerValidation?: boolean;
+  testerLane?: boolean;
   signal?: AbortSignal;
 }): Promise<{ value: T; attempts: number }> {
   const now = input.now ?? Date.now;
   const sleep = input.sleep ?? retryBackoff;
   const deadlineAt = input.deadlineAt ?? input.requestStartedAt + ANSWER_STREAM_DEADLINE_MS;
   const phase = input.phase ?? "claim_validation";
-  const maxAttempts = zeroBilledTesterMode() ? 1 : STAGE_MAX_ATTEMPTS;
+  // Answer validation is the one stage that keeps a single 5xx retry in the
+  // tester lane. Other stages, including callers that share this default phase,
+  // stay at one attempt there. The status check below still refuses 429 and 4xx.
+  const validateRetry = input.answerValidation === true && phase === "claim_validation";
+  const testerLane = input.testerLane ?? zeroBilledTesterMode();
+  const maxAttempts = testerLane && !validateRetry ? 1 : STAGE_MAX_ATTEMPTS;
   const operationStartedAt = now();
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
     try {
