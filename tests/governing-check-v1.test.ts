@@ -675,6 +675,78 @@ test("flag default-off is byte-identical at the prompt, parser, guards, and site
   assert.equal(off.site2, off.raw);
 });
 
+test("a mixed may and must or shall sentence is vetoed as non-modal and withheld at all three sites", () => {
+  for (const modal of ["must", "shall"] as const) {
+    const sentence = `The Speaker may direct the suspension of the sitting of the House and the Clerk ${modal} record the petition.`;
+    const item = fixture({
+      id: `MIXED-${modal}`,
+      formEnum: "NON_MODAL_OR_AMBIGUOUS",
+      expectedV1: "withhold",
+      sectionKey: "so-9098",
+      unitId: "so-9098",
+      citationLabel: "SO 9098",
+      target: sentence,
+      quote: sentence,
+      actorInRule: "Speaker",
+      actionInRule: "direct",
+      forumInRule: "house",
+    });
+    assert.equal(classifyClause(sentence), "NON_MODAL_OR_AMBIGUOUS", modal);
+    assert.equal(classifyClause(locatedText(item)), "NON_MODAL_OR_AMBIGUOUS", modal);
+    const { bundle } = buildOf(item);
+    assert.equal(bundle, null, modal);
+    const located = locatedText(item);
+    const result = sites(item, bundle, located, located, true);
+    assert.equal(result.site1, "grantee_guard", `${modal} site1`);
+    assert.notEqual(result.site2, "holder", `${modal} site2`);
+    assert.equal(result.site3, "verify_holder_asked", `${modal} site3`);
+  }
+});
+
+test("site 3 does not clear a span from a different sentence of the attested unit", () => {
+  const attested = "The Speaker may direct the suspension of the sitting of the House.";
+  const other = "The Speaker may accept the motion in the House.";
+  const item = fixture({
+    id: "CROSS-SENTENCE-N1",
+    formEnum: "NAMED_ACTOR_MAY",
+    expectedV1: "withhold",
+    sectionKey: "so-9099",
+    unitId: "so-9099",
+    citationLabel: "SO 9099",
+    target: attested,
+    quote: attested,
+    extra: "",
+    actorInRule: "Speaker",
+    actionInRule: "direct",
+    forumInRule: "house",
+  });
+  item.sectionContent = `(1) ${other}\n(2) ${attested}`;
+  const { bundle } = buildOf(item);
+  assert.ok(bundle);
+  assert.equal(bundle.attestation.formEnum, "NAMED_ACTOR_MAY");
+  assert.equal(bundle.attestation.clauseLocator, "so-9099#(2)@s0");
+  assert.deepEqual([...bundle.attestation.requiredQualifiers], []);
+  const source = sourceOf(item);
+  assert.equal(verifyV1AttestationForUnit(bundle, source, item.question, item.forumSetting), true);
+  const otherSpan = `(1) ${other}`;
+  const attestedSpan = `(2) ${attested}`;
+  const map = new Map([[item.unitId, bundle]]);
+  const held = checkHolder(
+    { proposition: otherSpan, text: otherSpan, isFirstBottomLine: true },
+    spanFor(item, otherSpan),
+    item.question,
+    { governingCheck: true, attestations: map, setting: item.forumSetting, servedClaim: attested },
+  );
+  assert.equal(held, "verify_holder_asked");
+  const cleared = checkHolder(
+    { proposition: attestedSpan, text: attestedSpan, isFirstBottomLine: true },
+    spanFor(item, attestedSpan),
+    item.question,
+    { governingCheck: true, attestations: map, setting: item.forumSetting, servedClaim: attested },
+  );
+  assert.equal(cleared, null);
+});
+
 test("scope still runs after a v1 grantee clear", () => {
   const item = FIXTURES.find((entry) => entry.id === "NAMED-MAY-P1");
   assert.ok(item);
