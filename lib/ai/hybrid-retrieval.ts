@@ -1,9 +1,15 @@
 import { CLOSED_CLASS } from "@/lib/closed-class.js";
+import { CONCEPT_REGISTRY } from "@/lib/concept-registry";
 import { stem } from "@/lib/procedural-mechanisms";
 import type { ProceduralSearchResult } from "@/lib/procedural-search";
 import rawParams from "./hybrid-retrieval-params.json";
-import { buildSourceVerifyPrompt, SOURCE_VERIFY_SYSTEM_PROMPT } from "./hybrid-retrieval-prompt";
+import { buildSourceVerifyPrompt, sourceVerifySystemPrompt } from "./hybrid-retrieval-prompt";
 import type { HybridGuardFn } from "./hybrid-retrieval-guards";
+import {
+  B3_MAX_VERIFY_CANDIDATES,
+  RECALL_OFF,
+  type RecallSelection,
+} from "./recall-selectors";
 
 export type HybridRetrievalParams = {
   schemaVersion: number;
@@ -129,6 +135,9 @@ export type HybridCandidateOutcome = {
   reason: string;
 };
 
+/** Whether source.verify was not asked, skipped, finished, or attempted and failed. */
+export type HybridVerifyStatus = "not_run" | "skipped" | "completed" | "failed";
+
 export type HybridRetrievalReport = {
   clearedFloor: boolean;
   queryCount: number;
@@ -138,6 +147,8 @@ export type HybridRetrievalReport = {
   verifyCalls: number;
   admittedCount: number;
   skippedReason: string | null;
+  /** Not copied into streamed diagnostics. */
+  verifyStatus: HybridVerifyStatus;
   candidateLabels: string[];
   admittedLabels: string[];
   outcomes: HybridCandidateOutcome[];
@@ -236,7 +247,7 @@ function labelKeys(label: string): string[] {
   return keys;
 }
 
-function citationKeys(text: string): string[] {
+export function citationKeys(text: string): string[] {
   const found: Array<{ index: number; key: string }> = [];
   const standing = /\b(?:Standing\s+Orders?|SO)\s+(\d+[A-Z]{0,2})\b/gi;
   const ruling = /\b(?:Speakers['’]?\s+Rulings?\s+|SR\s+)(\d{1,3}\/\d{1,2})\b/gi;
@@ -313,6 +324,42 @@ function sectionText(row: CorpusIndexRow): string {
   return `${row.heading ?? ""}\n${(row.path ?? []).join(" ")}\n${row.sectionContent ?? ""}`;
 }
 
+function adjacentIdsFromKeys(keyToId: ReadonlyMap<string, string>): Map<string, string[]> {
+  const adjacent = new Map<string, string[]>();
+  const chain = [...keyToId.entries()]
+    .flatMap(([key, sectionId]) => {
+      const parts = soParts(key);
+      return parts ? [{ key, sectionId, ...parts }] : [];
+    })
+    .sort((left, right) => left.n - right.n || (left.suffix < right.suffix ? -1 : left.suffix > right.suffix ? 1 : 0) || compareSectionId(left.sectionId, right.sectionId));
+  const linkAdjacent = (leftId: string, rightId: string) => {
+    const left = adjacent.get(leftId) ?? [];
+    const right = adjacent.get(rightId) ?? [];
+    if (!left.includes(rightId)) left.push(rightId);
+    if (!right.includes(leftId)) right.push(leftId);
+    adjacent.set(leftId, left);
+    adjacent.set(rightId, right);
+  };
+  for (let index = 1; index < chain.length; index += 1) {
+    const previous = chain[index - 1];
+    const current = chain[index];
+    if (!previous || !current) continue;
+    if (Math.abs(current.n - previous.n) > 1) continue;
+    linkAdjacent(previous.sectionId, current.sectionId);
+  }
+  return adjacent;
+}
+
+function keyToIdFromIndex(index: CorpusIndex): Map<string, string> {
+  const keyToId = new Map<string, string>();
+  for (const section of index.sections) {
+    for (const key of labelKeys(section.result.citationLabel)) {
+      if (!keyToId.has(key)) keyToId.set(key, section.sectionId);
+    }
+  }
+  return keyToId;
+}
+
 export function buildCorpusIndex(
   rows: readonly CorpusIndexRow[],
   params: HybridRetrievalParams = HYBRID_RETRIEVAL_PARAMS,
@@ -377,30 +424,7 @@ export function buildCorpusIndex(
     }
   }
 
-  const adjacent = new Map<string, string[]>();
-  if (params.adjacentOrderEdge) {
-    const chain = [...keyToId.entries()]
-      .flatMap(([key, sectionId]) => {
-        const parts = soParts(key);
-        return parts ? [{ key, sectionId, ...parts }] : [];
-      })
-      .sort((left, right) => left.n - right.n || (left.suffix < right.suffix ? -1 : left.suffix > right.suffix ? 1 : 0) || compareSectionId(left.sectionId, right.sectionId));
-    const linkAdjacent = (leftId: string, rightId: string) => {
-      const left = adjacent.get(leftId) ?? [];
-      const right = adjacent.get(rightId) ?? [];
-      if (!left.includes(rightId)) left.push(rightId);
-      if (!right.includes(leftId)) right.push(leftId);
-      adjacent.set(leftId, left);
-      adjacent.set(rightId, right);
-    };
-    for (let index = 1; index < chain.length; index += 1) {
-      const previous = chain[index - 1];
-      const current = chain[index];
-      if (!previous || !current) continue;
-      if (Math.abs(current.n - previous.n) > 1) continue;
-      linkAdjacent(previous.sectionId, current.sectionId);
-    }
-  }
+  const adjacent = params.adjacentOrderEdge ? adjacentIdsFromKeys(keyToId) : new Map<string, string[]>();
 
   const sections: IndexedSection[] = drafts.map((draft) => ({
     sectionId: draft.sectionId,
@@ -629,8 +653,11 @@ function selectCitationNeighbors(
   queries: readonly string[],
   seedIds: readonly string[],
   blocked: ReadonlySet<string>,
+  adjacentOverride?: ReadonlyMap<string, readonly string[]> | null,
 ): RankedHybridCandidate[] {
   const params = index.params;
+  const adjacentOf = (section: IndexedSection): readonly string[] =>
+    adjacentOverride?.get(section.sectionId) ?? section.adjacentNeighborIds;
   if (!params.rankCitationNeighborsByBm25) {
     const added: RankedHybridCandidate[] = [];
     const seen = new Set<string>();
@@ -640,7 +667,7 @@ function selectCitationNeighbors(
       if (!seedId) continue;
       const seed = index.byId.get(seedId);
       if (!seed) continue;
-      const neighborIds = [...seed.explicitNeighborIds, ...seed.adjacentNeighborIds];
+      const neighborIds = [...seed.explicitNeighborIds, ...adjacentOf(seed)];
       let taken = 0;
       for (const neighborId of neighborIds) {
         if (taken >= params.maxCitationNeighborsPerSeed) break;
@@ -674,7 +701,7 @@ function selectCitationNeighbors(
     if (!seed) continue;
     const considered = [
       ...seed.explicitNeighborIds.map((id) => ({ id, explicit: true })),
-      ...seed.adjacentNeighborIds.map((id) => ({ id, explicit: false })),
+      ...adjacentOf(seed).map((id) => ({ id, explicit: false })),
     ];
     const fromSeed: NeighborPoolItem[] = [];
     const seenHere = new Set<string>();
@@ -738,16 +765,128 @@ export type HybridCandidateSet = {
   seedKept: number;
 };
 
+const B3_EXTRA_QUERIES = 4;
+
+function retrievalParamsFor(params: HybridRetrievalParams, selection: RecallSelection): HybridRetrievalParams {
+  if (!selection.b3) return params;
+  return { ...params, adjacentOrderEdge: true, maxVerifyCandidates: B3_MAX_VERIFY_CANDIDATES };
+}
+
+function conceptTriggers(question: string, plan: PlannerQueryInput | null | undefined): string {
+  const situation = plan?.situation;
+  return normalizeWhitespace([
+    question,
+    ...(plan?.searchQueries ?? []),
+    ...(plan?.salientTerms ?? []),
+    situation?.action ?? "",
+    situation?.decisionQuestion ?? "",
+    situation?.setting ?? "",
+    situation?.actor ?? "",
+    ...(situation?.evidenceQueries ?? []),
+  ].join(" ")).toLowerCase();
+}
+
+/** B3 only. Base planner queries stay in front; concept and heading queries are appended. */
+function expandPlannerQueries(
+  question: string,
+  plan: PlannerQueryInput | null | undefined,
+  params: HybridRetrievalParams,
+  index: CorpusIndex,
+): string[] {
+  const base = extractPlannerQueries(question, plan, params);
+  const haystack = conceptTriggers(question, plan);
+  const hayTokens = new Set(tokenizeCorpusText(haystack, params.minTokenLen));
+  const additions: string[] = [];
+  for (const concept of CONCEPT_REGISTRY) {
+    const triggers = [...concept.aliases, ...(concept.plannerTriggers ?? []), ...concept.preferredQueries];
+    const matched = triggers.some((trigger) => {
+      const text = normalizeWhitespace(trigger).toLowerCase();
+      return text.length > 0 && haystack.includes(text);
+    });
+    if (!matched) continue;
+    additions.push(...concept.preferredQueries);
+    for (const slot of concept.slots) additions.push(...(slot.headings ?? []));
+  }
+  const covered: string[] = [];
+  for (const section of index.sections) {
+    const heading = normalizeWhitespace(section.result.heading ?? "");
+    if (!heading) continue;
+    const tokens = tokenizeCorpusText(heading, params.minTokenLen);
+    if (tokens.length < 2 || !tokens.every((token) => hayTokens.has(token))) continue;
+    covered.push(heading);
+  }
+  covered.sort((left, right) => left.length - right.length || (left < right ? -1 : left > right ? 1 : 0));
+  const seenHeadings = new Set<string>();
+  for (const heading of covered) {
+    const key = heading.toLowerCase();
+    if (seenHeadings.has(key)) continue;
+    seenHeadings.add(key);
+    additions.push(heading);
+    if (seenHeadings.size >= 2) break;
+  }
+  const seen = new Set(base.map((query) => tokenizeCorpusText(query, params.minTokenLen).join(" ")));
+  const extra: string[] = [];
+  for (const query of additions) {
+    if (extra.length >= B3_EXTRA_QUERIES) break;
+    const text = normalizeWhitespace(query);
+    if (!text) continue;
+    const key = tokenizeCorpusText(text, params.minTokenLen).join(" ");
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    extra.push(text);
+  }
+  return extra.length === 0 ? base : [...base, ...extra];
+}
+
+function promoteExplicitSeeds(
+  index: CorpusIndex,
+  queries: readonly string[],
+  baselineIds: readonly string[],
+  hybridList: readonly RankedHybridCandidate[],
+  params: HybridRetrievalParams,
+): RankedHybridCandidate[] {
+  const cap = params.maxCitationAdded;
+  const promoted: RankedHybridCandidate[] = [];
+  const seen = new Set<string>([...baselineIds, ...hybridList.map((candidate) => candidate.sectionId)]);
+  const sources = [
+    ...baselineIds,
+    ...hybridList.slice(0, params.citationSeedCount).map((candidate) => candidate.sectionId),
+  ];
+  for (const sourceId of sources) {
+    if (promoted.length >= cap) break;
+    const source = index.byId.get(sourceId);
+    if (!source) continue;
+    for (const neighborId of source.explicitNeighborIds) {
+      if (promoted.length >= cap) break;
+      if (seen.has(neighborId)) continue;
+      const neighbor = index.byId.get(neighborId);
+      if (!neighbor || isEmptySection(neighbor)) continue;
+      seen.add(neighborId);
+      promoted.push(toCandidate(neighbor, maxScoreAcrossQueries(neighbor, queries, index), "seed", null, true));
+    }
+  }
+  return promoted;
+}
+
+function originAdmissible(origin: HybridRetrievalOrigin, selection: RecallSelection): boolean {
+  if (origin === "seed") return true;
+  return selection.b1 && (origin === "explicit-edge" || origin === "bm25-neighbour");
+}
+
 export function retrieveHybridCandidates(input: {
   question: string;
   plan?: PlannerQueryInput | null;
   index: CorpusIndex;
   baselineIds?: readonly string[];
+  selection?: RecallSelection;
 }): HybridCandidateSet {
-  const params = input.index.params;
+  const selection = input.selection ?? RECALL_OFF;
+  const params = retrievalParamsFor(input.index.params, selection);
   const baselineIds = input.baselineIds ?? [];
   const baseline = new Set(baselineIds);
-  const queries = extractPlannerQueries(input.question, input.plan, params);
+  const queries = selection.b3
+    ? expandPlannerQueries(input.question, input.plan, input.index.params, input.index)
+    : extractPlannerQueries(input.question, input.plan, input.index.params);
   const ranked = queries.map((query) => rankQuery(input.index, query, baseline));
   const clearedFloor = ranked.some((entry) => entry.cleared);
   const empty: HybridCandidateSet = {
@@ -760,17 +899,31 @@ export function retrieveHybridCandidates(input: {
     citationCount: 0,
     seedKept: 0,
   };
-  if (!clearedFloor) return empty;
-  const { hybridList, seedKept } = mergeQueryLists(ranked.map((entry) => entry.kept), params);
-  const blocked = new Set<string>([...baselineIds, ...hybridList.map((candidate) => candidate.sectionId)]);
+  const { hybridList, seedKept } = clearedFloor
+    ? mergeQueryLists(ranked.map((entry) => entry.kept), params)
+    : { hybridList: [] as RankedHybridCandidate[], seedKept: 0 };
+  const promoted = selection.b2
+    ? promoteExplicitSeeds(input.index, queries, baselineIds, hybridList, params)
+    : [];
+  if (!clearedFloor && promoted.length === 0) return empty;
+  const blocked = new Set<string>([
+    ...baselineIds,
+    ...hybridList.map((candidate) => candidate.sectionId),
+    ...promoted.map((candidate) => candidate.sectionId),
+  ]);
+  const adjacentOverride = selection.b3 && !input.index.params.adjacentOrderEdge
+    ? adjacentIdsFromKeys(keyToIdFromIndex(input.index))
+    : null;
   const citationNeighbors = selectCitationNeighbors(
     input.index,
     queries,
     citationSeedIds(hybridList, baselineIds, params),
     blocked,
+    adjacentOverride,
   );
-  const hybridSlots = Math.max(seedKept, Math.max(0, params.maxVerifyCandidates - citationNeighbors.length));
-  const hybridSlice = hybridList.slice(0, hybridSlots);
+  const head = [...promoted, ...hybridList];
+  const hybridSlots = Math.max(seedKept + promoted.length, Math.max(0, params.maxVerifyCandidates - citationNeighbors.length));
+  const hybridSlice = head.slice(0, hybridSlots);
   const candidates = [...hybridSlice, ...citationNeighbors].slice(0, params.maxVerifyCandidates);
   const hybridCount = candidates.filter((candidate) => candidate.origin === "seed").length;
   const citationCount = candidates.filter((candidate) => candidate.origin !== "seed").length;
@@ -784,6 +937,31 @@ export function retrieveHybridCandidates(input: {
     citationCount,
     seedKept,
   };
+}
+
+/** Candidate set the route would verify. An empty baseline stays empty unless selector B1 is on. */
+export function collectRecallCandidates(input: {
+  question: string;
+  plan?: PlannerQueryInput | null;
+  index: CorpusIndex;
+  baselineIds?: readonly string[];
+  selection?: RecallSelection;
+}): HybridCandidateSet {
+  const selection = input.selection ?? RECALL_OFF;
+  const baselineIds = input.baselineIds ?? [];
+  if (baselineIds.length === 0 && !selection.b1) {
+    return {
+      queries: [],
+      clearedFloor: false,
+      hybridList: [],
+      citationNeighbors: [],
+      candidates: [],
+      hybridCount: 0,
+      citationCount: 0,
+      seedKept: 0,
+    };
+  }
+  return retrieveHybridCandidates({ ...input, baselineIds, selection });
 }
 
 const FORUM_CHECKS = new Set(["parliamentary_procedure", "other_body", "non_procedural"]);
@@ -823,6 +1001,17 @@ function parseVerifyResponse(value: unknown): VerifyResponse | null {
   };
 }
 
+function verifyStatusFor(
+  verifyCalls: number,
+  skippedReason: string | null,
+  explicit?: HybridVerifyStatus,
+): HybridVerifyStatus {
+  if (explicit) return explicit;
+  if (verifyCalls > 0 && skippedReason === null) return "completed";
+  if (skippedReason !== null) return "skipped";
+  return "not_run";
+}
+
 function reportFrom(
   retrieved: HybridCandidateSet,
   extra: Partial<HybridRetrievalReport> & Pick<HybridRetrievalReport, "verifyCalls" | "admittedCount" | "skippedReason" | "admittedLabels" | "outcomes">,
@@ -837,6 +1026,7 @@ function reportFrom(
     verifyCalls: extra.verifyCalls,
     admittedCount: extra.admittedCount,
     skippedReason: extra.skippedReason,
+    verifyStatus: verifyStatusFor(extra.verifyCalls, extra.skippedReason, extra.verifyStatus),
     admittedLabels: extra.admittedLabels,
     outcomes: extra.outcomes,
   };
@@ -851,10 +1041,12 @@ export async function runHybridRetrieval(input: {
   guards: HybridGuardFn;
   deadlineAt?: number;
   now?: () => number;
+  selection?: RecallSelection;
 }): Promise<HybridRetrievalResult> {
+  const selection = input.selection ?? RECALL_OFF;
   const params = input.index.params;
   const baseline = input.baseline.slice();
-  if (baseline.length === 0) {
+  if (baseline.length === 0 && !selection.b1) {
     return {
       authorities: [],
       newAdmissions: [],
@@ -867,6 +1059,7 @@ export async function runHybridRetrieval(input: {
         verifyCalls: 0,
         admittedCount: 0,
         skippedReason: "empty_baseline",
+        verifyStatus: "skipped",
         candidateLabels: [],
         admittedLabels: [],
         outcomes: [],
@@ -878,6 +1071,7 @@ export async function runHybridRetrieval(input: {
     plan: input.plan,
     index: input.index,
     baselineIds: baseline.map((authority) => authority.sectionId),
+    selection,
   });
   const unchanged = (): HybridRetrievalResult => ({
     authorities: baseline,
@@ -890,7 +1084,7 @@ export async function runHybridRetrieval(input: {
       outcomes: [],
     }),
   });
-  if (!retrieved.clearedFloor || retrieved.candidates.length === 0) return unchanged();
+  if (retrieved.candidates.length === 0 || (!retrieved.clearedFloor && !selection.b2)) return unchanged();
 
   const now = input.now ?? Date.now;
   if (typeof input.deadlineAt === "number" && input.deadlineAt - now() < params.minDeadlineReserveMs) {
@@ -933,21 +1127,43 @@ export async function runHybridRetrieval(input: {
   let parsed: VerifyResponse | null = null;
   if (verifyCalls < params.maxExtraRequests) {
     verifyCalls += 1;
-    const raw = await input.callModel({
-      task: "source.verify",
-      systemInstruction: SOURCE_VERIFY_SYSTEM_PROMPT,
-      prompt: buildSourceVerifyPrompt(input.question, presented.map((item) => ({
-        id: item.candidate.sectionId,
-        citationLabel: item.candidate.citationLabel,
-        documentCorpus: item.candidate.result.documentCorpus,
-        retrievalOrigin: item.candidate.origin,
-        heading: item.candidate.heading,
-        path: item.candidate.path,
-        text: item.text,
-      }))),
-      temperature: params.verifyTemperature,
-      timeoutMs: params.verifyTimeoutMs,
-    });
+    let raw: unknown;
+    try {
+      raw = await input.callModel({
+        task: "source.verify",
+        systemInstruction: sourceVerifySystemPrompt(selection.b1),
+        prompt: buildSourceVerifyPrompt(input.question, presented.map((item) => ({
+          id: item.candidate.sectionId,
+          citationLabel: item.candidate.citationLabel,
+          documentCorpus: item.candidate.result.documentCorpus,
+          retrievalOrigin: item.candidate.origin,
+          heading: item.candidate.heading,
+          path: item.candidate.path,
+          text: item.text,
+        }))),
+        temperature: params.verifyTemperature,
+        timeoutMs: params.verifyTimeoutMs,
+      });
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") throw error;
+      return {
+        authorities: baseline,
+        newAdmissions: [],
+        report: reportFrom(retrieved, {
+          verifyCalls,
+          admittedCount: 0,
+          skippedReason: null,
+          verifyStatus: "failed",
+          admittedLabels: [],
+          outcomes: presented.map((item) => ({
+            sectionId: item.candidate.sectionId,
+            citationLabel: item.candidate.citationLabel,
+            admitted: false,
+            reason: "verify_failed",
+          })),
+        }),
+      };
+    }
     parsed = parseVerifyResponse(raw);
   }
 
@@ -988,7 +1204,7 @@ export async function runHybridRetrieval(input: {
       });
       continue;
     }
-    if (candidate.origin !== "seed") {
+    if (!originAdmissible(candidate.origin, selection)) {
       outcomes.push({
         sectionId: candidate.sectionId,
         citationLabel: candidate.citationLabel,

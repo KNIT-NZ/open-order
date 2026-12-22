@@ -1,6 +1,6 @@
 # Differential Corpus Runner Bundle
 
-Deterministic, offline differential corpus suite comparing a base worktree against a head worktree across all 11 public and synthetic parliamentary-procedure corpora.
+Deterministic, offline differential corpus suite comparing a base worktree against a head worktree across all 12 public and synthetic parliamentary-procedure corpora.
 
 ## Corpora Included (11)
 1. `ow2` — Standing Orders grant/ban/exception restatements (reads `data/sources/standing-orders-2026-old-pack-sections.json`)
@@ -14,6 +14,7 @@ Deterministic, offline differential corpus suite comparing a base worktree again
 9. `corpus-matrix-v1.2` — 1,033 joined matrix cases (reads `tests/fixtures/corpus-matrix-v1.2.json` + `tests/fixtures/so-pack.json`)
 10. `grid484` — 484 (22x22) direct polarity grid cases
 11. `grid8000` — 8,000 seeded direct polarity grid cases (default `SEED=2026`)
+12. `governing-role-grid` — synthetic route cases that label a governing, related, or subordinate pack and an expected serve or withhold
 
 ## Usage
 

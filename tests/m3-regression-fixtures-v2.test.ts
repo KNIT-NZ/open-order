@@ -181,6 +181,11 @@ const ROUTE_ACT_WITHHELD = new Set([
   "bracket M3FX-C05 claim_fail",
 ]);
 // The post-generation check replaces these claims, so the route does not serve them word for word.
+// A ruling whose text cites a standing order that is not in the pack is withheld before drafting.
+const ROUTE_ABSENT_ORDER = new Set([
+  "prose M3FX-C11 claim_pass",
+  "bracket M3FX-C11 claim_pass",
+]);
 const ROUTE_ANSWER_CHECK = new Set([
   "prose M3FX-A01 claim_pass",
   "bracket M3FX-A01 claim_pass",
@@ -372,6 +377,10 @@ for (const fixture of doc.fixtures) {
       test(`M3 v2 route ${form} ${fixture.fixture_id} ${side}`, { todo: todo("route", form, fixture, side) }, async () => {
         const verdict = await routeVerdict(text, unit);
         if (ROUTE_ACT_WITHHELD.has(`${form} ${fixture.fixture_id} ${side}`)) {
+          assertActWithheld(`${form} ${fixture.fixture_id} ${side}`, verdict);
+          return;
+        }
+        if (ROUTE_ABSENT_ORDER.has(`${form} ${fixture.fixture_id} ${side}`)) {
           assertActWithheld(`${form} ${fixture.fixture_id} ${side}`, verdict);
           return;
         }

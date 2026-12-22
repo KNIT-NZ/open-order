@@ -13,6 +13,8 @@ import { deterministicSearchPlan, repairSearchPlanReply, searchPlanSchema, type 
 import { AiProviderError } from "@/lib/ai/errors";
 import { generateJson, streamText } from "@/lib/ai";
 import { buildCorpusIndex, runHybridRetrieval, type CorpusIndex, type HybridRetrievalReport } from "@/lib/ai/hybrid-retrieval";
+import { withholdForUnverifiedGoverningAuthority } from "@/lib/ai/governing-authority-guard";
+import { mergeRecallAdmissions, recallSelectionFromEnv } from "@/lib/ai/recall-selectors";
 import { loadHybridCorpusIndex } from "@/lib/ai/hybrid-retrieval-db";
 import { createHybridAdmissionGuards } from "@/lib/ai/hybrid-retrieval-guards";
 import { createGroqQuestionBudget } from "@/lib/ai/groq";
@@ -104,7 +106,7 @@ import { browserCiteTargetMonitor, isServedAnswer, withheldAnswerText, withheldD
 import { loadEditionFacts, type EditionFacts } from "@/lib/edition-facts";
 import { producerView, servedTextVerified, type ProducerView, type VerifierInput, type VerifierResult } from "@/lib/ai/claim-support-verifier";
 import { applyP807cq, answerCheckUnavailableReport, p807NeedsRegen, p807Unavailable, textAfterP807, type P807Result } from "@/lib/p807cq/apply";
-import { buildP807Exchange } from "@/lib/p807cq/q04-prompt";
+import { buildP807Exchange, extractPart3Answer, hasThreePartHeading, isThreePartDraft, stripPartScratchpad } from "@/lib/p807cq/q04-prompt";
 import { claimSupportRouteLines, verifierUnits } from "@/lib/open-order/claim-support-input";
 import { searchProceduralAuthorities } from "@/lib/procedural-search";
 import { createRequestSearch, mapOrdered } from "@/lib/request-search.js";
@@ -1223,8 +1225,10 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           });
           let v517Selection = v517BaseSelection;
           // The loader and verifier stay idle unless this flag is exactly "1", or a test injects the runner.
-          // An empty baseline is not refilled. Admitted hybrid units are not copied into the code-admitted pack.
-          if ((process.env.OPEN_ORDER_HYBRID_RETRIEVAL === "1" || deps.runHybridRetrieval) && v517BaseSelection.finalAuthorities.length > 0) {
+          // With every recall selector off, an empty baseline is not refilled and hybrid admissions stay out of the pack.
+          const recallSelection = recallSelectionFromEnv();
+          const hybridRequested = process.env.OPEN_ORDER_HYBRID_RETRIEVAL === "1" || Boolean(deps.runHybridRetrieval);
+          if (hybridRequested && (v517BaseSelection.finalAuthorities.length > 0 || recallSelection.b1)) {
             try {
               const loadIndex = deps.loadHybridCorpusIndex ?? loadHybridCorpusIndex;
               let index: CorpusIndex;
@@ -1246,18 +1250,33 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 callModel: (request) => {
                   const timeoutSignal = AbortSignal.timeout(request.timeoutMs);
                   const signal = activeSignal ? abortSignalAny([activeSignal, timeoutSignal]) : timeoutSignal;
-                  return generate({
+                  const invoke = () => generate({
                     task: request.task,
                     systemInstruction: request.systemInstruction,
                     prompt: request.prompt,
                     temperature: request.temperature,
                     signal,
+                    retryOwned: true,
                     budgetDeadlineAt,
                     groqQuestionBudget,
                     onProviderRetry: noteRetry,
                     onProviderAttempt: (attempt) => recordAttempt(request.task, attempt),
                     onProviderAttemptStart: beginAttempt,
                   });
+                  if (request.task !== "source.verify") return invoke();
+                  return runClaimValidationWithRetry({
+                    sourceVerification: true,
+                    requestStartedAt: started,
+                    deadlineAt: budgetDeadlineAt,
+                    now: deps.retryClock?.now,
+                    sleep: deps.retryClock?.sleep,
+                    signal: activeSignal,
+                    invoke,
+                    onRetry: () => send("stage", {
+                      key: "selecting",
+                      label: "Retrying source verification after a transient AI-service error",
+                    }),
+                  }).then((result) => result.value);
                 },
                 guards: createHybridAdmissionGuards(question, {
                   setting: retrievalSituation?.setting,
@@ -1265,9 +1284,14 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 }),
                 deadlineAt: budgetDeadlineAt,
                 now: deps.retryClock?.now,
+                selection: recallSelection,
               });
               hybridRetrievalReport = hybrid.report;
-            } catch {
+              if (recallSelection.b1 && hybrid.newAdmissions.length > 0) {
+                v517Selection = mergeRecallAdmissions(v517BaseSelection, hybrid.newAdmissions);
+              }
+            } catch (error) {
+              if (error instanceof DOMException && error.name === "AbortError") throw error;
               v517Selection = v517BaseSelection;
               hybridRetrievalReport = null;
             }
@@ -1362,7 +1386,8 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           };
           let v40AuthoritySet = [...v517Selection.finalAuthorities];
           // A2: model output may reject, rank or phrase within the code-admitted set; it never adds or swaps a unit.
-          const codeAdmittedById = new Map(v517BaseSelection.finalAuthorities.map((authority) => [authority.sectionId, authority]));
+          // The set is the selector pack. Selector B1 is the only writer that copies hybrid admissions into it, and it defaults off.
+          const codeAdmittedById = new Map(v517Selection.finalAuthorities.map((authority) => [authority.sectionId, authority]));
           const codeAdmittedIds: ReadonlySet<string> = new Set(codeAdmittedById.keys());
           const withinCodeAdmitted = (list: Array<{ sectionId: string }>) =>
             list.flatMap((item) => {
@@ -1723,6 +1748,17 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               }
             }
           }
+          // A related pack is not drafted when nothing nominated or recovered a governing witness.
+          // Clearing the pack here uses the existing no-authority fallback and never restores a unit.
+          if (withholdForUnverifiedGoverningAuthority({
+            nominationCount: adjudicationTrace.nominationCount,
+            evidenceRecovery: outcomeState.evidenceRecovery === true,
+            actAttestationUnconfirmed: outcomeState.uncertainty.some((item) => item.facet === "act_attestation_unconfirmed"),
+            authorities: selected.finalAuthorities,
+            verification: hybridRetrievalReport,
+          })) {
+            selected = { ...selected, finalAuthorities: [] };
+          }
           const admittedBeforeForumFilter = selected.finalAuthorities.length;
           const forumSetting = plan.situation?.setting ?? "";
           const forumKept = [];
@@ -2058,6 +2094,17 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             // Outage only: the option text the draft wrote under its options heading, read before the prune.
             let outageOptionLeads = outcomeState.adjudicationOutage ? outageOptionLeadText(canonicalOutageDraftHeadings(draftedAnswer)) : [];
             let routePlaceholderSpans: PlaceholderSpan[] = [];
+            // A three-part draft's answer is Part 3. Part 1 and Part 2 lines are
+            // removed before settlement, pruning, claim checks and the answer check.
+            // A partial draft that has a part heading but no Part 3 body is emptied
+            // so the existing empty-draft withhold runs and the scratchpad is not served.
+            let part3Answer = false;
+            if (isThreePartDraft(finalAnswer) || hasThreePartHeading(finalAnswer)) {
+              const body = stripPartScratchpad(extractPart3Answer(finalAnswer) ?? "");
+              finalAnswer = body;
+              part3Answer = body.trim().length > 0;
+            }
+            const readClaims = (text: string) => extractAnswerClaims(text, part3Answer ? { part3: true } : undefined);
             const draftedSettlement = parseSettlement(finalAnswer);
             finalAnswer = draftedSettlement.text;
             outcomeState.settlement = draftedSettlement.settlement;
@@ -2126,7 +2173,8 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               noteCheckedWithholding();
             }
             // A cited prohibition is kept only when that provision's own clause
-            // governs the same main verb. Part 3 is not a served format on this route.
+            // governs the same main verb. This runs on the Part 3 body when the
+            // draft was three-part; Part 1 and Part 2 lines are already gone.
             // The same removal runs again after the post-generation guard, which can replace this text.
             const dropUnattributedProhibitions = (text: string, readMarkdownHeadings = false): string => {
               const noteRemoved = (codes: readonly string[]) => {
@@ -2147,7 +2195,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               // heading can add a removal or a withhold. It cannot turn this withhold into a served answer.
               // A Bottom line left with no body is withheld. The following section is not served in its place.
               const plainWithholds = plain.removedSentences.length > 0 && (
-                extractAnswerClaims(plainPruned).length === 0
+                readClaims(plainPruned).length === 0
                 || bottomLineLacksCitedClaim(plainPruned)
                 || plainBottomLineEmptied(plainFormatted)
               );
@@ -2192,7 +2240,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               const visible = removeEmptyAnswerSections(
                 normalizeAnswerFormatting(canonicalizeMarkdownHeadings(excised).text),
               );
-              if (extractAnswerClaims(visible).length === 0 || bottomLineLacksCitedClaim(visible)) return "";
+              if (readClaims(visible).length === 0 || bottomLineLacksCitedClaim(visible)) return "";
               return withoutEmptiedHeadings(excised);
             };
             finalAnswer = dropUnattributedProhibitions(finalAnswer);
@@ -2413,7 +2461,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             }
 
             finalAnswer = renderInsertedPlaceholders(finalAnswer, placeholderToken);
-            let answerClaims = extractAnswerClaims(finalAnswer);
+            let answerClaims = readClaims(finalAnswer);
 
             if (answerClaims.length === 0) {
               outcomeState.fallbackCode = "no_grounded_claims";
@@ -2540,7 +2588,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 const repairedRewrite = rewriteDraft(repairedAnswer);
                 repairedAnswer = renderInsertedPlaceholders(repairedRewrite.text, placeholderToken);
                 noteClaimRemovals(repairedPrune.removalCodes);
-                const repairedClaims = extractAnswerClaims(repairedAnswer);
+                const repairedClaims = readClaims(repairedAnswer);
                 const repairedCitations = citeCheck(repairedAnswer);
                 const repairedMentions = checkMentions(repairedAnswer);
                 const qualificationVetoes = findOmittedSourceQualifications({
@@ -2863,7 +2911,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               if (appealDiagnostic) claimValidationNote = clientCheckNote([appealDiagnostic]);
             }
 
-            let remainingClaims = extractAnswerClaims(finalAnswer);
+            let remainingClaims = readClaims(finalAnswer);
             let finalCitationValidation = citeCheck(finalAnswer);
             let finalMentionValidation = checkMentions(finalAnswer);
 
@@ -2913,7 +2961,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 if (singleLine && line.length >= 20 && !line.includes("\n") &&
                     /\[[^\]]+\]/.test(line)) {
                   const candidate = normalizeAnswerFormatting(`Bottom line:\n${line}\n\n${finalAnswer}`);
-                  const candidateClaims = extractAnswerClaims(`Bottom line:\n${line}`);
+                  const candidateClaims = readClaims(`Bottom line:\n${line}`);
                   const citationOK = citeCheck(candidate).ok;
                   const mentionOK = checkMentions(candidate).ok;
                   const recoveryRejections = findOmittedSourceQualifications({
@@ -2965,7 +3013,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                         decisions.claims[0].id === candidateClaims[0].id &&
                         decisions.claims[0].supported === true) {
                       finalAnswer = removeEmptyAnswerSections(candidate);
-                      remainingClaims = extractAnswerClaims(finalAnswer);
+                      remainingClaims = readClaims(finalAnswer);
                       finalCitationValidation = citeCheck(finalAnswer);
                       finalMentionValidation = checkMentions(finalAnswer);
                       hasBottomLine = answerSectionHasContent(finalAnswer,"Bottom line:");
@@ -3005,7 +3053,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             }
             if (retainedProse.removed.length > 0) {
               finalAnswer = removeEmptyAnswerSections(retainedProse.text);
-              remainingClaims = extractAnswerClaims(finalAnswer);
+              remainingClaims = readClaims(finalAnswer);
               finalCitationValidation = citeCheck(finalAnswer);
               finalMentionValidation = checkMentions(finalAnswer);
               hasBottomLine = answerSectionHasContent(finalAnswer, "Bottom line:");
