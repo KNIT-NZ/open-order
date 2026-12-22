@@ -49,12 +49,14 @@ import {
 } from "@/lib/procedural-mechanisms.js";
 import { citedSubitemText } from "@/lib/ai/claim-appeal";
 import { parseQuestionAct } from "@/lib/ai/question-act";
+import { governingCheckClearsHolder, type GranteeAttestationBundle } from "@/lib/ai/governing-check";
 
 export type VerifierUnit = {
   sectionId: string;
   citationLabel: string;
   documentCorpus: string;
   heading: string | null;
+  path?: string[];
   sectionContent: string;
 };
 export type TextFingerprint = { length: number; sha256: string };
@@ -74,6 +76,10 @@ export type VerifierInput = {
   routeAuthoredLines: ReadonlySet<string>;
   /** Labels the route marked as not confirmed for the act or the forum. */
   unconfirmedLabels?: readonly string[];
+  /** Explicit opt-in. Absent or false leaves the holder check unchanged. */
+  governingCheck?: boolean;
+  granteeAttestations?: ReadonlyMap<string, GranteeAttestationBundle>;
+  forumSetting?: string;
 };
 export type VerifyCode =
   | "verify_uncited_sentence" | "verify_cite_unresolved" | "verify_cite_pin" | "verify_no_witness"
@@ -588,8 +594,20 @@ function spanHolder(span: WitnessSpan, verbs: Set<string>): { read: HolderRead; 
   return { read: actors.length > 0 ? { kind: "named", actors: actors.slice(0, 1), joint: false } : { kind: "none" }, clause: null };
 }
 
+type HolderClearance = {
+  governingCheck?: boolean;
+  attestations?: ReadonlyMap<string, GranteeAttestationBundle>;
+  setting?: string;
+  servedClaim?: string;
+};
+
 /** The claim holder is the span grantee; the asked actor, when the question names one, must be the holder. */
-export function checkHolder(claim: Pick<ClaimSegment, "proposition" | "isFirstBottomLine">, span: WitnessSpan, question: string): VerifyCode | null {
+export function checkHolder(
+  claim: Pick<ClaimSegment, "proposition" | "isFirstBottomLine" | "text">,
+  span: WitnessSpan,
+  question: string,
+  clearance?: HolderClearance,
+): VerifyCode | null {
   const fromClaim = claimHolder(claim.proposition);
   const fromSpan = spanHolder(span, fromClaim.verbs);
   const asked = granteeAskedActor(question);
@@ -612,7 +630,18 @@ export function checkHolder(claim: Pick<ClaimSegment, "proposition" | "isFirstBo
     if (claim.isFirstBottomLine || aboutAsked) {
       if (fromSpan.read.kind !== "named" || !fromSpan.read.actors.some((actor) => sameActor(actor, askedHead))) return "verify_holder_asked";
       const clause = fromSpan.clause;
-      if (clause && clause.modal === "may" && !clause.negative && granteeHolder(span.text, question, "") !== "holder") return "verify_holder_asked";
+      if (clause && clause.modal === "may" && !clause.negative && granteeHolder(span.text, question, "") !== "holder") {
+        const cleared = governingCheckClearsHolder({
+          governingCheck: clearance?.governingCheck === true,
+          bundle: clearance?.attestations?.get(span.unit.sectionId),
+          unit: span.unit,
+          question,
+          setting: clearance?.setting ?? "",
+          spanText: span.text,
+          servedClaim: clearance?.servedClaim ?? claim.text ?? claim.proposition,
+        });
+        if (!cleared) return "verify_holder_asked";
+      }
     }
   }
   return null;
@@ -765,7 +794,12 @@ function spanChecks(segment: ClaimSegment, span: WitnessSpan, input: VerifierInp
   if (segment.quotes.length > 0 && !segment.quotes.every((quote) => normaliseQuoteStrict(span.text).includes(normaliseQuoteStrict(quote).replace(/[.,;:]$/, "")))) {
     return "verify_no_witness";
   }
-  const holder = checkHolder(segment, span, input.question);
+  const holder = checkHolder(segment, span, input.question, {
+    governingCheck: input.governingCheck === true,
+    attestations: input.granteeAttestations,
+    setting: input.forumSetting ?? "",
+    servedClaim: segment.text,
+  });
   if (holder) return holder;
   const qualification = checkQualifications(segment, span, { answerCitations, authorities: input.authorities, hop: 0 });
   if (qualification) return qualification;

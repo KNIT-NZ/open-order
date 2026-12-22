@@ -2,6 +2,7 @@
  * Verification prompt for one hybrid retrieval pass.
  * No sample questions, cue lists, or authority identifiers.
  */
+import { governingCheckEnabled } from "./governing-check";
 
 export const SOURCE_VERIFY_SYSTEM_PROMPT = `You verify whether presented procedural text governs the question. Return only a JSON object with this shape and no other text:
 {
@@ -30,15 +31,21 @@ Rules:
 7. governsDirectly is true only for a unit whose retrievalOrigin is seed and whose quotation states the rule that governs the question. A unit whose retrievalOrigin is explicit-edge, adjacency, or bm25-neighbour is context only. Do not present it as the cited governing authority, and set governsDirectly false. Otherwise governsDirectly is false and scopeMismatchReason states the mismatch. scopeMismatchReason is null when governsDirectly is true.
 8. Use only the question and the presented text. Do not add citations or facts that are not written there.`;
 
+const RULE_5_OFF = "5. actorInRule, actionInRule, and forumInRule are unused. Set each to null.";
+const RULE_5_ON = "5. actorInRule, actionInRule, and forumInRule are short canonical strings taken from the operative quotation, or null when the value is absent or uncertain. actorInRule names the actor. actionInRule names the verb. forumInRule is house or committee when the quotation names exactly one of those forums, otherwise null.";
+
 const SEED_ONLY_RULE = "7. governsDirectly is true only for a unit whose retrievalOrigin is seed and whose quotation states the rule that governs the question. A unit whose retrievalOrigin is explicit-edge, adjacency, or bm25-neighbour is context only. Do not present it as the cited governing authority, and set governsDirectly false. Otherwise governsDirectly is false and scopeMismatchReason states the mismatch. scopeMismatchReason is null when governsDirectly is true.";
 
 const VERIFIED_NEIGHBOUR_RULE = "7. governsDirectly is true when the quotation states the rule that governs the question and retrievalOrigin is seed, explicit-edge, or bm25-neighbour. A unit whose retrievalOrigin is adjacency is context only. Do not present an adjacency unit as the cited governing authority, and set governsDirectly false for it. Otherwise governsDirectly is false and scopeMismatchReason states the mismatch. scopeMismatchReason is null when governsDirectly is true.";
 
 /** Selector B1 relaxes rule 7 for a verified explicit edge or BM25 neighbour. The default prompt is unchanged. */
-export function sourceVerifySystemPrompt(admitVerifiedNeighbours = false): string {
-  if (!admitVerifiedNeighbours) return SOURCE_VERIFY_SYSTEM_PROMPT;
-  if (!SOURCE_VERIFY_SYSTEM_PROMPT.includes(SEED_ONLY_RULE)) return SOURCE_VERIFY_SYSTEM_PROMPT;
-  return SOURCE_VERIFY_SYSTEM_PROMPT.replace(SEED_ONLY_RULE, VERIFIED_NEIGHBOUR_RULE);
+export function sourceVerifySystemPrompt(admitVerifiedNeighbours = false, governingCheck = governingCheckEnabled()): string {
+  if (!governingCheck && !admitVerifiedNeighbours) return SOURCE_VERIFY_SYSTEM_PROMPT;
+  let prompt = SOURCE_VERIFY_SYSTEM_PROMPT;
+  if (governingCheck && prompt.includes(RULE_5_OFF)) prompt = prompt.replace(RULE_5_OFF, RULE_5_ON);
+  if (!admitVerifiedNeighbours) return prompt;
+  if (!prompt.includes(SEED_ONLY_RULE)) return prompt;
+  return prompt.replace(SEED_ONLY_RULE, VERIFIED_NEIGHBOUR_RULE);
 }
 
 export type SourceVerifyPromptCandidate = {

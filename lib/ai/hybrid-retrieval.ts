@@ -6,6 +6,11 @@ import rawParams from "./hybrid-retrieval-params.json";
 import { buildSourceVerifyPrompt, sourceVerifySystemPrompt } from "./hybrid-retrieval-prompt";
 import type { HybridGuardFn } from "./hybrid-retrieval-guards";
 import {
+  buildGranteeAttestationBundle,
+  governingCheckEnabled,
+  type GranteeAttestationBundle,
+} from "./governing-check";
+import {
   B3_MAX_VERIFY_CANDIDATES,
   RECALL_OFF,
   type RecallSelection,
@@ -158,6 +163,7 @@ export type HybridRetrievalResult = {
   authorities: ProceduralSearchResult[];
   newAdmissions: ProceduralSearchResult[];
   report: HybridRetrievalReport;
+  attestations?: ReadonlyMap<string, GranteeAttestationBundle>;
 };
 
 export type HybridModelRequest = {
@@ -966,7 +972,14 @@ export function collectRecallCandidates(input: {
 
 const FORUM_CHECKS = new Set(["parliamentary_procedure", "other_body", "non_procedural"]);
 
-function parseVerifyResponse(value: unknown): VerifyResponse | null {
+function readVerifyField(value: unknown, governing: boolean): string | null | undefined {
+  if (!governing) return null;
+  if (value === null || value === undefined) return null;
+  if (typeof value === "string") return value;
+  return undefined;
+}
+
+export function parseVerifyResponse(value: unknown, governingCheck = governingCheckEnabled()): VerifyResponse | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const record = value as Record<string, unknown>;
   const forumCheck = record.forumCheck;
@@ -982,14 +995,18 @@ function parseVerifyResponse(value: unknown): VerifyResponse | null {
     if (typeof assessment.operativeRuleQuote !== "string") return null;
     if (typeof assessment.governsDirectly !== "boolean") return null;
     if (assessment.scopeMismatchReason !== null && assessment.scopeMismatchReason !== undefined && typeof assessment.scopeMismatchReason !== "string") return null;
+    const actorInRule = readVerifyField(assessment.actorInRule, governingCheck);
+    const actionInRule = readVerifyField(assessment.actionInRule, governingCheck);
+    const forumInRule = readVerifyField(assessment.forumInRule, governingCheck);
+    if (actorInRule === undefined || actionInRule === undefined || forumInRule === undefined) return null;
     if (seen.has(assessment.id)) return null;
     seen.add(assessment.id);
     assessments.push({
       id: assessment.id,
       operativeRuleQuote: assessment.operativeRuleQuote,
-      actorInRule: null,
-      actionInRule: null,
-      forumInRule: null,
+      actorInRule,
+      actionInRule,
+      forumInRule,
       governsDirectly: assessment.governsDirectly,
       scopeMismatchReason: typeof assessment.scopeMismatchReason === "string" ? assessment.scopeMismatchReason : null,
     });
@@ -1042,12 +1059,18 @@ export async function runHybridRetrieval(input: {
   deadlineAt?: number;
   now?: () => number;
   selection?: RecallSelection;
+  governingCheck?: boolean;
 }): Promise<HybridRetrievalResult> {
   const selection = input.selection ?? RECALL_OFF;
+  const governing = input.governingCheck ?? governingCheckEnabled();
+  const attestations = new Map<string, GranteeAttestationBundle>();
+  const finish = (result: HybridRetrievalResult): HybridRetrievalResult => (
+    governing ? { ...result, attestations } : result
+  );
   const params = input.index.params;
   const baseline = input.baseline.slice();
   if (baseline.length === 0 && !selection.b1) {
-    return {
+    return finish({
       authorities: [],
       newAdmissions: [],
       report: {
@@ -1064,7 +1087,7 @@ export async function runHybridRetrieval(input: {
         admittedLabels: [],
         outcomes: [],
       },
-    };
+    });
   }
   const retrieved = retrieveHybridCandidates({
     question: input.question,
@@ -1073,7 +1096,7 @@ export async function runHybridRetrieval(input: {
     baselineIds: baseline.map((authority) => authority.sectionId),
     selection,
   });
-  const unchanged = (): HybridRetrievalResult => ({
+  const unchanged = (): HybridRetrievalResult => finish({
     authorities: baseline,
     newAdmissions: [],
     report: reportFrom(retrieved, {
@@ -1088,7 +1111,7 @@ export async function runHybridRetrieval(input: {
 
   const now = input.now ?? Date.now;
   if (typeof input.deadlineAt === "number" && input.deadlineAt - now() < params.minDeadlineReserveMs) {
-    return {
+    return finish({
       authorities: baseline,
       newAdmissions: [],
       report: reportFrom(retrieved, {
@@ -1103,10 +1126,10 @@ export async function runHybridRetrieval(input: {
           reason: "deadline",
         })),
       }),
-    };
+    });
   }
   if (params.maxExtraRequests < 1) {
-    return {
+    return finish({
       authorities: baseline,
       newAdmissions: [],
       report: reportFrom(retrieved, {
@@ -1116,7 +1139,7 @@ export async function runHybridRetrieval(input: {
         admittedLabels: [],
         outcomes: [],
       }),
-    };
+    });
   }
 
   const presented = retrieved.candidates.map((candidate) => ({
@@ -1131,7 +1154,7 @@ export async function runHybridRetrieval(input: {
     try {
       raw = await input.callModel({
         task: "source.verify",
-        systemInstruction: sourceVerifySystemPrompt(selection.b1),
+        systemInstruction: sourceVerifySystemPrompt(selection.b1, governing),
         prompt: buildSourceVerifyPrompt(input.question, presented.map((item) => ({
           id: item.candidate.sectionId,
           citationLabel: item.candidate.citationLabel,
@@ -1146,7 +1169,7 @@ export async function runHybridRetrieval(input: {
       });
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") throw error;
-      return {
+      return finish({
         authorities: baseline,
         newAdmissions: [],
         report: reportFrom(retrieved, {
@@ -1162,9 +1185,9 @@ export async function runHybridRetrieval(input: {
             reason: "verify_failed",
           })),
         }),
-      };
+      });
     }
-    parsed = parseVerifyResponse(raw);
+    parsed = parseVerifyResponse(raw, governing);
   }
 
   const outcomes: HybridCandidateOutcome[] = [];
@@ -1241,7 +1264,16 @@ export async function runHybridRetrieval(input: {
       });
       continue;
     }
-    const guard = input.guards(candidate.result);
+    let bundle: GranteeAttestationBundle | null = null;
+    if (governing) {
+      try {
+        bundle = buildGranteeAttestationBundle({ candidate, assessment, params });
+      } catch {
+        bundle = null;
+      }
+      if (bundle && !attestations.has(candidate.sectionId)) attestations.set(candidate.sectionId, bundle);
+    }
+    const guard = governing ? input.guards(candidate.result, bundle) : input.guards(candidate.result);
     if (guard) {
       outcomes.push({
         sectionId: candidate.sectionId,
@@ -1260,7 +1292,7 @@ export async function runHybridRetrieval(input: {
     });
   }
 
-  return {
+  return finish({
     authorities: [...baseline, ...newAdmissions],
     newAdmissions,
     report: reportFrom(retrieved, {
@@ -1270,5 +1302,5 @@ export async function runHybridRetrieval(input: {
       admittedLabels: newAdmissions.map((authority) => authority.citationLabel),
       outcomes,
     }),
-  };
+  });
 }
