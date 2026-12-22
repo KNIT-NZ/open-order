@@ -2,8 +2,10 @@
 // Synthetic units and labels only. Search and models are not called.
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { pathToFileURL } from "node:url";
 import * as actActor from "../lib/ai/act-actor";
 import { answerDraft, askRoute, authority, QUOTE, type AskInput, type AskResult } from "./answer-route-harness";
 
@@ -297,6 +299,20 @@ test("a long run of repeated may in one sentence scales", { timeout: 60_000 }, (
   }), true);
 });
 
+test("a lettered list under one ban stays within a linear bound", { timeout: 60_000 }, () => {
+  const piece = "(a) during oral questions: (b) during a sitting except by leave of the committee: ";
+  for (const size of SCALE_SIZES) {
+    const body = `A select committee must not meet- ${piece.repeat(Math.ceil(size / piece.length))}`;
+    const units = [ban(body)];
+    const answer = claim(`A select committee may meet during a sitting of the House [${LABEL}].`);
+    assert.equal(grants(answer, units), true, String(size));
+    const steps = scanSteps(() => {
+      answerGrantsProhibitedAct!(answer, units);
+    });
+    assertLinear(`lettered list ${size}`, body.length + answer.length, steps);
+  }
+});
+
 test("repeated permissions and prohibitions stay within a linear bound", { timeout: 180_000 }, () => {
   for (const size of SCALE_SIZES) {
     const body = "may speak ".repeat(size) + "must not refer ".repeat(size);
@@ -323,6 +339,13 @@ test("a negator clause, a bracket skip and an exception scan stay within a linea
   scaleShape("exception scan", (size) => ({
     answer: sizedClaim(size, "", repeat(size, "may refer "), `if the Speaker agrees [${LABEL}].`),
     units: [ban("A member must not refer to a synthetic matter unless the Speaker agrees.")],
+  }), false);
+  scaleShape("bare leave", (size) => ({
+    answer: sizedClaim(size, "A member may refer to a synthetic matter ", repeat(size, "note "), `with leave [${LABEL}] [${PERMIT_LABEL}].`),
+    units: [
+      ban("A member may refer to a synthetic matter.", PERMIT_LABEL),
+      ban("A member must not refer to a synthetic matter without leave.", LABEL),
+    ],
   }), false);
   scaleShape("conditional ban", (size) => ({
     answer: sizedClaim(size, "A member may interrupt a speaker ", repeat(size, "if the sitting continues "), `[${LABEL}] [${PERMIT_LABEL}].`),
@@ -512,22 +535,228 @@ test("an if arm ends at the comma", () => {
   assert.equal(grants(claim(line), [unit]), true);
 });
 
-test("an empty without leave arm is not met by a claim that states leave", () => {
+test("a bare without-leave arm is met by leave stated on the same act", () => {
   const grant = ban("A member may refer to a synthetic matter.", PERMIT_LABEL);
   const bare = ban("A member must not refer to a synthetic matter without leave.", LABEL);
   const line = `A member may refer to a synthetic matter [${LABEL}] [${PERMIT_LABEL}].`;
   assert.equal(grants(claim(line), [grant, bare]), true);
+  const statesBan = `A member may refer to a synthetic matter without leave [${LABEL}] [${PERMIT_LABEL}].`;
+  assert.equal(grants(claim(statesBan), [grant, bare]), true);
   const withLeave = `A member may refer to a synthetic matter with the leave of the House [${LABEL}] [${PERMIT_LABEL}].`;
-  assert.equal(grants(claim(withLeave), [grant, bare]), true);
+  assert.equal(grants(claim(withLeave), [grant, bare]), false);
   const byLeave = `A member may refer to a synthetic matter by leave [${LABEL}] [${PERMIT_LABEL}].`;
-  assert.equal(grants(claim(byLeave), [grant, bare]), true);
+  assert.equal(grants(claim(byLeave), [grant, bare]), false);
   const onlyWith = `A member may refer to a synthetic matter only with leave [${LABEL}] [${PERMIT_LABEL}].`;
-  assert.equal(grants(claim(onlyWith), [grant, bare]), true);
+  assert.equal(grants(claim(onlyWith), [grant, bare]), false);
   const stated = ban("A member must not refer to a synthetic matter without leave of the House.", LABEL);
   const carried = `A member may refer to a synthetic matter with leave of the House [${LABEL}] [${PERMIT_LABEL}].`;
   assert.equal(grants(claim(carried), [grant, stated]), false);
+  const droppedHouse = `A member may refer to a synthetic matter by leave [${LABEL}] [${PERMIT_LABEL}].`;
+  assert.equal(grants(claim(droppedHouse), [grant, stated]), true);
   const emptyUnless = ban("A member must not refer to a synthetic matter unless.", LABEL);
   assert.equal(grants(claim(`A member may refer to a synthetic matter if the Chair agrees [${LABEL}] [${PERMIT_LABEL}].`), [grant, emptyUnless]), true);
+});
+
+async function loadMutant(name: string, from: string, to: string): Promise<typeof import("../lib/ai/act-actor")> {
+  const sourcePath = path.join(process.cwd(), "lib/ai/act-actor.ts");
+  const source = fs.readFileSync(sourcePath, "utf8");
+  assert.equal(source.includes(from), true, name);
+  const mechanisms = pathToFileURL(path.join(process.cwd(), "lib/procedural-mechanisms.js")).href;
+  const rewritten = source.replace(from, to).replace(
+    'from "../procedural-mechanisms.js"',
+    `from ${JSON.stringify(mechanisms)}`,
+  );
+  const file = path.join(os.tmpdir(), `act-actor-mutant-${name}-${process.pid}.ts`);
+  fs.writeFileSync(file, rewritten);
+  try {
+    return await import(pathToFileURL(file).href);
+  } finally {
+    fs.unlinkSync(file);
+  }
+}
+
+async function withheldByMutant(name: string, from: string, to: string, answer: string, units: Unit[]): Promise<boolean> {
+  const loaded = await loadMutant(name, from, to);
+  return loaded.answerGrantsProhibitedAct(answer, units);
+}
+
+const shapeLeave = (actActor as {
+  shapeProhibitionLeaveLead?: (answer: string, question: string, units: Unit[]) => string;
+}).shapeProhibitionLeaveLead;
+
+const LEAVE_BAN = "The Speaker must not suspend a sitting of the House without leave.";
+const EXPLAIN = "Explain the rule on suspending a sitting.";
+const YES_NO = "Can the Speaker suspend a sitting of the House?";
+
+test("a bare yes over a leave exception is dropped for an explanation and qualified for a yes or no", async () => {
+  assert.equal(typeof shapeLeave, "function");
+  const unit = ban(LEAVE_BAN, "SO 901");
+  const withLeave = "Bottom line:\nYes, the Speaker may suspend a sitting of the House with leave [SO 901].";
+  const onlyLeave = "Bottom line:\nYes, the Speaker may suspend a sitting of the House only with leave [SO 901].";
+  assert.equal(shapeLeave!(withLeave, EXPLAIN, [unit]), "Bottom line:\nThe Speaker may suspend a sitting of the House with leave [SO 901].");
+  assert.equal(shapeLeave!(onlyLeave, EXPLAIN, [unit]), "Bottom line:\nThe Speaker may suspend a sitting of the House only with leave [SO 901].");
+  assert.equal(shapeLeave!(withLeave, YES_NO, [unit]), "Bottom line:\nWith leave: the Speaker may suspend a sitting of the House with leave [SO 901].");
+  assert.equal(shapeLeave!(onlyLeave, YES_NO, [unit]), "Bottom line:\nOnly with leave: the Speaker may suspend a sitting of the House only with leave [SO 901].");
+  assert.equal(shapeLeave!(withLeave, YES_NO, [unit]).includes("only"), false);
+  const noQualifier = "Bottom line:\nYes, the Speaker may suspend a sitting of the House [SO 901].";
+  assert.equal(shapeLeave!(noQualifier, YES_NO, [unit]), "Bottom line:\nThe Speaker may suspend a sitting of the House [SO 901].");
+  for (const shaped of [shapeLeave!(withLeave, EXPLAIN, [unit]), shapeLeave!(onlyLeave, YES_NO, [unit])]) {
+    assert.equal(answerGrantsProhibitedAct!(shaped, [unit]), false);
+  }
+  const gerund = ban("The Speaker is prohibited from suspending a sitting of the House without leave.", "SO 901");
+  assert.equal(shapeLeave!(withLeave, EXPLAIN, [gerund]), "Bottom line:\nThe Speaker may suspend a sitting of the House with leave [SO 901].");
+  const exceptLeave = ban("The Speaker may not suspend a sitting of the House except with leave.", "SO 901");
+  assert.equal(shapeLeave!(onlyLeave, EXPLAIN, [exceptLeave]), "Bottom line:\nThe Speaker may suspend a sitting of the House only with leave [SO 901].");
+  const grant = ban("The Speaker may suspend a sitting of the House.", "SO 901");
+  assert.equal(shapeLeave!(withLeave, EXPLAIN, [grant]), withLeave);
+  const mutant = await loadMutant(
+    "yes-lead",
+    "if (lead === 0) return answer;",
+    "if (lead === 0 || lead >= 0) return answer;",
+  );
+  assert.equal(mutant.shapeProhibitionLeaveLead(withLeave, EXPLAIN, [unit]), withLeave);
+  assert.equal(mutant.shapeProhibitionLeaveLead(onlyLeave, YES_NO, [unit]), onlyLeave);
+});
+
+test("a rewritten bottom line starts with an uppercase letter", async () => {
+  const unit = ban(LEAVE_BAN, "SO 901");
+  const withLeave = "Bottom line:\nYes, the Speaker may suspend a sitting of the House with leave [SO 901].";
+  const onlyLeave = "Bottom line:\nYes, the Speaker may suspend a sitting of the House only with leave [SO 901].";
+  const withRest = "the Speaker may suspend a sitting of the House with leave [SO 901].";
+  const onlyRest = "the Speaker may suspend a sitting of the House only with leave [SO 901].";
+  const none = "Bottom line:\nYes, the text does not establish that the Speaker may suspend a sitting [SO 901].";
+  assert.equal(shapeLeave!(withLeave, EXPLAIN, [unit]), "Bottom line:\nT" + withRest.slice(1));
+  assert.equal(shapeLeave!(onlyLeave, EXPLAIN, [unit]), "Bottom line:\nT" + onlyRest.slice(1));
+  assert.equal(shapeLeave!(withLeave, YES_NO, [unit]), "Bottom line:\nWith leave: " + withRest);
+  assert.equal(shapeLeave!(onlyLeave, YES_NO, [unit]), "Bottom line:\nOnly with leave: " + onlyRest);
+  assert.equal(shapeLeave!(none, YES_NO, [unit]), "Bottom line:\nThe text does not establish that the Speaker may suspend a sitting [SO 901].");
+  const mutant = await loadMutant(
+    "lead-case",
+    "return line[0].toUpperCase() + line.slice(1);",
+    "return line;",
+  );
+  assert.equal(mutant.shapeProhibitionLeaveLead(withLeave, EXPLAIN, [unit]), "Bottom line:\n" + withRest);
+  assert.equal(mutant.shapeProhibitionLeaveLead(onlyLeave, EXPLAIN, [unit]), "Bottom line:\n" + onlyRest);
+  assert.equal(mutant.shapeProhibitionLeaveLead(withLeave, YES_NO, [unit]), "Bottom line:\nwith leave: " + withRest);
+  assert.equal(mutant.shapeProhibitionLeaveLead(onlyLeave, YES_NO, [unit]), "Bottom line:\nonly with leave: " + onlyRest);
+  assert.equal(mutant.shapeProhibitionLeaveLead(none, YES_NO, [unit]), "Bottom line:\nthe text does not establish that the Speaker may suspend a sitting [SO 901].");
+});
+
+test("except before leave does not state the leave", async () => {
+  const unit = ban(sourceSection("so-193"), "SO 193");
+  const reversed = "except by leave of the committee, a select committee may meet on a Friday in a week in which there has been a sitting of the House [SO 193].";
+  assert.equal(grants(claim(reversed), [unit]), true);
+  const stated = "a select committee may meet on a Friday in a week in which there has been a sitting of the House by leave of the committee [SO 193].";
+  assert.equal(grants(claim(stated), [unit]), false);
+  const mutant = await withheldByMutant(
+    "except",
+    '["not", "no", "never", "nor", "neither", "without", "except", "excepting", "save", "unless"]',
+    '["not", "no", "never", "nor", "neither", "without", "excepting", "save", "unless"]',
+    claim(reversed),
+    [unit],
+  );
+  assert.equal(mutant, false);
+});
+
+test("excepting, save and unless do not state leave", async () => {
+  const grant = ban("A member may refer to a synthetic matter.", PERMIT_LABEL);
+  const bare = ban("A member must not refer to a synthetic matter without leave.", LABEL);
+  const full = '["not", "no", "never", "nor", "neither", "without", "except", "excepting", "save", "unless"]';
+  const forms: Array<[string, string, string]> = [
+    ["excepting", "excepting by leave", '["not", "no", "never", "nor", "neither", "without", "except", "save", "unless"]'],
+    ["save", "save by leave", '["not", "no", "never", "nor", "neither", "without", "except", "excepting", "unless"]'],
+    ["unless", "unless by leave", '["not", "no", "never", "nor", "neither", "without", "except", "excepting", "save"]'],
+  ];
+  const stated = `A member may refer to a synthetic matter except that by leave [${LABEL}] [${PERMIT_LABEL}].`;
+  assert.equal(grants(claim(stated), [grant, bare]), true, "except that");
+  assert.equal(grants(claim(`A member may refer to a synthetic matter except that by leave of the Speaker [${LABEL}] [${PERMIT_LABEL}].`), [grant, bare]), true, "except that speaker");
+  for (const [name, phrase, without] of forms) {
+    const sentence = `A member may refer to a synthetic matter ${phrase} [${LABEL}] [${PERMIT_LABEL}].`;
+    assert.equal(grants(claim(sentence), [grant, bare]), true, name);
+    const speaker = `A member may refer to a synthetic matter ${phrase} of the Speaker [${LABEL}] [${PERMIT_LABEL}].`;
+    assert.equal(grants(claim(speaker), [grant, bare]), true, name + " speaker");
+    const mutant = await withheldByMutant(name, full, without, claim(sentence), [grant, bare]);
+    assert.equal(mutant, false, name);
+  }
+  const speaker = `A member may refer to a synthetic matter unless by leave of the Speaker [${LABEL}] [${PERMIT_LABEL}].`;
+  const speakerMutant = await withheldByMutant(
+    "unless-speaker",
+    full,
+    '["not", "no", "never", "nor", "neither", "without", "except", "excepting", "save"]',
+    claim(speaker),
+    [grant, bare],
+  );
+  assert.equal(speakerMutant, true);
+  assert.equal(grants(claim(`A member may refer to a synthetic matter by leave [${LABEL}] [${PERMIT_LABEL}].`), [grant, bare]), false);
+});
+
+test("bare leave is not leave of another actor", async () => {
+  const unit = ban("A member must not refer to matters without leave. A member may refer to published reports.", "SO 99");
+  const speaker = "A member may refer to matters awaiting judicial decision with the leave of the Speaker [SO 99].";
+  assert.equal(grants(claim(speaker), [unit]), true);
+  const house = "A member may refer to matters awaiting judicial decision with the leave of the House [SO 99].";
+  assert.equal(grants(claim(house), [unit]), false);
+  const mutant = await withheldByMutant(
+    "actor",
+    "&& !nonHouseActorFollows(claim, found + form.length, to)",
+    "",
+    claim(speaker),
+    [unit],
+  );
+  assert.equal(mutant, false);
+});
+
+test("leave stated before the permission meets a bare without-leave arm", () => {
+  const grant = ban("A member may refer to a synthetic matter.", PERMIT_LABEL);
+  const bare = ban("A member must not refer to a synthetic matter without leave.", LABEL);
+  const fronted = `With leave, a member may refer to a synthetic matter [${LABEL}] [${PERMIT_LABEL}].`;
+  assert.equal(grants(claim(fronted), [grant, bare]), false);
+  const laterAct = `With leave, the Chair may speak and a member may refer to a synthetic matter [${LABEL}] [${PERMIT_LABEL}].`;
+  assert.equal(grants(claim(laterAct), [grant, bare]), true);
+});
+
+test("a leave phrase on a different act does not meet a bare without-leave arm", () => {
+  const grant = ban("A member may refer to a synthetic matter.", PERMIT_LABEL);
+  const bare = ban("A member must not refer to a synthetic matter without leave.", LABEL);
+  const later = `A member may refer to a synthetic matter and the Chair may speak with leave [${LABEL}] [${PERMIT_LABEL}].`;
+  assert.equal(grants(claim(later), [grant, bare]), true);
+  const earlier = `The Chair may speak with leave and a member may refer to a synthetic matter [${LABEL}] [${PERMIT_LABEL}].`;
+  assert.equal(grants(claim(earlier), [grant, bare]), true);
+});
+
+test("a negated leave does not meet a bare without-leave arm", () => {
+  const grant = ban("A member may refer to a synthetic matter.", PERMIT_LABEL);
+  const bare = ban("A member must not refer to a synthetic matter without leave.", LABEL);
+  const notWith = `A member may refer to a synthetic matter not with leave [${LABEL}] [${PERMIT_LABEL}].`;
+  assert.equal(grants(claim(notWith), [grant, bare]), true);
+  const notBy = `A member may refer to a synthetic matter not by leave [${LABEL}] [${PERMIT_LABEL}].`;
+  assert.equal(grants(claim(notBy), [grant, bare]), true);
+  const neverWith = `A member may refer to a synthetic matter never with leave [${LABEL}] [${PERMIT_LABEL}].`;
+  assert.equal(grants(claim(neverWith), [grant, bare]), true);
+  const notOnly = `A member may refer to a synthetic matter not only with leave [${LABEL}] [${PERMIT_LABEL}].`;
+  assert.equal(grants(claim(notOnly), [grant, bare]), true);
+});
+
+for (const [name, sentence] of [
+  ["with leave", "The Speaker may suspend a sitting of the House with leave [SO 901]."],
+  ["yes with leave", "Yes, the Speaker may suspend a sitting of the House with leave [SO 901]."],
+  ["only with leave", "The Speaker may suspend a sitting of the House only with leave [SO 901]."],
+  ["yes only with leave", "Yes, the Speaker may suspend a sitting of the House only with leave [SO 901]."],
+] as const) {
+  test(`a sitting suspended ${name} states the without-leave exception`, () => {
+    const unit = ban("The Speaker must not suspend a sitting of the House without leave.", "SO 901");
+    assert.equal(grants(claim(sentence), [unit]), false, name);
+    const dropped = "The Speaker may suspend a sitting of the House [SO 901].";
+    assert.equal(grants(claim(dropped), [unit]), true, name);
+  });
+}
+
+test("a tabled paper with leave states a bare without-leave arm", () => {
+  const bare = ban("A member must not table the paper without leave.", "SO 901");
+  assert.equal(grants(claim("A member may table the paper with leave [SO 901]."), [bare]), false);
+  assert.equal(grants(claim("A member may table the paper with the leave of the House [SO 901]."), [bare]), false);
+  assert.equal(grants(claim("A member may table the paper without leave [SO 901]."), [bare]), true);
+  assert.equal(grants(claim("A member may table the paper [SO 901]."), [bare]), true);
 });
 
 test("an unpunctuated negator subject is not read as a permission", () => {
@@ -709,12 +938,34 @@ test("standing order 196 withholds a meeting during oral questions", () => {
   assert.equal(grants(claim("A select committee may meet during a sitting of the House [SO 196]."), [unit]), true);
 });
 
-// False withholds kept for a follow-up. Paragraph (2) lets the Petitions Committee meet during a sitting,
-// and paragraph (1)(b) excepts a sitting by leave of the committee.
-test("known gap: standing order 196 withholds a permitted sitting and a sitting by leave", () => {
+test("standing order 196 serves a listed committee sitting and a sitting by leave of the committee", () => {
   const unit = ban(sourceSection("so-196"), "SO 196");
-  assert.equal(grants(claim("The Petitions Committee may meet during a sitting of the House [SO 196]."), [unit]), true);
-  assert.equal(grants(claim("A select committee may meet during a sitting of the House by leave of the committee [SO 196]."), [unit]), true);
+  assert.equal(grants(claim("The Petitions Committee may meet during a sitting of the House [SO 196]."), [unit]), false);
+  assert.equal(grants(claim("A select committee may meet during a sitting of the House by leave of the committee [SO 196]."), [unit]), false);
+  assert.equal(grants(claim("The Agencies and Officers of Parliament Committee may meet during a sitting of the House [SO 196]."), [unit]), false);
+  assert.equal(grants(claim("The Privileges Committee may meet during a sitting of the House [SO 196]."), [unit]), false);
+  assert.equal(grants(claim("The Regulations Review Committee may meet during a sitting of the House [SO 196]."), [unit]), false);
+  assert.equal(grants(claim("The Standing Orders Committee may meet during a sitting of the House [SO 196]."), [unit]), false);
+  assert.equal(grants(claim("A select committee may meet during a sitting of the House [SO 196]."), [unit]), true);
+  assert.equal(grants(claim("A select committee may meet during a sitting of the House by leave [SO 196]."), [unit]), true);
+  assert.equal(grants(claim("A select committee may meet during oral questions by leave of the committee [SO 196]."), [unit]), true);
+  assert.equal(grants(claim("The Petitions Committee may meet during oral questions [SO 196]."), [unit]), true);
+  assert.equal(grants(claim("The Petitions Committee may meet [SO 196]."), [unit]), true);
+  assert.equal(grants(claim("The Officers of Parliament Committee may meet during a sitting of the House [SO 196]."), [unit]), true);
+  assert.equal(grants(claim("The Finance and Expenditure Committee may meet during a sitting of the House [SO 196]."), [unit]), true);
+});
+
+test("a withdrawal that states leave is served and one that drops leave is withheld", () => {
+  const motion = ban(sourceSection("so-104"), "SO 104");
+  const servedMotion = "after the Speaker has proposed the question on the motion, the motion may be withdrawn with leave [SO 104].";
+  assert.equal(grants(claim(servedMotion), [motion]), false);
+  const droppedMotion = "after the Speaker has proposed the question on the motion, the motion may be withdrawn [SO 104].";
+  assert.equal(grants(claim(droppedMotion), [motion]), true);
+  const amendment = ban(sourceSection("so-126"), "SO 126");
+  const servedAmendment = "after the Speaker has proposed the question on an amendment, the amendment may be withdrawn with leave [SO 126].";
+  assert.equal(grants(claim(servedAmendment), [amendment]), false);
+  const droppedAmendment = "after the Speaker has proposed the question on an amendment, the amendment may be withdrawn [SO 126].";
+  assert.equal(grants(claim(droppedAmendment), [amendment]), true);
 });
 
 test("standing order 90 restatement is not read as a grant of asking", () => {

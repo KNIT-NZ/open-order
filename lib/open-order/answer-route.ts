@@ -55,6 +55,7 @@ import {
 } from "@/lib/procedural-mechanisms";
 import {
   DIFFERENT_ACTOR_CODE, DECISION_RULE_NO_GROUND_CODE, PROHIBITED_ACT_CODE, answerGrantsProhibitedAct, bottomLineGrantsProhibitedAct, bottomLineIsNo,
+  shapeProhibitionLeaveLead,
   decisionGroundUnshown, decisionHolderUnnamed, decisionRulePack, dropDifferentActorUnits,
   LABEL_AMBIGUOUS_CODE, QUAL_DROPPED_CODE, limiterDropped, sameLabelVariants,
 } from "@/lib/ai/act-actor";
@@ -3368,6 +3369,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             }
             // The claim-support check already ran on the pre-guard text. It does not
             // get a second rejection of the guard's edit, so this is the text it may serve.
+            finalAnswer = shapeProhibitionLeaveLead(finalAnswer, question, scopeCheckPack);
             verifiedServeText = finalAnswer;
             send("answer_delta", { text: finalAnswer });
 

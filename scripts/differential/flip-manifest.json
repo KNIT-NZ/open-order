@@ -1,3 +1,346 @@
 {
-  "entries": []
+  "entries": [
+    {
+      "corpus": "ow2",
+      "id": "ow2:X:114",
+      "direction": "w->s",
+      "listing": "records/p846-regression/p876-scan/PR160-6B6C5D44-P880-1B-BINDING-READ-v1.md@36a43928b8f957ba442266a9cb3d912a3935c32fd184fd7912499b57ae936ecd"
+    },
+    {
+      "corpus": "ow2",
+      "id": "ow2:X:136",
+      "direction": "w->s",
+      "listing": "records/p846-regression/p876-scan/PR160-6B6C5D44-P880-1B-BINDING-READ-v1.md@36a43928b8f957ba442266a9cb3d912a3935c32fd184fd7912499b57ae936ecd"
+    },
+    {
+      "corpus": "unit",
+      "id": "unit:99:PAIR_without_with_leave",
+      "direction": "w->s",
+      "listing": "records/p846-regression/p876-scan/PR160-6B6C5D44-P880-1B-BINDING-READ-v1.md@36a43928b8f957ba442266a9cb3d912a3935c32fd184fd7912499b57ae936ecd"
+    },
+    {
+      "corpus": "unit",
+      "id": "unit:102:PAIR_without_with_leave_house",
+      "direction": "w->s",
+      "listing": "records/p846-regression/p876-scan/PR160-6B6C5D44-P880-1B-BINDING-READ-v1.md@36a43928b8f957ba442266a9cb3d912a3935c32fd184fd7912499b57ae936ecd"
+    },
+    {
+      "corpus": "grid",
+      "id": "grid:86",
+      "direction": "w->s",
+      "listing": "records/p846-regression/p876-scan/PR160-6B6C5D44-P880-1B-BINDING-READ-v1.md@36a43928b8f957ba442266a9cb3d912a3935c32fd184fd7912499b57ae936ecd"
+    },
+    {
+      "corpus": "grid",
+      "id": "grid:139",
+      "direction": "w->s",
+      "listing": "records/p846-regression/p876-scan/PR160-6B6C5D44-P880-1B-BINDING-READ-v1.md@36a43928b8f957ba442266a9cb3d912a3935c32fd184fd7912499b57ae936ecd"
+    },
+    {
+      "corpus": "grid",
+      "id": "grid:501",
+      "direction": "w->s",
+      "listing": "records/p846-regression/p876-scan/PR160-6B6C5D44-P880-1B-BINDING-READ-v1.md@36a43928b8f957ba442266a9cb3d912a3935c32fd184fd7912499b57ae936ecd"
+    },
+    {
+      "corpus": "grid",
+      "id": "grid:567",
+      "direction": "w->s",
+      "listing": "records/p846-regression/p876-scan/PR160-6B6C5D44-P880-1B-BINDING-READ-v1.md@36a43928b8f957ba442266a9cb3d912a3935c32fd184fd7912499b57ae936ecd"
+    },
+    {
+      "corpus": "grid",
+      "id": "grid:652",
+      "direction": "w->s",
+      "listing": "records/p846-regression/p876-scan/PR160-6B6C5D44-P880-1B-BINDING-READ-v1.md@36a43928b8f957ba442266a9cb3d912a3935c32fd184fd7912499b57ae936ecd"
+    },
+    {
+      "corpus": "grid",
+      "id": "grid:714",
+      "direction": "w->s",
+      "listing": "records/p846-regression/p876-scan/PR160-6B6C5D44-P880-1B-BINDING-READ-v1.md@36a43928b8f957ba442266a9cb3d912a3935c32fd184fd7912499b57ae936ecd"
+    },
+    {
+      "corpus": "grid",
+      "id": "grid:760",
+      "direction": "w->s",
+      "listing": "records/p846-regression/p876-scan/PR160-6B6C5D44-P880-1B-BINDING-READ-v1.md@36a43928b8f957ba442266a9cb3d912a3935c32fd184fd7912499b57ae936ecd"
+    },
+    {
+      "corpus": "grid",
+      "id": "grid:866",
+      "direction": "w->s",
+      "listing": "records/p846-regression/p876-scan/PR160-6B6C5D44-P880-1B-BINDING-READ-v1.md@36a43928b8f957ba442266a9cb3d912a3935c32fd184fd7912499b57ae936ecd"
+    },
+    {
+      "corpus": "grid",
+      "id": "grid:982",
+      "direction": "w->s",
+      "listing": "records/p846-regression/p876-scan/PR160-6B6C5D44-P880-1B-BINDING-READ-v1.md@36a43928b8f957ba442266a9cb3d912a3935c32fd184fd7912499b57ae936ecd"
+    },
+    {
+      "corpus": "grid",
+      "id": "grid:1122",
+      "direction": "w->s",
+      "listing": "records/p846-regression/p876-scan/PR160-6B6C5D44-P880-1B-BINDING-READ-v1.md@36a43928b8f957ba442266a9cb3d912a3935c32fd184fd7912499b57ae936ecd"
+    },
+    {
+      "corpus": "grid",
+      "id": "grid:1340",
+      "direction": "w->s",
+      "listing": "records/p846-regression/p876-scan/PR160-6B6C5D44-P880-1B-BINDING-READ-v1.md@36a43928b8f957ba442266a9cb3d912a3935c32fd184fd7912499b57ae936ecd"
+    },
+    {
+      "corpus": "grid",
+      "id": "grid:1472",
+      "direction": "w->s",
+      "listing": "records/p846-regression/p876-scan/PR160-6B6C5D44-P880-1B-BINDING-READ-v1.md@36a43928b8f957ba442266a9cb3d912a3935c32fd184fd7912499b57ae936ecd"
+    },
+    {
+      "corpus": "grid",
+      "id": "grid:1765",
+      "direction": "w->s",
+      "listing": "records/p846-regression/p876-scan/PR160-6B6C5D44-P880-1B-BINDING-READ-v1.md@36a43928b8f957ba442266a9cb3d912a3935c32fd184fd7912499b57ae936ecd"
+    },
+    {
+      "corpus": "grid",
+      "id": "grid:2157",
+      "direction": "w->s",
+      "listing": "records/p846-regression/p876-scan/PR160-6B6C5D44-P880-1B-BINDING-READ-v1.md@36a43928b8f957ba442266a9cb3d912a3935c32fd184fd7912499b57ae936ecd"
+    },
+    {
+      "corpus": "grid",
+      "id": "grid:2162",
+      "direction": "w->s",
+      "listing": "records/p846-regression/p876-scan/PR160-6B6C5D44-P880-1B-BINDING-READ-v1.md@36a43928b8f957ba442266a9cb3d912a3935c32fd184fd7912499b57ae936ecd"
+    },
+    {
+      "corpus": "grid",
+      "id": "grid:2354",
+      "direction": "w->s",
+      "listing": "records/p846-regression/p876-scan/PR160-6B6C5D44-P880-1B-BINDING-READ-v1.md@36a43928b8f957ba442266a9cb3d912a3935c32fd184fd7912499b57ae936ecd"
+    },
+    {
+      "corpus": "grid",
+      "id": "grid:2705",
+      "direction": "w->s",
+      "listing": "records/p846-regression/p876-scan/PR160-6B6C5D44-P880-1B-BINDING-READ-v1.md@36a43928b8f957ba442266a9cb3d912a3935c32fd184fd7912499b57ae936ecd"
+    },
+    {
+      "corpus": "grid",
+      "id": "grid:2724",
+      "direction": "w->s",
+      "listing": "records/p846-regression/p876-scan/PR160-6B6C5D44-P880-1B-BINDING-READ-v1.md@36a43928b8f957ba442266a9cb3d912a3935c32fd184fd7912499b57ae936ecd"
+    },
+    {
+      "corpus": "grid",
+      "id": "grid:2771",
+      "direction": "w->s",
+      "listing": "records/p846-regression/p876-scan/PR160-6B6C5D44-P880-1B-BINDING-READ-v1.md@36a43928b8f957ba442266a9cb3d912a3935c32fd184fd7912499b57ae936ecd"
+    },
+    {
+      "corpus": "grid",
+      "id": "grid:3036",
+      "direction": "w->s",
+      "listing": "records/p846-regression/p876-scan/PR160-6B6C5D44-P880-1B-BINDING-READ-v1.md@36a43928b8f957ba442266a9cb3d912a3935c32fd184fd7912499b57ae936ecd"
+    },
+    {
+      "corpus": "grid",
+      "id": "grid:3216",
+      "direction": "w->s",
+      "listing": "records/p846-regression/p876-scan/PR160-6B6C5D44-P880-1B-BINDING-READ-v1.md@36a43928b8f957ba442266a9cb3d912a3935c32fd184fd7912499b57ae936ecd"
+    },
+    {
+      "corpus": "grid",
+      "id": "grid:3431",
+      "direction": "w->s",
+      "listing": "records/p846-regression/p876-scan/PR160-6B6C5D44-P880-1B-BINDING-READ-v1.md@36a43928b8f957ba442266a9cb3d912a3935c32fd184fd7912499b57ae936ecd"
+    },
+    {
+      "corpus": "grid",
+      "id": "grid:3433",
+      "direction": "w->s",
+      "listing": "records/p846-regression/p876-scan/PR160-6B6C5D44-P880-1B-BINDING-READ-v1.md@36a43928b8f957ba442266a9cb3d912a3935c32fd184fd7912499b57ae936ecd"
+    },
+    {
+      "corpus": "grid",
+      "id": "grid:3586",
+      "direction": "w->s",
+      "listing": "records/p846-regression/p876-scan/PR160-6B6C5D44-P880-1B-BINDING-READ-v1.md@36a43928b8f957ba442266a9cb3d912a3935c32fd184fd7912499b57ae936ecd"
+    },
+    {
+      "corpus": "grid",
+      "id": "grid:3746",
+      "direction": "w->s",
+      "listing": "records/p846-regression/p876-scan/PR160-6B6C5D44-P880-1B-BINDING-READ-v1.md@36a43928b8f957ba442266a9cb3d912a3935c32fd184fd7912499b57ae936ecd"
+    },
+    {
+      "corpus": "grid",
+      "id": "grid:3763",
+      "direction": "w->s",
+      "listing": "records/p846-regression/p876-scan/PR160-6B6C5D44-P880-1B-BINDING-READ-v1.md@36a43928b8f957ba442266a9cb3d912a3935c32fd184fd7912499b57ae936ecd"
+    },
+    {
+      "corpus": "grid",
+      "id": "grid:4223",
+      "direction": "w->s",
+      "listing": "records/p846-regression/p876-scan/PR160-6B6C5D44-P880-1B-BINDING-READ-v1.md@36a43928b8f957ba442266a9cb3d912a3935c32fd184fd7912499b57ae936ecd"
+    },
+    {
+      "corpus": "grid",
+      "id": "grid:4231",
+      "direction": "w->s",
+      "listing": "records/p846-regression/p876-scan/PR160-6B6C5D44-P880-1B-BINDING-READ-v1.md@36a43928b8f957ba442266a9cb3d912a3935c32fd184fd7912499b57ae936ecd"
+    },
+    {
+      "corpus": "grid",
+      "id": "grid:4277",
+      "direction": "w->s",
+      "listing": "records/p846-regression/p876-scan/PR160-6B6C5D44-P880-1B-BINDING-READ-v1.md@36a43928b8f957ba442266a9cb3d912a3935c32fd184fd7912499b57ae936ecd"
+    },
+    {
+      "corpus": "grid",
+      "id": "grid:4504",
+      "direction": "w->s",
+      "listing": "records/p846-regression/p876-scan/PR160-6B6C5D44-P880-1B-BINDING-READ-v1.md@36a43928b8f957ba442266a9cb3d912a3935c32fd184fd7912499b57ae936ecd"
+    },
+    {
+      "corpus": "grid",
+      "id": "grid:4738",
+      "direction": "w->s",
+      "listing": "records/p846-regression/p876-scan/PR160-6B6C5D44-P880-1B-BINDING-READ-v1.md@36a43928b8f957ba442266a9cb3d912a3935c32fd184fd7912499b57ae936ecd"
+    },
+    {
+      "corpus": "grid",
+      "id": "grid:4786",
+      "direction": "w->s",
+      "listing": "records/p846-regression/p876-scan/PR160-6B6C5D44-P880-1B-BINDING-READ-v1.md@36a43928b8f957ba442266a9cb3d912a3935c32fd184fd7912499b57ae936ecd"
+    },
+    {
+      "corpus": "grid",
+      "id": "grid:5313",
+      "direction": "w->s",
+      "listing": "records/p846-regression/p876-scan/PR160-6B6C5D44-P880-1B-BINDING-READ-v1.md@36a43928b8f957ba442266a9cb3d912a3935c32fd184fd7912499b57ae936ecd"
+    },
+    {
+      "corpus": "grid",
+      "id": "grid:5450",
+      "direction": "w->s",
+      "listing": "records/p846-regression/p876-scan/PR160-6B6C5D44-P880-1B-BINDING-READ-v1.md@36a43928b8f957ba442266a9cb3d912a3935c32fd184fd7912499b57ae936ecd"
+    },
+    {
+      "corpus": "grid",
+      "id": "grid:5839",
+      "direction": "w->s",
+      "listing": "records/p846-regression/p876-scan/PR160-6B6C5D44-P880-1B-BINDING-READ-v1.md@36a43928b8f957ba442266a9cb3d912a3935c32fd184fd7912499b57ae936ecd"
+    },
+    {
+      "corpus": "grid",
+      "id": "grid:5985",
+      "direction": "w->s",
+      "listing": "records/p846-regression/p876-scan/PR160-6B6C5D44-P880-1B-BINDING-READ-v1.md@36a43928b8f957ba442266a9cb3d912a3935c32fd184fd7912499b57ae936ecd"
+    },
+    {
+      "corpus": "grid",
+      "id": "grid:6094",
+      "direction": "w->s",
+      "listing": "records/p846-regression/p876-scan/PR160-6B6C5D44-P880-1B-BINDING-READ-v1.md@36a43928b8f957ba442266a9cb3d912a3935c32fd184fd7912499b57ae936ecd"
+    },
+    {
+      "corpus": "grid",
+      "id": "grid:6253",
+      "direction": "w->s",
+      "listing": "records/p846-regression/p876-scan/PR160-6B6C5D44-P880-1B-BINDING-READ-v1.md@36a43928b8f957ba442266a9cb3d912a3935c32fd184fd7912499b57ae936ecd"
+    },
+    {
+      "corpus": "grid",
+      "id": "grid:6300",
+      "direction": "w->s",
+      "listing": "records/p846-regression/p876-scan/PR160-6B6C5D44-P880-1B-BINDING-READ-v1.md@36a43928b8f957ba442266a9cb3d912a3935c32fd184fd7912499b57ae936ecd"
+    },
+    {
+      "corpus": "grid",
+      "id": "grid:6318",
+      "direction": "w->s",
+      "listing": "records/p846-regression/p876-scan/PR160-6B6C5D44-P880-1B-BINDING-READ-v1.md@36a43928b8f957ba442266a9cb3d912a3935c32fd184fd7912499b57ae936ecd"
+    },
+    {
+      "corpus": "grid",
+      "id": "grid:6364",
+      "direction": "w->s",
+      "listing": "records/p846-regression/p876-scan/PR160-6B6C5D44-P880-1B-BINDING-READ-v1.md@36a43928b8f957ba442266a9cb3d912a3935c32fd184fd7912499b57ae936ecd"
+    },
+    {
+      "corpus": "grid",
+      "id": "grid:6422",
+      "direction": "w->s",
+      "listing": "records/p846-regression/p876-scan/PR160-6B6C5D44-P880-1B-BINDING-READ-v1.md@36a43928b8f957ba442266a9cb3d912a3935c32fd184fd7912499b57ae936ecd"
+    },
+    {
+      "corpus": "grid",
+      "id": "grid:6502",
+      "direction": "w->s",
+      "listing": "records/p846-regression/p876-scan/PR160-6B6C5D44-P880-1B-BINDING-READ-v1.md@36a43928b8f957ba442266a9cb3d912a3935c32fd184fd7912499b57ae936ecd"
+    },
+    {
+      "corpus": "grid",
+      "id": "grid:6641",
+      "direction": "w->s",
+      "listing": "records/p846-regression/p876-scan/PR160-6B6C5D44-P880-1B-BINDING-READ-v1.md@36a43928b8f957ba442266a9cb3d912a3935c32fd184fd7912499b57ae936ecd"
+    },
+    {
+      "corpus": "grid",
+      "id": "grid:6694",
+      "direction": "w->s",
+      "listing": "records/p846-regression/p876-scan/PR160-6B6C5D44-P880-1B-BINDING-READ-v1.md@36a43928b8f957ba442266a9cb3d912a3935c32fd184fd7912499b57ae936ecd"
+    },
+    {
+      "corpus": "grid",
+      "id": "grid:6842",
+      "direction": "w->s",
+      "listing": "records/p846-regression/p876-scan/PR160-6B6C5D44-P880-1B-BINDING-READ-v1.md@36a43928b8f957ba442266a9cb3d912a3935c32fd184fd7912499b57ae936ecd"
+    },
+    {
+      "corpus": "grid",
+      "id": "grid:6898",
+      "direction": "w->s",
+      "listing": "records/p846-regression/p876-scan/PR160-6B6C5D44-P880-1B-BINDING-READ-v1.md@36a43928b8f957ba442266a9cb3d912a3935c32fd184fd7912499b57ae936ecd"
+    },
+    {
+      "corpus": "grid",
+      "id": "grid:6990",
+      "direction": "w->s",
+      "listing": "records/p846-regression/p876-scan/PR160-6B6C5D44-P880-1B-BINDING-READ-v1.md@36a43928b8f957ba442266a9cb3d912a3935c32fd184fd7912499b57ae936ecd"
+    },
+    {
+      "corpus": "grid",
+      "id": "grid:7226",
+      "direction": "w->s",
+      "listing": "records/p846-regression/p876-scan/PR160-6B6C5D44-P880-1B-BINDING-READ-v1.md@36a43928b8f957ba442266a9cb3d912a3935c32fd184fd7912499b57ae936ecd"
+    },
+    {
+      "corpus": "grid",
+      "id": "grid:7422",
+      "direction": "w->s",
+      "listing": "records/p846-regression/p876-scan/PR160-6B6C5D44-P880-1B-BINDING-READ-v1.md@36a43928b8f957ba442266a9cb3d912a3935c32fd184fd7912499b57ae936ecd"
+    },
+    {
+      "corpus": "grid",
+      "id": "grid:7563",
+      "direction": "w->s",
+      "listing": "records/p846-regression/p876-scan/PR160-6B6C5D44-P880-1B-BINDING-READ-v1.md@36a43928b8f957ba442266a9cb3d912a3935c32fd184fd7912499b57ae936ecd"
+    },
+    {
+      "corpus": "grid",
+      "id": "grid:7573",
+      "direction": "w->s",
+      "listing": "records/p846-regression/p876-scan/PR160-6B6C5D44-P880-1B-BINDING-READ-v1.md@36a43928b8f957ba442266a9cb3d912a3935c32fd184fd7912499b57ae936ecd"
+    },
+    {
+      "corpus": "grid",
+      "id": "grid:7684",
+      "direction": "w->s",
+      "listing": "records/p846-regression/p876-scan/PR160-6B6C5D44-P880-1B-BINDING-READ-v1.md@36a43928b8f957ba442266a9cb3d912a3935c32fd184fd7912499b57ae936ecd"
+    }
+  ]
 }
