@@ -1,0 +1,100 @@
+name: Differential corpora
+
+on:
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: differential-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  differential:
+    name: Differential corpora
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ github.event_name == 'pull_request' && 10 || 15 }}
+    env:
+      TZ: UTC
+      TSX_DISABLE_CACHE: '1'
+      NODE_DISABLE_COMPILE_CACHE: '1'
+      NODE_OPTIONS: '--max-old-space-size=3072'
+      NODE_ENV: test
+      DATABASE_URL: 'postgresql://localhost/open_order_route_test?sslmode=disable'
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - name: Checkout
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Checkout main
+        if: github.event_name != 'pull_request'
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: main
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Create base worktree
+        env:
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || '' }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            base_sha="$BASE_SHA"
+          else
+            base_sha="$(git rev-parse HEAD~1)"
+          fi
+          git worktree add --detach "$RUNNER_TEMP/differential-base" "$base_sha"
+          echo "Base ${base_sha} against $(git rev-parse HEAD)"
+
+      - name: Install locked dependencies
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts --cache "$RUNNER_TEMP/npm-cache"
+          (
+            cd "$RUNNER_TEMP/differential-base"
+            npm ci --ignore-scripts --cache "$RUNNER_TEMP/npm-cache"
+          )
+
+      - name: Run differential corpora
+        env:
+          GRID_N: ${{ github.event_name == 'pull_request' && '500' || '8000' }}
+        run: |
+          set -euo pipefail
+          out_dir="$RUNNER_TEMP/differential-out"
+          mkdir -p "$out_dir"
+          ./node_modules/.bin/tsx scripts/differential/run.mts \
+            --repo-root "$GITHUB_WORKSPACE" \
+            --base-dir "$RUNNER_TEMP/differential-base" \
+            --head-dir "$GITHUB_WORKSPACE" \
+            --out-dir "$out_dir" \
+            --seed 2026 \
+            --grid-n "$GRID_N"
+
+      - name: Upload differential reports
+        if: success() || failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: differential-corpus
+          retention-days: 14
+          if-no-files-found: warn
+          path: |
+            ${{ runner.temp }}/differential-out/differential-sw-delta.tsv
+            ${{ runner.temp }}/differential-out/differential-report.json
