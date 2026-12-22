@@ -1994,16 +1994,11 @@ function citedPermissionCount(cited: readonly UnitPolarity[], act: string): numb
 }
 
 /**
- * @internal Test hook for tests/claim-stem-memo.test.ts.
- * Production leaves notify unset. Each claimStems evaluation calls it once.
- */
-export const claimStemReads: { notify?: () => void } = {};
-
-/**
  * Stems of the claim's words. One pass, so a later half-word check does not rescan.
+ * onClaimStems counts evaluations for a test. Production does not pass one.
  */
-function claimStems(claim: string): Set<string> {
-  claimStemReads.notify?.();
+function claimStems(claim: string, onClaimStems?: () => void): Set<string> {
+  onClaimStems?.();
   const stems = new Set<string>();
   let index = 0;
   while (index < claim.length) {
@@ -2070,6 +2065,7 @@ function omitsActQualification(
   act: string,
   claim: string,
   orderClaimFor: (label: string) => { text: string; stems: Set<string> },
+  onClaimStems?: () => void,
 ): boolean {
   const sole = citedPermissionCount(cited, act) <= 1;
   for (const read of cited) {
@@ -2086,43 +2082,18 @@ function omitsActQualification(
       const wideStems = prepared && prepared.text.length > 0 ? prepared.stems : undefined;
       const conditionCarried = qual.condition.length === 0
         ? qual.crossRefs.length === 0 || citedRef
-        : citedRef || carriesMostWords(qual.condition, wideStems ?? claimStems(claim));
+        : citedRef || carriesMostWords(qual.condition, wideStems ?? claimStems(claim, onClaimStems));
       if (!conditionCarried) return true;
-      if (qual.proviso.length > 0 && !carriesMostWords(qual.proviso, claimStems(claim))) return true;
+      if (qual.proviso.length > 0 && !carriesMostWords(qual.proviso, claimStems(claim, onClaimStems))) return true;
     }
   }
   return false;
 }
 
-/**
- * True when any sentence, in any section, states a permission to do an act that a unit it cites prohibits,
- * and the claim does not state that prohibition's exception as the condition of the permission.
- * A positive may, can, could, or is or are permitted, allowed, entitled or able to, is a permission claim
- * unless a negator governs it, or it sits in a whether-complement or a negated report.
- * The cited units are the labels in the sentence, or in its paragraph when the sentence cites none.
- * A cited clause prohibits the act on must not, shall not, may not, cannot, can not, can't, mustn't,
- * shan't, may never, must never, shall never, no noun may or shall, is or are not permitted, allowed,
- * entitled or to, or is or are prohibited from. Trigger and scope words never carve the claim out.
- * A cited grant of the same act excuses a ban with no exception arm, including one limited only by a timing or
- * scope word, and by "outside". It does not excuse a ban whose exception arm has content. An empty arm,
- * including a bare "without leave", is never carried, so a claim that merely states leave does not excuse it.
- * A fronted conditional ban (if, when, where or while, with or without a comma, then must not, may not,
- * shall not, cannot, or no noun may) is not excused by a grant unless the claim states that the condition
- * is not met. "unless" and "outside" are not that shape, and a bare "If so" has no condition words.
- * A ban that opens its clause with a named subject is not excused by a grant when the claim's object matches
- * that subject. A match only withholds. It never serves a claim, never drops a ban, and never excuses a grant,
- * including a grant whose own subject matches, a ban with no named subject, and a claim whose object does not match.
- * A fronted condition on a grant, and a later ban of the same act and the same actor (or an unstated actor)
- * in that clause, are qualifications. Sibling items of a lettered list are not condition words. The claim is
- * withheld when the sentence and its neighbours in the paragraph omit one. A same-order cross-reference
- * is scored on every paragraph that cites the order. The later ban is not read only
- * from the words "provided that". A ban that names a different actor is not a proviso.
- * A timing or scope ban is kept when the claim says at any time, any time, whenever, always, without restriction,
- * or without limit. Withhold only. No length cap.
- */
-export function answerGrantsProhibitedAct(
+function checkProhibitedAct(
   answerText: string,
   units: readonly LabelledUnit[],
+  onClaimStems?: () => void,
 ): boolean {
   const answer = String(answerText ?? "");
   if (units.length === 0) return false;
@@ -2138,7 +2109,7 @@ export function answerGrantsProhibitedAct(
       if (citedIn(paragraph, { citationLabel: label })) parts.push(flat(paragraph));
     }
     const text = parts.join(" ");
-    const value = { text, stems: claimStems(text) };
+    const value = { text, stems: claimStems(text, onClaimStems) };
     orderClaims.set(label, value);
     return value;
   };
@@ -2203,7 +2174,7 @@ export function answerGrantsProhibitedAct(
         const act = readAct.word;
         // A dropped condition or proviso withholds before any grant can excuse a ban.
         // Neighbouring sentences count, so stating the proviso next to the grant is not an omission.
-        if (omitsActQualification(cited, act, qualificationClaim, orderClaimFor)) return true;
+        if (omitsActQualification(cited, act, qualificationClaim, orderClaimFor, onClaimStems)) return true;
         const claimObject = objectAfter(sentenceWords, readAct.to, flatSentence);
         let permitted = false;
         for (const read of cited) {
@@ -2233,6 +2204,48 @@ export function answerGrantsProhibitedAct(
     }
   }
   return false;
+}
+
+/**
+ * True when any sentence, in any section, states a permission to do an act that a unit it cites prohibits,
+ * and the claim does not state that prohibition's exception as the condition of the permission.
+ * A positive may, can, could, or is or are permitted, allowed, entitled or able to, is a permission claim
+ * unless a negator governs it, or it sits in a whether-complement or a negated report.
+ * The cited units are the labels in the sentence, or in its paragraph when the sentence cites none.
+ * A cited clause prohibits the act on must not, shall not, may not, cannot, can not, can't, mustn't,
+ * shan't, may never, must never, shall never, no noun may or shall, is or are not permitted, allowed,
+ * entitled or to, or is or are prohibited from. Trigger and scope words never carve the claim out.
+ * A cited grant of the same act excuses a ban with no exception arm, including one limited only by a timing or
+ * scope word, and by "outside". It does not excuse a ban whose exception arm has content. An empty arm,
+ * including a bare "without leave", is never carried, so a claim that merely states leave does not excuse it.
+ * A fronted conditional ban (if, when, where or while, with or without a comma, then must not, may not,
+ * shall not, cannot, or no noun may) is not excused by a grant unless the claim states that the condition
+ * is not met. "unless" and "outside" are not that shape, and a bare "If so" has no condition words.
+ * A ban that opens its clause with a named subject is not excused by a grant when the claim's object matches
+ * that subject. A match only withholds. It never serves a claim, never drops a ban, and never excuses a grant,
+ * including a grant whose own subject matches, a ban with no named subject, and a claim whose object does not match.
+ * A fronted condition on a grant, and a later ban of the same act and the same actor (or an unstated actor)
+ * in that clause, are qualifications. Sibling items of a lettered list are not condition words. The claim is
+ * withheld when the sentence and its neighbours in the paragraph omit one. A same-order cross-reference
+ * is scored on every paragraph that cites the order. The later ban is not read only
+ * from the words "provided that". A ban that names a different actor is not a proviso.
+ * A timing or scope ban is kept when the claim says at any time, any time, whenever, always, without restriction,
+ * or without limit. Withhold only. No length cap.
+ */
+export function answerGrantsProhibitedAct(
+  answerText: string,
+  units: readonly LabelledUnit[],
+): boolean {
+  return checkProhibitedAct(answerText, units);
+}
+
+/** @internal Test-only entry point for tests/claim-stem-memo.test.ts. */
+export function answerGrantsProhibitedActForTest(
+  answerText: string,
+  units: readonly LabelledUnit[],
+  onClaimStems: () => void,
+): boolean {
+  return checkProhibitedAct(answerText, units, onClaimStems);
 }
 
 /** Internal code recorded when the bottom line restates a cited restriction and drops a limiter its clause states. */
