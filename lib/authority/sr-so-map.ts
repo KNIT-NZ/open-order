@@ -1,42 +1,29 @@
 // Offline loader for the adopted ruling-to-Standing-Order map.
-// A row may govern only when its review state is allowlisted and its pin is set.
+// The file lists only rulings allowed to govern.
 
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const MAP_FILE = "data/authority/SR-SO-MAP-v1d.tsv";
+export const MAP_FILE = "data/authority/SR-SO-MAP-v1e.tsv";
 
-export const PINNED_SR_SO_MAP_SHA256 = "31dfb84c6be4e12d4c83a3640ade58549d342399d96a7fda29791224508970ae";
+export const PINNED_SR_SO_MAP_SHA256 = "ed9f150555e2fbb247cfc1a4ff7a2b6712c7101139af74bb47ecec7d8dc82aea";
 
-export const GOVERNING_REVIEW_STATES: ReadonlySet<string> = new Set([
-  "reviewed",
-  "explicit-so-ref-verified-v2",
-]);
-
-const HEADER = ["ruling", "so_pin", "confidence", "reason", "evidence_line", "review_state"].join("\t");
+const HEADER = ["ruling", "so_pin"].join("\t");
 
 export type SrSoMapRow = {
   ruling: string;
   so_pin: string;
-  confidence: string;
-  reason: string;
-  evidence_line: string;
-  review_state: string;
 };
-
-export function reviewStateAllowsGoverning(reviewState: string): boolean {
-  return GOVERNING_REVIEW_STATES.has(reviewState);
-}
 
 export function soPinAllowsGoverning(soPin: string): boolean {
   const pin = soPin.trim().toLowerCase();
   return pin !== "" && pin !== "unknown";
 }
 
-export function rowMayGovern(row: Pick<SrSoMapRow, "review_state" | "so_pin">): boolean {
-  return reviewStateAllowsGoverning(row.review_state) && soPinAllowsGoverning(row.so_pin);
+export function rowMayGovern(row: Pick<SrSoMapRow, "so_pin">): boolean {
+  return soPinAllowsGoverning(row.so_pin);
 }
 
 export function parseSrSoMap(text: string): SrSoMapRow[] {
@@ -47,12 +34,12 @@ export function parseSrSoMap(text: string): SrSoMapRow[] {
   const seen = new Set<string>();
   for (let i = 1; i < lines.length; i++) {
     const fields = lines[i].split("\t");
-    if (fields.length !== 6) throw new Error("SR-SO map row does not have 6 fields.");
-    const [ruling, so_pin, confidence, reason, evidence_line, review_state] = fields;
+    if (fields.length !== 2) throw new Error("SR-SO map row does not have 2 fields.");
+    const [ruling, so_pin] = fields;
     if (ruling === "") throw new Error("SR-SO map row has an empty ruling.");
     if (seen.has(ruling)) throw new Error("SR-SO map row repeats a ruling.");
     seen.add(ruling);
-    rows.push({ ruling, so_pin, confidence, reason, evidence_line, review_state });
+    rows.push({ ruling, so_pin });
   }
   return rows;
 }
@@ -68,7 +55,7 @@ export function buildGoverningIndex(rows: readonly SrSoMapRow[]): ReadonlyMap<st
 
 export function readMapFile(candidates?: readonly string[]): Uint8Array | null {
   const paths = candidates ?? [
-    fileURLToPath(new URL("../../data/authority/SR-SO-MAP-v1d.tsv", import.meta.url)),
+    fileURLToPath(new URL("../../data/authority/SR-SO-MAP-v1e.tsv", import.meta.url)),
     path.join(process.cwd(), MAP_FILE),
   ];
   for (const candidate of paths) {
