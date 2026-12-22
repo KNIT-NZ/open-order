@@ -228,6 +228,70 @@ test("query parameters are refused before a client is created", async () => {
   }
 });
 
+async function assertMarkerRefused(databaseUrl: string, message: string) {
+  let queried = false;
+  const client: Queryable = {
+    query: () => {
+      queried = true;
+      return Promise.resolve({ rows: [] });
+    },
+  };
+  await assert.rejects(() => run(databaseUrl, true, client), { message });
+  assert.equal(queried, false);
+  assert.throws(() => assertLoopbackDatabaseUrl(databaseUrl), { message });
+  assert.throws(() => localClientOptions(databaseUrl, {}), { message });
+}
+
+test("a bare trailing question mark is refused", async () => {
+  await assertMarkerRefused("postgres://127.0.0.1/db?", "DATABASE_URL query parameters aren't allowed");
+});
+
+test("an equals-only query is refused", async () => {
+  await assertMarkerRefused("postgres://127.0.0.1/db?=", "DATABASE_URL query parameters aren't allowed");
+});
+
+test("a bare hash marker is refused", async () => {
+  await assertMarkerRefused("postgres://127.0.0.1/db#", "DATABASE_URL fragments aren't allowed");
+});
+
+test("a fragment is refused", async () => {
+  await assertMarkerRefused("postgres://127.0.0.1/db#frag", "DATABASE_URL fragments aren't allowed");
+});
+
+test("a question mark and hash together are refused", async () => {
+  await assertMarkerRefused("postgres://127.0.0.1/db?#", "DATABASE_URL query parameters aren't allowed");
+});
+
+test("PGOPTIONS is refused when set and restored afterwards", () => {
+  const url = "postgres://127.0.0.1/open_order_dev";
+  const marker = "statement_timeout=1s";
+  assert.throws(() => localClientOptions(url, { PGOPTIONS: marker }), { message: "PGOPTIONS isn't allowed" });
+  const previous = process.env.PGOPTIONS;
+  process.env.PGOPTIONS = marker;
+  try {
+    assert.throws(() => localClientOptions(url), { message: "PGOPTIONS isn't allowed" });
+  } finally {
+    if (previous === undefined) delete process.env.PGOPTIONS;
+    else process.env.PGOPTIONS = previous;
+  }
+  assert.equal(process.env.PGOPTIONS, previous);
+});
+
+test("a clean loopback URL still passes", () => {
+  const url = "postgres://127.0.0.1:5432/open_order_dev";
+  assert.equal(assertLoopbackDatabaseUrl(url), "127.0.0.1");
+  const empty = localClientOptions(url, { PGOPTIONS: "" });
+  assert.equal(empty.host, "127.0.0.1");
+  assert.equal(empty.port, 5432);
+  assert.equal(empty.database, "open_order_dev");
+  assert.equal(empty.ssl, false);
+  assert.equal(Object.hasOwn(empty, "connectionString"), false);
+  assert.equal(Object.hasOwn(empty, "password"), false);
+  const unset = localClientOptions(url, {});
+  assert.equal(unset.host, "127.0.0.1");
+  assert.equal(unset.database, "open_order_dev");
+});
+
 test("client options come from the checked URL and omit connectionString", () => {
   const options = localClientOptions("postgres://us%65r@127.0.0.1:5432/open%5Forder", { PGHOST: "db.example" });
   assert.equal(Object.hasOwn(options, "connectionString"), false);

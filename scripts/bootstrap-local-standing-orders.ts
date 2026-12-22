@@ -114,11 +114,14 @@ function fail(message: string): never {
   throw new Error(message);
 }
 
-/** Host only. Any query string is refused before a client exists. */
+/** Host only. Any '?' or '#' in the raw URL is refused before a client exists. */
 export function assertLoopbackDatabaseUrl(connectionString: string): string {
   if (typeof connectionString !== "string" || connectionString.length === 0 || /[\u0000\r\n]/.test(connectionString)) {
     fail("DATABASE_URL is not a loopback PostgreSQL URL");
   }
+  // URL.search is empty for a bare trailing '?', and URL.hash is empty for a bare '#'.
+  if (connectionString.includes("?")) fail("DATABASE_URL query parameters aren't allowed");
+  if (connectionString.includes("#")) fail("DATABASE_URL fragments aren't allowed");
   let url: URL;
   try {
     url = new URL(connectionString);
@@ -159,13 +162,17 @@ export type LocalPgClientOptions = {
  * Fields taken from the checked URL. No connectionString, so pg cannot apply
  * search params. Host is always set, so PGHOST cannot replace it. This pg
  * client does not apply PGSERVICE or PGHOSTADDR once host is set; those
- * variables are still refused so a later client cannot.
+ * variables are still refused so a later client cannot. A non-empty PGOPTIONS
+ * is refused the same way. Empty or unset PGOPTIONS is allowed.
  */
 export function localClientOptions(databaseUrl: string, env?: Record<string, string | undefined>): LocalPgClientOptions {
   assertLoopbackDatabaseUrl(databaseUrl);
   const source = env ?? (process.env as Record<string, string | undefined>);
   if (typeof source.PGSERVICE === "string" || typeof source.PGHOSTADDR === "string") {
     fail("PGSERVICE and PGHOSTADDR aren't allowed");
+  }
+  if (typeof source.PGOPTIONS === "string" && source.PGOPTIONS.length > 0) {
+    fail("PGOPTIONS isn't allowed");
   }
   const url = new URL(databaseUrl);
   const port = url.port === "" ? 5432 : Number(url.port);
@@ -438,14 +445,15 @@ function publicError(error: unknown): string {
 async function main(): Promise<void> {
   const { dryRun } = parseArgs(process.argv.slice(2));
   const databaseUrl = process.env.DATABASE_URL ?? "";
-  assertLoopbackDatabaseUrl(databaseUrl);
+  // URL and libpq checks run before pg is imported or a client connects.
+  const clientOptions = localClientOptions(databaseUrl);
   const packBytes = readFileSync(new URL("../tests/fixtures/so-pack.json", import.meta.url));
   const packSha256 = createHash("sha256").update(packBytes).digest("hex");
   const provenance = readProvenance(JSON.parse(readFileSync(new URL("../data/sources/standing-orders-2026.provenance.json", import.meta.url), "utf8")));
   assertCommittedFixtureChecksum(packSha256, provenance.candidateSha256);
   const pack = readPack(JSON.parse(packBytes.toString("utf8")));
   const { Client } = await import("pg");
-  const client = new Client(localClientOptions(databaseUrl));
+  const client = new Client(clientOptions);
   await client.connect();
   try {
     const result = await bootstrapLocalStandingOrders({ databaseUrl, dryRun, client, pack, packSha256, provenance });
