@@ -20,7 +20,7 @@ import {
   type CorpusIndexRow,
 } from "../lib/ai/hybrid-retrieval";
 import type { ProceduralSearchResult } from "../lib/procedural-search";
-import { QUOTE as ROUTE_QUOTE, answerDraft, askRoute, type AskResult } from "./answer-route-harness";
+import { QUOTE as ROUTE_QUOTE, answerDraft, askRoute, authority, type AskResult } from "./answer-route-harness";
 import { runAnswerRoute } from "../lib/open-order/answer-route";
 
 const QUOTE = "The clerk may record the tally when the roll is called.";
@@ -227,6 +227,21 @@ test("citation edges are directed, adjacency is off, and a ruling needs its pref
   assert.deepEqual(directed.byId.get("sec-so")?.explicitNeighborIds, []);
   assert.deepEqual(directed.byId.get("sec-bare")?.explicitNeighborIds, []);
   assert.deepEqual(directed.byId.get("sec-named")?.explicitNeighborIds, ["sec-82"]);
+  const cross = buildCorpusIndex([
+    row({
+      sectionId: "sec-page",
+      citationLabel: "Item page",
+      sectionContent: "The paper cites 12/3 without naming the rulings series.",
+    }),
+    row({
+      sectionId: "sec-ruling",
+      citationLabel: "SR 12/3",
+      sectionContent: "This ruling stands in a different unit from the reference.",
+    }),
+  ]);
+  assert.deepEqual(cross.byId.get("sec-page")?.explicitNeighborIds, []);
+  assert.equal(cross.byId.get("sec-page")?.explicitNeighborIds.includes("sec-ruling"), false);
+  assert.deepEqual(cross.byId.get("sec-ruling")?.explicitNeighborIds, []);
   const orders = [
     row({ sectionId: "sec-10", citationLabel: "SO 10", sectionContent: "alphaquark stands here." }),
     row({ sectionId: "sec-10a", citationLabel: "SO 10A", sectionContent: "The lettered order sits beside it." }),
@@ -692,7 +707,78 @@ test("a malformed or duplicate verify response admits nothing", async () => {
     }],
   });
   assert.equal(dropped.newAdmissions.length, 0);
-  assert.equal(dropped.report.outcomes[0]?.reason, "quote");
+  const quoteOutcome = dropped.report.outcomes[0] as {
+    reason?: string;
+    actorInRule?: string | null;
+    actionInRule?: string | null;
+    forumInRule?: string | null;
+  };
+  assert.equal(quoteOutcome?.reason, "quote");
+  assert.equal(quoteOutcome?.actorInRule ?? null, null);
+  assert.equal(quoteOutcome?.actionInRule ?? null, null);
+  assert.equal(quoteOutcome?.forumInRule ?? null, null);
+  const mixed = await run({
+    forumCheck: "parliamentary_procedure",
+    forumMismatchReason: null,
+    assessments: [
+      {
+        id: "sec-01",
+        operativeRuleQuote: QUOTE,
+        governsDirectly: true,
+        scopeMismatchReason: null,
+        actorInRule: "clerk",
+        actionInRule: "record",
+        forumInRule: "chamber",
+      },
+      { id: "sec-02", operativeRuleQuote: QUOTE, actorInRule: "clerk" },
+      "not-an-assessment",
+    ],
+  });
+  assert.equal(mixed.newAdmissions.length, 0);
+  assert.equal(mixed.report.outcomes[0]?.reason, "verify_parse");
+  const mixedOutcome = mixed.report.outcomes[0] as {
+    actorInRule?: string | null;
+    actionInRule?: string | null;
+    forumInRule?: string | null;
+  };
+  assert.equal(mixedOutcome?.actorInRule ?? null, null);
+  assert.equal(mixedOutcome?.actionInRule ?? null, null);
+  assert.equal(mixedOutcome?.forumInRule ?? null, null);
+});
+
+test("runHybridRetrieval with an empty baseline admits nothing and does not verify", async () => {
+  let calls = 0;
+  const index = withFillers([
+    row({ sectionId: "sec-01", citationLabel: "Item 01", heading: "Tally", sectionContent: `alphaquark ${QUOTE}` }),
+  ]);
+  const result = await runHybridRetrieval({
+    question: "alphaquark",
+    baseline: [],
+    index,
+    guards: () => null,
+    callModel: async () => {
+      calls += 1;
+      return {
+        forumCheck: "parliamentary_procedure",
+        forumMismatchReason: null,
+        assessments: [{
+          id: "sec-01",
+          operativeRuleQuote: QUOTE,
+          governsDirectly: true,
+          scopeMismatchReason: null,
+          actorInRule: "clerk",
+          actionInRule: "record",
+          forumInRule: "chamber",
+        }],
+      };
+    },
+  });
+  assert.equal(calls, 0);
+  assert.equal(result.report.verifyCalls, 0);
+  assert.deepEqual(result.newAdmissions, []);
+  assert.deepEqual(result.authorities, []);
+  assert.equal(result.report.admittedCount, 0);
+  assert.equal(result.report.skippedReason, "empty_baseline");
 });
 
 test("an empty baseline is not refilled and a hybrid unit stays outside the admitted pack", async () => {
@@ -737,6 +823,37 @@ test("an empty baseline is not refilled and a hybrid unit stays outside the admi
     assert.equal(runs, 1);
     assert.equal(labels(filled).includes("SO 99"), false);
   });
+});
+
+test("a draft citation outside the baseline is not code-admitted", async () => {
+  const so1 = authority("SO 1", "s1");
+  const so99 = authority("SO 99", "s99");
+  const draft = answerDraft([["Bottom line:", [`${ROUTE_QUOTE} [SO 1] ${ROUTE_QUOTE} [SO 99]`]]]);
+  const route = (request: NextRequest, deps?: Parameters<typeof runAnswerRoute>[1]) => runAnswerRoute(request, {
+    ...deps,
+    loadHybridCorpusIndex: async () => buildCorpusIndex([]),
+    runHybridRetrieval: async () => ({
+      authorities: [so1, so99],
+      newAdmissions: [so99],
+      report: {
+        clearedFloor: true, queryCount: 1, hybridCount: 1, citationCount: 0, candidateCount: 1,
+        verifyCalls: 1, admittedCount: 1, skippedReason: null, candidateLabels: ["SO 99"], admittedLabels: ["SO 99"],
+        outcomes: [],
+      },
+    }),
+  });
+  const result = await withHybridFlag("1", () => askRoute({
+    draft,
+    authorities: [so1, so99],
+    selected: [so1],
+    incident: true,
+    adjudicatorSelects: ["SO 1", "SO 99"],
+    route,
+  }));
+  const labels = ((result.done.authorities ?? []) as Array<{ citationLabel?: string }>).map((item) => item.citationLabel);
+  assert.equal(labels.includes("SO 99"), false);
+  assert.equal(String(result.done.answerText ?? "").includes("[SO 99]"), false);
+  assert.equal(result.serverAnswerText?.includes("[SO 99]") === true && result.done.abstained === false, false);
 });
 
 test("flag off does not load or run hybrid retrieval and keeps the baseline diagnostics", async () => {
