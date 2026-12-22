@@ -1,32 +1,35 @@
 import {
   GRANTEE_ACTOR_HEADS,
-  contentTokens,
+  granteeAskedActor,
   granteeClauses,
   granteeGuard,
-  granteeSelectClause,
   granteeWords,
+  stem,
   type GranteeClause,
 } from "@/lib/procedural-mechanisms";
 
 /**
  * Off by default. Set OPEN_ORDER_GRANTEE_PRECISION=1 to admit two shapes the
- * grantee guard otherwise blocks: a duty clause the clause selector matches,
- * and a subjectless negative-only prohibition. Both require the operative
- * clause forum to match the planner setting. A timing clause is admitted only
- * when its own verb and object govern the asked act.
+ * grantee guard otherwise blocks: a duty clause whose own verb and object are
+ * the asked act, and a subjectless negative-only prohibition of that same act.
+ * A forum word vetoes a clear only when the operative clause names one forum
+ * and the planner setting names the other. The served text is the whole provision.
  */
 export const GRANTEE_PRECISION_ENV = "OPEN_ORDER_GRANTEE_PRECISION";
 
 const QUALIFIER_CUT = /\b(?:provided that|provided always|unless|subject to|except when|except where|except|with the leave|by leave|if)\b/i;
 const OBJECT_CUT = /\b(?:before|after|until|during|while|when|once|provided that|provided always|unless|subject to|except when|except where|except|with the leave|by leave|if)\b/i;
-const TEMPORAL = /\b(?:before|after|until|during|while|when|once)\b|\bat\s+(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d)/i;
-const SCHEDULING_VERB = /^(?:meet|meets|meeting|met|sit|sits|sitting|sat|rise|rises|rising|rose|adjourn|adjourns|adjourning|adjourned|postpone|postpones|postponing|postponed|defer|defers|deferring|deferred|circulate|circulates|circulating|circulated|waive|waives|waiving|waived)$/i;
+const HEAD_STOP = new Set(["before", "after", "until", "during", "while", "when", "once", "unless", "if", "provided", "except", "subject"]);
+const LIGHT_VERBS = new Set(["begin", "start", "commence"]);
+const DETERMINERS = new Set(["the", "a", "an", "any", "this", "that", "these", "those"]);
+const FORUM_WORDS = new Set(["house", "chamber", "committee", "committees", "subcommittee", "subcommittees"]);
 const QUALIFIER_SENTENCE = /\b(?:provided that|provided always|unless\b|subject to\b|except when\b|except where\b|with the leave\b|by leave\b|\bif\b)\b/i;
-const FORUM_STEMS = new Set(["house", "chamber", "committee", "committees", "subcommittee", "subcommittees"]);
 
 type ForumKind = "chamber" | "subordinate" | "both" | "none";
 
 type GuardResult = ReturnType<typeof granteeGuard>;
+
+type AskedAct = { verb: string; objects: string[] };
 
 export type PrecisionDecision = GuardResult & {
   qualifiers: string[];
@@ -49,6 +52,18 @@ function cutAt(text: string, pattern: RegExp): string {
   return index >= 0 ? text.slice(0, index) : text;
 }
 
+function actBase(word: string): string {
+  return stem(String(word ?? "")).replace(/e$/, "").replace(/([b-df-hj-np-tv-z])\1$/, "$1");
+}
+
+function isForumWord(word: string): boolean {
+  return FORUM_WORDS.has(word) || FORUM_WORDS.has(stem(word)) || FORUM_WORDS.has(actBase(word));
+}
+
+function isActorWord(word: string): boolean {
+  return GRANTEE_ACTOR_HEADS.has(word) || GRANTEE_ACTOR_HEADS.has(stem(word)) || GRANTEE_ACTOR_HEADS.has(actBase(word));
+}
+
 function forumKind(text: string): ForumKind {
   const words = new Set(granteeWords(text.replace(/\bcommittees?\s+of\s+the\s+whole(?:\s+house)?\b/gi, " chamber ")));
   const chamber = words.has("house") || words.has("chamber");
@@ -59,11 +74,16 @@ function forumKind(text: string): ForumKind {
   return "none";
 }
 
-/** Chamber aligns with chamber, and a subordinate body with a subordinate body. Anything else stays blocked. */
-function forumsAlign(clauseText: string, setting: string): boolean {
+/**
+ * Veto only an explicit mismatch. No forum word, or both forum words, leaves
+ * the clear to the shape and the operative act.
+ */
+function forumVeto(clauseText: string, setting: string): boolean {
   const clauseForum = forumKind(cutAt(clauseText, QUALIFIER_CUT));
   const settingForum = forumKind(setting);
-  return clauseForum !== "none" && clauseForum !== "both" && clauseForum === settingForum;
+  if (clauseForum !== "chamber" && clauseForum !== "subordinate") return false;
+  if (settingForum !== "chamber" && settingForum !== "subordinate") return false;
+  return clauseForum !== settingForum;
 }
 
 function objectRegion(clause: GranteeClause): string {
@@ -75,41 +95,70 @@ function objectRegion(clause: GranteeClause): string {
   return `${before} ${after}`;
 }
 
-/** Object stems of the operative clause, excluding its verb, forum, and actor. The temporal tail is not included. */
-function objectStems(clause: GranteeClause): string[] {
-  const verb = clause.verbStem || clause.verb;
-  return contentTokens(objectRegion(clause)).filter((token) =>
-    token !== verb && !FORUM_STEMS.has(token) && !GRANTEE_ACTOR_HEADS.has(token));
+function objectBases(words: readonly string[], verb: string, skip: ReadonlySet<number> = new Set()): string[] {
+  const objects: string[] = [];
+  for (let index = 0; index < words.length; index += 1) {
+    if (skip.has(index)) continue;
+    const word = words[index] ?? "";
+    if (DETERMINERS.has(word) || isForumWord(word) || isActorWord(word)) continue;
+    const base = actBase(word);
+    if (base.length < 4 || base === verb || isForumWord(base) || isActorWord(base)) continue;
+    if (!objects.includes(base)) objects.push(base);
+  }
+  return objects;
 }
 
-function objectAligned(clause: GranteeClause, question: string): boolean {
-  const objects = objectStems(clause);
-  if (objects.length === 0) return false;
-  const asked = new Set(contentTokens(question));
-  return objects.some((token) => asked.has(token));
+function headWords(question: string): string[] {
+  const words = granteeWords(question);
+  const actor = granteeAskedActor(question);
+  const start = actor ? words.length - actor.words.length : 0;
+  const head: string[] = [];
+  for (let index = Math.max(0, start); index < words.length; index += 1) {
+    const word = words[index] ?? "";
+    if (HEAD_STOP.has(word)) break;
+    if (DETERMINERS.has(word) || word.length < 3) continue;
+    head.push(word);
+  }
+  return head;
 }
 
-function isTimingClause(clause: GranteeClause): boolean {
-  if (!SCHEDULING_VERB.test(clause.verb)) return false;
-  return TEMPORAL.test(`${clause.sentence ?? ""} ${clause.after ?? ""}`);
+/** The asked act is the main verb and its objects, before any time or qualifier tail. */
+function askedAct(question: string): AskedAct | null {
+  const head = headWords(question);
+  if (head.length === 0) return null;
+  let verbIndex = 0;
+  if (LIGHT_VERBS.has(actBase(head[0] ?? "")) && /(?:ing|ed)$/.test(head[1] ?? "")) verbIndex = 1;
+  const verb = actBase(head[verbIndex] ?? "");
+  if (verb.length < 3) return null;
+  const skip = new Set<number>([verbIndex]);
+  if (verbIndex === 1) skip.add(0);
+  const objects = objectBases(head, verb, skip);
+  if (objects.length === 0) return null;
+  return { verb, objects };
+}
+
+function sameObjects(left: readonly string[], right: readonly string[]): boolean {
+  if (left.length === 0 || left.length !== right.length) return false;
+  const have = new Set(right);
+  return left.every((token) => have.has(token));
 }
 
 /**
- * The clause's own verb must be the one clause selection matched, and its object
- * must sit in the clause rather than in a later time phrase. Generic time words
- * and sentence-wide overlap do not count.
+ * The clause verb and the objects that belong to that verb. A later time
+ * phrase, qualifier, subject, modal, or cross-reference does not govern.
  */
 function operativeAct(clause: GranteeClause, question: string): boolean {
-  if (!clause.verbStem) return false;
-  return granteeSelectClause([clause], question) === clause && objectAligned(clause, question);
+  const asked = askedAct(question);
+  if (!asked || !clause.verbStem) return false;
+  const verb = actBase(clause.verbStem || clause.verb);
+  if (!verb || verb !== asked.verb) return false;
+  return sameObjects(asked.objects, objectBases(granteeWords(objectRegion(clause)), verb));
 }
 
 function dutyExemption(base: GuardResult, clauses: GranteeClause[], question: string, setting: string): string | null {
   if (base.reason !== "unmatched-verb") return null;
-  const duty = granteeSelectClause(clauses.filter((clause) => clause.modal === "must"), question);
-  if (!duty || !objectAligned(duty, question)) return null;
-  if (isTimingClause(duty) && !operativeAct(duty, question)) return null;
-  if (!forumsAlign(String(duty.sentence ?? ""), setting)) return null;
+  const duty = clauses.find((clause) => clause.modal === "must" && !clause.negative && operativeAct(clause, question));
+  if (!duty || forumVeto(String(duty.sentence ?? ""), setting)) return null;
   return "duty-clause";
 }
 
@@ -117,8 +166,8 @@ function prohibitionExemption(base: GuardResult, clauses: GranteeClause[], quest
   if (base.reason !== "unmatched-negative-only") return null;
   const mays = clauses.filter((clause) => clause.modal === "may");
   if (mays.length === 0 || !mays.every((clause) => clause.negative && !statedSubject(clause))) return null;
-  if (mays.some((clause) => isTimingClause(clause) && !operativeAct(clause, question))) return null;
-  if (!mays.every((clause) => forumsAlign(String(clause.sentence ?? ""), setting))) return null;
+  if (!mays.every((clause) => operativeAct(clause, question))) return null;
+  if (mays.some((clause) => forumVeto(String(clause.sentence ?? ""), setting))) return null;
   return "subjectless-prohibition";
 }
 

@@ -13,42 +13,54 @@ import type { ProceduralSearchResult } from "../lib/procedural-search";
 
 const HOUSE = "the House";
 const COMMITTEE = "a select committee";
-const WHOLE = "Committee of the whole House";
 
-function duty(forum: "House" | "committee", verb = "record", object = "tally"): string {
-  const place = forum === "House" ? "the House" : "committee";
-  const body = forum === "House" ? "the House" : "the committee";
-  return `A member must ${verb} the ${object} in ${place}, if the roll has been called, unless ${body} grants leave. Provided that notice has been given. The Speaker may suspend the sitting. See the companion note.`;
+const DUTY_QUESTION = "Must a member record the tally?";
+const BAN_QUESTION = "May a member begin recording the tally?";
+
+function dutyTail(verb: string, object: string, forum: string): string {
+  const place = forum ? ` ${forum}` : "";
+  return `A member must ${verb} the ${object}${place}, if the roll has been called, unless the House grants leave. Provided that notice has been given. The Speaker may suspend the sitting. See the companion note.`;
 }
 
-function ban(forum: "House" | "committee", verb = "published", object = "tally"): string {
-  const place = forum === "House" ? "the House" : "committee";
-  const body = forum === "House" ? "the House" : "the committee";
-  return `The ${object} may not be ${verb} in ${place}, unless ${body} grants leave. Provided that notice has been given. See the companion note.`;
+function banTail(participle: string, object: string, forum: string): string {
+  const place = forum ? ` ${forum}` : "";
+  return `The ${object} may not be ${participle}${place}, if the roll has been called, unless the House grants leave. Provided that notice has been given. See the companion note.`;
 }
 
-const DUTY_HOUSE = duty("House");
-const DUTY_COMMITTEE = duty("committee");
-const SHALL_HOUSE = "A member shall record the tally in the House, if the roll has been called, unless the House grants leave. Provided that notice has been given. The Speaker may suspend the sitting. See the companion note.";
-const BAN_HOUSE = ban("House");
-const BAN_COMMITTEE = ban("committee");
-const DUTY_QUESTION = "Must a member record the tally in the House?";
-const BAN_QUESTION = "May a member record the tally in the House?";
-const TIMING_DUTY = "A member must meet at two o'clock in the House, unless the House grants leave. Provided that notice has been given. The Speaker may suspend the sitting. See the companion note.";
-const TIMING_BAN = "The sitting may not be postponed in the House before noon, unless the House grants leave. Provided that notice has been given. See the companion note.";
-const TIMING_OVERLAP = "The House may meet at two o'clock before the tally is recorded, unless the House grants leave. Provided that notice has been given. See the companion note.";
-const TIMING_DUTY_OVERLAP = "A member must postpone the sitting in the House before a member records the tally, unless the House grants leave. Provided that notice has been given. The Speaker may adjourn the sitting. See the companion note.";
+const DUTY_NONE = dutyTail("record", "tally", "");
+const DUTY_BOTH = dutyTail("record", "tally", "in the House and in committee");
+const DUTY_COMMITTEE_ONLY = dutyTail("record", "tally", "in committee");
+const DUTY_OTHER_ACT = "A member must adjourn the sitting in the House before a member records the tally, if the roll has been called, unless the House grants leave. Provided that notice has been given. The Speaker may suspend the sitting. See the companion note.";
+const DUTY_OTHER_OBJECT = dutyTail("record", "minute", "in the House");
+const SHALL_NONE = "A member shall record the tally, if the roll has been called, unless the House grants leave. Provided that notice has been given. The Speaker may suspend the sitting. See the companion note.";
+
+const BAN_NONE = banTail("recorded", "tally", "");
+const BAN_BOTH = banTail("recorded", "tally", "in the House and in committee");
+const BAN_COMMITTEE_ONLY = banTail("recorded", "tally", "in committee");
+const BAN_OTHER_ACT = "The sitting may not be postponed in the House before a member records the tally, if the roll has been called, unless the House grants leave. Provided that notice has been given. See the companion note.";
+const BAN_OTHER_OBJECT = banTail("recorded", "minute", "in the House");
+
 const NAMED_BAN = "A member may not publish the tally in the House, unless the House grants leave. Provided that notice has been given. See the companion note.";
 const SUBJECTLESS_MAY = "The tally may be recorded in the House, unless the House grants leave. Provided that notice has been given. See the companion note.";
 const OTHER_BODY = "The Speaker may suspend the sitting in the House, unless the House grants leave. Provided that notice has been given. See the companion note.";
 const SAME_BODY = "A member may record the tally in the House, unless the House grants leave. Provided that notice has been given. See the companion note.";
 
-function precise(question: string, source: string, setting = HOUSE, askedBody = "") {
-  return refineGranteeDecision({ question, source, setting, askedBody });
+function precise(question: string, source: string, setting = HOUSE) {
+  return refineGranteeDecision({ question, source, setting });
 }
 
-function base(question: string, source: string, askedBody = "") {
-  return granteeGuard(askedBody, source, { question });
+function base(question: string, source: string) {
+  return granteeGuard("", source, { question });
+}
+
+function staysBlocked(question: string, source: string, setting: string, reason: string) {
+  const before = base(question, source);
+  const after = precise(question, source, setting);
+  assert.equal(before.fires, true, source);
+  assert.equal(before.reason, reason, source);
+  assert.equal(after.fires, true, source);
+  assert.equal(after.reason, before.reason, source);
+  assert.equal(after.servedText, source);
 }
 
 test("grantee precision defaults off", () => {
@@ -69,8 +81,8 @@ test("grantee precision defaults off", () => {
   }
 });
 
-test("a matching duty clause clears and keeps the whole provision", () => {
-  for (const source of [DUTY_HOUSE, SHALL_HOUSE]) {
+test("each target shape clears with no forum word and with both forum words", () => {
+  for (const source of [DUTY_NONE, DUTY_BOTH, SHALL_NONE]) {
     const before = base(DUTY_QUESTION, source);
     assert.equal(before.fires, true, source);
     assert.equal(before.reason, "unmatched-verb", source);
@@ -80,97 +92,48 @@ test("a matching duty clause clears and keeps the whole provision", () => {
     assert.equal(after.servedText, source);
     assert.equal(qualifiersPreserved(after.servedText, source), true);
   }
-  const committeeQuestion = "Must a member record the tally in committee?";
-  const committee = precise(committeeQuestion, DUTY_COMMITTEE, COMMITTEE);
-  assert.equal(base(committeeQuestion, DUTY_COMMITTEE).reason, "unmatched-verb");
-  assert.equal(committee.fires, false);
-  assert.equal(committee.reason, "duty-clause");
-  assert.equal(committee.servedText, DUTY_COMMITTEE);
-  const wholeHouse = precise(DUTY_QUESTION, DUTY_HOUSE, WHOLE);
-  assert.equal(wholeHouse.fires, false);
-  assert.equal(wholeHouse.reason, "duty-clause");
-  const chamber = precise(DUTY_QUESTION, DUTY_HOUSE, "Chamber");
-  assert.equal(chamber.fires, false);
-});
-
-test("a subjectless prohibition clears and keeps the whole provision", () => {
-  const before = base(BAN_QUESTION, BAN_HOUSE);
-  assert.equal(before.fires, true);
-  assert.equal(before.reason, "unmatched-negative-only");
-  const after = precise(BAN_QUESTION, BAN_HOUSE, HOUSE);
-  assert.equal(after.fires, false);
-  assert.equal(after.reason, "subjectless-prohibition");
-  assert.equal(after.servedText, BAN_HOUSE);
-  assert.equal(qualifiersPreserved(after.servedText, BAN_HOUSE), true);
-  const qualifiers = attachedQualifiers(BAN_HOUSE);
+  for (const source of [BAN_NONE, BAN_BOTH]) {
+    const before = base(BAN_QUESTION, source);
+    assert.equal(before.fires, true, source);
+    assert.equal(before.reason, "unmatched-negative-only", source);
+    const after = precise(BAN_QUESTION, source, HOUSE);
+    assert.equal(after.fires, false, source);
+    assert.equal(after.reason, "subjectless-prohibition", source);
+    assert.equal(after.servedText, source);
+    assert.equal(qualifiersPreserved(after.servedText, source), true);
+  }
+  const qualifiers = attachedQualifiers(DUTY_NONE);
   assert.equal(qualifiers.some((sentence) => sentence.includes("unless the House grants leave")), true);
   assert.equal(qualifiers.some((sentence) => sentence.includes("Provided that notice has been given")), true);
-  const committee = precise("May a member record the tally in committee?", BAN_COMMITTEE, COMMITTEE);
-  assert.equal(committee.fires, false);
-  assert.equal(committee.reason, "subjectless-prohibition");
-  assert.equal(committee.servedText, BAN_COMMITTEE);
+  assert.equal(precise(DUTY_QUESTION, DUTY_NONE, "").fires, false);
+  assert.equal(precise(DUTY_QUESTION, DUTY_BOTH, COMMITTEE).fires, false);
+  assert.equal(qualifiersPreserved("A member must record the tally.", DUTY_NONE), false);
 });
 
-test("the same duty or prohibition shape stays blocked in a different forum", () => {
-  const cases: Array<[string, string, string, string]> = [
-    [DUTY_QUESTION, DUTY_COMMITTEE, HOUSE, "unmatched-verb"],
-    ["Must a member record the tally in committee?", DUTY_HOUSE, COMMITTEE, "unmatched-verb"],
-    [DUTY_QUESTION, DUTY_HOUSE, COMMITTEE, "unmatched-verb"],
-    [BAN_QUESTION, BAN_COMMITTEE, HOUSE, "unmatched-negative-only"],
-    ["May a member record the tally in committee?", BAN_HOUSE, COMMITTEE, "unmatched-negative-only"],
-    [DUTY_QUESTION, DUTY_HOUSE, "", "unmatched-verb"],
-    [BAN_QUESTION, BAN_HOUSE, "", "unmatched-negative-only"],
-    [DUTY_QUESTION, duty("House").replace(" in the House", ""), HOUSE, "unmatched-verb"],
-  ];
-  for (const [question, source, setting, reason] of cases) {
-    const before = base(question, source);
-    const after = precise(question, source, setting);
-    assert.equal(before.fires, true, source);
-    assert.equal(before.reason, reason, source);
-    assert.equal(after.fires, true, `${setting} :: ${source}`);
-    assert.equal(after.reason, before.reason, source);
-    assert.equal(after.servedText, source);
-  }
+test("an explicit cross-forum clause stays blocked", () => {
+  staysBlocked(DUTY_QUESTION, DUTY_COMMITTEE_ONLY, HOUSE, "unmatched-verb");
+  staysBlocked(BAN_QUESTION, BAN_COMMITTEE_ONLY, HOUSE, "unmatched-negative-only");
+  staysBlocked("Must a member record the tally?", dutyTail("record", "tally", "in the House"), COMMITTEE, "unmatched-verb");
 });
 
-test("a timing clause stays blocked unless its own verb and object govern the asked act", () => {
-  const blocked: Array<[string, string, string]> = [
-    [BAN_QUESTION, TIMING_BAN, "unmatched-negative-only"],
-    [DUTY_QUESTION, TIMING_OVERLAP, "unmatched-verb"],
-    [DUTY_QUESTION, TIMING_DUTY_OVERLAP, "unmatched-verb"],
-    ["Must a member record the tally in committee?", TIMING_OVERLAP.replaceAll("the House", "the committee").replace("House grants", "committee grants"), "unmatched-verb"],
-    [DUTY_QUESTION, duty("House", "record", "minute"), "unmatched-verb"],
-  ];
-  for (const [question, source, reason] of blocked) {
-    const before = base(question, source);
-    const after = precise(question, source, source.includes("committee") && !source.includes("the House") ? COMMITTEE : HOUSE);
-    assert.equal(before.fires, true, source);
-    assert.equal(before.reason, reason, source);
-    assert.equal(after.fires, true, source);
-    assert.equal(after.reason, before.reason, source);
-    assert.equal(after.servedText, source);
-  }
-  const timingQuestion = "Must a member meet at two o'clock in the House?";
-  const before = base(timingQuestion, TIMING_DUTY);
-  assert.equal(before.fires, true);
-  assert.equal(before.reason, "unmatched-verb");
-  const after = precise(timingQuestion, TIMING_DUTY, HOUSE);
-  assert.equal(after.fires, false);
-  assert.equal(after.reason, "duty-clause");
-  assert.equal(after.servedText, TIMING_DUTY);
-  const otherAct = precise(DUTY_QUESTION, TIMING_DUTY, HOUSE);
-  assert.equal(otherAct.fires, true);
-  assert.equal(otherAct.reason, "unmatched-verb");
+test("a same-forum clause with a different operative act stays blocked", () => {
+  staysBlocked(DUTY_QUESTION, DUTY_OTHER_ACT, HOUSE, "unmatched-verb");
+  staysBlocked(BAN_QUESTION, BAN_OTHER_ACT, HOUSE, "unmatched-negative-only");
+});
+
+test("the same subject and modal with a different object stays blocked", () => {
+  staysBlocked(DUTY_QUESTION, DUTY_OTHER_OBJECT, HOUSE, "unmatched-verb");
+  staysBlocked(BAN_QUESTION, BAN_OTHER_OBJECT, HOUSE, "unmatched-negative-only");
 });
 
 test("units outside the two shapes keep the current guard result", () => {
   const cases: Array<[string, string, string]> = [
-    [BAN_QUESTION, SUBJECTLESS_MAY, "unparseable"],
+    ["May a member record the tally?", SUBJECTLESS_MAY, "unparseable"],
     [BAN_QUESTION, NAMED_BAN, "unmatched-negative-only"],
     ["May the Speaker publish the tally in the House?", NAMED_BAN, "negative-different-body"],
     ["May a member publish the tally in the House?", NAMED_BAN, "negative-same-body"],
     ["May a member suspend the sitting in the House?", OTHER_BODY, "different-body"],
-    [BAN_QUESTION, SAME_BODY, "same-body"],
+    ["May a member record the tally?", SAME_BODY, "same-body"],
     ["May a member record the tally in the House?", "May record the tally in the House.", "unparseable"],
   ];
   for (const [question, source, reason] of cases) {
@@ -181,15 +144,9 @@ test("units outside the two shapes keep the current guard result", () => {
     assert.equal(after.reason, before.reason, source);
     assert.equal(after.servedText, source);
   }
-  const kept = precise(DUTY_QUESTION, DUTY_HOUSE, HOUSE);
-  assert.equal(qualifiersPreserved("A member must record the tally in the House.", DUTY_HOUSE), false);
-  assert.equal(kept.servedText.includes("unless the House grants leave"), true);
-  assert.equal(kept.servedText.includes("Provided that notice has been given"), true);
-  assert.equal(kept.servedText.includes("See the companion note."), true);
-  assert.equal(kept.servedText.includes("The Speaker may suspend the sitting."), true);
 });
 
-function source(label: string, sectionContent: string): ProceduralSearchResult {
+function sourceOf(label: string, sectionContent: string): ProceduralSearchResult {
   return {
     sectionId: label,
     sectionKey: label,
@@ -220,34 +177,29 @@ function source(label: string, sectionContent: string): ProceduralSearchResult {
   };
 }
 
-test("the admission guard changes only while the selector is on", () => {
-  const dutySource = source("note-duty", DUTY_HOUSE);
-  const banSource = source("note-ban", BAN_HOUSE);
-  const otherSource = source("note-other", OTHER_BODY);
-  const sameSource = source("note-same", SAME_BODY);
-  const timingSource = source("note-timing", TIMING_OVERLAP);
+test("the selector off gives no change", () => {
+  const dutySource = sourceOf("note-duty", DUTY_NONE);
+  const bothSource = sourceOf("note-both", DUTY_BOTH);
+  const banSource = sourceOf("note-ban", BAN_NONE);
+  const otherAct = sourceOf("note-other-act", DUTY_OTHER_ACT);
+  const otherObject = sourceOf("note-other-object", DUTY_OTHER_OBJECT);
+  const cross = sourceOf("note-cross", DUTY_COMMITTEE_ONLY);
   const off = createHybridAdmissionGuards(DUTY_QUESTION, { setting: HOUSE, granteePrecision: false });
   const unset = createHybridAdmissionGuards(DUTY_QUESTION, { setting: HOUSE });
   const on = createHybridAdmissionGuards(DUTY_QUESTION, { setting: HOUSE, actor: "member", granteePrecision: true });
   assert.equal(off(dutySource), "grantee_guard");
   assert.equal(unset(dutySource), off(dutySource));
   assert.equal(on(dutySource), null);
+  assert.equal(on(bothSource), null);
+  assert.equal(off(bothSource), "grantee_guard");
   const banOff = createHybridAdmissionGuards(BAN_QUESTION, { setting: HOUSE, granteePrecision: false });
   const banOn = createHybridAdmissionGuards(BAN_QUESTION, { setting: HOUSE, actor: "member", granteePrecision: true });
   assert.equal(banOff(banSource), "grantee_guard");
   assert.equal(banOn(banSource), null);
-  const stillOff = createHybridAdmissionGuards("May a member suspend the sitting in the House?", { setting: HOUSE, granteePrecision: false });
-  const stillOn = createHybridAdmissionGuards("May a member suspend the sitting in the House?", { setting: HOUSE, actor: "member", granteePrecision: true });
-  assert.equal(stillOff(otherSource), "grantee_guard");
-  assert.equal(stillOn(otherSource), stillOff(otherSource));
-  const sameOff = createHybridAdmissionGuards(BAN_QUESTION, { setting: HOUSE, granteePrecision: false });
-  const sameOn = createHybridAdmissionGuards(BAN_QUESTION, { setting: HOUSE, granteePrecision: true });
-  assert.equal(sameOff(sameSource), null);
-  assert.equal(sameOn(sameSource), null);
-  const timingOff = createHybridAdmissionGuards(DUTY_QUESTION, { setting: HOUSE, granteePrecision: false });
-  const timingOn = createHybridAdmissionGuards(DUTY_QUESTION, { setting: HOUSE, granteePrecision: true });
-  assert.equal(timingOff(timingSource), "grantee_guard");
-  assert.equal(timingOn(timingSource), timingOff(timingSource));
-  const crossOn = createHybridAdmissionGuards(DUTY_QUESTION, { setting: COMMITTEE, granteePrecision: true });
-  assert.equal(crossOn(dutySource), "grantee_guard");
+  assert.equal(on(otherAct), "grantee_guard");
+  assert.equal(off(otherAct), on(otherAct));
+  assert.equal(on(otherObject), "grantee_guard");
+  assert.equal(off(otherObject), on(otherObject));
+  assert.equal(on(cross), "grantee_guard");
+  assert.equal(off(cross), on(cross));
 });
