@@ -726,8 +726,57 @@ export function bottomLineGrantsProhibitedAct(
     .filter((clause) => clause.modal === "may");
   return acts.some((act) => {
     const same = cited.filter((clause) => clause.verb.split(" ").some((word) => isWord(word) && sameAct(word, act)));
-    return same.length > 0 && same.every((clause) => clause.negative);
+    if (!(same.length > 0 && same.every((clause) => clause.negative))) return false;
+    // A bottom line that states leave for this act does not grant a ban whose only arm is that leave.
+    if (bottomLineStatesLeaveForAct(line, act) && bodiesLeaveQualified(bodies, act)) return false;
+    return true;
   });
+}
+
+/** True when a positive leave form sits after this act and before the next modal. */
+function bottomLineStatesLeaveForAct(line: string, act: string): boolean {
+  let at = 0;
+  while (at < line.length) {
+    const found = line.indexOf(act, at);
+    if (found < 0) return false;
+    if (boundaryBefore(line, found) && boundaryAfter(line, found + act.length)) {
+      let to = line.length;
+      for (const mark of [" may ", " can ", " could ", "."]) {
+        const next = line.indexOf(mark, found + act.length);
+        if (next >= 0 && next < to) to = next;
+      }
+      if (claimStatesBareLeave(line, "without leave", found, to)) return true;
+    }
+    at = found + Math.max(1, act.length);
+  }
+  return false;
+}
+
+/**
+ * "leave" when some cited body prohibits this act only by a leave arm, and none prohibits it otherwise.
+ * A second ban of the act, with no leave arm, keeps the bottom line withheld.
+ */
+function bodiesLeaveQualified(bodies: readonly string[], act: string): boolean {
+  let leave = false;
+  for (const body of bodies) {
+    for (const clause of polarityClauses(body)) {
+      const stops = nextStops(clause);
+      const brackets = nextCloseBrackets(clause);
+      const spans = prohibitionSpans(clause);
+      for (let index = 0; index < spans.length; index += 1) {
+        const span = spans[index];
+        const read = polarityAct(clause, span.end, stops, brackets);
+        if (!read || !sameAct(read.word, act)) continue;
+        const next = index + 1 < spans.length ? spans[index + 1].start : clause.length;
+        const qualified = exceptionArms(clause.slice(span.end, next)).some((limit) => limit.limiter === "without leave"
+          || limit.limiter === "without the leave" || limit.limiter === "with leave" || limit.limiter === "with the leave"
+          || (limit.limiter === "except" && (limit.arm.includes(" with leave") || limit.arm.includes(" with the leave") || limit.arm.includes(" by leave"))));
+        if (!qualified) return false;
+        leave = true;
+      }
+    }
+  }
+  return leave;
 }
 
 /**
@@ -758,14 +807,18 @@ const EXCEPTION_LIMITERS = [
  */
 const PERMISSION_FORMS: Readonly<Record<string, readonly string[]>> = {
   "unless": ["if"],
-  "except": ["if", "with the leave", "with leave"],
-  "without the leave": ["with the leave", "with leave"],
-  "without leave": ["with the leave", "with leave"],
-  "with the leave": ["with the leave", "with leave"],
-  "with leave": ["with the leave", "with leave"],
+  "except": ["if", "with the leave", "with leave", "by leave"],
+  "without the leave": ["with the leave", "with leave", "by leave"],
+  "without leave": ["with the leave", "with leave", "by leave"],
+  "with the leave": ["with the leave", "with leave", "by leave"],
+  "with leave": ["with the leave", "with leave", "by leave"],
   "subject to": ["subject to"],
   "only with": ["only with"],
 };
+/** Leave a claim can state in place of a bare without-leave arm. Longest first. */
+const LEAVE_FORMS = ["with the leave", "with leave", "by leave"];
+const LEAVE_NEGATORS = new Set(["not", "no", "never", "nor", "neither", "without"]);
+const LEAVE_SKIP = new Set(["only", "the", "just", "merely", "solely"]);
 const REPORT_VERBS = new Set([
   "establish", "establishes", "say", "says", "state", "states", "show", "shows", "hold", "holds",
   "find", "finds", "report", "reports", "confirm", "confirms", "indicate", "indicates",
@@ -1181,18 +1234,34 @@ type ActQualification = {
   crossRefs: string[];
 };
 
+type ProhibitionRead = {
+  act: string;
+  limits: ExceptionLimit[];
+  timingLimited: boolean;
+  condition: string[] | null;
+  subject: NamedSubject | null;
+  /** Leading circumstance words when this ban is one item of a lettered list, else null. */
+  circumstance: string[] | null;
+  /** Items cut from one list share an id. 0 when the ban is not a list item. */
+  listGroup: number;
+};
+
+/** A permission completed by a lettered list of who may do the act. */
+type ListedGrant = {
+  act: string;
+  /** Content words between the act and the list. */
+  circumstance: string[];
+  /** Content words of each list item. */
+  items: string[][];
+};
+
 type UnitPolarity = {
   unit: LabelledUnit;
   label: string;
-  prohibitions: Array<{
-    act: string;
-    limits: ExceptionLimit[];
-    timingLimited: boolean;
-    condition: string[] | null;
-    subject: NamedSubject | null;
-  }>;
+  prohibitions: ProhibitionRead[];
   permissions: string[];
   qualifications: ActQualification[];
+  listedGrants: ListedGrant[];
 };
 
 /** Words that sit inside a noun phrase and are not part of the named subject or its modifiers. */
@@ -1599,13 +1668,82 @@ function actorNearModal(words: readonly IndexedWord[], markStart: number, markEn
   return null;
 }
 
+/** Positions of lettered list markers. One pass. A "(c)" inside "(1)(c)" is not a marker. */
+function listMarkerPositions(text: string): number[] {
+  const marks: number[] = [];
+  for (let index = 0; index < text.length; index += 1) {
+    if (isListMarker(text, index)) marks.push(index);
+  }
+  return marks;
+}
+
+function firstMarkerAt(markers: readonly number[], from: number): number {
+  let lo = 0;
+  let hi = markers.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (markers[mid] < from) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+/**
+ * Two to sixteen lettered items in [from, to). More than sixteen, or fewer than two, is not a list.
+ * The pieces partition the span, so their lengths sum to the span.
+ */
+function listPieces(text: string, markers: readonly number[], from: number, to: number): string[] | null {
+  const start = firstMarkerAt(markers, from);
+  let end = start;
+  while (end < markers.length && markers[end] < to && end - start < 17) end += 1;
+  const count = end - start;
+  if (count < 2 || count > 16) return null;
+  const pieces: string[] = [];
+  for (let index = start; index < end; index += 1) {
+    const pieceStart = markers[index] + 3;
+    const pieceEnd = index + 1 < end ? markers[index + 1] : to;
+    pieces.push(text.slice(pieceStart, pieceEnd > pieceStart ? pieceEnd : pieceStart));
+  }
+  return pieces;
+}
+
+/** Up to eight content words. When stopAtException is set, an exception limiter ends the read. */
+function keptWords(text: string, stopAtException: boolean): string[] {
+  const found: string[] = [];
+  let index = 0;
+  while (index < text.length && found.length < 8) {
+    if (!letterChar(text.charCodeAt(index))) {
+      index += 1;
+      continue;
+    }
+    if (stopAtException && boundaryBefore(text, index)) {
+      let stopped = false;
+      for (const mark of EXCEPTION_LIMITERS) {
+        if (text.startsWith(mark, index) && boundaryAfter(text, index + mark.length)) {
+          stopped = true;
+          break;
+        }
+      }
+      if (stopped) break;
+    }
+    let next = index + 1;
+    while (next < text.length && letterChar(text.charCodeAt(next))) next += 1;
+    const word = text.slice(index, next);
+    if (keepContentWord(word)) found.push(word);
+    index = next;
+  }
+  return found;
+}
+
 /** Prohibited and permitted acts of one unit, computed once per call. */
 function unitPolarity(unit: LabelledUnit): UnitPolarity {
   const prohibitions: UnitPolarity["prohibitions"] = [];
   const permissions: string[] = [];
   const qualifications: ActQualification[] = [];
+  const listedGrants: ListedGrant[] = [];
   const clauseTexts: string[] = [];
   const permissionClauses: number[][] = [];
+  let listGroup = 1;
   for (const clause of polarityClauses(String(unit.sectionContent ?? ""))) {
     const clauseIndex = clauseTexts.length;
     clauseTexts.push(clause);
@@ -1618,6 +1756,7 @@ function unitPolarity(unit: LabelledUnit): UnitPolarity {
     const timingLimited = hasTimingOrScope(clause);
     const conditional = leadingConditionalBan(clause);
     const bans = prohibitionSpans(clause);
+    const markers = listMarkerPositions(clause);
     const firstBanStart = bans.length > 0 ? bans[0].start : -1;
     // Earliest permission-mark end for each act word. One entry per act, so a later ban does not rescan every grant.
     const earliestGrantEnd = new Map<string, number>();
@@ -1634,6 +1773,15 @@ function unitPolarity(unit: LabelledUnit): UnitPolarity {
       permissions.push(read.word);
       permissionClauses[clauseIndex].push(permissions.length - 1);
       clauseGrants.push({ act: read.word, end: span.end, actor: actorNearModal(words, span.start, span.end) });
+      const grantPieces = listPieces(clause, markers, read.to, clause.length);
+      if (grantPieces) {
+        const markerAt = markers[firstMarkerAt(markers, read.to)];
+        listedGrants.push({
+          act: read.word,
+          circumstance: keptWords(clause.slice(read.to, markerAt), false),
+          items: grantPieces.map((piece) => keptWords(piece, false)),
+        });
+      }
       if (conditionUsed) continue;
       const condition = grantConditionWords(clause, words, span.start, firstBanStart, String(unit.citationLabel ?? ""));
       conditionUsed = true;
@@ -1641,7 +1789,8 @@ function unitPolarity(unit: LabelledUnit): UnitPolarity {
       clauseQual = { act: read.word, condition: condition.words, anchors: [], proviso: [], clauseIndex, crossRefs: condition.crossRefs };
       qualifications.push(clauseQual);
     }
-    for (const span of bans) {
+    for (let banIndex = 0; banIndex < bans.length; banIndex += 1) {
+      const span = bans[banIndex];
       const read = polarityAct(clause, span.end, stops, brackets);
       if (!read) continue;
       // A later ban of the same act is a proviso on the earlier grant. Its fronted condition stays unset,
@@ -1686,7 +1835,25 @@ function unitPolarity(unit: LabelledUnit): UnitPolarity {
           }
         }
       }
-      prohibitions.push({ act: read.word, limits, timingLimited, condition, subject });
+      const nextBan = banIndex + 1 < bans.length ? bans[banIndex + 1].start : clause.length;
+      const pieces = listPieces(clause, markers, span.end, nextBan);
+      if (pieces) {
+        const group = listGroup;
+        listGroup += 1;
+        for (const piece of pieces) {
+          prohibitions.push({
+            act: read.word,
+            limits: exceptionArms(piece),
+            timingLimited,
+            condition,
+            subject,
+            circumstance: keptWords(piece, true),
+            listGroup: group,
+          });
+        }
+      } else {
+        prohibitions.push({ act: read.word, limits, timingLimited, condition, subject, circumstance: null, listGroup: 0 });
+      }
     }
   }
   for (const qual of qualifications) {
@@ -1700,7 +1867,7 @@ function unitPolarity(unit: LabelledUnit): UnitPolarity {
     }
     qual.anchors = qual.condition.filter((word) => elsewhere.every((text) => !phraseOccurs(text, word)));
   }
-  return { unit, label: String(unit.citationLabel ?? "").trim(), prohibitions, permissions, qualifications };
+  return { unit, label: String(unit.citationLabel ?? "").trim(), prohibitions, permissions, qualifications, listedGrants };
 }
 
 type LabelNode = { child: Map<number, LabelNode>; hits: number[] };
@@ -1837,26 +2004,82 @@ function nextArmEnds(text: string): Int32Array {
   return next;
 }
 
+function formHasWord(form: string, word: string): boolean {
+  let at = 0;
+  while (at < form.length) {
+    const found = form.indexOf(word, at);
+    if (found < 0) return false;
+    if (boundaryBefore(form, found) && boundaryAfter(form, found + word.length)) return true;
+    at = found + 1;
+  }
+  return false;
+}
+
+/** True when a negator governs this leave form. "only" and "the" do not, so "only with leave" still states leave. */
+function leaveFormNegated(claim: string, index: number): boolean {
+  let cursor = index;
+  for (let hop = 0; hop < 3; hop += 1) {
+    while (cursor > 0 && claim.charCodeAt(cursor - 1) === 32) cursor -= 1;
+    let start = cursor;
+    while (start > 0 && letterChar(claim.charCodeAt(start - 1))) start -= 1;
+    if (start === cursor) return false;
+    const word = claim.slice(start, cursor);
+    if (LEAVE_NEGATORS.has(word)) return true;
+    if (!LEAVE_SKIP.has(word)) return false;
+    cursor = start;
+  }
+  return false;
+}
+
 /**
- * True when the claim makes this exception the condition of the permission: a content word of the arm
- * sits at or after the permission-form of the limiter (if, with leave, subject to, only with).
- * Repeating unless does not count. An empty arm never counts, including a bare without-leave arm.
- * Trigger and scope words are not exceptions.
+ * True when [from, to) states with the leave, with leave, or by leave, and a negator does not govern it.
+ * A bare without-leave arm is the only empty arm this meets. The search starts at from and stops at to.
+ */
+function claimStatesBareLeave(claim: string, limiter: string, from: number, to: number): boolean {
+  if (limiter !== "without leave" && limiter !== "without the leave") return false;
+  for (const form of LEAVE_FORMS) {
+    let at = from;
+    while (at < to) {
+      const found = claim.indexOf(form, at);
+      if (found < 0 || found >= to) break;
+      if (boundaryBefore(claim, found) && boundaryAfter(claim, found + form.length) && !leaveFormNegated(claim, found)) return true;
+      at = found + 1;
+    }
+  }
+  return false;
+}
+
+/**
+ * True when the claim makes this exception the condition of this permission: a content word of the arm
+ * sits at or after the permission-form of the limiter (if, with leave, by leave, subject to, only with).
+ * Repeating unless does not count. An empty arm never counts, except a bare without-leave arm stated as
+ * leave inside [from, to), which is this permission and not a later one.
+ * A negated leave does not state it. A leave form must sit in [from, to). Other forms may sit anywhere.
+ * Words of the leave form itself do not satisfy a further word of the arm, so "by leave" does not carry
+ * "by leave of the committee". Trigger and scope words are not exceptions.
  * Arm ends are computed once. A match advances past that arm, so a later "if" inside it is not scanned again.
  */
-function claimCarriesException(claim: string, limiter: string, arm: string, ends: Int32Array): boolean {
+function claimCarriesException(claim: string, limiter: string, arm: string, ends: Int32Array, from: number, to: number): boolean {
   const required = requiredArmContent(arm);
-  if (required.length === 0) return false;
+  if (required.length === 0) return claimStatesBareLeave(claim, limiter, from, to);
   const forms = PERMISSION_FORMS[limiter] ?? [];
+  const wholeArm = armWords(arm);
   for (const form of forms) {
-    let at = 0;
-    while (at < claim.length) {
+    const leaveForm = form === "with the leave" || form === "with leave" || form === "by leave";
+    let at = leaveForm ? from : 0;
+    const limit = leaveForm ? to : claim.length;
+    while (at < limit) {
       const found = claim.indexOf(form, at);
-      if (found < 0) break;
-      if (boundaryBefore(claim, found) && boundaryAfter(claim, found + form.length)) {
+      if (found < 0 || found >= limit) break;
+      if (boundaryBefore(claim, found) && boundaryAfter(claim, found + form.length) && !(leaveForm && leaveFormNegated(claim, found))) {
         const armEnd = ends[found];
         const region = claim.slice(found, armEnd);
-        if (required.some((word) => regionHasWord(region, word))) return true;
+        if (leaveForm) {
+          const rest = wholeArm.filter((word) => !formHasWord(form, word));
+          if (rest.length === 0 || rest.every((word) => regionHasWord(region, word))) return true;
+        } else if (required.some((word) => regionHasWord(region, word))) {
+          return true;
+        }
         at = armEnd < claim.length ? armEnd + 1 : claim.length;
         continue;
       }
@@ -1866,13 +2089,125 @@ function claimCarriesException(claim: string, limiter: string, arm: string, ends
   return false;
 }
 
-/** True when every exception arm is stated. An empty arm, including a bare without-leave arm, is never stated. */
-function statesProhibitionException(claim: string, limits: readonly ExceptionLimit[], ends: Int32Array): boolean {
+/** True when every exception arm is stated. A bare without-leave arm is stated by leave on this permission. */
+function statesProhibitionException(
+  claim: string,
+  limits: readonly ExceptionLimit[],
+  ends: Int32Array,
+  from: number,
+  to: number,
+): boolean {
   if (limits.length === 0) return false;
   for (const limit of limits) {
-    if (!claimCarriesException(claim, limit.limiter, limit.arm, ends)) return false;
+    if (!claimCarriesException(claim, limit.limiter, limit.arm, ends, from, to)) return false;
   }
   return true;
+}
+
+/**
+ * True when this list item applies to the claim. A claim that names another item of the same list
+ * is not about this item. A claim that names no item is about every item.
+ */
+function listItemApplies(bans: readonly ProhibitionRead[], ban: ProhibitionRead, claimWords: ReadonlySet<string>): boolean {
+  if (ban.listGroup === 0) return true;
+  const head = ban.circumstance?.[0];
+  if (head && claimWords.has(head)) return true;
+  for (const other of bans) {
+    if (other.listGroup !== ban.listGroup) continue;
+    const otherHead = other.circumstance?.[0];
+    if (otherHead && claimWords.has(otherHead)) return false;
+  }
+  return true;
+}
+
+function contentBeside(
+  words: readonly IndexedWord[],
+  text: string,
+  origin: number,
+  direction: "before" | "after",
+): string[] {
+  const at = wordIndexAt(words, origin);
+  const found: string[] = [];
+  if (direction === "after") {
+    for (let index = at; index < words.length && found.length < 8; index += 1) {
+      const word = words[index];
+      const previous = index === at ? origin : words[index - 1].end;
+      let stop = false;
+      for (let cursor = previous; cursor < word.start; cursor += 1) {
+        const char = text[cursor];
+        if (char === "," || char === ";" || char === "." || char === "[" || char === "!" || char === "?") {
+          stop = true;
+          break;
+        }
+      }
+      if (stop) break;
+      if (keepContentWord(word.word)) found.push(word.word);
+    }
+    return found;
+  }
+  for (let index = at - 1; index >= 0 && found.length < 8; index -= 1) {
+    const word = words[index];
+    const nextStart = index + 1 < at ? words[index + 1].start : origin;
+    let stop = false;
+    for (let cursor = word.end; cursor < nextStart; cursor += 1) {
+      const char = text[cursor];
+      if (char === "," || char === ";" || char === "." || char === "!" || char === "?") {
+        stop = true;
+        break;
+      }
+    }
+    if (stop) break;
+    if (keepContentWord(word.word)) found.push(word.word);
+  }
+  found.reverse();
+  return found;
+}
+
+function sharedItemWords(items: readonly string[][]): Set<string> {
+  const shared = new Set(items[0] ?? []);
+  for (let index = 1; index < items.length; index += 1) {
+    const have = new Set(items[index]);
+    for (const word of shared) if (!have.has(word)) shared.delete(word);
+  }
+  return shared;
+}
+
+/**
+ * True when the claim restates this permission's lettered list: its subject words, including an actor,
+ * are one listed item, and every circumstance word after the act is one the permission itself states.
+ * A dropped circumstance, or a circumstance the permission does not state, is not a restatement.
+ */
+function listedGrantCovers(
+  grants: readonly ListedGrant[],
+  act: string,
+  words: readonly IndexedWord[],
+  text: string,
+  modalStart: number,
+  actEnd: number,
+): boolean {
+  if (grants.length === 0) return false;
+  let subject: string[] | null = null;
+  let after: string[] | null = null;
+  for (const grant of grants) {
+    if (!sameAct(grant.act, act) || grant.items.length === 0) continue;
+    if (subject === null || after === null) {
+      subject = contentBeside(words, text, modalStart, "before");
+      after = contentBeside(words, text, actEnd, "after");
+    }
+    const subjectWords = subject;
+    const afterWords = after;
+    if (subjectWords.length === 0 || !subjectWords.some((word) => headOf(word)) || afterWords.length === 0) return false;
+    if (afterWords.some((word) => !grant.circumstance.includes(word))) continue;
+    const shared = sharedItemWords(grant.items);
+    for (const item of grant.items) {
+      if (!item.some((word) => headOf(word))) continue;
+      if (!subjectWords.every((word) => item.includes(word))) continue;
+      // The whole listed name has to be in the claim. A shorter name drops part of that authority.
+      if (!item.every((word) => subjectWords.includes(word))) continue;
+      if (subjectWords.some((word) => !shared.has(word))) return true;
+    }
+  }
+  return false;
 }
 
 /** Letter words of one arm, in order. The arm is one slice; this walk does not rescan the claim. */
@@ -2104,8 +2439,15 @@ function omitsActQualification(
  * shan't, may never, must never, shall never, no noun may or shall, is or are not permitted, allowed,
  * entitled or to, or is or are prohibited from. Trigger and scope words never carve the claim out.
  * A cited grant of the same act excuses a ban with no exception arm, including one limited only by a timing or
- * scope word, and by "outside". It does not excuse a ban whose exception arm has content. An empty arm,
- * including a bare "without leave", is never carried, so a claim that merely states leave does not excuse it.
+ * scope word, and by "outside". It does not excuse a ban whose exception arm has content. A bare "without leave"
+ * arm is met when this same permission states with leave, with the leave, or by leave. A negated leave, or a
+ * leave attached to a different act, does not meet it, and a claim that states the ban without that leave stays
+ * withheld. Any other empty arm stays unexcused. A leave form does not by itself carry a further word of the
+ * arm, so "by leave" does not carry "by leave of the committee".
+ * A lettered list after a ban is one circumstance per item. An item applies when the claim names its leading
+ * word, or when the claim names no item in that list. A permission completed by a lettered list of who may
+ * act excuses a ban only when the claim restates one listed name and every circumstance word the permission
+ * states. That restatement is not a subject match.
  * A fronted conditional ban (if, when, where or while, with or without a comma, then must not, may not,
  * shall not, cannot, or no noun may) is not excused by a grant unless the claim states that the condition
  * is not met. "unless" and "outside" are not that shape, and a bare "If so" has no condition words.
@@ -2173,18 +2515,25 @@ export function answerGrantsProhibitedAct(
       const stops = nextStops(flatSentence);
       const brackets = nextCloseBrackets(flatSentence);
       const sentenceWords = indexedWords(flatSentence);
+      const claimWords = new Set<string>();
+      for (const item of sentenceWords) claimWords.add(item.word);
       let armEnds: Int32Array | null = null;
       let unlimited: boolean | null = null;
       const armEndsOf = () => (armEnds ??= nextArmEnds(flatSentence));
       const claimUnlimited = () => (unlimited ??= hasUnlimitedMarker(flatSentence));
-      const exceptionCarried = new Map<UnitPolarity["prohibitions"][number], boolean>();
+      const exceptionCarried = new Map<ProhibitionRead, Map<number, boolean>>();
       const conditionUnmet = new Map<string, boolean>();
-      const carriesException = (ban: UnitPolarity["prohibitions"][number]): boolean => {
+      const carriesException = (ban: ProhibitionRead, from: number, to: number): boolean => {
         if (ban.limits.length === 0) return false;
-        const cached = exceptionCarried.get(ban);
+        let bySpan = exceptionCarried.get(ban);
+        if (!bySpan) {
+          bySpan = new Map();
+          exceptionCarried.set(ban, bySpan);
+        }
+        const cached = bySpan.get(from);
         if (cached !== undefined) return cached;
-        const value = statesProhibitionException(flatSentence, ban.limits, armEndsOf());
-        exceptionCarried.set(ban, value);
+        const value = statesProhibitionException(flatSentence, ban.limits, armEndsOf(), from, to);
+        bySpan.set(from, value);
         return value;
       };
       const unmet = (words: readonly string[]): boolean => {
@@ -2196,11 +2545,15 @@ export function answerGrantsProhibitedAct(
         return value;
       };
       const seenActs = new Set<string>();
-      for (const span of spans) {
+      for (let spanIndex = 0; spanIndex < spans.length; spanIndex += 1) {
+        const span = spans[spanIndex];
         const readAct = polarityAct(flatSentence, span.end, stops, brackets);
         if (!readAct || seenActs.has(readAct.word)) continue;
         seenActs.add(readAct.word);
         const act = readAct.word;
+        const nextPermission = spanIndex + 1 < spans.length ? spans[spanIndex + 1].start : flatSentence.length;
+        // Leave before the first permission belongs to that permission. A later permission does not inherit it.
+        const permissionFrom = spanIndex === 0 ? 0 : span.start;
         // A dropped condition or proviso withholds before any grant can excuse a ban.
         // Neighbouring sentences count, so stating the proviso next to the grant is not an omission.
         if (omitsActQualification(cited, act, qualificationClaim, orderClaimFor)) return true;
@@ -2215,12 +2568,15 @@ export function answerGrantsProhibitedAct(
         for (const read of cited) {
           for (const ban of read.prohibitions) {
             if (!sameAct(ban.act, act)) continue;
-            // An exception arm, including an empty one, stays in force unless the claim carries it.
-            // A grant excuses only a ban with no such arm. A fronted conditional ban stays in force
+            // A list item the claim is not about does not apply. An exception arm stays in force unless
+            // this permission carries it. A grant excuses only a ban with no such arm. A listed permission
+            // excuses a ban only when the claim restates that list. A fronted conditional ban stays in force
             // unless the claim states that its condition is not met. Unlimited time keeps a timing ban.
             // A named subject the claim's object matches is not excused. Anything short of a match leaves the old result.
-            if (carriesException(ban)) continue;
+            if (!listItemApplies(read.prohibitions, ban, claimWords)) continue;
+            if (carriesException(ban, permissionFrom, nextPermission)) continue;
             if (objectMatchesSubject(claimObject, ban.subject)) return true;
+            if (listedGrantCovers(read.listedGrants, act, sentenceWords, flatSentence, span.start, readAct.to)) continue;
             if (ban.condition) {
               if (permitted && !(ban.timingLimited && claimUnlimited()) && unmet(ban.condition)) continue;
               return true;
