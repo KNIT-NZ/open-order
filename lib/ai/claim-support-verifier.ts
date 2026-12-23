@@ -377,16 +377,19 @@ function foldAnswerChar(char: string): string | null {
   if (cp >= 0x1F1E6 && cp <= 0x1F1FF) return String.fromCharCode(0x61 + cp - 0x1F1E6);
   if (cp >= 0x249C && cp <= 0x24B5) return String.fromCharCode(0x61 + cp - 0x249C);
   if (cp >= 0x1F110 && cp <= 0x1F129) return String.fromCharCode(0x61 + cp - 0x1F110);
+  if (cp >= 0x1F150 && cp <= 0x1F169) return String.fromCharCode(0x61 + cp - 0x1F150);
+  if (cp >= 0x1F170 && cp <= 0x1F189) return String.fromCharCode(0x61 + cp - 0x1F170);
   return ONE_LETTER_LOOKALIKE[char] ?? null;
 }
 
 /**
- * Compatibility forms, Latin small capitals, and one-letter lookalikes.
- * Used only while the unguarded-span selector is on.
+ * Compatibility forms, enclosed letters, small capitals, one-letter lookalikes,
+ * and emphasis marks around the answer word. Used only while the unguarded-span selector is on.
  */
 function foldAnswerPolarity(text: string): string {
   let out = "";
   for (const char of text.normalize("NFC")) {
+    if (char === "_" || char === "*") continue;
     const mapped = foldAnswerChar(char);
     if (mapped !== null) { out += mapped; continue; }
     const compat = char.normalize("NFKC");

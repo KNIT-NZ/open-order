@@ -1181,6 +1181,15 @@ test("the serving verifier offers a chapeau above a lead when the claim honours 
       assert.equal(denied(`Bottom line:\nYes. ${witness}. [${order}]\nWhat this means:\n${token} ${witness}. [${order}]`).ok, false, `${name} No in a later section`);
       assert.equal(denied(`Bottom line:\nYes. ${chapeau} A member may— withdraw a notice of motion [${order}] ${token} ${chapeau} A member may— withdraw a notice of motion [${order}]`).ok, false, `${name} No after a citation`);
     }
+    const enclosed = [
+      ["negative circled", "\u{1F15D}\u{1F15E}."],
+      ["negative squared", "\u{1F17D}\u{1F17E}."],
+      ["underscore", "_No._"],
+    ] as const;
+    for (const [name, token] of enclosed) {
+      assert.equal(denied(`Bottom line:\nYes. ${witness}. [${order}]\nWhat this means:\n${token} ${witness}. [${order}]`).ok, false, `${name} No in a later section`);
+      assert.equal(denied(`Bottom line:\nYes. ${chapeau} A member may— withdraw a notice of motion [${order}] ${token} ${chapeau} A member may— withdraw a notice of motion [${order}]`).ok, false, `${name} No after a citation`);
+    }
   });
   withFlags("1", "1", undefined, () => {
     assert.equal(answer(witness, null).ok, false, "selector off serving verifier");
