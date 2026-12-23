@@ -119,6 +119,10 @@ test("a stored act identity keeps the provision, including other words and a pro
   const noPlanner = { action: null, verb: null, object: null };
   assert.equal(askedActId(noPlanner, "May the House be adjourned?"), suspendId);
   assert.equal(askedActId(noPlanner, "When may the House suspend the sitting?"), suspendId);
+  assert.equal(askedActId(noPlanner, "What happens if the House sits on a Sunday?"), askedActId(noPlanner, "sit on a Sunday"));
+  assert.equal(askedActId(noPlanner, "Is a closure motion accepted in committee?"), askedActId(noPlanner, "accept a closure motion"));
+  assert.equal(askedActId(noPlanner, "Must members attend the House?"), askedActId(noPlanner, "attend the House"));
+  assert.equal(askedActId(noPlanner, "Who allocates seats in the Chamber?"), askedActId(noPlanner, "allocate seats in the Chamber"));
   assert.equal(unitGovernsAskedAct({ sectionId: "so-23" }, HOUSE, "Does the House adjourn?"), true);
   assert.equal(unitGovernsAskedAct({ sectionId: "so-49" }, HOUSE, "Does the House adjourn?"), true);
   assert.equal(unitGovernsAskedAct({ sectionId: "so-52" }, SUSPEND, SUSPEND_QUESTION), true);
@@ -164,12 +168,14 @@ test("a stored act identity keeps the provision, including other words and a pro
   assert.equal(storedProvisions["so-26"].some((row) => row.act_id === elect), true);
   assert.equal(storedProvisions["so-21"].some((row) => termOf(row.act_id) === "cast a vote" && row.deontic === "may_not"), true);
   assert.equal(storedProvisions["so-27"].some((row) => row.act_id === appoint), true);
-  assert.equal(storedProvisions["so-154"].some((row) => termOf(row.act_id) === "be of no effect" && row.deontic === "is"), true);
+  assert.equal(storedProvisions["so-154"].some((row) => termOf(row.act_id) === "a personal vote is of no effect" && row.deontic === "is"), true);
+  assert.equal(storedProvisions["so-48"].some((row) => termOf(row.act_id) === "sit on a Sunday" && row.deontic === "must_not"), true);
   assert.equal(storedProvisions["so-154"].some((row) => termOf(row.act_id) === "void the vote"), false);
   assert.equal("so-114" in storedProvisions, false);
   assert.equal(storedProvisions["so-205"].some((row) => termOf(row.act_id) === "perform the duties of the Speaker"), false);
   assert.equal(storedProvisions["so-205"].some((row) => termOf(row.act_id) === "perform the duties of the chairperson"), true);
-  assert.equal(inventory.some((entry) => entry.terms.includes("perform the duties") || entry.terms.includes("call a member") || entry.terms.includes("raise a matter")), false);
+  const generic = new Set(["perform the duties", "call a member", "raise a matter", "take effect", "be of no effect", "inform a person", "appoint a member", "appoint a time", "determine the proceedings", "record the sitting day"]);
+  assert.equal(inventory.some((entry) => entry.terms.some((term) => generic.has(term))), false);
   const authored = authoredProvisions as Record<string, unknown>;
   for (const label of [...retrievedLabels.labels.standing_orders, ...retrievedLabels.labels.standing_orders_appendix, ...retrievedLabels.labels.speakers_rulings]) {
     assert.equal(label in authored, true, label);

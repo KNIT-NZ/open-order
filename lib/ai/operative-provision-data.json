@@ -373,11 +373,19 @@
   ],
   "so-48": [
     {
+      "act_id": "pa-223",
+      "deontic": "must_not"
+    },
+    {
       "act_id": "pa-53",
       "deontic": "is"
     }
   ],
   "SO 48": [
+    {
+      "act_id": "pa-223",
+      "deontic": "must_not"
+    },
     {
       "act_id": "pa-53",
       "deontic": "is"
@@ -517,7 +525,7 @@
   ],
   "so-81": [
     {
-      "act_id": "pa-114",
+      "act_id": "pa-215",
       "deontic": "is"
     },
     {
@@ -531,7 +539,7 @@
   ],
   "SO 81": [
     {
-      "act_id": "pa-114",
+      "act_id": "pa-215",
       "deontic": "is"
     },
     {
@@ -713,13 +721,21 @@
   ],
   "so-117": [
     {
-      "act_id": "pa-114",
+      "act_id": "pa-216",
+      "deontic": "is"
+    },
+    {
+      "act_id": "pa-222",
       "deontic": "is"
     }
   ],
   "SO 117": [
     {
-      "act_id": "pa-114",
+      "act_id": "pa-216",
+      "deontic": "is"
+    },
+    {
+      "act_id": "pa-222",
       "deontic": "is"
     }
   ],
@@ -997,13 +1013,13 @@
   ],
   "so-154": [
     {
-      "act_id": "pa-127",
+      "act_id": "pa-219",
       "deontic": "is"
     }
   ],
   "SO 154": [
     {
-      "act_id": "pa-127",
+      "act_id": "pa-219",
       "deontic": "is"
     }
   ],
@@ -1029,13 +1045,13 @@
   ],
   "so-162": [
     {
-      "act_id": "pa-130",
+      "act_id": "pa-217",
       "deontic": "must"
     }
   ],
   "SO 162": [
     {
-      "act_id": "pa-130",
+      "act_id": "pa-217",
       "deontic": "must"
     }
   ],
@@ -1073,25 +1089,41 @@
   ],
   "so-186": [
     {
-      "act_id": "pa-59",
+      "act_id": "pa-212",
+      "deontic": "may"
+    },
+    {
+      "act_id": "pa-220",
       "deontic": "may"
     }
   ],
   "SO 186": [
     {
-      "act_id": "pa-59",
+      "act_id": "pa-212",
+      "deontic": "may"
+    },
+    {
+      "act_id": "pa-220",
       "deontic": "may"
     }
   ],
   "so-187": [
     {
-      "act_id": "pa-59",
+      "act_id": "pa-213",
+      "deontic": "may"
+    },
+    {
+      "act_id": "pa-221",
       "deontic": "may"
     }
   ],
   "SO 187": [
     {
-      "act_id": "pa-59",
+      "act_id": "pa-213",
+      "deontic": "may"
+    },
+    {
+      "act_id": "pa-221",
       "deontic": "may"
     }
   ],
@@ -1133,7 +1165,7 @@
   ],
   "so-205": [
     {
-      "act_id": "pa-59",
+      "act_id": "pa-214",
       "deontic": "may"
     },
     {
@@ -1147,7 +1179,7 @@
   ],
   "SO 205": [
     {
-      "act_id": "pa-59",
+      "act_id": "pa-214",
       "deontic": "may"
     },
     {
@@ -2069,7 +2101,7 @@
       "deontic": "is"
     },
     {
-      "act_id": "pa-130",
+      "act_id": "pa-218",
       "deontic": "must"
     }
   ],
@@ -2079,7 +2111,7 @@
       "deontic": "is"
     },
     {
-      "act_id": "pa-130",
+      "act_id": "pa-218",
       "deontic": "must"
     }
   ],
@@ -2335,6 +2367,58 @@
       "deontic": "is"
     }
   ],
+  "5/4": [
+    {
+      "act_id": "pa-224",
+      "deontic": "is"
+    },
+    {
+      "act_id": "pa-225",
+      "deontic": "must"
+    }
+  ],
+  "sr-5-4": [
+    {
+      "act_id": "pa-224",
+      "deontic": "is"
+    },
+    {
+      "act_id": "pa-225",
+      "deontic": "must"
+    }
+  ],
+  "5/5": [
+    {
+      "act_id": "pa-226",
+      "deontic": "must"
+    },
+    {
+      "act_id": "pa-227",
+      "deontic": "may_not"
+    }
+  ],
+  "sr-5-5": [
+    {
+      "act_id": "pa-226",
+      "deontic": "must"
+    },
+    {
+      "act_id": "pa-227",
+      "deontic": "may_not"
+    }
+  ],
+  "6/5": [
+    {
+      "act_id": "pa-228",
+      "deontic": "may"
+    }
+  ],
+  "sr-6-5": [
+    {
+      "act_id": "pa-228",
+      "deontic": "may"
+    }
+  ],
   "7/1": [
     {
       "act_id": "pa-33",
@@ -2345,6 +2429,30 @@
     {
       "act_id": "pa-33",
       "deontic": "is_not"
+    }
+  ],
+  "7/2": [
+    {
+      "act_id": "pa-229",
+      "deontic": "may_not"
+    }
+  ],
+  "sr-7-2": [
+    {
+      "act_id": "pa-229",
+      "deontic": "may_not"
+    }
+  ],
+  "9/1": [
+    {
+      "act_id": "pa-230",
+      "deontic": "must"
+    }
+  ],
+  "sr-9-1": [
+    {
+      "act_id": "pa-230",
+      "deontic": "must"
     }
   ],
   "12/5": [
@@ -2419,6 +2527,62 @@
       "deontic": "is"
     }
   ],
+  "16/1": [
+    {
+      "act_id": "pa-231",
+      "deontic": "may"
+    },
+    {
+      "act_id": "pa-232",
+      "deontic": "may"
+    }
+  ],
+  "sr-16-1": [
+    {
+      "act_id": "pa-231",
+      "deontic": "may"
+    },
+    {
+      "act_id": "pa-232",
+      "deontic": "may"
+    }
+  ],
+  "18/6": [
+    {
+      "act_id": "pa-233",
+      "deontic": "is"
+    }
+  ],
+  "sr-18-6": [
+    {
+      "act_id": "pa-233",
+      "deontic": "is"
+    }
+  ],
+  "19/1": [
+    {
+      "act_id": "pa-234",
+      "deontic": "may"
+    }
+  ],
+  "sr-19-1": [
+    {
+      "act_id": "pa-234",
+      "deontic": "may"
+    }
+  ],
+  "19/2": [
+    {
+      "act_id": "pa-235",
+      "deontic": "is"
+    }
+  ],
+  "sr-19-2": [
+    {
+      "act_id": "pa-235",
+      "deontic": "is"
+    }
+  ],
   "22/1": [
     {
       "act_id": "pa-21",
@@ -2455,6 +2619,26 @@
       "deontic": "may_not"
     }
   ],
+  "24/5": [
+    {
+      "act_id": "pa-236",
+      "deontic": "may_not"
+    },
+    {
+      "act_id": "pa-237",
+      "deontic": "may"
+    }
+  ],
+  "sr-24-5": [
+    {
+      "act_id": "pa-236",
+      "deontic": "may_not"
+    },
+    {
+      "act_id": "pa-237",
+      "deontic": "may"
+    }
+  ],
   "25/6": [
     {
       "act_id": "pa-191",
@@ -2467,6 +2651,18 @@
       "deontic": "must_not"
     }
   ],
+  "26/3": [
+    {
+      "act_id": "pa-238",
+      "deontic": "may_not"
+    }
+  ],
+  "sr-26-3": [
+    {
+      "act_id": "pa-238",
+      "deontic": "may_not"
+    }
+  ],
   "26/4": [
     {
       "act_id": "pa-04",
@@ -2477,6 +2673,30 @@
     {
       "act_id": "pa-04",
       "deontic": "may"
+    }
+  ],
+  "26/6": [
+    {
+      "act_id": "pa-239",
+      "deontic": "may"
+    }
+  ],
+  "sr-26-6": [
+    {
+      "act_id": "pa-239",
+      "deontic": "may"
+    }
+  ],
+  "27/4": [
+    {
+      "act_id": "pa-240",
+      "deontic": "must"
+    }
+  ],
+  "sr-27-4": [
+    {
+      "act_id": "pa-240",
+      "deontic": "must"
     }
   ],
   "28/6": [
@@ -2515,6 +2735,30 @@
       "deontic": "is"
     }
   ],
+  "31/2": [
+    {
+      "act_id": "pa-241",
+      "deontic": "is"
+    }
+  ],
+  "sr-31-2": [
+    {
+      "act_id": "pa-241",
+      "deontic": "is"
+    }
+  ],
+  "31/3": [
+    {
+      "act_id": "pa-242",
+      "deontic": "may"
+    }
+  ],
+  "sr-31-3": [
+    {
+      "act_id": "pa-242",
+      "deontic": "may"
+    }
+  ],
   "31/6": [
     {
       "act_id": "pa-34",
@@ -2537,6 +2781,18 @@
     {
       "act_id": "pa-34",
       "deontic": "is_not"
+    }
+  ],
+  "35/1": [
+    {
+      "act_id": "pa-243",
+      "deontic": "may_not"
+    }
+  ],
+  "sr-35-1": [
+    {
+      "act_id": "pa-243",
+      "deontic": "may_not"
     }
   ],
   "39/4": [
@@ -2579,6 +2835,18 @@
       "deontic": "may_not"
     }
   ],
+  "40/5": [
+    {
+      "act_id": "pa-244",
+      "deontic": "may"
+    }
+  ],
+  "sr-40-5": [
+    {
+      "act_id": "pa-244",
+      "deontic": "may"
+    }
+  ],
   "42/2": [
     {
       "act_id": "pa-141",
@@ -2615,6 +2883,86 @@
       "deontic": "is"
     }
   ],
+  "46/5": [
+    {
+      "act_id": "pa-245",
+      "deontic": "may"
+    }
+  ],
+  "sr-46-5": [
+    {
+      "act_id": "pa-245",
+      "deontic": "may"
+    }
+  ],
+  "48/7": [
+    {
+      "act_id": "pa-246",
+      "deontic": "may_not"
+    },
+    {
+      "act_id": "pa-247",
+      "deontic": "must"
+    }
+  ],
+  "sr-48-7": [
+    {
+      "act_id": "pa-246",
+      "deontic": "may_not"
+    },
+    {
+      "act_id": "pa-247",
+      "deontic": "must"
+    }
+  ],
+  "49/1": [
+    {
+      "act_id": "pa-248",
+      "deontic": "may_not"
+    }
+  ],
+  "sr-49-1": [
+    {
+      "act_id": "pa-248",
+      "deontic": "may_not"
+    }
+  ],
+  "51/2": [
+    {
+      "act_id": "pa-249",
+      "deontic": "may_not"
+    }
+  ],
+  "sr-51-2": [
+    {
+      "act_id": "pa-249",
+      "deontic": "may_not"
+    }
+  ],
+  "53/2": [
+    {
+      "act_id": "pa-250",
+      "deontic": "may_not"
+    }
+  ],
+  "sr-53-2": [
+    {
+      "act_id": "pa-250",
+      "deontic": "may_not"
+    }
+  ],
+  "53/8": [
+    {
+      "act_id": "pa-251",
+      "deontic": "may"
+    }
+  ],
+  "sr-53-8": [
+    {
+      "act_id": "pa-251",
+      "deontic": "may"
+    }
+  ],
   "54/1": [
     {
       "act_id": "pa-190",
@@ -2649,6 +2997,62 @@
     {
       "act_id": "pa-34",
       "deontic": "may"
+    }
+  ],
+  "55/1": [
+    {
+      "act_id": "pa-252",
+      "deontic": "may_not"
+    }
+  ],
+  "sr-55-1": [
+    {
+      "act_id": "pa-252",
+      "deontic": "may_not"
+    }
+  ],
+  "55/2": [
+    {
+      "act_id": "pa-253",
+      "deontic": "may_not"
+    }
+  ],
+  "sr-55-2": [
+    {
+      "act_id": "pa-253",
+      "deontic": "may_not"
+    }
+  ],
+  "56/1": [
+    {
+      "act_id": "pa-254",
+      "deontic": "may"
+    },
+    {
+      "act_id": "pa-255",
+      "deontic": "may_not"
+    }
+  ],
+  "sr-56-1": [
+    {
+      "act_id": "pa-254",
+      "deontic": "may"
+    },
+    {
+      "act_id": "pa-255",
+      "deontic": "may_not"
+    }
+  ],
+  "56/4": [
+    {
+      "act_id": "pa-256",
+      "deontic": "must"
+    }
+  ],
+  "sr-56-4": [
+    {
+      "act_id": "pa-256",
+      "deontic": "must"
     }
   ],
   "60/6": [
@@ -2707,6 +3111,66 @@
       "deontic": "may_not"
     }
   ],
+  "65/5": [
+    {
+      "act_id": "pa-257",
+      "deontic": "may_not"
+    }
+  ],
+  "sr-65-5": [
+    {
+      "act_id": "pa-257",
+      "deontic": "may_not"
+    }
+  ],
+  "67/5": [
+    {
+      "act_id": "pa-258",
+      "deontic": "may"
+    }
+  ],
+  "sr-67-5": [
+    {
+      "act_id": "pa-258",
+      "deontic": "may"
+    }
+  ],
+  "67/6": [
+    {
+      "act_id": "pa-258",
+      "deontic": "may"
+    }
+  ],
+  "sr-67-6": [
+    {
+      "act_id": "pa-258",
+      "deontic": "may"
+    }
+  ],
+  "68/1": [
+    {
+      "act_id": "pa-258",
+      "deontic": "may"
+    }
+  ],
+  "sr-68-1": [
+    {
+      "act_id": "pa-258",
+      "deontic": "may"
+    }
+  ],
+  "68/2": [
+    {
+      "act_id": "pa-258",
+      "deontic": "is"
+    }
+  ],
+  "sr-68-2": [
+    {
+      "act_id": "pa-258",
+      "deontic": "is"
+    }
+  ],
   "68/6": [
     {
       "act_id": "pa-18",
@@ -2739,6 +3203,18 @@
       "deontic": "may_not"
     }
   ],
+  "69/2": [
+    {
+      "act_id": "pa-259",
+      "deontic": "may"
+    }
+  ],
+  "sr-69-2": [
+    {
+      "act_id": "pa-259",
+      "deontic": "may"
+    }
+  ],
   "69/3": [
     {
       "act_id": "pa-14",
@@ -2749,6 +3225,26 @@
     {
       "act_id": "pa-14",
       "deontic": "may_not"
+    }
+  ],
+  "70/1": [
+    {
+      "act_id": "pa-260",
+      "deontic": "may_not"
+    },
+    {
+      "act_id": "pa-261",
+      "deontic": "may"
+    }
+  ],
+  "sr-70-1": [
+    {
+      "act_id": "pa-260",
+      "deontic": "may_not"
+    },
+    {
+      "act_id": "pa-261",
+      "deontic": "may"
     }
   ],
   "70/5": [
@@ -2819,6 +3315,18 @@
       "deontic": "is"
     }
   ],
+  "72/4": [
+    {
+      "act_id": "pa-262",
+      "deontic": "must"
+    }
+  ],
+  "sr-72-4": [
+    {
+      "act_id": "pa-262",
+      "deontic": "must"
+    }
+  ],
   "72/5": [
     {
       "act_id": "pa-14",
@@ -2829,6 +3337,18 @@
     {
       "act_id": "pa-14",
       "deontic": "may"
+    }
+  ],
+  "72/7": [
+    {
+      "act_id": "pa-263",
+      "deontic": "may_not"
+    }
+  ],
+  "sr-72-7": [
+    {
+      "act_id": "pa-263",
+      "deontic": "may_not"
     }
   ],
   "72/8": [
@@ -2867,6 +3387,18 @@
       "deontic": "may"
     }
   ],
+  "74/3": [
+    {
+      "act_id": "pa-264",
+      "deontic": "is"
+    }
+  ],
+  "sr-74-3": [
+    {
+      "act_id": "pa-264",
+      "deontic": "is"
+    }
+  ],
   "75/5": [
     {
       "act_id": "pa-58",
@@ -2888,6 +3420,38 @@
   "sr-75-6": [
     {
       "act_id": "pa-188",
+      "deontic": "may"
+    }
+  ],
+  "76/1": [
+    {
+      "act_id": "pa-265",
+      "deontic": "may"
+    },
+    {
+      "act_id": "pa-266",
+      "deontic": "may"
+    }
+  ],
+  "sr-76-1": [
+    {
+      "act_id": "pa-265",
+      "deontic": "may"
+    },
+    {
+      "act_id": "pa-266",
+      "deontic": "may"
+    }
+  ],
+  "76/2": [
+    {
+      "act_id": "pa-267",
+      "deontic": "may"
+    }
+  ],
+  "sr-76-2": [
+    {
+      "act_id": "pa-267",
       "deontic": "may"
     }
   ],
@@ -2955,6 +3519,26 @@
       "deontic": "is"
     }
   ],
+  "81/3": [
+    {
+      "act_id": "pa-268",
+      "deontic": "is"
+    },
+    {
+      "act_id": "pa-269",
+      "deontic": "is_not"
+    }
+  ],
+  "sr-81-3": [
+    {
+      "act_id": "pa-268",
+      "deontic": "is"
+    },
+    {
+      "act_id": "pa-269",
+      "deontic": "is_not"
+    }
+  ],
   "82/1": [
     {
       "act_id": "pa-34",
@@ -2988,6 +3572,18 @@
   "sr-82-5": [
     {
       "act_id": "pa-182",
+      "deontic": "may"
+    }
+  ],
+  "82/6": [
+    {
+      "act_id": "pa-270",
+      "deontic": "may"
+    }
+  ],
+  "sr-82-6": [
+    {
+      "act_id": "pa-270",
       "deontic": "may"
     }
   ],
@@ -3027,6 +3623,30 @@
       "deontic": "may_not"
     }
   ],
+  "87/1": [
+    {
+      "act_id": "pa-271",
+      "deontic": "may_not"
+    }
+  ],
+  "sr-87-1": [
+    {
+      "act_id": "pa-271",
+      "deontic": "may_not"
+    }
+  ],
+  "87/4": [
+    {
+      "act_id": "pa-154",
+      "deontic": "is"
+    }
+  ],
+  "sr-87-4": [
+    {
+      "act_id": "pa-154",
+      "deontic": "is"
+    }
+  ],
   "87/5": [
     {
       "act_id": "pa-131",
@@ -3036,6 +3656,18 @@
   "sr-87-5": [
     {
       "act_id": "pa-131",
+      "deontic": "may_not"
+    }
+  ],
+  "87/6": [
+    {
+      "act_id": "pa-272",
+      "deontic": "may_not"
+    }
+  ],
+  "sr-87-6": [
+    {
+      "act_id": "pa-272",
       "deontic": "may_not"
     }
   ],
@@ -3075,6 +3707,30 @@
       "deontic": "is"
     }
   ],
+  "92/4": [
+    {
+      "act_id": "pa-273",
+      "deontic": "must"
+    }
+  ],
+  "sr-92-4": [
+    {
+      "act_id": "pa-273",
+      "deontic": "must"
+    }
+  ],
+  "93/1": [
+    {
+      "act_id": "pa-274",
+      "deontic": "must"
+    }
+  ],
+  "sr-93-1": [
+    {
+      "act_id": "pa-274",
+      "deontic": "must"
+    }
+  ],
   "93/4": [
     {
       "act_id": "pa-21",
@@ -3099,6 +3755,18 @@
       "deontic": "may"
     }
   ],
+  "94/5": [
+    {
+      "act_id": "pa-275",
+      "deontic": "may_not"
+    }
+  ],
+  "sr-94-5": [
+    {
+      "act_id": "pa-275",
+      "deontic": "may_not"
+    }
+  ],
   "94/6": [
     {
       "act_id": "pa-04",
@@ -3109,6 +3777,18 @@
     {
       "act_id": "pa-04",
       "deontic": "is"
+    }
+  ],
+  "95/2": [
+    {
+      "act_id": "pa-276",
+      "deontic": "must"
+    }
+  ],
+  "sr-95-2": [
+    {
+      "act_id": "pa-276",
+      "deontic": "must"
     }
   ],
   "95/3": [
@@ -3123,6 +3803,18 @@
       "deontic": "must"
     }
   ],
+  "95/5": [
+    {
+      "act_id": "pa-277",
+      "deontic": "may_not"
+    }
+  ],
+  "sr-95-5": [
+    {
+      "act_id": "pa-277",
+      "deontic": "may_not"
+    }
+  ],
   "95/6": [
     {
       "act_id": "pa-136",
@@ -3133,6 +3825,18 @@
     {
       "act_id": "pa-136",
       "deontic": "may"
+    }
+  ],
+  "99/1": [
+    {
+      "act_id": "pa-278",
+      "deontic": "may_not"
+    }
+  ],
+  "sr-99-1": [
+    {
+      "act_id": "pa-278",
+      "deontic": "may_not"
     }
   ],
   "101/2": [
@@ -3147,6 +3851,42 @@
       "deontic": "may"
     }
   ],
+  "101/5": [
+    {
+      "act_id": "pa-279",
+      "deontic": "may"
+    }
+  ],
+  "sr-101-5": [
+    {
+      "act_id": "pa-279",
+      "deontic": "may"
+    }
+  ],
+  "102/1": [
+    {
+      "act_id": "pa-280",
+      "deontic": "may"
+    }
+  ],
+  "sr-102-1": [
+    {
+      "act_id": "pa-280",
+      "deontic": "may"
+    }
+  ],
+  "102/2": [
+    {
+      "act_id": "pa-281",
+      "deontic": "may"
+    }
+  ],
+  "sr-102-2": [
+    {
+      "act_id": "pa-281",
+      "deontic": "may"
+    }
+  ],
   "103/3": [
     {
       "act_id": "pa-137",
@@ -3157,6 +3897,26 @@
     {
       "act_id": "pa-137",
       "deontic": "may"
+    }
+  ],
+  "103/4": [
+    {
+      "act_id": "pa-282",
+      "deontic": "is"
+    },
+    {
+      "act_id": "pa-283",
+      "deontic": "may_not"
+    }
+  ],
+  "sr-103-4": [
+    {
+      "act_id": "pa-282",
+      "deontic": "is"
+    },
+    {
+      "act_id": "pa-283",
+      "deontic": "may_not"
     }
   ],
   "105/4": [
@@ -3195,6 +3955,42 @@
       "deontic": "is"
     }
   ],
+  "108/3": [
+    {
+      "act_id": "pa-284",
+      "deontic": "may"
+    }
+  ],
+  "sr-108-3": [
+    {
+      "act_id": "pa-284",
+      "deontic": "may"
+    }
+  ],
+  "109/1": [
+    {
+      "act_id": "pa-285",
+      "deontic": "is"
+    }
+  ],
+  "sr-109-1": [
+    {
+      "act_id": "pa-285",
+      "deontic": "is"
+    }
+  ],
+  "110/2": [
+    {
+      "act_id": "pa-286",
+      "deontic": "may_not"
+    }
+  ],
+  "sr-110-2": [
+    {
+      "act_id": "pa-286",
+      "deontic": "may_not"
+    }
+  ],
   "111/5": [
     {
       "act_id": "pa-50",
@@ -3231,6 +4027,18 @@
       "deontic": "must"
     }
   ],
+  "115/1": [
+    {
+      "act_id": "pa-287",
+      "deontic": "may_not"
+    }
+  ],
+  "sr-115-1": [
+    {
+      "act_id": "pa-287",
+      "deontic": "may_not"
+    }
+  ],
   "115/4": [
     {
       "act_id": "pa-92",
@@ -3241,6 +4049,78 @@
     {
       "act_id": "pa-92",
       "deontic": "must"
+    }
+  ],
+  "116/1": [
+    {
+      "act_id": "pa-288",
+      "deontic": "is"
+    }
+  ],
+  "sr-116-1": [
+    {
+      "act_id": "pa-288",
+      "deontic": "is"
+    }
+  ],
+  "116/2": [
+    {
+      "act_id": "pa-289",
+      "deontic": "may_not"
+    }
+  ],
+  "sr-116-2": [
+    {
+      "act_id": "pa-289",
+      "deontic": "may_not"
+    }
+  ],
+  "118/3": [
+    {
+      "act_id": "pa-290",
+      "deontic": "may"
+    }
+  ],
+  "sr-118-3": [
+    {
+      "act_id": "pa-290",
+      "deontic": "may"
+    }
+  ],
+  "119/1": [
+    {
+      "act_id": "pa-291",
+      "deontic": "may"
+    }
+  ],
+  "sr-119-1": [
+    {
+      "act_id": "pa-291",
+      "deontic": "may"
+    }
+  ],
+  "119/3": [
+    {
+      "act_id": "pa-292",
+      "deontic": "must"
+    }
+  ],
+  "sr-119-3": [
+    {
+      "act_id": "pa-292",
+      "deontic": "must"
+    }
+  ],
+  "120/2": [
+    {
+      "act_id": "pa-293",
+      "deontic": "is"
+    }
+  ],
+  "sr-120-2": [
+    {
+      "act_id": "pa-293",
+      "deontic": "is"
     }
   ],
   "120/4": [
@@ -3291,6 +4171,18 @@
       "deontic": "must"
     }
   ],
+  "126/8": [
+    {
+      "act_id": "pa-294",
+      "deontic": "is"
+    }
+  ],
+  "sr-126-8": [
+    {
+      "act_id": "pa-294",
+      "deontic": "is"
+    }
+  ],
   "128/3": [
     {
       "act_id": "pa-184",
@@ -3313,6 +4205,18 @@
     {
       "act_id": "pa-184",
       "deontic": "is"
+    }
+  ],
+  "130/1": [
+    {
+      "act_id": "pa-295",
+      "deontic": "nothing_requires"
+    }
+  ],
+  "sr-130-1": [
+    {
+      "act_id": "pa-295",
+      "deontic": "nothing_requires"
     }
   ],
   "131/5": [
@@ -3379,6 +4283,18 @@
       "deontic": "may_not"
     }
   ],
+  "134/2": [
+    {
+      "act_id": "pa-296",
+      "deontic": "may"
+    }
+  ],
+  "sr-134-2": [
+    {
+      "act_id": "pa-296",
+      "deontic": "may"
+    }
+  ],
   "135/2": [
     {
       "act_id": "pa-34",
@@ -3388,6 +4304,26 @@
   "sr-135-2": [
     {
       "act_id": "pa-34",
+      "deontic": "is"
+    }
+  ],
+  "136/7": [
+    {
+      "act_id": "pa-297",
+      "deontic": "is"
+    },
+    {
+      "act_id": "pa-298",
+      "deontic": "is"
+    }
+  ],
+  "sr-136-7": [
+    {
+      "act_id": "pa-297",
+      "deontic": "is"
+    },
+    {
+      "act_id": "pa-298",
       "deontic": "is"
     }
   ],
@@ -3507,6 +4443,30 @@
       "deontic": "must"
     }
   ],
+  "139/4": [
+    {
+      "act_id": "pa-299",
+      "deontic": "is_not"
+    }
+  ],
+  "sr-139-4": [
+    {
+      "act_id": "pa-299",
+      "deontic": "is_not"
+    }
+  ],
+  "139/5": [
+    {
+      "act_id": "pa-300",
+      "deontic": "is"
+    }
+  ],
+  "sr-139-5": [
+    {
+      "act_id": "pa-300",
+      "deontic": "is"
+    }
+  ],
   "140/2": [
     {
       "act_id": "pa-76",
@@ -3591,6 +4551,30 @@
       "deontic": "is"
     }
   ],
+  "147/4": [
+    {
+      "act_id": "pa-301",
+      "deontic": "is"
+    }
+  ],
+  "sr-147-4": [
+    {
+      "act_id": "pa-301",
+      "deontic": "is"
+    }
+  ],
+  "148/1": [
+    {
+      "act_id": "pa-302",
+      "deontic": "is"
+    }
+  ],
+  "sr-148-1": [
+    {
+      "act_id": "pa-302",
+      "deontic": "is"
+    }
+  ],
   "151/1": [
     {
       "act_id": "pa-100",
@@ -3613,6 +4597,18 @@
     {
       "act_id": "pa-196",
       "deontic": "may_not"
+    }
+  ],
+  "151/7": [
+    {
+      "act_id": "pa-303",
+      "deontic": "may"
+    }
+  ],
+  "sr-151-7": [
+    {
+      "act_id": "pa-303",
+      "deontic": "may"
     }
   ],
   "152/3": [
@@ -3687,6 +4683,18 @@
       "deontic": "may"
     }
   ],
+  "154/5": [
+    {
+      "act_id": "pa-303",
+      "deontic": "is"
+    }
+  ],
+  "sr-154-5": [
+    {
+      "act_id": "pa-303",
+      "deontic": "is"
+    }
+  ],
   "156/2": [
     {
       "act_id": "pa-73",
@@ -3744,6 +4752,18 @@
   "sr-160-6": [
     {
       "act_id": "pa-179",
+      "deontic": "must"
+    }
+  ],
+  "161/3": [
+    {
+      "act_id": "pa-304",
+      "deontic": "must"
+    }
+  ],
+  "sr-161-3": [
+    {
+      "act_id": "pa-304",
       "deontic": "must"
     }
   ],
@@ -3923,6 +4943,42 @@
       "deontic": "may_not"
     }
   ],
+  "188/5": [
+    {
+      "act_id": "pa-305",
+      "deontic": "may_not"
+    }
+  ],
+  "sr-188-5": [
+    {
+      "act_id": "pa-305",
+      "deontic": "may_not"
+    }
+  ],
+  "188/7": [
+    {
+      "act_id": "pa-306",
+      "deontic": "must"
+    }
+  ],
+  "sr-188-7": [
+    {
+      "act_id": "pa-306",
+      "deontic": "must"
+    }
+  ],
+  "189/3": [
+    {
+      "act_id": "pa-307",
+      "deontic": "nothing_requires"
+    }
+  ],
+  "sr-189-3": [
+    {
+      "act_id": "pa-307",
+      "deontic": "nothing_requires"
+    }
+  ],
   "189/5": [
     {
       "act_id": "pa-180",
@@ -3969,6 +5025,18 @@
     {
       "act_id": "pa-79",
       "deontic": "may"
+    }
+  ],
+  "193/1": [
+    {
+      "act_id": "pa-308",
+      "deontic": "is"
+    }
+  ],
+  "sr-193-1": [
+    {
+      "act_id": "pa-308",
+      "deontic": "is"
     }
   ],
   "193/3": [
@@ -4115,6 +5183,18 @@
       "deontic": "may"
     }
   ],
+  "203/6": [
+    {
+      "act_id": "pa-309",
+      "deontic": "must"
+    }
+  ],
+  "sr-203-6": [
+    {
+      "act_id": "pa-309",
+      "deontic": "must"
+    }
+  ],
   "204/1": [
     {
       "act_id": "pa-190",
@@ -4125,6 +5205,18 @@
     {
       "act_id": "pa-190",
       "deontic": "is"
+    }
+  ],
+  "206/2": [
+    {
+      "act_id": "pa-310",
+      "deontic": "may_not"
+    }
+  ],
+  "sr-206-2": [
+    {
+      "act_id": "pa-310",
+      "deontic": "may_not"
     }
   ],
   "206/3": [
@@ -4187,6 +5279,30 @@
       "deontic": "must"
     }
   ],
+  "216/1": [
+    {
+      "act_id": "pa-311",
+      "deontic": "may"
+    }
+  ],
+  "sr-216-1": [
+    {
+      "act_id": "pa-311",
+      "deontic": "may"
+    }
+  ],
+  "217/1": [
+    {
+      "act_id": "pa-312",
+      "deontic": "may_not"
+    }
+  ],
+  "sr-217-1": [
+    {
+      "act_id": "pa-312",
+      "deontic": "may_not"
+    }
+  ],
   "217/4": [
     {
       "act_id": "pa-164",
@@ -4196,6 +5312,30 @@
   "sr-217-4": [
     {
       "act_id": "pa-164",
+      "deontic": "may_not"
+    }
+  ],
+  "219/3": [
+    {
+      "act_id": "pa-313",
+      "deontic": "may_not"
+    }
+  ],
+  "sr-219-3": [
+    {
+      "act_id": "pa-313",
+      "deontic": "may_not"
+    }
+  ],
+  "221/3": [
+    {
+      "act_id": "pa-314",
+      "deontic": "may_not"
+    }
+  ],
+  "sr-221-3": [
+    {
+      "act_id": "pa-314",
       "deontic": "may_not"
     }
   ],
@@ -4221,6 +5361,18 @@
     {
       "act_id": "pa-164",
       "deontic": "may_not"
+    }
+  ],
+  "223/4": [
+    {
+      "act_id": "pa-315",
+      "deontic": "is"
+    }
+  ],
+  "sr-223-4": [
+    {
+      "act_id": "pa-315",
+      "deontic": "is"
     }
   ],
   "227/2": [
@@ -4283,6 +5435,18 @@
       "deontic": "may_not"
     }
   ],
+  "231/2": [
+    {
+      "act_id": "pa-316",
+      "deontic": "may_not"
+    }
+  ],
+  "sr-231-2": [
+    {
+      "act_id": "pa-316",
+      "deontic": "may_not"
+    }
+  ],
   "233/2": [
     {
       "act_id": "pa-166",
@@ -4305,6 +5469,26 @@
     {
       "act_id": "pa-81",
       "deontic": "is"
+    }
+  ],
+  "234/3": [
+    {
+      "act_id": "pa-317",
+      "deontic": "is"
+    },
+    {
+      "act_id": "pa-318",
+      "deontic": "may"
+    }
+  ],
+  "sr-234-3": [
+    {
+      "act_id": "pa-317",
+      "deontic": "is"
+    },
+    {
+      "act_id": "pa-318",
+      "deontic": "may"
     }
   ],
   "244/2": [
@@ -4341,6 +5525,18 @@
     {
       "act_id": "pa-184",
       "deontic": "is"
+    }
+  ],
+  "245/5": [
+    {
+      "act_id": "pa-319",
+      "deontic": "nothing_requires"
+    }
+  ],
+  "sr-245-5": [
+    {
+      "act_id": "pa-319",
+      "deontic": "nothing_requires"
     }
   ],
   "247/2": [

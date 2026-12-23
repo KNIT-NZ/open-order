@@ -45,7 +45,7 @@ const E_FINAL = new Set([
 
 const IRREGULAR: Record<string, string> = {
   made: "make", held: "hold", left: "leave", given: "give", gave: "give", taken: "take", took: "take",
-  sat: "sit", laid: "lay", lay: "lie", found: "find", kept: "keep", meant: "mean", sent: "send",
+  sat: "sit", sits: "sit", laid: "lay", lay: "lie", found: "find", kept: "keep", meant: "mean", sent: "send",
   built: "build", felt: "feel", heard: "hear", lost: "lose", told: "tell", paid: "pay", said: "say",
   met: "meet", led: "lead", done: "do", seen: "see", known: "know", shown: "show", written: "write",
   spoke: "speak", spoken: "speak", began: "begin", begun: "begin", became: "become", came: "come",
