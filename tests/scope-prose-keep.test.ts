@@ -129,6 +129,9 @@ const PROSE = [
   "Scope of the ruling is in the twilight sitting [SO 9001].",
   "Scope of the ruling is in the dawn sitting [SO 9001].",
   "Scope of the ruling is in the dusk sitting [SO 9001].",
+  "Scope of the ruling is in the sunrise sitting [SO 9001].",
+  "Scope of the ruling is in the sunset sitting [SO 9001].",
+  "Scope of the ruling is in the breakfast sitting [SO 9001].",
   "Scope of the ruling encompasses the debate [SO 9001].",
   "Scope of the ruling embraces the debate [SO 9001].",
   "Scope of the ruling is confined to the debate [SO 9001].",
@@ -154,6 +157,11 @@ const PROSE = [
   "Scope of the ruling is contained in the debate [SO 9001].",
   "Scope of the ruling is placed in the debate [SO 9001].",
   "Scope of the ruling is based in the debate [SO 9001].",
+  "Scope of the ruling is situated in the debate [SO 9001].",
+  "Scope of the ruling is centred on the debate [SO 9001].",
+  "Scope of the ruling is focused on the debate [SO 9001].",
+  "Scope of the ruling is housed in the debate [SO 9001].",
+  "Scope of the ruling restricts the debate [SO 9001].",
   "Scope of the ruling is about taxes [SO 9001].",
   "Scope of the ruling is in the oral questions [SO 9001].",
   "Scope of the ruling is during oral questions [SO 9001].",
@@ -443,6 +451,9 @@ const LABEL_LINES = [
   "Scope of the ruling is identified with the debate [SO 9001].",
   "Scope of the ruling is passed for the debate [SO 9001].",
   "Scope of the ruling takes the debate [SO 9001].",
+  "Scope of the ruling is with the debate [SO 9001].",
+  "Scope of the ruling is associated with the debate [SO 9001].",
+  "Scope of the ruling stands in for the debate [SO 9001].",
 ];
 
 const UNCHANGED_LINES = [
@@ -578,7 +589,7 @@ describe("scope prose keep", { concurrency: 1 }, () => {
       });
     }
     assert.equal(compared, samples.length * OFF_VALUES.length);
-    assert.equal(identity, "e77c9e15ae7d17e725de487a0ad979005a5a72dc7b21d16891b99cbf7dfad3bc");
+    assert.equal(identity, "9c0663d72086a242c8677d6f0cd1b45265be86adfac8701186bfceee7cabe945");
   });
 
   test("on keeps ordinary Scope prose and strips labels and ambiguous lines", () => {

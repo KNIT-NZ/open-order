@@ -498,6 +498,7 @@ function timeOfDay(word: string): boolean {
 function verbPlacesOrMeasures(verb: string): boolean {
   const forms = verbForms(verb);
   if (forms.some((item) => /^(?:follow|follows|following)$/i.test(item))) return false;
+  if (forms.some((item) => EXTENT_WORD.test(`${item}ed`))) return true;
   const placed = /^(?:cover|concern|allow|apply|appl|extend|reach|govern|include|includ|span|sit|lie|fall|permit|object|encompass|embrace|embrac|rest|confine|confin|locate|locat|run|bound|base|measure|occupy|comprise|fill|hold|limit|contain|place)$/i;
   return forms.some((item) => placed.test(item));
 }
@@ -517,10 +518,11 @@ function isLikenessWord(word: string): boolean {
   return sharesRelation(word.toLowerCase()) || likenessVerb(word, "");
 }
 
-/** A time compound such as daytime or weekend, built from a day, week, night or time. */
+/** A day, week, night, time, or the sun, and the morning meal that ends a fast. */
 function timeCompound(word: string): boolean {
   const token = word.toLowerCase();
-  return ["day", "week", "night", "time"].some((atom) => token.length > atom.length && (token.startsWith(atom) || token.endsWith(atom)));
+  if (["day", "week", "night", "time", "sun"].some((atom) => token.length > atom.length && (token.startsWith(atom) || token.endsWith(atom)))) return true;
+  return token.length > 4 && token.endsWith("fast");
 }
 
 function seasonWord(word: string): boolean {
@@ -545,7 +547,10 @@ function participleBound(text: string): boolean {
   if (bareHouse(object) && EXTENT_WORD.test(participle)) return false;
   if (!positivelyAPlace(object)) return false;
   if (/^(?:with|for)$/i.test(prep) && !EXTENT_WORD.test(participle) && !verbPlacesOrMeasures(participle)) return false;
-  return EXTENT_WORD.test(participle) || verbPlacesOrMeasures(participle);
+  if (EXTENT_WORD.test(participle) || verbPlacesOrMeasures(participle)) return true;
+  if (!/^(?:in|on|at|within|into|onto)$/i.test(prep)) return false;
+  if (isLikenessWord(participle) || likenessVerb(participle, "")) return false;
+  return verbForms(participle).some((item) => item.length >= 4 && PARLIAMENTARY_TOPIC.has(item) && !isLikenessWord(item));
 }
 
 /** The noun phrase after an extent word or at the start of the complement. Any preposition counts. */
@@ -603,6 +608,7 @@ function positivelyPlacesOrMeasures(text: string, verb: string, copular: boolean
     if (extent && bareHouse(object)) return false;
     if (TOPIC_PREP.test(prep)) return copular && ordinaryTopic(object);
     if (!copular && !verbPlacesOrMeasures(verb)) return false;
+    if (copular && /^with$/i.test(prep)) return false;
     if (LOCATIVE_PREP.test(prep)) return positivelyAPlace(object);
     return false;
   }
