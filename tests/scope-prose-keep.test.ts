@@ -114,6 +114,8 @@ const PROSE = [
   "Scope of the ruling is about urgency [SO 9001].",
   "Scope of the ruling is about the House [SO 9001].",
   "Scope of the ruling matches the debate [SO 9001].",
+  "Scope of the ruling is in the House [SO 9001].",
+  "Scope of the ruling is about taxes [SO 9001].",
 ];
 
 const LABEL_LINES = [
@@ -333,6 +335,20 @@ const LABEL_LINES = [
   "SCOPE of the ruling is limited to the committee\u2019s surrogate [SO 9001].",
   "SCOPE of the ruling is limited to the committee of the surrogate [SO 9001].",
   "SCOPE of the ruling is limited to the surrogate of the debate [SO 9001].",
+  "Scope of the ruling is in facsimile debate [SO 9001].",
+  "Scope of the ruling is in twin debate [SO 9001].",
+  "Scope of the ruling is in identical proceeding [SO 9001].",
+  "Scope of the ruling is in surrogate motion [SO 9001].",
+  "Scope of the ruling is in analogue debate [SO 9001].",
+  "Scope of the ruling is in imitation debate [SO 9001].",
+  "Scope of the ruling is in reflection debate [SO 9001].",
+  "Scope of the ruling is in coincidence debate [SO 9001].",
+  "Scope of the ruling is in proxy debate [SO 9001].",
+  "Scope of the ruling is in mirror debate [SO 9001].",
+  "Scope of the ruling is in facsimile of debate [SO 9001].",
+  "Scope of the ruling is in facsimile for debate [SO 9001].",
+  "Scope of the ruling is about facsimile debate [SO 9001].",
+  "Scope of the ruling is in the facsimile's debate [SO 9001].",
 ];
 
 const UNCHANGED_LINES = [
@@ -468,7 +484,7 @@ describe("scope prose keep", { concurrency: 1 }, () => {
       });
     }
     assert.equal(compared, samples.length * OFF_VALUES.length);
-    assert.equal(identity, "3f2b0d26b2f202b4787f3860d275f719fa3df16ac5edfbe619771fbdd43f7947");
+    assert.equal(identity, "f3ff72f71450adc62eb0714a0184548f6b1e91be9c28bba16a2998b8eee725d7");
   });
 
   test("on keeps ordinary Scope prose and strips labels and ambiguous lines", () => {

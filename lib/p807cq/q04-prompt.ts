@@ -339,45 +339,84 @@ function bareHouse(np: string): boolean {
   return /^houses?$/i.test(headWord(np)) && !/\bof\s+\p{L}/iu.test(np);
 }
 
+/** A modifier already used to name an ordinary body, time or instrument. Not a likeness. */
+const PLACE_SPECIFIER = /^(?:select|standing|first|second|third|fourth|fifth)$/i;
+
+function placeWords(np: string): string[] {
+  return contentTokens(np).filter((token) => !/^(?:the|a|an|this|that|these|those|its|of|for)$/i.test(token));
+}
+
+function wordPlaces(word: string): boolean {
+  return ORDINARY_PLACE.test(word) || PLACE_SPECIFIER.test(word) || /^houses?$/i.test(word);
+}
+
+/** The owner of a place is itself a place or a body, as in "the committee's lobby". */
+function ordinaryOwner(np: string): boolean {
+  return wordPlaces(headWord(np));
+}
+
 /**
  * The noun phrase is a likeness, imitation, reflection, substitution or coincidence
- * of another proceeding. "X of the Y" is that relation. A content role is not.
- * A copy-word that also occurs in the standing orders is still that relation.
+ * of another proceeding. That includes "X of Y", "X for Y", and a likeness that
+ * modifies the proceeding. A content role is not this relation. The House of
+ * Representatives is a body, not a likeness of one.
  */
 function npCarriesLikeness(np: string): boolean {
-  const head = possessiveHead(np);
-  if (head !== null) return npCarriesLikeness(head);
+  const owned = np.match(POSSESSIVE);
+  if (owned && owned.index !== undefined) {
+    const owner = np.slice(0, owned.index);
+    const rest = np.slice(owned.index + owned[0].length);
+    if (!ordinaryOwner(owner)) return true;
+    return npCarriesLikeness(rest);
+  }
   if (/\b(?:replicas?|counterparts?|correspondings?)\b/i.test(np)) return true;
   const word = headWord(np);
   if (DUMMY_NOUN.test(word)) return true;
   if (/^(?:copies|copy|equivalents?|substitutes?)$/i.test(word)) return true;
-  if (/\bof\s+(?:the|a|an|this|that)\s+\p{L}/iu.test(np)) {
-    return !/^(?:subjects?|matters?|questions?)$/i.test(word);
+  if (/\b(?:of|for)\s+(?:the|a|an|this|that\s+)?\p{L}/iu.test(np)) {
+    if (/^(?:subjects?|matters?|questions?)$/i.test(word)) return false;
+    if (/^houses?$/i.test(word)) return false;
+    return true;
   }
   return false;
+}
+
+/** A word that is not a place modifies the proceeding. The phrase is that proceeding's likeness, not a place. */
+function likenessCompound(np: string): boolean {
+  const words = placeWords(np);
+  return words.length >= 2 && words.some((token) => !wordPlaces(token));
 }
 
 /** The object can be read as a place, body, proceeding or time the scope occupies. */
 function positivelyAPlace(np: string): boolean {
   if (npCarriesLikeness(np)) return false;
-  const head = possessiveHead(np);
-  if (head !== null) return positivelyAPlace(head);
-  const word = headWord(np);
-  if (/^houses?$/i.test(word) && /\bof\s+\p{L}/iu.test(np)) return true;
-  if (/^houses?$/i.test(word)) return false;
-  if (ORDINARY_PLACE.test(word)) return true;
-  const words = contentTokens(np).filter((token) => !/^(?:the|a|an|this|that|these|those|its)$/i.test(token));
-  return words.length >= 2;
+  if (/^houses?$/i.test(headWord(np)) && /\bof\s+\p{L}/iu.test(np)) return true;
+  const owned = np.match(POSSESSIVE);
+  if (owned && owned.index !== undefined) {
+    const owner = np.slice(0, owned.index);
+    const rest = np.slice(owned.index + owned[0].length);
+    return ordinaryOwner(owner) && positivelyAPlace(rest);
+  }
+  if (likenessCompound(np)) return false;
+  const words = placeWords(np);
+  return words.length > 0 && words.every((token) => wordPlaces(token));
+}
+
+/** A parliamentary topic, including the plural of a word the standing orders use in the singular. */
+function asTopic(word: string): boolean {
+  const token = word.toLowerCase();
+  if (!token || /^(?:copies|copy|equivalents?|substitutes?)$/i.test(token)) return false;
+  if (PARLIAMENTARY_TOPIC.has(token)) return true;
+  const singular = /ies$/i.test(token) ? `${token.slice(0, -3)}y` : token.replace(/(?:es|s)$/i, "");
+  return singular.length >= 3 && singular !== token && PARLIAMENTARY_TOPIC.has(singular);
 }
 
 /** "about the bill" places the scope on that business. A likeness of another proceeding does not. */
 function ordinaryTopic(np: string): boolean {
   if (npCarriesLikeness(np)) return false;
-  const head = possessiveHead(np);
-  if (head !== null) return positivelyAPlace(head) || ordinaryTopic(head);
-  if (bareHouse(np) || positivelyAPlace(np)) return true;
-  const word = headWord(np).toLowerCase();
-  return word.length > 0 && PARLIAMENTARY_TOPIC.has(word);
+  if (positivelyAPlace(np) || bareHouse(np)) return true;
+  if (likenessCompound(np)) return false;
+  return asTopic(headWord(np));
 }
 
 /** The verb puts the scope on a body, as in "concerns the House". */
@@ -437,6 +476,7 @@ function positivelyPlacesOrMeasures(text: string, verb: string, copular: boolean
   if (found && knownPreposition(prep)) {
     const object = found[2] ?? "";
     if (COMPARATIVE_PREP.test(prep)) return false;
+    if (extent && bareHouse(object)) return false;
     if (LOCATIVE_PREP.test(prep)) return positivelyAPlace(object);
     if (TOPIC_PREP.test(prep)) return ordinaryTopic(object);
     return false;
