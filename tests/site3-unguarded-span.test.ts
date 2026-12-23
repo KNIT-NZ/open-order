@@ -1058,6 +1058,66 @@ test("a chapeau above a lead stays with the chosen grant when the claim honours 
   });
 });
 
+test("the serving verifier offers a chapeau above a lead when the claim honours it", () => {
+  const question = "Can a member withdraw a notice of motion?";
+  const content = [
+    "(1) The following rules apply until the notice is called.",
+    "(2) A member may—",
+    "(a) withdraw a notice of motion; or",
+    "(b) amend a notice of motion.",
+  ].join("\n");
+  const witness = "The following rules apply until the notice is called. A member may— withdraw a notice of motion";
+  const dropped = "A member may— withdraw a notice of motion";
+  const whole = "The following rules apply until the notice is called. A member may— withdraw a notice of motion; or amend a notice of motion.";
+  const entry = item({
+    id: "serve-chapeau-lead",
+    key: "so-9094",
+    order: "SO 9094",
+    question,
+    actor: "member",
+    verb: "withdraw",
+    attested: "A member may— withdraw a notice of motion",
+    content,
+  });
+  const answer = (text: string, bundle: GranteeAttestationBundle | null) => verifyClaimSupport({
+    question,
+    answerText: `Bottom line:\n${text} [${entry.order}]`,
+    authorities: [unitOf(entry)],
+    askedAct: null,
+    corpus: { editionOk: true },
+    producerViews: [producerView([unitOf(entry)])],
+    routeAuthoredLines: new Set<string>(),
+    governingCheck: true,
+    granteeAttestations: new Map(bundle ? [[entry.key, bundle]] : []),
+    forumSetting: "House",
+  });
+  const built = () => buildGranteeAttestationBundle({
+    candidate: { sectionId: entry.key, sectionKey: entry.key, heading: HEADING, path: PATH, sectionContent: content },
+    assessment: {
+      operativeRuleQuote: "A member may— withdraw a notice of motion",
+      actorInRule: "member",
+      actionInRule: "withdraw",
+      forumInRule: "house",
+      governsDirectly: true,
+    },
+    params: HYBRID_RETRIEVAL_PARAMS,
+  });
+  withFlags("1", "1", "1", () => {
+    const bundle = built();
+    assert.equal(bundle?.attestation.formEnum, "NAMED_ACTOR_MAY");
+    assert.equal(answer(witness, null).ok, true, "no bundle honouring witness");
+    assert.equal(answer(witness, bundle).ok, true, "bundle honouring witness");
+    assert.equal(answer(dropped, null).ok, false, "no bundle drops the chapeau");
+    assert.equal(answer(dropped, bundle).ok, false, "bundle drops the chapeau");
+    assert.equal(answer(whole, null).ok, false, "no bundle whole order");
+    assert.equal(answer(whole, bundle).ok, false, "bundle whole order");
+  });
+  withFlags("1", "1", undefined, () => {
+    assert.equal(answer(witness, null).ok, false, "selector off serving verifier");
+    assert.equal(answer(whole, null).ok, false, "selector off whole order");
+  });
+});
+
 test("a non-chapeau sibling and a lead alone stay outside the chosen grant", () => {
   const question = "Can a member withdraw a notice of motion?";
   const claim = "A member may withdraw a notice of motion";
@@ -1124,6 +1184,25 @@ test("a non-chapeau sibling and a lead alone stay outside the chosen grant", () 
     assert.equal(held(lead, leadOnly, leadClaim, bundle), "verify_holder_asked", "lead alone bundle");
     assert.equal(held(lead, leadItem, leadClaim, null), null, "lead with the chosen grant");
     assert.equal(held(lead, leadItem, leadClaim, bundle), null, "bundle lead with the chosen grant");
+    const clerkBundle = built(clerk, "A member may— withdraw a notice of motion");
+    assert.equal(clerkBundle?.attestation.formEnum, "NAMED_ACTOR_MAY", "guarded may-lead bundle");
+    const clerkEntry = item({
+      id: "clerk-lead-on",
+      key: "so-9094",
+      order: "SO 9094",
+      question,
+      actor: "member",
+      verb: "withdraw",
+      attested: "A member may— withdraw a notice of motion",
+      content: clerk,
+    });
+    const admit = (bundle: GranteeAttestationBundle | null) => createHybridAdmissionGuards(question, {
+      setting: "House",
+      actor: "member",
+      governingCheck: true,
+    })(sourceOf(clerkEntry), bundle);
+    assert.equal(admit(null), "grantee_guard", "no bundle stays guarded");
+    assert.equal(admit(clerkBundle), null, "verified bundle admits the guarded may-lead");
   });
   withFlags("1", "1", undefined, () => {
     const bundle = built(clerk, "A member may— withdraw a notice of motion");

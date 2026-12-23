@@ -227,6 +227,49 @@ export function witnessCandidates(unit: VerifierUnit, citation: string): Witness
   return spans;
 }
 
+function mayLeadLine(text: string): boolean {
+  const body = stripMarker(text).trim();
+  if (/\bmay\s*[—–-]\s*$/i.test(body)) return true;
+  return /\bmay\s*,[^,—–-]+,\s*[—–-]\s*$/i.test(body);
+}
+
+function listItemBody(text: string): string {
+  return stripMarker(text).trim().replace(/[;,]?\s+(?:or|and)$/i, "").replace(/[;,]+$/g, "").trim();
+}
+
+/** Chapeau above a may-lead, together with that lead and one chosen item. Offered only when the claim honours the chapeau. */
+function chapeauLeadWitnesses(unit: VerifierUnit, citation: string, claim: string, question: string, active: boolean): WitnessSpan[] {
+  if (!active) return [];
+  const leaves = provisionLeaves(unit.sectionContent);
+  const spans: WitnessSpan[] = [];
+  const seen = new Set<string>();
+  for (const leaf of leaves) {
+    const lead = leaf.ancestors[leaf.ancestors.length - 1];
+    if (!lead || !mayLeadLine(lead)) continue;
+    const leadLeaf = leaves.find((item) => item.text === lead);
+    if (!leadLeaf) continue;
+    const chapeau = [...leaves].reverse().find((item) => item.index < leadLeaf.index && item.level === 1 && item.ancestors.length === 0);
+    if (!chapeau || mayLeadLine(chapeau.text)) continue;
+    const itemBody = listItemBody(leaf.text);
+    if (!itemBody || !normaliseQuoteStrict(claim).toLowerCase().includes(itemBody.toLowerCase())) continue;
+    const text = `${stripMarker(chapeau.text).trim()} ${stripMarker(lead).trim()} ${itemBody}`.replace(/\s+/g, " ").trim();
+    if (seen.has(text)) continue;
+    const clears = unguardedNamedMaySourceSpanClears({
+      content: unit.sectionContent,
+      question,
+      label: unit.citationLabel,
+      path: unit.path,
+      heading: unit.heading,
+      spanText: text,
+      servedClaim: claim,
+    });
+    if (clears !== true) continue;
+    seen.add(text);
+    spans.push({ unit, citation, text, scope: text, kind: "sentence", listItems: [] });
+  }
+  return spans;
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // Words
 
@@ -844,9 +887,10 @@ function sentencePieces(sentence: string): string[] {
 }
 
 /** Claim segments of an answer. Route-written lines and sentences in the exact set are not segments. */
-export function claimSegments(answerText: string, routeAuthored: ReadonlySet<string>): { segments: ClaimSegment[]; uncited: string[] } {
+export function claimSegments(answerText: string, routeAuthored: ReadonlySet<string>): { segments: ClaimSegment[]; uncited: string[]; ordered: Array<{ uncited?: string; segment?: ClaimSegment }> } {
   const segments: ClaimSegment[] = [];
   const uncited: string[] = [];
+  const ordered: Array<{ uncited?: string; segment?: ClaimSegment }> = [];
   let section: string | null = null;
   let firstBottomLineSeen = false;
   const sentencesAuthored = [...routeAuthored].filter((item) => item.startsWith("["));
@@ -866,16 +910,22 @@ export function claimSegments(answerText: string, routeAuthored: ReadonlySet<str
         const citations = citationTokensInBrackets(piece);
         const { proposition, polarity } = propositionOf(piece);
         if (!/[A-Za-z0-9]/.test(proposition) && citations.length === 0) continue;
-        if (citations.length === 0) { uncited.push(piece); continue; }
+        if (citations.length === 0) {
+          uncited.push(piece);
+          ordered.push({ uncited: piece });
+          continue;
+        }
         const isBottomLine = section === "Bottom line:";
         const isFirst = isBottomLine && !firstBottomLineSeen;
         if (isBottomLine) firstBottomLineSeen = true;
-        segments.push({ text: piece, proposition, citations, section, isBottomLine, isFirstBottomLine: isFirst,
-          answerPolarity: polarity, quotes: quotesIn(proposition) });
+        const segment = { text: piece, proposition, citations, section, isBottomLine, isFirstBottomLine: isFirst,
+          answerPolarity: polarity, quotes: quotesIn(proposition) };
+        segments.push(segment);
+        ordered.push({ segment });
       }
     }
   }
-  return { segments, uncited };
+  return { segments, uncited, ordered };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -987,7 +1037,9 @@ function verifySegment(segment: ClaimSegment, input: VerifierInput, answerCitati
     if (!unit) return "verify_cite_unresolved";
     const spans = witnessCandidates(unit, token);
     if (spans === null) return "verify_cite_pin";
-    for (const span of spans) {
+    const spanActive = input.governingCheck === true && governingCheckEnabled() && governingCheckV2Enabled() && site3UnguardedSpanEnabled();
+    const offered = [...spans, ...chapeauLeadWitnesses(unit, token, segment.text, input.question, spanActive)];
+    for (const span of offered) {
       const code = spanChecks(segment, span, input, answerCitations);
       if (code === null) {
         if (segment.isFirstBottomLine) {
@@ -1019,10 +1071,54 @@ export function verifyClaimSupport(input: VerifierInput): VerifierResult {
   }
 }
 
+function joinChapeauLeadClaim(
+  ordered: Array<{ uncited?: string; segment?: ClaimSegment }>,
+  input: VerifierInput,
+): { segments: ClaimSegment[]; uncited: string[] } | null {
+  const kept: Array<{ uncited?: string; segment?: ClaimSegment }> = [];
+  let changed = false;
+  for (let index = 0; index < ordered.length; index += 1) {
+    const current = ordered[index];
+    const next = ordered[index + 1]?.segment;
+    const head = current?.uncited ?? current?.segment?.proposition ?? "";
+    if (next && head) {
+      const joined = `${head} ${next.proposition}`.replace(/\s+/g, " ").trim();
+      const citation = next.citations[0] ?? "";
+      const unit = citation ? resolveUnit(citation, input.authorities) : null;
+      if (unit && chapeauLeadWitnesses(unit, citation, joined, input.question, true).length > 0) {
+        kept.push({
+          segment: {
+            ...next,
+            text: `${head} ${next.text}`.replace(/\s+/g, " ").trim(),
+            proposition: joined,
+            quotes: quotesIn(joined),
+          },
+        });
+        index += 1;
+        changed = true;
+        continue;
+      }
+    }
+    if (current) kept.push(current);
+  }
+  if (!changed) return null;
+  const segments: ClaimSegment[] = [];
+  const uncited: string[] = [];
+  for (const item of kept) {
+    if (item.segment) segments.push(item.segment);
+    else if (item.uncited) uncited.push(item.uncited);
+  }
+  return { segments, uncited };
+}
+
 function verifyUnsafe(input: VerifierInput): VerifierResult {
   const codes: VerifyCode[] = [];
   const add = (code: VerifyCode) => { if (!codes.includes(code)) codes.push(code); };
-  const { segments, uncited } = claimSegments(input.answerText, input.routeAuthoredLines);
+  const parsed = claimSegments(input.answerText, input.routeAuthoredLines);
+  const spanActive = input.governingCheck === true && governingCheckEnabled() && governingCheckV2Enabled() && site3UnguardedSpanEnabled();
+  const joined = spanActive ? joinChapeauLeadClaim(parsed.ordered, input) : null;
+  const segments = joined?.segments ?? parsed.segments;
+  const uncited = joined?.uncited ?? parsed.uncited;
   let failedClaims = uncited.length;
   if (uncited.length > 0) add("verify_uncited_sentence");
   if (!segments.some((segment) => segment.isBottomLine)) add("verify_bottom_line_missing");
