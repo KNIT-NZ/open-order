@@ -59,14 +59,15 @@ const NAMED_ENTITY: Record<string, string> = { lt: "<", gt: ">", amp: "&", quot:
 
 /**
  * One scanner for extraction, the residual check, held deltas and the terminal check.
- * Compatibility forms, confusable letters and HTML entities are folded. Format characters,
- * combining marks, variation selectors and other default-ignorable characters are dropped.
- * Any angle-bracket-like wrapper around a condition-declaration token is a marker.
- * Separators between the words may be absent or a short run. Unwrapped prose is not a marker.
+ * Compatibility forms are folded, confusable letters resolve by class, and entities and
+ * percent-encoding are decoded until stable. Format and default-ignorable characters are
+ * dropped. Any angle-bracket wrapper around a declaration token is a marker, with separators
+ * of any length. An unresolved letter inside that wrapper still withholds when the remaining
+ * letters are the token. Unwrapped prose is not a marker.
  */
-const MARKER_PATTERN = /<(?:\s*<)*\s*((?:end[^a-z]{0,240})?)condition[^a-z]{0,240}declaration\s*(?:>\s*)*>/gi;
+const WRAP = /<(?:\s*<)*([^<>]*?)(?:>\s*)*>/gi;
 
-/** Contiguous mathematical-letter runs, then the ASCII letter they start from. */
+/** Mathematical letter blocks are 26-letter runs. The third value is the ASCII code they start from. */
 const MATH_RUNS: ReadonlyArray<readonly [number, number, number]> = [
   [0x1D400, 26, 65], [0x1D41A, 26, 97],
   [0x1D434, 26, 65], [0x1D44E, 26, 97],
@@ -80,30 +81,6 @@ const MATH_RUNS: ReadonlyArray<readonly [number, number, number]> = [
   [0x1D670, 26, 65], [0x1D68A, 26, 97],
 ];
 
-const CONFUSABLE: Record<string, string> = {
-  "\u0410": "A", "\u0430": "a", "\u0415": "E", "\u0435": "e", "\u041A": "K", "\u043A": "k",
-  "\u041C": "M", "\u043C": "m", "\u041E": "O", "\u043E": "o", "\u0420": "P", "\u0440": "p",
-  "\u0421": "C", "\u0441": "c", "\u0422": "T", "\u0442": "T", "\u0425": "X", "\u0445": "x",
-  "\u0456": "i", "\u0455": "s", "\u04BB": "h", "\u0391": "A", "\u03B1": "a", "\u0395": "E",
-  "\u03B5": "e", "\u0399": "I", "\u03B9": "i", "\u039A": "K", "\u03BA": "k", "\u039C": "M",
-  "\u039D": "N", "\u03BD": "v", "\u039F": "O", "\u03BF": "o", "\u03A1": "P", "\u03C1": "p",
-  "\u03A4": "T", "\u03C4": "t", "\u03A7": "X", "\u03C7": "x", "\u0397": "H",
-  "\u0131": "i", "\u0130": "i",
-};
-
-/** Small capitals, folded as one letter class. */
-const SMALL_CAP: Record<string, string> = {
-  "\u1D00": "a", "\u1D04": "c", "\u1D05": "d", "\u1D07": "e", "\u1D0A": "j", "\u1D0B": "k",
-  "\u1D0D": "m", "\u1D0E": "n", "\u1D0F": "o", "\u1D18": "p", "\u1D1B": "t", "\u1D1C": "u",
-  "\u0299": "b", "\u0262": "g", "\u029F": "l", "\u0280": "r",
-};
-
-/** Armenian and Cherokee letters folded by script, not by marker spelling. */
-const SCRIPT_LETTER: Record<string, string> = {
-  "\u0578": "n", "\u057D": "u", "\u0585": "o", "\u0570": "h",
-  "\u13A0": "d", "\u13BB": "h", "\u13E2": "p",
-};
-
 function foldBracket(ch: string): string {
   if (KEPT_BRACKET.has(ch) || ch === "<" || ch === ">") return ch;
   if (/^\p{Ps}$/u.test(ch) || /^\p{Pi}$/u.test(ch)) return "<";
@@ -111,17 +88,26 @@ function foldBracket(ch: string): string {
   return ch;
 }
 
-function foldConfusable(ch: string): string {
-  const mapped = CONFUSABLE[ch] ?? SMALL_CAP[ch] ?? SCRIPT_LETTER[ch];
-  if (mapped) return mapped;
+/** Resolve a letter by compatibility or by its mathematical-alphabet block. Other letters stay unresolved. */
+function foldLetter(ch: string): string {
+  const folded = ch.normalize("NFKD");
+  if (/^[a-z]+$/i.test(folded)) return folded.toLowerCase();
   const code = ch.codePointAt(0) ?? 0;
-  if ((code >= 0x0530 && code <= 0x058F) || (code >= 0x13A0 && code <= 0x13FF) || (code >= 0x1D00 && code <= 0x1D7F)) {
-    return SCRIPT_LETTER[ch] ?? SMALL_CAP[ch] ?? ch;
-  }
   for (const [start, count, base] of MATH_RUNS) {
-    if (code >= start && code < start + count) return String.fromCharCode(base + (code - start));
+    if (code >= start && code < start + count) return String.fromCharCode(base + (code - start)).toLowerCase();
   }
   return ch;
+}
+
+/** Latin letters that remain. An unresolved letter does not hide a token the rest already spells. */
+function tokenKind(interior: string): "open" | "close" | null {
+  let latin = "";
+  for (const ch of interior) {
+    if (/[a-z]/i.test(ch)) latin += ch.toLowerCase();
+  }
+  if (latin === "endconditiondeclaration") return "close";
+  if (latin === "conditiondeclaration") return "open";
+  return null;
 }
 
 function isDropped(ch: string): boolean {
@@ -153,7 +139,7 @@ function normalizeTracked(text: string): { norm: string; map: number[] } {
   const push = (ch: string, at: number) => {
     for (const piece of ch.normalize("NFKD")) {
       if (isDropped(piece)) continue;
-      norm += foldBracket(foldConfusable(piece));
+      norm += foldBracket(foldLetter(piece));
       map.push(at);
     }
   };
@@ -162,7 +148,7 @@ function normalizeTracked(text: string): { norm: string; map: number[] } {
     if (encoded) {
       let char = encoded.char;
       let next = encoded.next;
-      for (let depth = 0; depth < 3 && (char === "&" || char === "%"); depth += 1) {
+      for (let depth = 0; depth < 8 && (char === "&" || char === "%"); depth += 1) {
         const again = char === "&" ? readEntity(`${char}${text.slice(next)}`, 0) : readPercent(`${char}${text.slice(next)}`, 0);
         if (!again) break;
         char = again.char;
@@ -186,14 +172,16 @@ type MarkerSpan = { start: number; end: number; kind: "open" | "close" };
 
 function findDeclarationMarkers(text: string): MarkerSpan[] {
   const tracked = normalizeTracked(text);
-  MARKER_PATTERN.lastIndex = 0;
+  WRAP.lastIndex = 0;
   const spans: MarkerSpan[] = [];
-  for (const match of tracked.norm.matchAll(MARKER_PATTERN)) {
+  for (const match of tracked.norm.matchAll(WRAP)) {
+    const kind = tokenKind(match[1] ?? "");
+    if (!kind) continue;
     const from = match.index ?? 0;
     spans.push({
       start: tracked.map[from] ?? 0,
       end: tracked.map[from + match[0].length] ?? text.length,
-      kind: match[1] ? "close" : "open",
+      kind,
     });
   }
   return spans;
@@ -201,7 +189,7 @@ function findDeclarationMarkers(text: string): MarkerSpan[] {
 
 /** True when a declaration marker appears anywhere in the text. */
 export function declarationMarkerPresent(text: string): boolean {
-  MARKER_PATTERN.lastIndex = 0;
+  WRAP.lastIndex = 0;
   return findDeclarationMarkers(text).length > 0;
 }
 

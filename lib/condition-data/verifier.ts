@@ -168,12 +168,14 @@ function stripCitationBrackets(text: string): string {
 }
 
 const RECOGNISED_MODAL = /^(cannot|can|may|must|shall)\b(?:\s+not\b)?/i;
+const MODAL_WORD = /\b(?:cannot|can|may|must|shall|might|should|would|could|will|ought)\b/i;
 const NEGATION = /\b(?:not|no|never|nor|neither|nobody|nothing|none|nowhere)\b/i;
+const PRONOUN = new Set(["he", "she", "they", "him", "her", "them", "his", "their", "hers", "theirs"]);
 const FUNCTION = new Set([
   "the", "a", "an", "of", "in", "at", "on", "for", "during", "under", "after", "before", "within",
   "from", "into", "about", "to", "by", "with", "and", "but", "or", "nor", "if", "as", "than", "that",
   "this", "these", "those", "not", "no", "is", "are", "was", "were", "be",
-  "may", "must", "shall", "can", "cannot",
+  "may", "must", "shall", "can", "cannot", "might", "should", "would", "could", "will", "ought",
 ]);
 
 function wordsOf(text: string): string[] {
@@ -191,17 +193,20 @@ function appearsIn(word: string, unitText: string): boolean {
 
 function clausesOf(body: string): string[] {
   const prepared = stripCitationBrackets(body)
+    .replace(/[{}]/g, " ")
     .replace(/\b(?:which|who|whom|whose)\b/gi, "\n")
-    .replace(/[ \t]*[,;:][ \t]*/g, "\n");
+    .replace(/[ \t]*[,;:][ \t]*/g, "\n")
+    .replace(/\s+\band\b\s+/gi, "\n");
   return prepared.split(/\n+|(?<=[.!?])\s+/)
     .map((clause) => clause.trim())
-    .filter((clause) => clause.length > 0 && !isMetadata(clause) && !declarationMarkerPresent(clause) && !/[{}]/.test(clause));
+    .filter((clause) => clause.length > 0 && !isBareListLine(clause));
 }
 
-function isMetadata(line: string): boolean {
-  if (/^(?:authorities|settlement)\b/i.test(line)) return true;
-  if (/^[A-Z][A-Za-z ]{0,40}:/.test(line)) return true;
-  return /^(?:so|sr)\s+[\d/a-z]+$/i.test(line);
+/** An authorities list or settlement line is exempt only when it states no holder and no polarity. */
+function isBareListLine(clause: string): boolean {
+  if (MODAL_WORD.test(clause) || NEGATION.test(clause)) return false;
+  if (/^(?:authorities|settlement)\b/i.test(clause)) return true;
+  return /^(?:so|sr)\s+[\d/a-z]+$/i.test(clause);
 }
 
 function holderPhrase(holderId: string): string {
@@ -241,12 +246,37 @@ function namesOtherHolder(clause: string, holder: string | null, unitText: strin
     }
     if (phrase.length === 0) continue;
     const text = phrase.join(" ");
-    if (holder !== null && text === holder) continue;
+    if (holder !== null && (text === holder || phraseMatchesHolder(words, index, phrase.length, holder))) continue;
     const follows = words[next] ?? "";
-    if (/(?:s|ed|ing)$/.test(follows) && !FUNCTION.has(follows)) return true;
+    if (isFiniteVerb(follows)) return true;
     if (subjectsOnly) continue;
     const head = phrase[phrase.length - 1];
     if (words[index - 1] !== verb && holder !== null && !appearsIn(head, unitText)) return true;
+  }
+  return bareSubject(words, holder);
+}
+
+function phraseMatchesHolder(words: string[], determinerAt: number, length: number, holder: string): boolean {
+  return words.slice(determinerAt + 1, determinerAt + 1 + length).join(" ") === holder;
+}
+
+function isFiniteVerb(word: string): boolean {
+  return word.length > 0 && !FUNCTION.has(word) && /(?:s|ed|ing)$/.test(word);
+}
+
+/** A subject with no article, or a personal pronoun, names another holder. */
+function bareSubject(words: string[], holder: string | null): boolean {
+  const parts = holder ? holder.split(" ") : [];
+  for (let index = 0; index < words.length; index += 1) {
+    const word = words[index];
+    const follows = words[index + 1] ?? "";
+    if (!isFiniteVerb(follows) && !/^(?:may|must|shall|can|cannot|might|should|would|could|will|ought)$/.test(follows)) continue;
+    if (PRONOUN.has(word)) return true;
+    if (FUNCTION.has(word)) continue;
+    const start = index + 1 - parts.length;
+    if (parts.length > 0 && start >= 0 && words.slice(start, index + 1).join(" ") === holder) continue;
+    if (holder !== null && word === holder) continue;
+    return true;
   }
   return false;
 }
@@ -255,6 +285,11 @@ function namesOtherHolder(clause: string, holder: string | null, unitText: strin
 function readClause(sentence: string, holder: string | null, unitText: string): ClauseRead {
   const text = sentence.replace(/^(?:yes|no)[.]?\s+/i, "").trim();
   const modalAt = text.search(/\b(?:cannot|can|may|must|shall)\b/i);
+  const unrecognisedAt = text.search(/\b(?:might|should|would|could|will|ought)\b/i);
+  if (modalAt < 0 && unrecognisedAt >= 0) {
+    const named = actorBeforeModal(text.slice(0, unrecognisedAt)) ?? "";
+    return { kind: "modal", actor: named || holder || "", polarity: null, holderFail: holder !== null && named !== "" && named !== holder };
+  }
   if (modalAt < 0) {
     const reverses = NEGATION.test(text) || (/\b(?:is|are|was|were)\b/i.test(text) && wordsOf(text).some((word) => !FUNCTION.has(word) && !appearsIn(word, unitText)));
     return { kind: "other", actor: "", polarity: reverses ? null : "yes", holderFail: namesOtherHolder(text, holder, unitText, "", true) };
@@ -262,8 +297,9 @@ function readClause(sentence: string, holder: string | null, unitText: string): 
   if (text.slice(modalAt + 1).search(/\b(?:cannot|can|may|must|shall)\b/i) >= 0) {
     return { kind: "modal", actor: "", polarity: null, holderFail: true };
   }
-  const actor = actorBeforeModal(text.slice(0, modalAt));
+  let actor = actorBeforeModal(text.slice(0, modalAt));
   const modal = RECOGNISED_MODAL.exec(text.slice(modalAt));
+  if (!actor && holder) actor = holder;
   if (!actor || !modal) return { kind: "modal", actor: actor ?? "", polarity: null, holderFail: true };
   const rest = text.slice(modalAt + modal[0].length).trim();
   const word = modal[1].toLowerCase();
@@ -271,7 +307,7 @@ function readClause(sentence: string, holder: string | null, unitText: string): 
   let polarity: "yes" | "no" | null = word === "cannot" || /\s+not$/i.test(modal[0]) ? "no" : "yes";
   const verb = wordsOf(rest).find((item) => !FUNCTION.has(item)) ?? "";
   if (!verb || !appearsIn(verb, unitText) || NEGATION.test(rest)) polarity = null;
-  const passive = /^(?:be|been|being)\b/i.test(rest);
+  const passive = /^(?:be|been|being)\b/i.test(rest) || (/\bby\s+/i.test(rest) && namesOtherHolder(rest, holder, unitText, verb, false));
   return { kind: "modal", actor, polarity, holderFail: passive || namesOtherHolder(text, holder, unitText, verb, false) };
 }
 
@@ -281,6 +317,7 @@ function readClause(sentence: string, holder: string | null, unitText: string): 
  * An authorities list, a settlement line, and an explanatory sentence that changes neither do.
  */
 function bottomLineMatches(body: string, holderId: string | null, sealed: "yes" | "no", unitText: string): { holder: boolean; polarity: boolean } {
+  if (declarationMarkerPresent(body)) return { holder: false, polarity: false };
   const sentences = clausesOf(body);
   const wanted = holderId === null ? null : holderPhrase(holderId);
   if (sentences.length === 0) return { holder: false, polarity: false };
