@@ -755,12 +755,8 @@ export function checkHolder(
       });
       if (!verified || !within || !honoured) return "verify_holder_asked";
     } else if (bundle) {
-      const deferredClear = V2_DEFERRED_HOLDER_FORMS.has(bundle.attestation.formEnum)
-        && deferredHolderClears(claim, span, question, clearance, bundle);
-      if (!deferredClear) {
-        const derived = unguardedNamedMaySourceClause(span.unit.sectionContent, question, span.unit.citationLabel, span.unit.path, span.unit.heading);
-        if (derived.status !== "not-named-may") return "verify_holder_asked";
-      }
+      const derived = unguardedNamedMaySourceClause(span.unit.sectionContent, question, span.unit.citationLabel, span.unit.path, span.unit.heading);
+      if (derived.status !== "not-named-may") return "verify_holder_asked";
     } else {
       const clears = unguardedNamedMaySourceSpanClears({
         content: span.unit.sectionContent,

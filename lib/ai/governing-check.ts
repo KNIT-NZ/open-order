@@ -1097,12 +1097,7 @@ function verbMatchesQuestion(clauseVerb: string, question: string, parsedVerb: s
   return granteeWords(question).some((word) => verbsClose(clauseVerb, normVerb(word)) || verbsClose(clauseVerb, stem(word)));
 }
 
-function isLimitingPassive(text: string): boolean {
-  return /\bmay\s+be\b/i.test(text) && /\bonly\s+by\b/i.test(text);
-}
-
 function isUnguardedPassive(text: string, path: readonly string[], heading: string | null): boolean {
-  if (isLimitingPassive(text)) return false;
   const extracted = extractClausePredicate(text, path, heading, { v2: true });
   return extracted?.formEnum === "PASSIVE_MAY" && Boolean(extracted.detActor);
 }
@@ -1120,10 +1115,9 @@ function isAskedNamedMay(text: string, question: string, path: readonly string[]
 }
 
 function isAskedPassiveGrant(text: string, question: string, path: readonly string[], heading: string | null): boolean {
-  if (isLimitingPassive(text)) return false;
   const extracted = extractClausePredicate(text, path, heading, { v2: true });
-  if (!extracted || extracted.formEnum !== "PASSIVE_MAY" || !extracted.detActor || !extracted.detActionVerb) return false;
-  if (granteeAskedActor(question) && !detActorMatchesAsked(extracted.detActor, question)) return false;
+  if (!extracted || extracted.formEnum !== "PASSIVE_MAY" || !extracted.detActionVerb) return false;
+  if (extracted.detActor && granteeAskedActor(question) && !detActorMatchesAsked(extracted.detActor, question)) return false;
   const parsed = parseQuestionAct(question);
   const parsedVerb = parsed.act ? normVerb(parsed.act.split(/\s+/)[0] ?? "") : "";
   if (!verbMatchesQuestion(extracted.detActionVerb, question, parsedVerb)) return false;
@@ -1365,18 +1359,25 @@ function grantMatchingClause(grants: readonly SourceGrant[], clauseText: string)
   });
 }
 
+function clauseBody(text: string): string {
+  return text.replace(/^\([^)]+\)\s*/, "").trim();
+}
+
 function spanWithinGrant(spanText: string, grant: SourceGrant, content: string): boolean {
   const parent = grant.leadPath ?? parentMarkerPath(grant.path);
-  const covered = indexClauseSentences(content).filter((sentence) => p924Normalize(spanText).includes(p924Normalize(sentence.text)));
+  const span = p924Normalize(spanText);
+  const covered = indexClauseSentences(content).filter((sentence) => {
+    const body = p924Normalize(clauseBody(sentence.text));
+    return body.length > 0 && span.includes(body);
+  });
   if (covered.length > 0) {
-    return covered.every((sentence) =>
+    const hasGrant = covered.some((sentence) => sentence.path === grant.path && sentence.index === grant.index);
+    const allowed = covered.every((sentence) =>
       (sentence.path === grant.path && sentence.index === grant.index)
       || (parent !== null && sentence.path === parent));
+    return hasGrant && allowed;
   }
-  if (spanInsideOneClause(spanText, grant.text)) return true;
-  if (!parent) return false;
-  const parentText = indexClauseSentences(content).filter((sentence) => sentence.path === parent).map((sentence) => sentence.text).join(" ");
-  return spanInsideOneClause(spanText, `${parentText} ${grant.text}`) || spanInsideOneClause(spanText, `${grant.text} ${parentText}`);
+  return spanInsideOneClause(spanText, grant.text);
 }
 
 /** Carried-qualifier check for the clause a verified named-may bundle already chose. */

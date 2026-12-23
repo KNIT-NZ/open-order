@@ -882,6 +882,124 @@ test("a verified named-may bundle honours carried qualifiers, and a passive gran
   });
 });
 
+test("agentless and limiting passives, another bundle form, and a chapeau-only span stay closed", () => {
+  const question = "Can a member withdraw a notice of motion?";
+  const agentless = [
+    "(1) A notice of motion may be withdrawn only before it is called.",
+    "(2) A notice of motion may be withdrawn only after the debate has opened.",
+  ].join("\n");
+  const limiting = [
+    "(1) A motion for urgent allocation may be moved only by a Minister.",
+    "(2) The Minister gives notice of the allocation in writing.",
+  ].join("\n");
+  const limitingQuestion = "Can a Minister move a motion for urgent allocation?";
+  const chapeau = [
+    "(1) The following rules apply until the notice is called.",
+    "(a) A member may withdraw a notice of motion.",
+  ].join("\n");
+  const mixed = [
+    "(1) A member may withdraw a notice of motion before it is called.",
+    "(2) A notice of motion may be withdrawn by a member after the debate has opened.",
+  ].join("\n");
+  const unitFor = (content: string, order = "SO 9094") => ({
+    sectionId: "so-9094",
+    citationLabel: order,
+    documentCorpus: "standing_orders" as const,
+    heading: HEADING,
+    path: [...PATH],
+    sectionContent: content,
+  });
+  const secondary = (content: string, text: string, claim = text, bundle: GranteeAttestationBundle | null = null, asked = question) => {
+    const unit = unitFor(content);
+    const span = (witnessCandidates(unit, unit.citationLabel) ?? []).find((candidate) => candidate.text === text);
+    assert.ok(span, text);
+    return checkHolder(
+      { proposition: claim, text: claim, isFirstBottomLine: false },
+      span,
+      asked,
+      { governingCheck: true, attestations: new Map(bundle ? [[unit.sectionId, bundle]] : []), setting: "House", servedClaim: claim },
+    );
+  };
+  const before = "A notice of motion may be withdrawn only before it is called.";
+  const after = "A notice of motion may be withdrawn only after the debate has opened.";
+  const notice = "The Minister gives notice of the allocation in writing.";
+  const rules = "The following rules apply until the notice is called.";
+  const grant = "A member may withdraw a notice of motion.";
+  const together = `${rules} ${grant}`;
+  const passiveWitness = "A notice of motion may be withdrawn by a member after the debate has opened.";
+  withFlags("1", "1", "1", () => {
+    assert.equal(secondary(agentless, before), null, "agentless passive in span");
+    assert.equal(secondary(agentless, after, before), "verify_holder_asked", "agentless passive outside span");
+    const agentlessUnit = unitFor(agentless);
+    const agentlessSpan = (witnessCandidates(agentlessUnit, "SO 9094") ?? []).find((candidate) => candidate.text === before);
+    assert.ok(agentlessSpan);
+    assert.equal(checkHolder(
+      { proposition: before, text: before, isFirstBottomLine: false },
+      { ...agentlessSpan, text: agentless, scope: agentless },
+      question,
+      { governingCheck: true, attestations: new Map(), setting: "House", servedClaim: before },
+    ), "verify_holder_asked", "agentless passive whole order");
+    assert.equal(secondary(limiting, notice, notice, null, limitingQuestion), "verify_holder_asked", "limiting passive outside span");
+    const passiveBundle = buildGranteeAttestationBundle({
+      candidate: { sectionId: "so-9094", sectionKey: "so-9094", heading: HEADING, path: PATH, sectionContent: mixed },
+      assessment: {
+        operativeRuleQuote: passiveWitness,
+        actorInRule: "member",
+        actionInRule: "withdrawn",
+        forumInRule: "house",
+        governsDirectly: true,
+      },
+      params: HYBRID_RETRIEVAL_PARAMS,
+    });
+    assert.equal(passiveBundle?.attestation.formEnum, "PASSIVE_MAY");
+    assert.equal(secondary(mixed, passiveWitness, passiveWitness, passiveBundle), "verify_holder_asked", "deferred bundle of another form");
+    assert.equal(secondary(chapeau, rules), "verify_holder_asked", "chapeau outside span");
+    assert.equal(secondary(chapeau, together, together), null, "grant together with its chapeau");
+    const named = bundleOf(item({
+      id: "chapeau-bundle",
+      key: "so-9094",
+      order: "SO 9094",
+      question,
+      actor: "member",
+      verb: "withdraw",
+      attested: grant,
+      content: chapeau,
+    }));
+    assert.equal(secondary(chapeau, rules, rules, named), "verify_holder_asked", "bundle chapeau outside span");
+    assert.equal(secondary(chapeau, together, together, named), null, "bundle grant together with its chapeau");
+  });
+  withFlags("1", "1", undefined, () => {
+    assert.equal(secondary(agentless, after, before), null, "selector off agentless outside");
+    assert.equal(secondary(limiting, notice, notice, null, limitingQuestion), null, "selector off limiting outside");
+    const passiveBundle = buildGranteeAttestationBundle({
+      candidate: { sectionId: "so-9094", sectionKey: "so-9094", heading: HEADING, path: PATH, sectionContent: mixed },
+      assessment: {
+        operativeRuleQuote: passiveWitness,
+        actorInRule: "member",
+        actionInRule: "withdrawn",
+        forumInRule: "house",
+        governsDirectly: true,
+      },
+      params: HYBRID_RETRIEVAL_PARAMS,
+    });
+    assert.ok(passiveBundle);
+    assert.equal(secondary(mixed, passiveWitness, passiveWitness, passiveBundle), null, "selector off deferred bundle");
+    assert.equal(secondary(chapeau, rules), null, "selector off chapeau");
+    const named = bundleOf(item({
+      id: "chapeau-bundle-off",
+      key: "so-9094",
+      order: "SO 9094",
+      question,
+      actor: "member",
+      verb: "withdraw",
+      attested: grant,
+      content: chapeau,
+    }));
+    assert.equal(secondary(chapeau, rules, rules, named), null, "selector off bundle chapeau");
+    assert.equal(secondary(chapeau, together, together, named), null, "selector off bundle grant with chapeau");
+  });
+});
+
 test("the selector does not change which unit is admitted", () => {
   const admit = (entry: Item, bundle: GranteeAttestationBundle | null) => createHybridAdmissionGuards(entry.question, {
     setting: "House",
