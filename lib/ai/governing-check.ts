@@ -1149,21 +1149,38 @@ function qualifierKey(span: string): string {
   return p924Normalize(span).replace(/[?.!]+$/g, "");
 }
 
-function grantScore(text: string, question: string): number {
-  const questionText = p924Normalize(question);
-  const clauseText = p924Normalize(text);
-  const quals = requiredQualifierSpans(text);
-  const satisfied = quals.every((span) => questionText.includes(qualifierKey(span)));
-  const hits = requiredQualifierSpans(question).filter((span) => clauseText.includes(qualifierKey(span))).length;
-  return (satisfied ? 100 : 0) + hits;
+function clauseQualifiersHonoured(
+  claim: string,
+  grant: SourceGrant,
+  grants: SourceGrant[],
+  content: string,
+  path: readonly string[],
+  heading: string | null,
+): boolean {
+  if (!claimHonoursClauseQualifiers(claim, grant.text, carriedQualifierSpans(content, grant, grants, path, heading))) return false;
+  const normalized = p924Normalize(claim);
+  const own = new Set(requiredQualifierSpans(grant.text).map(qualifierKey));
+  for (const other of grants) {
+    if (other === grant) continue;
+    for (const span of requiredQualifierSpans(other.text)) {
+      const key = qualifierKey(span);
+      if (!key || own.has(key)) continue;
+      if (normalized.includes(key)) return false;
+    }
+  }
+  return true;
 }
 
-function chooseGrant(grants: SourceGrant[], question: string): SourceGrant | null {
-  if (grants.length === 0) return null;
-  const best = Math.max(...grants.map((grant) => grantScore(grant.text, question)));
-  const top = grants.filter((grant) => grantScore(grant.text, question) === best);
-  top.sort((left, right) => left.order - right.order);
-  return top[0] ?? null;
+/** The one sibling whose qualifiers the served claim honours. Several grants of the same act are not interchangeable. */
+function qualifyingGrant(
+  grants: SourceGrant[],
+  claim: string,
+  content: string,
+  path: readonly string[],
+  heading: string | null,
+): SourceGrant | null {
+  const matched = grants.filter((grant) => clauseQualifiersHonoured(claim, grant, grants, content, path, heading));
+  return matched.length === 1 ? matched[0] : null;
 }
 
 function unitHasNamedMay(content: string, path: readonly string[], heading: string | null): boolean {
@@ -1212,8 +1229,8 @@ function claimHonoursClauseQualifiers(claim: string, clauseText: string, carried
 }
 
 /**
- * The one named-may clause in the unit text that grants the asked act to the asked actor.
- * "not-named-may" means this unit is not that case. "withhold" means it is, and no granting clause could be derived.
+ * Whether the unit is an unguarded named-may case. The sibling is chosen from the served claim, not here.
+ * "not-named-may" leaves the span unchanged. Any other status is closed by the span check.
  */
 export function unguardedNamedMaySourceClause(
   content: string,
@@ -1228,9 +1245,9 @@ export function unguardedNamedMaySourceClause(
   const clauseHeading = heading ?? null;
   const namedMay = unitHasNamedMay(content, clausePath, clauseHeading) || guard.reason === "negative-same-body";
   if (!namedMay) return { status: "not-named-may" };
-  const grant = chooseGrant(sourceGrants(content, question, clausePath, clauseHeading), question);
-  if (!grant) return { status: "withhold" };
-  return { status: "clause", text: grant.text };
+  const grants = sourceGrants(content, question, clausePath, clauseHeading);
+  if (grants.length === 0) return { status: "withhold" };
+  return { status: "clause", text: grants[0]?.text ?? "" };
 }
 
 /** No-bundle acceptance for one witness. Null leaves the span on the existing path. */
@@ -1250,11 +1267,11 @@ export function unguardedNamedMaySourceSpanClears(input: {
   const namedMay = unitHasNamedMay(input.content, clausePath, clauseHeading) || guard.reason === "negative-same-body";
   if (!namedMay) return null;
   const grants = sourceGrants(input.content, input.question, clausePath, clauseHeading);
-  const grant = chooseGrant(grants, input.question);
+  if (grants.length === 0) return false;
+  const grant = qualifyingGrant(grants, input.servedClaim, input.content, clausePath, clauseHeading);
   if (!grant) return false;
   if (spanStraddlesClauses(input.spanText, input.content)) return false;
   if (!spanInsideOneClause(input.spanText, grant.text)) return false;
-  if (!claimHonoursClauseQualifiers(input.servedClaim, grant.text, carriedQualifierSpans(input.content, grant, grants, clausePath, clauseHeading))) return false;
   return true;
 }
 

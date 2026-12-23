@@ -504,10 +504,14 @@ test("no bundle derives one clause, and another form or a straddling span does n
     const outside = outsideSpan(entry, bundle, "after the debate has opened", "sentence");
     const inside = insideSpan(entry, bundle);
     const whole = { ...inside, text: entry.content, scope: entry.content };
-    assert.equal(withoutBundle(entry, outside, true), "verify_holder_asked", "no bundle bottom line");
-    assert.equal(withoutBundle(entry, outside, false), "verify_holder_asked", "no bundle secondary");
-    assert.equal(withoutBundle(entry, inside, true), null, "no bundle in span");
+    assert.equal(withoutBundle(entry, inside, true), null, "claim honours the witness sibling");
     assert.equal(withoutBundle(entry, inside, false), null, "no bundle in span secondary");
+    assert.equal(checkHolder(
+      { proposition: inside.text, text: inside.text, isFirstBottomLine: true },
+      outside,
+      entry.question,
+      { governingCheck: true, attestations: new Map(), setting: "House", servedClaim: inside.text },
+    ), "verify_holder_asked", "witness is the sibling the claim does not honour");
     assert.equal(withoutBundle(entry, whole, true), "verify_holder_asked", "whole order bottom line");
     assert.equal(withoutBundle(entry, whole, false), "verify_holder_asked", "whole order secondary");
 
@@ -525,7 +529,7 @@ test("no bundle derives one clause, and another form or a straddling span does n
     });
     const outsideFull = bareAnswer(outside.text, true);
     const insideFull = bareAnswer(inside.text, true);
-    assert.deepEqual(outsideFull, { ok: false, claims: 1, failedClaims: 1, codes: ["verify_holder_asked"] });
+    assert.equal(outsideFull.ok, true, "a claim that honours the other sibling is that sibling");
     assert.equal(insideFull.ok, true, "no bundle in span full check");
 
     const other = { ...bundle, attestation: { ...bundle.attestation, formEnum: "NON_MODAL_OR_AMBIGUOUS" as const } };
@@ -604,25 +608,29 @@ test("derivation covers other guard reasons, the granting clause, carried qualif
     "(b) withdraw a notice of motion after the debate has opened.",
   ].join("\n");
   const listIn = "A member may— withdraw a notice of motion before it is called; or";
-  const listOut = "withdraw a notice of motion after the debate has opened.";
+  const listOut = "A member may— withdraw a notice of motion after the debate has opened.";
   withFlags("1", "1", "1", () => {
     assert.equal(granteeGuard("", negative, { question: negativeQuestion, label: "SO 9094" }).reason, "negative-same-body");
     assert.equal(bareHeld(negative, negativeQuestion, negativeIn), null, "negative-same in span");
     assert.equal(bareHeld(negative, negativeQuestion, negativeOut), "verify_holder_asked", "negative sibling");
     assert.equal(bareHeld(negative, negativeQuestion, "A member may move an amendment to the order paper."), "verify_holder_asked", "different act");
+    const clerk = "The Clerk may withdraw a notice of motion after the debate has opened.";
     assert.equal(granteeGuard("", noActor, { question: noActorQuestion, label: "SO 9094" }).reason, "no-asked-actor");
-    assert.equal(bareHeld(noActor, noActorQuestion, negativeIn), null, "no asked actor in span");
-    assert.equal(bareHeld(noActor, noActorQuestion, "The Clerk may withdraw a notice of motion after the debate has opened."), "verify_holder_asked", "no asked actor outside");
+    assert.equal(bareHeld(noActor, noActorQuestion, negativeIn), null, "no asked actor member claim");
+    assert.equal(bareHeld(noActor, noActorQuestion, clerk), null, "no asked actor clerk claim");
+    assert.notEqual(bareHeld(noActor, noActorQuestion, clerk, negativeIn), null, "no asked actor witness the claim does not honour");
     assert.equal(bareHeld(bareSibling, asked, "A member may withdraw a notice of motion."), null, "bare grant");
-    assert.equal(bareHeld(bareSibling, asked, negativeIn), "verify_holder_asked", "qualified sibling");
-    assert.equal(bareHeld(qualifiedSibling, askedBefore, negativeIn), null, "qualifier matches the question");
-    assert.equal(bareHeld(qualifiedSibling, askedBefore, grant), "verify_holder_asked", "bare sibling of a qualified grant");
+    assert.equal(bareHeld(bareSibling, asked, negativeIn), null, "qualified claim honours the qualified sibling");
+    assert.equal(bareHeld(bareSibling, asked, negativeIn, "A member may withdraw a notice of motion."), "verify_holder_asked", "qualified witness of a bare claim");
+    assert.equal(bareHeld(qualifiedSibling, askedBefore, negativeIn), null, "claim honours the qualified sibling");
+    assert.equal(bareHeld(qualifiedSibling, askedBefore, grant, negativeIn), "verify_holder_asked", "bare witness of a qualified claim");
     assert.equal(bareHeld(following, asked, grant), "verify_holder_asked", "following qualifier dropped");
     assert.equal(bareHeld(following, asked, grant, withQualifier), null, "following qualifier honoured");
     assert.equal(bareHeld(neighbour, asked, grant), "verify_holder_asked", "neighbouring qualifier dropped");
     assert.equal(bareHeld(neighbour, asked, grant, withQualifier), null, "neighbouring qualifier honoured");
     assert.equal(bareHeld(list, asked, listIn), null, "list lead in span");
-    assert.equal(bareHeld(list, asked, listOut), "verify_holder_asked", "list sibling");
+    assert.equal(bareHeld(list, asked, listOut), null, "list sibling whose own qualifiers the claim honours");
+    assert.equal(bareHeld(list, asked, listOut, listIn), "verify_holder_asked", "list witness the claim does not honour");
     assert.equal(bareHeld(list, asked, "A member may— withdraw a notice of motion before it is called; or withdraw a notice of motion after the debate has opened."), "verify_holder_asked", "list paragraph");
     const other = { ...bundleOf(DIFF_QUAL), attestation: { ...bundleOf(DIFF_QUAL).attestation, formEnum: "NON_MODAL_OR_AMBIGUOUS" as const } };
     const negativeUnit = {
@@ -646,6 +654,32 @@ test("derivation covers other guard reasons, the granting clause, carried qualif
     assert.equal(bareHeld(noActor, noActorQuestion, "The Clerk may withdraw a notice of motion after the debate has opened."), null, "selector off no asked actor");
     assert.equal(bareHeld(following, asked, grant), null, "selector off dropped qualifier");
     assert.equal(bareHeld(list, asked, "A member may— withdraw a notice of motion before it is called; or withdraw a notice of motion after the debate has opened."), null, "selector off list paragraph");
+  });
+});
+
+test("sibling qualifiers are chosen by the served claim, and a limiting passive stays deferred", () => {
+  const report = "(1) A Minister may table the annual report within ten sitting days. A Minister may table the annual report after the recess.";
+  const question = "Can a Minister table the annual report?";
+  const within = "A Minister may table the annual report within ten sitting days.";
+  const after = "A Minister may table the annual report after the recess.";
+  const both = "A Minister may table the annual report within ten sitting days after the recess.";
+  const neither = "A Minister may table the annual report.";
+  const passive = "(1) A motion for urgent allocation may be moved only by a Minister.";
+  const passiveQuestion = "Can a Minister move a motion for urgent allocation?";
+  const passiveSpan = "A motion for urgent allocation may be moved only by a Minister.";
+  let passiveOn: string | null = null;
+  withFlags("1", "1", "1", () => {
+    assert.equal(bareHeld(report, question, within), null, "within claim");
+    assert.equal(bareHeld(report, question, after, within), "verify_holder_asked", "after witness, within claim");
+    assert.equal(bareHeld(report, question, after), null, "after claim");
+    assert.equal(bareHeld(report, question, within, after), "verify_holder_asked", "within witness, after claim");
+    assert.equal(bareHeld(report, question, within, both), "verify_holder_asked", "both qualifiers");
+    assert.equal(bareHeld(report, question, within, neither), "verify_holder_asked", "neither qualifier");
+    passiveOn = bareHeld(passive, passiveQuestion, passiveSpan);
+  });
+  withFlags("1", "1", undefined, () => {
+    assert.equal(bareHeld(report, question, after, within), null, "selector off cross sibling");
+    assert.equal(bareHeld(passive, passiveQuestion, passiveSpan), passiveOn, "limiting passive is unchanged");
   });
 });
 
