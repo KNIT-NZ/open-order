@@ -15,7 +15,7 @@ import { generateJson, streamText } from "@/lib/ai";
 import { buildCorpusIndex, runHybridRetrieval, type CorpusIndex, type HybridRetrievalReport } from "@/lib/ai/hybrid-retrieval";
 import { withholdForUnverifiedGoverningAuthority } from "@/lib/ai/governing-authority-guard";
 import { mergeRecallAdmissions, recallSelectionFromEnv } from "@/lib/ai/recall-selectors";
-import { authorityRecoveryEnabled, plannerActRecord, selectedUnitStays, unitGovernsAskedAct, type PlannerActRecord } from "@/lib/ai/authority-recovery";
+import { askedActPresent, authorityRecoveryEnabled, plannerActRecord, selectedUnitStays, unitGovernsAskedAct, type PlannerActRecord } from "@/lib/ai/authority-recovery";
 import { loadHybridCorpusIndex } from "@/lib/ai/hybrid-retrieval-db";
 import { createHybridAdmissionGuards } from "@/lib/ai/hybrid-retrieval-guards";
 import { createGroqQuestionBudget } from "@/lib/ai/groq";
@@ -1481,7 +1481,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                   question, candidates: dossier, proposal: v40Parsed,
                   setting: plan.situation?.setting, action: plan.situation?.action,
                 }), codeAdmittedIds, authorityRecovery
-                  ? (source) => selectedUnitStays(source.sectionContent ?? "", offlinePlannerAct ?? plannerActRecord(null), question)
+                  ? (source) => unitGovernsAskedAct(source.sectionContent ?? "", offlinePlannerAct ?? plannerActRecord(null), question)
                   : undefined);
                 v40AuthoritySet = withinCodeAdmitted(v40Review.authorities);
                 noteActRows(v40Review.dispositions);
@@ -1530,7 +1530,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                         proposal, setting: plan.situation?.setting, action: plan.situation?.action });
                       // F2: the recovered pack needs an admitted governing witness inside the code pack.
                       const admittedRecovery = applyCodeAdmission(review, codeAdmittedIds, authorityRecovery
-                        ? (source) => selectedUnitStays(source.sectionContent ?? "", offlinePlannerAct ?? plannerActRecord(null), question)
+                        ? (source) => unitGovernsAskedAct(source.sectionContent ?? "", offlinePlannerAct ?? plannerActRecord(null), question)
                         : undefined);
                       v40Diagnostic.recovery.dispositions = admittedRecovery.dispositions;
                       v40Diagnostic.recovery.unavailableNominations = admittedRecovery.unavailableNominations;
@@ -1599,7 +1599,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           // Later admission does not refill it. With authority recovery on, a retrieved unit that itself
           // governs the asked act is placed here, with no model call and no refill of a pack adjudication emptied.
           let authorityRecoveryFilled = false;
-          if (authorityRecovery && v517Selection.finalAuthorities.length === 0 && v40AuthoritySet.length === 0 && offlinePlannerAct) {
+          if (authorityRecovery && v517Selection.finalAuthorities.length === 0 && v40AuthoritySet.length === 0 && offlinePlannerAct && askedActPresent(offlinePlannerAct, question)) {
             const seen = new Set<string>();
             const admitted: typeof v40AuthoritySet = [];
             for (const search of searches) {

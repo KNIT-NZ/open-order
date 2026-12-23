@@ -215,39 +215,49 @@ test("LIVE-ANSWER-1: the act qualification appears at most twice per rule (Botto
   assert.ok(listed.every((item) => ["SO 4", "SO 5"].includes(String(item.citationLabel))));
 });
 
-// A1 (review finding (a)): the reported empty-pack shape now withholds via no_authority_selected; labels still agree.
+// A1 (review finding (a)): with the selector off the empty pack withholds via no_authority_selected.
+// With the selector on, SO 4 is a passive grant of the asked act, so the empty selector is filled from retrieval.
 test("LIVE-ANSWER-1: outcome label, fallback reason, degradation reasons and coverage agree", async () => {
   const events = await askLiveAnswer1();
   const done = events.find((item) => item.event === "done")?.data ?? {};
-  assert.equal(done.fallbackCode, "no_authority_selected");
-  assert.equal(done.abstained, true);
-  assert.deepEqual(done.authorities ?? [], []);
-  const reasons = (done.degradedReasons ?? []) as string[];
-  assert.equal(done.degraded, true);
-  assert.ok(Array.isArray(done.degradedReasons) && reasons.length > 0, "a degraded answer names why");
-  const snapshot = snapshotOf(events);
-  const outcome = lineOf(snapshot, "Outcome: ");
-  const fallback = lineOf(snapshot, "Fallback reason: ");
-  const why = lineOf(snapshot, "Degradation reasons: ");
-  if (/Degraded\/fallback/.test(outcome)) assert.notEqual(fallback, "Fallback reason: None", "a fallback label names its fallback reason");
-  if (/Degraded/.test(outcome)) {
-    assert.notEqual(why, "Degradation reasons: None");
-    assert.notEqual(why, "Degradation reasons: Not reported");
-  }
-  // The answer is withheld and replaced, so it is labelled a fallback and names its reason.
-  // The done event sends no fallback reason; the snapshot names it from fallbackCode, as the client does.
-  assert.equal(done.fallbackReason, undefined);
-  assert.equal(fallback, "Fallback reason: no_authority_selected");
-  assert.equal(/Degraded\/fallback/.test(outcome), true);
+  if (process.env.OPEN_ORDER_AUTHORITY_RECOVERY === "1") {
+    assert.equal(done.fallbackCode, "none");
+    assert.equal(done.abstained, false);
+    assert.deepEqual(
+      ((done.authorities ?? []) as Array<{ citationLabel?: string }>).map((item) => item.citationLabel),
+      ["SO 4"],
+    );
+  } else {
+    assert.equal(done.fallbackCode, "no_authority_selected");
+    assert.equal(done.abstained, true);
+    assert.deepEqual(done.authorities ?? [], []);
+    const reasons = (done.degradedReasons ?? []) as string[];
+    assert.equal(done.degraded, true);
+    assert.ok(Array.isArray(done.degradedReasons) && reasons.length > 0, "a degraded answer names why");
+    const snapshot = snapshotOf(events);
+    const outcome = lineOf(snapshot, "Outcome: ");
+    const fallback = lineOf(snapshot, "Fallback reason: ");
+    const why = lineOf(snapshot, "Degradation reasons: ");
+    if (/Degraded\/fallback/.test(outcome)) assert.notEqual(fallback, "Fallback reason: None", "a fallback label names its fallback reason");
+    if (/Degraded/.test(outcome)) {
+      assert.notEqual(why, "Degradation reasons: None");
+      assert.notEqual(why, "Degradation reasons: Not reported");
+    }
+    // The answer is withheld and replaced, so it is labelled a fallback and names its reason.
+    // The done event sends no fallback reason; the snapshot names it from fallbackCode, as the client does.
+    assert.equal(done.fallbackReason, undefined);
+    assert.equal(fallback, "Fallback reason: no_authority_selected");
+    assert.equal(/Degraded\/fallback/.test(outcome), true);
 
-  const selected = lineOf(snapshot, "Final authorities selected: ").slice("Final authorities selected: ".length);
-  const selectedCount = selected === "None" ? 0 : selected.split(", ").length;
-  assert.equal(selectedCount, 0);
-  const prePrune = Number(lineOf(snapshot, "Selection before redundancy pruning: ").match(/: (\d+)/)?.[1]);
-  assert.ok(prePrune >= selectedCount, `pre-pruning count ${prePrune} is at least the ${selectedCount} selected`);
-  const coverage = lineOf(snapshot, "Minimum obligation coverage: ");
-  const bare = coverage.match(/^Minimum obligation coverage: (\d+\.\d{3})$/);
-  if (bare && Number(bare[1]) === 0) assert.equal(selectedCount, 0, "a bare 0.000 coverage cannot describe a selected pack");
+    const selected = lineOf(snapshot, "Final authorities selected: ").slice("Final authorities selected: ".length);
+    const selectedCount = selected === "None" ? 0 : selected.split(", ").length;
+    assert.equal(selectedCount, 0);
+    const prePrune = Number(lineOf(snapshot, "Selection before redundancy pruning: ").match(/: (\d+)/)?.[1]);
+    assert.ok(prePrune >= selectedCount, `pre-pruning count ${prePrune} is at least the ${selectedCount} selected`);
+    const coverage = lineOf(snapshot, "Minimum obligation coverage: ");
+    const bare = coverage.match(/^Minimum obligation coverage: (\d+\.\d{3})$/);
+    if (bare && Number(bare[1]) === 0) assert.equal(selectedCount, 0, "a bare 0.000 coverage cannot describe a selected pack");
+  }
 
   // N2 (review note N2): the served-degraded case, restored on a code-admitted pack.
   const servedEvents = await askLiveAnswer1(true);

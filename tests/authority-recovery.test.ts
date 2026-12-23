@@ -8,6 +8,7 @@ import {
   AUTHORITY_RECOVERY_ENV,
   authorityRecoveryEnabled,
   plannerActRecord,
+  selectedUnitStays,
   unitGovernsAskedAct,
   type PlannerActRecord,
 } from "../lib/ai/authority-recovery";
@@ -21,15 +22,30 @@ import { EF_OK, answerDraft } from "./answer-route-harness";
 if (!process.env.DATABASE_URL) process.env.DATABASE_URL = "postgresql://localhost/open_order_route_test?sslmode=disable";
 
 const ADJOURN = "The House may adjourn the sitting for a stated period.";
+const PASSIVE = "The sitting may be adjourned.";
 const PULL = "A member may pull a notice of motion.";
-const NEGATED = "The House may not suspend the sitting.";
+const PROHIBIT = "The House may not suspend the sitting.";
+const CANNOT = "The House cannot suspend the sitting.";
+const MAYNT = "The House mayn’t suspend the sitting.";
+const NO_MEMBER = "No member may suspend the sitting.";
+const PROROGUE = "The House may prorogue the sitting.";
+const OPEN = "The Speaker may open the sitting.";
+const DEBATE = "A member may debate the sitting.";
+const AMEND = "A member may amend a notice of motion.";
+const GIVE = "A member may give a notice of motion.";
+const REPORT = "The record may note that a member suspends the sitting.";
+const LATER = "If the House may sit, a member who suspends the sitting is named.";
 const MENTION = "A member who suspends the sitting is named in the record of the debate.";
 const POSTPONE = "The Clerk may postpone the division until notice has been given in writing.";
+const SPEAK = "(1) A member may not speak twice to a synthetic question if the Chair has called the next item.";
 
 const SUSPEND = { action: "suspend the sitting", verb: "suspend", object: "sitting" };
 const WITHDRAW = { action: "withdraw the notice", verb: "withdraw", object: "notice" };
+const SPEAK_ACT = { action: "speak twice to a synthetic question", verb: "speak", object: "question" };
 const SUSPEND_QUESTION = "May the House suspend the sitting?";
 const EXPLAIN_QUESTION = "Explain the rule on suspending the sitting.";
+const WITHDRAW_QUESTION = "May a member withdraw a notice of motion?";
+const SPEAK_QUESTION = "May a member speak twice to a synthetic question?";
 
 function unit(label: string, id: string, body: string): ProceduralSearchResult {
   return {
@@ -55,15 +71,30 @@ test("the selector is active only when the variable is exactly 1", () => {
   }
 });
 
-test("a positive grant governs the asked act in other words, and a negation or a mention does not", () => {
+test("the asked act stays in other words, and a different act of the same object does not", () => {
   assert.equal(quoteAttestsActAndObject(ADJOURN, SUSPEND.action, SUSPEND.verb, SUSPEND.object), false);
   assert.equal(unitGovernsAskedAct(ADJOURN, SUSPEND, SUSPEND_QUESTION), true);
-  assert.equal(quoteAttestsActAndObject(PULL, WITHDRAW.action, WITHDRAW.verb, WITHDRAW.object), false);
-  assert.equal(unitGovernsAskedAct(PULL, WITHDRAW, "May a member withdraw the notice?"), true);
-  assert.equal(unitGovernsAskedAct(NEGATED, SUSPEND, SUSPEND_QUESTION), false);
+  assert.equal(unitGovernsAskedAct(PASSIVE, SUSPEND, SUSPEND_QUESTION), true);
+  assert.equal(unitGovernsAskedAct(PULL, WITHDRAW, WITHDRAW_QUESTION), true);
+  for (const text of [PROHIBIT, CANNOT, MAYNT, NO_MEMBER]) {
+    assert.equal(unitGovernsAskedAct(text, SUSPEND, SUSPEND_QUESTION), true, text);
+  }
+  assert.equal(unitGovernsAskedAct(SPEAK, SPEAK_ACT, SPEAK_QUESTION), true);
+  for (const text of [PROROGUE, OPEN, DEBATE]) {
+    assert.equal(unitGovernsAskedAct(text, SUSPEND, SUSPEND_QUESTION), false, text);
+  }
+  for (const text of [AMEND, GIVE]) {
+    assert.equal(unitGovernsAskedAct(text, WITHDRAW, WITHDRAW_QUESTION), false, text);
+  }
+  assert.equal(unitGovernsAskedAct(REPORT, SUSPEND, SUSPEND_QUESTION), false);
+  assert.equal(selectedUnitStays(REPORT, SUSPEND, SUSPEND_QUESTION), false);
+  const orderedOut = "The Speaker may order a member whose conduct is grossly disorderly to withdraw immediately from the Chamber.";
+  assert.equal(unitGovernsAskedAct(orderedOut, WITHDRAW, WITHDRAW_QUESTION), false);
+  assert.equal(selectedUnitStays(orderedOut, { action: "withdraw member", verb: "withdraw", object: "member" }, "A member was disorderly. Can the Speaker order them out?"), true);
+  assert.equal(unitGovernsAskedAct(LATER, SUSPEND, SUSPEND_QUESTION), false);
   assert.equal(unitGovernsAskedAct(MENTION, SUSPEND, EXPLAIN_QUESTION), false);
   assert.equal(unitGovernsAskedAct(POSTPONE, SUSPEND, SUSPEND_QUESTION), false);
-  assert.equal(parseActorPowerQuestion(SUSPEND_QUESTION)?.verbStem, "suspend");
+  assert.equal(unitGovernsAskedAct("The House may not prorogue the sitting.", SUSPEND, SUSPEND_QUESTION), false);
   assert.notEqual(classifyCiteTarget(
     { sectionId: "s8801", citationLabel: "SO 8801", sectionContent: ADJOURN },
     parseActorPowerQuestion(SUSPEND_QUESTION)!,
@@ -102,11 +133,11 @@ test("the diagnostics stream does not carry the planner act, verb or object", ()
 test("code admission keeps a governing witness of the asked act only when the predicate says so", () => {
   const adjourn = source("s8801", "SO 8801", ADJOURN);
   const postpone = source("s8802", "SO 8802", POSTPONE);
-  const negated = source("s8805", "SO 8805", NEGATED);
+  const prorogue = source("s8805", "SO 8805", PROROGUE);
   const review = quoted([
     [adjourn, "governing", "act_attestation_unconfirmed"],
     [postpone, "governing", "act_attestation_unconfirmed"],
-    [negated, "governing", "act_attestation_unconfirmed"],
+    [prorogue, "governing", "act_attestation_unconfirmed"],
   ]);
   const off = applyCodeAdmission(review, new Set(["s8801", "s8802", "s8805"]));
   assert.equal(off.reason, "v40_no_governing_witness");
@@ -252,7 +283,9 @@ function quoted(rows: Array<[V40Authority, "governing", string]>): V40Review<V40
 test("with the selector off the same inputs stay as before, and with it on only a governing unit stays", async () => {
   const adjourn = unit("SO 8801", "s8801", ADJOURN);
   const postpone = unit("SO 8802", "s8802", POSTPONE);
-  const negated = unit("SO 8805", "s8805", NEGATED);
+  const prohibit = unit("SO 8805", "s8805", PROHIBIT);
+  const prorogue = unit("SO 8808", "s8808", PROROGUE);
+  const passive = unit("SO 8809", "s8809", PASSIVE);
   const mention = unit("SO 8806", "s8806", MENTION);
   const pull = unit("SO 8807", "s8807", PULL);
   const twoBooleans = { hasMaterialFacts: false, hasAffectedPerson: false };
@@ -280,17 +313,29 @@ test("with the selector off the same inputs stay as before, and with it on only 
   assert.equal(pullOn.abstained, false);
   assert.deepEqual(pullOn.shown, ["SO 8807"]);
 
-  const negatedOff = await runRoute({
-    question: EXPLAIN_QUESTION, kind: "procedure", facts: [], ...SUSPEND, pack: [negated], retrieved: [negated], selector: "off",
+  const prohibitOff = await runRoute({
+    question: EXPLAIN_QUESTION, kind: "procedure", facts: [], ...SUSPEND, pack: [prohibit], retrieved: [prohibit], selector: "off",
   });
-  assert.equal(negatedOff.abstained, false);
-  assert.deepEqual(negatedOff.shown, ["SO 8805"]);
+  assert.equal(prohibitOff.abstained, false);
+  assert.deepEqual(prohibitOff.shown, ["SO 8805"]);
 
-  const negatedOn = await runRoute({
-    question: EXPLAIN_QUESTION, kind: "procedure", facts: [], ...SUSPEND, pack: [negated], retrieved: [negated], selector: "1",
+  const prohibitOn = await runRoute({
+    question: EXPLAIN_QUESTION, kind: "procedure", facts: [], ...SUSPEND, pack: [prohibit], retrieved: [prohibit], selector: "1",
   });
-  assert.equal(negatedOn.abstained, true);
-  assert.deepEqual(negatedOn.shown, []);
+  assert.equal(prohibitOn.abstained, false);
+  assert.deepEqual(prohibitOn.shown, ["SO 8805"]);
+
+  const passiveOn = await runRoute({
+    question: SUSPEND_QUESTION, kind: "procedure", facts: [], ...SUSPEND, pack: [passive], retrieved: [passive], selector: "1",
+  });
+  assert.equal(passiveOn.abstained, false);
+  assert.deepEqual(passiveOn.shown, ["SO 8809"]);
+
+  const prorogueOn = await runRoute({
+    question: SUSPEND_QUESTION, kind: "procedure", facts: [], ...SUSPEND, pack: [prorogue], retrieved: [prorogue], selector: "1",
+  });
+  assert.equal(prorogueOn.abstained, true);
+  assert.deepEqual(prorogueOn.shown, []);
 
   const mentionOff = await runRoute({
     question: EXPLAIN_QUESTION, kind: "procedure", facts: [], ...SUSPEND, pack: [mention], retrieved: [mention], selector: "off",

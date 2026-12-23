@@ -5,9 +5,9 @@ import { quoteAttestsActAndObject, suffixStem } from "@/lib/procedural-mechanism
 
 /**
  * Default off. Active only when the variable is exactly "1".
- * A unit governs the asked act when its own text has a positive modal grant whose object is the
- * asked object. The grant verb may be other words than the planner verb. A negated grant and a
- * sentence that only mentions the act do not govern. This is not a spelling list of synonyms.
+ * A unit governs the asked act when its own grant or operative statement is that act.
+ * The grant may be a permission or a prohibition, active or passive, and it may use the
+ * other word already fixed for that act. Sharing the object is not enough. A mention is not a grant.
  */
 export const AUTHORITY_RECOVERY_ENV = "OPEN_ORDER_AUTHORITY_RECOVERY";
 
@@ -48,6 +48,18 @@ function sameWord(left: string, right: string): boolean {
   return a.length >= 3 && a === b;
 }
 
+/** True when the planner or the question names an act for the selector to judge. */
+export function askedActPresent(planner: PlannerActRecord, question: string): boolean {
+  return Boolean(planner.verb || planner.action || planner.object || parseQuestionAct(question).act);
+}
+
+function askedVerb(planner: PlannerActRecord, question: string): string | null {
+  return contentWords(planner.verb || "")[0]
+    ?? contentWords(planner.action || "")[0]
+    ?? contentWords(parseQuestionAct(question).act)[0]
+    ?? null;
+}
+
 function askedObjects(planner: PlannerActRecord, question: string): string[] {
   const asked = parseQuestionAct(question);
   const source = asked.object
@@ -58,93 +70,125 @@ function askedObjects(planner: PlannerActRecord, question: string): string[] {
   return [...new Set(contentWords(source))];
 }
 
-const SKIP_BEFORE_VERB = new Set(["be", "been", "being", "also", "only", "then", "still"]);
+/**
+ * Fixed names of the same act. Adjourn names suspend; pull names withdraw.
+ * No further spelling is added.
+ */
+const SAME_ACT: ReadonlyArray<readonly [string, string]> = [
+  ["suspend", "adjourn"],
+  ["withdraw", "pull"],
+];
+
+function sameActVerb(left: string, right: string): boolean {
+  if (sameWord(left, right)) return true;
+  return SAME_ACT.some(([one, other]) =>
+    (sameWord(left, one) && sameWord(right, other)) || (sameWord(left, other) && sameWord(right, one)));
+}
+
+const SKIP_BEFORE_VERB = new Set(["also", "only", "then", "still"]);
+const BE = new Set(["be", "been", "being"]);
 const NEGATED = new Set(["not", "never"]);
 /** Stops the grant object. "of" stays inside "notice of motion". */
 const OBJECT_STOP = new Set([...PREPOSITIONS, ...CONJUNCTIONS].filter((word) => word !== OF));
 
-/**
- * Object words of one positive modal grant. Null when the sentence has no such grant:
- * no modal, or the modal is negated. The verb itself is not required to be the planner verb.
- */
-function positiveGrantObject(sentence: string): string[] | null {
-  const lower = sentence.toLowerCase();
-  const match = /\b(?:may|must|shall|can)\b/.exec(lower);
-  if (!match) return null;
-  const after = lower.slice(match.index + match[0].length).split(/[^a-z]+/).filter((word) => word.length > 0);
-  let index = 0;
-  while (index < after.length && SKIP_BEFORE_VERB.has(after[index] ?? "")) index += 1;
-  if (NEGATED.has(after[index] ?? "")) return null;
-  if (index >= after.length) return null;
-  const objectWords: string[] = [];
-  for (const word of after.slice(index + 1)) {
-    if (word === OF) continue;
-    if (OBJECT_STOP.has(word) || (CLOSED_CLASS.has(word) && word !== OF)) {
-      if (OBJECT_STOP.has(word)) break;
-      continue;
-    }
-    if (word.length >= 3) objectWords.push(word);
-  }
-  return objectWords;
+function wordsOf(text: string): string[] {
+  return text.toLowerCase().split(/[^a-z]+/).filter((word) => word.length > 0);
 }
 
-function sentenceGoverns(sentence: string, objects: string[]): boolean {
-  const granted = positiveGrantObject(sentence);
-  if (!granted || granted.length === 0) return false;
+function objectWords(tokens: string[]): string[] {
+  const out: string[] = [];
+  for (const word of tokens) {
+    if (word === OF) continue;
+    if (OBJECT_STOP.has(word)) break;
+    if (CLOSED_CLASS.has(word)) continue;
+    if (word.length >= 3) out.push(word);
+  }
+  return out;
+}
+
+function subjectWords(before: string): string[] {
+  const tail = before.split(/[,;]/).pop() ?? before;
+  return objectWords(wordsOf(tail));
+}
+
+type Grant = { verb: string; objects: string[] };
+
+/** Permission or prohibition, active or passive. A that/who mention is not a grant. */
+function grants(sentence: string): Grant[] {
+  const text = sentence.toLowerCase()
+    .replace(/\bmayn['’]?t\b/g, "may not")
+    .replace(/\bcannot\b/g, "can not")
+    .replace(/\bcan['’]t\b/g, "can not");
+  const found: Grant[] = [];
+  for (const match of text.matchAll(/\b(?:may|must|shall|can)\b/g)) {
+    const at = match.index ?? 0;
+    const before = text.slice(0, at);
+    const after = wordsOf(text.slice(at + match[0].length));
+    let index = 0;
+    while (index < after.length && SKIP_BEFORE_VERB.has(after[index] ?? "")) index += 1;
+    if (NEGATED.has(after[index] ?? "")) index += 1;
+    if (BE.has(after[index] ?? "")) {
+      const participle = after[index + 1];
+      if (!participle || CLOSED_CLASS.has(participle)) continue;
+      // "may be adjourned" keeps the subject. "may be granted leave" also keeps the words after the participle.
+      found.push({ verb: participle, objects: [...subjectWords(before), ...objectWords(after.slice(index + 2))] });
+      continue;
+    }
+    const verb = after[index];
+    if (!verb || CLOSED_CLASS.has(verb)) continue;
+    found.push({ verb, objects: objectWords(after.slice(index + 1)) });
+  }
+  return found;
+}
+
+function covers(granted: string[], objects: string[]): boolean {
   return objects.some((object) => granted.some((word) => sameWord(word, object)));
 }
 
+function operativeStatement(sentence: string, verb: string, objects: string[]): boolean {
+  const main = sentence.replace(/\b(?:who|which|that)\b[^,.;]*/gi, " ");
+  const words = contentWords(main);
+  return words.some((word) => sameWord(word, verb)) && covers(words, objects);
+}
+
+function sentenceGoverns(sentence: string, verb: string, objects: string[]): boolean {
+  return grants(sentence).some((grant) => sameActVerb(grant.verb, verb) && covers(grant.objects, objects));
+}
+
 /**
- * True when the unit's own text governs the asked act.
- * A positive modal grant whose object is the asked object governs it, including when the
- * grant uses other words for the act. A negated grant does not. A sentence that only
- * mentions the act does not.
+ * True when a modal grant in the unit is the asked act.
+ * A permission, a prohibition, and a passive grant stay, including the other word fixed
+ * for that act. A grant of a different act does not, even on the same object.
+ * A report, a later mention, and a sentence with no modal do not.
  */
 export function unitGovernsAskedAct(unitText: string, planner: PlannerActRecord, question: string): boolean {
+  const verb = askedVerb(planner, question);
   const objects = askedObjects(planner, question);
-  if (objects.length === 0) return false;
-  return String(unitText ?? "").split(/[.;\n]+/).some((sentence) => sentenceGoverns(sentence, objects));
+  if (!verb || objects.length === 0) return false;
+  return String(unitText ?? "").split(/[.;\n]+/).some((sentence) => sentenceGoverns(sentence, verb, objects));
 }
 
-function negatedAskedGrant(unitText: string, objects: string[]): boolean {
-  return String(unitText ?? "").split(/[.;\n]+/).some((sentence) => {
-    const lower = sentence.toLowerCase();
-    const match = /\b(?:may|must|shall|can)\s+(?:not|never)\b/.exec(lower);
-    if (!match) return false;
-    const after = lower.slice(match.index + match[0].length).split(/[^a-z]+/).filter((word) => word.length > 0);
-    const objectWords: string[] = [];
-    for (const word of after.slice(1)) {
-      if (word === OF) continue;
-      if (OBJECT_STOP.has(word)) break;
-      if (CLOSED_CLASS.has(word)) continue;
-      if (word.length >= 3) objectWords.push(word);
-    }
-    return objects.some((object) => objectWords.some((word) => sameWord(word, object)));
-  });
+function plannerVerb(planner: PlannerActRecord): string | null {
+  return contentWords(planner.verb || "")[0] ?? contentWords(planner.action || "")[0] ?? null;
 }
 
-/** The asked verb survives only inside a who/which/that clause, not as the sentence's own act. */
-function mereMention(unitText: string, planner: PlannerActRecord, question: string): boolean {
-  const verbs = contentWords(planner.verb || planner.action || parseQuestionAct(question).act);
-  const verb = verbs[0];
-  if (!verb) return false;
-  return String(unitText ?? "").split(/[.;\n]+/).some((sentence) => {
-    if (!contentWords(sentence).some((word) => sameWord(word, verb))) return false;
-    if (positiveGrantObject(sentence)) return false;
-    const stripped = sentence.replace(/\b(?:who|which|that)\s+(?:\S+\s+){0,6}/gi, " ");
-    return !contentWords(stripped).some((word) => sameWord(word, verb));
-  });
+function plannerObjects(planner: PlannerActRecord): string[] {
+  const source = planner.object
+    ? planner.object
+    : (planner.action ?? "").split(/\s+/).slice(1).join(" ");
+  return [...new Set(contentWords(source))];
 }
 
 /**
- * Selector-on keep. A positive grant of the asked object stays, including in other words.
- * The existing word check still keeps an operative statement. A negated grant and a mere mention do not.
+ * Selector-on keep. The unit governs the asked act, or its own operative clause
+ * states the planner verb and object. A different act, a report, and a later mention do not.
  */
 export function selectedUnitStays(unitText: string, planner: PlannerActRecord, question: string): boolean {
+  if (!askedActPresent(planner, question)) return true;
   if (unitGovernsAskedAct(unitText, planner, question)) return true;
-  const lexical = quoteAttestsActAndObject(unitText, planner.action ?? undefined, planner.verb ?? undefined, planner.object ?? undefined);
-  if (!lexical) return false;
-  const objects = askedObjects(planner, question);
-  if (negatedAskedGrant(unitText, objects) || mereMention(unitText, planner, question)) return false;
-  return true;
+  const verb = plannerVerb(planner);
+  const objects = plannerObjects(planner);
+  if (!verb || objects.length === 0) return false;
+  if (!quoteAttestsActAndObject(unitText, planner.action ?? "", verb, planner.object || objects[0] || "")) return false;
+  return String(unitText ?? "").split(/[.;\n]+/).some((sentence) => operativeStatement(sentence, verb, objects));
 }

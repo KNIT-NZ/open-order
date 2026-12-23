@@ -668,16 +668,34 @@ test("a restatement that drops a condition the cited clause states withholds (qu
 test("control: a restatement that carries the condition in other words is served (qualification)", async () => {
   await served({ ...SPEAK_TWICE, draft: SPEAK_PASS }, "qualification");
 });
-// The other paths do not reach the done check for these shapes today (the selector or the act checks withhold the
-// item first, the twin with the limiter as well): pinned so a change is seen.
+// With the selector off these paths never reach the done check: the act check clears the prohibition first.
+// With the selector on the prohibition governs the asked act, so the done check runs: a dropped limiter is
+// withheld and the same restatement carrying the limiter is served.
 test("a dropped limiter shape is withheld on the paths that do not reach the done check (lock-in)", async () => {
+  const recovery = process.env.OPEN_ORDER_AUTHORITY_RECOVERY === "1";
   for (const mode of ["rule", "adjudicated", "recovery", "qualification"] as const) {
-    await withheld(ADJOURN_AGAIN, mode);
-    await withheld({ ...ADJOURN_AGAIN, draft: ADJOURN_PASS }, mode);
+    const dropped = await ask(ADJOURN_AGAIN, mode);
+    const carried = await ask({ ...ADJOURN_AGAIN, draft: ADJOURN_PASS }, mode);
+    if (recovery) {
+      assert.equal(dropped.served, false, mode);
+      assert.deepEqual(dropped.removals, ["verify_qual_dropped"], mode);
+      assert.equal(carried.served, true, mode);
+    } else {
+      assert.equal(dropped.served, false, mode);
+      assert.equal(carried.served, false, mode);
+    }
   }
   for (const mode of ["rule", "options", "adjudicated", "recovery"] as const) {
-    await withheld(SPEAK_TWICE, mode);
-    await withheld({ ...SPEAK_TWICE, draft: SPEAK_PASS }, mode);
+    const dropped = await ask(SPEAK_TWICE, mode);
+    const carried = await ask({ ...SPEAK_TWICE, draft: SPEAK_PASS }, mode);
+    if (recovery) {
+      assert.equal(dropped.served, false, mode);
+      assert.deepEqual(dropped.removals, ["verify_qual_dropped"], mode);
+      assert.equal(carried.served, true, mode);
+    } else {
+      assert.equal(dropped.served, false, mode);
+      assert.equal(carried.served, false, mode);
+    }
   }
 });
 

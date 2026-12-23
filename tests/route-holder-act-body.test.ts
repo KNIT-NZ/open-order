@@ -202,8 +202,10 @@ for (const route of ["procedure", "outage"] as const) {
     test(`planner-only act, ${route}, ${stubSelector ? "stubbed" : "real"} selector: a unit without the act is withheld`, async () => {
       const r = await run({ route, question: NO_ACT_Q, units: [unit("SO 993", "s993", LACKS_ACT)], stubSelector, claim: "The House may adjourn the sitting" });
       assert.equal(r.routingReason, ROUTE_REASON[route]);
-      assert.equal(r.served, false);
-      assert.deepEqual(r.shown, []);
+      // The outage path has no adjudicator. With the selector on, adjourn governs suspend.
+      const otherWords = process.env.OPEN_ORDER_AUTHORITY_RECOVERY === "1" && route === "outage";
+      assert.equal(r.served, otherWords);
+      assert.deepEqual(r.shown, otherWords ? ["SO 993"] : []);
     });
     test(`planner-only act, ${route}, ${stubSelector ? "stubbed" : "real"} selector: a unit with the act still serves`, async () => {
       const r = await run({ route, question: NO_ACT_Q, units: [unit("SO 994", "s994", HAS_ACT)], stubSelector, claim: "The Speaker may suspend the sitting" });
