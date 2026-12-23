@@ -1,6 +1,7 @@
 /**
  * Claim-support verifier. Pure and synchronous: no I/O and no model call. The governing-check
  * flags are read, and only to decide whether an already-enabled check may re-read an attestation.
+ * OPEN_ORDER_SITE3_UNGUARDED_SPAN is read the same way, and only when it is exactly "1" and v2 is active.
  *
  * It reads the exact answer text about to be served and returns either "supported" or a list of reason codes.
  * It never edits, drops or adds text: the only outcomes are "serve the text unchanged" or "withhold through the
@@ -51,7 +52,7 @@ import {
 } from "@/lib/procedural-mechanisms.js";
 import { citedSubitemText } from "@/lib/ai/claim-appeal";
 import { parseQuestionAct } from "@/lib/ai/question-act";
-import { governingCheckClearsHolder, governingCheckV2Enabled, governingCheckEnabled, type GranteeAttestationBundle } from "@/lib/ai/governing-check";
+import { governingCheckClearsHolder, governingCheckV2Enabled, governingCheckEnabled, site3UnguardedSpanEnabled, spanWithinAttestedClause, verifyV1AttestationForUnit, type GranteeAttestationBundle } from "@/lib/ai/governing-check";
 
 export type VerifierUnit = {
   sectionId: string;
@@ -619,6 +620,11 @@ function v2HolderActive(clearance?: HolderClearance): boolean {
   return governingCheckV2Enabled() && governingCheckEnabled();
 }
 
+/** Outside-span rejection for an unguarded named-may unit. Off unless v2 is active and the selector is exactly "1". */
+function unguardedSpanActive(clearance?: HolderClearance): boolean {
+  return v2HolderActive(clearance) && site3UnguardedSpanEnabled();
+}
+
 function deferredHolderBundle(
   span: WitnessSpan,
   clearance?: HolderClearance,
@@ -723,6 +729,17 @@ export function checkHolder(
   if (v2HolderActive(clearance) && baseGranteeGuardWithholds(span, question)) {
     const bundle = clearance?.attestations?.get(span.unit.sectionId);
     if (!deferredHolderClears(claim, span, question, clearance, bundle)) return "verify_holder_asked";
+  }
+  // The recheck above does not run for an unguarded named-may unit. Close that acceptance here.
+  if (unguardedSpanActive(clearance) && !baseGranteeGuardWithholds(span, question)) {
+    const bundle = clearance?.attestations?.get(span.unit.sectionId);
+    if (
+      bundle?.attestation.formEnum === "NAMED_ACTOR_MAY"
+      && verifyV1AttestationForUnit(bundle, span.unit, question, clearance?.setting ?? "")
+      && !spanWithinAttestedClause(span.text, span.unit.sectionContent, bundle)
+    ) {
+      return "verify_holder_asked";
+    }
   }
   return null;
 }

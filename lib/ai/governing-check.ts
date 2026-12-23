@@ -5,6 +5,8 @@
  * a caller passes an explicit boolean. OPEN_ORDER_GOVERNING_CHECK_V2 is read, never
  * written, and honours the deferred clause classes only when it is exactly "1" and
  * the v1 check is enabled. Any other v2 value leaves every output unchanged.
+ * OPEN_ORDER_SITE3_UNGUARDED_SPAN is read, never written, and is active only when
+ * it is exactly "1" and governing-check v2 is itself active.
  */
 import { createHash, timingSafeEqual } from "node:crypto";
 import {
@@ -22,6 +24,7 @@ import rawParams from "./hybrid-retrieval-params.json";
 
 export const GOVERNING_CHECK_ENV = "OPEN_ORDER_P924_GOVERNING_CHECK";
 export const GOVERNING_CHECK_V2_ENV = "OPEN_ORDER_GOVERNING_CHECK_V2";
+export const SITE3_UNGUARDED_SPAN_ENV = "OPEN_ORDER_SITE3_UNGUARDED_SPAN";
 export const ATTEST_PARAMS_VERSION = "p924-attest-v2";
 export const ATTEST_SCHEMA_TAG = "p924-attest-v2";
 
@@ -157,6 +160,11 @@ export function governingCheckEnabled(env: NodeJS.ProcessEnv = process.env): boo
 /** True only for the exact value "1". Does not by itself enable the governing check. */
 export function governingCheckV2Enabled(env: NodeJS.ProcessEnv = process.env): boolean {
   return env[GOVERNING_CHECK_V2_ENV] === "1";
+}
+
+/** True only for the exact value "1". Does not by itself close an outside span. */
+export function site3UnguardedSpanEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env[SITE3_UNGUARDED_SPAN_ENV] === "1";
 }
 
 function governingCheckV2Active(env: NodeJS.ProcessEnv = process.env): boolean {

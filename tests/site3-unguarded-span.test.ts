@@ -1,0 +1,453 @@
+// Site 3 outside span on an unguarded named-may unit. Synthetic SO 9090–SO 9099 only.
+// Offline: no network and no model call. The selector is default-off.
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  checkHolder,
+  producerView,
+  verifyClaimSupport,
+  witnessCandidates,
+  type VerifierUnit,
+  type WitnessSpan,
+} from "../lib/ai/claim-support-verifier";
+import {
+  GOVERNING_CHECK_ENV,
+  GOVERNING_CHECK_V2_ENV,
+  SITE3_UNGUARDED_SPAN_ENV,
+  buildGranteeAttestationBundle,
+  site3UnguardedSpanEnabled,
+  spanWithinAttestedClause,
+  type GranteeAttestationBundle,
+} from "../lib/ai/governing-check";
+import { createHybridAdmissionGuards } from "../lib/ai/hybrid-retrieval-guards";
+import { HYBRID_RETRIEVAL_PARAMS } from "../lib/ai/hybrid-retrieval";
+import { granteeGuard } from "../lib/procedural-mechanisms.js";
+import type { ProceduralSearchResult } from "../lib/procedural-search";
+
+const V1 = GOVERNING_CHECK_ENV;
+const V2 = GOVERNING_CHECK_V2_ENV;
+const SPAN = SITE3_UNGUARDED_SPAN_ENV;
+
+type Item = {
+  id: string;
+  key: string;
+  order: string;
+  question: string;
+  actor: string;
+  verb: string;
+  attested: string;
+  content: string;
+};
+
+const HEADING = "House sittings — Notices";
+const PATH = ["Chapter 9", "House sittings"];
+
+function withFlags(v1: string | undefined, v2: string | undefined, span: string | undefined, run: () => void): void {
+  const previous = { v1: process.env[V1], v2: process.env[V2], span: process.env[SPAN] };
+  const set = (name: string, value: string | undefined) => {
+    if (value === undefined) delete process.env[name];
+    else process.env[name] = value;
+  };
+  set(V1, v1);
+  set(V2, v2);
+  set(SPAN, span);
+  try {
+    run();
+  } finally {
+    set(V1, previous.v1);
+    set(V2, previous.v2);
+    set(SPAN, previous.span);
+  }
+}
+
+function item(partial: Item): Item {
+  return partial;
+}
+
+const DIFF_QUAL = item({
+  id: "diff-qual",
+  key: "so-9095",
+  order: "SO 9095",
+  question: "Can a member withdraw a notice of motion?",
+  actor: "member",
+  verb: "withdraw",
+  attested: "A member may withdraw a notice of motion before it is called.",
+  content: [
+    "(2) A member may withdraw a notice of motion before it is called.",
+    "(3) A member may withdraw a notice of motion after the debate has opened.",
+  ].join("\n"),
+});
+
+const NO_QUAL = item({
+  id: "no-qual",
+  key: "so-9096",
+  order: "SO 9096",
+  question: "Can a member table a written correction to the order paper?",
+  actor: "member",
+  verb: "table",
+  attested: "A member may table a written correction to the order paper if the correction is lodged before noon.",
+  content: [
+    "(2) A member may table a written correction to the order paper if the correction is lodged before noon.",
+    "(3) A member may table a written correction to the order paper.",
+  ].join("\n"),
+});
+
+const SAME_ITEM_QUAL = item({
+  id: "same-item-qual",
+  key: "so-9093",
+  order: "SO 9093",
+  question: "Can a member withdraw a notice of motion?",
+  actor: "member",
+  verb: "withdraw",
+  attested: "A member may withdraw a notice of motion before it is called.",
+  content: "(2) A member may withdraw a notice of motion before it is called. A member may withdraw a notice of motion after the debate has opened.",
+});
+
+const LIST_ITEM_QUAL = item({
+  id: "list-item-qual",
+  key: "so-9092",
+  order: "SO 9092",
+  question: "Can a member withdraw a notice of motion?",
+  actor: "member",
+  verb: "withdraw",
+  attested: "A member may withdraw a notice of motion before it is called.",
+  content: [
+    "(2) A member may withdraw a notice of motion before it is called.",
+    "(3) A member may—",
+    "(a) withdraw a notice of motion after the debate has opened; or",
+    "(b) withdraw a notice of motion without notice.",
+  ].join("\n"),
+});
+
+const ATT_LIST = item({
+  id: "att-list",
+  key: "so-9098",
+  order: "SO 9098",
+  question: "Can a member withdraw a notice of motion?",
+  actor: "member",
+  verb: "withdraw",
+  attested: "A member may withdraw a notice of motion before it is called.",
+  content: [
+    "(2) A member may withdraw a notice of motion before it is called.",
+    "(a) by notice in writing; and",
+    "(b) by leave of the House.",
+    "(3) A member may withdraw a notice of motion after the debate has opened.",
+  ].join("\n"),
+});
+
+const LIST = item({
+  id: "list",
+  key: "so-9097",
+  order: "SO 9097",
+  question: "Can a member withdraw a notice of motion?",
+  actor: "member",
+  verb: "withdraw",
+  attested: "A member may withdraw a notice of motion before it is called.",
+  content: [
+    "(2) A member may withdraw a notice of motion before it is called.",
+    "(3) A member may—",
+    "(a) move an amendment to the order paper; or",
+    "(b) request a division on a procedural motion.",
+  ].join("\n"),
+});
+
+const SPEAKER = item({
+  id: "speaker",
+  key: "so-9090",
+  order: "SO 9090",
+  question: "May the Speaker call a further division on a procedural motion?",
+  actor: "Speaker",
+  verb: "call",
+  attested: "The Speaker may call a further division on a procedural motion.",
+  content: [
+    "(2) The Speaker may call a further division on a procedural motion.",
+    "(3) The Speaker may suspend the broadcasting of proceedings.",
+  ].join("\n"),
+});
+
+const GUARDED_QUAL = item({
+  ...DIFF_QUAL,
+  id: "guarded-qual",
+  content: [
+    "(1) The Clerk may withdraw a notice of motion before it is called.",
+    DIFF_QUAL.content,
+  ].join("\n"),
+});
+
+function unitOf(entry: Item): VerifierUnit {
+  return {
+    sectionId: entry.key,
+    citationLabel: entry.order,
+    documentCorpus: "standing_orders",
+    heading: HEADING,
+    path: [...PATH],
+    sectionContent: entry.content,
+  };
+}
+
+function bundleOf(entry: Item): GranteeAttestationBundle {
+  const bundle = buildGranteeAttestationBundle({
+    candidate: {
+      sectionId: entry.key,
+      sectionKey: entry.key,
+      heading: HEADING,
+      path: PATH,
+      sectionContent: entry.content,
+    },
+    assessment: {
+      operativeRuleQuote: entry.attested,
+      actorInRule: entry.actor,
+      actionInRule: entry.verb,
+      forumInRule: "house",
+      governsDirectly: true,
+    },
+    params: HYBRID_RETRIEVAL_PARAMS,
+  });
+  assert.ok(bundle, `${entry.id} bundle`);
+  assert.equal(bundle.attestation.formEnum, "NAMED_ACTOR_MAY", entry.id);
+  return bundle;
+}
+
+function spansOf(entry: Item): WitnessSpan[] {
+  return witnessCandidates(unitOf(entry), entry.order) ?? [];
+}
+
+function insideSpan(entry: Item, bundle: GranteeAttestationBundle): WitnessSpan {
+  const span = spansOf(entry).find((candidate) => candidate.kind === "sentence" && spanWithinAttestedClause(candidate.text, entry.content, bundle));
+  assert.ok(span, `${entry.id} in-span`);
+  return span;
+}
+
+function outsideSpan(entry: Item, bundle: GranteeAttestationBundle, snippet: string, kind: WitnessSpan["kind"]): WitnessSpan {
+  const span = spansOf(entry).find((candidate) => candidate.kind === kind && candidate.text.includes(snippet) && !spanWithinAttestedClause(candidate.text, entry.content, bundle));
+  assert.ok(span, `${entry.id} outside ${kind} ${snippet}`);
+  return span;
+}
+
+function held(entry: Item, bundle: GranteeAttestationBundle, span: WitnessSpan, first: boolean): string | null {
+  const map = new Map<string, GranteeAttestationBundle>([[entry.key, bundle]]);
+  return checkHolder(
+    { proposition: span.text, text: span.text, isFirstBottomLine: first },
+    span,
+    entry.question,
+    { governingCheck: true, attestations: map, setting: "House", servedClaim: span.text },
+  );
+}
+
+function sourceOf(entry: Item): ProceduralSearchResult {
+  return {
+    sectionId: entry.key,
+    sectionKey: entry.key,
+    citationLabel: entry.order,
+    heading: HEADING,
+    path: [...PATH],
+    pathText: PATH.join(" > "),
+    documentSlug: "synthetic-orders",
+    documentTitle: "Synthetic Orders",
+    documentCorpus: "standing_orders",
+    sourceUrl: null,
+    sourceAnchor: null,
+    rank: 0,
+    sectionRank: 0,
+    pathRank: 0,
+    bodyRank: 0,
+    chunkRank: null,
+    clusterSupportCount: 1,
+    sectionContent: entry.content,
+    matchSignals: {
+      exactSectionKeyMatch: false,
+      exactCitationMatch: false,
+      exactHeadingMatch: false,
+      headingPhraseMatch: false,
+      bodyPhraseMatch: false,
+      pathPhraseMatch: false,
+    },
+  };
+}
+
+function cited(entry: Item, text: string, yes: boolean): string {
+  const body = text.replace(/[.]+\s*$/, "");
+  return `${yes ? "Yes. " : ""}${body}. [${entry.order}]`;
+}
+
+function verify(entry: Item, bundle: GranteeAttestationBundle, answerText: string) {
+  const unit = unitOf(entry);
+  return verifyClaimSupport({
+    question: entry.question,
+    answerText,
+    authorities: [unit],
+    askedAct: null,
+    corpus: { editionOk: true },
+    producerViews: [producerView([unit])],
+    routeAuthoredLines: new Set<string>(),
+    governingCheck: true,
+    granteeAttestations: new Map([[entry.key, bundle]]),
+    forumSetting: "House",
+  });
+}
+
+test("the selector enables only for the exact value 1", () => {
+  const base = { ...process.env };
+  delete base[SPAN];
+  assert.equal(site3UnguardedSpanEnabled(base), false);
+  assert.equal(site3UnguardedSpanEnabled({ ...base, [SPAN]: "1" }), true);
+  for (const value of ["", "0", "true", "yes", "11", " 1", "1 "]) {
+    assert.equal(site3UnguardedSpanEnabled({ ...base, [SPAN]: value }), false, JSON.stringify(value));
+  }
+});
+
+test("an outside span on an unguarded named-may unit stays accepted unless the selector is exactly 1", () => {
+  const entry = DIFF_QUAL;
+  withFlags("1", "1", undefined, () => {
+    const bundle = bundleOf(entry);
+    const outside = outsideSpan(entry, bundle, "after the debate has opened", "sentence");
+    const guard = granteeGuard("", entry.content, { question: entry.question, label: entry.order });
+    assert.equal(guard.fires, false, "same-body clause is unguarded");
+    assert.equal(guard.reason, "same-body");
+    const absent = [undefined, "", "0", "true", "yes", "11", " 1", "1 "];
+    for (const value of absent) {
+      withFlags("1", "1", value, () => {
+        assert.equal(held(entry, bundle, outside, true), null, `first bottom line ${JSON.stringify(value)}`);
+        assert.equal(held(entry, bundle, outside, false), null, `later line ${JSON.stringify(value)}`);
+      });
+    }
+    withFlags(undefined, "1", "1", () => {
+      assert.equal(held(entry, bundle, outside, true), null, "v1 off");
+    });
+    withFlags("1", undefined, "1", () => {
+      assert.equal(held(entry, bundle, outside, true), null, "v2 off");
+    });
+    withFlags("1", "0", "1", () => {
+      assert.equal(held(entry, bundle, outside, false), null, "v2 other value");
+    });
+    assert.equal(checkHolder(
+      { proposition: outside.text, text: outside.text, isFirstBottomLine: true },
+      outside,
+      entry.question,
+    ), null, "no governing-check clearance");
+  });
+});
+
+test("the selector rejects an outside span and still clears the attested span", () => {
+  withFlags("1", "1", "1", () => {
+    const cases: Array<{ entry: Item; snippet: string; kind: WitnessSpan["kind"] }> = [
+      { entry: DIFF_QUAL, snippet: "after the debate has opened", kind: "sentence" },
+      { entry: NO_QUAL, snippet: "A member may table a written correction to the order paper.", kind: "sentence" },
+      { entry: SAME_ITEM_QUAL, snippet: "after the debate has opened", kind: "sentence" },
+      { entry: LIST_ITEM_QUAL, snippet: "without notice", kind: "paragraph" },
+      { entry: LIST_ITEM_QUAL, snippet: "A member may—", kind: "sentence" },
+      { entry: ATT_LIST, snippet: "after the debate has opened", kind: "sentence" },
+      { entry: ATT_LIST, snippet: "by notice in writing", kind: "paragraph" },
+      { entry: LIST, snippet: "A member may—", kind: "sentence" },
+    ];
+    for (const { entry, snippet, kind } of cases) {
+      const bundle = bundleOf(entry);
+      assert.equal(granteeGuard("", entry.content, { question: entry.question, label: entry.order }).fires, false, entry.id);
+      const outside = outsideSpan(entry, bundle, snippet, kind);
+      const inside = insideSpan(entry, bundle);
+      for (const first of [true, false]) {
+        assert.equal(held(entry, bundle, outside, first), "verify_holder_asked", `${entry.id} ${kind} outside first=${first}`);
+        assert.equal(held(entry, bundle, inside, first), null, `${entry.id} in-span first=${first}`);
+      }
+      for (const witnessKind of ["sentence", "item", "paragraph"] as const) {
+        const renamed = { ...outside, kind: witnessKind };
+        assert.equal(held(entry, bundle, renamed, false), "verify_holder_asked", `${entry.id} kind ${witnessKind}`);
+      }
+    }
+
+    const diffOutside = outsideSpan(DIFF_QUAL, bundleOf(DIFF_QUAL), "after the debate has opened", "sentence");
+    assert.equal(checkHolder(
+      { proposition: diffOutside.text, text: diffOutside.text, isFirstBottomLine: true },
+      diffOutside,
+      DIFF_QUAL.question,
+    ), null, "selector on does not run without the governing-check clearance");
+
+    const speaker = bundleOf(SPEAKER);
+    const speakerOutside = outsideSpan(SPEAKER, speaker, "suspend the broadcasting", "sentence");
+    assert.equal(held(SPEAKER, speaker, speakerOutside, true), "verify_holder_asked", "different act already rejected");
+    assert.equal(held(SPEAKER, speaker, insideSpan(SPEAKER, speaker), true), null, "speaker in-span");
+
+    const guarded = bundleOf(GUARDED_QUAL);
+    const guardedGuard = granteeGuard("", GUARDED_QUAL.content, { question: GUARDED_QUAL.question, label: GUARDED_QUAL.order });
+    assert.equal(guardedGuard.fires, true);
+    assert.equal(guardedGuard.reason, "different-body");
+    const guardedOutside = outsideSpan(GUARDED_QUAL, guarded, "after the debate has opened", "sentence");
+    assert.equal(held(GUARDED_QUAL, guarded, guardedOutside, true), "verify_holder_asked", "guarded outside stays rejected");
+    assert.equal(held(GUARDED_QUAL, guarded, insideSpan(GUARDED_QUAL, guarded), false), null, "guarded in-span");
+  });
+});
+
+test("full claim support rejects the outside witness and still clears an in-span witness", () => {
+  const run = (spanFlag: string | undefined) => withFlags("1", "1", spanFlag, () => {
+    const diff = bundleOf(DIFF_QUAL);
+    const diffIn = insideSpan(DIFF_QUAL, diff);
+    const diffOut = outsideSpan(DIFF_QUAL, diff, "after the debate has opened", "sentence");
+    const inAnswer = `Bottom line:\n${cited(DIFF_QUAL, diffIn.text, true)}`;
+    const outAnswer = `Bottom line:\n${cited(DIFF_QUAL, diffOut.text, true)}`;
+    const explanatory = `Bottom line:\n${cited(DIFF_QUAL, diffIn.text, true)}\n\nWhat this means:\n${cited(DIFF_QUAL, diffOut.text, false)}`;
+    const later = `Bottom line:\n${cited(DIFF_QUAL, diffIn.text, true)}\n${cited(DIFF_QUAL, diffOut.text, false)}`;
+    const bare = spanFlag !== "1";
+    assert.equal(verify(DIFF_QUAL, diff, inAnswer).ok, true, "in-span bottom line");
+    assert.equal(verify(DIFF_QUAL, diff, outAnswer).ok, bare, "outside bottom line");
+    assert.equal(verify(DIFF_QUAL, diff, explanatory).ok, bare, "explanatory segment");
+    assert.equal(verify(DIFF_QUAL, diff, later).ok, bare, "later bottom line");
+    if (spanFlag === "1") {
+      const outsideBottom = verify(DIFF_QUAL, diff, outAnswer);
+      const explained = verify(DIFF_QUAL, diff, explanatory);
+      const laterLine = verify(DIFF_QUAL, diff, later);
+      assert.deepEqual(outsideBottom, { ok: false, claims: 1, failedClaims: 1, codes: ["verify_holder_asked"] });
+      assert.equal(explained.ok, false);
+      assert.equal(laterLine.ok, false);
+      if (!explained.ok) assert.deepEqual(explained.codes, ["verify_holder_asked"]);
+      if (!laterLine.ok) assert.deepEqual(laterLine.codes, ["verify_holder_asked"]);
+    }
+
+    const unqualified = bundleOf(NO_QUAL);
+    const short = outsideSpan(NO_QUAL, unqualified, "A member may table a written correction to the order paper.", "sentence");
+    const conditional = insideSpan(NO_QUAL, unqualified);
+    const shortAnswer = `Bottom line:\n${cited(NO_QUAL, short.text, true)}`;
+    const conditionalAnswer = `Bottom line:\n${cited(NO_QUAL, conditional.text, false)}`;
+    assert.equal(verify(NO_QUAL, unqualified, shortAnswer).ok, bare, "unqualified sibling");
+    assert.equal(verify(NO_QUAL, unqualified, conditionalAnswer).ok, true, "conditional in-span");
+    if (spanFlag === "1") assert.equal(verify(NO_QUAL, unqualified, shortAnswer).ok, false);
+
+    const listed = bundleOf(LIST_ITEM_QUAL);
+    const paragraph = outsideSpan(LIST_ITEM_QUAL, listed, "without notice", "paragraph");
+    const listedAnswer = `Bottom line:\n${cited(LIST_ITEM_QUAL, insideSpan(LIST_ITEM_QUAL, listed).text, true)}\n\nWhat this means:\n${cited(LIST_ITEM_QUAL, paragraph.text, false)}`;
+    assert.equal(verify(LIST_ITEM_QUAL, listed, listedAnswer).ok, bare, "list paragraph");
+
+    const second = bundleOf(SAME_ITEM_QUAL);
+    const sibling = outsideSpan(SAME_ITEM_QUAL, second, "after the debate has opened", "sentence");
+    const secondAnswer = `Bottom line:\n${cited(SAME_ITEM_QUAL, insideSpan(SAME_ITEM_QUAL, second).text, true)}\n${cited(SAME_ITEM_QUAL, sibling.text, false)}`;
+    assert.equal(verify(SAME_ITEM_QUAL, second, secondAnswer).ok, bare, "same subitem second sentence");
+
+    const children = bundleOf(ATT_LIST);
+    const laterClause = outsideSpan(ATT_LIST, children, "after the debate has opened", "sentence");
+    const childAnswer = `Bottom line:\n${cited(ATT_LIST, insideSpan(ATT_LIST, children).text, true)}\n${cited(ATT_LIST, laterClause.text, false)}`;
+    assert.equal(verify(ATT_LIST, children, childAnswer).ok, bare, "clause after an attested list");
+  });
+  run(undefined);
+  run("1");
+});
+
+test("the selector does not change which unit is admitted", () => {
+  const admit = (entry: Item, bundle: GranteeAttestationBundle | null) => createHybridAdmissionGuards(entry.question, {
+    setting: "House",
+    actor: entry.actor,
+    governingCheck: true,
+  })(sourceOf(entry), bundle);
+  withFlags("1", "1", undefined, () => {
+    const unguarded = bundleOf(DIFF_QUAL);
+    const guarded = bundleOf(GUARDED_QUAL);
+    assert.equal(admit(DIFF_QUAL, null), null);
+    assert.equal(admit(DIFF_QUAL, unguarded), null);
+    assert.equal(admit(GUARDED_QUAL, null), "grantee_guard");
+    assert.equal(admit(GUARDED_QUAL, guarded), null);
+    withFlags("1", "1", "1", () => {
+      assert.equal(admit(DIFF_QUAL, null), null, "unguarded stays admitted");
+      assert.equal(admit(DIFF_QUAL, unguarded), null);
+      assert.equal(admit(GUARDED_QUAL, null), "grantee_guard", "guarded still needs the attestation");
+      assert.equal(admit(GUARDED_QUAL, guarded), null);
+    });
+  });
+});
