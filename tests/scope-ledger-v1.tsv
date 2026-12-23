@@ -1,0 +1,1178 @@
+# #183 regression ledger. Selector-on expected outcome for each judged Scope line.
+expected	line
+STRIP	Scope of the ruling mimics the debate [SO 9001].
+STRIP	Scope of the ruling apes the debate [SO 9001].
+STRIP	Scope of the ruling shadows the debate [SO 9001].
+STRIP	Scope of the ruling simulates the debate [SO 9001].
+STRIP	Scope of the ruling emulates the debate [SO 9001].
+STRIP	Scope of the ruling replicates the debate [SO 9001].
+STRIP	Scope of the ruling supplants the debate [SO 9001].
+STRIP	Scope of the ruling supersedes the debate [SO 9001].
+STRIP	Scope of the ruling substitutes the debate [SO 9001].
+STRIP	Scope of the ruling equals the debate [SO 9001].
+STRIP	Scope of the ruling tracks the debate [SO 9001].
+STRIP	Scope of the ruling follows the debate [SO 9001].
+STRIP	Scope of the ruling extends the facsimile [SO 9001].
+STRIP	Scope of the ruling reaches the facsimile [SO 9001].
+STRIP	Scope of the ruling governs the facsimile [SO 9001].
+STRIP	Scope of the ruling includes the facsimile [SO 9001].
+STRIP	Scope of the ruling spans the facsimile [SO 9001].
+STRIP	Scope of the ruling sits in the facsimile [SO 9001].
+STRIP	Scope of the ruling lies in the facsimile [SO 9001].
+STRIP	Scope of the ruling falls within the facsimile [SO 9001].
+KEPT	Scope of the ruling permits any member to object [SO 9001].
+KEPT	Scope of the ruling allows any member to object [SO 9001].
+STRIP	Scope of the ruling allows any member to mimic the debate [SO 9001].
+STRIP	Scope of the ruling covers any member to imitate the debate [SO 9001].
+KEPT	Scope of the ruling is in the early sitting [SO 9001].
+KEPT	Scope of the ruling is in the late sitting [SO 9001].
+KEPT	Scope of the ruling is in the morning sitting [SO 9001].
+KEPT	Scope of the ruling is in the evening sitting [SO 9001].
+KEPT	Scope of the ruling is in the weekly sitting [SO 9001].
+STRIP	Scope of the ruling is in the fake sitting [SO 9001].
+STRIP	Scope of the ruling is in the sham sitting [SO 9001].
+STRIP	Scope of the ruling is in the mock sitting [SO 9001].
+STRIP	Scope of the ruling is in the bogus debate [SO 9001].
+STRIP	Scope of the ruling is in the pseudo debate [SO 9001].
+STRIP	Scope of the ruling is with the debate [SO 9001].
+KEPT	Scope of the ruling lies with the debate [SO 9001].
+KEPT	Scope of the ruling rests with the House [SO 9001].
+KEPT	Scope of the ruling is in the debate [SO 9001].
+KEPT	Scope of the ruling runs to the debate [SO 9001].
+KEPT	Scope of the ruling applies to the debate [SO 9001].
+KEPT	Scope of the ruling is confined to the debate [SO 9001].
+KEPT	Scope of the ruling is restricted to the debate [SO 9001].
+KEPT	Scope of the ruling is limited to the debate [SO 9001].
+KEPT	Scope of the ruling allows the debate [SO 9001].
+STRIP	Scope of the ruling allows the facsimile [SO 9001].
+STRIP	Scope of the ruling covers the facsimile [SO 9001].
+STRIP	Scope of the ruling concerns the facsimile [SO 9001].
+STRIP	Scope of the ruling applies to the facsimile [SO 9001].
+STRIP	Scope of the ruling covers the facsimile debate [SO 9001].
+STRIP	Scope of the ruling applies to the twin debate [SO 9001].
+STRIP	Scope of the ruling covers the same debate [SO 9001].
+STRIP	Scope of the ruling matches the debate [SO 9001].
+KEPT	Scope of the ruling concerns the House [SO 9001].
+KEPT	Scope of the ruling covers the debate [SO 9001].
+KEPT	Scope of the ruling is in the urgent debate [SO 9001].
+KEPT	Scope of the ruling is in the next sitting [SO 9001].
+KEPT	Scope of the ruling extends to the debate [SO 9001].
+KEPT	Scope of the ruling reaches the debate [SO 9001].
+KEPT	Scope of the ruling governs the debate [SO 9001].
+KEPT	Scope of the ruling includes the debate [SO 9001].
+KEPT	Scope of the ruling spans the debate [SO 9001].
+KEPT	Scope of the ruling sits in the debate [SO 9001].
+KEPT	Scope of the ruling lies in the debate [SO 9001].
+KEPT	Scope of the ruling falls within the debate [SO 9001].
+KEPT	Scope of the ruling is in the special debate [SO 9001].
+KEPT	Scope of the ruling is in the current sitting [SO 9001].
+STRIP	Scope of the ruling is in the same sitting [SO 9001].
+STRIP	Scope of the ruling resembles the debate [SO 9001].
+STRIP	Scope of the ruling echoes the debate [SO 9001].
+STRIP	Scope of the ruling coincides with the debate [SO 9001].
+STRIP	Scope of the ruling duplicates the debate [SO 9001].
+STRIP	Scope of the ruling replaces the debate [SO 9001].
+STRIP	Scope of the ruling reflects the debate [SO 9001].
+STRIP	Scope of the ruling imitates the debate [SO 9001].
+KEPT	Scope of the ruling is in the oral questions [SO 9001].
+KEPT	Scope of the ruling is during oral questions [SO 9001].
+KEPT	Scope of the ruling is in the committee of the whole House [SO 9001].
+KEPT	Scope of the ruling is in the members' lobby [SO 9001].
+KEPT	Scope of the ruling is in the Speaker's office [SO 9001].
+KEPT	Scope of the ruling is in the debating chamber [SO 9001].
+KEPT	Scope of the ruling is in the public gallery [SO 9001].
+KEPT	Scope of the ruling is about the oral questions [SO 9001].
+KEPT	Scope of the ruling is about committee stage [SO 9001].
+KEPT	Scope of the ruling is about the debating chamber [SO 9001].
+STRIP	Scope of the ruling is in the facsimile chamber [SO 9001].
+STRIP	Scope of the ruling is in a twin parliament [SO 9001].
+KEPT	Scope of the ruling is in the House of Representatives [SO 9001].
+KEPT	Scope of the ruling is in the standing committee [SO 9001].
+KEPT	Scope of the ruling is in the first sitting [SO 9001].
+STRIP	Scope of the ruling is in the select facsimile [SO 9001].
+STRIP	Scope of the ruling is in the facsimile select [SO 9001].
+STRIP	Scope of the ruling is in the facsimile [SO 9001].
+STRIP	Scope of the ruling is about the facsimile [SO 9001].
+STRIP	Scope of the ruling is about the twin [SO 9001].
+STRIP	Scope of the ruling is in facsimile [SO 9001].
+STRIP	Scope of the ruling is in twin [SO 9001].
+STRIP	Scope of the ruling is in the facsimile's [SO 9001].
+STRIP	Scope of the ruling is in the committee's facsimile [SO 9001].
+STRIP	Scope of the ruling is in the facsimile's committee [SO 9001].
+STRIP	Scope of the ruling is in facsimile-debate [SO 9001].
+STRIP	Scope of the ruling is in twin-debate [SO 9001].
+STRIP	Scope of the ruling is in the facsimile of Parliament [SO 9001].
+KEPT	Scope of the ruling is about taxes [SO 9001].
+KEPT	Scope of the ruling is in the House [SO 9001].
+KEPT	Scope of the ruling is in Parliament [SO 9001].
+KEPT	Scope of the ruling is about the bill [SO 9001].
+KEPT	Scope of the ruling is about the amendment [SO 9001].
+KEPT	Scope of the ruling is about petitions [SO 9001].
+KEPT	Scope of the ruling is about the Speaker [SO 9001].
+KEPT	Scope of the ruling is about supply [SO 9001].
+KEPT	Scope of the ruling is about urgency [SO 9001].
+KEPT	Scope of the ruling is about the House [SO 9001].
+STRIP	Scope of the ruling is limited to the facsimile [SO 9001].
+STRIP	Scope of the ruling is limited in the facsimile [SO 9001].
+STRIP	Scope of the ruling is limited to the surrogate [SO 9001].
+STRIP	Scope of the ruling is under the surrogate [SO 9001].
+STRIP	Scope of the ruling is about the analogue of the debate [SO 9001].
+KEPT	Scope of the ruling is during question time [SO 9001].
+KEPT	Scope of the ruling is in the committee's lobby [SO 9001].
+KEPT	Scope of the ruling is during the committee's sitting [SO 9001].
+STRIP	Scope of the ruling is in the facsimile copy [SO 9001].
+STRIP	Scope of the ruling is in a facsimile likeness [SO 9001].
+STRIP	Scope of the ruling is under surrogate likeness [SO 9001].
+STRIP	Scope of the ruling is in twin debate [SO 9001].
+STRIP	Scope of the ruling is in same debate [SO 9001].
+STRIP	Scope of the ruling is in identical proceeding [SO 9001].
+STRIP	Scope of the ruling is in facsimile debate [SO 9001].
+STRIP	Scope of the ruling is in surrogate motion [SO 9001].
+STRIP	Scope of the ruling is in analogue debate [SO 9001].
+STRIP	Scope of the ruling is in imitation debate [SO 9001].
+STRIP	Scope of the ruling is in reflection debate [SO 9001].
+STRIP	Scope of the ruling is in coincidence debate [SO 9001].
+STRIP	Scope of the ruling is about facsimile debate [SO 9001].
+STRIP	Scope of the ruling is about twin debate [SO 9001].
+STRIP	Scope of the ruling is in the facsimile's debate [SO 9001].
+STRIP	Scope of the ruling is in facsimile's debate [SO 9001].
+STRIP	Scope of the ruling is in twin's debate [SO 9001].
+KEPT	Scope of the ruling is in the select committee [SO 9001].
+KEPT	Scope of the ruling is in the second reading [SO 9001].
+KEPT	Scope of the ruling is in oral questions [SO 9001].
+KEPT	Scope of the ruling is in committee stage [SO 9001].
+STRIP	Scope of the ruling is in the bellamys [SO 9001].
+STRIP	Scope of the ruling is about weather [SO 9001].
+STRIP	Scope of the ruling is the replica [SO 9001].
+STRIP	Scope of the ruling is in replica debate [SO 9001].
+STRIP	Scope of the ruling is in copy debate [SO 9001].
+STRIP	Scope of the ruling is in proxy debate [SO 9001].
+STRIP	Scope of the ruling is in standin debate [SO 9001].
+STRIP	Scope of the ruling is in doppelganger debate [SO 9001].
+STRIP	Scope of the ruling is in facsimile twin debate [SO 9001].
+STRIP	Scope of the ruling is in the facsimile's likeness [SO 9001].
+STRIP	Scope of the ruling is in likeness facsimile [SO 9001].
+STRIP	Scope of the ruling is in mirror debate [SO 9001].
+STRIP	Scope of the ruling is in echo debate [SO 9001].
+STRIP	Scope of the ruling is in parallel debate [SO 9001].
+STRIP	Scope of the ruling is in duplicate debate [SO 9001].
+STRIP	Scope of the ruling is in equivalent debate [SO 9001].
+STRIP	Scope of the ruling is in substitute debate [SO 9001].
+STRIP	Scope of the ruling is in counterpart debate [SO 9001].
+STRIP	Scope of the ruling is in corresponding debate [SO 9001].
+STRIP	Scope of the ruling is in facsimile of debate [SO 9001].
+STRIP	Scope of the ruling is in facsimile of the debate [SO 9001].
+STRIP	Scope of the ruling is in facsimile as debate [SO 9001].
+STRIP	Scope of the ruling is in facsimile like debate [SO 9001].
+STRIP	Scope of the ruling is in facsimile for debate [SO 9001].
+STRIP	Scope of the ruling is in facsimile to debate [SO 9001].
+STRIP	Scope of the ruling mirrors in the debate [SO 9001].
+STRIP	Scope of the ruling mimics in the debate [SO 9001].
+STRIP	Scope of the ruling simulates in the debate [SO 9001].
+STRIP	Scope of the ruling is mimicked in the debate [SO 9001].
+STRIP	Scope of the ruling is simulated in the debate [SO 9001].
+STRIP	Scope of the ruling is replicated in the debate [SO 9001].
+STRIP	Scope of the ruling is shadowed in the debate [SO 9001].
+STRIP	Scope of the ruling is copied in the debate [SO 9001].
+STRIP	Scope of the ruling is echoed in the debate [SO 9001].
+STRIP	Scope of the ruling is mirrored in the debate [SO 9001].
+STRIP	Scope of the ruling is replaced in the debate [SO 9001].
+STRIP	Scope of the ruling is substituted for the debate [SO 9001].
+STRIP	Scope of the ruling is equated with the debate [SO 9001].
+KEPT	Scope of the ruling is in the afternoon sitting [SO 9001].
+KEPT	Scope of the ruling is in the night sitting [SO 9001].
+KEPT	Scope of the ruling is in the midday sitting [SO 9001].
+KEPT	Scope of the ruling is in the weekend sitting [SO 9001].
+KEPT	Scope of the ruling is in the daytime sitting [SO 9001].
+KEPT	Scope of the ruling is in the overnight sitting [SO 9001].
+KEPT	Scope of the ruling is in the lunchtime sitting [SO 9001].
+KEPT	Scope of the ruling is in the twilight sitting [SO 9001].
+KEPT	Scope of the ruling is in the dawn sitting [SO 9001].
+KEPT	Scope of the ruling is in the dusk sitting [SO 9001].
+KEPT	Scope of the ruling is bounded by the debate [SO 9001].
+KEPT	Scope of the ruling is located in the debate [SO 9001].
+KEPT	Scope of the ruling is situated in the debate [SO 9001].
+KEPT	Scope of the ruling is contained in the debate [SO 9001].
+KEPT	Scope of the ruling is placed in the debate [SO 9001].
+KEPT	Scope of the ruling is based in the debate [SO 9001].
+KEPT	Scope of the ruling is centred on the debate [SO 9001].
+KEPT	Scope of the ruling is focused on the debate [SO 9001].
+STRIP	Scope of the ruling is modelled on the debate [SO 9001].
+STRIP	Scope of the ruling is patterned on the debate [SO 9001].
+STRIP	Scope of the ruling is likened to the debate [SO 9001].
+STRIP	Scope of the ruling is compared to the debate [SO 9001].
+STRIP	Scope of the ruling is compared with the debate [SO 9001].
+STRIP	Scope of the ruling is aligned with the debate [SO 9001].
+STRIP	Scope of the ruling is equated to the debate [SO 9001].
+STRIP	Scope of the ruling is identified with the debate [SO 9001].
+STRIP	Scope of the ruling is confused with the debate [SO 9001].
+STRIP	Scope of the ruling is confused for the debate [SO 9001].
+STRIP	Scope of the ruling is mistaken for the debate [SO 9001].
+STRIP	Scope of the ruling is taken for the debate [SO 9001].
+STRIP	Scope of the ruling is passed for the debate [SO 9001].
+STRIP	Scope of the ruling is posed as the debate [SO 9001].
+STRIP	Scope of the ruling is cast as the debate [SO 9001].
+STRIP	Scope of the ruling is disguised as the debate [SO 9001].
+STRIP	Scope of the ruling is dressed as the debate [SO 9001].
+STRIP	Scope of the ruling is dressed in the debate [SO 9001].
+STRIP	Scope of the ruling is dressed as debate [SO 9001].
+STRIP	Scope of the ruling is dressed in debate [SO 9001].
+STRIP	Scope of the ruling is dressed like debate [SO 9001].
+STRIP	Scope of the ruling is dressed like the debate [SO 9001].
+STRIP	Scope of the ruling is dressed like a debate [SO 9001].
+STRIP	Scope of the ruling is dressed like this debate [SO 9001].
+STRIP	Scope of the ruling is dressed like that debate [SO 9001].
+STRIP	Scope of the ruling is dressed like its debate [SO 9001].
+STRIP	Scope of the ruling is dressed like their debate [SO 9001].
+STRIP	Scope of the ruling is dressed like our debate [SO 9001].
+STRIP	Scope of the ruling is dressed like your debate [SO 9001].
+STRIP	Scope of the ruling is dressed like my debate [SO 9001].
+STRIP	Scope of the ruling is dressed like his debate [SO 9001].
+STRIP	Scope of the ruling is dressed like her debate [SO 9001].
+STRIP	Scope of the ruling is dressed like any debate [SO 9001].
+STRIP	Scope of the ruling is dressed like each debate [SO 9001].
+STRIP	Scope of the ruling is dressed like every debate [SO 9001].
+STRIP	Scope of the ruling is dressed like some debate [SO 9001].
+STRIP	Scope of the ruling is dressed like no debate [SO 9001].
+STRIP	Scope of the ruling is dressed like another debate [SO 9001].
+STRIP	Scope of the ruling is dressed like other debate [SO 9001].
+STRIP	Scope of the ruling is dressed like such debate [SO 9001].
+STRIP	Scope of the ruling is dressed like same debate [SO 9001].
+STRIP	Scope of the ruling is dressed like twin debate [SO 9001].
+STRIP	Scope of the ruling is dressed like facsimile debate [SO 9001].
+STRIP	Scope of the ruling is dressed like replica debate [SO 9001].
+STRIP	Scope of the ruling is dressed like copy debate [SO 9001].
+STRIP	Scope of the ruling is dressed like proxy debate [SO 9001].
+STRIP	Scope of the ruling is dressed like standin debate [SO 9001].
+STRIP	Scope of the ruling is dressed like doppelganger debate [SO 9001].
+STRIP	Scope of the ruling is dressed like mirror debate [SO 9001].
+STRIP	Scope of the ruling is dressed like echo debate [SO 9001].
+STRIP	Scope of the ruling is dressed like parallel debate [SO 9001].
+STRIP	Scope of the ruling is dressed like duplicate debate [SO 9001].
+STRIP	Scope of the ruling is dressed like equivalent debate [SO 9001].
+STRIP	Scope of the ruling is dressed like substitute debate [SO 9001].
+STRIP	Scope of the ruling is dressed like counterpart debate [SO 9001].
+STRIP	Scope of the ruling is dressed like corresponding debate [SO 9001].
+STRIP	Scope of the ruling is dressed like imitation debate [SO 9001].
+STRIP	Scope of the ruling is dressed like reflection debate [SO 9001].
+STRIP	Scope of the ruling is dressed like coincidence debate [SO 9001].
+STRIP	Scope of the ruling is dressed like analogue debate [SO 9001].
+STRIP	Scope of the ruling is dressed like surrogate debate [SO 9001].
+STRIP	Scope of the ruling is dressed like mock debate [SO 9001].
+STRIP	Scope of the ruling is dressed like sham debate [SO 9001].
+STRIP	Scope of the ruling is dressed like fake debate [SO 9001].
+STRIP	Scope of the ruling is dressed like bogus debate [SO 9001].
+STRIP	Scope of the ruling is dressed like pseudo debate [SO 9001].
+STRIP	Scope of the ruling is dressed like false debate [SO 9001].
+STRIP	Scope of the ruling is dressed like unreal debate [SO 9001].
+STRIP	Scope of the ruling is dressed like imaginary debate [SO 9001].
+STRIP	Scope of the ruling is dressed like fictional debate [SO 9001].
+STRIP	Scope of the ruling is dressed like pretend debate [SO 9001].
+STRIP	Scope of the ruling is dressed like counterfeit debate [SO 9001].
+STRIP	Scope of the ruling is dressed like spurious debate [SO 9001].
+STRIP	Scope of the ruling is dressed like artificial debate [SO 9001].
+STRIP	Scope of the ruling is dressed like synthetic debate [SO 9001].
+STRIP	Scope of the ruling is dressed like virtual debate [SO 9001].
+STRIP	Scope of the ruling is dressed like digital debate [SO 9001].
+STRIP	Scope of the ruling is dressed like online debate [SO 9001].
+STRIP	Scope of the ruling is dressed like remote debate [SO 9001].
+STRIP	Scope of the ruling is dressed like distant debate [SO 9001].
+STRIP	Scope of the ruling is dressed like nearby debate [SO 9001].
+STRIP	Scope of the ruling is dressed like adjacent debate [SO 9001].
+STRIP	Scope of the ruling is dressed like neighbouring debate [SO 9001].
+STRIP	Scope of the ruling is dressed like neighboring debate [SO 9001].
+STRIP	Scope of the ruling is dressed like adjoining debate [SO 9001].
+STRIP	Scope of the ruling is dressed like bordering debate [SO 9001].
+STRIP	Scope of the ruling is dressed like abutting debate [SO 9001].
+STRIP	Scope of the ruling is dressed like contiguous debate [SO 9001].
+STRIP	Scope of the ruling is dressed like touching debate [SO 9001].
+STRIP	Scope of the ruling is dressed like meeting debate [SO 9001].
+STRIP	Scope of the ruling is dressed like joining debate [SO 9001].
+STRIP	Scope of the ruling is dressed like connecting debate [SO 9001].
+STRIP	Scope of the ruling is dressed like linking debate [SO 9001].
+STRIP	Scope of the ruling is dressed like tying debate [SO 9001].
+STRIP	Scope of the ruling is dressed like binding debate [SO 9001].
+STRIP	Scope of the ruling is dressed like fastening debate [SO 9001].
+STRIP	Scope of the ruling is dressed like securing debate [SO 9001].
+STRIP	Scope of the ruling is dressed like fixing debate [SO 9001].
+STRIP	Scope of the ruling is dressed like attaching debate [SO 9001].
+STRIP	Scope of the ruling is dressed like annexing debate [SO 9001].
+STRIP	Scope of the ruling is dressed like appending debate [SO 9001].
+STRIP	Scope of the ruling is dressed like adding debate [SO 9001].
+STRIP	Scope of the ruling is dressed like including debate [SO 9001].
+STRIP	Scope of the ruling is dressed like incorporating debate [SO 9001].
+STRIP	Scope of the ruling is dressed like integrating debate [SO 9001].
+STRIP	Scope of the ruling is dressed like merging debate [SO 9001].
+STRIP	Scope of the ruling is dressed like blending debate [SO 9001].
+STRIP	Scope of the ruling is dressed like mixing debate [SO 9001].
+STRIP	Scope of the ruling is dressed like combining debate [SO 9001].
+STRIP	Scope of the ruling is dressed like uniting debate [SO 9001].
+STRIP	Scope of the ruling is dressed like fusing debate [SO 9001].
+STRIP	Scope of the ruling is dressed like welding debate [SO 9001].
+STRIP	Scope of the ruling is dressed like soldering debate [SO 9001].
+STRIP	Scope of the ruling is dressed like gluing debate [SO 9001].
+STRIP	Scope of the ruling is dressed like sticking debate [SO 9001].
+STRIP	Scope of the ruling is dressed like adhering debate [SO 9001].
+STRIP	Scope of the ruling is dressed like clinging debate [SO 9001].
+STRIP	Scope of the ruling is dressed like grasping debate [SO 9001].
+STRIP	Scope of the ruling is dressed like gripping debate [SO 9001].
+STRIP	Scope of the ruling is dressed like clutching debate [SO 9001].
+STRIP	Scope of the ruling is dressed like holding debate [SO 9001].
+STRIP	Scope of the ruling is dressed like keeping debate [SO 9001].
+STRIP	Scope of the ruling is dressed like retaining debate [SO 9001].
+STRIP	Scope of the ruling is dressed like preserving debate [SO 9001].
+STRIP	Scope of the ruling is dressed like maintaining debate [SO 9001].
+STRIP	Scope of the ruling is dressed like sustaining debate [SO 9001].
+STRIP	Scope of the ruling is dressed like supporting debate [SO 9001].
+STRIP	Scope of the ruling is dressed like upholding debate [SO 9001].
+STRIP	Scope of the ruling is dressed like defending debate [SO 9001].
+STRIP	Scope of the ruling is dressed like protecting debate [SO 9001].
+STRIP	Scope of the ruling is dressed like guarding debate [SO 9001].
+STRIP	Scope of the ruling is dressed like shielding debate [SO 9001].
+STRIP	Scope of the ruling is dressed like covering debate [SO 9001].
+STRIP	Scope of the ruling is dressed like sheltering debate [SO 9001].
+STRIP	Scope of the ruling is dressed like harbouring debate [SO 9001].
+STRIP	Scope of the ruling is dressed like harboring debate [SO 9001].
+STRIP	Scope of the ruling is dressed like housing debate [SO 9001].
+STRIP	Scope of the ruling is dressed like lodging debate [SO 9001].
+STRIP	Scope of the ruling is dressed like accommodating debate [SO 9001].
+STRIP	Scope of the ruling is dressed like hosting debate [SO 9001].
+STRIP	Scope of the ruling is dressed like receiving debate [SO 9001].
+STRIP	Scope of the ruling is dressed like accepting debate [SO 9001].
+STRIP	Scope of the ruling is dressed like admitting debate [SO 9001].
+STRIP	Scope of the ruling is dressed like allowing debate [SO 9001].
+STRIP	Scope of the ruling is dressed like permitting debate [SO 9001].
+STRIP	Scope of the ruling is dressed like granting debate [SO 9001].
+STRIP	Scope of the ruling is dressed like giving debate [SO 9001].
+STRIP	Scope of the ruling is dressed like offering debate [SO 9001].
+STRIP	Scope of the ruling is dressed like presenting debate [SO 9001].
+STRIP	Scope of the ruling is dressed like showing debate [SO 9001].
+STRIP	Scope of the ruling is dressed like displaying debate [SO 9001].
+STRIP	Scope of the ruling is dressed like exhibiting debate [SO 9001].
+STRIP	Scope of the ruling is dressed like demonstrating debate [SO 9001].
+STRIP	Scope of the ruling is dressed like proving debate [SO 9001].
+STRIP	Scope of the ruling is dressed like establishing debate [SO 9001].
+STRIP	Scope of the ruling is dressed like founding debate [SO 9001].
+STRIP	Scope of the ruling is dressed like creating debate [SO 9001].
+STRIP	Scope of the ruling is dressed like making debate [SO 9001].
+STRIP	Scope of the ruling is dressed like forming debate [SO 9001].
+STRIP	Scope of the ruling is dressed like shaping debate [SO 9001].
+STRIP	Scope of the ruling is dressed like moulding debate [SO 9001].
+STRIP	Scope of the ruling is dressed like molding debate [SO 9001].
+STRIP	Scope of the ruling is dressed like casting debate [SO 9001].
+STRIP	Scope of the ruling is dressed like throwing debate [SO 9001].
+STRIP	Scope of the ruling is dressed like tossing debate [SO 9001].
+STRIP	Scope of the ruling is dressed like hurling debate [SO 9001].
+STRIP	Scope of the ruling is dressed like flinging debate [SO 9001].
+STRIP	Scope of the ruling is dressed like pitching debate [SO 9001].
+STRIP	Scope of the ruling is dressed like launching debate [SO 9001].
+STRIP	Scope of the ruling is dressed like sending debate [SO 9001].
+STRIP	Scope of the ruling is dressed like dispatching debate [SO 9001].
+STRIP	Scope of the ruling is dressed like despatching debate [SO 9001].
+STRIP	Scope of the ruling is dressed like forwarding debate [SO 9001].
+STRIP	Scope of the ruling is dressed like transmitting debate [SO 9001].
+STRIP	Scope of the ruling is dressed like conveying debate [SO 9001].
+STRIP	Scope of the ruling is dressed like carrying debate [SO 9001].
+STRIP	Scope of the ruling is dressed like bearing debate [SO 9001].
+STRIP	Scope of the ruling is dressed like bringing debate [SO 9001].
+STRIP	Scope of the ruling is dressed like fetching debate [SO 9001].
+STRIP	Scope of the ruling is dressed like getting debate [SO 9001].
+STRIP	Scope of the ruling is dressed like obtaining debate [SO 9001].
+STRIP	Scope of the ruling is dressed like acquiring debate [SO 9001].
+STRIP	Scope of the ruling is dressed like gaining debate [SO 9001].
+STRIP	Scope of the ruling is dressed like winning debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning the debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning a debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning this debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning that debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning its debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning their debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning our debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning your debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning my debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning his debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning her debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning any debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning each debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning every debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning some debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning no debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning another debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning other debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning such debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning same debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning twin debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning facsimile debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning replica debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning copy debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning proxy debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning standin debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning doppelganger debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning mirror debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning echo debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning parallel debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning duplicate debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning equivalent debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning substitute debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning counterpart debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning corresponding debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning imitation debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning reflection debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning coincidence debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning analogue debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning surrogate debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning mock debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning sham debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning fake debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning bogus debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning pseudo debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning false debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning unreal debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning imaginary debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning fictional debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning pretend debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning counterfeit debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning spurious debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning artificial debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning synthetic debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning virtual debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning digital debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning online debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning remote debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning distant debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning nearby debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning adjacent debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning neighbouring debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning neighboring debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning adjoining debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning bordering debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning abutting debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning contiguous debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning touching debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning meeting debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning joining debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning connecting debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning linking debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning tying debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning binding debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning fastening debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning securing debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning fixing debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning attaching debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning annexing debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning appending debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning adding debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning including debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning incorporating debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning integrating debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning merging debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning blending debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning mixing debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning combining debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning uniting debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning fusing debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning welding debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning soldering debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning gluing debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning sticking debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning adhering debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning clinging debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning grasping debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning gripping debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning clutching debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning holding debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning keeping debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning retaining debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning preserving debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning maintaining debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning sustaining debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning supporting debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning upholding debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning defending debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning protecting debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning guarding debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning shielding debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning covering debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning sheltering debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning harbouring debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning harboring debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning housing debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning lodging debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning accommodating debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning hosting debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning receiving debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning accepting debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning admitting debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning allowing debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning permitting debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning granting debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning giving debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning offering debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning presenting debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning showing debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning displaying debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning exhibiting debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning demonstrating debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning proving debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning establishing debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning founding debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning creating debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning making debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning forming debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning shaping debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning moulding debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning molding debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning casting debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning throwing debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning tossing debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning hurling debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning flinging debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning pitching debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning launching debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning sending debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning dispatching debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning despatching debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning forwarding debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning transmitting debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning conveying debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning carrying debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning bearing debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning bringing debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning fetching debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning getting debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning obtaining debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning acquiring debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning gaining debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning winning debate [SO 9001].
+STRIP	Scope of the ruling is dressed like earning earning debate [SO 9001].
+STRIP	Scope of the ruling apes in the debate [SO 9001].
+STRIP	Scope of the ruling shadows in the debate [SO 9001].
+STRIP	Scope of the ruling emulates in the debate [SO 9001].
+STRIP	Scope of the ruling replicates in the debate [SO 9001].
+STRIP	Scope of the ruling supplants in the debate [SO 9001].
+STRIP	Scope of the ruling mirrors the debate [SO 9001].
+KEPT	Scope of the ruling is in the winter sitting [SO 9001].
+KEPT	Scope of the ruling is in the summer sitting [SO 9001].
+KEPT	Scope of the ruling is in the autumn sitting [SO 9001].
+KEPT	Scope of the ruling is in the spring sitting [SO 9001].
+KEPT	Scope of the ruling is in the holiday sitting [SO 9001].
+KEPT	Scope of the ruling is in the recess sitting [SO 9001].
+KEPT	Scope of the ruling is in the budget sitting [SO 9001].
+KEPT	Scope of the ruling is in the opening sitting [SO 9001].
+KEPT	Scope of the ruling occupies the debate [SO 9001].
+KEPT	Scope of the ruling encompasses the debate [SO 9001].
+KEPT	Scope of the ruling comprises the debate [SO 9001].
+KEPT	Scope of the ruling embraces the debate [SO 9001].
+STRIP	Scope of the ruling traverses the debate [SO 9001].
+STRIP	Scope of the ruling surrounds the debate [SO 9001].
+STRIP	Scope of the ruling inhabits the debate [SO 9001].
+STRIP	Scope of the ruling pervades the debate [SO 9001].
+STRIP	Scope of the ruling permeates the debate [SO 9001].
+KEPT	Scope of the ruling fills the debate [SO 9001].
+KEPT	Scope of the ruling holds the debate [SO 9001].
+STRIP	Scope of the ruling takes the debate [SO 9001].
+KEPT	Scope of the ruling measures the debate [SO 9001].
+KEPT	Scope of the ruling bounds the debate [SO 9001].
+KEPT	Scope of the ruling limits the debate [SO 9001].
+KEPT	Scope of the ruling confines the debate [SO 9001].
+KEPT	Scope of the ruling restricts the debate [SO 9001].
+STRIP	Scope of the ruling is held in the debate [SO 9001].
+STRIP	Scope of the ruling is set in the debate [SO 9001].
+STRIP	Scope of the ruling is kept in the debate [SO 9001].
+STRIP	Scope of the ruling is found in the debate [SO 9001].
+STRIP	Scope of the ruling is laid in the debate [SO 9001].
+STRIP	Scope of the ruling is put in the debate [SO 9001].
+STRIP	Scope of the ruling is drawn from the debate [SO 9001].
+STRIP	Scope of the ruling is derived from the debate [SO 9001].
+STRIP	Scope of the ruling is taken from the debate [SO 9001].
+STRIP	Scope of the ruling is taken up in the debate [SO 9001].
+STRIP	Scope of the ruling is taken on in the debate [SO 9001].
+STRIP	Scope of the ruling is taken over in the debate [SO 9001].
+STRIP	Scope of the ruling is taken into the debate [SO 9001].
+STRIP	Scope of the ruling is taken within the debate [SO 9001].
+STRIP	Scope of the ruling is taken under the debate [SO 9001].
+STRIP	Scope of the ruling is taken through the debate [SO 9001].
+STRIP	Scope of the ruling is taken across the debate [SO 9001].
+STRIP	Scope of the ruling is taken along the debate [SO 9001].
+STRIP	Scope of the ruling is taken around the debate [SO 9001].
+STRIP	Scope of the ruling is taken about the debate [SO 9001].
+STRIP	Scope of the ruling is taken above the debate [SO 9001].
+STRIP	Scope of the ruling is taken below the debate [SO 9001].
+STRIP	Scope of the ruling is taken beneath the debate [SO 9001].
+STRIP	Scope of the ruling is taken beside the debate [SO 9001].
+STRIP	Scope of the ruling is taken beyond the debate [SO 9001].
+STRIP	Scope of the ruling is taken against the debate [SO 9001].
+STRIP	Scope of the ruling is taken among the debate [SO 9001].
+STRIP	Scope of the ruling is taken between the debate [SO 9001].
+STRIP	Scope of the ruling is taken during the debate [SO 9001].
+STRIP	Scope of the ruling is taken throughout the debate [SO 9001].
+STRIP	Scope of the ruling is taken inside the debate [SO 9001].
+STRIP	Scope of the ruling is taken outside the debate [SO 9001].
+STRIP	Scope of the ruling is taken near the debate [SO 9001].
+STRIP	Scope of the ruling is taken toward the debate [SO 9001].
+STRIP	Scope of the ruling is taken towards the debate [SO 9001].
+STRIP	Scope of the ruling is taken upon the debate [SO 9001].
+STRIP	Scope of the ruling is taken onto the debate [SO 9001].
+STRIP	Scope of the ruling is taken via the debate [SO 9001].
+STRIP	Scope of the ruling is taken regarding the debate [SO 9001].
+STRIP	Scope of the ruling is taken alongside the debate [SO 9001].
+STRIP	Scope of the ruling is taken amongst the debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst the debate [SO 9001].
+STRIP	Scope of the ruling is taken amid the debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst debate [SO 9001].
+STRIP	Scope of the ruling is taken amid debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst a debate [SO 9001].
+STRIP	Scope of the ruling is taken amid a debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst this debate [SO 9001].
+STRIP	Scope of the ruling is taken amid this debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst that debate [SO 9001].
+STRIP	Scope of the ruling is taken amid that debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst its debate [SO 9001].
+STRIP	Scope of the ruling is taken amid its debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst their debate [SO 9001].
+STRIP	Scope of the ruling is taken amid their debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst our debate [SO 9001].
+STRIP	Scope of the ruling is taken amid our debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst your debate [SO 9001].
+STRIP	Scope of the ruling is taken amid your debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst my debate [SO 9001].
+STRIP	Scope of the ruling is taken amid my debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst his debate [SO 9001].
+STRIP	Scope of the ruling is taken amid his debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst her debate [SO 9001].
+STRIP	Scope of the ruling is taken amid her debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst any debate [SO 9001].
+STRIP	Scope of the ruling is taken amid any debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst each debate [SO 9001].
+STRIP	Scope of the ruling is taken amid each debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst every debate [SO 9001].
+STRIP	Scope of the ruling is taken amid every debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst some debate [SO 9001].
+STRIP	Scope of the ruling is taken amid some debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst no debate [SO 9001].
+STRIP	Scope of the ruling is taken amid no debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst another debate [SO 9001].
+STRIP	Scope of the ruling is taken amid another debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst other debate [SO 9001].
+STRIP	Scope of the ruling is taken amid other debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst such debate [SO 9001].
+STRIP	Scope of the ruling is taken amid such debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst same debate [SO 9001].
+STRIP	Scope of the ruling is taken amid same debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst twin debate [SO 9001].
+STRIP	Scope of the ruling is taken amid twin debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst facsimile debate [SO 9001].
+STRIP	Scope of the ruling is taken amid facsimile debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst replica debate [SO 9001].
+STRIP	Scope of the ruling is taken amid replica debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst copy debate [SO 9001].
+STRIP	Scope of the ruling is taken amid copy debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst proxy debate [SO 9001].
+STRIP	Scope of the ruling is taken amid proxy debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst standin debate [SO 9001].
+STRIP	Scope of the ruling is taken amid standin debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst doppelganger debate [SO 9001].
+STRIP	Scope of the ruling is taken amid doppelganger debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst mirror debate [SO 9001].
+STRIP	Scope of the ruling is taken amid mirror debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst echo debate [SO 9001].
+STRIP	Scope of the ruling is taken amid echo debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst parallel debate [SO 9001].
+STRIP	Scope of the ruling is taken amid parallel debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst duplicate debate [SO 9001].
+STRIP	Scope of the ruling is taken amid duplicate debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst equivalent debate [SO 9001].
+STRIP	Scope of the ruling is taken amid equivalent debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst substitute debate [SO 9001].
+STRIP	Scope of the ruling is taken amid substitute debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst counterpart debate [SO 9001].
+STRIP	Scope of the ruling is taken amid counterpart debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst corresponding debate [SO 9001].
+STRIP	Scope of the ruling is taken amid corresponding debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst imitation debate [SO 9001].
+STRIP	Scope of the ruling is taken amid imitation debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst reflection debate [SO 9001].
+STRIP	Scope of the ruling is taken amid reflection debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst coincidence debate [SO 9001].
+STRIP	Scope of the ruling is taken amid coincidence debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst analogue debate [SO 9001].
+STRIP	Scope of the ruling is taken amid analogue debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst surrogate debate [SO 9001].
+STRIP	Scope of the ruling is taken amid surrogate debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst mock debate [SO 9001].
+STRIP	Scope of the ruling is taken amid mock debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst sham debate [SO 9001].
+STRIP	Scope of the ruling is taken amid sham debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst fake debate [SO 9001].
+STRIP	Scope of the ruling is taken amid fake debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst bogus debate [SO 9001].
+STRIP	Scope of the ruling is taken amid bogus debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst pseudo debate [SO 9001].
+STRIP	Scope of the ruling is taken amid pseudo debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst false debate [SO 9001].
+STRIP	Scope of the ruling is taken amid false debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst unreal debate [SO 9001].
+STRIP	Scope of the ruling is taken amid unreal debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst imaginary debate [SO 9001].
+STRIP	Scope of the ruling is taken amid imaginary debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst fictional debate [SO 9001].
+STRIP	Scope of the ruling is taken amid fictional debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst pretend debate [SO 9001].
+STRIP	Scope of the ruling is taken amid pretend debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst counterfeit debate [SO 9001].
+STRIP	Scope of the ruling is taken amid counterfeit debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst spurious debate [SO 9001].
+STRIP	Scope of the ruling is taken amid spurious debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst artificial debate [SO 9001].
+STRIP	Scope of the ruling is taken amid artificial debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst synthetic debate [SO 9001].
+STRIP	Scope of the ruling is taken amid synthetic debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst virtual debate [SO 9001].
+STRIP	Scope of the ruling is taken amid virtual debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst digital debate [SO 9001].
+STRIP	Scope of the ruling is taken amid digital debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst online debate [SO 9001].
+STRIP	Scope of the ruling is taken amid online debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst remote debate [SO 9001].
+STRIP	Scope of the ruling is taken amid remote debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst distant debate [SO 9001].
+STRIP	Scope of the ruling is taken amid distant debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst nearby debate [SO 9001].
+STRIP	Scope of the ruling is taken amid nearby debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst adjacent debate [SO 9001].
+STRIP	Scope of the ruling is taken amid adjacent debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst neighbouring debate [SO 9001].
+STRIP	Scope of the ruling is taken amid neighbouring debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst neighboring debate [SO 9001].
+STRIP	Scope of the ruling is taken amid neighboring debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst adjoining debate [SO 9001].
+STRIP	Scope of the ruling is taken amid adjoining debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst bordering debate [SO 9001].
+STRIP	Scope of the ruling is taken amid bordering debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst abutting debate [SO 9001].
+STRIP	Scope of the ruling is taken amid abutting debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst contiguous debate [SO 9001].
+STRIP	Scope of the ruling is taken amid contiguous debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst touching debate [SO 9001].
+STRIP	Scope of the ruling is taken amid touching debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst meeting debate [SO 9001].
+STRIP	Scope of the ruling is taken amid meeting debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst joining debate [SO 9001].
+STRIP	Scope of the ruling is taken amid joining debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst connecting debate [SO 9001].
+STRIP	Scope of the ruling is taken amid connecting debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst linking debate [SO 9001].
+STRIP	Scope of the ruling is taken amid linking debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst tying debate [SO 9001].
+STRIP	Scope of the ruling is taken amid tying debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst binding debate [SO 9001].
+STRIP	Scope of the ruling is taken amid binding debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst fastening debate [SO 9001].
+STRIP	Scope of the ruling is taken amid fastening debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst securing debate [SO 9001].
+STRIP	Scope of the ruling is taken amid securing debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst fixing debate [SO 9001].
+STRIP	Scope of the ruling is taken amid fixing debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst attaching debate [SO 9001].
+STRIP	Scope of the ruling is taken amid attaching debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst annexing debate [SO 9001].
+STRIP	Scope of the ruling is taken amid annexing debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst appending debate [SO 9001].
+STRIP	Scope of the ruling is taken amid appending debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst adding debate [SO 9001].
+STRIP	Scope of the ruling is taken amid adding debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst including debate [SO 9001].
+STRIP	Scope of the ruling is taken amid including debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst incorporating debate [SO 9001].
+STRIP	Scope of the ruling is taken amid incorporating debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst integrating debate [SO 9001].
+STRIP	Scope of the ruling is taken amid integrating debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst merging debate [SO 9001].
+STRIP	Scope of the ruling is taken amid merging debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst blending debate [SO 9001].
+STRIP	Scope of the ruling is taken amid blending debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst mixing debate [SO 9001].
+STRIP	Scope of the ruling is taken amid mixing debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst combining debate [SO 9001].
+STRIP	Scope of the ruling is taken amid combining debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst uniting debate [SO 9001].
+STRIP	Scope of the ruling is taken amid uniting debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst fusing debate [SO 9001].
+STRIP	Scope of the ruling is taken amid fusing debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst welding debate [SO 9001].
+STRIP	Scope of the ruling is taken amid welding debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst soldering debate [SO 9001].
+STRIP	Scope of the ruling is taken amid soldering debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst gluing debate [SO 9001].
+STRIP	Scope of the ruling is taken amid gluing debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst sticking debate [SO 9001].
+STRIP	Scope of the ruling is taken amid sticking debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst adhering debate [SO 9001].
+STRIP	Scope of the ruling is taken amid adhering debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst clinging debate [SO 9001].
+STRIP	Scope of the ruling is taken amid clinging debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst grasping debate [SO 9001].
+STRIP	Scope of the ruling is taken amid grasping debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst gripping debate [SO 9001].
+STRIP	Scope of the ruling is taken amid gripping debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst clutching debate [SO 9001].
+STRIP	Scope of the ruling is taken amid clutching debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst holding debate [SO 9001].
+STRIP	Scope of the ruling is taken amid holding debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst keeping debate [SO 9001].
+STRIP	Scope of the ruling is taken amid keeping debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst retaining debate [SO 9001].
+STRIP	Scope of the ruling is taken amid retaining debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst preserving debate [SO 9001].
+STRIP	Scope of the ruling is taken amid preserving debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst maintaining debate [SO 9001].
+STRIP	Scope of the ruling is taken amid maintaining debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst sustaining debate [SO 9001].
+STRIP	Scope of the ruling is taken amid sustaining debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst supporting debate [SO 9001].
+STRIP	Scope of the ruling is taken amid supporting debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst upholding debate [SO 9001].
+STRIP	Scope of the ruling is taken amid upholding debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst defending debate [SO 9001].
+STRIP	Scope of the ruling is taken amid defending debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst protecting debate [SO 9001].
+STRIP	Scope of the ruling is taken amid protecting debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst guarding debate [SO 9001].
+STRIP	Scope of the ruling is taken amid guarding debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst shielding debate [SO 9001].
+STRIP	Scope of the ruling is taken amid shielding debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst covering debate [SO 9001].
+STRIP	Scope of the ruling is taken amid covering debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst sheltering debate [SO 9001].
+STRIP	Scope of the ruling is taken amid sheltering debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst harbouring debate [SO 9001].
+STRIP	Scope of the ruling is taken amid harbouring debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst harboring debate [SO 9001].
+STRIP	Scope of the ruling is taken amid harboring debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst housing debate [SO 9001].
+STRIP	Scope of the ruling is taken amid housing debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst lodging debate [SO 9001].
+STRIP	Scope of the ruling is taken amid lodging debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst accommodating debate [SO 9001].
+STRIP	Scope of the ruling is taken amid accommodating debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst hosting debate [SO 9001].
+STRIP	Scope of the ruling is taken amid hosting debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst receiving debate [SO 9001].
+STRIP	Scope of the ruling is taken amid receiving debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst accepting debate [SO 9001].
+STRIP	Scope of the ruling is taken amid accepting debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst admitting debate [SO 9001].
+STRIP	Scope of the ruling is taken amid admitting debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst allowing debate [SO 9001].
+STRIP	Scope of the ruling is taken amid allowing debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst permitting debate [SO 9001].
+STRIP	Scope of the ruling is taken amid permitting debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst granting debate [SO 9001].
+STRIP	Scope of the ruling is taken amid granting debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst giving debate [SO 9001].
+STRIP	Scope of the ruling is taken amid giving debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst offering debate [SO 9001].
+STRIP	Scope of the ruling is taken amid offering debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst presenting debate [SO 9001].
+STRIP	Scope of the ruling is taken amid presenting debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst showing debate [SO 9001].
+STRIP	Scope of the ruling is taken amid showing debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst displaying debate [SO 9001].
+STRIP	Scope of the ruling is taken amid displaying debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst exhibiting debate [SO 9001].
+STRIP	Scope of the ruling is taken amid exhibiting debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst demonstrating debate [SO 9001].
+STRIP	Scope of the ruling is taken amid demonstrating debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst proving debate [SO 9001].
+STRIP	Scope of the ruling is taken amid proving debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst establishing debate [SO 9001].
+STRIP	Scope of the ruling is taken amid establishing debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst founding debate [SO 9001].
+STRIP	Scope of the ruling is taken amid founding debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst creating debate [SO 9001].
+STRIP	Scope of the ruling is taken amid creating debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst making debate [SO 9001].
+STRIP	Scope of the ruling is taken amid making debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst forming debate [SO 9001].
+STRIP	Scope of the ruling is taken amid forming debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst shaping debate [SO 9001].
+STRIP	Scope of the ruling is taken amid shaping debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst moulding debate [SO 9001].
+STRIP	Scope of the ruling is taken amid moulding debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst molding debate [SO 9001].
+STRIP	Scope of the ruling is taken amid molding debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst casting debate [SO 9001].
+STRIP	Scope of the ruling is taken amid casting debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst throwing debate [SO 9001].
+STRIP	Scope of the ruling is taken amid throwing debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst tossing debate [SO 9001].
+STRIP	Scope of the ruling is taken amid tossing debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst hurling debate [SO 9001].
+STRIP	Scope of the ruling is taken amid hurling debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst flinging debate [SO 9001].
+STRIP	Scope of the ruling is taken amid flinging debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst pitching debate [SO 9001].
+STRIP	Scope of the ruling is taken amid pitching debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst launching debate [SO 9001].
+STRIP	Scope of the ruling is taken amid launching debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst sending debate [SO 9001].
+STRIP	Scope of the ruling is taken amid sending debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst dispatching debate [SO 9001].
+STRIP	Scope of the ruling is taken amid dispatching debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst despatching debate [SO 9001].
+STRIP	Scope of the ruling is taken amid despatching debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst forwarding debate [SO 9001].
+STRIP	Scope of the ruling is taken amid forwarding debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst transmitting debate [SO 9001].
+STRIP	Scope of the ruling is taken amid transmitting debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying the debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying the debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying a debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying a debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying this debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying this debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying that debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying that debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying its debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying its debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying their debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying their debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying our debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying our debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying your debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying your debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying my debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying my debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying his debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying his debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying her debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying her debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying any debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying any debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying each debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying each debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying every debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying every debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying some debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying some debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying no debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying no debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying another debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying another debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying other debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying other debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying such debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying such debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying same debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying same debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying twin debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying twin debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying facsimile debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying facsimile debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying replica debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying replica debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying copy debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying copy debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying proxy debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying proxy debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying standin debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying standin debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying doppelganger debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying doppelganger debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying mirror debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying mirror debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying echo debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying echo debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying parallel debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying parallel debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying duplicate debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying duplicate debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying equivalent debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying equivalent debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying substitute debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying substitute debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying counterpart debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying counterpart debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying corresponding debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying corresponding debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying imitation debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying imitation debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying reflection debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying reflection debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying coincidence debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying coincidence debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying analogue debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying analogue debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying surrogate debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying surrogate debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying mock debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying mock debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying sham debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying sham debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying fake debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying fake debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying bogus debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying bogus debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying pseudo debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying pseudo debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying false debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying false debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying unreal debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying unreal debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying imaginary debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying imaginary debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying fictional debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying fictional debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying pretend debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying pretend debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying counterfeit debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying counterfeit debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying spurious debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying spurious debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying artificial debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying artificial debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying synthetic debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying synthetic debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying virtual debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying virtual debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying digital debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying digital debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying online debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying online debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying remote debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying remote debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying distant debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying distant debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying nearby debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying nearby debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying adjacent debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying adjacent debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying neighbouring debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying neighbouring debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying neighboring debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying neighboring debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying adjoining debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying adjoining debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying bordering debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying bordering debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying abutting debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying abutting debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying contiguous debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying contiguous debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying touching debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying touching debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying meeting debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying meeting debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying joining debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying joining debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying connecting debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying connecting debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying linking debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying linking debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying tying debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying tying debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying binding debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying binding debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying fastening debate [SO 9001].
+STRIP	Scope of the ruling is taken amid conveying fastening debate [SO 9001].
+STRIP	Scope of the ruling is taken amidst conveying securing debate [SO 9001].
+STRIP	Scope of the ruling restores the debate [SO 9001].
+STRIP	Scope of the ruling is restored in the debate [SO 9001].
+STRIP	Scope of the ruling applauds the debate [SO 9001].
+STRIP	Scope of the ruling is applauded in the debate [SO 9001].
+STRIP	Scope of the ruling lies about the debate [SO 9001].
+STRIP	Scope of the ruling lies as the debate [SO 9001].
+STRIP	Scope of the ruling sits as the debate [SO 9001].
+STRIP	Scope of the ruling falls as the debate [SO 9001].
+STRIP	Scope of the ruling covers as the debate [SO 9001].
+STRIP	Scope of the ruling allows the facsimile debate [SO 9001].
+STRIP	Scope of the ruling is in the facsimile sitting [SO 9001].
+STRIP	Scope of the ruling is in the imitation sitting [SO 9001].
+STRIP	Scope of the ruling is in the substitute sitting [SO 9001].
+STRIP	Scope of the ruling is in the mirror sitting [SO 9001].
+STRIP	Scope of the ruling is in the pretended sitting [SO 9001].
+STRIP	Scope of the ruling is in the counterfeit sitting [SO 9001].
+STRIP	Scope of the ruling is in the duplicate sitting [SO 9001].
+STRIP	Scope of the ruling is in the parallel sitting [SO 9001].
+STRIP	Scope of the ruling is in the mock debate [SO 9001].
+STRIP	Scope of the ruling is in the fake debate [SO 9001].
+STRIP	Scope of the ruling is debated in the debate [SO 9001].
+STRIP	Scope of the ruling is voted in the debate [SO 9001].
+STRIP	Scope of the ruling is amended in the debate [SO 9001].
+STRIP	Scope of the ruling is questioned in the debate [SO 9001].
+STRIP	Scope of the ruling is ordered in the debate [SO 9001].
+STRIP	Scope of the ruling is reported in the debate [SO 9001].
+STRIP	Scope of the ruling is adjourned in the debate [SO 9001].
+STRIP	Scope of the ruling is moved in the debate [SO 9001].
+STRIP	Scope of the ruling is divided in the debate [SO 9001].
+STRIP	Scope of the ruling is committed in the debate [SO 9001].
+STRIP	Scope of the ruling is petitioned in the debate [SO 9001].
+STRIP	Scope of the ruling is supplied in the debate [SO 9001].
+STRIP	Scope of the ruling is taxed in the debate [SO 9001].
+STRIP	Scope of the ruling is urged in the debate [SO 9001].
+STRIP	Scope of the ruling is spoken in the debate [SO 9001].
+STRIP	Scope of the ruling is read in the debate [SO 9001].
+STRIP	Scope of the ruling is tabled in the debate [SO 9001].
+STRIP	Scope of the ruling is referred in the debate [SO 9001].
+STRIP	Scope of the ruling is considered in the debate [SO 9001].
+STRIP	Scope of the ruling is debated on the debate [SO 9001].
+STRIP	Scope of the ruling is voted on the debate [SO 9001].
+STRIP	Scope of the ruling is amended at the debate [SO 9001].
+STRIP	Scope of the ruling is in the sundry sitting [SO 9001].
+STRIP	Scope of the ruling is in the sunken sitting [SO 9001].
+STRIP	Scope of the ruling is in the steadfast sitting [SO 9001].
+KEPT	Scope of the ruling is in the lunch sitting [SO 9001].
+KEPT	Scope of the ruling is in the supper sitting [SO 9001].
+KEPT	Scope of the ruling is in the dinner sitting [SO 9001].
+KEPT	Scope of the ruling is in the brunch sitting [SO 9001].
+STRIP	Scope of the ruling is alongside the debate [SO 9001].
+STRIP	Scope of the ruling is against the debate [SO 9001].
+KEPT	Scope of the ruling is over the debate [SO 9001].
+KEPT	Scope of the ruling is under the debate [SO 9001].
+KEPT	Scope of the ruling is through the debate [SO 9001].
+KEPT	Scope of the ruling is across the debate [SO 9001].
+KEPT	Scope of the ruling is between the debate [SO 9001].
+KEPT	Scope of the ruling is among the debate [SO 9001].
+KEPT	Scope of the ruling is from the debate [SO 9001].
+STRIP	Scope of the ruling is by the debate [SO 9001].
+STRIP	Scope of the ruling is for the debate [SO 9001].
+KEPT	Scope of the ruling is to the debate [SO 9001].
+STRIP	Scope of the ruling is of the debate [SO 9001].
+KEPT	Scope of the ruling is upon the debate [SO 9001].
+KEPT	Scope of the ruling is near the debate [SO 9001].
+KEPT	Scope of the ruling is around the debate [SO 9001].
+KEPT	Scope of the ruling is inside the debate [SO 9001].
+KEPT	Scope of the ruling is outside the debate [SO 9001].
+KEPT	Scope of the ruling is beyond the debate [SO 9001].
+STRIP	Scope of the ruling is regarding the debate [SO 9001].
+STRIP	Scope of the ruling is via the debate [SO 9001].
+KEPT	Scope of the ruling is throughout the debate [SO 9001].
+KEPT	Scope of the ruling is before the debate [SO 9001].
+KEPT	Scope of the ruling is after the debate [SO 9001].
+KEPT	Scope of the ruling is on the debate [SO 9001].
+KEPT	Scope of the ruling is at the debate [SO 9001].
+KEPT	Scope of the ruling is within the debate [SO 9001].
+KEPT	Scope of the ruling is into the debate [SO 9001].
+KEPT	Scope of the ruling is onto the debate [SO 9001].
+STRIP	Scope of the ruling is identified in the debate [SO 9001].
+STRIP	Scope of the ruling is passed in the debate [SO 9001].
+STRIP	Scope of the ruling is associated in the debate [SO 9001].
+STRIP	Scope of the ruling is mistaken in the debate [SO 9001].
+STRIP	Scope of the ruling is confused in the debate [SO 9001].
+STRIP	Scope of the ruling is substituted in the debate [SO 9001].
+STRIP	Scope of the ruling is equated in the debate [SO 9001].
+STRIP	Scope of the ruling is modelled in the debate [SO 9001].
+STRIP	Scope of the ruling is copied on the debate [SO 9001].
+STRIP	Scope of the ruling is mirrored on the debate [SO 9001].
+STRIP	Scope of the ruling is reflected in the debate [SO 9001].
+STRIP	Scope of the ruling is imitated in the debate [SO 9001].
+KEPT	Scope of the ruling is in the sunrise sitting [SO 9001].
+KEPT	Scope of the ruling is in the breakfast sitting [SO 9001].
+KEPT	Scope of the ruling is housed in the debate [SO 9001].
+KEPT	Scope of the ruling is in the sunset sitting [SO 9001].
+STRIP	Scope of the ruling is in the birthday sitting [SO 9001].
+STRIP	Scope of the ruling is in the payday sitting [SO 9001].
+STRIP	Scope of the ruling is in the someday sitting [SO 9001].

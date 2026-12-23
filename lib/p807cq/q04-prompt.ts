@@ -529,10 +529,10 @@ function sunCompound(word: string): boolean {
   return rest.length >= 3 && PARLIAMENTARY_TOPIC.has(rest) && !isLikenessWord(rest);
 }
 
-/** A day, week, night or time, or the sun together with a word the orders use. */
+/** A week, night or time, or the sun together with a word the orders use. A trailing day is not itself a time. */
 function timeCompound(word: string): boolean {
   const token = word.toLowerCase();
-  if (["day", "week", "night", "time"].some((atom) => token.length > atom.length && (token.startsWith(atom) || token.endsWith(atom)))) return true;
+  if (["week", "night", "time"].some((atom) => token.length > atom.length && (token.startsWith(atom) || token.endsWith(atom)))) return true;
   return sunCompound(token);
 }
 
@@ -545,22 +545,49 @@ function mealOccasion(word: string): boolean {
   return /^(?:breakfast|brunch|lunch|luncheon|tea|dinner|supper)s?$/i.test(word);
 }
 
+/** A corpus word names a sitting's time. A named anniversary is a calendar day, not that time. */
+function sittingCorpusTime(word: string): boolean {
+  if (!knownWord(word)) return false;
+  if (!/day$/i.test(word) || timeOfDay(word)) return true;
+  return /^holidays?$/i.test(word);
+}
+
 /** A time, season or occasion modifying a sitting. A likeness of that sitting is not one. */
 function sittingOccasion(word: string, head: string): boolean {
   if (!/^sittings?$/i.test(head) || isLikenessWord(word)) return false;
-  return ordinaryAdjective(word) || wordPlaces(word) || timeCompound(word) || seasonWord(word) || mealOccasion(word) || knownWord(word);
+  return ordinaryAdjective(word) || wordPlaces(word) || timeCompound(word) || seasonWord(word) || mealOccasion(word) || sittingCorpusTime(word);
+}
+
+/** "referred" undoubles to "refer". The doubled stem is not the verb the orders use. */
+function participleBases(participle: string): string[] {
+  const surface = participle.toLowerCase();
+  const bases = verbForms(participle).filter((item) => item !== surface);
+  const undoubled = bases
+    .filter((item) => /(.)\1$/u.test(item))
+    .map((item) => item.slice(0, -1));
+  return [...bases, ...undoubled];
 }
 
 /**
- * The orders conjugate this as an act done to the scope.
- * "debated" has a finite "debate". "situated" does not have a finite "situate".
+ * The participle locates the scope. An act the orders name, such as question or refer, does not,
+ * even when a locative preposition follows it.
  */
-function parliamentaryAct(participle: string): boolean {
-  const forms = verbForms(participle);
+function participleLocates(participle: string): boolean {
+  if (isLikenessWord(participle) || likenessVerb(participle, "")) return false;
+  const surface = participle.toLowerCase();
+  const bases = participleBases(participle);
   const known = (item: string) => item.length >= 3 && PARLIAMENTARY_TOPIC.has(item);
-  const finite = forms.some((item) => known(item) && !/(?:ed|ing)$/i.test(item));
-  const conjugated = forms.some((item) => known(item) && /(?:ed|ing)$/i.test(item));
-  return finite && conjugated;
+  if (bases.some((item) => PROCEEDING_HEAD.test(item) || isLikenessWord(item))) return false;
+  if (known(surface) && bases.some(known)) return false;
+  if (known(surface)) return true;
+  return bases.some((item) => known(item) && placeLemma(item));
+}
+
+/** A place or position the scope can occupy. A transaction the House performs is not one. */
+function placeLemma(word: string): boolean {
+  if (PROCEEDING_HEAD.test(word) || isLikenessWord(word)) return false;
+  if (wordPlaces(word)) return true;
+  return /^(?:cent(?:re|er)|focus)$/i.test(word);
 }
 
 /** "confined to the debate" bounds the scope. A likeness participle does not. */
@@ -576,9 +603,8 @@ function participleBound(text: string): boolean {
   if (!positivelyAPlace(object)) return false;
   if (/^(?:with|for)$/i.test(prep) && !EXTENT_WORD.test(participle) && !verbPlacesOrMeasures(participle)) return false;
   if (EXTENT_WORD.test(participle) || verbPlacesOrMeasures(participle)) return true;
-  if (!/^(?:in|on|at|within|into|onto)$/i.test(prep)) return false;
-  if (isLikenessWord(participle) || likenessVerb(participle, "") || parliamentaryAct(participle)) return false;
-  return verbForms(participle).some((item) => item.length >= 4 && PARLIAMENTARY_TOPIC.has(item) && !isLikenessWord(item));
+  if (!/^(?:in|on|at|within|into|onto|by|to)$/i.test(prep)) return false;
+  return participleLocates(participle);
 }
 
 /** The noun phrase after an extent word or at the start of the complement. Any preposition counts. */
@@ -636,7 +662,11 @@ function positivelyPlacesOrMeasures(text: string, verb: string, copular: boolean
     if (extent && bareHouse(object)) return false;
     if (TOPIC_PREP.test(prep)) return copular && ordinaryTopic(object);
     if (!copular && !verbPlacesOrMeasures(verb)) return false;
-    if (copular && /^with$/i.test(prep)) return false;
+    if (copular && /^(?:with|by|via|against|regarding|alongside|of)$/i.test(prep)) return false;
+    if (copular && /^for$/i.test(prep)) {
+      const head = headWord(object);
+      if (PROCEEDING_HEAD.test(head) || !wordPlaces(head)) return false;
+    }
     if (LOCATIVE_PREP.test(prep)) return positivelyAPlace(object);
     return false;
   }
