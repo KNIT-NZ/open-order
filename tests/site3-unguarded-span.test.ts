@@ -1354,6 +1354,21 @@ test("a non-chapeau sibling and a lead alone stay outside the chosen grant", () 
       ["these rules", "These rules apply until the notice is called."],
       ["provisions below", "The provisions below apply until the notice is called."],
       ["rules below", "The rules below govern until the notice is called."],
+      ["limiter first", "Until the notice is called, the following rules apply."],
+      ["preface in committee", "In committee, the following provisions apply until the notice is called."],
+      ["preface purposes", "For the purposes of this order, the following rules apply until the notice is called."],
+      ["before noon", "Before noon, these rules apply."],
+      ["following is", "The following is the procedure until the notice is called."],
+      ["as follows", "The procedure until the notice is called is as follows."],
+      ["conditions below", "The conditions below apply until the notice is called."],
+      ["powers below", "The powers below apply until the notice is called."],
+      ["clauses below", "The clauses below apply until the notice is called."],
+      ["orders below", "The orders below apply until the notice is called."],
+      ["in force", "These rules are in force until the notice is called."],
+      ["operate", "These rules operate until the notice is called."],
+      ["set out below", "The rules set out below apply until the notice is called."],
+      ["all rules below", "All rules below apply until the notice is called."],
+      ["each rule below", "Each rule below applies until the notice is called."],
     ] as const;
     for (const [name, sentence] of chapeaus) {
       const content = ["(1) " + sentence, "(2) A member may—", "(a) withdraw a notice of motion; or", "(b) amend a notice of motion."].join("\n");
@@ -1394,6 +1409,29 @@ test("a non-chapeau sibling and a lead alone stay outside the chosen grant", () 
       forumSetting: "House",
     });
     assert.equal(falseServed.ok, false, "following inside an independent rule stays refused");
+    const ownRules = [
+      "The rules apply to the Clerk only in the Chamber.",
+      "The rules apply only to the Clerk.",
+      "Those rules apply only to the Clerk.",
+    ];
+    for (const sentence of ownRules) {
+      const content = ["(1) " + sentence, "(2) A member may—", "(a) withdraw a notice of motion; or", "(b) amend a notice of motion."].join("\n");
+      const text = `${sentence} A member may— withdraw a notice of motion`;
+      assert.equal(held(content, text, claim, null), "verify_holder_asked", `${sentence} is its own rule`);
+      const served = verifyClaimSupport({
+        question,
+        answerText: `Bottom line:\n${text}. [SO 9094]`,
+        authorities: [unitFor(content)],
+        askedAct: null,
+        corpus: { editionOk: true },
+        producerViews: [producerView([unitFor(content)])],
+        routeAuthoredLines: new Set<string>(),
+        governingCheck: true,
+        granteeAttestations: new Map(),
+        forumSetting: "House",
+      });
+      assert.equal(served.ok, false, `${sentence} stays refused`);
+    }
     assert.equal(held(lead, leadItem, leadClaim, null), null, "lead with the chosen grant");
     assert.equal(held(lead, leadItem, leadClaim, bundle), null, "bundle lead with the chosen grant");
     const clerkBundle = built(clerk, "A member may— withdraw a notice of motion");

@@ -1414,15 +1414,20 @@ function spanStem(text: string): string {
   return p924Normalize(clauseBody(text)).replace(/[;,]?\s+(?:or|and)$/i, "").replace(/[;,]+$/g, "").trim();
 }
 
-/** The subject is the provisions that follow, and the verb says those provisions apply or govern. */
+/**
+ * The clause points at the provisions that follow and says they apply under its limit.
+ * A rule that applies those provisions to another actor is that sibling's own rule.
+ */
 function introducesFollowingProvisions(text: string): boolean {
-  const provisions = "(?:rules?|provisions?|paragraphs?|subclauses?)";
-  const verb = "(?:apply|applies|govern|governs|have\\s+effect|has\\s+effect)";
-  const patterns = [
-    `^(?:these|those|the)\\s+following(?:\\s+${provisions})?(?:\\s+below)?\\s+${verb}\\b`,
-    `^(?:these|those|the)\\s+${provisions}(?:\\s+below)?\\s+${verb}\\b`,
-  ];
-  return patterns.some((pattern) => new RegExp(pattern, "i").test(text));
+  if (/\bappl(?:y|ies)\s+(?:only\s+)?to\b/i.test(text)) return false;
+  if (/\bappl(?:y|ies)\s+the\s+following\b/i.test(text)) return false;
+  const governs = "(?:apply|applies|govern|governs|operate|operates|have\\s+effect|has\\s+effect|are\\s+in\\s+force|is\\s+in\\s+force)";
+  return (
+    new RegExp(`\\b(?:the\\s+)?following\\b(?:\\s+\\w+){0,8}\\s+(?:${governs}|is|are)\\b`, "i").test(text)
+    || new RegExp(`\\bbelow\\s+${governs}\\b`, "i").test(text)
+    || /\b(?:is|are)\s+as\s+follows\b/i.test(text)
+    || new RegExp(`\\b(?:these|those|all|each)\\s+(?:\\w+\\s+){0,6}${governs}\\b`, "i").test(text)
+  );
 }
 
 function isLimitingChapeau(text: string): boolean {
