@@ -1190,6 +1190,64 @@ test("the serving verifier offers a chapeau above a lead when the claim honours 
       assert.equal(denied(`Bottom line:\nYes. ${witness}. [${order}]\nWhat this means:\n${token} ${witness}. [${order}]`).ok, false, `${name} No in a later section`);
       assert.equal(denied(`Bottom line:\nYes. ${chapeau} A member may— withdraw a notice of motion [${order}] ${token} ${chapeau} A member may— withdraw a notice of motion [${order}]`).ok, false, `${name} No after a citation`);
     }
+    const skeletons = [
+      ["Cherokee", "\u13C1\u13A3."],
+      ["Cherokee small", "\uAB91\uAB73."],
+      ["Old Italic", "\u{1030D}\u{1030F}."],
+      ["Gothic", "\u{1033D}\u{1033F}."],
+      ["N with descender", "\uA790o."],
+      ["N with dot", "\u1E44o."],
+      ["combining dot", "N\u0307o."],
+      ["combining low line", "N\u0332o\u0332."],
+    ] as const;
+    for (const [name, token] of skeletons) {
+      assert.equal(denied(`Bottom line:\n${token} ${witness}. [${order}]`).ok, false, `${name} No on the bottom line`);
+      assert.equal(denied(`Bottom line:\nYes. ${paraphrase} [${order}]\nWhat this means:\n${token} ${paraphrase} [${order}]`).ok, false, `${name} No in a later paraphrase`);
+      assert.equal(denied(`Bottom line:\nYes. ${chapeau} A member may— withdraw a notice of motion [${order}] ${token} ${chapeau} A member may— withdraw a notice of motion [${order}]`).ok, false, `${name} No after a citation`);
+    }
+    const emphasisedYes = verifyClaimSupport({
+      question,
+      answerText: `Bottom line:\n\`Yes.\` ${witness}. [${order}]`,
+      authorities: [unitOf(entry)],
+      askedAct: null,
+      corpus: { editionOk: true },
+      producerViews: [producerView([unitOf(entry)])],
+      routeAuthoredLines: new Set<string>(),
+      governingCheck: true,
+      granteeAttestations: new Map(),
+      forumSetting: "House",
+    });
+    assert.equal(emphasisedYes.ok, true, "backtick-wrapped Yes");
+    const onlyBefore = "The following rules apply only before the notice is called. A member may— withdraw a notice of motion";
+    const onlyContent = [
+      "(1) The following rules apply only before the notice is called.",
+      "(2) A member may—",
+      "(a) withdraw a notice of motion; or",
+      "(b) amend a notice of motion.",
+    ].join("\n");
+    const onlyEntry = item({
+      id: "only-before-chapeau",
+      key: "so-9094",
+      order: "SO 9094",
+      question,
+      actor: "member",
+      verb: "withdraw",
+      attested: "A member may— withdraw a notice of motion",
+      content: onlyContent,
+    });
+    const onlyAnswer = verifyClaimSupport({
+      question,
+      answerText: `Bottom line:\n${onlyBefore}. [${onlyEntry.order}]`,
+      authorities: [unitOf(onlyEntry)],
+      askedAct: null,
+      corpus: { editionOk: true },
+      producerViews: [producerView([unitOf(onlyEntry)])],
+      routeAuthoredLines: new Set<string>(),
+      governingCheck: true,
+      granteeAttestations: new Map(),
+      forumSetting: "House",
+    });
+    assert.equal(onlyAnswer.ok, true, "only-before chapeau stays accepted");
   });
   withFlags("1", "1", undefined, () => {
     assert.equal(answer(witness, null).ok, false, "selector off serving verifier");
@@ -1261,6 +1319,36 @@ test("a non-chapeau sibling and a lead alone stay outside the chosen grant", () 
     assert.equal(bundle?.attestation.formEnum, "NAMED_ACTOR_MAY");
     assert.equal(held(lead, leadOnly, leadClaim, null), "verify_holder_asked", "lead alone no bundle");
     assert.equal(held(lead, leadOnly, leadClaim, bundle), "verify_holder_asked", "lead alone bundle");
+    const independent = [
+      [
+        "notice book",
+        ["(1) The Clerk keeps the notice book only in the Chamber.", "(2) A member may—", "(a) withdraw a notice of motion; or", "(b) amend a notice of motion."].join("\n"),
+        "The Clerk keeps the notice book only in the Chamber. A member may— withdraw a notice of motion",
+      ],
+      [
+        "sitting",
+        ["(1) The House sits until six o'clock.", "(2) A member may—", "(a) withdraw a notice of motion; or", "(b) amend a notice of motion."].join("\n"),
+        "The House sits until six o'clock. A member may— withdraw a notice of motion",
+      ],
+    ] as const;
+    for (const [name, content, text] of independent) {
+      const bundle = built(content, "A member may— withdraw a notice of motion");
+      assert.equal(held(content, text, claim, null), "verify_holder_asked", `${name} is not a chapeau`);
+      assert.equal(held(content, text, claim, bundle), "verify_holder_asked", `${name} bundle is not a chapeau`);
+      const served = verifyClaimSupport({
+        question,
+        answerText: `Bottom line:\n${text}. [SO 9094]`,
+        authorities: [unitFor(content)],
+        askedAct: null,
+        corpus: { editionOk: true },
+        producerViews: [producerView([unitFor(content)])],
+        routeAuthoredLines: new Set<string>(),
+        governingCheck: true,
+        granteeAttestations: new Map(),
+        forumSetting: "House",
+      });
+      assert.equal(served.ok, false, `${name} composed witness stays refused`);
+    }
     assert.equal(held(lead, leadItem, leadClaim, null), null, "lead with the chosen grant");
     assert.equal(held(lead, leadItem, leadClaim, bundle), null, "bundle lead with the chosen grant");
     const clerkBundle = built(clerk, "A member may— withdraw a notice of motion");

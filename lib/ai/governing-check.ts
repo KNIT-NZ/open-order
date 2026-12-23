@@ -1417,7 +1417,11 @@ function spanStem(text: string): string {
 function isLimitingChapeau(text: string): boolean {
   const form = classifyClause(text, { v2: true });
   if (form === "NAMED_ACTOR_MAY" || form === "NAMED_ACTOR_DUTY" || form === "PASSIVE_MAY" || form === "SUBJECTLESS_PROHIBITION") return false;
-  return requiredQualifierSpans(text).length > 0 || /\bonly\b/i.test(text);
+  const body = clauseBody(text);
+  const limited = requiredQualifierSpans(body).length > 0 || /\bonly\b/i.test(body);
+  if (!limited) return false;
+  // The limit governs the provisions that follow. A sibling that states its own rule does not.
+  return /\bfollowing\b/i.test(body) && /\b(?:apply|applies|have\s+effect|has\s+effect)\b/i.test(body);
 }
 
 function spanWithinGrant(spanText: string, grant: SourceGrant, content: string): boolean {
