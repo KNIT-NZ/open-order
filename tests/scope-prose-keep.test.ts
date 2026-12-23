@@ -70,6 +70,9 @@ const PROSE = [
   "Scope is narrow. The rule applies [SO 9001].",
   "Scope of this Standing Order is narrow [SO 9001].",
   "Scope differs between committees [SO 9001].",
+  "Scope is about the committee [SO 9001].",
+  "Scope is the subject of the debate [SO 9001].",
+  "Scope is a matter for the committee [SO 9001].",
 ];
 
 const LABEL_LINES = [
@@ -181,6 +184,12 @@ const LABEL_LINES = [
   "SCOPE of the ruling may be on all fours [SO 9001].",
   "SCOPE of the ruling may be who the House does suspend [SO 9001].",
   "SCOPE of the ruling is the actor of the House [SO 9001].",
+  "SCOPE of the ruling is considered the counterpart [SO 9001].",
+  "SCOPE of the ruling is regarded as the counterpart [SO 9001].",
+  "SCOPE of the ruling is duplicated [SO 9001].",
+  "SCOPE of the ruling is mirrored [SO 9001].",
+  "SCOPE of the ruling is the ruling [SO 9001].",
+  "SCOPE of the ruling mirrors the earlier ruling [SO 9001].",
 ];
 
 const UNCHANGED_LINES = [
@@ -316,7 +325,7 @@ describe("scope prose keep", { concurrency: 1 }, () => {
       });
     }
     assert.equal(compared, samples.length * OFF_VALUES.length);
-    assert.equal(identity, "3a4babda3e5c728f2d3aa8867b71f8b90d5193d5040defce81f30d6da1ed6efb");
+    assert.equal(identity, "5ea14ecfa43f6029d479f334a7cb98b698276f92bea2f1172968a08adf036486");
   });
 
   test("on keeps ordinary Scope prose and strips labels and ambiguous lines", () => {

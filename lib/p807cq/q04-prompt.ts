@@ -266,11 +266,8 @@ function predicateComplement(bare: string): string {
   return verbAt < 0 ? "" : tokens.slice(verbAt + 1).join(" ");
 }
 
-/** What ordinary scope prose is about: a place, a body, a person, or a proceeding. */
-const ORDINARY_REFERENT = /^(?:chambers?|houses?|votes?|motions?|members?|committees?|sittings?|debates?|parliaments?|divisions?|speakers?|rulings?|bills?|questions?|seats?|business|galleries|gallery)$/i;
-
 function headWord(text: string): string {
-  const skip = /^(?:the|a|an|of|to|into|within|between|among|across|in|on|at|for|from|with|by|and|or|not|very|so|too|still|its|this|that|these|those|any|all|be|been|being)$/i;
+  const skip = /^(?:the|a|an|of|to|into|within|between|among|across|in|on|at|for|from|with|by|and|or|not|very|so|too|still|its|this|that|these|those|any|all|be|been|being|as|earlier|later|same|different)$/i;
   for (const word of contentTokens(text)) {
     if (skip.test(word) || /^\d/.test(word)) continue;
     return word;
@@ -278,14 +275,17 @@ function headWord(text: string): string {
   return "";
 }
 
-/**
- * A slot name heading the complement is the scratchpad slot.
- * "the object of the vote" stays an ordinary noun phrase.
- */
-function slotComplement(complement: string): boolean {
-  const text = complement.replace(/^(?:be|been|being)\s+/i, "").trim();
-  if (!/^(?:the|a|an)\s+(?:actors?|actions?|objects?|proceedings?)\b/i.test(text)) return false;
-  return !/^the\s+objects?\s+of\s+the\s+(?:vote|motion)\b/i.test(text);
+function sameNoun(left: string, right: string): boolean {
+  const stem = (word: string) => word.toLowerCase().replace(/s$/, "");
+  return !!left && !!right && stem(left) === stem(right);
+}
+
+/** The noun the Scope phrase is about, as in "of the ruling" or "of the sitting". */
+function subjectNoun(before: string): string {
+  const found = before.match(/\bof\s+(?:the|a|an|this|that)\s+((?:\p{L}+\s+){0,3}\p{L}+)/iu);
+  if (!found) return "";
+  const words = found[1].split(/\s+/);
+  return words[words.length - 1] ?? "";
 }
 
 function extentComplement(complement: string): boolean {
@@ -298,19 +298,44 @@ function clauseTokens(clause: string, first: boolean): string[] {
   return contentTokens(rest);
 }
 
-/** The complement itself is ordinary. A following referent does not rescue a verdict or a slot. */
-function ordinaryComplement(complement: string, copular: boolean): boolean {
+/** A preposition that places scope somewhere, followed by a noun phrase. */
+function locatingPhrase(text: string): boolean {
+  if (!/^(?:about|between|among|within|during|into|across|in|for)\s+(?:the\s+|a\s+|an\s+|this\s+|that\s+)?\p{L}/iu.test(text)) return false;
+  const noun = headWord(text.replace(/^(?:about|between|among|within|during|into|across|in|for)\s+/i, ""));
+  return !!noun && !DUMMY_NOUN.test(noun);
+}
+
+/**
+ * The complement itself is ordinary prose.
+ * A participle, a likeness, or a complement that only repeats the subject is a verdict.
+ * A following noun does not rescue that verdict. Location is not a fixed list of nouns.
+ */
+function ordinaryComplement(complement: string, copular: boolean, subject: string): boolean {
   const text = complement.replace(/^(?:be|been|being)\s+/i, "").trim();
   if (!text || /^(?:who|what|which|whom|whose)\b/i.test(text)) return false;
-  if (copular && /^the\s+objects?\s+of\s+the\s+(?:vote|motion)\b/i.test(text)) return true;
-  if (copular && slotComplement(text)) return false;
   const head = headWord(text);
-  if (!head || DUMMY_NOUN.test(head)) return false;
-  if (EXTENT_WORD.test(head) || extentComplement(text.replace(/\s+(?:to|into|within|between|among|across|in|during)\s+.*$/i, ""))) return true;
-  if (/ed$/i.test(head) && head.length >= 5) return true;
+  if (EXTENT_WORD.test(head) || extentComplement(text.replace(/\s+(?:to|into|within|between|among|across|in|during|for|about)\s+.*$/i, ""))) return true;
+  if (locatingPhrase(text) || /^\d+\s*\/\s*\d+\s+of\s+(?:the|a|an)\b/i.test(text)) return true;
+  const linked = text.match(/^(?:the|a|an)\s+(\p{L}+)\s+(?:of|for)\s+(?:the|a|an|this|that)\s+(\p{L}+)/iu);
+  if (linked) {
+    const left = linked[1] ?? "";
+    const right = linked[2] ?? "";
+    if (/^(?:actors?|actions?|proceedings?)$/i.test(left)) return false;
+    if (/^objects?$/i.test(left) && !/^(?:votes?|motions?)$/i.test(right)) return false;
+    if (sameNoun(right, subject)) return false;
+    return true;
+  }
+  const single = text.match(/^(?:the|a|an)\s+(\p{L}+)$/iu);
+  if (single && copular) {
+    const noun = single[1] ?? "";
+    if (sameNoun(noun, subject) || /^rulings?$/i.test(subject)) return false;
+    return !DUMMY_NOUN.test(noun);
+  }
   if (/^(?:object|suspend|apply|agree|differ|cite|sit|remain)$/i.test(head) && !/^(?:the|a|an)\s/i.test(text)) return true;
-  if (copular) return ORDINARY_REFERENT.test(head);
-  return ORDINARY_REFERENT.test(head) || contentTokens(text).some((word) => ORDINARY_REFERENT.test(word)) || /^when\b/i.test(text);
+  if (copular) return false;
+  const last = contentTokens(text).filter((word) => !/^(?:the|a|an|of|to|and|as|earlier|later)$/i.test(word)).at(-1) ?? "";
+  if (sameNoun(last, subject) && /^rulings?|acts?$/i.test(subject)) return false;
+  return /^when\b/i.test(text) || (!!last && !DUMMY_NOUN.test(last));
 }
 
 /** The predicate locates scope, measures its extent, or is an ordinary intransitive verb. */
@@ -327,11 +352,17 @@ function ordinaryPredicate(bare: string): boolean {
     const nounPhrase = /^scope\s+of\s+(?:the|a|an|this|that)\b/i.test(first) || /^scope\s+and\s+\p{L}/iu.test(first);
     return nounPhrase && clauses.slice(1).some((clause) => verbIndex(clauseTokens(clause, false)) >= 0);
   }
+  const colon = first.indexOf(":");
+  if (colon >= 0) {
+    const right = first.slice(colon + 1).trim();
+    if (/^scope\s+of\s+(?:the|a|an|this|that)\b/i.test(first.slice(0, colon)) && /^(?:the|a|an|this|that)\s+\p{L}/iu.test(right) && verbIndex(contentTokens(right)) >= 0) return true;
+  }
   const verb = plainWord(tokens[verbAt] ?? "");
   const complement = tokens.slice(verbAt + 1).join(" ");
   if (!complement) return true;
   const copular = /^(?:is|are|was|were|be|been|being|am|remains?|appears?|seems?|looks?|stays?|may|might|must|shall|should|can|could|will|would)$/i.test(verb);
-  return ordinaryComplement(complement, copular);
+  const before = tokens.slice(0, verbAt).join(" ");
+  return ordinaryComplement(complement, copular, subjectNoun(before));
 }
 
 /**
