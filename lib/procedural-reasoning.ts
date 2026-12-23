@@ -17,6 +17,7 @@ import {
 import { applyStructuredHedge, assessCitations, countClaimFailure, emissionLabel, isCountOnlyBracket, isNumberRangeBracket, type CountCheckAuthority, type GrammarAuthority } from "@/lib/citations/grammar";
 import { PLACEHOLDER_BRACKET, provisionPlaceholder, type PlaceholderSpan } from "@/lib/citations/placeholder";
 import { hasDoubtMarker } from "@/lib/citations/bracket-labels";
+import { scopeProseKeepFromEnv, scopeProseLineKept } from "@/lib/p807cq/q04-prompt";
 
 export type QueryProvenance =
   | "planner"
@@ -2831,6 +2832,14 @@ export function pruneValidatedAnswerContent(input: {
       continue;
     }
 
+    // An ordinary Scope sentence is not a scratchpad line. Dropping it would
+    // mark the answer pruned and move a supported answer to partial.
+    if (scopeProseKeepFromEnv() && scopeProseLineKept(trimmed)) {
+      kept.push(line);
+      lineOffset += rawLine.length + 1;
+      continue;
+    }
+
     if (isStructuralHeading(trimmed)) {
       currentSection = trimmed;
       kept.push(trimmed);
@@ -3369,6 +3378,10 @@ export function retainVerifiedProse(
     if (isStructuralHeading(trimmed)) {
       section = trimmed;
       kept.push(trimmed);
+      continue;
+    }
+    if (scopeProseKeepFromEnv() && scopeProseLineKept(trimmed)) {
+      kept.push(rawLine.trimEnd());
       continue;
     }
     if (section === "Best authorities to inspect or cite:" && /^-\s*\[[^\]]+\]/.test(trimmed)) {

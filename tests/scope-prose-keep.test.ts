@@ -8,8 +8,10 @@ import {
   SCOPE_PROSE_KEEP_ENV,
   extractPart3Answer,
   scopeProseKeepFromEnv,
+  scopeProseLineKept,
   stripPartScratchpad,
 } from "../lib/p807cq/q04-prompt";
+import { QUOTE, askRoute, authority } from "./answer-route-harness";
 
 /** Line test and joiner from 4b55d1763ebbefaeea5f939b8b6c0ceab7b26134. */
 function stripPartScratchpadAtBase(text: string): string {
@@ -33,9 +35,26 @@ const PROSE = [
   `   ${CHAMBER}`,
   ` ${CHAMBER}`,
   `${CHAMBER} `,
+  "Scope of the sitting is the Chamber [SO 1].",
+  "Scope of the sitting is the Chamber [Speaker ruling 20/1].",
+  "Scope of the sitting, once called, is the Chamber.",
+  "Scope of the sitting; the House is seated.",
+  "Scope of the rule: the sitting may be suspended.",
+  "Scope of the decision-making Chamber is wide.",
+  "Scope of the sitting (the Chamber) is the vote.",
+  "Scope of the \"sitting\" is the Chamber.",
+  "Scope of the sitting \u2014 the Chamber \u2014 is the vote.",
+  "Scope of the sitting... is the Chamber.",
+  "Scope of the M\u0101ori Affairs debate is the Chamber.",
+  "Scope Of the sitting is the Chamber.",
+  "SCOPE of the sitting is the Chamber.",
+  "scope of the sitting is the Chamber.",
+  "Scope of the division is 2/3 of the House.",
+  "Scope of ruling 20/1 is the Chamber.",
   "Scope note for the draft.",
-  "Scope series remains open.",
-  "Scope of the House's sitting is the Chamber.",
+  "Scope of the action is the object of the vote.",
+  "Scope 2/3 of the House agrees.",
+  "Scope 20/1 is cited.",
 ];
 
 const LABEL_LINES = [
@@ -63,17 +82,20 @@ const LABEL_LINES = [
   "SCOPE [SO 1]: whole",
   "SCOPE 20/1",
   "SCOPE 4/8: different act",
-  "Scope 20/1 is cited.",
   "SCOPE \uFF3BSpeaker ruling 20/1\uFF3D\uFF1A different act",
   "SCOPE Speaker ruling 20/1\uFF1A source ACTOR the Speaker | ACTION order | OBJECT a seat | PROCEEDING debate",
   "SCOPE",
   "SCOPE ",
   "   SCOPE",
   "Scope",
-  "Scope of ruling 20/1 is the Chamber.",
-  "Scope test: your act-identity verdict for that source is same act.",
-  "Scope of the rule: the sitting may be suspended.",
-  "Scope 2/3 of the House agrees.",
+  "Scope custom label same act.",
+  "Scope same act.",
+  "Scope different act.",
+  "Scope the ruling different act.",
+  "SCOPE ACTOR the House ACTION order OBJECT a seat PROCEEDING debate",
+  "SCOPE 20/1: the sitting is the Chamber.",
+  "Scope of the source ACTOR is the member | ACTION suspend | OBJECT the sitting | PROCEEDING debate.",
+  "Scope of the sitting is the Chamber | the gallery.",
 ];
 
 const UNCHANGED_LINES = [
@@ -139,7 +161,7 @@ function promptScopeLines(): string[] {
 
 function decisionSource(): string {
   const source = readFileSync(new URL("../lib/p807cq/q04-prompt.ts", import.meta.url), "utf8");
-  const start = source.indexOf("function scopeScratchpadLabel");
+  const start = source.indexOf("export function scopeProseLineKept");
   const end = source.indexOf("function scratchpadLine");
   assert.equal(start > 0 && end > start, true);
   return source.slice(start, end);
@@ -167,28 +189,18 @@ describe("scope prose keep", { concurrency: 1 }, () => {
     assert.equal(decision.includes("RULING_ID_PREFIX.test(line)"), true);
     assert.equal(decision.includes("SCOPE_SLOT_BODY.test(line)"), true);
     assert.equal(
-      source.includes("const RULING_ID_PREFIX = /^\\s*scope\\s+\\S.*\\b\\d+\\/\\d+\\b/i;"),
+      source.includes("const RULING_ID_PREFIX = /^\\s*scope\\s+(?:(?!of\\b)\\S+\\s+){0,6}\\d+\\/\\d+\\b\\s*(?::|$)/i;"),
       true,
     );
     assert.equal(
-      source.includes("const SCOPE_SLOT_BODY = /\\|[\\s\\S]*\\b(?:source\\s+actor|action|object|proceeding)\\b|\\b(?:source\\s+actor|action|object|proceeding)\\b[\\s\\S]*\\|/i;"),
+      source.includes("const SCOPE_SLOT_BODY = /\\|[\\s\\S]*\\b(?:[Ss]ource\\s+[Aa]ctor|[Aa]ction|[Oo]bject|[Pp]roceeding)\\b|\\b(?:[Ss]ource\\s+[Aa]ctor|[Aa]ction|[Oo]bject|[Pp]roceeding)\\b[\\s\\S]*\\||\\b(?:ACTOR|ACTION|OBJECT|PROCEEDING)\\b[\\s\\S]*\\b(?:ACTOR|ACTION|OBJECT|PROCEEDING)\\b/;"),
       true,
     );
-    assert.equal(
-      source.includes("const ORDINARY_SCOPE_PROSE = /^\\s*Scope\\s+[a-z][A-Za-z0-9'\\u2019/]*(?:\\s+[A-Za-z0-9][A-Za-z0-9'\\u2019/]*)*[.?!]?\\s*$/;"),
-      true,
-    );
-    const sentence = "Scope of ruling 20/1 is the Chamber.";
-    const prose = /^\s*Scope\s+[a-z][A-Za-z0-9'\u2019/]*(?:\s+[A-Za-z0-9][A-Za-z0-9'\u2019/]*)*[.?!]?\s*$/;
-    const slots = /\|[\s\S]*\b(?:source\s+actor|action|object|proceeding)\b|\b(?:source\s+actor|action|object|proceeding)\b[\s\S]*\|/i;
-    assert.equal(prose.test(sentence), true);
-    assert.equal(slots.test(sentence), false);
-    const broken = "SCOPE custom: source ACTOR the House | ACTION suspend";
-    assert.equal(prose.test(broken), false);
-    assert.equal(slots.test(broken), true);
-    const reordered = "Scope of the PROCEEDING is debate | OBJECT the sitting | ACTION suspend | source ACTOR the House.";
-    assert.equal(/^\s*scope\s+\S.*\b\d+\/\d+\b/i.test(reordered), false);
-    assert.equal(slots.test(reordered), true);
+    const rulingSentence = "SCOPE 20/1: the sitting is the Chamber.";
+    const slotSentence = "Scope of the source ACTOR is the member | ACTION suspend | OBJECT the sitting | PROCEEDING debate.";
+    assert.equal(scopeProseLineKept(rulingSentence), false);
+    assert.equal(scopeProseLineKept(slotSentence), false);
+    assert.equal(scopeProseLineKept("Scope of the division is 2/3 of the House."), true);
   });
 
   test("off stripping matches 4b55d176", () => {
@@ -219,7 +231,7 @@ describe("scope prose keep", { concurrency: 1 }, () => {
       });
     }
     assert.equal(compared, samples.length * OFF_VALUES.length);
-    assert.equal(identity, "0a9634bb385ba5a7ab7dd59c9b9b2f6fde9cf69ea1a909f7edb2f07447a14325");
+    assert.equal(identity, "9a32fcc17a553e57fbbfd125c888b46a3d2f878eb10b1b62337e90166a539148");
   });
 
   test("on keeps ordinary Scope prose and strips labels and ambiguous lines", () => {
@@ -273,9 +285,49 @@ describe("scope prose keep", { concurrency: 1 }, () => {
         "The House may suspend the sitting. [SO 1]",
       ].join("\n"));
       assert.equal(body.includes("placemat"), false);
-      assert.equal(body.includes("Speaker"), false);
-      assert.equal(body.includes("20/1"), false);
       assert.equal(body.includes("SO 85"), false);
     });
+  });
+
+  test("ordinary Scope prose survives the route and the answer stays supported", async () => {
+    const prose = "Scope of the sitting is the Chamber.";
+    const cited = "Scope of the sitting is the Chamber [SO 1].";
+    const draft = [
+      "Part 1, CONDITIONS.",
+      "CONDITION 1: a violet lantern vote | matching sources: [SO 1]",
+      "Part 3, ANSWER.",
+      prose,
+      "Bottom line:",
+      cited,
+      `${QUOTE} [SO 1]`,
+      "",
+      "What this means:",
+      `${QUOTE} [SO 1]`,
+      "",
+      "Best authorities to inspect or cite:",
+      "- [SO 1] Suspension",
+      "SCOPE placemat: none",
+      "Scope same act.",
+      "",
+      "Settlement: supported",
+    ].join("\n");
+    const previous = process.env[SCOPE_PROSE_KEEP_ENV];
+    process.env[SCOPE_PROSE_KEEP_ENV] = "1";
+    try {
+      const result = await askRoute({
+        draft,
+        question: "May the House suspend the sitting?",
+        authorities: [authority("SO 1", "s1")],
+      });
+      const served = String(result.done.answerText);
+      assert.equal(served.includes(prose), true);
+      assert.equal(served.includes(cited), true);
+      assert.equal(served.includes("placemat"), false);
+      assert.equal(served.includes("same act"), false);
+      assert.equal(result.done.answerState, "supported");
+    } finally {
+      if (previous === undefined) delete process.env[SCOPE_PROSE_KEEP_ENV];
+      else process.env[SCOPE_PROSE_KEEP_ENV] = previous;
+    }
   });
 });

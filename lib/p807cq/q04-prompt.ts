@@ -113,33 +113,49 @@ export function scopeProseKeepFromEnv(env: NodeJS.ProcessEnv = process.env): boo
 }
 
 /**
- * A ruling id in the label, such as 20/1, in any spelling of the label around it.
- * This is the prefix of a scratchpad SCOPE line.
+ * A ruling id such as 20/1 in the label head of a SCOPE line.
+ * A fraction later in a sentence, such as 2/3, is not this prefix.
  */
-const RULING_ID_PREFIX = /^\s*scope\s+\S.*\b\d+\/\d+\b/i;
+const RULING_ID_PREFIX = /^\s*scope\s+(?:(?!of\b)\S+\s+){0,6}\d+\/\d+\b\s*(?::|$)/i;
 
 /**
- * The prompt slot line, including a broken or reordered one.
- * A pipe and a slot name are enough; the label spelling does not matter.
+ * The prompt slot line, with pipes in any order, or the same slot names written in capitals without pipes.
  */
-const SCOPE_SLOT_BODY = /\|[\s\S]*\b(?:source\s+actor|action|object|proceeding)\b|\b(?:source\s+actor|action|object|proceeding)\b[\s\S]*\|/i;
+const SCOPE_SLOT_BODY = /\|[\s\S]*\b(?:[Ss]ource\s+[Aa]ctor|[Aa]ction|[Oo]bject|[Pp]roceeding)\b|\b(?:[Ss]ource\s+[Aa]ctor|[Aa]ction|[Oo]bject|[Pp]roceeding)\b[\s\S]*\||\b(?:ACTOR|ACTION|OBJECT|PROCEEDING)\b[\s\S]*\b(?:ACTOR|ACTION|OBJECT|PROCEEDING)\b/;
 
-/**
- * Ordinary prose is one sentence: "Scope" and then words.
- * A ruling id or a slot body is still a scratchpad line.
- * Any other character means the line is a label or is ambiguous.
- */
-const ORDINARY_SCOPE_PROSE = /^\s*Scope\s+[a-z][A-Za-z0-9'\u2019/]*(?:\s+[A-Za-z0-9][A-Za-z0-9'\u2019/]*)*[.?!]?\s*$/;
+const CLAUSE_VERB = /\b(?:is|are|was|were|be|been|being|am|may|might|must|shall|should|can|could|will|would|do|does|did|has|have|had|sits?|decide[sd]?|cover[sd]?|remain[sd]?|appl(?:y|ies|ied)|include[sd]?|mean[sd]?)\b/i;
+const STANDING_ORDER_LABEL = /^\s*scope\s+(?:\[?\s*)?(?:standing\s+orders?|s\.?\s*o\.?|so)\b[^:\n]{0,48}:/i;
+const PROSE_CHAR = /[^\p{L}\p{M}\p{N}\s.,;:!?()'"\u2018\u2019\u201C\u201D\u201E\u201F\u00AB\u00BB\u2026\u2010\u2011\u2012\u2013\u2014\u2015\u2212/|-]/u;
 
-function scopeScratchpadLabel(line: string): boolean {
-  if (RULING_ID_PREFIX.test(line)) return true;
-  if (SCOPE_SLOT_BODY.test(line)) return true;
-  return !ORDINARY_SCOPE_PROSE.test(line);
+function withoutCitationBrackets(line: string): string {
+  return line.replace(/\[[^\[\]\n]*\]/g, " ");
+}
+
+/** A sentence that uses Scope as a word, after citation brackets are set aside. */
+function readsAsScopeProse(line: string): boolean {
+  const bare = withoutCitationBrackets(line).replace(/\s+/g, " ").trim();
+  if (!/^scope\s+\S/i.test(bare)) return false;
+  if (PROSE_CHAR.test(bare)) return false;
+  if (STANDING_ORDER_LABEL.test(bare)) return false;
+  const head = bare.split(":")[0] ?? bare;
+  if (bare.includes(":") && !/\b(?:of|for)\b/i.test(head) && !CLAUSE_VERB.test(head)) return false;
+  if (/\b(?:same|different)\s+act\b/i.test(bare) && !CLAUSE_VERB.test(bare)) return false;
+  if (/\|/.test(bare) && !/\b(?:source\s+actor|actor|action|object|proceeding)\b/i.test(bare)) return false;
+  if (CLAUSE_VERB.test(bare)) return true;
+  return /\b(?:of|for)\b/i.test(bare);
+}
+
+/** True when the selector keeps this line: ordinary Scope prose, not a scratchpad label. */
+export function scopeProseLineKept(line: string): boolean {
+  if (!/^\s*scope(?:\s|$)/i.test(line)) return false;
+  if (RULING_ID_PREFIX.test(line)) return false;
+  if (SCOPE_SLOT_BODY.test(line)) return false;
+  return readsAsScopeProse(line);
 }
 
 function scratchpadLine(line: string, keepScopeProse: boolean): boolean {
   if (!keepScopeProse) return SCRATCHPAD_LINE.test(line);
-  if (/^\s*scope(?:\s|$)/i.test(line)) return scopeScratchpadLabel(line);
+  if (/^\s*scope(?:\s|$)/i.test(line)) return !scopeProseLineKept(line);
   return SCRATCHPAD_LINE.test(line);
 }
 
