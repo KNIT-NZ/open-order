@@ -735,6 +735,9 @@ test("a null claim serves only when the bottom line's actor and whole polarity m
   expectCode(listed("Authorities: prohibited."), "CF-POLARITY");
   expectCode(listed("Authorities: the registrar."), "CF-HOLDER");
   expectCode(listed("Authorities: the clerk."), "CF-HOLDER");
+  expectCode(listed("Authorities: clerk."), "CF-HOLDER");
+  expectCode(listed("Authorities: false."), "CF-HOLDER");
+  expectCode(listed("Settlement: false."), "CF-HOLDER");
   expectCode(listed("Authorities: the clerk may note the time."), "CF-HOLDER");
   expectCode(listed("Authorities the clerk notes it."), "CF-HOLDER");
   expectCode(deputy("Yes. May note the time."), "CF-HOLDER");
@@ -772,6 +775,12 @@ test("a null claim serves only when the bottom line's actor and whole polarity m
   expectCode(deputy("Yes. The deputy may note the time. Prohibited."), "CF-POLARITY");
   expectCode(deputy("Yes. The deputy may note the time. Cancelled."), "CF-POLARITY");
   expectCode(deputy("Yes. The deputy may note the clerk."), "CF-HOLDER");
+  expectCode(deputy("Yes. The deputy may note the time. This is false."), "CF-POLARITY");
+  expectCode(deputy("Yes. The deputy may note the time. This is optional."), "CF-POLARITY");
+  expectCode(deputy("Yes. The deputy may note the time. This is the registrar."), "CF-POLARITY");
+  expectCode(deputy("Yes. The deputy may note the time. Only the registrar."), "CF-POLARITY");
+  expectCode(deputy("Yes. The deputy may note the time. This concerns clerk."), "CF-POLARITY");
+  expectCode(deputy("Yes. The deputy may note the time. This reverses it."), "CF-POLARITY");
   assert.equal(deputy("Yes. The deputy may note the time. This follows the rule.").outcome, "pass");
   assert.equal(deputy("Yes. The deputy may note the time. The rule is clear.").outcome, "pass");
   assert.equal(deputy("Yes. The deputy may note the time. This means the deputy notes the time.").outcome, "pass");
