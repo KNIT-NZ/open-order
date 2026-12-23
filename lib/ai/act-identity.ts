@@ -1,5 +1,4 @@
 import { CLOSED_CLASS } from "@/lib/closed-class.js";
-import { suffixStem } from "@/lib/procedural-mechanisms";
 import { parseQuestionAct } from "@/lib/ai/question-act";
 import provisions from "@/lib/ai/operative-provision-data.json";
 
@@ -20,6 +19,7 @@ export type ProvisionCarrier = {
   sectionId?: string;
   sectionKey?: string;
   citationLabel?: string;
+  sectionContent?: string | null;
   operativeProvisions?: readonly { act_id: string; deontic: string }[] | null;
 };
 
@@ -29,7 +29,7 @@ const STORED = provisions as Record<string, OperativeProvision[]>;
 export function storedProvisionCount(): number {
   let count = 0;
   for (const [key, rows] of Object.entries(STORED)) {
-    if (!key.startsWith("so-") && !key.startsWith("appendix-")) continue;
+    if (!key.startsWith("so-") && !key.startsWith("appendix-") && !key.startsWith("sr-")) continue;
     count += rows.length;
   }
   return count;
@@ -42,14 +42,51 @@ function contentWord(text: string): string | null {
   return null;
 }
 
-function objectHead(word: string): string {
-  return word.endsWith("s") && word.length > 4 && !word.endsWith("ss") ? word.slice(0, -1) : word;
+/** Verbs whose infinitive ends in e, so the past drops that e. */
+const E_FINAL = new Set([
+  "move", "name", "state", "note", "close", "use", "require", "notice", "revoke", "include",
+  "provide", "decide", "vote", "divide", "continue", "determine", "propose", "oppose",
+  "prescribe", "approve",
+]);
+
+/** One identity for adjourn and suspend. They are one act. */
+const CANONICAL_VERB: ReadonlyMap<string, string> = new Map([
+  ["adjourn", "suspend"],
+]);
+
+/** Lemma of one verb. Apostrophes are not part of the identity. */
+export function verbLemma(word: string): string {
+  let value = word.toLowerCase().replace(/[^a-z]/g, "");
+  if (value.endsWith("ies") && value.length > 4) value = `${value.slice(0, -3)}y`;
+  else if (value.endsWith("ied") && value.length > 4) value = `${value.slice(0, -3)}y`;
+  else if (value.endsWith("ing") && value.length > 5) value = value.slice(0, -3);
+  else if (value.endsWith("ed") && value.length > 4) value = value.slice(0, -2);
+  else if (value.endsWith("es") && value.length > 4) value = value.slice(0, -2);
+  else if (value.endsWith("s") && value.length > 4 && !value.endsWith("ss")) value = value.slice(0, -1);
+  if (E_FINAL.has(`${value}e`)) value = `${value}e`;
+  return CANONICAL_VERB.get(value) ?? value;
 }
 
-/** Identity of one act, from the verb and object already chosen for it. */
+function objectHead(word: string): string {
+  const plain = word.toLowerCase().replace(/[^a-z]/g, "");
+  return plain.endsWith("s") && plain.length > 4 && !plain.endsWith("ss") ? plain.slice(0, -1) : plain;
+}
+
+/** Head of an object phrase: the last content word, so "suspension motion" is motion. */
+export function objectPhraseHead(tokens: readonly string[]): string | null {
+  let head: string | null = null;
+  for (const word of tokens) {
+    const plain = word.toLowerCase().replace(/[^a-z]/g, "");
+    if (plain.length < 3 || CLOSED_CLASS.has(plain)) continue;
+    head = objectHead(plain);
+  }
+  return head;
+}
+
+/** Identity of one act. Adjourn and suspend share it. The spelling of the provision is not the identity. */
 export function actIdFor(verb: string, object: string): string | null {
-  const stem = suffixStem(verb);
-  const head = objectHead(object.toLowerCase());
+  const stem = verbLemma(verb);
+  const head = objectHead(object);
   if (!stem || stem.length < 3 || CLOSED_CLASS.has(stem)) return null;
   if (head.length < 3 || CLOSED_CLASS.has(head)) return null;
   return `act:${stem}:${head}`;
@@ -68,11 +105,12 @@ export function askedActId(planner: AskedAct, question: string): string | null {
 
 export function provisionsFor(unit: ProvisionCarrier): readonly { act_id: string; deontic: string }[] {
   if (unit.operativeProvisions && unit.operativeProvisions.length > 0) return unit.operativeProvisions;
-  for (const key of [unit.sectionKey, unit.sectionId, unit.citationLabel]) {
+  for (const key of [unit.sectionKey, unit.sectionId]) {
     if (!key) continue;
     const found = STORED[key];
     if (found) return found;
   }
+  if (!unit.sectionId && !unit.sectionKey && unit.citationLabel) return STORED[unit.citationLabel] ?? [];
   return [];
 }
 

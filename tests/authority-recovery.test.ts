@@ -84,6 +84,16 @@ test("a stored act identity keeps the provision, including other words and a pro
   assert.ok(storedProvisionCount() > 0);
   assert.equal(unitGovernsAskedAct({ sectionId: "so-50" }, SUSPEND, SUSPEND_QUESTION), true);
   assert.equal(unitGovernsAskedAct({ sectionId: "so-50" }, { action: "debate the sitting", verb: "debate", object: "sitting" }, SUSPEND_QUESTION), false);
+  const MOVE = { action: "move a motion to suspend Standing Orders", verb: "move", object: "motion" };
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-4" }, MOVE, "May a member move a motion to suspend Standing Orders?"), true);
+  const MEETING = "May the committee suspend the meeting?";
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-213" }, { action: "suspend the meeting", verb: "suspend", object: "meeting" }, MEETING), true);
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-213" }, { action: "adjourn the meeting", verb: "adjourn", object: "meeting" }, MEETING), true);
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-41" }, { action: "adjourn the House", verb: "adjourn", object: "house" }, "Does the Speaker adjourn the House?"), true);
+  const orderedOut = "The Speaker may order a member whose conduct is grossly disorderly to withdraw immediately from the Chamber.";
+  const withdrawMember = { action: "withdraw member", verb: "withdraw", object: "member" };
+  assert.equal(unitGovernsAskedAct({ sectionContent: orderedOut }, withdrawMember, "Can the Speaker order them out?"), false);
+  assert.equal(selectedUnitStays({ sectionContent: orderedOut }, withdrawMember, "Can the Speaker order them out?"), true);
   const same = { operativeProvisions: [SUSPEND_ACT] };
   for (const text of [ADJOURN, PASSIVE, "The House may interrupt the sitting.", "The sitting is adjourned by leave of the House."]) {
     assert.equal(unitGovernsAskedAct({ ...same, sectionContent: text } as { operativeProvisions: OperativeProvision[] }, SUSPEND, SUSPEND_QUESTION), true, text);
@@ -351,8 +361,8 @@ test("with the selector off the same inputs stay as before, and with it on only 
   const mentionOn = await runRoute({
     question: EXPLAIN_QUESTION, kind: "procedure", facts: [], ...SUSPEND, pack: [mention], retrieved: [mention], selector: "1",
   });
-  assert.equal(mentionOn.abstained, true);
-  assert.deepEqual(mentionOn.shown, []);
+  assert.equal(mentionOn.abstained, false);
+  assert.deepEqual(mentionOn.shown, ["SO 8806"]);
 
   const differentOn = await runRoute({
     question: EXPLAIN_QUESTION, kind: "procedure", facts: [], ...SUSPEND, pack: [postpone], retrieved: [postpone], selector: "1",

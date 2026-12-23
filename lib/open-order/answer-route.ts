@@ -1605,7 +1605,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             for (const search of searches) {
               for (const result of search.results) {
                 if (!result.sectionId || seen.has(result.sectionId) || bodiless(result)) continue;
-                if (!selectedUnitStays(result, offlinePlannerAct, question)) continue;
+                if (!unitGovernsAskedAct(result, offlinePlannerAct, question)) continue;
                 seen.add(result.sectionId);
                 admitted.push(result);
                 if (admitted.length >= 4) break;

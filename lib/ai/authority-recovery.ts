@@ -1,5 +1,6 @@
 import { parseQuestionAct } from "@/lib/ai/question-act";
-import { provisionGovernsAskedAct, type ProvisionCarrier } from "@/lib/ai/act-identity";
+import { askedActId, provisionsFor, provisionGovernsAskedAct, type ProvisionCarrier } from "@/lib/ai/act-identity";
+import { quoteAttestsActAndObject } from "@/lib/procedural-mechanisms";
 
 /**
  * Default off. Active only when the variable is exactly "1".
@@ -55,8 +56,9 @@ export function unitGovernsAskedAct(
 }
 
 /**
- * Selector-on keep. The same stored act identity as unitGovernsAskedAct.
- * When the question and the planner name no act, the check does not apply.
+ * Selector-on keep. A stored identity decides when the unit has one.
+ * A unit with no stored identity is not cleared when the selector-off act check keeps it,
+ * and it is not recovered by that check either: recovery uses unitGovernsAskedAct.
  */
 export function selectedUnitStays(
   unit: ProvisionCarrier | string | null | undefined,
@@ -64,5 +66,14 @@ export function selectedUnitStays(
   question: string,
 ): boolean {
   if (!askedActPresent(planner, question)) return true;
-  return unitGovernsAskedAct(unit, planner, question);
+  const source = carrier(unit);
+  const rows = provisionsFor(source);
+  const id = askedActId(planner, question);
+  if (rows.length > 0 && id) return rows.some((item) => item.act_id === id);
+  return quoteAttestsActAndObject(
+    "sectionContent" in source ? String(source.sectionContent ?? "") : "",
+    planner.action ?? "",
+    planner.verb ?? "",
+    planner.object ?? "",
+  );
 }
