@@ -1,7 +1,7 @@
 // Citation scans stay equivalent to the patterns they replaced and stay linear.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { assessCitations, isListJoiner, isNumberRangeBracket, stripCountPhraseEdges, type ScanSteps } from "../lib/citations/grammar";
+import { assessCitations, isNumberRangeBracket, stripCountPhraseEdges, type ScanSteps } from "../lib/citations/grammar";
 import { outageInlineHeadingParts, splitSentences } from "../lib/procedural-reasoning";
 
 const JS_WHITESPACE = [
@@ -95,12 +95,48 @@ function assertStepLinear(work: (steps: ScanSteps, count: number) => void, count
   assert.ok(wider <= base * 4.5 + c, `${count} ${base} steps, ${count * 4} ${wider} steps`);
 }
 
-test("a list gap matches the base joiner rule for every generated gap", () => {
-  const previous = /^\s*[,;]?\s*(?:and|or|&)?\s*$/i;
-  for (const gap of shortStrings()) assert.equal(isListJoiner(gap), previous.test(gap), JSON.stringify(gap));
-  const heavy = `${"\t".repeat(40)}${"\n".repeat(40)}x`;
-  assert.equal(isListJoiner(heavy), previous.test(heavy));
-  assert.equal(isListJoiner(`${"\t".repeat(40)}${"\n".repeat(40)}`), true);
+test("a list gap of whitespace, a comma and and or an ampersand binds a shared edition", () => {
+  const admitted = ["SO 1", "SO 2"].map((citationLabel) => ({ citationLabel, sectionContent: "The House sits." }));
+  for (const gap of [" ", ",", ";", " and ", " or ", " & ", "\t", "\u00a0"]) {
+    const graded = assessCitations(`SO 1${gap}SO 2 (1990).`, admitted);
+    const first = graded.mentions.find((mention) => mention.ref === "SO 1");
+    assert.equal(first?.code, "ungrounded-edition", JSON.stringify(gap));
+  }
+  for (const gap of [" x ", ", x ", " andor ", ",,"]) {
+    const graded = assessCitations(`SO 1${gap}SO 2 (1990).`, admitted);
+    const first = graded.mentions.find((mention) => mention.ref === "SO 1");
+    assert.equal(first?.code, "grounded", JSON.stringify(gap));
+  }
+});
+
+test("a bracket joiner matches the base rule, including a following digit, underscore or letter", () => {
+  const rule = /(?:^|[^A-Za-z])(?:and|or|plus)\b|[,;&+]/i;
+  const admitted = [{ citationLabel: "SO 1", sectionContent: "" }];
+  const alphabet = [..."andorplusx _"];
+  const gaps = [""];
+  for (const word of ["and", "or", "plus", "AND", "Or", "PLUS"]) {
+    for (const suffix of ["", " ", "_", "1", "2", "9", "a", "b", "x", "A", "0"]) {
+      gaps.push(word + suffix, ` ${word}${suffix}`, `x${word}${suffix}`, `_${word}${suffix}`);
+    }
+  }
+  for (const mark of [",", ";", "&", "+", " ,", ", ", " and", " or", " plus"]) gaps.push(mark);
+  let seed = 0x6d2b79f5;
+  const next = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 2 ** 32;
+  };
+  for (let index = 0; index < 400; index += 1) {
+    const length = 1 + Math.floor(next() * 8);
+    let gap = "";
+    for (let cursor = 0; cursor < length; cursor += 1) gap += alphabet[Math.floor(next() * alphabet.length)]!;
+    gaps.push(gap);
+  }
+  for (const gap of gaps) {
+    const prefix = `SO 1 ${gap}`;
+    const graded = assessCitations(`[${prefix} (note)]`, admitted);
+    const split = graded.mentions.some((mention) => mention.ref === "(note)");
+    assert.equal(split, rule.test(`${prefix} `), JSON.stringify(gap));
+  }
 });
 
 test("range brackets match the previous opener patterns", () => {

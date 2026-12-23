@@ -1,6 +1,7 @@
 // Citation scan hygiene: linear scans, per-call custody, step counts, and opt-in emitter labels.
 import assert from "node:assert/strict";
 import test from "node:test";
+import * as grammar from "../lib/citations/grammar";
 import {
   assessCitations,
   countClaimFailure,
@@ -69,6 +70,10 @@ test("embedded cross-references stay liberal unless the 256 cap is on", () => {
   assert.deepEqual(proseOrders(long, true), ["SO 2"]);
   assert.deepEqual(checkWitnessCite("[3/4 of members]", null, ON).guards, ["G-NO-QTY"]);
   assert.deepEqual(checkWitnessCite("[SO 104 ff.]", null, ON).guards, ["G-NO-OPEN"]);
+});
+
+test("isListJoiner is not exported", () => {
+  assert.equal(Object.hasOwn(grammar, "isListJoiner"), false);
 });
 
 test("a joiner word followed by a digit or underscore is not a joiner", () => {
