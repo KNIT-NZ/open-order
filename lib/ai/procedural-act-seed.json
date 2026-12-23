@@ -32,7 +32,8 @@
   {
     "act_id": "pa-04",
     "terms": [
-      "move a suspension motion"
+      "move a suspension motion",
+      "suspension motion"
     ]
   },
   {
@@ -189,7 +190,8 @@
   {
     "act_id": "pa-27",
     "terms": [
-      "interrupt the business"
+      "interrupt the business",
+      "interruption of business"
     ]
   },
   {
@@ -2333,7 +2335,7 @@
   {
     "act_id": "pa-392",
     "terms": [
-      "address the Speaker in English, Māori, or New Zealand Sign Language"
+      "address the Speaker in English, M\u0101ori, or New Zealand Sign Language"
     ]
   },
   {
@@ -3319,7 +3321,7 @@
   {
     "act_id": "pa-557",
     "terms": [
-      "present a petition in English or Māori"
+      "present a petition in English or M\u0101ori"
     ]
   },
   {
@@ -3975,7 +3977,9 @@
   {
     "act_id": "pa-666",
     "terms": [
-      "ask for a legal interpretation"
+      "ask for a legal interpretation",
+      "ask for a legal opinion",
+      "ask a Minister for a legal opinion"
     ]
   },
   {
@@ -3999,8 +4003,10 @@
   {
     "act_id": "pa-670",
     "terms": [
-      "move a further amendment"
-    ]
+      "move a further amendment",
+      "move a second amendment"
+    ],
+    "containing_act": "pa-698"
   },
   {
     "act_id": "pa-671",
@@ -4181,6 +4187,12 @@
     "act_id": "pa-700",
     "terms": [
       "record an abstention by proxy on the election of a Speaker"
+    ]
+  },
+  {
+    "act_id": "pa-701",
+    "terms": [
+      "name a member in committee of the whole House"
     ]
   }
 ]

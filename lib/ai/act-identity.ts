@@ -11,6 +11,8 @@ type AskedAct = { verb?: string | null; action?: string | null; object?: string 
 export type ProceduralAct = {
   act_id: string;
   terms: readonly string[];
+  /** The broader inventory act this act is a kind of, when one is authored. */
+  containing_act?: string;
 };
 
 export type Deontic = "must" | "must_not" | "may" | "may_not" | "nothing_requires" | "is" | "is_not";
@@ -84,7 +86,7 @@ function lemmas(text: string): string[] {
   const out: string[] = [];
   const words = String(text ?? "").toLowerCase().replace(/['’]/g, "").split(/[^a-z]+/).filter((word) => word.length > 0);
   words.forEach((raw, index) => {
-    if (index === 0 && raw === "be") {
+    if (raw === "be") {
       out.push("be");
       return;
     }
@@ -95,28 +97,97 @@ function lemmas(text: string): string[] {
   return out;
 }
 
-/** The inventory act named by a phrase, through the terms stored on each entry. */
-export function resolveActId(phrase: string): string | null {
+const CONTAINING = new Map<string, string>();
+for (const entry of INVENTORY) {
+  if (entry.containing_act) CONTAINING.set(entry.act_id, entry.containing_act);
+}
+
+type ActHit = { id: string; score: number; lemmas: readonly string[] };
+
+function actHits(phrase: string): ActHit[] {
   const words = new Set(lemmas(phrase));
-  if (words.size === 0) return null;
-  let best: { id: string; score: number } | null = null;
+  if (words.size === 0) return [];
+  const found: ActHit[] = [];
   for (const entry of INVENTORY) {
+    let best: ActHit | null = null;
     for (const term of entry.terms) {
       const termWords = lemmas(term);
       if (termWords.length < 1 || !termWords.every((word) => words.has(word))) continue;
-      if (!best || termWords.length > best.score) best = { id: entry.act_id, score: termWords.length };
+      if (!best || termWords.length > best.score) best = { id: entry.act_id, score: termWords.length, lemmas: termWords };
     }
+    if (best) found.push(best);
   }
+  return found;
+}
+
+/** A stored act is a kind of a broader act when the authored relation says so. Downward only. */
+function isKindOf(kind: string, broader: string): boolean {
+  const seen = new Set<string>();
+  let current = CONTAINING.get(kind);
+  while (current && !seen.has(current)) {
+    if (current === broader) return true;
+    seen.add(current);
+    current = CONTAINING.get(current);
+  }
+  return false;
+}
+
+const CIRCUMSTANCE = /^(if|when|while|where|after|before|during|once)\b([^,]*),\s*(.+)$/i;
+const CIRCUMSTANCE_MARKER = /\b(?:if|when|while|where|after|before|during|once)\b/gi;
+
+function circumstanceSplits(question: string): Array<{ main: string; circumstance: string }> {
+  const splits: Array<{ main: string; circumstance: string }> = [];
+  const leading = question.match(CIRCUMSTANCE);
+  if (leading?.[3]) splits.push({ circumstance: question.slice(0, question.length - leading[3].length), main: leading[3] });
+  for (const marker of question.matchAll(CIRCUMSTANCE_MARKER)) {
+    const index = marker.index ?? 0;
+    if (index === 0) continue;
+    const main = question.slice(0, index).trim();
+    const circumstance = question.slice(index).trim();
+    if (main && circumstance) splits.push({ main, circumstance });
+  }
+  return splits;
+}
+
+function chooseAct(candidates: readonly ActHit[]): string | null {
+  const present = new Set(candidates.map((hit) => hit.id));
+  const narrowed = candidates.filter((hit) => !candidates.some((other) => other.id !== hit.id && present.has(other.id) && isKindOf(other.id, hit.id)));
+  let best: ActHit | null = null;
+  for (const hit of narrowed) if (!best || hit.score > best.score) best = hit;
   return best?.id ?? null;
 }
 
 /**
- * The asked act, resolved from the question itself through the stored terms.
- * The question must name that act: every word of a stored term is in the question.
- * A broader question does not resolve to a more specific term. A planner act does not override the question.
+ * The inventory act named by a phrase. A term that occurs only in a circumstance
+ * or a condition does not decide the act when the rest of the phrase names one.
+ * A named kind of a broader act is that kind. The broader act is used when the
+ * phrase names only the broader act.
+ */
+export function resolveActId(phrase: string): string | null {
+  let candidates = actHits(phrase);
+  if (candidates.length === 0) return null;
+  for (const split of circumstanceSplits(phrase)) {
+    const mainHits = actHits(split.main);
+    if (mainHits.length === 0) continue;
+    const extendsMain = candidates.filter((hit) => mainHits.some((mainHit) =>
+      mainHit.lemmas.every((word) => hit.lemmas.includes(word)) && hit.score > mainHit.score));
+    const seen = new Set(mainHits.map((hit) => hit.id));
+    candidates = [...mainHits, ...extendsMain.filter((hit) => !seen.has(hit.id))];
+  }
+  return chooseAct(candidates);
+}
+
+/**
+ * The asked act, resolved from the act the question itself asks about.
+ * A planner act does not override the question.
  */
 export function askedActId(_planner: AskedAct, question: string): string | null {
   return resolveActId(question);
+}
+
+/** True when the stored act is the asked act, or a kind of the asked act. Not the reverse, and not a sibling. */
+export function actContainsAskedAct(storedActId: string, asked: string): boolean {
+  return storedActId === asked || isKindOf(storedActId, asked);
 }
 
 /** Provisions that carry a stored act identity. Each section is counted once. */
@@ -143,5 +214,5 @@ export function provisionsFor(unit: ProvisionCarrier): readonly { act_id: string
 export function provisionGovernsAskedAct(unit: ProvisionCarrier, planner: AskedAct, question: string): boolean {
   const id = askedActId(planner, question);
   if (!id) return false;
-  return provisionsFor(unit).some((item) => item.act_id === id);
+  return provisionsFor(unit).some((item) => actContainsAskedAct(item.act_id, id));
 }

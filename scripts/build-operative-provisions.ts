@@ -11,8 +11,17 @@ type Provision = { act_id: string; deontic: Deontic };
 const DEONTIC = new Set<Deontic>(["must", "must_not", "may", "may_not", "nothing_requires", "is", "is_not"]);
 
 const seed = JSON.parse(readFileSync(new URL("../lib/ai/procedural-act-seed.json", import.meta.url), "utf8")) as ProceduralAct[];
-const inventory: ProceduralAct[] = seed.map((entry) => ({ act_id: entry.act_id, terms: [...entry.terms] }));
+const inventory: ProceduralAct[] = seed.map((entry) => ({
+  act_id: entry.act_id,
+  terms: [...entry.terms],
+  ...(entry.containing_act ? { containing_act: entry.containing_act } : {}),
+}));
 const actIds = new Set(inventory.map((entry) => entry.act_id));
+for (const entry of inventory) {
+  if (!entry.containing_act) continue;
+  if (!actIds.has(entry.containing_act)) throw new Error(`${entry.act_id} names an unknown containing act ${entry.containing_act}`);
+  if (entry.containing_act === entry.act_id) throw new Error(`${entry.act_id} contains itself`);
+}
 
 const record = JSON.parse(readFileSync(new URL("../lib/ai/operative-provision-record.json", import.meta.url), "utf8")) as Record<string, Provision[]>;
 const retrieved = JSON.parse(readFileSync(new URL("../lib/ai/retrieved-labels.json", import.meta.url), "utf8")) as {
