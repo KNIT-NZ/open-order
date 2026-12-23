@@ -222,15 +222,27 @@ function clausesOf(body: string, holder: string | null, unitText: string): Serve
   return clauses;
 }
 
-/** An authorities or settlement line is exempt only when it states no holder, act, object or polarity. */
-function isBareListLine(clause: string, holder: string | null, unitText: string): boolean {
-  const listed = /\b(?:authorities|settlement)\b/i.test(clause) || /^(?:so|sr)\s+[\d/a-z]+$/i.test(clause);
-  if (!listed) return false;
+const SETTLEMENT_STATUS = new Set(["supported", "partial"]);
+
+/**
+ * An authorities or settlement line is exempt only when its residue states no holder, act, object or polarity.
+ * A heading's own infinitives are not a claim. A settlement status is the settlement record.
+ */
+function isBareListLine(clause: string, _holder: string | null, _unitText: string): boolean {
+  if (/^(?:so|sr)\s+[\d/a-z]+$/i.test(clause)) return true;
+  if (!/\b(?:authorities|settlement)\b/i.test(clause)) return false;
   const words = wordsOf(clause);
-  if (words.some((word) => isModalWord(word) || isNegationWord(word))) return false;
-  if (holder && words.join(" ").includes(holder)) return false;
-  if (assignsOtherHolder(words, holder, unitText) || namesOtherHolder(clause, holder, unitText, "", true, false)) return false;
-  return !wrongSealedObject(words, holder, unitText);
+  const label = new Set(["authorities", "authority", "settlement", "best"]);
+  const residue: string[] = [];
+  for (let index = 0; index < words.length; index += 1) {
+    const word = words[index];
+    if (label.has(word) || FUNCTION.has(word)) continue;
+    const determined = words[index - 1] === "the" || words[index - 1] === "a" || words[index - 1] === "an";
+    if (!determined && !isFiniteVerb(word) && !isVerbal(word)) continue;
+    residue.push(word);
+  }
+  if (residue.length === 0) return true;
+  return /\bsettlement\b/i.test(clause) && residue.every((word) => SETTLEMENT_STATUS.has(word));
 }
 
 function holderPhrase(holderId: string): string {
@@ -410,6 +422,41 @@ function wrongSealedObject(words: string[], holder: string | null, unitText: str
   return false;
 }
 
+const INDEFINITE = new Set(["someone", "somebody", "anyone", "anybody", "everyone", "everybody"]);
+
+function determinerHeads(words: string[]): string[] {
+  const heads: string[] = [];
+  for (let index = 0; index < words.length; index += 1) {
+    if (words[index] !== "the" && words[index] !== "a" && words[index] !== "an") continue;
+    const next = words[index + 1] ?? "";
+    if (next && !FUNCTION.has(next)) heads.push(stem(next));
+  }
+  return heads;
+}
+
+/**
+ * Commentary that does not name another holder, replace the sealed act or object, or state a polarity.
+ * A copula with a non-verbal complement is commentary. So is a sentence whose only new noun is "rule".
+ */
+function changesNeither(words: string[], holder: string | null, unitText: string, otherHolder: boolean): boolean {
+  if (otherHolder || words.some((word) => isNegationWord(word) || INDEFINITE.has(word))) return false;
+  const sealed = sealedPredicate(unitText);
+  const actsOnObject = sealed.object.length > 0
+    && words.some((word) => stem(word) === sealed.object)
+    && words.some((word) => isFiniteVerb(word) && stem(word) !== sealed.verb);
+  if (actsOnObject) return false;
+  const content = words.filter((word) => !FUNCTION.has(word));
+  const polarityWord = (word: string) => isVerbal(word) || /en$/.test(word);
+  const copula = words.some((word) => word === "is" || word === "are" || word === "was" || word === "were" || word === "be");
+  if (copula && content.some(polarityWord)) return false;
+  if (content.length === 1 && (polarityWord(content[0]) || isFiniteVerb(content[0]))) return false;
+  const foreign = determinerHeads(words).filter((head) => head !== holder && head !== sealed.object && !appearsIn(head, unitText));
+  if (foreign.length === 0) return true;
+  const lexical = words.some((word) => isFiniteVerb(word));
+  if (!lexical) return !content.some(polarityWord);
+  return foreign.every((head) => head === "rule");
+}
+
 function restatesAct(words: string[], holder: string | null, unitText: string): boolean {
   const sealed = sealedPredicate(unitText);
   if (!sealed.verb || holder === null) return false;
@@ -438,7 +485,8 @@ function readClause(sentence: string, holder: string | null, unitText: string): 
       && !words.some((word) => isNegationWord(word))
       && !otherHolder
       && !wrongSealedObject(words, holder, unitText);
-    return { kind: "other", actor: "", polarity: affirms ? "yes" : null, holderFail: otherHolder, affirms };
+    const explanatory = affirms || changesNeither(words, holder, unitText, otherHolder);
+    return { kind: "other", actor: "", polarity: explanatory ? "yes" : null, holderFail: otherHolder, affirms };
   }
   const actor = actorPhrase(words.slice(0, found.index));
   if (!recognised) {

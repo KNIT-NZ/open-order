@@ -728,6 +728,13 @@ test("a null claim serves only when the bottom line's actor and whole polarity m
   assert.equal(deputy("Yes. The deputy may note the time and may note the time.").outcome, "pass");
   const listed = (tail: string) => run(EA, null, planOf("act-note", "deputy"), [], EA.field_set, EA.unit_text, `Bottom line:\nYes. The deputy may note the time.\n\n${tail}`);
   assert.equal(listed("Authorities:\nSO 9005A\n\nSettlement: supported").outcome, "pass");
+  assert.equal(listed("Authorities:").outcome, "pass");
+  expectCode(listed("Authorities: this concerns the registrar."), "CF-POLARITY");
+  expectCode(listed("Authorities: reversed."), "CF-POLARITY");
+  expectCode(listed("Settlement: reversed."), "CF-POLARITY");
+  expectCode(listed("Authorities: prohibited."), "CF-POLARITY");
+  expectCode(listed("Authorities: the registrar."), "CF-HOLDER");
+  expectCode(listed("Authorities: the clerk."), "CF-HOLDER");
   expectCode(listed("Authorities: the clerk may note the time."), "CF-HOLDER");
   expectCode(listed("Authorities the clerk notes it."), "CF-HOLDER");
   expectCode(deputy("Yes. May note the time."), "CF-HOLDER");
@@ -765,6 +772,8 @@ test("a null claim serves only when the bottom line's actor and whole polarity m
   expectCode(deputy("Yes. The deputy may note the time. Prohibited."), "CF-POLARITY");
   expectCode(deputy("Yes. The deputy may note the time. Cancelled."), "CF-POLARITY");
   expectCode(deputy("Yes. The deputy may note the clerk."), "CF-HOLDER");
+  assert.equal(deputy("Yes. The deputy may note the time. This follows the rule.").outcome, "pass");
+  assert.equal(deputy("Yes. The deputy may note the time. The rule is clear.").outcome, "pass");
   assert.equal(deputy("Yes. The deputy may note the time. This means the deputy notes the time.").outcome, "pass");
   assert.equal(deputy("Yes. This means the deputy notes the time.").outcome, "pass");
   expectCode(multiRun("Yes. The deputy may note the time."), "CF-HOLDER");
