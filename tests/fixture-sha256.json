@@ -84,6 +84,14 @@
     "client-skew/f6d4b1f8/lib/open-order/public-diagnostics.ts": "203882c6897cf00fb4c6a1b2ebc2c47ee20e8c118f56ac835dd80aadf678cf54",
     "client-skew/f6d4b1f8/lib/open-order/status-line.ts": "9d4634b08470f2245c8d7fcaa13a87e2eaa205c7bb80595328e0bfd143de3161",
     "client-skew/f6d4b1f8/lib/open-order/types.ts": "53678e7aa09450a3b1034eb3dbf7e4bc8507edb88da11105161957d1ddac93ed",
-    "served-identity-main.json": "f306ea31fb64965c6829f3b237101ef41cf41fc75e53d2ad942bac31f52eea05"
+    "served-identity-main.json": "f306ea31fb64965c6829f3b237101ef41cf41fc75e53d2ad942bac31f52eea05",
+    "condition-data/so-9001.json": "e396b22e969e936d27366f142c6e2cad6869090305199f1b23580c5c9c16873a",
+    "condition-data/so-9002.json": "88561ecad066b4477446b5f259b8c75bc145ceeb713d5a53d100ea302982d0e3",
+    "condition-data/so-9003.json": "4b2c50ad55cbba9b666aec4bcf73bd255da37fa00aff9f4d58eafcbdd737eb5c",
+    "condition-data/so-9004.json": "b31133eef3d8537d80af94d7a35c63d0f8e72cba3e650b98a99d41373caa15a3",
+    "condition-data/so-9005.json": "63111b5092f6284fc52bb467782f11ece0110138be4803a2e804d8cf854e9bc0",
+    "condition-data/so-9005a.json": "2fe66715dbc7e0616991ca7e5ed58406e0cc06025f339cd6a899008533ac6de7",
+    "condition-data/sr-901-1.json": "d28d5479ab94865e9ae33fd21ff1da14fe91a60d78628fd813db2580b99a8148",
+    "condition-data/sr-901-1-copula.json": "1f1e383a52b8599267f100b70eb63daefd6ed44aa0643e6ccf85f28db22eb291"
   }
 }

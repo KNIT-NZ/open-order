@@ -1,0 +1,233 @@
+{
+  "synthetic": true,
+  "unit_key": "so-9004",
+  "unit_text": "(1) A member may move a motion.\n(2) Despite paragraph (1), a member may not move a motion after the adjournment.\n(3) If a motion is moved, the clerk must record it.",
+  "field_set": {
+    "schema_version": "condition-data/1",
+    "unit_key": "so-9004",
+    "citation_label": "SO 9004",
+    "section_sha256": "c9a76d1accd0526cf7ce77749d1c508eaa6eac1e0c760091ce7d4d04658f2722",
+    "corpus_blob": "synthetic-corpus",
+    "field_set_sha256": "f0bc238f0f6f2c8a2939c65da60c4d19fc9cb3bf6e32853c8aff33162034056a",
+    "nodes": [
+      {
+        "key": "so-9004",
+        "ord": 0,
+        "parent": null
+      },
+      {
+        "key": "so-9004(1)",
+        "ord": 1,
+        "parent": "so-9004"
+      },
+      {
+        "key": "so-9004(2)",
+        "ord": 2,
+        "parent": "so-9004"
+      },
+      {
+        "key": "so-9004(3)",
+        "ord": 3,
+        "parent": "so-9004"
+      }
+    ],
+    "lead_ins": [],
+    "provisions": [
+      {
+        "pin_key": "so-9004(1)",
+        "host": "so-9004(1)",
+        "span": [
+          0,
+          31
+        ],
+        "span_sha": "914f6257",
+        "kind": "permission",
+        "holder_id": "member",
+        "act_id": "act-move",
+        "act_terms": [],
+        "deontic": "may",
+        "source": "so",
+        "conditions": [],
+        "exceptions": [
+          "E4"
+        ],
+        "qualifiers": [],
+        "complement": null
+      },
+      {
+        "pin_key": "so-9004(2)",
+        "host": "so-9004(2)",
+        "span": [
+          32,
+          112
+        ],
+        "span_sha": "a5f866b1",
+        "kind": "prohibition",
+        "holder_id": "member",
+        "act_id": "act-move-late",
+        "act_terms": [],
+        "deontic": "may_not",
+        "source": "so",
+        "conditions": [],
+        "exceptions": [],
+        "qualifiers": [],
+        "complement": null
+      },
+      {
+        "pin_key": "so-9004(3)",
+        "host": "so-9004(3)",
+        "span": [
+          113,
+          164
+        ],
+        "span_sha": "d073e5b0",
+        "kind": "duty",
+        "holder_id": "clerk",
+        "act_id": "act-record",
+        "act_terms": [],
+        "deontic": "must",
+        "source": "so",
+        "conditions": [
+          "C4"
+        ],
+        "exceptions": [],
+        "qualifiers": [],
+        "complement": null
+      }
+    ],
+    "conditions": [
+      {
+        "rec": "so-9004(3)|2",
+        "host": "so-9004(3)",
+        "host_role": "body",
+        "attaches_to": [
+          "so-9004(3)"
+        ],
+        "scope_mode": "node",
+        "scope_end": {
+          "kind": "node_end",
+          "at": "so-9004(3)"
+        },
+        "narrowed": false,
+        "refs": [],
+        "revoked_hit": false,
+        "id": "C4",
+        "placement": "inline",
+        "polarity": "if",
+        "connective": "single",
+        "opinion_holder": null,
+        "span": [
+          117,
+          137
+        ],
+        "span_sha": "dc73d54d",
+        "limbs": [
+          {
+            "id": "C4.1",
+            "key": null,
+            "span": [
+              117,
+              137
+            ],
+            "span_sha": "dc73d54d",
+            "carry_forms": [
+              "a motion is moved"
+            ],
+            "fixed_forms": [
+              "a motion is moved"
+            ],
+            "lemmas": []
+          }
+        ],
+        "entailed_by": []
+      }
+    ],
+    "exceptions": [
+      {
+        "rec": "so-9004(2)|1",
+        "host": "so-9004(2)",
+        "host_role": "body",
+        "attaches_to": [
+          "so-9004(1)"
+        ],
+        "scope_mode": "node",
+        "scope_end": {
+          "kind": "node_end",
+          "at": "so-9004(2)"
+        },
+        "narrowed": false,
+        "refs": [
+          {
+            "target": "so-9004(1)",
+            "relation": "sibling",
+            "form": "absolute"
+          }
+        ],
+        "revoked_hit": false,
+        "id": "E4",
+        "by_pin": "so-9004(2)",
+        "effect": "disapplies",
+        "targets": [
+          "so-9004(1)"
+        ],
+        "polarity": "where",
+        "connective": "single",
+        "opinion_holder": null,
+        "span": [
+          36,
+          112
+        ],
+        "span_sha": "ab12acb0",
+        "limbs": [
+          {
+            "id": "E4.1",
+            "key": null,
+            "span": [
+              36,
+              112
+            ],
+            "span_sha": "ab12acb0",
+            "carry_forms": [
+              "after the adjournment"
+            ],
+            "fixed_forms": [
+              "after the adjournment"
+            ],
+            "lemmas": []
+          }
+        ]
+      }
+    ],
+    "qualifiers": [],
+    "provenance": {
+      "generator": "condition-data-fixture",
+      "corpus_blob": "synthetic-corpus",
+      "section_sha256": "c9a76d1accd0526cf7ce77749d1c508eaa6eac1e0c760091ce7d4d04658f2722"
+    },
+    "review": [
+      {
+        "role": "doctrine",
+        "verdict": "accept",
+        "field_set_sha256": "f0bc238f0f6f2c8a2939c65da60c4d19fc9cb3bf6e32853c8aff33162034056a",
+        "section_sha256": "c9a76d1accd0526cf7ce77749d1c508eaa6eac1e0c760091ce7d4d04658f2722",
+        "open_annotations": 0
+      },
+      {
+        "role": "keys",
+        "verdict": "accept",
+        "field_set_sha256": "f0bc238f0f6f2c8a2939c65da60c4d19fc9cb3bf6e32853c8aff33162034056a",
+        "section_sha256": "c9a76d1accd0526cf7ce77749d1c508eaa6eac1e0c760091ce7d4d04658f2722",
+        "open_annotations": 0
+      }
+    ]
+  },
+  "manifest_entry": {
+    "file": "so-9004.json",
+    "section_sha256": "c9a76d1accd0526cf7ce77749d1c508eaa6eac1e0c760091ce7d4d04658f2722",
+    "field_set_sha256": "f0bc238f0f6f2c8a2939c65da60c4d19fc9cb3bf6e32853c8aff33162034056a",
+    "review_sha256": {
+      "doctrine": "55ce71488c5d6edaa40eaa7ee2e954e1f821e9d9684e27502ee15d4ab269db0d",
+      "keys": "e6343a247c57dd4c983c530f7972f983d6e5435157f49d638af31f46b7b2318c"
+    }
+  }
+}

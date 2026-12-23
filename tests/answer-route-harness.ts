@@ -131,6 +131,8 @@ export type AskInput = {
   terminal?: "done" | "error";
   /** Route under test; the module route when absent. */
   route?: RunAnswerRoute;
+  /** Passes the condition-data test seam. Absent leaves the route to read the flag. */
+  conditionData?: boolean;
 };
 
 export type AskResult = {
@@ -220,6 +222,7 @@ export async function askRoute(input: AskInput): Promise<AskResult> {
       streamText: input.providers?.streamText ?? streamText,
       retryClock: input.retryClock,
       applyAnswerCheck: input.applyAnswerCheck,
+      conditionData: input.conditionData,
       observeTerminal: (seen) => { terminal = seen; },
       loadEditionFacts: async () => input.facts ?? EF_OK,
       searchProceduralAuthorities: async (): Promise<ProceduralSearchResponse> => ({

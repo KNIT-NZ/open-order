@@ -1,0 +1,80 @@
+{
+  "synthetic": true,
+  "unit_key": "so-9005a",
+  "unit_text": "(1) The deputy may note the time.",
+  "field_set": {
+    "schema_version": "condition-data/1",
+    "unit_key": "so-9005a",
+    "citation_label": "SO 9005A",
+    "section_sha256": "18f5a14bae8a1755dbb83b12ca7590de599d65b0bbcb3873054fbc31766a2677",
+    "corpus_blob": "synthetic-corpus",
+    "field_set_sha256": "375d3c4360a95fa1dc37a7670f92c515a24d04f94ea6fd3f7a136d1e548af5bf",
+    "nodes": [
+      {
+        "key": "so-9005a",
+        "ord": 0,
+        "parent": null
+      },
+      {
+        "key": "so-9005a(1)",
+        "ord": 1,
+        "parent": "so-9005a"
+      }
+    ],
+    "lead_ins": [],
+    "provisions": [
+      {
+        "pin_key": "so-9005a(1)",
+        "host": "so-9005a(1)",
+        "span": [
+          0,
+          33
+        ],
+        "span_sha": "18f5a14b",
+        "kind": "permission",
+        "holder_id": "deputy",
+        "act_id": "act-note",
+        "act_terms": [],
+        "deontic": "may",
+        "source": "so",
+        "conditions": [],
+        "exceptions": [],
+        "qualifiers": [],
+        "complement": null
+      }
+    ],
+    "conditions": [],
+    "exceptions": [],
+    "qualifiers": [],
+    "provenance": {
+      "generator": "condition-data-fixture",
+      "corpus_blob": "synthetic-corpus",
+      "section_sha256": "18f5a14bae8a1755dbb83b12ca7590de599d65b0bbcb3873054fbc31766a2677"
+    },
+    "review": [
+      {
+        "role": "doctrine",
+        "verdict": "accept",
+        "field_set_sha256": "375d3c4360a95fa1dc37a7670f92c515a24d04f94ea6fd3f7a136d1e548af5bf",
+        "section_sha256": "18f5a14bae8a1755dbb83b12ca7590de599d65b0bbcb3873054fbc31766a2677",
+        "open_annotations": 0
+      },
+      {
+        "role": "keys",
+        "verdict": "accept",
+        "field_set_sha256": "375d3c4360a95fa1dc37a7670f92c515a24d04f94ea6fd3f7a136d1e548af5bf",
+        "section_sha256": "18f5a14bae8a1755dbb83b12ca7590de599d65b0bbcb3873054fbc31766a2677",
+        "open_annotations": 0
+      }
+    ]
+  },
+  "manifest_entry": {
+    "file": "so-9005a.json",
+    "section_sha256": "18f5a14bae8a1755dbb83b12ca7590de599d65b0bbcb3873054fbc31766a2677",
+    "field_set_sha256": "375d3c4360a95fa1dc37a7670f92c515a24d04f94ea6fd3f7a136d1e548af5bf",
+    "review_sha256": {
+      "doctrine": "dd06ef1e5fa5e00db2af07c152c11d2ca1c6b0378688c9e3a11004ec7984d56f",
+      "keys": "e138ea06ca4fb7c974a4db63c265531e0257f7086c5b53006775723e5d94ba4e"
+    }
+  }
+}

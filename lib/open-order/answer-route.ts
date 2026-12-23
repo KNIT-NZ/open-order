@@ -65,6 +65,9 @@ import {
   OCCASION_OTHER_CODES, OCCASION_SCOPE_CODE, checkOccasionScope, exclusionUnstated, scopeOrExclusionResolved,
 } from "@/lib/ai/occasion-scope";
 import { CONDITION_DROPPED_CODE, conditionalItemDropped } from "@/lib/ai/conditional-item";
+import { conditionDataEnabled } from "@/lib/condition-data/flag";
+import { renderConditionPrompt } from "@/lib/condition-data/prompt-block";
+import { conditionServeWithholds, takeConditionDraft, type ConditionDraft } from "@/lib/condition-data/serve";
 import {
   AiOperationFailure,
   failureDiagnostic,
@@ -258,6 +261,11 @@ type AnswerRouteDeps = {
    * Test seam: the terminal event as the route built it, before withheld text, unit labels and diagnostics
    * labels are removed from the browser payload. Held in memory only and never persisted.
    */
+  /**
+   * Test seam for condition data. Absent reads OPEN_ORDER_CONDITION_DATA.
+   * Production passes nothing, so the flag stays off unless it is exactly "1".
+   */
+  conditionData?: boolean;
   observeTerminal?: (terminal: {
     event: "done" | "error";
     answerText: string | null;
@@ -636,7 +644,9 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
       let answerEdits: string[] = [];
       const claimSupportVerifier = deps.claimSupportVerifier;
       // The final pack, kept for the occasion-scope backstop on the served answer. Withhold only.
-      let scopeCheckPack: Array<{ citationLabel?: string | null; sectionContent?: string | null }> = [];
+      let scopeCheckPack: Array<{ citationLabel?: string | null; sectionContent?: string | null; sectionKey?: string | null }> = [];
+      let conditionDraft: ConditionDraft = { text: "", declaration: null, fault: false };
+      const conditionOn = typeof deps.conditionData === "boolean" ? deps.conditionData : conditionDataEnabled();
       // One pack per unit for a citation label two final-pack units share with different bodies. Withhold only.
       let labelVariantPacks: Array<Array<{ citationLabel?: string | null; sectionContent?: string | null }>> = [];
       // Set when the final pack is decision rules only, for a majority or permission question.
@@ -2075,13 +2085,26 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           try {
             if (claimSupportVerifier) producerViews.push(producerView(finalAuthorities));
             const p807Exchange = buildP807Exchange({ question, authorities: finalAuthorities });
+            if (conditionOn) {
+              const block = renderConditionPrompt(finalAuthorities.map((authority) => ({
+                unitKey: authority.sectionKey,
+                unitText: authority.sectionContent,
+              })));
+              p807Exchange.prompt = `${p807Exchange.prompt}\n${block}`;
+              p807Exchange.body = `${p807Exchange.systemInstruction}\n${p807Exchange.prompt}`;
+            }
             const applyAnswerCheck = deps.applyAnswerCheck ?? applyP807cq;
-            const draftedAnswer = await callText({
+            const draftedRaw = await callText({
               task: "answer.generate",
               systemInstruction: p807Exchange.systemInstruction,
               prompt: p807Exchange.prompt,
               temperature: 0.2,
             });
+            let draftedAnswer = draftedRaw;
+            if (conditionOn) {
+              conditionDraft = takeConditionDraft(draftedRaw);
+              draftedAnswer = conditionDraft.text;
+            }
 
             let finalAnswer = stripNonIdentifierBracketLabels(neutraliseForgedMarkers(normalizeAnswerFormatting(
               normalizeAnswerCitationLabels({
@@ -3333,6 +3356,14 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               if (stillServed() && exclusionUnstated(answerText, scopeCheckPack)) hit([OCCASION_SCOPE_CODE]);
               if (stillServed() && limiterDropped(answerText, scopeCheckPack)) hit([QUAL_DROPPED_CODE]);
               if (stillServed() && conditionalItemDropped(answerText, scopeCheckPack)) hit([CONDITION_DROPPED_CODE]);
+              if (conditionOn && stillServed() && conditionServeWithholds({
+                declaration: conditionDraft.declaration,
+                fault: conditionDraft.fault || !conditionDraft.declaration,
+                units: scopeCheckPack.map((unit) => ({
+                  sectionKey: String(unit.sectionKey ?? ""),
+                  sectionContent: String(unit.sectionContent ?? ""),
+                })),
+              })) hit(["condition_data_withheld"]);
               if (stillServed() && labelVariantPacks.some((pack) => (decisionRuleGround && (!bottomLineIsNo(answerText, question, pack)
                   || decisionGroundUnshown(answerText, pack) || decisionHolderUnnamed(question, answerText, pack)))
                 || bottomLineGrantsProhibitedAct(answerText, pack, (text) => granteeClauses(text)
@@ -3383,12 +3414,17 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               });
               while (p807NeedsRegen(guarded.status, regensUsed)) {
                 regensUsed += 1;
-                guardAnswer = textForGuard(await callText({
+                let regenerated = await callText({
                   task: "answer.generate",
                   systemInstruction: p807Exchange.systemInstruction,
                   prompt: p807Exchange.prompt,
                   temperature: 0.2,
-                }));
+                });
+                if (conditionOn) {
+                  conditionDraft = takeConditionDraft(regenerated);
+                  regenerated = conditionDraft.text;
+                }
+                guardAnswer = textForGuard(regenerated);
                 guarded = await applyAnswerCheck({
                   answer: guardAnswer,
                   body: p807Exchange.body,
@@ -3661,6 +3697,18 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 outcomeState.abstained = true;
                 outcomeState.fallbackCode = "validation_rejected";
                 noteClaimRemovals([CONDITION_DROPPED_CODE]);
+              }
+              if (conditionOn && answerServed() && conditionServeWithholds({
+                declaration: conditionDraft.declaration,
+                fault: conditionDraft.fault || !conditionDraft.declaration,
+                units: scopeCheckPack.map((unit) => ({
+                  sectionKey: String(unit.sectionKey ?? ""),
+                  sectionContent: String(unit.sectionContent ?? ""),
+                })),
+              })) {
+                outcomeState.abstained = true;
+                outcomeState.fallbackCode = "validation_rejected";
+                noteClaimRemovals(["condition_data_withheld"]);
               }
               // A citation label two final-pack units share: the pack checks above run again with each of those units
               // alone under the label, and the answer is served only when it passes them all.
