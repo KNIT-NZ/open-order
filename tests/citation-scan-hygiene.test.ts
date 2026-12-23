@@ -7,9 +7,10 @@ import {
   countClaimFailure,
   isNumberRangeBracket,
   stripCountPhraseEdges,
+  type GrammarOptions,
   type ScanSteps,
 } from "../lib/citations/grammar";
-import { checkWitnessCite } from "../lib/citations/witness-guards";
+import { checkWitnessCite, type WitnessGroundOptions } from "../lib/citations/witness-guards";
 import { outageInlineHeadingParts, splitSentences } from "../lib/procedural-reasoning";
 
 const SO = (label: string, sectionContent = "") => ({ citationLabel: label, sectionContent });
@@ -50,15 +51,48 @@ test("embedded cross-references stay liberal unless the 256 cap is on", () => {
   assert.deepEqual(proseOrders(long), []);
   assert.equal(assessCitations(long, [SO("SO 1")], ON).verdict, "partial");
   assert.deepEqual(proseOrders(long, true), ["SO 2"]);
-  const notExactlyTrue = assessCitations(long, [SO("SO 1")], { extendedCitationChecks: false });
-  assert.deepEqual(
-    notExactlyTrue.mentions.filter((mention) => mention.kind === "standing_order").map((mention) => mention.ref),
-    assessCitations(long, [SO("SO 1")]).mentions.filter((mention) => mention.kind === "standing_order").map((mention) => mention.ref),
-  );
+  const baseOrders = assessCitations(long, [SO("SO 1")]).mentions
+    .filter((mention) => mention.kind === "standing_order")
+    .map((mention) => mention.ref);
+  const baseGuards = checkWitnessCite("[3/4 of members]").guards;
+  const openGuards = checkWitnessCite("[SO 104 ff.]").guards;
+  for (const value of [undefined, false, "true", 1, "1"] as const) {
+    const readerOptions = (value === undefined ? {} : { extendedCitationChecks: value }) as GrammarOptions;
+    const emitterOptions = (value === undefined ? undefined : { extendedCitationChecks: value }) as WitnessGroundOptions | undefined;
+    assert.deepEqual(
+      assessCitations(long, [SO("SO 1")], readerOptions).mentions.filter((mention) => mention.kind === "standing_order").map((mention) => mention.ref),
+      baseOrders,
+      `reader ${String(value)}`,
+    );
+    assert.deepEqual(checkWitnessCite("[3/4 of members]", null, emitterOptions).guards, baseGuards, `qty ${String(value)}`);
+    assert.deepEqual(checkWitnessCite("[SO 104 ff.]", null, emitterOptions).guards, openGuards, `open ${String(value)}`);
+  }
+  assert.deepEqual(proseOrders(long, true), ["SO 2"]);
+  assert.deepEqual(checkWitnessCite("[3/4 of members]", null, ON).guards, ["G-NO-QTY"]);
+  assert.deepEqual(checkWitnessCite("[SO 104 ff.]", null, ON).guards, ["G-NO-OPEN"]);
 });
 
 test("isListJoiner is not exported", () => {
   assert.equal(Object.hasOwn(grammar, "isListJoiner"), false);
+});
+
+test("a joiner word followed by a digit or underscore is not a joiner", () => {
+  const rows = (input: string) => assessCitations(input, [SO("SO 1")]).mentions.map((mention) => [mention.where, mention.kind, mention.ref, mention.status]);
+  for (const gap of ["and_", "or_", "plus_"]) {
+    assert.deepEqual(rows(`[SO 1 ${gap} (note)]`), [
+      ["bracket", "standing_order", "SO 1", "grounded"],
+    ], gap);
+  }
+  for (const gap of ["and1", "or2", "plus3"]) {
+    assert.deepEqual(rows(`[SO 1 ${gap} (note)]`), [
+      ["bracket", "standing_order", "SO 1", "grounded"],
+      ["bracket", "residue", `${gap} (note)`, "ungrounded"],
+    ], gap);
+  }
+  assert.deepEqual(rows("[SO 1 and (note)]"), [
+    ["bracket", "standing_order", "SO 1", "grounded"],
+    ["bracket", "residue", "(note)", "ungrounded"],
+  ]);
 });
 
 test("list gaps bind a shared edition only when they are joiners", () => {

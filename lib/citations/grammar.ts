@@ -2003,8 +2003,8 @@ function wordWithin(text: string, index: number, stop: number, word: string): bo
     if (folded !== word.charCodeAt(i)) return false;
   }
   if (end === stop) return true;
-  const after = text.charCodeAt(end);
-  return !((after >= 65 && after <= 90) || (after >= 97 && after <= 122));
+  // `\b` fails before a digit or underscore as well as a letter.
+  return !isAsciiWordCode(text.charCodeAt(end));
 }
 
 function joinerSeenBetween(text: string, from: number, end: number, seen: { to: number; flag: boolean }, steps?: ScanSteps): boolean {
