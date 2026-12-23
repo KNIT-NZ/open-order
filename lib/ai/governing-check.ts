@@ -1115,10 +1115,40 @@ function isIndependentNamedMay(text: string, path: readonly string[], heading: s
 }
 
 function isMayLead(text: string): boolean {
-  return /\bmay\s*[—–-]\s*$/i.test(text.replace(/^\([^)]+\)\s*/, "").trim());
+  const body = text.replace(/^\([^)]+\)\s*/, "").trim();
+  if (/\bmay\s*[—–-]\s*$/i.test(body)) return true;
+  return /\bmay\s*,[^,—–-]+,\s*[—–-]\s*$/i.test(body);
 }
 
-type SourceGrant = { text: string; order: number; path: string; index: number };
+function isDutyText(text: string, path: readonly string[], heading: string | null): boolean {
+  return extractClausePredicate(text, path, heading, { v2: true })?.formEnum === "NAMED_ACTOR_DUTY";
+}
+
+function previousSiblingText(content: string, path: string): string | null {
+  const parts = markerParts(path);
+  if (parts.length === 0) return null;
+  const parent = parts.slice(0, -1);
+  const groups = new Map<string, string[]>();
+  const order: string[] = [];
+  for (const sentence of indexClauseSentences(content)) {
+    const markers = markerParts(sentence.path);
+    if (markers.length !== parts.length) continue;
+    if (parent.some((marker, index) => markers[index] !== marker)) continue;
+    if (!groups.has(sentence.path)) {
+      groups.set(sentence.path, [sentence.text]);
+      order.push(sentence.path);
+    } else {
+      groups.get(sentence.path)?.push(sentence.text);
+    }
+  }
+  const index = order.indexOf(path);
+  if (index <= 0) return null;
+  const previous = order[index - 1];
+  if (!previous) return null;
+  return (groups.get(previous) ?? []).join(" ");
+}
+
+type SourceGrant = { text: string; order: number; path: string; index: number; leadPath?: string };
 
 function sourceGrants(content: string, question: string, path: readonly string[], heading: string | null): SourceGrant[] {
   const indexed = indexClauseSentences(content);
@@ -1139,7 +1169,13 @@ function sourceGrants(content: string, question: string, path: readonly string[]
       const cleanedItem = itemBody.replace(/[;,]\s*$/, "").replace(/\s+or$/i, "").trim();
       const cleaned = `${cleanedLead} ${cleanedItem}`;
       if (!isAskedNamedMay(cleaned, question, path, heading)) continue;
-      grants.push({ text: `${leadBody} ${itemBody}`, order: grants.length + indexed.length + child, path: item.path, index: item.index });
+      grants.push({
+        text: `${leadBody} ${itemBody}`,
+        order: grants.length + indexed.length + child,
+        path: item.path,
+        index: item.index,
+        leadPath: lead.path,
+      });
     }
   }
   return grants;
@@ -1201,6 +1237,7 @@ function carriedQualifierSpans(
   let only = false;
   const take = (text: string, sentencePath: string) => {
     if (!text) return;
+    if (isDutyText(text, path, heading)) return;
     if (grants.some((item) => item !== grant && item.path === sentencePath)) return;
     if (isIndependentNamedMay(text, path, heading)) return;
     for (const span of requiredQualifierSpans(text)) {
@@ -1208,12 +1245,21 @@ function carriedQualifierSpans(
     }
     if (/\bonly\b/i.test(text)) only = true;
   };
+  const preceding = indexed.find((sentence) => sentence.path === grant.path && sentence.index === grant.index - 1);
+  if (preceding) take(preceding.text, preceding.path);
   const following = indexed.find((sentence) => sentence.path === grant.path && sentence.index === grant.index + 1);
   if (following) take(following.text, following.path);
   const neighbour = siblingSubunitText(content, grant.path);
   if (neighbour) {
     const neighbourSentence = indexed.find((sentence) => p924Normalize(sentence.text) === p924Normalize(neighbour) || p924Normalize(neighbour).includes(p924Normalize(sentence.text)));
     take(neighbour, neighbourSentence?.path ?? "");
+  }
+  if (grant.leadPath) {
+    const chapeau = previousSiblingText(content, grant.leadPath);
+    if (chapeau) {
+      const chapeauSentence = indexed.find((sentence) => p924Normalize(chapeau).includes(p924Normalize(sentence.text)));
+      take(chapeau, chapeauSentence?.path ?? "");
+    }
   }
   return { spans: extra, only };
 }

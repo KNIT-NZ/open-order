@@ -683,6 +683,45 @@ test("sibling qualifiers are chosen by the served claim, and a limiting passive 
   });
 });
 
+test("a qualified list lead and a preceding limiter are part of the governing clause", () => {
+  const question = "Can a member withdraw a notice of motion?";
+  const lead = [
+    "(3) A member may, before the notice is called,—",
+    "(a) withdraw a notice of motion; or",
+    "(b) move an amendment to the order paper.",
+  ].join("\n");
+  const leadIn = "A member may, before the notice is called,— withdraw a notice of motion; or";
+  const precede = [
+    "(2) This subclause applies only before the notice is called.",
+    "A member may withdraw a notice of motion.",
+    "(3) The Clerk must record the withdrawal after the debate has opened.",
+  ].join("\n");
+  const grant = "A member may withdraw a notice of motion.";
+  const honoured = "A member may withdraw a notice of motion only before the notice is called.";
+  const chapeau = [
+    "(2) The following powers apply only before the notice is called.",
+    "(3) A member may—",
+    "(a) withdraw a notice of motion; or",
+    "(b) move an amendment to the order paper.",
+  ].join("\n");
+  const item = "A member may— withdraw a notice of motion; or";
+  withFlags("1", "1", "1", () => {
+    assert.equal(bareHeld(lead, question, leadIn), null, "qualified lead in span");
+    assert.equal(bareHeld(lead, question, lead), "verify_holder_asked", "qualified lead whole order");
+    assert.equal(bareHeld(lead, question, "move an amendment to the order paper."), "verify_holder_asked", "other list item");
+    assert.equal(bareHeld(precede, question, grant), "verify_holder_asked", "preceding limiter dropped");
+    assert.equal(bareHeld(precede, question, grant, honoured), null, "preceding limiter honoured");
+    assert.equal(bareHeld(precede, question, "The Clerk must record the withdrawal after the debate has opened."), "verify_holder_asked", "later duty is not the grant");
+    assert.equal(bareHeld(chapeau, question, item), "verify_holder_asked", "chapeau dropped");
+    assert.equal(bareHeld(chapeau, question, item, honoured), null, "chapeau honoured");
+  });
+  withFlags("1", "1", undefined, () => {
+    assert.equal(bareHeld(lead, question, lead), null, "selector off qualified lead");
+    assert.equal(bareHeld(precede, question, grant), null, "selector off preceding limiter");
+    assert.equal(bareHeld(chapeau, question, item), null, "selector off chapeau");
+  });
+});
+
 test("the selector does not change which unit is admitted", () => {
   const admit = (entry: Item, bundle: GranteeAttestationBundle | null) => createHybridAdmissionGuards(entry.question, {
     setting: "House",
