@@ -304,48 +304,116 @@ function likenessVerb(verb: string, complement: string): boolean {
   return /^(?:stand|serv)$/.test(stem) && /^(?:for|as|up)\b/i.test(complement);
 }
 
-/** The noun phrase after an extent word or at the start of the complement, for any preposition. */
+/** A straight or curly apostrophe, including the modifier letter apostrophe. */
+const POSSESSIVE = /['’ʼ]s\s+/u;
+
+function withoutDegree(text: string): string {
+  let rest = text.trim();
+  const degree = /^(?:very|still|quite|more|most|so|too|rather|fairly|somewhat|even|just|only)\s+/iu;
+  while (degree.test(rest)) rest = rest.replace(degree, "");
+  return rest;
+}
+
+/** Prepositions. "about" only topics; beside/as/like compare. The rest locate or measure. */
+const LOCATIVE_PREP = /^(?:in|on|at|during|within|between|among|amongst|across|under|over|through|throughout|before|after|from|by|for|to|into|onto|upon|inside|outside|near|around|via|toward|towards|with|against|beyond|regarding|alongside)$/i;
+const TOPIC_PREP = /^(?:about)$/i;
+const COMPARATIVE_PREP = /^(?:as|beside|besides|like|unlike|versus|vs)$/i;
+
+function knownPreposition(word: string): boolean {
+  return LOCATIVE_PREP.test(word) || TOPIC_PREP.test(word) || COMPARATIVE_PREP.test(word);
+}
+
+/** The noun phrase after an extent word or at the start of the complement. Any preposition counts. */
 function prepositionalObject(text: string): string | null {
-  const body = EXTENT_WORD.test(headWord(text)) ? text.replace(/^\S+\s+/, "") : text;
+  let body = withoutDegree(text);
+  if (EXTENT_WORD.test(headWord(body))) body = body.replace(/^\S+\s+/, "");
   const found = body.match(/^(\p{L}+)\s+(.+)$/u);
-  if (!found) return null;
-  if (/^(?:the|a|an|this|that|these|those)$/i.test(found[1] ?? "")) return null;
+  if (!found || !knownPreposition(found[1] ?? "")) return null;
   return found[2] ?? "";
 }
 
 /**
- * The object is another proceeding the subject is equated with, not the scope's own place,
- * body, proceeding or time. A copy ("the committee's replica") and the bare House are that
- * other proceeding. "the House of Representatives" is a body the scope can occupy.
+ * The object is another proceeding.
+ * A possessive owner is skipped: the place or the copy is the head, with either apostrophe.
+ * A direct object "the House" is that body. A prepositional "the House" equates with it.
  */
-function objectIsOtherProceeding(np: string): boolean {
-  if (/'s\b/i.test(np)) return true;
+function objectIsOtherProceeding(np: string, direct = false): boolean {
+  const owned = np.match(POSSESSIVE);
+  if (owned && owned.index !== undefined) {
+    return objectIsOtherProceeding(np.slice(owned.index + owned[0].length), direct);
+  }
+  if (/\b(?:replicas?|counterparts?|correspondings?)\b/i.test(np)) return true;
   const head = headWord(np);
   if (DUMMY_NOUN.test(head)) return true;
-  if (/^(?:replicas?|counterparts?|correspondings?)$/i.test(head)) return true;
+  if (direct) return false;
   return /^houses?$/i.test(head) && !/\bof\s+\p{L}/iu.test(np);
+}
+
+/** "the subject of the sitting" places the scope. "the subject of the replica" does not. */
+function isContentRole(text: string): boolean {
+  const found = text.match(/^(?:the|a|an)\s+(?:subjects?|matters?|questions?)\s+of\s+(?:the|a|an|this|that)\s+(.+)$/iu);
+  if (!found) return false;
+  return !objectIsOtherProceeding(found[1] ?? "");
+}
+
+/**
+ * A bare "about" phrase places the scope only when the noun is an ordinary
+ * body, proceeding, place or time. A possessive owner of such a place still is.
+ */
+function topicPlaces(np: string): boolean {
+  if (objectIsOtherProceeding(np)) return false;
+  if (POSSESSIVE.test(np)) return true;
+  if (/\bof\s+(?:the|a|an|this|that)\s+\p{L}/iu.test(np)) return true;
+  return /^(?:committees?|motions?|debates?|sittings?|parliaments?|chambers?|procedures?|members?|adjournments?|lobbies|lobby|floors?|readings?|times?|orders?)$/i.test(headWord(np));
+}
+
+/**
+ * Scope of a proceeding is kept only when this complement places or measures that scope.
+ * Likeness, imitation, reflection, substitution and coincidence are none of those,
+ * whether a verb or the governed noun carries the relation.
+ * Anything that cannot be read as a placement or an extent is not kept.
+ */
+function positivelyPlacesOrMeasures(text: string, verb: string, copular: boolean, subject: string): boolean {
+  if (likenessVerb(verb, text)) return false;
+  const body = withoutDegree(text);
+  if (/\blike\b/i.test(body)) return false;
+  if (/\b(?:treated|considered|regarded|deemed)\b/i.test(body)) return false;
+  const extent = EXTENT_WORD.test(headWord(body));
+  const rest = extent ? body.replace(/^\S+\s+/, "") : body;
+  const found = rest.match(/^(\p{L}+)\s+(.+)$/u);
+  const prep = found?.[1] ?? "";
+  if (found && knownPreposition(prep)) {
+    const object = found[2] ?? "";
+    if (objectIsOtherProceeding(object)) return false;
+    if (COMPARATIVE_PREP.test(prep)) return false;
+    if (LOCATIVE_PREP.test(prep)) return true;
+    if (TOPIC_PREP.test(prep)) return topicPlaces(object);
+    return false;
+  }
+  if (extent) return true;
+  if (isContentRole(body)) return true;
+  if (/^\d+\s*\/\s*\d+\s+of\s+(?:the|a|an)\b/i.test(body)) return true;
+  if (copular) return false;
+  if (objectIsOtherProceeding(body, true)) return false;
+  const last = contentTokens(body).filter((word) => !/^(?:the|a|an|of|to|and|as|earlier|later)$/i.test(word)).at(-1) ?? "";
+  if (sameNoun(last, subject)) return false;
+  return !!last && !DUMMY_NOUN.test(last);
 }
 
 /**
  * Scope of a proceeding is equated with another proceeding.
- * Any preposition can carry that, including after an extent word.
- * A phrase that only places or measures the scope is not this relation.
+ * Used when a later clause supplies the copula. A placement is not this relation.
  */
 function equatesProceeding(subject: string, text: string, copular: boolean): boolean {
   if (!subject || !copular) return false;
-  if (/\blike\b/i.test(text)) return true;
-  if (/\b(?:treated|considered|regarded|deemed)\b/i.test(text)) return true;
-  const object = prepositionalObject(text);
-  if (object) return objectIsOtherProceeding(object);
-  if (/^the\s+subject\s+of\s+the\s+(?!houses?\b)\p{L}+/iu.test(text)) return false;
-  if (/^(?:the|a|an)\s+\p{L}/iu.test(text)) return true;
-  return /^[\p{L}]{4,}ed$/iu.test(text);
+  return !positivelyPlacesOrMeasures(text, "is", true, subject);
 }
 
 /** The complement places the scope in an ordinary place, body, proceeding or time. */
 function locatingPhrase(text: string): boolean {
-  const object = prepositionalObject(text);
-  return !!object && !objectIsOtherProceeding(object) && !EXTENT_WORD.test(headWord(text));
+  const body = withoutDegree(text);
+  const object = prepositionalObject(body);
+  return !!object && !objectIsOtherProceeding(object) && !EXTENT_WORD.test(headWord(body));
 }
 
 /**
@@ -354,15 +422,16 @@ function locatingPhrase(text: string): boolean {
  * A following noun does not rescue that verdict. Location is not a fixed list of nouns.
  */
 function ordinaryComplement(complement: string, copular: boolean, subject: string, verb: string): boolean {
-  const text = complement.replace(/^(?:be|been|being)\s+/i, "").trim();
+  const text = withoutDegree(complement.replace(/^(?:be|been|being)\s+/i, "").trim());
   if (!text || /^(?:who|what|which|whom|whose)\b/i.test(text)) return false;
+  if (subject) return positivelyPlacesOrMeasures(text, verb, copular, subject);
   if (likenessVerb(verb, text)) return false;
   if (equatesProceeding(subject, text, copular)) return false;
   const head = headWord(text);
   if (EXTENT_WORD.test(head)) return true;
   if (locatingPhrase(text)) return true;
   if (/^\d+\s*\/\s*\d+\s+of\s+(?:the|a|an)\b/i.test(text)) return true;
-  if (/^the\s+subject\s+of\s+the\s+(?!houses?\b)\p{L}+/iu.test(text)) return true;
+  if (isContentRole(text)) return true;
   const linked = text.match(/^(?:the|a|an)\s+\p{L}+\s+(?:of|for)\s+(?:the|a|an|this|that)\s+\p{L}+/iu);
   if (!subject && linked) return true;
   if (!subject && /^(?:may|might|can|could|shall|should|will|would)$/i.test(verb) && /^[\p{L}]{4,}ed$/iu.test(text)) return true;

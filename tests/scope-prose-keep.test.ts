@@ -99,6 +99,13 @@ const PROSE = [
   "Scope of the ruling covers the motion [SO 9001].",
   "Scope of the ruling concerns the House [SO 9001].",
   "Scope of the debate is the subject of the sitting [SO 9001].",
+  "Scope of the ruling is in the committee's lobby [SO 9001].",
+  "Scope of the ruling is in the committee\u2019s lobby [SO 9001].",
+  "Scope of the ruling is during the committee's sitting [SO 9001].",
+  "Scope of the ruling is about the House's procedure [SO 9001].",
+  "Scope of the ruling is the matter of the debate [SO 9001].",
+  "Scope of the ruling is the question of the sitting [SO 9001].",
+  "Scope of the ruling is a subject of the sitting [SO 9001].",
 ];
 
 const LABEL_LINES = [
@@ -282,6 +289,30 @@ const LABEL_LINES = [
   "SCOPE of the ruling matches up with the replica [SO 9001].",
   "SCOPE of the ruling stands for the replica [SO 9001].",
   "SCOPE of the ruling serves as the replica [SO 9001].",
+  "SCOPE of the ruling is about the analogue [SO 9001].",
+  "SCOPE of the ruling is about the likeness [SO 9001].",
+  "SCOPE of the ruling is about the duplicate [SO 9001].",
+  "SCOPE of the ruling is about the copy [SO 9001].",
+  "SCOPE of the ruling is about the twin [SO 9001].",
+  "SCOPE of the ruling is about the equivalent [SO 9001].",
+  "SCOPE of the ruling is about the substitute [SO 9001].",
+  "SCOPE of the ruling is limited beside the analogue [SO 9001].",
+  "SCOPE of the ruling is very limited beside the replica [SO 9001].",
+  "SCOPE of the ruling is still limited beside the replica [SO 9001].",
+  "SCOPE of the ruling is about the committee\u2019s replica [SO 9001].",
+  "SCOPE of the ruling is about the committee of the replica [SO 9001].",
+  "SCOPE of the ruling is the subject of the replica [SO 9001].",
+  "SCOPE of the ruling imitates the replica [SO 9001].",
+  "SCOPE of the ruling shadows the replica [SO 9001].",
+  "SCOPE of the ruling reflects the replica [SO 9001].",
+  "SCOPE of the ruling doubles as the replica [SO 9001].",
+  "SCOPE of the ruling passes for the replica [SO 9001].",
+  "SCOPE of the ruling coincides with the replica [SO 9001].",
+  "SCOPE of the ruling overlaps the replica [SO 9001].",
+  "SCOPE of the ruling tracks the replica [SO 9001].",
+  "SCOPE of the ruling follows the replica [SO 9001].",
+  "SCOPE of the ruling becomes the replica [SO 9001].",
+  "SCOPE of the ruling amounts to the replica [SO 9001].",
 ];
 
 const UNCHANGED_LINES = [
@@ -417,7 +448,7 @@ describe("scope prose keep", { concurrency: 1 }, () => {
       });
     }
     assert.equal(compared, samples.length * OFF_VALUES.length);
-    assert.equal(identity, "67b55530dc9d4083c6ce3f7f31fac2887137b45f192426f81bac7f3bfb1d08ed");
+    assert.equal(identity, "210b1382589dc26f52a54478f4ebd2f15ad02e551f45f88483b7058be8b2b226");
   });
 
   test("on keeps ordinary Scope prose and strips labels and ambiguous lines", () => {
