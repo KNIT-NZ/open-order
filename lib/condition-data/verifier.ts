@@ -347,25 +347,22 @@ function isVerbal(word: string): boolean {
   return /(?:ed|ing)$/.test(word);
 }
 
-/** Words after the direct object that name someone else are not part of the sealed act. */
+function isHolderWord(word: string, holder: string | null): boolean {
+  if (!holder) return false;
+  const head = stem(word);
+  return holder.split(" ").includes(word) || holder.split(" ").includes(head);
+}
+
+/** A nominal after the sealed object is residue. The holder, or a nominal outside the sealed text, withholds. */
 function extraAgent(words: string[], verbIndex: number, holder: string | null, unitText: string): boolean {
+  const sealed = sealedPredicate(unitText);
   let index = verbIndex + 1;
   if (words[index] === "the" || words[index] === "a" || words[index] === "an") index += 1;
-  let nouns = 0;
-  while (index < words.length && !FUNCTION.has(words[index]) && nouns < 2) {
-    index += 1;
-    nouns += 1;
-    if (words[index] === "of") {
-      index += 1;
-      if (index < words.length && !FUNCTION.has(words[index])) index += 1;
-    }
-  }
+  if (sealed.object && stem(words[index] ?? "") === sealed.object) index += 1;
   for (; index < words.length; index += 1) {
     const word = words[index];
-    if (PRONOUN.has(word)) return true;
-    if (FUNCTION.has(word) || isVerbal(word)) continue;
-    if (holder !== null && word === holder) continue;
-    if (!appearsIn(word, unitText)) return true;
+    if (!word || FUNCTION.has(word) || isVerbal(word) || isNegationWord(word)) continue;
+    if (PRONOUN.has(word) || isHolderWord(word, holder) || !appearsIn(word, unitText)) return true;
   }
   return false;
 }
@@ -444,6 +441,7 @@ function restatesAct(words: string[], holder: string | null, unitText: string): 
     if (stem(words[index]) !== sealed.verb || subjectBefore(words, index) !== holder) continue;
     const object = objectHead(words, index);
     if (sealed.object && object !== sealed.object) continue;
+    if (extraAgent(words, index, holder, unitText)) continue;
     return true;
   }
   return false;
@@ -458,9 +456,12 @@ function readClause(sentence: string, holder: string | null, unitText: string): 
     const content = words.filter((word) => !FUNCTION.has(word));
     const lone = content.length === 1 ? content[0] : "";
     const copula = words.some((word) => word === "is" || word === "are" || word === "was" || word === "were" || word === "be");
+    const sealedVerb = sealedPredicate(unitText).verb;
+    const trailed = words.some((word, index) => stem(word) === sealedVerb && extraAgent(words, index, holder, unitText));
     const otherHolder = namesOtherHolder(sentence, holder, unitText, "", true)
       || words.some((word) => PRONOUN.has(word))
       || assignsOtherHolder(words, holder, unitText)
+      || trailed
       || (lone.length > 0 && !copula && !isNegationWord(lone) && lone !== holder && !appearsIn(lone, unitText) && !isVerbal(lone));
     const affirms = restatesAct(words, holder, unitText)
       && !words.some((word) => isNegationWord(word))
