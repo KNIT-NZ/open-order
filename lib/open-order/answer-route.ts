@@ -1595,14 +1595,19 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             && buildV40Dossier({ question, searches, legacySelected: v40AuthoritySet }).length === 0) {
             markNoSourceBodies();
           }
-          // Selector-empty, and missing-primary: the incident selection can be emptied for want of a
-          // governing primary while the code-admitted pack still holds other units. Later model admission
-          // does not refill it. With authority recovery on, a retrieved unit whose stored act identity is
-          // the asked act is placed here, including from outside a non-empty code-admitted pack.
+          // Selector-empty on a procedure route, and missing-primary on an incident: the incident
+          // selection can be emptied for want of a governing primary while the code-admitted pack still
+          // holds other units. Later model admission does not refill it. With authority recovery on, a
+          // retrieved unit is placed here only when its stored operative provision is the asked act,
+          // including from outside a non-empty code-admitted pack. An incident whose stage is not
+          // missing-primary is left as it is. A unit already selected whose stored act is the asked act
+          // is not replaced.
           let authorityRecoveryFilled = false;
-          const missingPrimary = v40Diagnostic.status === "v40_no_governing_witness";
-          const selectorEmpty = v517Selection.finalAuthorities.length === 0 && v40AuthoritySet.length === 0;
-          if (authorityRecovery && offlinePlannerAct && askedActPresent(offlinePlannerAct, question) && (selectorEmpty || missingPrimary)) {
+          const incident = plan.situation?.kind === "incident";
+          const missingPrimary = incident && v40Diagnostic.status === "v40_no_governing_witness";
+          const selectorEmpty = !incident && v517Selection.finalAuthorities.length === 0 && v40AuthoritySet.length === 0;
+          const keptGoverning = v40AuthoritySet.filter((unit) => unitGovernsAskedAct(unit, offlinePlannerAct ?? plannerActRecord(null), question));
+          if (authorityRecovery && offlinePlannerAct && askedActPresent(offlinePlannerAct, question) && keptGoverning.length === 0 && (selectorEmpty || missingPrimary)) {
             const seen = new Set<string>();
             const admitted: typeof v40AuthoritySet = [];
             for (const search of searches) {

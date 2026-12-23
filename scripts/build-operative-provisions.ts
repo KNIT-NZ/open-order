@@ -3,7 +3,7 @@
 // from an extracted predicate. It checks that every authored row names an inventory
 // act_id, and that every retrieved label has an authored entry: the acts on that
 // unit, or an explicit record that the unit has no operative provision.
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import type { Deontic, ProceduralAct } from "../lib/ai/act-identity";
 
 type Provision = { act_id: string; deontic: Deontic };
@@ -27,10 +27,29 @@ const packForCheck = JSON.parse(readFileSync(new URL("../tests/fixtures/so-pack.
   sections: Array<{ citation_label: string }>;
 };
 const rulingsForCheck = JSON.parse(readFileSync(new URL("../tests/fixtures/sr-operative-corpus.json", import.meta.url), "utf8")) as Record<string, string>;
+const fixtureDir = new URL("../tests/fixtures/", import.meta.url);
+const fixtureRulingLabels = new Set<string>();
+const walkFixture = (node: unknown) => {
+  if (!node || typeof node !== "object") return;
+  if (Array.isArray(node)) {
+    for (const item of node) walkFixture(item);
+    return;
+  }
+  const row = node as { authority_label?: unknown; unit_text?: unknown; provision_excerpt?: unknown };
+  const label = typeof row.authority_label === "string" ? row.authority_label : "";
+  const text = typeof row.unit_text === "string" ? row.unit_text : typeof row.provision_excerpt === "string" ? row.provision_excerpt : "";
+  if (/^\d+\/\d+$/.test(label) && text.trim().length > 0) fixtureRulingLabels.add(label);
+  for (const value of Object.values(row)) walkFixture(value);
+};
+for (const name of readdirSync(fixtureDir)) {
+  if (!name.endsWith(".json") || name === "sr-operative-corpus.json") continue;
+  walkFixture(JSON.parse(readFileSync(new URL(name, fixtureDir), "utf8")));
+}
 const corpusLabels = new Set<string>([
   ...labels,
   ...packForCheck.sections.map((section) => section.citation_label),
   ...Object.keys(rulingsForCheck),
+  ...fixtureRulingLabels,
 ]);
 for (const label of corpusLabels) {
   if (!Object.prototype.hasOwnProperty.call(record, label)) throw new Error(`corpus unit has no authored entry: ${label}`);
@@ -60,13 +79,16 @@ for (const section of pack.sections) {
   provisions += rows.length;
 }
 let rulingProvisions = 0;
-for (const label of Object.keys(rulings)) {
+const rulingLabels = new Set<string>([...Object.keys(rulings), ...fixtureRulingLabels]);
+for (const label of rulingLabels) {
   const rows = record[label];
   if (!rows || rows.length === 0) continue;
-  data[label] = rows;
-  data[`sr-${label.replaceAll("/", "-")}`] = rows;
-  rulingProvisions += rows.length;
-  provisions += rows.length;
+  if (!data[label]) {
+    data[label] = rows;
+    data[`sr-${label.replaceAll("/", "-")}`] = rows;
+    rulingProvisions += rows.length;
+    provisions += rows.length;
+  }
 }
 
 writeFileSync(new URL("../lib/ai/procedural-act-inventory.json", import.meta.url), `${JSON.stringify(inventory, null, 2)}\n`);

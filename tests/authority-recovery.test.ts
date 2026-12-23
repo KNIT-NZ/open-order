@@ -141,8 +141,9 @@ test("a stored act identity keeps the provision, including other words and a pro
   assert.equal(askedActId(noPlanner, "Can members make statements?"), null);
   assert.equal(askedActId(noPlanner, "Does a member need to give notice?"), null);
   assert.notEqual(speakForAnother, null);
-  assert.equal(askedActId(noPlanner, "Can a member vote?"), castVote);
-  assert.equal(askedActId(noPlanner, "Can a member vote by proxy?"), castVote);
+  assert.equal(askedActId(noPlanner, "Can a member vote?"), null);
+  assert.equal(askedActId(noPlanner, "Can a member vote by proxy?"), askedActId(noPlanner, "cast a proxy vote"));
+  assert.notEqual(askedActId(noPlanner, "Can a member vote by proxy?"), castVote);
   assert.equal(unitGovernsAskedAct({ sectionId: "so-23" }, HOUSE, "Does the House adjourn?"), true);
   assert.equal(unitGovernsAskedAct({ sectionId: "so-49" }, HOUSE, "Does the House adjourn?"), true);
   assert.equal(unitGovernsAskedAct({ sectionId: "so-52" }, SUSPEND, SUSPEND_QUESTION), true);
@@ -166,7 +167,8 @@ test("a stored act identity keeps the provision, including other words and a pro
   assert.notEqual(closure, askedActId({ action: "move a motion" }, "May a member move a motion?"));
   const termOf = (id: string) => inventory.find((entry) => entry.act_id === id)?.terms[0] ?? "";
   const point = askedActId({ action: "raise a point of order" }, "May a member raise a point of order?");
-  const named = askedActId({ action: "name a member" }, "May the Speaker name a member?");
+  const named = askedActId({ action: "name a member whose conduct is grossly disorderly", verb: "name", object: "member" }, "May the Speaker name a member whose conduct is grossly disorderly?");
+  assert.equal(askedActId(noPlanner, "May the Speaker name a member?"), null);
   const convene = askedActId({ action: "convene the Business Committee" }, "May the Speaker convene the Business Committee?");
   const propose = askedActId({ action: "propose the question" }, "Does the Speaker propose the question?");
   const withdrawAmendment = askedActId({ action: "withdraw an amendment" }, "May a member withdraw an amendment?");
@@ -177,7 +179,20 @@ test("a stored act identity keeps the provision, including other words and a pro
   assert.equal(storedProvisions["so-77"].some((row) => row.act_id === convene), true);
   assert.equal(storedProvisions["so-126"].some((row) => row.act_id === propose), true);
   assert.equal(storedProvisions["so-126"].some((row) => row.act_id === withdrawAmendment && row.deontic === "may_not"), true);
-  assert.equal(storedProvisions["so-4"].some((row) => termOf(row.act_id) === "move an amendment" && row.deontic === "may_not"), true);
+  assert.equal(storedProvisions["so-4"].some((row) => termOf(row.act_id) === "move an amendment to a suspension motion" && row.deontic === "may_not"), true);
+  assert.equal(storedProvisions["so-4"].some((row) => termOf(row.act_id) === "move an amendment" && row.deontic === "may_not"), false);
+  assert.equal(storedProvisions["so-129"].some((row) => termOf(row.act_id) === "speak a further time after an amendment has been moved" && row.deontic === "may"), true);
+  assert.equal(storedProvisions["so-129"].some((row) => termOf(row.act_id) === "move a further amendment" && row.deontic === "may_not"), true);
+  assert.equal(storedProvisions["so-143"].some((row) => termOf(row.act_id) === "cast a party vote"), true);
+  assert.equal(storedProvisions["so-143"].some((row) => termOf(row.act_id) === "cast a vote"), false);
+  assert.equal(storedProvisions["so-152"].some((row) => termOf(row.act_id) === "cast a proxy vote" && row.deontic === "may"), true);
+  assert.equal(storedProvisions["so-394"].some((row) => termOf(row.act_id) === "ask a question on behalf of another member" && row.deontic === "may"), true);
+  assert.equal(storedProvisions["193/5"].some((row) => termOf(row.act_id) === "ask a question on behalf of another member"), true);
+  assert.equal(storedProvisions["132/3"].some((row) => termOf(row.act_id) === "move a committee-stage amendment for a referendum"), true);
+  assert.equal(storedProvisions["120/4"].some((row) => termOf(row.act_id) === "move an amendment to the motion for the second reading"), true);
+  assert.equal(storedProvisions["so-132"].some((row) => termOf(row.act_id) === "interrupt a member speaking"), true);
+  assert.equal(storedProvisions["so-111"].some((row) => termOf(row.act_id) === "interrupt a member to explain a misrepresentation" && row.deontic === "may_not"), true);
+  assert.equal(storedProvisions["229/3"].some((row) => termOf(row.act_id) === "raise a matter of privilege before the House next meets" && row.deontic === "must"), true);
   assert.equal(storedProvisions["so-4"].some((row) => termOf(row.act_id) === "move a motion" && row.deontic === "may_not"), false);
   assert.equal(storedProvisions["so-31"].some((row) => row.act_id === appoint && row.deontic === "may_not"), true);
   assert.equal(storedProvisions["so-28"].some((row) => row.act_id === suspendId), false);
@@ -198,7 +213,7 @@ test("a stored act identity keeps the provision, including other words and a pro
   assert.equal(storedProvisions["so-114"].some((row) => termOf(row.act_id) === "anticipate discussion" && row.deontic === "may_not"), true);
   assert.equal(storedProvisions["so-205"].some((row) => termOf(row.act_id) === "perform the duties of the Speaker"), false);
   assert.equal(storedProvisions["so-205"].some((row) => termOf(row.act_id) === "perform the duties of the chairperson"), true);
-  const generic = new Set(["perform the duties", "call a member", "raise a matter", "take effect", "be of no effect", "inform a person", "appoint a member", "appoint a time", "determine the proceedings", "record the sitting day", "move a motion", "record a vote"]);
+  const generic = new Set(["perform the duties", "call a member", "raise a matter", "take effect", "be of no effect", "inform a person", "appoint a member", "appoint a time", "determine the proceedings", "record the sitting day", "move a motion", "record a vote", "vote", "move an amendment"]);
   assert.equal(inventory.some((entry) => entry.terms.some((term) => generic.has(term))), false);
   const authored = authoredProvisions as Record<string, unknown>;
   for (const label of [...retrievedLabels.labels.standing_orders, ...retrievedLabels.labels.standing_orders_appendix, ...retrievedLabels.labels.speakers_rulings]) {
@@ -300,6 +315,7 @@ type RouteCase = {
   pack: ProceduralSearchResult[];
   retrieved: ProceduralSearchResult[];
   selector: "1" | "off" | "true";
+  draftLabel?: string;
 };
 
 async function runRoute(s: RouteCase) {
@@ -355,7 +371,7 @@ async function runRoute(s: RouteCase) {
       request.onProviderAttemptStart?.("mock");
       request.onProviderAttempt?.({ model: "mock", outcome: "ok" });
       calls.push("draft");
-      const label = (s.facts.length > 0 ? s.retrieved[0] : (s.pack[0] ?? s.retrieved[0]))?.citationLabel ?? "SO 8801";
+      const label = s.draftLabel ?? (s.facts.length > 0 ? s.retrieved[0] : (s.pack[0] ?? s.retrieved[0]))?.citationLabel ?? "SO 8801";
       return answerDraft([["Bottom line", [`The constructed rule applies [${label}].`]]]);
     };
     const { runAnswerRoute } = await import("../lib/open-order/answer-route");
@@ -541,4 +557,16 @@ test("with the selector off the same inputs stay as before, and with it on only 
     ...SUSPEND, pack: [postpone], retrieved: [adjourn], selector: "off",
   });
   assert.ok(!missingPrimaryOff.shown.includes("SO 8801"));
+
+  const keptGoverning = await runRoute({
+    question: SUSPEND_QUESTION, kind: "incident", facts: ["The House suspended the sitting."],
+    ...SUSPEND, pack: [adjourn], retrieved: [postpone], selector: "1", draftLabel: "SO 8801",
+  });
+  assert.deepEqual(keptGoverning.shown, ["SO 8801"]);
+
+  const notMissingPrimary = await runRoute({
+    question: SUSPEND_QUESTION, kind: "incident", facts: ["The House suspended the sitting."],
+    ...SUSPEND, pack: [], retrieved: [adjourn], selector: "1",
+  });
+  assert.ok(!notMissingPrimary.shown.includes("SO 8801"));
 });

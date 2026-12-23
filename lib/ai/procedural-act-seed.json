@@ -107,9 +107,7 @@
     "act_id": "pa-14",
     "terms": [
       "cast a vote",
-      "cast the vote",
-      "vote",
-      "vote by proxy"
+      "cast the vote"
     ]
   },
   {
@@ -146,7 +144,7 @@
   {
     "act_id": "pa-20",
     "terms": [
-      "move an amendment"
+      "move an amendment to a suspension motion"
     ]
   },
   {
@@ -158,7 +156,7 @@
   {
     "act_id": "pa-22",
     "terms": [
-      "name a member"
+      "name a member whose conduct is grossly disorderly"
     ]
   },
   {
@@ -499,8 +497,7 @@
   {
     "act_id": "pa-79",
     "terms": [
-      "ask a question",
-      "ask an oral question"
+      "ask a question"
     ]
   },
   {
@@ -2508,7 +2505,8 @@
   {
     "act_id": "pa-405",
     "terms": [
-      "cast a proxy vote"
+      "cast a proxy vote",
+      "vote by proxy"
     ]
   },
   {
@@ -4038,6 +4036,324 @@
     "act_id": "pa-644",
     "terms": [
       "decide the classification of a bill"
+    ]
+  },
+  {
+    "act_id": "pa-645",
+    "terms": [
+      "revoke a proxy"
+    ]
+  },
+  {
+    "act_id": "pa-646",
+    "terms": [
+      "amend a proxy"
+    ]
+  },
+  {
+    "act_id": "pa-647",
+    "terms": [
+      "state the authority for a proxy"
+    ]
+  },
+  {
+    "act_id": "pa-648",
+    "terms": [
+      "be recorded as having voted before taking the oath"
+    ]
+  },
+  {
+    "act_id": "pa-649",
+    "terms": [
+      "cast a secret vote"
+    ]
+  },
+  {
+    "act_id": "pa-650",
+    "terms": [
+      "cast a vote separately from the party"
+    ]
+  },
+  {
+    "act_id": "pa-651",
+    "terms": [
+      "ask a question on behalf of another member"
+    ]
+  },
+  {
+    "act_id": "pa-652",
+    "terms": [
+      "ask an oral question"
+    ]
+  },
+  {
+    "act_id": "pa-653",
+    "terms": [
+      "ask a question of a Minister"
+    ]
+  },
+  {
+    "act_id": "pa-654",
+    "terms": [
+      "ask a question of a member who has charge of the business"
+    ]
+  },
+  {
+    "act_id": "pa-655",
+    "terms": [
+      "ask a written question of the Speaker"
+    ]
+  },
+  {
+    "act_id": "pa-656",
+    "terms": [
+      "ask a question about a ministerial statement"
+    ]
+  },
+  {
+    "act_id": "pa-657",
+    "terms": [
+      "ask a question in the Estimates debate"
+    ]
+  },
+  {
+    "act_id": "pa-658",
+    "terms": [
+      "ask a question without ministerial responsibility"
+    ]
+  },
+  {
+    "act_id": "pa-659",
+    "terms": [
+      "ask a select committee chairperson about a matter the committee has charge of"
+    ]
+  },
+  {
+    "act_id": "pa-660",
+    "terms": [
+      "ask a committee chairperson whether submissions have been called for"
+    ]
+  },
+  {
+    "act_id": "pa-661",
+    "terms": [
+      "ask a question about select committee process"
+    ]
+  },
+  {
+    "act_id": "pa-662",
+    "terms": [
+      "ask a question about the substance of a submission"
+    ]
+  },
+  {
+    "act_id": "pa-663",
+    "terms": [
+      "ask a select committee chairperson for an opinion"
+    ]
+  },
+  {
+    "act_id": "pa-664",
+    "terms": [
+      "ask a select committee chairperson about a member's vote"
+    ]
+  },
+  {
+    "act_id": "pa-665",
+    "terms": [
+      "ask for an opinion"
+    ]
+  },
+  {
+    "act_id": "pa-666",
+    "terms": [
+      "ask for a legal interpretation"
+    ]
+  },
+  {
+    "act_id": "pa-667",
+    "terms": [
+      "ask a two-legged question ending if not, why not"
+    ]
+  },
+  {
+    "act_id": "pa-668",
+    "terms": [
+      "make an imputation in a question"
+    ]
+  },
+  {
+    "act_id": "pa-669",
+    "terms": [
+      "base a question on an unsubstantiated assertion"
+    ]
+  },
+  {
+    "act_id": "pa-670",
+    "terms": [
+      "move a further amendment"
+    ]
+  },
+  {
+    "act_id": "pa-671",
+    "terms": [
+      "move an amendment to the motion for the second reading"
+    ]
+  },
+  {
+    "act_id": "pa-672",
+    "terms": [
+      "speak a further time after an amendment has been moved"
+    ]
+  },
+  {
+    "act_id": "pa-673",
+    "terms": [
+      "move an amendment to a proposed amendment"
+    ]
+  },
+  {
+    "act_id": "pa-674",
+    "terms": [
+      "move an amendment to a motion to recommit a bill"
+    ]
+  },
+  {
+    "act_id": "pa-675",
+    "terms": [
+      "move an amendment to the first reading of an imprest supply bill"
+    ]
+  },
+  {
+    "act_id": "pa-676",
+    "terms": [
+      "move an amendment to the first reading of an Appropriation (Supplementary Estimates) Bill"
+    ]
+  },
+  {
+    "act_id": "pa-677",
+    "terms": [
+      "move an amendment to a motion to take note of a matter of urgent public importance"
+    ]
+  },
+  {
+    "act_id": "pa-678",
+    "terms": [
+      "justify an amendment by a wide purpose clause"
+    ]
+  },
+  {
+    "act_id": "pa-679",
+    "terms": [
+      "move a committee-stage amendment for a referendum"
+    ]
+  },
+  {
+    "act_id": "pa-680",
+    "terms": [
+      "amend a nomination to the Intelligence and Security Committee"
+    ]
+  },
+  {
+    "act_id": "pa-681",
+    "terms": [
+      "move to omit a nominee"
+    ]
+  },
+  {
+    "act_id": "pa-682",
+    "terms": [
+      "interrupt a member to explain a misrepresentation"
+    ]
+  },
+  {
+    "act_id": "pa-683",
+    "terms": [
+      "call on the House to judge a member's conduct"
+    ]
+  },
+  {
+    "act_id": "pa-684",
+    "terms": [
+      "raise a matter of privilege before the House next meets"
+    ]
+  },
+  {
+    "act_id": "pa-685",
+    "terms": [
+      "raise a breach of privilege as soon as it occurs"
+    ]
+  },
+  {
+    "act_id": "pa-686",
+    "terms": [
+      "raise a secret breach of privilege when it becomes known"
+    ]
+  },
+  {
+    "act_id": "pa-687",
+    "terms": [
+      "lodge a privilege complaint"
+    ]
+  },
+  {
+    "act_id": "pa-688",
+    "terms": [
+      "alter a motion on notice without the leave of the House"
+    ]
+  },
+  {
+    "act_id": "pa-689",
+    "terms": [
+      "remain in the galleries after being ordered to withdraw"
+    ]
+  },
+  {
+    "act_id": "pa-690",
+    "terms": [
+      "release select committee proceedings unilaterally"
+    ]
+  },
+  {
+    "act_id": "pa-691",
+    "terms": [
+      "make a document tabled by leave available"
+    ]
+  },
+  {
+    "act_id": "pa-692",
+    "terms": [
+      "make a suppressed or defamatory document tabled by leave available"
+    ]
+  },
+  {
+    "act_id": "pa-693",
+    "terms": [
+      "inform the Speaker of a decision not to release a tabled document"
+    ]
+  },
+  {
+    "act_id": "pa-694",
+    "terms": [
+      "determine the standard of dress in a select committee"
+    ]
+  },
+  {
+    "act_id": "pa-695",
+    "terms": [
+      "elect an acting chairperson while the chairperson is present"
+    ]
+  },
+  {
+    "act_id": "pa-696",
+    "terms": [
+      "put a question while the chairperson is present"
+    ]
+  },
+  {
+    "act_id": "pa-697",
+    "terms": [
+      "move a further motion to report progress while the same question is before the committee"
     ]
   }
 ]
