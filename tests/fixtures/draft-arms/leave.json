@@ -1,0 +1,20 @@
+{
+  "id": "leave",
+  "question": "May the House suspend the sitting?",
+  "authorities": [
+    {
+      "citationLabel": "SO 9001",
+      "sectionContent": "The House may suspend the sitting only with leave."
+    },
+    {
+      "citationLabel": "Speaker ruling 902/1",
+      "sectionContent": "The Speaker may name a member only with leave of the House today."
+    },
+    {
+      "citationLabel": "Speaker ruling 903/1",
+      "sectionContent": "Notice must be given before the debate begins."
+    }
+  ],
+  "stubDraft": "Part 1, CONDITIONS.\nCONDITION 1: the sitting | matching sources: [SO 9001]\n\nPart 2, PLACEMENT.\nPLACEMENT question_conditions: the sitting | source_conditions: leave [SO 9001]\nQUESTION-ACT ACTOR the House | ACTION suspend | OBJECT the sitting | PROCEEDING a sitting\n\nPart 3, ANSWER.\nThe House may suspend the sitting.\n",
+  "expectedCheckedHeaders": ["[SO 9001]"]
+}
