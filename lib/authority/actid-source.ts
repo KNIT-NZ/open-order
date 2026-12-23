@@ -839,8 +839,27 @@ function rulingSourcePin(rulings: Readonly<Record<string, string>>): string | nu
   return textSha256(canonicalJson(body));
 }
 
+const REVIEW_LABEL = /\b(?:UNIT_[A-Z0-9_]+|SAME_PAGE_[A-Z0-9_]+|RANGE_REFERENCE|SPLIT BY)\b|\bkept whole\b|\bchapeau:/i;
+
+/** A bracket is operative only when it is a Standing Order reference, such as [SO 386]. */
+function bracketsAreStandingOrderReferences(text: string): boolean {
+  let index = 0;
+  while (index < text.length) {
+    const open = text.indexOf("[", index);
+    const close = text.indexOf("]", index);
+    if (open === -1 && close === -1) return true;
+    if (open === -1 || close === -1 || close < open) return false;
+    const bracket = text.slice(open, close + 1);
+    const parsed = parseLabel(bracket);
+    if (parsed === null || parsed.kind !== "pin" || !parsed.unit.startsWith("so-")) return false;
+    index = close + 1;
+  }
+  return true;
+}
+
 /**
  * Carry the ruling's own words only when they match the held pin and are copied whole.
+ * A bracketed Standing Order reference in those words is kept. A review-note bracket or other review label is refused.
  * `heldPin` is a synthetic stand-in for `HELD_RULING_SOURCE_SHA256`. A hash on `rulings` is ignored.
  */
 function acceptedRulingText(
@@ -857,6 +876,7 @@ function acceptedRulingText(
   const own = rulings[rulingKey];
   if (typeof own !== "string" || own.length === 0) return null;
   if (ruling.public_text !== own) return null;
+  if (!bracketsAreStandingOrderReferences(own) || REVIEW_LABEL.test(own)) return null;
   return own;
 }
 

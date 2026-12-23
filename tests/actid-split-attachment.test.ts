@@ -1105,6 +1105,40 @@ test("the held ruling pin is separate from the supplied rulings and the words ar
   assert.equal(carried.attachment?.qualifications.rulingText, unlisted);
   assertRefusal(plainWords.source, "[SR 900/1]", "SPLIT_QUALIFICATION_MISSING", unlistedWords);
   assertRefusal(whole.source, "[SR 900/1]", "SPLIT_QUALIFICATION_MISSING", { "900/4": RULING_900_4 }, heldPin({ "900/4": RULING_900_4 }));
+  const cited = "The duty applies only to the quoted paper under [SO 386].";
+  const citedWords = { "900/1": cited };
+  const citedSource = open((fixture) => {
+    fixture.rulings["900/1"].public_text = cited;
+  });
+  const citedResult = resolveSplitAttachment(citedSource.source, "[SR 900/1]", citedWords, heldPin(citedWords));
+  assert.equal(citedResult.reason, "SPLIT_ATTACHED");
+  assert.equal(citedResult.attachment?.qualifications.rulingText, cited);
+  assert.equal(citedResult.attachment?.qualifications.rulingText.includes("[SO 386]"), true);
+  const nested = "The duty applies only under [SO 399(2)(c)].";
+  const nestedWords = { "900/1": nested };
+  const nestedSource = open((fixture) => {
+    fixture.rulings["900/1"].public_text = nested;
+  });
+  const nestedResult = resolveSplitAttachment(nestedSource.source, "[SR 900/1]", nestedWords, heldPin(nestedWords));
+  assert.equal(nestedResult.attachment?.qualifications.rulingText, nested);
+  const reviewNote = "The duty applies only to the quoted paper [conjunctive with the proviso].";
+  const reviewWords = { "900/1": reviewNote };
+  const reviewSource = open((fixture) => {
+    fixture.rulings["900/1"].public_text = reviewNote;
+  });
+  assertRefusal(reviewSource.source, "[SR 900/1]", "SPLIT_QUALIFICATION_MISSING", reviewWords, heldPin(reviewWords));
+  const ellipsis = "The duty applies only to the quoted paper [...].";
+  const ellipsisWords = { "900/1": ellipsis };
+  const ellipsisSource = open((fixture) => {
+    fixture.rulings["900/1"].public_text = ellipsis;
+  });
+  assertRefusal(ellipsisSource.source, "[SR 900/1]", "SPLIT_QUALIFICATION_MISSING", ellipsisWords, heldPin(ellipsisWords));
+  const labelled = "The duty applies only to the quoted paper. SPLIT BY LIMB";
+  const labelledWords = { "900/1": labelled };
+  const labelledSource = open((fixture) => {
+    fixture.rulings["900/1"].public_text = labelled;
+  });
+  assertRefusal(labelledSource.source, "[SR 900/1]", "SPLIT_QUALIFICATION_MISSING", labelledWords, heldPin(labelledWords));
 });
 
 test("an exception in the opt-in resolver is a refusal and does not use the ordinary resolver", () => {
