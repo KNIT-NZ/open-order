@@ -1037,12 +1037,11 @@ test("a chapeau above a lead stays with the chosen grant when the claim honours 
       },
       params: HYBRID_RETRIEVAL_PARAMS,
     });
-    assert.equal(bundle?.attestation.formEnum, "NAMED_ACTOR_MAY");
     return bundle;
   };
   withFlags("1", "1", "1", () => {
     const bundle = built();
-    assert.ok(bundle);
+    assert.equal(bundle?.attestation.formEnum, "NAMED_ACTOR_MAY");
     assert.equal(verifyV1AttestationForUnit(bundle, unit, question, "House"), true);
     assert.equal(held(witness, witness, null), null, "no bundle chapeau with the grant");
     assert.equal(held(witness, dropped, null), "verify_holder_asked", "no bundle drops the chapeau");
@@ -1052,14 +1051,100 @@ test("a chapeau above a lead stays with the chosen grant when the claim honours 
     assert.equal(held(whole, witness, bundle), "verify_holder_asked", "bundle whole order");
   });
   withFlags("1", "1", undefined, () => {
-    const bundle = built();
-    assert.ok(bundle);
+    assert.equal(built(), null, "selector off builds no lead bundle");
     assert.equal(held(witness, witness, null), null, "selector off no bundle");
     assert.equal(held(witness, dropped, null), null, "selector off dropped chapeau");
     assert.equal(held(whole, witness, null), null, "selector off whole order");
-    assert.equal(held(witness, witness, bundle), null, "selector off bundle");
-    assert.equal(held(witness, dropped, bundle), null, "selector off bundle dropped");
-    assert.equal(held(whole, witness, bundle), null, "selector off bundle whole order");
+  });
+});
+
+test("a non-chapeau sibling and a lead alone stay outside the chosen grant", () => {
+  const question = "Can a member withdraw a notice of motion?";
+  const claim = "A member may withdraw a notice of motion";
+  const siblings = [
+    [
+      "independent grant",
+      ["(1) A member may amend a notice of motion.", "(2) A member may—", "(a) withdraw a notice of motion; or", "(b) move a question."].join("\n"),
+      "A member may amend a notice of motion. A member may— withdraw a notice of motion",
+    ],
+    [
+      "duty",
+      ["(1) The Clerk must record the notice.", "(2) A member may—", "(a) withdraw a notice of motion; or", "(b) amend a notice of motion."].join("\n"),
+      "The Clerk must record the notice. A member may— withdraw a notice of motion",
+    ],
+    [
+      "other actor",
+      ["(1) The Speaker may adjourn the House.", "(2) A member may—", "(a) withdraw a notice of motion; or", "(b) amend a notice of motion."].join("\n"),
+      "The Speaker may adjourn the House. A member may— withdraw a notice of motion",
+    ],
+  ] as const;
+  const lead = [
+    "(1) A member may, before the notice is called,—",
+    "(a) withdraw a notice of motion; or",
+    "(b) amend a notice of motion.",
+  ].join("\n");
+  const leadOnly = "A member may, before the notice is called,—";
+  const leadItem = "A member may, before the notice is called,— withdraw a notice of motion";
+  const leadClaim = "A member may withdraw a notice of motion before the notice is called";
+  const clerk = [
+    "(1) The Clerk may withdraw a notice of motion.",
+    "(2) A member may—",
+    "(a) withdraw a notice of motion; or",
+    "(b) amend a notice of motion.",
+  ].join("\n");
+  const unitFor = (content: string) => ({
+    sectionId: "so-9094",
+    citationLabel: "SO 9094",
+    documentCorpus: "standing_orders" as const,
+    heading: HEADING,
+    path: [...PATH],
+    sectionContent: content,
+  });
+  const held = (content: string, text: string, served: string, bundle: GranteeAttestationBundle | null) => checkHolder(
+    { proposition: served, text: served, isFirstBottomLine: false },
+    { unit: unitFor(content), citation: "SO 9094", text, scope: text, kind: "sentence", listItems: [] },
+    question,
+    { governingCheck: true, attestations: new Map(bundle ? [["so-9094", bundle]] : []), setting: "House", servedClaim: served },
+  );
+  const built = (content: string, quote: string) => buildGranteeAttestationBundle({
+    candidate: { sectionId: "so-9094", sectionKey: "so-9094", heading: HEADING, path: PATH, sectionContent: content },
+    assessment: { operativeRuleQuote: quote, actorInRule: "member", actionInRule: "withdraw", forumInRule: "house", governsDirectly: true },
+    params: HYBRID_RETRIEVAL_PARAMS,
+  });
+  withFlags("1", "1", "1", () => {
+    for (const [name, content, text] of siblings) {
+      const bundle = built(content, "A member may— withdraw a notice of motion");
+      assert.equal(bundle?.attestation.formEnum, "NAMED_ACTOR_MAY", name);
+      assert.equal(held(content, text, claim, null), "verify_holder_asked", `${name} no bundle`);
+      assert.equal(held(content, text, claim, bundle), "verify_holder_asked", `${name} bundle`);
+    }
+    const bundle = built(lead, "A member may, before the notice is called,— withdraw a notice of motion");
+    assert.equal(bundle?.attestation.formEnum, "NAMED_ACTOR_MAY");
+    assert.equal(held(lead, leadOnly, leadClaim, null), "verify_holder_asked", "lead alone no bundle");
+    assert.equal(held(lead, leadOnly, leadClaim, bundle), "verify_holder_asked", "lead alone bundle");
+    assert.equal(held(lead, leadItem, leadClaim, null), null, "lead with the chosen grant");
+    assert.equal(held(lead, leadItem, leadClaim, bundle), null, "bundle lead with the chosen grant");
+  });
+  withFlags("1", "1", undefined, () => {
+    const bundle = built(clerk, "A member may— withdraw a notice of motion");
+    assert.equal(bundle, null, "selector off builds no bundle");
+    const entry = item({
+      id: "clerk-lead",
+      key: "so-9094",
+      order: "SO 9094",
+      question,
+      actor: "member",
+      verb: "withdraw",
+      attested: "A member may— withdraw a notice of motion",
+      content: clerk,
+    });
+    const admitted = createHybridAdmissionGuards(question, { setting: "House", actor: "member", governingCheck: true })(sourceOf(entry), bundle);
+    assert.equal(admitted, "grantee_guard", "selector off admission");
+    assert.equal(held(clerk, "A member may— withdraw a notice of motion", "A member may— withdraw a notice of motion", null), "verify_holder_asked", "selector off lead witness");
+    for (const [name, content, text] of siblings) {
+      assert.equal(built(content, "A member may— withdraw a notice of motion"), null, `selector off ${name} bundle`);
+      assert.equal(held(content, text, claim, null), null, `selector off ${name}`);
+    }
   });
 });
 
