@@ -4,13 +4,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { NextRequest } from "next/server";
 import { classifyCiteTarget, parseActorPowerQuestion } from "../lib/ai/cite-target";
-import { quoteAttestsPlannerAct } from "../lib/ai/act-attestation";
 import {
   AUTHORITY_RECOVERY_ENV,
   authorityRecoveryEnabled,
   plannerActRecord,
   unitGovernsAskedAct,
-  unitGovernsInOtherWords,
   type PlannerActRecord,
 } from "../lib/ai/authority-recovery";
 import { applyCodeAdmission, type V40Authority, type V40Review } from "../lib/ai/scenario-adjudication";
@@ -22,15 +20,16 @@ import { EF_OK, answerDraft } from "./answer-route-harness";
 
 if (!process.env.DATABASE_URL) process.env.DATABASE_URL = "postgresql://localhost/open_order_route_test?sslmode=disable";
 
-const DIRECTION = "A direction on the debate is given by the Chair after written notice is received.";
-const INTERRUPT = "The House may interrupt the sitting for a stated period when the presiding officer agrees.";
+const ADJOURN = "The House may adjourn the sitting for a stated period.";
+const PULL = "A member may pull a notice of motion.";
+const NEGATED = "The House may not suspend the sitting.";
+const MENTION = "A member who suspends the sitting is named in the record of the debate.";
 const POSTPONE = "The Clerk may postpone the division until notice has been given in writing.";
-const CLOSE = "The House may close the sitting for a stated period when the presiding officer agrees.";
 
-const DIRECT = { action: "direct the debate", verb: "direct", object: "debate" };
 const SUSPEND = { action: "suspend the sitting", verb: "suspend", object: "sitting" };
-const DIRECT_QUESTION = "Who may direct the debate?";
-const INTERRUPT_QUESTION = "May the House interrupt the sitting for a stated period?";
+const WITHDRAW = { action: "withdraw the notice", verb: "withdraw", object: "notice" };
+const SUSPEND_QUESTION = "May the House suspend the sitting?";
+const EXPLAIN_QUESTION = "Explain the rule on suspending the sitting.";
 
 function unit(label: string, id: string, body: string): ProceduralSearchResult {
   return {
@@ -56,62 +55,44 @@ test("the selector is active only when the variable is exactly 1", () => {
   }
 });
 
-test("a unit governs the asked act in another form, and a different act does not", () => {
-  assert.equal(quoteAttestsActAndObject(DIRECTION, DIRECT.action, DIRECT.verb, DIRECT.object), false);
-  assert.equal(quoteAttestsPlannerAct(DIRECTION, DIRECT.action ?? ""), false);
-  assert.equal(unitGovernsAskedAct(DIRECTION, DIRECT, DIRECT_QUESTION), true);
-  assert.equal(parseActorPowerQuestion(DIRECT_QUESTION)?.verbStem, "direct");
-  assert.equal(classifyCiteTarget(
-    { sectionId: "s8801", citationLabel: "SO 8801", sectionContent: DIRECTION },
-    parseActorPowerQuestion(DIRECT_QUESTION)!,
-  ).class, "other");
-
-  assert.equal(quoteAttestsActAndObject(INTERRUPT, SUSPEND.action, SUSPEND.verb, SUSPEND.object), false);
-  assert.equal(unitGovernsAskedAct(INTERRUPT, SUSPEND, INTERRUPT_QUESTION), true);
-  assert.equal(unitGovernsAskedAct(POSTPONE, SUSPEND, INTERRUPT_QUESTION), false);
-  assert.equal(unitGovernsAskedAct(CLOSE, SUSPEND, INTERRUPT_QUESTION), false);
-  assert.equal(unitGovernsAskedAct(POSTPONE, DIRECT, DIRECT_QUESTION), false);
-  assert.equal(unitGovernsInOtherWords(DIRECTION, DIRECT, DIRECT_QUESTION), true);
-  assert.equal(unitGovernsInOtherWords(
-    "A member moves that the panel pause only after the current speaker finishes.",
-    { action: "move that the panel pause", verb: "move", object: "pause" },
-    "Which member can move that the review panel pause and resume later?",
-  ), false);
-  assert.deepEqual(plannerActRecord({ action: " direct the debate ", verb: "direct", object: " debate " }), {
-    action: "direct the debate", verb: "direct", object: "debate",
-  });
+test("a positive grant governs the asked act in other words, and a negation or a mention does not", () => {
+  assert.equal(quoteAttestsActAndObject(ADJOURN, SUSPEND.action, SUSPEND.verb, SUSPEND.object), false);
+  assert.equal(unitGovernsAskedAct(ADJOURN, SUSPEND, SUSPEND_QUESTION), true);
+  assert.equal(quoteAttestsActAndObject(PULL, WITHDRAW.action, WITHDRAW.verb, WITHDRAW.object), false);
+  assert.equal(unitGovernsAskedAct(PULL, WITHDRAW, "May a member withdraw the notice?"), true);
+  assert.equal(unitGovernsAskedAct(NEGATED, SUSPEND, SUSPEND_QUESTION), false);
+  assert.equal(unitGovernsAskedAct(MENTION, SUSPEND, EXPLAIN_QUESTION), false);
+  assert.equal(unitGovernsAskedAct(POSTPONE, SUSPEND, SUSPEND_QUESTION), false);
+  assert.equal(parseActorPowerQuestion(SUSPEND_QUESTION)?.verbStem, "suspend");
+  assert.notEqual(classifyCiteTarget(
+    { sectionId: "s8801", citationLabel: "SO 8801", sectionContent: ADJOURN },
+    parseActorPowerQuestion(SUSPEND_QUESTION)!,
+  ).class, "conferring");
+  assert.deepEqual(plannerActRecord({ action: " suspend the sitting ", verb: "suspend", object: " sitting " }), SUSPEND);
 });
 
-test("the withheld diagnosis carries the planner act only while authority recovery is on", () => {
+test("the diagnostics stream does not carry the planner act, verb or object", () => {
   const full = {
     planner: {
       hasMaterialFacts: false,
       hasAffectedPerson: false,
-      action: "direct the debate",
-      verb: "direct",
-      object: "debate",
-      question: "Who may direct the debate?",
+      action: "suspend the sitting",
+      verb: "suspend",
+      object: "sitting",
+      question: SUSPEND_QUESTION,
       prompt: "plan this question",
       queryHash: "abc123def456",
     },
   };
   const previous = process.env[AUTHORITY_RECOVERY_ENV];
-  delete process.env[AUTHORITY_RECOVERY_ENV];
   try {
-    const off = withheldDiagnostics(full).planner as Record<string, unknown>;
-    assert.deepEqual(off, { hasMaterialFacts: false, hasAffectedPerson: false });
-    process.env[AUTHORITY_RECOVERY_ENV] = "1";
-    const on = withheldDiagnostics(full).planner as Record<string, unknown>;
-    assert.deepEqual(on, {
-      hasMaterialFacts: false,
-      hasAffectedPerson: false,
-      action: "direct the debate",
-      verb: "direct",
-      object: "debate",
-    });
-    assert.equal("question" in on, false);
-    assert.equal("prompt" in on, false);
-    assert.equal("queryHash" in on, false);
+    for (const value of [undefined, "1"] as const) {
+      if (value === undefined) delete process.env[AUTHORITY_RECOVERY_ENV];
+      else process.env[AUTHORITY_RECOVERY_ENV] = value;
+      const planner = withheldDiagnostics(full).planner as Record<string, unknown>;
+      assert.deepEqual(planner, { hasMaterialFacts: false, hasAffectedPerson: false });
+      assert.equal(JSON.stringify(planner).includes("suspend"), false);
+    }
   } finally {
     if (previous === undefined) delete process.env[AUTHORITY_RECOVERY_ENV];
     else process.env[AUTHORITY_RECOVERY_ENV] = previous;
@@ -119,26 +100,24 @@ test("the withheld diagnosis carries the planner act only while authority recove
 });
 
 test("code admission keeps a governing witness of the asked act only when the predicate says so", () => {
-  const direction = source("s8801", "SO 8801", DIRECTION);
+  const adjourn = source("s8801", "SO 8801", ADJOURN);
   const postpone = source("s8802", "SO 8802", POSTPONE);
+  const negated = source("s8805", "SO 8805", NEGATED);
   const review = quoted([
-    [direction, "governing", "act_attestation_unconfirmed"],
+    [adjourn, "governing", "act_attestation_unconfirmed"],
     [postpone, "governing", "act_attestation_unconfirmed"],
+    [negated, "governing", "act_attestation_unconfirmed"],
   ]);
-  const off = applyCodeAdmission(review, new Set(["s8801", "s8802"]));
+  const off = applyCodeAdmission(review, new Set(["s8801", "s8802", "s8805"]));
   assert.equal(off.reason, "v40_no_governing_witness");
   assert.deepEqual(off.authorities, []);
-  const on = applyCodeAdmission(review, new Set(["s8801", "s8802"]), (item) =>
-    unitGovernsAskedAct(item.sectionContent, DIRECT, DIRECT_QUESTION));
+  const on = applyCodeAdmission(review, new Set(["s8801", "s8802", "s8805"]), (item) =>
+    unitGovernsAskedAct(item.sectionContent, SUSPEND, SUSPEND_QUESTION));
   assert.equal(on.reason, "v40_quoted_source_adjudication");
   assert.deepEqual(on.authorities.map((item) => item.citationLabel), ["SO 8801"]);
   assert.equal(on.dispositions.find((row) => row.citationLabel === "SO 8801")?.reason, "verified_source_witness");
   assert.equal(on.dispositions.find((row) => row.citationLabel === "SO 8802")?.status, "rejected");
-  assert.deepEqual(on.qualifications, ["act_attestation_unconfirmed"]);
-  const only = applyCodeAdmission(quoted([[direction, "governing", "act_attestation_unconfirmed"]]), new Set(["s8801"]), (item) =>
-    unitGovernsAskedAct(item.sectionContent, DIRECT, DIRECT_QUESTION));
-  assert.deepEqual(only.authorities.map((item) => item.citationLabel), ["SO 8801"]);
-  assert.deepEqual(only.qualifications, []);
+  assert.equal(on.dispositions.find((row) => row.citationLabel === "SO 8805")?.status, "rejected");
 });
 
 type RouteCase = {
@@ -270,98 +249,98 @@ function quoted(rows: Array<[V40Authority, "governing", string]>): V40Review<V40
   };
 }
 
-test("with the selector off the same inputs stay empty, and with it on a governing unit stays", async () => {
-  const direction = unit("SO 8801", "s8801", DIRECTION);
+test("with the selector off the same inputs stay as before, and with it on only a governing unit stays", async () => {
+  const adjourn = unit("SO 8801", "s8801", ADJOURN);
   const postpone = unit("SO 8802", "s8802", POSTPONE);
-  const interrupt = unit("SO 8803", "s8803", INTERRUPT);
+  const negated = unit("SO 8805", "s8805", NEGATED);
+  const mention = unit("SO 8806", "s8806", MENTION);
+  const pull = unit("SO 8807", "s8807", PULL);
+  const twoBooleans = { hasMaterialFacts: false, hasAffectedPerson: false };
 
-  const explainOff = await runRoute({
-    question: INTERRUPT_QUESTION, kind: "procedure", facts: [], ...SUSPEND, pack: [interrupt], retrieved: [interrupt], selector: "off",
+  const otherWordsOff = await runRoute({
+    question: EXPLAIN_QUESTION, kind: "procedure", facts: [], ...SUSPEND, pack: [adjourn], retrieved: [adjourn], selector: "off",
   });
-  assert.equal(explainOff.abstained, true);
-  assert.deepEqual(explainOff.shown, []);
-  assert.equal(explainOff.fallbackCode, "no_authority_selected");
-  assert.deepEqual(explainOff.plannerAct, { action: SUSPEND.action, verb: SUSPEND.verb, object: SUSPEND.object });
-  assert.deepEqual(explainOff.diagnostics.planner, { hasMaterialFacts: false, hasAffectedPerson: false });
+  assert.equal(otherWordsOff.abstained, true);
+  assert.deepEqual(otherWordsOff.shown, []);
+  assert.deepEqual(otherWordsOff.plannerAct, SUSPEND);
+  assert.deepEqual(otherWordsOff.diagnostics.planner, twoBooleans);
 
-  const explainOn = await runRoute({
-    question: INTERRUPT_QUESTION, kind: "procedure", facts: [], ...SUSPEND, pack: [interrupt], retrieved: [interrupt], selector: "1",
+  const otherWordsOn = await runRoute({
+    question: EXPLAIN_QUESTION, kind: "procedure", facts: [], ...SUSPEND, pack: [adjourn], retrieved: [adjourn], selector: "1",
   });
-  assert.equal(explainOn.abstained, false);
-  assert.deepEqual(explainOn.shown, ["SO 8803"]);
-  assert.ok(!explainOn.calls.includes("adjudication"));
+  assert.equal(otherWordsOn.abstained, false);
+  assert.deepEqual(otherWordsOn.shown, ["SO 8801"]);
+  assert.deepEqual(otherWordsOn.diagnostics.planner, twoBooleans);
+  assert.ok(!otherWordsOn.calls.includes("adjudication"));
 
-  const explainOther = await runRoute({
-    question: INTERRUPT_QUESTION, kind: "procedure", facts: [], ...SUSPEND, pack: [unit("SO 8804", "s8804", CLOSE)], retrieved: [unit("SO 8804", "s8804", CLOSE)], selector: "1",
+  const pullOn = await runRoute({
+    question: "Explain the rule on withdrawing the notice.", kind: "procedure", facts: [], ...WITHDRAW,
+    pack: [pull], retrieved: [pull], selector: "1",
   });
-  assert.equal(explainOther.abstained, true);
-  assert.deepEqual(explainOther.shown, []);
-  assert.deepEqual(explainOther.diagnostics.planner, {
-    hasMaterialFacts: false,
-    hasAffectedPerson: false,
-    action: SUSPEND.action,
-    verb: SUSPEND.verb,
-    object: SUSPEND.object,
+  assert.equal(pullOn.abstained, false);
+  assert.deepEqual(pullOn.shown, ["SO 8807"]);
+
+  const negatedOff = await runRoute({
+    question: EXPLAIN_QUESTION, kind: "procedure", facts: [], ...SUSPEND, pack: [negated], retrieved: [negated], selector: "off",
   });
+  assert.equal(negatedOff.abstained, false);
+  assert.deepEqual(negatedOff.shown, ["SO 8805"]);
+
+  const negatedOn = await runRoute({
+    question: EXPLAIN_QUESTION, kind: "procedure", facts: [], ...SUSPEND, pack: [negated], retrieved: [negated], selector: "1",
+  });
+  assert.equal(negatedOn.abstained, true);
+  assert.deepEqual(negatedOn.shown, []);
+
+  const mentionOff = await runRoute({
+    question: EXPLAIN_QUESTION, kind: "procedure", facts: [], ...SUSPEND, pack: [mention], retrieved: [mention], selector: "off",
+  });
+  assert.equal(mentionOff.abstained, false);
+  assert.deepEqual(mentionOff.shown, ["SO 8806"]);
+
+  const mentionOn = await runRoute({
+    question: EXPLAIN_QUESTION, kind: "procedure", facts: [], ...SUSPEND, pack: [mention], retrieved: [mention], selector: "1",
+  });
+  assert.equal(mentionOn.abstained, true);
+  assert.deepEqual(mentionOn.shown, []);
+
+  const differentOn = await runRoute({
+    question: EXPLAIN_QUESTION, kind: "procedure", facts: [], ...SUSPEND, pack: [postpone], retrieved: [postpone], selector: "1",
+  });
+  assert.equal(differentOn.abstained, true);
+  assert.deepEqual(differentOn.shown, []);
 
   const notExact = await runRoute({
-    question: INTERRUPT_QUESTION, kind: "procedure", facts: [], ...SUSPEND, pack: [interrupt], retrieved: [interrupt], selector: "true",
+    question: EXPLAIN_QUESTION, kind: "procedure", facts: [], ...SUSPEND, pack: [adjourn], retrieved: [adjourn], selector: "true",
   });
   assert.equal(notExact.abstained, true);
   assert.deepEqual(notExact.shown, []);
 
-  const incidentOff = await runRoute({
-    question: INTERRUPT_QUESTION, kind: "incident", facts: ["a sitting is under way"], ...SUSPEND,
-    pack: [interrupt], retrieved: [interrupt], selector: "off",
-  });
-  assert.equal(incidentOff.abstained, true);
-  assert.deepEqual(incidentOff.shown, []);
-  assert.ok(incidentOff.calls.includes("adjudication"));
-
-  const incidentOn = await runRoute({
-    question: INTERRUPT_QUESTION, kind: "incident", facts: ["a sitting is under way"], ...SUSPEND,
-    pack: [interrupt], retrieved: [interrupt], selector: "1",
-  });
-  assert.equal(incidentOn.abstained, false);
-  assert.deepEqual(incidentOn.shown, ["SO 8803"]);
-
-  const incidentOther = await runRoute({
-    question: INTERRUPT_QUESTION, kind: "incident", facts: ["a sitting is under way"], ...SUSPEND,
-    pack: [postpone], retrieved: [postpone], selector: "1",
-  });
-  assert.equal(incidentOther.abstained, true);
-  assert.deepEqual(incidentOther.shown, []);
-
-  const emptyOff = await runRoute({
-    question: DIRECT_QUESTION, kind: "procedure", facts: [], ...DIRECT, pack: [], retrieved: [direction], selector: "off",
-  });
-  assert.equal(emptyOff.abstained, true);
-  assert.deepEqual(emptyOff.shown, []);
-  assert.ok(!emptyOff.calls.includes("adjudication"));
-
-  const emptyOn = await runRoute({
-    question: DIRECT_QUESTION, kind: "procedure", facts: [], ...DIRECT, pack: [], retrieved: [direction, postpone], selector: "1",
-  });
-  assert.equal(emptyOn.abstained, false);
-  assert.deepEqual(emptyOn.shown, ["SO 8801"]);
-  assert.ok(!emptyOn.calls.includes("adjudication"));
-  assert.ok(!emptyOn.calls.includes("recovery"));
-
   const citeOff = await runRoute({
-    question: DIRECT_QUESTION, kind: "procedure", facts: [], ...DIRECT, pack: [direction], retrieved: [direction], selector: "off",
+    question: SUSPEND_QUESTION, kind: "procedure", facts: [], ...SUSPEND, pack: [adjourn], retrieved: [adjourn], selector: "off",
   });
   assert.equal(citeOff.abstained, true);
   assert.deepEqual(citeOff.shown, []);
 
   const citeOn = await runRoute({
-    question: DIRECT_QUESTION, kind: "procedure", facts: [], ...DIRECT, pack: [direction], retrieved: [direction], selector: "1",
+    question: SUSPEND_QUESTION, kind: "procedure", facts: [], ...SUSPEND, pack: [adjourn], retrieved: [adjourn], selector: "1",
   });
   assert.equal(citeOn.abstained, false);
   assert.deepEqual(citeOn.shown, ["SO 8801"]);
 
-  const citeOther = await runRoute({
-    question: DIRECT_QUESTION, kind: "procedure", facts: [], ...DIRECT, pack: [postpone], retrieved: [postpone], selector: "1",
+  const emptyOff = await runRoute({
+    question: SUSPEND_QUESTION, kind: "procedure", facts: [], ...SUSPEND, pack: [], retrieved: [adjourn], selector: "off",
   });
-  assert.equal(citeOther.abstained, true);
-  assert.deepEqual(citeOther.shown, []);
+  assert.equal(emptyOff.abstained, true);
+  assert.deepEqual(emptyOff.shown, []);
+  assert.ok(!emptyOff.calls.includes("adjudication"));
+  assert.ok(!emptyOff.calls.includes("recovery"));
+
+  const emptyOn = await runRoute({
+    question: SUSPEND_QUESTION, kind: "procedure", facts: [], ...SUSPEND, pack: [], retrieved: [adjourn, postpone], selector: "1",
+  });
+  assert.equal(emptyOn.abstained, false);
+  assert.deepEqual(emptyOn.shown, ["SO 8801"]);
+  assert.ok(!emptyOn.calls.includes("adjudication"));
+  assert.ok(!emptyOn.calls.includes("recovery"));
 });

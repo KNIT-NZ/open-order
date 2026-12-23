@@ -15,7 +15,7 @@ import { generateJson, streamText } from "@/lib/ai";
 import { buildCorpusIndex, runHybridRetrieval, type CorpusIndex, type HybridRetrievalReport } from "@/lib/ai/hybrid-retrieval";
 import { withholdForUnverifiedGoverningAuthority } from "@/lib/ai/governing-authority-guard";
 import { mergeRecallAdmissions, recallSelectionFromEnv } from "@/lib/ai/recall-selectors";
-import { authorityRecoveryEnabled, plannerActRecord, unitGovernsAskedAct, unitGovernsInOtherWords, type PlannerActRecord } from "@/lib/ai/authority-recovery";
+import { authorityRecoveryEnabled, plannerActRecord, selectedUnitStays, unitGovernsAskedAct, type PlannerActRecord } from "@/lib/ai/authority-recovery";
 import { loadHybridCorpusIndex } from "@/lib/ai/hybrid-retrieval-db";
 import { createHybridAdmissionGuards } from "@/lib/ai/hybrid-retrieval-guards";
 import { createGroqQuestionBudget } from "@/lib/ai/groq";
@@ -1481,7 +1481,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                   question, candidates: dossier, proposal: v40Parsed,
                   setting: plan.situation?.setting, action: plan.situation?.action,
                 }), codeAdmittedIds, authorityRecovery
-                  ? (source) => unitGovernsAskedAct(source.sectionContent ?? "", offlinePlannerAct ?? plannerActRecord(null), question)
+                  ? (source) => selectedUnitStays(source.sectionContent ?? "", offlinePlannerAct ?? plannerActRecord(null), question)
                   : undefined);
                 v40AuthoritySet = withinCodeAdmitted(v40Review.authorities);
                 noteActRows(v40Review.dispositions);
@@ -1530,7 +1530,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                         proposal, setting: plan.situation?.setting, action: plan.situation?.action });
                       // F2: the recovered pack needs an admitted governing witness inside the code pack.
                       const admittedRecovery = applyCodeAdmission(review, codeAdmittedIds, authorityRecovery
-                        ? (source) => unitGovernsAskedAct(source.sectionContent ?? "", offlinePlannerAct ?? plannerActRecord(null), question)
+                        ? (source) => selectedUnitStays(source.sectionContent ?? "", offlinePlannerAct ?? plannerActRecord(null), question)
                         : undefined);
                       v40Diagnostic.recovery.dispositions = admittedRecovery.dispositions;
                       v40Diagnostic.recovery.unavailableNominations = admittedRecovery.unavailableNominations;
@@ -1605,7 +1605,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             for (const search of searches) {
               for (const result of search.results) {
                 if (!result.sectionId || seen.has(result.sectionId) || bodiless(result)) continue;
-                if (!unitGovernsAskedAct(result.sectionContent ?? "", offlinePlannerAct, question)) continue;
+                if (!selectedUnitStays(result.sectionContent ?? "", offlinePlannerAct, question)) continue;
                 seen.add(result.sectionId);
                 admitted.push(result);
                 if (admitted.length >= 4) break;
@@ -1641,7 +1641,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           // different act stay cleared. A unit admission adds later is not put back.
           const recoverableUnit = (unit: { sectionId: string; citationLabel: string; heading?: string | null; sectionContent?: string | null }) => {
             if (!authorityRecovery || !offlinePlannerAct) return false;
-            if (!unitGovernsInOtherWords(unit.sectionContent ?? "", offlinePlannerAct, question)) return false;
+            if (!unitGovernsAskedAct(unit.sectionContent ?? "", offlinePlannerAct, question)) return false;
             if (!citeTarget?.act) return true;
             const reading = classifyCiteTarget(unit, citeTarget.act);
             return reading.reason !== "revoked" && reading.class !== "different_aspect";
@@ -1668,11 +1668,12 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           const fullActCheck = adjudicationRoute.reason === "planner_explain_rule" || (v40IncidentGate && plan.intent === "explain_rule") || plannerOnlyAct;
           if (fullActCheck || procedurePlannerOnlyAct) {
             const attestsAct = (authority: (typeof v40AuthoritySet)[number]) => {
-              const lexical = quoteAttestsActAndObject(
+              if (authorityRecovery && offlinePlannerAct) {
+                return selectedUnitStays(authority.sectionContent ?? "", offlinePlannerAct, question);
+              }
+              return quoteAttestsActAndObject(
                 authority.sectionContent ?? "", plan.situation?.action, plan.situation?.verb, plan.situation?.object,
               );
-              if (lexical || !authorityRecovery || !offlinePlannerAct) return lexical;
-              return unitGovernsAskedAct(authority.sectionContent ?? "", offlinePlannerAct, question);
             };
             const attests = fullActCheck
               ? attestsAct
@@ -1863,7 +1864,11 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             const holders = forumKept.map((authority) =>
               granteeHolder(String(authority.sectionContent ?? ""), question, String(authority.citationLabel ?? "")));
             if (!holders.includes("no-asked-actor")) {
-              const kept = holders.includes("holder") ? forumKept.filter((_, index) => holders[index] !== "other-holder") : [];
+              const plannerAct = offlinePlannerAct;
+              const kept = authorityRecovery && plannerAct
+                ? forumKept.filter((authority, index) => holders[index] === "holder"
+                  || (holders[index] === "none" && unitGovernsAskedAct(String(authority.sectionContent ?? ""), plannerAct, question)))
+                : (holders.includes("holder") ? forumKept.filter((_, index) => holders[index] !== "other-holder") : []);
               if (kept.length === 0 && citeTarget?.applies) citeTargetWithhold("stop4_guard_withhold");
               else if (kept.length < forumKept.length && !outcomeState.partial.includes("partial")) outcomeState.partial.push("partial");
               forumKept.splice(0, forumKept.length, ...kept);
@@ -2018,13 +2023,6 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             planner: {
               hasMaterialFacts: (plan.situation?.materialFacts ?? []).some((item) => String(item ?? "").trim().length > 0),
               hasAffectedPerson: String(plan.situation?.affectedPerson ?? "").trim().length > 0,
-              // Offline diagnosis only, and only while authority recovery is on. The withheld serialiser
-              // copies these three fields; with the selector off they are absent and the serialiser is unchanged.
-              ...(authorityRecovery && offlinePlannerAct ? {
-                action: offlinePlannerAct.action,
-                verb: offlinePlannerAct.verb,
-                object: offlinePlannerAct.object,
-              } : {}),
             },
             routingReason: adjudicationRoute.reason,
             inferredConcepts: diagnosticConcepts,

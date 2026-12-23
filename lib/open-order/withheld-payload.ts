@@ -235,32 +235,16 @@ function withheldScenarioAdjudication(value: unknown): Record<string, unknown> |
   };
 }
 
-const PLANNER_ACT_MAX = 240;
-const PLANNER_VERB_MAX = 80;
-const PLANNER_OBJECT_MAX = 120;
-
-/** A planner situation field. Empty, over-long, or multi-line text is not a situation field. */
-function plannerSituationField(value: unknown, max: number): string | null {
-  if (typeof value !== "string") return null;
-  const text = value.trim();
-  if (text.length === 0 || text.length > max || /[\r\n]/.test(text)) return null;
-  return text;
-}
-
 /**
  * The diagnostics event a withheld answer sends: closed codes, counts and flags only. No selected labels,
  * no retrieval labels, headings, query text, slots, concepts or authority rows. Each label list is present
  * and empty, with its own count, and every coverage figure is a finite number. The full diagnostics stay
  * in server memory.
- * With authority recovery off, the planner object is the two booleans only. With it on, the planner
- * situation act, verb and object are copied as well, so an empty selection can be attributed. No question,
- * answer, prompt or hash is copied.
  */
 export function withheldDiagnostics(diagnostics: unknown): Record<string, unknown> {
   const full = record(diagnostics) ?? {};
   const summary = record(full.selectorSummary);
   const planner = record(full.planner);
-  const authorityRecovery = process.env.OPEN_ORDER_AUTHORITY_RECOVERY === "1";
   return JSON.parse(JSON.stringify({
     effectiveCorpus: code(full.effectiveCorpus) ?? null,
     selectorSummary: summary ? {
@@ -288,11 +272,6 @@ export function withheldDiagnostics(diagnostics: unknown): Record<string, unknow
     planner: planner ? {
       hasMaterialFacts: flag(planner.hasMaterialFacts),
       hasAffectedPerson: flag(planner.hasAffectedPerson),
-      ...(authorityRecovery ? {
-        action: plannerSituationField(planner.action, PLANNER_ACT_MAX),
-        verb: plannerSituationField(planner.verb, PLANNER_VERB_MAX),
-        object: plannerSituationField(planner.object, PLANNER_OBJECT_MAX),
-      } : {}),
     } : undefined,
     // Kept as built: a closed routing reason.
     routingReason: full.routingReason,
