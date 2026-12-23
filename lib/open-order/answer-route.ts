@@ -650,6 +650,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
       // The final pack, kept for the occasion-scope backstop on the served answer. Withhold only.
       let scopeCheckPack: Array<{ citationLabel?: string | null; sectionContent?: string | null; sectionKey?: string | null }> = [];
       let conditionDraft: ConditionDraft = { text: "", declaration: null, fault: false };
+      let conditionMarkerHost = "";
       const conditionOn = typeof deps.conditionData === "boolean" ? deps.conditionData : conditionDataEnabled();
       const conditionUnits = () => scopeCheckPack.map((unit) => ({
         sectionKey: String(unit.sectionKey ?? ""),
@@ -2120,6 +2121,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             });
             let draftedAnswer = draftedRaw;
             if (conditionOn) {
+              if (declarationMarkerPresent(draftedRaw)) conditionMarkerHost = draftedRaw;
               conditionDraft = takeConditionDraft(draftedRaw);
               draftedAnswer = conditionDraft.text;
             }
@@ -3444,6 +3446,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                   temperature: 0.2,
                 });
                 if (conditionOn) {
+                  if (declarationMarkerPresent(regenerated)) conditionMarkerHost = regenerated;
                   conditionDraft = takeConditionDraft(regenerated);
                   regenerated = conditionDraft.text;
                 }
@@ -3464,7 +3467,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             }
             let guardedText = textAfterP807(guarded);
             const unchanged = regensUsed === 0 && guarded.status === "clean" && guarded.text.trim() === originalSubstantive.trim();
-            if (conditionOn && !unchanged) {
+            if (conditionOn && !unchanged && guarded.status !== "residual") {
               const edited = takeConditionDraft(guardedText);
               guardedText = edited.text;
               conditionDraft = edited;
@@ -3472,7 +3475,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             if (guarded.status === "residual") {
               // The abstain sentence replaces the draft. Record the withhold the
               // draft would have had, without hiding the abstain sentence.
-              notePriorWithhold(beforeGuard);
+              notePriorWithhold(conditionMarkerHost || beforeGuard);
               outcomeState.settlement = "not_answered";
             }
             if (!unchanged) {
@@ -3734,7 +3737,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               });
               // Joined before the scan, so a marker split across held deltas is one marker.
               const heldAnswer = textsHaveDeclarationMarker(heldTexts);
-              if (conditionOn && answerServed() && (heldAnswer || declarationMarkerPresent(answerText) || conditionWithholds(answerText))) {
+              if (conditionOn && outcomeState.settlement !== "not_answered" && answerServed() && (heldAnswer || declarationMarkerPresent(answerText) || conditionWithholds(answerText))) {
                 outcomeState.abstained = true;
                 outcomeState.fallbackCode = "validation_rejected";
                 noteClaimRemovals(["condition_data_withheld"]);

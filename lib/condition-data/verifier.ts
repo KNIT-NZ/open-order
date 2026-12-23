@@ -1,6 +1,6 @@
 import { conditionDataCalls } from "@/lib/condition-data/flag";
 import { covers, type ScopeMode } from "@/lib/condition-data/keys";
-import type { Claim, PlanInput, Sentence } from "@/lib/condition-data/declaration";
+import { declarationMarkerPresent, type Claim, type PlanInput, type Sentence } from "@/lib/condition-data/declaration";
 import type {
   Condition,
   Deontic,
@@ -168,15 +168,40 @@ function stripCitationBrackets(text: string): string {
 }
 
 const RECOGNISED_MODAL = /^(cannot|can|may|must|shall)\b(?:\s+not\b)?/i;
-const EXTRA_NEGATION = /\b(?:not|no|never|nor|neither|nobody|nothing|none|nowhere)\b/i;
+const NEGATION = /\b(?:not|no|never|nor|neither|nobody|nothing|none|nowhere)\b/i;
+const FUNCTION = new Set([
+  "the", "a", "an", "of", "in", "at", "on", "for", "during", "under", "after", "before", "within",
+  "from", "into", "about", "to", "by", "with", "and", "but", "or", "nor", "if", "as", "than", "that",
+  "this", "these", "those", "not", "no", "is", "are", "was", "were", "be",
+  "may", "must", "shall", "can", "cannot",
+]);
 
-function bottomSentences(body: string): string[] {
+function wordsOf(text: string): string[] {
+  return text.toLowerCase().replace(/['\u2019]/g, "'").match(/[a-z']+/g) ?? [];
+}
+
+function stem(word: string): string {
+  const next = word.replace(/(?:ing|ed|es|s)$/, "");
+  return next.length >= 3 ? next : word;
+}
+
+function appearsIn(word: string, unitText: string): boolean {
+  return new RegExp(`\\b${stem(word)}\\w*\\b`, "i").test(unitText);
+}
+
+function clausesOf(body: string): string[] {
   const prepared = stripCitationBrackets(body)
-    .replace(/[ \t]*;[ \t]*/g, "\n")
-    .replace(/\s+\b(?:and|but|or)\b\s+/gi, "\n");
+    .replace(/\b(?:which|who|whom|whose)\b/gi, "\n")
+    .replace(/[ \t]*[,;:][ \t]*/g, "\n");
   return prepared.split(/\n+|(?<=[.!?])\s+/)
-    .map((sentence) => sentence.trim())
-    .filter((sentence) => sentence.length > 0 && !/^[A-Z][A-Za-z ]{0,40}:$/.test(sentence));
+    .map((clause) => clause.trim())
+    .filter((clause) => clause.length > 0 && !isMetadata(clause) && !declarationMarkerPresent(clause) && !/[{}]/.test(clause));
+}
+
+function isMetadata(line: string): boolean {
+  if (/^(?:authorities|settlement)\b/i.test(line)) return true;
+  if (/^[A-Z][A-Za-z ]{0,40}:/.test(line)) return true;
+  return /^(?:so|sr)\s+[\d/a-z]+$/i.test(line);
 }
 
 function holderPhrase(holderId: string): string {
@@ -193,36 +218,70 @@ function actorBeforeModal(before: string): string | null {
   return text.toLowerCase();
 }
 
-type ClauseRead = { actor: string; polarity: "yes" | "no" | null; holderFail: boolean };
+type ClauseRead = { kind: "modal" | "other"; actor: string; polarity: "yes" | "no" | null; holderFail: boolean };
 
-/** A positive clause is one recognised modal, a simple predicate, and one contiguous actor. Anything else is unrecognised. */
-function readClause(sentence: string): ClauseRead | null {
+/**
+ * A noun phrase names another holder when it is the subject of a following word,
+ * or it is not the direct object and its head is outside the sealed text.
+ */
+function namesOtherHolder(clause: string, holder: string | null, unitText: string, verb: string, subjectsOnly: boolean): boolean {
+  const words = wordsOf(clause);
+  for (let index = 0; index < words.length; index += 1) {
+    if (words[index] !== "the" && words[index] !== "a" && words[index] !== "an") continue;
+    const phrase: string[] = [];
+    let next = index + 1;
+    const holderWords = holder ? holder.split(" ") : [];
+    while (next < words.length && !FUNCTION.has(words[next]) && holderWords[phrase.length] === words[next]) {
+      phrase.push(words[next]);
+      next += 1;
+    }
+    if (phrase.length === 0 && next < words.length && !FUNCTION.has(words[next])) {
+      phrase.push(words[next]);
+      next += 1;
+    }
+    if (phrase.length === 0) continue;
+    const text = phrase.join(" ");
+    if (holder !== null && text === holder) continue;
+    const follows = words[next] ?? "";
+    if (/(?:s|ed|ing)$/.test(follows) && !FUNCTION.has(follows)) return true;
+    if (subjectsOnly) continue;
+    const head = phrase[phrase.length - 1];
+    if (words[index - 1] !== verb && holder !== null && !appearsIn(head, unitText)) return true;
+  }
+  return false;
+}
+
+/** A modal clause matches only when its verb is the one the sealed text uses. */
+function readClause(sentence: string, holder: string | null, unitText: string): ClauseRead {
   const text = sentence.replace(/^(?:yes|no)[.]?\s+/i, "").trim();
   const modalAt = text.search(/\b(?:cannot|can|may|must|shall)\b/i);
-  if (modalAt < 0) return null;
-  if (text.slice(modalAt + 1).search(/\b(?:cannot|can|may|must|shall)\b/i) >= 0) return { actor: "", polarity: null, holderFail: true };
+  if (modalAt < 0) {
+    const reverses = NEGATION.test(text) || (/\b(?:is|are|was|were)\b/i.test(text) && wordsOf(text).some((word) => !FUNCTION.has(word) && !appearsIn(word, unitText)));
+    return { kind: "other", actor: "", polarity: reverses ? null : "yes", holderFail: namesOtherHolder(text, holder, unitText, "", true) };
+  }
+  if (text.slice(modalAt + 1).search(/\b(?:cannot|can|may|must|shall)\b/i) >= 0) {
+    return { kind: "modal", actor: "", polarity: null, holderFail: true };
+  }
   const actor = actorBeforeModal(text.slice(0, modalAt));
   const modal = RECOGNISED_MODAL.exec(text.slice(modalAt));
-  if (!actor || !modal) return { actor: actor ?? "", polarity: null, holderFail: true };
+  if (!actor || !modal) return { kind: "modal", actor: actor ?? "", polarity: null, holderFail: true };
   const rest = text.slice(modalAt + modal[0].length).trim();
   const word = modal[1].toLowerCase();
-  if (word === "cannot" && /\s+not$/i.test(modal[0])) return { actor, polarity: null, holderFail: false };
-  const polarity: "yes" | "no" | null = word === "cannot" || /\s+not$/i.test(modal[0]) ? "no" : "yes";
-  const passive = /^(?:be|been|being|get|gets|got)\b/i.test(rest) || /\bby\s+(?:the\s+|a\s+|an\s+)?[a-z]/i.test(rest);
-  if (passive || /\b(?:instead of|on behalf of)\b/i.test(rest)) return { actor, polarity, holderFail: true };
-  if (EXTRA_NEGATION.test(rest) || /\bto\b/i.test(rest) || /\b(?:may|must|shall|can|cannot)\b/i.test(rest)
-    || /\b(?:declin\w*|refus\w*|forbid\w*|prohibit\w*)\b/i.test(rest)) {
-    return { actor, polarity: null, holderFail: false };
-  }
-  return { actor, polarity, holderFail: false };
+  if (word === "cannot" && /\s+not$/i.test(modal[0])) return { kind: "modal", actor, polarity: null, holderFail: false };
+  let polarity: "yes" | "no" | null = word === "cannot" || /\s+not$/i.test(modal[0]) ? "no" : "yes";
+  const verb = wordsOf(rest).find((item) => !FUNCTION.has(item)) ?? "";
+  if (!verb || !appearsIn(verb, unitText) || NEGATION.test(rest)) polarity = null;
+  const passive = /^(?:be|been|being)\b/i.test(rest);
+  return { kind: "modal", actor, polarity, holderFail: passive || namesOtherHolder(text, holder, unitText, verb, false) };
 }
 
 /**
- * The whole served answer matches only when every sentence positively agrees.
- * Negation, prohibition, passive reassignment, a later section, a trailing clause and an unrecognised modal do not.
+ * Every served clause matches only when it agrees.
+ * A continuation that names another holder or reverses polarity does not.
+ * An authorities list, a settlement line, and an explanatory sentence that changes neither do.
  */
-function bottomLineMatches(body: string, holderId: string | null, sealed: "yes" | "no"): { holder: boolean; polarity: boolean } {
-  const sentences = bottomSentences(body);
+function bottomLineMatches(body: string, holderId: string | null, sealed: "yes" | "no", unitText: string): { holder: boolean; polarity: boolean } {
+  const sentences = clausesOf(body);
   const wanted = holderId === null ? null : holderPhrase(holderId);
   if (sentences.length === 0) return { holder: false, polarity: false };
   let holder = true;
@@ -241,16 +300,11 @@ function bottomLineMatches(body: string, holderId: string | null, sealed: "yes" 
       polarity = false;
       continue;
     }
-    const clause = readClause(sentence);
-    if (!clause) {
-      polarity = false;
-      if (wanted !== null) holder = false;
-      continue;
-    }
-    if (clause.polarity !== null) sawClause = true;
-    if (clause.polarity === null || clause.polarity !== sealed) polarity = false;
-    if (wanted !== null && (clause.holderFail || clause.actor !== wanted)) holder = false;
-    else if (wanted !== null && !clause.holderFail) sawHolder = true;
+    const clause = readClause(sentence, wanted, unitText);
+    if (clause.kind === "modal" && clause.polarity !== null) sawClause = true;
+    if (clause.polarity === null || (clause.kind === "modal" && clause.polarity !== sealed)) polarity = false;
+    if (wanted !== null && (clause.holderFail || (clause.kind === "modal" && clause.actor !== wanted))) holder = false;
+    else if (wanted !== null && clause.kind === "modal" && !clause.holderFail) sawHolder = true;
   }
   if (!sawOpener || !sawClause) polarity = false;
   if (wanted !== null && !sawHolder) holder = false;
@@ -337,7 +391,7 @@ export function verifyConditionClaim(input: VerifyInput): VerifyResult {
         setReason("holder_conflict");
       }
       const holder = provision.holder_id ?? (attachedHolders.length === 1 ? attachedHolders[0] : null);
-      const matched = bottomLineMatches(body, holder, POLARITY[provision.deontic]);
+      const matched = bottomLineMatches(body, holder, POLARITY[provision.deontic], input.unitText ?? "");
       if (holder !== null && !matched.holder) {
         add("CF-HOLDER");
         setReason("holder_mismatch");

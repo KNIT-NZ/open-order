@@ -64,7 +64,7 @@ const NAMED_ENTITY: Record<string, string> = { lt: "<", gt: ">", amp: "&", quot:
  * Any angle-bracket-like wrapper around a condition-declaration token is a marker.
  * Separators between the words may be absent or a short run. Unwrapped prose is not a marker.
  */
-const MARKER_PATTERN = /<(?:\s*<)*\s*((?:end[^a-z]{0,32})?)condition[^a-z]{0,32}declaration\s*(?:>\s*)*>/gi;
+const MARKER_PATTERN = /<(?:\s*<)*\s*((?:end[^a-z]{0,240})?)condition[^a-z]{0,240}declaration\s*(?:>\s*)*>/gi;
 
 /** Contiguous mathematical-letter runs, then the ASCII letter they start from. */
 const MATH_RUNS: ReadonlyArray<readonly [number, number, number]> = [
@@ -88,6 +88,20 @@ const CONFUSABLE: Record<string, string> = {
   "\u03B5": "e", "\u0399": "I", "\u03B9": "i", "\u039A": "K", "\u03BA": "k", "\u039C": "M",
   "\u039D": "N", "\u03BD": "v", "\u039F": "O", "\u03BF": "o", "\u03A1": "P", "\u03C1": "p",
   "\u03A4": "T", "\u03C4": "t", "\u03A7": "X", "\u03C7": "x", "\u0397": "H",
+  "\u0131": "i", "\u0130": "i",
+};
+
+/** Small capitals, folded as one letter class. */
+const SMALL_CAP: Record<string, string> = {
+  "\u1D00": "a", "\u1D04": "c", "\u1D05": "d", "\u1D07": "e", "\u1D0A": "j", "\u1D0B": "k",
+  "\u1D0D": "m", "\u1D0E": "n", "\u1D0F": "o", "\u1D18": "p", "\u1D1B": "t", "\u1D1C": "u",
+  "\u0299": "b", "\u0262": "g", "\u029F": "l", "\u0280": "r",
+};
+
+/** Armenian and Cherokee letters folded by script, not by marker spelling. */
+const SCRIPT_LETTER: Record<string, string> = {
+  "\u0578": "n", "\u057D": "u", "\u0585": "o", "\u0570": "h",
+  "\u13A0": "d", "\u13BB": "h", "\u13E2": "p",
 };
 
 function foldBracket(ch: string): string {
@@ -98,9 +112,12 @@ function foldBracket(ch: string): string {
 }
 
 function foldConfusable(ch: string): string {
-  const mapped = CONFUSABLE[ch];
+  const mapped = CONFUSABLE[ch] ?? SMALL_CAP[ch] ?? SCRIPT_LETTER[ch];
   if (mapped) return mapped;
   const code = ch.codePointAt(0) ?? 0;
+  if ((code >= 0x0530 && code <= 0x058F) || (code >= 0x13A0 && code <= 0x13FF) || (code >= 0x1D00 && code <= 0x1D7F)) {
+    return SCRIPT_LETTER[ch] ?? SMALL_CAP[ch] ?? ch;
+  }
   for (const [start, count, base] of MATH_RUNS) {
     if (code >= start && code < start + count) return String.fromCharCode(base + (code - start));
   }
@@ -110,21 +127,24 @@ function foldConfusable(ch: string): string {
 function isDropped(ch: string): boolean {
   if (/^\p{Cf}$/u.test(ch) || /^\p{M}$/u.test(ch)) return true;
   const code = ch.codePointAt(0) ?? 0;
-  return code === 0x115F || code === 0x1160 || code === 0x3164 || code === 0xFFA0;
+  return code === 0x115F || code === 0x1160 || code === 0x3164 || code === 0xFFA0 || code === 0x2800;
 }
 
 function readEntity(text: string, index: number): { char: string; next: number } | null {
   if (text[index] !== "&") return null;
-  const semi = text.indexOf(";", index + 1);
-  if (semi < 0 || semi - index > 12) return null;
-  const body = text.slice(index + 1, semi);
-  const named = NAMED_ENTITY[body.toLowerCase()];
-  if (named) return { char: named, next: semi + 1 };
-  const decimal = /^#(\d+)$/.exec(body);
-  const hex = /^#x([0-9a-f]+)$/i.exec(body);
-  const code = decimal ? Number(decimal[1]) : hex ? Number.parseInt(hex[1], 16) : Number.NaN;
+  const named = /^&(lt|gt|amp|quot|apos|nbsp);?/i.exec(text.slice(index));
+  if (named) return { char: NAMED_ENTITY[named[1].toLowerCase()], next: index + named[0].length };
+  const numeric = /^&#(x[0-9a-f]+|\d+);?/i.exec(text.slice(index));
+  if (!numeric) return null;
+  const code = numeric[1].toLowerCase().startsWith("x") ? Number.parseInt(numeric[1].slice(1), 16) : Number(numeric[1]);
   if (!Number.isInteger(code) || code < 0 || code > 0x10FFFF) return null;
-  return { char: String.fromCodePoint(code), next: semi + 1 };
+  return { char: String.fromCodePoint(code), next: index + numeric[0].length };
+}
+
+function readPercent(text: string, index: number): { char: string; next: number } | null {
+  const hex = /^%([0-9a-f]{2})/i.exec(text.slice(index));
+  if (!hex) return null;
+  return { char: String.fromCharCode(Number.parseInt(hex[1], 16)), next: index + 3 };
 }
 
 function normalizeTracked(text: string): { norm: string; map: number[] } {
@@ -138,10 +158,18 @@ function normalizeTracked(text: string): { norm: string; map: number[] } {
     }
   };
   for (let index = 0; index < text.length;) {
-    const entity = readEntity(text, index);
-    if (entity) {
-      push(entity.char, index);
-      index = entity.next;
+    const encoded = readEntity(text, index) ?? readPercent(text, index);
+    if (encoded) {
+      let char = encoded.char;
+      let next = encoded.next;
+      for (let depth = 0; depth < 3 && (char === "&" || char === "%"); depth += 1) {
+        const again = char === "&" ? readEntity(`${char}${text.slice(next)}`, 0) : readPercent(`${char}${text.slice(next)}`, 0);
+        if (!again) break;
+        char = again.char;
+        next += again.next - 1;
+      }
+      push(char, index);
+      index = next;
       continue;
     }
     const code = text.codePointAt(index);

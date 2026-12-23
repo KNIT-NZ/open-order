@@ -718,6 +718,15 @@ test("a null claim serves only when the bottom line's actor and whole polarity m
   expectCode(deputy("Yes. The deputy may note the time on behalf of the clerk."), "CF-HOLDER");
   expectCode(deputy("Yes. The deputy may decline."), "CF-POLARITY");
   expectCode(deputy("Yes. The deputy may note the time, which is forbidden."), "CF-POLARITY");
+  expectCode(deputy("Yes. The deputy may note the time, the clerk notes it."), "CF-HOLDER");
+  expectCode(deputy("Yes. The deputy may note the time while the clerk notes it."), "CF-HOLDER");
+  expectCode(deputy("Yes. The deputy may note the time in place of the clerk."), "CF-HOLDER");
+  expectCode(deputy("Yes. The deputy may note the time via the clerk."), "CF-HOLDER");
+  expectCode(deputy("Yes. The deputy may omit."), "CF-POLARITY");
+  expectCode(deputy("Yes. The deputy may skip."), "CF-POLARITY");
+  expectCode(deputy("Yes. The deputy may note the time which is banned."), "CF-POLARITY");
+  const kept = `Bottom line:\nYes. The deputy may note the time.\n\nWhat this means:\nThis follows the rule.\n\nAuthorities:\nSO 9005A\n\nSettlement: supported`;
+  assert.equal(run(EA, null, planOf("act-note", "deputy"), [], EA.field_set, EA.unit_text, kept).outcome, "pass");
   const later = (line: string) => run(EA, null, planOf("act-note", "deputy"), [], EA.field_set, EA.unit_text, `Bottom line:\nYes. The deputy may note the time.\n\nWhat this means:\n${line}`);
   assert.equal(later("The deputy may note the time.").outcome, "pass");
   expectCode(later("The clerk may note the time."), "CF-HOLDER");
@@ -907,8 +916,10 @@ test("later model and guard text cannot emit a declaration block", async () => {
   assert.equal(repairServes.done.abstained, false);
   assert.equal(declarationMarkerPresent(String(repairServes.serverAnswerText ?? "")), false);
   const prose = answerDraft([
-    ["Bottom line:", ["Yes. The chair may note the condition declaration. [SO 9001]"]],
-    ["What this means:", ["The chair may note the condition declaration. [SO 9001]"]],
+    ["Bottom line:", ["Yes. The chair may suspend the condition declaration. [SO 9001]"]],
+    ["What this means:", ["This follows the rule. The chair may suspend the sitting. [SO 9001]"]],
+    ["Authorities:", ["SO 9001"]],
+    ["Settlement:", ["supported"]],
   ]);
   const proseServed = await askRoute({
     draft: `${prose}\n${emptyBlock}`,
@@ -920,6 +931,17 @@ test("later model and guard text cannot emit a declaration block", async () => {
   assert.equal(proseServed.done.abstained, false);
   assert.match(String(proseServed.serverAnswerText), /condition declaration/);
   assert.equal(declarationMarkerPresent(String(proseServed.serverAnswerText ?? "")), false);
+  const residual = await askRoute({
+    draft: `${confirming}\n${emptyBlock}`,
+    authorities: [pack],
+    conditionData: true,
+    conditionSource: source,
+    question: "What does the cited provision provide?",
+    applyAnswerCheck: async () => ({ status: "residual", text: "" }),
+  });
+  const removalCounts = (residual.done.trace as { claimRemovalCounts?: Record<string, number> } | undefined)?.claimRemovalCounts;
+  assert.ok((removalCounts?.condition_data_withheld ?? 0) > 0);
+  assert.equal(declarationMarkerPresent(residual.text), false);
   const repairKeeps = await askRoute({
     draft: `${answerDraft([["What this means:", [cited]]])}\n${emptyBlock}`,
     incident: true,
@@ -964,7 +986,16 @@ test("later model and guard text cannot emit a declaration block", async () => {
   assert.equal(declarationMarkerPresent("&#60;&#60;END_CONDITION_DECLARATION&#62;&#62;"), true);
   assert.equal(declarationMarkerPresent("<<<CONDITIO\uFE0EN_DECLARATION>>>"), true);
   assert.equal(declarationMarkerPresent("<<<COND\u3164ITION_DECLARATION>>>"), true);
-  assert.equal(declarationMarkerPresent(`<<<CONDITION${" - ".repeat(6)}DECLARATION>>>`), true);
+  assert.equal(declarationMarkerPresent(`<<<CONDITION${" - ".repeat(20)}DECLARATION>>>`), true);
+  assert.equal(declarationMarkerPresent(`<<<COND\u2800ITION_DECLARATION>>>`), true);
+  assert.equal(declarationMarkerPresent("<<<cond\u0131tion_declaration>>>"), true);
+  assert.equal(declarationMarkerPresent("<<<\u1D04ondition_declaration>>>"), true);
+  assert.equal(declarationMarkerPresent("<<<c\u0585ndition_declaration>>>"), true);
+  assert.equal(declarationMarkerPresent("<<<CON\u13A0ITION_DECLARATION>>>"), true);
+  assert.equal(declarationMarkerPresent("&ltCONDITION_DECLARATION&gt"), true);
+  assert.equal(declarationMarkerPresent("&amp;lt;CONDITION_DECLARATION&amp;gt;"), true);
+  assert.equal(declarationMarkerPresent("%3CCONDITION_DECLARATION%3E"), true);
+  assert.equal(declarationMarkerPresent("%253CCONDITION_DECLARATION%253E"), true);
   const routeSource = readFileSync(new URL("../lib/open-order/answer-route.ts", import.meta.url), "utf8");
   const scannerSource = readFileSync(new URL("../lib/condition-data/declaration.ts", import.meta.url), "utf8");
   assert.match(routeSource, /const heldAnswer = textsHaveDeclarationMarker\(heldTexts\)/);
