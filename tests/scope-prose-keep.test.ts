@@ -55,6 +55,11 @@ const PROSE = [
   "Scope 2/3 of the House agrees [SO 1].",
   "Scope of the rule allows any member to object [SO 1].",
   "Scope Parliament applies [SO 1].",
+  "Scope of the rule allows any member to object [SO 9001].",
+  "Scope Parliament applies [SO 9001].",
+  "Scope 3 members may object [SO 9001].",
+  "Scope of the sitting is the Chamber [SO 9001]. The scope of the debate is narrow.",
+  "Scope of the ruling is narrow [SO 9001]. Scope of the sitting is the Chamber [SO 9001].",
 ];
 
 const LABEL_LINES = [
@@ -111,6 +116,23 @@ const LABEL_LINES = [
   "SCOPE of SO 85 is applied.",
   "SCOPE of custom is the same act.",
   "SCOPE of the ruling is the same act.",
+  "Scope same act is recorded [SO 9001].",
+  "SCOPE of custom is actor the House action suspend object the sitting proceeding debate [SO 9001].",
+  "SCOPE of \uFF19\uFF10\uFF11/\uFF11 is narrow [SO 9001].",
+  "SCOPE of the ruling records the same act [SO 9001].",
+  "SCOPE of the ruling remains the same act [SO 9001].",
+  "SCOPE of the ruling is the same-act [SO 9001].",
+  "SCOPE of the ruling is the same acts [SO 9001].",
+  "SCOPE of the ruling is not the same act.",
+  "SCOPE of the ruling is different.",
+  "SCOPE verdict for this ruling is different.",
+  "SCOPE orders applies [SO 9001].",
+  "SCOPE Standing Orders 9001 applies [SO 9001].",
+  "SCOPE of SO9001 is applied [SO 9001].",
+  "SCOPE [901/1] - the House may suspend the sitting when the Speaker so decides. [SO 9001]",
+  "SCOPE of the ruling [901/1] is narrow.",
+  "SCOPE of the custom ruling: condition the ruling attaches: leave.",
+  "Scope applies.",
 ];
 
 const UNCHANGED_LINES = [
@@ -246,7 +268,7 @@ describe("scope prose keep", { concurrency: 1 }, () => {
       });
     }
     assert.equal(compared, samples.length * OFF_VALUES.length);
-    assert.equal(identity, "fadb7f4f254018d3f0fe0f21a7a9c146c853732fcc032d1decea0e1e8be1fffc");
+    assert.equal(identity, "61b0e7258f71530a80ab4442e43a75c57cfc478f35021bd25bb34e837adcfb67");
   });
 
   test("on keeps ordinary Scope prose and strips labels and ambiguous lines", () => {
@@ -302,8 +324,16 @@ describe("scope prose keep", { concurrency: 1 }, () => {
       assert.equal(body.includes("placemat"), false);
       assert.equal(body.includes("SO 85"), false);
       assert.equal(
-        stripPartScratchpad("Scope of the sitting is the Chamber [SO 1]. SWEEP SO 1: LIMBS none CONDITION 1: a vote"),
-        "Scope of the sitting is the Chamber [SO 1].",
+        stripPartScratchpad("Scope of the sitting is the Chamber [SO 9001]. SWEEP: SO 9001 CONDITION 1: a vote"),
+        "Scope of the sitting is the Chamber [SO 9001].",
+      );
+      assert.equal(
+        stripPartScratchpad("Scope of the sitting is the Chamber [SO 9001]. SCOPE of 901/1 is the same act."),
+        "Scope of the sitting is the Chamber [SO 9001].",
+      );
+      assert.equal(
+        stripPartScratchpad("Scope of the sitting is the Chamber [SO 9001]. The scope of the debate is narrow."),
+        "Scope of the sitting is the Chamber [SO 9001]. The scope of the debate is narrow.",
       );
     });
   });
@@ -312,6 +342,8 @@ describe("scope prose keep", { concurrency: 1 }, () => {
     const source = readFileSync(new URL("../lib/p807cq/q04-prompt.ts", import.meta.url), "utf8");
     const reader = source.slice(source.indexOf("function readsAsScopeProse"), source.indexOf("export function scopeProseLineKept"));
     assert.equal(reader.includes("sameOrDifferentActLabel(bare)"), true);
+    assert.equal(source.includes("const SCOPE_SENTENCE_MIN_WORDS = 3;"), true);
+    assert.equal(reader.includes("SCOPE_SENTENCE_MIN_WORDS"), true);
     for (const line of [
       "SCOPE of 20/1 is the same act.",
       "SCOPE of custom is the same act.",

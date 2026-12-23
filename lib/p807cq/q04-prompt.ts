@@ -124,19 +124,31 @@ const RULING_ID_PREFIX = /^\s*scope\s+(?:(?!of\b)\S+\s+){0,6}\d+\/\d+\b\s*(?::|$
 const SCOPE_SLOT_BODY = /\|[\s\S]*\b(?:[Ss]ource\s+[Aa]ctor|[Aa]ction|[Oo]bject|[Pp]roceeding)\b|\b(?:[Ss]ource\s+[Aa]ctor|[Aa]ction|[Oo]bject|[Pp]roceeding)\b[\s\S]*\||\b(?:ACTOR|ACTION|OBJECT|PROCEEDING)\b[\s\S]*\b(?:ACTOR|ACTION|OBJECT|PROCEEDING)\b/;
 
 const COPULA_OR_MODAL = /^(?:is|are|was|were|be|been|being|am|may|might|must|shall|should|can|could|will|would|do|does|did|has|have|had)$/i;
-const PROSE_CHAR = /[^\p{L}\p{M}\p{N}\s.,;:!?()'"\u2018\u2019\u201C\u201D\u201E\u201F\u00AB\u00BB\u2026\u2010\u2011\u2012\u2013\u2014\u2015\u2212/|-]/u;
-/** A later scratchpad on a Scope sentence, including SWEEP: and another SCOPE label. */
-const INLINE_OTHER_SCRATCHPAD = /\s+(?:part\s+[12]\s*,|part\s+3\s*,\s*answer\b|condition\s+\d+\s*:|placement\s+question_conditions\b|question-act\s+|sweep\b|scope\s+)/i;
-
-function withoutCitationBrackets(line: string): string {
-  return line.replace(/\[[^\[\]\n]*\]/g, " ");
-}
+const PROSE_CHAR = /[^\p{L}\p{M}\p{N}\s.,;:!?()'"\u2018\u2019\u201C\u201D\u201E\u201F\u00AB\u00BB\u2026\u2010\u2011\u2012\u2013\u2014\u2015\u2212/|\-\[\] ]/u;
+/** A kept Scope sentence has at least this many words. Dropping it keeps label fragments. */
+const SCOPE_SENTENCE_MIN_WORDS = 3;
+/** Other scratchpad kinds, and a later Scope word judged as a label or as prose. */
+const LATER_SCRATCHPAD = /\s+(?:part\s+[12]\s*,|part\s+3\s*,\s*answer\b|condition\s+\d+\s*:|placement\s+question_conditions\b|question-act\s+|sweep\b|scope\b)/ig;
 
 function plainWord(token: string): string {
   return token.replace(/^[^\p{L}\p{N}/]+|[^\p{L}\p{N}/]+$/gu, "");
 }
 
-/** A copula or modal, or a content word with ordinary verb shape. Not a closed list of topic verbs. */
+/** Compatibility forms: fullwidth digits, glued codes, and hyphenated verdicts. */
+function normalizeScopeLine(line: string): string {
+  return line.normalize("NFKC")
+    .replace(/\b(same|different)\s*-\s*(acts?)\b/gi, "$1 $2")
+    .replace(/\b(so|sr|s\.o\.|s\.r\.)(?=\d)/gi, "$1 ")
+    .replace(/\(\s*(\d+\/\d+|[A-Za-z.]{1,4}\s*\d+(?:\/\d+)?)\s*\)/g, " $1 ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** A citation at the end of a sentence. A bracketed identifier used as the label stays. */
+function withoutTrailingCitation(line: string): string {
+  return line.replace(/\s*\[(?:so|s\.o\.|standing\s+orders?|sr|s\.r\.|speakers?'?s?\s+rulings?)\s+[\d/]+\]\s*$/i, "").trim();
+}
+
 function wordIsVerb(token: string): boolean {
   const word = plainWord(token);
   if (!word || !/\p{L}/u.test(word)) return false;
@@ -144,42 +156,56 @@ function wordIsVerb(token: string): boolean {
   return /^[\p{L}]{4,}(?:ies|es|ed|s)$/iu.test(word);
 }
 
-/** The SCOPE line's assertion is the same-act or different-act verdict. */
+/** An act-identity verdict in any position, including a hyphen, a plural, a negation, or the bare word. */
 function sameOrDifferentActLabel(bare: string): boolean {
-  return /\b(?:is|are|was|were|be)\s+(?:the\s+|a\s+|an\s+)?(?:same|different)\s+act\b/i.test(bare);
+  if (/\b(?:same|different)\s+acts?\b/i.test(bare)) return true;
+  return /\b(?:is|are|was|were|be|been|remains?|records?|stays?)\s+(?:not\s+)?(?:the\s+|a\s+|an\s+)?(?:same|different)\b/i.test(bare);
+}
+
+function textBeforeVerb(rest: string): string {
+  const tokens = rest.split(/\s+/);
+  const verbAt = tokens.findIndex((token) => wordIsVerb(token));
+  return verbAt < 0 ? rest : tokens.slice(0, verbAt).join(" ");
 }
 
 /**
- * Scope introduces a ruling id or a short code-plus-number as the label.
- * "2/3 of the House" is a fraction in a sentence, not that label.
+ * The Scope word introduces a ruling or standing-order identifier as the label.
+ * A fraction that is the subject, "2/3 of the House", is not that label.
  */
 function introducesIdentifierLabel(bare: string): boolean {
   const rest = bare.replace(/^scope\s+/i, "");
-  const verbAt = rest.split(/\s+/).findIndex((token) => wordIsVerb(token));
-  const head = verbAt < 0 ? rest : rest.split(/\s+/).slice(0, verbAt).join(" ");
+  const head = textBeforeVerb(rest);
   if (/\d+\/\d+\s+of\s+(?:the|a|an)\b/i.test(head)) return false;
-  if (/\d+\/\d+\b/.test(head)) return true;
+  if (/\d+\/\d+\b/.test(head) || /\[[^\]]*\d+\/\d+[^\]]*\]/.test(head)) return true;
   if (/(?:^|\s)[A-Za-z]{1,4}\s+\d+\b/.test(head)) return true;
-  return /(?:^|\s)\d+\b(?!\s*\/)(?!\s+\p{L}{5,})/u.test(head);
+  if (/^(?:standing\s+)?(?:speaker(?:'s|s)?\s+)?(?:orders?|rulings?)\b/i.test(rest)) return true;
+  return /\b(?:standing\s+)?(?:speaker(?:'s|s)?\s+)?(?:orders?|rulings?)\s+\d/i.test(head);
+}
+
+/** Slot names from the prompt, in any case, including after a copula. */
+function slotList(bare: string): boolean {
+  const found = ["actor", "action", "object", "proceeding"].filter((name) => new RegExp(`\\b${name}\\b`, "i").test(bare));
+  return found.length >= 3 || (/\bsource\s+actor\b/i.test(bare) && found.length >= 2);
 }
 
 /**
- * The line as a whole is one ordinary sentence. A label, a verdict, a slot list,
- * or an ambiguous line is not that sentence.
+ * The line as a whole, after compatibility normalization, against the prompt's SCOPE line.
+ * Ordinary prose is kept. A scratchpad label or an ambiguous line is not.
  */
 function readsAsScopeProse(line: string): boolean {
-  const bare = withoutCitationBrackets(line).replace(/\s+/g, " ").trim();
+  const bare = withoutTrailingCitation(normalizeScopeLine(line));
   if (!/^scope\s+\S/i.test(bare)) return false;
   if (PROSE_CHAR.test(bare) || bare.includes("|")) return false;
-  if (sameOrDifferentActLabel(bare) || introducesIdentifierLabel(bare)) return false;
+  if (sameOrDifferentActLabel(bare) || introducesIdentifierLabel(bare) || slotList(bare)) return false;
+  if (/\bcondition\s+the\s+ruling\s+attaches\b/i.test(bare)) return false;
   const colon = bare.indexOf(":");
   if (colon >= 0) {
-    const left = bare.slice(0, colon);
-    const leftWords = left.replace(/^scope\s+/i, "").split(/\s+/).filter(Boolean);
+    const left = bare.slice(0, colon).replace(/^scope\s+/i, "");
+    const leftWords = left.split(/\s+/).filter(Boolean);
     if (!/\b(?:of|the|a|an)\b/i.test(left) && leftWords.length < 2) return false;
   }
   const words = bare.split(/\s+/);
-  return words.length >= 3 && words.some((token) => wordIsVerb(token));
+  return words.length >= SCOPE_SENTENCE_MIN_WORDS && words.some((token) => wordIsVerb(token));
 }
 
 /** True when the selector keeps this line: ordinary Scope prose, not a scratchpad label. */
@@ -196,12 +222,23 @@ function scratchpadLine(line: string, keepScopeProse: boolean): boolean {
   return SCRATCHPAD_LINE.test(line);
 }
 
-/** Drop a later SWEEP, CONDITION, or other scratchpad kind from a Scope sentence. */
+/** Cut a later piece only when that piece is itself a scratchpad label. */
 function withoutLaterScratchpad(line: string): string {
-  const match = INLINE_OTHER_SCRATCHPAD.exec(line);
-  if (!match || match.index === undefined || match.index <= 0) return line;
-  const head = line.slice(0, match.index).trimEnd();
-  return scopeProseLineKept(head) ? head : line;
+  const pattern = new RegExp(LATER_SCRATCHPAD.source, LATER_SCRATCHPAD.flags);
+  let match = pattern.exec(line);
+  while (match) {
+    if (match.index > 0) {
+      const keyword = match[0];
+      const structural = !/\bscope\b/i.test(keyword);
+      const segment = line.slice(match.index).trim();
+      if (structural || !readsAsScopeProse(segment)) {
+        const head = line.slice(0, match.index).trimEnd();
+        return readsAsScopeProse(head) ? head : line;
+      }
+    }
+    match = pattern.exec(line);
+  }
+  return line;
 }
 
 function partHeadingKind(line: string): 1 | 2 | 3 | null {
