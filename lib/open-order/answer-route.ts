@@ -68,7 +68,7 @@ import { CONDITION_DROPPED_CODE, conditionalItemDropped } from "@/lib/ai/conditi
 import { conditionDataEnabled } from "@/lib/condition-data/flag";
 import { loadConditionUnit, type ConditionSource } from "@/lib/condition-data/loader";
 import { renderConditionPrompt } from "@/lib/condition-data/prompt-block";
-import { declarationMarkerPresent } from "@/lib/condition-data/declaration";
+import { declarationMarkerPresent, textsHaveDeclarationMarker } from "@/lib/condition-data/declaration";
 import { conditionServeWithholds, takeConditionDraft, type ConditionDraft } from "@/lib/condition-data/serve";
 import {
   AiOperationFailure,
@@ -3726,12 +3726,13 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 outcomeState.fallbackCode = "validation_rejected";
                 noteClaimRemovals([CONDITION_DROPPED_CODE]);
               }
-              const heldAnswer = (held ?? []).some((item) => {
+              const heldTexts = (held ?? []).flatMap((item) => {
                 const text = item.event === "answer_delta" && item.data && typeof item.data === "object"
                   ? (item.data as { text?: unknown }).text
                   : null;
-                return typeof text === "string" && declarationMarkerPresent(text);
+                return typeof text === "string" ? [text] : [];
               });
+              const heldAnswer = textsHaveDeclarationMarker(heldTexts);
               if (conditionOn && answerServed() && (heldAnswer || declarationMarkerPresent(answerText) || conditionWithholds(answerText))) {
                 outcomeState.abstained = true;
                 outcomeState.fallbackCode = "validation_rejected";

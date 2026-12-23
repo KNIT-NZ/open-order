@@ -57,9 +57,21 @@ export type ExtractResult =
 const OPEN = "<<<CONDITION_DECLARATION>>>";
 const CLOSE = "<<<END_CONDITION_DECLARATION>>>";
 
-/** True when either declaration marker appears anywhere in the text. */
+const MARKER_OPEN = /<<<\s*condition[\s_]+declaration\s*>>>/i;
+const MARKER_CLOSE = /<<<\s*end[\s_]+condition[\s_]+declaration\s*>>>/i;
+
+/**
+ * True when a declaration marker appears anywhere.
+ * The exact markers, a case variant, and a variant with spaces in place of the underscore all count.
+ */
 export function declarationMarkerPresent(text: string): boolean {
-  return text.includes(OPEN) || text.includes(CLOSE);
+  return MARKER_OPEN.test(text) || MARKER_CLOSE.test(text);
+}
+
+/** True when any piece, or the pieces joined in order, contains a declaration marker. */
+export function textsHaveDeclarationMarker(texts: readonly string[]): boolean {
+  if (texts.some((text) => declarationMarkerPresent(text))) return true;
+  return texts.length > 1 && declarationMarkerPresent(texts.join(""));
 }
 
 const ROLES = ["rule", "conditional", "consequence", "qualification", "other"] as const;
@@ -244,6 +256,6 @@ export function extractConditionDeclaration(text: string): ExtractResult {
     return { ok: false, reason: "invalid", text: stripped };
   }
   const declaration = parseDeclaration(parsed);
-  if (!declaration) return { ok: false, reason: "invalid", text: stripped };
+  if (!declaration || declarationMarkerPresent(stripped)) return { ok: false, reason: "invalid", text: stripped };
   return { ok: true, text: stripped, declaration };
 }

@@ -216,7 +216,9 @@ function clauseActor(before: string): string | null {
   const tokens = text.split(/\s+/).map((token) => token.replace(/^[("]+|[)",:;.]+$/g, "").replace(/['\u2019]/g, "'")).filter(Boolean);
   const content = tokens.filter((token) => !ACTOR_SKIP.has(token.toLowerCase()));
   if (content.length === 0 || content.some((token) => token.toLowerCase() === "not")) return null;
-  return content[content.length - 1].toLowerCase();
+  const actor = content.map((token) => token.toLowerCase()).join(" ");
+  if (actor.includes("'") || actor.includes("-")) return null;
+  return actor;
 }
 
 /**

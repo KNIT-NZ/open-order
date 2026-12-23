@@ -5,7 +5,7 @@ import { conditionDataCalls, conditionDataEnabled } from "../lib/condition-data/
 import { covers, keyDisplayLabel, parseKey, unitOf } from "../lib/condition-data/keys";
 import { conditionDataProductionReads, loadConditionUnit, type ConditionSource, type LoadResult } from "../lib/condition-data/loader";
 import { conditionServeWithholds } from "../lib/condition-data/serve";
-import { extractConditionDeclaration, type Claim, type PlanInput, type Sentence } from "../lib/condition-data/declaration";
+import { declarationMarkerPresent, extractConditionDeclaration, textsHaveDeclarationMarker, type Claim, type PlanInput, type Sentence } from "../lib/condition-data/declaration";
 import { renderConditionBlock, renderConditionPrompt } from "../lib/condition-data/prompt-block";
 import { fieldSetDigest, reviewDigest, sealFieldSet, validateFieldSet, type FieldSet } from "../lib/condition-data/schema";
 import { verifyConditionClaim, type FailCode, type VerifyResult } from "../lib/condition-data/verifier";
@@ -689,6 +689,13 @@ test("a null claim serves only when the bottom line's actor and whole polarity m
   const bottom = (line: string) => `Bottom line:\n${line}`;
   const deputy = (line: string) => run(EA, null, planOf("act-note", "deputy"), [], EA.field_set, EA.unit_text, bottom(line));
   assert.equal(deputy("Yes. The deputy may note the time.").outcome, "pass");
+  const multi = reseal(EA, (draft) => {
+    draft.provisions[0].holder_id = "deputy clerk";
+  });
+  const multiRun = (line: string) => run(multi, null, planOf("act-note", "deputy clerk"), [], multi.field_set, multi.unit_text, `Bottom line:\n${line}`);
+  assert.equal(multiRun("Yes. The deputy clerk may note the time.").outcome, "pass");
+  expectCode(multiRun("Yes. The deputy's clerk may note the time."), "CF-HOLDER");
+  expectCode(multiRun("Yes. The deputy-clerk may note the time."), "CF-HOLDER");
   expectCode(deputy("Yes. The clerk may note the time.\nThe deputy keeps the book."), "CF-HOLDER");
   expectCode(deputy("Yes. Not the deputy. The clerk may note the time."), "CF-HOLDER");
   expectCode(deputy("Yes. The deputy's clerk may note the time."), "CF-HOLDER");
@@ -833,6 +840,36 @@ test("later model and guard text cannot emit a declaration block", async () => {
   hidden(unnamed);
   assert.equal(unnamed.events.includes("answer_delta"), false);
   assert.equal(unnamed.done.abstained === true || unnamed.done.answerState === "not_answered", true);
+
+  const served = answerDraft([["Bottom line:", ["Yes. The chair may suspend the sitting. [SO 9001]"]], ["What this means:", [cited]]]);
+  for (const variant of ["<<<condition_declaration>>>", "<<< CONDITION_DECLARATION >>>", "<<<end_condition_declaration>>>"]) {
+    const varied = await askRoute({
+      draft: `${served}\n${variant}\n${emptyBlock}`,
+      authorities: [pack],
+      conditionData: true,
+      conditionSource: source,
+      question: "What does the cited provision provide?",
+    });
+    assert.equal(varied.events.includes("answer_delta"), false, variant);
+    assert.equal(varied.text.includes(variant), false, variant);
+    assert.equal(varied.done.abstained === true || varied.done.answerState === "not_answered", true, variant);
+  }
+  const replaced = await askRoute({
+    draft: answerDraft([["What this means:", [cited]]]),
+    bottomLine: `Yes. The chair may suspend the sitting. [SO 9001] ${marker}${JSON.stringify({ sentences: [], claims: [] })}${end}`,
+    authorities: [pack],
+    conditionData: true,
+    conditionSource: source,
+    question: "What does the cited provision provide?",
+  });
+  assert.match(String(replaced.done.claimValidationNote), /bottom_line_recovery=accepted_after_recheck/);
+  assert.equal(replaced.done.abstained, false);
+  assert.match(String(replaced.done.answerText), /The chair may suspend the sitting/);
+  assert.equal(String(replaced.done.answerText).includes(marker), false);
+  assert.equal(textsHaveDeclarationMarker(["<<<CONDITION_", "DECLARATION>>>"]), true);
+  assert.equal(textsHaveDeclarationMarker(["plain"]), false);
+  assert.equal(declarationMarkerPresent("<<<condition_declaration>>>"), true);
+  assert.equal(declarationMarkerPresent("<<< CONDITION_DECLARATION >>>"), true);
 });
 
 test("condition-data modules do not log and fixtures are synthetic", () => {
