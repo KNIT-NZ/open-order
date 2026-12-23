@@ -340,13 +340,27 @@ const FRAME_OPENERS: readonly RegExp[] = [
   /^(?:standing\s+orders?|so|speakers['\u2019]?\s+rulings?|sr)\s+[0-9][0-9A-Za-z()/.]*\s+(?:provides|states|says)\s+that\s+/i,
 ];
 
+const ANSWER_POLARITY = /^(yes|no)(?:\s*[,.;:!]|\s+-|\s*\u2014|\s*$)\s*/i;
+
+/** Drop the prefix of value whose compatibility fold equals the polarity match. */
+function stripFoldedPrefix(value: string, foldedPrefix: string): string {
+  let consumed = "";
+  for (const char of value) {
+    consumed += char;
+    if (consumed.normalize("NFKC") === foldedPrefix) return value.slice(consumed.length);
+  }
+  return value.slice(foldedPrefix.length);
+}
+
 function propositionOf(text: string): { proposition: string; polarity: "yes" | "no" | null } {
   let value = normaliseQuoteStrict(text.replace(/\[[^\]]*\]/g, " "));
   let polarity: "yes" | "no" | null = null;
-  const answer = value.match(/^(yes|no)(?:\s*[,.;:!]|\s+-|\s*\u2014|\s*$)\s*/i);
+  const fold = governingCheckEnabled() && governingCheckV2Enabled() && site3UnguardedSpanEnabled();
+  const source = fold ? value.normalize("NFKC") : value;
+  const answer = source.match(ANSWER_POLARITY);
   if (answer) {
     polarity = answer[1].toLowerCase() === "yes" ? "yes" : "no";
-    value = value.slice(answer[0].length);
+    value = fold ? stripFoldedPrefix(value, answer[0]) : value.slice(answer[0].length);
   }
   value = value.replace(/^(?:and|but|or|so)\b[\s,]*/i, "");
   for (const frame of FRAME_OPENERS) value = value.replace(frame, "");

@@ -1161,6 +1161,10 @@ test("the serving verifier offers a chapeau above a lead when the claim honours 
     assert.equal(denied(`Bottom line:\nYes. ${chapeau} A member may— withdraw a notice of motion [${order}] No. ${chapeau} A member may— withdraw a notice of motion [${order}]`).ok, false, "bare No after a citation");
     assert.equal(denied(`Bottom line:\nYes. ${witness}. [${order}] No.`).ok, false, "bare No at the end of the bottom line");
     assert.equal(denied(`Bottom line:\nYes. ${witness}. [${order}]\nWhat this means:\nNo.`).ok, false, "bare No in a later section");
+    const fullwidthNo = "\uFF2E\uFF4F.";
+    assert.equal(denied(`Bottom line:\n${fullwidthNo} ${witness}. [${order}]`).ok, false, "fullwidth No on the bottom line");
+    assert.equal(denied(`Bottom line:\nYes. ${witness}. [${order}]\nWhat this means:\n${fullwidthNo} ${witness}. [${order}]`).ok, false, "fullwidth No in a later section");
+    assert.equal(denied(`Bottom line:\nYes. ${witness}. [${order}]\nWhat this means:\n${fullwidthNo} ${chapeau} [${order}] ${grant} [${order}]`).ok, false, "fullwidth No on a cited chapeau");
   });
   withFlags("1", "1", undefined, () => {
     assert.equal(answer(witness, null).ok, false, "selector off serving verifier");
