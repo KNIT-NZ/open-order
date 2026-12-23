@@ -807,7 +807,7 @@ test("cross-unit reuse, a tampered hash, and a missing bundle stay fail-closed",
     const missing = sites(DUTY_LODGE, null, locatedText(DUTY_LODGE), servedText(DUTY_LODGE, bundle));
     assert.notEqual(missing.site1, null);
     assert.notEqual(missing.site2, "holder");
-    assert.equal(missing.site3, null, "missing bundle leaves the duty holder result");
+    assert.equal(missing.site3, "verify_holder_asked", "missing bundle fails closed when the guard withholds");
   });
 });
 
@@ -998,5 +998,123 @@ test("a holder-reading span is rechecked when the base grantee guard would withh
     const span = locatedText(HOLDER_SPAN_UNIT);
     const off = sites(HOLDER_SPAN_UNIT, null, span, span);
     assert.equal(off.site3, null, "v2 off still accepts the holder-reading span");
+  });
+});
+
+const OUTSIDE_QUESTION = "May the Speaker suspend the sitting?";
+const OUTSIDE_CLERK = "(1) The Clerk may suspend the sitting of the House.";
+const OUTSIDE_SPEAKER = "(2) The Speaker may suspend the sitting of the House.";
+const OUTSIDE_DUTY = "(3) The Speaker must record the petition in the House.";
+const OUTSIDE_UNIT = shape({
+  id: "outside-span",
+  sectionKey: "so-9081",
+  citationLabel: "SO 9081",
+  documentCorpus: "standing_orders",
+  heading: "Sittings of the House",
+  path: ["House"],
+  forumSetting: "House",
+  question: OUTSIDE_QUESTION,
+  askedBody: "Speaker",
+  sectionContent: [OUTSIDE_CLERK, OUTSIDE_SPEAKER, OUTSIDE_DUTY].join("\n"),
+  quote: "The Speaker may suspend the sitting of the House.",
+  actorInRule: "Speaker",
+  actionInRule: "suspend",
+  forumInRule: "house",
+});
+
+function site3At(
+  item: Shape,
+  bundle: GranteeAttestationBundle | null,
+  spanText: string,
+  proposition: string,
+  firstBottomLine: boolean,
+  kind: WitnessSpan["kind"] = "sentence",
+) {
+  const map = new Map<string, GranteeAttestationBundle>();
+  if (bundle) map.set(item.sectionKey, bundle);
+  const span = spanFor(item, spanText);
+  span.kind = kind;
+  return checkHolder(
+    { proposition, text: proposition, isFirstBottomLine: firstBottomLine },
+    span,
+    item.question,
+    { governingCheck: true, attestations: map, setting: item.forumSetting, servedClaim: proposition },
+  );
+}
+
+test("every span of a withheld unit is rechecked, including secondary lines and non-may clauses", () => {
+  on(() => {
+    assert.equal(granteeGuard("", OUTSIDE_UNIT.sectionContent, { question: OUTSIDE_QUESTION, label: OUTSIDE_UNIT.citationLabel }).fires, true);
+    const bundle = buildOf(OUTSIDE_UNIT);
+    assert.ok(bundle);
+    assert.equal(bundle.attestation.formEnum, "NAMED_ACTOR_MAY");
+    const speaker = locatedText(OUTSIDE_UNIT);
+    const clerk = locateOperativeClause(OUTSIDE_UNIT.sectionContent, "The Clerk may suspend the sitting of the House.", OUTSIDE_UNIT.sectionKey)?.text ?? "";
+    const duty = locateOperativeClause(OUTSIDE_UNIT.sectionContent, "The Speaker must record the petition in the House.", OUTSIDE_UNIT.sectionKey)?.text ?? "";
+    assert.ok(clerk && duty);
+
+    assert.equal(site3At(OUTSIDE_UNIT, bundle, duty, duty, true), "verify_holder_asked", "bottom line outside the attested clause");
+    for (const kind of ["sentence", "item", "paragraph"] as const) {
+      assert.equal(site3At(OUTSIDE_UNIT, bundle, clerk, clerk, false, kind), "verify_holder_asked", `secondary line names another body (${kind})`);
+    }
+    assert.equal(site3At(OUTSIDE_UNIT, null, duty, duty, false), "verify_holder_asked", "non-may clause with a missing bundle");
+
+    const dutyItem = shape({
+      ...OUTSIDE_UNIT,
+      id: "outside-duty",
+      sectionKey: "so-9082",
+      citationLabel: "SO 9082",
+      question: "Can the Speaker record the petition?",
+      sectionContent: [
+        "(1) The Clerk may adjourn the sitting of the House.",
+        "(2) The Speaker must record the petition in the House.",
+      ].join("\n"),
+      quote: "The Speaker must record the petition in the House.",
+      actionInRule: "record",
+    });
+    assert.equal(granteeGuard("", dutyItem.sectionContent, { question: dutyItem.question, label: dutyItem.citationLabel }).fires, true);
+    const dutyBundle = buildOf(dutyItem);
+    assert.ok(dutyBundle);
+    assert.equal(dutyBundle.attestation.formEnum, "NAMED_ACTOR_DUTY");
+    const dutySpan = locatedText(dutyItem);
+    const clerkAdjourn = locateOperativeClause(dutyItem.sectionContent, "The Clerk may adjourn the sitting of the House.", dutyItem.sectionKey)?.text ?? "";
+    assert.equal(site3At(dutyItem, dutyBundle, dutySpan, dutySpan, true), null, "non-may clause inside the attested clause passes");
+    assert.equal(site3At(dutyItem, dutyBundle, clerkAdjourn, clerkAdjourn, false), "verify_holder_asked", "non-may bundle rejects another body's span");
+
+    assert.equal(site3At(OUTSIDE_UNIT, bundle, speaker, speaker, true), null, "bottom line inside the attested clause passes");
+    assert.equal(site3At(OUTSIDE_UNIT, bundle, speaker, speaker, false), null, "secondary line inside the attested clause passes");
+
+    const flipped = Buffer.from(bundle.attestation.predicateInputHash, "hex");
+    flipped[0] ^= 0x01;
+    const tampered: GranteeAttestationBundle = { ...bundle, attestation: { ...bundle.attestation, predicateInputHash: flipped.toString("hex") } };
+    assert.equal(site3At(OUTSIDE_UNIT, tampered, speaker, speaker, false), "verify_holder_asked", "secondary line rejects a tampered bundle");
+    const other = { ...OUTSIDE_UNIT, sectionKey: "so-9083" };
+    assert.equal(site3At(other, bundle, speaker, speaker, false), "verify_holder_asked", "secondary line rejects a wrong unit");
+    const ambiguous = {
+      ...OUTSIDE_UNIT,
+      sectionContent: [
+        OUTSIDE_CLERK,
+        OUTSIDE_SPEAKER,
+        "(3) The Speaker may suspend the sitting of the House.",
+      ].join("\n"),
+    };
+    assert.equal(site3At(ambiguous, bundle, speaker, speaker, false), "verify_holder_asked", "secondary line rejects an ambiguous clause");
+
+    assert.equal(
+      site3At(OUTSIDE_UNIT, bundle, speaker, clerk, true),
+      "verify_holder_other",
+      "an existing holder rejection stays a rejection",
+    );
+
+    const noActor = { ...OUTSIDE_UNIT, question: "What is lodged before the sitting?" };
+    assert.equal(granteeGuard("", noActor.sectionContent, { question: noActor.question, label: noActor.citationLabel }).fires, false);
+    assert.equal(site3At(noActor, null, clerk, clerk, false), null, "no asked actor and no guard withhold keeps the current result");
+  });
+  withFlags("1", undefined, () => {
+    const bundle = buildOf(OUTSIDE_UNIT);
+    const clerk = locateOperativeClause(OUTSIDE_UNIT.sectionContent, "The Clerk may suspend the sitting of the House.", OUTSIDE_UNIT.sectionKey)?.text ?? "";
+    const duty = locateOperativeClause(OUTSIDE_UNIT.sectionContent, "The Speaker must record the petition in the House.", OUTSIDE_UNIT.sectionKey)?.text ?? "";
+    assert.equal(site3At(OUTSIDE_UNIT, bundle, duty, duty, true), null, "v2 off bottom line outside span");
+    assert.equal(site3At(OUTSIDE_UNIT, bundle, clerk, clerk, false), null, "v2 off secondary line");
   });
 });

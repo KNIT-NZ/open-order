@@ -718,6 +718,12 @@ export function checkHolder(
   }
   const deferred = deferredHolderBundle(span, clearance);
   if (deferred && !deferredHolderClears(claim, span, question, clearance, deferred)) return "verify_holder_asked";
+  // A unit admitted only because the guard was cleared still has to be rechecked on every span.
+  // An earlier rejection is left as it is.
+  if (v2HolderActive(clearance) && baseGranteeGuardWithholds(span, question)) {
+    const bundle = clearance?.attestations?.get(span.unit.sectionId);
+    if (!deferredHolderClears(claim, span, question, clearance, bundle)) return "verify_holder_asked";
+  }
   return null;
 }
 
