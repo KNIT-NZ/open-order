@@ -756,7 +756,7 @@ test("a null claim serves only when the bottom line's actor and whole polarity m
   expectCode(deputy("Yes. The deputy may note the time only if leave isn't given."), "CF-HOLDER");
   expectCode(deputy("Yes. Clerk, note the time."), "CF-HOLDER");
   expectCode(deputy(`Yes. The deputy may note the time. The deputy m${"\u0430"}y omit the time.`), "CF-POLARITY");
-  assert.equal(deputy("Yes. The deputy may note the time when asked.").outcome, "pass");
+  expectCode(deputy("Yes. The deputy may note the time when asked."), "CF-HOLDER");
   expectCode(listed("Best authorities to inspect or cite:\nSO 9005A"), "CF-HOLDER");
   const lookalikeO = "\u043e";
   expectCode(deputy(`Yes. The deputy may n${lookalikeO}t note the time.`), "CF-POLARITY");
@@ -804,7 +804,10 @@ test("a null claim serves only when the bottom line's actor and whole polarity m
   expectCode(deputy("Yes. The deputy shall note the time."), "CF-POLARITY");
   expectCode(deputy("Yes. The deputy may note."), "CF-POLARITY");
   expectCode(deputy("Yes. The deputy notes the time?"), "CF-POLARITY");
-  assert.equal(deputy("Yes. The deputy notes the time but.").outcome, "pass");
+  expectCode(deputy("Yes. The deputy notes the time but."), "CF-HOLDER");
+  expectCode(deputy("Yes. The deputy may note the time.\n\nSettlement: supported"), "CF-POLARITY");
+  expectCode(deputy("Yes. The deputy may note the time.\n\nSettlement: partial"), "CF-HOLDER");
+  assert.equal(deputy("Yes. The deputy may note the time.\n\nSettlement:").outcome, "pass");
   expectCode(deputy("Clerk:"), "CF-HOLDER");
   for (const line of ["Clerk:", "Never:", "False:", "Omit:", "No:", "Speaker:", "Forbidden:", "Not:", "Clerk :", "Deputy clerk:", "Prohibited:", "Unless:", "- Clerk:", "# Clerk:"]) {
     assert.equal(deputy(`Yes. The deputy may note the time.\n${line}`).outcome, "withhold", line);
@@ -828,7 +831,7 @@ test("a null claim serves only when the bottom line's actor and whole polarity m
     draft.provisions[0].kind = "prohibition";
   });
   expectCode(run(banned, null, planOf("act-note", "deputy"), [], banned.field_set, banned.unit_text, bottom("No. The deputy may note the time.")), "CF-POLARITY");
-  expectCode(run(banned, null, planOf("act-note", "deputy"), [], banned.field_set, banned.unit_text, bottom("No. The deputy must not refuse to note the time.")), "CF-POLARITY");
+  expectCode(run(banned, null, planOf("act-note", "deputy"), [], banned.field_set, banned.unit_text, bottom("No. The deputy must not refuse to note the time.")), "CF-HOLDER");
   assert.equal(run(banned, null, planOf("act-note", "deputy"), [], banned.field_set, banned.unit_text, bottom("No. The deputy must not note the time.")).outcome, "pass");
   const neutral = reseal(EA, (draft) => {
     draft.provisions[0].holder_id = null;

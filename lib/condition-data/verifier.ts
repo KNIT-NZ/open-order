@@ -224,8 +224,7 @@ function clausesOf(body: string): ServedClause[] {
 /** A line is skipped only when it is one of the answer's own section headings. */
 function isKnownHeading(line: string): boolean {
   const text = line.replace(/[:\s]+$/g, "").trim();
-  if (/^(?:what this means|your options|risks or constraints|bottom line|best authorities to inspect or cite|authorities|settlement)$/i.test(text)) return true;
-  return /^\s*settlement\b\s*:?\s*(?:supported|partial)\s*\.?\s*$/i.test(line);
+  return /^(?:what this means|your options|risks or constraints|bottom line|best authorities to inspect or cite|authorities|settlement)$/i.test(text);
 }
 
 function holderPhrase(holderId: string): string {
@@ -336,7 +335,7 @@ function isHolderWord(word: string, holder: string | null): boolean {
   return holder.split(" ").includes(word) || holder.split(" ").includes(head);
 }
 
-/** A nominal after the sealed object is residue. The holder, or a nominal outside the sealed text, withholds. */
+/** Anything left after the sealed object is residue. A word from the sealed text may stay. */
 function extraAgent(words: string[], verbIndex: number, holder: string | null, unitText: string): boolean {
   const sealed = sealedPredicate(unitText);
   let index = verbIndex + 1;
@@ -344,7 +343,7 @@ function extraAgent(words: string[], verbIndex: number, holder: string | null, u
   if (sealed.object && stem(words[index] ?? "") === sealed.object) index += 1;
   for (; index < words.length; index += 1) {
     const word = words[index];
-    if (!word || FUNCTION.has(word) || isVerbal(word) || isNegationWord(word)) continue;
+    if (!word) continue;
     if (PRONOUN.has(word) || isHolderWord(word, holder) || !appearsIn(word, unitText)) return true;
   }
   return false;
