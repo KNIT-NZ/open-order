@@ -207,13 +207,13 @@ function clausesOf(body: string): ServedClause[] {
       .replace(/\b(?:which|who|whom|whose)\b/gi, "\n")
       .replace(/[ \t]*[,;:][ \t]*/g, "\n");
     for (const chunk of prepared.split(/\n+/)) {
-      const parts = chunk.split(/\s+\band\b\s+/i);
-      for (let partIndex = 0; partIndex < parts.length; partIndex += 1) {
-        const sentences = parts[partIndex].split(/(?<=[.!?])\s+/);
-        for (let sentenceIndex = 0; sentenceIndex < sentences.length; sentenceIndex += 1) {
-          const text = sentences[sentenceIndex].trim();
+      const sentences = chunk.split(/(?<=[.!?])\s+/);
+      for (const sentence of sentences) {
+        const parts = sentence.split(/\s+\band\b\s+/i);
+        for (let partIndex = 0; partIndex < parts.length; partIndex += 1) {
+          const text = parts[partIndex].trim();
           if (!text || isKnownHeading(text)) continue;
-          clauses.push({ text, continues: partIndex > 0 && sentenceIndex === 0 });
+          clauses.push({ text, continues: partIndex > 0 });
         }
       }
     }
@@ -381,18 +381,14 @@ function subjectBefore(words: string[], verbIndex: number): string {
   return word;
 }
 
-/** A content word before the sealed holder means the clause is not only the sealed claim. */
+/** Any word before the holder, other than its article, means the clause is not only the sealed claim. */
 function prefixBeforeHolder(words: string[], verbIndex: number, holder: string): boolean {
   const parts = holder.split(" ");
   let index = verbIndex - parts.length;
   if (index < 0 || words.slice(index, verbIndex).join(" ") !== holder) return false;
   index -= 1;
   while (index >= 0 && (words[index] === "the" || words[index] === "a" || words[index] === "an")) index -= 1;
-  for (let cursor = 0; cursor <= index; cursor += 1) {
-    const word = words[cursor];
-    if (word && !FUNCTION.has(word)) return true;
-  }
-  return false;
+  return index >= 0;
 }
 
 /** A preposition that hands the act to a nominal outside the sealed text names another holder. */
@@ -437,7 +433,7 @@ function restatesAct(words: string[], holder: string | null, unitText: string): 
 /** A modal clause matches only when its verb and object are the sealed ones. A missing actor stays missing. */
 function readClause(sentence: string, holder: string | null, unitText: string, modality: "may" | "must" | null): ClauseRead {
   if (/\?/.test(sentence)) return { kind: "other", actor: "", polarity: null, holderFail: false, affirms: false };
-  const words = wordsOf(sentence.replace(/^(?:yes|no)[.]?\s+/i, ""));
+  const words = wordsOf(sentence);
   const recognised = findNamed(words, RECOGNISED_NAMES);
   const found = recognised ?? findNamed(words, UNRECOGNISED_NAMES);
   if (!found) {

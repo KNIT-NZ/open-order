@@ -801,6 +801,10 @@ test("a null claim serves only when the bottom line's actor and whole polarity m
   expectCode(deputy("Yes. The deputy may note the time. This doubts the deputy notes the time."), "CF-POLARITY");
   expectCode(deputy("Yes. The deputy may note the time. This forbids the deputy notes the time."), "CF-POLARITY");
   expectCode(deputy("Yes. The deputy may note the time. This says the deputy notes the time."), "CF-POLARITY");
+  for (const prefix of ["No", "If", "But", "When", "That", "As", "Or", "And"]) {
+    const result = deputy(`Yes. The deputy may note the time. ${prefix} the deputy notes the time.`);
+    assert.equal(result.outcome, "withhold", `${prefix} ${result.recorded_codes.join(",")}`);
+  }
   expectCode(deputy("Yes. The deputy may note the time the."), "CF-HOLDER");
   expectCode(multiRun("Yes. The deputy may note the time."), "CF-HOLDER");
   expectCode(deputy("Yes. The deputy may omit."), "CF-POLARITY");
