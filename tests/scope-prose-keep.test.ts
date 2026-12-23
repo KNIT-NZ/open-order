@@ -132,6 +132,9 @@ const PROSE = [
   "Scope of the ruling is in the sunrise sitting [SO 9001].",
   "Scope of the ruling is in the sunset sitting [SO 9001].",
   "Scope of the ruling is in the breakfast sitting [SO 9001].",
+  "Scope of the ruling is in the lunch sitting [SO 9001].",
+  "Scope of the ruling is in the supper sitting [SO 9001].",
+  "Scope of the ruling is in the dinner sitting [SO 9001].",
   "Scope of the ruling encompasses the debate [SO 9001].",
   "Scope of the ruling embraces the debate [SO 9001].",
   "Scope of the ruling is confined to the debate [SO 9001].",
@@ -454,6 +457,15 @@ const LABEL_LINES = [
   "Scope of the ruling is with the debate [SO 9001].",
   "Scope of the ruling is associated with the debate [SO 9001].",
   "Scope of the ruling stands in for the debate [SO 9001].",
+  "Scope of the ruling is identified in the debate [SO 9001].",
+  "Scope of the ruling is passed in the debate [SO 9001].",
+  "Scope of the ruling is associated in the debate [SO 9001].",
+  "Scope of the ruling is debated in the debate [SO 9001].",
+  "Scope of the ruling is voted in the debate [SO 9001].",
+  "Scope of the ruling is amended in the debate [SO 9001].",
+  "Scope of the ruling is in the sundry sitting [SO 9001].",
+  "Scope of the ruling is in the sunken sitting [SO 9001].",
+  "Scope of the ruling is in the steadfast sitting [SO 9001].",
 ];
 
 const UNCHANGED_LINES = [
@@ -589,7 +601,7 @@ describe("scope prose keep", { concurrency: 1 }, () => {
       });
     }
     assert.equal(compared, samples.length * OFF_VALUES.length);
-    assert.equal(identity, "9c0663d72086a242c8677d6f0cd1b45265be86adfac8701186bfceee7cabe945");
+    assert.equal(identity, "6bb30dbd47e55a7c73db85a96ddb060f6d9d5fe94ac15e4fa75e70d5734cd081");
   });
 
   test("on keeps ordinary Scope prose and strips labels and ambiguous lines", () => {

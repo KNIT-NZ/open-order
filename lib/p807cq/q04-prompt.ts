@@ -518,21 +518,49 @@ function isLikenessWord(word: string): boolean {
   return sharesRelation(word.toLowerCase()) || likenessVerb(word, "");
 }
 
-/** A day, week, night, time, or the sun, and the morning meal that ends a fast. */
+/**
+ * "sunrise" is the sun plus a word the standing orders use. "sundry" only begins the same way.
+ * A trailing "fast" does not make a word a time.
+ */
+function sunCompound(word: string): boolean {
+  const token = word.toLowerCase();
+  if (!token.startsWith("sun") || token.length <= 3) return false;
+  const rest = token.slice(3);
+  return rest.length >= 3 && PARLIAMENTARY_TOPIC.has(rest) && !isLikenessWord(rest);
+}
+
+/** A day, week, night or time, or the sun together with a word the orders use. */
 function timeCompound(word: string): boolean {
   const token = word.toLowerCase();
-  if (["day", "week", "night", "time", "sun"].some((atom) => token.length > atom.length && (token.startsWith(atom) || token.endsWith(atom)))) return true;
-  return token.length > 4 && token.endsWith("fast");
+  if (["day", "week", "night", "time"].some((atom) => token.length > atom.length && (token.startsWith(atom) || token.endsWith(atom)))) return true;
+  return sunCompound(token);
 }
 
 function seasonWord(word: string): boolean {
   return /^(?:winter|summer|autumn|spring)$/i.test(word);
 }
 
+/** A meal of the day is an occasion of a sitting, as a season is. */
+function mealOccasion(word: string): boolean {
+  return /^(?:breakfast|brunch|lunch|luncheon|tea|dinner|supper)s?$/i.test(word);
+}
+
 /** A time, season or occasion modifying a sitting. A likeness of that sitting is not one. */
 function sittingOccasion(word: string, head: string): boolean {
   if (!/^sittings?$/i.test(head) || isLikenessWord(word)) return false;
-  return ordinaryAdjective(word) || wordPlaces(word) || timeCompound(word) || seasonWord(word) || knownWord(word);
+  return ordinaryAdjective(word) || wordPlaces(word) || timeCompound(word) || seasonWord(word) || mealOccasion(word) || knownWord(word);
+}
+
+/**
+ * The orders conjugate this as an act done to the scope.
+ * "debated" has a finite "debate". "situated" does not have a finite "situate".
+ */
+function parliamentaryAct(participle: string): boolean {
+  const forms = verbForms(participle);
+  const known = (item: string) => item.length >= 3 && PARLIAMENTARY_TOPIC.has(item);
+  const finite = forms.some((item) => known(item) && !/(?:ed|ing)$/i.test(item));
+  const conjugated = forms.some((item) => known(item) && /(?:ed|ing)$/i.test(item));
+  return finite && conjugated;
 }
 
 /** "confined to the debate" bounds the scope. A likeness participle does not. */
@@ -549,7 +577,7 @@ function participleBound(text: string): boolean {
   if (/^(?:with|for)$/i.test(prep) && !EXTENT_WORD.test(participle) && !verbPlacesOrMeasures(participle)) return false;
   if (EXTENT_WORD.test(participle) || verbPlacesOrMeasures(participle)) return true;
   if (!/^(?:in|on|at|within|into|onto)$/i.test(prep)) return false;
-  if (isLikenessWord(participle) || likenessVerb(participle, "")) return false;
+  if (isLikenessWord(participle) || likenessVerb(participle, "") || parliamentaryAct(participle)) return false;
   return verbForms(participle).some((item) => item.length >= 4 && PARLIAMENTARY_TOPIC.has(item) && !isLikenessWord(item));
 }
 
