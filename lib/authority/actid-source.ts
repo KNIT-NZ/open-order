@@ -273,3 +273,606 @@ export function sameAct(source: ActIdSource | null, label: string, askedActId: s
 export function compareActs(source: ActIdSource | null, labelA: string, labelB: string): ActComparison {
   return compareActIds(actIdOf(source, labelA), actIdOf(source, labelB));
 }
+
+const SHA256_HEX = /^[0-9a-f]{64}$/;
+const RULING_KEY = /^\d+\/\d+$/;
+const QUALIFICATION_FIELDS = ["limb_or_paragraph", "proviso_or_chapeau", "scope_text", "verdict_basis"] as const;
+
+export type SplitLedger = {
+  readonly placements: Readonly<Record<string, string>>;
+  readonly splitLocators: readonly string[];
+  readonly keepMultiLocators: readonly string[];
+  readonly excludedRulings: readonly string[];
+  readonly actSplitsSourceSha256: string;
+  readonly supersedesFileSha256: string;
+  readonly splitActCount: number;
+};
+
+export type SplitAttachmentSource = ActIdSource & {
+  /** null when provenance.reviewed_splits is absent or fails ledger validation. */
+  readonly splitLedger: SplitLedger | null;
+};
+
+export type SplitAttachmentQualifications = {
+  readonly limbOrParagraph: string;
+  readonly provisoOrChapeau: string;
+  readonly scopeText: string;
+  readonly verdictBasis: string;
+  readonly rulingNotes: readonly string[];
+  readonly unitNotes: readonly string[];
+  readonly align: string;
+};
+
+export type SplitAttachmentEvidence = {
+  readonly placementActId: string;
+  readonly splitLocator: string;
+  readonly unitBasis: string;
+  readonly actSplitsSourceSha256: string;
+  readonly supersedesFileSha256: string;
+  readonly sectionContentSha256: string;
+};
+
+export type SplitAttachment = {
+  readonly rulingKey: string;
+  readonly unitKey: string;
+  readonly pinKey: string;
+  readonly actId: string;
+  readonly pinMulti: boolean;
+  readonly qualifications: SplitAttachmentQualifications;
+  readonly evidence: SplitAttachmentEvidence;
+};
+
+export type SplitAttachmentReason =
+  | "SPLIT_ATTACHED"
+  | "SPLIT_SOURCE_ABSENT"
+  | "SPLIT_LEDGER_ABSENT"
+  | "SPLIT_LEDGER_INVALID"
+  | "SPLIT_LABEL_UNPARSED"
+  | "SPLIT_NOT_A_RULING"
+  | "SPLIT_RULING_MISSING"
+  | "SPLIT_EXCLUDED"
+  | "SPLIT_NOT_PLACED"
+  | "SPLIT_PINS"
+  | "SPLIT_ACT_INVALID"
+  | "SPLIT_PLACEMENT_MISMATCH"
+  | "SPLIT_BASIS_CONFLICT"
+  | "SPLIT_UNIT_UNRESOLVED"
+  | "SPLIT_UNIT_UNREVIEWED"
+  | "SPLIT_KEEP_MULTI"
+  | "SPLIT_LOCATOR_ABSENT"
+  | "SPLIT_PIN_ABSENT"
+  | "SPLIT_EXEMPT"
+  | "SPLIT_ACT_ABSENT"
+  | "SPLIT_AMBIGUOUS"
+  | "SPLIT_PIN_INCONSISTENT"
+  | "SPLIT_QUALIFICATION_MISSING";
+
+export type SplitAttachmentResolution = {
+  readonly actId: string | null;
+  readonly reason: SplitAttachmentReason;
+  readonly attachment: SplitAttachment | null;
+};
+
+function isSha256Hex(value: unknown): value is string {
+  return typeof value === "string" && SHA256_HEX.test(value);
+}
+
+function nonBlank(value: unknown): value is string {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
+function covers(locator: string, pin: string): boolean {
+  return pin === locator || pin.startsWith(`${locator}(`);
+}
+
+function overlaps(left: string, right: string): boolean {
+  return covers(left, right) || covers(right, left);
+}
+
+function anySelfOverlap(locators: readonly string[]): boolean {
+  for (let index = 0; index < locators.length; index += 1) {
+    for (let later = index + 1; later < locators.length; later += 1) {
+      if (overlaps(locators[index] ?? "", locators[later] ?? "")) return true;
+    }
+  }
+  return false;
+}
+
+function anyCrossOverlap(left: readonly string[], right: readonly string[]): boolean {
+  for (const locator of left) {
+    for (const other of right) {
+      if (overlaps(locator, other)) return true;
+    }
+  }
+  return false;
+}
+
+function qualificationState(record: Record<string, unknown>): "absent" | "complete" | "partial" {
+  let present = 0;
+  let complete = 0;
+  for (const field of QUALIFICATION_FIELDS) {
+    if (!Object.hasOwn(record, field) || record[field] === undefined) continue;
+    present += 1;
+    if (nonBlank(record[field])) complete += 1;
+  }
+  if (present === 0) return "absent";
+  if (present === QUALIFICATION_FIELDS.length && complete === QUALIFICATION_FIELDS.length) return "complete";
+  return "partial";
+}
+
+function countCompleteSplitActs(units: Record<string, unknown>): number | null {
+  let count = 0;
+  for (const key of Object.keys(units)) {
+    const unit = asRecord(units[key]);
+    if (unit === null || !Array.isArray(unit.acts)) continue;
+    for (const entry of unit.acts) {
+      const record = asRecord(entry);
+      if (record === null) continue;
+      const state = qualificationState(record);
+      if (state === "partial") return null;
+      if (state === "complete") count += 1;
+    }
+  }
+  return count;
+}
+
+function readPlacements(value: unknown, rulings: Record<string, unknown>): Record<string, string> | null {
+  const raw = asRecord(value);
+  if (raw === null) return null;
+  const placements: Record<string, string> = {};
+  for (const key of Object.keys(raw)) {
+    if (!RULING_KEY.test(key)) return null;
+    const actId = cleanActId(raw[key]);
+    if (actId === null || !Object.hasOwn(rulings, key)) return null;
+    placements[key] = actId;
+  }
+  return placements;
+}
+
+function readCanonicalPins(value: unknown): string[] | null {
+  if (!Array.isArray(value)) return null;
+  const pins: string[] = [];
+  const seen = new Set<string>();
+  for (const entry of value) {
+    if (typeof entry !== "string" || !CANONICAL_PIN.test(entry) || seen.has(entry)) return null;
+    seen.add(entry);
+    pins.push(entry);
+  }
+  return pins;
+}
+
+function readRulingKeys(value: unknown): string[] | null {
+  if (!Array.isArray(value)) return null;
+  const keys: string[] = [];
+  const seen = new Set<string>();
+  for (const entry of value) {
+    if (typeof entry !== "string" || !RULING_KEY.test(entry) || seen.has(entry)) return null;
+    seen.add(entry);
+    keys.push(entry);
+  }
+  return keys;
+}
+
+function readNonNegativeInteger(value: unknown): number | null {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 0) return null;
+  return value;
+}
+
+function freezeLedger(ledger: SplitLedger): SplitLedger {
+  Object.freeze(ledger.placements);
+  Object.freeze(ledger.splitLocators);
+  Object.freeze(ledger.keepMultiLocators);
+  Object.freeze(ledger.excludedRulings);
+  return Object.freeze(ledger);
+}
+
+function readSplitLedger(parsed: unknown, source: ActIdSource): SplitLedger | null {
+  const document = asRecord(parsed);
+  if (document === null || !Object.hasOwn(document, "provenance")) return null;
+  const provenance = asRecord(document.provenance);
+  if (provenance === null || !Object.hasOwn(provenance, "reviewed_splits")) return null;
+  const reviewed = asRecord(provenance.reviewed_splits);
+  if (reviewed === null) return null;
+  const placements = readPlacements(reviewed.ruling_placements, source.rulings);
+  const splitLocators = readCanonicalPins(reviewed.split_sos);
+  const keepMultiLocators = readCanonicalPins(reviewed.keep_multi_sos);
+  const excludedRulings = readRulingKeys(reviewed.ruling_excluded_general_practice);
+  if (placements === null || splitLocators === null || keepMultiLocators === null || excludedRulings === null) return null;
+  if (anySelfOverlap(splitLocators) || anyCrossOverlap(splitLocators, keepMultiLocators)) return null;
+  if (excludedRulings.some((key) => Object.hasOwn(placements, key))) return null;
+  if (!isSha256Hex(reviewed.act_splits_source_sha256) || !isSha256Hex(reviewed.supersedes_file_sha256)) return null;
+  const splitActCount = readNonNegativeInteger(reviewed.split_act_count);
+  const actualCount = countCompleteSplitActs(source.units);
+  if (splitActCount === null || actualCount === null || actualCount !== splitActCount) return null;
+  return freezeLedger({
+    placements,
+    splitLocators,
+    keepMultiLocators,
+    excludedRulings,
+    actSplitsSourceSha256: reviewed.act_splits_source_sha256,
+    supersedesFileSha256: reviewed.supersedes_file_sha256,
+    splitActCount,
+  });
+}
+
+/**
+ * JSON.parse keeps the last duplicate key. Any duplicate object key, at any depth,
+ * makes the split ledger untrusted.
+ */
+function hasDuplicateObjectKey(text: string): boolean {
+  let index = 0;
+  let duplicate = false;
+  const length = text.length;
+
+  function skipWhitespace(): void {
+    while (index < length) {
+      const char = text[index];
+      if (char !== " " && char !== "\n" && char !== "\r" && char !== "\t") return;
+      index += 1;
+    }
+  }
+
+  function parseString(): string | null {
+    index += 1;
+    let out = "";
+    while (index < length) {
+      const char = text[index];
+      if (char === "\"") {
+        index += 1;
+        return out;
+      }
+      if (char === "\\") {
+        index += 1;
+        const escaped = text[index];
+        index += 1;
+        if (escaped === "\"" || escaped === "\\" || escaped === "/") out += escaped;
+        else if (escaped === "b") out += "\b";
+        else if (escaped === "f") out += "\f";
+        else if (escaped === "n") out += "\n";
+        else if (escaped === "r") out += "\r";
+        else if (escaped === "t") out += "\t";
+        else if (escaped === "u") {
+          const hex = text.slice(index, index + 4);
+          if (!/^[0-9a-fA-F]{4}$/.test(hex)) return null;
+          index += 4;
+          out += String.fromCharCode(Number.parseInt(hex, 16));
+        } else return null;
+        continue;
+      }
+      if (char === undefined || char.charCodeAt(0) < 0x20) return null;
+      out += char;
+      index += 1;
+    }
+    return null;
+  }
+
+  function parseNumber(): boolean {
+    const start = index;
+    if (text[index] === "-") index += 1;
+    if (text[index] === "0") index += 1;
+    else if (text[index] !== undefined && text[index] >= "1" && text[index] <= "9") {
+      while (index < length && text[index] >= "0" && text[index] <= "9") index += 1;
+    } else return false;
+    if (text[index] === ".") {
+      index += 1;
+      if (text[index] === undefined || text[index] < "0" || text[index] > "9") return false;
+      while (index < length && text[index] >= "0" && text[index] <= "9") index += 1;
+    }
+    if (text[index] === "e" || text[index] === "E") {
+      index += 1;
+      if (text[index] === "+" || text[index] === "-") index += 1;
+      if (text[index] === undefined || text[index] < "0" || text[index] > "9") return false;
+      while (index < length && text[index] >= "0" && text[index] <= "9") index += 1;
+    }
+    return index > start;
+  }
+
+  function parseValue(): boolean {
+    skipWhitespace();
+    const char = text[index];
+    if (char === "{") return parseObject();
+    if (char === "[") return parseArray();
+    if (char === "\"") return parseString() !== null;
+    if (char === "t" && text.startsWith("true", index)) {
+      index += 4;
+      return true;
+    }
+    if (char === "f" && text.startsWith("false", index)) {
+      index += 5;
+      return true;
+    }
+    if (char === "n" && text.startsWith("null", index)) {
+      index += 4;
+      return true;
+    }
+    if (char === "-" || (char !== undefined && char >= "0" && char <= "9")) return parseNumber();
+    return false;
+  }
+
+  function parseObject(): boolean {
+    index += 1;
+    skipWhitespace();
+    const keys = new Set<string>();
+    if (text[index] === "}") {
+      index += 1;
+      return true;
+    }
+    while (index < length) {
+      skipWhitespace();
+      if (text[index] !== "\"") return false;
+      const key = parseString();
+      if (key === null) return false;
+      if (keys.has(key)) duplicate = true;
+      keys.add(key);
+      skipWhitespace();
+      if (text[index] !== ":") return false;
+      index += 1;
+      if (!parseValue()) return false;
+      skipWhitespace();
+      if (text[index] === "}") {
+        index += 1;
+        return true;
+      }
+      if (text[index] !== ",") return false;
+      index += 1;
+    }
+    return false;
+  }
+
+  function parseArray(): boolean {
+    index += 1;
+    skipWhitespace();
+    if (text[index] === "]") {
+      index += 1;
+      return true;
+    }
+    while (index < length) {
+      if (!parseValue()) return false;
+      skipWhitespace();
+      if (text[index] === "]") {
+        index += 1;
+        return true;
+      }
+      if (text[index] !== ",") return false;
+      index += 1;
+    }
+    return false;
+  }
+
+  const parsed = parseValue();
+  skipWhitespace();
+  if (!parsed || index !== length) return true;
+  return duplicate;
+}
+
+function isStringArray(value: unknown): value is readonly string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === "string");
+}
+
+function isUsableLedger(value: unknown): value is SplitLedger {
+  if (!isPlainObject(value)) return false;
+  if (!isPlainObject(value.placements)) return false;
+  if (!isStringArray(value.splitLocators) || !isStringArray(value.keepMultiLocators) || !isStringArray(value.excludedRulings)) return false;
+  if (!isSha256Hex(value.actSplitsSourceSha256) || !isSha256Hex(value.supersedesFileSha256)) return false;
+  return typeof value.splitActCount === "number" && Number.isInteger(value.splitActCount);
+}
+
+function unitKeyOfPin(pinKey: string): string | null {
+  const match = CANONICAL_PIN.exec(pinKey);
+  if (match === null) return null;
+  return match[1] ?? null;
+}
+
+function actBelongsToUnit(actId: string, unitKey: string): boolean {
+  const prefix = `act.${unitKey}`;
+  if (!actId.startsWith(prefix)) return false;
+  const next = actId.charAt(prefix.length);
+  if (next !== "." && next !== "(") return false;
+  return /\.a\d+$/.test(actId);
+}
+
+function splitRefusal(reason: SplitAttachmentReason): SplitAttachmentResolution {
+  return Object.freeze({ actId: null, reason, attachment: null });
+}
+
+function copyNonBlankNotes(value: unknown): string[] | null {
+  if (!Array.isArray(value)) return null;
+  const notes: string[] = [];
+  for (const entry of value) {
+    if (!nonBlank(entry)) return null;
+    notes.push(entry);
+  }
+  return notes;
+}
+
+/** A missing notes field matches null: the public source omits unit notes. */
+function copyUnitNotes(unit: Record<string, unknown>): string[] | null {
+  if (!Object.hasOwn(unit, "notes") || unit.notes === null || unit.notes === undefined) return [];
+  return copyNonBlankNotes(unit.notes);
+}
+
+function isCompleteSplitAct(record: Record<string, unknown>): boolean {
+  for (const field of QUALIFICATION_FIELDS) {
+    if (!nonBlank(record[field])) return false;
+  }
+  return cleanActId(record.act_id) !== null && record.exemption === false;
+}
+
+/**
+ * Verify an act-id source, then read provenance.reviewed_splits.
+ * Integrity failures throw. A missing or invalid split ledger is stored as null.
+ */
+export function verifyAndParseSplitAttachmentSource(
+  raw: Uint8Array,
+  expectedSha256: string = PINNED_ACTID_SOURCE_SHA256,
+): SplitAttachmentSource {
+  const base = verifyAndParseActIdSource(raw, expectedSha256);
+  let splitLedger: SplitLedger | null = null;
+  try {
+    const text = new TextDecoder("utf-8", { fatal: true }).decode(raw);
+    if (!hasDuplicateObjectKey(text)) {
+      const parsed: unknown = JSON.parse(text);
+      splitLedger = readSplitLedger(parsed, base);
+    }
+  } catch {
+    splitLedger = null;
+  }
+  return {
+    format: base.format,
+    source_sha256: base.source_sha256,
+    units: base.units,
+    rulings: base.rulings,
+    splitLedger,
+  };
+}
+
+/** Read a split-attachment source from disk. A missing, unreadable, or invalid file returns null. */
+export function loadSplitAttachmentSource(
+  filePath?: string,
+  expectedSha256: string = PINNED_ACTID_SOURCE_SHA256,
+): SplitAttachmentSource | null {
+  try {
+    const selected = filePath ?? defaultActIdSourcePath();
+    if (selected === null) return null;
+    return verifyAndParseSplitAttachmentSource(readFileSync(selected), expectedSha256);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Attach a ruling label using the public split ledger, or refuse.
+ * An incomplete attachment returns no act id and does not use the ordinary resolver.
+ */
+export function resolveSplitAttachment(
+  source: SplitAttachmentSource | ActIdSource | null,
+  label: string,
+): SplitAttachmentResolution {
+  if (source === null) return splitRefusal("SPLIT_SOURCE_ABSENT");
+  if (!Object.hasOwn(source, "splitLedger")) return splitRefusal("SPLIT_LEDGER_ABSENT");
+  const ledger = (source as SplitAttachmentSource).splitLedger;
+  if (!isUsableLedger(ledger)) return splitRefusal("SPLIT_LEDGER_INVALID");
+  if (typeof label !== "string") return splitRefusal("SPLIT_LABEL_UNPARSED");
+  const parsed = parseLabel(label);
+  if (parsed === null) return splitRefusal("SPLIT_LABEL_UNPARSED");
+  if (parsed.kind !== "ruling") return splitRefusal("SPLIT_NOT_A_RULING");
+  const rulingKey = parsed.key;
+  if (!isPlainObject(source.rulings) || !Object.hasOwn(source.rulings, rulingKey)) return splitRefusal("SPLIT_RULING_MISSING");
+  const ruling = asRecord(source.rulings[rulingKey]);
+  if (ruling === null) return splitRefusal("SPLIT_RULING_MISSING");
+  if (ledger.excludedRulings.includes(rulingKey)) return splitRefusal("SPLIT_EXCLUDED");
+  if (!Object.hasOwn(ledger.placements, rulingKey)) return splitRefusal("SPLIT_NOT_PLACED");
+  const named = ruling.named_pins;
+  if (!Array.isArray(named) || named.length !== 1 || typeof named[0] !== "string") return splitRefusal("SPLIT_PINS");
+  const pinKey = named[0];
+  const unitKey = unitKeyOfPin(pinKey);
+  if (unitKey === null) return splitRefusal("SPLIT_PINS");
+  const actId = cleanActId(ruling.act_id);
+  if (actId === null) return splitRefusal("SPLIT_ACT_INVALID");
+  const placementActId = ledger.placements[rulingKey];
+  if (placementActId !== actId) return splitRefusal("SPLIT_PLACEMENT_MISMATCH");
+  if (Object.hasOwn(ruling, "basis") && ruling.basis !== "REVIEWED_SPLIT_ATTACHMENT") return splitRefusal("SPLIT_BASIS_CONFLICT");
+  if (Object.hasOwn(ruling, "review_record_sha256") && !isSha256Hex(ruling.review_record_sha256)) {
+    return splitRefusal("SPLIT_BASIS_CONFLICT");
+  }
+  if (!isPlainObject(source.units) || !Object.hasOwn(source.units, unitKey)) return splitRefusal("SPLIT_UNIT_UNRESOLVED");
+  const unit = asRecord(source.units[unitKey]);
+  if (unit === null || unit.found !== true) return splitRefusal("SPLIT_UNIT_UNRESOLVED");
+  if (Object.hasOwn(unit, "revoked") && unit.revoked !== null && unit.revoked !== false) return splitRefusal("SPLIT_UNIT_UNRESOLVED");
+  const sectionContentSha256 = unit.section_content_sha256;
+  if (!isSha256Hex(sectionContentSha256)) return splitRefusal("SPLIT_UNIT_UNRESOLVED");
+  const unitBasis = unit.unit_basis;
+  if (unit.split !== "RULE_V1" || typeof unitBasis !== "string") return splitRefusal("SPLIT_UNIT_UNREVIEWED");
+  if (unitBasis !== "UNIT_ONLY_ACT_MULTI" && unitBasis !== "UNIT_LABEL_MULTI_ACT") return splitRefusal("SPLIT_UNIT_UNREVIEWED");
+  if (ledger.keepMultiLocators.some((locator) => overlaps(locator, pinKey))) return splitRefusal("SPLIT_KEEP_MULTI");
+  const covering = ledger.splitLocators.filter((locator) => covers(locator, pinKey));
+  if (covering.length === 0) return splitRefusal("SPLIT_LOCATOR_ABSENT");
+  if (covering.length !== 1) return splitRefusal("SPLIT_AMBIGUOUS");
+  const splitLocator = covering[0];
+  if (splitLocator === undefined) return splitRefusal("SPLIT_AMBIGUOUS");
+  const pins = asRecord(unit.pins);
+  if (pins === null || !Object.hasOwn(pins, pinKey)) return splitRefusal("SPLIT_PIN_ABSENT");
+  const pin = asRecord(pins[pinKey]);
+  if (pin === null) return splitRefusal("SPLIT_PIN_ABSENT");
+  if (pin.exemption === true) return splitRefusal("SPLIT_EXEMPT");
+  if (pin.exemption !== false) return splitRefusal("SPLIT_PIN_INCONSISTENT");
+  if (typeof pin.multi !== "boolean") return splitRefusal("SPLIT_PIN_INCONSISTENT");
+  if (!Array.isArray(unit.acts)) return splitRefusal("SPLIT_ACT_ABSENT");
+  const acts: Record<string, unknown>[] = [];
+  for (const entry of unit.acts) {
+    const record = asRecord(entry);
+    if (record === null) return splitRefusal("SPLIT_ACT_ABSENT");
+    acts.push(record);
+  }
+  const matched = acts.filter((record) => record.act_id === actId);
+  if (matched.length === 0) return splitRefusal("SPLIT_ACT_ABSENT");
+  if (matched.length !== 1) return splitRefusal("SPLIT_AMBIGUOUS");
+  const chosen = matched[0];
+  if (chosen === undefined) return splitRefusal("SPLIT_ACT_ABSENT");
+  if (chosen.pin !== pinKey) return splitRefusal("SPLIT_ACT_ABSENT");
+  if (chosen.exemption === true) return splitRefusal("SPLIT_EXEMPT");
+  if (chosen.exemption !== false) return splitRefusal("SPLIT_PIN_INCONSISTENT");
+  if (typeof chosen.multi !== "boolean" || chosen.multi !== pin.multi) return splitRefusal("SPLIT_PIN_INCONSISTENT");
+  if (!actBelongsToUnit(actId, unitKey)) return splitRefusal("SPLIT_ACT_INVALID");
+  const onPin = acts.filter((record) => record.pin === pinKey);
+  if (pin.multi === false) {
+    if (!Array.isArray(pin.acts) || pin.acts.length !== 1 || pin.acts[0] !== actId || onPin.length !== 1) {
+      return splitRefusal("SPLIT_PIN_INCONSISTENT");
+    }
+  } else if (pin.acts !== null || onPin.length < 2 || onPin.some((record) => !isCompleteSplitAct(record))) {
+    return splitRefusal("SPLIT_PIN_INCONSISTENT");
+  }
+  if (acts.some((record) => record !== chosen && record.pin === pinKey && record.limb_or_paragraph === chosen.limb_or_paragraph)) {
+    return splitRefusal("SPLIT_AMBIGUOUS");
+  }
+  const limbOrParagraph = chosen.limb_or_paragraph;
+  const provisoOrChapeau = chosen.proviso_or_chapeau;
+  const scopeText = chosen.scope_text;
+  const verdictBasis = chosen.verdict_basis;
+  const align = ruling.align;
+  if (!nonBlank(limbOrParagraph) || !nonBlank(provisoOrChapeau) || !nonBlank(scopeText) || !nonBlank(verdictBasis) || !nonBlank(align)) {
+    return splitRefusal("SPLIT_QUALIFICATION_MISSING");
+  }
+  const rulingNotes = copyNonBlankNotes(ruling.notes);
+  const unitNotes = copyUnitNotes(unit);
+  if (rulingNotes === null || unitNotes === null) return splitRefusal("SPLIT_QUALIFICATION_MISSING");
+  const attachment: SplitAttachment = Object.freeze({
+    rulingKey,
+    unitKey,
+    pinKey,
+    actId,
+    pinMulti: pin.multi,
+    qualifications: Object.freeze({
+      limbOrParagraph,
+      provisoOrChapeau,
+      scopeText,
+      verdictBasis,
+      rulingNotes: Object.freeze(rulingNotes),
+      unitNotes: Object.freeze(unitNotes),
+      align,
+    }),
+    evidence: Object.freeze({
+      placementActId,
+      splitLocator,
+      unitBasis,
+      actSplitsSourceSha256: ledger.actSplitsSourceSha256,
+      supersedesFileSha256: ledger.supersedesFileSha256,
+      sectionContentSha256,
+    }),
+  });
+  return Object.freeze({ actId, reason: "SPLIT_ATTACHED", attachment });
+}
+
+/** Compare two ruling labels by split-attachment act id. A refusal on either side is code-unknown. */
+export function compareSplitAttachments(
+  source: SplitAttachmentSource | ActIdSource | null,
+  labelA: string,
+  labelB: string,
+): ActComparison {
+  const left = resolveSplitAttachment(source, labelA);
+  const right = resolveSplitAttachment(source, labelB);
+  if (left.reason !== "SPLIT_ATTACHED" || right.reason !== "SPLIT_ATTACHED") return "code-unknown";
+  if (left.actId === null || right.actId === null) return "code-unknown";
+  if (left.actId === right.actId) return "same";
+  return "different";
+}
