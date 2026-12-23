@@ -1118,3 +1118,160 @@ test("every span of a withheld unit is rechecked, including secondary lines and 
     assert.equal(site3At(OUTSIDE_UNIT, bundle, clerk, clerk, false), null, "v2 off secondary line");
   });
 });
+
+const LEAVE_STEM = "At 6 pm on a sitting day, debate on a private notice item is interrupted and stands deferred to the next sitting day";
+
+function leaveItem(id: string, sectionKey: string, sectionContent: string, quote: string): Shape {
+  return shape({
+    id,
+    sectionKey,
+    citationLabel: `SO ${sectionKey.slice(3)}(1)`,
+    documentCorpus: "standing_orders",
+    heading: "Sittings of the House",
+    path: ["House"],
+    forumSetting: "House",
+    question: "Can a member continue a private notice item past 6 pm?",
+    askedBody: "",
+    sectionContent,
+    quote,
+    actorInRule: "member",
+    actionInRule: "interrupt",
+    forumInRule: "house",
+  });
+}
+
+function withoutQualifiers(item: Shape, bundle: GranteeAttestationBundle): string {
+  const spans = [...bundle.attestation.requiredQualifiers].sort((left, right) => right.length - left.length);
+  let text = servedText(item, bundle);
+  for (const span of spans) text = text.split(span).join("");
+  return text.replace(/\s+/g, " ").trim();
+}
+
+test("timing leave overrides require an accepted phrase on the served claim", () => {
+  on(() => {
+    const accepted: Array<{ id: string; sectionKey: string; sentence: string; qualifiers: string[] }> = [
+      {
+        id: "leave-by",
+        sectionKey: "so-9021",
+        sentence: `${LEAVE_STEM}, except by leave.`,
+        qualifiers: ["by leave", "except by leave"],
+      },
+      {
+        id: "leave-grants",
+        sectionKey: "so-9022",
+        sentence: `${LEAVE_STEM}, unless the House grants leave.`,
+        qualifiers: ["unless the House grants leave"],
+      },
+      {
+        id: "leave-of-house",
+        sectionKey: "so-9023",
+        sentence: `${LEAVE_STEM}, except on leave of the House.`,
+        qualifiers: ["except on leave of the House"],
+      },
+      {
+        id: "leave-by-house",
+        sectionKey: "so-9024",
+        sentence: `${LEAVE_STEM}, except by leave of the house.`,
+        qualifiers: ["by leave of the house", "except by leave of the house"],
+      },
+    ];
+    for (const row of accepted) {
+      const item = leaveItem(row.id, row.sectionKey, `(1) ${row.sentence}`, row.sentence);
+      const bundle = assertClears(item);
+      assert.equal(bundle.attestation.formEnum, "TIMING_DEFERRAL", row.id);
+      assert.deepEqual(bundle.attestation.requiredQualifiers, row.qualifiers, row.id);
+      const dropped = sites(item, bundle, locatedText(item), withoutQualifiers(item, bundle));
+      assert.equal(dropped.site3, "verify_holder_asked", row.id);
+    }
+
+    const sibling = leaveItem(
+      "leave-sibling",
+      "so-9025",
+      [
+        `(1) ${LEAVE_STEM}.`,
+        "(2) Unless the House otherwise orders by leave, debate stops.",
+      ].join("\n"),
+      `${LEAVE_STEM}.`,
+    );
+    const siblingBundle = assertClears(sibling);
+    assert.deepEqual(siblingBundle.attestation.requiredQualifiers, ["Unless the House otherwise orders by leave"]);
+    const siblingDropped = sites(sibling, siblingBundle, locatedText(sibling), locatedText(sibling));
+    assert.equal(siblingDropped.site3, "verify_holder_asked", "sibling leave dropped from the served claim");
+
+    const later = leaveItem(
+      "leave-later",
+      "so-9026",
+      [
+        `(1) ${LEAVE_STEM}.`,
+        "(2) Debate stops for the day.",
+        "(3) The House grants leave to continue.",
+      ].join("\n"),
+      `${LEAVE_STEM}.`,
+    );
+    assert.equal(buildOf(later), null, "leave in a later subunit is not the next sibling");
+
+    const previous = leaveItem(
+      "leave-previous",
+      "so-9027",
+      [
+        "(1) The House grants leave to continue.",
+        `(2) ${LEAVE_STEM}.`,
+      ].join("\n"),
+      `${LEAVE_STEM}.`,
+    );
+    assert.equal(buildOf(previous), null, "leave in a previous subunit does not count");
+
+    for (const row of [
+      { id: "leave-with", sectionKey: "so-9028", sentence: `${LEAVE_STEM}, except with leave.` },
+      { id: "leave-permission", sectionKey: "so-9029", sentence: `${LEAVE_STEM}, except by permission.` },
+      { id: "leave-none", sectionKey: "so-9030", sentence: `${LEAVE_STEM}.` },
+    ]) {
+      const item = leaveItem(row.id, row.sectionKey, `(1) ${row.sentence}`, row.sentence);
+      assert.equal(classifyClause(row.sentence), "TIMING_DEFERRAL", row.id);
+      assert.equal(buildOf(item), null, row.id);
+    }
+  });
+});
+
+test("a class outside the closed deferred table is rejected, including a companion order", () => {
+  on(() => {
+    const sentence = "Subject to Standing Order 9099, the Speaker may direct the suspension of the sitting of the House.";
+    assert.equal(classifyClause(sentence), "SUBJECT_TO_COMPANION");
+    assert.equal(classifyClause(sentence, { v2: true }), "SUBJECT_TO_COMPANION");
+    assert.equal(classifyClause(sentence, { v2: false }), "SUBJECT_TO_COMPANION");
+    const extracted = extractClausePredicate(sentence, ["House"], "Sittings of the House", { v2: true });
+    assert.equal(extracted?.formEnum, "SUBJECT_TO_COMPANION");
+    assert.equal(extracted?.detActor, "");
+    assert.equal(extracted?.detAction, "");
+    assert.deepEqual(extracted?.requiredQualifiers, []);
+    const companion = shape({
+      id: "companion-outside",
+      sectionKey: "so-9051",
+      citationLabel: "SO 9051(1)",
+      documentCorpus: "standing_orders",
+      heading: "Sittings of the House",
+      path: ["House"],
+      forumSetting: "House",
+      question: "Can the Speaker direct the suspension of the sitting?",
+      askedBody: "Speaker",
+      sectionContent: `(1) ${sentence}`,
+      quote: sentence,
+      actorInRule: "Speaker",
+      actionInRule: "direct",
+      forumInRule: "house",
+    });
+    assert.equal(buildOf(companion), null, "companion bundle");
+    const result = sites(companion, null, locatedText(companion), locatedText(companion));
+    assert.notEqual(result.site2, "holder", "companion is not a deferred holder");
+    assert.equal(result.site3, "verify_holder_asked", "companion site3");
+    assert.equal(verifyV1AttestationForUnit(null, sourceOf(companion), companion.question, companion.forumSetting), false);
+
+    const plain = "The sitting continues.";
+    assert.equal(classifyClause(plain, { v2: true }), "NON_MODAL_OR_AMBIGUOUS");
+    const ambiguous = leaveItem("outside-ambiguous", "so-9052", `(1) ${plain}`, plain);
+    assert.equal(buildOf(ambiguous), null, "non-modal bundle");
+    const ambiguousSites = sites(ambiguous, null, locatedText(ambiguous), locatedText(ambiguous));
+    assert.notEqual(ambiguousSites.site2, "holder");
+    assert.equal(verifyV1AttestationForUnit(null, sourceOf(ambiguous), ambiguous.question, ambiguous.forumSetting), false);
+  });
+});

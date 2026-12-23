@@ -90,6 +90,42 @@ test("a joiner word followed by a digit or underscore is not a joiner", () => {
   ]);
 });
 
+test("a one-level group after a joiner is residue and an unclosed tail stays linear", () => {
+  const rows = (input: string) => assessCitations(input, [SO("SO 1")]).mentions.map((mention) => [mention.where, mention.kind, mention.ref, mention.status]);
+  assert.deepEqual(rows("[SO 1, (note)]"), [
+    ["bracket", "standing_order", "SO 1", "grounded"],
+    ["bracket", "residue", "(note)", "ungrounded"],
+  ]);
+  assert.deepEqual(rows("[SO 1, (note) (aside)]"), [
+    ["bracket", "standing_order", "SO 1", "grounded"],
+    ["bracket", "residue", "(note)", "ungrounded"],
+    ["bracket", "residue", "(aside)", "ungrounded"],
+  ]);
+  // One nested pair is still one group. The recorded span stops at the inner closer.
+  assert.deepEqual(rows("[SO 1, (note (inner))]"), [
+    ["bracket", "standing_order", "SO 1", "grounded"],
+    ["bracket", "residue", "(note (inner)", "ungrounded"],
+  ]);
+  assert.deepEqual(rows("[SO 1, (unclosed note"), [
+    ["bracket", "standing_order", "SO 1", "grounded"],
+  ]);
+  const bound = (n: number) => {
+    const steps: ScanSteps = { count: 0 };
+    assessCitations(`[SO 1, (note ${"x".repeat(n)}]`, [SO("SO 1")], { steps });
+    return steps.count;
+  };
+  const base = bound(1_000);
+  const wider = bound(4_000);
+  const widest = bound(16_000);
+  const k = 8;
+  const c = 256;
+  assert.ok(base <= k * 1_000 + c, `group 1k ${base}`);
+  assert.ok(wider <= k * 4_000 + c, `group 4k ${wider}`);
+  assert.ok(widest <= k * 16_000 + c, `group 16k ${widest}`);
+  assert.ok(wider <= base * 4.5 + c, `group 1k ${base} 4k ${wider}`);
+  assert.ok(widest <= wider * 4.5 + c, `group 4k ${wider} 16k ${widest}`);
+});
+
 test("list gaps bind a shared edition only when they are joiners", () => {
   const admitted = [SO("SO 1", "The House sits."), SO("SO 2", "The House sits.")];
   const positive = [" ", ",", ";", " and ", " AND ", " or ", " OR ", " & ", ", and ", "; or ", "\t", "\u00a0", " \t \u00a0 "];
@@ -197,6 +233,16 @@ const FAMILIES: Array<{
     run: (n, steps) => splitSentences(`${"a'".repeat(Math.floor(n / 2))}x`, steps),
     expect: (n) => splitSentences(`${"a'".repeat(Math.floor(n / 2))}x`).length,
   },
+  {
+    name: "xref-closed",
+    k: 4,
+    c: 128,
+    run: (n, steps) => assessCitations("(referred to in SO 1) ".repeat(Math.floor(n / 24)), [], { steps }),
+    expect: (n) => {
+      const graded = assessCitations("(referred to in SO 1) ".repeat(Math.floor(n / 24)), []);
+      return { verdict: graded.verdict, brackets: graded.brackets.length };
+    },
+  },
 ];
 
 test("linearity families stay inside the step bounds", () => {
@@ -210,7 +256,7 @@ test("linearity families stay inside the step bounds", () => {
     assert.ok(wider <= base * 4.5 + family.c, `${family.name} 1k ${base} 4k ${wider}`);
     assert.ok(widest <= wider * 4.5 + family.c, `${family.name} 4k ${wider} 16k ${widest}`);
     if (family.name === "sopin") assert.equal(family.expect(1_000), false);
-    if (family.name === "xref") assert.deepEqual(family.expect(1_000), { verdict: "no", brackets: 0 });
+    if (family.name === "xref" || family.name === "xref-closed") assert.deepEqual(family.expect(1_000), { verdict: "no", brackets: 0 });
     if (family.name === "ws") assert.equal(family.expect(1_000), null);
     if (family.name === "apostrophe") assert.equal(family.expect(1_000), 1);
     if (["brc", "memo", "ws-run", "ws-hit", "skip", "end", "numfree"].includes(family.name)) assert.equal(family.expect(1_000), 1);

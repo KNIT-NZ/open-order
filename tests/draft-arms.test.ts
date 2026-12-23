@@ -25,6 +25,7 @@ const ARMS = ["code_closing", "separate_closing", "structured_holdings"] as cons
 
 let fetchCalls = 0;
 const originalFetch = globalThis.fetch;
+let savedDraftArm: string | undefined;
 
 before(() => {
   fetchCalls = 0;
@@ -32,11 +33,14 @@ before(() => {
     fetchCalls += 1;
     throw new Error("network");
   }) as typeof fetch;
+  savedDraftArm = process.env.OPEN_ORDER_DRAFT_ARM;
   delete process.env.OPEN_ORDER_DRAFT_ARM;
 });
 
 after(() => {
   globalThis.fetch = originalFetch;
+  if (savedDraftArm === undefined) delete process.env.OPEN_ORDER_DRAFT_ARM;
+  else process.env.OPEN_ORDER_DRAFT_ARM = savedDraftArm;
   if (fetchCalls !== 0) throw new Error("no-provider fetch");
 });
 
@@ -510,58 +514,61 @@ test("fail closed paths do not serve an answer", async () => {
   check(appendix.reason === "ok" && appendix.arm === "baseline", "runner-shape", appendix.reason);
 });
 
+const CHILD_BASE_KEYS = ["PATH", "HOME", "TMPDIR", "TEMP", "TMP", "LANG", "LC_ALL"] as const;
+const ARM_COUNTERS = ["droppedBodyLinesUncited", "droppedBodyLinesOutsideChecked", "droppedBodyLinesBeforeAfterOnly"] as const;
+
 function childEnv(extra: Record<string, string> = {}): NodeJS.ProcessEnv {
-  const env: NodeJS.ProcessEnv = {
-    NODE_ENV: process.env.NODE_ENV === "production" ? "test" : (process.env.NODE_ENV ?? "test"),
-  };
-  for (const [key, value] of Object.entries(process.env)) {
-    if (typeof value !== "string") continue;
-    if (key === "OPEN_ORDER_DRAFT_ARM" || key === "VERCEL" || key === "VERCEL_ENV" || key === "NEXT_RUNTIME" || key === "NODE_ENV") continue;
-    env[key] = value;
+  const env: NodeJS.ProcessEnv = { NODE_ENV: "test" };
+  for (const key of CHILD_BASE_KEYS) {
+    const value = process.env[key];
+    if (typeof value === "string" && value.length > 0) env[key] = value;
   }
   return { ...env, ...extra };
 }
 
-test("the cli prints counts only", () => {
-  const env = childEnv();
-  const run = spawnSync(process.execPath, ["--import", "tsx", "scripts/draft-arms/run.ts", "--fixture", "tests/fixtures/draft-arms/leave.json"], {
+function runCli(args: readonly string[], extra: Record<string, string> = {}) {
+  return spawnSync(process.execPath, ["--import", "tsx", "scripts/draft-arms/run.ts", ...args], {
     cwd: root,
     encoding: "utf8",
-    env,
+    env: childEnv(extra),
+    timeout: 30_000,
   });
+}
+
+function omitsArmCounters(stdout: string, caseName: string): void {
+  const parsed = JSON.parse(stdout) as Record<string, unknown>;
+  for (const key of ARM_COUNTERS) check(!(key in parsed), caseName, key);
+}
+
+test("the cli prints counts only", () => {
+  const run = runCli(["--fixture", "tests/fixtures/draft-arms/leave.json"]);
   const baselineLine = /^{"arm":"baseline","status":"(?:assembled|partial|withheld)","reason":"(?:ok|flag_invalid|production_runtime|anchor_missing|fixture_invalid|draft_unparseable|holdings_unparseable|closing_invalid|body_migration_trimmed|guard_unavailable|model_error)","modelCalls":\d+,"conditionCount":\d+,"droppedBodyLines":\d+}\n$/;
   check(run.status === 0 && baselineLine.test(run.stdout) && run.stderr === "", "privacy", "output");
   check(!run.stdout.includes("May the House") && !run.stdout.includes("leave") && !run.stdout.includes("droppedBodyLinesUncited"), "privacy", "leak");
-  const armed = spawnSync(process.execPath, ["--import", "tsx", "scripts/draft-arms/run.ts", "--fixture", "tests/fixtures/draft-arms/leave.json"], {
-    cwd: root,
-    encoding: "utf8",
-    env: { ...env, OPEN_ORDER_DRAFT_ARM: "code_closing" },
-  });
+  omitsArmCounters(run.stdout, "baseline-counters");
+  const armed = runCli(["--fixture", "tests/fixtures/draft-arms/leave.json"], { OPEN_ORDER_DRAFT_ARM: "code_closing" });
   const armLine = /^{"arm":"code_closing","status":"(?:assembled|partial|withheld)","reason":"(?:ok|flag_invalid|production_runtime|anchor_missing|fixture_invalid|draft_unparseable|holdings_unparseable|closing_invalid|body_migration_trimmed|guard_unavailable|model_error)","modelCalls":\d+,"conditionCount":\d+,"droppedBodyLines":\d+,"droppedBodyLinesUncited":\d+,"droppedBodyLinesOutsideChecked":\d+,"droppedBodyLinesBeforeAfterOnly":\d+}\n$/;
   check(armed.status === 0 && armLine.test(armed.stdout) && armed.stderr === "", "privacy-arm", "output");
   check(!armed.stdout.includes("May the House") && !armed.stdout.includes("leave"), "privacy-arm", "leak");
-  const missing = spawnSync(process.execPath, ["--import", "tsx", "scripts/draft-arms/run.ts"], {
-    cwd: root,
-    encoding: "utf8",
-    env,
-  });
+  const missing = runCli([]);
   check(missing.status === 1 && baselineLine.test(missing.stdout), "privacy-missing", "output");
+  omitsArmCounters(missing.stdout, "baseline-counters-missing");
   const directory = mkdtempSync(join(tmpdir(), "draft-arms-"));
-  const badPath = join(directory, "bad.json");
-  writeFileSync(badPath, JSON.stringify({
-    id: "bad",
-    question: QUESTION,
-    authorities: [{ citationLabel: "SO 1", sectionContent: SO_LEAVE }],
-    stubDraft: draft("The House may suspend the sitting."),
-    expectedCheckedHeaders: ["[SO 1]"],
-  }));
-  const bad = spawnSync(process.execPath, ["--import", "tsx", "scripts/draft-arms/run.ts", "--fixture", badPath], {
-    cwd: root,
-    encoding: "utf8",
-    env,
-  });
-  rmSync(directory, { recursive: true, force: true });
-  check(bad.status === 1 && baselineLine.test(bad.stdout) && !bad.stdout.includes("May the House"), "fixture-invalid", "output");
+  try {
+    const badPath = join(directory, "bad.json");
+    writeFileSync(badPath, JSON.stringify({
+      id: "bad",
+      question: QUESTION,
+      authorities: [{ citationLabel: "SO 1", sectionContent: SO_LEAVE }],
+      stubDraft: draft("The House may suspend the sitting."),
+      expectedCheckedHeaders: ["[SO 1]"],
+    }));
+    const bad = runCli(["--fixture", badPath]);
+    check(bad.status === 1 && baselineLine.test(bad.stdout) && !bad.stdout.includes("May the House"), "fixture-invalid", "output");
+    omitsArmCounters(bad.stdout, "baseline-counters-invalid");
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
   const fixture = acceptFixture(JSON.parse(readFileSync(join(root, "tests/fixtures/draft-arms/leave.json"), "utf8")));
   check(fixture !== null, "fixture-synthetic", "shape");
   if (!fixture) return;
