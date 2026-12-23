@@ -140,6 +140,17 @@ const PROSE = [
   "Scope of the ruling sits in the debate [SO 9001].",
   "Scope of the ruling lies in the debate [SO 9001].",
   "Scope of the ruling falls within the debate [SO 9001].",
+  "Scope of the ruling measures the debate [SO 9001].",
+  "Scope of the ruling occupies the debate [SO 9001].",
+  "Scope of the ruling comprises the debate [SO 9001].",
+  "Scope of the ruling fills the debate [SO 9001].",
+  "Scope of the ruling holds the debate [SO 9001].",
+  "Scope of the ruling limits the debate [SO 9001].",
+  "Scope of the ruling runs to the debate [SO 9001].",
+  "Scope of the ruling is bounded by the debate [SO 9001].",
+  "Scope of the ruling is contained in the debate [SO 9001].",
+  "Scope of the ruling is placed in the debate [SO 9001].",
+  "Scope of the ruling is based in the debate [SO 9001].",
   "Scope of the ruling is about taxes [SO 9001].",
   "Scope of the ruling is in the oral questions [SO 9001].",
   "Scope of the ruling is during oral questions [SO 9001].",
@@ -416,6 +427,16 @@ const LABEL_LINES = [
   "Scope of the ruling is likened to the debate [SO 9001].",
   "Scope of the ruling is compared to the debate [SO 9001].",
   "Scope of the ruling follows the debate [SO 9001].",
+  "Scope of the ruling is in the fake sitting [SO 9001].",
+  "Scope of the ruling is in the sham sitting [SO 9001].",
+  "Scope of the ruling is in the mock sitting [SO 9001].",
+  "Scope of the ruling is in the facsimile sitting [SO 9001].",
+  "Scope of the ruling is in the pretended sitting [SO 9001].",
+  "Scope of the ruling is in the counterfeit sitting [SO 9001].",
+  "Scope of the ruling is in the duplicate sitting [SO 9001].",
+  "Scope of the ruling restores the debate [SO 9001].",
+  "Scope of the ruling applauds the debate [SO 9001].",
+  "Scope of the ruling lies about the debate [SO 9001].",
 ];
 
 const UNCHANGED_LINES = [
@@ -551,7 +572,7 @@ describe("scope prose keep", { concurrency: 1 }, () => {
       });
     }
     assert.equal(compared, samples.length * OFF_VALUES.length);
-    assert.equal(identity, "46d5acaa78def873189744a64dc380c6cccc2492d2cabae0f77a74ef55be2cd7");
+    assert.equal(identity, "5f15ec51d6caf109d1aa7598213d01471ad5acdf5a7e8882a70567a50db70b3d");
   });
 
   test("on keeps ordinary Scope prose and strips labels and ambiguous lines", () => {

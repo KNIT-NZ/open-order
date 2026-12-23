@@ -469,17 +469,33 @@ function ordinaryTopic(np: string): boolean {
   return asTopic(headWord(np));
 }
 
+/** Forms of one verb, without treating a longer word that merely begins the same way as the same verb. */
+function verbForms(verb: string): string[] {
+  const word = verb.toLowerCase();
+  const forms = new Set<string>([word, verbStem(word)]);
+  if (word.endsWith("ies") && word.length > 4) forms.add(`${word.slice(0, -3)}y`);
+  if (word.endsWith("ied") && word.length > 4) forms.add(`${word.slice(0, -3)}y`);
+  if (word.endsWith("es") && word.length > 3) forms.add(word.slice(0, -2));
+  if (word.endsWith("s") && word.length > 3) forms.add(word.slice(0, -1));
+  if (word.endsWith("ed") && word.length > 3) {
+    forms.add(word.slice(0, -2));
+    forms.add(word.slice(0, -1));
+  }
+  if (word.endsWith("ing") && word.length > 4) forms.add(word.slice(0, -3));
+  return [...forms];
+}
+
 /**
  * The finite verb, or the participle after the copula, places or measures the scope.
+ * The lemma must be that verb, not a longer word that only shares its prefix.
  * An unrecognised verb does not, and a following preposition does not make it do so.
  */
 function verbPlacesOrMeasures(verb: string): boolean {
-  const word = verb.toLowerCase();
-  const lemma = /ies$/i.test(word) && word.length > 4 && word.slice(0, -1).endsWith("e")
-    ? word.slice(0, -1)
-    : verbStem(word);
-  return /^(?:cover|concern|allow|appl|extend|reach|govern|includ|span|sit|lie|fall|permit|object|encompass|embrac|rest|confin|locat)/.test(lemma)
-    || /^(?:lies?|sits?)$/i.test(word);
+  const forms = verbForms(verb);
+  if (forms.some((item) => /^(?:follow|follows|following)$/i.test(item))) return false;
+  const placed = /^(?:cover|concern|allow|apply|appl|extend|reach|govern|include|includ|span|sit|lie|fall|permit|object|encompass|embrace|embrac|rest|confine|confin|locate|locat|run|bound|base)$/i;
+  if (forms.some((item) => placed.test(item))) return true;
+  return forms.some((item) => item.length >= 4 && PARLIAMENTARY_TOPIC.has(item) && !isLikenessWord(item));
 }
 
 /** "any member to object" measures what the scope permits. "to the debate" is a preposition, not this. */
@@ -491,12 +507,26 @@ function infinitiveMeasure(text: string): boolean {
   return verbPlacesOrMeasures(action);
 }
 
-/** A time, season or occasion modifying a sitting is that sitting, unless the word itself is a likeness. */
+function isLikenessWord(word: string): boolean {
+  if (/^(?:copies|copy|copied|equivalents?|substitutes?|replicas?|counterparts?|correspondings?|duplicates?)$/i.test(word)) return true;
+  if (/^duplicat/i.test(word)) return true;
+  return sharesRelation(word.toLowerCase()) || likenessVerb(word, "");
+}
+
+/** A time compound such as daytime or weekend, built from a day, week, night or time. */
+function timeCompound(word: string): boolean {
+  const token = word.toLowerCase();
+  return ["day", "week", "night", "time"].some((atom) => token.length > atom.length && (token.startsWith(atom) || token.endsWith(atom)));
+}
+
+function seasonWord(word: string): boolean {
+  return /^(?:winter|summer|autumn|spring)$/i.test(word);
+}
+
+/** A time, season or occasion modifying a sitting. A likeness of that sitting is not one. */
 function sittingOccasion(word: string, head: string): boolean {
-  if (!/^sittings?$/i.test(head)) return false;
-  if (/^(?:copies|copy|equivalents?|substitutes?|replicas?|counterparts?|correspondings?)$/i.test(word)) return false;
-  if (sharesRelation(word.toLowerCase()) || likenessVerb(word, "")) return false;
-  return true;
+  if (!/^sittings?$/i.test(head) || isLikenessWord(word)) return false;
+  return ordinaryAdjective(word) || wordPlaces(word) || timeCompound(word) || seasonWord(word) || knownWord(word);
 }
 
 /** "confined to the debate" bounds the scope. A likeness participle does not. */
@@ -566,9 +596,9 @@ function positivelyPlacesOrMeasures(text: string, verb: string, copular: boolean
     const object = found[2] ?? "";
     if (COMPARATIVE_PREP.test(prep)) return false;
     if (extent && bareHouse(object)) return false;
+    if (TOPIC_PREP.test(prep)) return copular && ordinaryTopic(object);
     if (!copular && !verbPlacesOrMeasures(verb)) return false;
     if (LOCATIVE_PREP.test(prep)) return positivelyAPlace(object);
-    if (TOPIC_PREP.test(prep)) return ordinaryTopic(object);
     return false;
   }
   if (extent) return true;
