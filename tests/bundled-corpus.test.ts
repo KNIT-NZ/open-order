@@ -26,6 +26,7 @@ import {
 import { loadHybridCorpusIndex, resetHybridCorpusIndexCacheForTest } from "../lib/ai/hybrid-retrieval-db";
 import { searchProceduralAuthorities } from "../lib/procedural-search";
 import { assertPrivatePackIsUntracked, standingOrdersSnapshotDocument } from "../scripts/prepare-bundled-corpus";
+import { prepareBeforeNextBuild } from "../scripts/prepare-bundled-corpus-before-build";
 import { loaderDocument, PRIOR_EDITION_LABEL } from "../scripts/so-cutover-start-state.mjs";
 
 function saveEnv(names: string[]): Map<string, string | undefined> {
@@ -100,6 +101,52 @@ test("the bundled corpus switch is off unless it is exactly 1, including on prev
   assert.equal(bundledCorpusEnabled({ VERCEL_ENV: "production" }), false);
   assert.equal(bundledCorpusEnabled({ OPEN_ORDER_BUNDLED_CORPUS: "1", VERCEL_ENV: "preview" }), true);
   assert.equal(bundledCorpusEnabled({ OPEN_ORDER_BUNDLED_CORPUS: "1", VERCEL_ENV: "production" }), true);
+});
+
+test("the build prepares the snapshot only when the switch is exactly 1, before next build", () => {
+  const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { scripts: { build: string } };
+  assert.equal(
+    pkg.scripts.build,
+    "node --import tsx scripts/prepare-bundled-corpus-before-build.ts && next build",
+  );
+  const calls: string[][] = [];
+  const spawn = ((command: string, args: readonly string[]) => {
+    calls.push([command, ...args]);
+    return { status: 0, signal: null, output: [], pid: 0, stdout: Buffer.alloc(0), stderr: Buffer.alloc(0) };
+  }) as unknown as typeof spawnSync;
+  for (const value of [undefined, "", "true", "0", "1 "]) {
+    calls.length = 0;
+    const env: NodeJS.ProcessEnv = { NODE_ENV: "test" };
+    if (value !== undefined) env.OPEN_ORDER_BUNDLED_CORPUS = value;
+    assert.equal(prepareBeforeNextBuild(env, spawn), 0);
+    assert.deepEqual(calls, []);
+  }
+  calls.length = 0;
+  assert.equal(prepareBeforeNextBuild({ NODE_ENV: "test", OPEN_ORDER_BUNDLED_CORPUS: "1" }, spawn), 0);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0]?.[0], process.execPath);
+  assert.deepEqual(calls[0]?.slice(1), ["--import", "tsx", "scripts/prepare-bundled-corpus.ts"]);
+  assert.equal(calls[0]?.includes("next"), false);
+  const failed = (() => ({ status: 2 })) as unknown as typeof spawnSync;
+  assert.equal(prepareBeforeNextBuild({ NODE_ENV: "test", OPEN_ORDER_BUNDLED_CORPUS: "1" }, failed), 2);
+  const missing = (() => ({ status: null })) as unknown as typeof spawnSync;
+  assert.equal(prepareBeforeNextBuild({ NODE_ENV: "test", OPEN_ORDER_BUNDLED_CORPUS: "1" }, missing), 1);
+});
+
+test("the build command does not run the prepare script unless the switch is exactly 1", () => {
+  const base = { PATH: process.env.PATH ?? "", NODE_ENV: "test" as const };
+  const off = spawnSync(process.execPath, ["--import", "tsx", "scripts/prepare-bundled-corpus-before-build.ts"], {
+    env: base,
+    encoding: "utf8",
+  });
+  assert.equal(off.status, 0);
+  assert.equal(`${off.stdout ?? ""}${off.stderr ?? ""}`.includes("prepare-bundled-corpus.ts"), false);
+  const on = spawnSync(process.execPath, ["--import", "tsx", "scripts/prepare-bundled-corpus-before-build.ts"], {
+    env: { ...base, OPEN_ORDER_BUNDLED_CORPUS: "1" },
+    encoding: "utf8",
+  });
+  assert.notEqual(on.status, 0);
+  assert.match(`${on.stdout ?? ""}${on.stderr ?? ""}`, /pack pin is not set/);
 });
 
 test("the expected snapshot uses the live rulings chunk count, not the PDF rebuild", () => {
@@ -232,6 +279,7 @@ test("the rulings checksum stays off the document and the pack pin is still chec
         effectiveDate: "2026-10-02",
         wordSha256: "bd8fb64c2513279debc5f869c94b8f855c6e07e16291d9e3f0677cf7dcef27d0",
         sourceManifestSha256: "a0850c179400da769a2cd50ea1c1c7cbd15f0c63ee21af22fb77c7eacf995916",
+        priorEdition: null,
         candidateSha256: EXPECTED_SNAPSHOT.standingOrders.packSha256,
       },
     }, [section("so-1", "SO 1", "Opening", "The Speaker takes the Chair.")], {
@@ -268,6 +316,14 @@ test("the rulings checksum stays off the document and the pack pin is still chec
       "update public.documents set metadata = metadata || '{\"priorEdition\":\"2023\"}'::jsonb where corpus = 'standing_orders'",
     );
     await assert.rejects(() => assertBundledCorpusDocuments(db), /Standing Orders/);
+    await db.query(
+      "update public.documents set metadata = metadata - 'priorEdition' where corpus = 'standing_orders'",
+    );
+    await assert.rejects(() => assertBundledCorpusDocuments(db), /Standing Orders/);
+    await db.query(
+      "update public.documents set metadata = metadata || '{\"priorEdition\":null}'::jsonb where corpus = 'standing_orders'",
+    );
+    await assertBundledCorpusDocuments(db);
   } finally {
     restoreEnv(saved);
     await db.close();
@@ -426,20 +482,31 @@ test("Standing Orders from so-pack.json match the twin section and chunk counts"
   const provenance = JSON.parse(readFileSync(new URL("../data/sources/standing-orders-2026.provenance.json", import.meta.url), "utf8")) as Parameters<typeof loaderDocument>[0];
   const loaded = loaderDocument(provenance, pack.officialEffectiveDate, PRIOR_EDITION_LABEL);
   const document = standingOrdersSnapshotDocument(loaded);
-  assert.equal(Object.prototype.hasOwnProperty.call(document.metadata, "priorEdition"), false);
+  assert.equal(document.metadata.priorEdition, null);
+  assert.notEqual(document.metadata.priorEdition, loaded.metadata.priorEdition);
   assert.deepEqual(document.metadata, {
     effectiveDate: loaded.metadata.effectiveDate,
     wordSha256: loaded.metadata.wordSha256,
     sourceManifestSha256: loaded.metadata.sourceManifestSha256,
+    priorEdition: null,
     candidateSha256: loaded.metadata.candidateSha256,
   });
   const db = await createCorpusDatabase();
   try {
     await insertCorpus(db, document, pack.sections, { strategy: "semantic_lexical_v2", edition: "2026" });
-    const stored = await db.query<{ metadata: Record<string, unknown> }>(
-      "select metadata from public.documents where corpus = 'standing_orders'",
+    const stored = await db.query<{ metadata: Record<string, unknown>; metadata_text: string; prior_edition_is_null: boolean }>(
+      `select metadata, metadata::text as metadata_text,
+              (jsonb_exists(metadata, 'priorEdition')
+                and jsonb_typeof(metadata->'priorEdition') = 'null') as prior_edition_is_null
+       from public.documents where corpus = 'standing_orders'`,
     );
-    assert.equal(Object.prototype.hasOwnProperty.call(stored.rows[0]?.metadata ?? {}, "priorEdition"), false);
+    assert.equal(stored.rows[0]?.prior_edition_is_null, true);
+    const metadata = stored.rows[0]?.metadata ?? {};
+    assert.equal(Object.prototype.hasOwnProperty.call(metadata, "priorEdition"), true);
+    assert.equal(metadata.priorEdition, null);
+    const parsed = JSON.parse(stored.rows[0]?.metadata_text ?? "{}") as Record<string, unknown>;
+    assert.equal(Object.prototype.hasOwnProperty.call(parsed, "priorEdition"), true);
+    assert.equal(parsed.priorEdition, null);
     const counts = await readCorpusCounts(db);
     assert.equal(counts.documents, 1);
     assert.equal(counts.standingOrdersSections, 561);

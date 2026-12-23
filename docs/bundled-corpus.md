@@ -12,7 +12,9 @@ Standing Orders are read from `tests/fixtures/so-pack.json`. The file's SHA-256 
 
 The rulings pack is not committed. `tests/fixtures/build-sr-pack.mjs` rebuilds a pack with 1,349 chunks from the public PDF. The corpus database holds 1,337 sections and 1,341 chunks. The deployment needs that database export, not a fresh PDF parse.
 
-Build the snapshot before `next build`:
+`npm run build` runs `next build`. When `OPEN_ORDER_BUNDLED_CORPUS` is exactly `1`, the build command runs the prepare script and then `next build`. If that preparation fails, the build fails and `next build` does not start. Next evaluates `next.config.mjs` when `next build` starts, so the snapshot file is already there for the server trace. When `OPEN_ORDER_BUNDLED_CORPUS` is unset, empty, or any other value, the build command is `next build` and does not run the prepare script.
+
+The prepare script reads the private pack from the environment:
 
 ```bash
 OPEN_ORDER_SR_PACK_URL='https://…' \
@@ -32,11 +34,11 @@ The script checks the fetched bytes before it writes a snapshot:
 3. After both corpora are loaded, the database has 2 documents, 1,898 sections and 1,961 chunks, and the Standing Orders checksum is the pin above.
 4. The in-process server reports major version 17.
 
-The Standing Orders document metadata stored in the snapshot is `effectiveDate`, `wordSha256`, `sourceManifestSha256`, and `candidateSha256`. `priorEdition` is not stored. The Speakers' rulings document `source_checksum` is left null. The private pack pin is written on a `builds` row of type `speakers_rulings_pack_pin`, not on that document. If `OPEN_ORDER_SR_PACK_SHA256` is present at runtime, the server compares it with that builds row and refuses the snapshot on a mismatch.
+The Standing Orders document metadata stored in the snapshot is `effectiveDate`, `wordSha256`, `sourceManifestSha256`, `priorEdition`, and `candidateSha256`. `priorEdition` is present and JSON null, as the local twin stores it. The Speakers' rulings document `source_checksum` is left null. The private pack pin is written on a `builds` row of type `speakers_rulings_pack_pin`, not on that document. If `OPEN_ORDER_SR_PACK_SHA256` is present at runtime, the server compares it with that builds row and refuses the snapshot on a mismatch.
 
 The raw pack is not written into the work tree. The snapshot is `data/corpus-snapshot/corpus.pglite.gz`, and a count manifest is written beside it. Both paths are gitignored. `data/corpus-snapshot/expected.json` is the committed count pin and contains no ruling text. A snapshot whose counts differ from `expected.json` is refused and is not replaced with a Neon read.
 
-`next.config.mjs` adds the snapshot file to the server trace only when the file is already present. A build that did not run the prepare script does not gain that file.
+`next.config.mjs` adds the snapshot file to the server trace only when the file is already present. The prepare step finishes before Next loads that config. A build that did not run the prepare script does not gain that file.
 
 `loadHybridCorpusIndex` checks its in-process index before any whole-corpus read, whether the switch is on or off. The first call for that source reads the corpus. Later calls in the same process do not. Search still uses the same SQL.
 

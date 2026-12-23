@@ -174,31 +174,20 @@ export async function recordSpeakersRulingsPackPin(db: PGlite, pin: string): Pro
   );
 }
 
-function metadataRecord(value: unknown): Record<string, unknown> | null {
-  if (typeof value === "string") {
-    try {
-      return metadataRecord(JSON.parse(value) as unknown);
-    } catch {
-      return null;
-    }
-  }
-  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-  return value as Record<string, unknown>;
-}
-
-/** Document rows match the local twin: no priorEdition, and no rulings checksum. */
+/** Document rows match the local twin: priorEdition is JSON null, and the rulings checksum is null. */
 export async function assertBundledCorpusDocuments(
   db: PGlite,
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<void> {
-  const standingOrders = await db.query<{ source_checksum: string | null; metadata: unknown }>(
-    "select source_checksum, metadata from public.documents where corpus = 'standing_orders'",
+  const standingOrders = await db.query<{ source_checksum: string | null; prior_edition_is_null: boolean | null }>(
+    `select source_checksum,
+            (jsonb_exists(metadata, 'priorEdition')
+              and jsonb_typeof(metadata->'priorEdition') = 'null') as prior_edition_is_null
+     from public.documents where corpus = 'standing_orders'`,
   );
-  const standingMetadata = metadataRecord(standingOrders.rows[0]?.metadata);
   if (standingOrders.rows.length !== 1
     || standingOrders.rows[0]?.source_checksum !== EXPECTED_SNAPSHOT.standingOrders.packSha256
-    || !standingMetadata
-    || Object.prototype.hasOwnProperty.call(standingMetadata, "priorEdition")) {
+    || standingOrders.rows[0]?.prior_edition_is_null !== true) {
     throw new Error("Bundled corpus snapshot does not match the Standing Orders pack.");
   }
   const rulings = await db.query<{ source_checksum: string | null }>(

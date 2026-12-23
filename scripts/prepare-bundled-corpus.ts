@@ -46,7 +46,7 @@ export function assertPrivatePackIsUntracked(filePath: string): void {
   }
 }
 
-/** Standing Orders document metadata as stored on the local twin: priorEdition is absent. */
+/** Standing Orders document metadata as stored on the local twin: priorEdition is JSON null. */
 export function standingOrdersSnapshotDocument(loaded: {
   slug: string;
   title: string;
@@ -56,14 +56,20 @@ export function standingOrdersSnapshotDocument(loaded: {
   edition: string;
   metadata: Record<string, unknown>;
 }): CorpusDocument {
-  const metadata: Record<string, string> = {};
-  for (const key of ["effectiveDate", "wordSha256", "sourceManifestSha256", "candidateSha256"] as const) {
+  const text = (key: string): string => {
     const value = loaded.metadata[key];
     if (typeof value !== "string" || !value) {
       throw new Error("Standing Orders document metadata is incomplete.");
     }
-    metadata[key] = value;
-  }
+    return value;
+  };
+  const metadata: Record<string, string | null> = {
+    effectiveDate: text("effectiveDate"),
+    wordSha256: text("wordSha256"),
+    sourceManifestSha256: text("sourceManifestSha256"),
+    priorEdition: null,
+    candidateSha256: text("candidateSha256"),
+  };
   return {
     slug: loaded.slug,
     title: loaded.title,

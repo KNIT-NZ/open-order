@@ -6,7 +6,7 @@
   "description": "Open Order — evidence-first procedural retrieval for New Zealand parliamentary material.",
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "node --import tsx scripts/prepare-bundled-corpus-before-build.ts && next build",
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
