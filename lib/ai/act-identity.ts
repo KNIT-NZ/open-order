@@ -316,30 +316,35 @@ function chooseAct(candidates: readonly ActHit[]): string | null {
  * A named kind of a broader act is that kind. The broader act is used when the
  * phrase names only the broader act.
  */
-const QUESTION_AUX = /^(?:does|do|did|may|might|must|can|could|should|shall|will|would)$/i;
+const AGENT = new Set(["member", "speaker", "minister", "house", "committee", "chairperson", "clerk"]);
 
-/** The words of the asking clause's subject, which name the person and not the act. */
+/**
+ * The person who performs the act is not a word of the act's name.
+ * That person may sit before the act's verb under does, may, can, is, or no auxiliary.
+ */
 function withoutAgentSubject(text: string): string | null {
+  if (!QUESTION_START.test(text.trim()) && !text.includes("?")) return null;
   const words = wordsOf(text);
-  const verbStarts = new Set(TERM_LEMMAS.map((term) => term[0]).filter((word): word is string => Boolean(word)));
-  let auxAt = -1;
+  const present = new Set(lemmas(text));
+  const drop = new Set<number>();
   for (let index = 0; index < words.length; index += 1) {
-    const bare = (words[index] ?? "").toLowerCase().replace(/[^a-z]/g, "");
-    if (QUESTION_AUX.test(bare)) {
-      auxAt = index;
-      break;
+    const lemma = lemmas(words[index] ?? "")[0];
+    const namesAct = Boolean(lemma) && TERM_LEMMAS.some((term) => term[0] === lemma && term.every((part) => present.has(part)));
+    if (!namesAct) continue;
+    let cursor = index - 1;
+    while (cursor >= 0) {
+      const earlier = lemmas(words[cursor] ?? "")[0];
+      if (earlier && earlier !== "able") break;
+      cursor -= 1;
     }
+    const role = lemmas(words[cursor] ?? "")[0];
+    if (cursor < 0 || !role || !AGENT.has(role)) continue;
+    drop.add(cursor);
+    const determiner = (words[cursor - 1] ?? "").toLowerCase().replace(/[^a-z]/g, "");
+    if (determiner === "a" || determiner === "an" || determiner === "the") drop.add(cursor - 1);
   }
-  if (auxAt < 0) return null;
-  let verbAt = -1;
-  for (let index = auxAt + 1; index < words.length; index += 1) {
-    if (lemmas(words[index] ?? "").some((word) => verbStarts.has(word))) {
-      verbAt = index;
-      break;
-    }
-  }
-  if (verbAt <= auxAt + 1) return null;
-  return [...words.slice(0, auxAt + 1), ...words.slice(verbAt)].join(" ");
+  if (drop.size === 0) return null;
+  return words.filter((_, index) => !drop.has(index)).join(" ");
 }
 
 function resolveClause(text: string): string | null {
