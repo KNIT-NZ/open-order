@@ -102,18 +102,36 @@ for (const entry of INVENTORY) {
   if (entry.containing_act) CONTAINING.set(entry.act_id, entry.containing_act);
 }
 
-type ActHit = { id: string; score: number; lemmas: readonly string[] };
+type ActHit = { id: string; score: number; lemmas: readonly string[]; start: number };
+
+/** Token index where a term's lemmas sit together, with no other content word between them. Latest such window. */
+function tightStart(words: readonly string[], termWords: readonly string[]): number {
+  let found = -1;
+  for (let end = 0; end < words.length; end += 1) {
+    const window: string[] = [];
+    for (let start = end; start >= 0 && window.length <= termWords.length; start -= 1) {
+      window.push(...lemmas(words[start] ?? ""));
+      if (window.length !== termWords.length) continue;
+      const same = termWords.every((part) => window.includes(part)) && window.every((part) => termWords.includes(part));
+      if (same) found = start;
+    }
+  }
+  return found;
+}
 
 function actHits(phrase: string): ActHit[] {
-  const words = new Set(lemmas(phrase));
-  if (words.size === 0) return [];
+  const words = wordsOf(phrase);
+  const present = new Set(lemmas(phrase));
+  if (present.size === 0) return [];
   const found: ActHit[] = [];
   for (const entry of INVENTORY) {
     let best: ActHit | null = null;
     for (const term of entry.terms) {
       const termWords = lemmas(term);
-      if (termWords.length < 1 || !termWords.every((word) => words.has(word))) continue;
-      if (!best || termWords.length > best.score) best = { id: entry.act_id, score: termWords.length, lemmas: termWords };
+      if (termWords.length < 1 || !termWords.every((word) => present.has(word))) continue;
+      const start = tightStart(words, termWords);
+      const hit = { id: entry.act_id, score: termWords.length, lemmas: termWords, start };
+      if (!best || hit.score > best.score || (hit.score === best.score && hit.start > best.start)) best = hit;
     }
     if (best) found.push(best);
   }
@@ -132,67 +150,129 @@ function isKindOf(kind: string, broader: string): boolean {
   return false;
 }
 
-const CIRCUMSTANCE = /^(if|when|while|where|after|before|during|once)\b([^,]*),\s*(.+)$/i;
-const CIRCUMSTANCE_MARKER = /\b(?:if|when|while|where|after|before|during|once|to avoid)\b/gi;
-
+const YES_NO = /^(?:does|do|did|is|are|was|were|may|might|must|can|could|should|shall|will|would|has|have|had)\b/i;
 const ASKING_AFTER_COMMA = /,\s*((?:does|do|did|is|are|was|were|may|might|must|can|could|should|shall|will|would|has|have|had)\b.+)$/i;
+/** A following subordinate clause. Coordinators stay in the asking clause. Drawn from the closed-class conjunctions. */
+const SUBORDINATOR = /\b(?:although|because|if|lest|once|since|so|than|though|unless|until|when|whenever|where|wherever|whereas|whether|while|whilst)\b/gi;
 
-/** The clause that asks the question, when a leading circumstance leaves that clause after a comma. */
-function askingClause(question: string): string | null {
-  const found = question.match(ASKING_AFTER_COMMA);
-  const clause = found?.[1]?.trim();
-  return clause && clause.length < question.length ? clause : null;
+/**
+ * The clause that asks the question. It may follow a leading circumstance, or
+ * it may come first and leave a circumstance after it.
+ */
+function askingText(question: string): { text: string; yesNo: boolean } {
+  const after = question.match(ASKING_AFTER_COMMA);
+  const clause = after?.[1]?.trim();
+  if (clause && clause.length < question.length) return { text: clause, yesNo: true };
+  return { text: question, yesNo: YES_NO.test(question.trim()) };
 }
 
-function circumstanceSplits(question: string): Array<{ main: string; circumstance: string }> {
-  const splits: Array<{ main: string; circumstance: string }> = [];
-  const leading = question.match(CIRCUMSTANCE);
-  if (leading?.[3]) splits.push({ circumstance: question.slice(0, question.length - leading[3].length), main: leading[3] });
-  for (const marker of question.matchAll(CIRCUMSTANCE_MARKER)) {
+/**
+ * For a yes/no question, a following subordinate clause is outside the asking
+ * clause wherever the subordinator sits. The part before it is the asking clause
+ * even when that part names no act.
+ */
+function withoutFollowingCircumstance(text: string, yesNo: boolean): string {
+  if (!yesNo) return text;
+  for (const marker of text.matchAll(SUBORDINATOR)) {
     const index = marker.index ?? 0;
     if (index === 0) continue;
-    const main = question.slice(0, index).trim();
-    const circumstance = question.slice(index).trim();
-    if (main && circumstance) splits.push({ main, circumstance });
+    const before = text.slice(0, index).trim();
+    if (before) return before;
   }
-  return splits;
+  return text;
+}
+
+function wordsOf(text: string): string[] {
+  return text.split(/\s+/).filter((word) => word.length > 0);
+}
+
+const TERM_LEMMAS: readonly (readonly string[])[] = INVENTORY.flatMap((entry) =>
+  entry.terms.map((term) => lemmas(term)).filter((words) => words.length > 0));
+
+/** A closed-class word, or a word that still belongs to a longer name of the act already named. */
+function staysWithAct(best: ActHit, word: string): boolean {
+  const got = lemmas(word);
+  if (got.length === 0) return true;
+  return got.every((lemma) => TERM_LEMMAS.some((term) => term.length > best.score
+    && best.lemmas.every((part) => term.includes(part))
+    && term.includes(lemma)));
+}
+
+function compatible(best: ActHit, hit: ActHit): boolean {
+  const hitHasBest = best.lemmas.every((word) => hit.lemmas.includes(word));
+  const bestHasHit = hit.lemmas.every((word) => best.lemmas.includes(word));
+  return hitHasBest || bestHasHit;
+}
+
+/**
+ * The prefix of the asking clause that names its act. Words after that prefix
+ * stay only while they lengthen that same act. A later term that does not
+ * lengthen it is a circumstance and is left out.
+ */
+function askingPrefix(text: string): string {
+  const words = wordsOf(text);
+  if (words.length === 0) return text;
+  let anchorEnd = -1;
+  let anchor: ActHit[] = [];
+  for (let index = 0; index < words.length; index += 1) {
+    const hits = actHits(words.slice(0, index + 1).join(" "));
+    if (hits.length === 0) continue;
+    anchorEnd = index;
+    anchor = hits;
+    break;
+  }
+  if (anchorEnd < 0) return text;
+  let end = anchorEnd;
+  for (let index = anchorEnd + 1; index < words.length; index += 1) {
+    const best = anchor.reduce((left, right) => (left.score >= right.score ? left : right));
+    const word = words[index] ?? "";
+    if (!staysWithAct(best, word) && !tightTermEnds(words, index)) break;
+    end = index;
+    const hits = actHits(words.slice(0, index + 1).join(" "));
+    const kept = hits.filter((hit) => compatible(best, hit));
+    if (kept.length > 0) anchor = kept;
+  }
+  return words.slice(0, end + 1).join(" ");
 }
 
 function chooseAct(candidates: readonly ActHit[]): string | null {
   const present = new Set(candidates.map((hit) => hit.id));
   const narrowed = candidates.filter((hit) => !candidates.some((other) => other.id !== hit.id && present.has(other.id) && isKindOf(other.id, hit.id)));
   let best: ActHit | null = null;
-  for (const hit of narrowed) if (!best || hit.score > best.score) best = hit;
+  for (const hit of narrowed) {
+    if (!best || hit.score > best.score || (hit.score === best.score && hit.start > best.start)) best = hit;
+  }
   return best?.id ?? null;
 }
 
+/** A stored term's content words sit together in a window that ends at this word. */
+function tightTermEnds(words: readonly string[], index: number): boolean {
+  const window: string[] = [];
+  for (let start = index; start >= 0 && window.length <= 8; start -= 1) {
+    window.push(...lemmas(words[start] ?? ""));
+    if (window.length < 1) continue;
+    const same = TERM_LEMMAS.some((term) => term.length === window.length
+      && term.every((part) => window.includes(part))
+      && window.every((part) => term.includes(part)));
+    if (same) return true;
+  }
+  return false;
+}
+
 /**
- * The inventory act named by a phrase. A term that occurs only in a circumstance
- * or a condition does not decide the act when the rest of the phrase names one.
+ * The inventory act named by the clause that asks the question, wherever that
+ * clause sits. A term that occurs only in a circumstance or a condition does
+ * not decide the act, before or after that clause. When the asking clause names
+ * no act, a circumstance term does not decide it either.
  * A named kind of a broader act is that kind. The broader act is used when the
  * phrase names only the broader act.
  */
 export function resolveActId(phrase: string): string | null {
-  const asking = askingClause(phrase);
-  const focus = asking ?? phrase;
-  let candidates = actHits(focus);
-  if (candidates.length === 0) candidates = actHits(phrase);
+  const asking = askingText(phrase);
+  const clause = withoutFollowingCircumstance(asking.text, asking.yesNo);
+  const prefix = askingPrefix(clause);
+  const candidates = actHits(prefix);
   if (candidates.length === 0) return null;
-  if (asking) {
-    const whole = actHits(phrase);
-    const extra = whole.filter((hit) => candidates.some((mainHit) =>
-      mainHit.lemmas.every((word) => hit.lemmas.includes(word)) && hit.score > mainHit.score)
-      && !candidates.some((hitOnFocus) => hitOnFocus.id === hit.id));
-    candidates = [...candidates, ...extra];
-  }
-  for (const split of circumstanceSplits(focus)) {
-    const mainHits = actHits(split.main);
-    if (mainHits.length === 0) continue;
-    const extendsMain = candidates.filter((hit) => mainHits.some((mainHit) =>
-      mainHit.lemmas.every((word) => hit.lemmas.includes(word)) && hit.score > mainHit.score));
-    const seen = new Set(mainHits.map((hit) => hit.id));
-    candidates = [...mainHits, ...extendsMain.filter((hit) => !seen.has(hit.id))];
-  }
   return chooseAct(candidates);
 }
 

@@ -188,6 +188,18 @@ test("a stored act identity keeps the provision, including other words and a pro
   assert.notEqual(askedActId(noPlanner, "Does the interruption of business happen straight away to avoid interrupting a member's speech?"), askedActId(noPlanner, "interrupt a member speaking"));
   assert.equal(askedActId(noPlanner, "If a member's speech is interrupted, does the interruption of business happen straight away?"), askedActId(noPlanner, "interrupt the business"));
   assert.notEqual(askedActId(noPlanner, "If a member's speech is interrupted, does the interruption of business happen straight away?"), askedActId(noPlanner, "interrupt a member speaking"));
+  for (const interruption of [
+    "Does the interruption of business happen straight away although a member is in the middle of a speech?",
+    "Does the interruption happen straight away even though interrupting a member's speech would follow?",
+    "Does the interruption of business happen straight away despite interrupting a member speaking?",
+    "Does the interruption happen straight away unless interrupting a member speaking is needed?",
+    "Does the interruption of business happen straight away whenever interrupting a member speaking would occur?",
+    "Does the interruption happen straight away so long as interrupting a member speaking is avoided?",
+  ]) {
+    assert.equal(askedActId(noPlanner, interruption), askedActId(noPlanner, "interrupt the business"));
+    assert.notEqual(askedActId(noPlanner, interruption), askedActId(noPlanner, "interrupt a member speaking"));
+  }
+  assert.equal(askedActId(noPlanner, "Does that happen although a member's speech is interrupted?"), null);
   assert.equal(askedActId(noPlanner, "Must a Minister give an actual answer when asked an oral question?"), askedActId(noPlanner, "give an answer"));
   assert.notEqual(askedActId(noPlanner, "Must a Minister give an actual answer when asked an oral question?"), askedActId(noPlanner, "ask an oral question"));
   assert.equal(askedActId(noPlanner, "Can a second amendment be moved?"), askedActId(noPlanner, "move a further amendment"));
@@ -223,6 +235,24 @@ test("a stored act identity keeps the provision, including other words and a pro
   assert.equal(unitGovernsAskedAct({ operativeProvisions: [{ act_id: askedActId(noPlanner, "name a member")!, deontic: "may" }] }, noPlanner, "May a member name a member in committee of the whole House?"), false);
   assert.equal(unitGovernsAskedAct({ operativeProvisions: [{ act_id: explainInterruption, deontic: "may_not" }] }, noPlanner, "May a member interrupt a member speaking?"), true);
   assert.equal(unitGovernsAskedAct({ operativeProvisions: [{ act_id: interruptSpeech, deontic: "may" }] }, noPlanner, "May a member interrupt a member to explain a misrepresentation?"), false);
+  const proceedings = askedActId(noPlanner, "interrupt the proceedings")!;
+  const business = askedActId(noPlanner, "interrupt the business")!;
+  const breach = askedActId(noPlanner, "raise a breach of privilege as soon as it occurs")!;
+  const secretBreach = askedActId(noPlanner, "raise a secret breach of privilege when it becomes known")!;
+  const privilege = askedActId(noPlanner, "raise a matter of privilege")!;
+  const remainder = askedActId(noPlanner, "suspend a member for the remainder of the Parliament")!;
+  const suspension = askedActId(noPlanner, "suspend a member from the service of the House")!;
+  const transcript = askedActId(noPlanner, "table a transcript of evidence")!;
+  const document = askedActId(noPlanner, "table a document")!;
+  assert.equal(unitGovernsAskedAct({ operativeProvisions: [{ act_id: proceedings, deontic: "may" }] }, noPlanner, "May a member interrupt the business?"), true);
+  assert.equal(unitGovernsAskedAct({ operativeProvisions: [{ act_id: business, deontic: "may" }] }, noPlanner, "May a member interrupt the proceedings?"), false);
+  assert.equal(unitGovernsAskedAct({ operativeProvisions: [{ act_id: breach, deontic: "must" }] }, noPlanner, "May a member raise a matter of privilege?"), true);
+  assert.equal(unitGovernsAskedAct({ operativeProvisions: [{ act_id: secretBreach, deontic: "must" }] }, noPlanner, "May a member raise a matter of privilege?"), true);
+  assert.equal(unitGovernsAskedAct({ operativeProvisions: [{ act_id: privilege, deontic: "may" }] }, noPlanner, "May a member raise a breach of privilege as soon as it occurs?"), false);
+  assert.equal(unitGovernsAskedAct({ operativeProvisions: [{ act_id: remainder, deontic: "may" }] }, noPlanner, "May the Speaker suspend a member from the service of the House?"), true);
+  assert.equal(unitGovernsAskedAct({ operativeProvisions: [{ act_id: suspension, deontic: "may" }] }, noPlanner, "May the Speaker suspend a member for the remainder of the Parliament?"), false);
+  assert.equal(unitGovernsAskedAct({ operativeProvisions: [{ act_id: transcript, deontic: "may" }] }, noPlanner, "May a member table a document?"), true);
+  assert.equal(unitGovernsAskedAct({ operativeProvisions: [{ act_id: document, deontic: "may" }] }, noPlanner, "May a member table a transcript of evidence?"), false);
   assert.equal(storedProvisions["so-93"].some((row) => termOf(row.act_id) === "name a member in committee of the whole House"), true);
   assert.equal(storedProvisions["so-93"].some((row) => termOf(row.act_id) === "suspend the committee"), false);
   assert.equal(storedProvisions["so-53"].some((row) => termOf(row.act_id) === "interrupt the business"), true);
