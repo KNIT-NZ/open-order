@@ -61,6 +61,25 @@ test("isListJoiner is not exported", () => {
   assert.equal(Object.hasOwn(grammar, "isListJoiner"), false);
 });
 
+test("a joiner word followed by a digit or underscore is not a joiner", () => {
+  const rows = (input: string) => assessCitations(input, [SO("SO 1")]).mentions.map((mention) => [mention.where, mention.kind, mention.ref, mention.status]);
+  for (const gap of ["and_", "or_", "plus_"]) {
+    assert.deepEqual(rows(`[SO 1 ${gap} (note)]`), [
+      ["bracket", "standing_order", "SO 1", "grounded"],
+    ], gap);
+  }
+  for (const gap of ["and1", "or2", "plus3"]) {
+    assert.deepEqual(rows(`[SO 1 ${gap} (note)]`), [
+      ["bracket", "standing_order", "SO 1", "grounded"],
+      ["bracket", "residue", `${gap} (note)`, "ungrounded"],
+    ], gap);
+  }
+  assert.deepEqual(rows("[SO 1 and (note)]"), [
+    ["bracket", "standing_order", "SO 1", "grounded"],
+    ["bracket", "residue", "(note)", "ungrounded"],
+  ]);
+});
+
 test("list gaps bind a shared edition only when they are joiners", () => {
   const admitted = [SO("SO 1", "The House sits."), SO("SO 2", "The House sits.")];
   const positive = [" ", ",", ";", " and ", " AND ", " or ", " OR ", " & ", ", and ", "; or ", "\t", "\u00a0", " \t \u00a0 "];
