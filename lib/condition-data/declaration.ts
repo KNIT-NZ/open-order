@@ -55,36 +55,99 @@ export type ExtractResult =
   | { ok: false; reason: "absent" | "duplicated" | "not_trailing" | "invalid"; text: string };
 
 const KEPT_BRACKET = new Set(["(", ")", "[", "]", "{", "}", "\u201C", "\u201D", "\u2018", "\u2019"]);
+const NAMED_ENTITY: Record<string, string> = { lt: "<", gt: ">", amp: "&", quot: "\"", apos: "'", nbsp: " " };
 
 /**
  * One scanner for extraction, the residual check, held deltas and the terminal check.
- * Compatibility forms are folded, format characters are dropped, and any angle-bracket-like
- * wrapper around a condition-declaration token, with or without separators, is a marker.
+ * Compatibility forms, confusable letters and HTML entities are folded. Format characters,
+ * combining marks, variation selectors and other default-ignorable characters are dropped.
+ * Any angle-bracket-like wrapper around a condition-declaration token is a marker.
+ * Separators between the words may be absent or a short run. Unwrapped prose is not a marker.
  */
-const MARKER_PATTERN = /<(?:\s*<)*\s*((?:end[^a-z]{0,3})?)condition[^a-z]{0,3}declaration\s*(?:>\s*)*>/gi;
+const MARKER_PATTERN = /<(?:\s*<)*\s*((?:end[^a-z]{0,32})?)condition[^a-z]{0,32}declaration\s*(?:>\s*)*>/gi;
 
-function foldScanChar(ch: string): string {
+/** Contiguous mathematical-letter runs, then the ASCII letter they start from. */
+const MATH_RUNS: ReadonlyArray<readonly [number, number, number]> = [
+  [0x1D400, 26, 65], [0x1D41A, 26, 97],
+  [0x1D434, 26, 65], [0x1D44E, 26, 97],
+  [0x1D468, 26, 65], [0x1D482, 26, 97],
+  [0x1D4D0, 26, 65], [0x1D4EA, 26, 97],
+  [0x1D56C, 26, 65], [0x1D586, 26, 97],
+  [0x1D5A0, 26, 65], [0x1D5BA, 26, 97],
+  [0x1D5D4, 26, 65], [0x1D5EE, 26, 97],
+  [0x1D608, 26, 65], [0x1D622, 26, 97],
+  [0x1D63C, 26, 65], [0x1D656, 26, 97],
+  [0x1D670, 26, 65], [0x1D68A, 26, 97],
+];
+
+const CONFUSABLE: Record<string, string> = {
+  "\u0410": "A", "\u0430": "a", "\u0415": "E", "\u0435": "e", "\u041A": "K", "\u043A": "k",
+  "\u041C": "M", "\u043C": "m", "\u041E": "O", "\u043E": "o", "\u0420": "P", "\u0440": "p",
+  "\u0421": "C", "\u0441": "c", "\u0422": "T", "\u0442": "T", "\u0425": "X", "\u0445": "x",
+  "\u0456": "i", "\u0455": "s", "\u04BB": "h", "\u0391": "A", "\u03B1": "a", "\u0395": "E",
+  "\u03B5": "e", "\u0399": "I", "\u03B9": "i", "\u039A": "K", "\u03BA": "k", "\u039C": "M",
+  "\u039D": "N", "\u03BD": "v", "\u039F": "O", "\u03BF": "o", "\u03A1": "P", "\u03C1": "p",
+  "\u03A4": "T", "\u03C4": "t", "\u03A7": "X", "\u03C7": "x", "\u0397": "H",
+};
+
+function foldBracket(ch: string): string {
   if (KEPT_BRACKET.has(ch) || ch === "<" || ch === ">") return ch;
   if (/^\p{Ps}$/u.test(ch) || /^\p{Pi}$/u.test(ch)) return "<";
   if (/^\p{Pe}$/u.test(ch) || /^\p{Pf}$/u.test(ch)) return ">";
   return ch;
 }
 
+function foldConfusable(ch: string): string {
+  const mapped = CONFUSABLE[ch];
+  if (mapped) return mapped;
+  const code = ch.codePointAt(0) ?? 0;
+  for (const [start, count, base] of MATH_RUNS) {
+    if (code >= start && code < start + count) return String.fromCharCode(base + (code - start));
+  }
+  return ch;
+}
+
+function isDropped(ch: string): boolean {
+  if (/^\p{Cf}$/u.test(ch) || /^\p{M}$/u.test(ch)) return true;
+  const code = ch.codePointAt(0) ?? 0;
+  return code === 0x115F || code === 0x1160 || code === 0x3164 || code === 0xFFA0;
+}
+
+function readEntity(text: string, index: number): { char: string; next: number } | null {
+  if (text[index] !== "&") return null;
+  const semi = text.indexOf(";", index + 1);
+  if (semi < 0 || semi - index > 12) return null;
+  const body = text.slice(index + 1, semi);
+  const named = NAMED_ENTITY[body.toLowerCase()];
+  if (named) return { char: named, next: semi + 1 };
+  const decimal = /^#(\d+)$/.exec(body);
+  const hex = /^#x([0-9a-f]+)$/i.exec(body);
+  const code = decimal ? Number(decimal[1]) : hex ? Number.parseInt(hex[1], 16) : Number.NaN;
+  if (!Number.isInteger(code) || code < 0 || code > 0x10FFFF) return null;
+  return { char: String.fromCodePoint(code), next: semi + 1 };
+}
+
 function normalizeTracked(text: string): { norm: string; map: number[] } {
   let norm = "";
   const map: number[] = [];
+  const push = (ch: string, at: number) => {
+    for (const piece of ch.normalize("NFKD")) {
+      if (isDropped(piece)) continue;
+      norm += foldBracket(foldConfusable(piece));
+      map.push(at);
+    }
+  };
   for (let index = 0; index < text.length;) {
+    const entity = readEntity(text, index);
+    if (entity) {
+      push(entity.char, index);
+      index = entity.next;
+      continue;
+    }
     const code = text.codePointAt(index);
     const raw = String.fromCodePoint(code ?? 0);
     const next = index + raw.length;
-    if (/^\p{Cf}$/u.test(raw)) {
-      index = next;
-      continue;
-    }
-    for (const folded of raw.normalize("NFKC")) {
-      norm += foldScanChar(folded);
-      map.push(index);
-    }
+    if (!isDropped(raw)) push(raw, index);
     index = next;
   }
   map.push(text.length);

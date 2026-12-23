@@ -156,20 +156,11 @@ function attachedQualifiers(fieldSet: FieldSet, provision: Provision): Qualifier
     || (qualifier.attaches_to_cond !== null && conditionIds.has(qualifier.attaches_to_cond)));
 }
 
-/** The whole bottom line, including text after a blank line. The next section heading ends it. */
-function bottomLineBody(answerText: string): string {
+/** The whole served answer from the bottom line onward, including later sections. */
+function servedAnswerBody(answerText: string): string {
   const text = String(answerText ?? "").replace(/\r\n/g, "\n");
   const header = /bottom line:[ \t]*/i.exec(text);
-  const rest = (header ? text.slice(header.index + header[0].length) : text).split("\n");
-  let start = 0;
-  while (start < rest.length && rest[start].trim().length === 0) start += 1;
-  const lines: string[] = [];
-  for (let index = start; index < rest.length; index += 1) {
-    const line = rest[index].trim();
-    if (index > start && /^[A-Z][A-Za-z ]{0,40}:(?:\s|$)/.test(line)) break;
-    lines.push(line);
-  }
-  return lines.join("\n");
+  return (header ? text.slice(header.index + header[0].length) : text).trim();
 }
 
 function stripCitationBrackets(text: string): string {
@@ -180,7 +171,12 @@ const RECOGNISED_MODAL = /^(cannot|can|may|must|shall)\b(?:\s+not\b)?/i;
 const EXTRA_NEGATION = /\b(?:not|no|never|nor|neither|nobody|nothing|none|nowhere)\b/i;
 
 function bottomSentences(body: string): string[] {
-  return stripCitationBrackets(body).split(/\n+|(?<=[.!?])\s+/).map((sentence) => sentence.trim()).filter(Boolean);
+  const prepared = stripCitationBrackets(body)
+    .replace(/[ \t]*;[ \t]*/g, "\n")
+    .replace(/\s+\b(?:and|but|or)\b\s+/gi, "\n");
+  return prepared.split(/\n+|(?<=[.!?])\s+/)
+    .map((sentence) => sentence.trim())
+    .filter((sentence) => sentence.length > 0 && !/^[A-Z][A-Za-z ]{0,40}:$/.test(sentence));
 }
 
 function holderPhrase(holderId: string): string {
@@ -213,16 +209,17 @@ function readClause(sentence: string): ClauseRead | null {
   if (word === "cannot" && /\s+not$/i.test(modal[0])) return { actor, polarity: null, holderFail: false };
   const polarity: "yes" | "no" | null = word === "cannot" || /\s+not$/i.test(modal[0]) ? "no" : "yes";
   const passive = /^(?:be|been|being|get|gets|got)\b/i.test(rest) || /\bby\s+(?:the\s+|a\s+|an\s+)?[a-z]/i.test(rest);
-  if (passive) return { actor, polarity, holderFail: true };
-  if (EXTRA_NEGATION.test(rest) || /\bto\b/i.test(rest) || /\b(?:may|must|shall|can|cannot)\b/i.test(rest)) {
+  if (passive || /\b(?:instead of|on behalf of)\b/i.test(rest)) return { actor, polarity, holderFail: true };
+  if (EXTRA_NEGATION.test(rest) || /\bto\b/i.test(rest) || /\b(?:may|must|shall|can|cannot)\b/i.test(rest)
+    || /\b(?:declin\w*|refus\w*|forbid\w*|prohibit\w*)\b/i.test(rest)) {
     return { actor, polarity: null, holderFail: false };
   }
   return { actor, polarity, holderFail: false };
 }
 
 /**
- * The whole bottom line matches only when every sentence positively agrees.
- * Negation, prohibition, passive reassignment, a later contradictory sentence and an unrecognised modal do not.
+ * The whole served answer matches only when every sentence positively agrees.
+ * Negation, prohibition, passive reassignment, a later section, a trailing clause and an unrecognised modal do not.
  */
 function bottomLineMatches(body: string, holderId: string | null, sealed: "yes" | "no"): { holder: boolean; polarity: boolean } {
   const sentences = bottomSentences(body);
@@ -332,7 +329,7 @@ export function verifyConditionClaim(input: VerifyInput): VerifyResult {
       add("CF-DECL-MISSING");
       setReason("decl_missing");
     }
-    const body = bottomLineBody(input.answerText ?? "");
+    const body = servedAnswerBody(input.answerText ?? "");
     for (const provision of fieldSet.provisions) {
       const attachedHolders = holdersOf(fieldSet, provision);
       if (attachedHolders.length >= 2) {
