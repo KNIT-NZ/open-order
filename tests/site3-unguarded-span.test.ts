@@ -743,6 +743,145 @@ test("a chapeau limits a lettered item that is itself a named-may grant", () => 
   });
 });
 
+test("a verified named-may bundle honours carried qualifiers, and a passive grant rejects an outside span", () => {
+  const question = "Can a member withdraw a notice of motion?";
+  const chapeau = item({
+    id: "bundle-chapeau",
+    key: "so-9094",
+    order: "SO 9094",
+    question,
+    actor: "member",
+    verb: "withdraw",
+    attested: "A member may withdraw a notice of motion before noon.",
+    content: [
+      "(2) The following powers apply only before the notice is called.",
+      "(a) A member may withdraw a notice of motion before noon.",
+      "(b) A member may withdraw a notice of motion after the recess.",
+      "(c) The Clerk must record the withdrawal after the debate has opened.",
+    ].join("\n"),
+  });
+  const neighbour = item({
+    id: "bundle-neighbour",
+    key: "so-9094",
+    order: "SO 9094",
+    question,
+    actor: "member",
+    verb: "withdraw",
+    attested: "A member may withdraw a notice of motion.",
+    content: "(2) A member may withdraw a notice of motion. The member must do so only before the notice is called.\n(3) The Clerk must record the withdrawal after the debate has opened.",
+  });
+  const passive = [
+    "(1) A member gives notice of the motion in writing.",
+    "(2) A notice of motion may be withdrawn by a member before it is called.",
+    "(3) A notice of motion may be withdrawn by the Clerk after the debate has opened.",
+  ].join("\n");
+  const passiveIn = "A notice of motion may be withdrawn by a member before it is called.";
+  const passiveOut = "A member gives notice of the motion in writing.";
+  const limiting = "(1) A motion for urgent allocation may be moved only by a Minister.";
+  const limitingQuestion = "Can a Minister move a motion for urgent allocation?";
+  const limitingSpan = "A motion for urgent allocation may be moved only by a Minister.";
+  let limitingOn: string | null = null;
+  withFlags("1", "1", "1", () => {
+    const bundle = bundleOf(chapeau);
+    const inside = insideSpan(chapeau, bundle);
+    const dropped = "A member may withdraw a notice of motion before noon.";
+    const honoured = "A member may withdraw a notice of motion before noon only before the notice is called.";
+    const withChapeau = `${chapeau.content.split("\n").slice(0, 2).join(" ")}`;
+    assert.equal(checkHolder(
+      { proposition: dropped, text: dropped, isFirstBottomLine: true },
+      inside,
+      question,
+      { governingCheck: true, attestations: new Map([[chapeau.key, bundle]]), setting: "House", servedClaim: dropped },
+    ), "verify_holder_asked", "bundle drops the chapeau");
+    assert.equal(checkHolder(
+      { proposition: honoured, text: honoured, isFirstBottomLine: true },
+      inside,
+      question,
+      { governingCheck: true, attestations: new Map([[chapeau.key, bundle]]), setting: "House", servedClaim: honoured },
+    ), null, "bundle honours the chapeau");
+    const joined: WitnessSpan = { ...inside, text: withChapeau, scope: withChapeau };
+    assert.equal(checkHolder(
+      { proposition: honoured, text: honoured, isFirstBottomLine: false },
+      joined,
+      question,
+      { governingCheck: true, attestations: new Map([[chapeau.key, bundle]]), setting: "House", servedClaim: honoured },
+    ), null, "grant together with its chapeau");
+    const whole: WitnessSpan = { ...inside, text: chapeau.content, scope: chapeau.content };
+    assert.equal(checkHolder(
+      { proposition: honoured, text: honoured, isFirstBottomLine: true },
+      whole,
+      question,
+      { governingCheck: true, attestations: new Map([[chapeau.key, bundle]]), setting: "House", servedClaim: honoured },
+    ), "verify_holder_asked", "bundle whole order");
+
+    const dutyBundle = bundleOf(neighbour);
+    const dutySpan = insideSpan(neighbour, dutyBundle);
+    const bare = "A member may withdraw a notice of motion.";
+    const withDuty = "A member may withdraw a notice of motion only before the notice is called.";
+    assert.equal(checkHolder(
+      { proposition: bare, text: bare, isFirstBottomLine: true },
+      dutySpan,
+      question,
+      { governingCheck: true, attestations: new Map([[neighbour.key, dutyBundle]]), setting: "House", servedClaim: bare },
+    ), "verify_holder_asked", "bundle drops the later duty in the same subclause");
+    assert.equal(checkHolder(
+      { proposition: withDuty, text: withDuty, isFirstBottomLine: true },
+      dutySpan,
+      question,
+      { governingCheck: true, attestations: new Map([[neighbour.key, dutyBundle]]), setting: "House", servedClaim: withDuty },
+    ), null, "bundle honours the same-subclause duty and not the later subclause");
+
+    const limiter = item({
+      id: "bundle-limiter",
+      key: "so-9096",
+      order: "SO 9096",
+      question,
+      actor: "member",
+      verb: "withdraw",
+      attested: "A member may withdraw a notice of motion.",
+      content: [
+        "(2) A member may withdraw a notice of motion.",
+        "(3) A withdrawal under paragraph (2) may be made only before it is called.",
+      ].join("\n"),
+    });
+    const limiterBundle = bundleOf(limiter);
+    const limiterSpan = insideSpan(limiter, limiterBundle);
+    assert.equal(checkHolder(
+      { proposition: bare, text: bare, isFirstBottomLine: true },
+      limiterSpan,
+      question,
+      { governingCheck: true, attestations: new Map([[limiter.key, limiterBundle]]), setting: "House", servedClaim: bare },
+    ), "verify_holder_asked", "bundle drops the neighbouring limiter");
+    const withLimiter = "A member may withdraw a notice of motion only before it is called.";
+    assert.equal(checkHolder(
+      { proposition: withLimiter, text: withLimiter, isFirstBottomLine: true },
+      limiterSpan,
+      question,
+      { governingCheck: true, attestations: new Map([[limiter.key, limiterBundle]]), setting: "House", servedClaim: withLimiter },
+    ), null, "bundle honours the neighbouring limiter");
+
+    assert.equal(bareHeld(passive, question, passiveIn), null, "passive grant in span");
+    assert.equal(bareHeld(passive, question, passiveOut), "verify_holder_asked", "passive outside span");
+    assert.equal(bareHeld(passive, question, passive), "verify_holder_asked", "passive whole order");
+    limitingOn = bareHeld(limiting, limitingQuestion, limitingSpan);
+  });
+  withFlags("1", "1", undefined, () => {
+    const bundle = bundleOf(chapeau);
+    const inside = insideSpan(chapeau, bundle);
+    const dropped = "A member may withdraw a notice of motion before noon.";
+    assert.equal(checkHolder(
+      { proposition: dropped, text: dropped, isFirstBottomLine: true },
+      inside,
+      question,
+      { governingCheck: true, attestations: new Map([[chapeau.key, bundle]]), setting: "House", servedClaim: dropped },
+    ), null, "selector off bundle");
+    assert.equal(bareHeld(passive, question, passiveIn), null, "selector off passive in span");
+    assert.equal(bareHeld(passive, question, passiveOut), null, "selector off passive outside");
+    assert.equal(bareHeld(passive, question, passive), null, "selector off passive whole order");
+    assert.equal(bareHeld(limiting, limitingQuestion, limitingSpan), limitingOn, "limiting passive stays deferred");
+  });
+});
+
 test("the selector does not change which unit is admitted", () => {
   const admit = (entry: Item, bundle: GranteeAttestationBundle | null) => createHybridAdmissionGuards(entry.question, {
     setting: "House",

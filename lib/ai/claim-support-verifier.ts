@@ -52,7 +52,7 @@ import {
 } from "@/lib/procedural-mechanisms.js";
 import { citedSubitemText } from "@/lib/ai/claim-appeal";
 import { parseQuestionAct } from "@/lib/ai/question-act";
-import { governingCheckClearsHolder, governingCheckV2Enabled, governingCheckEnabled, site3UnguardedSpanEnabled, spanWithinAttestedClause, unguardedNamedMaySourceClause, unguardedNamedMaySourceSpanClears, verifyV1AttestationForUnit, type GranteeAttestationBundle } from "@/lib/ai/governing-check";
+import { attestedNamedMayClaimHonoured, governingCheckClearsHolder, governingCheckV2Enabled, governingCheckEnabled, site3UnguardedSpanEnabled, spanWithinAttestedGrant, unguardedNamedMaySourceClause, unguardedNamedMaySourceSpanClears, verifyV1AttestationForUnit, type GranteeAttestationBundle } from "@/lib/ai/governing-check";
 
 export type VerifierUnit = {
   sectionId: string;
@@ -736,12 +736,31 @@ export function checkHolder(
     const servedClaim = clearance?.servedClaim ?? claim.text ?? claim.proposition;
     if (bundle?.attestation.formEnum === "NAMED_ACTOR_MAY") {
       const verified = verifyV1AttestationForUnit(bundle, span.unit, question, clearance?.setting ?? "");
-      if (!verified || !spanWithinAttestedClause(span.text, span.unit.sectionContent, bundle)) {
-        return "verify_holder_asked";
-      }
+      const within = verified && spanWithinAttestedGrant({
+        content: span.unit.sectionContent,
+        question,
+        path: span.unit.path,
+        heading: span.unit.heading,
+        clauseText: bundle.clauseText,
+        spanText: span.text,
+        bundle,
+      });
+      const honoured = within && attestedNamedMayClaimHonoured({
+        content: span.unit.sectionContent,
+        question,
+        path: span.unit.path,
+        heading: span.unit.heading,
+        clauseText: bundle.clauseText,
+        servedClaim,
+      });
+      if (!verified || !within || !honoured) return "verify_holder_asked";
     } else if (bundle) {
-      const derived = unguardedNamedMaySourceClause(span.unit.sectionContent, question, span.unit.citationLabel, span.unit.path, span.unit.heading);
-      if (derived.status !== "not-named-may") return "verify_holder_asked";
+      const deferredClear = V2_DEFERRED_HOLDER_FORMS.has(bundle.attestation.formEnum)
+        && deferredHolderClears(claim, span, question, clearance, bundle);
+      if (!deferredClear) {
+        const derived = unguardedNamedMaySourceClause(span.unit.sectionContent, question, span.unit.citationLabel, span.unit.path, span.unit.heading);
+        if (derived.status !== "not-named-may") return "verify_holder_asked";
+      }
     } else {
       const clears = unguardedNamedMaySourceSpanClears({
         content: span.unit.sectionContent,
