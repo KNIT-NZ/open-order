@@ -203,9 +203,7 @@ function clausesOf(body: string): ServedClause[] {
   for (const rawLine of lines) {
     const line = rawLine.trim();
     if (!line || isKnownHeading(line)) continue;
-    const prepared = line
-      .replace(/\b(?:which|who|whom|whose)\b/gi, "\n")
-      .replace(/[ \t]*[,;:][ \t]*/g, "\n");
+    const prepared = line.replace(/[ \t]*[,;:][ \t]*/g, "\n");
     for (const chunk of prepared.split(/\n+/)) {
       const sentences = chunk.split(/(?<=[.!?])\s+/);
       for (const sentence of sentences) {
@@ -335,36 +333,56 @@ function isHolderWord(word: string, holder: string | null): boolean {
   return holder.split(" ").includes(word) || holder.split(" ").includes(head);
 }
 
-/** Anything left after the sealed object is residue. A word from the sealed text may stay. */
+/**
+ * Anything left after the sealed object is residue, including a word that also appears in the sealed text.
+ * Words may stay only when they continue the sealed text after that object, in order.
+ */
 function extraAgent(words: string[], verbIndex: number, holder: string | null, unitText: string): boolean {
   const sealed = sealedPredicate(unitText);
   let index = verbIndex + 1;
   if (words[index] === "the" || words[index] === "a" || words[index] === "an") index += 1;
   if (sealed.object && stem(words[index] ?? "") === sealed.object) index += 1;
-  for (; index < words.length; index += 1) {
-    const word = words[index];
-    if (!word) continue;
-    if (word === "the" || word === "a" || word === "an") {
-      const next = words[index + 1] ?? "";
-      if (!next || FUNCTION.has(next) || !appearsIn(next, unitText)) return true;
-      continue;
+  const rest = words.slice(index);
+  if (stem(words[verbIndex] ?? "") !== sealed.verb) {
+    for (let at = 0; at < rest.length; at += 1) {
+      const word = rest[at];
+      if (!word) continue;
+      if (word === "the" || word === "a" || word === "an") {
+        const next = rest[at + 1] ?? "";
+        if (!next || FUNCTION.has(next) || !appearsIn(next, unitText)) return true;
+        continue;
+      }
+      if (PRONOUN.has(word) || isHolderWord(word, holder) || !appearsIn(word, unitText)) return true;
     }
-    if (PRONOUN.has(word) || isHolderWord(word, holder) || !appearsIn(word, unitText)) return true;
+    return false;
   }
-  return false;
+  const continuation = sealedContinuation(unitText);
+  if (rest.length > continuation.length) return true;
+  return rest.some((word, at) => word !== continuation[at]);
 }
 
 function sealedPredicate(unitText: string): { verb: string; object: string } {
+  const walked = walkSealedPredicate(unitText);
+  return { verb: walked.verb, object: walked.object };
+}
+
+/** The sealed words that follow the object head, in order. */
+function sealedContinuation(unitText: string): string[] {
+  return walkSealedPredicate(unitText).continuation;
+}
+
+function walkSealedPredicate(unitText: string): { verb: string; object: string; continuation: string[] } {
   const words = wordsOf(unitText);
   const found = findNamed(words, RECOGNISED_NAMES);
-  if (!found) return { verb: "", object: "" };
+  if (!found) return { verb: "", object: "", continuation: [] };
   let index = found.index + 1;
   if (wordStandsFor(words[index] ?? "", "not")) index += 1;
   const verb = stem(words[index] ?? "");
   index += 1;
   if (words[index] === "the" || words[index] === "a" || words[index] === "an") index += 1;
   const object = words[index] && !FUNCTION.has(words[index]) ? stem(words[index]) : "";
-  return { verb, object };
+  if (object) index += 1;
+  return { verb, object, continuation: words.slice(index) };
 }
 
 function objectHead(words: string[], verbIndex: number): string {
@@ -430,9 +448,35 @@ function restatesAct(words: string[], holder: string | null, unitText: string): 
   return false;
 }
 
+/**
+ * A question mark, after compatibility folding. A sentence terminal that is not a stop or an
+ * exclamation is one, as is a terminal mark that folds to a semicolon, and the inverted mark
+ * whose ASCII counterpart is "?".
+ */
+function isQuestionMark(character: string): boolean {
+  const folded = character.normalize("NFKD");
+  if (folded.includes("?")) return true;
+  if (/\p{Sentence_Terminal}/u.test(character) && !/[.!。｡]/.test(folded)) return true;
+  if (folded === ";" && character !== ";" && /\p{Terminal_Punctuation}/u.test(character) && !/\p{Pattern_Syntax}/u.test(character)) return true;
+  const code = character.codePointAt(0) ?? 0;
+  return code > 0x7f && String.fromCodePoint(code - 0x80) === "?";
+}
+
+function clauseAsks(text: string): boolean {
+  for (const character of text) {
+    if (isQuestionMark(character)) return true;
+  }
+  return false;
+}
+
+function isYesNoQuestion(text: string): boolean {
+  const letters = [...text].filter((character) => /\p{L}/u.test(character)).join("");
+  return /^(yes|no)$/i.test(letters) && clauseAsks(text);
+}
+
 /** A modal clause matches only when its verb and object are the sealed ones. A missing actor stays missing. */
 function readClause(sentence: string, holder: string | null, unitText: string, modality: "may" | "must" | null): ClauseRead {
-  if (/\?/.test(sentence)) return { kind: "other", actor: "", polarity: null, holderFail: false, affirms: false };
+  if (clauseAsks(sentence)) return { kind: "other", actor: "", polarity: null, holderFail: false, affirms: false };
   const words = wordsOf(sentence);
   const recognised = findNamed(words, RECOGNISED_NAMES);
   const found = recognised ?? findNamed(words, UNRECOGNISED_NAMES);
@@ -504,7 +548,7 @@ function bottomLineMatches(body: string, holderId: string | null, sealed: "yes" 
       if ((opener[1].toLowerCase() === "yes" ? "yes" : "no") !== sealed) polarity = false;
       continue;
     }
-    if (/^(yes|no)\?$/i.test(sentence.text)) {
+    if (isYesNoQuestion(sentence.text)) {
       polarity = false;
       continue;
     }

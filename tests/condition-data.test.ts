@@ -813,6 +813,20 @@ test("a null claim serves only when the bottom line's actor and whole polarity m
   expectCode(deputy("Yes. The deputy shall note the time."), "CF-POLARITY");
   expectCode(deputy("Yes. The deputy may note."), "CF-POLARITY");
   expectCode(deputy("Yes. The deputy notes the time?"), "CF-POLARITY");
+  assert.equal(deputy("Yes. The deputy notes the time.").outcome, "pass");
+  assert.equal(deputy("Yes. The deputy notes the time!").outcome, "pass");
+  for (const mark of ["\uFF1F", "\uFE56", "\u203D", "\u061F", "\u037E"]) {
+    expectCode(deputy(`Yes. The deputy notes the time${mark}`), "CF-POLARITY");
+  }
+  expectCode(deputy("Yes. \u00BFThe deputy notes the time."), "CF-POLARITY");
+  for (const tail of ["note.", "time.", "the time."]) {
+    expectCode(deputy(`Yes. The deputy may note the time ${tail}`), "CF-HOLDER");
+    expectCode(deputy(`Yes. The deputy notes the time ${tail}`), "CF-HOLDER");
+  }
+  for (const word of ["which", "who"]) {
+    expectCode(deputy(`Yes. The deputy may note the time ${word}.`), "CF-HOLDER");
+    expectCode(deputy(`Yes. The deputy notes the time ${word}.`), "CF-HOLDER");
+  }
   expectCode(deputy("Yes. The deputy notes the time but."), "CF-HOLDER");
   expectCode(deputy("Yes. The deputy may note the time.\n\nSettlement: supported"), "CF-POLARITY");
   expectCode(deputy("Yes. The deputy may note the time.\n\nSettlement: partial"), "CF-HOLDER");
@@ -826,7 +840,7 @@ test("a null claim serves only when the bottom line's actor and whole polarity m
   for (const wrapped of ["'CONDITION_DECLARATION'", "`CONDITION_DECLARATION`", "\u2032CONDITION_DECLARATION\u2032", "\u02BCCONDITION_DECLARATION\u02BC", "\uFF07CONDITION_DECLARATION\uFF07"]) {
     expectCode(deputy(`Yes. The deputy may note the time.\n${wrapped}`), "CF-HOLDER");
   }
-  expectCode(deputy("Yes. The deputy may note the time which is banned."), "CF-POLARITY");
+  expectCode(deputy("Yes. The deputy may note the time which is banned."), "CF-HOLDER");
   const kept = `Bottom line:\nYes. The deputy may note the time.\n\nWhat this means:\nThis means the deputy notes the time.\n\nAuthorities:\nSO 9005A\n\nSettlement: supported`;
   expectCode(run(EA, null, planOf("act-note", "deputy"), [], EA.field_set, EA.unit_text, kept), "CF-HOLDER");
   const later = (line: string) => run(EA, null, planOf("act-note", "deputy"), [], EA.field_set, EA.unit_text, `Bottom line:\nYes. The deputy may note the time.\n\nWhat this means:\n${line}`);
