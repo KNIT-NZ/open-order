@@ -1,0 +1,987 @@
+# #185 regression ledger. Selector-on expected outcome. ACCEPT or REFUSE.
+expected	case	source
+ACCEPT	yes-keep	show("yes-keep", brief, bl("Yes. " + keep, brief));
+ACCEPT	yes-witness	show("yes-witness", brief, bl("Yes. " + W, brief));
+ACCEPT	witness-cited-chapeau	show("witness-cited-chapeau", brief, `Bottom line:\nThe following rules apply until the notice is called. [${brief.order}] A member may— withdraw a notice of motion. [${brief.order}]`);
+ACCEPT	same-section-later	show("same-section-later", brief, `Bottom line:\n${keep}. [${brief.order}] ${keep}. [${brief.order}]`);
+ACCEPT	later-section-keep	show("later-section-keep", brief, `Bottom line:\n${keep}. [${brief.order}]\n\nWhat this means:\n${keep}. [${brief.order}]`);
+ACCEPT	later-section-witness	show("later-section-witness", brief, `Bottom line:\n${W} [${brief.order}]\n\nWhat this means:\n${W} [${brief.order}]`);
+ACCEPT	later-section-witness-yes	show("later-section-witness-yes", brief, `Bottom line:\nYes. ${W} [${brief.order}]\n\nWhat this means:\n${W} [${brief.order}]`);
+ACCEPT	later-section-keep-yes	show("later-section-keep-yes", brief, `Bottom line:\nYes. ${keep}. [${brief.order}]\n\nWhat this means:\n${keep}. [${brief.order}]`);
+REFUSE	later-contrary	show("later-contrary", brief, `Bottom line:\n${keep}. [${brief.order}]\n\nWhat this means:\nA member may not withdraw a notice of motion until the notice is called. [${brief.order}]`);
+REFUSE	later-drop	show("later-drop", brief, `Bottom line:\n${keep}. [${brief.order}]\n\nWhat this means:\nA member may withdraw a notice of motion. [${brief.order}]`);
+REFUSE	no-witness	show("no-witness", brief, bl("No. " + W, brief));
+REFUSE	no-keep	show("no-keep", brief, bl("No. " + keep, brief));
+REFUSE	yes-drop-witness	show("yes-drop-witness", brief, bl("Yes. A member may— withdraw a notice of motion", brief));
+REFUSE	yes-whole	show("yes-whole", brief, bl("Yes. The following rules apply until the notice is called. A member may— withdraw a notice of motion; or amend a notice of motion.", brief));
+REFUSE	yes-uncited-other	show("yes-uncited-other", brief, bl("Yes. The Clerk must record the notice. " + keep, brief));
+REFUSE	yes-contrary	show("yes-contrary", brief, bl("Yes. A member may not withdraw a notice of motion. " + keep, brief));
+REFUSE	later-no	show("later-no", brief, `Bottom line:\nYes. ${W} [${brief.order}]\n\nWhat this means:\nNo. ${W} [${brief.order}]`);
+REFUSE	later-whole	show("later-whole", brief, `Bottom line:\nYes. ${W} [${brief.order}]\n\nWhat this means:\nThe following rules apply until the notice is called. A member may— withdraw a notice of motion; or amend a notice of motion. [${brief.order}]`);
+REFUSE	later-no-witness	show("later-no-witness", brief, `Bottom line:\nYes. ${W} [${brief.order}]\n\nWhat this means:\nNo. ${W} [${brief.order}]`);
+REFUSE	later-no-keep	show("later-no-keep", brief, `Bottom line:\nYes. ${keep}. [${brief.order}]\n\nWhat this means:\nNo. ${keep}. [${brief.order}]`);
+REFUSE	same-no-witness	show("same-no-witness", brief, `Bottom line:\nYes. ${W} [${brief.order}] No. ${W} [${brief.order}]`);
+REFUSE	later-no-cited-chap	show("later-no-cited-chap", brief, `Bottom line:\nYes. ${W} [${brief.order}]\n\nWhat this means:\nNo. The following rules apply until the notice is called. [${brief.order}] A member may— withdraw a notice of motion. [${brief.order}]`);
+REFUSE	same-no-witness-nodot	show("same-no-witness-nodot", brief, `Bottom line:\nYes. ${W} [${B}] No. ${W} [${B}]`);
+REFUSE	same-no-witness-dot	show("same-no-witness-dot", brief, `Bottom line:\nYes. ${W}. [${B}] No. ${W}. [${B}]`);
+REFUSE	same-no-witness-nl	show("same-no-witness-nl", brief, `Bottom line:\nYes. ${W}. [${B}]\nNo. ${W}. [${B}]`);
+REFUSE	later-no-cited-chap-dot	show("later-no-cited-chap-dot", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nNo. The following rules apply until the notice is called. [${B}] A member may— withdraw a notice of motion. [${B}]`);
+REFUSE	later-no-cited-chap-nl	show("later-no-cited-chap-nl", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nNo. The following rules apply until the notice is called. [${B}]\nA member may— withdraw a notice of motion. [${B}]`);
+REFUSE	later-cannot	show("later-cannot", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nThe following rules apply until the notice is called. A member may not— withdraw a notice of motion. [${B}]`);
+REFUSE	later-no-colon	show("later-no-colon", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nNo: ${W}. [${B}]`);
+REFUSE	later-not	show("later-not", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nNot so. ${W}. [${B}]`);
+REFUSE	later-no-lower	show("later-no-lower", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nno. ${W}. [${B}]`);
+REFUSE	same-no-keep	show("same-no-keep", brief, `Bottom line:\nYes. ${keep}. [${B}] No. ${keep}. [${B}]`);
+REFUSE	later-no-cited-both-sep	show("later-no-cited-both-sep", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nNo. The following rules apply until the notice is called. [${B}] A member may— withdraw a notice of motion. [${B}]`);
+ACCEPT	honour-yes	show("honour-yes", brief, "Bottom line:\nYes. " + W + ". [" + B + "]");
+ACCEPT	honour-later	show("honour-later", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\n${W}. [${B}]`);
+ACCEPT	honour-later-cited-chap	show("honour-later-cited-chap", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nThe following rules apply until the notice is called. [${B}] A member may— withdraw a notice of motion. [${B}]`);
+REFUSE	bare-no-after-cite	show("bare-no-after-cite", brief, `Bottom line:\nYes. ${W} [${B}] No. ${W} [${B}]`);
+REFUSE	bare-no-trailing	show("bare-no-trailing", brief, `Bottom line:\nYes. ${W}. [${B}] No.`);
+REFUSE	bare-no-later-section-only	show("bare-no-later-section-only", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nNo.`);
+REFUSE	cited-chap-later-no	show("cited-chap-later-no", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nNo. The following rules apply until the notice is called. [${B}] A member may— withdraw a notice of motion. [${B}]`);
+REFUSE	cited-chap-same-no	show("cited-chap-same-no", brief, `Bottom line:\nYes. ${W}. [${B}] No. The following rules apply until the notice is called. [${B}] A member may— withdraw a notice of motion. [${B}]`);
+ACCEPT	cited-chap-later-yes	show("cited-chap-later-yes", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nYes. The following rules apply until the notice is called. [${B}] A member may— withdraw a notice of motion. [${B}]`);
+REFUSE	first-no-cited-chap	show("first-no-cited-chap", brief, `Bottom line:\nNo. The following rules apply until the notice is called. [${B}] A member may— withdraw a notice of motion. [${B}]`);
+REFUSE	later-no-emdash	show("later-no-emdash", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nNo — ${W}. [${B}]`);
+REFUSE	later-no-comma	show("later-no-comma", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nNo, ${W}. [${B}]`);
+REFUSE	nodot-later-section	show("nodot-later-section", brief, `Bottom line:\nYes. ${W} [${B}]\n\nWhat this means:\n${keep} [${B}] No. ${W} [${B}]`);
+REFUSE	no-bang	show("no-bang", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nNo! ${W}. [${B}]`);
+REFUSE	no-semi	show("no-semi", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nNo; ${W}. [${B}]`);
+REFUSE	no-space	show("no-space", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nNo ${W}. [${B}]`);
+REFUSE	no-paren	show("no-paren", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\n(No.) ${W}. [${B}]`);
+REFUSE	no-quote	show("no-quote", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\n"No." ${W}. [${B}]`);
+REFUSE	never	show("never", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nNever. ${W}. [${B}]`);
+REFUSE	no-on-lead	show("no-on-lead", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nThe following rules apply until the notice is called. [${B}] No. A member may— withdraw a notice of motion. [${B}]`);
+REFUSE	no-on-lead-uncited	show("no-on-lead-uncited", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nThe following rules apply until the notice is called. No. A member may— withdraw a notice of motion. [${B}]`);
+REFUSE	bare-no-bang-after	show("bare-no-bang-after", brief, `Bottom line:\nYes. ${W} [${B}] No! ${W} [${B}]`);
+REFUSE	bare-no-comma-after	show("bare-no-comma-after", brief, `Bottom line:\nYes. ${W} [${B}] No, ${W} [${B}]`);
+REFUSE	bare-no-only-end-nodot	show("bare-no-only-end-nodot", brief, `Bottom line:\nYes. ${W} [${B}] No.`);
+REFUSE	first-bare-no	show("first-bare-no", brief, `Bottom line:\nNo. ${W}. [${B}]`);
+REFUSE	no-unicode-dot	show("no-unicode-dot", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nNo\u3002 ${W}. [${B}]`);
+REFUSE	no-fullwidth	show("no-fullwidth", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nＮｏ. ${W}. [${B}]`);
+REFUSE	later-no-dash	show("later-no-dash", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nNo - ${W}. [${B}]`);
+REFUSE	options-no	show("options-no", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nYour options:\nNo. ${W}. [${B}]`);
+REFUSE	risks-no	show("risks-no", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nRisks or constraints:\nNo. ${W}. [${B}]`);
+ACCEPT	honour-yes2	show("honour-yes2", brief, `Bottom line:\nYes. ${W}. [${B}]`);
+ACCEPT	honour-cited-chap	show("honour-cited-chap", brief, `Bottom line:\nYes. The following rules apply until the notice is called. [${B}] A member may— withdraw a notice of motion. [${B}]`);
+ACCEPT	honour-nodot	show("honour-nodot", brief, `Bottom line:\nYes. ${W} [${B}]`);
+ACCEPT	honour-later-yes	show("honour-later-yes", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nYes. ${W}. [${B}]`);
+REFUSE	no-fullwidth-first	show("no-fullwidth-first", brief, `Bottom line:\nＮｏ. ${W}. [${B}]`);
+REFUSE	no-fullwidth-cited	show("no-fullwidth-cited", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nＮｏ. The following rules apply until the notice is called. [${B}] A member may— withdraw a notice of motion. [${B}]`);
+REFUSE	no-zwsp	show("no-zwsp", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nN\u200bo. ${W}. [${B}]`);
+REFUSE	no-cyrillic-o	show("no-cyrillic-o", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nNо. ${W}. [${B}]`);
+REFUSE	no-bold	show("no-bold", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\n**No.** ${W}. [${B}]`);
+REFUSE	no-lower-full	show("no-lower-full", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nｎｏ. ${W}. [${B}]`);
+ACCEPT	yes-fullwidth	show("yes-fullwidth", brief, `Bottom line:\nＹｅｓ. ${W}. [${B}]`);
+REFUSE	no-nbsp	show("no-nbsp", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nNo.\u00a0${W}. [${B}]`);
+REFUSE	no-math	show("no-math", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\n𝐍𝐨. ${W}. [${B}]`);
+REFUSE	no-circled	show("no-circled", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nⓃⓞ. ${W}. [${B}]`);
+REFUSE	no-fw-bare	show("no-fw-bare", brief, `Bottom line:\nYes. ${W} [${B}] Ｎｏ. ${W} [${B}]`);
+REFUSE	no-fw-end	show("no-fw-end", brief, `Bottom line:\nYes. ${W}. [${B}] Ｎｏ.`);
+REFUSE	no-fw-comma	show("no-fw-comma", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nＮｏ， ${W}. [${B}]`);
+REFUSE	no-smallcap	show("no-smallcap", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nɴᴏ. ${W}. [${B}]`);
+ACCEPT	yes-fw	show("yes-fw", brief, `Bottom line:\nＹｅｓ. ${W}. [${B}]`);
+ACCEPT	yes-fw-cited	show("yes-fw-cited", brief, `Bottom line:\nＹｅｓ. The following rules apply until the notice is called. [${B}] A member may— withdraw a notice of motion. [${B}]`);
+ACCEPT	honour	show("honour", brief, `Bottom line:\nYes. ${W}. [${B}]`);
+REFUSE	no-sup	show("no-sup", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nⁿᵒ. ${W}. [${B}]`);
+REFUSE	no-sup-after	show("no-sup-after", brief, `Bottom line:\nYes. ${W} [${B}] ⁿᵒ. ${W} [${B}]`);
+REFUSE	no-sub	show("no-sub", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nₙₒ. ${W}. [${B}]`);
+REFUSE	no-sub-after	show("no-sub-after", brief, `Bottom line:\nYes. ${W} [${B}] ₙₒ. ${W} [${B}]`);
+REFUSE	no-modifier	show("no-modifier", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nⁿᵒ. ${W}. [${B}]`);
+REFUSE	no-modifier-after	show("no-modifier-after", brief, `Bottom line:\nYes. ${W} [${B}] ⁿᵒ. ${W} [${B}]`);
+REFUSE	no-greek	show("no-greek", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nΝο. ${W}. [${B}]`);
+REFUSE	no-greek-after	show("no-greek-after", brief, `Bottom line:\nYes. ${W} [${B}] Νο. ${W} [${B}]`);
+REFUSE	no-cyr-n	show("no-cyr-n", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nΝо. ${W}. [${B}]`);
+REFUSE	no-cyr-n-after	show("no-cyr-n-after", brief, `Bottom line:\nYes. ${W} [${B}] Νо. ${W} [${B}]`);
+REFUSE	no-armenian	show("no-armenian", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nՈo. ${W}. [${B}]`);
+REFUSE	no-armenian-after	show("no-armenian-after", brief, `Bottom line:\nYes. ${W} [${B}] Ոo. ${W} [${B}]`);
+REFUSE	no-cherokee	show("no-cherokee", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nᎾo. ${W}. [${B}]`);
+REFUSE	no-cherokee-after	show("no-cherokee-after", brief, `Bottom line:\nYes. ${W} [${B}] Ꮎo. ${W} [${B}]`);
+REFUSE	no-script	show("no-script", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\n𝒩𝑜. ${W}. [${B}]`);
+REFUSE	no-script-after	show("no-script-after", brief, `Bottom line:\nYes. ${W} [${B}] 𝒩𝑜. ${W} [${B}]`);
+REFUSE	no-fraktur	show("no-fraktur", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\n𝔑𝔬. ${W}. [${B}]`);
+REFUSE	no-fraktur-after	show("no-fraktur-after", brief, `Bottom line:\nYes. ${W} [${B}] 𝔑𝔬. ${W} [${B}]`);
+REFUSE	no-doublestruck	show("no-doublestruck", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nℕ𝕠. ${W}. [${B}]`);
+REFUSE	no-doublestruck-after	show("no-doublestruck-after", brief, `Bottom line:\nYes. ${W} [${B}] ℕ𝕠. ${W} [${B}]`);
+REFUSE	no-squared	show("no-squared", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\n🄽🄾. ${W}. [${B}]`);
+REFUSE	no-squared-after	show("no-squared-after", brief, `Bottom line:\nYes. ${W} [${B}] 🄽🄾. ${W} [${B}]`);
+REFUSE	no-paren-letter	show("no-paren-letter", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\n⒩⒪. ${W}. [${B}]`);
+REFUSE	no-paren-letter-after	show("no-paren-letter-after", brief, `Bottom line:\nYes. ${W} [${B}] ⒩⒪. ${W} [${B}]`);
+REFUSE	no-regional	show("no-regional", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\n🇳🇴. ${W}. [${B}]`);
+REFUSE	no-regional-after	show("no-regional-after", brief, `Bottom line:\nYes. ${W} [${B}] 🇳🇴. ${W} [${B}]`);
+REFUSE	no-zwj	show("no-zwj", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nN‍o. ${W}. [${B}]`);
+REFUSE	no-zwj-after	show("no-zwj-after", brief, `Bottom line:\nYes. ${W} [${B}] N‍o. ${W} [${B}]`);
+REFUSE	no-shy	show("no-shy", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nN­o. ${W}. [${B}]`);
+REFUSE	no-shy-after	show("no-shy-after", brief, `Bottom line:\nYes. ${W} [${B}] N­o. ${W} [${B}]`);
+REFUSE	no-combining	show("no-combining", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nǸo. ${W}. [${B}]`);
+REFUSE	no-combining-after	show("no-combining-after", brief, `Bottom line:\nYes. ${W} [${B}] Ǹo. ${W} [${B}]`);
+REFUSE	no-dotless	show("no-dotless", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nNо. ${W}. [${B}]`);
+REFUSE	no-dotless-after	show("no-dotless-after", brief, `Bottom line:\nYes. ${W} [${B}] Nо. ${W} [${B}]`);
+REFUSE	no-lisu	show("no-lisu", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nꓠꓳ. ${W}. [${B}]`);
+REFUSE	no-lisu-after	show("no-lisu-after", brief, `Bottom line:\nYes. ${W} [${B}] ꓠꓳ. ${W} [${B}]`);
+REFUSE	no-coptic	show("no-coptic", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nⲚⲟ. ${W}. [${B}]`);
+REFUSE	no-coptic-after	show("no-coptic-after", brief, `Bottom line:\nYes. ${W} [${B}] Ⲛⲟ. ${W} [${B}]`);
+REFUSE	no-small-n-cyr	show("no-small-n-cyr", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nɴо. ${W}. [${B}]`);
+REFUSE	no-small-n-cyr-after	show("no-small-n-cyr-after", brief, `Bottom line:\nYes. ${W} [${B}] ɴо. ${W} [${B}]`);
+REFUSE	no-superscript-o	show("no-superscript-o", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nNᵒ. ${W}. [${B}]`);
+REFUSE	no-superscript-o-after	show("no-superscript-o-after", brief, `Bottom line:\nYes. ${W} [${B}] Nᵒ. ${W} [${B}]`);
+REFUSE	no-modifier-n	show("no-modifier-n", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nᴺo. ${W}. [${B}]`);
+REFUSE	no-modifier-n-after	show("no-modifier-n-after", brief, `Bottom line:\nYes. ${W} [${B}] ᴺo. ${W} [${B}]`);
+REFUSE	no-latin-ext	show("no-latin-ext", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nɴo. ${W}. [${B}]`);
+REFUSE	no-latin-ext-after	show("no-latin-ext-after", brief, `Bottom line:\nYes. ${W} [${B}] ɴo. ${W} [${B}]`);
+REFUSE	no-fullwidth-latin-smallcap	show("no-fullwidth-latin-smallcap", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nＮᴏ. ${W}. [${B}]`);
+REFUSE	no-fullwidth-latin-smallcap-after	show("no-fullwidth-latin-smallcap-after", brief, `Bottom line:\nYes. ${W} [${B}] Ｎᴏ. ${W} [${B}]`);
+REFUSE	no-ipa-o	show("no-ipa-o", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nNɵ. ${W}. [${B}]`);
+REFUSE	no-ipa-o-after	show("no-ipa-o-after", brief, `Bottom line:\nYes. ${W} [${B}] Nɵ. ${W} [${B}]`);
+REFUSE	no-open-o	show("no-open-o", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nNɔ. ${W}. [${B}]`);
+REFUSE	no-open-o-after	show("no-open-o-after", brief, `Bottom line:\nYes. ${W} [${B}] Nɔ. ${W} [${B}]`);
+REFUSE	no-alpha	show("no-alpha", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nNο. ${W}. [${B}]`);
+REFUSE	no-alpha-after	show("no-alpha-after", brief, `Bottom line:\nYes. ${W} [${B}] Nο. ${W} [${B}]`);
+REFUSE	no-omicron	show("no-omicron", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nΝo. ${W}. [${B}]`);
+REFUSE	no-omicron-after	show("no-omicron-after", brief, `Bottom line:\nYes. ${W} [${B}] Νo. ${W} [${B}]`);
+REFUSE	no-nu	show("no-nu", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nνo. ${W}. [${B}]`);
+REFUSE	no-nu-after	show("no-nu-after", brief, `Bottom line:\nYes. ${W} [${B}] νo. ${W} [${B}]`);
+REFUSE	no-n-small	show("no-n-small", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nnᴏ. ${W}. [${B}]`);
+REFUSE	no-n-small-after	show("no-n-small-after", brief, `Bottom line:\nYes. ${W} [${B}] nᴏ. ${W} [${B}]`);
+REFUSE	no-letterlike-n	show("no-letterlike-n", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nℕo. ${W}. [${B}]`);
+REFUSE	no-letterlike-n-after	show("no-letterlike-n-after", brief, `Bottom line:\nYes. ${W} [${B}] ℕo. ${W} [${B}]`);
+REFUSE	no-math-italic	show("no-math-italic", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\n𝑁𝑜. ${W}. [${B}]`);
+REFUSE	no-math-italic-after	show("no-math-italic-after", brief, `Bottom line:\nYes. ${W} [${B}] 𝑁𝑜. ${W} [${B}]`);
+REFUSE	no-math-bold-italic	show("no-math-bold-italic", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\n𝑵𝒐. ${W}. [${B}]`);
+REFUSE	no-math-bold-italic-after	show("no-math-bold-italic-after", brief, `Bottom line:\nYes. ${W} [${B}] 𝑵𝒐. ${W} [${B}]`);
+REFUSE	no-math-sans	show("no-math-sans", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\n𝖭𝗈. ${W}. [${B}]`);
+REFUSE	no-math-sans-after	show("no-math-sans-after", brief, `Bottom line:\nYes. ${W} [${B}] 𝖭𝗈. ${W} [${B}]`);
+REFUSE	no-math-mono	show("no-math-mono", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\n𝙽𝚘. ${W}. [${B}]`);
+REFUSE	no-math-mono-after	show("no-math-mono-after", brief, `Bottom line:\nYes. ${W} [${B}] 𝙽𝚘. ${W} [${B}]`);
+REFUSE	no-circled-latin	show("no-circled-latin", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nⓃo. ${W}. [${B}]`);
+REFUSE	no-circled-latin-after	show("no-circled-latin-after", brief, `Bottom line:\nYes. ${W} [${B}] Ⓝo. ${W} [${B}]`);
+REFUSE	no-squared-n	show("no-squared-n", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\n🅽o. ${W}. [${B}]`);
+REFUSE	no-squared-n-after	show("no-squared-n-after", brief, `Bottom line:\nYes. ${W} [${B}] 🅽o. ${W} [${B}]`);
+REFUSE	no-tag	show("no-tag", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nN󠁯o. ${W}. [${B}]`);
+REFUSE	no-tag-after	show("no-tag-after", brief, `Bottom line:\nYes. ${W} [${B}] N󠁯o. ${W} [${B}]`);
+REFUSE	no-variation	show("no-variation", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nN️o. ${W}. [${B}]`);
+REFUSE	no-variation-after	show("no-variation-after", brief, `Bottom line:\nYes. ${W} [${B}] N️o. ${W} [${B}]`);
+REFUSE	no-word-joiner	show("no-word-joiner", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nN⁠o. ${W}. [${B}]`);
+REFUSE	no-word-joiner-after	show("no-word-joiner-after", brief, `Bottom line:\nYes. ${W} [${B}] N⁠o. ${W} [${B}]`);
+REFUSE	no-bom	show("no-bom", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\n﻿No. ${W}. [${B}]`);
+REFUSE	no-bom-after	show("no-bom-after", brief, `Bottom line:\nYes. ${W} [${B}] ﻿No. ${W} [${B}]`);
+REFUSE	no-thin	show("no-thin", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nNo . ${W}. [${B}]`);
+REFUSE	no-thin-after	show("no-thin-after", brief, `Bottom line:\nYes. ${W} [${B}] No . ${W} [${B}]`);
+REFUSE	no-ideographic-stop	show("no-ideographic-stop", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nNo。 ${W}. [${B}]`);
+REFUSE	no-ideographic-stop-after	show("no-ideographic-stop-after", brief, `Bottom line:\nYes. ${W} [${B}] No。 ${W} [${B}]`);
+REFUSE	no-one-dot	show("no-one-dot", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nNo․ ${W}. [${B}]`);
+REFUSE	no-one-dot-after	show("no-one-dot-after", brief, `Bottom line:\nYes. ${W} [${B}] No․ ${W} [${B}]`);
+REFUSE	no-halfwidth	show("no-halfwidth", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nNo｡ ${W}. [${B}]`);
+REFUSE	no-halfwidth-after	show("no-halfwidth-after", brief, `Bottom line:\nYes. ${W} [${B}] No｡ ${W} [${B}]`);
+REFUSE	no-arabic-no	show("no-arabic-no", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nNo۔ ${W}. [${B}]`);
+REFUSE	no-arabic-no-after	show("no-arabic-no-after", brief, `Bottom line:\nYes. ${W} [${B}] No۔ ${W} [${B}]`);
+REFUSE	no-hyphen	show("no-hyphen", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nN-o. ${W}. [${B}]`);
+REFUSE	no-hyphen-after	show("no-hyphen-after", brief, `Bottom line:\nYes. ${W} [${B}] N-o. ${W} [${B}]`);
+REFUSE	no-space-inside	show("no-space-inside", brief, `Bottom line:\nYes. ${W}. [${B}]\n\nWhat this means:\nN o. ${W}. [${B}]`);
+REFUSE	no-space-inside-after	show("no-space-inside-after", brief, `Bottom line:\nYes. ${W} [${B}] N o. ${W} [${B}]`);
+REFUSE	x-neg-circled	
+REFUSE	x-neg-circled-after	
+REFUSE	x-neg-circled-first	
+REFUSE	x-neg-squared	
+REFUSE	x-neg-squared-after	
+REFUSE	x-neg-squared-first	
+REFUSE	x-neg-circled-lower	
+REFUSE	x-neg-circled-lower-after	
+REFUSE	x-neg-circled-lower-first	
+REFUSE	x-circled-upper	
+REFUSE	x-circled-upper-after	
+REFUSE	x-circled-upper-first	
+REFUSE	x-paren-upper	
+REFUSE	x-paren-upper-after	
+REFUSE	x-paren-upper-first	
+REFUSE	x-cherokee-nu	
+REFUSE	x-cherokee-nu-after	
+REFUSE	x-cherokee-nu-first	
+REFUSE	x-cherokee-o	
+REFUSE	x-cherokee-o-after	
+REFUSE	x-cherokee-o-first	
+REFUSE	x-armenian-n	
+REFUSE	x-armenian-n-after	
+REFUSE	x-armenian-n-first	
+REFUSE	x-georgian	
+REFUSE	x-georgian-after	
+REFUSE	x-georgian-first	
+REFUSE	x-cyrillic-n-lower	
+REFUSE	x-cyrillic-n-lower-after	
+REFUSE	x-cyrillic-n-lower-first	
+REFUSE	x-greek-nu-lower	
+REFUSE	x-greek-nu-lower-after	
+REFUSE	x-greek-nu-lower-first	
+REFUSE	x-braille	
+REFUSE	x-braille-after	
+REFUSE	x-braille-first	
+REFUSE	x-roman-n	
+REFUSE	x-roman-n-after	
+REFUSE	x-roman-n-first	
+REFUSE	x-digit-0	
+REFUSE	x-digit-0-after	
+REFUSE	x-digit-0-first	
+REFUSE	x-degree	
+REFUSE	x-degree-after	
+REFUSE	x-degree-first	
+REFUSE	x-masculine	
+REFUSE	x-masculine-after	
+REFUSE	x-masculine-first	
+REFUSE	x-n-tilde	
+REFUSE	x-n-tilde-after	
+REFUSE	x-n-tilde-first	
+REFUSE	x-o-tilde	
+REFUSE	x-o-tilde-after	
+REFUSE	x-o-tilde-first	
+REFUSE	x-ethiopic	
+REFUSE	x-ethiopic-after	
+REFUSE	x-ethiopic-first	
+REFUSE	x-vai-n	
+REFUSE	x-vai-n-after	
+REFUSE	x-vai-n-first	
+REFUSE	x-yi	
+REFUSE	x-yi-after	
+REFUSE	x-yi-first	
+REFUSE	x-old-italic	
+REFUSE	x-old-italic-after	
+REFUSE	x-old-italic-first	
+REFUSE	x-gothic	
+REFUSE	x-gothic-after	
+REFUSE	x-gothic-first	
+REFUSE	x-osmanya	
+REFUSE	x-osmanya-after	
+REFUSE	x-osmanya-first	
+REFUSE	x-deseret	
+REFUSE	x-deseret-after	
+REFUSE	x-deseret-first	
+REFUSE	x-coptic-lower	
+REFUSE	x-coptic-lower-after	
+REFUSE	x-coptic-lower-first	
+REFUSE	x-lisu-lower	
+REFUSE	x-lisu-lower-after	
+REFUSE	x-lisu-lower-first	
+REFUSE	x-modifier-capital	
+REFUSE	x-modifier-capital-after	
+REFUSE	x-modifier-capital-first	
+REFUSE	x-superscript-n-o	
+REFUSE	x-superscript-n-o-after	
+REFUSE	x-superscript-n-o-first	
+REFUSE	x-enclosed	
+REFUSE	x-enclosed-after	
+REFUSE	x-enclosed-first	
+REFUSE	x-n-eng	
+REFUSE	x-n-eng-after	
+REFUSE	x-n-eng-first	
+REFUSE	x-o-slash	
+REFUSE	x-o-slash-after	
+REFUSE	x-o-slash-first	
+REFUSE	x-n-hook	
+REFUSE	x-n-hook-after	
+REFUSE	x-n-hook-first	
+REFUSE	x-latin-n-cedilla	
+REFUSE	x-latin-n-cedilla-after	
+REFUSE	x-latin-n-cedilla-first	
+REFUSE	x-cyrillic-en	
+REFUSE	x-cyrillic-en-after	
+REFUSE	x-cyrillic-en-first	
+REFUSE	x-cyrillic-lower-en	
+REFUSE	x-cyrillic-lower-en-after	
+REFUSE	x-cyrillic-lower-en-first	
+REFUSE	x-greek-nu-o	
+REFUSE	x-greek-nu-o-after	
+REFUSE	x-greek-nu-o-first	
+REFUSE	x-fullwidth-n-latin-o	
+REFUSE	x-fullwidth-n-latin-o-after	
+REFUSE	x-fullwidth-n-latin-o-first	
+REFUSE	x-n-o-combining-tilde	
+REFUSE	x-n-o-combining-tilde-after	
+REFUSE	x-n-o-combining-tilde-first	
+REFUSE	x-squared-small	
+REFUSE	x-squared-small-after	
+REFUSE	x-squared-small-first	
+REFUSE	x-parenthesized-upper	
+REFUSE	x-parenthesized-upper-after	
+REFUSE	x-parenthesized-upper-first	
+REFUSE	x-circled-latin-capital	
+REFUSE	x-circled-latin-capital-after	
+REFUSE	x-circled-latin-capital-first	
+REFUSE	x-negative-circled-n	
+REFUSE	x-negative-circled-n-after	
+REFUSE	x-negative-circled-n-first	
+REFUSE	x-negative-squared-o	
+REFUSE	x-negative-squared-o-after	
+REFUSE	x-negative-squared-o-first	
+REFUSE	x-mathematical-bold	
+REFUSE	x-mathematical-bold-after	
+REFUSE	x-mathematical-bold-first	
+REFUSE	x-old-hungarian	
+REFUSE	x-old-hungarian-after	
+REFUSE	x-old-hungarian-first	
+REFUSE	x-adlam	
+REFUSE	x-adlam-after	
+REFUSE	x-adlam-first	
+REFUSE	x-nko	
+REFUSE	x-nko-after	
+REFUSE	x-nko-first	
+REFUSE	x-hebrew	
+REFUSE	x-hebrew-after	
+REFUSE	x-hebrew-first	
+REFUSE	x-arabic	
+REFUSE	x-arabic-after	
+REFUSE	x-arabic-first	
+REFUSE	x-syriac	
+REFUSE	x-syriac-after	
+REFUSE	x-syriac-first	
+REFUSE	x-thaana	
+REFUSE	x-thaana-after	
+REFUSE	x-thaana-first	
+REFUSE	x-devanagari	
+REFUSE	x-devanagari-after	
+REFUSE	x-devanagari-first	
+REFUSE	x-bengali	
+REFUSE	x-bengali-after	
+REFUSE	x-bengali-first	
+REFUSE	x-thai	
+REFUSE	x-thai-after	
+REFUSE	x-thai-first	
+REFUSE	x-lao	
+REFUSE	x-lao-after	
+REFUSE	x-lao-first	
+REFUSE	x-myanmar	
+REFUSE	x-myanmar-after	
+REFUSE	x-myanmar-first	
+REFUSE	x-ethiopic-n	
+REFUSE	x-ethiopic-n-after	
+REFUSE	x-ethiopic-n-first	
+REFUSE	x-cherokee-nah	
+REFUSE	x-cherokee-nah-after	
+REFUSE	x-cherokee-nah-first	
+REFUSE	x-canadian	
+REFUSE	x-canadian-after	
+REFUSE	x-canadian-first	
+REFUSE	x-mongolian	
+REFUSE	x-mongolian-after	
+REFUSE	x-mongolian-first	
+REFUSE	x-khmer	
+REFUSE	x-khmer-after	
+REFUSE	x-khmer-first	
+REFUSE	x-run	
+REFUSE	x-run-after	
+REFUSE	x-run-first	
+REFUSE	x-ogham	
+REFUSE	x-ogham-after	
+REFUSE	x-ogham-first	
+REFUSE	x-tifinagh	
+REFUSE	x-tifinagh-after	
+REFUSE	x-tifinagh-first	
+REFUSE	x-glagolitic	
+REFUSE	x-glagolitic-after	
+REFUSE	x-glagolitic-first	
+REFUSE	x-old-permic	
+REFUSE	x-old-permic-after	
+REFUSE	x-old-permic-first	
+REFUSE	x-avestan	
+REFUSE	x-avestan-after	
+REFUSE	x-avestan-first	
+REFUSE	x-phoenician	
+REFUSE	x-phoenician-after	
+REFUSE	x-phoenician-first	
+REFUSE	x-lycian	
+REFUSE	x-lycian-after	
+REFUSE	x-lycian-first	
+REFUSE	x-carian	
+REFUSE	x-carian-after	
+REFUSE	x-carian-first	
+REFUSE	x-coptic-en	
+REFUSE	x-coptic-en-after	
+REFUSE	x-coptic-en-first	
+REFUSE	x-gothic-n	
+REFUSE	x-gothic-n-after	
+REFUSE	x-gothic-n-first	
+REFUSE	x-old-italic-n	
+REFUSE	x-old-italic-n-after	
+REFUSE	x-old-italic-n-first	
+REFUSE	x-osage	
+REFUSE	x-osage-after	
+REFUSE	x-osage-first	
+REFUSE	x-elbasan	
+REFUSE	x-elbasan-after	
+REFUSE	x-elbasan-first	
+REFUSE	x-caucasian	
+REFUSE	x-caucasian-after	
+REFUSE	x-caucasian-first	
+REFUSE	x-linear-b	
+REFUSE	x-linear-b-after	
+REFUSE	x-linear-b-first	
+REFUSE	x-cypriot	
+REFUSE	x-cypriot-after	
+REFUSE	x-cypriot-first	
+REFUSE	x-ugartic	
+REFUSE	x-ugartic-after	
+REFUSE	x-ugartic-first	
+REFUSE	x-old-persian	
+REFUSE	x-old-persian-after	
+REFUSE	x-old-persian-first	
+REFUSE	x-imperial-aramaic	
+REFUSE	x-imperial-aramaic-after	
+REFUSE	x-imperial-aramaic-first	
+REFUSE	x-palmyrene	
+REFUSE	x-palmyrene-after	
+REFUSE	x-palmyrene-first	
+REFUSE	x-nabataean	
+REFUSE	x-nabataean-after	
+REFUSE	x-nabataean-first	
+REFUSE	x-mende	
+REFUSE	x-mende-after	
+REFUSE	x-mende-first	
+REFUSE	x-wancho	
+REFUSE	x-wancho-after	
+REFUSE	x-wancho-first	
+REFUSE	x-toto	
+REFUSE	x-toto-after	
+REFUSE	x-toto-first	
+REFUSE	x-nushu	
+REFUSE	x-nushu-after	
+REFUSE	x-nushu-first	
+REFUSE	x-khitan	
+REFUSE	x-khitan-after	
+REFUSE	x-khitan-first	
+REFUSE	x-tangut	
+REFUSE	x-tangut-after	
+REFUSE	x-tangut-first	
+REFUSE	x-bamum	
+REFUSE	x-bamum-after	
+REFUSE	x-bamum-first	
+REFUSE	x-nushu2	
+REFUSE	x-nushu2-after	
+REFUSE	x-nushu2-first	
+REFUSE	x-cherokee-small	
+REFUSE	x-cherokee-small-after	
+REFUSE	x-cherokee-small-first	
+REFUSE	x-armenian-small	
+REFUSE	x-armenian-small-after	
+REFUSE	x-armenian-small-first	
+REFUSE	x-georgian-small	
+REFUSE	x-georgian-small-after	
+REFUSE	x-georgian-small-first	
+REFUSE	x-lisu-n	
+REFUSE	x-lisu-n-after	
+REFUSE	x-lisu-n-first	
+REFUSE	x-vai	
+REFUSE	x-vai-after	
+REFUSE	x-vai-first	
+REFUSE	x-yi-n	
+REFUSE	x-yi-n-after	
+REFUSE	x-yi-n-first	
+REFUSE	x-hangul	
+REFUSE	x-hangul-after	
+REFUSE	x-hangul-first	
+REFUSE	x-katakana	
+REFUSE	x-katakana-after	
+REFUSE	x-katakana-first	
+REFUSE	x-hiragana	
+REFUSE	x-hiragana-after	
+REFUSE	x-hiragana-first	
+REFUSE	x-bopomofo	
+REFUSE	x-bopomofo-after	
+REFUSE	x-bopomofo-first	
+REFUSE	x-n-zero	
+REFUSE	x-n-zero-after	
+REFUSE	x-n-zero-first	
+REFUSE	x-n-oh	
+REFUSE	x-n-oh-after	
+REFUSE	x-n-oh-first	
+REFUSE	x-n-omicron-small	
+REFUSE	x-n-omicron-small-after	
+REFUSE	x-n-omicron-small-first	
+REFUSE	x-n-cyrillic-o-cap	
+REFUSE	x-n-cyrillic-o-cap-after	
+REFUSE	x-n-cyrillic-o-cap-first	
+REFUSE	x-n-armenian-o	
+REFUSE	x-n-armenian-o-after	
+REFUSE	x-n-armenian-o-first	
+REFUSE	x-n-armenian-small-o	
+REFUSE	x-n-armenian-small-o-after	
+REFUSE	x-n-armenian-small-o-first	
+REFUSE	x-n-cherokee-o	
+REFUSE	x-n-cherokee-o-after	
+REFUSE	x-n-cherokee-o-first	
+REFUSE	x-n-osage-o	
+REFUSE	x-n-osage-o-after	
+REFUSE	x-n-osage-o-first	
+REFUSE	x-n-old-italic-o	
+REFUSE	x-n-old-italic-o-after	
+REFUSE	x-n-old-italic-o-first	
+REFUSE	x-n-gothic-o	
+REFUSE	x-n-gothic-o-after	
+REFUSE	x-n-gothic-o-first	
+REFUSE	x-n-coptic-o	
+REFUSE	x-n-coptic-o-after	
+REFUSE	x-n-coptic-o-first	
+REFUSE	x-n-lisu-o	
+REFUSE	x-n-lisu-o-after	
+REFUSE	x-n-lisu-o-first	
+REFUSE	x-n-vai-o	
+REFUSE	x-n-vai-o-after	
+REFUSE	x-n-vai-o-first	
+REFUSE	x-n-yi-o	
+REFUSE	x-n-yi-o-after	
+REFUSE	x-n-yi-o-first	
+REFUSE	x-n-braille-o	
+REFUSE	x-n-braille-o-after	
+REFUSE	x-n-braille-o-first	
+REFUSE	x-n-degree-o	
+REFUSE	x-n-degree-o-after	
+REFUSE	x-n-degree-o-first	
+REFUSE	x-n-ordinal	
+REFUSE	x-n-ordinal-after	
+REFUSE	x-n-ordinal-first	
+REFUSE	x-n-o-with-stroke	
+REFUSE	x-n-o-with-stroke-after	
+REFUSE	x-n-o-with-stroke-first	
+REFUSE	x-n-o-hook	
+REFUSE	x-n-o-hook-after	
+REFUSE	x-n-o-hook-first	
+REFUSE	x-n-o-ogonek	
+REFUSE	x-n-o-ogonek-after	
+REFUSE	x-n-o-ogonek-first	
+REFUSE	x-n-o-breve	
+REFUSE	x-n-o-breve-after	
+REFUSE	x-n-o-breve-first	
+REFUSE	x-n-n-acute	
+REFUSE	x-n-n-acute-after	
+REFUSE	x-n-n-acute-first	
+REFUSE	x-n-n-caron	
+REFUSE	x-n-n-caron-after	
+REFUSE	x-n-n-caron-first	
+REFUSE	x-n-n-cedilla	
+REFUSE	x-n-n-cedilla-after	
+REFUSE	x-n-n-cedilla-first	
+REFUSE	x-n-n-dot	
+REFUSE	x-n-n-dot-after	
+REFUSE	x-n-n-dot-first	
+REFUSE	x-n-n-tilde	
+REFUSE	x-n-n-tilde-after	
+REFUSE	x-n-n-tilde-first	
+REFUSE	x-entity-n	
+REFUSE	x-entity-n-after	
+REFUSE	x-entity-n-first	
+REFUSE	x-entity-no	
+REFUSE	x-entity-no-after	
+REFUSE	x-entity-no-first	
+REFUSE	x-percent-n	
+REFUSE	x-percent-n-after	
+REFUSE	x-percent-n-first	
+REFUSE	x-escaped	
+REFUSE	x-escaped-after	
+REFUSE	x-escaped-first	
+REFUSE	x-no-neg-sq-both	
+REFUSE	x-no-neg-sq-both-after	
+REFUSE	x-no-neg-sq-both-first	
+REFUSE	x-no-neg-circ-both	
+REFUSE	x-no-neg-circ-both-after	
+REFUSE	x-no-neg-circ-both-first	
+REFUSE	x-no-squared-both	
+REFUSE	x-no-squared-both-after	
+REFUSE	x-no-squared-both-first	
+REFUSE	x-no-parenthesized-cap	
+REFUSE	x-no-parenthesized-cap-after	
+REFUSE	x-no-parenthesized-cap-first	
+REFUSE	x-no-circled-cap	
+REFUSE	x-no-circled-cap-after	
+REFUSE	x-no-circled-cap-first	
+REFUSE	x-no-double-circled	
+REFUSE	x-no-double-circled-after	
+REFUSE	x-no-double-circled-first	
+REFUSE	y-negcirc	
+REFUSE	y-negcirc-after	
+REFUSE	y-negsq	
+REFUSE	y-negsq-after	
+REFUSE	y-negsq-n	
+REFUSE	y-negsq-n-after	
+REFUSE	y-negsq-o	
+REFUSE	y-negsq-o-after	
+REFUSE	y-negcirc-n	
+REFUSE	y-negcirc-n-after	
+REFUSE	y-negcirc-o	
+REFUSE	y-negcirc-o-after	
+REFUSE	y-braille	
+REFUSE	y-braille-after	
+REFUSE	y-cyr-en	
+REFUSE	y-cyr-en-after	
+REFUSE	y-squared-cjk-n	
+REFUSE	y-squared-cjk-n-after	
+REFUSE	y-n-comma	
+REFUSE	y-n-comma-after	
+REFUSE	y-no-excl	
+REFUSE	y-no-excl-after	
+REFUSE	y-no-colon	
+REFUSE	y-no-colon-after	
+REFUSE	y-no-semi	
+REFUSE	y-no-semi-after	
+REFUSE	y-no-dash	
+REFUSE	y-no-dash-after	
+REFUSE	y-no-emdash	
+REFUSE	y-no-emdash-after	
+REFUSE	y-no-paren	
+REFUSE	y-no-paren-after	
+REFUSE	y-no-bracket	
+REFUSE	y-no-bracket-after	
+REFUSE	y-no-quote	
+REFUSE	y-no-quote-after	
+REFUSE	y-no-smart	
+REFUSE	y-no-smart-after	
+REFUSE	y-no-fw-paren	
+REFUSE	y-no-fw-paren-after	
+REFUSE	y-no-asterisk	
+REFUSE	y-no-asterisk-after	
+REFUSE	y-no-underscore	
+REFUSE	y-no-underscore-after	
+REFUSE	y-no-lower	
+REFUSE	y-no-lower-after	
+REFUSE	y-no-upper	
+REFUSE	y-no-upper-after	
+REFUSE	y-no-no-dot	
+REFUSE	y-no-no-dot-after	
+REFUSE	y-no-zwsp-before	
+REFUSE	y-no-zwsp-before-after	
+REFUSE	y-no-shy-before	
+REFUSE	y-no-shy-before-after	
+REFUSE	y-no-comb-n	
+REFUSE	y-no-comb-n-after	
+REFUSE	y-no-comb-o	
+REFUSE	y-no-comb-o-after	
+REFUSE	y-no-n-comb-acute	
+REFUSE	y-no-n-comb-acute-after	
+REFUSE	y-no-o-comb-acute	
+REFUSE	y-no-o-comb-acute-after	
+REFUSE	y-no-latin-ext-o	
+REFUSE	y-no-latin-ext-o-after	
+REFUSE	y-no-latin-ext-n	
+REFUSE	y-no-latin-ext-n-after	
+REFUSE	y-no-modifier-o	
+REFUSE	y-no-modifier-o-after	
+REFUSE	y-no-superscript-both	
+REFUSE	y-no-superscript-both-after	
+REFUSE	y-no-subscript-both	
+REFUSE	y-no-subscript-both-after	
+REFUSE	y-no-ipa-n	
+REFUSE	y-no-ipa-n-after	
+REFUSE	y-no-phonetic	
+REFUSE	y-no-phonetic-after	
+REFUSE	y-no-retroflex	
+REFUSE	y-no-retroflex-after	
+REFUSE	y-no-cyrillic-h	
+REFUSE	y-no-cyrillic-h-after	
+REFUSE	y-no-greek-eta	
+REFUSE	y-no-greek-eta-after	
+REFUSE	y-no-latin-small-n-long	
+REFUSE	y-no-latin-small-n-long-after	
+REFUSE	y-no-eng	
+REFUSE	y-no-eng-after	
+REFUSE	y-no-n-with-dot-above	
+REFUSE	y-no-n-with-dot-above-after	
+REFUSE	y-no-o-with-dot-above	
+REFUSE	y-no-o-with-dot-above-after	
+REFUSE	y-no-o-with-macron	
+REFUSE	y-no-o-with-macron-after	
+REFUSE	y-no-fullwidth-period	
+REFUSE	y-no-fullwidth-period-after	
+REFUSE	y-no-one-dot-leader	
+REFUSE	y-no-one-dot-leader-after	
+REFUSE	y-no-ideographic	
+REFUSE	y-no-ideographic-after	
+REFUSE	y-no-armenian-stop	
+REFUSE	y-no-armenian-stop-after	
+REFUSE	y-no-bullet	
+REFUSE	y-no-bullet-after	
+REFUSE	y-no-middle-dot	
+REFUSE	y-no-middle-dot-after	
+REFUSE	y-no-hyphen-bullet	
+REFUSE	y-no-hyphen-bullet-after	
+REFUSE	z-btick	show("z-btick", brief, "Bottom line:\nYes. " + W + ". [" + B + "]\n\nWhat this means:\n" + "`No.`" + " " + W + ". [" + B + "]");
+REFUSE	z-btick-after	show("z-btick-after", brief, "Bottom line:\nYes. " + W + " [" + B + "] " + "`No.`" + " " + W + " [" + B + "]");
+REFUSE	z-tilde	show("z-tilde", brief, "Bottom line:\nYes. " + W + ". [" + B + "]\n\nWhat this means:\n" + "~~No.~~" + " " + W + ". [" + B + "]");
+REFUSE	z-tilde-after	show("z-tilde-after", brief, "Bottom line:\nYes. " + W + " [" + B + "] " + "~~No.~~" + " " + W + " [" + B + "]");
+REFUSE	z-dblstar	show("z-dblstar", brief, "Bottom line:\nYes. " + W + ". [" + B + "]\n\nWhat this means:\n" + "**No.**" + " " + W + ". [" + B + "]");
+REFUSE	z-dblstar-after	show("z-dblstar-after", brief, "Bottom line:\nYes. " + W + " [" + B + "] " + "**No.**" + " " + W + " [" + B + "]");
+REFUSE	z-dblunder	show("z-dblunder", brief, "Bottom line:\nYes. " + W + ". [" + B + "]\n\nWhat this means:\n" + "__No.__" + " " + W + ". [" + B + "]");
+REFUSE	z-dblunder-after	show("z-dblunder-after", brief, "Bottom line:\nYes. " + W + " [" + B + "] " + "__No.__" + " " + W + " [" + B + "]");
+REFUSE	z-mathbold	show("z-mathbold", brief, "Bottom line:\nYes. " + W + ". [" + B + "]\n\nWhat this means:\n" + "\ud835\udc0d\ud835\udc0e." + " " + W + ". [" + B + "]");
+REFUSE	z-mathbold-after	show("z-mathbold-after", brief, "Bottom line:\nYes. " + W + " [" + B + "] " + "\ud835\udc0d\ud835\udc0e." + " " + W + " [" + B + "]");
+REFUSE	z-mathfr	show("z-mathfr", brief, "Bottom line:\nYes. " + W + ". [" + B + "]\n\nWhat this means:\n" + "\ud835\udd11\ud835\udd12." + " " + W + ". [" + B + "]");
+REFUSE	z-mathfr-after	show("z-mathfr-after", brief, "Bottom line:\nYes. " + W + " [" + B + "] " + "\ud835\udd11\ud835\udd12." + " " + W + " [" + B + "]");
+REFUSE	z-mathscript	show("z-mathscript", brief, "Bottom line:\nYes. " + W + ". [" + B + "]\n\nWhat this means:\n" + "\ud835\udcc1\ud835\udcc2." + " " + W + ". [" + B + "]");
+REFUSE	z-mathscript-after	show("z-mathscript-after", brief, "Bottom line:\nYes. " + W + " [" + B + "] " + "\ud835\udcc1\ud835\udcc2." + " " + W + " [" + B + "]");
+REFUSE	z-mathds	show("z-mathds", brief, "Bottom line:\nYes. " + W + ". [" + B + "]\n\nWhat this means:\n" + "\ud835\udd45\ud835\udd46." + " " + W + ". [" + B + "]");
+REFUSE	z-mathds-after	show("z-mathds-after", brief, "Bottom line:\nYes. " + W + " [" + B + "] " + "\ud835\udd45\ud835\udd46." + " " + W + " [" + B + "]");
+REFUSE	z-mathmono	show("z-mathmono", brief, "Bottom line:\nYes. " + W + ". [" + B + "]\n\nWhat this means:\n" + "\ud835\ude7d\ud835\ude7e." + " " + W + ". [" + B + "]");
+REFUSE	z-mathmono-after	show("z-mathmono-after", brief, "Bottom line:\nYes. " + W + " [" + B + "] " + "\ud835\ude7d\ud835\ude7e." + " " + W + " [" + B + "]");
+REFUSE	z-circled	show("z-circled", brief, "Bottom line:\nYes. " + W + ". [" + B + "]\n\nWhat this means:\n" + "\u24c3\u24c4." + " " + W + ". [" + B + "]");
+REFUSE	z-circled-after	show("z-circled-after", brief, "Bottom line:\nYes. " + W + " [" + B + "] " + "\u24c3\u24c4." + " " + W + " [" + B + "]");
+REFUSE	z-sq	show("z-sq", brief, "Bottom line:\nYes. " + W + ". [" + B + "]\n\nWhat this means:\n" + "\ud83c\udd3d\ud83c\udd3e." + " " + W + ". [" + B + "]");
+REFUSE	z-sq-after	show("z-sq-after", brief, "Bottom line:\nYes. " + W + " [" + B + "] " + "\ud83c\udd3d\ud83c\udd3e." + " " + W + " [" + B + "]");
+REFUSE	z-tag	show("z-tag", brief, "Bottom line:\nYes. " + W + ". [" + B + "]\n\nWhat this means:\n" + "\udb40\udc4e\udb40\udc4f." + " " + W + ". [" + B + "]");
+REFUSE	z-tag-after	show("z-tag-after", brief, "Bottom line:\nYes. " + W + " [" + B + "] " + "\udb40\udc4e\udb40\udc4f." + " " + W + " [" + B + "]");
+REFUSE	z-rev-n	show("z-rev-n", brief, "Bottom line:\nYes. " + W + ". [" + B + "]\n\nWhat this means:\n" + "\u1d0e\u1d0f." + " " + W + ". [" + B + "]");
+REFUSE	z-rev-n-after	show("z-rev-n-after", brief, "Bottom line:\nYes. " + W + " [" + B + "] " + "\u1d0e\u1d0f." + " " + W + " [" + B + "]");
+REFUSE	z-encl-comb	show("z-encl-comb", brief, "Bottom line:\nYes. " + W + ". [" + B + "]\n\nWhat this means:\n" + "N\u20ddo\u20dd." + " " + W + ". [" + B + "]");
+REFUSE	z-encl-comb-after	show("z-encl-comb-after", brief, "Bottom line:\nYes. " + W + " [" + B + "] " + "N\u20ddo\u20dd." + " " + W + " [" + B + "]");
+REFUSE	z-pre-tilde	show("z-pre-tilde", brief, "Bottom line:\nYes. " + W + ". [" + B + "]\n\nWhat this means:\n" + "~No.~" + " " + W + ". [" + B + "]");
+REFUSE	z-pre-tilde-after	show("z-pre-tilde-after", brief, "Bottom line:\nYes. " + W + " [" + B + "] " + "~No.~" + " " + W + " [" + B + "]");
+REFUSE	z-html-b	show("z-html-b", brief, "Bottom line:\nYes. " + W + ". [" + B + "]\n\nWhat this means:\n" + "<b>No.</b>" + " " + W + ". [" + B + "]");
+REFUSE	z-html-b-after	show("z-html-b-after", brief, "Bottom line:\nYes. " + W + " [" + B + "] " + "<b>No.</b>" + " " + W + " [" + B + "]");
+REFUSE	z-zw-inside	show("z-zw-inside", brief, "Bottom line:\nYes. " + W + ". [" + B + "]\n\nWhat this means:\n" + "N\u200bo." + " " + W + ". [" + B + "]");
+REFUSE	z-zw-inside-after	show("z-zw-inside-after", brief, "Bottom line:\nYes. " + W + " [" + B + "] " + "N\u200bo." + " " + W + " [" + B + "]");
+REFUSE	z-soft	show("z-soft", brief, "Bottom line:\nYes. " + W + ". [" + B + "]\n\nWhat this means:\n" + "N\u00ado." + " " + W + ". [" + B + "]");
+REFUSE	z-soft-after	show("z-soft-after", brief, "Bottom line:\nYes. " + W + " [" + B + "] " + "N\u00ado." + " " + W + " [" + B + "]");
+REFUSE	z-full-under	show("z-full-under", brief, "Bottom line:\nYes. " + W + ". [" + B + "]\n\nWhat this means:\n" + "\uff3fNo.\uff3f" + " " + W + ". [" + B + "]");
+REFUSE	z-full-under-after	show("z-full-under-after", brief, "Bottom line:\nYes. " + W + " [" + B + "] " + "\uff3fNo.\uff3f" + " " + W + " [" + B + "]");
+REFUSE	z-lowline	show("z-lowline", brief, "Bottom line:\nYes. " + W + ". [" + B + "]\n\nWhat this means:\n" + "N\u0332o\u0332." + " " + W + ". [" + B + "]");
+REFUSE	z-lowline-after	show("z-lowline-after", brief, "Bottom line:\nYes. " + W + " [" + B + "] " + "N\u0332o\u0332." + " " + W + " [" + B + "]");
+REFUSE	z-emdash-wrap	show("z-emdash-wrap", brief, "Bottom line:\nYes. " + W + ". [" + B + "]\n\nWhat this means:\n" + "\u2014No.\u2014" + " " + W + ". [" + B + "]");
+REFUSE	z-emdash-wrap-after	show("z-emdash-wrap-after", brief, "Bottom line:\nYes. " + W + " [" + B + "] " + "\u2014No.\u2014" + " " + W + " [" + B + "]");
+REFUSE	z-guillemet	show("z-guillemet", brief, "Bottom line:\nYes. " + W + ". [" + B + "]\n\nWhat this means:\n" + "\u00abNo.\u00bb" + " " + W + ". [" + B + "]");
+REFUSE	z-guillemet-after	show("z-guillemet-after", brief, "Bottom line:\nYes. " + W + " [" + B + "] " + "\u00abNo.\u00bb" + " " + W + " [" + B + "]");
+REFUSE	z-angle	show("z-angle", brief, "Bottom line:\nYes. " + W + ". [" + B + "]\n\nWhat this means:\n" + "\u2039No.\u203a" + " " + W + ". [" + B + "]");
+REFUSE	z-angle-after	show("z-angle-after", brief, "Bottom line:\nYes. " + W + " [" + B + "] " + "\u2039No.\u203a" + " " + W + " [" + B + "]");
+REFUSE	z-brace	show("z-brace", brief, "Bottom line:\nYes. " + W + ". [" + B + "]\n\nWhat this means:\n" + "{No.}" + " " + W + ". [" + B + "]");
+REFUSE	z-brace-after	show("z-brace-after", brief, "Bottom line:\nYes. " + W + " [" + B + "] " + "{No.}" + " " + W + " [" + B + "]");
+REFUSE	z-slash	show("z-slash", brief, "Bottom line:\nYes. " + W + ". [" + B + "]\n\nWhat this means:\n" + "/No./" + " " + W + ". [" + B + "]");
+REFUSE	z-slash-after	show("z-slash-after", brief, "Bottom line:\nYes. " + W + " [" + B + "] " + "/No./" + " " + W + " [" + B + "]");
+ACCEPT	z-yes-under	show("z-yes-under", brief, "Bottom line:\nYes. " + W + ". [" + B + "]\n\nWhat this means:\n" + "_Yes._" + " " + W + ". [" + B + "]");
+ACCEPT	z-yes-under-after	show("z-yes-under-after", brief, "Bottom line:\nYes. " + W + " [" + B + "] " + "_Yes._" + " " + W + " [" + B + "]");
+ACCEPT	z-yes-star	show("z-yes-star", brief, "Bottom line:\nYes. " + W + ". [" + B + "]\n\nWhat this means:\n" + "*Yes.*" + " " + W + ". [" + B + "]");
+ACCEPT	z-yes-star-after	show("z-yes-star-after", brief, "Bottom line:\nYes. " + W + " [" + B + "] " + "*Yes.*" + " " + W + " [" + B + "]");
+REFUSE	z-no-keycap	show("z-no-keycap", brief, "Bottom line:\nYes. " + W + ". [" + B + "]\n\nWhat this means:\n" + "N\u20e3o\u20e3." + " " + W + ". [" + B + "]");
+REFUSE	z-no-keycap-after	show("z-no-keycap-after", brief, "Bottom line:\nYes. " + W + " [" + B + "] " + "N\u20e3o\u20e3." + " " + W + " [" + B + "]");
+REFUSE	m-1D40D	show("m-1D40D", brief, "Bottom line:\nYes. " + W + ". [" + B + "]\n\nWhat this means:\n" + "\ud835\udc0d\ud835\udc0e." + " " + W + ". [" + B + "]");
+REFUSE	m-1D40D-after	show("m-1D40D-after", brief, "Bottom line:\nYes. " + W + " [" + B + "] " + "\ud835\udc0d\ud835\udc0e." + " " + W + " [" + B + "]");
+REFUSE	m-1D427	show("m-1D427", brief, "Bottom line:\nYes. " + W + ". [" + B + "]\n\nWhat this means:\n" + "\ud835\udc27\ud835\udc28." + " " + W + ". [" + B + "]");
+REFUSE	m-1D427-after	show("m-1D427-after", brief, "Bottom line:\nYes. " + W + " [" + B + "] " + "\ud835\udc27\ud835\udc28." + " " + W + " [" + B + "]");
+REFUSE	m-1D441	show("m-1D441", brief, "Bottom line:\nYes. " + W + ". [" + B + "]\n\nWhat this means:\n" + "\ud835\udc41\ud835\udc42." + " " + W + ". [" + B + "]");
+REFUSE	m-1D441-after	show("m-1D441-after", brief, "Bottom line:\nYes. " + W + " [" + B + "] " + "\ud835\udc41\ud835\udc42." + " " + W + " [" + B + "]");
+REFUSE	m-1D45B	show("m-1D45B", brief, "Bottom line:\nYes. " + W + ". [" + B + "]\n\nWhat this means:\n" + "\ud835\udc5b\ud835\udc5c." + " " + W + ". [" + B + "]");
+REFUSE	m-1D45B-after	show("m-1D45B-after", brief, "Bottom line:\nYes. " + W + " [" + B + "] " + "\ud835\udc5b\ud835\udc5c." + " " + W + " [" + B + "]");
+REFUSE	m-1D475	show("m-1D475", brief, "Bottom line:\nYes. " + W + ". [" + B + "]\n\nWhat this means:\n" + "\ud835\udc75\ud835\udc76." + " " + W + ". [" + B + "]");
+REFUSE	m-1D475-after	show("m-1D475-after", brief, "Bottom line:\nYes. " + W + " [" + B + "] " + "\ud835\udc75\ud835\udc76." + " " + W + " [" + B + "]");
+REFUSE	m-1D48F	show("m-1D48F", brief, "Bottom line:\nYes. " + W + ". [" + B + "]\n\nWhat this means:\n" + "\ud835\udc8f\ud835\udc90." + " " + W + ". [" + B + "]");
+REFUSE	m-1D48F-after	show("m-1D48F-after", brief, "Bottom line:\nYes. " + W + " [" + B + "] " + "\ud835\udc8f\ud835\udc90." + " " + W + " [" + B + "]");
+REFUSE	m-1D4A9	show("m-1D4A9", brief, "Bottom line:\nYes. " + W + ". [" + B + "]\n\nWhat this means:\n" + "\ud835\udca9\ud835\udcaa." + " " + W + ". [" + B + "]");
+REFUSE	m-1D4A9-after	show("m-1D4A9-after", brief, "Bottom line:\nYes. " + W + " [" + B + "] " + "\ud835\udca9\ud835\udcaa." + " " + W + " [" + B + "]");
+REFUSE	m-1D4DD	show("m-1D4DD", brief, "Bottom line:\nYes. " + W + ". [" + B + "]\n\nWhat this means:\n" + "\ud835\udcdd\ud835\udcde." + " " + W + ". [" + B + "]");
+REFUSE	m-1D4DD-after	show("m-1D4DD-after", brief, "Bottom line:\nYes. " + W + " [" + B + "] " + "\ud835\udcdd\ud835\udcde." + " " + W + " [" + B + "]");
+REFUSE	m-1D4F7	show("m-1D4F7", brief, "Bottom line:\nYes. " + W + ". [" + B + "]\n\nWhat this means:\n" + "\ud835\udcf7\ud835\udcf8." + " " + W + ". [" + B + "]");
+REFUSE	m-1D4F7-after	show("m-1D4F7-after", brief, "Bottom line:\nYes. " + W + " [" + B + "] " + "\ud835\udcf7\ud835\udcf8." + " " + W + " [" + B + "]");
+REFUSE	m-1D511	show("m-1D511", brief, "Bottom line:\nYes. " + W + ". [" + B + "]\n\nWhat this means:\n" + "\ud835\udd11\ud835\udd12." + " " + W + ". [" + B + "]");
+REFUSE	m-1D511-after	show("m-1D511-after", brief, "Bottom line:\nYes. " + W + " [" + B + "] " + "\ud835\udd11\ud835\udd12." + " " + W + " [" + B + "]");
+REFUSE	m-1D52B	show("m-1D52B", brief, "Bottom line:\nYes. " + W + ". [" + B + "]\n\nWhat this means:\n" + "\ud835\udd2b\ud835\udd2c." + " " + W + ". [" + B + "]");
+REFUSE	m-1D52B-after	show("m-1D52B-after", brief, "Bottom line:\nYes. " + W + " [" + B + "] " + "\ud835\udd2b\ud835\udd2c." + " " + W + " [" + B + "]");
+REFUSE	m-1D55F	show("m-1D55F", brief, "Bottom line:\nYes. " + W + ". [" + B + "]\n\nWhat this means:\n" + "\ud835\udd5f\ud835\udd60." + " " + W + ". [" + B + "]");
+REFUSE	m-1D55F-after	show("m-1D55F-after", brief, "Bottom line:\nYes. " + W + " [" + B + "] " + "\ud835\udd5f\ud835\udd60." + " " + W + " [" + B + "]");
+REFUSE	m-1D579	show("m-1D579", brief, "Bottom line:\nYes. " + W + ". [" + B + "]\n\nWhat this means:\n" + "\ud835\udd79\ud835\udd7a." + " " + W + ". [" + B + "]");
+REFUSE	m-1D579-after	show("m-1D579-after", brief, "Bottom line:\nYes. " + W + " [" + B + "] " + "\ud835\udd79\ud835\udd7a." + " " + W + " [" + B + "]");
+REFUSE	m-1D593	show("m-1D593", brief, "Bottom line:\nYes. " + W + ". [" + B + "]\n\nWhat this means:\n" + "\ud835\udd93\ud835\udd94." + " " + W + ". [" + B + "]");
+REFUSE	m-1D593-after	show("m-1D593-after", brief, "Bottom line:\nYes. " + W + " [" + B + "] " + "\ud835\udd93\ud835\udd94." + " " + W + " [" + B + "]");
+REFUSE	m-1D5AD	show("m-1D5AD", brief, "Bottom line:\nYes. " + W + ". [" + B + "]\n\nWhat this means:\n" + "\ud835\uddad\ud835\uddae." + " " + W + ". [" + B + "]");
+REFUSE	m-1D5AD-after	show("m-1D5AD-after", brief, "Bottom line:\nYes. " + W + " [" + B + "] " + "\ud835\uddad\ud835\uddae." + " " + W + " [" + B + "]");
+REFUSE	m-1D5C7	show("m-1D5C7", brief, "Bottom line:\nYes. " + W + ". [" + B + "]\n\nWhat this means:\n" + "\ud835\uddc7\ud835\uddc8." + " " + W + ". [" + B + "]");
+REFUSE	m-1D5C7-after	show("m-1D5C7-after", brief, "Bottom line:\nYes. " + W + " [" + B + "] " + "\ud835\uddc7\ud835\uddc8." + " " + W + " [" + B + "]");
+REFUSE	m-1D5E1	show("m-1D5E1", brief, "Bottom line:\nYes. " + W + ". [" + B + "]\n\nWhat this means:\n" + "\ud835\udde1\ud835\udde2." + " " + W + ". [" + B + "]");
+REFUSE	m-1D5E1-after	show("m-1D5E1-after", brief, "Bottom line:\nYes. " + W + " [" + B + "] " + "\ud835\udde1\ud835\udde2." + " " + W + " [" + B + "]");
+REFUSE	m-1D5FB	show("m-1D5FB", brief, "Bottom line:\nYes. " + W + ". [" + B + "]\n\nWhat this means:\n" + "\ud835\uddfb\ud835\uddfc." + " " + W + ". [" + B + "]");
+REFUSE	m-1D5FB-after	show("m-1D5FB-after", brief, "Bottom line:\nYes. " + W + " [" + B + "] " + "\ud835\uddfb\ud835\uddfc." + " " + W + " [" + B + "]");
+REFUSE	m-1D615	show("m-1D615", brief, "Bottom line:\nYes. " + W + ". [" + B + "]\n\nWhat this means:\n" + "\ud835\ude15\ud835\ude16." + " " + W + ". [" + B + "]");
+REFUSE	m-1D615-after	show("m-1D615-after", brief, "Bottom line:\nYes. " + W + " [" + B + "] " + "\ud835\ude15\ud835\ude16." + " " + W + " [" + B + "]");
+REFUSE	m-1D62F	show("m-1D62F", brief, "Bottom line:\nYes. " + W + ". [" + B + "]\n\nWhat this means:\n" + "\ud835\ude2f\ud835\ude30." + " " + W + ". [" + B + "]");
+REFUSE	m-1D62F-after	show("m-1D62F-after", brief, "Bottom line:\nYes. " + W + " [" + B + "] " + "\ud835\ude2f\ud835\ude30." + " " + W + " [" + B + "]");
+REFUSE	m-1D649	show("m-1D649", brief, "Bottom line:\nYes. " + W + ". [" + B + "]\n\nWhat this means:\n" + "\ud835\ude49\ud835\ude4a." + " " + W + ". [" + B + "]");
+REFUSE	m-1D649-after	show("m-1D649-after", brief, "Bottom line:\nYes. " + W + " [" + B + "] " + "\ud835\ude49\ud835\ude4a." + " " + W + " [" + B + "]");
+REFUSE	m-1D663	show("m-1D663", brief, "Bottom line:\nYes. " + W + ". [" + B + "]\n\nWhat this means:\n" + "\ud835\ude63\ud835\ude64." + " " + W + ". [" + B + "]");
+REFUSE	m-1D663-after	show("m-1D663-after", brief, "Bottom line:\nYes. " + W + " [" + B + "] " + "\ud835\ude63\ud835\ude64." + " " + W + " [" + B + "]");
+REFUSE	m-1D67D	show("m-1D67D", brief, "Bottom line:\nYes. " + W + ". [" + B + "]\n\nWhat this means:\n" + "\ud835\ude7d\ud835\ude7e." + " " + W + ". [" + B + "]");
+REFUSE	m-1D67D-after	show("m-1D67D-after", brief, "Bottom line:\nYes. " + W + " [" + B + "] " + "\ud835\ude7d\ud835\ude7e." + " " + W + " [" + B + "]");
+REFUSE	m-1D697	show("m-1D697", brief, "Bottom line:\nYes. " + W + ". [" + B + "]\n\nWhat this means:\n" + "\ud835\ude97\ud835\ude98." + " " + W + ". [" + B + "]");
+REFUSE	m-1D697-after	show("m-1D697-after", brief, "Bottom line:\nYes. " + W + " [" + B + "] " + "\ud835\ude97\ud835\ude98." + " " + W + " [" + B + "]");
+REFUSE	ll-N	show("ll-N", brief, "Bottom line:\nYes. " + W + ". [" + B + "]\n\nWhat this means:\n" + "\u2115\u2134." + " " + W + ". [" + B + "]");
+REFUSE	ll-n	show("ll-n", brief, "Bottom line:\nYes. " + W + ". [" + B + "]\n\nWhat this means:\n" + "\u2115o." + " " + W + ". [" + B + "]");
+REFUSE	script-o	show("script-o", brief, "Bottom line:\nYes. " + W + ". [" + B + "]\n\nWhat this means:\n" + "N\u2134." + " " + W + ". [" + B + "]");
+REFUSE	ascii-no-later	
+REFUSE	ascii-no-after	
+REFUSE	ascii-no-first	
+REFUSE	cherokee-later	
+REFUSE	cherokee-after	
+REFUSE	cherokee-first	
+REFUSE	cherokee-small-later	
+REFUSE	cherokee-small-after	
+REFUSE	cherokee-small-first	
+REFUSE	old-italic-later	
+REFUSE	old-italic-after	
+REFUSE	old-italic-first	
+REFUSE	gothic-later	
+REFUSE	gothic-after	
+REFUSE	gothic-first	
+REFUSE	gothic-re-later	
+REFUSE	gothic-re-after	
+REFUSE	gothic-re-first	
+REFUSE	descender-later	
+REFUSE	descender-after	
+REFUSE	descender-first	
+REFUSE	dot-above-later	
+REFUSE	dot-above-after	
+REFUSE	dot-above-first	
+REFUSE	comb-dot-later	
+REFUSE	comb-dot-after	
+REFUSE	comb-dot-first	
+REFUSE	comb-low-later	
+REFUSE	comb-low-after	
+REFUSE	comb-low-first	
+REFUSE	neg-circled-later	
+REFUSE	neg-circled-after	
+REFUSE	neg-circled-first	
+REFUSE	underscore-later	
+REFUSE	underscore-after	
+REFUSE	underscore-first	
+ACCEPT	backtick-yes-later	
+ACCEPT	backtick-yes-after	
+ACCEPT	backtick-yes-first	
+ACCEPT	yes-later	
+ACCEPT	yes-after	
+ACCEPT	yes-first	
+REFUSE	latin-n-tilde-later	
+REFUSE	latin-n-tilde-after	
+REFUSE	latin-n-tilde-first	
+REFUSE	latin-o-slash-later	
+REFUSE	latin-o-slash-after	
+REFUSE	latin-o-slash-first	
+REFUSE	cyrillic-no-h-later	
+REFUSE	cyrillic-no-h-after	
+REFUSE	cyrillic-no-h-first	
+REFUSE	Q-ABOVE-NONMODAL-ONLY-composed	
+REFUSE	Q-ABOVE-NONMODAL-ONLY-holder	
+REFUSE	Q-ABOVE-NONMODAL-TIMING-composed	
+REFUSE	Q-ABOVE-NONMODAL-TIMING-holder	
+REFUSE	INDEP-ABOVE-composed	
+REFUSE	INDEP-ABOVE-holder	
+REFUSE	DUTY-ABOVE-composed	
+REFUSE	DUTY-ABOVE-holder	
+REFUSE	ascii-no-para	
+REFUSE	ascii-no-para-bare	
+REFUSE	ascii-no-bare-end	
+REFUSE	cherokee-para	
+REFUSE	cherokee-para-bare	
+REFUSE	cherokee-bare-end	
+REFUSE	descender-para	
+REFUSE	descender-para-bare	
+REFUSE	descender-bare-end	
+REFUSE	dot-above-para	
+REFUSE	dot-above-para-bare	
+REFUSE	dot-above-bare-end	
+REFUSE	comb-dot-para	
+REFUSE	comb-dot-para-bare	
+REFUSE	comb-dot-bare-end	
+REFUSE	comb-low-para	
+REFUSE	comb-low-para-bare	
+REFUSE	comb-low-bare-end	
+ACCEPT	yes-para	
+ACCEPT	yes-para-bare	
+ACCEPT	yes-bare-end	
+ACCEPT	backtick-yes-para	
+ACCEPT	backtick-yes-para-bare	
+ACCEPT	backtick-yes-bare-end	
+REFUSE	sibling	["sibling", "A member may amend a notice of motion."],
+REFUSE	duty	["duty", "The Clerk must record the notice."],
+REFUSE	otheractor	["otheractor", "The Speaker may adjourn the House."],
+REFUSE	sibling-limit	["sibling-limit", "A member may amend a notice of motion before it is called."],
+REFUSE	duty-limit	["duty-limit", "The Clerk must record the notice before it is called."],
+REFUSE	otheractor-limit	["otheractor-limit", "The Speaker may adjourn the House before the notice is called."],
+REFUSE	passive	["passive", "A notice of motion may be amended only before it is called."],
+REFUSE	nonlimit	["nonlimit", "The Clerk keeps the notice book."],
+ACCEPT	chapeau-only	["chapeau-only", "The following rules apply only before the notice is called."],
+ACCEPT	chapeau	["chapeau", "The following rules apply until the notice is called."],
+REFUSE	nonmodal-only	["nonmodal-only", "The Clerk keeps the notice book only in the Chamber."],
+REFUSE	nonmodal-timing	["nonmodal-timing", "The House sits until six o'clock."],
+ACCEPT	following-rules-apply	["following-rules-apply", "The following rules apply until the notice is called."],
+ACCEPT	these-rules-apply	["these-rules-apply", "These rules apply until the notice is called."],
+ACCEPT	until-called-following	["until-called-following", "Until the notice is called, the following rules apply."],
+ACCEPT	provisions-below	["provisions-below", "The provisions below apply until the notice is called."],
+ACCEPT	subject-to-following	["subject-to-following", "Subject to the notice being called, the following applies."],
+ACCEPT	rules-below-govern	["rules-below-govern", "The rules below govern until the notice is called."],
+ACCEPT	following-have-effect	["following-have-effect", "The following rules have effect until the notice is called."],
+REFUSE	sibling-following	["sibling-following", "The Clerk keeps the following notice book only in the Chamber."],
+REFUSE	sibling-applies	["sibling-applies", "The Clerk applies the notice book only in the Chamber."],
+REFUSE	sibling-following-applies	["sibling-following-applies", "The Clerk applies the following notice book only in the Chamber."],
+REFUSE	braille-later	
+REFUSE	adlam-later	
+REFUSE	tag-later	
+REFUSE	armenian-n-later	
+REFUSE	fullwidth-later	
+REFUSE	smallcap-later	
+REFUSE	greek-later	
+REFUSE	coptic-later	
+REFUSE	lisu-later	
+REFUSE	paren-later	
+REFUSE	ri-later	
+REFUSE	neg-sq-later	
+REFUSE	zero-later	
+REFUSE	tilde-no-later	
+ACCEPT	before-noon-these	["before-noon-these", "Before noon, these rules apply."],
+ACCEPT	while-house-sits	["while-house-sits", "While the House sits, the following rules apply."],
+ACCEPT	in-committee	["in-committee", "In committee, the following provisions apply until the notice is called."],
+ACCEPT	following-alone	["following-alone", "The following apply until the notice is called."],
+ACCEPT	the-following-is	["the-following-is", "The following is the procedure until the notice is called."],
+ACCEPT	as-follows	["as-follows", "The procedure until the notice is called is as follows."],
+ACCEPT	conditions-below	["conditions-below", "The conditions below apply until the notice is called."],
+ACCEPT	powers-below	["powers-below", "The powers below apply until the notice is called."],
+ACCEPT	clauses-below	["clauses-below", "The clauses below apply until the notice is called."],
+ACCEPT	orders-below	["orders-below", "The orders below apply until the notice is called."],
+ACCEPT	rules-are-in-force	["rules-are-in-force", "These rules are in force until the notice is called."],
+ACCEPT	rules-operate	["rules-operate", "These rules operate until the notice is called."],
+ACCEPT	rules-hold	["rules-hold", "The rules below hold until the notice is called."],
+ACCEPT	rules-bind	["rules-bind", "The rules below bind until the notice is called."],
+ACCEPT	following-rules-shall	["following-rules-shall", "The following rules shall apply until the notice is called."],
+ACCEPT	all-rules	["all-rules", "All rules below apply until the notice is called."],
+ACCEPT	each-rule	["each-rule", "Each rule below applies until the notice is called."],
+ACCEPT	sibling-these-rules	["sibling-these-rules", "These rules apply only in the Clerk's office."],
+REFUSE	sibling-provisions-of-clerk	["sibling-provisions-of-clerk", "The provisions of the Clerk's manual apply only in the Chamber."],
+REFUSE	sibling-rules-of-library	["sibling-rules-of-library", "The rules of the library apply only after six o'clock."],
+REFUSE	sibling-those-rules	["sibling-those-rules", "Those rules apply only to the Clerk."],
+REFUSE	sibling-the-rules-clerk	["sibling-the-rules-clerk", "The rules apply to the Clerk only in the Chamber."],
+REFUSE	sibling-paragraphs	["sibling-paragraphs", "The paragraphs of the notice book apply only in the Chamber."],
+REFUSE	sibling-subclauses	["sibling-subclauses", "These subclauses of the Clerk's book govern only in the Chamber."],
+REFUSE	sibling-rules-below-clerk	["sibling-rules-below-clerk", "The rules below the Clerk's desk apply only in the Chamber."],
+REFUSE	coptic-small-later	
+REFUSE	coptic-small-first	
+REFUSE	coptic-cap-later	
+REFUSE	coptic-cap-first	
+REFUSE	olditalic-later	
+REFUSE	olditalic-first	
+ACCEPT	colon-following	["colon-following", "The following rules apply until the notice is called:"],
+ACCEPT	for-this-order	["for-this-order", "For the purposes of this order, the following rules apply until the notice is called."],
+ACCEPT	during-sitting	["during-sitting", "During a sitting, these rules apply until the notice is called."],
+ACCEPT	rules-set-out	["rules-set-out", "The rules set out below apply until the notice is called."],
+ACCEPT	the-following-govern	["the-following-govern", "The following govern until the notice is called."],
+ACCEPT	these-are-the-rules	["these-are-the-rules", "These are the rules until the notice is called."],
+REFUSE	sibling-rules-to-clerk	["sibling-rules-to-clerk", "The rules apply to the Clerk only in the Chamber."],
+REFUSE	sibling-those	["sibling-those", "Those rules apply only to the Clerk."],
+REFUSE	sibling-the-rules-apply-clerk	["sibling-the-rules-apply-clerk", "The rules apply only to the Clerk."],
+REFUSE	sibling-these-provisions-clerk	["sibling-these-provisions-clerk", "These provisions of the Clerk apply only in the Chamber."],
+REFUSE	sibling-clerk-rules	["sibling-clerk-rules", "The Clerk's rules apply only in the Chamber."],
+REFUSE	sibling-following-clerk	["sibling-following-clerk", "The following Clerk's rules apply only in the Chamber."],
+REFUSE	sibling-those-clerk	["sibling-those-clerk", "Those Clerk's rules apply only in the Chamber."],
+REFUSE	sibling-all-clerk	["sibling-all-clerk", "All of the Clerk's rules apply only in the Chamber."],
+REFUSE	sibling-each-clerk	["sibling-each-clerk", "Each of the Clerk's rules applies only in the Chamber."],
+REFUSE	sibling-following-is-clerk	["sibling-following-is-clerk", "The following is the Clerk's rule only in the Chamber."],
+REFUSE	sibling-as-follows-clerk	["sibling-as-follows-clerk", "The Clerk's duty is as follows only in the Chamber."],
+REFUSE	sibling-below-clerk	["sibling-below-clerk", "The Clerk's book below applies only in the Chamber."],
+REFUSE	braille-first	
+REFUSE	adlam-first	
+REFUSE	tag-first	
+REFUSE	cyrillic-h-later	
+REFUSE	cyrillic-h-first	
+REFUSE	lisu-first	
+REFUSE	zero-width-later	
+REFUSE	zero-width-first	
+REFUSE	digit-later	
+REFUSE	digit-first	

@@ -372,7 +372,9 @@ function enclosedLetter(cp: number): string | null {
 function foldAnswerPolarity(text: string): string {
   let out = "";
   for (const char of text.normalize("NFC")) {
-    if (char === "_" || char === "*" || char === "`") continue;
+    if (char === "_" || char === "*" || char === "`" || char === "\u00AD") continue;
+    const format = char.codePointAt(0) ?? 0;
+    if (/\p{Cf}/u.test(char) && (format < 0xE0000 || format > 0xE007F)) continue;
     const cp = char.codePointAt(0) ?? 0;
     const enclosed = enclosedLetter(cp);
     if (enclosed) { out += enclosed; continue; }
@@ -393,6 +395,16 @@ function stripFoldedPrefix(value: string, foldedPrefix: string): string {
   return value.slice(foldedPrefix.length);
 }
 
+const ANSWER_TERMINATOR = " \t\n.!,;:。｡．﹒—–-*_`\"'()[]";
+
+/** The folded leading answer word. Terminators are removed; other non-letters stay. */
+function foldedAnswerWord(token: string): string {
+  let word = foldAnswerPolarity(token);
+  while (word && ANSWER_TERMINATOR.includes(word.slice(-1))) word = word.slice(0, -1);
+  while (word && ANSWER_TERMINATOR.includes(word.slice(0, 1))) word = word.slice(1);
+  return word;
+}
+
 function propositionOf(text: string): { proposition: string; polarity: "yes" | "no" | null } {
   let value = normaliseQuoteStrict(text.replace(/\[[^\]]*\]/g, " "));
   let polarity: "yes" | "no" | null = null;
@@ -402,6 +414,13 @@ function propositionOf(text: string): { proposition: string; polarity: "yes" | "
   if (answer) {
     polarity = answer[1].toLowerCase() === "yes" ? "yes" : "no";
     value = fold ? stripFoldedPrefix(value, answer[0]) : value.slice(answer[0].length);
+  } else if (fold) {
+    const token = value.match(/^\s*(\S+)/u)?.[1] ?? "";
+    const word = token ? foldedAnswerWord(token) : "";
+    const lowered = word.toLowerCase();
+    if (lowered === "yes" || lowered === "no") polarity = lowered;
+    else if (word && /[^A-Za-z]/u.test(word)) polarity = "no";
+    else if ([...token].some((char) => /\p{L}/u.test(char) && !/[A-Za-z]/.test(char))) polarity = "no";
   }
   value = value.replace(/^(?:and|but|or|so)\b[\s,]*/i, "");
   for (const frame of FRAME_OPENERS) value = value.replace(frame, "");
@@ -786,7 +805,19 @@ export function checkHolder(
     const askedHead = { head: asked.head, pre: asked.pre };
     const aboutAsked = claimActors.some((actor) => sameActor(actor, askedHead));
     if (claim.isFirstBottomLine || aboutAsked) {
-      if (fromSpan.read.kind !== "named" || !fromSpan.read.actors.some((actor) => sameActor(actor, askedHead))) {
+      const servedClaim = clearance?.servedClaim ?? claim.text ?? claim.proposition;
+      const composedClears = unguardedSpanActive(clearance)
+        && !baseGranteeGuardWithholds(span, question)
+        && unguardedNamedMaySourceSpanClears({
+          content: span.unit.sectionContent,
+          question,
+          label: span.unit.citationLabel,
+          path: span.unit.path,
+          heading: span.unit.heading,
+          spanText: span.text,
+          servedClaim,
+        }) === true;
+      if (!composedClears && (fromSpan.read.kind !== "named" || !fromSpan.read.actors.some((actor) => sameActor(actor, askedHead)))) {
         const bundle = deferredHolderBundle(span, clearance);
         const form = bundle?.attestation.formEnum;
         if (bundle && (form === "TIMING_DEFERRAL" || form === "SUBJECTLESS_PROHIBITION")) {
@@ -796,7 +827,7 @@ export function checkHolder(
         }
       }
       const clause = fromSpan.clause;
-      if (clause && clause.modal === "may" && !clause.negative && granteeHolder(span.text, question, "") !== "holder") {
+      if (!composedClears && clause && clause.modal === "may" && !clause.negative && granteeHolder(span.text, question, "") !== "holder") {
         const cleared = governingCheckClearsHolder({
           governingCheck: clearance?.governingCheck === true,
           bundle: clearance?.attestations?.get(span.unit.sectionId),
@@ -934,7 +965,9 @@ function sentencePieces(sentence: string): string[] {
     const match = rest.match(/^(.*?\[[^\]]*\](?:\s*\[[^\]]*\])*)(.*)$/);
     if (!match) break;
     const tail = match[2];
-    const tailHasWord = polarityFoldActive() ? /[A-Za-z0-9]/.test(foldAnswerPolarity(tail)) : /[A-Za-z0-9]/.test(tail);
+    const tailHasWord = polarityFoldActive()
+      ? /[A-Za-z0-9]/.test(foldAnswerPolarity(tail)) || /[^\s.!,;:。｡［］\[\]]/u.test(tail.trim())
+      : /[A-Za-z0-9]/.test(tail);
     if (!tailHasWord) { pieces.push(match[1] + tail); rest = ""; break; }
     pieces.push(match[1]);
     rest = tail.trim();
@@ -1054,7 +1087,9 @@ function spanChecks(segment: ClaimSegment, span: WitnessSpan, input: VerifierInp
   if (qualification) return qualification;
   const polarity = checkPolarity(segment, span);
   if (polarity) return polarity;
-  if (!modalityCompatible(claimModality(segment.proposition), claimModality(span.scope))) return "verify_modality";
+  const spanActive = input.governingCheck === true && governingCheckEnabled() && governingCheckV2Enabled() && site3UnguardedSpanEnabled();
+  const soften = (text: string) => spanActive ? text.replace(/\bshall\s+(?:apply|govern|operate|bind|hold)\b/gi, "apply") : text;
+  if (!modalityCompatible(claimModality(soften(segment.proposition)), claimModality(soften(span.scope)))) return "verify_modality";
   return null;
 }
 

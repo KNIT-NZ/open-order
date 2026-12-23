@@ -1414,28 +1414,40 @@ function spanStem(text: string): string {
   return p924Normalize(clauseBody(text)).replace(/[;,]?\s+(?:or|and)$/i, "").replace(/[;,]+$/g, "").trim();
 }
 
+const PROVISION_VERB = "(?:apply|applies|govern|governs|operate|operates|hold|holds|bind|binds|have\\s+effect|has\\s+effect|are\\s+in\\s+force|is\\s+in\\s+force)";
+
 /**
- * The clause points at the provisions that follow and says they apply under its limit.
- * A rule that applies those provisions to another actor is that sibling's own rule.
+ * The sibling's own subject is the provisions that follow, and the sibling limits them.
+ * A fronted limiter still belongs to that subject. An actor, or that actor's own object, does not.
  */
 function introducesFollowingProvisions(text: string): boolean {
   if (/\bappl(?:y|ies)\s+(?:only\s+)?to\b/i.test(text)) return false;
-  if (/\bappl(?:y|ies)\s+the\s+following\b/i.test(text)) return false;
-  const governs = "(?:apply|applies|govern|governs|operate|operates|have\\s+effect|has\\s+effect|are\\s+in\\s+force|is\\s+in\\s+force)";
-  return (
-    new RegExp(`\\b(?:the\\s+)?following\\b(?:\\s+\\w+){0,8}\\s+(?:${governs}|is|are)\\b`, "i").test(text)
-    || new RegExp(`\\bbelow\\s+${governs}\\b`, "i").test(text)
+  if (/\bappl(?:y|ies)\s+(?:the\s+)?following\b/i.test(text)) return false;
+  const verbAt = text.search(new RegExp(`\\b(?:${PROVISION_VERB}|is|are)\\b`, "i"));
+  const subject = verbAt > 0 ? text.slice(0, verbAt) : text;
+  if (/'s\b/i.test(subject) || /\bof the\b/i.test(subject)) return false;
+  if (/\bfollowing\s+is\s+the\s+\S+'s\b/i.test(text)) return false;
+  const points = (
+    new RegExp(`\\b(?:the\\s+)?following\\b(?:\\s+\\w+){0,8}\\s+(?:${PROVISION_VERB}|is|are)\\b`, "i").test(text)
+    || new RegExp(`\\bbelow\\s+${PROVISION_VERB}\\b`, "i").test(text)
     || /\b(?:is|are)\s+as\s+follows\b/i.test(text)
-    || new RegExp(`\\b(?:these|those|all|each)\\s+(?:\\w+\\s+){0,6}${governs}\\b`, "i").test(text)
+    || new RegExp(`\\b(?:these|those|all|each)\\s+(?:\\w+\\s+){0,6}${PROVISION_VERB}\\b`, "i").test(text)
+    || /\bthese\s+are\s+the\s+\w+/i.test(text)
   );
+  return points;
+}
+
+function limitsThoseProvisions(body: string): boolean {
+  if (requiredQualifierSpans(body).length > 0 || /\bonly\b/i.test(body)) return true;
+  const intro = body.search(/\b(?:following|below|these|those|as follows)\b/i);
+  return intro > 0 && body.slice(0, intro).includes(",");
 }
 
 function isLimitingChapeau(text: string): boolean {
   const form = classifyClause(text, { v2: true });
   if (form === "NAMED_ACTOR_MAY" || form === "NAMED_ACTOR_DUTY" || form === "PASSIVE_MAY" || form === "SUBJECTLESS_PROHIBITION") return false;
   const body = clauseBody(text);
-  const limited = requiredQualifierSpans(body).length > 0 || /\bonly\b/i.test(body);
-  if (!limited) return false;
+  if (!limitsThoseProvisions(body)) return false;
   return introducesFollowingProvisions(body);
 }
 
