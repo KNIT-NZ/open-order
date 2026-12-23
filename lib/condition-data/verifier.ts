@@ -177,7 +177,7 @@ const FUNCTION = new Set([
 
 function wordsOf(text: string): string[] {
   const prepared = text.replace(/n['’]t\b/gi, " not ");
-  return (prepared.match(/\p{L}[\p{L}\p{N}'’-]*/gu) ?? [])
+  return (prepared.match(/\p{L}[\p{L}\p{N}'’-]*|\p{N}+|[^\s\p{L}\p{N}\p{P}]+/gu) ?? [])
     .map((word) => normalizeScanWord(word))
     .filter((word) => word.length > 0);
 }
@@ -417,7 +417,7 @@ function wrongSealedObject(words: string[], holder: string | null, unitText: str
     if (stem(words[index]) !== sealed.verb) continue;
     if (holder !== null && subjectBefore(words, index) !== holder && !isModalWord(words[index - 1] ?? "")) continue;
     const object = objectHead(words, index);
-    if (object && object !== sealed.object && !appearsIn(object, unitText)) return true;
+    if (object && object !== sealed.object) return true;
   }
   return false;
 }
@@ -427,20 +427,14 @@ const INDEFINITE = new Set(["someone", "somebody", "anyone", "anybody", "everyon
 /** Words that carry "This follows the rule." and "The rule is clear." without changing the sealed claim. */
 const NEUTRAL_COMMENTARY = new Set(["follow", "rule", "clear"]);
 
-/** Commentary matches only when every content word is the sealed claim or one of those neutral words. */
-function changesNeither(words: string[], holder: string | null, unitText: string, otherHolder: boolean): boolean {
+/**
+ * Commentary matches only when every content word is a neutral commentary word.
+ * A sealed word in another role is not commentary.
+ */
+function changesNeither(words: string[], _holder: string | null, _unitText: string, otherHolder: boolean): boolean {
   if (otherHolder || words.some((word) => isNegationWord(word) || INDEFINITE.has(word) || PRONOUN.has(word))) return false;
-  const sealed = sealedPredicate(unitText);
-  const holderWords = holder ? holder.split(" ") : [];
   const content = words.filter((word) => !FUNCTION.has(word));
-  return content.every((word) => {
-    const head = stem(word);
-    if (holderWords.includes(head) || holderWords.includes(word)) return true;
-    if (sealed.verb && head === sealed.verb) return true;
-    if (sealed.object && head === sealed.object) return true;
-    if (appearsIn(word, unitText)) return true;
-    return NEUTRAL_COMMENTARY.has(head);
-  });
+  return content.length > 0 && content.every((word) => NEUTRAL_COMMENTARY.has(stem(word)));
 }
 
 function restatesAct(words: string[], holder: string | null, unitText: string): boolean {
@@ -449,7 +443,8 @@ function restatesAct(words: string[], holder: string | null, unitText: string): 
   for (let index = 0; index < words.length; index += 1) {
     if (stem(words[index]) !== sealed.verb || subjectBefore(words, index) !== holder) continue;
     const object = objectHead(words, index);
-    if (!object || object === sealed.object || appearsIn(object, unitText)) return true;
+    if (sealed.object && object !== sealed.object) continue;
+    return true;
   }
   return false;
 }

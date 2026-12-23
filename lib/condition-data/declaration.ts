@@ -167,7 +167,8 @@ export function normalizeScanWord(raw: string): string {
     else if (/[0-9]/.test(folded)) out += folded;
     else if (/\p{L}/u.test(folded) || /\p{L}/u.test(ch)) out += "?";
   }
-  return out;
+  if (out.length > 0) return out;
+  return [...raw.normalize("NFKD")].filter((ch) => !isDropped(ch)).join("");
 }
 
 function isDropped(ch: string): boolean {
