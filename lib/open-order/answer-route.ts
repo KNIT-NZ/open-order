@@ -1481,7 +1481,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                   question, candidates: dossier, proposal: v40Parsed,
                   setting: plan.situation?.setting, action: plan.situation?.action,
                 }), codeAdmittedIds, authorityRecovery
-                  ? (source) => unitGovernsAskedAct(source.sectionContent ?? "", offlinePlannerAct ?? plannerActRecord(null), question)
+                  ? (source) => unitGovernsAskedAct(source, offlinePlannerAct ?? plannerActRecord(null), question)
                   : undefined);
                 v40AuthoritySet = withinCodeAdmitted(v40Review.authorities);
                 noteActRows(v40Review.dispositions);
@@ -1530,7 +1530,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                         proposal, setting: plan.situation?.setting, action: plan.situation?.action });
                       // F2: the recovered pack needs an admitted governing witness inside the code pack.
                       const admittedRecovery = applyCodeAdmission(review, codeAdmittedIds, authorityRecovery
-                        ? (source) => unitGovernsAskedAct(source.sectionContent ?? "", offlinePlannerAct ?? plannerActRecord(null), question)
+                        ? (source) => unitGovernsAskedAct(source, offlinePlannerAct ?? plannerActRecord(null), question)
                         : undefined);
                       v40Diagnostic.recovery.dispositions = admittedRecovery.dispositions;
                       v40Diagnostic.recovery.unavailableNominations = admittedRecovery.unavailableNominations;
@@ -1596,8 +1596,8 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             markNoSourceBodies();
           }
           // Selector-empty: the selector pack can be empty while retrieval candidates are present.
-          // Later admission does not refill it. With authority recovery on, a retrieved unit that itself
-          // governs the asked act is placed here, with no model call and no refill of a pack adjudication emptied.
+          // Later model admission does not refill it. With authority recovery on, a retrieved unit whose
+          // stored act identity is the asked act is placed here, including beyond an empty code-admitted pack.
           let authorityRecoveryFilled = false;
           if (authorityRecovery && v517Selection.finalAuthorities.length === 0 && v40AuthoritySet.length === 0 && offlinePlannerAct && askedActPresent(offlinePlannerAct, question)) {
             const seen = new Set<string>();
@@ -1605,7 +1605,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             for (const search of searches) {
               for (const result of search.results) {
                 if (!result.sectionId || seen.has(result.sectionId) || bodiless(result)) continue;
-                if (!selectedUnitStays(result.sectionContent ?? "", offlinePlannerAct, question)) continue;
+                if (!selectedUnitStays(result, offlinePlannerAct, question)) continue;
                 seen.add(result.sectionId);
                 admitted.push(result);
                 if (admitted.length >= 4) break;
@@ -1641,7 +1641,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           // different act stay cleared. A unit admission adds later is not put back.
           const recoverableUnit = (unit: { sectionId: string; citationLabel: string; heading?: string | null; sectionContent?: string | null }) => {
             if (!authorityRecovery || !offlinePlannerAct) return false;
-            if (!unitGovernsAskedAct(unit.sectionContent ?? "", offlinePlannerAct, question)) return false;
+            if (!unitGovernsAskedAct(unit, offlinePlannerAct, question)) return false;
             if (!citeTarget?.act) return true;
             const reading = classifyCiteTarget(unit, citeTarget.act);
             return reading.reason !== "revoked" && reading.class !== "different_aspect";
@@ -1669,7 +1669,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           if (fullActCheck || procedurePlannerOnlyAct) {
             const attestsAct = (authority: (typeof v40AuthoritySet)[number]) => {
               if (authorityRecovery && offlinePlannerAct) {
-                return selectedUnitStays(authority.sectionContent ?? "", offlinePlannerAct, question);
+                return selectedUnitStays(authority, offlinePlannerAct, question);
               }
               return quoteAttestsActAndObject(
                 authority.sectionContent ?? "", plan.situation?.action, plan.situation?.verb, plan.situation?.object,
@@ -1867,7 +1867,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               const plannerAct = offlinePlannerAct;
               const kept = authorityRecovery && plannerAct
                 ? forumKept.filter((authority, index) => holders[index] === "holder"
-                  || (holders[index] === "none" && unitGovernsAskedAct(String(authority.sectionContent ?? ""), plannerAct, question)))
+                  || (holders[index] === "none" && unitGovernsAskedAct(authority, plannerAct, question)))
                 : (holders.includes("holder") ? forumKept.filter((_, index) => holders[index] !== "other-holder") : []);
               if (kept.length === 0 && citeTarget?.applies) citeTargetWithhold("stop4_guard_withhold");
               else if (kept.length < forumKept.length && !outcomeState.partial.includes("partial")) outcomeState.partial.push("partial");

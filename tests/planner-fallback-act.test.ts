@@ -327,19 +327,13 @@ test("monitor, controls: no stop when a unit is served, or when the check keeps 
 });
 
 // The pre-change set has a unit that attests the asked act, so stop4_guard_withhold is not recorded.
-// With the selector off, cite-target has already cleared that prohibition and the answer stays withheld.
-// With the selector on, a prohibition of the asked act governs that act and is served.
+// The prohibition has no stored act identity, so the selector does not recover it, and the answer stays withheld.
 test("monitor: no stop4 is recorded when the pre-change set has a unit that attests the act", async () => {
   const so996 = unit("SO 996", "A convener may not grant leave.");
   const so997 = unit("SO 997", "A convener may grant a delegate permission to be away from the Assembly.");
   const run = await route({ question: "May a convener grant leave?", planner: "junk", retrieved: [so996, so997], cite: "SO 996" });
-  if (process.env.OPEN_ORDER_AUTHORITY_RECOVERY === "1") {
-    assert.equal(run.done.abstained, false);
-    assert.deepEqual(labels(run.done), ["SO 996"]);
-  } else {
-    assert.equal(run.done.abstained, true);
-    assert.deepEqual(labels(run.done), []);
-  }
+  assert.equal(run.done.abstained, true);
+  assert.deepEqual(labels(run.done), []);
   assert.equal(run.citeTarget?.stop ?? null, null);
   assert.equal(browserStop(run) ?? null, null);
 });

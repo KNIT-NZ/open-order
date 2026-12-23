@@ -12,6 +12,7 @@ import {
   unitGovernsAskedAct,
   type PlannerActRecord,
 } from "../lib/ai/authority-recovery";
+import { storedProvisionCount, type OperativeProvision } from "../lib/ai/act-identity";
 import { applyCodeAdmission, type V40Authority, type V40Review } from "../lib/ai/scenario-adjudication";
 import type { AiGenerateJsonRequest, AiStreamTextRequest } from "../lib/ai/types";
 import { quoteAttestsActAndObject } from "../lib/procedural-mechanisms";
@@ -47,13 +48,20 @@ const EXPLAIN_QUESTION = "Explain the rule on suspending the sitting.";
 const WITHDRAW_QUESTION = "May a member withdraw a notice of motion?";
 const SPEAK_QUESTION = "May a member speak twice to a synthetic question?";
 
-function unit(label: string, id: string, body: string): ProceduralSearchResult {
+const SUSPEND_ACT: OperativeProvision = { act_id: "act:suspend:sitting", deontic: "may" };
+const SUSPEND_BAR: OperativeProvision = { act_id: "act:suspend:sitting", deontic: "may_not" };
+const WITHDRAW_ACT: OperativeProvision = { act_id: "act:withdraw:notice", deontic: "may" };
+const PROROGUE_ACT: OperativeProvision = { act_id: "act:prorogue:sitting", deontic: "may" };
+const POSTPONE_ACT: OperativeProvision = { act_id: "act:postpone:division", deontic: "may" };
+
+function unit(label: string, id: string, body: string, provisions?: OperativeProvision[]): ProceduralSearchResult {
   return {
     sectionId: id, sectionKey: id, citationLabel: label, heading: "Constructed rule",
     path: ["Order in debate"], pathText: "Order in debate", documentSlug: "standing-orders",
     documentTitle: "Standing Orders", documentCorpus: "standing_orders", sourceUrl: null, sourceAnchor: null,
     rank: 1, sectionRank: 1, pathRank: 0, bodyRank: 0, chunkRank: null, clusterSupportCount: 1,
     sectionContent: body,
+    ...(provisions ? { operativeProvisions: provisions } : {}),
     matchSignals: { exactSectionKeyMatch: false, exactCitationMatch: false, exactHeadingMatch: false,
       headingPhraseMatch: false, bodyPhraseMatch: false, pathPhraseMatch: false },
   };
@@ -71,30 +79,27 @@ test("the selector is active only when the variable is exactly 1", () => {
   }
 });
 
-test("the asked act stays in other words, and a different act of the same object does not", () => {
+test("a stored act identity keeps the provision, including other words and a prohibition", () => {
   assert.equal(quoteAttestsActAndObject(ADJOURN, SUSPEND.action, SUSPEND.verb, SUSPEND.object), false);
-  assert.equal(unitGovernsAskedAct(ADJOURN, SUSPEND, SUSPEND_QUESTION), true);
-  assert.equal(unitGovernsAskedAct(PASSIVE, SUSPEND, SUSPEND_QUESTION), true);
-  assert.equal(unitGovernsAskedAct(PULL, WITHDRAW, WITHDRAW_QUESTION), true);
-  for (const text of [PROHIBIT, CANNOT, MAYNT, NO_MEMBER]) {
-    assert.equal(unitGovernsAskedAct(text, SUSPEND, SUSPEND_QUESTION), true, text);
+  assert.ok(storedProvisionCount() > 0);
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-50" }, SUSPEND, SUSPEND_QUESTION), true);
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-50" }, { action: "debate the sitting", verb: "debate", object: "sitting" }, SUSPEND_QUESTION), false);
+  const same = { operativeProvisions: [SUSPEND_ACT] };
+  for (const text of [ADJOURN, PASSIVE, "The House may interrupt the sitting.", "The sitting is adjourned by leave of the House."]) {
+    assert.equal(unitGovernsAskedAct({ ...same, sectionContent: text } as { operativeProvisions: OperativeProvision[] }, SUSPEND, SUSPEND_QUESTION), true, text);
   }
-  assert.equal(unitGovernsAskedAct(SPEAK, SPEAK_ACT, SPEAK_QUESTION), true);
-  for (const text of [PROROGUE, OPEN, DEBATE]) {
-    assert.equal(unitGovernsAskedAct(text, SUSPEND, SUSPEND_QUESTION), false, text);
+  assert.equal(unitGovernsAskedAct({ operativeProvisions: [SUSPEND_BAR] }, SUSPEND, SUSPEND_QUESTION), true);
+  assert.equal(unitGovernsAskedAct({ operativeProvisions: [WITHDRAW_ACT] }, WITHDRAW, WITHDRAW_QUESTION), true);
+  assert.equal(unitGovernsAskedAct({ operativeProvisions: [{ act_id: "act:speak:question", deontic: "may_not" }] }, SPEAK_ACT, SPEAK_QUESTION), true);
+  for (const provisions of [[PROROGUE_ACT], [POSTPONE_ACT], []]) {
+    assert.equal(unitGovernsAskedAct({ operativeProvisions: provisions }, SUSPEND, SUSPEND_QUESTION), false);
   }
-  for (const text of [AMEND, GIVE]) {
-    assert.equal(unitGovernsAskedAct(text, WITHDRAW, WITHDRAW_QUESTION), false, text);
-  }
+  assert.equal(unitGovernsAskedAct({ operativeProvisions: [{ act_id: "act:amend:notice", deontic: "may" }] }, WITHDRAW, WITHDRAW_QUESTION), false);
   assert.equal(unitGovernsAskedAct(REPORT, SUSPEND, SUSPEND_QUESTION), false);
   assert.equal(selectedUnitStays(REPORT, SUSPEND, SUSPEND_QUESTION), false);
-  const orderedOut = "The Speaker may order a member whose conduct is grossly disorderly to withdraw immediately from the Chamber.";
-  assert.equal(unitGovernsAskedAct(orderedOut, WITHDRAW, WITHDRAW_QUESTION), false);
-  assert.equal(selectedUnitStays(orderedOut, { action: "withdraw member", verb: "withdraw", object: "member" }, "A member was disorderly. Can the Speaker order them out?"), true);
-  assert.equal(unitGovernsAskedAct(LATER, SUSPEND, SUSPEND_QUESTION), false);
-  assert.equal(unitGovernsAskedAct(MENTION, SUSPEND, EXPLAIN_QUESTION), false);
-  assert.equal(unitGovernsAskedAct(POSTPONE, SUSPEND, SUSPEND_QUESTION), false);
-  assert.equal(unitGovernsAskedAct("The House may not prorogue the sitting.", SUSPEND, SUSPEND_QUESTION), false);
+  assert.equal(unitGovernsAskedAct(ADJOURN, SUSPEND, SUSPEND_QUESTION), false);
+  assert.equal(unitGovernsAskedAct("May the House suspend the sitting?", SUSPEND, SUSPEND_QUESTION), false);
+  assert.equal(unitGovernsAskedAct("If a member suspends the sitting, the Clerk records it.", SUSPEND, SUSPEND_QUESTION), false);
   assert.notEqual(classifyCiteTarget(
     { sectionId: "s8801", citationLabel: "SO 8801", sectionContent: ADJOURN },
     parseActorPowerQuestion(SUSPEND_QUESTION)!,
@@ -131,9 +136,9 @@ test("the diagnostics stream does not carry the planner act, verb or object", ()
 });
 
 test("code admission keeps a governing witness of the asked act only when the predicate says so", () => {
-  const adjourn = source("s8801", "SO 8801", ADJOURN);
-  const postpone = source("s8802", "SO 8802", POSTPONE);
-  const prorogue = source("s8805", "SO 8805", PROROGUE);
+  const adjourn = source("s8801", "SO 8801", ADJOURN, [SUSPEND_ACT]);
+  const postpone = source("s8802", "SO 8802", POSTPONE, [POSTPONE_ACT]);
+  const prorogue = source("s8805", "SO 8805", PROROGUE, [PROROGUE_ACT]);
   const review = quoted([
     [adjourn, "governing", "act_attestation_unconfirmed"],
     [postpone, "governing", "act_attestation_unconfirmed"],
@@ -143,7 +148,7 @@ test("code admission keeps a governing witness of the asked act only when the pr
   assert.equal(off.reason, "v40_no_governing_witness");
   assert.deepEqual(off.authorities, []);
   const on = applyCodeAdmission(review, new Set(["s8801", "s8802", "s8805"]), (item) =>
-    unitGovernsAskedAct(item.sectionContent, SUSPEND, SUSPEND_QUESTION));
+    unitGovernsAskedAct(item, SUSPEND, SUSPEND_QUESTION));
   assert.equal(on.reason, "v40_quoted_source_adjudication");
   assert.deepEqual(on.authorities.map((item) => item.citationLabel), ["SO 8801"]);
   assert.equal(on.dispositions.find((row) => row.citationLabel === "SO 8801")?.reason, "verified_source_witness");
@@ -259,10 +264,10 @@ async function runRoute(s: RouteCase) {
   }
 }
 
-function source(id: string, label: string, body: string): V40Authority {
+function source(id: string, label: string, body: string, provisions?: OperativeProvision[]): V40Authority {
   return {
     sectionId: id, citationLabel: label, documentCorpus: "standing_orders", heading: "Constructed rule",
-    path: ["Order in debate"], sectionContent: body,
+    path: ["Order in debate"], sectionContent: body, ...(provisions ? { operativeProvisions: provisions } : {}),
   };
 }
 
@@ -281,13 +286,13 @@ function quoted(rows: Array<[V40Authority, "governing", string]>): V40Review<V40
 }
 
 test("with the selector off the same inputs stay as before, and with it on only a governing unit stays", async () => {
-  const adjourn = unit("SO 8801", "s8801", ADJOURN);
-  const postpone = unit("SO 8802", "s8802", POSTPONE);
-  const prohibit = unit("SO 8805", "s8805", PROHIBIT);
-  const prorogue = unit("SO 8808", "s8808", PROROGUE);
-  const passive = unit("SO 8809", "s8809", PASSIVE);
+  const adjourn = unit("SO 8801", "s8801", ADJOURN, [SUSPEND_ACT]);
+  const postpone = unit("SO 8802", "s8802", POSTPONE, [POSTPONE_ACT]);
+  const prohibit = unit("SO 8805", "s8805", PROHIBIT, [SUSPEND_BAR]);
+  const prorogue = unit("SO 8808", "s8808", PROROGUE, [PROROGUE_ACT]);
+  const passive = unit("SO 8809", "s8809", PASSIVE, [SUSPEND_ACT]);
   const mention = unit("SO 8806", "s8806", MENTION);
-  const pull = unit("SO 8807", "s8807", PULL);
+  const pull = unit("SO 8807", "s8807", PULL, [WITHDRAW_ACT]);
   const twoBooleans = { hasMaterialFacts: false, hasAffectedPerson: false };
 
   const otherWordsOff = await runRoute({

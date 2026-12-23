@@ -1,0 +1,9134 @@
+{
+  "so-2": [
+    {
+      "act_id": "act:responsible:speaker",
+      "deontic": "is"
+    }
+  ],
+  "SO 2": [
+    {
+      "act_id": "act:responsible:speaker",
+      "deontic": "is"
+    }
+  ],
+  "so-3": [
+    {
+      "act_id": "act:vacant:clerk",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:grant:leave",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:recognis:party",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:requir:temporary",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:observ:saturday",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:read:reference",
+      "deontic": "is"
+    }
+  ],
+  "SO 3": [
+    {
+      "act_id": "act:vacant:clerk",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:grant:leave",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:recognis:party",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:requir:temporary",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:observ:saturday",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:read:reference",
+      "deontic": "is"
+    }
+  ],
+  "so-4": [
+    {
+      "act_id": "act:suspend:standing",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:mov:suspension",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:interrupt:debate",
+      "deontic": "may_not"
+    },
+    {
+      "act_id": "act:inform:house",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:state:object",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:mov:amendment",
+      "deontic": "may_not"
+    }
+  ],
+  "SO 4": [
+    {
+      "act_id": "act:suspend:standing",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:mov:suspension",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:interrupt:debate",
+      "deontic": "may_not"
+    },
+    {
+      "act_id": "act:inform:house",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:state:object",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:mov:amendment",
+      "deontic": "may_not"
+    }
+  ],
+  "so-5": [
+    {
+      "act_id": "act:move:suspension",
+      "deontic": "may"
+    }
+  ],
+  "SO 5": [
+    {
+      "act_id": "act:move:suspension",
+      "deontic": "may"
+    }
+  ],
+  "so-6": [
+    {
+      "act_id": "act:amend:standing",
+      "deontic": "may"
+    }
+  ],
+  "SO 6": [
+    {
+      "act_id": "act:amend:standing",
+      "deontic": "may"
+    }
+  ],
+  "so-7": [
+    {
+      "act_id": "act:conduct:review",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:practice:house",
+      "deontic": "may"
+    }
+  ],
+  "SO 7": [
+    {
+      "act_id": "act:conduct:review",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:practice:house",
+      "deontic": "may"
+    }
+  ],
+  "so-8": [
+    {
+      "act_id": "act:broadcast:official",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:made:official",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:delay:availability",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:consult:committee",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:take:committee'",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:inform:speaker",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:communicat:official",
+      "deontic": "is"
+    }
+  ],
+  "SO 8": [
+    {
+      "act_id": "act:broadcast:official",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:made:official",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:delay:availability",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:consult:committee",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:take:committee'",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:inform:speaker",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:communicat:official",
+      "deontic": "is"
+    }
+  ],
+  "so-9": [
+    {
+      "act_id": "act:publish:clerk'",
+      "deontic": "is"
+    }
+  ],
+  "SO 9": [
+    {
+      "act_id": "act:publish:clerk'",
+      "deontic": "is"
+    }
+  ],
+  "so-10": [
+    {
+      "act_id": "act:known:official",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:determine:type",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:approve:form",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:publish:report",
+      "deontic": "is"
+    }
+  ],
+  "SO 10": [
+    {
+      "act_id": "act:known:official",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:determine:type",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:approve:form",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:publish:report",
+      "deontic": "is"
+    }
+  ],
+  "so-11": [
+    {
+      "act_id": "act:give:permission",
+      "deontic": "may"
+    }
+  ],
+  "SO 11": [
+    {
+      "act_id": "act:give:permission",
+      "deontic": "may"
+    }
+  ],
+  "so-13": [
+    {
+      "act_id": "act:call:member",
+      "deontic": "is"
+    }
+  ],
+  "SO 13": [
+    {
+      "act_id": "act:call:member",
+      "deontic": "is"
+    }
+  ],
+  "so-14": [
+    {
+      "act_id": "act:call:member",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:withdraw:immediately",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:take:oath",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:make:affirmation",
+      "deontic": "may"
+    }
+  ],
+  "SO 14": [
+    {
+      "act_id": "act:call:member",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:withdraw:immediately",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:take:oath",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:make:affirmation",
+      "deontic": "may"
+    }
+  ],
+  "so-14a": [
+    {
+      "act_id": "act:likely:circumstance",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:permit:member",
+      "deontic": "may"
+    }
+  ],
+  "SO 14A": [
+    {
+      "act_id": "act:likely:circumstance",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:permit:member",
+      "deontic": "may"
+    }
+  ],
+  "so-15": [
+    {
+      "act_id": "act:made:announcement",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:consider:government",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:suspend:sitting",
+      "deontic": "may"
+    }
+  ],
+  "SO 15": [
+    {
+      "act_id": "act:made:announcement",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:consider:government",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:suspend:sitting",
+      "deontic": "may"
+    }
+  ],
+  "so-17": [
+    {
+      "act_id": "act:second:nomination",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:nominat:member",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:propos:question",
+      "deontic": "is"
+    }
+  ],
+  "SO 17": [
+    {
+      "act_id": "act:second:nomination",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:nominat:member",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:propos:question",
+      "deontic": "is"
+    }
+  ],
+  "so-19": [
+    {
+      "act_id": "act:decid:election",
+      "deontic": "is"
+    }
+  ],
+  "SO 19": [
+    {
+      "act_id": "act:decid:election",
+      "deontic": "is"
+    }
+  ],
+  "so-20": [
+    {
+      "act_id": "act:rung:bell",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:eliminat:otherwise",
+      "deontic": "is"
+    }
+  ],
+  "SO 20": [
+    {
+      "act_id": "act:rung:bell",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:eliminat:otherwise",
+      "deontic": "is"
+    }
+  ],
+  "so-22": [
+    {
+      "act_id": "act:laid:member",
+      "deontic": "is"
+    }
+  ],
+  "SO 22": [
+    {
+      "act_id": "act:laid:member",
+      "deontic": "is"
+    }
+  ],
+  "so-24": [
+    {
+      "act_id": "act:favourable:construction",
+      "deontic": "may"
+    }
+  ],
+  "SO 24": [
+    {
+      "act_id": "act:favourable:construction",
+      "deontic": "may"
+    }
+  ],
+  "so-29": [
+    {
+      "act_id": "act:perform:dutie",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:exercise:authority",
+      "deontic": "may"
+    }
+  ],
+  "SO 29": [
+    {
+      "act_id": "act:perform:dutie",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:exercise:authority",
+      "deontic": "may"
+    }
+  ],
+  "so-31": [
+    {
+      "act_id": "act:appoint:member",
+      "deontic": "may_not"
+    }
+  ],
+  "SO 31": [
+    {
+      "act_id": "act:appoint:member",
+      "deontic": "may_not"
+    }
+  ],
+  "so-33": [
+    {
+      "act_id": "act:take:chair",
+      "deontic": "may"
+    }
+  ],
+  "SO 33": [
+    {
+      "act_id": "act:take:chair",
+      "deontic": "may"
+    }
+  ],
+  "so-34": [
+    {
+      "act_id": "act:take:chair",
+      "deontic": "may"
+    }
+  ],
+  "SO 34": [
+    {
+      "act_id": "act:take:chair",
+      "deontic": "may"
+    }
+  ],
+  "so-35": [
+    {
+      "act_id": "act:elect:political",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:originally:independent",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:register:component",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:recognis:member",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:subsequently:recognised",
+      "deontic": "may"
+    }
+  ],
+  "SO 35": [
+    {
+      "act_id": "act:elect:political",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:originally:independent",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:register:component",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:recognis:member",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:subsequently:recognised",
+      "deontic": "may"
+    }
+  ],
+  "so-36": [
+    {
+      "act_id": "act:inform:speaker",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:notifi:coalition",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:notifi:matter",
+      "deontic": "may"
+    }
+  ],
+  "SO 36": [
+    {
+      "act_id": "act:inform:speaker",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:notifi:coalition",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:notifi:matter",
+      "deontic": "may"
+    }
+  ],
+  "so-38": [
+    {
+      "act_id": "act:record:member",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:treat:member",
+      "deontic": "is"
+    }
+  ],
+  "SO 38": [
+    {
+      "act_id": "act:record:member",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:treat:member",
+      "deontic": "is"
+    }
+  ],
+  "so-38a": [
+    {
+      "act_id": "act:determine:member",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:participate:remotely",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:determine:condition",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:regard:member",
+      "deontic": "is"
+    }
+  ],
+  "SO 38A": [
+    {
+      "act_id": "act:determine:member",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:participate:remotely",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:determine:condition",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:regard:member",
+      "deontic": "is"
+    }
+  ],
+  "so-39": [
+    {
+      "act_id": "act:grant:member",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:member:following",
+      "deontic": "may"
+    }
+  ],
+  "SO 39": [
+    {
+      "act_id": "act:grant:member",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:member:following",
+      "deontic": "may"
+    }
+  ],
+  "so-39a": [
+    {
+      "act_id": "act:grant:member",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:reasonably:location",
+      "deontic": "is_not"
+    },
+    {
+      "act_id": "act:grant:permission",
+      "deontic": "may"
+    }
+  ],
+  "SO 39A": [
+    {
+      "act_id": "act:grant:member",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:reasonably:location",
+      "deontic": "is_not"
+    },
+    {
+      "act_id": "act:grant:permission",
+      "deontic": "may"
+    }
+  ],
+  "so-40": [
+    {
+      "act_id": "act:absent:member'",
+      "deontic": "is"
+    }
+  ],
+  "SO 40": [
+    {
+      "act_id": "act:absent:member'",
+      "deontic": "is"
+    }
+  ],
+  "so-41": [
+    {
+      "act_id": "act:present:minister",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:rung:speaker",
+      "deontic": "is"
+    }
+  ],
+  "SO 41": [
+    {
+      "act_id": "act:present:minister",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:rung:speaker",
+      "deontic": "is"
+    }
+  ],
+  "so-43": [
+    {
+      "act_id": "act:leave:gallerie",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:leave:gallery",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:leave:chamber",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:official:report",
+      "deontic": "must"
+    }
+  ],
+  "SO 43": [
+    {
+      "act_id": "act:leave:gallerie",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:leave:gallery",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:leave:chamber",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:official:report",
+      "deontic": "must"
+    }
+  ],
+  "so-44": [
+    {
+      "act_id": "act:require:stranger",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:otherwise:misconduct",
+      "deontic": "may"
+    }
+  ],
+  "SO 44": [
+    {
+      "act_id": "act:require:stranger",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:otherwise:misconduct",
+      "deontic": "may"
+    }
+  ],
+  "so-47": [
+    {
+      "act_id": "act:order:sitting",
+      "deontic": "may"
+    }
+  ],
+  "SO 47": [
+    {
+      "act_id": "act:order:sitting",
+      "deontic": "may"
+    }
+  ],
+  "so-49": [
+    {
+      "act_id": "act:mov:motion",
+      "deontic": "may"
+    }
+  ],
+  "SO 49": [
+    {
+      "act_id": "act:mov:motion",
+      "deontic": "may"
+    }
+  ],
+  "so-50": [
+    {
+      "act_id": "act:suspend:sitting",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:adjourn:house",
+      "deontic": "may"
+    }
+  ],
+  "SO 50": [
+    {
+      "act_id": "act:suspend:sitting",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:adjourn:house",
+      "deontic": "may"
+    }
+  ],
+  "so-51": [
+    {
+      "act_id": "act:interrupt:business",
+      "deontic": "is"
+    }
+  ],
+  "SO 51": [
+    {
+      "act_id": "act:interrupt:business",
+      "deontic": "is"
+    }
+  ],
+  "so-53": [
+    {
+      "act_id": "act:interrupt:business",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:determin:question",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:requir:further",
+      "deontic": "is"
+    }
+  ],
+  "SO 53": [
+    {
+      "act_id": "act:interrupt:business",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:determin:question",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:requir:further",
+      "deontic": "is"
+    }
+  ],
+  "so-54": [
+    {
+      "act_id": "act:resum:business",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:speak:first",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:conclud:member'",
+      "deontic": "is"
+    }
+  ],
+  "SO 54": [
+    {
+      "act_id": "act:resum:business",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:speak:first",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:conclud:member'",
+      "deontic": "is"
+    }
+  ],
+  "so-55": [
+    {
+      "act_id": "act:inform:speaker",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:appropriate:speaker",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:necessary:appear",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:postpone:next",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:notify:member",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:postpon:provided",
+      "deontic": "may_not"
+    },
+    {
+      "act_id": "act:subject:standing",
+      "deontic": "is"
+    }
+  ],
+  "SO 55": [
+    {
+      "act_id": "act:inform:speaker",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:appropriate:speaker",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:necessary:appear",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:postpone:next",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:notify:member",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:postpon:provided",
+      "deontic": "may_not"
+    },
+    {
+      "act_id": "act:subject:standing",
+      "deontic": "is"
+    }
+  ],
+  "so-56": [
+    {
+      "act_id": "act:extend:sitting",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:mov:motion",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:intend:moved",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:specify:order",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:dealt:sitting",
+      "deontic": "is"
+    }
+  ],
+  "SO 56": [
+    {
+      "act_id": "act:extend:sitting",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:mov:motion",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:intend:moved",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:specify:order",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:dealt:sitting",
+      "deontic": "is"
+    }
+  ],
+  "so-57": [
+    {
+      "act_id": "act:mov:motion",
+      "deontic": "may_not"
+    }
+  ],
+  "SO 57": [
+    {
+      "act_id": "act:mov:motion",
+      "deontic": "may_not"
+    }
+  ],
+  "so-58": [
+    {
+      "act_id": "act:proceed:business",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:suspend:sitting",
+      "deontic": "is"
+    }
+  ],
+  "SO 58": [
+    {
+      "act_id": "act:proceed:business",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:suspend:sitting",
+      "deontic": "is"
+    }
+  ],
+  "so-59": [
+    {
+      "act_id": "act:transact:business",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:determine:oral",
+      "deontic": "may"
+    }
+  ],
+  "SO 59": [
+    {
+      "act_id": "act:transact:business",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:determine:oral",
+      "deontic": "may"
+    }
+  ],
+  "so-60": [
+    {
+      "act_id": "act:mov:urgency",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:claim:extraordinary",
+      "deontic": "may"
+    }
+  ],
+  "SO 60": [
+    {
+      "act_id": "act:mov:urgency",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:claim:extraordinary",
+      "deontic": "may"
+    }
+  ],
+  "so-61": [
+    {
+      "act_id": "act:proceed:business",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:suspend:sitting",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:subject:transaction",
+      "deontic": "is"
+    }
+  ],
+  "SO 61": [
+    {
+      "act_id": "act:proceed:business",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:suspend:sitting",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:subject:transaction",
+      "deontic": "is"
+    }
+  ],
+  "so-64": [
+    {
+      "act_id": "act:prepare:order",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:prepar:order",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:circulat:order",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:circulat:two",
+      "deontic": "may"
+    }
+  ],
+  "SO 64": [
+    {
+      "act_id": "act:prepare:order",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:prepar:order",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:circulat:order",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:circulat:two",
+      "deontic": "may"
+    }
+  ],
+  "so-66": [
+    {
+      "act_id": "act:taken:general",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:held:general",
+      "deontic": "is"
+    }
+  ],
+  "SO 66": [
+    {
+      "act_id": "act:taken:general",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:held:general",
+      "deontic": "is"
+    }
+  ],
+  "so-68": [
+    {
+      "act_id": "act:arrang:government",
+      "deontic": "is"
+    }
+  ],
+  "SO 68": [
+    {
+      "act_id": "act:arrang:government",
+      "deontic": "is"
+    }
+  ],
+  "so-70": [
+    {
+      "act_id": "act:arrang:private",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:taken:bill",
+      "deontic": "is"
+    }
+  ],
+  "SO 70": [
+    {
+      "act_id": "act:arrang:private",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:taken:bill",
+      "deontic": "is"
+    }
+  ],
+  "so-72": [
+    {
+      "act_id": "act:arrang:subject",
+      "deontic": "is"
+    }
+  ],
+  "SO 72": [
+    {
+      "act_id": "act:arrang:subject",
+      "deontic": "is"
+    }
+  ],
+  "so-73": [
+    {
+      "act_id": "act:reach:order",
+      "deontic": "is_not"
+    }
+  ],
+  "SO 73": [
+    {
+      "act_id": "act:reach:order",
+      "deontic": "is_not"
+    }
+  ],
+  "so-74": [
+    {
+      "act_id": "act:discharg:order",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:discharg:order",
+      "deontic": "may_not"
+    },
+    {
+      "act_id": "act:discharg:subject",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:select:select",
+      "deontic": "is"
+    }
+  ],
+  "SO 74": [
+    {
+      "act_id": "act:discharg:order",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:discharg:order",
+      "deontic": "may_not"
+    },
+    {
+      "act_id": "act:discharg:subject",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:select:select",
+      "deontic": "is"
+    }
+  ],
+  "so-77": [
+    {
+      "act_id": "act:entitl:party",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:given:name",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:make:determination",
+      "deontic": "may"
+    }
+  ],
+  "SO 77": [
+    {
+      "act_id": "act:entitl:party",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:given:name",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:make:determination",
+      "deontic": "may"
+    }
+  ],
+  "so-78": [
+    {
+      "act_id": "act:possible:committee",
+      "deontic": "is_not"
+    },
+    {
+      "act_id": "act:satisfi:speaker",
+      "deontic": "must"
+    }
+  ],
+  "SO 78": [
+    {
+      "act_id": "act:possible:committee",
+      "deontic": "is_not"
+    },
+    {
+      "act_id": "act:satisfi:speaker",
+      "deontic": "must"
+    }
+  ],
+  "so-79": [
+    {
+      "act_id": "act:taken:two",
+      "deontic": "may"
+    }
+  ],
+  "SO 79": [
+    {
+      "act_id": "act:taken:two",
+      "deontic": "may"
+    }
+  ],
+  "so-80": [
+    {
+      "act_id": "act:arrange:special",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:arrange:debate",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:set:debate",
+      "deontic": "may"
+    }
+  ],
+  "SO 80": [
+    {
+      "act_id": "act:arrange:special",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:arrange:debate",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:set:debate",
+      "deontic": "may"
+    }
+  ],
+  "so-81": [
+    {
+      "act_id": "act:notifi:determination",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:publish:determination",
+      "deontic": "must"
+    }
+  ],
+  "SO 81": [
+    {
+      "act_id": "act:notifi:determination",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:publish:determination",
+      "deontic": "must"
+    }
+  ],
+  "so-82": [
+    {
+      "act_id": "act:recommend:designate",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:determine:sitting",
+      "deontic": "may"
+    }
+  ],
+  "SO 82": [
+    {
+      "act_id": "act:recommend:designate",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:determine:sitting",
+      "deontic": "may"
+    }
+  ],
+  "so-83": [
+    {
+      "act_id": "act:determine:arrangement",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:include:address",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:report:proceeding",
+      "deontic": "is"
+    }
+  ],
+  "SO 83": [
+    {
+      "act_id": "act:determine:arrangement",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:include:address",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:report:proceeding",
+      "deontic": "is"
+    }
+  ],
+  "so-84": [
+    {
+      "act_id": "act:reinstat:business",
+      "deontic": "is"
+    }
+  ],
+  "SO 84": [
+    {
+      "act_id": "act:reinstat:business",
+      "deontic": "is"
+    }
+  ],
+  "so-85": [
+    {
+      "act_id": "act:heard:member",
+      "deontic": "may"
+    }
+  ],
+  "SO 85": [
+    {
+      "act_id": "act:heard:member",
+      "deontic": "may"
+    }
+  ],
+  "so-86": [
+    {
+      "act_id": "act:make:acknowledgement",
+      "deontic": "must"
+    }
+  ],
+  "SO 86": [
+    {
+      "act_id": "act:make:acknowledgement",
+      "deontic": "must"
+    }
+  ],
+  "so-87": [
+    {
+      "act_id": "act:seat:member",
+      "deontic": "must"
+    }
+  ],
+  "SO 87": [
+    {
+      "act_id": "act:seat:member",
+      "deontic": "must"
+    }
+  ],
+  "so-89": [
+    {
+      "act_id": "act:raise:point",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:rais:speaker",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:put:point",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:heard:point",
+      "deontic": "is"
+    }
+  ],
+  "SO 89": [
+    {
+      "act_id": "act:raise:point",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:rais:speaker",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:put:point",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:heard:point",
+      "deontic": "is"
+    }
+  ],
+  "so-90": [
+    {
+      "act_id": "act:order:member",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:ask:question",
+      "deontic": "may_not"
+    },
+    {
+      "act_id": "act:enter:chamber",
+      "deontic": "may_not"
+    }
+  ],
+  "SO 90": [
+    {
+      "act_id": "act:order:member",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:ask:question",
+      "deontic": "may_not"
+    },
+    {
+      "act_id": "act:enter:chamber",
+      "deontic": "may_not"
+    }
+  ],
+  "so-91": [
+    {
+      "act_id": "act:name:member",
+      "deontic": "may"
+    }
+  ],
+  "SO 91": [
+    {
+      "act_id": "act:name:member",
+      "deontic": "may"
+    }
+  ],
+  "so-93": [
+    {
+      "act_id": "act:suspend:committee",
+      "deontic": "is"
+    }
+  ],
+  "SO 93": [
+    {
+      "act_id": "act:suspend:committee",
+      "deontic": "is"
+    }
+  ],
+  "so-94": [
+    {
+      "act_id": "act:suspend:period",
+      "deontic": "is"
+    }
+  ],
+  "SO 94": [
+    {
+      "act_id": "act:suspend:period",
+      "deontic": "is"
+    }
+  ],
+  "so-96": [
+    {
+      "act_id": "act:enter:chamber",
+      "deontic": "may_not"
+    },
+    {
+      "act_id": "act:suspend:journal",
+      "deontic": "is"
+    }
+  ],
+  "SO 96": [
+    {
+      "act_id": "act:enter:chamber",
+      "deontic": "may_not"
+    },
+    {
+      "act_id": "act:suspend:journal",
+      "deontic": "is"
+    }
+  ],
+  "so-98": [
+    {
+      "act_id": "act:mov:motion",
+      "deontic": "may"
+    }
+  ],
+  "SO 98": [
+    {
+      "act_id": "act:mov:motion",
+      "deontic": "may"
+    }
+  ],
+  "so-99": [
+    {
+      "act_id": "act:given:notice",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:given:notice",
+      "deontic": "may_not"
+    }
+  ],
+  "SO 99": [
+    {
+      "act_id": "act:given:notice",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:given:notice",
+      "deontic": "may_not"
+    }
+  ],
+  "so-100": [
+    {
+      "act_id": "act:accept:speaker",
+      "deontic": "is"
+    }
+  ],
+  "SO 100": [
+    {
+      "act_id": "act:accept:speaker",
+      "deontic": "is"
+    }
+  ],
+  "so-101": [
+    {
+      "act_id": "act:struck:subject",
+      "deontic": "is"
+    }
+  ],
+  "SO 101": [
+    {
+      "act_id": "act:struck:subject",
+      "deontic": "is"
+    }
+  ],
+  "so-102": [
+    {
+      "act_id": "act:express:notice",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:clearly:indicate",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:necessary:clearly",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:authenticat:statement",
+      "deontic": "may"
+    }
+  ],
+  "SO 102": [
+    {
+      "act_id": "act:express:notice",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:clearly:indicate",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:necessary:clearly",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:authenticat:statement",
+      "deontic": "may"
+    }
+  ],
+  "so-103": [
+    {
+      "act_id": "act:requir:seconder",
+      "deontic": "is_not"
+    }
+  ],
+  "SO 103": [
+    {
+      "act_id": "act:requir:seconder",
+      "deontic": "is_not"
+    }
+  ],
+  "so-104": [
+    {
+      "act_id": "act:withdrawn:motion",
+      "deontic": "may_not"
+    }
+  ],
+  "SO 104": [
+    {
+      "act_id": "act:withdrawn:motion",
+      "deontic": "may_not"
+    }
+  ],
+  "so-105": [
+    {
+      "act_id": "act:rescind:resolution",
+      "deontic": "may"
+    }
+  ],
+  "SO 105": [
+    {
+      "act_id": "act:rescind:resolution",
+      "deontic": "may"
+    }
+  ],
+  "so-106": [
+    {
+      "act_id": "act:entitl:member",
+      "deontic": "is"
+    }
+  ],
+  "SO 106": [
+    {
+      "act_id": "act:entitl:member",
+      "deontic": "is"
+    }
+  ],
+  "so-109": [
+    {
+      "act_id": "act:address:speaker",
+      "deontic": "may"
+    }
+  ],
+  "SO 109": [
+    {
+      "act_id": "act:address:speaker",
+      "deontic": "may"
+    }
+  ],
+  "so-111": [
+    {
+      "act_id": "act:speak:again",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:introduce:new",
+      "deontic": "may_not"
+    },
+    {
+      "act_id": "act:interrupt:member",
+      "deontic": "may_not"
+    }
+  ],
+  "SO 111": [
+    {
+      "act_id": "act:speak:again",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:introduce:new",
+      "deontic": "may_not"
+    },
+    {
+      "act_id": "act:interrupt:member",
+      "deontic": "may_not"
+    }
+  ],
+  "so-112": [
+    {
+      "act_id": "act:relevant:debate",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:terminate:member'",
+      "deontic": "may"
+    }
+  ],
+  "SO 112": [
+    {
+      "act_id": "act:relevant:debate",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:terminate:member'",
+      "deontic": "may"
+    }
+  ],
+  "so-113": [
+    {
+      "act_id": "act:use:appropriate",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:display:aid",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:remov:aid",
+      "deontic": "must"
+    }
+  ],
+  "SO 113": [
+    {
+      "act_id": "act:use:appropriate",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:display:aid",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:remov:aid",
+      "deontic": "must"
+    }
+  ],
+  "so-114": [
+    {
+      "act_id": "act:anticipate:discussion",
+      "deontic": "may_not"
+    },
+    {
+      "act_id": "act:order:day",
+      "deontic": "may_not"
+    }
+  ],
+  "SO 114": [
+    {
+      "act_id": "act:anticipate:discussion",
+      "deontic": "may_not"
+    },
+    {
+      "act_id": "act:order:day",
+      "deontic": "may_not"
+    }
+  ],
+  "so-115": [
+    {
+      "act_id": "act:report:member",
+      "deontic": "is"
+    }
+  ],
+  "SO 115": [
+    {
+      "act_id": "act:report:member",
+      "deontic": "is"
+    }
+  ],
+  "so-116": [
+    {
+      "act_id": "act:refer:new",
+      "deontic": "may_not"
+    },
+    {
+      "act_id": "act:give:written",
+      "deontic": "must"
+    }
+  ],
+  "SO 116": [
+    {
+      "act_id": "act:refer:new",
+      "deontic": "may_not"
+    },
+    {
+      "act_id": "act:give:written",
+      "deontic": "must"
+    }
+  ],
+  "so-118": [
+    {
+      "act_id": "act:use:offensive",
+      "deontic": "may_not"
+    }
+  ],
+  "SO 118": [
+    {
+      "act_id": "act:use:offensive",
+      "deontic": "may_not"
+    }
+  ],
+  "so-121": [
+    {
+      "act_id": "act:make:imputation",
+      "deontic": "may_not"
+    }
+  ],
+  "SO 121": [
+    {
+      "act_id": "act:make:imputation",
+      "deontic": "may_not"
+    }
+  ],
+  "so-122": [
+    {
+      "act_id": "act:set:time",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:shar:individual",
+      "deontic": "may"
+    }
+  ],
+  "SO 122": [
+    {
+      "act_id": "act:set:time",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:shar:individual",
+      "deontic": "may"
+    }
+  ],
+  "so-124": [
+    {
+      "act_id": "act:relevant:amendment",
+      "deontic": "must"
+    }
+  ],
+  "SO 124": [
+    {
+      "act_id": "act:relevant:amendment",
+      "deontic": "must"
+    }
+  ],
+  "so-125": [
+    {
+      "act_id": "act:put:amendment",
+      "deontic": "must"
+    }
+  ],
+  "SO 125": [
+    {
+      "act_id": "act:put:amendment",
+      "deontic": "must"
+    }
+  ],
+  "so-126": [
+    {
+      "act_id": "act:withdrawn:amendment",
+      "deontic": "may_not"
+    }
+  ],
+  "SO 126": [
+    {
+      "act_id": "act:withdrawn:amendment",
+      "deontic": "may_not"
+    }
+  ],
+  "so-128": [
+    {
+      "act_id": "act:mov:amendment",
+      "deontic": "may"
+    }
+  ],
+  "SO 128": [
+    {
+      "act_id": "act:mov:amendment",
+      "deontic": "may"
+    }
+  ],
+  "so-129": [
+    {
+      "act_id": "act:speak:further",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:move:further",
+      "deontic": "may_not"
+    }
+  ],
+  "SO 129": [
+    {
+      "act_id": "act:speak:further",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:move:further",
+      "deontic": "may_not"
+    }
+  ],
+  "so-130": [
+    {
+      "act_id": "act:move:further",
+      "deontic": "may_not"
+    }
+  ],
+  "SO 130": [
+    {
+      "act_id": "act:move:further",
+      "deontic": "may_not"
+    }
+  ],
+  "so-131": [
+    {
+      "act_id": "act:put:amendment",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:put:question",
+      "deontic": "is"
+    }
+  ],
+  "SO 131": [
+    {
+      "act_id": "act:put:amendment",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:put:question",
+      "deontic": "is"
+    }
+  ],
+  "so-132": [
+    {
+      "act_id": "act:interrupt:member",
+      "deontic": "may"
+    }
+  ],
+  "SO 132": [
+    {
+      "act_id": "act:interrupt:member",
+      "deontic": "may"
+    }
+  ],
+  "so-133": [
+    {
+      "act_id": "act:interrupt:debate",
+      "deontic": "may"
+    }
+  ],
+  "SO 133": [
+    {
+      "act_id": "act:interrupt:debate",
+      "deontic": "may"
+    }
+  ],
+  "so-134": [
+    {
+      "act_id": "act:move:debate",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:put:question",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:interrupt:debate",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:speak:first",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:mov:motion",
+      "deontic": "may_not"
+    }
+  ],
+  "SO 134": [
+    {
+      "act_id": "act:move:debate",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:put:question",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:interrupt:debate",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:speak:first",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:mov:motion",
+      "deontic": "may_not"
+    }
+  ],
+  "so-137": [
+    {
+      "act_id": "act:move:debate",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:accept:closure",
+      "deontic": "may_not"
+    },
+    {
+      "act_id": "act:accept:closure",
+      "deontic": "may"
+    }
+  ],
+  "SO 137": [
+    {
+      "act_id": "act:move:debate",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:accept:closure",
+      "deontic": "may_not"
+    },
+    {
+      "act_id": "act:accept:closure",
+      "deontic": "may"
+    }
+  ],
+  "so-138": [
+    {
+      "act_id": "act:put:question",
+      "deontic": "is"
+    }
+  ],
+  "SO 138": [
+    {
+      "act_id": "act:put:question",
+      "deontic": "is"
+    }
+  ],
+  "so-140": [
+    {
+      "act_id": "act:determin:question",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:entitl:member",
+      "deontic": "is"
+    }
+  ],
+  "SO 140": [
+    {
+      "act_id": "act:determin:question",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:entitl:member",
+      "deontic": "is"
+    }
+  ],
+  "so-142": [
+    {
+      "act_id": "act:held:party",
+      "deontic": "is"
+    }
+  ],
+  "SO 142": [
+    {
+      "act_id": "act:held:party",
+      "deontic": "is"
+    }
+  ],
+  "so-143": [
+    {
+      "act_id": "act:vot:clerk",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:record:result",
+      "deontic": "is"
+    }
+  ],
+  "SO 143": [
+    {
+      "act_id": "act:vot:clerk",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:record:result",
+      "deontic": "is"
+    }
+  ],
+  "so-144": [
+    {
+      "act_id": "act:cast:party'",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:present:vote",
+      "deontic": "is"
+    }
+  ],
+  "SO 144": [
+    {
+      "act_id": "act:cast:party'",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:present:vote",
+      "deontic": "is"
+    }
+  ],
+  "so-145": [
+    {
+      "act_id": "act:subject:general",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:cast:party'",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:cast:member",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:cast:vote",
+      "deontic": "may"
+    }
+  ],
+  "SO 145": [
+    {
+      "act_id": "act:subject:general",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:cast:party'",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:cast:member",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:cast:vote",
+      "deontic": "may"
+    }
+  ],
+  "so-146": [
+    {
+      "act_id": "act:cast:proxy",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:exce:limit",
+      "deontic": "must_not"
+    },
+    {
+      "act_id": "act:count:member'",
+      "deontic": "is_not"
+    }
+  ],
+  "SO 146": [
+    {
+      "act_id": "act:cast:proxy",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:exce:limit",
+      "deontic": "must_not"
+    },
+    {
+      "act_id": "act:count:member'",
+      "deontic": "is_not"
+    }
+  ],
+  "so-147": [
+    {
+      "act_id": "act:held:personal",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:make:material",
+      "deontic": "may"
+    }
+  ],
+  "SO 147": [
+    {
+      "act_id": "act:held:personal",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:make:material",
+      "deontic": "may"
+    }
+  ],
+  "so-148": [
+    {
+      "act_id": "act:rung:bell",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:clos:door",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:record:abstention",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:observe:voting",
+      "deontic": "may"
+    }
+  ],
+  "SO 148": [
+    {
+      "act_id": "act:rung:bell",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:clos:door",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:record:abstention",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:observe:voting",
+      "deontic": "may"
+    }
+  ],
+  "so-151": [
+    {
+      "act_id": "act:disallow:vote",
+      "deontic": "is"
+    }
+  ],
+  "SO 151": [
+    {
+      "act_id": "act:disallow:vote",
+      "deontic": "is"
+    }
+  ],
+  "so-152": [
+    {
+      "act_id": "act:cast:proxy",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:giv:name",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:given:date",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:valid:period",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:given:member",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:giv:signature",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:amend:proxy",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:cast:limit",
+      "deontic": "may_not"
+    }
+  ],
+  "SO 152": [
+    {
+      "act_id": "act:cast:proxy",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:giv:name",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:given:date",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:valid:period",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:given:member",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:giv:signature",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:amend:proxy",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:cast:limit",
+      "deontic": "may_not"
+    }
+  ],
+  "so-153": [
+    {
+      "act_id": "act:record:name",
+      "deontic": "is"
+    }
+  ],
+  "SO 153": [
+    {
+      "act_id": "act:record:name",
+      "deontic": "is"
+    }
+  ],
+  "so-157": [
+    {
+      "act_id": "act:order:summon",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:state:time",
+      "deontic": "must"
+    }
+  ],
+  "SO 157": [
+    {
+      "act_id": "act:order:summon",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:state:time",
+      "deontic": "must"
+    }
+  ],
+  "so-158": [
+    {
+      "act_id": "act:administer:oath",
+      "deontic": "is"
+    }
+  ],
+  "SO 158": [
+    {
+      "act_id": "act:administer:oath",
+      "deontic": "is"
+    }
+  ],
+  "so-159": [
+    {
+      "act_id": "act:conduct:examination",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:put:question",
+      "deontic": "may"
+    }
+  ],
+  "SO 159": [
+    {
+      "act_id": "act:conduct:examination",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:put:question",
+      "deontic": "may"
+    }
+  ],
+  "so-160": [
+    {
+      "act_id": "act:made:application",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:succinct:response",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:contain:anything",
+      "deontic": "must_not"
+    }
+  ],
+  "SO 160": [
+    {
+      "act_id": "act:made:application",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:succinct:response",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:contain:anything",
+      "deontic": "must_not"
+    }
+  ],
+  "so-161": [
+    {
+      "act_id": "act:capable:take",
+      "deontic": "is"
+    }
+  ],
+  "SO 161": [
+    {
+      "act_id": "act:capable:take",
+      "deontic": "is"
+    }
+  ],
+  "so-162": [
+    {
+      "act_id": "act:inform:person",
+      "deontic": "must"
+    }
+  ],
+  "SO 162": [
+    {
+      "act_id": "act:inform:person",
+      "deontic": "must"
+    }
+  ],
+  "so-163": [
+    {
+      "act_id": "act:present:response",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:decide:response",
+      "deontic": "may"
+    }
+  ],
+  "SO 163": [
+    {
+      "act_id": "act:present:response",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:decide:response",
+      "deontic": "may"
+    }
+  ],
+  "so-164": [
+    {
+      "act_id": "act:make:return",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:specifi:interest",
+      "deontic": "must"
+    }
+  ],
+  "SO 164": [
+    {
+      "act_id": "act:make:return",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:specifi:interest",
+      "deontic": "must"
+    }
+  ],
+  "so-165": [
+    {
+      "act_id": "act:wholly:include",
+      "deontic": "is"
+    }
+  ],
+  "SO 165": [
+    {
+      "act_id": "act:wholly:include",
+      "deontic": "is"
+    }
+  ],
+  "so-166": [
+    {
+      "act_id": "act:contain:nothing",
+      "deontic": "is"
+    }
+  ],
+  "SO 166": [
+    {
+      "act_id": "act:contain:nothing",
+      "deontic": "is"
+    }
+  ],
+  "so-167": [
+    {
+      "act_id": "act:refer:matter",
+      "deontic": "is"
+    }
+  ],
+  "SO 167": [
+    {
+      "act_id": "act:refer:matter",
+      "deontic": "is"
+    }
+  ],
+  "so-168": [
+    {
+      "act_id": "act:interrupt:debate",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:interrupt:member",
+      "deontic": "may_not"
+    }
+  ],
+  "SO 168": [
+    {
+      "act_id": "act:interrupt:debate",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:interrupt:member",
+      "deontic": "may_not"
+    }
+  ],
+  "so-169": [
+    {
+      "act_id": "act:contain:word",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:controversial:otherwise",
+      "deontic": "must_not"
+    }
+  ],
+  "SO 169": [
+    {
+      "act_id": "act:contain:word",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:controversial:otherwise",
+      "deontic": "must_not"
+    }
+  ],
+  "so-170": [
+    {
+      "act_id": "act:present:address",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:present:address",
+      "deontic": "may"
+    }
+  ],
+  "SO 170": [
+    {
+      "act_id": "act:present:address",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:present:address",
+      "deontic": "may"
+    }
+  ],
+  "so-172": [
+    {
+      "act_id": "act:plac:mace",
+      "deontic": "is"
+    }
+  ],
+  "SO 172": [
+    {
+      "act_id": "act:plac:mace",
+      "deontic": "is"
+    }
+  ],
+  "so-173": [
+    {
+      "act_id": "act:appoint:member",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:mov:motion",
+      "deontic": "may"
+    }
+  ],
+  "SO 173": [
+    {
+      "act_id": "act:appoint:member",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:mov:motion",
+      "deontic": "may"
+    }
+  ],
+  "so-174": [
+    {
+      "act_id": "act:follow:subject",
+      "deontic": "is"
+    }
+  ],
+  "SO 174": [
+    {
+      "act_id": "act:follow:subject",
+      "deontic": "is"
+    }
+  ],
+  "so-175": [
+    {
+      "act_id": "act:conduct:examination",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:put:question",
+      "deontic": "may"
+    }
+  ],
+  "SO 175": [
+    {
+      "act_id": "act:conduct:examination",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:put:question",
+      "deontic": "may"
+    }
+  ],
+  "so-176": [
+    {
+      "act_id": "act:consider:matter",
+      "deontic": "may"
+    }
+  ],
+  "SO 176": [
+    {
+      "act_id": "act:consider:matter",
+      "deontic": "may"
+    }
+  ],
+  "so-177": [
+    {
+      "act_id": "act:given:instruction",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:mov:instruction",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:mov:instruction",
+      "deontic": "may_not"
+    },
+    {
+      "act_id": "act:restrict:debate",
+      "deontic": "is"
+    }
+  ],
+  "SO 177": [
+    {
+      "act_id": "act:given:instruction",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:mov:instruction",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:mov:instruction",
+      "deontic": "may_not"
+    },
+    {
+      "act_id": "act:restrict:debate",
+      "deontic": "is"
+    }
+  ],
+  "so-178": [
+    {
+      "act_id": "act:temporarily:suspend",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:decide:sitting",
+      "deontic": "may"
+    }
+  ],
+  "SO 178": [
+    {
+      "act_id": "act:temporarily:suspend",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:decide:sitting",
+      "deontic": "may"
+    }
+  ],
+  "so-179": [
+    {
+      "act_id": "act:mov:motion",
+      "deontic": "may"
+    }
+  ],
+  "SO 179": [
+    {
+      "act_id": "act:mov:motion",
+      "deontic": "may"
+    }
+  ],
+  "so-180": [
+    {
+      "act_id": "act:necessary:speaker",
+      "deontic": "is"
+    }
+  ],
+  "SO 180": [
+    {
+      "act_id": "act:necessary:speaker",
+      "deontic": "is"
+    }
+  ],
+  "so-182": [
+    {
+      "act_id": "act:move:committee",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:sit:again",
+      "deontic": "may"
+    }
+  ],
+  "SO 182": [
+    {
+      "act_id": "act:move:committee",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:sit:again",
+      "deontic": "may"
+    }
+  ],
+  "so-185": [
+    {
+      "act_id": "act:establish:subject",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:establish:following",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:establish:select",
+      "deontic": "may"
+    }
+  ],
+  "SO 185": [
+    {
+      "act_id": "act:establish:subject",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:establish:following",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:establish:select",
+      "deontic": "may"
+    }
+  ],
+  "so-186": [
+    {
+      "act_id": "act:determine:size",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:appoint:member",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:fill:vacancy",
+      "deontic": "may"
+    }
+  ],
+  "SO 186": [
+    {
+      "act_id": "act:determine:size",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:appoint:member",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:fill:vacancy",
+      "deontic": "may"
+    }
+  ],
+  "so-187": [
+    {
+      "act_id": "act:appoint:member",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:permanent:membership",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:end:appointment",
+      "deontic": "may"
+    }
+  ],
+  "SO 187": [
+    {
+      "act_id": "act:appoint:member",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:permanent:membership",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:end:appointment",
+      "deontic": "may"
+    }
+  ],
+  "so-188": [
+    {
+      "act_id": "act:made:permanent",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:made:temporary",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:replac:member",
+      "deontic": "may_not"
+    }
+  ],
+  "SO 188": [
+    {
+      "act_id": "act:made:permanent",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:made:temporary",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:replac:member",
+      "deontic": "may_not"
+    }
+  ],
+  "so-191": [
+    {
+      "act_id": "act:initiate:inquirie",
+      "deontic": "may"
+    }
+  ],
+  "SO 191": [
+    {
+      "act_id": "act:initiate:inquirie",
+      "deontic": "may"
+    }
+  ],
+  "so-192": [
+    {
+      "act_id": "act:held:first",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:exercise:chairperson'",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:determine:select",
+      "deontic": "may"
+    }
+  ],
+  "SO 192": [
+    {
+      "act_id": "act:held:first",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:exercise:chairperson'",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:determine:select",
+      "deontic": "may"
+    }
+  ],
+  "so-194": [
+    {
+      "act_id": "act:authoris:committee",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:adopt:practice",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:procedure:sees",
+      "deontic": "may"
+    }
+  ],
+  "SO 194": [
+    {
+      "act_id": "act:authoris:committee",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:adopt:practice",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:procedure:sees",
+      "deontic": "may"
+    }
+  ],
+  "so-197": [
+    {
+      "act_id": "act:hold:joint",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:arrange:joint",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:consider:item",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:adopt:joint",
+      "deontic": "may"
+    }
+  ],
+  "SO 197": [
+    {
+      "act_id": "act:hold:joint",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:arrange:joint",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:consider:item",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:adopt:joint",
+      "deontic": "may"
+    }
+  ],
+  "so-198": [
+    {
+      "act_id": "act:relevant:request",
+      "deontic": "is"
+    }
+  ],
+  "SO 198": [
+    {
+      "act_id": "act:relevant:request",
+      "deontic": "is"
+    }
+  ],
+  "so-199": [
+    {
+      "act_id": "act:order:summon",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:state:time",
+      "deontic": "must"
+    }
+  ],
+  "SO 199": [
+    {
+      "act_id": "act:order:summon",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:state:time",
+      "deontic": "must"
+    }
+  ],
+  "so-200": [
+    {
+      "act_id": "act:issu:summon",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:necessary:evidence",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:state:time",
+      "deontic": "must"
+    }
+  ],
+  "SO 200": [
+    {
+      "act_id": "act:issu:summon",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:necessary:evidence",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:state:time",
+      "deontic": "must"
+    }
+  ],
+  "so-201": [
+    {
+      "act_id": "act:appoint:subcommittee",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:prescribe:rule",
+      "deontic": "may"
+    }
+  ],
+  "SO 201": [
+    {
+      "act_id": "act:appoint:subcommittee",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:prescribe:rule",
+      "deontic": "may"
+    }
+  ],
+  "so-202": [
+    {
+      "act_id": "act:prevent:select",
+      "deontic": "is_not"
+    }
+  ],
+  "SO 202": [
+    {
+      "act_id": "act:prevent:select",
+      "deontic": "is_not"
+    }
+  ],
+  "so-203": [
+    {
+      "act_id": "act:specially:select",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:inform:member",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:give:member",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:proce:further",
+      "deontic": "may_not"
+    }
+  ],
+  "SO 203": [
+    {
+      "act_id": "act:specially:select",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:inform:member",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:give:member",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:proce:further",
+      "deontic": "may_not"
+    }
+  ],
+  "so-204": [
+    {
+      "act_id": "act:remov:chairperson",
+      "deontic": "may"
+    }
+  ],
+  "SO 204": [
+    {
+      "act_id": "act:remov:chairperson",
+      "deontic": "may"
+    }
+  ],
+  "so-205": [
+    {
+      "act_id": "act:vacant:office",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:absent:chairperson",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:appoint:member",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:elect:member",
+      "deontic": "may"
+    }
+  ],
+  "SO 205": [
+    {
+      "act_id": "act:vacant:office",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:absent:chairperson",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:appoint:member",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:elect:member",
+      "deontic": "may"
+    }
+  ],
+  "so-206": [
+    {
+      "act_id": "act:invite:committee",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:transfer:authority",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:transfer:member",
+      "deontic": "is"
+    }
+  ],
+  "SO 206": [
+    {
+      "act_id": "act:invite:committee",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:transfer:authority",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:transfer:member",
+      "deontic": "is"
+    }
+  ],
+  "so-207": [
+    {
+      "act_id": "act:follow:subject",
+      "deontic": "is"
+    }
+  ],
+  "SO 207": [
+    {
+      "act_id": "act:follow:subject",
+      "deontic": "is"
+    }
+  ],
+  "so-209": [
+    {
+      "act_id": "act:circulat:written",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:waiv:requirement",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:expect:required",
+      "deontic": "is"
+    }
+  ],
+  "SO 209": [
+    {
+      "act_id": "act:circulat:written",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:waiv:requirement",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:expect:required",
+      "deontic": "is"
+    }
+  ],
+  "so-210": [
+    {
+      "act_id": "act:give:notice",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:plac:notice",
+      "deontic": "is"
+    }
+  ],
+  "SO 210": [
+    {
+      "act_id": "act:give:notice",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:plac:notice",
+      "deontic": "is"
+    }
+  ],
+  "so-211": [
+    {
+      "act_id": "act:propos:motion",
+      "deontic": "may"
+    }
+  ],
+  "SO 211": [
+    {
+      "act_id": "act:propos:motion",
+      "deontic": "may"
+    }
+  ],
+  "so-212": [
+    {
+      "act_id": "act:present:member",
+      "deontic": "is"
+    }
+  ],
+  "SO 212": [
+    {
+      "act_id": "act:present:member",
+      "deontic": "is"
+    }
+  ],
+  "so-212a": [
+    {
+      "act_id": "act:participate:remotely",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:participate:remotely",
+      "deontic": "may_not"
+    },
+    {
+      "act_id": "act:regard:member",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:determine:rule",
+      "deontic": "may"
+    }
+  ],
+  "SO 212A": [
+    {
+      "act_id": "act:participate:remotely",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:participate:remotely",
+      "deontic": "may_not"
+    },
+    {
+      "act_id": "act:regard:member",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:determine:rule",
+      "deontic": "may"
+    }
+  ],
+  "so-213": [
+    {
+      "act_id": "act:half:quorum",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:adjourn:meeting",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:suspend:meeting",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:temporarily:member",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:make:decision",
+      "deontic": "may"
+    }
+  ],
+  "SO 213": [
+    {
+      "act_id": "act:half:quorum",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:adjourn:meeting",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:suspend:meeting",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:temporarily:member",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:make:decision",
+      "deontic": "may"
+    }
+  ],
+  "so-214": [
+    {
+      "act_id": "act:attend:meeting",
+      "deontic": "may"
+    }
+  ],
+  "SO 214": [
+    {
+      "act_id": "act:attend:meeting",
+      "deontic": "may"
+    }
+  ],
+  "so-215": [
+    {
+      "act_id": "act:seek:assistance",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:remain:present",
+      "deontic": "may"
+    }
+  ],
+  "SO 215": [
+    {
+      "act_id": "act:seek:assistance",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:remain:present",
+      "deontic": "may"
+    }
+  ],
+  "so-216": [
+    {
+      "act_id": "act:open:invite",
+      "deontic": "is_not"
+    }
+  ],
+  "SO 216": [
+    {
+      "act_id": "act:open:invite",
+      "deontic": "is_not"
+    }
+  ],
+  "so-217": [
+    {
+      "act_id": "act:require:respective",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:absten:member",
+      "deontic": "may"
+    }
+  ],
+  "SO 217": [
+    {
+      "act_id": "act:require:respective",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:absten:member",
+      "deontic": "may"
+    }
+  ],
+  "so-218": [
+    {
+      "act_id": "act:order:stranger",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:order:member",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:highly:select",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:exclud:member",
+      "deontic": "may"
+    }
+  ],
+  "SO 218": [
+    {
+      "act_id": "act:order:stranger",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:order:member",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:highly:select",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:exclud:member",
+      "deontic": "may"
+    }
+  ],
+  "so-218a": [
+    {
+      "act_id": "act:practicable:subject",
+      "deontic": "is_not"
+    },
+    {
+      "act_id": "act:plac:notice",
+      "deontic": "must"
+    }
+  ],
+  "SO 218A": [
+    {
+      "act_id": "act:practicable:subject",
+      "deontic": "is_not"
+    },
+    {
+      "act_id": "act:plac:notice",
+      "deontic": "must"
+    }
+  ],
+  "so-220": [
+    {
+      "act_id": "act:expunge:evidence",
+      "deontic": "may"
+    }
+  ],
+  "SO 220": [
+    {
+      "act_id": "act:expunge:evidence",
+      "deontic": "may"
+    }
+  ],
+  "so-221": [
+    {
+      "act_id": "act:make:written",
+      "deontic": "may"
+    }
+  ],
+  "SO 221": [
+    {
+      "act_id": "act:make:written",
+      "deontic": "may"
+    }
+  ],
+  "so-222": [
+    {
+      "act_id": "act:require:stranger",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:confidential:evidence",
+      "deontic": "is"
+    }
+  ],
+  "SO 222": [
+    {
+      "act_id": "act:require:stranger",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:confidential:evidence",
+      "deontic": "is"
+    }
+  ],
+  "so-223": [
+    {
+      "act_id": "act:obtain:information",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:assure:witness",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:receiv:secret",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:disclos:secret",
+      "deontic": "may_not"
+    },
+    {
+      "act_id": "act:deliver:following",
+      "deontic": "is"
+    }
+  ],
+  "SO 223": [
+    {
+      "act_id": "act:obtain:information",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:assure:witness",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:receiv:secret",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:disclos:secret",
+      "deontic": "may_not"
+    },
+    {
+      "act_id": "act:deliver:following",
+      "deontic": "is"
+    }
+  ],
+  "so-224": [
+    {
+      "act_id": "act:made:witnesse",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:give:reason",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:seriously:damage",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:disclos:witness",
+      "deontic": "may"
+    }
+  ],
+  "SO 224": [
+    {
+      "act_id": "act:made:witnesse",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:give:reason",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:seriously:damage",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:disclos:witness",
+      "deontic": "may"
+    }
+  ],
+  "so-226": [
+    {
+      "act_id": "act:open:proceeding",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:require:stranger",
+      "deontic": "may"
+    }
+  ],
+  "SO 226": [
+    {
+      "act_id": "act:open:proceeding",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:require:stranger",
+      "deontic": "may"
+    }
+  ],
+  "so-227": [
+    {
+      "act_id": "act:raise:matter",
+      "deontic": "may"
+    }
+  ],
+  "SO 227": [
+    {
+      "act_id": "act:raise:matter",
+      "deontic": "may"
+    }
+  ],
+  "so-228": [
+    {
+      "act_id": "act:conduct:examination",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:put:question",
+      "deontic": "may"
+    }
+  ],
+  "SO 228": [
+    {
+      "act_id": "act:conduct:examination",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:put:question",
+      "deontic": "may"
+    }
+  ],
+  "so-229": [
+    {
+      "act_id": "act:relevant:chairperson",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:relevant:witness",
+      "deontic": "is_not"
+    }
+  ],
+  "SO 229": [
+    {
+      "act_id": "act:relevant:chairperson",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:relevant:witness",
+      "deontic": "is_not"
+    }
+  ],
+  "so-230": [
+    {
+      "act_id": "act:taken:witness",
+      "deontic": "is"
+    }
+  ],
+  "SO 230": [
+    {
+      "act_id": "act:taken:witness",
+      "deontic": "is"
+    }
+  ],
+  "so-231": [
+    {
+      "act_id": "act:requir:witness",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:decide:public",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:report:fact",
+      "deontic": "may"
+    }
+  ],
+  "SO 231": [
+    {
+      "act_id": "act:requir:witness",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:decide:public",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:report:fact",
+      "deontic": "may"
+    }
+  ],
+  "so-232": [
+    {
+      "act_id": "act:accompani:witness",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:consult:counsel",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:relevant:object",
+      "deontic": "is_not"
+    }
+  ],
+  "SO 232": [
+    {
+      "act_id": "act:accompani:witness",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:consult:counsel",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:relevant:object",
+      "deontic": "is_not"
+    }
+  ],
+  "so-233": [
+    {
+      "act_id": "act:paid:expense",
+      "deontic": "may_not"
+    },
+    {
+      "act_id": "act:give:undertaking",
+      "deontic": "may"
+    }
+  ],
+  "SO 233": [
+    {
+      "act_id": "act:paid:expense",
+      "deontic": "may_not"
+    },
+    {
+      "act_id": "act:give:undertaking",
+      "deontic": "may"
+    }
+  ],
+  "so-234": [
+    {
+      "act_id": "act:order:person",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:administer:oath",
+      "deontic": "is"
+    }
+  ],
+  "SO 234": [
+    {
+      "act_id": "act:order:person",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:administer:oath",
+      "deontic": "is"
+    }
+  ],
+  "so-236": [
+    {
+      "act_id": "act:seriously:damage",
+      "deontic": "may"
+    }
+  ],
+  "SO 236": [
+    {
+      "act_id": "act:seriously:damage",
+      "deontic": "may"
+    }
+  ],
+  "so-237": [
+    {
+      "act_id": "act:made:complaint",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:seriously:complaint",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:made:complaint",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:made:chairperson",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:refer:matter",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:final:speaker'",
+      "deontic": "is"
+    }
+  ],
+  "SO 237": [
+    {
+      "act_id": "act:made:complaint",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:seriously:complaint",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:made:complaint",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:made:chairperson",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:refer:matter",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:final:speaker'",
+      "deontic": "is"
+    }
+  ],
+  "so-238": [
+    {
+      "act_id": "act:consider:hearing",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:seriously:damage",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:invite:person",
+      "deontic": "may"
+    }
+  ],
+  "SO 238": [
+    {
+      "act_id": "act:consider:hearing",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:seriously:damage",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:invite:person",
+      "deontic": "may"
+    }
+  ],
+  "so-239": [
+    {
+      "act_id": "act:seriously:person",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:furnish:material",
+      "deontic": "may"
+    }
+  ],
+  "SO 239": [
+    {
+      "act_id": "act:seriously:person",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:furnish:material",
+      "deontic": "may"
+    }
+  ],
+  "so-241": [
+    {
+      "act_id": "act:seriously:damage",
+      "deontic": "may"
+    }
+  ],
+  "SO 241": [
+    {
+      "act_id": "act:seriously:damage",
+      "deontic": "may"
+    }
+  ],
+  "so-242": [
+    {
+      "act_id": "act:seriously:damage",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:inform:allegation",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:ask:further",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:receiv:response",
+      "deontic": "is"
+    }
+  ],
+  "SO 242": [
+    {
+      "act_id": "act:seriously:damage",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:inform:allegation",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:ask:further",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:receiv:response",
+      "deontic": "is"
+    }
+  ],
+  "so-243": [
+    {
+      "act_id": "act:open:proceeding",
+      "deontic": "is_not"
+    },
+    {
+      "act_id": "act:disclos:following",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:release:advice",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:proceed:relating",
+      "deontic": "may"
+    }
+  ],
+  "SO 243": [
+    {
+      "act_id": "act:open:proceeding",
+      "deontic": "is_not"
+    },
+    {
+      "act_id": "act:disclos:following",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:release:advice",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:proceed:relating",
+      "deontic": "may"
+    }
+  ],
+  "so-244": [
+    {
+      "act_id": "act:strictly:report",
+      "deontic": "is"
+    }
+  ],
+  "SO 244": [
+    {
+      "act_id": "act:strictly:report",
+      "deontic": "is"
+    }
+  ],
+  "so-245": [
+    {
+      "act_id": "act:confidential:proceeding",
+      "deontic": "is"
+    }
+  ],
+  "SO 245": [
+    {
+      "act_id": "act:confidential:proceeding",
+      "deontic": "is"
+    }
+  ],
+  "so-246": [
+    {
+      "act_id": "act:make:proceeding",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:receiv:evidence",
+      "deontic": "is"
+    }
+  ],
+  "SO 246": [
+    {
+      "act_id": "act:make:proceeding",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:receiv:evidence",
+      "deontic": "is"
+    }
+  ],
+  "so-249": [
+    {
+      "act_id": "act:seriously:damage",
+      "deontic": "may"
+    }
+  ],
+  "SO 249": [
+    {
+      "act_id": "act:seriously:damage",
+      "deontic": "may"
+    }
+  ],
+  "so-250": [
+    {
+      "act_id": "act:seriously:person",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:acquaint:person",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:strictly:response",
+      "deontic": "is"
+    }
+  ],
+  "SO 250": [
+    {
+      "act_id": "act:seriously:person",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:acquaint:person",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:strictly:response",
+      "deontic": "is"
+    }
+  ],
+  "so-251": [
+    {
+      "act_id": "act:ready:select",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:sign:report",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:sign:joint",
+      "deontic": "may"
+    }
+  ],
+  "SO 251": [
+    {
+      "act_id": "act:ready:select",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:sign:report",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:sign:joint",
+      "deontic": "may"
+    }
+  ],
+  "so-252": [
+    {
+      "act_id": "act:made:final",
+      "deontic": "must"
+    }
+  ],
+  "SO 252": [
+    {
+      "act_id": "act:made:final",
+      "deontic": "must"
+    }
+  ],
+  "so-253": [
+    {
+      "act_id": "act:present:report",
+      "deontic": "is"
+    }
+  ],
+  "SO 253": [
+    {
+      "act_id": "act:present:report",
+      "deontic": "is"
+    }
+  ],
+  "so-254": [
+    {
+      "act_id": "act:set:following",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:set:report",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:consider:report",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:select:petition",
+      "deontic": "may"
+    }
+  ],
+  "SO 254": [
+    {
+      "act_id": "act:set:following",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:set:report",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:consider:report",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:select:petition",
+      "deontic": "may"
+    }
+  ],
+  "so-255": [
+    {
+      "act_id": "act:move:motion",
+      "deontic": "may"
+    }
+  ],
+  "SO 255": [
+    {
+      "act_id": "act:move:motion",
+      "deontic": "may"
+    }
+  ],
+  "so-256": [
+    {
+      "act_id": "act:address:government",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:requir:response",
+      "deontic": "is"
+    }
+  ],
+  "SO 256": [
+    {
+      "act_id": "act:address:government",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:requir:response",
+      "deontic": "is"
+    }
+  ],
+  "so-257": [
+    {
+      "act_id": "act:introduc:bill",
+      "deontic": "may"
+    }
+  ],
+  "SO 257": [
+    {
+      "act_id": "act:introduc:bill",
+      "deontic": "may"
+    }
+  ],
+  "so-259": [
+    {
+      "act_id": "act:confin:first",
+      "deontic": "is"
+    }
+  ],
+  "SO 259": [
+    {
+      "act_id": "act:confin:first",
+      "deontic": "is"
+    }
+  ],
+  "so-260": [
+    {
+      "act_id": "act:include:distinct",
+      "deontic": "must"
+    }
+  ],
+  "SO 260": [
+    {
+      "act_id": "act:include:distinct",
+      "deontic": "must"
+    }
+  ],
+  "so-261": [
+    {
+      "act_id": "act:explain:provision",
+      "deontic": "may"
+    }
+  ],
+  "SO 261": [
+    {
+      "act_id": "act:explain:provision",
+      "deontic": "may"
+    }
+  ],
+  "so-262": [
+    {
+      "act_id": "act:contain:preamble",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:found:set",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:attain:state",
+      "deontic": "may"
+    }
+  ],
+  "SO 262": [
+    {
+      "act_id": "act:contain:preamble",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:found:set",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:attain:state",
+      "deontic": "may"
+    }
+  ],
+  "so-263": [
+    {
+      "act_id": "act:provid:repeal",
+      "deontic": "must"
+    }
+  ],
+  "SO 263": [
+    {
+      "act_id": "act:provid:repeal",
+      "deontic": "must"
+    }
+  ],
+  "so-264": [
+    {
+      "act_id": "act:introduc:bill",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:make:consequential",
+      "deontic": "may"
+    }
+  ],
+  "SO 264": [
+    {
+      "act_id": "act:introduc:bill",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:make:consequential",
+      "deontic": "may"
+    }
+  ],
+  "so-266": [
+    {
+      "act_id": "act:introduc:following",
+      "deontic": "may"
+    }
+  ],
+  "SO 266": [
+    {
+      "act_id": "act:introduc:following",
+      "deontic": "may"
+    }
+  ],
+  "so-267": [
+    {
+      "act_id": "act:introduc:omnibu",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:regard:amendment",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:determine:committee",
+      "deontic": "may"
+    }
+  ],
+  "SO 267": [
+    {
+      "act_id": "act:introduc:omnibu",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:regard:amendment",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:determine:committee",
+      "deontic": "may"
+    }
+  ],
+  "so-268": [
+    {
+      "act_id": "act:propos:following",
+      "deontic": "may_not"
+    }
+  ],
+  "SO 268": [
+    {
+      "act_id": "act:propos:following",
+      "deontic": "may_not"
+    }
+  ],
+  "so-269": [
+    {
+      "act_id": "act:made:indication",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:present:paper",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:publish:paper",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:allocat:paper",
+      "deontic": "is"
+    }
+  ],
+  "SO 269": [
+    {
+      "act_id": "act:made:indication",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:present:paper",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:publish:paper",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:allocat:paper",
+      "deontic": "is"
+    }
+  ],
+  "so-269a": [
+    {
+      "act_id": "act:brought:declaration",
+      "deontic": "is"
+    }
+  ],
+  "SO 269A": [
+    {
+      "act_id": "act:brought:declaration",
+      "deontic": "is"
+    }
+  ],
+  "so-270": [
+    {
+      "act_id": "act:consider:proposal",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:consider:proposal",
+      "deontic": "may_not"
+    }
+  ],
+  "SO 270": [
+    {
+      "act_id": "act:consider:proposal",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:consider:proposal",
+      "deontic": "may_not"
+    }
+  ],
+  "so-271": [
+    {
+      "act_id": "act:provide:printed",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:reprint:bill",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:set:bill",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:available:bill",
+      "deontic": "is_not"
+    }
+  ],
+  "SO 271": [
+    {
+      "act_id": "act:provide:printed",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:reprint:bill",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:set:bill",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:available:bill",
+      "deontic": "is_not"
+    }
+  ],
+  "so-272": [
+    {
+      "act_id": "act:present:subject",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:present:legislative",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:publish:legislative",
+      "deontic": "is"
+    }
+  ],
+  "SO 272": [
+    {
+      "act_id": "act:present:subject",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:present:legislative",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:publish:legislative",
+      "deontic": "is"
+    }
+  ],
+  "so-273": [
+    {
+      "act_id": "act:read:bill",
+      "deontic": "must"
+    }
+  ],
+  "SO 273": [
+    {
+      "act_id": "act:read:bill",
+      "deontic": "must"
+    }
+  ],
+  "so-274": [
+    {
+      "act_id": "act:determine:two",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:bill:associated",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:made:determination",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:require:bill",
+      "deontic": "may"
+    }
+  ],
+  "SO 274": [
+    {
+      "act_id": "act:determine:two",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:bill:associated",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:made:determination",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:require:bill",
+      "deontic": "may"
+    }
+  ],
+  "so-275": [
+    {
+      "act_id": "act:subject:procedure",
+      "deontic": "is"
+    }
+  ],
+  "SO 275": [
+    {
+      "act_id": "act:subject:procedure",
+      "deontic": "is"
+    }
+  ],
+  "so-276": [
+    {
+      "act_id": "act:refer:bill",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:postpon:order",
+      "deontic": "is"
+    }
+  ],
+  "SO 276": [
+    {
+      "act_id": "act:refer:bill",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:postpon:order",
+      "deontic": "is"
+    }
+  ],
+  "so-277": [
+    {
+      "act_id": "act:jointly:sponsor",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:take:action",
+      "deontic": "may"
+    }
+  ],
+  "SO 277": [
+    {
+      "act_id": "act:jointly:sponsor",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:take:action",
+      "deontic": "may"
+    }
+  ],
+  "so-278": [
+    {
+      "act_id": "act:notify:speaker",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:thereafter:bill",
+      "deontic": "is"
+    }
+  ],
+  "SO 278": [
+    {
+      "act_id": "act:notify:speaker",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:thereafter:bill",
+      "deontic": "is"
+    }
+  ],
+  "so-278a": [
+    {
+      "act_id": "act:give:notice",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:seek:approval",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:attain:object",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:determine:promoter",
+      "deontic": "may"
+    }
+  ],
+  "SO 278A": [
+    {
+      "act_id": "act:give:notice",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:seek:approval",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:attain:object",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:determine:promoter",
+      "deontic": "may"
+    }
+  ],
+  "so-278b": [
+    {
+      "act_id": "act:introduc:private",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:endors:bill",
+      "deontic": "is"
+    }
+  ],
+  "SO 278B": [
+    {
+      "act_id": "act:introduc:private",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:endors:bill",
+      "deontic": "is"
+    }
+  ],
+  "so-279": [
+    {
+      "act_id": "act:discharg:bill",
+      "deontic": "is"
+    }
+  ],
+  "SO 279": [
+    {
+      "act_id": "act:discharg:bill",
+      "deontic": "is"
+    }
+  ],
+  "so-279a": [
+    {
+      "act_id": "act:initiate:inquirie",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:receive:briefing",
+      "deontic": "may"
+    }
+  ],
+  "SO 279A": [
+    {
+      "act_id": "act:initiate:inquirie",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:receive:briefing",
+      "deontic": "may"
+    }
+  ],
+  "so-279b": [
+    {
+      "act_id": "act:delegate:dutie",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:include:majority",
+      "deontic": "must_not"
+    }
+  ],
+  "SO 279B": [
+    {
+      "act_id": "act:delegate:dutie",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:include:majority",
+      "deontic": "must_not"
+    }
+  ],
+  "so-280": [
+    {
+      "act_id": "act:intend:proposed",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:amend:plan",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:endorse:plan",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:publish:law",
+      "deontic": "is"
+    }
+  ],
+  "SO 280": [
+    {
+      "act_id": "act:intend:proposed",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:amend:plan",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:endorse:plan",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:publish:law",
+      "deontic": "is"
+    }
+  ],
+  "so-281": [
+    {
+      "act_id": "act:introduc:bill",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:inconsistent:contain",
+      "deontic": "is"
+    }
+  ],
+  "SO 281": [
+    {
+      "act_id": "act:introduc:bill",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:inconsistent:contain",
+      "deontic": "is"
+    }
+  ],
+  "so-284": [
+    {
+      "act_id": "act:introduc:government",
+      "deontic": "is"
+    }
+  ],
+  "SO 284": [
+    {
+      "act_id": "act:introduc:government",
+      "deontic": "is"
+    }
+  ],
+  "so-285": [
+    {
+      "act_id": "act:introduc:member'",
+      "deontic": "is"
+    }
+  ],
+  "SO 285": [
+    {
+      "act_id": "act:introduc:member'",
+      "deontic": "is"
+    }
+  ],
+  "so-286": [
+    {
+      "act_id": "act:given:notice",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:held:notice",
+      "deontic": "is"
+    }
+  ],
+  "SO 286": [
+    {
+      "act_id": "act:given:notice",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:held:notice",
+      "deontic": "is"
+    }
+  ],
+  "so-287": [
+    {
+      "act_id": "act:deliver:fair",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:withdrawn:fair",
+      "deontic": "may"
+    }
+  ],
+  "SO 287": [
+    {
+      "act_id": "act:deliver:fair",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:withdrawn:fair",
+      "deontic": "may"
+    }
+  ],
+  "so-288": [
+    {
+      "act_id": "act:publish:indication",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:withdraw:support",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:introduc:bill",
+      "deontic": "is_not"
+    },
+    {
+      "act_id": "act:count:indication",
+      "deontic": "is_not"
+    }
+  ],
+  "SO 288": [
+    {
+      "act_id": "act:publish:indication",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:withdraw:support",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:introduc:bill",
+      "deontic": "is_not"
+    },
+    {
+      "act_id": "act:count:indication",
+      "deontic": "is_not"
+    }
+  ],
+  "so-289": [
+    {
+      "act_id": "act:available:eight",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:conduct:ballot",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:held:notice",
+      "deontic": "is"
+    }
+  ],
+  "SO 289": [
+    {
+      "act_id": "act:available:eight",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:conduct:ballot",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:held:notice",
+      "deontic": "is"
+    }
+  ],
+  "so-290": [
+    {
+      "act_id": "act:introduc:subject",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:introduc:private",
+      "deontic": "may"
+    }
+  ],
+  "SO 290": [
+    {
+      "act_id": "act:introduc:subject",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:introduc:private",
+      "deontic": "may"
+    }
+  ],
+  "so-293": [
+    {
+      "act_id": "act:set:bill",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:complet:day",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:present:expiry",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:accord:urgency",
+      "deontic": "may"
+    }
+  ],
+  "SO 293": [
+    {
+      "act_id": "act:set:bill",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:complet:day",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:present:expiry",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:accord:urgency",
+      "deontic": "may"
+    }
+  ],
+  "so-295": [
+    {
+      "act_id": "act:deliver:written",
+      "deontic": "must"
+    }
+  ],
+  "SO 295": [
+    {
+      "act_id": "act:deliver:written",
+      "deontic": "must"
+    }
+  ],
+  "so-296": [
+    {
+      "act_id": "act:read:subject",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:refer:bill",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:determine:bill",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:refer:standing",
+      "deontic": "is"
+    }
+  ],
+  "SO 296": [
+    {
+      "act_id": "act:read:subject",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:refer:bill",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:determine:bill",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:refer:standing",
+      "deontic": "is"
+    }
+  ],
+  "so-296a": [
+    {
+      "act_id": "act:move:bill",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:put:question",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:set:bill",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:refer:bill",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:indicate:term",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:nominate:committee",
+      "deontic": "may"
+    }
+  ],
+  "SO 296A": [
+    {
+      "act_id": "act:move:bill",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:put:question",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:set:bill",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:refer:bill",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:indicate:term",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:nominate:committee",
+      "deontic": "may"
+    }
+  ],
+  "so-297": [
+    {
+      "act_id": "act:put:following",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:put:question",
+      "deontic": "is"
+    }
+  ],
+  "SO 297": [
+    {
+      "act_id": "act:put:following",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:put:question",
+      "deontic": "is"
+    }
+  ],
+  "so-298": [
+    {
+      "act_id": "act:move:motion",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:restrict:debate",
+      "deontic": "is"
+    }
+  ],
+  "SO 298": [
+    {
+      "act_id": "act:move:motion",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:restrict:debate",
+      "deontic": "is"
+    }
+  ],
+  "so-300": [
+    {
+      "act_id": "act:recommend:amendment",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:recommend:amendment",
+      "deontic": "must_not"
+    },
+    {
+      "act_id": "act:determine:select",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:made:determination",
+      "deontic": "may"
+    }
+  ],
+  "SO 300": [
+    {
+      "act_id": "act:recommend:amendment",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:recommend:amendment",
+      "deontic": "must_not"
+    },
+    {
+      "act_id": "act:determine:select",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:made:determination",
+      "deontic": "may"
+    }
+  ],
+  "so-301": [
+    {
+      "act_id": "act:ask:committee",
+      "deontic": "may"
+    }
+  ],
+  "SO 301": [
+    {
+      "act_id": "act:ask:committee",
+      "deontic": "may"
+    }
+  ],
+  "so-303": [
+    {
+      "act_id": "act:finally:report",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:extend:time",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:discharg:bill",
+      "deontic": "is"
+    }
+  ],
+  "SO 303": [
+    {
+      "act_id": "act:finally:report",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:extend:time",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:discharg:bill",
+      "deontic": "is"
+    }
+  ],
+  "so-307": [
+    {
+      "act_id": "act:set:subject",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:determine:bill",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:postpon:order",
+      "deontic": "is"
+    }
+  ],
+  "SO 307": [
+    {
+      "act_id": "act:set:subject",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:determine:bill",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:postpon:order",
+      "deontic": "is"
+    }
+  ],
+  "so-308": [
+    {
+      "act_id": "act:agre:amendment",
+      "deontic": "is"
+    }
+  ],
+  "SO 308": [
+    {
+      "act_id": "act:agre:amendment",
+      "deontic": "is"
+    }
+  ],
+  "so-309": [
+    {
+      "act_id": "act:made:determination",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:intend:government",
+      "deontic": "is"
+    }
+  ],
+  "SO 309": [
+    {
+      "act_id": "act:made:determination",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:intend:government",
+      "deontic": "is"
+    }
+  ],
+  "so-310": [
+    {
+      "act_id": "act:make:amendment",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:made:amendment",
+      "deontic": "may_not"
+    }
+  ],
+  "SO 310": [
+    {
+      "act_id": "act:make:amendment",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:made:amendment",
+      "deontic": "may_not"
+    }
+  ],
+  "so-311": [
+    {
+      "act_id": "act:draft:bill",
+      "deontic": "is_not"
+    },
+    {
+      "act_id": "act:preliminary:provision",
+      "deontic": "is_not"
+    },
+    {
+      "act_id": "act:put:question",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:consider:preliminary",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:taken:postponed",
+      "deontic": "is"
+    }
+  ],
+  "SO 311": [
+    {
+      "act_id": "act:draft:bill",
+      "deontic": "is_not"
+    },
+    {
+      "act_id": "act:preliminary:provision",
+      "deontic": "is_not"
+    },
+    {
+      "act_id": "act:put:question",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:consider:preliminary",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:taken:postponed",
+      "deontic": "is"
+    }
+  ],
+  "so-313": [
+    {
+      "act_id": "act:propos:question",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:struck:clause",
+      "deontic": "is"
+    }
+  ],
+  "SO 313": [
+    {
+      "act_id": "act:propos:question",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:struck:clause",
+      "deontic": "is"
+    }
+  ],
+  "so-314": [
+    {
+      "act_id": "act:lodg:amendment",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:lodg:amendment",
+      "deontic": "may"
+    }
+  ],
+  "SO 314": [
+    {
+      "act_id": "act:lodg:amendment",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:lodg:amendment",
+      "deontic": "may"
+    }
+  ],
+  "so-315": [
+    {
+      "act_id": "act:put:single",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:necessary:grouping",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:select:amendment",
+      "deontic": "may"
+    }
+  ],
+  "SO 315": [
+    {
+      "act_id": "act:put:single",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:necessary:grouping",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:select:amendment",
+      "deontic": "may"
+    }
+  ],
+  "so-316": [
+    {
+      "act_id": "act:taken:amendment",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:put:amendment",
+      "deontic": "is"
+    }
+  ],
+  "SO 316": [
+    {
+      "act_id": "act:taken:amendment",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:put:amendment",
+      "deontic": "is"
+    }
+  ],
+  "so-317": [
+    {
+      "act_id": "act:show:proposed",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:mov:motion",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:determine:clerk",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:set:bill",
+      "deontic": "is"
+    }
+  ],
+  "SO 317": [
+    {
+      "act_id": "act:show:proposed",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:mov:motion",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:determine:clerk",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:set:bill",
+      "deontic": "is"
+    }
+  ],
+  "so-318": [
+    {
+      "act_id": "act:set:bill",
+      "deontic": "is"
+    }
+  ],
+  "SO 318": [
+    {
+      "act_id": "act:set:bill",
+      "deontic": "is"
+    }
+  ],
+  "so-318a": [
+    {
+      "act_id": "act:determine:bill",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:made:determination",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:set:order",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:discharg:bill",
+      "deontic": "is"
+    }
+  ],
+  "SO 318A": [
+    {
+      "act_id": "act:determine:bill",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:made:determination",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:set:order",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:discharg:bill",
+      "deontic": "is"
+    }
+  ],
+  "so-318b": [
+    {
+      "act_id": "act:treat:standing",
+      "deontic": "is"
+    }
+  ],
+  "SO 318B": [
+    {
+      "act_id": "act:treat:standing",
+      "deontic": "is"
+    }
+  ],
+  "so-318c": [
+    {
+      "act_id": "act:reserv:list",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:present:report",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:publish:report",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:set:bill",
+      "deontic": "is"
+    }
+  ],
+  "SO 318C": [
+    {
+      "act_id": "act:reserv:list",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:present:report",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:publish:report",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:set:bill",
+      "deontic": "is"
+    }
+  ],
+  "so-319": [
+    {
+      "act_id": "act:mov:motion",
+      "deontic": "may"
+    }
+  ],
+  "SO 319": [
+    {
+      "act_id": "act:mov:motion",
+      "deontic": "may"
+    }
+  ],
+  "so-320": [
+    {
+      "act_id": "act:taken:together",
+      "deontic": "may"
+    }
+  ],
+  "SO 320": [
+    {
+      "act_id": "act:taken:together",
+      "deontic": "may"
+    }
+  ],
+  "so-324": [
+    {
+      "act_id": "act:made:amendment",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:correct:amendment",
+      "deontic": "may"
+    }
+  ],
+  "SO 324": [
+    {
+      "act_id": "act:made:amendment",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:correct:amendment",
+      "deontic": "may"
+    }
+  ],
+  "so-325a": [
+    {
+      "act_id": "act:present:secondary",
+      "deontic": "must"
+    }
+  ],
+  "SO 325A": [
+    {
+      "act_id": "act:present:secondary",
+      "deontic": "must"
+    }
+  ],
+  "so-326": [
+    {
+      "act_id": "act:refer:draft",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:consider:matter",
+      "deontic": "may"
+    }
+  ],
+  "SO 326": [
+    {
+      "act_id": "act:refer:draft",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:consider:matter",
+      "deontic": "may"
+    }
+  ],
+  "so-327": [
+    {
+      "act_id": "act:made:appear",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:subject:unduly",
+      "deontic": "is_not"
+    },
+    {
+      "act_id": "act:made:exclude",
+      "deontic": "is"
+    }
+  ],
+  "SO 327": [
+    {
+      "act_id": "act:made:appear",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:subject:unduly",
+      "deontic": "is_not"
+    },
+    {
+      "act_id": "act:made:exclude",
+      "deontic": "is"
+    }
+  ],
+  "so-328": [
+    {
+      "act_id": "act:plac:complaint",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:draw:secondary",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:given:person",
+      "deontic": "is"
+    }
+  ],
+  "SO 328": [
+    {
+      "act_id": "act:plac:complaint",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:draw:secondary",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:given:person",
+      "deontic": "is"
+    }
+  ],
+  "so-329": [
+    {
+      "act_id": "act:retain:notice",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:disallow:paragraph",
+      "deontic": "may"
+    }
+  ],
+  "SO 329": [
+    {
+      "act_id": "act:retain:notice",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:disallow:paragraph",
+      "deontic": "may"
+    }
+  ],
+  "so-330": [
+    {
+      "act_id": "act:refer:notice",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:allocat:notice",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:lodg:committee",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:lodg:first",
+      "deontic": "is"
+    }
+  ],
+  "SO 330": [
+    {
+      "act_id": "act:refer:notice",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:allocat:notice",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:lodg:committee",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:lodg:first",
+      "deontic": "is"
+    }
+  ],
+  "so-331": [
+    {
+      "act_id": "act:refer:notice",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:allocat:notice",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:lodg:report",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:prevent:member",
+      "deontic": "is_not"
+    },
+    {
+      "act_id": "act:requir:committee",
+      "deontic": "is_not"
+    },
+    {
+      "act_id": "act:set:subject",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:struck:lapse",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:retain:lapse",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:struck:notice",
+      "deontic": "is"
+    }
+  ],
+  "SO 331": [
+    {
+      "act_id": "act:refer:notice",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:allocat:notice",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:lodg:report",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:prevent:member",
+      "deontic": "is_not"
+    },
+    {
+      "act_id": "act:requir:committee",
+      "deontic": "is_not"
+    },
+    {
+      "act_id": "act:set:subject",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:struck:lapse",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:retain:lapse",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:struck:notice",
+      "deontic": "is"
+    }
+  ],
+  "so-332": [
+    {
+      "act_id": "act:deliver:notice",
+      "deontic": "may"
+    }
+  ],
+  "SO 332": [
+    {
+      "act_id": "act:deliver:notice",
+      "deontic": "may"
+    }
+  ],
+  "so-333": [
+    {
+      "act_id": "act:refer:following",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:read:amendment",
+      "deontic": "is"
+    }
+  ],
+  "SO 333": [
+    {
+      "act_id": "act:refer:following",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:read:amendment",
+      "deontic": "is"
+    }
+  ],
+  "so-335": [
+    {
+      "act_id": "act:debat:certificate",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:withdraw:certificate",
+      "deontic": "may"
+    }
+  ],
+  "SO 335": [
+    {
+      "act_id": "act:debat:certificate",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:withdraw:certificate",
+      "deontic": "may"
+    }
+  ],
+  "so-336": [
+    {
+      "act_id": "act:present:certificate",
+      "deontic": "may"
+    }
+  ],
+  "SO 336": [
+    {
+      "act_id": "act:present:certificate",
+      "deontic": "may"
+    }
+  ],
+  "so-337": [
+    {
+      "act_id": "act:present:certificate",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:omit:amendment",
+      "deontic": "is"
+    }
+  ],
+  "SO 337": [
+    {
+      "act_id": "act:present:certificate",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:omit:amendment",
+      "deontic": "is"
+    }
+  ],
+  "so-338": [
+    {
+      "act_id": "act:give:notice",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:set:standing",
+      "deontic": "is"
+    }
+  ],
+  "SO 338": [
+    {
+      "act_id": "act:give:notice",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:set:standing",
+      "deontic": "is"
+    }
+  ],
+  "so-338ab": [
+    {
+      "act_id": "act:refer:report",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:auditor:general",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:initiate:inquirie",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:receive:briefing",
+      "deontic": "may"
+    }
+  ],
+  "SO 338AB": [
+    {
+      "act_id": "act:refer:report",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:auditor:general",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:initiate:inquirie",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:receive:briefing",
+      "deontic": "may"
+    }
+  ],
+  "so-338b": [
+    {
+      "act_id": "act:include:activitie",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:report:scrutiny",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:present:scrutiny",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:adopt:present",
+      "deontic": "is"
+    }
+  ],
+  "SO 338B": [
+    {
+      "act_id": "act:include:activitie",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:report:scrutiny",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:present:scrutiny",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:adopt:present",
+      "deontic": "is"
+    }
+  ],
+  "so-338c": [
+    {
+      "act_id": "act:meet:primarily",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:participate:remotely",
+      "deontic": "may_not"
+    },
+    {
+      "act_id": "act:designate:scrutiny",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:meet:week",
+      "deontic": "may"
+    }
+  ],
+  "SO 338C": [
+    {
+      "act_id": "act:meet:primarily",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:participate:remotely",
+      "deontic": "may_not"
+    },
+    {
+      "act_id": "act:designate:scrutiny",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:meet:week",
+      "deontic": "may"
+    }
+  ],
+  "so-339": [
+    {
+      "act_id": "act:taken:stage",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:requir:amendment",
+      "deontic": "is_not"
+    }
+  ],
+  "SO 339": [
+    {
+      "act_id": "act:taken:stage",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:requir:amendment",
+      "deontic": "is_not"
+    }
+  ],
+  "so-340": [
+    {
+      "act_id": "act:refer:budget",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:move:motion",
+      "deontic": "may"
+    }
+  ],
+  "SO 340": [
+    {
+      "act_id": "act:refer:budget",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:move:motion",
+      "deontic": "may"
+    }
+  ],
+  "so-341": [
+    {
+      "act_id": "act:introduc:main",
+      "deontic": "may"
+    }
+  ],
+  "SO 341": [
+    {
+      "act_id": "act:introduc:main",
+      "deontic": "may"
+    }
+  ],
+  "so-342": [
+    {
+      "act_id": "act:taken:debate",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:mov:motion",
+      "deontic": "may_not"
+    },
+    {
+      "act_id": "act:requir:amendment",
+      "deontic": "is_not"
+    }
+  ],
+  "SO 342": [
+    {
+      "act_id": "act:taken:debate",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:mov:motion",
+      "deontic": "may_not"
+    },
+    {
+      "act_id": "act:requir:amendment",
+      "deontic": "is_not"
+    }
+  ],
+  "so-343": [
+    {
+      "act_id": "act:present:estimate",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:papers:relating",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:publish:paper",
+      "deontic": "is"
+    }
+  ],
+  "SO 343": [
+    {
+      "act_id": "act:present:estimate",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:papers:relating",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:publish:paper",
+      "deontic": "is"
+    }
+  ],
+  "so-344": [
+    {
+      "act_id": "act:deliver:economic",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:held:debate",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:move:motion",
+      "deontic": "may"
+    }
+  ],
+  "SO 344": [
+    {
+      "act_id": "act:deliver:economic",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:held:debate",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:move:motion",
+      "deontic": "may"
+    }
+  ],
+  "so-346": [
+    {
+      "act_id": "act:recommend:change",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:attend:committee",
+      "deontic": "must"
+    }
+  ],
+  "SO 346": [
+    {
+      "act_id": "act:recommend:change",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:attend:committee",
+      "deontic": "must"
+    }
+  ],
+  "so-347": [
+    {
+      "act_id": "act:mov:motion",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:specify:appropriation",
+      "deontic": "must"
+    }
+  ],
+  "SO 347": [
+    {
+      "act_id": "act:mov:motion",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:specify:appropriation",
+      "deontic": "must"
+    }
+  ],
+  "so-348": [
+    {
+      "act_id": "act:select:day",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:group:vote",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:propos:question",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:allocat:speaking",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:determine:additional",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:alternative:arrangement",
+      "deontic": "may"
+    }
+  ],
+  "SO 348": [
+    {
+      "act_id": "act:select:day",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:group:vote",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:propos:question",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:allocat:speaking",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:determine:additional",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:alternative:arrangement",
+      "deontic": "may"
+    }
+  ],
+  "so-349": [
+    {
+      "act_id": "act:complet:debate",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:include:reference",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:taken:debate",
+      "deontic": "may"
+    }
+  ],
+  "SO 349": [
+    {
+      "act_id": "act:complet:debate",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:include:reference",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:taken:debate",
+      "deontic": "may"
+    }
+  ],
+  "so-350": [
+    {
+      "act_id": "act:examine:vote",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:refer:select",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:recommend:change",
+      "deontic": "may"
+    }
+  ],
+  "SO 350": [
+    {
+      "act_id": "act:examine:vote",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:refer:select",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:recommend:change",
+      "deontic": "may"
+    }
+  ],
+  "so-351": [
+    {
+      "act_id": "act:taken:debate",
+      "deontic": "may"
+    }
+  ],
+  "SO 351": [
+    {
+      "act_id": "act:taken:debate",
+      "deontic": "may"
+    }
+  ],
+  "so-353a": [
+    {
+      "act_id": "act:refer:annual",
+      "deontic": "is"
+    }
+  ],
+  "SO 353A": [
+    {
+      "act_id": "act:refer:annual",
+      "deontic": "is"
+    }
+  ],
+  "so-356": [
+    {
+      "act_id": "act:propos:question",
+      "deontic": "is"
+    }
+  ],
+  "SO 356": [
+    {
+      "act_id": "act:propos:question",
+      "deontic": "is"
+    }
+  ],
+  "so-357": [
+    {
+      "act_id": "act:select:day",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:group:report",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:propos:question",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:allocat:speaking",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:determine:additional",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:alternative:arrangement",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:complet:annual",
+      "deontic": "must"
+    }
+  ],
+  "SO 357": [
+    {
+      "act_id": "act:select:day",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:group:report",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:propos:question",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:allocat:speaking",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:determine:additional",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:alternative:arrangement",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:complet:annual",
+      "deontic": "must"
+    }
+  ],
+  "so-358": [
+    {
+      "act_id": "act:set:bill",
+      "deontic": "is"
+    }
+  ],
+  "SO 358": [
+    {
+      "act_id": "act:set:bill",
+      "deontic": "is"
+    }
+  ],
+  "so-358a": [
+    {
+      "act_id": "act:designate:period",
+      "deontic": "may"
+    }
+  ],
+  "SO 358A": [
+    {
+      "act_id": "act:designate:period",
+      "deontic": "may"
+    }
+  ],
+  "so-359": [
+    {
+      "act_id": "act:second:motion",
+      "deontic": "may"
+    }
+  ],
+  "SO 359": [
+    {
+      "act_id": "act:second:motion",
+      "deontic": "may"
+    }
+  ],
+  "so-361": [
+    {
+      "act_id": "act:taken:address",
+      "deontic": "is"
+    }
+  ],
+  "SO 361": [
+    {
+      "act_id": "act:taken:address",
+      "deontic": "is"
+    }
+  ],
+  "so-362": [
+    {
+      "act_id": "act:provid:prime",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:publish:prime",
+      "deontic": "is"
+    }
+  ],
+  "SO 362": [
+    {
+      "act_id": "act:provid:prime",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:publish:prime",
+      "deontic": "is"
+    }
+  ],
+  "so-363": [
+    {
+      "act_id": "act:taken:debate",
+      "deontic": "is"
+    }
+  ],
+  "SO 363": [
+    {
+      "act_id": "act:taken:debate",
+      "deontic": "is"
+    }
+  ],
+  "so-364": [
+    {
+      "act_id": "act:make:statement",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:made:ministerial",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:made:copy",
+      "deontic": "is"
+    }
+  ],
+  "SO 364": [
+    {
+      "act_id": "act:make:statement",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:made:ministerial",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:made:copy",
+      "deontic": "is"
+    }
+  ],
+  "so-366": [
+    {
+      "act_id": "act:explain:matter",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:debat:personal",
+      "deontic": "may_not"
+    }
+  ],
+  "SO 366": [
+    {
+      "act_id": "act:explain:matter",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:debat:personal",
+      "deontic": "may_not"
+    }
+  ],
+  "so-367": [
+    {
+      "act_id": "act:adversely:affect",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:damage:member'",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:made:application",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:treat:matter",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:allow:member",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:succinct:response",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:contain:discreditable",
+      "deontic": "must_not"
+    }
+  ],
+  "SO 367": [
+    {
+      "act_id": "act:adversely:affect",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:damage:member'",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:made:application",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:treat:matter",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:allow:member",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:succinct:response",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:contain:discreditable",
+      "deontic": "must_not"
+    }
+  ],
+  "so-368": [
+    {
+      "act_id": "act:make:maiden",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:make:valedictory",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:interrupt:debate",
+      "deontic": "may"
+    }
+  ],
+  "SO 368": [
+    {
+      "act_id": "act:make:maiden",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:make:valedictory",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:interrupt:debate",
+      "deontic": "may"
+    }
+  ],
+  "so-369": [
+    {
+      "act_id": "act:address:petition",
+      "deontic": "must"
+    }
+  ],
+  "SO 369": [
+    {
+      "act_id": "act:address:petition",
+      "deontic": "must"
+    }
+  ],
+  "so-371a": [
+    {
+      "act_id": "act:satisfi:clerk",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:threaten:take",
+      "deontic": "is"
+    }
+  ],
+  "SO 371A": [
+    {
+      "act_id": "act:satisfi:clerk",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:threaten:take",
+      "deontic": "is"
+    }
+  ],
+  "so-372": [
+    {
+      "act_id": "act:allow:petition",
+      "deontic": "may"
+    }
+  ],
+  "SO 372": [
+    {
+      "act_id": "act:allow:petition",
+      "deontic": "may"
+    }
+  ],
+  "so-373": [
+    {
+      "act_id": "act:include:reason",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:irrelevant:succinct",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:unable:include",
+      "deontic": "is"
+    }
+  ],
+  "SO 373": [
+    {
+      "act_id": "act:include:reason",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:irrelevant:succinct",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:unable:include",
+      "deontic": "is"
+    }
+  ],
+  "so-374": [
+    {
+      "act_id": "act:provid:clerk",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:authoris:name",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:inform:country",
+      "deontic": "is"
+    }
+  ],
+  "SO 374": [
+    {
+      "act_id": "act:provid:clerk",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:authoris:name",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:inform:country",
+      "deontic": "is"
+    }
+  ],
+  "so-375": [
+    {
+      "act_id": "act:sign:petition",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:provide:full",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:provide:email",
+      "deontic": "must"
+    }
+  ],
+  "SO 375": [
+    {
+      "act_id": "act:sign:petition",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:provide:full",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:provide:email",
+      "deontic": "must"
+    }
+  ],
+  "so-376": [
+    {
+      "act_id": "act:set:closing",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:accept:signature",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:copi:signature",
+      "deontic": "may_not"
+    }
+  ],
+  "SO 376": [
+    {
+      "act_id": "act:set:closing",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:accept:signature",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:copi:signature",
+      "deontic": "may_not"
+    }
+  ],
+  "so-377": [
+    {
+      "act_id": "act:present:petition",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:present:petition",
+      "deontic": "may_not"
+    },
+    {
+      "act_id": "act:present:subject",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:accept:petition",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:present:electronic",
+      "deontic": "may"
+    }
+  ],
+  "SO 377": [
+    {
+      "act_id": "act:present:petition",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:present:petition",
+      "deontic": "may_not"
+    },
+    {
+      "act_id": "act:present:subject",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:accept:petition",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:present:electronic",
+      "deontic": "may"
+    }
+  ],
+  "so-378": [
+    {
+      "act_id": "act:transfer:petition",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:refer:petition",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:group:petition",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:request:assistance",
+      "deontic": "may"
+    }
+  ],
+  "SO 378": [
+    {
+      "act_id": "act:transfer:petition",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:refer:petition",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:group:petition",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:request:assistance",
+      "deontic": "may"
+    }
+  ],
+  "so-379": [
+    {
+      "act_id": "act:transfer:transfer",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:consider:select",
+      "deontic": "is"
+    }
+  ],
+  "SO 379": [
+    {
+      "act_id": "act:transfer:transfer",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:consider:select",
+      "deontic": "is"
+    }
+  ],
+  "so-380": [
+    {
+      "act_id": "act:refer:petition",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:request:petition",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:draw:attention",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:discharg:petition",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:present:minister'",
+      "deontic": "is"
+    }
+  ],
+  "SO 380": [
+    {
+      "act_id": "act:refer:petition",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:request:petition",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:draw:attention",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:discharg:petition",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:present:minister'",
+      "deontic": "is"
+    }
+  ],
+  "so-381": [
+    {
+      "act_id": "act:present:paper",
+      "deontic": "may"
+    }
+  ],
+  "SO 381": [
+    {
+      "act_id": "act:present:paper",
+      "deontic": "may"
+    }
+  ],
+  "so-382": [
+    {
+      "act_id": "act:indicate:parliamentary",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:publish:parliamentary",
+      "deontic": "is"
+    }
+  ],
+  "SO 382": [
+    {
+      "act_id": "act:indicate:parliamentary",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:publish:parliamentary",
+      "deontic": "is"
+    }
+  ],
+  "so-383": [
+    {
+      "act_id": "act:refer:select",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:list:parliamentary",
+      "deontic": "is"
+    }
+  ],
+  "SO 383": [
+    {
+      "act_id": "act:refer:select",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:list:parliamentary",
+      "deontic": "is"
+    }
+  ],
+  "so-384": [
+    {
+      "act_id": "act:direct:paper",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:control:matter",
+      "deontic": "may"
+    }
+  ],
+  "SO 384": [
+    {
+      "act_id": "act:direct:paper",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:control:matter",
+      "deontic": "may"
+    }
+  ],
+  "so-385": [
+    {
+      "act_id": "act:order:bill",
+      "deontic": "may"
+    }
+  ],
+  "SO 385": [
+    {
+      "act_id": "act:order:bill",
+      "deontic": "may"
+    }
+  ],
+  "so-386": [
+    {
+      "act_id": "act:table:document",
+      "deontic": "must"
+    }
+  ],
+  "SO 386": [
+    {
+      "act_id": "act:table:document",
+      "deontic": "must"
+    }
+  ],
+  "so-387": [
+    {
+      "act_id": "act:table:document",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:tabl:document",
+      "deontic": "must"
+    }
+  ],
+  "SO 387": [
+    {
+      "act_id": "act:table:document",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:tabl:document",
+      "deontic": "must"
+    }
+  ],
+  "so-388": [
+    {
+      "act_id": "act:put:question",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:officially:public",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:responsible:proceeding",
+      "deontic": "is"
+    }
+  ],
+  "SO 388": [
+    {
+      "act_id": "act:put:question",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:officially:public",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:responsible:proceeding",
+      "deontic": "is"
+    }
+  ],
+  "so-389": [
+    {
+      "act_id": "act:put:question",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:put:written",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:dealt:question",
+      "deontic": "is"
+    }
+  ],
+  "SO 389": [
+    {
+      "act_id": "act:put:question",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:put:written",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:dealt:question",
+      "deontic": "is"
+    }
+  ],
+  "so-390": [
+    {
+      "act_id": "act:concise:question",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:authenticat:statement",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:seek:legal",
+      "deontic": "must_not"
+    },
+    {
+      "act_id": "act:repeat:substance",
+      "deontic": "must_not"
+    },
+    {
+      "act_id": "act:report:question",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:subsequently:disallowed",
+      "deontic": "may"
+    }
+  ],
+  "SO 390": [
+    {
+      "act_id": "act:concise:question",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:authenticat:statement",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:seek:legal",
+      "deontic": "must_not"
+    },
+    {
+      "act_id": "act:repeat:substance",
+      "deontic": "must_not"
+    },
+    {
+      "act_id": "act:report:question",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:subsequently:disallowed",
+      "deontic": "may"
+    }
+  ],
+  "so-391": [
+    {
+      "act_id": "act:lodg:notice",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:accept:twelve",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:proportional:question",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:circulat:oral",
+      "deontic": "is"
+    }
+  ],
+  "SO 391": [
+    {
+      "act_id": "act:lodg:notice",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:accept:twelve",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:proportional:question",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:circulat:oral",
+      "deontic": "is"
+    }
+  ],
+  "so-392": [
+    {
+      "act_id": "act:lodg:notice",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:lodg:notice",
+      "deontic": "may_not"
+    },
+    {
+      "act_id": "act:lodg:reply",
+      "deontic": "must"
+    }
+  ],
+  "SO 392": [
+    {
+      "act_id": "act:lodg:notice",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:lodg:notice",
+      "deontic": "may_not"
+    },
+    {
+      "act_id": "act:lodg:reply",
+      "deontic": "must"
+    }
+  ],
+  "so-393": [
+    {
+      "act_id": "act:taken:subject",
+      "deontic": "is"
+    }
+  ],
+  "SO 393": [
+    {
+      "act_id": "act:taken:subject",
+      "deontic": "is"
+    }
+  ],
+  "so-394": [
+    {
+      "act_id": "act:indicate:member",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:ask:oral",
+      "deontic": "may"
+    }
+  ],
+  "SO 394": [
+    {
+      "act_id": "act:indicate:member",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:ask:oral",
+      "deontic": "may"
+    }
+  ],
+  "so-395": [
+    {
+      "act_id": "act:answer:question",
+      "deontic": "may"
+    }
+  ],
+  "SO 395": [
+    {
+      "act_id": "act:answer:question",
+      "deontic": "may"
+    }
+  ],
+  "so-396": [
+    {
+      "act_id": "act:given:answer",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:given:answer",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:concise:reply",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:strictly:statement",
+      "deontic": "is"
+    }
+  ],
+  "SO 396": [
+    {
+      "act_id": "act:given:answer",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:given:answer",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:concise:reply",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:strictly:statement",
+      "deontic": "is"
+    }
+  ],
+  "so-397": [
+    {
+      "act_id": "act:ask:supplementary",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:ask:supplementary",
+      "deontic": "may_not"
+    }
+  ],
+  "SO 397": [
+    {
+      "act_id": "act:ask:supplementary",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:ask:supplementary",
+      "deontic": "may_not"
+    }
+  ],
+  "so-398": [
+    {
+      "act_id": "act:ensure:notice",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:call:member",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:permit:member",
+      "deontic": "may"
+    }
+  ],
+  "SO 398": [
+    {
+      "act_id": "act:ensure:notice",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:call:member",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:permit:member",
+      "deontic": "may"
+    }
+  ],
+  "so-399": [
+    {
+      "act_id": "act:give:speaker",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:provid:written",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:allow:written",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:allow:urgent",
+      "deontic": "may"
+    }
+  ],
+  "SO 399": [
+    {
+      "act_id": "act:give:speaker",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:provid:written",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:allow:written",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:allow:urgent",
+      "deontic": "may"
+    }
+  ],
+  "so-400": [
+    {
+      "act_id": "act:immediately:time",
+      "deontic": "is"
+    }
+  ],
+  "SO 400": [
+    {
+      "act_id": "act:immediately:time",
+      "deontic": "is"
+    }
+  ],
+  "so-401": [
+    {
+      "act_id": "act:held:urgent",
+      "deontic": "may"
+    }
+  ],
+  "SO 401": [
+    {
+      "act_id": "act:held:urgent",
+      "deontic": "may"
+    }
+  ],
+  "so-402": [
+    {
+      "act_id": "act:held:wednesday",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:raise:matter",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:held:general",
+      "deontic": "is"
+    }
+  ],
+  "SO 402": [
+    {
+      "act_id": "act:held:wednesday",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:raise:matter",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:held:general",
+      "deontic": "is"
+    }
+  ],
+  "so-403": [
+    {
+      "act_id": "act:made:recommendation",
+      "deontic": "may_not"
+    },
+    {
+      "act_id": "act:review:code",
+      "deontic": "may"
+    }
+  ],
+  "SO 403": [
+    {
+      "act_id": "act:made:recommendation",
+      "deontic": "may_not"
+    },
+    {
+      "act_id": "act:review:code",
+      "deontic": "may"
+    }
+  ],
+  "so-404": [
+    {
+      "act_id": "act:refer:report",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:consider:report",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:report:primarily",
+      "deontic": "may"
+    }
+  ],
+  "SO 404": [
+    {
+      "act_id": "act:refer:report",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:consider:report",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:report:primarily",
+      "deontic": "may"
+    }
+  ],
+  "so-405aa": [
+    {
+      "act_id": "act:initiate:inquirie",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:receive:briefing",
+      "deontic": "may"
+    }
+  ],
+  "SO 405AA": [
+    {
+      "act_id": "act:initiate:inquirie",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:receive:briefing",
+      "deontic": "may"
+    }
+  ],
+  "so-406": [
+    {
+      "act_id": "act:address:following",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:propos:statement",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:explain:reason",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:address:matter",
+      "deontic": "must"
+    }
+  ],
+  "SO 406": [
+    {
+      "act_id": "act:address:following",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:propos:statement",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:explain:reason",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:address:matter",
+      "deontic": "must"
+    }
+  ],
+  "so-407": [
+    {
+      "act_id": "act:refer:treaty",
+      "deontic": "may"
+    }
+  ],
+  "SO 407": [
+    {
+      "act_id": "act:refer:treaty",
+      "deontic": "may"
+    }
+  ],
+  "so-410": [
+    {
+      "act_id": "act:raise:matter",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:rais:matter",
+      "deontic": "may"
+    }
+  ],
+  "SO 410": [
+    {
+      "act_id": "act:raise:matter",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:rais:matter",
+      "deontic": "may"
+    }
+  ],
+  "so-411": [
+    {
+      "act_id": "act:formulat:allegation",
+      "deontic": "must"
+    }
+  ],
+  "SO 411": [
+    {
+      "act_id": "act:formulat:allegation",
+      "deontic": "must"
+    }
+  ],
+  "so-412": [
+    {
+      "act_id": "act:involv:speaker",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:involv:question",
+      "deontic": "is"
+    }
+  ],
+  "SO 412": [
+    {
+      "act_id": "act:involv:speaker",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:involv:question",
+      "deontic": "is"
+    }
+  ],
+  "so-414": [
+    {
+      "act_id": "act:intend:speaker",
+      "deontic": "is"
+    }
+  ],
+  "SO 414": [
+    {
+      "act_id": "act:intend:speaker",
+      "deontic": "is"
+    }
+  ],
+  "so-415": [
+    {
+      "act_id": "act:refer:matter",
+      "deontic": "is"
+    }
+  ],
+  "SO 415": [
+    {
+      "act_id": "act:refer:matter",
+      "deontic": "is"
+    }
+  ],
+  "so-418": [
+    {
+      "act_id": "act:suppress:knowingly",
+      "deontic": "is"
+    }
+  ],
+  "SO 418": [
+    {
+      "act_id": "act:suppress:knowingly",
+      "deontic": "is"
+    }
+  ],
+  "so-419": [
+    {
+      "act_id": "act:requir:subject",
+      "deontic": "is_not"
+    },
+    {
+      "act_id": "act:subject:reference",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:intend:nothing",
+      "deontic": "is"
+    }
+  ],
+  "SO 419": [
+    {
+      "act_id": "act:requir:subject",
+      "deontic": "is_not"
+    },
+    {
+      "act_id": "act:subject:reference",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:intend:nothing",
+      "deontic": "is"
+    }
+  ],
+  "so-420": [
+    {
+      "act_id": "act:give:evidence",
+      "deontic": "may_not"
+    }
+  ],
+  "SO 420": [
+    {
+      "act_id": "act:give:evidence",
+      "deontic": "may_not"
+    }
+  ],
+  "appendix-b-cl-1": [
+    {
+      "act_id": "act:guid:person",
+      "deontic": "must"
+    }
+  ],
+  "Appendix B cl 1": [
+    {
+      "act_id": "act:guid:person",
+      "deontic": "must"
+    }
+  ],
+  "appendix-b-cl-2": [
+    {
+      "act_id": "act:incorporat:body",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:requir:specified",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:declar:pecuniary",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:requir:polling",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:exercisable:voting",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:inclusive:amount",
+      "deontic": "is"
+    }
+  ],
+  "Appendix B cl 2": [
+    {
+      "act_id": "act:incorporat:body",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:requir:specified",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:declar:pecuniary",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:requir:polling",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:exercisable:voting",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:inclusive:amount",
+      "deontic": "is"
+    }
+  ],
+  "appendix-b-cl-3": [
+    {
+      "act_id": "act:make:initial",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:requir:member",
+      "deontic": "is_not"
+    },
+    {
+      "act_id": "act:calculat:effective",
+      "deontic": "is"
+    }
+  ],
+  "Appendix B cl 3": [
+    {
+      "act_id": "act:make:initial",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:requir:member",
+      "deontic": "is_not"
+    },
+    {
+      "act_id": "act:calculat:effective",
+      "deontic": "is"
+    }
+  ],
+  "appendix-b-cl-4": [
+    {
+      "act_id": "act:make:annual",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:make:initial",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:january:effective",
+      "deontic": "is"
+    }
+  ],
+  "Appendix B cl 4": [
+    {
+      "act_id": "act:make:annual",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:make:initial",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:january:effective",
+      "deontic": "is"
+    }
+  ],
+  "appendix-b-cl-5": [
+    {
+      "act_id": "act:contain:following",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:owed:name",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:held:indirect",
+      "deontic": "is"
+    }
+  ],
+  "Appendix B cl 5": [
+    {
+      "act_id": "act:contain:following",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:owed:name",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:held:indirect",
+      "deontic": "is"
+    }
+  ],
+  "appendix-b-cl-6": [
+    {
+      "act_id": "act:requir:member",
+      "deontic": "is_not"
+    },
+    {
+      "act_id": "act:solely:name",
+      "deontic": "is"
+    }
+  ],
+  "Appendix B cl 6": [
+    {
+      "act_id": "act:requir:member",
+      "deontic": "is_not"
+    },
+    {
+      "act_id": "act:solely:name",
+      "deontic": "is"
+    }
+  ],
+  "appendix-b-cl-8": [
+    {
+      "act_id": "act:contain:following",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:reasonably:ascertain",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:given:estimated",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:owing:description",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:involv:description",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:paid:information",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:participat:entity",
+      "deontic": "is"
+    }
+  ],
+  "Appendix B cl 8": [
+    {
+      "act_id": "act:contain:following",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:reasonably:ascertain",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:given:estimated",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:owing:description",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:involv:description",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:paid:information",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:participat:entity",
+      "deontic": "is"
+    }
+  ],
+  "appendix-b-cl-8a": [
+    {
+      "act_id": "act:declare:indirect",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:benefit:significantly",
+      "deontic": "may"
+    }
+  ],
+  "Appendix B cl 8A": [
+    {
+      "act_id": "act:declare:indirect",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:benefit:significantly",
+      "deontic": "may"
+    }
+  ],
+  "appendix-b-cl-12": [
+    {
+      "act_id": "act:establish:register",
+      "deontic": "is"
+    }
+  ],
+  "Appendix B cl 12": [
+    {
+      "act_id": "act:establish:register",
+      "deontic": "is"
+    }
+  ],
+  "appendix-b-cl-13": [
+    {
+      "act_id": "act:held:office",
+      "deontic": "is"
+    }
+  ],
+  "Appendix B cl 13": [
+    {
+      "act_id": "act:held:office",
+      "deontic": "is"
+    }
+  ],
+  "appendix-b-cl-16": [
+    {
+      "act_id": "act:request:registrar",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:involve:breach",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:relevant:determine",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:inform:member",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:invite:member",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:seek:further",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:seek:assistance",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:disclose:return",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:warrant:further",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:present:report",
+      "deontic": "is"
+    }
+  ],
+  "Appendix B cl 16": [
+    {
+      "act_id": "act:request:registrar",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:involve:breach",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:relevant:determine",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:inform:member",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:invite:member",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:seek:further",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:seek:assistance",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:disclose:return",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:warrant:further",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:present:report",
+      "deontic": "is"
+    }
+  ],
+  "appendix-b-cl-17": [
+    {
+      "act_id": "act:confidential:request",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:receiv:date",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:strictly:proceeding",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:return:return",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:communicate:result",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:necessary:include",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:necessary:forward",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:receiv:information",
+      "deontic": "is"
+    }
+  ],
+  "Appendix B cl 17": [
+    {
+      "act_id": "act:confidential:request",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:receiv:date",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:strictly:proceeding",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:return:return",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:communicate:result",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:necessary:include",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:necessary:forward",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:receiv:information",
+      "deontic": "is"
+    }
+  ],
+  "appendix-b-cl-18": [
+    {
+      "act_id": "act:exclude:information",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:requir:information",
+      "deontic": "is_not"
+    },
+    {
+      "act_id": "act:present:summary",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:publish:summary",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:ensure:summary",
+      "deontic": "must"
+    }
+  ],
+  "Appendix B cl 18": [
+    {
+      "act_id": "act:exclude:information",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:requir:information",
+      "deontic": "is_not"
+    },
+    {
+      "act_id": "act:present:summary",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:publish:summary",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:ensure:summary",
+      "deontic": "must"
+    }
+  ],
+  "appendix-b-cl-20": [
+    {
+      "act_id": "act:requir:amendment",
+      "deontic": "is_not"
+    },
+    {
+      "act_id": "act:prepare:summary",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:accurate:description",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:present:summary",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:ensure:summary",
+      "deontic": "must"
+    }
+  ],
+  "Appendix B cl 20": [
+    {
+      "act_id": "act:requir:amendment",
+      "deontic": "is_not"
+    },
+    {
+      "act_id": "act:prepare:summary",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:accurate:description",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:present:summary",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:ensure:summary",
+      "deontic": "must"
+    }
+  ],
+  "appendix-b-cl-21": [
+    {
+      "act_id": "act:confidential:subject",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:destroy:return",
+      "deontic": "must"
+    }
+  ],
+  "Appendix B cl 21": [
+    {
+      "act_id": "act:confidential:subject",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:destroy:return",
+      "deontic": "must"
+    }
+  ],
+  "appendix-b-cl-23": [
+    {
+      "act_id": "act:requir:registrar",
+      "deontic": "is_not"
+    }
+  ],
+  "Appendix B cl 23": [
+    {
+      "act_id": "act:requir:registrar",
+      "deontic": "is_not"
+    }
+  ],
+  "appendix-c-cl-1aa": [
+    {
+      "act_id": "act:obtain:approval",
+      "deontic": "must"
+    }
+  ],
+  "Appendix C cl 1AA": [
+    {
+      "act_id": "act:obtain:approval",
+      "deontic": "must"
+    }
+  ],
+  "appendix-c-cl-1": [
+    {
+      "act_id": "act:give:written",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:introduc:promoter",
+      "deontic": "may"
+    }
+  ],
+  "Appendix C cl 1": [
+    {
+      "act_id": "act:give:written",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:introduc:promoter",
+      "deontic": "may"
+    }
+  ],
+  "appendix-c-cl-2": [
+    {
+      "act_id": "act:head:notice",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:publicly:website",
+      "deontic": "is"
+    }
+  ],
+  "Appendix C cl 2": [
+    {
+      "act_id": "act:head:notice",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:publicly:website",
+      "deontic": "is"
+    }
+  ],
+  "appendix-c-cl-3": [
+    {
+      "act_id": "act:publish:notice",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:ensure:notice",
+      "deontic": "must"
+    }
+  ],
+  "Appendix C cl 3": [
+    {
+      "act_id": "act:publish:notice",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:ensure:notice",
+      "deontic": "must"
+    }
+  ],
+  "appendix-c-cl-4": [
+    {
+      "act_id": "act:give:notice",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:given:notice",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:affect:public",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:affect:liability",
+      "deontic": "may"
+    }
+  ],
+  "Appendix C cl 4": [
+    {
+      "act_id": "act:give:notice",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:given:notice",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:affect:public",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:affect:liability",
+      "deontic": "may"
+    }
+  ],
+  "appendix-c-cl-5": [
+    {
+      "act_id": "act:give:notice",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:affect:promoter",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:certify:member",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:given:specify",
+      "deontic": "is"
+    }
+  ],
+  "Appendix C cl 5": [
+    {
+      "act_id": "act:give:notice",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:affect:promoter",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:certify:member",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:given:specify",
+      "deontic": "is"
+    }
+  ],
+  "appendix-c-cl-6": [
+    {
+      "act_id": "act:given:notice",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:includ:notice",
+      "deontic": "may"
+    }
+  ],
+  "Appendix C cl 6": [
+    {
+      "act_id": "act:given:notice",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:includ:notice",
+      "deontic": "may"
+    }
+  ],
+  "appendix-c-cl-7": [
+    {
+      "act_id": "act:deposit:copy",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:open:copy",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:ensure:copy",
+      "deontic": "must"
+    }
+  ],
+  "Appendix C cl 7": [
+    {
+      "act_id": "act:deposit:copy",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:open:copy",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:ensure:copy",
+      "deontic": "must"
+    }
+  ],
+  "appendix-c-cl-8": [
+    {
+      "act_id": "act:certifi:fact",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:accompani:certificate",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:open:state",
+      "deontic": "is"
+    }
+  ],
+  "Appendix C cl 8": [
+    {
+      "act_id": "act:certifi:fact",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:accompani:certificate",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:open:state",
+      "deontic": "is"
+    }
+  ],
+  "appendix-c-cl-9": [
+    {
+      "act_id": "act:prepar:description",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:certifi:description",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:requir:true",
+      "deontic": "is_not"
+    },
+    {
+      "act_id": "act:shown:whole",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:made:copie",
+      "deontic": "must"
+    }
+  ],
+  "Appendix C cl 9": [
+    {
+      "act_id": "act:prepar:description",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:certifi:description",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:requir:true",
+      "deontic": "is_not"
+    },
+    {
+      "act_id": "act:shown:whole",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:made:copie",
+      "deontic": "must"
+    }
+  ],
+  "appendix-c-cl-10": [
+    {
+      "act_id": "act:certifi:deposited",
+      "deontic": "must"
+    }
+  ],
+  "Appendix C cl 10": [
+    {
+      "act_id": "act:certifi:deposited",
+      "deontic": "must"
+    }
+  ],
+  "appendix-c-cl-11": [
+    {
+      "act_id": "act:forward:deposited",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:attach:document",
+      "deontic": "is"
+    }
+  ],
+  "Appendix C cl 11": [
+    {
+      "act_id": "act:forward:deposited",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:attach:document",
+      "deontic": "is"
+    }
+  ],
+  "appendix-c-cl-12": [
+    {
+      "act_id": "act:lodg:copie",
+      "deontic": "must"
+    }
+  ],
+  "Appendix C cl 12": [
+    {
+      "act_id": "act:lodg:copie",
+      "deontic": "must"
+    }
+  ],
+  "appendix-c-cl-13": [
+    {
+      "act_id": "act:make:declaration",
+      "deontic": "must"
+    }
+  ],
+  "Appendix C cl 13": [
+    {
+      "act_id": "act:make:declaration",
+      "deontic": "must"
+    }
+  ],
+  "appendix-c-cl-14": [
+    {
+      "act_id": "act:attach:name",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:attain:object",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:sought:give",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:given:notice",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:attach:copie",
+      "deontic": "is"
+    }
+  ],
+  "Appendix C cl 14": [
+    {
+      "act_id": "act:attach:name",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:attain:object",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:sought:give",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:given:notice",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:attach:copie",
+      "deontic": "is"
+    }
+  ],
+  "appendix-c-cl-16": [
+    {
+      "act_id": "act:initiate:preparation",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:invite:local",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:accompani:application",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:given:specify",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:given:copy",
+      "deontic": "is"
+    }
+  ],
+  "Appendix C cl 16": [
+    {
+      "act_id": "act:initiate:preparation",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:invite:local",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:accompani:application",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:given:specify",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:given:copy",
+      "deontic": "is"
+    }
+  ],
+  "appendix-c-cl-17": [
+    {
+      "act_id": "act:initiate:preparation",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:consult:local",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:consult:relevant",
+      "deontic": "must"
+    }
+  ],
+  "Appendix C cl 17": [
+    {
+      "act_id": "act:initiate:preparation",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:consult:local",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:consult:relevant",
+      "deontic": "must"
+    }
+  ],
+  "appendix-c-cl-20": [
+    {
+      "act_id": "act:consider:further",
+      "deontic": "is"
+    }
+  ],
+  "Appendix C cl 20": [
+    {
+      "act_id": "act:consider:further",
+      "deontic": "is"
+    }
+  ],
+  "appendix-c-cl-21": [
+    {
+      "act_id": "act:pass:local",
+      "deontic": "may_not"
+    },
+    {
+      "act_id": "act:insert:new",
+      "deontic": "may"
+    }
+  ],
+  "Appendix C cl 21": [
+    {
+      "act_id": "act:pass:local",
+      "deontic": "may_not"
+    },
+    {
+      "act_id": "act:insert:new",
+      "deontic": "may"
+    }
+  ],
+  "appendix-d-cl-1": [
+    {
+      "act_id": "act:make:image",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:video:recording",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:permit:following",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:subject:clause",
+      "deontic": "is"
+    }
+  ],
+  "Appendix D cl 1": [
+    {
+      "act_id": "act:make:image",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:video:recording",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:permit:following",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:subject:clause",
+      "deontic": "is"
+    }
+  ],
+  "appendix-d-cl-2": [
+    {
+      "act_id": "act:prohibit:making",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:permit:person",
+      "deontic": "may"
+    }
+  ],
+  "Appendix D cl 2": [
+    {
+      "act_id": "act:prohibit:making",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:permit:person",
+      "deontic": "may"
+    }
+  ],
+  "appendix-d-cl-3": [
+    {
+      "act_id": "act:make:image",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:allow:appropriate",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:made:image",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:made:image",
+      "deontic": "must_not"
+    },
+    {
+      "act_id": "act:made:image",
+      "deontic": "may_not"
+    },
+    {
+      "act_id": "act:subject:application",
+      "deontic": "is"
+    }
+  ],
+  "Appendix D cl 3": [
+    {
+      "act_id": "act:make:image",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:allow:appropriate",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:made:image",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:made:image",
+      "deontic": "must_not"
+    },
+    {
+      "act_id": "act:made:image",
+      "deontic": "may_not"
+    },
+    {
+      "act_id": "act:subject:application",
+      "deontic": "is"
+    }
+  ],
+  "appendix-d-cl-4": [
+    {
+      "act_id": "act:suspend:person'",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:treat:failure",
+      "deontic": "may"
+    }
+  ],
+  "Appendix D cl 4": [
+    {
+      "act_id": "act:suspend:person'",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:treat:failure",
+      "deontic": "may"
+    }
+  ],
+  "appendix-d-cl-5": [
+    {
+      "act_id": "act:made:official",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:used:excerpt",
+      "deontic": "must_not"
+    }
+  ],
+  "Appendix D cl 5": [
+    {
+      "act_id": "act:made:official",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:used:excerpt",
+      "deontic": "must_not"
+    }
+  ],
+  "appendix-d-cl-7": [
+    {
+      "act_id": "act:refer:speaker",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:report:determination",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:refer:subject",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:set:report",
+      "deontic": "is_not"
+    },
+    {
+      "act_id": "act:make:special",
+      "deontic": "may"
+    }
+  ],
+  "Appendix D cl 7": [
+    {
+      "act_id": "act:refer:speaker",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:report:determination",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:refer:subject",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:set:report",
+      "deontic": "is_not"
+    },
+    {
+      "act_id": "act:make:special",
+      "deontic": "may"
+    }
+  ],
+  "appendix-d-cl-8": [
+    {
+      "act_id": "act:revok:direction",
+      "deontic": "is"
+    }
+  ],
+  "Appendix D cl 8": [
+    {
+      "act_id": "act:revok:direction",
+      "deontic": "is"
+    }
+  ],
+  "appendix-d-cl-9": [
+    {
+      "act_id": "act:treat:failure",
+      "deontic": "may"
+    }
+  ],
+  "Appendix D cl 9": [
+    {
+      "act_id": "act:treat:failure",
+      "deontic": "may"
+    }
+  ],
+  "appendix-e-part-1-row-1": [
+    {
+      "act_id": "act:arrange:debate",
+      "deontic": "may"
+    }
+  ],
+  "Appendix E part 1 row 1": [
+    {
+      "act_id": "act:arrange:debate",
+      "deontic": "may"
+    }
+  ],
+  "appendix-e-part-1-row-2": [
+    {
+      "act_id": "act:arrange:debate",
+      "deontic": "may"
+    }
+  ],
+  "Appendix E part 1 row 2": [
+    {
+      "act_id": "act:arrange:debate",
+      "deontic": "may"
+    }
+  ],
+  "appendix-e-part-1-row-3": [
+    {
+      "act_id": "act:arrange:debate",
+      "deontic": "may"
+    }
+  ],
+  "Appendix E part 1 row 3": [
+    {
+      "act_id": "act:arrange:debate",
+      "deontic": "may"
+    }
+  ],
+  "appendix-e-part-1-row-4": [
+    {
+      "act_id": "act:arrange:debate",
+      "deontic": "may"
+    }
+  ],
+  "Appendix E part 1 row 4": [
+    {
+      "act_id": "act:arrange:debate",
+      "deontic": "may"
+    }
+  ],
+  "appendix-e-part-1-row-5": [
+    {
+      "act_id": "act:arrange:debate",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:debat:report",
+      "deontic": "is"
+    }
+  ],
+  "Appendix E part 1 row 5": [
+    {
+      "act_id": "act:arrange:debate",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:debat:report",
+      "deontic": "is"
+    }
+  ],
+  "appendix-e-part-1-row-6": [
+    {
+      "act_id": "act:arrange:debate",
+      "deontic": "may"
+    }
+  ],
+  "Appendix E part 1 row 6": [
+    {
+      "act_id": "act:arrange:debate",
+      "deontic": "may"
+    }
+  ],
+  "appendix-e-part-1-row-7": [
+    {
+      "act_id": "act:arrange:debate",
+      "deontic": "may"
+    }
+  ],
+  "Appendix E part 1 row 7": [
+    {
+      "act_id": "act:arrange:debate",
+      "deontic": "may"
+    }
+  ],
+  "appendix-e-part-1-row-8": [
+    {
+      "act_id": "act:arrange:debate",
+      "deontic": "may"
+    }
+  ],
+  "Appendix E part 1 row 8": [
+    {
+      "act_id": "act:arrange:debate",
+      "deontic": "may"
+    }
+  ],
+  "appendix-e-part-1-row-9": [
+    {
+      "act_id": "act:arrange:debate",
+      "deontic": "may"
+    }
+  ],
+  "Appendix E part 1 row 9": [
+    {
+      "act_id": "act:arrange:debate",
+      "deontic": "may"
+    }
+  ],
+  "appendix-e-part-1-row-11": [
+    {
+      "act_id": "act:arrange:debate",
+      "deontic": "may"
+    }
+  ],
+  "Appendix E part 1 row 11": [
+    {
+      "act_id": "act:arrange:debate",
+      "deontic": "may"
+    }
+  ],
+  "appendix-e-part-2-row-11": [
+    {
+      "act_id": "act:subject:paper",
+      "deontic": "is"
+    }
+  ],
+  "Appendix E part 2 row 11": [
+    {
+      "act_id": "act:subject:paper",
+      "deontic": "is"
+    }
+  ],
+  "appendix-f-cl-3": [
+    {
+      "act_id": "act:publish:notice",
+      "deontic": "is"
+    }
+  ],
+  "Appendix F cl 3": [
+    {
+      "act_id": "act:publish:notice",
+      "deontic": "is"
+    }
+  ],
+  "appendix-f-cl-4": [
+    {
+      "act_id": "act:refer:declaration",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:allocat:declaration",
+      "deontic": "is"
+    }
+  ],
+  "Appendix F cl 4": [
+    {
+      "act_id": "act:refer:declaration",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:allocat:declaration",
+      "deontic": "is"
+    }
+  ],
+  "appendix-f-cl-5": [
+    {
+      "act_id": "act:refer:select",
+      "deontic": "is"
+    }
+  ],
+  "Appendix F cl 5": [
+    {
+      "act_id": "act:refer:select",
+      "deontic": "is"
+    }
+  ],
+  "appendix-f-cl-6": [
+    {
+      "act_id": "act:finally:report",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:determine:different",
+      "deontic": "may"
+    }
+  ],
+  "Appendix F cl 6": [
+    {
+      "act_id": "act:finally:report",
+      "deontic": "must"
+    },
+    {
+      "act_id": "act:determine:different",
+      "deontic": "may"
+    }
+  ],
+  "appendix-f-cl-7": [
+    {
+      "act_id": "act:set:select",
+      "deontic": "is"
+    }
+  ],
+  "Appendix F cl 7": [
+    {
+      "act_id": "act:set:select",
+      "deontic": "is"
+    }
+  ],
+  "appendix-f-cl-9": [
+    {
+      "act_id": "act:publish:government'",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:set:debate",
+      "deontic": "is"
+    }
+  ],
+  "Appendix F cl 9": [
+    {
+      "act_id": "act:publish:government'",
+      "deontic": "is"
+    },
+    {
+      "act_id": "act:set:debate",
+      "deontic": "is"
+    }
+  ],
+  "appendix-f-cl-10": [
+    {
+      "act_id": "act:ask:question",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:held:debate",
+      "deontic": "must"
+    }
+  ],
+  "Appendix F cl 10": [
+    {
+      "act_id": "act:ask:question",
+      "deontic": "may"
+    },
+    {
+      "act_id": "act:held:debate",
+      "deontic": "must"
+    }
+  ]
+}

@@ -668,34 +668,16 @@ test("a restatement that drops a condition the cited clause states withholds (qu
 test("control: a restatement that carries the condition in other words is served (qualification)", async () => {
   await served({ ...SPEAK_TWICE, draft: SPEAK_PASS }, "qualification");
 });
-// With the selector off these paths never reach the done check: the act check clears the prohibition first.
-// With the selector on the prohibition governs the asked act, so the done check runs: a dropped limiter is
-// withheld and the same restatement carrying the limiter is served.
+// These paths do not reach the done check: the selector or the act check withholds the item first.
+// The constructed units carry no stored act identity, so the selector does not keep them either.
 test("a dropped limiter shape is withheld on the paths that do not reach the done check (lock-in)", async () => {
-  const recovery = process.env.OPEN_ORDER_AUTHORITY_RECOVERY === "1";
   for (const mode of ["rule", "adjudicated", "recovery", "qualification"] as const) {
-    const dropped = await ask(ADJOURN_AGAIN, mode);
-    const carried = await ask({ ...ADJOURN_AGAIN, draft: ADJOURN_PASS }, mode);
-    if (recovery) {
-      assert.equal(dropped.served, false, mode);
-      assert.deepEqual(dropped.removals, ["verify_qual_dropped"], mode);
-      assert.equal(carried.served, true, mode);
-    } else {
-      assert.equal(dropped.served, false, mode);
-      assert.equal(carried.served, false, mode);
-    }
+    await withheld(ADJOURN_AGAIN, mode);
+    await withheld({ ...ADJOURN_AGAIN, draft: ADJOURN_PASS }, mode);
   }
   for (const mode of ["rule", "options", "adjudicated", "recovery"] as const) {
-    const dropped = await ask(SPEAK_TWICE, mode);
-    const carried = await ask({ ...SPEAK_TWICE, draft: SPEAK_PASS }, mode);
-    if (recovery) {
-      assert.equal(dropped.served, false, mode);
-      assert.deepEqual(dropped.removals, ["verify_qual_dropped"], mode);
-      assert.equal(carried.served, true, mode);
-    } else {
-      assert.equal(dropped.served, false, mode);
-      assert.equal(carried.served, false, mode);
-    }
+    await withheld(SPEAK_TWICE, mode);
+    await withheld({ ...SPEAK_TWICE, draft: SPEAK_PASS }, mode);
   }
 });
 
