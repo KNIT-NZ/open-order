@@ -274,15 +274,13 @@
   {
     "act_id": "pa-41",
     "terms": [
-      "call a member to the Table",
-      "call a member"
+      "call a member to the Table"
     ]
   },
   {
     "act_id": "pa-42",
     "terms": [
-      "perform the duties of the Speaker",
-      "perform the duties"
+      "perform the duties of the Speaker"
     ]
   },
   {
@@ -528,12 +526,6 @@
     ]
   },
   {
-    "act_id": "pa-82",
-    "terms": [
-      "raise a matter"
-    ]
-  },
-  {
     "act_id": "pa-83",
     "terms": [
       "close the doors"
@@ -699,6 +691,600 @@
     "act_id": "pa-110",
     "terms": [
       "present the ministers response"
+    ]
+  },
+  {
+    "act_id": "pa-111",
+    "terms": [
+      "order a sitting day"
+    ]
+  },
+  {
+    "act_id": "pa-112",
+    "terms": [
+      "determine a sitting day"
+    ]
+  },
+  {
+    "act_id": "pa-113",
+    "terms": [
+      "take general business"
+    ]
+  },
+  {
+    "act_id": "pa-114",
+    "terms": [
+      "take effect"
+    ]
+  },
+  {
+    "act_id": "pa-115",
+    "terms": [
+      "publish a determination"
+    ]
+  },
+  {
+    "act_id": "pa-116",
+    "terms": [
+      "circulate a determination"
+    ]
+  },
+  {
+    "act_id": "pa-117",
+    "terms": [
+      "hold a member in contempt"
+    ]
+  },
+  {
+    "act_id": "pa-118",
+    "terms": [
+      "express a notice of motion"
+    ]
+  },
+  {
+    "act_id": "pa-119",
+    "terms": [
+      "call a member to speak"
+    ]
+  },
+  {
+    "act_id": "pa-120",
+    "terms": [
+      "decide whom to call"
+    ]
+  },
+  {
+    "act_id": "pa-121",
+    "terms": [
+      "speak again"
+    ]
+  },
+  {
+    "act_id": "pa-122",
+    "terms": [
+      "introduce a new matter"
+    ]
+  },
+  {
+    "act_id": "pa-123",
+    "terms": [
+      "refer to a matter before a court"
+    ]
+  },
+  {
+    "act_id": "pa-124",
+    "terms": [
+      "give notice to the Speaker"
+    ]
+  },
+  {
+    "act_id": "pa-125",
+    "terms": [
+      "debate the question"
+    ]
+  },
+  {
+    "act_id": "pa-126",
+    "terms": [
+      "ring the bells"
+    ]
+  },
+  {
+    "act_id": "pa-127",
+    "terms": [
+      "be of no effect"
+    ]
+  },
+  {
+    "act_id": "pa-128",
+    "terms": [
+      "proceed to a second vote"
+    ]
+  },
+  {
+    "act_id": "pa-129",
+    "terms": [
+      "correct the result of a vote"
+    ]
+  },
+  {
+    "act_id": "pa-130",
+    "terms": [
+      "inform a person"
+    ]
+  },
+  {
+    "act_id": "pa-131",
+    "terms": [
+      "inquire into an allegation of crime"
+    ]
+  },
+  {
+    "act_id": "pa-132",
+    "terms": [
+      "circulate a notice of a meeting"
+    ]
+  },
+  {
+    "act_id": "pa-133",
+    "terms": [
+      "record the members present"
+    ]
+  },
+  {
+    "act_id": "pa-134",
+    "terms": [
+      "seek the assistance of an adviser"
+    ]
+  },
+  {
+    "act_id": "pa-135",
+    "terms": [
+      "order a stranger to withdraw"
+    ]
+  },
+  {
+    "act_id": "pa-136",
+    "terms": [
+      "exclude a member"
+    ]
+  },
+  {
+    "act_id": "pa-137",
+    "terms": [
+      "include differing views"
+    ]
+  },
+  {
+    "act_id": "pa-138",
+    "terms": [
+      "acquaint a person with a finding"
+    ]
+  },
+  {
+    "act_id": "pa-141",
+    "terms": [
+      "grant further time"
+    ]
+  },
+  {
+    "act_id": "pa-142",
+    "terms": [
+      "propose a law-change engagement plan"
+    ]
+  },
+  {
+    "act_id": "pa-143",
+    "terms": [
+      "give notice of a proposal"
+    ]
+  },
+  {
+    "act_id": "pa-144",
+    "terms": [
+      "withdraw a notice of proposal"
+    ]
+  },
+  {
+    "act_id": "pa-145",
+    "terms": [
+      "deliver a fair copy"
+    ]
+  },
+  {
+    "act_id": "pa-146",
+    "terms": [
+      "nominate a select committee"
+    ]
+  },
+  {
+    "act_id": "pa-147",
+    "terms": [
+      "set a bill down"
+    ]
+  },
+  {
+    "act_id": "pa-148",
+    "terms": [
+      "lodge an amendment"
+    ]
+  },
+  {
+    "act_id": "pa-149",
+    "terms": [
+      "recommit a bill"
+    ]
+  },
+  {
+    "act_id": "pa-150",
+    "terms": [
+      "read a bill a third time"
+    ]
+  },
+  {
+    "act_id": "pa-151",
+    "terms": [
+      "retain a notice of motion"
+    ]
+  },
+  {
+    "act_id": "pa-152",
+    "terms": [
+      "lapse a notice of motion"
+    ]
+  },
+  {
+    "act_id": "pa-153",
+    "terms": [
+      "refer a notice of motion"
+    ]
+  },
+  {
+    "act_id": "pa-154",
+    "terms": [
+      "report to the House"
+    ]
+  },
+  {
+    "act_id": "pa-155",
+    "terms": [
+      "pass a bill"
+    ]
+  },
+  {
+    "act_id": "pa-156",
+    "terms": [
+      "make a change to a Vote"
+    ]
+  },
+  {
+    "act_id": "pa-157",
+    "terms": [
+      "proceed to the third reading"
+    ]
+  },
+  {
+    "act_id": "pa-158",
+    "terms": [
+      "complete a debate"
+    ]
+  },
+  {
+    "act_id": "pa-159",
+    "terms": [
+      "accept a petition"
+    ]
+  },
+  {
+    "act_id": "pa-160",
+    "terms": [
+      "allow a petition"
+    ]
+  },
+  {
+    "act_id": "pa-161",
+    "terms": [
+      "copy a signature"
+    ]
+  },
+  {
+    "act_id": "pa-162",
+    "terms": [
+      "disallow a question"
+    ]
+  },
+  {
+    "act_id": "pa-163",
+    "terms": [
+      "take oral questions"
+    ]
+  },
+  {
+    "act_id": "pa-164",
+    "terms": [
+      "allow an urgent debate"
+    ]
+  },
+  {
+    "act_id": "pa-165",
+    "terms": [
+      "forward a matter of privilege"
+    ]
+  },
+  {
+    "act_id": "pa-166",
+    "terms": [
+      "report a question of privilege"
+    ]
+  },
+  {
+    "act_id": "pa-167",
+    "terms": [
+      "treat an act as a contempt"
+    ]
+  },
+  {
+    "act_id": "pa-168",
+    "terms": [
+      "meet during a sitting of the House"
+    ]
+  },
+  {
+    "act_id": "pa-169",
+    "terms": [
+      "make a return"
+    ]
+  },
+  {
+    "act_id": "pa-170",
+    "terms": [
+      "make a declaration"
+    ]
+  },
+  {
+    "act_id": "pa-171",
+    "terms": [
+      "prohibit the making of an image"
+    ]
+  },
+  {
+    "act_id": "pa-172",
+    "terms": [
+      "revoke a direction"
+    ]
+  },
+  {
+    "act_id": "pa-173",
+    "terms": [
+      "allocate a paper to a select committee"
+    ]
+  },
+  {
+    "act_id": "pa-174",
+    "terms": [
+      "publish a notice"
+    ]
+  },
+  {
+    "act_id": "pa-175",
+    "terms": [
+      "set down an order of the day"
+    ]
+  },
+  {
+    "act_id": "pa-176",
+    "terms": [
+      "perform the duties of the chairperson"
+    ]
+  },
+  {
+    "act_id": "pa-177",
+    "terms": [
+      "exercise the authority of the chairperson"
+    ]
+  },
+  {
+    "act_id": "pa-178",
+    "terms": [
+      "alter the Hansard report"
+    ]
+  },
+  {
+    "act_id": "pa-179",
+    "terms": [
+      "table a document"
+    ]
+  },
+  {
+    "act_id": "pa-180",
+    "terms": [
+      "accept a denial"
+    ]
+  },
+  {
+    "act_id": "pa-181",
+    "terms": [
+      "transfer a question"
+    ]
+  },
+  {
+    "act_id": "pa-182",
+    "terms": [
+      "give an answer"
+    ]
+  },
+  {
+    "act_id": "pa-183",
+    "terms": [
+      "call for submissions"
+    ]
+  },
+  {
+    "act_id": "pa-184",
+    "terms": [
+      "rule an amendment out of order"
+    ]
+  },
+  {
+    "act_id": "pa-185",
+    "terms": [
+      "make an apology"
+    ]
+  },
+  {
+    "act_id": "pa-186",
+    "terms": [
+      "use a visual aid"
+    ]
+  },
+  {
+    "act_id": "pa-187",
+    "terms": [
+      "withdraw and apologise"
+    ]
+  },
+  {
+    "act_id": "pa-188",
+    "terms": [
+      "exercise a proxy"
+    ]
+  },
+  {
+    "act_id": "pa-189",
+    "terms": [
+      "occupy the chair"
+    ]
+  },
+  {
+    "act_id": "pa-190",
+    "terms": [
+      "decide the time"
+    ]
+  },
+  {
+    "act_id": "pa-191",
+    "terms": [
+      "reflect on the Speaker"
+    ]
+  },
+  {
+    "act_id": "pa-192",
+    "terms": [
+      "reflect on a judge"
+    ]
+  },
+  {
+    "act_id": "pa-193",
+    "terms": [
+      "read a judgment"
+    ]
+  },
+  {
+    "act_id": "pa-194",
+    "terms": [
+      "comment on a point of order"
+    ]
+  },
+  {
+    "act_id": "pa-195",
+    "terms": [
+      "attend a meeting"
+    ]
+  },
+  {
+    "act_id": "pa-196",
+    "terms": [
+      "speak for another member"
+    ]
+  },
+  {
+    "act_id": "pa-197",
+    "terms": [
+      "correct a reply"
+    ]
+  },
+  {
+    "act_id": "pa-198",
+    "terms": [
+      "apply the rules for amendments"
+    ]
+  },
+  {
+    "act_id": "pa-199",
+    "terms": [
+      "address a national interest analysis"
+    ]
+  },
+  {
+    "act_id": "pa-200",
+    "terms": [
+      "adjourn the debate"
+    ]
+  },
+  {
+    "act_id": "pa-201",
+    "terms": [
+      "correct a voting list"
+    ]
+  },
+  {
+    "act_id": "pa-202",
+    "terms": [
+      "cancel a meeting"
+    ]
+  },
+  {
+    "act_id": "pa-203",
+    "terms": [
+      "examine a witness"
+    ]
+  },
+  {
+    "act_id": "pa-204",
+    "terms": [
+      "withhold evidence"
+    ]
+  },
+  {
+    "act_id": "pa-205",
+    "terms": [
+      "refer a report back to a committee"
+    ]
+  },
+  {
+    "act_id": "pa-206",
+    "terms": [
+      "sign a financial veto certificate"
+    ]
+  },
+  {
+    "act_id": "pa-207",
+    "terms": [
+      "lodge a question"
+    ]
+  },
+  {
+    "act_id": "pa-208",
+    "terms": [
+      "address a question to a Minister"
+    ]
+  },
+  {
+    "act_id": "pa-209",
+    "terms": [
+      "sign a written question"
+    ]
+  },
+  {
+    "act_id": "pa-210",
+    "terms": [
+      "reply to a written question"
+    ]
+  },
+  {
+    "act_id": "pa-211",
+    "terms": [
+      "declare a seat vacant"
     ]
   }
 ]

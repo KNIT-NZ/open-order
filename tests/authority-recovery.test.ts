@@ -16,6 +16,8 @@ import { askedActId, resolveActId, storedProvisionCount, type OperativeProvision
 import inventory from "../lib/ai/procedural-act-inventory.json";
 import seed from "../lib/ai/procedural-act-seed.json";
 import storedProvisions from "../lib/ai/operative-provision-data.json";
+import authoredProvisions from "../lib/ai/operative-provision-record.json";
+import retrievedLabels from "../lib/ai/retrieved-labels.json";
 import { applyCodeAdmission, type V40Authority, type V40Review } from "../lib/ai/scenario-adjudication";
 import type { AiGenerateJsonRequest, AiStreamTextRequest } from "../lib/ai/types";
 import { quoteAttestsActAndObject } from "../lib/procedural-mechanisms";
@@ -114,6 +116,9 @@ test("a stored act identity keeps the provision, including other words and a pro
   assert.equal(unitGovernsAskedAct({ operativeProvisions: [{ act_id: "pa-amend", deontic: "may" }] }, WITHDRAW, WITHDRAW_QUESTION), false);
   const HOUSE = { action: "adjourn the House", verb: "adjourn", object: "the House" };
   assert.equal(askedActId(HOUSE, "Does the House adjourn?"), suspendId);
+  const noPlanner = { action: null, verb: null, object: null };
+  assert.equal(askedActId(noPlanner, "May the House be adjourned?"), suspendId);
+  assert.equal(askedActId(noPlanner, "When may the House suspend the sitting?"), suspendId);
   assert.equal(unitGovernsAskedAct({ sectionId: "so-23" }, HOUSE, "Does the House adjourn?"), true);
   assert.equal(unitGovernsAskedAct({ sectionId: "so-49" }, HOUSE, "Does the House adjourn?"), true);
   assert.equal(unitGovernsAskedAct({ sectionId: "so-52" }, SUSPEND, SUSPEND_QUESTION), true);
@@ -159,8 +164,16 @@ test("a stored act identity keeps the provision, including other words and a pro
   assert.equal(storedProvisions["so-26"].some((row) => row.act_id === elect), true);
   assert.equal(storedProvisions["so-21"].some((row) => termOf(row.act_id) === "cast a vote" && row.deontic === "may_not"), true);
   assert.equal(storedProvisions["so-27"].some((row) => row.act_id === appoint), true);
-  assert.equal("so-154" in storedProvisions, false);
+  assert.equal(storedProvisions["so-154"].some((row) => termOf(row.act_id) === "be of no effect" && row.deontic === "is"), true);
+  assert.equal(storedProvisions["so-154"].some((row) => termOf(row.act_id) === "void the vote"), false);
   assert.equal("so-114" in storedProvisions, false);
+  assert.equal(storedProvisions["so-205"].some((row) => termOf(row.act_id) === "perform the duties of the Speaker"), false);
+  assert.equal(storedProvisions["so-205"].some((row) => termOf(row.act_id) === "perform the duties of the chairperson"), true);
+  assert.equal(inventory.some((entry) => entry.terms.includes("perform the duties") || entry.terms.includes("call a member") || entry.terms.includes("raise a matter")), false);
+  const authored = authoredProvisions as Record<string, unknown>;
+  for (const label of [...retrievedLabels.labels.standing_orders, ...retrievedLabels.labels.standing_orders_appendix, ...retrievedLabels.labels.speakers_rulings]) {
+    assert.equal(label in authored, true, label);
+  }
   const determine = askedActId({ action: "determine which proceedings are included in the report" }, "May the Speaker determine which proceedings are included in the report?");
   const examine = askedActId({ action: "examine notices of motion" }, "Does the Speaker examine notices of motion?");
   const recognise = askedActId({ action: "recognise the Leader of the Opposition" }, "Must the House recognise the Leader of the Opposition?");

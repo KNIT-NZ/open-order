@@ -1,5 +1,5 @@
 import { parseQuestionAct } from "@/lib/ai/question-act";
-import { provisionGovernsAskedAct, type ProvisionCarrier } from "@/lib/ai/act-identity";
+import { askedActId, provisionGovernsAskedAct, type ProvisionCarrier } from "@/lib/ai/act-identity";
 import { quoteAttestsActAndObject } from "@/lib/procedural-mechanisms";
 
 /**
@@ -36,7 +36,8 @@ export function plannerActRecord(situation: { action?: string; verb?: string; ob
 
 /** True when the planner or the question names an act for the selector to judge. */
 export function askedActPresent(planner: PlannerActRecord, question: string): boolean {
-  return Boolean(planner.verb || planner.action || planner.object || parseQuestionAct(question).act);
+  if (planner.verb || planner.action || planner.object || parseQuestionAct(question).act) return true;
+  return askedActId(planner, question) !== null;
 }
 
 function carrier(unit: ProvisionCarrier | string | null | undefined): ProvisionCarrier {

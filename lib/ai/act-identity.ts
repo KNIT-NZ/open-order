@@ -111,11 +111,17 @@ export function resolveActId(phrase: string): string | null {
   return best?.id ?? null;
 }
 
-/** The asked act, resolved to one inventory act through the stored terms. */
+/**
+ * The asked act, resolved to one inventory act through the stored terms.
+ * The question itself is read when the planner supplies no act, and when the
+ * question is outside the two actor-power forms parseQuestionAct reads.
+ */
 export function askedActId(planner: AskedAct, question: string): string | null {
   const asked = parseQuestionAct(question);
-  const phrase = [planner.action, planner.verb, planner.object, asked.act, asked.object].filter(Boolean).join(" ");
-  return resolveActId(phrase);
+  const supplied = [planner.action, planner.verb, planner.object, asked.act, asked.object].filter(Boolean).join(" ");
+  const fromSupplied = supplied ? resolveActId(supplied) : null;
+  if (fromSupplied) return fromSupplied;
+  return resolveActId(question);
 }
 
 /** Provisions that carry a stored act identity. Each section is counted once. */
