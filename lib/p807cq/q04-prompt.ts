@@ -1,3 +1,4 @@
+import { corpusVocabulary } from "@/lib/corpus-vocabulary-data";
 import { Q04_INSTRUCTION_LINES } from "@/lib/p807cq/q04-instructions";
 import { frozenSourceHeader, type P807SourceAuthority } from "@/lib/p807cq/source-body";
 import { deriveScopeVerdicts, type ScopeVerdict } from "@/lib/p807cq/scope-verdicts";
@@ -300,12 +301,17 @@ function verbStem(verb: string): string {
 /** A verb that says one proceeding is the same as another, with or without a preposition. */
 function likenessVerb(verb: string, complement: string): boolean {
   const stem = verbStem(verb);
-  if (/^(?:resembl|correspond|equat|match|mirror|cop|duplicat|parallel|echo)$/.test(stem)) return true;
+  if (/^(?:resembl|correspond|equat|mirror|cop|duplicat|parallel|echo)$/.test(stem)) return true;
+  if (stem === "match") return npCarriesLikeness(complement);
   return /^(?:stand|serv)$/.test(stem) && /^(?:for|as|up)\b/i.test(complement);
 }
 
 /** A straight or curly apostrophe, including the modifier letter apostrophe. */
 const POSSESSIVE = /['’ʼ]s\s+/u;
+/** A single word that locates the scope: a place, body, proceeding or time. */
+const ORDINARY_PLACE = /^(?:committees?|motions?|debates?|sittings?|parliaments?|chambers?|procedures?|members?|adjournments?|lobbies|lobby|floors?|readings?|times?|orders?|questions?)$/i;
+/** Parliamentary words. An ordinary topic of a proceeding is one of these, read as business of the House. */
+const PARLIAMENTARY_TOPIC = new Set(corpusVocabulary.map((word) => word.toLowerCase()));
 
 function withoutDegree(text: string): string {
   let rest = text.trim();
@@ -314,13 +320,69 @@ function withoutDegree(text: string): string {
   return rest;
 }
 
-/** Prepositions. "about" only topics; beside/as/like compare. The rest locate or measure. */
+/** Prepositions. "about" topics; beside/as/like compare. The rest locate or measure. */
 const LOCATIVE_PREP = /^(?:in|on|at|during|within|between|among|amongst|across|under|over|through|throughout|before|after|from|by|for|to|into|onto|upon|inside|outside|near|around|via|toward|towards|with|against|beyond|regarding|alongside)$/i;
 const TOPIC_PREP = /^(?:about)$/i;
 const COMPARATIVE_PREP = /^(?:as|beside|besides|like|unlike|versus|vs)$/i;
 
 function knownPreposition(word: string): boolean {
   return LOCATIVE_PREP.test(word) || TOPIC_PREP.test(word) || COMPARATIVE_PREP.test(word);
+}
+
+function possessiveHead(np: string): string | null {
+  const owned = np.match(POSSESSIVE);
+  if (!owned || owned.index === undefined) return null;
+  return np.slice(owned.index + owned[0].length);
+}
+
+function bareHouse(np: string): boolean {
+  return /^houses?$/i.test(headWord(np)) && !/\bof\s+\p{L}/iu.test(np);
+}
+
+/**
+ * The noun phrase is a likeness, imitation, reflection, substitution or coincidence
+ * of another proceeding. "X of the Y" is that relation. A content role is not.
+ * A copy-word that also occurs in the standing orders is still that relation.
+ */
+function npCarriesLikeness(np: string): boolean {
+  const head = possessiveHead(np);
+  if (head !== null) return npCarriesLikeness(head);
+  if (/\b(?:replicas?|counterparts?|correspondings?)\b/i.test(np)) return true;
+  const word = headWord(np);
+  if (DUMMY_NOUN.test(word)) return true;
+  if (/^(?:copies|copy|equivalents?|substitutes?)$/i.test(word)) return true;
+  if (/\bof\s+(?:the|a|an|this|that)\s+\p{L}/iu.test(np)) {
+    return !/^(?:subjects?|matters?|questions?)$/i.test(word);
+  }
+  return false;
+}
+
+/** The object can be read as a place, body, proceeding or time the scope occupies. */
+function positivelyAPlace(np: string): boolean {
+  if (npCarriesLikeness(np)) return false;
+  const head = possessiveHead(np);
+  if (head !== null) return positivelyAPlace(head);
+  const word = headWord(np);
+  if (/^houses?$/i.test(word) && /\bof\s+\p{L}/iu.test(np)) return true;
+  if (/^houses?$/i.test(word)) return false;
+  if (ORDINARY_PLACE.test(word)) return true;
+  const words = contentTokens(np).filter((token) => !/^(?:the|a|an|this|that|these|those|its)$/i.test(token));
+  return words.length >= 2;
+}
+
+/** "about the bill" places the scope on that business. A likeness of another proceeding does not. */
+function ordinaryTopic(np: string): boolean {
+  if (npCarriesLikeness(np)) return false;
+  const head = possessiveHead(np);
+  if (head !== null) return positivelyAPlace(head) || ordinaryTopic(head);
+  if (bareHouse(np) || positivelyAPlace(np)) return true;
+  const word = headWord(np).toLowerCase();
+  return word.length > 0 && PARLIAMENTARY_TOPIC.has(word);
+}
+
+/** The verb puts the scope on a body, as in "concerns the House". */
+function placesOnBody(verb: string): boolean {
+  return /^(?:cover|concern|allow|appl)$/.test(verbStem(verb));
 }
 
 /** The noun phrase after an extent word or at the start of the complement. Any preposition counts. */
@@ -353,25 +415,15 @@ function objectIsOtherProceeding(np: string, direct = false): boolean {
 function isContentRole(text: string): boolean {
   const found = text.match(/^(?:the|a|an)\s+(?:subjects?|matters?|questions?)\s+of\s+(?:the|a|an|this|that)\s+(.+)$/iu);
   if (!found) return false;
-  return !objectIsOtherProceeding(found[1] ?? "");
-}
-
-/**
- * A bare "about" phrase places the scope only when the noun is an ordinary
- * body, proceeding, place or time. A possessive owner of such a place still is.
- */
-function topicPlaces(np: string): boolean {
-  if (objectIsOtherProceeding(np)) return false;
-  if (POSSESSIVE.test(np)) return true;
-  if (/\bof\s+(?:the|a|an|this|that)\s+\p{L}/iu.test(np)) return true;
-  return /^(?:committees?|motions?|debates?|sittings?|parliaments?|chambers?|procedures?|members?|adjournments?|lobbies|lobby|floors?|readings?|times?|orders?)$/i.test(headWord(np));
+  const inner = found[1] ?? "";
+  if (objectIsOtherProceeding(inner) || npCarriesLikeness(inner)) return false;
+  return positivelyAPlace(inner) || bareHouse(inner) || PARLIAMENTARY_TOPIC.has(headWord(inner).toLowerCase());
 }
 
 /**
  * Scope of a proceeding is kept only when this complement places or measures that scope.
- * Likeness, imitation, reflection, substitution and coincidence are none of those,
- * whether a verb or the governed noun carries the relation.
- * Anything that cannot be read as a placement or an extent is not kept.
+ * A likeness of another proceeding is neither, whether the verb or the governed noun carries it.
+ * A locative preposition does not make that noun a place. An ordinary topic does place the scope.
  */
 function positivelyPlacesOrMeasures(text: string, verb: string, copular: boolean, subject: string): boolean {
   if (likenessVerb(verb, text)) return false;
@@ -384,17 +436,17 @@ function positivelyPlacesOrMeasures(text: string, verb: string, copular: boolean
   const prep = found?.[1] ?? "";
   if (found && knownPreposition(prep)) {
     const object = found[2] ?? "";
-    if (objectIsOtherProceeding(object)) return false;
     if (COMPARATIVE_PREP.test(prep)) return false;
-    if (LOCATIVE_PREP.test(prep)) return true;
-    if (TOPIC_PREP.test(prep)) return topicPlaces(object);
+    if (LOCATIVE_PREP.test(prep)) return positivelyAPlace(object);
+    if (TOPIC_PREP.test(prep)) return ordinaryTopic(object);
     return false;
   }
   if (extent) return true;
   if (isContentRole(body)) return true;
   if (/^\d+\s*\/\s*\d+\s+of\s+(?:the|a|an)\b/i.test(body)) return true;
   if (copular) return false;
-  if (objectIsOtherProceeding(body, true)) return false;
+  if (npCarriesLikeness(body) || objectIsOtherProceeding(body, true)) return false;
+  if (bareHouse(body) && !placesOnBody(verb)) return false;
   const last = contentTokens(body).filter((word) => !/^(?:the|a|an|of|to|and|as|earlier|later)$/i.test(word)).at(-1) ?? "";
   if (sameNoun(last, subject)) return false;
   return !!last && !DUMMY_NOUN.test(last);
