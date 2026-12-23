@@ -1,0 +1,192 @@
+{
+  "synthetic": true,
+  "unit_key": "so-9001",
+  "unit_text": "(4) If the clerk has lodged the notice, or the chair has waived lodging,—\n(a) the committee must meet within five days:\n(b) the secretary may circulate the agenda.",
+  "field_set": {
+    "schema_version": "condition-data/1",
+    "unit_key": "so-9001",
+    "citation_label": "SO 9001",
+    "section_sha256": "9f7e6d7ccaf7a114709793f2d3ad28bf9b16b230286258d535674f05b0e7b38b",
+    "corpus_blob": "synthetic-corpus",
+    "field_set_sha256": "729f9ffebc7aef5773275326bb2b5af2e60d787571e16f5d72b2d9fad468d0f2",
+    "nodes": [
+      {
+        "key": "so-9001",
+        "ord": 0,
+        "parent": null
+      },
+      {
+        "key": "so-9001(4)",
+        "ord": 1,
+        "parent": "so-9001"
+      },
+      {
+        "key": "so-9001(4)~lead",
+        "ord": 2,
+        "parent": "so-9001(4)"
+      },
+      {
+        "key": "so-9001(4)(a)",
+        "ord": 3,
+        "parent": "so-9001(4)"
+      },
+      {
+        "key": "so-9001(4)(b)",
+        "ord": 4,
+        "parent": "so-9001(4)"
+      }
+    ],
+    "lead_ins": [
+      {
+        "key": "so-9001(4)~lead",
+        "lead_in_type": "consequent_gate",
+        "close_key": null,
+        "close_role": null,
+        "item_roles": {
+          "so-9001(4)(a)": "consequent",
+          "so-9001(4)(b)": "consequent"
+        }
+      }
+    ],
+    "provisions": [
+      {
+        "pin_key": "so-9001(4)(a)",
+        "host": "so-9001(4)(a)",
+        "span": [
+          74,
+          119
+        ],
+        "span_sha": "1b1e8f37",
+        "kind": "duty",
+        "holder_id": "committee",
+        "act_id": "act-meet",
+        "act_terms": [],
+        "deontic": "must",
+        "source": "so",
+        "conditions": [
+          "C1"
+        ],
+        "exceptions": [],
+        "qualifiers": [],
+        "complement": null
+      },
+      {
+        "pin_key": "so-9001(4)(b)",
+        "host": "so-9001(4)(b)",
+        "span": [
+          120,
+          163
+        ],
+        "span_sha": "96731bec",
+        "kind": "permission",
+        "holder_id": "secretary",
+        "act_id": "act-circulate",
+        "act_terms": [],
+        "deontic": "may",
+        "source": "so",
+        "conditions": [
+          "C1"
+        ],
+        "exceptions": [],
+        "qualifiers": [],
+        "complement": null
+      }
+    ],
+    "conditions": [
+      {
+        "rec": "so-9001(4)~lead|1",
+        "host": "so-9001(4)~lead",
+        "host_role": "lead",
+        "attaches_to": [
+          "so-9001(4)(a)",
+          "so-9001(4)(b)"
+        ],
+        "scope_mode": "subtree",
+        "scope_end": {
+          "kind": "list_end",
+          "at": "so-9001(4)(b)"
+        },
+        "narrowed": false,
+        "refs": [],
+        "revoked_hit": false,
+        "id": "C1",
+        "placement": "lead_in",
+        "polarity": "if",
+        "connective": "any",
+        "opinion_holder": null,
+        "span": [
+          4,
+          71
+        ],
+        "span_sha": "4875c101",
+        "limbs": [
+          {
+            "id": "C1.1",
+            "key": null,
+            "span": [
+              7,
+              38
+            ],
+            "span_sha": "4d4ee99e",
+            "carry_forms": [
+              "lodged the notice"
+            ],
+            "fixed_forms": [
+              "lodged the notice"
+            ],
+            "lemmas": []
+          },
+          {
+            "id": "C1.2",
+            "key": null,
+            "span": [
+              43,
+              71
+            ],
+            "span_sha": "7290d335",
+            "carry_forms": [
+              "waived lodging"
+            ],
+            "fixed_forms": [
+              "waived lodging"
+            ],
+            "lemmas": []
+          }
+        ],
+        "entailed_by": []
+      }
+    ],
+    "exceptions": [],
+    "qualifiers": [],
+    "provenance": {
+      "generator": "condition-data-fixture",
+      "corpus_blob": "synthetic-corpus",
+      "section_sha256": "9f7e6d7ccaf7a114709793f2d3ad28bf9b16b230286258d535674f05b0e7b38b"
+    },
+    "review": [
+      {
+        "role": "doctrine",
+        "verdict": "accept",
+        "field_set_sha256": "729f9ffebc7aef5773275326bb2b5af2e60d787571e16f5d72b2d9fad468d0f2",
+        "section_sha256": "9f7e6d7ccaf7a114709793f2d3ad28bf9b16b230286258d535674f05b0e7b38b",
+        "open_annotations": 0
+      },
+      {
+        "role": "keys",
+        "verdict": "accept",
+        "field_set_sha256": "729f9ffebc7aef5773275326bb2b5af2e60d787571e16f5d72b2d9fad468d0f2",
+        "section_sha256": "9f7e6d7ccaf7a114709793f2d3ad28bf9b16b230286258d535674f05b0e7b38b",
+        "open_annotations": 0
+      }
+    ]
+  },
+  "manifest_entry": {
+    "file": "so-9001.json",
+    "section_sha256": "9f7e6d7ccaf7a114709793f2d3ad28bf9b16b230286258d535674f05b0e7b38b",
+    "field_set_sha256": "729f9ffebc7aef5773275326bb2b5af2e60d787571e16f5d72b2d9fad468d0f2",
+    "review_sha256": {
+      "doctrine": "d72c1fc00a1fd6df86318795c0551ebff9a0cbc7721464bac9d6eac0d01eaca6",
+      "keys": "887760d006322c3ed29639b8951cd098fb7c3d6e9458e9dd0a2e94d2e6069a10"
+    }
+  }
+}

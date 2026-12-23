@@ -1,0 +1,201 @@
+{
+  "synthetic": true,
+  "unit_key": "so-9002",
+  "unit_text": "(2) The registrar may withhold a paper if, in the registrar's opinion,—\n(a) the paper is incomplete; and\n(b) the applicant has been told.",
+  "field_set": {
+    "schema_version": "condition-data/1",
+    "unit_key": "so-9002",
+    "citation_label": "SO 9002",
+    "section_sha256": "403e13451e1e4d32b125ea6b2a7fcde2529e0ff21d80a9bf10e997a25967af8b",
+    "corpus_blob": "synthetic-corpus",
+    "field_set_sha256": "0374a5b5e85be30b1b508bdbee53b6641000c2af1871f13d9a460a747d4f38b3",
+    "nodes": [
+      {
+        "key": "so-9002",
+        "ord": 0,
+        "parent": null
+      },
+      {
+        "key": "so-9002(2)",
+        "ord": 1,
+        "parent": "so-9002"
+      },
+      {
+        "key": "so-9002(2)~lead",
+        "ord": 2,
+        "parent": "so-9002(2)"
+      },
+      {
+        "key": "so-9002(2)(a)",
+        "ord": 3,
+        "parent": "so-9002(2)"
+      },
+      {
+        "key": "so-9002(2)(b)",
+        "ord": 4,
+        "parent": "so-9002(2)"
+      }
+    ],
+    "lead_ins": [
+      {
+        "key": "so-9002(2)~lead",
+        "lead_in_type": "provision",
+        "close_key": null,
+        "close_role": null,
+        "item_roles": {
+          "so-9002(2)(a)": "limb",
+          "so-9002(2)(b)": "limb"
+        }
+      }
+    ],
+    "provisions": [
+      {
+        "pin_key": "so-9002(2)",
+        "host": "so-9002(2)~lead",
+        "span": [
+          0,
+          71
+        ],
+        "span_sha": "96d0bb39",
+        "kind": "permission",
+        "holder_id": "registrar",
+        "act_id": "act-withhold",
+        "act_terms": [],
+        "deontic": "may",
+        "source": "so",
+        "conditions": [
+          "C2"
+        ],
+        "exceptions": [],
+        "qualifiers": [
+          "Q2o"
+        ],
+        "complement": null
+      }
+    ],
+    "conditions": [
+      {
+        "rec": "so-9002(2)~lead|1",
+        "host": "so-9002(2)~lead",
+        "host_role": "lead",
+        "attaches_to": [
+          "so-9002(2)~lead"
+        ],
+        "scope_mode": "node",
+        "scope_end": {
+          "kind": "node_end",
+          "at": "so-9002(2)~lead"
+        },
+        "narrowed": false,
+        "refs": [],
+        "revoked_hit": false,
+        "id": "C2",
+        "placement": "lead_in",
+        "polarity": "if",
+        "connective": "all",
+        "opinion_holder": "registrar",
+        "span": [
+          72,
+          137
+        ],
+        "span_sha": "16fc48e5",
+        "limbs": [
+          {
+            "id": "C2.a",
+            "key": "so-9002(2)(a)",
+            "span": [
+              76,
+              99
+            ],
+            "span_sha": "c4222306",
+            "carry_forms": [
+              "incomplete"
+            ],
+            "fixed_forms": [
+              "incomplete"
+            ],
+            "lemmas": []
+          },
+          {
+            "id": "C2.b",
+            "key": "so-9002(2)(b)",
+            "span": [
+              109,
+              136
+            ],
+            "span_sha": "541adad9",
+            "carry_forms": [
+              "been told"
+            ],
+            "fixed_forms": [
+              "been told"
+            ],
+            "lemmas": []
+          }
+        ],
+        "entailed_by": []
+      }
+    ],
+    "exceptions": [],
+    "qualifiers": [
+      {
+        "rec": "so-9002(2)~lead|2",
+        "host": "so-9002(2)~lead",
+        "host_role": "lead",
+        "attaches_to": [
+          "so-9002(2)~lead"
+        ],
+        "scope_mode": "node",
+        "scope_end": {
+          "kind": "node_end",
+          "at": "so-9002(2)~lead"
+        },
+        "narrowed": false,
+        "refs": [],
+        "revoked_hit": false,
+        "id": "Q2o",
+        "attaches_to_cond": "C2",
+        "type": "opinion",
+        "holder_id": "registrar",
+        "span": [
+          43,
+          69
+        ],
+        "span_sha": "4c34cd83",
+        "carry_forms": [
+          "in the registrar's opinion"
+        ]
+      }
+    ],
+    "provenance": {
+      "generator": "condition-data-fixture",
+      "corpus_blob": "synthetic-corpus",
+      "section_sha256": "403e13451e1e4d32b125ea6b2a7fcde2529e0ff21d80a9bf10e997a25967af8b"
+    },
+    "review": [
+      {
+        "role": "doctrine",
+        "verdict": "accept",
+        "field_set_sha256": "0374a5b5e85be30b1b508bdbee53b6641000c2af1871f13d9a460a747d4f38b3",
+        "section_sha256": "403e13451e1e4d32b125ea6b2a7fcde2529e0ff21d80a9bf10e997a25967af8b",
+        "open_annotations": 0
+      },
+      {
+        "role": "keys",
+        "verdict": "accept",
+        "field_set_sha256": "0374a5b5e85be30b1b508bdbee53b6641000c2af1871f13d9a460a747d4f38b3",
+        "section_sha256": "403e13451e1e4d32b125ea6b2a7fcde2529e0ff21d80a9bf10e997a25967af8b",
+        "open_annotations": 0
+      }
+    ]
+  },
+  "manifest_entry": {
+    "file": "so-9002.json",
+    "section_sha256": "403e13451e1e4d32b125ea6b2a7fcde2529e0ff21d80a9bf10e997a25967af8b",
+    "field_set_sha256": "0374a5b5e85be30b1b508bdbee53b6641000c2af1871f13d9a460a747d4f38b3",
+    "review_sha256": {
+      "doctrine": "dcfbfeb7ee81767abccf752dbd4b4434fbd26e4506d744f6816cb00690e2f9c9",
+      "keys": "d3c1d2fa1fd832278d7e73612152a87bea5dd4bef93d284400f7671cd9243403"
+    }
+  }
+}

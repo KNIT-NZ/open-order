@@ -1,0 +1,176 @@
+{
+  "synthetic": true,
+  "unit_key": "so-9005",
+  "unit_text": "(1)(c) The sitting is suspended during an emergency.\n(2) The chair may adjourn the sitting under paragraph (1)(c).",
+  "field_set": {
+    "schema_version": "condition-data/1",
+    "unit_key": "so-9005",
+    "citation_label": "SO 9005",
+    "section_sha256": "d25c83e9a4c7cd563a9d7840ccb789de55689c66f41b237cb863557301904766",
+    "corpus_blob": "synthetic-corpus",
+    "field_set_sha256": "1c51a8227f90fca5a40a4488ee599a6d45a120be349a1c5fcc664039e6bf7c3b",
+    "nodes": [
+      {
+        "key": "so-9005",
+        "ord": 0,
+        "parent": null
+      },
+      {
+        "key": "so-9005(1)",
+        "ord": 1,
+        "parent": "so-9005"
+      },
+      {
+        "key": "so-9005(1)(c)",
+        "ord": 2,
+        "parent": "so-9005(1)"
+      },
+      {
+        "key": "so-9005(2)",
+        "ord": 3,
+        "parent": "so-9005"
+      }
+    ],
+    "lead_ins": [],
+    "provisions": [
+      {
+        "pin_key": "so-9005(1)(c)",
+        "host": "so-9005(1)(c)",
+        "span": [
+          0,
+          52
+        ],
+        "span_sha": "4cac8a2c",
+        "kind": "statement",
+        "holder_id": null,
+        "act_id": "act-suspend",
+        "act_terms": [],
+        "deontic": "is",
+        "source": "so",
+        "conditions": [],
+        "exceptions": [],
+        "qualifiers": [],
+        "complement": null
+      },
+      {
+        "pin_key": "so-9005(2)",
+        "host": "so-9005(2)",
+        "span": [
+          53,
+          114
+        ],
+        "span_sha": "1b82eaa4",
+        "kind": "permission",
+        "holder_id": "chair",
+        "act_id": "act-adjourn",
+        "act_terms": [],
+        "deontic": "may",
+        "source": "so",
+        "conditions": [
+          "C5"
+        ],
+        "exceptions": [],
+        "qualifiers": [],
+        "complement": null
+      }
+    ],
+    "conditions": [
+      {
+        "rec": "so-9005(2)|1",
+        "host": "so-9005(2)",
+        "host_role": "body",
+        "attaches_to": [
+          "so-9005(2)"
+        ],
+        "scope_mode": "node",
+        "scope_end": {
+          "kind": "node_end",
+          "at": "so-9005(2)"
+        },
+        "narrowed": false,
+        "refs": [
+          {
+            "target": "so-9005(1)(c)",
+            "relation": "in_unit",
+            "form": "absolute"
+          }
+        ],
+        "revoked_hit": false,
+        "id": "C5",
+        "placement": "cross_ref",
+        "polarity": "where",
+        "connective": "single",
+        "opinion_holder": null,
+        "span": [
+          91,
+          113
+        ],
+        "span_sha": "c7f98781",
+        "limbs": [
+          {
+            "id": "C5.1",
+            "key": null,
+            "span": [
+              91,
+              113
+            ],
+            "span_sha": "c7f98781",
+            "carry_forms": [
+              "during an emergency"
+            ],
+            "fixed_forms": [
+              "during an emergency"
+            ],
+            "lemmas": []
+          }
+        ],
+        "entailed_by": [
+          {
+            "id": "E5r",
+            "cond_id": "C5",
+            "basis": "fixed_by_reference",
+            "form_ref": "so-9005(1)(c)",
+            "establishes_all_limbs": true,
+            "requires": [],
+            "reviewed_by": [
+              "doctrine",
+              "keys"
+            ]
+          }
+        ]
+      }
+    ],
+    "exceptions": [],
+    "qualifiers": [],
+    "provenance": {
+      "generator": "condition-data-fixture",
+      "corpus_blob": "synthetic-corpus",
+      "section_sha256": "d25c83e9a4c7cd563a9d7840ccb789de55689c66f41b237cb863557301904766"
+    },
+    "review": [
+      {
+        "role": "doctrine",
+        "verdict": "accept",
+        "field_set_sha256": "1c51a8227f90fca5a40a4488ee599a6d45a120be349a1c5fcc664039e6bf7c3b",
+        "section_sha256": "d25c83e9a4c7cd563a9d7840ccb789de55689c66f41b237cb863557301904766",
+        "open_annotations": 0
+      },
+      {
+        "role": "keys",
+        "verdict": "accept",
+        "field_set_sha256": "1c51a8227f90fca5a40a4488ee599a6d45a120be349a1c5fcc664039e6bf7c3b",
+        "section_sha256": "d25c83e9a4c7cd563a9d7840ccb789de55689c66f41b237cb863557301904766",
+        "open_annotations": 0
+      }
+    ]
+  },
+  "manifest_entry": {
+    "file": "so-9005.json",
+    "section_sha256": "d25c83e9a4c7cd563a9d7840ccb789de55689c66f41b237cb863557301904766",
+    "field_set_sha256": "1c51a8227f90fca5a40a4488ee599a6d45a120be349a1c5fcc664039e6bf7c3b",
+    "review_sha256": {
+      "doctrine": "9184ce8e19cf0031c4951cdef24c2a99bc0e011e97ede3d45df1517db79d56dc",
+      "keys": "7ddaf834b7f7636f2d2109a347a5ce68efd59f745228a976f229727f7ce7f994"
+    }
+  }
+}

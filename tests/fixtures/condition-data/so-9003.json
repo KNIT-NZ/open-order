@@ -1,0 +1,166 @@
+{
+  "synthetic": true,
+  "unit_key": "so-9003",
+  "unit_text": "(1) The secretary must table the return if the committee has sat, before the next sitting.",
+  "field_set": {
+    "schema_version": "condition-data/1",
+    "unit_key": "so-9003",
+    "citation_label": "SO 9003",
+    "section_sha256": "190a3c6734e9950cdf1980899193fd114b503ecc8fd8988fbf7c7a6bc183cd49",
+    "corpus_blob": "synthetic-corpus",
+    "field_set_sha256": "1a0070bb495aed88ab34b3076c4cfdf3950e2f4736a288c37863c3c5225e2c1a",
+    "nodes": [
+      {
+        "key": "so-9003",
+        "ord": 0,
+        "parent": null
+      },
+      {
+        "key": "so-9003(1)",
+        "ord": 1,
+        "parent": "so-9003"
+      }
+    ],
+    "lead_ins": [],
+    "provisions": [
+      {
+        "pin_key": "so-9003(1)",
+        "host": "so-9003(1)",
+        "span": [
+          0,
+          39
+        ],
+        "span_sha": "5e446bea",
+        "kind": "duty",
+        "holder_id": "secretary",
+        "act_id": "act-table",
+        "act_terms": [],
+        "deontic": "must",
+        "source": "so",
+        "conditions": [
+          "C3"
+        ],
+        "exceptions": [],
+        "qualifiers": [
+          "Q3t"
+        ],
+        "complement": null
+      }
+    ],
+    "conditions": [
+      {
+        "rec": "so-9003(1)|1",
+        "host": "so-9003(1)",
+        "host_role": "body",
+        "attaches_to": [
+          "so-9003(1)"
+        ],
+        "scope_mode": "node",
+        "scope_end": {
+          "kind": "node_end",
+          "at": "so-9003(1)"
+        },
+        "narrowed": false,
+        "refs": [],
+        "revoked_hit": false,
+        "id": "C3",
+        "placement": "inline",
+        "polarity": "if",
+        "connective": "single",
+        "opinion_holder": null,
+        "span": [
+          40,
+          64
+        ],
+        "span_sha": "a72929da",
+        "limbs": [
+          {
+            "id": "C3.1",
+            "key": null,
+            "span": [
+              40,
+              64
+            ],
+            "span_sha": "a72929da",
+            "carry_forms": [
+              "the committee has sat"
+            ],
+            "fixed_forms": [
+              "the committee has sat"
+            ],
+            "lemmas": [
+              [
+                "sit",
+                "sits",
+                "sat",
+                "sitting"
+              ]
+            ]
+          }
+        ],
+        "entailed_by": []
+      }
+    ],
+    "exceptions": [],
+    "qualifiers": [
+      {
+        "rec": "so-9003(1)|2",
+        "host": "so-9003(1)",
+        "host_role": "body",
+        "attaches_to": [
+          "so-9003(1)"
+        ],
+        "scope_mode": "node",
+        "scope_end": {
+          "kind": "node_end",
+          "at": "so-9003(1)"
+        },
+        "narrowed": false,
+        "refs": [],
+        "revoked_hit": false,
+        "id": "Q3t",
+        "attaches_to_cond": null,
+        "type": "time",
+        "holder_id": null,
+        "span": [
+          66,
+          89
+        ],
+        "span_sha": "0282a5b3",
+        "carry_forms": [
+          "before the next sitting"
+        ]
+      }
+    ],
+    "provenance": {
+      "generator": "condition-data-fixture",
+      "corpus_blob": "synthetic-corpus",
+      "section_sha256": "190a3c6734e9950cdf1980899193fd114b503ecc8fd8988fbf7c7a6bc183cd49"
+    },
+    "review": [
+      {
+        "role": "doctrine",
+        "verdict": "accept",
+        "field_set_sha256": "1a0070bb495aed88ab34b3076c4cfdf3950e2f4736a288c37863c3c5225e2c1a",
+        "section_sha256": "190a3c6734e9950cdf1980899193fd114b503ecc8fd8988fbf7c7a6bc183cd49",
+        "open_annotations": 0
+      },
+      {
+        "role": "keys",
+        "verdict": "accept",
+        "field_set_sha256": "1a0070bb495aed88ab34b3076c4cfdf3950e2f4736a288c37863c3c5225e2c1a",
+        "section_sha256": "190a3c6734e9950cdf1980899193fd114b503ecc8fd8988fbf7c7a6bc183cd49",
+        "open_annotations": 0
+      }
+    ]
+  },
+  "manifest_entry": {
+    "file": "so-9003.json",
+    "section_sha256": "190a3c6734e9950cdf1980899193fd114b503ecc8fd8988fbf7c7a6bc183cd49",
+    "field_set_sha256": "1a0070bb495aed88ab34b3076c4cfdf3950e2f4736a288c37863c3c5225e2c1a",
+    "review_sha256": {
+      "doctrine": "2358f6fb394d2c0fe247275e2c317d668c722ef3a6fc7054f4cfff541902ccad",
+      "keys": "068c7a887d1b1b02844c951eef8916d45f8f2edff5244e522cd181e86143b1ae"
+    }
+  }
+}

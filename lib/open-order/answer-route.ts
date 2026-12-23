@@ -65,6 +65,11 @@ import {
   OCCASION_OTHER_CODES, OCCASION_SCOPE_CODE, checkOccasionScope, exclusionUnstated, scopeOrExclusionResolved,
 } from "@/lib/ai/occasion-scope";
 import { CONDITION_DROPPED_CODE, conditionalItemDropped } from "@/lib/ai/conditional-item";
+import { conditionDataEnabled } from "@/lib/condition-data/flag";
+import { loadConditionUnit, type ConditionSource } from "@/lib/condition-data/loader";
+import { renderConditionPrompt } from "@/lib/condition-data/prompt-block";
+import { declarationMarkerPresent, textsHaveDeclarationMarker } from "@/lib/condition-data/declaration";
+import { conditionServeWithholds, takeConditionDraft, type ConditionDraft } from "@/lib/condition-data/serve";
 import {
   AiOperationFailure,
   failureDiagnostic,
@@ -258,6 +263,13 @@ type AnswerRouteDeps = {
    * Test seam: the terminal event as the route built it, before withheld text, unit labels and diagnostics
    * labels are removed from the browser payload. Held in memory only and never persisted.
    */
+  /**
+   * Test seam for condition data. Absent reads OPEN_ORDER_CONDITION_DATA.
+   * Production passes nothing, so the flag stays off unless it is exactly "1".
+   */
+  conditionData?: boolean;
+  /** Test seam for sealed condition data. Absent reads the empty production manifest. */
+  conditionSource?: ConditionSource;
   observeTerminal?: (terminal: {
     event: "done" | "error";
     answerText: string | null;
@@ -636,7 +648,24 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
       let answerEdits: string[] = [];
       const claimSupportVerifier = deps.claimSupportVerifier;
       // The final pack, kept for the occasion-scope backstop on the served answer. Withhold only.
-      let scopeCheckPack: Array<{ citationLabel?: string | null; sectionContent?: string | null }> = [];
+      let scopeCheckPack: Array<{ citationLabel?: string | null; sectionContent?: string | null; sectionKey?: string | null }> = [];
+      let conditionDraft: ConditionDraft = { text: "", declaration: null, fault: false };
+      let conditionMarkerHost = "";
+      const conditionOn = typeof deps.conditionData === "boolean" ? deps.conditionData : conditionDataEnabled();
+      const conditionUnits = () => scopeCheckPack.map((unit) => ({
+        sectionKey: String(unit.sectionKey ?? ""),
+        sectionContent: String(unit.sectionContent ?? ""),
+      }));
+      const conditionLoad = deps.conditionSource
+        ? (unitKey: string, unitText: string) => loadConditionUnit(unitKey, unitText, deps.conditionSource)
+        : undefined;
+      const conditionWithholds = (answerText: string) => conditionServeWithholds({
+        declaration: conditionDraft.declaration,
+        fault: conditionDraft.fault || !conditionDraft.declaration,
+        units: conditionUnits(),
+        answerText,
+        loadUnit: conditionLoad,
+      });
       // One pack per unit for a citation label two final-pack units share with different bodies. Withhold only.
       let labelVariantPacks: Array<Array<{ citationLabel?: string | null; sectionContent?: string | null }>> = [];
       // Set when the final pack is decision rules only, for a majority or permission question.
@@ -2075,13 +2104,27 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           try {
             if (claimSupportVerifier) producerViews.push(producerView(finalAuthorities));
             const p807Exchange = buildP807Exchange({ question, authorities: finalAuthorities });
+            if (conditionOn) {
+              const block = renderConditionPrompt(finalAuthorities.map((authority) => ({
+                unitKey: authority.sectionKey,
+                unitText: authority.sectionContent,
+              })), deps.conditionSource);
+              p807Exchange.prompt = `${p807Exchange.prompt}\n${block}`;
+              p807Exchange.body = `${p807Exchange.systemInstruction}\n${p807Exchange.prompt}`;
+            }
             const applyAnswerCheck = deps.applyAnswerCheck ?? applyP807cq;
-            const draftedAnswer = await callText({
+            const draftedRaw = await callText({
               task: "answer.generate",
               systemInstruction: p807Exchange.systemInstruction,
               prompt: p807Exchange.prompt,
               temperature: 0.2,
             });
+            let draftedAnswer = draftedRaw;
+            if (conditionOn) {
+              if (declarationMarkerPresent(draftedRaw)) conditionMarkerHost = draftedRaw;
+              conditionDraft = takeConditionDraft(draftedRaw);
+              draftedAnswer = conditionDraft.text;
+            }
 
             let finalAnswer = stripNonIdentifierBracketLabels(neutraliseForgedMarkers(normalizeAnswerFormatting(
               normalizeAnswerCitationLabels({
@@ -2556,7 +2599,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               v401RepairDiagnostic = "not_admitted";
               send("stage", {key:"validating", label:"Repairing the missing incident decision"});
               try {
-                const proposedRepair = await callText({
+                let proposedRepair = await callText({
                   task: "answer.repair",
                   systemInstruction: ANSWER_V401_INCIDENT_REPAIR_SYSTEM_PROMPT,
                   prompt: buildV401IncidentRepairPrompt({
@@ -2572,6 +2615,11 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                   }),
                   temperature: 0.1,
                 });
+                let repairDraft: ConditionDraft | null = null;
+                if (conditionOn) {
+                  repairDraft = takeConditionDraft(proposedRepair);
+                  proposedRepair = repairDraft.text;
+                }
                 repairPhase = "deterministic_checks";
                 let repairedAnswer = stripNonIdentifierBracketLabels(neutraliseForgedMarkers(normalizeAnswerFormatting(
                   normalizeAnswerCitationLabels({
@@ -2658,6 +2706,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                   v401RepairDiagnostic = refusals.length ? `refused:${refusals.join(",")}` : "recheck_gate_refused";
                   if (v401AcceptIndependentRepair(repairAdmission)) {
                     outcomeState.repairAccepted = true;
+                    if (repairDraft) conditionDraft = repairDraft;
                     // The repair prompt lists the first four units, each cut to 4,000 characters.
                     if (claimSupportVerifier) producerViews.push(producerView(finalAuthorities, { limit: 4, slice: 4000 }));
                     outcomeState.settlement = null;
@@ -2950,7 +2999,12 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                   validate: (value) => { bottomLineRecoverySchema.parse(value); },
                 });
                 const recovery = bottomLineRecoverySchema.parse(rawRecovery);
-                const rawLine = recovery.bottomLine.trim();
+                let rawLine = recovery.bottomLine.trim();
+                let recoveryDraft: ConditionDraft | null = null;
+                if (conditionOn) {
+                  recoveryDraft = takeConditionDraft(rawLine);
+                  rawLine = recoveryDraft.text.trim();
+                }
                 const singleLine = rawLine.length >= 20 && !rawLine.includes("\n") && /\[[^\]]+\]/.test(rawLine);
                 const recoveredSource = stripNonIdentifierBracketLabels(neutraliseForgedMarkers(normalizeAnswerCitationLabels({
                   answerText: rawLine,
@@ -3012,6 +3066,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                     if (decisions.claims.length === 1 &&
                         decisions.claims[0].id === candidateClaims[0].id &&
                         decisions.claims[0].supported === true) {
+                      if (recoveryDraft) conditionDraft = recoveryDraft;
                       finalAnswer = removeEmptyAnswerSections(candidate);
                       remainingClaims = readClaims(finalAnswer);
                       finalCitationValidation = citeCheck(finalAnswer);
@@ -3333,6 +3388,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               if (stillServed() && exclusionUnstated(answerText, scopeCheckPack)) hit([OCCASION_SCOPE_CODE]);
               if (stillServed() && limiterDropped(answerText, scopeCheckPack)) hit([QUAL_DROPPED_CODE]);
               if (stillServed() && conditionalItemDropped(answerText, scopeCheckPack)) hit([CONDITION_DROPPED_CODE]);
+              if (conditionOn && stillServed() && (declarationMarkerPresent(answerText) || conditionWithholds(answerText))) hit(["condition_data_withheld"]);
               if (stillServed() && labelVariantPacks.some((pack) => (decisionRuleGround && (!bottomLineIsNo(answerText, question, pack)
                   || decisionGroundUnshown(answerText, pack) || decisionHolderUnnamed(question, answerText, pack)))
                 || bottomLineGrantsProhibitedAct(answerText, pack, (text) => granteeClauses(text)
@@ -3383,12 +3439,18 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               });
               while (p807NeedsRegen(guarded.status, regensUsed)) {
                 regensUsed += 1;
-                guardAnswer = textForGuard(await callText({
+                let regenerated = await callText({
                   task: "answer.generate",
                   systemInstruction: p807Exchange.systemInstruction,
                   prompt: p807Exchange.prompt,
                   temperature: 0.2,
-                }));
+                });
+                if (conditionOn) {
+                  if (declarationMarkerPresent(regenerated)) conditionMarkerHost = regenerated;
+                  conditionDraft = takeConditionDraft(regenerated);
+                  regenerated = conditionDraft.text;
+                }
+                guardAnswer = textForGuard(regenerated);
                 guarded = await applyAnswerCheck({
                   answer: guardAnswer,
                   body: p807Exchange.body,
@@ -3403,14 +3465,19 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               send(markOperationalTerminal("error"), answerCheckUnavailableReport());
               return;
             }
+            let guardedText = textAfterP807(guarded);
+            const unchanged = regensUsed === 0 && guarded.status === "clean" && guarded.text.trim() === originalSubstantive.trim();
+            if (conditionOn && !unchanged && guarded.status !== "residual") {
+              const edited = takeConditionDraft(guardedText);
+              guardedText = edited.text;
+              conditionDraft = edited;
+            }
             if (guarded.status === "residual") {
               // The abstain sentence replaces the draft. Record the withhold the
               // draft would have had, without hiding the abstain sentence.
-              notePriorWithhold(beforeGuard);
+              notePriorWithhold(conditionMarkerHost || beforeGuard);
               outcomeState.settlement = "not_answered";
             }
-            const guardedText = textAfterP807(guarded);
-            const unchanged = regensUsed === 0 && guarded.status === "clean" && guarded.text.trim() === originalSubstantive.trim();
             if (!unchanged) {
               const keptNotices = regensUsed === 0 ? lead.notices : [];
               finalAnswer = keptNotices.length > 0 ? `${keptNotices.join("\n\n")}\n\n${guardedText}` : guardedText;
@@ -3661,6 +3728,19 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 outcomeState.abstained = true;
                 outcomeState.fallbackCode = "validation_rejected";
                 noteClaimRemovals([CONDITION_DROPPED_CODE]);
+              }
+              const heldTexts = (held ?? []).flatMap((item) => {
+                const text = item.event === "answer_delta" && item.data && typeof item.data === "object"
+                  ? (item.data as { text?: unknown }).text
+                  : null;
+                return typeof text === "string" ? [text] : [];
+              });
+              // Joined before the scan, so a marker split across held deltas is one marker.
+              const heldAnswer = textsHaveDeclarationMarker(heldTexts);
+              if (conditionOn && outcomeState.settlement !== "not_answered" && answerServed() && (heldAnswer || declarationMarkerPresent(answerText) || conditionWithholds(answerText))) {
+                outcomeState.abstained = true;
+                outcomeState.fallbackCode = "validation_rejected";
+                noteClaimRemovals(["condition_data_withheld"]);
               }
               // A citation label two final-pack units share: the pack checks above run again with each of those units
               // alone under the label, and the answer is served only when it passes them all.

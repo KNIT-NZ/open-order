@@ -1,0 +1,75 @@
+{
+  "synthetic": true,
+  "unit_key": "sr-901-1",
+  "unit_text": "The chair accepts a point of order during the count.",
+  "field_set": {
+    "schema_version": "condition-data/1",
+    "unit_key": "sr-901-1",
+    "citation_label": "SR 901/1 copula",
+    "section_sha256": "658d762e4b5a9717204ee641a3e139d5f61524b2da3d9a8047d26424a5e7ade8",
+    "corpus_blob": "synthetic-corpus",
+    "field_set_sha256": "f412523312aa5d055bea4eef1b31f5d12b2fa4ac85ce4f01fdebda87cb1694e1",
+    "nodes": [
+      {
+        "key": "sr-901-1",
+        "ord": 0,
+        "parent": null
+      }
+    ],
+    "lead_ins": [],
+    "provisions": [
+      {
+        "pin_key": "sr-901-1",
+        "host": "sr-901-1",
+        "span": [
+          0,
+          52
+        ],
+        "span_sha": "658d762e",
+        "kind": "statement",
+        "holder_id": "chair",
+        "act_id": "act-accept",
+        "act_terms": [],
+        "deontic": "is",
+        "source": "ruling",
+        "conditions": [],
+        "exceptions": [],
+        "qualifiers": [],
+        "complement": null
+      }
+    ],
+    "conditions": [],
+    "exceptions": [],
+    "qualifiers": [],
+    "provenance": {
+      "generator": "condition-data-fixture",
+      "corpus_blob": "synthetic-corpus",
+      "section_sha256": "658d762e4b5a9717204ee641a3e139d5f61524b2da3d9a8047d26424a5e7ade8"
+    },
+    "review": [
+      {
+        "role": "doctrine",
+        "verdict": "accept",
+        "field_set_sha256": "f412523312aa5d055bea4eef1b31f5d12b2fa4ac85ce4f01fdebda87cb1694e1",
+        "section_sha256": "658d762e4b5a9717204ee641a3e139d5f61524b2da3d9a8047d26424a5e7ade8",
+        "open_annotations": 0
+      },
+      {
+        "role": "keys",
+        "verdict": "accept",
+        "field_set_sha256": "f412523312aa5d055bea4eef1b31f5d12b2fa4ac85ce4f01fdebda87cb1694e1",
+        "section_sha256": "658d762e4b5a9717204ee641a3e139d5f61524b2da3d9a8047d26424a5e7ade8",
+        "open_annotations": 0
+      }
+    ]
+  },
+  "manifest_entry": {
+    "file": "sr-901-1.json",
+    "section_sha256": "658d762e4b5a9717204ee641a3e139d5f61524b2da3d9a8047d26424a5e7ade8",
+    "field_set_sha256": "f412523312aa5d055bea4eef1b31f5d12b2fa4ac85ce4f01fdebda87cb1694e1",
+    "review_sha256": {
+      "doctrine": "e7e24909b39ace7d4337b5dd63205145384949e138aaf590a50f36c8fa94e8c8",
+      "keys": "95c0ea92762f935b9181e01e1a0bc18dee4c267ed912a0a64ed29ad34bc0eb45"
+    }
+  }
+}
