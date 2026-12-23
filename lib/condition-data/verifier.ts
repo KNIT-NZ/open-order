@@ -164,7 +164,7 @@ function servedAnswerBody(answerText: string): string {
 }
 
 function stripCitationBrackets(text: string): string {
-  return text.replace(/\[[^\]]*\]/g, " ");
+  return text.replace(/\[[^\]]*\]/g, (span) => (declarationMarkerPresent(span) ? span : " "));
 }
 
 const PRONOUN = new Set(["he", "she", "they", "him", "her", "them", "his", "their", "hers", "theirs"]);
@@ -203,7 +203,7 @@ function clausesOf(body: string, holder: string | null, unitText: string): Serve
   for (const rawLine of lines) {
     const line = rawLine.trim();
     if (!line || isBareListLine(line, holder, unitText)) continue;
-    if (/:\s*$/.test(line) && !/\b(?:the|a|an)\s+\p{L}/iu.test(line)) continue;
+    if (/^(?:what this means|your options|risks or constraints|bottom line)\s*:?\s*$/i.test(line)) continue;
     const prepared = line
       .replace(/\b(?:which|who|whom|whose)\b/gi, "\n")
       .replace(/[ \t]*[,;:][ \t]*/g, "\n");
@@ -448,7 +448,8 @@ function restatesAct(words: string[], holder: string | null, unitText: string): 
 }
 
 /** A modal clause matches only when its verb and object are the sealed ones. A missing actor stays missing. */
-function readClause(sentence: string, holder: string | null, unitText: string): ClauseRead {
+function readClause(sentence: string, holder: string | null, unitText: string, modality: "may" | "must" | null): ClauseRead {
+  if (/\?/.test(sentence)) return { kind: "other", actor: "", polarity: null, holderFail: false, affirms: false };
   const words = wordsOf(sentence.replace(/^(?:yes|no)[.]?\s+/i, ""));
   const recognised = findNamed(words, RECOGNISED_NAMES);
   const found = recognised ?? findNamed(words, UNRECOGNISED_NAMES);
@@ -480,9 +481,12 @@ function readClause(sentence: string, holder: string | null, unitText: string): 
   }
   const modalNot = wordStandsFor(later[0] ?? "", "not");
   let polarity: "yes" | "no" | null = found.name === "cannot" || modalNot ? "no" : "yes";
+  if (modality && found.name !== modality) polarity = null;
   const afterNot = modalNot ? later.slice(1) : later;
   const verbAt = afterNot.findIndex((word) => !FUNCTION.has(word) && !isNegationWord(word));
   const verb = verbAt >= 0 ? afterNot[verbAt] : "";
+  const spokenObject = verbAt >= 0 ? objectHead(afterNot, verbAt) : "";
+  if (sealedPredicate(unitText).object && !spokenObject) polarity = null;
   const negationCount = words.filter((word) => isNegationWord(word)).length;
   const extraNot = negationCount > (modalNot ? 1 : 0);
   if (!verb || !appearsIn(stem(verb), unitText) || extraNot) polarity = null;
@@ -502,7 +506,7 @@ function readClause(sentence: string, holder: string | null, unitText: string): 
  * A continuation that names another holder or reverses polarity does not.
  * An authorities list, a settlement line, and an explanatory sentence that changes neither do.
  */
-function bottomLineMatches(body: string, holderId: string | null, sealed: "yes" | "no", unitText: string): { holder: boolean; polarity: boolean } {
+function bottomLineMatches(body: string, holderId: string | null, sealed: "yes" | "no", unitText: string, modality: "may" | "must" | null): { holder: boolean; polarity: boolean } {
   if (declarationMarkerPresent(body)) return { holder: false, polarity: false };
   const wanted = holderId === null ? null : holderPhrase(holderId);
   const sentences = clausesOf(body, wanted, unitText);
@@ -523,7 +527,7 @@ function bottomLineMatches(body: string, holderId: string | null, sealed: "yes" 
       polarity = false;
       continue;
     }
-    const clause = readClause(sentence.text, wanted, unitText);
+    const clause = readClause(sentence.text, wanted, unitText, modality);
     if (clause.kind === "modal" && clause.actor === "") {
       const continued = sentence.continues && sawHolder && clause.polarity === sealed && !clause.holderFail;
       if (!continued) {
@@ -623,7 +627,12 @@ export function verifyConditionClaim(input: VerifyInput): VerifyResult {
         setReason("holder_conflict");
       }
       const holder = provision.holder_id ?? (attachedHolders.length === 1 ? attachedHolders[0] : null);
-      const matched = bottomLineMatches(body, holder, POLARITY[provision.deontic], input.unitText ?? "");
+      const modality = provision.deontic === "may" || provision.deontic === "may_not"
+        ? "may"
+        : provision.deontic === "must" || provision.deontic === "must_not"
+          ? "must"
+          : null;
+      const matched = bottomLineMatches(body, holder, POLARITY[provision.deontic], input.unitText ?? "", modality);
       if (holder !== null && !matched.holder) {
         add("CF-HOLDER");
         setReason("holder_mismatch");

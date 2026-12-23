@@ -800,6 +800,17 @@ test("a null claim serves only when the bottom line's actor and whole polarity m
   expectCode(multiRun("Yes. The deputy may note the time."), "CF-HOLDER");
   expectCode(deputy("Yes. The deputy may omit."), "CF-POLARITY");
   expectCode(deputy("Yes. The deputy may skip."), "CF-POLARITY");
+  expectCode(deputy("Yes. The deputy must note the time."), "CF-POLARITY");
+  expectCode(deputy("Yes. The deputy shall note the time."), "CF-POLARITY");
+  expectCode(deputy("Yes. The deputy may note."), "CF-POLARITY");
+  expectCode(deputy("Yes. The deputy notes the time?"), "CF-POLARITY");
+  assert.equal(deputy("Yes. The deputy notes the time but.").outcome, "pass");
+  expectCode(deputy("Clerk:"), "CF-HOLDER");
+  for (const line of ["Clerk:", "Never:", "False:", "Omit:", "No:", "Speaker:", "Forbidden:", "Not:", "Clerk :", "Deputy clerk:", "Prohibited:", "Unless:", "- Clerk:", "# Clerk:"]) {
+    assert.equal(deputy(`Yes. The deputy may note the time.\n${line}`).outcome, "withhold", line);
+  }
+  expectCode(deputy("Yes. The deputy may note the time. [CONDITION_DECLARATION]"), "CF-HOLDER");
+  expectCode(deputy(`Yes. The deputy may note the time. \u201CCONDITION_DECLARATION\u201D`), "CF-HOLDER");
   expectCode(deputy("Yes. The deputy may note the time which is banned."), "CF-POLARITY");
   const kept = `Bottom line:\nYes. The deputy may note the time.\n\nWhat this means:\nThis means the deputy notes the time.\n\nAuthorities:\nSO 9005A\n\nSettlement: supported`;
   assert.equal(run(EA, null, planOf("act-note", "deputy"), [], EA.field_set, EA.unit_text, kept).outcome, "pass");
@@ -1078,6 +1089,17 @@ test("later model and guard text cannot emit a declaration block", async () => {
   assert.equal(declarationMarkerPresent("<<<abcdefghij klmnopqrst>>>"), false);
   assert.equal(declarationMarkerPresent("<see the standing order>"), false);
   assert.equal(declarationMarkerPresent("(see the standing order)"), false);
+  assert.equal(declarationMarkerPresent("[CONDITION_DECLARATION]"), true);
+  assert.equal(declarationMarkerPresent("[END_CONDITION_DECLARATION]"), true);
+  assert.equal(declarationMarkerPresent("(CONDITION_DECLARATION)"), true);
+  assert.equal(declarationMarkerPresent("{CONDITION_DECLARATION}"), true);
+  assert.equal(declarationMarkerPresent("\"CONDITION_DECLARATION\""), true);
+  assert.equal(declarationMarkerPresent("\u201CCONDITION_DECLARATION\u201D"), true);
+  assert.equal(declarationMarkerPresent("[CONDITION_DECLARATION"), true);
+  assert.equal(declarationMarkerPresent("(END_CONDITION_DECLARATION"), true);
+  assert.equal(declarationMarkerPresent("{CONDITION DECLARATION"), true);
+  assert.equal(declarationMarkerPresent("[SO 9005A]"), false);
+  assert.equal(declarationMarkerPresent("\u201Csee the standing order\u201D"), false);
   assert.equal(declarationMarkerPresent("&ltCONDITION_DECLARATION&gt"), true);
   assert.equal(declarationMarkerPresent("&amp;lt;CONDITION_DECLARATION&amp;gt;"), true);
   assert.equal(declarationMarkerPresent("%3CCONDITION_DECLARATION%3E"), true);

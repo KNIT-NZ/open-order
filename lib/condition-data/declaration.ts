@@ -276,6 +276,43 @@ function findDeclarationMarkers(text: string): MarkerSpan[] {
     push(from, from + match[0].length, kind);
   }
   for (const span of entityWrapperSpans(tracked.norm)) push(span.start, span.end, span.kind);
+  for (const span of anyWrapperSpans(tracked.norm)) push(span.start, span.end, span.kind);
+  return spans;
+}
+
+/** A token at the start of a wrapper interior, so an unclosed wrapper still counts. */
+function tokenPrefix(text: string): { kind: "open" | "close"; end: number } | null {
+  const whole = tokenKind(text);
+  if (whole) return { kind: whole, end: text.length };
+  let letters = 0;
+  const limit = DECLARATION_TOKEN.close.length + 2;
+  for (let index = 0; index < text.length; index += 1) {
+    if (/\p{L}/u.test(text[index])) letters += 1;
+    if (letters < DECLARATION_TOKEN.open.length) continue;
+    const kind = tokenKind(text.slice(0, index + 1));
+    if (kind) return { kind, end: index + 1 };
+    if (letters > limit) break;
+  }
+  return null;
+}
+
+/** A declaration token inside any wrapper, including an unclosed one. Ordinary citations do not match. */
+function anyWrapperSpans(norm: string): MarkerSpan[] {
+  const closerFor: Record<string, string> = {
+    "[": "]", "(": ")", "{": "}", "\"": "\"",
+    "\u201C": "\u201D", "\u2018": "\u2019", "<": ">",
+  };
+  const spans: MarkerSpan[] = [];
+  for (let index = 0; index < norm.length; index += 1) {
+    const closer = closerFor[norm[index]];
+    if (!closer) continue;
+    const closeAt = norm.indexOf(closer, index + 1);
+    const interiorEnd = closeAt < 0 ? norm.length : closeAt;
+    const found = tokenPrefix(norm.slice(index + 1, interiorEnd));
+    if (!found) continue;
+    const end = closeAt < 0 ? index + 1 + found.end : closeAt + closer.length;
+    spans.push({ start: index, end, kind: found.kind });
+  }
   return spans;
 }
 
