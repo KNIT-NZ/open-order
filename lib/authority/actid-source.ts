@@ -841,7 +841,18 @@ function rulingSourcePin(rulings: Readonly<Record<string, string>>): string | nu
 
 const REVIEW_LABEL = /\b(?:UNIT_[A-Z0-9_]+|SAME_PAGE_[A-Z0-9_]+|RANGE_REFERENCE|SPLIT BY)\b|\bkept whole\b|\bchapeau:/i;
 
-/** A bracket is operative only when it is a Standing Order reference, such as [SO 386]. */
+const SPELLED_STANDING_ORDER = new RegExp(`^Standing Order (\\d+[A-Za-z]*)(${PIN_TAIL})$`);
+
+/** A bracket is operative when it cites a Standing Order, abbreviated or spelled out. */
+function isBracketedStandingOrder(bracket: string): boolean {
+  const parsed = parseLabel(bracket);
+  if (parsed !== null && parsed.kind === "pin" && parsed.unit.startsWith("so-")) return true;
+  if (!bracket.startsWith("[") || !bracket.endsWith("]")) return false;
+  const body = bracket.slice(1, -1);
+  if (body.length === 0 || body !== body.trim() || body.includes("[") || body.includes("]")) return false;
+  return SPELLED_STANDING_ORDER.test(body);
+}
+
 function bracketsAreStandingOrderReferences(text: string): boolean {
   let index = 0;
   while (index < text.length) {
@@ -849,18 +860,21 @@ function bracketsAreStandingOrderReferences(text: string): boolean {
     const close = text.indexOf("]", index);
     if (open === -1 && close === -1) return true;
     if (open === -1 || close === -1 || close < open) return false;
-    const bracket = text.slice(open, close + 1);
-    const parsed = parseLabel(bracket);
-    if (parsed === null || parsed.kind !== "pin" || !parsed.unit.startsWith("so-")) return false;
+    if (!isBracketedStandingOrder(text.slice(open, close + 1))) return false;
     index = close + 1;
   }
   return true;
 }
 
+function inTestRunner(): boolean {
+  const context = process.env.NODE_TEST_CONTEXT;
+  return typeof context === "string" && context.startsWith("child");
+}
+
 /**
  * Carry the ruling's own words only when they match the held pin and are copied whole.
  * A bracketed Standing Order reference in those words is kept. A review-note bracket or other review label is refused.
- * `heldPin` is a synthetic stand-in for `HELD_RULING_SOURCE_SHA256`. A hash on `rulings` is ignored.
+ * `heldPin` is the resolver constant, or the synthetic pin supplied by the test runner. A hash on `rulings` is ignored.
  */
 function acceptedRulingText(
   ruling: Record<string, unknown>,
@@ -1267,16 +1281,32 @@ function resolveSplitAttachmentInner(
 /**
  * Attach a ruling label using the public split ledger, or refuse.
  * An incomplete attachment returns no act id and does not use the ordinary resolver.
- * `heldRulingSourceSha256` stands in for the resolver's held pin in tests. The held pin is otherwise absent.
+ * The held ruling-source pin is `HELD_RULING_SOURCE_SHA256`. A caller cannot replace it.
  */
 export function resolveSplitAttachment(
   source: SplitAttachmentSource | ActIdSource | null,
   label: string,
   rulings?: SplitRulingSource | null,
-  heldRulingSourceSha256?: string | null,
 ): SplitAttachmentResolution {
   try {
-    return resolveSplitAttachmentInner(source, label, rulings, heldRulingSourceSha256);
+    return resolveSplitAttachmentInner(source, label, rulings, HELD_RULING_SOURCE_SHA256);
+  } catch {
+    return splitRefusal("SPLIT_RESOLVER_FAILED");
+  }
+}
+
+/**
+ * Same attachment check with a synthetic held pin. Available only while the Node test runner is executing this process.
+ */
+export function resolveSplitAttachmentForTest(
+  source: SplitAttachmentSource | ActIdSource | null,
+  label: string,
+  rulings: SplitRulingSource | null | undefined,
+  heldPin: string,
+): SplitAttachmentResolution {
+  if (!inTestRunner()) throw new Error("The held ruling-source pin cannot be replaced");
+  try {
+    return resolveSplitAttachmentInner(source, label, rulings, heldPin);
   } catch {
     return splitRefusal("SPLIT_RESOLVER_FAILED");
   }
@@ -1288,10 +1318,28 @@ export function compareSplitAttachments(
   labelA: string,
   labelB: string,
   rulings?: SplitRulingSource | null,
-  heldRulingSourceSha256?: string | null,
 ): ActComparison {
-  const left = resolveSplitAttachment(source, labelA, rulings, heldRulingSourceSha256);
-  const right = resolveSplitAttachment(source, labelB, rulings, heldRulingSourceSha256);
+  const left = resolveSplitAttachment(source, labelA, rulings);
+  const right = resolveSplitAttachment(source, labelB, rulings);
+  if (left.reason !== "SPLIT_ATTACHED" || right.reason !== "SPLIT_ATTACHED") return "code-unknown";
+  const leftAct = left.attachment?.actId ?? null;
+  const rightAct = right.attachment?.actId ?? null;
+  if (leftAct === null || rightAct === null) return "code-unknown";
+  if (leftAct === rightAct) return "same";
+  return "different";
+}
+
+/** Same comparison with a synthetic held pin. Available only while the Node test runner is executing this process. */
+export function compareSplitAttachmentsForTest(
+  source: SplitAttachmentSource | ActIdSource | null,
+  labelA: string,
+  labelB: string,
+  rulings: SplitRulingSource | null | undefined,
+  heldPin: string,
+): ActComparison {
+  if (!inTestRunner()) throw new Error("The held ruling-source pin cannot be replaced");
+  const left = resolveSplitAttachmentForTest(source, labelA, rulings, heldPin);
+  const right = resolveSplitAttachmentForTest(source, labelB, rulings, heldPin);
   if (left.reason !== "SPLIT_ATTACHED" || right.reason !== "SPLIT_ATTACHED") return "code-unknown";
   const leftAct = left.attachment?.actId ?? null;
   const rightAct = right.attachment?.actId ?? null;

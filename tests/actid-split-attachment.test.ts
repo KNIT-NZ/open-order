@@ -13,9 +13,11 @@ import {
   canonicalJson,
   compareActs,
   compareSplitAttachments,
+  compareSplitAttachmentsForTest,
   loadSplitAttachmentSource,
   resolveActId,
   resolveSplitAttachment,
+  resolveSplitAttachmentForTest,
   sameAct,
   verifyAndParseActIdSource,
   verifyAndParseSplitAttachmentSource,
@@ -253,7 +255,9 @@ function assertRefusal(
   rulings?: SplitRulingSource | null,
   heldRulingSourceSha256?: string | null,
 ): void {
-  const result = resolveSplitAttachment(source, label, rulings, heldRulingSourceSha256);
+  const result = heldRulingSourceSha256 === undefined || heldRulingSourceSha256 === null
+    ? resolveSplitAttachment(source, label, rulings ?? undefined)
+    : resolveSplitAttachmentForTest(source, label, rulings, heldRulingSourceSha256);
   assert.equal(result.reason, reason);
   assert.equal(Object.hasOwn(result, "actId"), false);
   assert.equal(result.attachment, null);
@@ -387,8 +391,8 @@ test("a multi-pin ruling attaches to the placed limb and keeps its qualification
   assert.equal(Object.isFrozen(sealed.source.splitLedger), true);
   const rulings = defaultRulings();
   const pin = heldPin(rulings);
-  const bracketed = resolveSplitAttachment(sealed.source, "[SR 900/1]", rulings, pin);
-  const spoken = resolveSplitAttachment(sealed.source, "[Speaker ruling 900/1]", rulings, pin);
+  const bracketed = resolveSplitAttachmentForTest(sealed.source, "[SR 900/1]", rulings, pin);
+  const spoken = resolveSplitAttachmentForTest(sealed.source, "[Speaker ruling 900/1]", rulings, pin);
   assert.equal(HELD_RULING_SOURCE_SHA256, null);
   assertRefusal(sealed.source, "[SR 900/1]", "SPLIT_QUALIFICATION_MISSING", rulings);
   assert.notEqual(bracketed, spoken);
@@ -446,7 +450,7 @@ test("a multi-pin ruling attaches to the placed limb and keeps its qualification
 
 test("an ancestor split locator attaches a single-act pin", () => {
   const words = defaultRulings();
-  const result = resolveSplitAttachment(open().source, "[SR 900/2]", words, heldPin(words));
+  const result = resolveSplitAttachmentForTest(open().source, "[SR 900/2]", words, heldPin(words));
   assert.equal(result.reason, "SPLIT_ATTACHED");
   assert.equal(Object.hasOwn(result, "actId"), false);
   assert.equal(result.attachment?.actId, ACT_901);
@@ -483,7 +487,7 @@ test("a returned attachment is a copy of the source qualifications", () => {
   const sealed = open();
   const rulings = defaultRulings();
   const pin = heldPin(rulings);
-  const result = resolveSplitAttachment(sealed.source, "[SR 900/1]", rulings, pin);
+  const result = resolveSplitAttachmentForTest(sealed.source, "[SR 900/1]", rulings, pin);
   assert.ok(result.attachment);
   const unit = sealed.source.units["so-900"] as { acts: Array<{ act_id: string; scope_text: string }>; notes: null };
   const ruling = sealed.source.rulings["900/1"] as { notes: string[]; align: string };
@@ -500,7 +504,7 @@ test("a returned attachment is a copy of the source qualifications", () => {
   assert.deepEqual(result.attachment.review.rulingNotes, notes);
   assert.equal(result.attachment.review.align, ALIGN_2);
   const other = sealed.source.units["so-901"] as { notes: string[] };
-  const second = resolveSplitAttachment(sealed.source, "[SR 900/2]", rulings, pin);
+  const second = resolveSplitAttachmentForTest(sealed.source, "[SR 900/2]", rulings, pin);
   assert.ok(second.attachment);
   const unitNotes = [...second.attachment.review.unitNotes];
   other.notes.push("changed");
@@ -514,15 +518,15 @@ test("revoked false, an omitted revoked field, and an omitted unit note still at
   });
   const rulings = defaultRulings();
   const pin = heldPin(rulings);
-  assert.equal(resolveSplitAttachment(revokedFalse.source, "[SR 900/2]", rulings, pin).reason, "SPLIT_ATTACHED");
+  assert.equal(resolveSplitAttachmentForTest(revokedFalse.source, "[SR 900/2]", rulings, pin).reason, "SPLIT_ATTACHED");
   const revokedAbsent = open((fixture) => {
     delete fixture.units["so-901"].revoked;
   });
-  assert.equal(resolveSplitAttachment(revokedAbsent.source, "[SR 900/2]", rulings, pin).reason, "SPLIT_ATTACHED");
+  assert.equal(resolveSplitAttachmentForTest(revokedAbsent.source, "[SR 900/2]", rulings, pin).reason, "SPLIT_ATTACHED");
   const notesAbsent = open((fixture) => {
     delete fixture.units["so-901"].notes;
   });
-  const result = resolveSplitAttachment(notesAbsent.source, "[SR 900/2]", rulings, pin);
+  const result = resolveSplitAttachmentForTest(notesAbsent.source, "[SR 900/2]", rulings, pin);
   assert.deepEqual(result.attachment?.review.unitNotes, []);
 });
 
@@ -532,7 +536,7 @@ test("a legacy reviewed basis with a lowercase review hash still attaches", () =
     fixture.rulings["900/1"].review_record_sha256 = HASH_REVIEW;
   });
   const legacyWords = defaultRulings();
-  assert.equal(resolveSplitAttachment(sealed.source, "[SR 900/1]", legacyWords, heldPin(legacyWords)).attachment?.actId, ACT_LIMB_2);
+  assert.equal(resolveSplitAttachmentForTest(sealed.source, "[SR 900/1]", legacyWords, heldPin(legacyWords)).attachment?.actId, ACT_LIMB_2);
 });
 
 test("split attachment refuses a missing source, a plain source, and a bad label", () => {
@@ -929,12 +933,12 @@ test("split comparisons are same, different, or code-unknown and do not use the 
   const sealed = open();
   const rulings = defaultRulings();
   const pin = heldPin(rulings);
-  assert.equal(compareSplitAttachments(sealed.source, "[SR 900/1]", "[SR 900/4]", rulings, pin), "same");
-  assert.equal(compareSplitAttachments(sealed.source, "[SR 900/1]", "[Speaker ruling 900/1]", rulings, pin), "same");
-  assert.equal(compareSplitAttachments(sealed.source, "[SR 900/1]", "[SR 900/2]", rulings, pin), "different");
-  assert.equal(compareSplitAttachments(sealed.source, "[SR 900/4]", "[Speaker ruling 900/2]", rulings, pin), "different");
+  assert.equal(compareSplitAttachmentsForTest(sealed.source, "[SR 900/1]", "[SR 900/4]", rulings, pin), "same");
+  assert.equal(compareSplitAttachmentsForTest(sealed.source, "[SR 900/1]", "[Speaker ruling 900/1]", rulings, pin), "same");
+  assert.equal(compareSplitAttachmentsForTest(sealed.source, "[SR 900/1]", "[SR 900/2]", rulings, pin), "different");
+  assert.equal(compareSplitAttachmentsForTest(sealed.source, "[SR 900/4]", "[Speaker ruling 900/2]", rulings, pin), "different");
   assert.equal(compareSplitAttachments(sealed.source, "[SR 900/1]", "[SR 900/4]", rulings), "code-unknown");
-  assert.equal(compareSplitAttachments(sealed.source, "[SR 900/1]", "[SR 900/9]", rulings, pin), "code-unknown");
+  assert.equal(compareSplitAttachments(sealed.source, "[SR 900/1]", "[SR 900/9]", rulings), "code-unknown");
   assert.equal(compareSplitAttachments(sealed.source, "[SR 900/3]", "[SR 900/8]"), "code-unknown");
   assert.equal(compareSplitAttachments(sealed.source, "[SR 900/1]", "not a label"), "code-unknown");
   assert.equal(compareSplitAttachments(null, "[SR 900/1]", "[SR 900/2]"), "code-unknown");
@@ -956,8 +960,8 @@ test("the split loader returns null for a missing or integrity-failing file", ()
     assert.equal(loaded?.splitLedger === null, false);
     const loadedWords = defaultRulings();
     const loadedPin = heldPin(loadedWords);
-    assert.equal(resolveSplitAttachment(loaded, "[SR 900/1]", loadedWords, loadedPin).attachment?.actId, ACT_LIMB_2);
-    assert.equal(Object.hasOwn(resolveSplitAttachment(loaded, "[SR 900/1]", loadedWords, loadedPin), "actId"), false);
+    assert.equal(resolveSplitAttachmentForTest(loaded, "[SR 900/1]", loadedWords, loadedPin).attachment?.actId, ACT_LIMB_2);
+    assert.equal(Object.hasOwn(resolveSplitAttachmentForTest(loaded, "[SR 900/1]", loadedWords, loadedPin), "actId"), false);
     assert.equal(resolveSplitAttachment(loaded, "[SR 900/1]", loadedWords).attachment, null);
   });
   const parsed = JSON.parse(new TextDecoder().decode(sealed.bytes)) as Record<string, unknown>;
@@ -1052,7 +1056,7 @@ test("a joined list keeps the conjunctive marker with the placed limb", () => {
     };
   });
   const joinedWords = { "905/1": "The debate is allowed only when the joined criteria are met." };
-  const result = resolveSplitAttachment(sealed.source, "[SR 905/1]", joinedWords, heldPin(joinedWords));
+  const result = resolveSplitAttachmentForTest(sealed.source, "[SR 905/1]", joinedWords, heldPin(joinedWords));
   assert.equal(result.reason, "SPLIT_ATTACHED");
   assert.equal(Object.hasOwn(result, "actId"), false);
   assert.equal(result.attachment?.actId, "act.so-905(2).a03");
@@ -1084,7 +1088,9 @@ test("the held ruling pin is separate from the supplied rulings and the words ar
     fixture.rulings["900/1"].public_text = own;
     fixture.rulings["900/1"].public_text_sha256 = pin;
   });
-  const attached = resolveSplitAttachment(whole.source, "[SR 900/1]", words, pin);
+  const attached = resolveSplitAttachmentForTest(whole.source, "[SR 900/1]", words, pin);
+  const ignored = resolveSplitAttachment(whole.source, "[SR 900/1]", words);
+  assert.equal(ignored.attachment, null);
   assert.equal(attached.reason, "SPLIT_ATTACHED");
   assert.equal(Object.hasOwn(attached, "actId"), false);
   assert.equal(attached.attachment?.qualifications.rulingText, own);
@@ -1100,7 +1106,7 @@ test("the held ruling pin is separate from the supplied rulings and the words ar
   const plainWords = open((fixture) => {
     fixture.rulings["900/1"].public_text = unlisted;
   });
-  const carried = resolveSplitAttachment(plainWords.source, "[SR 900/1]", unlistedWords, unlistedPin);
+  const carried = resolveSplitAttachmentForTest(plainWords.source, "[SR 900/1]", unlistedWords, unlistedPin);
   assert.equal(carried.reason, "SPLIT_ATTACHED");
   assert.equal(carried.attachment?.qualifications.rulingText, unlisted);
   assertRefusal(plainWords.source, "[SR 900/1]", "SPLIT_QUALIFICATION_MISSING", unlistedWords);
@@ -1110,7 +1116,7 @@ test("the held ruling pin is separate from the supplied rulings and the words ar
   const citedSource = open((fixture) => {
     fixture.rulings["900/1"].public_text = cited;
   });
-  const citedResult = resolveSplitAttachment(citedSource.source, "[SR 900/1]", citedWords, heldPin(citedWords));
+  const citedResult = resolveSplitAttachmentForTest(citedSource.source, "[SR 900/1]", citedWords, heldPin(citedWords));
   assert.equal(citedResult.reason, "SPLIT_ATTACHED");
   assert.equal(citedResult.attachment?.qualifications.rulingText, cited);
   assert.equal(citedResult.attachment?.qualifications.rulingText.includes("[SO 386]"), true);
@@ -1119,8 +1125,24 @@ test("the held ruling pin is separate from the supplied rulings and the words ar
   const nestedSource = open((fixture) => {
     fixture.rulings["900/1"].public_text = nested;
   });
-  const nestedResult = resolveSplitAttachment(nestedSource.source, "[SR 900/1]", nestedWords, heldPin(nestedWords));
+  const nestedResult = resolveSplitAttachmentForTest(nestedSource.source, "[SR 900/1]", nestedWords, heldPin(nestedWords));
   assert.equal(nestedResult.attachment?.qualifications.rulingText, nested);
+  const spelled = "The duty applies only to the quoted paper under [Standing Order 386].";
+  const spelledWords = { "900/1": spelled };
+  const spelledSource = open((fixture) => {
+    fixture.rulings["900/1"].public_text = spelled;
+  });
+  const spelledResult = resolveSplitAttachmentForTest(spelledSource.source, "[SR 900/1]", spelledWords, heldPin(spelledWords));
+  assert.equal(spelledResult.reason, "SPLIT_ATTACHED");
+  assert.equal(spelledResult.attachment?.qualifications.rulingText, spelled);
+  assert.equal(spelledResult.attachment?.qualifications.rulingText.includes("[Standing Order 386]"), true);
+  const spelledPin = "The duty applies only under [Standing Order 399(2)(c)].";
+  const spelledPinWords = { "900/1": spelledPin };
+  const spelledPinSource = open((fixture) => {
+    fixture.rulings["900/1"].public_text = spelledPin;
+  });
+  const spelledPinResult = resolveSplitAttachmentForTest(spelledPinSource.source, "[SR 900/1]", spelledPinWords, heldPin(spelledPinWords));
+  assert.equal(spelledPinResult.attachment?.qualifications.rulingText, spelledPin);
   const reviewNote = "The duty applies only to the quoted paper [conjunctive with the proviso].";
   const reviewWords = { "900/1": reviewNote };
   const reviewSource = open((fixture) => {
@@ -1218,7 +1240,7 @@ test("the committed public source ledger attaches every placed ruling", () => {
     assert.ok(words);
     rulings[key].public_text = words;
     const supplied = { [key]: words };
-    const resolved = resolveSplitAttachment({ ...source, rulings }, `[SR ${key}]`, supplied, heldPin(supplied));
+    const resolved = resolveSplitAttachmentForTest({ ...source, rulings }, `[SR ${key}]`, supplied, heldPin(supplied));
     assert.equal(resolveSplitAttachment({ ...source, rulings }, `[SR ${key}]`, supplied).reason, "SPLIT_QUALIFICATION_MISSING");
     assert.equal(resolved.reason, "SPLIT_ATTACHED", key);
     assert.equal(Object.hasOwn(resolved, "actId"), false);
@@ -1249,7 +1271,7 @@ test("the committed public source ledger attaches every placed ruling", () => {
     assert.match(attachment.review.verdictBasis, /SPLIT BY/);
     const dropped = "The tabling duty applies";
     rulings[key].public_text = dropped;
-    const refused = resolveSplitAttachment({ ...source, rulings }, `[SR ${key}]`, { [key]: words }, heldPin({ [key]: words }));
+    const refused = resolveSplitAttachmentForTest({ ...source, rulings }, `[SR ${key}]`, { [key]: words }, heldPin({ [key]: words }));
     assert.equal(refused.reason, "SPLIT_QUALIFICATION_MISSING", key);
     assert.equal(refused.attachment, null);
   }
