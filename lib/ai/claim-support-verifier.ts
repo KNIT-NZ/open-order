@@ -341,13 +341,30 @@ const FRAME_OPENERS: readonly RegExp[] = [
 ];
 
 const ANSWER_POLARITY = /^(yes|no)(?:\s*[,.;:!]|\s+-|\s*\u2014|\s*$)\s*/i;
+const SMALL_CAPITALS = /[\u0299\u0262\u026A\u0274\u0280\u028F\u029C\u029F\u1D00\u1D04\u1D05\u1D07\u1D0A\u1D0B\u1D0D\u1D0F\u1D18\u1D1B\u1D1C\u1D20\u1D21\u1D22\uA730\uA731\uA7AF]/g;
+const SMALL_CAPITAL_LETTER: Readonly<Record<string, string>> = {
+  "\u1D00": "a", "\u0299": "b", "\u1D04": "c", "\u1D05": "d", "\u1D07": "e", "\uA730": "f",
+  "\u0262": "g", "\u029C": "h", "\u026A": "i", "\u1D0A": "j", "\u1D0B": "k", "\u029F": "l",
+  "\u1D0D": "m", "\u0274": "n", "\u1D0F": "o", "\u1D18": "p", "\uA7AF": "q", "\u0280": "r",
+  "\uA731": "s", "\u1D1B": "t", "\u1D1C": "u", "\u1D20": "v", "\u1D21": "w", "\u028F": "y",
+  "\u1D22": "z",
+};
 
-/** Drop the prefix of value whose compatibility fold equals the polarity match. */
+function polarityFoldActive(): boolean {
+  return governingCheckEnabled() && governingCheckV2Enabled() && site3UnguardedSpanEnabled();
+}
+
+/** NFKC, then Latin small capitals. Used only while the unguarded-span selector is on. */
+function foldAnswerPolarity(text: string): string {
+  return text.normalize("NFKC").replace(SMALL_CAPITALS, (char) => SMALL_CAPITAL_LETTER[char] ?? char);
+}
+
+/** Drop the prefix of value whose polarity fold equals the polarity match. */
 function stripFoldedPrefix(value: string, foldedPrefix: string): string {
   let consumed = "";
   for (const char of value) {
     consumed += char;
-    if (consumed.normalize("NFKC") === foldedPrefix) return value.slice(consumed.length);
+    if (foldAnswerPolarity(consumed) === foldedPrefix) return value.slice(consumed.length);
   }
   return value.slice(foldedPrefix.length);
 }
@@ -355,8 +372,8 @@ function stripFoldedPrefix(value: string, foldedPrefix: string): string {
 function propositionOf(text: string): { proposition: string; polarity: "yes" | "no" | null } {
   let value = normaliseQuoteStrict(text.replace(/\[[^\]]*\]/g, " "));
   let polarity: "yes" | "no" | null = null;
-  const fold = governingCheckEnabled() && governingCheckV2Enabled() && site3UnguardedSpanEnabled();
-  const source = fold ? value.normalize("NFKC") : value;
+  const fold = polarityFoldActive();
+  const source = fold ? foldAnswerPolarity(value) : value;
   const answer = source.match(ANSWER_POLARITY);
   if (answer) {
     polarity = answer[1].toLowerCase() === "yes" ? "yes" : "no";
@@ -874,7 +891,8 @@ function lineSentences(line: string): string[] {
   }
   const merged: string[] = [];
   for (let index = 0; index < out.length; index++) {
-    if (/^(?:yes|no)[.!,]?$/i.test(out[index]) && index + 1 < out.length) {
+    const answerWord = polarityFoldActive() ? foldAnswerPolarity(out[index]) : out[index];
+    if (/^(?:yes|no)[.!,]?$/i.test(answerWord) && index + 1 < out.length) {
       merged.push(`${out[index]} ${out[index + 1]}`);
       index++;
     } else {
@@ -892,7 +910,8 @@ function sentencePieces(sentence: string): string[] {
     const match = rest.match(/^(.*?\[[^\]]*\](?:\s*\[[^\]]*\])*)(.*)$/);
     if (!match) break;
     const tail = match[2];
-    if (!/[A-Za-z0-9]/.test(tail)) { pieces.push(match[1] + tail); rest = ""; break; }
+    const tailHasWord = polarityFoldActive() ? /[A-Za-z0-9]/.test(foldAnswerPolarity(tail)) : /[A-Za-z0-9]/.test(tail);
+    if (!tailHasWord) { pieces.push(match[1] + tail); rest = ""; break; }
     pieces.push(match[1]);
     rest = tail.trim();
   }
