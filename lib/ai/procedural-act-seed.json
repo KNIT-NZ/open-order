@@ -1,0 +1,46 @@
+[
+  {
+    "act_id": "pa-01",
+    "terms": [
+      "suspend the sitting",
+      "suspend a sitting",
+      "adjourn the sitting",
+      "adjourn the house",
+      "adjournment of the house",
+      "suspend the meeting",
+      "adjourn the meeting",
+      "suspend the proceedings",
+      "suspend proceedings",
+      "interrupt the business"
+    ]
+  },
+  {
+    "act_id": "pa-02",
+    "terms": [
+      "suspend a standing order",
+      "suspend standing orders",
+      "suspend an order of the house"
+    ]
+  },
+  {
+    "act_id": "pa-03",
+    "terms": [
+      "withdraw a notice",
+      "withdraw a notice of motion"
+    ]
+  },
+  {
+    "act_id": "pa-04",
+    "terms": [
+      "move a motion",
+      "move a suspension motion"
+    ]
+  },
+  {
+    "act_id": "pa-05",
+    "terms": [
+      "speak to a question",
+      "speak twice to a question"
+    ]
+  }
+]

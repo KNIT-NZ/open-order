@@ -1859,7 +1859,9 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           }
           // Holder check on the final list, every route: when the question asks whether a named actor may do the
           // act, a unit that grants it to another holder is dropped, and the item is withheld unless a unit names
-          // the asked actor as the holder. A "Subject to" companion clause is not a grant on its own.
+          // the asked actor as the holder. A "Subject to" companion clause is not a grant on its own. A unit with
+          // no named holder stays when its stored act is the asked act, or when the selector-off act check already
+          // keeps it beside a unit that names the holder.
           if (parseActorPowerQuestion(question)?.namedActorStem && forumKept.length > 0) {
             const holders = forumKept.map((authority) =>
               granteeHolder(String(authority.sectionContent ?? ""), question, String(authority.citationLabel ?? "")));
@@ -1867,7 +1869,12 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               const plannerAct = offlinePlannerAct;
               const kept = authorityRecovery && plannerAct
                 ? forumKept.filter((authority, index) => holders[index] === "holder"
-                  || (holders[index] === "none" && unitGovernsAskedAct(authority, plannerAct, question)))
+                  || (holders[index] === "none" && (
+                    unitGovernsAskedAct(authority, plannerAct, question)
+                    || (holders.includes("holder") && quoteAttestsActAndObject(
+                      authority.sectionContent ?? "", plannerAct.action ?? "", plannerAct.verb ?? "", plannerAct.object ?? "",
+                    ))
+                  )))
                 : (holders.includes("holder") ? forumKept.filter((_, index) => holders[index] !== "other-holder") : []);
               if (kept.length === 0 && citeTarget?.applies) citeTargetWithhold("stop4_guard_withhold");
               else if (kept.length < forumKept.length && !outcomeState.partial.includes("partial")) outcomeState.partial.push("partial");

@@ -1,221 +1,155 @@
-// Builds the stored act identity for each operative provision in the frozen
-// standing-order pack. The selector reads the written file. It does not parse
-// unit text and it does not apply a synonym list.
+// Reads the committed Standing Orders pack and the committed Speakers' rulings
+// corpus, and writes the procedural-act inventory and the operative provisions.
+// An act_id is assigned. It is not assembled from a verb or an object spelling.
+// A report, a recital, a question, and the condition of a conditional are not stored.
 import { readFileSync, writeFileSync } from "node:fs";
-import { actIdFor, objectPhraseHead, type Deontic } from "../lib/ai/act-identity";
-import { CLOSED_CLASS, CONJUNCTIONS, OF, PREPOSITIONS } from "../lib/closed-class.js";
+import { CLOSED_CLASS } from "../lib/closed-class.js";
+import { verbLemma, type Deontic, type ProceduralAct } from "../lib/ai/act-identity";
 
 type Provision = { act_id: string; deontic: Deontic };
+type Clause = { phrase: string; deontic: Deontic };
 
-const STOP = new Set([...PREPOSITIONS, ...CONJUNCTIONS].filter((word) => word !== OF && word !== "or" && word !== "and"));
-const BE = new Set(["be", "been", "being"]);
-const SKIP = new Set(["also", "only", "then", "still", "thereupon"]);
-const COPULA = new Set(["is", "are", "was", "were", "stands"]);
-const MODAL = new Set(["may", "must", "shall", "can", "should"]);
+const REPORT = new Set(["report", "note", "record", "lay", "read", "await", "seek"]);
 
-function wordsOf(text: string): string[] {
+function lemmas(text: string): string[] {
+  const out: string[] = [];
+  for (const raw of text.toLowerCase().replace(/['’]/g, "").split(/[^a-z]+/)) {
+    if (raw.length < 3 || CLOSED_CLASS.has(raw)) continue;
+    const lemma = verbLemma(raw);
+    if (lemma.length >= 3 && !CLOSED_CLASS.has(lemma)) out.push(lemma);
+  }
+  return out;
+}
+
+function matchAct(phrase: string, entries: readonly ProceduralAct[]): string | null {
+  const words = new Set(lemmas(phrase));
+  let best: { id: string; score: number } | null = null;
+  for (const entry of entries) {
+    for (const term of entry.terms) {
+      const termWords = lemmas(term);
+      if (termWords.length < 2 || !termWords.every((word) => words.has(word))) continue;
+      if (!best || termWords.length > best.score) best = { id: entry.act_id, score: termWords.length };
+    }
+  }
+  return best?.id ?? null;
+}
+
+function words(text: string): string[] {
   return text.toLowerCase().replace(/['’]/g, "").split(/[^a-z]+/).filter((word) => word.length > 0);
 }
 
-function content(word: string): boolean {
-  return word.length >= 3 && !CLOSED_CLASS.has(word);
+function deonticIn(text: string): Deontic {
+  const lower = text.toLowerCase();
+  if (/\bnothing\b[^.]{0,40}\brequires\b/.test(lower) || /\bneed not\b/.test(lower)) return "nothing_requires";
+  if (/\b(?:must|shall) not\b/.test(lower) || /\bmustn['’]?t\b/.test(lower)) return "must_not";
+  if (/\bmay not\b/.test(lower) || /\bmayn['’]?t\b/.test(lower) || /\bcannot\b/.test(lower) || /\bcan not\b/.test(lower) || /\bno\b[^.]{0,40}\bmay\b/.test(lower)) return "may_not";
+  if (/\b(?:must|shall|should)\b/.test(lower)) return "must";
+  if (/\b(?:may|can)\b/.test(lower)) return "may";
+  if (/\b(?:is|are|was|were) not\b/.test(lower) || /\bof no effect\b/.test(lower)) return "is_not";
+  return "is";
 }
 
-function phraseUntilStop(tokens: string[]): string[] {
-  const out: string[] = [];
-  let started = false;
-  for (const word of tokens) {
-    const boundary = word === "or" || word === "and" || (STOP.has(word) && word !== "for" && word !== "to");
-    if (boundary && started) break;
-    if (content(word)) started = true;
-    out.push(word);
-  }
-  return out;
+/** Main clause only. The condition of a conditional sentence is left out. */
+function mainClause(sentence: string): string {
+  return sentence
+    .replace(/^\(\d+[a-z]?\)\s*/, "")
+    .replace(/^(?:if|when|unless|where|while|whenever|after|on|subject to)\b[^,]*,\s*/i, "")
+    .trim();
 }
 
-function headed(tokens: string[]): string[] {
-  if (tokens.length === 0 || tokens[0] === "or" || tokens[0] === "and" || STOP.has(tokens[0] ?? "")) return [];
-  return objectPhraseHead(phraseUntilStop(tokens)) ? phraseUntilStop(tokens) : [];
+function operative(sentence: string): Clause | null {
+  const trimmed = sentence.trim();
+  if (!trimmed || /\?\s*$/.test(trimmed) || /^(?:may|can|shall|must|should)\b/i.test(trimmed)) return null;
+  const main = mainClause(trimmed);
+  if (!main || /^(?:if|when|unless|where|while|whenever)\b/i.test(main)) return null;
+  const lower = main.toLowerCase();
+  const hasModal = /\b(?:may|must|shall|can|should)\b/.test(lower);
+  const predicate = words(main).find((word) => REPORT.has(verbLemma(word)));
+  if (predicate && !hasModal) return null;
+  if (!hasModal && !matchAct(main, inventory) && !/\bof no effect\b/.test(lower)) return null;
+  return { phrase: main, deontic: deonticIn(main) };
 }
 
-function deonticOf(modal: string, negated: boolean, nothing: boolean): Deontic {
-  if (nothing) return "nothing_requires";
-  if (modal === "must" || modal === "shall") return negated ? "must_not" : "must";
-  return negated ? "may_not" : "may";
-}
-
-function readSentence(sentence: string): Provision[] {
-  const trimmed = sentence.replace(/^\(\d+[a-z]?\)\s*/, "").trim();
-  if (!trimmed || /\?\s*$/.test(trimmed)) return [];
-  if (/^(?:may|can|shall|must)\b/i.test(trimmed)) return [];
-  const main = trimmed.replace(/^(?:if|when|unless|where|while|whenever)\b[^,]*,\s*/i, "");
-  const text = main.toLowerCase()
-    .replace(/\bmayn['’]?t\b/g, "may not")
-    .replace(/\bcannot\b/g, "can not")
-    .replace(/\bcan['’]t\b/g, "can not")
-    .replace(/\bshall not\b/g, "shall not")
-    .replace(/\bmust not\b/g, "must not")
-    .replace(/\bshould\b/g, "must");
-  const found: Provision[] = [];
-  const push = (verb: string, objectTokens: string[], deontic: Deontic) => {
-    const object = objectPhraseHead(phraseUntilStop(objectTokens));
-    const id = object ? actIdFor(verb, object) : null;
-    if (!id || id.includes("'")) return;
-    if (!found.some((item) => item.act_id === id && item.deontic === deontic)) found.push({ act_id: id, deontic });
-  };
-  for (const match of text.matchAll(/\b(?:may|must|shall|can)\b/g)) {
-    const at = match.index ?? 0;
-    const before = text.slice(0, at);
-    const after = wordsOf(text.slice(at + match[0].length));
-    const nothing = /\bnothing\b/.test(before.slice(-40)) && /\brequires\b/.test(text.slice(Math.max(0, at - 12), at + 12));
-    let index = 0;
-    while (index < after.length && SKIP.has(after[index] ?? "")) index += 1;
-    const negated = after[index] === "not" || after[index] === "never" || /\bno\b/.test((before.split(/[,;:]/).pop() ?? ""));
-    if (after[index] === "not" || after[index] === "never") index += 1;
-    const deontic = deonticOf(match[0], negated, nothing);
-    const take = (from: number) => {
-      const verb = after[from];
-      if (!verb || !content(verb) || BE.has(verb)) return;
-      const tokens = after.slice(from + 1);
-      const stop = tokens.findIndex((word) => word === "or" || word === "and" || (STOP.has(word) && word !== "for" && word !== "to"));
-      const objectTokens = headed(stop >= 0 ? tokens.slice(0, stop) : tokens);
-      push(verb, objectTokens.length > 0 ? objectTokens : wordsOf((before.split(/[,;:]/).pop() ?? "")), deontic);
-      if (stop >= 0 && (tokens[stop] === "or" || tokens[stop] === "and")) {
-        const rest = tokens.slice(stop + 1);
-        const next = rest.findIndex((word) => content(word));
-        if (next >= 0) {
-          const tail = rest.slice(next);
-          const end = tail.findIndex((word, place) => place > 0 && (STOP.has(word) || word === "or" || word === "and"));
-          push(tail[0] ?? "", end >= 0 ? tail.slice(1, end) : tail.slice(1), deontic);
-        }
-      }
-    };
-    if (BE.has(after[index] ?? "")) {
-      const participle = after[index + 1];
-      if (participle && content(participle)) {
-        const afterObject = headed(after.slice(index + 2));
-        const subject = wordsOf((before.split(/[,;:]/).pop() ?? ""));
-        push(participle, afterObject.length > 0 ? afterObject : subject, deontic);
-      }
-      continue;
-    }
-    take(index);
-  }
-  if (found.length > 0) return found;
-  const plain = wordsOf(text);
-  const copula = plain.findIndex((word) => COPULA.has(word));
-  if (copula >= 0) {
-    const negated = plain[copula + 1] === "not";
-    const participle = plain[copula + (negated ? 2 : 1)];
-    if (participle && content(participle) && participle !== "of") {
-      push(participle, plain.slice(0, copula), negated ? "is_not" : "is");
-    } else if (plain.slice(copula + 1, copula + 4).join(" ") === "of no effect" || plain[copula + 1] === "not") {
-      push("effect", plain.slice(0, copula), "is_not");
-    }
-  }
-  if (found.length === 0 && /\bdoes not\b|\bdo not\b/.test(text)) {
-    const plain = wordsOf(text);
-    const at = plain.findIndex((word, index) => (word === "does" || word === "do") && plain[index + 1] === "not");
-    const verb = plain[at + 2];
-    if (verb && content(verb)) push(verb, plain.slice(at + 3), "is_not");
-  }
-  if (found.length === 0 && /\bis the\b/.test(text)) {
-    const words = wordsOf(text);
-    const at = words.findIndex((word, index) => word === "is" && words[index + 1] === "the");
-    const noun = words.slice(at + 2).find((word) => content(word));
-    const ofAt = words.indexOf("of", at);
-    if (noun) push(noun, ofAt >= 0 ? words.slice(ofAt + 1) : words.slice(0, at), "is");
-  }
-  if (found.length === 0 && /\bthere is no\b/.test(text)) {
-    const words = wordsOf(text);
-    const at = words.findIndex((word, index) => word === "there" && words[index + 1] === "is" && words[index + 2] === "no");
-    const noun = words[at + 3];
-    if (noun && content(noun)) push(noun, words.slice(at + 4), "is_not");
-  }
-  if (found.length === 0 && /\bdoes not have to\b/.test(text)) {
-    const words = wordsOf(text);
-    const noun = [...words].reverse().find((word) => content(word));
-    if (noun) push(noun, words, "nothing_requires");
-  }
-  if (found.length === 0) {
-    const words = wordsOf(text);
-    const move = words.indexOf("move");
-    if (move >= 0) push("move", words.slice(move + 1), "may");
-  }
-  if (found.length === 0) {
-    const words = wordsOf(text);
-    const has = words.findIndex((word) => word === "has" || word === "have");
-    const noun = words.slice(has + 1).find((word) => content(word));
-    if (has >= 0 && noun) push(noun, words.slice(0, has), "is");
-  }
-  if (found.length === 0) {
-    for (let index = 0; index < plain.length; index += 1) {
-      const word = plain[index] ?? "";
-      if (!content(word) || MODAL.has(word) || COPULA.has(word) || BE.has(word)) continue;
-      if (!/(?:s|ed|ing)$/.test(word)) continue;
-      push(word, plain.slice(index + 1), "is");
-      break;
-    }
-  }
-  return found;
-}
-
-function provisionsOf(content: string): Provision[] {
-  const out: Provision[] = [];
+function clausesIn(content: string): Clause[] {
+  const out: Clause[] = [];
   for (const sentence of content.split(/[.;\n]+/)) {
-    for (const item of readSentence(sentence)) {
-      if (!out.some((have) => have.act_id === item.act_id && have.deontic === item.deontic)) out.push(item);
-    }
+    const clause = operative(sentence);
+    if (clause) out.push(clause);
   }
   return out;
 }
 
-function addRows(data: Record<string, Provision[]>, key: string, rows: Provision[]) {
-  if (rows.length === 0 || !key) return;
-  const prior = data[key] ?? [];
-  const merged = [...prior];
-  for (const row of rows) {
-    if (!merged.some((item) => item.act_id === row.act_id && item.deontic === row.deontic)) merged.push(row);
+function limitClause(content: string): Clause | null {
+  if (!/\b\d+\s+(?:minutes|hours)\b/i.test(content)) return null;
+  const name = content.split(/\n/).map((line) => line.trim()).find((line) => line.length > 0 && !/^\d/.test(line)) ?? content;
+  return { phrase: `${name} debate`, deontic: "is" };
+}
+
+const seed = JSON.parse(readFileSync(new URL("../lib/ai/procedural-act-seed.json", import.meta.url), "utf8")) as ProceduralAct[];
+const inventory: ProceduralAct[] = seed.map((entry) => ({ act_id: entry.act_id, terms: [...entry.terms] }));
+const byPhrase = new Map<string, string>();
+
+function assign(phrase: string): string {
+  const known = matchAct(phrase, inventory);
+  if (known) return known;
+  const key = words(phrase).map(verbLemma).filter((word) => word.length >= 3).slice(0, 6).join(" ");
+  const prior = key ? byPhrase.get(key) : undefined;
+  if (prior) return prior;
+  const act_id = `pa-${String(inventory.length + 1).padStart(4, "0")}`;
+  const term = key || phrase.toLowerCase().slice(0, 80);
+  inventory.push({ act_id, terms: [term] });
+  if (key) byPhrase.set(key, act_id);
+  return act_id;
+}
+
+function rowsFrom(content: string, citation: string): Provision[] {
+  const clauses = clausesIn(content);
+  if (clauses.length === 0 && / table .* row /i.test(citation)) {
+    const limit = limitClause(content);
+    if (limit) clauses.push(limit);
   }
-  data[key] = merged;
+  const rows: Provision[] = [];
+  for (const clause of clauses) {
+    const act_id = assign(clause.phrase);
+    if (!rows.some((row) => row.act_id === act_id && row.deontic === clause.deontic)) {
+      rows.push({ act_id, deontic: clause.deontic });
+    }
+  }
+  return rows;
 }
 
 const pack = JSON.parse(readFileSync(new URL("../tests/fixtures/so-pack.json", import.meta.url), "utf8")) as {
   sections: Array<{ section_key: string; citation_label: string; content: string }>;
 };
+const rulings = JSON.parse(readFileSync(new URL("../tests/fixtures/sr-operative-corpus.json", import.meta.url), "utf8")) as Record<string, string>;
 const data: Record<string, Provision[]> = {};
 const citationCount = new Map<string, number>();
 for (const section of pack.sections) citationCount.set(section.citation_label, (citationCount.get(section.citation_label) ?? 0) + 1);
+
 let provisions = 0;
 for (const section of pack.sections) {
-  const rows = provisionsOf(section.content);
-  if (process.env.DEBUG_LABELS?.split(",").includes(section.citation_label)) {
-    console.log("DEBUG", section.citation_label, JSON.stringify(rows), section.content.slice(0, 180));
-  }
+  const rows = rowsFrom(section.content, section.citation_label);
   if (rows.length === 0) continue;
   data[section.section_key] = rows;
   if ((citationCount.get(section.citation_label) ?? 0) === 1) data[section.citation_label] = rows;
   provisions += rows.length;
 }
-const rulingsPath = process.env.SR_BODIES;
-let rulingSections = 0;
 let rulingProvisions = 0;
-if (rulingsPath) {
-  const rulings = JSON.parse(readFileSync(rulingsPath, "utf8")) as Record<string, string>;
-  for (const [label, content] of Object.entries(rulings)) {
-    const rows = provisionsOf(content);
-    if (rows.length === 0) continue;
-    addRows(data, label, rows);
-    addRows(data, `sr-${label.replaceAll("/", "-")}`, rows);
-    rulingSections += 1;
-    rulingProvisions += rows.length;
-    provisions += rows.length;
-  }
+for (const [label, content] of Object.entries(rulings)) {
+  const rows = rowsFrom(content, label);
+  if (rows.length === 0) continue;
+  data[label] = rows;
+  data[`sr-${label.replaceAll("/", "-")}`] = rows;
+  rulingProvisions += rows.length;
+  provisions += rows.length;
 }
-const out = `${JSON.stringify(data, null, 2)}\n`;
-writeFileSync(new URL("../lib/ai/operative-provision-data.json", import.meta.url), out);
-console.log(`sections ${pack.sections.length} provision-rows ${provisions} keys ${Object.keys(data).length} rulings ${rulingSections} ruling-provisions ${rulingProvisions}`);
+
+writeFileSync(new URL("../lib/ai/procedural-act-inventory.json", import.meta.url), `${JSON.stringify(inventory, null, 2)}\n`);
+writeFileSync(new URL("../lib/ai/operative-provision-data.json", import.meta.url), `${JSON.stringify(data, null, 2)}\n`);
+console.log(`inventory ${inventory.length} provisions ${provisions} rulings ${rulingProvisions}`);
+console.log("SO 23", JSON.stringify(data["so-23"]));
+console.log("SO 49", JSON.stringify(data["so-49"]));
+console.log("SO 52", JSON.stringify(data["so-52"]));
+console.log("SO 178", JSON.stringify(data["so-178"]));
 console.log("SO 4", JSON.stringify(data["so-4"]));
-console.log("SO 41", JSON.stringify(data["so-41"]));
-console.log("SO 213", JSON.stringify(data["so-213"]));
-console.log("SO 50", JSON.stringify(data["so-50"]));
+console.log("row", JSON.stringify(data["Appendix A table 3 row 1"]));

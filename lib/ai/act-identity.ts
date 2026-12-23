@@ -1,13 +1,19 @@
 import { CLOSED_CLASS } from "@/lib/closed-class.js";
 import { parseQuestionAct } from "@/lib/ai/question-act";
+import inventoryData from "@/lib/ai/procedural-act-inventory.json";
 import provisions from "@/lib/ai/operative-provision-data.json";
 
 type AskedAct = { verb?: string | null; action?: string | null; object?: string | null };
 
 /**
- * Stored identity of one operative provision. The selector compares these
- * values. It does not read the provision text and it does not consult a synonym list.
+ * One procedural act. act_id is assigned. It is not built from a verb or an object spelling.
+ * terms are the phrases that name that act.
  */
+export type ProceduralAct = {
+  act_id: string;
+  terms: readonly string[];
+};
+
 export type Deontic = "must" | "must_not" | "may" | "may_not" | "nothing_requires" | "is" | "is_not";
 
 export type OperativeProvision = {
@@ -23,40 +29,19 @@ export type ProvisionCarrier = {
   operativeProvisions?: readonly { act_id: string; deontic: string }[] | null;
 };
 
+const INVENTORY = inventoryData as ProceduralAct[];
 const STORED = provisions as Record<string, OperativeProvision[]>;
 
-/** Provisions that carry a stored act identity. Each section is counted once. */
-export function storedProvisionCount(): number {
-  let count = 0;
-  for (const [key, rows] of Object.entries(STORED)) {
-    if (!key.startsWith("so-") && !key.startsWith("appendix-") && !key.startsWith("sr-")) continue;
-    count += rows.length;
-  }
-  return count;
-}
-
-function contentWord(text: string): string | null {
-  for (const word of String(text ?? "").toLowerCase().split(/[^a-z]+/)) {
-    if (word.length >= 3 && !CLOSED_CLASS.has(word)) return word;
-  }
-  return null;
-}
-
-/** Verbs whose infinitive ends in e, so the past drops that e. */
+/** Verbs whose infinitive ends in e, so the past drops that e. Used only to match a stored term. */
 const E_FINAL = new Set([
   "move", "name", "state", "note", "close", "use", "require", "notice", "revoke", "include",
   "provide", "decide", "vote", "divide", "continue", "determine", "propose", "oppose",
   "prescribe", "approve",
 ]);
 
-/** One identity for adjourn and suspend. They are one act. */
-const CANONICAL_VERB: ReadonlyMap<string, string> = new Map([
-  ["adjourn", "suspend"],
-]);
-
-/** Lemma of one verb. Apostrophes are not part of the identity. */
 export function verbLemma(word: string): string {
   let value = word.toLowerCase().replace(/[^a-z]/g, "");
+  if (value.endsWith("wn") && value.length > 5) value = value.slice(0, -1);
   if (value.endsWith("ies") && value.length > 4) value = `${value.slice(0, -3)}y`;
   else if (value.endsWith("ied") && value.length > 4) value = `${value.slice(0, -3)}y`;
   else if (value.endsWith("ing") && value.length > 5) value = value.slice(0, -3);
@@ -64,57 +49,62 @@ export function verbLemma(word: string): string {
   else if (value.endsWith("es") && value.length > 4) value = value.slice(0, -2);
   else if (value.endsWith("s") && value.length > 4 && !value.endsWith("ss")) value = value.slice(0, -1);
   if (E_FINAL.has(`${value}e`)) value = `${value}e`;
-  return CANONICAL_VERB.get(value) ?? value;
+  return value;
 }
 
-function objectHead(word: string): string {
-  const plain = word.toLowerCase().replace(/[^a-z]/g, "");
-  return plain.endsWith("s") && plain.length > 4 && !plain.endsWith("ss") ? plain.slice(0, -1) : plain;
-}
-
-/** Head of an object phrase: the last content word, so "suspension motion" is motion. */
-export function objectPhraseHead(tokens: readonly string[]): string | null {
-  let head: string | null = null;
-  for (const word of tokens) {
-    const plain = word.toLowerCase().replace(/[^a-z]/g, "");
-    if (plain.length < 3 || CLOSED_CLASS.has(plain)) continue;
-    head = objectHead(plain);
+function lemmas(text: string): string[] {
+  const out: string[] = [];
+  for (const raw of String(text ?? "").toLowerCase().replace(/['’]/g, "").split(/[^a-z]+/)) {
+    if (raw.length < 3 || CLOSED_CLASS.has(raw)) continue;
+    const lemma = verbLemma(raw);
+    if (lemma.length >= 3 && !CLOSED_CLASS.has(lemma)) out.push(lemma);
   }
-  return head;
+  return out;
 }
 
-/** Identity of one act. Adjourn and suspend share it. The spelling of the provision is not the identity. */
-export function actIdFor(verb: string, object: string): string | null {
-  const stem = verbLemma(verb);
-  const head = objectHead(object);
-  if (!stem || stem.length < 3 || CLOSED_CLASS.has(stem)) return null;
-  if (head.length < 3 || CLOSED_CLASS.has(head)) return null;
-  return `act:${stem}:${head}`;
+/** The inventory act named by a phrase, through the terms stored on each entry. */
+export function resolveActId(phrase: string): string | null {
+  const words = new Set(lemmas(phrase));
+  if (words.size === 0) return null;
+  let best: { id: string; score: number } | null = null;
+  for (const entry of INVENTORY) {
+    for (const term of entry.terms) {
+      const termWords = lemmas(term);
+      if (termWords.length < 2 || !termWords.every((word) => words.has(word))) continue;
+      if (!best || termWords.length > best.score) best = { id: entry.act_id, score: termWords.length };
+    }
+  }
+  return best?.id ?? null;
 }
 
-/** The asked act, resolved from the planner and, failing that, from the question. */
+/** The asked act, resolved to one inventory act through the stored terms. */
 export function askedActId(planner: AskedAct, question: string): string | null {
   const asked = parseQuestionAct(question);
-  const verb = contentWord(planner.verb || "") ?? contentWord(planner.action || "") ?? contentWord(asked.act);
-  const object = contentWord(planner.object || "")
-    ?? contentWord((planner.action ?? "").split(/\s+/).slice(1).join(" "))
-    ?? contentWord(asked.object);
-  if (!verb || !object) return null;
-  return actIdFor(verb, object);
+  const phrase = [planner.action, planner.verb, planner.object, asked.act, asked.object].filter(Boolean).join(" ");
+  return resolveActId(phrase);
+}
+
+/** Provisions that carry a stored act identity. Each section is counted once. */
+export function storedProvisionCount(): number {
+  let count = 0;
+  for (const [key, rows] of Object.entries(STORED)) {
+    if (!key.startsWith("so-") && !key.startsWith("appendix-") && !/^\d+\/\d+$/.test(key)) continue;
+    count += rows.length;
+  }
+  return count;
 }
 
 export function provisionsFor(unit: ProvisionCarrier): readonly { act_id: string; deontic: string }[] {
   if (unit.operativeProvisions && unit.operativeProvisions.length > 0) return unit.operativeProvisions;
-  for (const key of [unit.sectionKey, unit.sectionId]) {
+  for (const key of [unit.sectionKey, unit.sectionId, unit.citationLabel]) {
     if (!key) continue;
     const found = STORED[key];
-    if (found) return found;
+    if (found && found.length > 0) return found;
   }
-  if (!unit.sectionId && !unit.sectionKey && unit.citationLabel) return STORED[unit.citationLabel] ?? [];
   return [];
 }
 
-/** True when one of the unit's own operative provisions has the asked act identity. */
+/** True when one of the unit's own operative provisions has the asked inventory act. */
 export function provisionGovernsAskedAct(unit: ProvisionCarrier, planner: AskedAct, question: string): boolean {
   const id = askedActId(planner, question);
   if (!id) return false;

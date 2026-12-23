@@ -1,0 +1,3424 @@
+[
+  {
+    "act_id": "pa-01",
+    "terms": [
+      "suspend the sitting",
+      "suspend a sitting",
+      "adjourn the sitting",
+      "adjourn the house",
+      "adjournment of the house",
+      "suspend the meeting",
+      "adjourn the meeting",
+      "suspend the proceedings",
+      "suspend proceedings",
+      "interrupt the business"
+    ]
+  },
+  {
+    "act_id": "pa-02",
+    "terms": [
+      "suspend a standing order",
+      "suspend standing orders",
+      "suspend an order of the house"
+    ]
+  },
+  {
+    "act_id": "pa-03",
+    "terms": [
+      "withdraw a notice",
+      "withdraw a notice of motion"
+    ]
+  },
+  {
+    "act_id": "pa-04",
+    "terms": [
+      "move a motion",
+      "move a suspension motion"
+    ]
+  },
+  {
+    "act_id": "pa-05",
+    "terms": [
+      "speak to a question",
+      "speak twice to a question"
+    ]
+  },
+  {
+    "act_id": "pa-0006",
+    "terms": [
+      "may that day the last day"
+    ]
+  },
+  {
+    "act_id": "pa-0007",
+    "terms": [
+      "may note interrupt debate and"
+    ]
+  },
+  {
+    "act_id": "pa-0008",
+    "terms": [
+      "speak the motion must inform the"
+    ]
+  },
+  {
+    "act_id": "pa-0009",
+    "terms": [
+      "suspension motion must state the object"
+    ]
+  },
+  {
+    "act_id": "pa-0010",
+    "terms": [
+      "stand order may amend revoke only"
+    ]
+  },
+  {
+    "act_id": "pa-0011",
+    "terms": [
+      "may conduct review the stand order"
+    ]
+  },
+  {
+    "act_id": "pa-0012",
+    "terms": [
+      "may consider and report the house"
+    ]
+  },
+  {
+    "act_id": "pa-0013",
+    "terms": [
+      "may recommend the house the amendment"
+    ]
+  },
+  {
+    "act_id": "pa-0014",
+    "terms": [
+      "the availability official coverage under paragraph"
+    ]
+  },
+  {
+    "act_id": "pa-0015",
+    "terms": [
+      "any person who mak imag recording"
+    ]
+  },
+  {
+    "act_id": "pa-0016",
+    "terms": [
+      "any use official coverage must comply"
+    ]
+  },
+  {
+    "act_id": "pa-0017",
+    "terms": [
+      "the speaker may determine which typ"
+    ]
+  },
+  {
+    "act_id": "pa-0018",
+    "terms": [
+      "the house the speaker may give"
+    ]
+  },
+  {
+    "act_id": "pa-0019",
+    "terms": [
+      "the clerk may after consultation with"
+    ]
+  },
+  {
+    "act_id": "pa-0020",
+    "terms": [
+      "member tak the oath mak the"
+    ]
+  },
+  {
+    "act_id": "pa-0021",
+    "terms": [
+      "member who fail take the oath"
+    ]
+  },
+  {
+    "act_id": "pa-0022",
+    "terms": [
+      "member who are unable take the"
+    ]
+  },
+  {
+    "act_id": "pa-0023",
+    "terms": [
+      "the announcement the presentation petition and"
+    ]
+  },
+  {
+    "act_id": "pa-0024",
+    "terms": [
+      "government order the day relat the"
+    ]
+  },
+  {
+    "act_id": "pa-0025",
+    "terms": [
+      "any member may being call the"
+    ]
+  },
+  {
+    "act_id": "pa-0026",
+    "terms": [
+      "nomination must second"
+    ]
+  },
+  {
+    "act_id": "pa-0027",
+    "terms": [
+      "member who absent may nominat for"
+    ]
+  },
+  {
+    "act_id": "pa-0028",
+    "terms": [
+      "question propose the election speaker and"
+    ]
+  },
+  {
+    "act_id": "pa-0029",
+    "terms": [
+      "member may abstain"
+    ]
+  },
+  {
+    "act_id": "pa-0030",
+    "terms": [
+      "after the vote retaken there still"
+    ]
+  },
+  {
+    "act_id": "pa-0031",
+    "terms": [
+      "especially freedom speech debate free access"
+    ]
+  },
+  {
+    "act_id": "pa-0032",
+    "terms": [
+      "the speaker must report the house"
+    ]
+  },
+  {
+    "act_id": "pa-0033",
+    "terms": [
+      "the house may appoint three member"
+    ]
+  },
+  {
+    "act_id": "pa-0034",
+    "terms": [
+      "member who the leader party who"
+    ]
+  },
+  {
+    "act_id": "pa-0035",
+    "terms": [
+      "the absence the speaker the deputy"
+    ]
+  },
+  {
+    "act_id": "pa-0036",
+    "terms": [
+      "the speaker may while presid over"
+    ]
+  },
+  {
+    "act_id": "pa-0037",
+    "terms": [
+      "the member being ask may take"
+    ]
+  },
+  {
+    "act_id": "pa-0038",
+    "terms": [
+      "independent member member who cease member"
+    ]
+  },
+  {
+    "act_id": "pa-0039",
+    "terms": [
+      "member may recognis for parliamentary purpos"
+    ]
+  },
+  {
+    "act_id": "pa-0040",
+    "terms": [
+      "the speaker may continue recognise that"
+    ]
+  },
+  {
+    "act_id": "pa-0041",
+    "terms": [
+      "party that ceas recognis party for"
+    ]
+  },
+  {
+    "act_id": "pa-0042",
+    "terms": [
+      "party must inform the speaker"
+    ]
+  },
+  {
+    "act_id": "pa-0043",
+    "terms": [
+      "the speaker must inform any change"
+    ]
+  },
+  {
+    "act_id": "pa-0044",
+    "terms": [
+      "coalition between two more party must"
+    ]
+  },
+  {
+    "act_id": "pa-0045",
+    "terms": [
+      "the period between general election and"
+    ]
+  },
+  {
+    "act_id": "pa-0046",
+    "terms": [
+      "the business committee may determine that"
+    ]
+  },
+  {
+    "act_id": "pa-0047",
+    "terms": [
+      "member may grant permission absent from"
+    ]
+  },
+  {
+    "act_id": "pa-0048",
+    "terms": [
+      "permission may grant under paragraph"
+    ]
+  },
+  {
+    "act_id": "pa-0049",
+    "terms": [
+      "minister must present dur all sitt"
+    ]
+  },
+  {
+    "act_id": "pa-0050",
+    "terms": [
+      "all stranger must leave the gallery"
+    ]
+  },
+  {
+    "act_id": "pa-0051",
+    "terms": [
+      "all member the parliamentary press gallery"
+    ]
+  },
+  {
+    "act_id": "pa-0052",
+    "terms": [
+      "official reporter and attendant must leave"
+    ]
+  },
+  {
+    "act_id": "pa-0053",
+    "terms": [
+      "record transmission broadcast proceeding may made"
+    ]
+  },
+  {
+    "act_id": "pa-0054",
+    "terms": [
+      "the speaker control admission the chamber"
+    ]
+  },
+  {
+    "act_id": "pa-0055",
+    "terms": [
+      "the house may order that sitt"
+    ]
+  },
+  {
+    "act_id": "pa-0056",
+    "terms": [
+      "the business committee may"
+    ]
+  },
+  {
+    "act_id": "pa-0057",
+    "terms": [
+      "the house must note sit sunday"
+    ]
+  },
+  {
+    "act_id": "pa-0058",
+    "terms": [
+      "the speaker decide when the sitt"
+    ]
+  },
+  {
+    "act_id": "pa-0059",
+    "terms": [
+      "member whose speech was interrupt may"
+    ]
+  },
+  {
+    "act_id": "pa-0060",
+    "terms": [
+      "the speaker being inform under paragraph"
+    ]
+  },
+  {
+    "act_id": "pa-0061",
+    "terms": [
+      "may postpon more than once under"
+    ]
+  },
+  {
+    "act_id": "pa-0062",
+    "terms": [
+      "may note postpon under paragraph beyond"
+    ]
+  },
+  {
+    "act_id": "pa-0063",
+    "terms": [
+      "account that emergency necessary for additional"
+    ]
+  },
+  {
+    "act_id": "pa-0064",
+    "terms": [
+      "sitt the house may extend"
+    ]
+  },
+  {
+    "act_id": "pa-0065",
+    "terms": [
+      "may move only minister and"
+    ]
+  },
+  {
+    "act_id": "pa-0066",
+    "terms": [
+      "must relate the extension only one"
+    ]
+  },
+  {
+    "act_id": "pa-0067",
+    "terms": [
+      "must specify which order the day"
+    ]
+  },
+  {
+    "act_id": "pa-0068",
+    "terms": [
+      "the house may transact only the"
+    ]
+  },
+  {
+    "act_id": "pa-0069",
+    "terms": [
+      "extraordinary urgency may claim only the"
+    ]
+  },
+  {
+    "act_id": "pa-0070",
+    "terms": [
+      "two more version the order paper"
+    ]
+  },
+  {
+    "act_id": "pa-0071",
+    "terms": [
+      "order the day may discharg postpon"
+    ]
+  },
+  {
+    "act_id": "pa-0072",
+    "terms": [
+      "may note postpon under paragraph and"
+    ]
+  },
+  {
+    "act_id": "pa-0073",
+    "terms": [
+      "before determine that near unanimity has"
+    ]
+  },
+  {
+    "act_id": "pa-0074",
+    "terms": [
+      "that any two more item business"
+    ]
+  },
+  {
+    "act_id": "pa-0075",
+    "terms": [
+      "the recommend programme sitting must"
+    ]
+  },
+  {
+    "act_id": "pa-0076",
+    "terms": [
+      "state occasion may include address from"
+    ]
+  },
+  {
+    "act_id": "pa-0077",
+    "terms": [
+      "member must sit down and silent"
+    ]
+  },
+  {
+    "act_id": "pa-0078",
+    "terms": [
+      "except when vote member must make"
+    ]
+  },
+  {
+    "act_id": "pa-0079",
+    "terms": [
+      "member must seat when they are"
+    ]
+  },
+  {
+    "act_id": "pa-0080",
+    "terms": [
+      "any member may raise point order"
+    ]
+  },
+  {
+    "act_id": "pa-0081",
+    "terms": [
+      "the speaker may rule point order"
+    ]
+  },
+  {
+    "act_id": "pa-0082",
+    "terms": [
+      "member rais point order and any"
+    ]
+  },
+  {
+    "act_id": "pa-0083",
+    "terms": [
+      "any member order withdraw from the"
+    ]
+  },
+  {
+    "act_id": "pa-0084",
+    "terms": [
+      "member who suspend from the service"
+    ]
+  },
+  {
+    "act_id": "pa-0085",
+    "terms": [
+      "notice motion must express form and"
+    ]
+  },
+  {
+    "act_id": "pa-0086",
+    "terms": [
+      "must clearly indicate the issue rais"
+    ]
+  },
+  {
+    "act_id": "pa-0087",
+    "terms": [
+      "notice motion must note contain"
+    ]
+  },
+  {
+    "act_id": "pa-0088",
+    "terms": [
+      "statement fact the name person unless"
+    ]
+  },
+  {
+    "act_id": "pa-0089",
+    "terms": [
+      "resolution the house may rescind motion"
+    ]
+  },
+  {
+    "act_id": "pa-0090",
+    "terms": [
+      "possible member each party should able"
+    ]
+  },
+  {
+    "act_id": "pa-0091",
+    "terms": [
+      "overall participation debate should approximately proportional"
+    ]
+  },
+  {
+    "act_id": "pa-0092",
+    "terms": [
+      "priority should given party spokesperson order"
+    ]
+  },
+  {
+    "act_id": "pa-0093",
+    "terms": [
+      "member may address the speaker english"
+    ]
+  },
+  {
+    "act_id": "pa-0094",
+    "terms": [
+      "member may note introduce any new"
+    ]
+  },
+  {
+    "act_id": "pa-0095",
+    "terms": [
+      "all debate must relevant the question"
+    ]
+  },
+  {
+    "act_id": "pa-0096",
+    "terms": [
+      "the speaker may terminate that member"
+    ]
+  },
+  {
+    "act_id": "pa-0097",
+    "terms": [
+      "member may use appropriate visual aid"
+    ]
+  },
+  {
+    "act_id": "pa-0098",
+    "terms": [
+      "member may note anticipate discussion any"
+    ]
+  },
+  {
+    "act_id": "pa-0099",
+    "terms": [
+      "member may note refer confidential proceeding"
+    ]
+  },
+  {
+    "act_id": "pa-0100",
+    "terms": [
+      "matter await under adjudication suppress order"
+    ]
+  },
+  {
+    "act_id": "pa-0101",
+    "terms": [
+      "enable the exercise the speaker discretion"
+    ]
+  },
+  {
+    "act_id": "pa-0102",
+    "terms": [
+      "member may note use offensive word"
+    ]
+  },
+  {
+    "act_id": "pa-0103",
+    "terms": [
+      "member may note refer the sovereign"
+    ]
+  },
+  {
+    "act_id": "pa-0104",
+    "terms": [
+      "member may note make imputation improper"
+    ]
+  },
+  {
+    "act_id": "pa-0105",
+    "terms": [
+      "individual speak time may shar between"
+    ]
+  },
+  {
+    "act_id": "pa-0106",
+    "terms": [
+      "amendment must relevant the question that"
+    ]
+  },
+  {
+    "act_id": "pa-0107",
+    "terms": [
+      "amendment must put into writ sign"
+    ]
+  },
+  {
+    "act_id": "pa-0108",
+    "terms": [
+      "amendment may move propose amendment"
+    ]
+  },
+  {
+    "act_id": "pa-0109",
+    "terms": [
+      "may speak further time but"
+    ]
+  },
+  {
+    "act_id": "pa-0110",
+    "terms": [
+      "may note move further amendment"
+    ]
+  },
+  {
+    "act_id": "pa-0111",
+    "terms": [
+      "member who has move amendment may"
+    ]
+  },
+  {
+    "act_id": "pa-0112",
+    "terms": [
+      "member speak may interrupt"
+    ]
+  },
+  {
+    "act_id": "pa-0113",
+    "terms": [
+      "the debate question may interrupt"
+    ]
+  },
+  {
+    "act_id": "pa-0114",
+    "terms": [
+      "the motion may specify when the"
+    ]
+  },
+  {
+    "act_id": "pa-0115",
+    "terms": [
+      "the motion agre may speak first"
+    ]
+  },
+  {
+    "act_id": "pa-0116",
+    "terms": [
+      "the motion note agre may continue"
+    ]
+  },
+  {
+    "act_id": "pa-0117",
+    "terms": [
+      "the speaker may accept closure motion"
+    ]
+  },
+  {
+    "act_id": "pa-0118",
+    "terms": [
+      "party vote may cast for the"
+    ]
+  },
+  {
+    "act_id": "pa-0119",
+    "terms": [
+      "all member present within the chamber"
+    ]
+  },
+  {
+    "act_id": "pa-0120",
+    "terms": [
+      "member may observe the vote any"
+    ]
+  },
+  {
+    "act_id": "pa-0121",
+    "terms": [
+      "dur personal vote any member may"
+    ]
+  },
+  {
+    "act_id": "pa-0122",
+    "terms": [
+      "proxy must include"
+    ]
+  },
+  {
+    "act_id": "pa-0123",
+    "terms": [
+      "member who has given proxy may"
+    ]
+  },
+  {
+    "act_id": "pa-0124",
+    "terms": [
+      "there limit the number proxy vote"
+    ]
+  },
+  {
+    "act_id": "pa-0125",
+    "terms": [
+      "that vote effect"
+    ]
+  },
+  {
+    "act_id": "pa-0126",
+    "terms": [
+      "the case confusion error concern the"
+    ]
+  },
+  {
+    "act_id": "pa-0127",
+    "terms": [
+      "the speaker may correct"
+    ]
+  },
+  {
+    "act_id": "pa-0128",
+    "terms": [
+      "the house may order that summon"
+    ]
+  },
+  {
+    "act_id": "pa-0129",
+    "terms": [
+      "must state the time and place"
+    ]
+  },
+  {
+    "act_id": "pa-0130",
+    "terms": [
+      "the house may motion without notice"
+    ]
+  },
+  {
+    "act_id": "pa-0131",
+    "terms": [
+      "the speaker and every member through"
+    ]
+  },
+  {
+    "act_id": "pa-0132",
+    "terms": [
+      "application must made within three month"
+    ]
+  },
+  {
+    "act_id": "pa-0133",
+    "terms": [
+      "any response must succinct and strictly"
+    ]
+  },
+  {
+    "act_id": "pa-0134",
+    "terms": [
+      "must note contain anyth offensive character"
+    ]
+  },
+  {
+    "act_id": "pa-0135",
+    "terms": [
+      "the speaker consider whether all the"
+    ]
+  },
+  {
+    "act_id": "pa-0136",
+    "terms": [
+      "may confer with the person who"
+    ]
+  },
+  {
+    "act_id": "pa-0137",
+    "terms": [
+      "the speaker must inform the person"
+    ]
+  },
+  {
+    "act_id": "pa-0138",
+    "terms": [
+      "response that the speaker determine should"
+    ]
+  },
+  {
+    "act_id": "pa-0139",
+    "terms": [
+      "the speaker may decide that response"
+    ]
+  },
+  {
+    "act_id": "pa-0140",
+    "terms": [
+      "member must make return pecuniary and"
+    ]
+  },
+  {
+    "act_id": "pa-0141",
+    "terms": [
+      "member must before participat the consideration"
+    ]
+  },
+  {
+    "act_id": "pa-0142",
+    "terms": [
+      "address must contain any word order"
+    ]
+  },
+  {
+    "act_id": "pa-0143",
+    "terms": [
+      "otherwise address reply must note controversial"
+    ]
+  },
+  {
+    "act_id": "pa-0144",
+    "terms": [
+      "address the sovereign may present transmitt"
+    ]
+  },
+  {
+    "act_id": "pa-0145",
+    "terms": [
+      "the house may appoint another member"
+    ]
+  },
+  {
+    "act_id": "pa-0146",
+    "terms": [
+      "any time dur sitt committee the"
+    ]
+  },
+  {
+    "act_id": "pa-0147",
+    "terms": [
+      "the chairperson and every member through"
+    ]
+  },
+  {
+    "act_id": "pa-0148",
+    "terms": [
+      "committee the whole house may consider"
+    ]
+  },
+  {
+    "act_id": "pa-0149",
+    "terms": [
+      "instruction may given committee the whole"
+    ]
+  },
+  {
+    "act_id": "pa-0150",
+    "terms": [
+      "instruction relat amendment paper amendment may"
+    ]
+  },
+  {
+    "act_id": "pa-0151",
+    "terms": [
+      "instruction may note move that the"
+    ]
+  },
+  {
+    "act_id": "pa-0152",
+    "terms": [
+      "may note extend the principl object"
+    ]
+  },
+  {
+    "act_id": "pa-0153",
+    "terms": [
+      "committee may leave vary the term"
+    ]
+  },
+  {
+    "act_id": "pa-0154",
+    "terms": [
+      "the speaker may after deal with"
+    ]
+  },
+  {
+    "act_id": "pa-0155",
+    "terms": [
+      "committee the whole house may note"
+    ]
+  },
+  {
+    "act_id": "pa-0156",
+    "terms": [
+      "member may move that the committee"
+    ]
+  },
+  {
+    "act_id": "pa-0157",
+    "terms": [
+      "the chairperson report progress progress the"
+    ]
+  },
+  {
+    "act_id": "pa-0158",
+    "terms": [
+      "the house may establish other select"
+    ]
+  },
+  {
+    "act_id": "pa-0159",
+    "terms": [
+      "the overall membership subject select committe"
+    ]
+  },
+  {
+    "act_id": "pa-0160",
+    "terms": [
+      "such membership may permanent for limit"
+    ]
+  },
+  {
+    "act_id": "pa-0161",
+    "terms": [
+      "subject select committee may initiate inquiry"
+    ]
+  },
+  {
+    "act_id": "pa-0162",
+    "terms": [
+      "the absence time decide the committee"
+    ]
+  },
+  {
+    "act_id": "pa-0163",
+    "terms": [
+      "the speaker may exercise the chairperson"
+    ]
+  },
+  {
+    "act_id": "pa-0164",
+    "terms": [
+      "except leave the committee select committee"
+    ]
+  },
+  {
+    "act_id": "pa-0165",
+    "terms": [
+      "select committee may meet any place"
+    ]
+  },
+  {
+    "act_id": "pa-0166",
+    "terms": [
+      "committee may meet with some all"
+    ]
+  },
+  {
+    "act_id": "pa-0167",
+    "terms": [
+      "despite paragraph the follow committe may"
+    ]
+  },
+  {
+    "act_id": "pa-0168",
+    "terms": [
+      "two more select committe may hold"
+    ]
+  },
+  {
+    "act_id": "pa-0169",
+    "terms": [
+      "may consider any item business before"
+    ]
+  },
+  {
+    "act_id": "pa-0170",
+    "terms": [
+      "select committee chairperson behalf committee may"
+    ]
+  },
+  {
+    "act_id": "pa-0171",
+    "terms": [
+      "committee with the power send for"
+    ]
+  },
+  {
+    "act_id": "pa-0172",
+    "terms": [
+      "summon may issu the speaker satisfy"
+    ]
+  },
+  {
+    "act_id": "pa-0173",
+    "terms": [
+      "select committee may appoint subcommittee"
+    ]
+  },
+  {
+    "act_id": "pa-0174",
+    "terms": [
+      "committe may prescribe rul for the"
+    ]
+  },
+  {
+    "act_id": "pa-0175",
+    "terms": [
+      "without the express authority the house"
+    ]
+  },
+  {
+    "act_id": "pa-0176",
+    "terms": [
+      "select committee except the privileg committee"
+    ]
+  },
+  {
+    "act_id": "pa-0177",
+    "terms": [
+      "the committee must inform the member"
+    ]
+  },
+  {
+    "act_id": "pa-0178",
+    "terms": [
+      "otherwise the committee may note proce"
+    ]
+  },
+  {
+    "act_id": "pa-0179",
+    "terms": [
+      "the notice must contain"
+    ]
+  },
+  {
+    "act_id": "pa-0180",
+    "terms": [
+      "member may participate remotely the proceeding"
+    ]
+  },
+  {
+    "act_id": "pa-0181",
+    "terms": [
+      "the minister member charge bill other"
+    ]
+  },
+  {
+    "act_id": "pa-0182",
+    "terms": [
+      "one member from any party note"
+    ]
+  },
+  {
+    "act_id": "pa-0183",
+    "terms": [
+      "member participat committe proceeding under this"
+    ]
+  },
+  {
+    "act_id": "pa-0184",
+    "terms": [
+      "select committee may seek the assistance"
+    ]
+  },
+  {
+    "act_id": "pa-0185",
+    "terms": [
+      "adviser may remain present dur relevant"
+    ]
+  },
+  {
+    "act_id": "pa-0186",
+    "terms": [
+      "select committee may"
+    ]
+  },
+  {
+    "act_id": "pa-0187",
+    "terms": [
+      "the chairperson may order any stranger"
+    ]
+  },
+  {
+    "act_id": "pa-0188",
+    "terms": [
+      "the member may exclud for the"
+    ]
+  },
+  {
+    "act_id": "pa-0189",
+    "terms": [
+      "information that wish obtain can obtain"
+    ]
+  },
+  {
+    "act_id": "pa-0190",
+    "terms": [
+      "all stranger must withdraw from meet"
+    ]
+  },
+  {
+    "act_id": "pa-0191",
+    "terms": [
+      "secret evidence may receiv and heard"
+    ]
+  },
+  {
+    "act_id": "pa-0192",
+    "terms": [
+      "except give effect stand order secret"
+    ]
+  },
+  {
+    "act_id": "pa-0193",
+    "terms": [
+      "witness are inform before provide written"
+    ]
+  },
+  {
+    "act_id": "pa-0194",
+    "terms": [
+      "before giv evidence any time while"
+    ]
+  },
+  {
+    "act_id": "pa-0195",
+    "terms": [
+      "all witness are inform before giv"
+    ]
+  },
+  {
+    "act_id": "pa-0196",
+    "terms": [
+      "witness must give reason for any"
+    ]
+  },
+  {
+    "act_id": "pa-0197",
+    "terms": [
+      "person who appear before committee may"
+    ]
+  },
+  {
+    "act_id": "pa-0198",
+    "terms": [
+      "witness may object question the ground"
+    ]
+  },
+  {
+    "act_id": "pa-0199",
+    "terms": [
+      "the committee may decide that the"
+    ]
+  },
+  {
+    "act_id": "pa-0200",
+    "terms": [
+      "the committee may report this fact"
+    ]
+  },
+  {
+    "act_id": "pa-0201",
+    "terms": [
+      "witness may accompany counsel the witnesss"
+    ]
+  },
+  {
+    "act_id": "pa-0202",
+    "terms": [
+      "counsel may"
+    ]
+  },
+  {
+    "act_id": "pa-0203",
+    "terms": [
+      "when the client reputation may seriously"
+    ]
+  },
+  {
+    "act_id": "pa-0204",
+    "terms": [
+      "expens may paid any witness propose"
+    ]
+  },
+  {
+    "act_id": "pa-0205",
+    "terms": [
+      "member who has whether the house"
+    ]
+  },
+  {
+    "act_id": "pa-0206",
+    "terms": [
+      "complaint apparent bias must made writ"
+    ]
+  },
+  {
+    "act_id": "pa-0207",
+    "terms": [
+      "the committee may also invite that"
+    ]
+  },
+  {
+    "act_id": "pa-0208",
+    "terms": [
+      "the committee consider any such request"
+    ]
+  },
+  {
+    "act_id": "pa-0209",
+    "terms": [
+      "the committee may furnish such material"
+    ]
+  },
+  {
+    "act_id": "pa-0210",
+    "terms": [
+      "evidence heard receiv public private allegation"
+    ]
+  },
+  {
+    "act_id": "pa-0211",
+    "terms": [
+      "advice provide committee allegation made against"
+    ]
+  },
+  {
+    "act_id": "pa-0212",
+    "terms": [
+      "any person against whom allegation has"
+    ]
+  },
+  {
+    "act_id": "pa-0213",
+    "terms": [
+      "may ask that further witness give"
+    ]
+  },
+  {
+    "act_id": "pa-0214",
+    "terms": [
+      "the follow proceeding may disclos"
+    ]
+  },
+  {
+    "act_id": "pa-0215",
+    "terms": [
+      "committee may release advice under stand"
+    ]
+  },
+  {
+    "act_id": "pa-0216",
+    "terms": [
+      "committee mak interim report special report"
+    ]
+  },
+  {
+    "act_id": "pa-0217",
+    "terms": [
+      "the committee subcommittee may make its"
+    ]
+  },
+  {
+    "act_id": "pa-0218",
+    "terms": [
+      "the committee may leave motion notice"
+    ]
+  },
+  {
+    "act_id": "pa-0219",
+    "terms": [
+      "differ view must"
+    ]
+  },
+  {
+    "act_id": "pa-0220",
+    "terms": [
+      "bill may introduc"
+    ]
+  },
+  {
+    "act_id": "pa-0221",
+    "terms": [
+      "and bill must show its face"
+    ]
+  },
+  {
+    "act_id": "pa-0222",
+    "terms": [
+      "bill must include distinct clause state"
+    ]
+  },
+  {
+    "act_id": "pa-0223",
+    "terms": [
+      "the distinct clause may refer separate"
+    ]
+  },
+  {
+    "act_id": "pa-0224",
+    "terms": [
+      "every private bill must contain preamble"
+    ]
+  },
+  {
+    "act_id": "pa-0225",
+    "terms": [
+      "state whether the object the bill"
+    ]
+  },
+  {
+    "act_id": "pa-0226",
+    "terms": [
+      "the object the bill can attain"
+    ]
+  },
+  {
+    "act_id": "pa-0227",
+    "terms": [
+      "that repeal expiry must provide for"
+    ]
+  },
+  {
+    "act_id": "pa-0228",
+    "terms": [
+      "bill must relate single subject area"
+    ]
+  },
+  {
+    "act_id": "pa-0229",
+    "terms": [
+      "the amendment deal with interrelat topic"
+    ]
+  },
+  {
+    "act_id": "pa-0230",
+    "terms": [
+      "the follow may note propose the"
+    ]
+  },
+  {
+    "act_id": "pa-0231",
+    "terms": [
+      "the attorney general may indicate the"
+    ]
+  },
+  {
+    "act_id": "pa-0232",
+    "terms": [
+      "the attorney general may present paper"
+    ]
+  },
+  {
+    "act_id": "pa-0233",
+    "terms": [
+      "the member charge must provide print"
+    ]
+  },
+  {
+    "act_id": "pa-0234",
+    "terms": [
+      "legislative statement paper that minister charge"
+    ]
+  },
+  {
+    "act_id": "pa-0235",
+    "terms": [
+      "legislative statement relat that bill may"
+    ]
+  },
+  {
+    "act_id": "pa-0236",
+    "terms": [
+      "bill must read three tim order"
+    ]
+  },
+  {
+    "act_id": "pa-0237",
+    "terms": [
+      "such determination may made respect bill"
+    ]
+  },
+  {
+    "act_id": "pa-0238",
+    "terms": [
+      "associat bill that are set down"
+    ]
+  },
+  {
+    "act_id": "pa-0239",
+    "terms": [
+      "two more member consensu may jointly"
+    ]
+  },
+  {
+    "act_id": "pa-0240",
+    "terms": [
+      "any one the sponsor member may"
+    ]
+  },
+  {
+    "act_id": "pa-0241",
+    "terms": [
+      "the government may with the agreement"
+    ]
+  },
+  {
+    "act_id": "pa-0242",
+    "terms": [
+      "the minister adopt bill for the"
+    ]
+  },
+  {
+    "act_id": "pa-0243",
+    "terms": [
+      "the promoter private bill local bill"
+    ]
+  },
+  {
+    "act_id": "pa-0244",
+    "terms": [
+      "the committee may initiate inquiry receive"
+    ]
+  },
+  {
+    "act_id": "pa-0245",
+    "terms": [
+      "respect bill before another committee the"
+    ]
+  },
+  {
+    "act_id": "pa-0246",
+    "terms": [
+      "the chairperson the legislative scrutiny committee"
+    ]
+  },
+  {
+    "act_id": "pa-0247",
+    "terms": [
+      "the member charge the bill must"
+    ]
+  },
+  {
+    "act_id": "pa-0248",
+    "terms": [
+      "member participat under paragraph may note"
+    ]
+  },
+  {
+    "act_id": "pa-0249",
+    "terms": [
+      "the law change engagement plan must"
+    ]
+  },
+  {
+    "act_id": "pa-0250",
+    "terms": [
+      "the committee that endors the plan"
+    ]
+  },
+  {
+    "act_id": "pa-0251",
+    "terms": [
+      "notice member proposal introduce member bill"
+    ]
+  },
+  {
+    "act_id": "pa-0252",
+    "terms": [
+      "member may note either individually jointly"
+    ]
+  },
+  {
+    "act_id": "pa-0253",
+    "terms": [
+      "any member may indicate the clerk"
+    ]
+  },
+  {
+    "act_id": "pa-0254",
+    "terms": [
+      "urgency may accord the first read"
+    ]
+  },
+  {
+    "act_id": "pa-0255",
+    "terms": [
+      "the member move the bill first"
+    ]
+  },
+  {
+    "act_id": "pa-0256",
+    "terms": [
+      "follow the member speech written notice"
+    ]
+  },
+  {
+    "act_id": "pa-0257",
+    "terms": [
+      "may indicate the term any special"
+    ]
+  },
+  {
+    "act_id": "pa-0258",
+    "terms": [
+      "member may nominate another committee consider"
+    ]
+  },
+  {
+    "act_id": "pa-0259",
+    "terms": [
+      "the committee consider the bill may"
+    ]
+  },
+  {
+    "act_id": "pa-0260",
+    "terms": [
+      "the case private bill local bill"
+    ]
+  },
+  {
+    "act_id": "pa-0261",
+    "terms": [
+      "for the purpos giv its opinion"
+    ]
+  },
+  {
+    "act_id": "pa-0262",
+    "terms": [
+      "new bill must have insert into"
+    ]
+  },
+  {
+    "act_id": "pa-0263",
+    "terms": [
+      "the committee may make amendment that"
+    ]
+  },
+  {
+    "act_id": "pa-0264",
+    "terms": [
+      "amendment may made private bill local"
+    ]
+  },
+  {
+    "act_id": "pa-0265",
+    "terms": [
+      "amendment may lodg later than the"
+    ]
+  },
+  {
+    "act_id": "pa-0266",
+    "terms": [
+      "any relevant amendment that amendment paper"
+    ]
+  },
+  {
+    "act_id": "pa-0267",
+    "terms": [
+      "the chairperson their discretion may put"
+    ]
+  },
+  {
+    "act_id": "pa-0268",
+    "terms": [
+      "committee the whole house may divide"
+    ]
+  },
+  {
+    "act_id": "pa-0269",
+    "terms": [
+      "the amendment paper must show how"
+    ]
+  },
+  {
+    "act_id": "pa-0270",
+    "terms": [
+      "the amendment paper may also set"
+    ]
+  },
+  {
+    "act_id": "pa-0271",
+    "terms": [
+      "the bill set down for third"
+    ]
+  },
+  {
+    "act_id": "pa-0272",
+    "terms": [
+      "referral under paragraph may occur when"
+    ]
+  },
+  {
+    "act_id": "pa-0273",
+    "terms": [
+      "the report may present"
+    ]
+  },
+  {
+    "act_id": "pa-0274",
+    "terms": [
+      "member bill local bill private bill"
+    ]
+  },
+  {
+    "act_id": "pa-0275",
+    "terms": [
+      "prepar the bill for the royal"
+    ]
+  },
+  {
+    "act_id": "pa-0276",
+    "terms": [
+      "for the purpose section the legislation"
+    ]
+  },
+  {
+    "act_id": "pa-0277",
+    "terms": [
+      "minister may refer draft secondary legislation"
+    ]
+  },
+  {
+    "act_id": "pa-0278",
+    "terms": [
+      "the committee investigat complaint about the"
+    ]
+  },
+  {
+    "act_id": "pa-0279",
+    "terms": [
+      "paragraph apply only secondary legislation that"
+    ]
+  },
+  {
+    "act_id": "pa-0280",
+    "terms": [
+      "examin the notice motion and may"
+    ]
+  },
+  {
+    "act_id": "pa-0281",
+    "terms": [
+      "any notice motion for the disallowance"
+    ]
+  },
+  {
+    "act_id": "pa-0282",
+    "terms": [
+      "certificate the government note concurr bill"
+    ]
+  },
+  {
+    "act_id": "pa-0283",
+    "terms": [
+      "certificate the government note concurr change"
+    ]
+  },
+  {
+    "act_id": "pa-0284",
+    "terms": [
+      "for certificate have effect must present"
+    ]
+  },
+  {
+    "act_id": "pa-0285",
+    "terms": [
+      "any certificate may debat the hous"
+    ]
+  },
+  {
+    "act_id": "pa-0286",
+    "terms": [
+      "the government may withdraw certificate any"
+    ]
+  },
+  {
+    "act_id": "pa-0287",
+    "terms": [
+      "certificate relat bill may present only"
+    ]
+  },
+  {
+    "act_id": "pa-0288",
+    "terms": [
+      "the certificate may relate the bill"
+    ]
+  },
+  {
+    "act_id": "pa-0289",
+    "terms": [
+      "examin and may refer report the"
+    ]
+  },
+  {
+    "act_id": "pa-0290",
+    "terms": [
+      "the scrutiny plan must report the"
+    ]
+  },
+  {
+    "act_id": "pa-0291",
+    "terms": [
+      "subject select committe must meet primarily"
+    ]
+  },
+  {
+    "act_id": "pa-0292",
+    "terms": [
+      "select committe may meet that week"
+    ]
+  },
+  {
+    "act_id": "pa-0293",
+    "terms": [
+      "all stag imprest supply bill may"
+    ]
+  },
+  {
+    "act_id": "pa-0294",
+    "terms": [
+      "the finance and expenditure committee must"
+    ]
+  },
+  {
+    "act_id": "pa-0295",
+    "terms": [
+      "any time prior that time the"
+    ]
+  },
+  {
+    "act_id": "pa-0296",
+    "terms": [
+      "the committee must within ten week"
+    ]
+  },
+  {
+    "act_id": "pa-0297",
+    "terms": [
+      "the committee must report the statement"
+    ]
+  },
+  {
+    "act_id": "pa-0298",
+    "terms": [
+      "may recommend change vote"
+    ]
+  },
+  {
+    "act_id": "pa-0299",
+    "terms": [
+      "request committee minister other than the"
+    ]
+  },
+  {
+    "act_id": "pa-0300",
+    "terms": [
+      "all committe must report the house"
+    ]
+  },
+  {
+    "act_id": "pa-0301",
+    "terms": [
+      "the government may select any day"
+    ]
+  },
+  {
+    "act_id": "pa-0302",
+    "terms": [
+      "the debate the question for the"
+    ]
+  },
+  {
+    "act_id": "pa-0303",
+    "terms": [
+      "the debate the third read the"
+    ]
+  },
+  {
+    "act_id": "pa-0304",
+    "terms": [
+      "the debate the second read appropriation"
+    ]
+  },
+  {
+    "act_id": "pa-0305",
+    "terms": [
+      "three hour more hear evidence which"
+    ]
+  },
+  {
+    "act_id": "pa-0306",
+    "terms": [
+      "the committee may leave vary the"
+    ]
+  },
+  {
+    "act_id": "pa-0307",
+    "terms": [
+      "the annual review that organisation still"
+    ]
+  },
+  {
+    "act_id": "pa-0308",
+    "terms": [
+      "the annual review debate must complet"
+    ]
+  },
+  {
+    "act_id": "pa-0309",
+    "terms": [
+      "the committee may designate the period"
+    ]
+  },
+  {
+    "act_id": "pa-0310",
+    "terms": [
+      "such motion may second"
+    ]
+  },
+  {
+    "act_id": "pa-0311",
+    "terms": [
+      "any amendment the motion for address"
+    ]
+  },
+  {
+    "act_id": "pa-0312",
+    "terms": [
+      "the first sitt day each year"
+    ]
+  },
+  {
+    "act_id": "pa-0313",
+    "terms": [
+      "the prime minister statement must provide"
+    ]
+  },
+  {
+    "act_id": "pa-0314",
+    "terms": [
+      "minister may make statement inform the"
+    ]
+  },
+  {
+    "act_id": "pa-0315",
+    "terms": [
+      "copy the statement should deliver the"
+    ]
+  },
+  {
+    "act_id": "pa-0316",
+    "terms": [
+      "follow the comment and question under"
+    ]
+  },
+  {
+    "act_id": "pa-0317",
+    "terms": [
+      "personal explanation may note debat"
+    ]
+  },
+  {
+    "act_id": "pa-0318",
+    "terms": [
+      "claim have been misrepresent dur the"
+    ]
+  },
+  {
+    "act_id": "pa-0319",
+    "terms": [
+      "application under paragraph must made writ"
+    ]
+  },
+  {
+    "act_id": "pa-0320",
+    "terms": [
+      "the speaker may treat matter privilege"
+    ]
+  },
+  {
+    "act_id": "pa-0321",
+    "terms": [
+      "member who has note made maiden"
+    ]
+  },
+  {
+    "act_id": "pa-0322",
+    "terms": [
+      "petition must address the house representativ"
+    ]
+  },
+  {
+    "act_id": "pa-0323",
+    "terms": [
+      "petition must english ori"
+    ]
+  },
+  {
+    "act_id": "pa-0324",
+    "terms": [
+      "petition may paper petition electronic petition"
+    ]
+  },
+  {
+    "act_id": "pa-0325",
+    "terms": [
+      "the clerk may refuse host electronic"
+    ]
+  },
+  {
+    "act_id": "pa-0326",
+    "terms": [
+      "before refus host petition under paragraph"
+    ]
+  },
+  {
+    "act_id": "pa-0327",
+    "terms": [
+      "the speaker after consult the petition"
+    ]
+  },
+  {
+    "act_id": "pa-0328",
+    "terms": [
+      "petition must include"
+    ]
+  },
+  {
+    "act_id": "pa-0329",
+    "terms": [
+      "petition must"
+    ]
+  },
+  {
+    "act_id": "pa-0330",
+    "terms": [
+      "for each petition the clerk must"
+    ]
+  },
+  {
+    "act_id": "pa-0331",
+    "terms": [
+      "the clerk may publish"
+    ]
+  },
+  {
+    "act_id": "pa-0332",
+    "terms": [
+      "the petitioner the person who represent"
+    ]
+  },
+  {
+    "act_id": "pa-0333",
+    "terms": [
+      "any person may sign petition indicate"
+    ]
+  },
+  {
+    "act_id": "pa-0334",
+    "terms": [
+      "person must provide their full name"
+    ]
+  },
+  {
+    "act_id": "pa-0335",
+    "terms": [
+      "person must also provide their email"
+    ]
+  },
+  {
+    "act_id": "pa-0336",
+    "terms": [
+      "the petitioner must set close date"
+    ]
+  },
+  {
+    "act_id": "pa-0337",
+    "terms": [
+      "signatur may copy otherwise transferr petition"
+    ]
+  },
+  {
+    "act_id": "pa-0338",
+    "terms": [
+      "member may note present petition for"
+    ]
+  },
+  {
+    "act_id": "pa-0339",
+    "terms": [
+      "the presentation petition may occur any"
+    ]
+  },
+  {
+    "act_id": "pa-0340",
+    "terms": [
+      "electronic petition can present only present"
+    ]
+  },
+  {
+    "act_id": "pa-0341",
+    "terms": [
+      "may refer petition minister for response"
+    ]
+  },
+  {
+    "act_id": "pa-0342",
+    "terms": [
+      "may group petition about similar topic"
+    ]
+  },
+  {
+    "act_id": "pa-0343",
+    "terms": [
+      "the petition committee may"
+    ]
+  },
+  {
+    "act_id": "pa-0344",
+    "terms": [
+      "the minister must respond the petition"
+    ]
+  },
+  {
+    "act_id": "pa-0345",
+    "terms": [
+      "paper may present the house the"
+    ]
+  },
+  {
+    "act_id": "pa-0346",
+    "terms": [
+      "member may point order require the"
+    ]
+  },
+  {
+    "act_id": "pa-0347",
+    "terms": [
+      "the minister must then table the"
+    ]
+  },
+  {
+    "act_id": "pa-0348",
+    "terms": [
+      "the document must tabl within reasonable"
+    ]
+  },
+  {
+    "act_id": "pa-0349",
+    "terms": [
+      "question may put minister relat"
+    ]
+  },
+  {
+    "act_id": "pa-0350",
+    "terms": [
+      "written question may put the speaker"
+    ]
+  },
+  {
+    "act_id": "pa-0351",
+    "terms": [
+      "question must concise and note contain"
+    ]
+  },
+  {
+    "act_id": "pa-0352",
+    "terms": [
+      "question must note seek legal opinion"
+    ]
+  },
+  {
+    "act_id": "pa-0353",
+    "terms": [
+      "written question must note repeat the"
+    ]
+  },
+  {
+    "act_id": "pa-0354",
+    "terms": [
+      "inadvertence such notice accept may subsequently"
+    ]
+  },
+  {
+    "act_id": "pa-0355",
+    "terms": [
+      "notice oral question must lodg writ"
+    ]
+  },
+  {
+    "act_id": "pa-0356",
+    "terms": [
+      "twelve oral question minister may accept"
+    ]
+  },
+  {
+    "act_id": "pa-0357",
+    "terms": [
+      "dur session parliament notice written question"
+    ]
+  },
+  {
+    "act_id": "pa-0358",
+    "terms": [
+      "may lodg with the clerk only"
+    ]
+  },
+  {
+    "act_id": "pa-0359",
+    "terms": [
+      "must sign way electronic signature member"
+    ]
+  },
+  {
+    "act_id": "pa-0360",
+    "terms": [
+      "the reply written question must lodg"
+    ]
+  },
+  {
+    "act_id": "pa-0361",
+    "terms": [
+      "member may ask oral question behalf"
+    ]
+  },
+  {
+    "act_id": "pa-0362",
+    "terms": [
+      "minister parliamentary under secretary may answer"
+    ]
+  },
+  {
+    "act_id": "pa-0363",
+    "terms": [
+      "answer that seek address the question"
+    ]
+  },
+  {
+    "act_id": "pa-0364",
+    "terms": [
+      "the reply any question must concise"
+    ]
+  },
+  {
+    "act_id": "pa-0365",
+    "terms": [
+      "urgent question question minister that the"
+    ]
+  },
+  {
+    "act_id": "pa-0366",
+    "terms": [
+      "member who wish ask urgent question"
+    ]
+  },
+  {
+    "act_id": "pa-0367",
+    "terms": [
+      "the written statement must provide least"
+    ]
+  },
+  {
+    "act_id": "pa-0368",
+    "terms": [
+      "the speaker may allow the urgent"
+    ]
+  },
+  {
+    "act_id": "pa-0369",
+    "terms": [
+      "this announcement may the speaker discretion"
+    ]
+  },
+  {
+    "act_id": "pa-0370",
+    "terms": [
+      "only one urgent debate may held"
+    ]
+  },
+  {
+    "act_id": "pa-0371",
+    "terms": [
+      "dur general debate member may raise"
+    ]
+  },
+  {
+    "act_id": "pa-0372",
+    "terms": [
+      "recommendation under paragraph may note made"
+    ]
+  },
+  {
+    "act_id": "pa-0373",
+    "terms": [
+      "the committee may develop review code"
+    ]
+  },
+  {
+    "act_id": "pa-0374",
+    "terms": [
+      "national interest analysi must address the"
+    ]
+  },
+  {
+    "act_id": "pa-0375",
+    "terms": [
+      "the measur which could should adopt"
+    ]
+  },
+  {
+    "act_id": "pa-0376",
+    "terms": [
+      "relation paragraph national interest analysi must"
+    ]
+  },
+  {
+    "act_id": "pa-0377",
+    "terms": [
+      "the case treaty that has been"
+    ]
+  },
+  {
+    "act_id": "pa-0378",
+    "terms": [
+      "the committee must draw this the"
+    ]
+  },
+  {
+    "act_id": "pa-0379",
+    "terms": [
+      "matter privilege relat the conduct stranger"
+    ]
+  },
+  {
+    "act_id": "pa-0380",
+    "terms": [
+      "member who mak allegation breach privilege"
+    ]
+  },
+  {
+    "act_id": "pa-0381",
+    "terms": [
+      "the house may treat contempt any"
+    ]
+  },
+  {
+    "act_id": "pa-0382",
+    "terms": [
+      "the clerk and other officer the"
+    ]
+  },
+  {
+    "act_id": "pa-0383",
+    "terms": [
+      "debat note otherwise provide for debate"
+    ]
+  },
+  {
+    "act_id": "pa-0384",
+    "terms": [
+      "committe the whole house debate"
+    ]
+  },
+  {
+    "act_id": "pa-0385",
+    "terms": [
+      "second read bill debate"
+    ]
+  },
+  {
+    "act_id": "pa-0386",
+    "terms": [
+      "committee the whole house debate"
+    ]
+  },
+  {
+    "act_id": "pa-0387",
+    "terms": [
+      "imprest supply bill debate"
+    ]
+  },
+  {
+    "act_id": "pa-0388",
+    "terms": [
+      "debat budget policy statement debate"
+    ]
+  },
+  {
+    "act_id": "pa-0389",
+    "terms": [
+      "debat statement long term fiscal position"
+    ]
+  },
+  {
+    "act_id": "pa-0390",
+    "terms": [
+      "address reply debate"
+    ]
+  },
+  {
+    "act_id": "pa-0391",
+    "terms": [
+      "debate prime minister statement debate"
+    ]
+  },
+  {
+    "act_id": "pa-0392",
+    "terms": [
+      "ministerial statement debate"
+    ]
+  },
+  {
+    "act_id": "pa-0393",
+    "terms": [
+      "maiden statement debate"
+    ]
+  },
+  {
+    "act_id": "pa-0394",
+    "terms": [
+      "urgent debate debate"
+    ]
+  },
+  {
+    "act_id": "pa-0395",
+    "terms": [
+      "general debate each wednesday debate"
+    ]
+  },
+  {
+    "act_id": "pa-0396",
+    "terms": [
+      "person mak decision the course comply"
+    ]
+  },
+  {
+    "act_id": "pa-0397",
+    "terms": [
+      "effective date the return mean the"
+    ]
+  },
+  {
+    "act_id": "pa-0398",
+    "terms": [
+      "other specify interest mean matter activity"
+    ]
+  },
+  {
+    "act_id": "pa-0399",
+    "terms": [
+      "pecuniary interest mean matter activity financial"
+    ]
+  },
+  {
+    "act_id": "pa-0400",
+    "terms": [
+      "every member must make initial return"
+    ]
+  },
+  {
+    "act_id": "pa-0401",
+    "terms": [
+      "january march april may"
+    ]
+  },
+  {
+    "act_id": "pa-0402",
+    "terms": [
+      "every member must make annual return"
+    ]
+  },
+  {
+    "act_id": "pa-0403",
+    "terms": [
+      "every return must contain the follow"
+    ]
+  },
+  {
+    "act_id": "pa-0404",
+    "terms": [
+      "indirect interest that held aris through"
+    ]
+  },
+  {
+    "act_id": "pa-0405",
+    "terms": [
+      "for the purpos subclause and member"
+    ]
+  },
+  {
+    "act_id": "pa-0406",
+    "terms": [
+      "member note require disclose any interest"
+    ]
+  },
+  {
+    "act_id": "pa-0407",
+    "terms": [
+      "description each gift and the name"
+    ]
+  },
+  {
+    "act_id": "pa-0408",
+    "terms": [
+      "the information referr subclause does note"
+    ]
+  },
+  {
+    "act_id": "pa-0409",
+    "terms": [
+      "may benefit significantly from the pecuniary"
+    ]
+  },
+  {
+    "act_id": "pa-0410",
+    "terms": [
+      "for the purpose subclause entity company"
+    ]
+  },
+  {
+    "act_id": "pa-0411",
+    "terms": [
+      "return must either"
+    ]
+  },
+  {
+    "act_id": "pa-0412",
+    "terms": [
+      "member who has reasonable ground believe"
+    ]
+  },
+  {
+    "act_id": "pa-0413",
+    "terms": [
+      "the request must writ sign and"
+    ]
+  },
+  {
+    "act_id": "pa-0414",
+    "terms": [
+      "member who mak request for inquiry"
+    ]
+  },
+  {
+    "act_id": "pa-0415",
+    "terms": [
+      "may involve breach the obligation make"
+    ]
+  },
+  {
+    "act_id": "pa-0416",
+    "terms": [
+      "the registrar must inform the member"
+    ]
+  },
+  {
+    "act_id": "pa-0417",
+    "terms": [
+      "must invite the member who the"
+    ]
+  },
+  {
+    "act_id": "pa-0418",
+    "terms": [
+      "may seek further information from the"
+    ]
+  },
+  {
+    "act_id": "pa-0419",
+    "terms": [
+      "may seek assistance advice from the"
+    ]
+  },
+  {
+    "act_id": "pa-0420",
+    "terms": [
+      "may disclose any return return and"
+    ]
+  },
+  {
+    "act_id": "pa-0421",
+    "terms": [
+      "the registrar may"
+    ]
+  },
+  {
+    "act_id": "pa-0422",
+    "terms": [
+      "report the house any other matter"
+    ]
+  },
+  {
+    "act_id": "pa-0423",
+    "terms": [
+      "all return and information disclos person"
+    ]
+  },
+  {
+    "act_id": "pa-0424",
+    "terms": [
+      "must communicate the result the inquiry"
+    ]
+  },
+  {
+    "act_id": "pa-0425",
+    "terms": [
+      "the registrar must within days the"
+    ]
+  },
+  {
+    "act_id": "pa-0426",
+    "terms": [
+      "prepar the summary the registrar may"
+    ]
+  },
+  {
+    "act_id": "pa-0427",
+    "terms": [
+      "soon practicable after receiv summary from"
+    ]
+  },
+  {
+    "act_id": "pa-0428",
+    "terms": [
+      "the registrar must ensure the summary"
+    ]
+  },
+  {
+    "act_id": "pa-0429",
+    "terms": [
+      "soon possible after becom aware any"
+    ]
+  },
+  {
+    "act_id": "pa-0430",
+    "terms": [
+      "from time time the registrar must"
+    ]
+  },
+  {
+    "act_id": "pa-0431",
+    "terms": [
+      "all return and information relat individual"
+    ]
+  },
+  {
+    "act_id": "pa-0432",
+    "terms": [
+      "every notice must head with the"
+    ]
+  },
+  {
+    "act_id": "pa-0433",
+    "terms": [
+      "the notice must state"
+    ]
+  },
+  {
+    "act_id": "pa-0434",
+    "terms": [
+      "the address the promoter the promoter"
+    ]
+  },
+  {
+    "act_id": "pa-0435",
+    "terms": [
+      "for private bill affect any land"
+    ]
+  },
+  {
+    "act_id": "pa-0436",
+    "terms": [
+      "the promoter the promoter agent must"
+    ]
+  },
+  {
+    "act_id": "pa-0437",
+    "terms": [
+      "without limit the generality paragraph notice"
+    ]
+  },
+  {
+    "act_id": "pa-0438",
+    "terms": [
+      "the bill may affect the public"
+    ]
+  },
+  {
+    "act_id": "pa-0439",
+    "terms": [
+      "the bill may affect liability under"
+    ]
+  },
+  {
+    "act_id": "pa-0440",
+    "terms": [
+      "the promoter local bill must give"
+    ]
+  },
+  {
+    "act_id": "pa-0441",
+    "terms": [
+      "the chief executive the promoter local"
+    ]
+  },
+  {
+    "act_id": "pa-0442",
+    "terms": [
+      "any notice deliver sent may include"
+    ]
+  },
+  {
+    "act_id": "pa-0443",
+    "terms": [
+      "the time the first publication notice"
+    ]
+  },
+  {
+    "act_id": "pa-0444",
+    "terms": [
+      "each copy the bill must open"
+    ]
+  },
+  {
+    "act_id": "pa-0445",
+    "terms": [
+      "description the land together with true"
+    ]
+  },
+  {
+    "act_id": "pa-0446",
+    "terms": [
+      "both the description and any true"
+    ]
+  },
+  {
+    "act_id": "pa-0447",
+    "terms": [
+      "all copy the certify description and"
+    ]
+  },
+  {
+    "act_id": "pa-0448",
+    "terms": [
+      "the minister local government may initiate"
+    ]
+  },
+  {
+    "act_id": "pa-0449",
+    "terms": [
+      "any local authority may apply the"
+    ]
+  },
+  {
+    "act_id": "pa-0450",
+    "terms": [
+      "every application must accompany"
+    ]
+  },
+  {
+    "act_id": "pa-0451",
+    "terms": [
+      "the certificate must"
+    ]
+  },
+  {
+    "act_id": "pa-0452",
+    "terms": [
+      "the minister may also include local"
+    ]
+  },
+  {
+    "act_id": "pa-0453",
+    "terms": [
+      "these may include local legislation bill"
+    ]
+  },
+  {
+    "act_id": "pa-0454",
+    "terms": [
+      "permitt person must only make imag"
+    ]
+  },
+  {
+    "act_id": "pa-0455",
+    "terms": [
+      "that failure may treat contempt"
+    ]
+  },
+  {
+    "act_id": "pa-0456",
+    "terms": [
+      "any broadcast rebroadcast official coverage must"
+    ]
+  },
+  {
+    "act_id": "pa-0457",
+    "terms": [
+      "excerpt official coverage must note used"
+    ]
+  },
+  {
+    "act_id": "pa-0458",
+    "terms": [
+      "the speaker may"
+    ]
+  },
+  {
+    "act_id": "pa-0459",
+    "terms": [
+      "the speaker may report the determination"
+    ]
+  },
+  {
+    "act_id": "pa-0460",
+    "terms": [
+      "the privileg committee when report question"
+    ]
+  },
+  {
+    "act_id": "pa-0461",
+    "terms": [
+      "the privileg committee may make special"
+    ]
+  },
+  {
+    "act_id": "pa-0462",
+    "terms": [
+      "may revoke the speaker either response"
+    ]
+  },
+  {
+    "act_id": "pa-0463",
+    "terms": [
+      "its report the declaration inconsistency the"
+    ]
+  },
+  {
+    "act_id": "pa-0464",
+    "terms": [
+      "dur their speech member may ask"
+    ]
+  },
+  {
+    "act_id": "pa-0465",
+    "terms": [
+      "member tied what the member said"
+    ]
+  },
+  {
+    "act_id": "pa-0466",
+    "terms": [
+      "hansard record what the member says"
+    ]
+  },
+  {
+    "act_id": "pa-0467",
+    "terms": [
+      "member can make statement about their"
+    ]
+  },
+  {
+    "act_id": "pa-0468",
+    "terms": [
+      "whilst matter may include urgency motion"
+    ]
+  },
+  {
+    "act_id": "pa-0469",
+    "terms": [
+      "exceptionally may necessary for the house"
+    ]
+  },
+  {
+    "act_id": "pa-0470",
+    "terms": [
+      "they should indicate the chair where"
+    ]
+  },
+  {
+    "act_id": "pa-0471",
+    "terms": [
+      "although there rule which state how"
+    ]
+  },
+  {
+    "act_id": "pa-0472",
+    "terms": [
+      "before motion withdraw any amendment propose"
+    ]
+  },
+  {
+    "act_id": "pa-0473",
+    "terms": [
+      "must equally vigilant defend the court"
+    ]
+  },
+  {
+    "act_id": "pa-0474",
+    "terms": [
+      "specific charg against judge must brought"
+    ]
+  },
+  {
+    "act_id": "pa-0475",
+    "terms": [
+      "judgment court may read and criticis"
+    ]
+  },
+  {
+    "act_id": "pa-0476",
+    "terms": [
+      "commercial position other public position that"
+    ]
+  },
+  {
+    "act_id": "pa-0477",
+    "terms": [
+      "member should distinguish between quot spous"
+    ]
+  },
+  {
+    "act_id": "pa-0478",
+    "terms": [
+      "general debat all debat should note"
+    ]
+  },
+  {
+    "act_id": "pa-0479",
+    "terms": [
+      "but remark must confin the point"
+    ]
+  },
+  {
+    "act_id": "pa-0480",
+    "terms": [
+      "member may suggest that party was"
+    ]
+  },
+  {
+    "act_id": "pa-0481",
+    "terms": [
+      "temperate and decorou language should used"
+    ]
+  },
+  {
+    "act_id": "pa-0482",
+    "terms": [
+      "other word should used"
+    ]
+  },
+  {
+    "act_id": "pa-0483",
+    "terms": [
+      "should withdrawal and apology without qualification"
+    ]
+  },
+  {
+    "act_id": "pa-0484",
+    "terms": [
+      "without particular evidence the word whip"
+    ]
+  },
+  {
+    "act_id": "pa-0485",
+    "terms": [
+      "long they represent the particular party"
+    ]
+  },
+  {
+    "act_id": "pa-0486",
+    "terms": [
+      "that case the member may cast"
+    ]
+  },
+  {
+    "act_id": "pa-0487",
+    "terms": [
+      "the fact that the house may"
+    ]
+  },
+  {
+    "act_id": "pa-0488",
+    "terms": [
+      "clearly note intend the stand order"
+    ]
+  },
+  {
+    "act_id": "pa-0489",
+    "terms": [
+      "before the door are lock and"
+    ]
+  },
+  {
+    "act_id": "pa-0490",
+    "terms": [
+      "the whip can exercise that proxy"
+    ]
+  },
+  {
+    "act_id": "pa-0491",
+    "terms": [
+      "nobody else can that and amount"
+    ]
+  },
+  {
+    "act_id": "pa-0492",
+    "terms": [
+      "can communicat orally for example telephone"
+    ]
+  },
+  {
+    "act_id": "pa-0493",
+    "terms": [
+      "there convention that committe may note"
+    ]
+  },
+  {
+    "act_id": "pa-0494",
+    "terms": [
+      "but witness prison the proper course"
+    ]
+  },
+  {
+    "act_id": "pa-0495",
+    "terms": [
+      "committee should note proce prison examine"
+    ]
+  },
+  {
+    "act_id": "pa-0496",
+    "terms": [
+      "then that point the meet should"
+    ]
+  },
+  {
+    "act_id": "pa-0497",
+    "terms": [
+      "committee minut should indicate that member"
+    ]
+  },
+  {
+    "act_id": "pa-0498",
+    "terms": [
+      "member attend committee meeting remotely must"
+    ]
+  },
+  {
+    "act_id": "pa-0499",
+    "terms": [
+      "the period exclusion may note exce"
+    ]
+  },
+  {
+    "act_id": "pa-0500",
+    "terms": [
+      "administrative law concept may help elucidate"
+    ]
+  },
+  {
+    "act_id": "pa-0501",
+    "terms": [
+      "there can warrant for construct set"
+    ]
+  },
+  {
+    "act_id": "pa-0502",
+    "terms": [
+      "rul speaker kidd report the privileg"
+    ]
+  },
+  {
+    "act_id": "pa-0503",
+    "terms": [
+      "however cas involv significant personal safety"
+    ]
+  },
+  {
+    "act_id": "pa-0504",
+    "terms": [
+      "the question whether bill local bill"
+    ]
+  },
+  {
+    "act_id": "pa-0505",
+    "terms": [
+      "bill deal with crown land particular"
+    ]
+  },
+  {
+    "act_id": "pa-0506",
+    "terms": [
+      "propose amendment must have common purpose"
+    ]
+  },
+  {
+    "act_id": "pa-0507",
+    "terms": [
+      "she cant part this debate"
+    ]
+  },
+  {
+    "act_id": "pa-0508",
+    "terms": [
+      "select committe should have six month"
+    ]
+  },
+  {
+    "act_id": "pa-0509",
+    "terms": [
+      "the legislative process would enhanc select"
+    ]
+  },
+  {
+    "act_id": "pa-0510",
+    "terms": [
+      "minister should reasonable about the amount"
+    ]
+  },
+  {
+    "act_id": "pa-0511",
+    "terms": [
+      "select committe and adviser should exercise"
+    ]
+  },
+  {
+    "act_id": "pa-0512",
+    "terms": [
+      "particular they should have regard the"
+    ]
+  },
+  {
+    "act_id": "pa-0513",
+    "terms": [
+      "defer the three month amendment state"
+    ]
+  },
+  {
+    "act_id": "pa-0514",
+    "terms": [
+      "member may note seek refer the"
+    ]
+  },
+  {
+    "act_id": "pa-0515",
+    "terms": [
+      "member may the second read bill"
+    ]
+  },
+  {
+    "act_id": "pa-0516",
+    "terms": [
+      "may adverse"
+    ]
+  },
+  {
+    "act_id": "pa-0517",
+    "terms": [
+      "may reviv any subsequent day motion"
+    ]
+  },
+  {
+    "act_id": "pa-0518",
+    "terms": [
+      "the government can move the second"
+    ]
+  },
+  {
+    "act_id": "pa-0519",
+    "terms": [
+      "amendment must draft with some precision"
+    ]
+  },
+  {
+    "act_id": "pa-0520",
+    "terms": [
+      "must offer seriou alternative form word"
+    ]
+  },
+  {
+    "act_id": "pa-0521",
+    "terms": [
+      "once the debate part conclud the"
+    ]
+  },
+  {
+    "act_id": "pa-0522",
+    "terms": [
+      "nor may member through the bill"
+    ]
+  },
+  {
+    "act_id": "pa-0523",
+    "terms": [
+      "the propose amendment change should rul"
+    ]
+  },
+  {
+    "act_id": "pa-0524",
+    "terms": [
+      "there noth the stand order specify"
+    ]
+  },
+  {
+    "act_id": "pa-0525",
+    "terms": [
+      "must given the name the government"
+    ]
+  },
+  {
+    "act_id": "pa-0526",
+    "terms": [
+      "however the veto certificate may debat"
+    ]
+  },
+  {
+    "act_id": "pa-0527",
+    "terms": [
+      "that minister must the minister chair"
+    ]
+  },
+  {
+    "act_id": "pa-0528",
+    "terms": [
+      "member can speak and have his"
+    ]
+  },
+  {
+    "act_id": "pa-0529",
+    "terms": [
+      "personal explanation can used about answer"
+    ]
+  },
+  {
+    "act_id": "pa-0530",
+    "terms": [
+      "request for personal explanation should made"
+    ]
+  },
+  {
+    "act_id": "pa-0531",
+    "terms": [
+      "denial member charge insinuation statement imput"
+    ]
+  },
+  {
+    "act_id": "pa-0532",
+    "terms": [
+      "and member hav deny statement another"
+    ]
+  },
+  {
+    "act_id": "pa-0533",
+    "terms": [
+      "member denial the accuracy statement attribut"
+    ]
+  },
+  {
+    "act_id": "pa-0534",
+    "terms": [
+      "but the event that gave rise"
+    ]
+  },
+  {
+    "act_id": "pa-0535",
+    "terms": [
+      "for the purpos stand order final"
+    ]
+  },
+  {
+    "act_id": "pa-0536",
+    "terms": [
+      "member may lodge question the name"
+    ]
+  },
+  {
+    "act_id": "pa-0537",
+    "terms": [
+      "question should address the minister primarily"
+    ]
+  },
+  {
+    "act_id": "pa-0538",
+    "terms": [
+      "minister whom question misdirect may request"
+    ]
+  },
+  {
+    "act_id": "pa-0539",
+    "terms": [
+      "the minister should transfer the question"
+    ]
+  },
+  {
+    "act_id": "pa-0540",
+    "terms": [
+      "there can question"
+    ]
+  },
+  {
+    "act_id": "pa-0541",
+    "terms": [
+      "the prime minister note answerable for"
+    ]
+  },
+  {
+    "act_id": "pa-0542",
+    "terms": [
+      "connection hav been made matter ministerial"
+    ]
+  },
+  {
+    "act_id": "pa-0543",
+    "terms": [
+      "although considerable weight must given minister"
+    ]
+  },
+  {
+    "act_id": "pa-0544",
+    "terms": [
+      "informative answer must given"
+    ]
+  },
+  {
+    "act_id": "pa-0545",
+    "terms": [
+      "the chair can call for submission"
+    ]
+  },
+  {
+    "act_id": "pa-0546",
+    "terms": [
+      "opinion can sought and will given"
+    ]
+  },
+  {
+    "act_id": "pa-0547",
+    "terms": [
+      "why note then must only have"
+    ]
+  },
+  {
+    "act_id": "pa-0548",
+    "terms": [
+      "all issu relat the acceptance question"
+    ]
+  },
+  {
+    "act_id": "pa-0549",
+    "terms": [
+      "the denial the leader the opposition"
+    ]
+  },
+  {
+    "act_id": "pa-0550",
+    "terms": [
+      "question whose plain purpose damag name"
+    ]
+  },
+  {
+    "act_id": "pa-0551",
+    "terms": [
+      "doubt about the word question should"
+    ]
+  },
+  {
+    "act_id": "pa-0552",
+    "terms": [
+      "member must authoris ask question behalf"
+    ]
+  },
+  {
+    "act_id": "pa-0553",
+    "terms": [
+      "the authority will imply when member"
+    ]
+  },
+  {
+    "act_id": "pa-0554",
+    "terms": [
+      "they should give the speaker notice"
+    ]
+  },
+  {
+    "act_id": "pa-0555",
+    "terms": [
+      "supplementary question should contain only one"
+    ]
+  },
+  {
+    "act_id": "pa-0556",
+    "terms": [
+      "member may note ask several supplementary"
+    ]
+  },
+  {
+    "act_id": "pa-0557",
+    "terms": [
+      "all tim minister should consciou that"
+    ]
+  },
+  {
+    "act_id": "pa-0558",
+    "terms": [
+      "statement fact question must authenticat"
+    ]
+  },
+  {
+    "act_id": "pa-0559",
+    "terms": [
+      "answer must relevant the subject matter"
+    ]
+  },
+  {
+    "act_id": "pa-0560",
+    "terms": [
+      "therefore the information request written question"
+    ]
+  },
+  {
+    "act_id": "pa-0561",
+    "terms": [
+      "anyone giv inaccurate information written reply"
+    ]
+  },
+  {
+    "act_id": "pa-0562",
+    "terms": [
+      "that obligation apply even though the"
+    ]
+  },
+  {
+    "act_id": "pa-0563",
+    "terms": [
+      "the absence action the part the"
+    ]
+  },
+  {
+    "act_id": "pa-0564",
+    "terms": [
+      "allegation can never constitute particular case"
+    ]
+  },
+  {
+    "act_id": "pa-0565",
+    "terms": [
+      "there will other occasion which can"
+    ]
+  },
+  {
+    "act_id": "pa-0566",
+    "terms": [
+      "hold complaint may lodg with the"
+    ]
+  },
+  {
+    "act_id": "pa-0567",
+    "terms": [
+      "each breach privilege should taken separately"
+    ]
+  },
+  {
+    "act_id": "pa-0568",
+    "terms": [
+      "the notice motion should rul out"
+    ]
+  }
+]

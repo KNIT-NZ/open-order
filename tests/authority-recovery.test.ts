@@ -12,7 +12,9 @@ import {
   unitGovernsAskedAct,
   type PlannerActRecord,
 } from "../lib/ai/authority-recovery";
-import { storedProvisionCount, type OperativeProvision } from "../lib/ai/act-identity";
+import { askedActId, storedProvisionCount, type OperativeProvision } from "../lib/ai/act-identity";
+import inventory from "../lib/ai/procedural-act-inventory.json";
+import storedProvisions from "../lib/ai/operative-provision-data.json";
 import { applyCodeAdmission, type V40Authority, type V40Review } from "../lib/ai/scenario-adjudication";
 import type { AiGenerateJsonRequest, AiStreamTextRequest } from "../lib/ai/types";
 import { quoteAttestsActAndObject } from "../lib/procedural-mechanisms";
@@ -48,11 +50,15 @@ const EXPLAIN_QUESTION = "Explain the rule on suspending the sitting.";
 const WITHDRAW_QUESTION = "May a member withdraw a notice of motion?";
 const SPEAK_QUESTION = "May a member speak twice to a synthetic question?";
 
-const SUSPEND_ACT: OperativeProvision = { act_id: "act:suspend:sitting", deontic: "may" };
-const SUSPEND_BAR: OperativeProvision = { act_id: "act:suspend:sitting", deontic: "may_not" };
-const WITHDRAW_ACT: OperativeProvision = { act_id: "act:withdraw:notice", deontic: "may" };
-const PROROGUE_ACT: OperativeProvision = { act_id: "act:prorogue:sitting", deontic: "may" };
-const POSTPONE_ACT: OperativeProvision = { act_id: "act:postpone:division", deontic: "may" };
+const suspendId = askedActId(SUSPEND, SUSPEND_QUESTION);
+const withdrawId = askedActId(WITHDRAW, WITHDRAW_QUESTION);
+const speakId = askedActId(SPEAK_ACT, SPEAK_QUESTION);
+if (!suspendId || !withdrawId || !speakId) throw new Error("inventory did not resolve the asked acts");
+const SUSPEND_ACT: OperativeProvision = { act_id: suspendId, deontic: "may" };
+const SUSPEND_BAR: OperativeProvision = { act_id: suspendId, deontic: "may_not" };
+const WITHDRAW_ACT: OperativeProvision = { act_id: withdrawId, deontic: "may" };
+const PROROGUE_ACT: OperativeProvision = { act_id: "pa-other", deontic: "may" };
+const POSTPONE_ACT: OperativeProvision = { act_id: "pa-division", deontic: "may" };
 
 function unit(label: string, id: string, body: string, provisions?: OperativeProvision[]): ProceduralSearchResult {
   return {
@@ -83,7 +89,7 @@ test("a stored act identity keeps the provision, including other words and a pro
   assert.equal(quoteAttestsActAndObject(ADJOURN, SUSPEND.action, SUSPEND.verb, SUSPEND.object), false);
   assert.ok(storedProvisionCount() > 0);
   assert.equal(unitGovernsAskedAct({ sectionId: "so-50" }, SUSPEND, SUSPEND_QUESTION), true);
-  assert.equal(unitGovernsAskedAct({ sectionId: "so-50" }, { action: "debate the sitting", verb: "debate", object: "sitting" }, SUSPEND_QUESTION), false);
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-50" }, { action: "debate the sitting", verb: "debate", object: "sitting" }, "May a member debate the sitting?"), false);
   const MOVE = { action: "move a motion to suspend Standing Orders", verb: "move", object: "motion" };
   assert.equal(unitGovernsAskedAct({ sectionId: "so-4" }, MOVE, "May a member move a motion to suspend Standing Orders?"), true);
   const MEETING = "May the committee suspend the meeting?";
@@ -100,13 +106,23 @@ test("a stored act identity keeps the provision, including other words and a pro
   }
   assert.equal(unitGovernsAskedAct({ operativeProvisions: [SUSPEND_BAR] }, SUSPEND, SUSPEND_QUESTION), true);
   assert.equal(unitGovernsAskedAct({ operativeProvisions: [WITHDRAW_ACT] }, WITHDRAW, WITHDRAW_QUESTION), true);
-  assert.equal(unitGovernsAskedAct({ operativeProvisions: [{ act_id: "act:speak:question", deontic: "may_not" }] }, SPEAK_ACT, SPEAK_QUESTION), true);
+  assert.equal(unitGovernsAskedAct({ operativeProvisions: [{ act_id: speakId, deontic: "may_not" }] }, SPEAK_ACT, SPEAK_QUESTION), true);
   for (const provisions of [[PROROGUE_ACT], [POSTPONE_ACT], []]) {
     assert.equal(unitGovernsAskedAct({ operativeProvisions: provisions }, SUSPEND, SUSPEND_QUESTION), false);
   }
-  assert.equal(unitGovernsAskedAct({ operativeProvisions: [{ act_id: "act:amend:notice", deontic: "may" }] }, WITHDRAW, WITHDRAW_QUESTION), false);
+  assert.equal(unitGovernsAskedAct({ operativeProvisions: [{ act_id: "pa-amend", deontic: "may" }] }, WITHDRAW, WITHDRAW_QUESTION), false);
+  const HOUSE = { action: "adjourn the House", verb: "adjourn", object: "the House" };
+  assert.equal(askedActId(HOUSE, "Does the House adjourn?"), suspendId);
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-23" }, HOUSE, "Does the House adjourn?"), true);
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-49" }, HOUSE, "Does the House adjourn?"), true);
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-52" }, SUSPEND, SUSPEND_QUESTION), true);
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-178" }, { action: "suspend the proceedings", verb: "suspend", object: "proceedings" }, "May the chairperson suspend the proceedings?"), true);
+  assert.equal(unitGovernsAskedAct({ sectionId: "missing", citationLabel: "SO 23" }, HOUSE, "Does the House adjourn?"), true);
+  assert.equal(askedActId({ action: "suspend a standing order", verb: "suspend", object: "standing order" }, "May the House suspend a standing order?"), askedActId({ action: "suspend an order of the House", verb: "suspend", object: "order" }, "May an order be suspended?"));
+  assert.ok(storedProvisions["Appendix A table 3 row 1"]?.length > 0);
+  assert.equal(inventory.some((entry) => entry.act_id.includes("act:")), false);
   assert.equal(unitGovernsAskedAct(REPORT, SUSPEND, SUSPEND_QUESTION), false);
-  assert.equal(selectedUnitStays(REPORT, SUSPEND, SUSPEND_QUESTION), false);
+  assert.equal(selectedUnitStays(REPORT, SUSPEND, SUSPEND_QUESTION), quoteAttestsActAndObject(REPORT, SUSPEND.action, SUSPEND.verb, SUSPEND.object));
   assert.equal(unitGovernsAskedAct(ADJOURN, SUSPEND, SUSPEND_QUESTION), false);
   assert.equal(unitGovernsAskedAct("May the House suspend the sitting?", SUSPEND, SUSPEND_QUESTION), false);
   assert.equal(unitGovernsAskedAct("If a member suspends the sitting, the Clerk records it.", SUSPEND, SUSPEND_QUESTION), false);
