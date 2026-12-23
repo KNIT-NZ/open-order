@@ -23,8 +23,17 @@ const labels = [
   ...retrieved.labels.standing_orders_appendix,
   ...retrieved.labels.speakers_rulings,
 ];
-for (const label of labels) {
-  if (!Object.prototype.hasOwnProperty.call(record, label)) throw new Error(`retrieved label has no authored entry: ${label}`);
+const packForCheck = JSON.parse(readFileSync(new URL("../tests/fixtures/so-pack.json", import.meta.url), "utf8")) as {
+  sections: Array<{ citation_label: string }>;
+};
+const rulingsForCheck = JSON.parse(readFileSync(new URL("../tests/fixtures/sr-operative-corpus.json", import.meta.url), "utf8")) as Record<string, string>;
+const corpusLabels = new Set<string>([
+  ...labels,
+  ...packForCheck.sections.map((section) => section.citation_label),
+  ...Object.keys(rulingsForCheck),
+]);
+for (const label of corpusLabels) {
+  if (!Object.prototype.hasOwnProperty.call(record, label)) throw new Error(`corpus unit has no authored entry: ${label}`);
 }
 for (const [label, rows] of Object.entries(record)) {
   if (!Array.isArray(rows)) throw new Error(`authored entry is not a list: ${label}`);

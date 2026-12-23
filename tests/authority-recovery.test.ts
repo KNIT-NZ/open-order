@@ -195,10 +195,10 @@ test("a stored act identity keeps the provision, including other words and a pro
   assert.equal(storedProvisions["72/5"].some((row) => termOf(row.act_id) === "cast a party vote from the floor" && row.deontic === "may_not"), true);
   assert.equal(storedProvisions["so-48"].some((row) => termOf(row.act_id) === "sit on a Sunday" && row.deontic === "must_not"), true);
   assert.equal(storedProvisions["so-154"].some((row) => termOf(row.act_id) === "void the vote"), false);
-  assert.equal("so-114" in storedProvisions, false);
+  assert.equal(storedProvisions["so-114"].some((row) => termOf(row.act_id) === "anticipate discussion" && row.deontic === "may_not"), true);
   assert.equal(storedProvisions["so-205"].some((row) => termOf(row.act_id) === "perform the duties of the Speaker"), false);
   assert.equal(storedProvisions["so-205"].some((row) => termOf(row.act_id) === "perform the duties of the chairperson"), true);
-  const generic = new Set(["perform the duties", "call a member", "raise a matter", "take effect", "be of no effect", "inform a person", "appoint a member", "appoint a time", "determine the proceedings", "record the sitting day"]);
+  const generic = new Set(["perform the duties", "call a member", "raise a matter", "take effect", "be of no effect", "inform a person", "appoint a member", "appoint a time", "determine the proceedings", "record the sitting day", "move a motion", "record a vote"]);
   assert.equal(inventory.some((entry) => entry.terms.some((term) => generic.has(term))), false);
   const authored = authoredProvisions as Record<string, unknown>;
   for (const label of [...retrievedLabels.labels.standing_orders, ...retrievedLabels.labels.standing_orders_appendix, ...retrievedLabels.labels.speakers_rulings]) {
@@ -346,7 +346,7 @@ async function runRoute(s: RouteCase) {
       request.onProviderAttemptStart?.("mock");
       request.onProviderAttempt?.({ model: "mock", outcome: "ok" });
       calls.push("draft");
-      const label = (s.pack[0] ?? s.retrieved[0])?.citationLabel ?? "SO 8801";
+      const label = (s.facts.length > 0 ? s.retrieved[0] : (s.pack[0] ?? s.retrieved[0]))?.citationLabel ?? "SO 8801";
       return answerDraft([["Bottom line", [`The constructed rule applies [${label}].`]]]);
     };
     const { runAnswerRoute } = await import("../lib/open-order/answer-route");
@@ -518,4 +518,18 @@ test("with the selector off the same inputs stay as before, and with it on only 
   assert.deepEqual(emptyOn.shown, ["SO 8801"]);
   assert.ok(!emptyOn.calls.includes("adjudication"));
   assert.ok(!emptyOn.calls.includes("recovery"));
+
+  const missingPrimary = await runRoute({
+    question: SUSPEND_QUESTION, kind: "incident", facts: ["The House suspended the sitting."],
+    ...SUSPEND, pack: [postpone], retrieved: [adjourn, postpone], selector: "1",
+  });
+  assert.deepEqual(missingPrimary.shown, ["SO 8801"]);
+  assert.ok(missingPrimary.calls.includes("adjudication"));
+  assert.ok(!missingPrimary.calls.includes("recovery"));
+
+  const missingPrimaryOff = await runRoute({
+    question: SUSPEND_QUESTION, kind: "incident", facts: ["The House suspended the sitting."],
+    ...SUSPEND, pack: [postpone], retrieved: [adjourn], selector: "off",
+  });
+  assert.ok(!missingPrimaryOff.shown.includes("SO 8801"));
 });

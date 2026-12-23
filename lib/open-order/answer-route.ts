@@ -1595,11 +1595,14 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             && buildV40Dossier({ question, searches, legacySelected: v40AuthoritySet }).length === 0) {
             markNoSourceBodies();
           }
-          // Selector-empty: the selector pack can be empty while retrieval candidates are present.
-          // Later model admission does not refill it. With authority recovery on, a retrieved unit whose
-          // stored act identity is the asked act is placed here, including beyond an empty code-admitted pack.
+          // Selector-empty, and missing-primary: the incident selection can be emptied for want of a
+          // governing primary while the code-admitted pack still holds other units. Later model admission
+          // does not refill it. With authority recovery on, a retrieved unit whose stored act identity is
+          // the asked act is placed here, including from outside a non-empty code-admitted pack.
           let authorityRecoveryFilled = false;
-          if (authorityRecovery && v517Selection.finalAuthorities.length === 0 && v40AuthoritySet.length === 0 && offlinePlannerAct && askedActPresent(offlinePlannerAct, question)) {
+          const missingPrimary = v40Diagnostic.status === "v40_no_governing_witness";
+          const selectorEmpty = v517Selection.finalAuthorities.length === 0 && v40AuthoritySet.length === 0;
+          if (authorityRecovery && offlinePlannerAct && askedActPresent(offlinePlannerAct, question) && (selectorEmpty || missingPrimary)) {
             const seen = new Set<string>();
             const admitted: typeof v40AuthoritySet = [];
             for (const search of searches) {
@@ -1615,6 +1618,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             if (admitted.length > 0) {
               v40AuthoritySet = admitted;
               authorityRecoveryFilled = true;
+              qualificationOnlyPack = false;
             }
           }
           // Cite target: on an actor-power question an already-served item keeps, swaps in or co-serves only
