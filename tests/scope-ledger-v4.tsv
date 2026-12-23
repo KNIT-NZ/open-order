@@ -1,4 +1,4 @@
-# #183 regression ledger v3. Selector-on expected outcome for each judged Scope line.
+# #183 regression ledger v4. Selector-on expected outcome for each judged Scope line.
 expected	line
 STRIP	Scope of the ruling mimics the debate [SO 9001].
 STRIP	Scope of the ruling apes the debate [SO 9001].
@@ -1203,3 +1203,11 @@ KEPT	Scope of the ruling is anchored in the debate [SO 9001].
 KEPT	Scope of the ruling is established in the debate [SO 9001].
 KEPT	Scope of the ruling is grounded in the debate [SO 9001].
 KEPT	Scope of the ruling is embedded in the debate [SO 9001].
+KEPT	Scope of the ruling is positioned in the debate [SO 9001].
+KEPT	Scope of the ruling is stationed in the debate [SO 9001].
+KEPT	Scope of the ruling is lodged in the debate [SO 9001].
+KEPT	Scope of the ruling is installed in the debate [SO 9001].
+KEPT	Scope of the ruling is planted in the debate [SO 9001].
+KEPT	Scope of the ruling is nested in the debate [SO 9001].
+KEPT	Scope of the ruling is in the mealtime sitting [SO 9001].
+STRIP	Scope of the ruling is in the peacetime sitting [SO 9001].

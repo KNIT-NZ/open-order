@@ -532,9 +532,9 @@ function sunCompound(word: string): boolean {
   return rest.length >= 3 && PARLIAMENTARY_TOPIC.has(rest) && !isLikenessWord(rest);
 }
 
-/** The other part of a time compound is itself a time: day, night, week, or a meal. */
+/** The other part of a time compound is itself a time: a day, a night, a week, or a meal. */
 function timeHead(word: string): boolean {
-  return /^(?:day|night|week)s?$/i.test(word) || timeOfDay(word) || seasonWord(word) || mealOccasion(word);
+  return /^(?:day|night|week|meal)s?$/i.test(word) || timeOfDay(word) || seasonWord(word) || mealOccasion(word);
 }
 
 /**
@@ -589,35 +589,32 @@ function participleBases(participle: string): string[] {
   return [...bases, ...undoubled];
 }
 
-/**
- * A state that places its subject in the object: seated in, rooted in, anchored in.
- * An event passive, such as debated or applauded, is not this state.
- */
-function stateOfPlace(participle: string): boolean {
-  return /^(?:seated|rooted|anchored|established|grounded|embedded)$/i.test(participle);
+/** A noun of place or position in the standing orders. A business act is not one. */
+function positionNoun(word: string): boolean {
+  if (PROCEEDING_HEAD.test(word) || isLikenessWord(word)) return false;
+  if (wordPlaces(word) && !/^orders?$/i.test(word)) return true;
+  return PARLIAMENTARY_TOPIC.has(word) && /^(?:position|lodge|seat|ground|establish|centre|center|focus)$/i.test(word);
 }
 
 /**
- * The participle locates the scope. An act the orders name, such as question or refer, does not,
- * even when a locative preposition follows it.
+ * Locative-state construction: a non-event participle places its subject in the object.
+ * An act the orders conjugate, such as debated or passed, is an event even before "in".
  */
 function participleLocates(participle: string): boolean {
   if (isLikenessWord(participle) || likenessVerb(participle, "")) return false;
-  if (stateOfPlace(participle)) return true;
   const surface = participle.toLowerCase();
   const bases = participleBases(participle);
   const known = (item: string) => item.length >= 3 && PARLIAMENTARY_TOPIC.has(item);
   if (bases.some((item) => PROCEEDING_HEAD.test(item) || isLikenessWord(item))) return false;
-  if (known(surface) && bases.some(known)) return false;
-  if (known(surface)) return true;
-  return bases.some((item) => known(item) && placeLemma(item));
+  if (known(surface) && bases.some((item) => known(item) && !positionNoun(item))) return false;
+  if (known(surface) || bases.some((item) => known(item) && positionNoun(item))) return true;
+  // A spatial-configuration state the orders do not record: stationed in, nested in, rooted in.
+  return bases.some(spatialConfiguration);
 }
 
-/** A place or position the scope can occupy. A transaction the House performs is not one. */
-function placeLemma(word: string): boolean {
-  if (PROCEEDING_HEAD.test(word) || isLikenessWord(word)) return false;
-  if (wordPlaces(word)) return true;
-  return /^(?:cent(?:re|er)|focus)$/i.test(word);
+/** Verbs of spatial configuration: the subject is put in a place. Not an event passive. */
+function spatialConfiguration(word: string): boolean {
+  return /^(?:stations?|installs?|plants?|nests?|roots?|anchors?|embeds?)$/i.test(word);
 }
 
 /** "confined to the debate" bounds the scope. A likeness participle does not. */

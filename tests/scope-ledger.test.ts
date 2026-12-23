@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { scopeProseLineKept } from "../lib/p807cq/q04-prompt";
 
 test("scope ledger v1", () => {
-  const file = join(dirname(fileURLToPath(import.meta.url)), "scope-ledger-v3.tsv");
+  const file = join(dirname(fileURLToPath(import.meta.url)), "scope-ledger-v4.tsv");
   const rows = readFileSync(file, "utf8")
     .trim()
     .split("\n")
@@ -17,7 +17,7 @@ test("scope ledger v1", () => {
       return { expected: row.slice(0, tab), line: row.slice(tab + 1) };
     })
     .filter((row) => row.expected === "KEPT" || row.expected === "STRIP");
-  assert.equal(rows.length, 1203);
+  assert.equal(rows.length, 1211);
   for (const row of rows) {
     assert.equal(scopeProseLineKept(row.line), row.expected === "KEPT", row.line);
   }
