@@ -47,11 +47,15 @@ function looksVerbal(word: string): boolean {
 
 function lemmaKey(phrase: string): string {
   const out: string[] = [];
-  for (const raw of tokens(phrase)) {
-    if (raw.includes("-") || CLOSED_CLASS.has(raw) || raw.length < 3) continue;
+  tokens(phrase).forEach((raw, index) => {
+    if (index === 0 && raw === "be") {
+      out.push("be");
+      return;
+    }
+    if (raw.includes("-") || CLOSED_CLASS.has(raw) || raw.length < 3) return;
     const lemma = verbLemma(raw);
     if (lemma.length >= 3 && !CLOSED_CLASS.has(lemma)) out.push(lemma);
-  }
+  });
   return out.sort().join(" ");
 }
 
@@ -63,17 +67,32 @@ for (const entry of inventory) {
   }
 }
 
-function adopt(phrase: string): string | null {
+function knownAct(phrase: string): string | null {
   const key = lemmaKey(phrase);
-  if (key.split(" ").length < 2) return null;
-  const known = byKey.get(key);
-  if (known) return known;
-  const verb = phrase.split(" ")[0];
-  if (!verb || verb === "be" || /(?:rr|tt|becom|observ|declar|referr|committe)$/.test(verb)) return null;
-  const actId = `pa-${String(inventory.length + 1).padStart(4, "0")}`;
-  inventory.push({ act_id: actId, terms: [phrase] });
-  byKey.set(key, actId);
-  return actId;
+  return key ? byKey.get(key) ?? null : null;
+}
+
+/** Main clauses that regulate a named act in other words. */
+function namedAct(clause: string): string | null {
+  const text = clause.toLowerCase();
+  if (/\bproceeds?\s+to\s+the\s+election\s+of\s+(?:a|the)\s+speaker\b/.test(text)) return "elect the Speaker";
+  if (/\bdetermine\b/.test(text) && /\bproceedings\b/.test(text) && /\b(?:included|include)\b/.test(text) && /\breport\b/.test(text)) return "determine which proceedings are included in the report";
+  if (/\bexamines?\b/.test(text) && /\bnotices?\s+of\s+motion\b/.test(text)) return "examine notices of motion";
+  if (/\brecognis(?:e|ed)\b/.test(text) && /\bleader\s+of\s+the\s+opposition\b/.test(text)) return "recognise the Leader of the Opposition";
+  if (/\bare\s+recorded\s+in\s+the\s+journals\b/.test(text)) return "record an absence in the Journals";
+  if (/\bsubject\s+to\s+the\s+(?:final\s+)?approval\s+of\s+the\s+member\b/.test(text)) return "approve the Hansard text";
+  if (/\bdo\s+not\b[^.]{0,40}\bofficiate\b/.test(text)) return "officiate in a debate";
+  if (/\bthe\s+call\s+may\s+go\s+to\b/.test(text)) return "give the call";
+  if (/\breport\s+the\s+bill\s+back\b/.test(text)) return "report a bill to the House";
+  if (/\bgo\s+through\s+that\s+bill\b/.test(text)) return "consider a bill in committee";
+  if (/\bfinancial\s+veto\b/.test(text) && /\bcomplies\b/.test(text)) return "ensure a financial veto complies";
+  if (/\bpart\s+stand\s+part\b/.test(text)) return "put the question";
+  if (/\bapprove\b/.test(text) && /\bform of the report\b/.test(text)) return "approve the form of the report";
+  if (/\bmake\b[^.]{0,30}\bamendments\b/.test(text)) return "amend a bill";
+  if (/\bappoint\b/.test(text) && /\bassistant speakers?\b/.test(text)) return "appoint an Assistant Speaker";
+  if (/\bperforms?\b/.test(text) && /\bduties\b/.test(text)) return "perform the duties of the Speaker";
+  if (/\bexercises?\b/.test(text) && /\bauthority of the speaker\b/.test(text)) return "exercise the authority of the Speaker";
+  return null;
 }
 
 function deonticIn(text: string): Deontic {
@@ -85,7 +104,10 @@ function deonticIn(text: string): Deontic {
   if (/^no\b/.test(lower) && /\b(?:must|shall)\b/.test(lower)) return "must_not";
   if (/\b(?:must|shall|should)\b/.test(lower)) return "must";
   if (/\b(?:may|can)\b/.test(lower)) return "may";
-  if (/\b(?:is|are|was|were|do|does|did) not\b/.test(lower) || /\bof no effect\b/.test(lower)) return "is_not";
+  const negatedCopula = [...lower.matchAll(/\b(?:is|are|was|were)\s+not\b/g)].pop();
+  const afterNegation = negatedCopula ? lower.slice((negatedCopula.index ?? 0) + negatedCopula[0].length) : "";
+  const laterGrant = /\b(?:is|are|was|were)\s+(?!not\b)/.test(afterNegation);
+  if ((negatedCopula && !laterGrant) || /\b(?:do|does|did) not\b/.test(lower) || /\bof no effect\b/.test(lower)) return "is_not";
   return "is";
 }
 
@@ -95,15 +117,13 @@ function prepare(sentence: string): string {
     .replace(/\[[^\]]*\]/g, " ")
     .replace(/\([^)]*\)/g, " ")
     .replace(/\bas the case may be\b/gi, " ")
-    .replace(/\bduring\b[^.;]*/gi, " ")
-    .replace(/\bwhile\b[^.;]*/gi, " ")
-    .replace(/\buntil\b[^.;]*/gi, " ")
     .replace(/\s+/g, " ")
     .trim();
 }
 
 function mainClause(sentence: string): string {
   const text = prepare(sentence).replace(/^\(\d+[a-z]?\)\s*/i, "").replace(/^at the conclusion of\b[^,]*,\s*/i, "").trim();
+  if (namedAct(text)) return text;
   if (!/^(?:if|when|unless|where|while|whenever|although|after|before|once|subject to)\b/i.test(text)) return text.replace(/,\s*$/, "");
   const parts = text.split(",");
   for (let index = parts.length - 1; index > 0; index -= 1) {
@@ -140,8 +160,9 @@ function readObject(words: string[], start: number, headForOf: boolean): string[
     out.push(first === "any" || first === "each" || first === "every" ? "a" : first);
     index += 1;
   }
+  while (index < words.length && ["all", "any", "each", "every", "some", "such"].includes(words[index])) index += 1;
   const head = words[index] ?? "";
-  const allowOf = headForOf || OBJECT_OF.has(head);
+  const allowOf = headForOf || OBJECT_OF.has(verbLemma(head)) || head.startsWith("notice") || head.startsWith("point");
   let ofs = 0;
   while (index < words.length) {
     const word = words[index];
@@ -190,9 +211,9 @@ function nameAct(clause: string): string | null {
     const copula = words.findIndex((word) => COPULA.has(word));
     if (copula >= 0) {
       const rest = words.slice(copula).join(" ");
-      if (/\bout of order\b/.test(rest)) return "be out of order";
-      if (/\bin order\b(?! to\b)/.test(rest)) return "be in order";
-      if (/\bof no effect\b/.test(rest)) return "be of no effect";
+      if (/\bout of order\b/.test(rest)) return "declare the matter disorderly";
+      if (/\bin order\b(?! to\b)/.test(rest)) return "declare the matter orderly";
+      if (/\bof no effect\b/.test(rest)) return "void the vote";
     }
     if (copula >= 0 && infinitive(words[copula + (words[copula + 1] === "not" ? 2 : 1)] ?? "")) {
       const at = copula + (words[copula + 1] === "not" ? 2 : 1);
@@ -283,9 +304,9 @@ function rowsFrom(content: string, citation: string, heading = ""): Provision[] 
   };
   for (const clause of clauses(content)) {
     if (heading === "Definitions" && !/\b(?:may|must|shall|cannot)\b/i.test(clause)) continue;
-    const phrase = nameAct(clause);
+    const phrase = namedAct(clause) ?? nameAct(clause);
     if (!phrase) continue;
-    const actId = adopt(phrase);
+    const actId = knownAct(phrase);
     if (actId) add(actId, deonticIn(clause));
   }
   if (rows.length === 0 && SPEAKING_TIME && / table .* row /i.test(citation) && /\b\d+\s+(?:minutes|hours)\b/i.test(content)) {

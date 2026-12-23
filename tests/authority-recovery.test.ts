@@ -122,7 +122,7 @@ test("a stored act identity keeps the provision, including other words and a pro
   assert.equal(askedActId({ action: "suspend a standing order", verb: "suspend", object: "standing order" }, "May the House suspend a standing order?"), askedActId({ action: "suspend an order of the House", verb: "suspend", object: "order" }, "May an order be suspended?"));
   assert.ok(storedProvisions["Appendix A table 3 row 1"]?.length > 0);
   assert.equal(inventory.some((entry) => entry.act_id.includes("act:")), false);
-  assert.ok(inventory.length > seed.length);
+  assert.equal(inventory.length, seed.length);
   assert.ok(seed.every((entry) => inventory.some((item) => item.act_id === entry.act_id)));
   for (const entry of inventory) {
     for (const term of entry.terms) assert.equal(resolveActId(term), entry.act_id, term);
@@ -155,6 +155,17 @@ test("a stored act identity keeps the provision, including other words and a pro
   assert.equal(storedProvisions["so-29"].some((row) => row.act_id === suspendId), false);
   assert.equal(storedProvisions["so-22"].some((row) => row.act_id === elect), false);
   assert.equal(storedProvisions["so-23"].some((row) => row.act_id === elect), false);
+  assert.equal(storedProvisions["so-14"].some((row) => row.act_id === suspendId), false);
+  assert.equal(storedProvisions["so-26"].some((row) => row.act_id === elect), true);
+  const determine = askedActId({ action: "determine which proceedings are included in the report" }, "May the Speaker determine which proceedings are included in the report?");
+  const examine = askedActId({ action: "examine notices of motion" }, "Does the Speaker examine notices of motion?");
+  const recognise = askedActId({ action: "recognise the Leader of the Opposition" }, "Must the House recognise the Leader of the Opposition?");
+  const nominate = askedActId({ action: "nominate a member for election as Speaker" }, "May a member nominate a member for election as Speaker?");
+  assert.ok(determine && examine && recognise);
+  assert.equal(storedProvisions["so-10"].some((row) => row.act_id === determine), true);
+  assert.equal(storedProvisions["so-100"].some((row) => row.act_id === examine), true);
+  assert.equal(storedProvisions["so-37"].some((row) => row.act_id === recognise), true);
+  assert.notEqual(nominate, elect);
   assert.equal(termOf(storedProvisions["Appendix A table 3 row 1"][0].act_id), "limit speaking time");
   assert.deepEqual(storedProvisions["so-6"].map((row) => termOf(row.act_id)), ["amend a standing order", "revoke a standing order"]);
   assert.equal(storedProvisions["so-26"].some((row) => /becom|vacant/.test(termOf(row.act_id))), false);

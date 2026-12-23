@@ -10,8 +10,7 @@
       "suspend the meeting",
       "adjourn the meeting",
       "suspend the proceedings",
-      "suspend proceedings",
-      "interrupt the business"
+      "suspend proceedings"
     ]
   },
   {
@@ -82,9 +81,7 @@
     "act_id": "pa-11",
     "terms": [
       "elect the Speaker",
-      "elect a Speaker",
-      "election of a Speaker",
-      "election of the Speaker"
+      "elect a Speaker"
     ]
   },
   {
@@ -184,6 +181,157 @@
     "terms": [
       "give a notice of motion",
       "give notice of a motion"
+    ]
+  },
+  {
+    "act_id": "pa-27",
+    "terms": [
+      "interrupt the business"
+    ]
+  },
+  {
+    "act_id": "pa-28",
+    "terms": [
+      "determine which proceedings are included in the report"
+    ]
+  },
+  {
+    "act_id": "pa-29",
+    "terms": [
+      "examine notices of motion"
+    ]
+  },
+  {
+    "act_id": "pa-30",
+    "terms": [
+      "recognise the Leader of the Opposition"
+    ]
+  },
+  {
+    "act_id": "pa-31",
+    "terms": [
+      "record an absence in the Journals"
+    ]
+  },
+  {
+    "act_id": "pa-32",
+    "terms": [
+      "approve the Hansard text"
+    ]
+  },
+  {
+    "act_id": "pa-33",
+    "terms": [
+      "officiate in a debate"
+    ]
+  },
+  {
+    "act_id": "pa-34",
+    "terms": [
+      "give the call"
+    ]
+  },
+  {
+    "act_id": "pa-35",
+    "terms": [
+      "report a bill to the House"
+    ]
+  },
+  {
+    "act_id": "pa-36",
+    "terms": [
+      "consider a bill in committee"
+    ]
+  },
+  {
+    "act_id": "pa-37",
+    "terms": [
+      "ensure a financial veto complies"
+    ]
+  },
+  {
+    "act_id": "pa-38",
+    "terms": [
+      "approve the form of the report"
+    ]
+  },
+  {
+    "act_id": "pa-39",
+    "terms": [
+      "publish the report"
+    ]
+  },
+  {
+    "act_id": "pa-40",
+    "terms": [
+      "take the oath",
+      "make the affirmation"
+    ]
+  },
+  {
+    "act_id": "pa-41",
+    "terms": [
+      "call a member to the Table"
+    ]
+  },
+  {
+    "act_id": "pa-42",
+    "terms": [
+      "perform the duties of the Speaker"
+    ]
+  },
+  {
+    "act_id": "pa-43",
+    "terms": [
+      "exercise the authority of the Speaker"
+    ]
+  },
+  {
+    "act_id": "pa-44",
+    "terms": [
+      "appoint an Assistant Speaker"
+    ]
+  },
+  {
+    "act_id": "pa-45",
+    "terms": [
+      "interrupt a debate"
+    ]
+  },
+  {
+    "act_id": "pa-46",
+    "terms": [
+      "inform the House"
+    ]
+  },
+  {
+    "act_id": "pa-47",
+    "terms": [
+      "declare the matter orderly"
+    ]
+  },
+  {
+    "act_id": "pa-48",
+    "terms": [
+      "declare the matter disorderly"
+    ]
+  },
+  {
+    "act_id": "pa-49",
+    "terms": [
+      "take the Chair"
+    ]
+  },
+  {
+    "act_id": "pa-50",
+    "terms": [
+      "introduce a bill"
+    ]
+  },
+  {
+    "act_id": "pa-51",
+    "terms": [
+      "void the vote"
     ]
   }
 ]

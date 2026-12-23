@@ -72,11 +72,16 @@ export function verbLemma(word: string): string {
 
 function lemmas(text: string): string[] {
   const out: string[] = [];
-  for (const raw of String(text ?? "").toLowerCase().replace(/['’]/g, "").split(/[^a-z]+/)) {
-    if (raw.length < 3 || CLOSED_CLASS.has(raw)) continue;
+  const words = String(text ?? "").toLowerCase().replace(/['’]/g, "").split(/[^a-z]+/).filter((word) => word.length > 0);
+  words.forEach((raw, index) => {
+    if (index === 0 && raw === "be") {
+      out.push("be");
+      return;
+    }
+    if (raw.length < 3 || CLOSED_CLASS.has(raw)) return;
     const lemma = verbLemma(raw);
     if (lemma.length >= 3 && !CLOSED_CLASS.has(lemma)) out.push(lemma);
-  }
+  });
   return out;
 }
 
