@@ -1,4 +1,4 @@
-# #185 regression ledger v3. Selector-on expected outcome. ACCEPT or REFUSE.
+# #185 regression ledger v4. Selector-on expected outcome. ACCEPT or REFUSE.
 expected	case	source
 ACCEPT	yes-keep	show("yes-keep", brief, bl("Yes. " + keep, brief));
 ACCEPT	yes-witness	show("yes-witness", brief, bl("Yes. " + W, brief));
@@ -999,3 +999,10 @@ REFUSE	sibling-this-order	This order applies only in the Chamber.
 REFUSE	sibling-that-rule	That rule applies only in the Chamber.
 REFUSE	sibling-any-rule	Any rule applies only in the Chamber.
 REFUSE	sibling-every-rule	Every rule applies only in the Chamber.
+REFUSE	sibling-the-order	The order applies only in the Chamber.
+REFUSE	sibling-a-rule	A rule applies only in the Chamber.
+REFUSE	sibling-the-rule	The rule applies only in the Chamber.
+REFUSE	sibling-the-clause	The clause applies only in the Chamber.
+REFUSE	sibling-the-rules-member	The rules member applies only in the Chamber.
+REFUSE	sibling-rules-clerk-below	The rules Clerk below applies only in the Chamber.
+REFUSE	sibling-provisions-house	The provisions House apply only in the Chamber.

@@ -1414,7 +1414,8 @@ function spanStem(text: string): string {
   return p924Normalize(clauseBody(text)).replace(/[;,]?\s+(?:or|and)$/i, "").replace(/[;,]+$/g, "").trim();
 }
 
-const PROVISION_HEAD = /^(?:rules?|provisions?|conditions?|powers?|clauses?|orders?|procedures?|paragraphs?|subclauses?)$/i;
+const PROVISION_HEAD = /^(?:rules|orders|clauses|provisions?|conditions?|powers?|procedures?|paragraphs?|subclauses?)$/i;
+const SINGULAR_OBJECT = /^(?:order|rule|clause)$/i;
 const SUBJECT_POINTER = /^(?:following|below|hereunder|hereinafter|herein|foregoing|above)$/i;
 const SUBJECT_DET = /^(?:the|a|an|these|those|all|each|such)$/i;
 const SUBJECT_FILLER = /^(?:set|out|down|forth|shall|must|may|only|of|to)$/i;
@@ -1463,6 +1464,7 @@ function subjectFromWords(text: string): string | null {
 function continuesSubject(word: string): boolean {
   const bare = word.replace(/[^A-Za-z']/g, "");
   if (!bare || /'s$/i.test(bare)) return true;
+  if (GRANTEE_ACTOR_HEADS.has(granteeFold(bare)) || SINGULAR_OBJECT.test(bare)) return true;
   return SUBJECT_DET.test(bare) || SUBJECT_POINTER.test(bare) || SUBJECT_FILLER.test(bare) || PROVISION_HEAD.test(bare)
     || /^(?:until|before|after|when|where|while|if|unless|during|in|for|subject)$/i.test(bare);
 }
@@ -1479,7 +1481,8 @@ function subjectIsFollowingProvisions(subject: string): boolean {
   const words = core.split(/\s+/).map((word) => word.replace(/[^A-Za-z]/g, "")).filter(Boolean);
   const content = words.filter((word) => !SUBJECT_DET.test(word) && !SUBJECT_POINTER.test(word) && !SUBJECT_FILLER.test(word));
   if (content.length === 0) return words.some((word) => SUBJECT_POINTER.test(word) || /^(?:these|those|all|each)$/i.test(word));
-  return content.every((word) => PROVISION_HEAD.test(word));
+  const distributive = /\b(?:each|all)\b/i.test(subject);
+  return content.every((word) => PROVISION_HEAD.test(word) || (distributive && SINGULAR_OBJECT.test(word)));
 }
 
 function limitsThoseProvisions(body: string): boolean {
