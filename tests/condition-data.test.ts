@@ -756,8 +756,14 @@ test("a null claim serves only when the bottom line's actor and whole polarity m
   expectCode(deputy("Yes. The deputy may note the time. This belongs to the clerk."), "CF-HOLDER");
   expectCode(deputy("Yes. The deputy may note the time. This omits the time."), "CF-POLARITY");
   expectCode(deputy("Yes. The deputy may note the time. This skips the time."), "CF-POLARITY");
-  expectCode(deputy("Yes. The deputy may note the time. This concerns the clerk."), "CF-HOLDER");
+  expectCode(deputy("Yes. The deputy may note the time. This concerns the clerk."), "CF-POLARITY");
   expectCode(deputy("Yes. The deputy may note the time. This leaves out the time."), "CF-POLARITY");
+  expectCode(deputy("Yes. The deputy may note the time. This concerns the registrar."), "CF-POLARITY");
+  expectCode(deputy("Yes. The deputy may note the time. This concerns someone else."), "CF-POLARITY");
+  expectCode(deputy("Yes. The deputy may note the time. This concerns the date."), "CF-POLARITY");
+  expectCode(deputy("Yes. The deputy may note the time. Reversed."), "CF-POLARITY");
+  expectCode(deputy("Yes. The deputy may note the time. Prohibited."), "CF-POLARITY");
+  expectCode(deputy("Yes. The deputy may note the time. Cancelled."), "CF-POLARITY");
   expectCode(deputy("Yes. The deputy may note the clerk."), "CF-HOLDER");
   assert.equal(deputy("Yes. The deputy may note the time. This means the deputy notes the time.").outcome, "pass");
   assert.equal(deputy("Yes. This means the deputy notes the time.").outcome, "pass");
@@ -765,7 +771,7 @@ test("a null claim serves only when the bottom line's actor and whole polarity m
   expectCode(deputy("Yes. The deputy may omit."), "CF-POLARITY");
   expectCode(deputy("Yes. The deputy may skip."), "CF-POLARITY");
   expectCode(deputy("Yes. The deputy may note the time which is banned."), "CF-POLARITY");
-  const kept = `Bottom line:\nYes. The deputy may note the time.\n\nWhat this means:\nThis follows the rule.\n\nAuthorities:\nSO 9005A\n\nSettlement: supported`;
+  const kept = `Bottom line:\nYes. The deputy may note the time.\n\nWhat this means:\nThis means the deputy notes the time.\n\nAuthorities:\nSO 9005A\n\nSettlement: supported`;
   assert.equal(run(EA, null, planOf("act-note", "deputy"), [], EA.field_set, EA.unit_text, kept).outcome, "pass");
   const later = (line: string) => run(EA, null, planOf("act-note", "deputy"), [], EA.field_set, EA.unit_text, `Bottom line:\nYes. The deputy may note the time.\n\nWhat this means:\n${line}`);
   assert.equal(later("The deputy may note the time.").outcome, "pass");
@@ -957,7 +963,7 @@ test("later model and guard text cannot emit a declaration block", async () => {
   assert.equal(declarationMarkerPresent(String(repairServes.serverAnswerText ?? "")), false);
   const prose = answerDraft([
     ["Bottom line:", ["Yes. The chair may suspend the sitting. [SO 9001]"]],
-    ["What this means:", ["This follows the condition declaration. The chair may suspend the sitting. [SO 9001]"]],
+    ["What this means:", ["This means the chair suspends the sitting under the condition declaration. [SO 9001]"]],
     ["Authorities:", ["SO 9001"]],
     ["Settlement:", ["supported"]],
   ]);
