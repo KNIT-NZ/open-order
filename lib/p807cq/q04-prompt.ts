@@ -123,26 +123,30 @@ const RULING_ID_PREFIX = /^\s*scope\s+(?:(?!of\b)\S+\s+){0,6}\d+\/\d+\b\s*(?::|$
  */
 const SCOPE_SLOT_BODY = /\|[\s\S]*\b(?:[Ss]ource\s+[Aa]ctor|[Aa]ction|[Oo]bject|[Pp]roceeding)\b|\b(?:[Ss]ource\s+[Aa]ctor|[Aa]ction|[Oo]bject|[Pp]roceeding)\b[\s\S]*\||\b(?:ACTOR|ACTION|OBJECT|PROCEEDING)\b[\s\S]*\b(?:ACTOR|ACTION|OBJECT|PROCEEDING)\b/;
 
-const CLAUSE_VERB = /\b(?:is|are|was|were|be|been|being|am|may|might|must|shall|should|can|could|will|would|do|does|did|has|have|had|sits?|decide[sd]?|cover[sd]?|remain[sd]?|appl(?:y|ies|ied)|include[sd]?|mean[sd]?)\b/i;
-const STANDING_ORDER_LABEL = /^\s*scope\s+(?:\[?\s*)?(?:standing\s+orders?|s\.?\s*o\.?|so)\b[^:\n]{0,48}:/i;
+const FINITE_VERB = /\b(?:is|are|was|were|be|been|being|am|may|might|must|shall|should|can|could|will|would|do|does|did|has|have|had|agrees?|sits?|decide[sd]?|cover[sd]?|remain[sd]?|appl(?:y|ies|ied)|include[sd]?|mean[sd]?)\b/i;
 const PROSE_CHAR = /[^\p{L}\p{M}\p{N}\s.,;:!?()'"\u2018\u2019\u201C\u201D\u201E\u201F\u00AB\u00BB\u2026\u2010\u2011\u2012\u2013\u2014\u2015\u2212/|-]/u;
+/** Another scratchpad kind written after Scope prose on the same line. */
+const INLINE_OTHER_SCRATCHPAD = /\s+(?:part\s+[12]\s*,|part\s+3\s*,\s*answer\b|condition\s+\d+\s*:|placement\s+question_conditions\b|question-act\s+|sweep\s+)/i;
 
 function withoutCitationBrackets(line: string): string {
   return line.replace(/\[[^\[\]\n]*\]/g, " ");
 }
 
-/** A sentence that uses Scope as a word, after citation brackets are set aside. */
+/**
+ * The line as a whole is one ordinary sentence: Scope introduces a noun phrase
+ * (with "of" or a determiner) and then a finite verb. A label, a field list, or
+ * an ambiguous line is not that sentence.
+ */
 function readsAsScopeProse(line: string): boolean {
   const bare = withoutCitationBrackets(line).replace(/\s+/g, " ").trim();
   if (!/^scope\s+\S/i.test(bare)) return false;
-  if (PROSE_CHAR.test(bare)) return false;
-  if (STANDING_ORDER_LABEL.test(bare)) return false;
-  const head = bare.split(":")[0] ?? bare;
-  if (bare.includes(":") && !/\b(?:of|for)\b/i.test(head) && !CLAUSE_VERB.test(head)) return false;
-  if (/\b(?:same|different)\s+act\b/i.test(bare) && !CLAUSE_VERB.test(bare)) return false;
-  if (/\|/.test(bare) && !/\b(?:source\s+actor|actor|action|object|proceeding)\b/i.test(bare)) return false;
-  if (CLAUSE_VERB.test(bare)) return true;
-  return /\b(?:of|for)\b/i.test(bare);
+  if (PROSE_CHAR.test(bare) || bare.includes("|")) return false;
+  const colon = bare.indexOf(":");
+  if (colon >= 0 && !/\b(?:of|the|a|an)\b/i.test(bare.slice(0, colon))) return false;
+  const verb = FINITE_VERB.exec(bare);
+  if (!verb || verb.index === undefined) return false;
+  const before = bare.slice(0, verb.index);
+  return /\b(?:of|the|a|an)\b/i.test(before);
 }
 
 /** True when the selector keeps this line: ordinary Scope prose, not a scratchpad label. */
@@ -157,6 +161,14 @@ function scratchpadLine(line: string, keepScopeProse: boolean): boolean {
   if (!keepScopeProse) return SCRATCHPAD_LINE.test(line);
   if (/^\s*scope(?:\s|$)/i.test(line)) return !scopeProseLineKept(line);
   return SCRATCHPAD_LINE.test(line);
+}
+
+/** Drop a later SWEEP, CONDITION, or other scratchpad kind from a Scope sentence. */
+function withoutLaterScratchpad(line: string): string {
+  const match = INLINE_OTHER_SCRATCHPAD.exec(line);
+  if (!match || match.index === undefined || match.index <= 0) return line;
+  const head = line.slice(0, match.index).trimEnd();
+  return scopeProseLineKept(head) ? head : line;
 }
 
 function partHeadingKind(line: string): 1 | 2 | 3 | null {
@@ -217,6 +229,7 @@ export function stripPartScratchpad(text: string): string {
   return String(text ?? "")
     .replace(/\r\n/g, "\n")
     .split("\n")
+    .map((line) => (keepScopeProse ? withoutLaterScratchpad(line) : line))
     .filter((line) => !scratchpadLine(line, keepScopeProse))
     .join("\n")
     .replace(/\n{3,}/g, "\n\n")

@@ -51,10 +51,8 @@ const PROSE = [
   "scope of the sitting is the Chamber.",
   "Scope of the division is 2/3 of the House.",
   "Scope of ruling 20/1 is the Chamber.",
-  "Scope note for the draft.",
   "Scope of the action is the object of the vote.",
   "Scope 2/3 of the House agrees.",
-  "Scope 20/1 is cited.",
 ];
 
 const LABEL_LINES = [
@@ -96,6 +94,14 @@ const LABEL_LINES = [
   "SCOPE 20/1: the sitting is the Chamber.",
   "Scope of the source ACTOR is the member | ACTION suspend | OBJECT the sitting | PROCEEDING debate.",
   "Scope of the sitting is the Chamber | the gallery.",
+  "SCOPE Speaker ruling 20/1 applies",
+  "SCOPE Standing Order 85 applies",
+  "SCOPE SO 85 applies",
+  "scope source actor the house action order object a seat proceeding debate",
+  "SCOPE of custom source ACTOR the House ACTION suspend OBJECT the sitting PROCEEDING debate",
+  "SCOPE verdict for this ruling",
+  "Scope note for the draft.",
+  "Scope 20/1 is cited.",
 ];
 
 const UNCHANGED_LINES = [
@@ -231,7 +237,7 @@ describe("scope prose keep", { concurrency: 1 }, () => {
       });
     }
     assert.equal(compared, samples.length * OFF_VALUES.length);
-    assert.equal(identity, "9a32fcc17a553e57fbbfd125c888b46a3d2f878eb10b1b62337e90166a539148");
+    assert.equal(identity, "42d126e48c3450edbfcf4e9e066e30ac45587835a7fcc28743f4c58da6b4def5");
   });
 
   test("on keeps ordinary Scope prose and strips labels and ambiguous lines", () => {
@@ -286,19 +292,42 @@ describe("scope prose keep", { concurrency: 1 }, () => {
       ].join("\n"));
       assert.equal(body.includes("placemat"), false);
       assert.equal(body.includes("SO 85"), false);
+      assert.equal(
+        stripPartScratchpad("Scope of the sitting is the Chamber [SO 1]. SWEEP SO 1: LIMBS none CONDITION 1: a vote"),
+        "Scope of the sitting is the Chamber [SO 1].",
+      );
     });
   });
 
-  test("ordinary Scope prose survives the route and the answer stays supported", async () => {
-    const prose = "Scope of the sitting is the Chamber.";
+  test("route handling of a Scope sentence depends on the selector", () => {
+    const source = readFileSync(new URL("../lib/procedural-reasoning.ts", import.meta.url), "utf8");
+    const fraction = source.slice(source.indexOf("function fractionInKeptScopeProse"), source.indexOf("function mentionSpans"));
+    assert.equal(fraction.includes("scopeProseKeepFromEnv()"), false);
+    assert.equal(fraction.includes("scopeProseLineKept(line)"), true);
+    const mention = source.slice(source.indexOf("function mentionSpans"), source.indexOf("function allowedSet"));
+    assert.equal(mention.includes("scopeProseKeepFromEnv()"), true);
+    const prune = source.slice(source.indexOf("export function pruneValidatedAnswerContent"), source.indexOf("export function firstDraftDebugEnabled"));
+    const retain = source.slice(source.indexOf("export function retainVerifiedProse"), source.indexOf("export function normaliseAuthorityQuotation"));
+    assert.equal(prune.includes("scopeProseLineKept"), false);
+    assert.equal(retain.includes("scopeProseLineKept"), false);
+    const counts = source.slice(source.indexOf("export function unverifiedCountClaimIds"), source.indexOf("export function pruneUnverifiedCountSentences"));
+    const lines = source.slice(source.indexOf("function checkedLinesWithFailingCounts"), source.indexOf("export function appendOutageNotice"));
+    assert.equal(counts.includes("scopeProseKeepFromEnv()"), true);
+    assert.equal(lines.includes("scopeProseKeepFromEnv()"), true);
+  });
+
+  test("a verified Scope sentence is served and an uncited one is not exempt", async () => {
+    const uncited = "Scope of the sitting is the Chamber.";
     const cited = "Scope of the sitting is the Chamber [SO 1].";
-    const draft = [
+    const fraction = "Scope 2/3 of the House agrees [SO 1].";
+    const withScratchpad = `${cited} SWEEP SO 1: LIMBS none CONDITION 1: a violet vote`;
+    const base = [
       "Part 1, CONDITIONS.",
       "CONDITION 1: a violet lantern vote | matching sources: [SO 1]",
       "Part 3, ANSWER.",
-      prose,
       "Bottom line:",
-      cited,
+      withScratchpad,
+      fraction,
       `${QUOTE} [SO 1]`,
       "",
       "What this means:",
@@ -306,25 +335,32 @@ describe("scope prose keep", { concurrency: 1 }, () => {
       "",
       "Best authorities to inspect or cite:",
       "- [SO 1] Suspension",
-      "SCOPE placemat: none",
-      "Scope same act.",
       "",
       "Settlement: supported",
-    ].join("\n");
+    ];
     const previous = process.env[SCOPE_PROSE_KEEP_ENV];
     process.env[SCOPE_PROSE_KEEP_ENV] = "1";
     try {
       const result = await askRoute({
-        draft,
+        draft: base.join("\n"),
         question: "May the House suspend the sitting?",
         authorities: [authority("SO 1", "s1")],
       });
       const served = String(result.done.answerText);
-      assert.equal(served.includes(prose), true);
-      assert.equal(served.includes(cited), true);
-      assert.equal(served.includes("placemat"), false);
-      assert.equal(served.includes("same act"), false);
+      const lines = served.split("\n").map((line) => line.trim());
+      assert.equal(lines.includes(cited), true);
+      assert.equal(lines.includes(fraction), true);
+      assert.equal(served.includes("SWEEP"), false);
+      assert.equal(served.includes("CONDITION"), false);
       assert.equal(result.done.answerState, "supported");
+      const withUncited = await askRoute({
+        draft: [base[0], base[1], base[2], uncited, ...base.slice(3)].join("\n"),
+        question: "May the House suspend the sitting?",
+        authorities: [authority("SO 1", "s1")],
+      });
+      const uncitedLines = String(withUncited.done.answerText).split("\n").map((line) => line.trim());
+      assert.equal(uncitedLines.includes(uncited), false);
+      assert.notEqual(withUncited.done.answerState, "not_answered");
     } finally {
       if (previous === undefined) delete process.env[SCOPE_PROSE_KEEP_ENV];
       else process.env[SCOPE_PROSE_KEEP_ENV] = previous;
