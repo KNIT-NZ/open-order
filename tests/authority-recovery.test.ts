@@ -229,6 +229,13 @@ test("a stored act identity keeps the provision, including other words and a pro
   assert.notEqual(askedActId(noPlanner, "Can a second amendment be moved?"), askedActId(noPlanner, "move an amendment"));
   assert.equal(askedActId(noPlanner, "May a member ask a Minister for a legal opinion?"), askedActId(noPlanner, "ask for a legal interpretation"));
   assert.notEqual(askedActId(noPlanner, "May a member ask a Minister for a legal opinion?"), askedActId(noPlanner, "ask a question of a Minister"));
+  assert.equal(askedActId(noPlanner, "May a member introduce a bill?"), askedActId(noPlanner, "introduce a bill"));
+  assert.notEqual(askedActId(noPlanner, "May a member introduce a bill?"), askedActId(noPlanner, "introduce a member's bill"));
+  assert.equal(askedActId(noPlanner, "May a member introduce a member's bill?"), askedActId(noPlanner, "introduce a member's bill"));
+  assert.notEqual(askedActId(noPlanner, "May a member move a further amendment?"), askedActId(noPlanner, "move an amendment"));
+  assert.equal(askedActId(noPlanner, "Despite a member being in the middle of a speech does the interruption of business happen straight away?"), askedActId(noPlanner, "interrupt the business"));
+  assert.notEqual(askedActId(noPlanner, "Despite a member being in the middle of a speech does the interruption of business happen straight away?"), askedActId(noPlanner, "interrupt a member speaking"));
+  assert.equal(askedActId(noPlanner, "Despite a member being in the middle of a speech, what does the interruption of business do?"), askedActId(noPlanner, "interrupt the business"));
   assert.equal(askedActId(noPlanner, "Can a member be recorded as having voted before taking the Oath?"), askedActId(noPlanner, "be recorded as having voted before taking the oath"));
   assert.notEqual(askedActId(noPlanner, "Can a member be recorded as having voted before taking the Oath?"), castVote);
   assert.equal(askedActId(noPlanner, "Is a suspension motion in order?"), askedActId(noPlanner, "move a suspension motion"));
@@ -279,6 +286,14 @@ test("a stored act identity keeps the provision, including other words and a pro
   assert.equal(storedProvisions["so-93"].some((row) => termOf(row.act_id) === "name a member in committee of the whole House"), true);
   assert.equal(storedProvisions["so-93"].some((row) => termOf(row.act_id) === "suspend the committee"), false);
   assert.equal(storedProvisions["so-53"].some((row) => termOf(row.act_id) === "interrupt the business"), true);
+  assert.equal(storedProvisions["so-14"].some((row) => row.act_id === askedActId(noPlanner, "interrupt the business")), false);
+  assert.equal(storedProvisions["so-52"].some((row) => row.act_id === askedActId(noPlanner, "interrupt the business")), true);
+  assert.equal(unitGovernsAskedAct({ operativeProvisions: [{ act_id: askedActId(noPlanner, "address a question to a Minister")!, deontic: "may" }] }, noPlanner, "May a member ask a question?"), true);
+  assert.equal(unitGovernsAskedAct({ operativeProvisions: [{ act_id: askedActId(noPlanner, "reply to a written question")!, deontic: "must" }] }, noPlanner, "Must a Minister give an answer?"), true);
+  assert.equal(unitGovernsAskedAct({ operativeProvisions: [{ act_id: askedActId(noPlanner, "give an answer")!, deontic: "must" }] }, noPlanner, "Must a Minister reply to an oral question?"), false);
+  assert.equal(unitGovernsAskedAct({ operativeProvisions: [{ act_id: askedActId(noPlanner, "attend a select committee")!, deontic: "may" }] }, noPlanner, "May a member attend a meeting?"), true);
+  assert.equal(unitGovernsAskedAct({ operativeProvisions: [{ act_id: askedActId(noPlanner, "scrutinise the form of a bill")!, deontic: "must" }] }, noPlanner, "Must the House scrutinise legislation?"), true);
+  assert.equal(unitGovernsAskedAct({ operativeProvisions: [{ act_id: askedActId(noPlanner, "declare an indirect interest")!, deontic: "must" }] }, noPlanner, "Must a member declare a financial interest?"), true);
   const moveAmendment = askedActId(noPlanner, "May a member move an amendment?");
   assert.equal(moveAmendment, askedActId(noPlanner, "move an amendment"));
   assert.notEqual(moveAmendment, askedActId(noPlanner, "move an amendment to a suspension motion"));

@@ -152,8 +152,9 @@ function isKindOf(kind: string, broader: string): boolean {
 
 const YES_NO = /^(?:does|do|did|is|are|was|were|may|might|must|can|could|should|shall|will|would|has|have|had)\b/i;
 const ASKING_AFTER_COMMA = /,\s*((?:does|do|did|is|are|was|were|may|might|must|can|could|should|shall|will|would|has|have|had)\b.+)$/i;
-/** A yes/no question that follows a leading circumstance, with or without a comma. */
-const LEADING_CIRCUMSTANCE = /^(?:if|when|while|where|although|though|unless|because|before|after|once|whenever|whether)\b/i;
+/** The question itself begins here, including a wh-form. A leading circumstance is whatever precedes it. */
+const QUESTION_START = /^(?:what|who|whom|whose|which|how|why|when|where|does|do|did|is|are|was|were|may|might|must|can|could|should|shall|will|would|has|have|had)\b/i;
+const ASKING_WORD = /\s(what|who|whom|whose|which|how|why|does|do|did|may|might|must|can|could|should|shall|will|would)\b/i;
 /** A following subordinate clause. Coordinators stay in the asking clause. Drawn from the closed-class conjunctions. */
 const SUBORDINATOR = /\b(?:although|because|if|lest|once|since|so|than|though|unless|until|when|whenever|where|wherever|whereas|whether|while|whilst)\b/gi;
 
@@ -166,12 +167,14 @@ function askingText(question: string): { text: string; yesNo: boolean } {
   const clause = after?.[1]?.trim();
   if (clause && clause.length < question.length) return { text: clause, yesNo: true };
   const trimmed = question.trim();
-  if (YES_NO.test(trimmed)) return { text: question, yesNo: true };
-  if (LEADING_CIRCUMSTANCE.test(trimmed)) {
-    let asked: string | null = null;
-    const questionAux = /\s((?:does|do|did|may|might|must|can|could|should|shall|will|would)\b.+)$/gi;
-    for (const match of trimmed.matchAll(questionAux)) if (match[1]) asked = match[1];
-    if (asked && asked.length < trimmed.length) return { text: asked.trim(), yesNo: true };
+  if (QUESTION_START.test(trimmed)) return { text: question, yesNo: YES_NO.test(trimmed) };
+  const first = lemmas(wordsOf(trimmed)[0] ?? "")[0];
+  if (first && TERM_LEMMAS.some((term) => term[0] === first)) return { text: question, yesNo: false };
+  const later = trimmed.match(ASKING_WORD);
+  const asked = later?.[1];
+  if (asked && later.index !== undefined) {
+    const text = trimmed.slice(later.index).trim();
+    if (text.length < trimmed.length) return { text, yesNo: YES_NO.test(text) };
   }
   return { text: question, yesNo: false };
 }
@@ -327,13 +330,38 @@ function tightTermEnds(words: readonly string[], index: number): boolean {
  * A named kind of a broader act is that kind. The broader act is used when the
  * phrase names only the broader act.
  */
-export function resolveActId(phrase: string): string | null {
-  const asking = askingText(phrase);
-  const clause = withoutFollowingCircumstance(asking.text, asking.yesNo);
-  const prefix = askingPrefix(clause);
+/** The words of a yes/no subject, which name the person and not the act. */
+function withoutAgentSubject(text: string): string | null {
+  if (!YES_NO.test(text.trim())) return null;
+  const words = wordsOf(text);
+  const verbStarts = new Set(TERM_LEMMAS.map((term) => term[0]).filter((word): word is string => Boolean(word)));
+  let verbAt = -1;
+  for (let index = 1; index < words.length; index += 1) {
+    if (lemmas(words[index] ?? "").some((word) => verbStarts.has(word))) {
+      verbAt = index;
+      break;
+    }
+  }
+  if (verbAt <= 1) return null;
+  return [words[0], ...words.slice(verbAt)].join(" ");
+}
+
+function resolveClause(text: string): string | null {
+  const prefix = askingPrefix(text);
   const candidates = actHits(prefix);
   if (candidates.length === 0) return null;
   return chooseAct(candidates);
+}
+
+export function resolveActId(phrase: string): string | null {
+  const asking = askingText(phrase);
+  const clause = withoutFollowingCircumstance(asking.text, asking.yesNo);
+  const predicate = withoutAgentSubject(clause);
+  if (predicate) {
+    const fromPredicate = resolveClause(predicate);
+    if (fromPredicate) return fromPredicate;
+  }
+  return resolveClause(clause);
 }
 
 /**
