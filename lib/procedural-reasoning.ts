@@ -17,7 +17,6 @@ import {
 import { applyStructuredHedge, assessCitations, countClaimFailure, emissionLabel, isCountOnlyBracket, isNumberRangeBracket, type CountCheckAuthority, type GrammarAuthority } from "@/lib/citations/grammar";
 import { PLACEHOLDER_BRACKET, provisionPlaceholder, type PlaceholderSpan } from "@/lib/citations/placeholder";
 import { hasDoubtMarker } from "@/lib/citations/bracket-labels";
-import { scopeProseKeepFromEnv, scopeProseLineKept } from "@/lib/p807cq/q04-prompt";
 
 export type QueryProvenance =
   | "planner"
@@ -2161,17 +2160,6 @@ function maskBrackets(text: string): string {
 
 type MentionSpan = { start: number; end: number; mention: string; admitted: boolean; suffix: boolean };
 
-/** A bare N/M followed by "of" inside a Scope sentence the selector keeps. */
-function fractionInKeptScopeProse(text: string, start: number, mention: string): boolean {
-  if (!/^\d+\/\d+$/.test(mention.trim())) return false;
-  const end = start + mention.length;
-  if (!/^\s+of\b/i.test(text.slice(end))) return false;
-  const lineStart = text.lastIndexOf("\n", Math.max(0, start - 1)) + 1;
-  const nextBreak = text.indexOf("\n", end);
-  const line = text.slice(lineStart, nextBreak < 0 ? text.length : nextBreak);
-  return scopeProseLineKept(line);
-}
-
 /** The check and the rewrite read these spans, so they cannot disagree. */
 function mentionSpans(text: string, allowed: Set<string>): MentionSpan[] {
   const masked = maskBrackets(text);
@@ -2182,9 +2170,6 @@ function mentionSpans(text: string, allowed: Set<string>): MentionSpan[] {
     const start = match.index ?? 0;
     if (start < coveredUntil) continue;
     const mention = match[0];
-    // A fraction in an ordinary Scope sentence is not a ruling mention. The
-    // selector gates this; any other line is read as before.
-    if (scopeProseKeepFromEnv() && fractionInKeptScopeProse(text, start, mention)) continue;
     const admitted = mentionIsAdmitted(mention, allowed);
     let end = start + mention.length;
     const trailed = text.slice(end).match(suffix);
@@ -3677,12 +3662,7 @@ export function unverifiedCountClaimIds(input: {
   claims: Array<{ id: string; text: string }>;
   authorities: CountCheckAuthority[];
 }): string[] {
-  return input.claims.filter((claim) => {
-    const failure = countClaimFailure(claim.text, input.authorities);
-    if (failure === null) return false;
-    if (failure === "fraction" && scopeProseKeepFromEnv() && scopeProseLineKept(claim.text)) return false;
-    return true;
-  }).map((claim) => claim.id);
+  return input.claims.filter((claim) => countClaimFailure(claim.text, input.authorities) !== null).map((claim) => claim.id);
 }
 
 /**
@@ -3748,11 +3728,7 @@ function checkedLinesWithFailingCounts(answerText: string, authorities: CountChe
       section = trimmed;
       continue;
     }
-    if (!lineRequiresClaimVerification(section, trimmed)) continue;
-    const failure = countClaimFailure(trimmed, authorities);
-    if (failure === null) continue;
-    if (failure === "fraction" && scopeProseKeepFromEnv() && scopeProseLineKept(trimmed)) continue;
-    failing += 1;
+    if (lineRequiresClaimVerification(section, trimmed) && countClaimFailure(trimmed, authorities) !== null) failing += 1;
   }
   return failing;
 }

@@ -123,30 +123,63 @@ const RULING_ID_PREFIX = /^\s*scope\s+(?:(?!of\b)\S+\s+){0,6}\d+\/\d+\b\s*(?::|$
  */
 const SCOPE_SLOT_BODY = /\|[\s\S]*\b(?:[Ss]ource\s+[Aa]ctor|[Aa]ction|[Oo]bject|[Pp]roceeding)\b|\b(?:[Ss]ource\s+[Aa]ctor|[Aa]ction|[Oo]bject|[Pp]roceeding)\b[\s\S]*\||\b(?:ACTOR|ACTION|OBJECT|PROCEEDING)\b[\s\S]*\b(?:ACTOR|ACTION|OBJECT|PROCEEDING)\b/;
 
-const FINITE_VERB = /\b(?:is|are|was|were|be|been|being|am|may|might|must|shall|should|can|could|will|would|do|does|did|has|have|had|agrees?|sits?|decide[sd]?|cover[sd]?|remain[sd]?|appl(?:y|ies|ied)|include[sd]?|mean[sd]?)\b/i;
+const COPULA_OR_MODAL = /^(?:is|are|was|were|be|been|being|am|may|might|must|shall|should|can|could|will|would|do|does|did|has|have|had)$/i;
 const PROSE_CHAR = /[^\p{L}\p{M}\p{N}\s.,;:!?()'"\u2018\u2019\u201C\u201D\u201E\u201F\u00AB\u00BB\u2026\u2010\u2011\u2012\u2013\u2014\u2015\u2212/|-]/u;
-/** Another scratchpad kind written after Scope prose on the same line. */
-const INLINE_OTHER_SCRATCHPAD = /\s+(?:part\s+[12]\s*,|part\s+3\s*,\s*answer\b|condition\s+\d+\s*:|placement\s+question_conditions\b|question-act\s+|sweep\s+)/i;
+/** A later scratchpad on a Scope sentence, including SWEEP: and another SCOPE label. */
+const INLINE_OTHER_SCRATCHPAD = /\s+(?:part\s+[12]\s*,|part\s+3\s*,\s*answer\b|condition\s+\d+\s*:|placement\s+question_conditions\b|question-act\s+|sweep\b|scope\s+)/i;
 
 function withoutCitationBrackets(line: string): string {
   return line.replace(/\[[^\[\]\n]*\]/g, " ");
 }
 
+function plainWord(token: string): string {
+  return token.replace(/^[^\p{L}\p{N}/]+|[^\p{L}\p{N}/]+$/gu, "");
+}
+
+/** A copula or modal, or a content word with ordinary verb shape. Not a closed list of topic verbs. */
+function wordIsVerb(token: string): boolean {
+  const word = plainWord(token);
+  if (!word || !/\p{L}/u.test(word)) return false;
+  if (COPULA_OR_MODAL.test(word)) return true;
+  return /^[\p{L}]{4,}(?:ies|es|ed|s)$/iu.test(word);
+}
+
+/** The SCOPE line's assertion is the same-act or different-act verdict. */
+function sameOrDifferentActLabel(bare: string): boolean {
+  return /\b(?:is|are|was|were|be)\s+(?:the\s+|a\s+|an\s+)?(?:same|different)\s+act\b/i.test(bare);
+}
+
 /**
- * The line as a whole is one ordinary sentence: Scope introduces a noun phrase
- * (with "of" or a determiner) and then a finite verb. A label, a field list, or
- * an ambiguous line is not that sentence.
+ * Scope introduces a ruling id or a short code-plus-number as the label.
+ * "2/3 of the House" is a fraction in a sentence, not that label.
+ */
+function introducesIdentifierLabel(bare: string): boolean {
+  const rest = bare.replace(/^scope\s+/i, "");
+  const verbAt = rest.split(/\s+/).findIndex((token) => wordIsVerb(token));
+  const head = verbAt < 0 ? rest : rest.split(/\s+/).slice(0, verbAt).join(" ");
+  if (/\d+\/\d+\s+of\s+(?:the|a|an)\b/i.test(head)) return false;
+  if (/\d+\/\d+\b/.test(head)) return true;
+  if (/(?:^|\s)[A-Za-z]{1,4}\s+\d+\b/.test(head)) return true;
+  return /(?:^|\s)\d+\b(?!\s*\/)(?!\s+\p{L}{5,})/u.test(head);
+}
+
+/**
+ * The line as a whole is one ordinary sentence. A label, a verdict, a slot list,
+ * or an ambiguous line is not that sentence.
  */
 function readsAsScopeProse(line: string): boolean {
   const bare = withoutCitationBrackets(line).replace(/\s+/g, " ").trim();
   if (!/^scope\s+\S/i.test(bare)) return false;
   if (PROSE_CHAR.test(bare) || bare.includes("|")) return false;
+  if (sameOrDifferentActLabel(bare) || introducesIdentifierLabel(bare)) return false;
   const colon = bare.indexOf(":");
-  if (colon >= 0 && !/\b(?:of|the|a|an)\b/i.test(bare.slice(0, colon))) return false;
-  const verb = FINITE_VERB.exec(bare);
-  if (!verb || verb.index === undefined) return false;
-  const before = bare.slice(0, verb.index);
-  return /\b(?:of|the|a|an)\b/i.test(before);
+  if (colon >= 0) {
+    const left = bare.slice(0, colon);
+    const leftWords = left.replace(/^scope\s+/i, "").split(/\s+/).filter(Boolean);
+    if (!/\b(?:of|the|a|an)\b/i.test(left) && leftWords.length < 2) return false;
+  }
+  const words = bare.split(/\s+/);
+  return words.length >= 3 && words.some((token) => wordIsVerb(token));
 }
 
 /** True when the selector keeps this line: ordinary Scope prose, not a scratchpad label. */

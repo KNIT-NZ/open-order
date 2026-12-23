@@ -50,9 +50,11 @@ const PROSE = [
   "SCOPE of the sitting is the Chamber.",
   "scope of the sitting is the Chamber.",
   "Scope of the division is 2/3 of the House.",
-  "Scope of ruling 20/1 is the Chamber.",
   "Scope of the action is the object of the vote.",
   "Scope 2/3 of the House agrees.",
+  "Scope 2/3 of the House agrees [SO 1].",
+  "Scope of the rule allows any member to object [SO 1].",
+  "Scope Parliament applies [SO 1].",
 ];
 
 const LABEL_LINES = [
@@ -102,6 +104,13 @@ const LABEL_LINES = [
   "SCOPE verdict for this ruling",
   "Scope note for the draft.",
   "Scope 20/1 is cited.",
+  "Scope of ruling 20/1 is the Chamber.",
+  "SCOPE 20/1 - the House may suspend the sitting when the Speaker so decides.",
+  "SCOPE of 20/1 is the same act.",
+  "SCOPE the Speaker ruling 20/1 is the same act.",
+  "SCOPE of SO 85 is applied.",
+  "SCOPE of custom is the same act.",
+  "SCOPE of the ruling is the same act.",
 ];
 
 const UNCHANGED_LINES = [
@@ -237,7 +246,7 @@ describe("scope prose keep", { concurrency: 1 }, () => {
       });
     }
     assert.equal(compared, samples.length * OFF_VALUES.length);
-    assert.equal(identity, "42d126e48c3450edbfcf4e9e066e30ac45587835a7fcc28743f4c58da6b4def5");
+    assert.equal(identity, "fadb7f4f254018d3f0fe0f21a7a9c146c853732fcc032d1decea0e1e8be1fffc");
   });
 
   test("on keeps ordinary Scope prose and strips labels and ambiguous lines", () => {
@@ -299,35 +308,42 @@ describe("scope prose keep", { concurrency: 1 }, () => {
     });
   });
 
-  test("route handling of a Scope sentence depends on the selector", () => {
+  test("a same-act or different-act label is stripped", () => {
+    const source = readFileSync(new URL("../lib/p807cq/q04-prompt.ts", import.meta.url), "utf8");
+    const reader = source.slice(source.indexOf("function readsAsScopeProse"), source.indexOf("export function scopeProseLineKept"));
+    assert.equal(reader.includes("sameOrDifferentActLabel(bare)"), true);
+    for (const line of [
+      "SCOPE of 20/1 is the same act.",
+      "SCOPE of custom is the same act.",
+      "SCOPE of the ruling is the same act.",
+      "SCOPE the Speaker ruling 20/1 is the same act.",
+      "SCOPE of the ruling is a different act.",
+    ]) {
+      assert.equal(scopeProseLineKept(line), false, line);
+      assert.equal(stripPartScratchpad(line), "", line);
+    }
+  });
+
+  test("the route does not exempt a Scope sentence from citation or count checks", () => {
     const source = readFileSync(new URL("../lib/procedural-reasoning.ts", import.meta.url), "utf8");
-    const fraction = source.slice(source.indexOf("function fractionInKeptScopeProse"), source.indexOf("function mentionSpans"));
-    assert.equal(fraction.includes("scopeProseKeepFromEnv()"), false);
-    assert.equal(fraction.includes("scopeProseLineKept(line)"), true);
-    const mention = source.slice(source.indexOf("function mentionSpans"), source.indexOf("function allowedSet"));
-    assert.equal(mention.includes("scopeProseKeepFromEnv()"), true);
-    const prune = source.slice(source.indexOf("export function pruneValidatedAnswerContent"), source.indexOf("export function firstDraftDebugEnabled"));
-    const retain = source.slice(source.indexOf("export function retainVerifiedProse"), source.indexOf("export function normaliseAuthorityQuotation"));
-    assert.equal(prune.includes("scopeProseLineKept"), false);
-    assert.equal(retain.includes("scopeProseLineKept"), false);
-    const counts = source.slice(source.indexOf("export function unverifiedCountClaimIds"), source.indexOf("export function pruneUnverifiedCountSentences"));
-    const lines = source.slice(source.indexOf("function checkedLinesWithFailingCounts"), source.indexOf("export function appendOutageNotice"));
-    assert.equal(counts.includes("scopeProseKeepFromEnv()"), true);
-    assert.equal(lines.includes("scopeProseKeepFromEnv()"), true);
+    assert.equal(source.includes("scopeProseLineKept"), false);
+    assert.equal(source.includes("scopeProseKeepFromEnv"), false);
+    assert.equal(source.includes("fractionInKeptScopeProse"), false);
   });
 
   test("a verified Scope sentence is served and an uncited one is not exempt", async () => {
     const uncited = "Scope of the sitting is the Chamber.";
-    const cited = "Scope of the sitting is the Chamber [SO 1].";
+    const cited = "Scope of the rule allows any member to object [SO 1].";
+    const parliament = "Scope Parliament applies [SO 1].";
     const fraction = "Scope 2/3 of the House agrees [SO 1].";
-    const withScratchpad = `${cited} SWEEP SO 1: LIMBS none CONDITION 1: a violet vote`;
+    const withScratchpad = `${cited} SWEEP: SO 1 SCOPE of 20/1 is the same act.`;
     const base = [
       "Part 1, CONDITIONS.",
       "CONDITION 1: a violet lantern vote | matching sources: [SO 1]",
       "Part 3, ANSWER.",
       "Bottom line:",
       withScratchpad,
-      fraction,
+      parliament,
       `${QUOTE} [SO 1]`,
       "",
       "What this means:",
@@ -349,10 +365,19 @@ describe("scope prose keep", { concurrency: 1 }, () => {
       const served = String(result.done.answerText);
       const lines = served.split("\n").map((line) => line.trim());
       assert.equal(lines.includes(cited), true);
-      assert.equal(lines.includes(fraction), true);
+      assert.equal(lines.includes(parliament), true);
       assert.equal(served.includes("SWEEP"), false);
-      assert.equal(served.includes("CONDITION"), false);
+      assert.equal(served.includes("same act"), false);
       assert.equal(result.done.answerState, "supported");
+      const withFraction = await askRoute({
+        draft: base.join("\n").replace(parliament, `${parliament}\n${fraction}`),
+        question: "May the House suspend the sitting?",
+        authorities: [authority("SO 1", "s1")],
+      });
+      const fractionLines = String(withFraction.done.answerText).split("\n").map((line) => line.trim());
+      assert.equal(fractionLines.includes(fraction), false);
+      assert.equal(fractionLines.includes(parliament), true);
+      assert.notEqual(withFraction.done.answerState, "not_answered");
       const withUncited = await askRoute({
         draft: [base[0], base[1], base[2], uncited, ...base.slice(3)].join("\n"),
         question: "May the House suspend the sitting?",
