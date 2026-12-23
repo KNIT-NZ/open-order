@@ -105,6 +105,32 @@ const PART2_HEADING = /^\s*part\s+2\s*,/i;
 /** Scratchpad lines that must not be shown or checked as the answer. */
 const SCRATCHPAD_LINE = /^\s*(?:part\s+[12]\s*,|part\s+3\s*,\s*answer\b|condition\s+\d+\s*:|placement\s+question_conditions\b|question-act\s+|scope\s+|sweep\s+)/i;
 
+/** Active only when the value is exactly "1". Any other value leaves stripping unchanged. */
+export const SCOPE_PROSE_KEEP_ENV = "OPEN_ORDER_SCOPE_PROSE_KEEP";
+
+export function scopeProseKeepFromEnv(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env[SCOPE_PROSE_KEEP_ENV] === "1";
+}
+
+/**
+ * Scope lines the prompt tells the model to write begin
+ * `SCOPE <Speaker ruling label>: source ACTOR ... | ACTION ... | OBJECT ... | PROCEEDING ...`
+ * and end with the different-act line, the unknown line, or the verdict copied into that line.
+ * A bracket label or the words Speaker ruling is the same label.
+ * A bare ruling id before a colon, or the slot line under any other label, is still removed.
+ */
+const SCOPE_LABEL_PREFIX = /^\s*scope\s+(?:<[^>\n]*>|\[[^\]\n]*\]|speakers?['\u2019]?s?\s+rulings?\b|sr\s*\d+\/\d+\b|\d+\/\d+\s*(?::|$))/i;
+const SCOPE_LABEL_BODY = /\bsource\s+actor\b[^|\n]*\|\s*action\b[^|\n]*\|\s*object\b[^|\n]*\|\s*proceeding\b|\bcondition\s+the\s+ruling\s+attaches\s*:/i;
+
+function scopeScratchpadLabel(line: string): boolean {
+  return SCOPE_LABEL_PREFIX.test(line) || (/^\s*scope\s+/i.test(line) && SCOPE_LABEL_BODY.test(line));
+}
+
+function scratchpadLine(line: string, keepScopeProse: boolean): boolean {
+  if (!keepScopeProse || !/^\s*scope\s+/i.test(line)) return SCRATCHPAD_LINE.test(line);
+  return scopeScratchpadLabel(line);
+}
+
 function partHeadingKind(line: string): 1 | 2 | 3 | null {
   if (PART1_HEADING.test(line)) return 1;
   if (PART2_HEADING.test(line)) return 2;
@@ -159,10 +185,11 @@ export function extractPart3Answer(draft: string): string | null {
 
 /** Drop part headings and Part 1 or Part 2 scratchpad lines so they cannot be checked or served. */
 export function stripPartScratchpad(text: string): string {
+  const keepScopeProse = scopeProseKeepFromEnv();
   return String(text ?? "")
     .replace(/\r\n/g, "\n")
     .split("\n")
-    .filter((line) => !SCRATCHPAD_LINE.test(line))
+    .filter((line) => !scratchpadLine(line, keepScopeProse))
     .join("\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
