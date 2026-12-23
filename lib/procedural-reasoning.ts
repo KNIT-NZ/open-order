@@ -14,7 +14,7 @@ import {
   type V517SearchFunction,
   type V517SelectionResult,
 } from "./v5-17-semantic-selector.js";
-import { applyStructuredHedge, assessCitations, countClaimFailure, emissionLabel, isCountOnlyBracket, isNumberRangeBracket, type CountCheckAuthority, type GrammarAuthority } from "@/lib/citations/grammar";
+import { applyStructuredHedge, assessCitations, countClaimFailure, emissionLabel, isCountOnlyBracket, isNumberRangeBracket, type CountCheckAuthority, type GrammarAuthority, type ScanSteps } from "@/lib/citations/grammar";
 import { PLACEHOLDER_BRACKET, provisionPlaceholder, type PlaceholderSpan } from "@/lib/citations/placeholder";
 import { hasDoubtMarker } from "@/lib/citations/bracket-labels";
 
@@ -1896,6 +1896,7 @@ function isDecorativeCitation(inner: string): boolean {
 
 export function extractInlineCitations(answerText: string): string[] {
   const citations: string[] = [];
+  const apostrophes = apostropheCache();
   let quote: "double" | "single" | null = null;
   for (let index = 0; index < answerText.length; index += 1) {
     const char = answerText[index] ?? "";
@@ -1917,7 +1918,7 @@ export function extractInlineCitations(answerText: string): string[] {
       quote = "double";
       continue;
     }
-    if (isSingleQuoteChar(char) && !skipAsApostrophe(answerText, index)) {
+    if (isSingleQuoteChar(char) && !skipAsApostrophe(answerText, index, apostrophes)) {
       quote = "single";
       continue;
     }
@@ -2669,12 +2670,14 @@ function verificationUnits(line: string): Array<{ text: string; drop: boolean }>
   return units.length > 0 ? units : [{ text: line, drop: false }];
 }
 
-export function splitSentences(line: string): string[] {
+export function splitSentences(line: string, steps?: ScanSteps): string[] {
   const parts: string[] = [];
+  const apostrophes = apostropheCache();
   let start = 0;
   let depth = 0;
   let quote: "double" | "single" | null = null;
   for (let index = 0; index < line.length; index += 1) {
+    if (steps) steps.count += 1;
     const char = line[index] ?? "";
     if (quote) {
       if ((quote === "double" && isDoubleQuoteChar(char)) || (quote === "single" && isSingleQuoteChar(char) && !isInternalApostrophe(line, index))) {
@@ -2695,7 +2698,7 @@ export function splitSentences(line: string): string[] {
       quote = "double";
       continue;
     }
-    if (isSingleQuoteChar(char) && !skipAsApostrophe(line, index)) {
+    if (isSingleQuoteChar(char) && !skipAsApostrophe(line, index, apostrophes, steps)) {
       quote = "single";
       continue;
     }
@@ -3420,18 +3423,23 @@ function isInternalApostrophe(text: string, index: number): boolean {
   return /[A-Za-z]/.test(prev) && /[A-Za-z]/.test(next);
 }
 
-let apostropheText: string | null = null;
-let apostropheCloser: Int32Array | null = null;
-let apostropheWords: Int32Array | null = null;
+type ApostropheTables = { text: string; closer: Int32Array; words: Int32Array };
+type ApostropheCache = { current: ApostropheTables | null };
 
-function apostropheTables(text: string): { closer: Int32Array; words: Int32Array } {
-  if (text === apostropheText && apostropheCloser && apostropheWords) return { closer: apostropheCloser, words: apostropheWords };
+function apostropheCache(): ApostropheCache {
+  return { current: null };
+}
+
+function apostropheTables(text: string, cache: ApostropheCache, steps?: ScanSteps): ApostropheTables {
+  const hit = cache.current;
+  if (hit && hit.text === text) return hit;
   const closer = new Int32Array(text.length + 1);
   const words = new Int32Array(text.length + 1);
   closer[text.length] = -1;
   let count = 0;
   let inWord = false;
   for (let index = text.length - 1; index >= 0; index -= 1) {
+    if (steps) steps.count += 1;
     const ch = text[index];
     const closes = ch === "\n" || ((ch === "'" || ch === "\u2019") && !isInternalApostrophe(text, index));
     if (closes) {
@@ -3449,24 +3457,23 @@ function apostropheTables(text: string): { closer: Int32Array; words: Int32Array
     }
     words[index] = count;
   }
-  apostropheText = text;
-  apostropheCloser = closer;
-  apostropheWords = words;
-  return { closer, words };
+  const built = { text, closer, words };
+  cache.current = built;
+  return built;
 }
 
-function longApostropheQuote(text: string, index: number): boolean {
-  const tables = apostropheTables(text);
+function longApostropheQuote(text: string, index: number, cache: ApostropheCache, steps?: ScanSteps): boolean {
+  const tables = apostropheTables(text, cache, steps);
   const end = tables.closer[index + 1] ?? -1;
   if (end < 0) return false;
   return tables.words[index + 1] >= 3;
 }
 
-function skipAsApostrophe(text: string, index: number): boolean {
+function skipAsApostrophe(text: string, index: number, cache: ApostropheCache, steps?: ScanSteps): boolean {
   if (!isApostropheCandidate(text[index] ?? "")) return false;
   const prev = text[index - 1] ?? "";
   if (/[0-9\]]/.test(prev)) return true;
-  if (/[A-Za-z]/.test(prev)) return !longApostropheQuote(text, index);
+  if (/[A-Za-z]/.test(prev)) return !longApostropheQuote(text, index, cache, steps);
   return isInternalApostrophe(text, index);
 }
 
@@ -3478,6 +3485,7 @@ type QuoteSpan = { text: string; start: number; end: number; unclosed: boolean }
 
 function quoteSpansDetailed(text: string): QuoteSpan[] {
   const spans: QuoteSpan[] = [];
+  const apostrophes = apostropheCache();
   let depth = 0;
   for (let index = 0; index < text.length; index += 1) {
     const char = text[index] ?? "";
@@ -3493,7 +3501,7 @@ function quoteSpansDetailed(text: string): QuoteSpan[] {
     const double = isDoubleQuoteChar(char);
     const single = isSingleQuoteChar(char);
     if (!double && !single) continue;
-    if (skipAsApostrophe(text, index)) continue;
+    if (skipAsApostrophe(text, index, apostrophes)) continue;
     let end = -1;
     for (let cursor = index + 1; cursor < text.length; cursor += 1) {
       const next = text[cursor] ?? "";
@@ -3828,8 +3836,11 @@ function outageEmphasisEnds(line: string, index: number): number[] {
   return ends;
 }
 
-function skipJsWhitespace(line: string, index: number): number {
-  while (index < line.length && isJsWhitespace(line.charCodeAt(index))) index += 1;
+function skipJsWhitespace(line: string, index: number, steps?: ScanSteps): number {
+  while (index < line.length && isJsWhitespace(line.charCodeAt(index))) {
+    if (steps) steps.count += 1;
+    index += 1;
+  }
   return index;
 }
 
@@ -3840,19 +3851,20 @@ const OUTAGE_LINE_END = /[\n\r\u2028\u2029]/;
  * One pass over punctuation marks. The pattern is
  * `/^\s*(?:#{1,6}\s*)?(?:\*\*|__|\*)?\s*([A-Za-z][A-Za-z ]*?)\s*(?:\*\*|__|\*)?\s*[:\u2013\u2014-]\s*(?:\*\*|__|\*)?\s*(\S.*)$/`.
  */
-function inlineHeadingAt(line: string, wordsAt: number): { words: string; rest: string } | null {
+function inlineHeadingAt(line: string, wordsAt: number, steps?: ScanSteps): { words: string; rest: string } | null {
   if (wordsAt >= line.length || !isAsciiLetter(line.charCodeAt(wordsAt))) return null;
   let scan = wordsAt + 1;
   while (scan < line.length) {
+    if (steps) steps.count += 1;
     const code = line.charCodeAt(scan);
     if (code !== 0x20 && !isAsciiLetter(code)) break;
     scan += 1;
   }
   let pos = scan;
   while (pos > wordsAt && line.charCodeAt(pos - 1) === 0x20) pos -= 1;
-  pos = skipJsWhitespace(line, pos);
+  pos = skipJsWhitespace(line, pos, steps);
   for (const afterEm of outageEmphasisEnds(line, pos)) {
-    const punctAt = skipJsWhitespace(line, afterEm);
+    const punctAt = skipJsWhitespace(line, afterEm, steps);
     if (punctAt >= line.length || !OUTAGE_PUNCT.has(line.charCodeAt(punctAt))) continue;
     const words = outageWordsBeforePunct(line, wordsAt, punctAt, afterEm !== pos);
     if (words === null) continue;
@@ -3863,8 +3875,8 @@ function inlineHeadingAt(line: string, wordsAt: number): { words: string; rest: 
   return null;
 }
 
-export function outageInlineHeadingParts(line: string): { words: string; rest: string } | null {
-  const start = skipJsWhitespace(line, 0);
+export function outageInlineHeadingParts(line: string, steps?: ScanSteps): { words: string; rest: string } | null {
+  const start = skipJsWhitespace(line, 0, steps);
   const afterHashes: number[] = [];
   if (line[start] === "#") {
     let count = 0;
@@ -3873,9 +3885,9 @@ export function outageInlineHeadingParts(line: string): { words: string; rest: s
   }
   afterHashes.push(start);
   for (const afterHash of afterHashes) {
-    const afterHashSpace = skipJsWhitespace(line, afterHash);
+    const afterHashSpace = skipJsWhitespace(line, afterHash, steps);
     for (const afterMark of outageEmphasisEnds(line, afterHashSpace)) {
-      const found = inlineHeadingAt(line, skipJsWhitespace(line, afterMark));
+      const found = inlineHeadingAt(line, skipJsWhitespace(line, afterMark, steps), steps);
       if (found) return found;
     }
   }
