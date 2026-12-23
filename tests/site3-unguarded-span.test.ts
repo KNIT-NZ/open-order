@@ -1138,6 +1138,22 @@ test("the serving verifier offers a chapeau above a lead when the claim honours 
       forumSetting: "House",
     });
     assert.equal(later.ok, true, "a later section keeps the bottom line");
+    const denied = (answerText: string) => verifyClaimSupport({
+      question,
+      answerText,
+      authorities: [unitOf(entry)],
+      askedAct: null,
+      corpus: { editionOk: true },
+      producerViews: [producerView([unitOf(entry)])],
+      routeAuthoredLines: new Set<string>(),
+      governingCheck: true,
+      granteeAttestations: new Map(),
+      forumSetting: "House",
+    });
+    const order = entry.order;
+    assert.equal(denied(`Bottom line:\nYes. ${witness}. [${order}]\nWhat this means:\nNo. ${witness}. [${order}]`).ok, false, "later section No");
+    assert.equal(denied(`Bottom line:\nYes. ${paraphrase} [${order}]\nWhat this means:\nNo. ${paraphrase} [${order}]`).ok, false, "later paraphrase No");
+    assert.equal(denied(`Bottom line:\nYes. ${witness}. [${order}] No. ${witness}. [${order}]`).ok, false, "later sentence No");
   });
   withFlags("1", "1", undefined, () => {
     assert.equal(answer(witness, null).ok, false, "selector off serving verifier");

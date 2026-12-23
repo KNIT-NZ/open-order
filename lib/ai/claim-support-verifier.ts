@@ -1045,6 +1045,12 @@ function verifySegment(segment: ClaimSegment, input: VerifierInput, answerCitati
         if (segment.isFirstBottomLine) {
           const bottom = bottomLineChecks(segment, span, input);
           if (bottom) { bottomLineFailure ??= bottom; continue; }
+        } else if (spanActive && segment.answerPolarity === "no") {
+          const kinds = polarityKinds(span.scope);
+          if (!kinds.has("prohibition") && !kinds.has("no_duty")) {
+            bottomLineFailure ??= "verify_negation";
+            continue;
+          }
         }
         if (unit.documentCorpus === "speakers_rulings") supportBy.ruling = true;
         else supportBy.standing = true;
