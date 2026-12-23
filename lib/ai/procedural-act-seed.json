@@ -147,5 +147,43 @@
     "terms": [
       "move an amendment"
     ]
+  },
+  {
+    "act_id": "pa-21",
+    "terms": [
+      "raise a point of order"
+    ]
+  },
+  {
+    "act_id": "pa-22",
+    "terms": [
+      "name a member"
+    ]
+  },
+  {
+    "act_id": "pa-23",
+    "terms": [
+      "convene the Business Committee",
+      "convene a Business Committee"
+    ]
+  },
+  {
+    "act_id": "pa-24",
+    "terms": [
+      "propose the question"
+    ]
+  },
+  {
+    "act_id": "pa-25",
+    "terms": [
+      "withdraw an amendment"
+    ]
+  },
+  {
+    "act_id": "pa-26",
+    "terms": [
+      "give a notice of motion",
+      "give notice of a motion"
+    ]
   }
 ]

@@ -147,5 +147,5473 @@
     "terms": [
       "move an amendment"
     ]
+  },
+  {
+    "act_id": "pa-21",
+    "terms": [
+      "raise a point of order"
+    ]
+  },
+  {
+    "act_id": "pa-22",
+    "terms": [
+      "name a member"
+    ]
+  },
+  {
+    "act_id": "pa-23",
+    "terms": [
+      "convene the Business Committee",
+      "convene a Business Committee"
+    ]
+  },
+  {
+    "act_id": "pa-24",
+    "terms": [
+      "propose the question"
+    ]
+  },
+  {
+    "act_id": "pa-25",
+    "terms": [
+      "withdraw an amendment"
+    ]
+  },
+  {
+    "act_id": "pa-26",
+    "terms": [
+      "give a notice of motion",
+      "give notice of a motion"
+    ]
+  },
+  {
+    "act_id": "pa-0027",
+    "terms": [
+      "right privileges"
+    ]
+  },
+  {
+    "act_id": "pa-0028",
+    "terms": [
+      "case the speaker"
+    ]
+  },
+  {
+    "act_id": "pa-0029",
+    "terms": [
+      "interrupt a debate"
+    ]
+  },
+  {
+    "act_id": "pa-0030",
+    "terms": [
+      "inform the house"
+    ]
+  },
+  {
+    "act_id": "pa-0031",
+    "terms": [
+      "state the object"
+    ]
+  },
+  {
+    "act_id": "pa-0032",
+    "terms": [
+      "conduct a review"
+    ]
+  },
+  {
+    "act_id": "pa-0033",
+    "terms": [
+      "delay the availability of official coverage"
+    ]
+  },
+  {
+    "act_id": "pa-0034",
+    "terms": [
+      "alter the availability of official coverage"
+    ]
+  },
+  {
+    "act_id": "pa-0035",
+    "terms": [
+      "continue alteration"
+    ]
+  },
+  {
+    "act_id": "pa-0036",
+    "terms": [
+      "inform the speaker"
+    ]
+  },
+  {
+    "act_id": "pa-0037",
+    "terms": [
+      "communicat official coverage"
+    ]
+  },
+  {
+    "act_id": "pa-0038",
+    "terms": [
+      "make images"
+    ]
+  },
+  {
+    "act_id": "pa-0039",
+    "terms": [
+      "publish the clerks"
+    ]
+  },
+  {
+    "act_id": "pa-0040",
+    "terms": [
+      "maintain custody"
+    ]
+  },
+  {
+    "act_id": "pa-0041",
+    "terms": [
+      "give permission"
+    ]
+  },
+  {
+    "act_id": "pa-0042",
+    "terms": [
+      "record belonging"
+    ]
+  },
+  {
+    "act_id": "pa-0043",
+    "terms": [
+      "await the arrival"
+    ]
+  },
+  {
+    "act_id": "pa-0044",
+    "terms": [
+      "read the authorisation"
+    ]
+  },
+  {
+    "act_id": "pa-0045",
+    "terms": [
+      "cal members"
+    ]
+  },
+  {
+    "act_id": "pa-0046",
+    "terms": [
+      "take the oath"
+    ]
+  },
+  {
+    "act_id": "pa-0047",
+    "terms": [
+      "permit the member"
+    ]
+  },
+  {
+    "act_id": "pa-0048",
+    "terms": [
+      "read a prayer"
+    ]
+  },
+  {
+    "act_id": "pa-0049",
+    "terms": [
+      "await a message"
+    ]
+  },
+  {
+    "act_id": "pa-0050",
+    "terms": [
+      "lays a copy"
+    ]
+  },
+  {
+    "act_id": "pa-0051",
+    "terms": [
+      "make the announcement of"
+    ]
+  },
+  {
+    "act_id": "pa-0052",
+    "terms": [
+      "consider the reinstatement of business"
+    ]
+  },
+  {
+    "act_id": "pa-0053",
+    "terms": [
+      "second a nomination"
+    ]
+  },
+  {
+    "act_id": "pa-0054",
+    "terms": [
+      "nominat a member"
+    ]
+  },
+  {
+    "act_id": "pa-0055",
+    "terms": [
+      "state the names"
+    ]
+  },
+  {
+    "act_id": "pa-0056",
+    "terms": [
+      "eliminat the member"
+    ]
+  },
+  {
+    "act_id": "pa-0057",
+    "terms": [
+      "take the votes"
+    ]
+  },
+  {
+    "act_id": "pa-0058",
+    "terms": [
+      "cast the election of"
+    ]
+  },
+  {
+    "act_id": "pa-0059",
+    "terms": [
+      "take the chair"
+    ]
+  },
+  {
+    "act_id": "pa-0060",
+    "terms": [
+      "lay the mace"
+    ]
+  },
+  {
+    "act_id": "pa-0061",
+    "terms": [
+      "lays claim"
+    ]
+  },
+  {
+    "act_id": "pa-0062",
+    "terms": [
+      "appoint a member"
+    ]
+  },
+  {
+    "act_id": "pa-0063",
+    "terms": [
+      "perform the duties"
+    ]
+  },
+  {
+    "act_id": "pa-0064",
+    "terms": [
+      "exercise the authority"
+    ]
+  },
+  {
+    "act_id": "pa-0065",
+    "terms": [
+      "appoint three members"
+    ]
+  },
+  {
+    "act_id": "pa-0066",
+    "terms": [
+      "appoint a new deputy speaker"
+    ]
+  },
+  {
+    "act_id": "pa-0067",
+    "terms": [
+      "elect a political party"
+    ]
+  },
+  {
+    "act_id": "pa-0068",
+    "terms": [
+      "recognise independent members"
+    ]
+  },
+  {
+    "act_id": "pa-0069",
+    "terms": [
+      "recognise party"
+    ]
+  },
+  {
+    "act_id": "pa-0070",
+    "terms": [
+      "register the component party"
+    ]
+  },
+  {
+    "act_id": "pa-0071",
+    "terms": [
+      "recognise a member"
+    ]
+  },
+  {
+    "act_id": "pa-0072",
+    "terms": [
+      "notify a coalition"
+    ]
+  },
+  {
+    "act_id": "pa-0073",
+    "terms": [
+      "notify the house"
+    ]
+  },
+  {
+    "act_id": "pa-0074",
+    "terms": [
+      "record a member"
+    ]
+  },
+  {
+    "act_id": "pa-0075",
+    "terms": [
+      "attend the house"
+    ]
+  },
+  {
+    "act_id": "pa-0076",
+    "terms": [
+      "attend a meeting"
+    ]
+  },
+  {
+    "act_id": "pa-0077",
+    "terms": [
+      "relation programme"
+    ]
+  },
+  {
+    "act_id": "pa-0078",
+    "terms": [
+      "precinct attending"
+    ]
+  },
+  {
+    "act_id": "pa-0079",
+    "terms": [
+      "regard participating"
+    ]
+  },
+  {
+    "act_id": "pa-0080",
+    "terms": [
+      "treat a member"
+    ]
+  },
+  {
+    "act_id": "pa-0081",
+    "terms": [
+      "determine conditions"
+    ]
+  },
+  {
+    "act_id": "pa-0082",
+    "terms": [
+      "regard a member"
+    ]
+  },
+  {
+    "act_id": "pa-0083",
+    "terms": [
+      "grant a member"
+    ]
+  },
+  {
+    "act_id": "pa-0084",
+    "terms": [
+      "grant permission"
+    ]
+  },
+  {
+    "act_id": "pa-0085",
+    "terms": [
+      "present a minister"
+    ]
+  },
+  {
+    "act_id": "pa-0086",
+    "terms": [
+      "interrupt proceedings"
+    ]
+  },
+  {
+    "act_id": "pa-0087",
+    "terms": [
+      "leave the galleries"
+    ]
+  },
+  {
+    "act_id": "pa-0088",
+    "terms": [
+      "leave the chamber"
+    ]
+  },
+  {
+    "act_id": "pa-0089",
+    "terms": [
+      "make broadcast of"
+    ]
+  },
+  {
+    "act_id": "pa-0090",
+    "terms": [
+      "make a note"
+    ]
+  },
+  {
+    "act_id": "pa-0091",
+    "terms": [
+      "require strangers"
+    ]
+  },
+  {
+    "act_id": "pa-0092",
+    "terms": [
+      "control admission"
+    ]
+  },
+  {
+    "act_id": "pa-0093",
+    "terms": [
+      "suspend a tuesday"
+    ]
+  },
+  {
+    "act_id": "pa-0094",
+    "terms": [
+      "include a monday"
+    ]
+  },
+  {
+    "act_id": "pa-0095",
+    "terms": [
+      "decide otherwise"
+    ]
+  },
+  {
+    "act_id": "pa-0096",
+    "terms": [
+      "interrupt the house"
+    ]
+  },
+  {
+    "act_id": "pa-0097",
+    "terms": [
+      "leave the chair"
+    ]
+  },
+  {
+    "act_id": "pa-0098",
+    "terms": [
+      "progress the interruption"
+    ]
+  },
+  {
+    "act_id": "pa-0099",
+    "terms": [
+      "determine the question"
+    ]
+  },
+  {
+    "act_id": "pa-0100",
+    "terms": [
+      "require a further question"
+    ]
+  },
+  {
+    "act_id": "pa-0101",
+    "terms": [
+      "resume business"
+    ]
+  },
+  {
+    "act_id": "pa-0102",
+    "terms": [
+      "speak first"
+    ]
+  },
+  {
+    "act_id": "pa-0103",
+    "terms": [
+      "conclude the members speech"
+    ]
+  },
+  {
+    "act_id": "pa-0104",
+    "terms": [
+      "notify members"
+    ]
+  },
+  {
+    "act_id": "pa-0105",
+    "terms": [
+      "preparedness act"
+    ]
+  },
+  {
+    "act_id": "pa-0106",
+    "terms": [
+      "postpone the next"
+    ]
+  },
+  {
+    "act_id": "pa-0107",
+    "terms": [
+      "require the house"
+    ]
+  },
+  {
+    "act_id": "pa-0108",
+    "terms": [
+      "extend a sitting of"
+    ]
+  },
+  {
+    "act_id": "pa-0109",
+    "terms": [
+      "resume the house"
+    ]
+  },
+  {
+    "act_id": "pa-0110",
+    "terms": [
+      "suspend the government"
+    ]
+  },
+  {
+    "act_id": "pa-0111",
+    "terms": [
+      "provide otherwise"
+    ]
+  },
+  {
+    "act_id": "pa-0112",
+    "terms": [
+      "move an urgency motion"
+    ]
+  },
+  {
+    "act_id": "pa-0113",
+    "terms": [
+      "claim extraordinary urgency"
+    ]
+  },
+  {
+    "act_id": "pa-0114",
+    "terms": [
+      "plac the mace"
+    ]
+  },
+  {
+    "act_id": "pa-0115",
+    "terms": [
+      "prepare an order paper"
+    ]
+  },
+  {
+    "act_id": "pa-0116",
+    "terms": [
+      "prepar the order paper"
+    ]
+  },
+  {
+    "act_id": "pa-0117",
+    "terms": [
+      "circulat the order paper"
+    ]
+  },
+  {
+    "act_id": "pa-0118",
+    "terms": [
+      "take general business"
+    ]
+  },
+  {
+    "act_id": "pa-0119",
+    "terms": [
+      "hold general business"
+    ]
+  },
+  {
+    "act_id": "pa-0120",
+    "terms": [
+      "minister statement"
+    ]
+  },
+  {
+    "act_id": "pa-0121",
+    "terms": [
+      "arrang the government"
+    ]
+  },
+  {
+    "act_id": "pa-0122",
+    "terms": [
+      "arrang the day"
+    ]
+  },
+  {
+    "act_id": "pa-0123",
+    "terms": [
+      "take the bill"
+    ]
+  },
+  {
+    "act_id": "pa-0124",
+    "terms": [
+      "reach the day"
+    ]
+  },
+  {
+    "act_id": "pa-0125",
+    "terms": [
+      "discharg an order of"
+    ]
+  },
+  {
+    "act_id": "pa-0126",
+    "terms": [
+      "postpon an order of"
+    ]
+  },
+  {
+    "act_id": "pa-0127",
+    "terms": [
+      "stand informing"
+    ]
+  },
+  {
+    "act_id": "pa-0128",
+    "terms": [
+      "determine otherwise"
+    ]
+  },
+  {
+    "act_id": "pa-0129",
+    "terms": [
+      "take the business committee"
+    ]
+  },
+  {
+    "act_id": "pa-0130",
+    "terms": [
+      "sitting government orders"
+    ]
+  },
+  {
+    "act_id": "pa-0131",
+    "terms": [
+      "chair the business committee"
+    ]
+  },
+  {
+    "act_id": "pa-0132",
+    "terms": [
+      "entitle a party"
+    ]
+  },
+  {
+    "act_id": "pa-0133",
+    "terms": [
+      "give the names of"
+    ]
+  },
+  {
+    "act_id": "pa-0134",
+    "terms": [
+      "reache decisions"
+    ]
+  },
+  {
+    "act_id": "pa-0135",
+    "terms": [
+      "oppress a minority party"
+    ]
+  },
+  {
+    "act_id": "pa-0136",
+    "terms": [
+      "arrange special"
+    ]
+  },
+  {
+    "act_id": "pa-0137",
+    "terms": [
+      "inquiry briefings international"
+    ]
+  },
+  {
+    "act_id": "pa-0138",
+    "terms": [
+      "topic set"
+    ]
+  },
+  {
+    "act_id": "pa-0139",
+    "terms": [
+      "arrange debates"
+    ]
+  },
+  {
+    "act_id": "pa-0140",
+    "terms": [
+      "set debates"
+    ]
+  },
+  {
+    "act_id": "pa-0141",
+    "terms": [
+      "think fit"
+    ]
+  },
+  {
+    "act_id": "pa-0142",
+    "terms": [
+      "affect the business committees"
+    ]
+  },
+  {
+    "act_id": "pa-0143",
+    "terms": [
+      "notify a determination of"
+    ]
+  },
+  {
+    "act_id": "pa-0144",
+    "terms": [
+      "publish a determination"
+    ]
+  },
+  {
+    "act_id": "pa-0145",
+    "terms": [
+      "designate two"
+    ]
+  },
+  {
+    "act_id": "pa-0146",
+    "terms": [
+      "determine arrangements"
+    ]
+  },
+  {
+    "act_id": "pa-0147",
+    "terms": [
+      "include an address"
+    ]
+  },
+  {
+    "act_id": "pa-0148",
+    "terms": [
+      "maintain order"
+    ]
+  },
+  {
+    "act_id": "pa-0149",
+    "terms": [
+      "reinstat expiration of parliament"
+    ]
+  },
+  {
+    "act_id": "pa-0150",
+    "terms": [
+      "make an acknowledgement"
+    ]
+  },
+  {
+    "act_id": "pa-0151",
+    "terms": [
+      "seat members"
+    ]
+  },
+  {
+    "act_id": "pa-0152",
+    "terms": [
+      "occupy a block"
+    ]
+  },
+  {
+    "act_id": "pa-0153",
+    "terms": [
+      "decide a dispute"
+    ]
+  },
+  {
+    "act_id": "pa-0154",
+    "terms": [
+      "take precedence"
+    ]
+  },
+  {
+    "act_id": "pa-0155",
+    "terms": [
+      "put the point"
+    ]
+  },
+  {
+    "act_id": "pa-0156",
+    "terms": [
+      "enter the chamber"
+    ]
+  },
+  {
+    "act_id": "pa-0157",
+    "terms": [
+      "puts a question"
+    ]
+  },
+  {
+    "act_id": "pa-0158",
+    "terms": [
+      "suspend the period"
+    ]
+  },
+  {
+    "act_id": "pa-0159",
+    "terms": [
+      "enter the chamber vote serve"
+    ]
+  },
+  {
+    "act_id": "pa-0160",
+    "terms": [
+      "suspend the day"
+    ]
+  },
+  {
+    "act_id": "pa-0161",
+    "terms": [
+      "prevent the house"
+    ]
+  },
+  {
+    "act_id": "pa-0162",
+    "terms": [
+      "give a motion"
+    ]
+  },
+  {
+    "act_id": "pa-0163",
+    "terms": [
+      "express a notice of motion"
+    ]
+  },
+  {
+    "act_id": "pa-0164",
+    "terms": [
+      "indicate the issue"
+    ]
+  },
+  {
+    "act_id": "pa-0165",
+    "terms": [
+      "necessary include"
+    ]
+  },
+  {
+    "act_id": "pa-0166",
+    "terms": [
+      "authenticat the names of"
+    ]
+  },
+  {
+    "act_id": "pa-0167",
+    "terms": [
+      "require a seconder"
+    ]
+  },
+  {
+    "act_id": "pa-0168",
+    "terms": [
+      "withdraw the motion"
+    ]
+  },
+  {
+    "act_id": "pa-0169",
+    "terms": [
+      "rescind a resolution of"
+    ]
+  },
+  {
+    "act_id": "pa-0170",
+    "terms": [
+      "entitle the member"
+    ]
+  },
+  {
+    "act_id": "pa-0171",
+    "terms": [
+      "take account"
+    ]
+  },
+  {
+    "act_id": "pa-0172",
+    "terms": [
+      "able a member of"
+    ]
+  },
+  {
+    "act_id": "pa-0173",
+    "terms": [
+      "proportional a debate"
+    ]
+  },
+  {
+    "act_id": "pa-0174",
+    "terms": [
+      "give priority"
+    ]
+  },
+  {
+    "act_id": "pa-0175",
+    "terms": [
+      "address the speaker"
+    ]
+  },
+  {
+    "act_id": "pa-0176",
+    "terms": [
+      "speak again"
+    ]
+  },
+  {
+    "act_id": "pa-0177",
+    "terms": [
+      "introduce a new matter"
+    ]
+  },
+  {
+    "act_id": "pa-0178",
+    "terms": [
+      "use an appropriate visual aid"
+    ]
+  },
+  {
+    "act_id": "pa-0179",
+    "terms": [
+      "display an aid"
+    ]
+  },
+  {
+    "act_id": "pa-0180",
+    "terms": [
+      "anticipate discussion"
+    ]
+  },
+  {
+    "act_id": "pa-0181",
+    "terms": [
+      "matter awaiting"
+    ]
+  },
+  {
+    "act_id": "pa-0182",
+    "terms": [
+      "refer an order of"
+    ]
+  },
+  {
+    "act_id": "pa-0183",
+    "terms": [
+      "balance the privilege"
+    ]
+  },
+  {
+    "act_id": "pa-0184",
+    "terms": [
+      "set a criminal case"
+    ]
+  },
+  {
+    "act_id": "pa-0185",
+    "terms": [
+      "give a case"
+    ]
+  },
+  {
+    "act_id": "pa-0186",
+    "terms": [
+      "use offensive"
+    ]
+  },
+  {
+    "act_id": "pa-0187",
+    "terms": [
+      "make an imputation"
+    ]
+  },
+  {
+    "act_id": "pa-0188",
+    "terms": [
+      "shar an individual"
+    ]
+  },
+  {
+    "act_id": "pa-0189",
+    "terms": [
+      "rule relating"
+    ]
+  },
+  {
+    "act_id": "pa-0190",
+    "terms": [
+      "relevant an amendment"
+    ]
+  },
+  {
+    "act_id": "pa-0191",
+    "terms": [
+      "put an amendment"
+    ]
+  },
+  {
+    "act_id": "pa-0192",
+    "terms": [
+      "speak a further time"
+    ]
+  },
+  {
+    "act_id": "pa-0193",
+    "terms": [
+      "move a further amendment"
+    ]
+  },
+  {
+    "act_id": "pa-0194",
+    "terms": [
+      "interrupt a member"
+    ]
+  },
+  {
+    "act_id": "pa-0195",
+    "terms": [
+      "case the speech"
+    ]
+  },
+  {
+    "act_id": "pa-0196",
+    "terms": [
+      "accept a closure motion"
+    ]
+  },
+  {
+    "act_id": "pa-0197",
+    "terms": [
+      "progress closes"
+    ]
+  },
+  {
+    "act_id": "pa-0198",
+    "terms": [
+      "asks members"
+    ]
+  },
+  {
+    "act_id": "pa-0199",
+    "terms": [
+      "state the result"
+    ]
+  },
+  {
+    "act_id": "pa-0200",
+    "terms": [
+      "hold a party vote"
+    ]
+  },
+  {
+    "act_id": "pa-0201",
+    "terms": [
+      "cast a partys"
+    ]
+  },
+  {
+    "act_id": "pa-0202",
+    "terms": [
+      "declare the result"
+    ]
+  },
+  {
+    "act_id": "pa-0203",
+    "terms": [
+      "record the result of"
+    ]
+  },
+  {
+    "act_id": "pa-0204",
+    "terms": [
+      "precinct including members"
+    ]
+  },
+  {
+    "act_id": "pa-0205",
+    "terms": [
+      "vote subject"
+    ]
+  },
+  {
+    "act_id": "pa-0206",
+    "terms": [
+      "record the case of"
+    ]
+  },
+  {
+    "act_id": "pa-0207",
+    "terms": [
+      "count a members proxy vote"
+    ]
+  },
+  {
+    "act_id": "pa-0208",
+    "terms": [
+      "count the proxy vote of"
+    ]
+  },
+  {
+    "act_id": "pa-0209",
+    "terms": [
+      "hold a personal vote"
+    ]
+  },
+  {
+    "act_id": "pa-0210",
+    "terms": [
+      "make a material difference"
+    ]
+  },
+  {
+    "act_id": "pa-0211",
+    "terms": [
+      "direct the ayes"
+    ]
+  },
+  {
+    "act_id": "pa-0212",
+    "terms": [
+      "close the doors"
+    ]
+  },
+  {
+    "act_id": "pa-0213",
+    "terms": [
+      "restate the question"
+    ]
+  },
+  {
+    "act_id": "pa-0214",
+    "terms": [
+      "observe the voting"
+    ]
+  },
+  {
+    "act_id": "pa-0215",
+    "terms": [
+      "vote minutes"
+    ]
+  },
+  {
+    "act_id": "pa-0216",
+    "terms": [
+      "give the date"
+    ]
+  },
+  {
+    "act_id": "pa-0217",
+    "terms": [
+      "give the member"
+    ]
+  },
+  {
+    "act_id": "pa-0218",
+    "terms": [
+      "record a personal vote"
+    ]
+  },
+  {
+    "act_id": "pa-0219",
+    "terms": [
+      "list show"
+    ]
+  },
+  {
+    "act_id": "pa-0220",
+    "terms": [
+      "otherwise the result of"
+    ]
+  },
+  {
+    "act_id": "pa-0221",
+    "terms": [
+      "lose the case of"
+    ]
+  },
+  {
+    "act_id": "pa-0222",
+    "terms": [
+      "state the time"
+    ]
+  },
+  {
+    "act_id": "pa-0223",
+    "terms": [
+      "administer affirmation"
+    ]
+  },
+  {
+    "act_id": "pa-0224",
+    "terms": [
+      "conduct the examination of"
+    ]
+  },
+  {
+    "act_id": "pa-0225",
+    "terms": [
+      "make an application"
+    ]
+  },
+  {
+    "act_id": "pa-0226",
+    "terms": [
+      "succinct a response"
+    ]
+  },
+  {
+    "act_id": "pa-0227",
+    "terms": [
+      "make the reference"
+    ]
+  },
+  {
+    "act_id": "pa-0228",
+    "terms": [
+      "contain anything offensive"
+    ]
+  },
+  {
+    "act_id": "pa-0229",
+    "terms": [
+      "incorporat the speaker"
+    ]
+  },
+  {
+    "act_id": "pa-0230",
+    "terms": [
+      "inform the person"
+    ]
+  },
+  {
+    "act_id": "pa-0231",
+    "terms": [
+      "incorporat a response"
+    ]
+  },
+  {
+    "act_id": "pa-0232",
+    "terms": [
+      "make returns"
+    ]
+  },
+  {
+    "act_id": "pa-0233",
+    "terms": [
+      "contain a member"
+    ]
+  },
+  {
+    "act_id": "pa-0234",
+    "terms": [
+      "prepare a address"
+    ]
+  },
+  {
+    "act_id": "pa-0235",
+    "terms": [
+      "contain a words"
+    ]
+  },
+  {
+    "act_id": "pa-0236",
+    "terms": [
+      "controversial an address"
+    ]
+  },
+  {
+    "act_id": "pa-0237",
+    "terms": [
+      "present an address"
+    ]
+  },
+  {
+    "act_id": "pa-0238",
+    "terms": [
+      "transmit an address"
+    ]
+  },
+  {
+    "act_id": "pa-0239",
+    "terms": [
+      "declare the house"
+    ]
+  },
+  {
+    "act_id": "pa-0240",
+    "terms": [
+      "follow the same"
+    ]
+  },
+  {
+    "act_id": "pa-0241",
+    "terms": [
+      "give an instruction"
+    ]
+  },
+  {
+    "act_id": "pa-0242",
+    "terms": [
+      "move an instruction"
+    ]
+  },
+  {
+    "act_id": "pa-0243",
+    "terms": [
+      "restrict a debate"
+    ]
+  },
+  {
+    "act_id": "pa-0244",
+    "terms": [
+      "establish the subject select committees"
+    ]
+  },
+  {
+    "act_id": "pa-0245",
+    "terms": [
+      "establish the following specialist select committees"
+    ]
+  },
+  {
+    "act_id": "pa-0246",
+    "terms": [
+      "petition committee"
+    ]
+  },
+  {
+    "act_id": "pa-0247",
+    "terms": [
+      "privilege committee"
+    ]
+  },
+  {
+    "act_id": "pa-0248",
+    "terms": [
+      "regulation review committee"
+    ]
+  },
+  {
+    "act_id": "pa-0249",
+    "terms": [
+      "determine the size"
+    ]
+  },
+  {
+    "act_id": "pa-0250",
+    "terms": [
+      "make the membership of committees"
+    ]
+  },
+  {
+    "act_id": "pa-0251",
+    "terms": [
+      "make a temporary change"
+    ]
+  },
+  {
+    "act_id": "pa-0252",
+    "terms": [
+      "replac a member"
+    ]
+  },
+  {
+    "act_id": "pa-0253",
+    "terms": [
+      "mineral commerce consumer protection"
+    ]
+  },
+  {
+    "act_id": "pa-0254",
+    "terms": [
+      "standard research science innovation intellectual property"
+    ]
+  },
+  {
+    "act_id": "pa-0255",
+    "terms": [
+      "relation health"
+    ]
+  },
+  {
+    "act_id": "pa-0256",
+    "terms": [
+      "affair defence"
+    ]
+  },
+  {
+    "act_id": "pa-0257",
+    "terms": [
+      "custom defence disarmament"
+    ]
+  },
+  {
+    "act_id": "pa-0258",
+    "terms": [
+      "arms control foreign"
+    ]
+  },
+  {
+    "act_id": "pa-0259",
+    "terms": [
+      "service prime minister"
+    ]
+  },
+  {
+    "act_id": "pa-0260",
+    "terms": [
+      "service statistics internal"
+    ]
+  },
+  {
+    "act_id": "pa-0261",
+    "terms": [
+      "matter human"
+    ]
+  },
+  {
+    "act_id": "pa-0262",
+    "terms": [
+      "correction crown legal"
+    ]
+  },
+  {
+    "act_id": "pa-0263",
+    "terms": [
+      "affair committee m ori"
+    ]
+  },
+  {
+    "act_id": "pa-0264",
+    "terms": [
+      "fishery productive forestry"
+    ]
+  },
+  {
+    "act_id": "pa-0265",
+    "terms": [
+      "senior pacific"
+    ]
+  },
+  {
+    "act_id": "pa-0266",
+    "terms": [
+      "initiate inquiries"
+    ]
+  },
+  {
+    "act_id": "pa-0267",
+    "terms": [
+      "hold the first"
+    ]
+  },
+  {
+    "act_id": "pa-0268",
+    "terms": [
+      "adjourn a committee"
+    ]
+  },
+  {
+    "act_id": "pa-0269",
+    "terms": [
+      "next meet"
+    ]
+  },
+  {
+    "act_id": "pa-0270",
+    "terms": [
+      "exercise the chairpersons power"
+    ]
+  },
+  {
+    "act_id": "pa-0271",
+    "terms": [
+      "authorise a committee"
+    ]
+  },
+  {
+    "act_id": "pa-0272",
+    "terms": [
+      "continue a meeting"
+    ]
+  },
+  {
+    "act_id": "pa-0273",
+    "terms": [
+      "hold a joint"
+    ]
+  },
+  {
+    "act_id": "pa-0274",
+    "terms": [
+      "arrange a joint"
+    ]
+  },
+  {
+    "act_id": "pa-0275",
+    "terms": [
+      "consider a item"
+    ]
+  },
+  {
+    "act_id": "pa-0276",
+    "terms": [
+      "request a person"
+    ]
+  },
+  {
+    "act_id": "pa-0277",
+    "terms": [
+      "person papers"
+    ]
+  },
+  {
+    "act_id": "pa-0278",
+    "terms": [
+      "issue a summons"
+    ]
+  },
+  {
+    "act_id": "pa-0279",
+    "terms": [
+      "record sought"
+    ]
+  },
+  {
+    "act_id": "pa-0280",
+    "terms": [
+      "appoint a subcommittee"
+    ]
+  },
+  {
+    "act_id": "pa-0281",
+    "terms": [
+      "prescribe rules"
+    ]
+  },
+  {
+    "act_id": "pa-0282",
+    "terms": [
+      "name make"
+    ]
+  },
+  {
+    "act_id": "pa-0283",
+    "terms": [
+      "prevent a select committee"
+    ]
+  },
+  {
+    "act_id": "pa-0284",
+    "terms": [
+      "name a general nature"
+    ]
+  },
+  {
+    "act_id": "pa-0285",
+    "terms": [
+      "inform the member"
+    ]
+  },
+  {
+    "act_id": "pa-0286",
+    "terms": [
+      "proce further"
+    ]
+  },
+  {
+    "act_id": "pa-0287",
+    "terms": [
+      "remov the deputy chairperson"
+    ]
+  },
+  {
+    "act_id": "pa-0288",
+    "terms": [
+      "elect a member"
+    ]
+  },
+  {
+    "act_id": "pa-0289",
+    "terms": [
+      "otherwise unavailable"
+    ]
+  },
+  {
+    "act_id": "pa-0290",
+    "terms": [
+      "invite the committee"
+    ]
+  },
+  {
+    "act_id": "pa-0291",
+    "terms": [
+      "transfer the authority of"
+    ]
+  },
+  {
+    "act_id": "pa-0292",
+    "terms": [
+      "transfer the member"
+    ]
+  },
+  {
+    "act_id": "pa-0293",
+    "terms": [
+      "waiv the requirement"
+    ]
+  },
+  {
+    "act_id": "pa-0294",
+    "terms": [
+      "give notice of business"
+    ]
+  },
+  {
+    "act_id": "pa-0295",
+    "terms": [
+      "consider a meeting"
+    ]
+  },
+  {
+    "act_id": "pa-0296",
+    "terms": [
+      "propose a select committee"
+    ]
+  },
+  {
+    "act_id": "pa-0297",
+    "terms": [
+      "proceeding including"
+    ]
+  },
+  {
+    "act_id": "pa-0298",
+    "terms": [
+      "determine rules"
+    ]
+  },
+  {
+    "act_id": "pa-0299",
+    "terms": [
+      "round upwards"
+    ]
+  },
+  {
+    "act_id": "pa-0300",
+    "terms": [
+      "count participating"
+    ]
+  },
+  {
+    "act_id": "pa-0301",
+    "terms": [
+      "absent a member"
+    ]
+  },
+  {
+    "act_id": "pa-0302",
+    "terms": [
+      "seek the assistance"
+    ]
+  },
+  {
+    "act_id": "pa-0303",
+    "terms": [
+      "remain present"
+    ]
+  },
+  {
+    "act_id": "pa-0304",
+    "terms": [
+      "invite a person"
+    ]
+  },
+  {
+    "act_id": "pa-0305",
+    "terms": [
+      "exclud the member"
+    ]
+  },
+  {
+    "act_id": "pa-0306",
+    "terms": [
+      "set a closing date"
+    ]
+  },
+  {
+    "act_id": "pa-0307",
+    "terms": [
+      "plac the closing date"
+    ]
+  },
+  {
+    "act_id": "pa-0308",
+    "terms": [
+      "become available"
+    ]
+  },
+  {
+    "act_id": "pa-0309",
+    "terms": [
+      "prevent the release"
+    ]
+  },
+  {
+    "act_id": "pa-0310",
+    "terms": [
+      "obtain information"
+    ]
+  },
+  {
+    "act_id": "pa-0311",
+    "terms": [
+      "receive secret evidence"
+    ]
+  },
+  {
+    "act_id": "pa-0312",
+    "terms": [
+      "make witnesses"
+    ]
+  },
+  {
+    "act_id": "pa-0313",
+    "terms": [
+      "give reasons"
+    ]
+  },
+  {
+    "act_id": "pa-0314",
+    "terms": [
+      "disclos a witness"
+    ]
+  },
+  {
+    "act_id": "pa-0315",
+    "terms": [
+      "raise a matters"
+    ]
+  },
+  {
+    "act_id": "pa-0316",
+    "terms": [
+      "take the witness"
+    ]
+  },
+  {
+    "act_id": "pa-0317",
+    "terms": [
+      "accompany a witness"
+    ]
+  },
+  {
+    "act_id": "pa-0318",
+    "terms": [
+      "propose witness"
+    ]
+  },
+  {
+    "act_id": "pa-0319",
+    "terms": [
+      "give a undertaking promise"
+    ]
+  },
+  {
+    "act_id": "pa-0320",
+    "terms": [
+      "person responsibility"
+    ]
+  },
+  {
+    "act_id": "pa-0321",
+    "terms": [
+      "damage the reputation"
+    ]
+  },
+  {
+    "act_id": "pa-0322",
+    "terms": [
+      "make a complaint of apparent"
+    ]
+  },
+  {
+    "act_id": "pa-0323",
+    "terms": [
+      "make the member"
+    ]
+  },
+  {
+    "act_id": "pa-0324",
+    "terms": [
+      "refer the matter"
+    ]
+  },
+  {
+    "act_id": "pa-0325",
+    "terms": [
+      "damag a person"
+    ]
+  },
+  {
+    "act_id": "pa-0326",
+    "terms": [
+      "provide again"
+    ]
+  },
+  {
+    "act_id": "pa-0327",
+    "terms": [
+      "make the allegation"
+    ]
+  },
+  {
+    "act_id": "pa-0328",
+    "terms": [
+      "disclos the following"
+    ]
+  },
+  {
+    "act_id": "pa-0329",
+    "terms": [
+      "proceeding relating"
+    ]
+  },
+  {
+    "act_id": "pa-0330",
+    "terms": [
+      "release advice"
+    ]
+  },
+  {
+    "act_id": "pa-0331",
+    "terms": [
+      "report the house of"
+    ]
+  },
+  {
+    "act_id": "pa-0332",
+    "terms": [
+      "relevant differing"
+    ]
+  },
+  {
+    "act_id": "pa-0333",
+    "terms": [
+      "damag the adoption of"
+    ]
+  },
+  {
+    "act_id": "pa-0334",
+    "terms": [
+      "afford a reasonable opportunity"
+    ]
+  },
+  {
+    "act_id": "pa-0335",
+    "terms": [
+      "sign a joint report"
+    ]
+  },
+  {
+    "act_id": "pa-0336",
+    "terms": [
+      "grant further time"
+    ]
+  },
+  {
+    "act_id": "pa-0337",
+    "terms": [
+      "consider annual"
+    ]
+  },
+  {
+    "act_id": "pa-0338",
+    "terms": [
+      "select petitions"
+    ]
+  },
+  {
+    "act_id": "pa-0339",
+    "terms": [
+      "arrang petition set"
+    ]
+  },
+  {
+    "act_id": "pa-0340",
+    "terms": [
+      "introduce a bill"
+    ]
+  },
+  {
+    "act_id": "pa-0341",
+    "terms": [
+      "decide the matter"
+    ]
+  },
+  {
+    "act_id": "pa-0342",
+    "terms": [
+      "confin the first clause of"
+    ]
+  },
+  {
+    "act_id": "pa-0343",
+    "terms": [
+      "include a distinct clause"
+    ]
+  },
+  {
+    "act_id": "pa-0344",
+    "terms": [
+      "contain a preamble"
+    ]
+  },
+  {
+    "act_id": "pa-0345",
+    "terms": [
+      "found the facts"
+    ]
+  },
+  {
+    "act_id": "pa-0346",
+    "terms": [
+      "express the objects"
+    ]
+  },
+  {
+    "act_id": "pa-0347",
+    "terms": [
+      "attain the objects of"
+    ]
+  },
+  {
+    "act_id": "pa-0348",
+    "terms": [
+      "provide expiry"
+    ]
+  },
+  {
+    "act_id": "pa-0349",
+    "terms": [
+      "scrutinise the form"
+    ]
+  },
+  {
+    "act_id": "pa-0350",
+    "terms": [
+      "make consequential amendments"
+    ]
+  },
+  {
+    "act_id": "pa-0351",
+    "terms": [
+      "introduce the following"
+    ]
+  },
+  {
+    "act_id": "pa-0352",
+    "terms": [
+      "purpose bills"
+    ]
+  },
+  {
+    "act_id": "pa-0353",
+    "terms": [
+      "acts relating"
+    ]
+  },
+  {
+    "act_id": "pa-0354",
+    "terms": [
+      "authorisation transfers"
+    ]
+  },
+  {
+    "act_id": "pa-0355",
+    "terms": [
+      "land disposal act"
+    ]
+  },
+  {
+    "act_id": "pa-0356",
+    "terms": [
+      "statute amendment bills"
+    ]
+  },
+  {
+    "act_id": "pa-0357",
+    "terms": [
+      "system amendment bills"
+    ]
+  },
+  {
+    "act_id": "pa-0358",
+    "terms": [
+      "introduce an omnibus bill"
+    ]
+  },
+  {
+    "act_id": "pa-0359",
+    "terms": [
+      "regard the amendments deal"
+    ]
+  },
+  {
+    "act_id": "pa-0360",
+    "terms": [
+      "amend meets"
+    ]
+  },
+  {
+    "act_id": "pa-0361",
+    "terms": [
+      "propose the following"
+    ]
+  },
+  {
+    "act_id": "pa-0362",
+    "terms": [
+      "make an indication"
+    ]
+  },
+  {
+    "act_id": "pa-0363",
+    "terms": [
+      "publish a paper"
+    ]
+  },
+  {
+    "act_id": "pa-0364",
+    "terms": [
+      "allocat the paper"
+    ]
+  },
+  {
+    "act_id": "pa-0365",
+    "terms": [
+      "consider a proposal"
+    ]
+  },
+  {
+    "act_id": "pa-0366",
+    "terms": [
+      "consider a submissions"
+    ]
+  },
+  {
+    "act_id": "pa-0367",
+    "terms": [
+      "reprint a bill"
+    ]
+  },
+  {
+    "act_id": "pa-0368",
+    "terms": [
+      "set a bill"
+    ]
+  },
+  {
+    "act_id": "pa-0369",
+    "terms": [
+      "present a legislative statement"
+    ]
+  },
+  {
+    "act_id": "pa-0370",
+    "terms": [
+      "publish a legislative statement"
+    ]
+  },
+  {
+    "act_id": "pa-0371",
+    "terms": [
+      "read a bill"
+    ]
+  },
+  {
+    "act_id": "pa-0372",
+    "terms": [
+      "read a order"
+    ]
+  },
+  {
+    "act_id": "pa-0373",
+    "terms": [
+      "make a determination"
+    ]
+  },
+  {
+    "act_id": "pa-0374",
+    "terms": [
+      "require the bill"
+    ]
+  },
+  {
+    "act_id": "pa-0375",
+    "terms": [
+      "rule set"
+    ]
+  },
+  {
+    "act_id": "pa-0376",
+    "terms": [
+      "sponsor a members bill"
+    ]
+  },
+  {
+    "act_id": "pa-0377",
+    "terms": [
+      "notify the speaker"
+    ]
+  },
+  {
+    "act_id": "pa-0378",
+    "terms": [
+      "give notice"
+    ]
+  },
+  {
+    "act_id": "pa-0379",
+    "terms": [
+      "seek approval"
+    ]
+  },
+  {
+    "act_id": "pa-0380",
+    "terms": [
+      "introduce a private bill"
+    ]
+  },
+  {
+    "act_id": "pa-0381",
+    "terms": [
+      "endors the bill"
+    ]
+  },
+  {
+    "act_id": "pa-0382",
+    "terms": [
+      "provision affecting particular"
+    ]
+  },
+  {
+    "act_id": "pa-0383",
+    "terms": [
+      "discharg a bill"
+    ]
+  },
+  {
+    "act_id": "pa-0384",
+    "terms": [
+      "undertake the following"
+    ]
+  },
+  {
+    "act_id": "pa-0385",
+    "terms": [
+      "matter arising"
+    ]
+  },
+  {
+    "act_id": "pa-0386",
+    "terms": [
+      "include a majority"
+    ]
+  },
+  {
+    "act_id": "pa-0387",
+    "terms": [
+      "propose policy"
+    ]
+  },
+  {
+    "act_id": "pa-0388",
+    "terms": [
+      "intend the issues"
+    ]
+  },
+  {
+    "act_id": "pa-0389",
+    "terms": [
+      "amend the plan"
+    ]
+  },
+  {
+    "act_id": "pa-0390",
+    "terms": [
+      "unanimou agreement"
+    ]
+  },
+  {
+    "act_id": "pa-0391",
+    "terms": [
+      "satisfy the arrangements"
+    ]
+  },
+  {
+    "act_id": "pa-0392",
+    "terms": [
+      "identify issues"
+    ]
+  },
+  {
+    "act_id": "pa-0393",
+    "terms": [
+      "limit a power"
+    ]
+  },
+  {
+    "act_id": "pa-0394",
+    "terms": [
+      "introduce a government bill"
+    ]
+  },
+  {
+    "act_id": "pa-0395",
+    "terms": [
+      "introduce a members bill"
+    ]
+  },
+  {
+    "act_id": "pa-0396",
+    "terms": [
+      "give a members proposal"
+    ]
+  },
+  {
+    "act_id": "pa-0397",
+    "terms": [
+      "hold a notice of proposal"
+    ]
+  },
+  {
+    "act_id": "pa-0398",
+    "terms": [
+      "deliver a fair copy of"
+    ]
+  },
+  {
+    "act_id": "pa-0399",
+    "terms": [
+      "provide access"
+    ]
+  },
+  {
+    "act_id": "pa-0400",
+    "terms": [
+      "withdraw a fair copy of"
+    ]
+  },
+  {
+    "act_id": "pa-0401",
+    "terms": [
+      "publish indications of support"
+    ]
+  },
+  {
+    "act_id": "pa-0402",
+    "terms": [
+      "withdraw support"
+    ]
+  },
+  {
+    "act_id": "pa-0403",
+    "terms": [
+      "count parliamentary"
+    ]
+  },
+  {
+    "act_id": "pa-0404",
+    "terms": [
+      "conduct a ballot"
+    ]
+  },
+  {
+    "act_id": "pa-0405",
+    "terms": [
+      "announce the introduction"
+    ]
+  },
+  {
+    "act_id": "pa-0406",
+    "terms": [
+      "introduce an appropriation bill"
+    ]
+  },
+  {
+    "act_id": "pa-0407",
+    "terms": [
+      "present the expiry of"
+    ]
+  },
+  {
+    "act_id": "pa-0408",
+    "terms": [
+      "accord urgency"
+    ]
+  },
+  {
+    "act_id": "pa-0409",
+    "terms": [
+      "propose motion"
+    ]
+  },
+  {
+    "act_id": "pa-0410",
+    "terms": [
+      "deliver instruction"
+    ]
+  },
+  {
+    "act_id": "pa-0411",
+    "terms": [
+      "indicate the terms"
+    ]
+  },
+  {
+    "act_id": "pa-0412",
+    "terms": [
+      "treat the committees consideration of"
+    ]
+  },
+  {
+    "act_id": "pa-0413",
+    "terms": [
+      "put the bills first"
+    ]
+  },
+  {
+    "act_id": "pa-0414",
+    "terms": [
+      "receive evidence"
+    ]
+  },
+  {
+    "act_id": "pa-0415",
+    "terms": [
+      "recommend amendments"
+    ]
+  },
+  {
+    "act_id": "pa-0416",
+    "terms": [
+      "extend the time"
+    ]
+  },
+  {
+    "act_id": "pa-0417",
+    "terms": [
+      "agree a committee"
+    ]
+  },
+  {
+    "act_id": "pa-0418",
+    "terms": [
+      "intend the government"
+    ]
+  },
+  {
+    "act_id": "pa-0419",
+    "terms": [
+      "consider a bill"
+    ]
+  },
+  {
+    "act_id": "pa-0420",
+    "terms": [
+      "make amendments"
+    ]
+  },
+  {
+    "act_id": "pa-0421",
+    "terms": [
+      "draft the bill"
+    ]
+  },
+  {
+    "act_id": "pa-0422",
+    "terms": [
+      "consider the provisions"
+    ]
+  },
+  {
+    "act_id": "pa-0423",
+    "terms": [
+      "consider the purposes of debate"
+    ]
+  },
+  {
+    "act_id": "pa-0424",
+    "terms": [
+      "put a schedules"
+    ]
+  },
+  {
+    "act_id": "pa-0425",
+    "terms": [
+      "consider a preliminary"
+    ]
+  },
+  {
+    "act_id": "pa-0426",
+    "terms": [
+      "take part"
+    ]
+  },
+  {
+    "act_id": "pa-0427",
+    "terms": [
+      "consider parts"
+    ]
+  },
+  {
+    "act_id": "pa-0428",
+    "terms": [
+      "stand part"
+    ]
+  },
+  {
+    "act_id": "pa-0429",
+    "terms": [
+      "lodg an amendment"
+    ]
+  },
+  {
+    "act_id": "pa-0430",
+    "terms": [
+      "refer a relevant amendment"
+    ]
+  },
+  {
+    "act_id": "pa-0431",
+    "terms": [
+      "put a single question"
+    ]
+  },
+  {
+    "act_id": "pa-0432",
+    "terms": [
+      "take an amendment"
+    ]
+  },
+  {
+    "act_id": "pa-0433",
+    "terms": [
+      "take amendments put"
+    ]
+  },
+  {
+    "act_id": "pa-0434",
+    "terms": [
+      "set the order of"
+    ]
+  },
+  {
+    "act_id": "pa-0435",
+    "terms": [
+      "set a date"
+    ]
+  },
+  {
+    "act_id": "pa-0436",
+    "terms": [
+      "treat the committee"
+    ]
+  },
+  {
+    "act_id": "pa-0437",
+    "terms": [
+      "reserv the decision"
+    ]
+  },
+  {
+    "act_id": "pa-0438",
+    "terms": [
+      "reserv a list of"
+    ]
+  },
+  {
+    "act_id": "pa-0439",
+    "terms": [
+      "present the report"
+    ]
+  },
+  {
+    "act_id": "pa-0440",
+    "terms": [
+      "contain a provision"
+    ]
+  },
+  {
+    "act_id": "pa-0441",
+    "terms": [
+      "pass the crown"
+    ]
+  },
+  {
+    "act_id": "pa-0442",
+    "terms": [
+      "authenticate two"
+    ]
+  },
+  {
+    "act_id": "pa-0443",
+    "terms": [
+      "make formal nature"
+    ]
+  },
+  {
+    "act_id": "pa-0444",
+    "terms": [
+      "correct typographical"
+    ]
+  },
+  {
+    "act_id": "pa-0445",
+    "terms": [
+      "retain the second"
+    ]
+  },
+  {
+    "act_id": "pa-0446",
+    "terms": [
+      "present secondary legislation"
+    ]
+  },
+  {
+    "act_id": "pa-0447",
+    "terms": [
+      "refer draft secondary legislation"
+    ]
+  },
+  {
+    "act_id": "pa-0448",
+    "terms": [
+      "consider a matter"
+    ]
+  },
+  {
+    "act_id": "pa-0449",
+    "terms": [
+      "make the legislation"
+    ]
+  },
+  {
+    "act_id": "pa-0450",
+    "terms": [
+      "make the powers"
+    ]
+  },
+  {
+    "act_id": "pa-0451",
+    "terms": [
+      "make the rights"
+    ]
+  },
+  {
+    "act_id": "pa-0452",
+    "terms": [
+      "make the jurisdiction of"
+    ]
+  },
+  {
+    "act_id": "pa-0453",
+    "terms": [
+      "contain matter"
+    ]
+  },
+  {
+    "act_id": "pa-0454",
+    "terms": [
+      "draw secondary legislation"
+    ]
+  },
+  {
+    "act_id": "pa-0455",
+    "terms": [
+      "give the complaint"
+    ]
+  },
+  {
+    "act_id": "pa-0456",
+    "terms": [
+      "retain a notice of"
+    ]
+  },
+  {
+    "act_id": "pa-0457",
+    "terms": [
+      "disallow paragraph"
+    ]
+  },
+  {
+    "act_id": "pa-0458",
+    "terms": [
+      "propose secondary legislation"
+    ]
+  },
+  {
+    "act_id": "pa-0459",
+    "terms": [
+      "allocat the notice of motion"
+    ]
+  },
+  {
+    "act_id": "pa-0460",
+    "terms": [
+      "lodg the first"
+    ]
+  },
+  {
+    "act_id": "pa-0461",
+    "terms": [
+      "apply stands"
+    ]
+  },
+  {
+    "act_id": "pa-0462",
+    "terms": [
+      "apply lapses"
+    ]
+  },
+  {
+    "act_id": "pa-0463",
+    "terms": [
+      "pass instrument"
+    ]
+  },
+  {
+    "act_id": "pa-0464",
+    "terms": [
+      "deliver a notice of"
+    ]
+  },
+  {
+    "act_id": "pa-0465",
+    "terms": [
+      "read an amendment"
+    ]
+  },
+  {
+    "act_id": "pa-0466",
+    "terms": [
+      "present a certificate"
+    ]
+  },
+  {
+    "act_id": "pa-0467",
+    "terms": [
+      "debate a certificate"
+    ]
+  },
+  {
+    "act_id": "pa-0468",
+    "terms": [
+      "withdraw a certificate"
+    ]
+  },
+  {
+    "act_id": "pa-0469",
+    "terms": [
+      "put change"
+    ]
+  },
+  {
+    "act_id": "pa-0470",
+    "terms": [
+      "set an amendment"
+    ]
+  },
+  {
+    "act_id": "pa-0471",
+    "terms": [
+      "improv outcomes"
+    ]
+  },
+  {
+    "act_id": "pa-0472",
+    "terms": [
+      "express views"
+    ]
+  },
+  {
+    "act_id": "pa-0473",
+    "terms": [
+      "oversee financial scrutiny"
+    ]
+  },
+  {
+    "act_id": "pa-0474",
+    "terms": [
+      "oversee systems"
+    ]
+  },
+  {
+    "act_id": "pa-0475",
+    "terms": [
+      "examine economic"
+    ]
+  },
+  {
+    "act_id": "pa-0476",
+    "terms": [
+      "allocate estimates"
+    ]
+  },
+  {
+    "act_id": "pa-0477",
+    "terms": [
+      "develop standard"
+    ]
+  },
+  {
+    "act_id": "pa-0478",
+    "terms": [
+      "refer reports"
+    ]
+  },
+  {
+    "act_id": "pa-0479",
+    "terms": [
+      "examine monetary policy"
+    ]
+  },
+  {
+    "act_id": "pa-0480",
+    "terms": [
+      "activity include"
+    ]
+  },
+  {
+    "act_id": "pa-0481",
+    "terms": [
+      "outcome the committee"
+    ]
+  },
+  {
+    "act_id": "pa-0482",
+    "terms": [
+      "report the scrutiny plan"
+    ]
+  },
+  {
+    "act_id": "pa-0483",
+    "terms": [
+      "provide information"
+    ]
+  },
+  {
+    "act_id": "pa-0484",
+    "terms": [
+      "update the scrutiny plan"
+    ]
+  },
+  {
+    "act_id": "pa-0485",
+    "terms": [
+      "present a scrutiny"
+    ]
+  },
+  {
+    "act_id": "pa-0486",
+    "terms": [
+      "include a sittings"
+    ]
+  },
+  {
+    "act_id": "pa-0487",
+    "terms": [
+      "take an imprest"
+    ]
+  },
+  {
+    "act_id": "pa-0488",
+    "terms": [
+      "move a motion relevant"
+    ]
+  },
+  {
+    "act_id": "pa-0489",
+    "terms": [
+      "introduce the main appropriation bill"
+    ]
+  },
+  {
+    "act_id": "pa-0490",
+    "terms": [
+      "deliver the budget speech"
+    ]
+  },
+  {
+    "act_id": "pa-0491",
+    "terms": [
+      "take the debate"
+    ]
+  },
+  {
+    "act_id": "pa-0492",
+    "terms": [
+      "present the estimates"
+    ]
+  },
+  {
+    "act_id": "pa-0493",
+    "terms": [
+      "deliver the house"
+    ]
+  },
+  {
+    "act_id": "pa-0494",
+    "terms": [
+      "adjust an allocation"
+    ]
+  },
+  {
+    "act_id": "pa-0495",
+    "terms": [
+      "reallocate estimates"
+    ]
+  },
+  {
+    "act_id": "pa-0496",
+    "terms": [
+      "examine the votes"
+    ]
+  },
+  {
+    "act_id": "pa-0497",
+    "terms": [
+      "recommend a change"
+    ]
+  },
+  {
+    "act_id": "pa-0498",
+    "terms": [
+      "attend the committee"
+    ]
+  },
+  {
+    "act_id": "pa-0499",
+    "terms": [
+      "specify the appropriation"
+    ]
+  },
+  {
+    "act_id": "pa-0500",
+    "terms": [
+      "publish the main appropriation bill"
+    ]
+  },
+  {
+    "act_id": "pa-0501",
+    "terms": [
+      "select a day"
+    ]
+  },
+  {
+    "act_id": "pa-0502",
+    "terms": [
+      "group votes"
+    ]
+  },
+  {
+    "act_id": "pa-0503",
+    "terms": [
+      "reach the debate"
+    ]
+  },
+  {
+    "act_id": "pa-0504",
+    "terms": [
+      "consider estimates"
+    ]
+  },
+  {
+    "act_id": "pa-0505",
+    "terms": [
+      "allocat speaking time"
+    ]
+  },
+  {
+    "act_id": "pa-0506",
+    "terms": [
+      "determine a additional"
+    ]
+  },
+  {
+    "act_id": "pa-0507",
+    "terms": [
+      "complet the debate"
+    ]
+  },
+  {
+    "act_id": "pa-0508",
+    "terms": [
+      "include reference"
+    ]
+  },
+  {
+    "act_id": "pa-0509",
+    "terms": [
+      "estimate stand"
+    ]
+  },
+  {
+    "act_id": "pa-0510",
+    "terms": [
+      "refer a select committee"
+    ]
+  },
+  {
+    "act_id": "pa-0511",
+    "terms": [
+      "confirm rates"
+    ]
+  },
+  {
+    "act_id": "pa-0512",
+    "terms": [
+      "allocate annual"
+    ]
+  },
+  {
+    "act_id": "pa-0513",
+    "terms": [
+      "review the finance"
+    ]
+  },
+  {
+    "act_id": "pa-0514",
+    "terms": [
+      "designate particular"
+    ]
+  },
+  {
+    "act_id": "pa-0515",
+    "terms": [
+      "conduct an annual review"
+    ]
+  },
+  {
+    "act_id": "pa-0516",
+    "terms": [
+      "reallocate annual"
+    ]
+  },
+  {
+    "act_id": "pa-0517",
+    "terms": [
+      "split three"
+    ]
+  },
+  {
+    "act_id": "pa-0518",
+    "terms": [
+      "uses the standard annual review procedure"
+    ]
+  },
+  {
+    "act_id": "pa-0519",
+    "terms": [
+      "hear evidence"
+    ]
+  },
+  {
+    "act_id": "pa-0520",
+    "terms": [
+      "publish the provisions of"
+    ]
+  },
+  {
+    "act_id": "pa-0521",
+    "terms": [
+      "complet the annual review debate"
+    ]
+  },
+  {
+    "act_id": "pa-0522",
+    "terms": [
+      "designate the period"
+    ]
+  },
+  {
+    "act_id": "pa-0523",
+    "terms": [
+      "cover the previous financial year"
+    ]
+  },
+  {
+    "act_id": "pa-0524",
+    "terms": [
+      "involve the examination"
+    ]
+  },
+  {
+    "act_id": "pa-0525",
+    "terms": [
+      "second a motion"
+    ]
+  },
+  {
+    "act_id": "pa-0526",
+    "terms": [
+      "take the address"
+    ]
+  },
+  {
+    "act_id": "pa-0527",
+    "terms": [
+      "provide the prime"
+    ]
+  },
+  {
+    "act_id": "pa-0528",
+    "terms": [
+      "publish the prime"
+    ]
+  },
+  {
+    "act_id": "pa-0529",
+    "terms": [
+      "make a statement"
+    ]
+  },
+  {
+    "act_id": "pa-0530",
+    "terms": [
+      "make a ministerial statement"
+    ]
+  },
+  {
+    "act_id": "pa-0531",
+    "terms": [
+      "deliver a copy of"
+    ]
+  },
+  {
+    "act_id": "pa-0532",
+    "terms": [
+      "ask questions"
+    ]
+  },
+  {
+    "act_id": "pa-0533",
+    "terms": [
+      "explain matters"
+    ]
+  },
+  {
+    "act_id": "pa-0534",
+    "terms": [
+      "debate a personal explanation"
+    ]
+  },
+  {
+    "act_id": "pa-0535",
+    "terms": [
+      "claim misrepresentation"
+    ]
+  },
+  {
+    "act_id": "pa-0536",
+    "terms": [
+      "treat a matter of privilege"
+    ]
+  },
+  {
+    "act_id": "pa-0537",
+    "terms": [
+      "allow a member"
+    ]
+  },
+  {
+    "act_id": "pa-0538",
+    "terms": [
+      "contain a discreditable reference"
+    ]
+  },
+  {
+    "act_id": "pa-0539",
+    "terms": [
+      "make a valedictory statement"
+    ]
+  },
+  {
+    "act_id": "pa-0540",
+    "terms": [
+      "address a petition"
+    ]
+  },
+  {
+    "act_id": "pa-0541",
+    "terms": [
+      "meet the requirements"
+    ]
+  },
+  {
+    "act_id": "pa-0542",
+    "terms": [
+      "relat information"
+    ]
+  },
+  {
+    "act_id": "pa-0543",
+    "terms": [
+      "consult the petitions committee"
+    ]
+  },
+  {
+    "act_id": "pa-0544",
+    "terms": [
+      "remain available"
+    ]
+  },
+  {
+    "act_id": "pa-0545",
+    "terms": [
+      "allow a petition"
+    ]
+  },
+  {
+    "act_id": "pa-0546",
+    "terms": [
+      "describe the petitions request"
+    ]
+  },
+  {
+    "act_id": "pa-0547",
+    "terms": [
+      "include a reason"
+    ]
+  },
+  {
+    "act_id": "pa-0548",
+    "terms": [
+      "provide a petition"
+    ]
+  },
+  {
+    "act_id": "pa-0549",
+    "terms": [
+      "authorise a person"
+    ]
+  },
+  {
+    "act_id": "pa-0550",
+    "terms": [
+      "inform countries"
+    ]
+  },
+  {
+    "act_id": "pa-0551",
+    "terms": [
+      "submit the petition"
+    ]
+  },
+  {
+    "act_id": "pa-0552",
+    "terms": [
+      "available the person"
+    ]
+  },
+  {
+    "act_id": "pa-0553",
+    "terms": [
+      "sign a petition"
+    ]
+  },
+  {
+    "act_id": "pa-0554",
+    "terms": [
+      "accept signatures"
+    ]
+  },
+  {
+    "act_id": "pa-0555",
+    "terms": [
+      "present a petition"
+    ]
+  },
+  {
+    "act_id": "pa-0556",
+    "terms": [
+      "accept the petition"
+    ]
+  },
+  {
+    "act_id": "pa-0557",
+    "terms": [
+      "announce the presentation"
+    ]
+  },
+  {
+    "act_id": "pa-0558",
+    "terms": [
+      "present an electronic petition"
+    ]
+  },
+  {
+    "act_id": "pa-0559",
+    "terms": [
+      "transfer a petition"
+    ]
+  },
+  {
+    "act_id": "pa-0560",
+    "terms": [
+      "refer a petition"
+    ]
+  },
+  {
+    "act_id": "pa-0561",
+    "terms": [
+      "group petitions"
+    ]
+  },
+  {
+    "act_id": "pa-0562",
+    "terms": [
+      "recommend petitions"
+    ]
+  },
+  {
+    "act_id": "pa-0563",
+    "terms": [
+      "request assistance"
+    ]
+  },
+  {
+    "act_id": "pa-0564",
+    "terms": [
+      "consider a petition"
+    ]
+  },
+  {
+    "act_id": "pa-0565",
+    "terms": [
+      "draw attention"
+    ]
+  },
+  {
+    "act_id": "pa-0566",
+    "terms": [
+      "discharg the petition"
+    ]
+  },
+  {
+    "act_id": "pa-0567",
+    "terms": [
+      "present the ministers response"
+    ]
+  },
+  {
+    "act_id": "pa-0568",
+    "terms": [
+      "present a paper"
+    ]
+  },
+  {
+    "act_id": "pa-0569",
+    "terms": [
+      "designate certain papers"
+    ]
+  },
+  {
+    "act_id": "pa-0570",
+    "terms": [
+      "publish parliamentary papers"
+    ]
+  },
+  {
+    "act_id": "pa-0571",
+    "terms": [
+      "list parliamentary papers"
+    ]
+  },
+  {
+    "act_id": "pa-0572",
+    "terms": [
+      "affect the referral"
+    ]
+  },
+  {
+    "act_id": "pa-0573",
+    "terms": [
+      "table a document"
+    ]
+  },
+  {
+    "act_id": "pa-0574",
+    "terms": [
+      "concise questions"
+    ]
+  },
+  {
+    "act_id": "pa-0575",
+    "terms": [
+      "authenticat the question intelligible"
+    ]
+  },
+  {
+    "act_id": "pa-0576",
+    "terms": [
+      "argument inferences"
+    ]
+  },
+  {
+    "act_id": "pa-0577",
+    "terms": [
+      "seek a legal opinion"
+    ]
+  },
+  {
+    "act_id": "pa-0578",
+    "terms": [
+      "repeat the substance"
+    ]
+  },
+  {
+    "act_id": "pa-0579",
+    "terms": [
+      "lodg a notice of"
+    ]
+  },
+  {
+    "act_id": "pa-0580",
+    "terms": [
+      "accept twelve oral questions"
+    ]
+  },
+  {
+    "act_id": "pa-0581",
+    "terms": [
+      "circulat oral questions"
+    ]
+  },
+  {
+    "act_id": "pa-0582",
+    "terms": [
+      "accept the case of questions"
+    ]
+  },
+  {
+    "act_id": "pa-0583",
+    "terms": [
+      "lodg the case of"
+    ]
+  },
+  {
+    "act_id": "pa-0584",
+    "terms": [
+      "take oral questions"
+    ]
+  },
+  {
+    "act_id": "pa-0585",
+    "terms": [
+      "address the member"
+    ]
+  },
+  {
+    "act_id": "pa-0586",
+    "terms": [
+      "ask an oral question"
+    ]
+  },
+  {
+    "act_id": "pa-0587",
+    "terms": [
+      "answer a question"
+    ]
+  },
+  {
+    "act_id": "pa-0588",
+    "terms": [
+      "give an answer"
+    ]
+  },
+  {
+    "act_id": "pa-0589",
+    "terms": [
+      "ask the discretion of"
+    ]
+  },
+  {
+    "act_id": "pa-0590",
+    "terms": [
+      "ask supplementary questions"
+    ]
+  },
+  {
+    "act_id": "pa-0591",
+    "terms": [
+      "answer an urgent question"
+    ]
+  },
+  {
+    "act_id": "pa-0592",
+    "terms": [
+      "give the speaker"
+    ]
+  },
+  {
+    "act_id": "pa-0593",
+    "terms": [
+      "allow the urgent debate"
+    ]
+  },
+  {
+    "act_id": "pa-0594",
+    "terms": [
+      "involve the administrative"
+    ]
+  },
+  {
+    "act_id": "pa-0595",
+    "terms": [
+      "require the immediate attention"
+    ]
+  },
+  {
+    "act_id": "pa-0596",
+    "terms": [
+      "hold a wednesday"
+    ]
+  },
+  {
+    "act_id": "pa-0597",
+    "terms": [
+      "make a recommendation"
+    ]
+  },
+  {
+    "act_id": "pa-0598",
+    "terms": [
+      "consider the report"
+    ]
+  },
+  {
+    "act_id": "pa-0599",
+    "terms": [
+      "refer international"
+    ]
+  },
+  {
+    "act_id": "pa-0600",
+    "terms": [
+      "oversee the international treaty examination procedure"
+    ]
+  },
+  {
+    "act_id": "pa-0601",
+    "terms": [
+      "monitor the governments"
+    ]
+  },
+  {
+    "act_id": "pa-0602",
+    "terms": [
+      "provide guidance"
+    ]
+  },
+  {
+    "act_id": "pa-0603",
+    "terms": [
+      "recommend themes"
+    ]
+  },
+  {
+    "act_id": "pa-0604",
+    "terms": [
+      "monitor implementation"
+    ]
+  },
+  {
+    "act_id": "pa-0605",
+    "terms": [
+      "analysi stand"
+    ]
+  },
+  {
+    "act_id": "pa-0606",
+    "terms": [
+      "address the following"
+    ]
+  },
+  {
+    "act_id": "pa-0607",
+    "terms": [
+      "adopt the measures"
+    ]
+  },
+  {
+    "act_id": "pa-0608",
+    "terms": [
+      "measure including legislation"
+    ]
+  },
+  {
+    "act_id": "pa-0609",
+    "terms": [
+      "propose a statement"
+    ]
+  },
+  {
+    "act_id": "pa-0610",
+    "terms": [
+      "interest parties"
+    ]
+  },
+  {
+    "act_id": "pa-0611",
+    "terms": [
+      "address the matters set"
+    ]
+  },
+  {
+    "act_id": "pa-0612",
+    "terms": [
+      "consider the subject area"
+    ]
+  },
+  {
+    "act_id": "pa-0613",
+    "terms": [
+      "refer the treaty"
+    ]
+  },
+  {
+    "act_id": "pa-0614",
+    "terms": [
+      "analysi the committee"
+    ]
+  },
+  {
+    "act_id": "pa-0615",
+    "terms": [
+      "raise a matter of privilege"
+    ]
+  },
+  {
+    "act_id": "pa-0616",
+    "terms": [
+      "raise a case"
+    ]
+  },
+  {
+    "act_id": "pa-0617",
+    "terms": [
+      "forward the matter"
+    ]
+  },
+  {
+    "act_id": "pa-0618",
+    "terms": [
+      "formulat an allegation of breach"
+    ]
+  },
+  {
+    "act_id": "pa-0619",
+    "terms": [
+      "consider a matter of privilege"
+    ]
+  },
+  {
+    "act_id": "pa-0620",
+    "terms": [
+      "involv a question of privilege"
+    ]
+  },
+  {
+    "act_id": "pa-0621",
+    "terms": [
+      "warrant the further attention"
+    ]
+  },
+  {
+    "act_id": "pa-0622",
+    "terms": [
+      "impede the house"
+    ]
+  },
+  {
+    "act_id": "pa-0623",
+    "terms": [
+      "impede a member"
+    ]
+  },
+  {
+    "act_id": "pa-0624",
+    "terms": [
+      "officer duty"
+    ]
+  },
+  {
+    "act_id": "pa-0625",
+    "terms": [
+      "person actions"
+    ]
+  },
+  {
+    "act_id": "pa-0626",
+    "terms": [
+      "specify interests"
+    ]
+  },
+  {
+    "act_id": "pa-0627",
+    "terms": [
+      "suppress a matter"
+    ]
+  },
+  {
+    "act_id": "pa-0628",
+    "terms": [
+      "intend nothing"
+    ]
+  },
+  {
+    "act_id": "pa-0629",
+    "terms": [
+      "authorise reference"
+    ]
+  },
+  {
+    "act_id": "pa-0630",
+    "terms": [
+      "give evidence"
+    ]
+  },
+  {
+    "act_id": "pa-0631",
+    "terms": [
+      "specify party"
+    ]
+  },
+  {
+    "act_id": "pa-0632",
+    "terms": [
+      "estimate debate"
+    ]
+  },
+  {
+    "act_id": "pa-0633",
+    "terms": [
+      "speeche minutes"
+    ]
+  },
+  {
+    "act_id": "pa-0634",
+    "terms": [
+      "minute subject"
+    ]
+  },
+  {
+    "act_id": "pa-0635",
+    "terms": [
+      "establishe the register"
+    ]
+  },
+  {
+    "act_id": "pa-0636",
+    "terms": [
+      "interest thereby"
+    ]
+  },
+  {
+    "act_id": "pa-0637",
+    "terms": [
+      "guid a person"
+    ]
+  },
+  {
+    "act_id": "pa-0638",
+    "terms": [
+      "declare the member"
+    ]
+  },
+  {
+    "act_id": "pa-0639",
+    "terms": [
+      "make an initial return"
+    ]
+  },
+  {
+    "act_id": "pa-0640",
+    "terms": [
+      "require a member"
+    ]
+  },
+  {
+    "act_id": "pa-0641",
+    "terms": [
+      "vacate office"
+    ]
+  },
+  {
+    "act_id": "pa-0642",
+    "terms": [
+      "calculat the effective date"
+    ]
+  },
+  {
+    "act_id": "pa-0643",
+    "terms": [
+      "calculat due date"
+    ]
+  },
+  {
+    "act_id": "pa-0644",
+    "terms": [
+      "make an annual return"
+    ]
+  },
+  {
+    "act_id": "pa-0645",
+    "terms": [
+      "contain the following information"
+    ]
+  },
+  {
+    "act_id": "pa-0646",
+    "terms": [
+      "settl the country"
+    ]
+  },
+  {
+    "act_id": "pa-0647",
+    "terms": [
+      "manag investment scheme"
+    ]
+  },
+  {
+    "act_id": "pa-0648",
+    "terms": [
+      "owed the name of"
+    ]
+  },
+  {
+    "act_id": "pa-0649",
+    "terms": [
+      "hold an indirect interest"
+    ]
+  },
+  {
+    "act_id": "pa-0650",
+    "terms": [
+      "disclos a member"
+    ]
+  },
+  {
+    "act_id": "pa-0651",
+    "terms": [
+      "require payment"
+    ]
+  },
+  {
+    "act_id": "pa-0652",
+    "terms": [
+      "render periodic"
+    ]
+  },
+  {
+    "act_id": "pa-0653",
+    "terms": [
+      "involv a description of"
+    ]
+  },
+  {
+    "act_id": "pa-0654",
+    "terms": [
+      "allowance expenses"
+    ]
+  },
+  {
+    "act_id": "pa-0655",
+    "terms": [
+      "pay accommodation"
+    ]
+  },
+  {
+    "act_id": "pa-0656",
+    "terms": [
+      "exclude a gift"
+    ]
+  },
+  {
+    "act_id": "pa-0657",
+    "terms": [
+      "exclude a debt"
+    ]
+  },
+  {
+    "act_id": "pa-0658",
+    "terms": [
+      "require the purposes of subclause"
+    ]
+  },
+  {
+    "act_id": "pa-0659",
+    "terms": [
+      "declare organisation"
+    ]
+  },
+  {
+    "act_id": "pa-0660",
+    "terms": [
+      "case the period"
+    ]
+  },
+  {
+    "act_id": "pa-0661",
+    "terms": [
+      "require the disclosure"
+    ]
+  },
+  {
+    "act_id": "pa-0662",
+    "terms": [
+      "establish a register"
+    ]
+  },
+  {
+    "act_id": "pa-0663",
+    "terms": [
+      "hold the office of registrar"
+    ]
+  },
+  {
+    "act_id": "pa-0664",
+    "terms": [
+      "warrant a request"
+    ]
+  },
+  {
+    "act_id": "pa-0665",
+    "terms": [
+      "involve a breach"
+    ]
+  },
+  {
+    "act_id": "pa-0666",
+    "terms": [
+      "determine the matter"
+    ]
+  },
+  {
+    "act_id": "pa-0667",
+    "terms": [
+      "conduct an inquiry"
+    ]
+  },
+  {
+    "act_id": "pa-0668",
+    "terms": [
+      "invite the member"
+    ]
+  },
+  {
+    "act_id": "pa-0669",
+    "terms": [
+      "seek further information"
+    ]
+  },
+  {
+    "act_id": "pa-0670",
+    "terms": [
+      "sees fit"
+    ]
+  },
+  {
+    "act_id": "pa-0671",
+    "terms": [
+      "disclose a return"
+    ]
+  },
+  {
+    "act_id": "pa-0672",
+    "terms": [
+      "advise the member"
+    ]
+  },
+  {
+    "act_id": "pa-0673",
+    "terms": [
+      "receive the date"
+    ]
+  },
+  {
+    "act_id": "pa-0674",
+    "terms": [
+      "return a person"
+    ]
+  },
+  {
+    "act_id": "pa-0675",
+    "terms": [
+      "communicate the result"
+    ]
+  },
+  {
+    "act_id": "pa-0676",
+    "terms": [
+      "publishe the result"
+    ]
+  },
+  {
+    "act_id": "pa-0677",
+    "terms": [
+      "receive the registrar"
+    ]
+  },
+  {
+    "act_id": "pa-0678",
+    "terms": [
+      "exclude information"
+    ]
+  },
+  {
+    "act_id": "pa-0679",
+    "terms": [
+      "require the information"
+    ]
+  },
+  {
+    "act_id": "pa-0680",
+    "terms": [
+      "present the summary"
+    ]
+  },
+  {
+    "act_id": "pa-0681",
+    "terms": [
+      "publish the summary"
+    ]
+  },
+  {
+    "act_id": "pa-0682",
+    "terms": [
+      "ensure the summary"
+    ]
+  },
+  {
+    "act_id": "pa-0683",
+    "terms": [
+      "inform the registrar"
+    ]
+  },
+  {
+    "act_id": "pa-0684",
+    "terms": [
+      "prepare a summary"
+    ]
+  },
+  {
+    "act_id": "pa-0685",
+    "terms": [
+      "destroy an individual former member"
+    ]
+  },
+  {
+    "act_id": "pa-0686",
+    "terms": [
+      "require the registrar"
+    ]
+  },
+  {
+    "act_id": "pa-0687",
+    "terms": [
+      "obtain approval"
+    ]
+  },
+  {
+    "act_id": "pa-0688",
+    "terms": [
+      "head a notice"
+    ]
+  },
+  {
+    "act_id": "pa-0689",
+    "terms": [
+      "send the promoters agent"
+    ]
+  },
+  {
+    "act_id": "pa-0690",
+    "terms": [
+      "inspect the address of"
+    ]
+  },
+  {
+    "act_id": "pa-0691",
+    "terms": [
+      "publish a private bill"
+    ]
+  },
+  {
+    "act_id": "pa-0692",
+    "terms": [
+      "situat the locality"
+    ]
+  },
+  {
+    "act_id": "pa-0693",
+    "terms": [
+      "give the generality of paragraph notice"
+    ]
+  },
+  {
+    "act_id": "pa-0694",
+    "terms": [
+      "custom service"
+    ]
+  },
+  {
+    "act_id": "pa-0695",
+    "terms": [
+      "affect m ori electoral district"
+    ]
+  },
+  {
+    "act_id": "pa-0696",
+    "terms": [
+      "specify the date"
+    ]
+  },
+  {
+    "act_id": "pa-0697",
+    "terms": [
+      "sign the certificate"
+    ]
+  },
+  {
+    "act_id": "pa-0698",
+    "terms": [
+      "dat the certificate"
+    ]
+  },
+  {
+    "act_id": "pa-0699",
+    "terms": [
+      "agency official"
+    ]
+  },
+  {
+    "act_id": "pa-0700",
+    "terms": [
+      "include sent"
+    ]
+  },
+  {
+    "act_id": "pa-0701",
+    "terms": [
+      "deposit the time of"
+    ]
+  },
+  {
+    "act_id": "pa-0702",
+    "terms": [
+      "open a copy of"
+    ]
+  },
+  {
+    "act_id": "pa-0703",
+    "terms": [
+      "deposit the fact"
+    ]
+  },
+  {
+    "act_id": "pa-0704",
+    "terms": [
+      "accompany a certificate"
+    ]
+  },
+  {
+    "act_id": "pa-0705",
+    "terms": [
+      "open last complete days"
+    ]
+  },
+  {
+    "act_id": "pa-0706",
+    "terms": [
+      "prepar a description of"
+    ]
+  },
+  {
+    "act_id": "pa-0707",
+    "terms": [
+      "certify the description"
+    ]
+  },
+  {
+    "act_id": "pa-0708",
+    "terms": [
+      "require a true copy of"
+    ]
+  },
+  {
+    "act_id": "pa-0709",
+    "terms": [
+      "show the whole of"
+    ]
+  },
+  {
+    "act_id": "pa-0710",
+    "terms": [
+      "make plans"
+    ]
+  },
+  {
+    "act_id": "pa-0711",
+    "terms": [
+      "deposit descriptions"
+    ]
+  },
+  {
+    "act_id": "pa-0712",
+    "terms": [
+      "certify the land dealt"
+    ]
+  },
+  {
+    "act_id": "pa-0713",
+    "terms": [
+      "deposit copy"
+    ]
+  },
+  {
+    "act_id": "pa-0714",
+    "terms": [
+      "forward certificates"
+    ]
+  },
+  {
+    "act_id": "pa-0715",
+    "terms": [
+      "attach the documents"
+    ]
+  },
+  {
+    "act_id": "pa-0716",
+    "terms": [
+      "lodg the copies of"
+    ]
+  },
+  {
+    "act_id": "pa-0717",
+    "terms": [
+      "make a declaration"
+    ]
+  },
+  {
+    "act_id": "pa-0718",
+    "terms": [
+      "give the bill"
+    ]
+  },
+  {
+    "act_id": "pa-0719",
+    "terms": [
+      "examine the bill"
+    ]
+  },
+  {
+    "act_id": "pa-0720",
+    "terms": [
+      "endorse the declaration"
+    ]
+  },
+  {
+    "act_id": "pa-0721",
+    "terms": [
+      "return the documents"
+    ]
+  },
+  {
+    "act_id": "pa-0722",
+    "terms": [
+      "initiate the preparation"
+    ]
+  },
+  {
+    "act_id": "pa-0723",
+    "terms": [
+      "accompany a application"
+    ]
+  },
+  {
+    "act_id": "pa-0724",
+    "terms": [
+      "clause together"
+    ]
+  },
+  {
+    "act_id": "pa-0725",
+    "terms": [
+      "personal delivery"
+    ]
+  },
+  {
+    "act_id": "pa-0726",
+    "terms": [
+      "clause repealing"
+    ]
+  },
+  {
+    "act_id": "pa-0727",
+    "terms": [
+      "consult a relevant local authority"
+    ]
+  },
+  {
+    "act_id": "pa-0728",
+    "terms": [
+      "insert a new clause"
+    ]
+  },
+  {
+    "act_id": "pa-0729",
+    "terms": [
+      "make images sound"
+    ]
+  },
+  {
+    "act_id": "pa-0730",
+    "terms": [
+      "permit the following"
+    ]
+  },
+  {
+    "act_id": "pa-0731",
+    "terms": [
+      "protocol rules"
+    ]
+  },
+  {
+    "act_id": "pa-0732",
+    "terms": [
+      "prohibit the making"
+    ]
+  },
+  {
+    "act_id": "pa-0733",
+    "terms": [
+      "permit a person"
+    ]
+  },
+  {
+    "act_id": "pa-0734",
+    "terms": [
+      "allow the gallery"
+    ]
+  },
+  {
+    "act_id": "pa-0735",
+    "terms": [
+      "make recordings"
+    ]
+  },
+  {
+    "act_id": "pa-0736",
+    "terms": [
+      "used objects"
+    ]
+  },
+  {
+    "act_id": "pa-0737",
+    "terms": [
+      "prevent the speaker"
+    ]
+  },
+  {
+    "act_id": "pa-0738",
+    "terms": [
+      "make the house"
+    ]
+  },
+  {
+    "act_id": "pa-0739",
+    "terms": [
+      "used excerpts of official coverage"
+    ]
+  },
+  {
+    "act_id": "pa-0740",
+    "terms": [
+      "make a direction"
+    ]
+  },
+  {
+    "act_id": "pa-0741",
+    "terms": [
+      "refer the question of privilege"
+    ]
+  },
+  {
+    "act_id": "pa-0742",
+    "terms": [
+      "report the determination"
+    ]
+  },
+  {
+    "act_id": "pa-0743",
+    "terms": [
+      "make special"
+    ]
+  },
+  {
+    "act_id": "pa-0744",
+    "terms": [
+      "emission budget"
+    ]
+  },
+  {
+    "act_id": "pa-0745",
+    "terms": [
+      "entity act"
+    ]
+  },
+  {
+    "act_id": "pa-0746",
+    "terms": [
+      "insight briefing"
+    ]
+  },
+  {
+    "act_id": "pa-0747",
+    "terms": [
+      "right act"
+    ]
+  },
+  {
+    "act_id": "pa-0748",
+    "terms": [
+      "publish a notice"
+    ]
+  },
+  {
+    "act_id": "pa-0749",
+    "terms": [
+      "refer the declaration of inconsistency"
+    ]
+  },
+  {
+    "act_id": "pa-0750",
+    "terms": [
+      "allocat the declaration of inconsistency"
+    ]
+  },
+  {
+    "act_id": "pa-0751",
+    "terms": [
+      "determine a different time"
+    ]
+  },
+  {
+    "act_id": "pa-0752",
+    "terms": [
+      "publish the governments response"
+    ]
+  },
+  {
+    "act_id": "pa-0753",
+    "terms": [
+      "hold the debate"
+    ]
+  },
+  {
+    "act_id": "pa-0754",
+    "terms": [
+      "alter the hansard report"
+    ]
+  },
+  {
+    "act_id": "pa-0755",
+    "terms": [
+      "word stand"
+    ]
+  },
+  {
+    "act_id": "pa-0756",
+    "terms": [
+      "allow substance"
+    ]
+  },
+  {
+    "act_id": "pa-0757",
+    "terms": [
+      "fulfil the requirement"
+    ]
+  },
+  {
+    "act_id": "pa-0758",
+    "terms": [
+      "declaration act"
+    ]
+  },
+  {
+    "act_id": "pa-0759",
+    "terms": [
+      "able the presiding officer"
+    ]
+  },
+  {
+    "act_id": "pa-0760",
+    "terms": [
+      "confin the debate"
+    ]
+  },
+  {
+    "act_id": "pa-0761",
+    "terms": [
+      "include a matter"
+    ]
+  },
+  {
+    "act_id": "pa-0762",
+    "terms": [
+      "gets an indication urgency"
+    ]
+  },
+  {
+    "act_id": "pa-0763",
+    "terms": [
+      "adjourn the debate"
+    ]
+  },
+  {
+    "act_id": "pa-0764",
+    "terms": [
+      "interrupt a members speech"
+    ]
+  },
+  {
+    "act_id": "pa-0765",
+    "terms": [
+      "decide a member"
+    ]
+  },
+  {
+    "act_id": "pa-0766",
+    "terms": [
+      "claim time"
+    ]
+  },
+  {
+    "act_id": "pa-0767",
+    "terms": [
+      "perhap a transcript"
+    ]
+  },
+  {
+    "act_id": "pa-0768",
+    "terms": [
+      "take the consequences"
+    ]
+  },
+  {
+    "act_id": "pa-0769",
+    "terms": [
+      "expect special treatment"
+    ]
+  },
+  {
+    "act_id": "pa-0770",
+    "terms": [
+      "develop the chair"
+    ]
+  },
+  {
+    "act_id": "pa-0771",
+    "terms": [
+      "terminat the members speech"
+    ]
+  },
+  {
+    "act_id": "pa-0772",
+    "terms": [
+      "reflect a comity"
+    ]
+  },
+  {
+    "act_id": "pa-0773",
+    "terms": [
+      "asks the courts"
+    ]
+  },
+  {
+    "act_id": "pa-0774",
+    "terms": [
+      "affect the houses right"
+    ]
+  },
+  {
+    "act_id": "pa-0775",
+    "terms": [
+      "bring a judge"
+    ]
+  },
+  {
+    "act_id": "pa-0776",
+    "terms": [
+      "read a court"
+    ]
+  },
+  {
+    "act_id": "pa-0777",
+    "terms": [
+      "permit a member extra time"
+    ]
+  },
+  {
+    "act_id": "pa-0778",
+    "terms": [
+      "interrupt the speech"
+    ]
+  },
+  {
+    "act_id": "pa-0779",
+    "terms": [
+      "take exception"
+    ]
+  },
+  {
+    "act_id": "pa-0780",
+    "terms": [
+      "impugn the honour"
+    ]
+  },
+  {
+    "act_id": "pa-0781",
+    "terms": [
+      "justify a member"
+    ]
+  },
+  {
+    "act_id": "pa-0782",
+    "terms": [
+      "necessitate members"
+    ]
+  },
+  {
+    "act_id": "pa-0783",
+    "terms": [
+      "speeche read"
+    ]
+  },
+  {
+    "act_id": "pa-0784",
+    "terms": [
+      "apply a term"
+    ]
+  },
+  {
+    "act_id": "pa-0785",
+    "terms": [
+      "used decorous language"
+    ]
+  },
+  {
+    "act_id": "pa-0786",
+    "terms": [
+      "lower the tone"
+    ]
+  },
+  {
+    "act_id": "pa-0787",
+    "terms": [
+      "permit a demonstration"
+    ]
+  },
+  {
+    "act_id": "pa-0788",
+    "terms": [
+      "frivolou interjections"
+    ]
+  },
+  {
+    "act_id": "pa-0789",
+    "terms": [
+      "number gets"
+    ]
+  },
+  {
+    "act_id": "pa-0790",
+    "terms": [
+      "allow the closure"
+    ]
+  },
+  {
+    "act_id": "pa-0791",
+    "terms": [
+      "follow voice"
+    ]
+  },
+  {
+    "act_id": "pa-0792",
+    "terms": [
+      "record particular"
+    ]
+  },
+  {
+    "act_id": "pa-0793",
+    "terms": [
+      "take the word of"
+    ]
+  },
+  {
+    "act_id": "pa-0794",
+    "terms": [
+      "concern the speaker"
+    ]
+  },
+  {
+    "act_id": "pa-0795",
+    "terms": [
+      "include a member"
+    ]
+  },
+  {
+    "act_id": "pa-0796",
+    "terms": [
+      "cast a separate vote"
+    ]
+  },
+  {
+    "act_id": "pa-0797",
+    "terms": [
+      "invalidate the vote"
+    ]
+  },
+  {
+    "act_id": "pa-0798",
+    "terms": [
+      "change a members vote"
+    ]
+  },
+  {
+    "act_id": "pa-0799",
+    "terms": [
+      "require leave"
+    ]
+  },
+  {
+    "act_id": "pa-0800",
+    "terms": [
+      "allow the correction"
+    ]
+  },
+  {
+    "act_id": "pa-0801",
+    "terms": [
+      "portray the proceedings"
+    ]
+  },
+  {
+    "act_id": "pa-0802",
+    "terms": [
+      "stop the clock"
+    ]
+  },
+  {
+    "act_id": "pa-0803",
+    "terms": [
+      "deduct the chair"
+    ]
+  },
+  {
+    "act_id": "pa-0804",
+    "terms": [
+      "gets the call members"
+    ]
+  },
+  {
+    "act_id": "pa-0805",
+    "terms": [
+      "include a number"
+    ]
+  },
+  {
+    "act_id": "pa-0806",
+    "terms": [
+      "design a motion"
+    ]
+  },
+  {
+    "act_id": "pa-0807",
+    "terms": [
+      "constitute a joint committee"
+    ]
+  },
+  {
+    "act_id": "pa-0808",
+    "terms": [
+      "initiate an item"
+    ]
+  },
+  {
+    "act_id": "pa-0809",
+    "terms": [
+      "confer the power"
+    ]
+  },
+  {
+    "act_id": "pa-0810",
+    "terms": [
+      "examine a witness"
+    ]
+  },
+  {
+    "act_id": "pa-0811",
+    "terms": [
+      "request the speaker"
+    ]
+  },
+  {
+    "act_id": "pa-0812",
+    "terms": [
+      "take the minutes of"
+    ]
+  },
+  {
+    "act_id": "pa-0813",
+    "terms": [
+      "take place"
+    ]
+  },
+  {
+    "act_id": "pa-0814",
+    "terms": [
+      "accept a motion"
+    ]
+  },
+  {
+    "act_id": "pa-0815",
+    "terms": [
+      "exce the remainder"
+    ]
+  },
+  {
+    "act_id": "pa-0816",
+    "terms": [
+      "instruct a select committee"
+    ]
+  },
+  {
+    "act_id": "pa-0817",
+    "terms": [
+      "uncorrect transcript"
+    ]
+  },
+  {
+    "act_id": "pa-0818",
+    "terms": [
+      "proceeding become available"
+    ]
+  },
+  {
+    "act_id": "pa-0819",
+    "terms": [
+      "publish the proceedings"
+    ]
+  },
+  {
+    "act_id": "pa-0820",
+    "terms": [
+      "exercise discretion"
+    ]
+  },
+  {
+    "act_id": "pa-0821",
+    "terms": [
+      "redact information"
+    ]
+  },
+  {
+    "act_id": "pa-0822",
+    "terms": [
+      "receive requests"
+    ]
+  },
+  {
+    "act_id": "pa-0823",
+    "terms": [
+      "warrant the submission"
+    ]
+  },
+  {
+    "act_id": "pa-0824",
+    "terms": [
+      "case involving significant personal safety privacy"
+    ]
+  },
+  {
+    "act_id": "pa-0825",
+    "terms": [
+      "outweigh the public interest"
+    ]
+  },
+  {
+    "act_id": "pa-0826",
+    "terms": [
+      "indicat differing"
+    ]
+  },
+  {
+    "act_id": "pa-0827",
+    "terms": [
+      "make a report"
+    ]
+  },
+  {
+    "act_id": "pa-0828",
+    "terms": [
+      "raise the question"
+    ]
+  },
+  {
+    "act_id": "pa-0829",
+    "terms": [
+      "make a bill"
+    ]
+  },
+  {
+    "act_id": "pa-0830",
+    "terms": [
+      "rule allow"
+    ]
+  },
+  {
+    "act_id": "pa-0831",
+    "terms": [
+      "ones read"
+    ]
+  },
+  {
+    "act_id": "pa-0832",
+    "terms": [
+      "prevent the introduction"
+    ]
+  },
+  {
+    "act_id": "pa-0833",
+    "terms": [
+      "question the referral"
+    ]
+  },
+  {
+    "act_id": "pa-0834",
+    "terms": [
+      "exercise due restraint"
+    ]
+  },
+  {
+    "act_id": "pa-0835",
+    "terms": [
+      "reasonable ministers"
+    ]
+  },
+  {
+    "act_id": "pa-0836",
+    "terms": [
+      "ask the second"
+    ]
+  },
+  {
+    "act_id": "pa-0837",
+    "terms": [
+      "attache conditions"
+    ]
+  },
+  {
+    "act_id": "pa-0838",
+    "terms": [
+      "know the event of"
+    ]
+  },
+  {
+    "act_id": "pa-0839",
+    "terms": [
+      "move the second"
+    ]
+  },
+  {
+    "act_id": "pa-0840",
+    "terms": [
+      "take a similar nature"
+    ]
+  },
+  {
+    "act_id": "pa-0841",
+    "terms": [
+      "draft an amendment"
+    ]
+  },
+  {
+    "act_id": "pa-0842",
+    "terms": [
+      "offer a serious alternative form"
+    ]
+  },
+  {
+    "act_id": "pa-0843",
+    "terms": [
+      "justify a amendment whatsoever"
+    ]
+  },
+  {
+    "act_id": "pa-0844",
+    "terms": [
+      "declare the intent"
+    ]
+  },
+  {
+    "act_id": "pa-0845",
+    "terms": [
+      "agree a member"
+    ]
+  },
+  {
+    "act_id": "pa-0846",
+    "terms": [
+      "start putting amendments"
+    ]
+  },
+  {
+    "act_id": "pa-0847",
+    "terms": [
+      "concern the second"
+    ]
+  },
+  {
+    "act_id": "pa-0848",
+    "terms": [
+      "discuss a matter"
+    ]
+  },
+  {
+    "act_id": "pa-0849",
+    "terms": [
+      "limit a third"
+    ]
+  },
+  {
+    "act_id": "pa-0850",
+    "terms": [
+      "previou speakers"
+    ]
+  },
+  {
+    "act_id": "pa-0851",
+    "terms": [
+      "rul change"
+    ]
+  },
+  {
+    "act_id": "pa-0852",
+    "terms": [
+      "sign a financial veto certificate"
+    ]
+  },
+  {
+    "act_id": "pa-0853",
+    "terms": [
+      "invalidate a financial veto certificate"
+    ]
+  },
+  {
+    "act_id": "pa-0854",
+    "terms": [
+      "lodge amendments"
+    ]
+  },
+  {
+    "act_id": "pa-0855",
+    "terms": [
+      "issue a financial veto certificate"
+    ]
+  },
+  {
+    "act_id": "pa-0856",
+    "terms": [
+      "debate the veto certificate"
+    ]
+  },
+  {
+    "act_id": "pa-0857",
+    "terms": [
+      "confin the estimates debate"
+    ]
+  },
+  {
+    "act_id": "pa-0858",
+    "terms": [
+      "focu attention"
+    ]
+  },
+  {
+    "act_id": "pa-0859",
+    "terms": [
+      "ask the minister of finance"
+    ]
+  },
+  {
+    "act_id": "pa-0860",
+    "terms": [
+      "confin the discussion"
+    ]
+  },
+  {
+    "act_id": "pa-0861",
+    "terms": [
+      "conduct the annual review debate"
+    ]
+  },
+  {
+    "act_id": "pa-0862",
+    "terms": [
+      "directly hold"
+    ]
+  },
+  {
+    "act_id": "pa-0863",
+    "terms": [
+      "rise the member"
+    ]
+  },
+  {
+    "act_id": "pa-0864",
+    "terms": [
+      "seek the leave"
+    ]
+  },
+  {
+    "act_id": "pa-0865",
+    "terms": [
+      "used a personal explanation"
+    ]
+  },
+  {
+    "act_id": "pa-0866",
+    "terms": [
+      "make requests"
+    ]
+  },
+  {
+    "act_id": "pa-0867",
+    "terms": [
+      "accept a statement"
+    ]
+  },
+  {
+    "act_id": "pa-0868",
+    "terms": [
+      "accept a members denial of"
+    ]
+  },
+  {
+    "act_id": "pa-0869",
+    "terms": [
+      "preclud the house"
+    ]
+  },
+  {
+    "act_id": "pa-0870",
+    "terms": [
+      "debate the member"
+    ]
+  },
+  {
+    "act_id": "pa-0871",
+    "terms": [
+      "otherwise the member"
+    ]
+  },
+  {
+    "act_id": "pa-0872",
+    "terms": [
+      "refer the events"
+    ]
+  },
+  {
+    "act_id": "pa-0873",
+    "terms": [
+      "oblig members"
+    ]
+  },
+  {
+    "act_id": "pa-0874",
+    "terms": [
+      "include refusal"
+    ]
+  },
+  {
+    "act_id": "pa-0875",
+    "terms": [
+      "policy august p"
+    ]
+  },
+  {
+    "act_id": "pa-0876",
+    "terms": [
+      "avoid tabling"
+    ]
+  },
+  {
+    "act_id": "pa-0877",
+    "terms": [
+      "lodge a question"
+    ]
+  },
+  {
+    "act_id": "pa-0878",
+    "terms": [
+      "address a question"
+    ]
+  },
+  {
+    "act_id": "pa-0879",
+    "terms": [
+      "request the clerk"
+    ]
+  },
+  {
+    "act_id": "pa-0880",
+    "terms": [
+      "transfer the question"
+    ]
+  },
+  {
+    "act_id": "pa-0881",
+    "terms": [
+      "take a wide view"
+    ]
+  },
+  {
+    "act_id": "pa-0882",
+    "terms": [
+      "circumstance surrounding"
+    ]
+  },
+  {
+    "act_id": "pa-0883",
+    "terms": [
+      "give a connection"
+    ]
+  },
+  {
+    "act_id": "pa-0884",
+    "terms": [
+      "give an informative answer"
+    ]
+  },
+  {
+    "act_id": "pa-0885",
+    "terms": [
+      "empower the chair of"
+    ]
+  },
+  {
+    "act_id": "pa-0886",
+    "terms": [
+      "need the approval"
+    ]
+  },
+  {
+    "act_id": "pa-0887",
+    "terms": [
+      "question the chair"
+    ]
+  },
+  {
+    "act_id": "pa-0888",
+    "terms": [
+      "ask the chairperson of"
+    ]
+  },
+  {
+    "act_id": "pa-0889",
+    "terms": [
+      "seek opinions"
+    ]
+  },
+  {
+    "act_id": "pa-0890",
+    "terms": [
+      "often a primary question"
+    ]
+  },
+  {
+    "act_id": "pa-0891",
+    "terms": [
+      "contain a very long quote"
+    ]
+  },
+  {
+    "act_id": "pa-0892",
+    "terms": [
+      "raise the acceptance of"
+    ]
+  },
+  {
+    "act_id": "pa-0893",
+    "terms": [
+      "accept a question"
+    ]
+  },
+  {
+    "act_id": "pa-0894",
+    "terms": [
+      "make implications"
+    ]
+  },
+  {
+    "act_id": "pa-0895",
+    "terms": [
+      "minister asking questions"
+    ]
+  },
+  {
+    "act_id": "pa-0896",
+    "terms": [
+      "resolv the wording of"
+    ]
+  },
+  {
+    "act_id": "pa-0897",
+    "terms": [
+      "give an oral question"
+    ]
+  },
+  {
+    "act_id": "pa-0898",
+    "terms": [
+      "take a question"
+    ]
+  },
+  {
+    "act_id": "pa-0899",
+    "terms": [
+      "authorise members"
+    ]
+  },
+  {
+    "act_id": "pa-0900",
+    "terms": [
+      "authorise the authority"
+    ]
+  },
+  {
+    "act_id": "pa-0901",
+    "terms": [
+      "allot a matter of practice"
+    ]
+  },
+  {
+    "act_id": "pa-0902",
+    "terms": [
+      "give the speaker notice"
+    ]
+  },
+  {
+    "act_id": "pa-0903",
+    "terms": [
+      "unconcern a supplementary question"
+    ]
+  },
+  {
+    "act_id": "pa-0904",
+    "terms": [
+      "force a minister"
+    ]
+  },
+  {
+    "act_id": "pa-0905",
+    "terms": [
+      "oblig ministers"
+    ]
+  },
+  {
+    "act_id": "pa-0906",
+    "terms": [
+      "require the provision"
+    ]
+  },
+  {
+    "act_id": "pa-0907",
+    "terms": [
+      "permit hypothetical"
+    ]
+  },
+  {
+    "act_id": "pa-0908",
+    "terms": [
+      "authenticat statements of fact"
+    ]
+  },
+  {
+    "act_id": "pa-0909",
+    "terms": [
+      "parliament decision"
+    ]
+  },
+  {
+    "act_id": "pa-0910",
+    "terms": [
+      "relevant an answer"
+    ]
+  },
+  {
+    "act_id": "pa-0911",
+    "terms": [
+      "provide a substantive"
+    ]
+  },
+  {
+    "act_id": "pa-0912",
+    "terms": [
+      "believ indicating"
+    ]
+  },
+  {
+    "act_id": "pa-0913",
+    "terms": [
+      "correct replies"
+    ]
+  },
+  {
+    "act_id": "pa-0914",
+    "terms": [
+      "raise the absence of action"
+    ]
+  },
+  {
+    "act_id": "pa-0915",
+    "terms": [
+      "constitute a particular case"
+    ]
+  },
+  {
+    "act_id": "pa-0916",
+    "terms": [
+      "lack the exceptional policy substance necessary"
+    ]
+  },
+  {
+    "act_id": "pa-0917",
+    "terms": [
+      "require the urgent attention"
+    ]
+  },
+  {
+    "act_id": "pa-0918",
+    "terms": [
+      "consider the issue"
+    ]
+  },
+  {
+    "act_id": "pa-0919",
+    "terms": [
+      "pass five"
+    ]
+  },
+  {
+    "act_id": "pa-0920",
+    "terms": [
+      "design the houses"
+    ]
+  },
+  {
+    "act_id": "pa-0921",
+    "terms": [
+      "accord the matter"
+    ]
+  },
+  {
+    "act_id": "pa-0922",
+    "terms": [
+      "affirm amends"
+    ]
+  },
+  {
+    "act_id": "pa-0923",
+    "terms": [
+      "involve a matter of privilege"
+    ]
+  },
+  {
+    "act_id": "pa-0924",
+    "terms": [
+      "lodg a holding complaint"
+    ]
+  },
+  {
+    "act_id": "pa-0925",
+    "terms": [
+      "keep open"
+    ]
+  },
+  {
+    "act_id": "pa-0926",
+    "terms": [
+      "take a breach of privilege"
+    ]
+  },
+  {
+    "act_id": "pa-0927",
+    "terms": [
+      "make security committee"
+    ]
+  },
+  {
+    "act_id": "pa-0928",
+    "terms": [
+      "amend the nominations"
+    ]
+  },
+  {
+    "act_id": "pa-0929",
+    "terms": [
+      "make the appointments"
+    ]
+  },
+  {
+    "act_id": "pa-0930",
+    "terms": [
+      "confirm the nominations"
+    ]
+  },
+  {
+    "act_id": "pa-0931",
+    "terms": [
+      "rul the notice of motion"
+    ]
   }
 ]
