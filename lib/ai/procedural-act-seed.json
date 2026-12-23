@@ -107,7 +107,8 @@
     "act_id": "pa-14",
     "terms": [
       "cast a vote",
-      "cast the vote"
+      "cast the vote",
+      "vote"
     ]
   },
   {
@@ -156,7 +157,8 @@
   {
     "act_id": "pa-22",
     "terms": [
-      "name a member whose conduct is grossly disorderly"
+      "name a member whose conduct is grossly disorderly",
+      "name a member"
     ]
   },
   {
@@ -4354,6 +4356,24 @@
     "act_id": "pa-697",
     "terms": [
       "move a further motion to report progress while the same question is before the committee"
+    ]
+  },
+  {
+    "act_id": "pa-698",
+    "terms": [
+      "move an amendment"
+    ]
+  },
+  {
+    "act_id": "pa-699",
+    "terms": [
+      "cast a proxy vote on the election of a Speaker"
+    ]
+  },
+  {
+    "act_id": "pa-700",
+    "terms": [
+      "record an abstention by proxy on the election of a Speaker"
     ]
   }
 ]

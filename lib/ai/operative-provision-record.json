@@ -51,7 +51,11 @@
   ],
   "SO 21": [
     {
-      "act_id": "pa-14",
+      "act_id": "pa-699",
+      "deontic": "may_not"
+    },
+    {
+      "act_id": "pa-700",
       "deontic": "may_not"
     }
   ],
