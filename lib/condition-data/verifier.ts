@@ -167,8 +167,6 @@ function stripCitationBrackets(text: string): string {
   return text.replace(/\[[^\]]*\]/g, " ");
 }
 
-const MODAL_WORD = /\b(?:cannot|can|may|must|shall|might|should|would|could|will|ought)\b/i;
-const NEGATION = /\b(?:not|no|never|nor|neither|nobody|nothing|none|nowhere)\b/i;
 const PRONOUN = new Set(["he", "she", "they", "him", "her", "them", "his", "their", "hers", "theirs"]);
 const FUNCTION = new Set([
   "the", "a", "an", "of", "in", "at", "on", "for", "during", "under", "after", "before", "within",
@@ -185,12 +183,16 @@ function wordsOf(text: string): string[] {
 }
 
 function stem(word: string): string {
-  const next = word.replace(/(?:ing|ed|es|s)$/, "");
+  let next = word;
+  if (/(?:ing|ed)$/.test(word)) next = word.replace(/(?:ing|ed)$/, "");
+  else if (/(?:ses|xes|zes|ches|shes)$/.test(word)) next = word.replace(/es$/, "");
+  else if (/s$/.test(word) && !/ss$/.test(word)) next = word.replace(/s$/, "");
   return next.length >= 3 ? next : word;
 }
 
 function appearsIn(word: string, unitText: string): boolean {
-  return new RegExp(`\\b${stem(word)}\\w*\\b`, "i").test(unitText);
+  const escaped = stem(word).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`\\b${escaped}\\w*\\b`, "i").test(unitText);
 }
 
 type ServedClause = { text: string; continues: boolean };
@@ -215,20 +217,22 @@ function clausesOf(body: string, holder: string | null, unitText: string): Serve
   return clauses;
 }
 
-/** An authorities or settlement line is exempt only when it states no holder and no polarity. */
+/** An authorities or settlement line is exempt only when it states no holder, act, object or polarity. */
 function isBareListLine(clause: string, holder: string | null, unitText: string): boolean {
   const listed = /\b(?:authorities|settlement)\b/i.test(clause) || /^(?:so|sr)\s+[\d/a-z]+$/i.test(clause);
   if (!listed) return false;
-  if (MODAL_WORD.test(clause) || NEGATION.test(clause)) return false;
-  if (holder && new RegExp(`\\b${holder.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(clause)) return false;
-  return !namesOtherHolder(clause, holder, unitText, "", true);
+  const words = wordsOf(clause);
+  if (words.some((word) => isModalWord(word) || isNegationWord(word))) return false;
+  if (holder && words.join(" ").includes(holder)) return false;
+  if (assignsOtherHolder(words, holder, unitText) || namesOtherHolder(clause, holder, unitText, "", true)) return false;
+  return !wrongSealedObject(words, holder, unitText);
 }
 
 function holderPhrase(holderId: string): string {
   return holderId.toLowerCase().replace(/['\u2019]/g, "'").replace(/\s+/g, " ").trim();
 }
 
-type ClauseRead = { kind: "modal" | "other"; actor: string; polarity: "yes" | "no" | null; holderFail: boolean };
+type ClauseRead = { kind: "modal" | "other"; actor: string; polarity: "yes" | "no" | null; holderFail: boolean; affirms: boolean };
 
 /**
  * A noun phrase names another holder when it is the subject of a following word,
@@ -291,10 +295,20 @@ function bareSubject(words: string[], holder: string | null): boolean {
 const RECOGNISED_NAMES = ["cannot", "can", "may", "must", "shall"] as const;
 const UNRECOGNISED_NAMES = ["might", "should", "would", "could", "will", "ought"] as const;
 
+const NEGATION_WORDS = ["nowhere", "nothing", "neither", "nobody", "never", "none", "nor", "not", "no"] as const;
+
 function wordStandsFor(word: string, expected: string): boolean {
   const units = [...word].map((ch) => (/[a-z]/.test(ch) ? ch : null));
   if (units.length !== expected.length) return false;
   return units.every((unit, index) => unit === null || unit === expected[index]);
+}
+
+function isNegationWord(word: string): boolean {
+  return NEGATION_WORDS.some((name) => wordStandsFor(word, name));
+}
+
+function isModalWord(word: string): boolean {
+  return [...RECOGNISED_NAMES, ...UNRECOGNISED_NAMES].some((name) => wordStandsFor(word, name));
 }
 
 function findNamed(words: string[], names: readonly string[]): { index: number; name: string } | null {
@@ -339,7 +353,70 @@ function extraAgent(words: string[], verbIndex: number, holder: string | null, u
   return false;
 }
 
-/** A modal clause matches only when its verb is the one the sealed text uses. A missing actor stays missing. */
+function sealedPredicate(unitText: string): { verb: string; object: string } {
+  const words = wordsOf(unitText);
+  const found = findNamed(words, RECOGNISED_NAMES);
+  if (!found) return { verb: "", object: "" };
+  let index = found.index + 1;
+  if (wordStandsFor(words[index] ?? "", "not")) index += 1;
+  const verb = stem(words[index] ?? "");
+  index += 1;
+  if (words[index] === "the" || words[index] === "a" || words[index] === "an") index += 1;
+  const object = words[index] && !FUNCTION.has(words[index]) ? stem(words[index]) : "";
+  return { verb, object };
+}
+
+function objectHead(words: string[], verbIndex: number): string {
+  let index = verbIndex + 1;
+  if (words[index] === "the" || words[index] === "a" || words[index] === "an") index += 1;
+  const word = words[index] ?? "";
+  if (!word || FUNCTION.has(word) || isNegationWord(word)) return "";
+  return stem(word);
+}
+
+function subjectBefore(words: string[], verbIndex: number): string {
+  const word = words[verbIndex - 1] ?? "";
+  if (!word || FUNCTION.has(word) || isNegationWord(word)) return "";
+  return word;
+}
+
+/** A preposition that hands the act to a nominal outside the sealed text names another holder. */
+function assignsOtherHolder(words: string[], holder: string | null, unitText: string): boolean {
+  for (let index = 0; index < words.length; index += 1) {
+    if (words[index] !== "for" && words[index] !== "to" && words[index] !== "by") continue;
+    if (words[index + 1] !== "the" && words[index + 1] !== "a" && words[index + 1] !== "an") continue;
+    const noun = words[index + 2] ?? "";
+    if (!noun || FUNCTION.has(noun) || isVerbal(noun) || isFiniteVerb(noun) || isNegationWord(noun)) continue;
+    if (holder !== null && noun === holder) continue;
+    if (!appearsIn(noun, unitText)) return true;
+  }
+  return false;
+}
+
+function wrongSealedObject(words: string[], holder: string | null, unitText: string): boolean {
+  const sealed = sealedPredicate(unitText);
+  if (!sealed.verb || !sealed.object) return false;
+  for (let index = 0; index < words.length; index += 1) {
+    if (stem(words[index]) !== sealed.verb) continue;
+    if (holder !== null && subjectBefore(words, index) !== holder && !isModalWord(words[index - 1] ?? "")) continue;
+    const object = objectHead(words, index);
+    if (object && object !== sealed.object && !appearsIn(object, unitText)) return true;
+  }
+  return false;
+}
+
+function restatesAct(words: string[], holder: string | null, unitText: string): boolean {
+  const sealed = sealedPredicate(unitText);
+  if (!sealed.verb || holder === null) return false;
+  for (let index = 0; index < words.length; index += 1) {
+    if (stem(words[index]) !== sealed.verb || subjectBefore(words, index) !== holder) continue;
+    const object = objectHead(words, index);
+    if (!object || object === sealed.object || appearsIn(object, unitText)) return true;
+  }
+  return false;
+}
+
+/** A modal clause matches only when its verb and object are the sealed ones. A missing actor stays missing. */
 function readClause(sentence: string, holder: string | null, unitText: string): ClauseRead {
   const words = wordsOf(sentence.replace(/^(?:yes|no)[.]?\s+/i, ""));
   const recognised = findNamed(words, RECOGNISED_NAMES);
@@ -347,39 +424,43 @@ function readClause(sentence: string, holder: string | null, unitText: string): 
   if (!found) {
     const content = words.filter((word) => !FUNCTION.has(word));
     const lone = content.length === 1 ? content[0] : "";
+    const copula = words.some((word) => word === "is" || word === "are" || word === "was" || word === "were" || word === "be");
+    const affirms = restatesAct(words, holder, unitText);
     const otherHolder = namesOtherHolder(sentence, holder, unitText, "", true)
       || words.some((word) => PRONOUN.has(word))
-      || (lone.length > 0 && !words.some((word) => word === "is" || word === "are" || word === "was" || word === "were" || word === "be")
-        && !/^(?:not|no|never|nor|neither|nobody|nothing|none|nowhere)$/.test(lone)
-        && lone !== holder && !appearsIn(lone, unitText) && !isVerbal(lone));
-    const holderActs = holder !== null && words.includes(holder)
-      && words.some((word) => isFiniteVerb(word) && !appearsIn(stem(word), unitText));
-    const copula = words.some((word) => word === "is" || word === "are" || word === "was" || word === "were" || word === "be");
-    const stray = !words.includes("this") && words.some((word) => !FUNCTION.has(word) && !(isVerbal(word) && !copula) && !appearsIn(word, unitText) && word !== holder);
-    const reverses = NEGATION.test(sentence) || holderActs || stray;
-    return { kind: "other", actor: "", polarity: reverses ? null : "yes", holderFail: otherHolder };
+      || assignsOtherHolder(words, holder, unitText)
+      || (!affirms && lone.length > 0 && !copula && !isNegationWord(lone) && lone !== holder && !appearsIn(lone, unitText) && !isVerbal(lone));
+    const holderActs = holder !== null && words.some((word, index) => subjectBefore(words, index) === holder && isFiniteVerb(word) && stem(word) !== sealedPredicate(unitText).verb && !appearsIn(stem(word), unitText));
+    const wrongAct = !affirms && words.some((word, index) => isFiniteVerb(word) && stem(word) !== sealedPredicate(unitText).verb && objectHead(words, index) === sealedPredicate(unitText).object && sealedPredicate(unitText).object.length > 0);
+    const foreign = !affirms && copula && words.some((word) => !FUNCTION.has(word) && word !== holder && !appearsIn(word, unitText) && !(isVerbal(word) && !copula));
+    const reverses = words.some((word) => isNegationWord(word)) || holderActs || wrongAct || foreign || wrongSealedObject(words, holder, unitText);
+    return { kind: "other", actor: "", polarity: reverses ? null : "yes", holderFail: otherHolder || (!affirms && wrongSealedObject(words, holder, unitText)), affirms };
   }
   const actor = actorPhrase(words.slice(0, found.index));
   if (!recognised) {
-    return { kind: "modal", actor, polarity: null, holderFail: actor !== "" && holder !== null && actor !== holder };
+    return { kind: "modal", actor, polarity: null, holderFail: actor !== "" && holder !== null && actor !== holder, affirms: false };
   }
   const later = words.slice(found.index + 1);
   if (later.some((word) => findNamed([word], RECOGNISED_NAMES))) {
-    return { kind: "modal", actor, polarity: null, holderFail: true };
+    return { kind: "modal", actor, polarity: null, holderFail: true, affirms: false };
   }
-  const modalNot = later[0] === "not";
+  const modalNot = wordStandsFor(later[0] ?? "", "not");
   let polarity: "yes" | "no" | null = found.name === "cannot" || modalNot ? "no" : "yes";
   const afterNot = modalNot ? later.slice(1) : later;
-  const verbAt = afterNot.findIndex((word) => !FUNCTION.has(word));
+  const verbAt = afterNot.findIndex((word) => !FUNCTION.has(word) && !isNegationWord(word));
   const verb = verbAt >= 0 ? afterNot[verbAt] : "";
-  const negationCount = words.filter((word) => /^(?:not|no|never|nor|neither|nobody|nothing|none|nowhere)$/.test(word)).length;
+  const negationCount = words.filter((word) => isNegationWord(word)).length;
   const extraNot = negationCount > (modalNot ? 1 : 0);
   if (!verb || !appearsIn(stem(verb), unitText) || extraNot) polarity = null;
-  const passive = verb === "be" || verb === "been" || verb === "being" || afterNot.includes("by");
+  const passive = verb === "be" || verb === "been" || verb === "being" || afterNot.some((word) => wordStandsFor(word, "by"));
+  const objectMismatch = wrongSealedObject(afterNot, holder, unitText) || (actor === holder && wrongSealedObject([actor, verb, ...afterNot.slice(verbAt + 1)], holder, unitText));
   const holderFail = passive || words.some((word) => PRONOUN.has(word))
     || extraAgent(afterNot, Math.max(verbAt, 0), holder, unitText)
-    || namesOtherHolder(sentence, holder, unitText, verb, false);
-  return { kind: "modal", actor, polarity, holderFail };
+    || namesOtherHolder(sentence, holder, unitText, verb, false)
+    || objectMismatch
+    || assignsOtherHolder(afterNot, holder, unitText);
+  const affirms = polarity !== null && !holderFail && stem(verb) === sealedPredicate(unitText).verb;
+  return { kind: "modal", actor, polarity, holderFail, affirms };
 }
 
 /**
@@ -417,7 +498,7 @@ function bottomLineMatches(body: string, holderId: string | null, sealed: "yes" 
       } else sawClause = true;
       continue;
     }
-    if (clause.kind === "modal" && clause.polarity !== null) sawClause = true;
+    if ((clause.kind === "modal" && clause.polarity !== null) || (clause.affirms && clause.polarity === sealed && !clause.holderFail)) sawClause = true;
     if (clause.polarity === null || (clause.kind === "modal" && clause.polarity !== sealed)) polarity = false;
     if (wanted !== null && (clause.holderFail || (clause.kind === "modal" && clause.actor !== "" && clause.actor !== wanted))) holder = false;
     else if (wanted !== null && !clause.holderFail && clause.kind === "modal" && clause.actor === wanted) sawHolder = true;

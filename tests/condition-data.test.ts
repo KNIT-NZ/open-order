@@ -748,6 +748,17 @@ test("a null claim serves only when the bottom line's actor and whole polarity m
   expectCode(deputy(`Yes. The deputy may note the time. The deputy m${"\u0430"}y omit the time.`), "CF-POLARITY");
   assert.equal(deputy("Yes. The deputy may note the time when asked.").outcome, "pass");
   assert.equal(listed("Best authorities to inspect or cite:\nSO 9005A").outcome, "pass");
+  const lookalikeO = "\u043e";
+  expectCode(deputy(`Yes. The deputy may n${lookalikeO}t note the time.`), "CF-POLARITY");
+  expectCode(deputy(`Yes. The deputy may n${lookalikeO} note the time.`), "CF-POLARITY");
+  expectCode(deputy("Yes. The deputy may note the time. This is for the clerk."), "CF-HOLDER");
+  expectCode(listed("Authorities: this is for the clerk."), "CF-HOLDER");
+  expectCode(deputy("Yes. The deputy may note the time. This belongs to the clerk."), "CF-HOLDER");
+  expectCode(deputy("Yes. The deputy may note the time. This omits the time."), "CF-POLARITY");
+  expectCode(deputy("Yes. The deputy may note the time. This skips the time."), "CF-POLARITY");
+  expectCode(deputy("Yes. The deputy may note the clerk."), "CF-HOLDER");
+  assert.equal(deputy("Yes. The deputy may note the time. This means the deputy notes the time.").outcome, "pass");
+  assert.equal(deputy("Yes. This means the deputy notes the time.").outcome, "pass");
   expectCode(multiRun("Yes. The deputy may note the time."), "CF-HOLDER");
   expectCode(deputy("Yes. The deputy may omit."), "CF-POLARITY");
   expectCode(deputy("Yes. The deputy may skip."), "CF-POLARITY");
@@ -759,7 +770,7 @@ test("a null claim serves only when the bottom line's actor and whole polarity m
   expectCode(later("The clerk may note the time."), "CF-HOLDER");
   expectCode(later("The deputy may never note the time."), "CF-POLARITY");
   expectCode(later("The deputy may be noted by the clerk."), "CF-HOLDER");
-  assert.equal(deputy("Yes. The deputy may note the condition declaration.").outcome, "pass");
+  expectCode(deputy("Yes. The deputy may note the condition declaration."), "CF-HOLDER");
   const banned = reseal(EA, (draft) => {
     draft.provisions[0].deontic = "must_not";
     draft.provisions[0].kind = "prohibition";
@@ -943,8 +954,8 @@ test("later model and guard text cannot emit a declaration block", async () => {
   assert.equal(repairServes.done.abstained, false);
   assert.equal(declarationMarkerPresent(String(repairServes.serverAnswerText ?? "")), false);
   const prose = answerDraft([
-    ["Bottom line:", ["Yes. The chair may suspend the condition declaration. [SO 9001]"]],
-    ["What this means:", ["This follows the rule. The chair may suspend the sitting. [SO 9001]"]],
+    ["Bottom line:", ["Yes. The chair may suspend the sitting. [SO 9001]"]],
+    ["What this means:", ["This follows the condition declaration. The chair may suspend the sitting. [SO 9001]"]],
     ["Authorities:", ["SO 9001"]],
     ["Settlement:", ["supported"]],
   ]);
@@ -1024,6 +1035,11 @@ test("later model and guard text cannot emit a declaration block", async () => {
   assert.equal(declarationMarkerPresent("<<<CONDITION_1_DECLARATION>>>"), true);
   assert.equal(declarationMarkerPresent("&lang;CONDITION_DECLARATION&rang;"), true);
   assert.equal(declarationMarkerPresent("&lsaquo;END_CONDITION_DECLARATION&rsaquo;"), true);
+  assert.equal(declarationMarkerPresent("&langCONDITION_DECLARATION&rang"), true);
+  assert.equal(declarationMarkerPresent("&amp;lang;CONDITION_DECLARATION&amp;rang;"), true);
+  assert.equal(declarationMarkerPresent("<<<abcdefghij klmnopqrst>>>"), false);
+  assert.equal(declarationMarkerPresent("<see the standing order>"), false);
+  assert.equal(declarationMarkerPresent("(see the standing order)"), false);
   assert.equal(declarationMarkerPresent("&ltCONDITION_DECLARATION&gt"), true);
   assert.equal(declarationMarkerPresent("&amp;lt;CONDITION_DECLARATION&amp;gt;"), true);
   assert.equal(declarationMarkerPresent("%3CCONDITION_DECLARATION%3E"), true);

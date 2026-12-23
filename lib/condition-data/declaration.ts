@@ -59,11 +59,11 @@ const NAMED_ENTITY: Record<string, string> = { lt: "<", gt: ">", amp: "&", quot:
 
 /**
  * One scanner for extraction, the residual check, held deltas and the terminal check.
- * Compatibility forms are folded, confusable letters resolve by class, and entities and
- * percent-encoding are decoded until stable. Format and default-ignorable characters are
- * dropped. Any angle-bracket wrapper around a declaration token is a marker, with separators
- * of any length. An unresolved letter inside that wrapper still withholds when the remaining
- * letters are the token. Unwrapped prose is not a marker.
+ * Compatibility forms are folded and entities and percent-encoding are decoded until stable,
+ * including a named-entity wrapper with a missing semicolon or a second layer of encoding.
+ * Format and default-ignorable characters are dropped. An angle-bracket wrapper around a
+ * declaration token is a marker. One differing letter, a digit, or an unresolved letter can
+ * stand for one token letter. A different interior of the same length is not a marker.
  */
 const WRAP = /<(?:\s*<)*([^<>]*?)(?:>\s*)*>/gi;
 
@@ -105,34 +105,48 @@ const DECLARATION_TOKEN = {
 } as const;
 
 /**
- * A letter or a digit can stand for one letter of the token. A digit may instead be only a separator.
- * Case does not matter. An unresolved letter is not discarded.
+ * A resolved letter matches the token letter. One differing letter can stand for the letter it replaces.
+ * A digit can stand for one letter or separate the two words. An unresolved letter stands for one letter.
+ * Case does not matter. A different interior of the same length is not a token.
  */
-function tokenGlyphs(interior: string): Array<"letter" | "digit"> {
-  const glyphs: Array<"letter" | "digit"> = [];
+type TokenGlyph = { kind: "digit" } | { kind: "wild" } | { kind: "letter"; value: string };
+
+function tokenGlyphs(interior: string): TokenGlyph[] {
+  const glyphs: TokenGlyph[] = [];
   for (const ch of interior) {
-    if (/[0-9]/.test(ch)) glyphs.push("digit");
-    else if (/\p{L}/u.test(ch)) glyphs.push("letter");
+    if (/[0-9]/.test(ch)) glyphs.push({ kind: "digit" });
+    else if (/\p{L}/u.test(ch)) {
+      const folded = foldLetter(ch).toLowerCase();
+      glyphs.push(/^[a-z]$/.test(folded) ? { kind: "letter", value: folded } : { kind: "wild" });
+    }
   }
   return glyphs;
 }
 
-function glyphsMatch(glyphs: Array<"letter" | "digit">, token: string): boolean {
-  const reachable: boolean[][] = Array.from({ length: glyphs.length + 1 }, () => Array(token.length + 1).fill(false));
-  reachable[0][0] = true;
+function glyphsMatch(glyphs: TokenGlyph[], token: string): boolean {
+  const budget = 1;
+  const reachable: boolean[][][] = Array.from({ length: glyphs.length + 1 }, () =>
+    Array.from({ length: token.length + 1 }, () => Array(budget + 1).fill(false)));
+  reachable[0][0][0] = true;
   for (let glyphIndex = 0; glyphIndex <= glyphs.length; glyphIndex += 1) {
     for (let tokenIndex = 0; tokenIndex <= token.length; tokenIndex += 1) {
-      if (!reachable[glyphIndex][tokenIndex] || glyphIndex === glyphs.length) continue;
-      if (glyphs[glyphIndex] === "digit") reachable[glyphIndex + 1][tokenIndex] = true;
-      if (tokenIndex < token.length) reachable[glyphIndex + 1][tokenIndex + 1] = true;
+      for (let used = 0; used <= budget; used += 1) {
+        if (!reachable[glyphIndex][tokenIndex][used] || glyphIndex === glyphs.length) continue;
+        const glyph = glyphs[glyphIndex];
+        if (glyph.kind === "digit") reachable[glyphIndex + 1][tokenIndex][used] = true;
+        if (tokenIndex >= token.length) continue;
+        if (glyph.kind === "digit" || glyph.kind === "wild") reachable[glyphIndex + 1][tokenIndex + 1][used] = true;
+        else if (glyph.value === token[tokenIndex]) reachable[glyphIndex + 1][tokenIndex + 1][used] = true;
+        else if (used < budget) reachable[glyphIndex + 1][tokenIndex + 1][used + 1] = true;
+      }
     }
   }
-  return reachable[glyphs.length][token.length];
+  return reachable[glyphs.length][token.length].some(Boolean);
 }
 
 function tokenKind(interior: string): "open" | "close" | null {
   const glyphs = tokenGlyphs(interior);
-  const letters = glyphs.filter((glyph) => glyph === "letter").length;
+  const letters = glyphs.filter((glyph) => glyph.kind !== "digit").length;
   const open = glyphsMatch(glyphs, DECLARATION_TOKEN.open);
   const close = glyphsMatch(glyphs, DECLARATION_TOKEN.close);
   if (close && letters === DECLARATION_TOKEN.close.length) return "close";
@@ -216,33 +230,51 @@ function normalizeTracked(text: string): { norm: string; map: number[] } {
 
 type MarkerSpan = { start: number; end: number; kind: "open" | "close" };
 
-const DECODED_ENTITY = new Set(["lt", "gt", "amp", "quot", "apos", "nbsp"]);
-const ENTITY_WRAP = /&([a-z][a-z0-9]*);([^&]{0,2000}?)&([a-z][a-z0-9]*);/gi;
+function entityWrapperSpans(norm: string): MarkerSpan[] {
+  const spans: MarkerSpan[] = [];
+  for (let index = 0; index < norm.length; index += 1) {
+    if (norm[index] !== "&") continue;
+    const openRun = /^([a-z][a-z0-9]*)/i.exec(norm.slice(index + 1));
+    if (!openRun) continue;
+    const openLetters = openRun[1];
+    for (let openLen = 1; openLen <= openLetters.length; openLen += 1) {
+      let bodyAt = index + 1 + openLen;
+      const openSemi = norm[bodyAt] === ";";
+      if (openSemi) bodyAt += 1;
+      if (openSemi && openLen !== openLetters.length) continue;
+      const closeAt = norm.indexOf("&", bodyAt);
+      if (closeAt <= bodyAt) continue;
+      const kind = tokenKind(norm.slice(bodyAt, closeAt));
+      if (!kind) continue;
+      const closeRun = /^([a-z][a-z0-9]*)/i.exec(norm.slice(closeAt + 1));
+      if (!closeRun) continue;
+      let end = closeAt + 1 + closeRun[1].length;
+      if (norm[end] === ";") end += 1;
+      else if (end < norm.length && /[a-z0-9]/i.test(norm[end])) continue;
+      spans.push({ start: index, end, kind });
+      break;
+    }
+  }
+  return spans;
+}
 
 function findDeclarationMarkers(text: string): MarkerSpan[] {
   const tracked = normalizeTracked(text);
   WRAP.lastIndex = 0;
   const spans: MarkerSpan[] = [];
+  const push = (start: number, end: number, kind: "open" | "close") => {
+    const from = tracked.map[start] ?? 0;
+    const to = tracked.map[end] ?? text.length;
+    if (to <= from || spans.some((span) => from < span.end && to > span.start)) return;
+    spans.push({ start: from, end: to, kind });
+  };
   for (const match of tracked.norm.matchAll(WRAP)) {
     const kind = tokenKind(match[1] ?? "");
     if (!kind) continue;
     const from = match.index ?? 0;
-    spans.push({
-      start: tracked.map[from] ?? 0,
-      end: tracked.map[from + match[0].length] ?? text.length,
-      kind,
-    });
+    push(from, from + match[0].length, kind);
   }
-  ENTITY_WRAP.lastIndex = 0;
-  for (const match of text.matchAll(ENTITY_WRAP)) {
-    const openName = match[1].toLowerCase();
-    const closeName = match[3].toLowerCase();
-    if (DECODED_ENTITY.has(openName) || DECODED_ENTITY.has(closeName)) continue;
-    const kind = tokenKind(match[2] ?? "");
-    if (!kind) continue;
-    const from = match.index ?? 0;
-    spans.push({ start: from, end: from + match[0].length, kind });
-  }
+  for (const span of entityWrapperSpans(tracked.norm)) push(span.start, span.end, span.kind);
   return spans;
 }
 
