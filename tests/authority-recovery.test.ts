@@ -200,6 +200,29 @@ test("a stored act identity keeps the provision, including other words and a pro
     assert.notEqual(askedActId(noPlanner, interruption), askedActId(noPlanner, "interrupt a member speaking"));
   }
   assert.equal(askedActId(noPlanner, "Does that happen although a member's speech is interrupted?"), null);
+  assert.equal(askedActId(noPlanner, "If a member is in the middle of a speech does the interruption of business happen straight away?"), askedActId(noPlanner, "interrupt the business"));
+  assert.notEqual(askedActId(noPlanner, "If a member is in the middle of a speech does the interruption of business happen straight away?"), askedActId(noPlanner, "interrupt a member speaking"));
+  for (const [question, term] of [
+    ["Can a member raise a secret breach of privilege when it becomes known?", "raise a secret breach of privilege when it becomes known"],
+    ["May a member make a statement while being sworn in?", "make a statement while being sworn in"],
+    ["May a member intervene where a motion is an abuse?", "intervene where a motion is an abuse"],
+    ["May a member raise whether a bill is a local bill?", "raise whether a bill is a local bill"],
+    ["May a member rise when the Speaker leaves?", "rise when the Speaker leaves"],
+    ["May a member intervene when offensive words are used?", "intervene when offensive words are used"],
+    ["May a member consider whether a response should be incorporated?", "consider whether a response should be incorporated"],
+    ["May a member decide whether a member holds a financial interest?", "decide whether a member holds a financial interest"],
+    ["May a member state when a bill comes into force?", "state when a bill comes into force"],
+    ["May a member determine if a question of privilege is involved?", "determine if a question of privilege is involved"],
+    ["May a member disclose whether a return has been provided?", "disclose whether a return has been provided"],
+    ["May a member ask a committee chairperson whether submissions have been called for?", "ask a committee chairperson whether submissions have been called for"],
+    ["May a member speak once to a question?", "speak once to a question"],
+  ] as const) {
+    assert.equal(askedActId(noPlanner, question), askedActId(noPlanner, term));
+  }
+  assert.equal(askedActId(noPlanner, "May a member elect an acting chairperson while the chairperson is present?"), askedActId(noPlanner, "elect an acting chairperson while the chairperson is present"));
+  assert.notEqual(askedActId(noPlanner, "May a member elect an acting chairperson while the chairperson is present?"), askedActId(noPlanner, "elect a chairperson"));
+  assert.equal(askedActId(noPlanner, "May a member put a question while the chairperson is present?"), askedActId(noPlanner, "put a question while the chairperson is present"));
+  assert.notEqual(askedActId(noPlanner, "May a member put a question while the chairperson is present?"), askedActId(noPlanner, "put the question"));
   assert.equal(askedActId(noPlanner, "Must a Minister give an actual answer when asked an oral question?"), askedActId(noPlanner, "give an answer"));
   assert.notEqual(askedActId(noPlanner, "Must a Minister give an actual answer when asked an oral question?"), askedActId(noPlanner, "ask an oral question"));
   assert.equal(askedActId(noPlanner, "Can a second amendment be moved?"), askedActId(noPlanner, "move a further amendment"));

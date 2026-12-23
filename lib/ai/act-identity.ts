@@ -152,30 +152,90 @@ function isKindOf(kind: string, broader: string): boolean {
 
 const YES_NO = /^(?:does|do|did|is|are|was|were|may|might|must|can|could|should|shall|will|would|has|have|had)\b/i;
 const ASKING_AFTER_COMMA = /,\s*((?:does|do|did|is|are|was|were|may|might|must|can|could|should|shall|will|would|has|have|had)\b.+)$/i;
+/** A yes/no question that follows a leading circumstance, with or without a comma. */
+const LEADING_CIRCUMSTANCE = /^(?:if|when|while|where|although|though|unless|because|before|after|once|whenever|whether)\b/i;
 /** A following subordinate clause. Coordinators stay in the asking clause. Drawn from the closed-class conjunctions. */
 const SUBORDINATOR = /\b(?:although|because|if|lest|once|since|so|than|though|unless|until|when|whenever|where|wherever|whereas|whether|while|whilst)\b/gi;
 
 /**
- * The clause that asks the question. It may follow a leading circumstance, or
- * it may come first and leave a circumstance after it.
+ * The clause that asks the question. It may follow a leading circumstance, with
+ * or without a comma, or it may come first and leave a circumstance after it.
  */
 function askingText(question: string): { text: string; yesNo: boolean } {
   const after = question.match(ASKING_AFTER_COMMA);
   const clause = after?.[1]?.trim();
   if (clause && clause.length < question.length) return { text: clause, yesNo: true };
-  return { text: question, yesNo: YES_NO.test(question.trim()) };
+  const trimmed = question.trim();
+  if (YES_NO.test(trimmed)) return { text: question, yesNo: true };
+  if (LEADING_CIRCUMSTANCE.test(trimmed)) {
+    let asked: string | null = null;
+    const questionAux = /\s((?:does|do|did|may|might|must|can|could|should|shall|will|would)\b.+)$/gi;
+    for (const match of trimmed.matchAll(questionAux)) if (match[1]) asked = match[1];
+    if (asked && asked.length < trimmed.length) return { text: asked.trim(), yesNo: true };
+  }
+  return { text: question, yesNo: false };
+}
+
+/** Word bounds of a stored term whose content words sit together. Latest such window. */
+function tightBounds(words: readonly string[], termWords: readonly string[]): { start: number; end: number } | null {
+  let found: { start: number; end: number } | null = null;
+  for (let end = 0; end < words.length; end += 1) {
+    const window: string[] = [];
+    for (let start = end; start >= 0 && window.length <= termWords.length; start -= 1) {
+      window.push(...lemmas(words[start] ?? ""));
+      if (window.length !== termWords.length) continue;
+      const same = termWords.every((part) => window.includes(part)) && window.every((part) => termWords.includes(part));
+      if (same) found = { start, end };
+    }
+  }
+  return found;
+}
+
+/** The subordinator at this character is inside a stored name that this text names. */
+function subordinatorInStoredName(text: string, charIndex: number): boolean {
+  const words = wordsOf(text);
+  let from = 0;
+  let wordIndex = -1;
+  const lower = text.toLowerCase();
+  for (let index = 0; index < words.length; index += 1) {
+    const word = words[index] ?? "";
+    const at = lower.indexOf(word.toLowerCase(), from);
+    if (at < 0) break;
+    if (charIndex >= at && charIndex < at + word.length) {
+      wordIndex = index;
+      break;
+    }
+    from = at + word.length;
+  }
+  if (wordIndex < 0) return false;
+  const marker = (words[wordIndex] ?? "").toLowerCase().replace(/[^a-z]/g, "");
+  if (!marker) return false;
+  const markerPattern = new RegExp(`\\b${marker}\\b`, "i");
+  const present = new Set(lemmas(text));
+  for (const entry of INVENTORY) {
+    for (const term of entry.terms) {
+      if (!markerPattern.test(term)) continue;
+      const termWords = lemmas(term);
+      if (termWords.length < 1 || !termWords.every((word) => present.has(word))) continue;
+      const bounds = tightBounds(words, termWords);
+      if (bounds && wordIndex >= bounds.start && wordIndex <= bounds.end) return true;
+    }
+  }
+  return false;
 }
 
 /**
  * For a yes/no question, a following subordinate clause is outside the asking
- * clause wherever the subordinator sits. The part before it is the asking clause
- * even when that part names no act.
+ * clause. A subordinator that is part of the act's own stored name stays inside
+ * that clause. The part before a real circumstance is the asking clause even
+ * when that part names no act.
  */
 function withoutFollowingCircumstance(text: string, yesNo: boolean): string {
   if (!yesNo) return text;
   for (const marker of text.matchAll(SUBORDINATOR)) {
     const index = marker.index ?? 0;
     if (index === 0) continue;
+    if (subordinatorInStoredName(text, index)) continue;
     const before = text.slice(0, index).trim();
     if (before) return before;
   }
