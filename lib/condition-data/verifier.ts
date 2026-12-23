@@ -190,6 +190,16 @@ function stem(word: string): string {
   return next.length >= 3 ? next : word;
 }
 
+/** A progressive or past form is the sealed verb, including a dropped e or a doubled consonant. */
+function isSealedVerb(word: string, sealed: string): boolean {
+  if (!sealed || !word) return false;
+  if (stem(word) === sealed) return true;
+  const bare = word.replace(/(?:ing|ed|es|s)$/, "");
+  if (!bare || bare === word) return false;
+  if (bare === sealed || bare + "e" === sealed) return true;
+  return bare.length > 1 && bare[bare.length - 1] === bare[bare.length - 2] && bare.slice(0, -1) === sealed;
+}
+
 function appearsIn(word: string, unitText: string): boolean {
   const escaped = stem(word).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return new RegExp(`\\b${escaped}\\w*\\b`, "i").test(unitText);
@@ -343,7 +353,7 @@ function extraAgent(words: string[], verbIndex: number, holder: string | null, u
   if (words[index] === "the" || words[index] === "a" || words[index] === "an") index += 1;
   if (sealed.object && stem(words[index] ?? "") === sealed.object) index += 1;
   const rest = words.slice(index);
-  if (stem(words[verbIndex] ?? "") !== sealed.verb) {
+  if (!isSealedVerb(words[verbIndex] ?? "", sealed.verb)) {
     for (let at = 0; at < rest.length; at += 1) {
       const word = rest[at];
       if (!word) continue;
@@ -449,15 +459,17 @@ function restatesAct(words: string[], holder: string | null, unitText: string): 
 }
 
 /**
- * A question mark, after compatibility folding. A sentence terminal that is not a stop or an
- * exclamation is one, as is a terminal mark that folds to a semicolon, and the inverted mark
- * whose ASCII counterpart is "?".
+ * A question mark, after compatibility folding, including a mark that does not fold to "?".
+ * A sentence terminal that is not a stop or an exclamation is one, as is a terminal mark that
+ * folds to a semicolon, the inverted mark whose ASCII counterpart is "?", and Armenian
+ * punctuation that is not itself a sentence terminal.
  */
 function isQuestionMark(character: string): boolean {
   const folded = character.normalize("NFKD");
   if (folded.includes("?")) return true;
   if (/\p{Sentence_Terminal}/u.test(character) && !/[.!。｡]/.test(folded)) return true;
   if (folded === ";" && character !== ";" && /\p{Terminal_Punctuation}/u.test(character) && !/\p{Pattern_Syntax}/u.test(character)) return true;
+  if (/\p{Script=Armenian}/u.test(character) && /\p{Po}/u.test(character) && !/\p{Sentence_Terminal}/u.test(character)) return true;
   const code = character.codePointAt(0) ?? 0;
   return code > 0x7f && String.fromCodePoint(code - 0x80) === "?";
 }
