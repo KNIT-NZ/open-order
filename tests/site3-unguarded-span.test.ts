@@ -1111,6 +1111,33 @@ test("the serving verifier offers a chapeau above a lead when the claim honours 
     assert.equal(answer(dropped, bundle).ok, false, "bundle drops the chapeau");
     assert.equal(answer(whole, null).ok, false, "no bundle whole order");
     assert.equal(answer(whole, bundle).ok, false, "bundle whole order");
+    const yes = verifyClaimSupport({
+      question,
+      answerText: `Bottom line:\nYes. ${witness}. [${entry.order}]`,
+      authorities: [unitOf(entry)],
+      askedAct: null,
+      corpus: { editionOk: true },
+      producerViews: [producerView([unitOf(entry)])],
+      routeAuthoredLines: new Set<string>(),
+      governingCheck: true,
+      granteeAttestations: new Map(),
+      forumSetting: "House",
+    });
+    assert.equal(yes.ok, true, "bottom line begins with Yes");
+    const paraphrase = "A member may withdraw a notice of motion until the notice is called.";
+    const later = verifyClaimSupport({
+      question,
+      answerText: `Bottom line:\n${paraphrase} [${entry.order}]\nWhat this means:\n${paraphrase} [${entry.order}]`,
+      authorities: [unitOf(entry)],
+      askedAct: null,
+      corpus: { editionOk: true },
+      producerViews: [producerView([unitOf(entry)])],
+      routeAuthoredLines: new Set<string>(),
+      governingCheck: true,
+      granteeAttestations: new Map(),
+      forumSetting: "House",
+    });
+    assert.equal(later.ok, true, "a later section keeps the bottom line");
   });
   withFlags("1", "1", undefined, () => {
     assert.equal(answer(witness, null).ok, false, "selector off serving verifier");

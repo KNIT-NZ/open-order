@@ -887,10 +887,10 @@ function sentencePieces(sentence: string): string[] {
 }
 
 /** Claim segments of an answer. Route-written lines and sentences in the exact set are not segments. */
-export function claimSegments(answerText: string, routeAuthored: ReadonlySet<string>): { segments: ClaimSegment[]; uncited: string[]; ordered: Array<{ uncited?: string; segment?: ClaimSegment }> } {
+export function claimSegments(answerText: string, routeAuthored: ReadonlySet<string>): { segments: ClaimSegment[]; uncited: string[]; ordered: Array<{ uncited?: string; segment?: ClaimSegment; section?: string | null }> } {
   const segments: ClaimSegment[] = [];
   const uncited: string[] = [];
-  const ordered: Array<{ uncited?: string; segment?: ClaimSegment }> = [];
+  const ordered: Array<{ uncited?: string; segment?: ClaimSegment; section?: string | null }> = [];
   let section: string | null = null;
   let firstBottomLineSeen = false;
   const sentencesAuthored = [...routeAuthored].filter((item) => item.startsWith("["));
@@ -912,7 +912,7 @@ export function claimSegments(answerText: string, routeAuthored: ReadonlySet<str
         if (!/[A-Za-z0-9]/.test(proposition) && citations.length === 0) continue;
         if (citations.length === 0) {
           uncited.push(piece);
-          ordered.push({ uncited: piece });
+          ordered.push({ uncited: piece, section });
           continue;
         }
         const isBottomLine = section === "Bottom line:";
@@ -1072,7 +1072,7 @@ export function verifyClaimSupport(input: VerifierInput): VerifierResult {
 }
 
 function joinChapeauLeadClaim(
-  ordered: Array<{ uncited?: string; segment?: ClaimSegment }>,
+  ordered: Array<{ uncited?: string; segment?: ClaimSegment; section?: string | null }>,
   input: VerifierInput,
 ): { segments: ClaimSegment[]; uncited: string[] } | null {
   const kept: Array<{ uncited?: string; segment?: ClaimSegment }> = [];
@@ -1081,17 +1081,20 @@ function joinChapeauLeadClaim(
     const current = ordered[index];
     const next = ordered[index + 1]?.segment;
     const head = current?.uncited ?? current?.segment?.proposition ?? "";
-    if (next && head) {
-      const joined = `${head} ${next.proposition}`.replace(/\s+/g, " ").trim();
+    const currentSection = current?.segment?.section ?? current?.section ?? null;
+    if (next && head && currentSection === next.section) {
+      const raw = `${head} ${next.proposition}`.replace(/\s+/g, " ").trim();
+      const parsed = propositionOf(raw);
       const citation = next.citations[0] ?? "";
       const unit = citation ? resolveUnit(citation, input.authorities) : null;
-      if (unit && chapeauLeadWitnesses(unit, citation, joined, input.question, true).length > 0) {
+      if (unit && chapeauLeadWitnesses(unit, citation, parsed.proposition, input.question, true).length > 0) {
         kept.push({
           segment: {
             ...next,
             text: `${head} ${next.text}`.replace(/\s+/g, " ").trim(),
-            proposition: joined,
-            quotes: quotesIn(joined),
+            proposition: parsed.proposition,
+            answerPolarity: parsed.polarity ?? next.answerPolarity,
+            quotes: quotesIn(parsed.proposition),
           },
         });
         index += 1;
