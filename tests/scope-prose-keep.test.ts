@@ -190,6 +190,13 @@ const LABEL_LINES = [
   "SCOPE of the ruling is mirrored [SO 9001].",
   "SCOPE of the ruling is the ruling [SO 9001].",
   "SCOPE of the ruling mirrors the earlier ruling [SO 9001].",
+  "SCOPE of the ruling is about the counterpart [SO 9001].",
+  "SCOPE of the ruling is in the counterpart [SO 9001].",
+  "SCOPE of the ruling is the counterpart of the House [SO 9001].",
+  "SCOPE of the sitting is the counterpart [SO 9001].",
+  "SCOPE of the sitting mirrors the earlier sitting [SO 9001].",
+  "SCOPE of the ruling: the counterpart is analogous [SO 9001].",
+  "SCOPE of the ruling is limited to the counterpart [SO 9001].",
 ];
 
 const UNCHANGED_LINES = [
@@ -325,7 +332,7 @@ describe("scope prose keep", { concurrency: 1 }, () => {
       });
     }
     assert.equal(compared, samples.length * OFF_VALUES.length);
-    assert.equal(identity, "5ea14ecfa43f6029d479f334a7cb98b698276f92bea2f1172968a08adf036486");
+    assert.equal(identity, "bc0c2f789dd449d4c666e4c7335b194661744712a588f942a8e4256c09e9411a");
   });
 
   test("on keeps ordinary Scope prose and strips labels and ambiguous lines", () => {

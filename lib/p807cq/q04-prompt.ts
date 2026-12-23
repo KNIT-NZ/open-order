@@ -129,6 +129,12 @@ const PROSE_CHAR = /[^\p{L}\p{M}\p{N}\s.,;:!?()'"\u2018\u2019\u201C\u201D\u201E\
 const SCOPE_SENTENCE_MIN_WORDS = 3;
 /** Extent of a scope. A bare comparison adjective is not this predicate. */
 const EXTENT_WORD = /^(?:narrow|wide|broad|few|open|closed|limited|small|large|tight|general|restricted|specific)$/i;
+/**
+ * The act-identity relation: the predicate says one proceeding is the same as another.
+ * Applied wherever that relation is the head of the claim.
+ */
+const IDENTITY_RELATION = /^(?:analogous|comparable|coincident|identical|equivalent|alike|equals?|equal|distinct|dissimilar|counterparts?|twins?|duplicates?|duplicated|mirrors?|mirrored|copies|copied|copy|matches|matched|match|parallels?|paralleled|echoes|echoed|echo|doubles?)$/i;
+const VERDICT_INTRODUCER = /^(?:considered|regarded|deemed)$/i;
 /** A noun that does not refer to a place, body, or proceeding. */
 const DUMMY_NOUN = /^(?:thing|things|one|ones|act|acts|fours|substance|kind|kinds|sort|sorts|type|types)$/i;
 /** Other scratchpad kinds, and a later Scope word judged by the same prose decision. */
@@ -288,21 +294,20 @@ function subjectNoun(before: string): string {
   return words[words.length - 1] ?? "";
 }
 
-function extentComplement(complement: string): boolean {
-  const words = contentTokens(complement).filter((word) => !/^(?:the|a|an|of|to|and|very|so|too|still)$/i.test(word));
-  return words.length > 0 && words.every((word) => EXTENT_WORD.test(word));
-}
-
 function clauseTokens(clause: string, first: boolean): string[] {
   const rest = first ? clause.replace(/^scope\s+/i, "") : clause;
   return contentTokens(rest);
 }
 
-/** A preposition that places scope somewhere, followed by a noun phrase. */
+/** A preposition that places scope in a proceeding. An identity verdict after the preposition is not that. */
 function locatingPhrase(text: string): boolean {
-  if (!/^(?:about|between|among|within|during|into|across|in|for)\s+(?:the\s+|a\s+|an\s+|this\s+|that\s+)?\p{L}/iu.test(text)) return false;
-  const noun = headWord(text.replace(/^(?:about|between|among|within|during|into|across|in|for)\s+/i, ""));
-  return !!noun && !DUMMY_NOUN.test(noun);
+  const found = text.match(/^(?:about|between|among|within|during|into|across|in|for)\s+(?:the\s+|a\s+|an\s+|this\s+|that\s+)?(\p{L}+)/iu);
+  const noun = found?.[1] ?? "";
+  return !!noun && !DUMMY_NOUN.test(noun) && !IDENTITY_RELATION.test(noun);
+}
+
+function identityHead(word: string): boolean {
+  return IDENTITY_RELATION.test(word);
 }
 
 /**
@@ -314,12 +319,20 @@ function ordinaryComplement(complement: string, copular: boolean, subject: strin
   const text = complement.replace(/^(?:be|been|being)\s+/i, "").trim();
   if (!text || /^(?:who|what|which|whom|whose)\b/i.test(text)) return false;
   const head = headWord(text);
-  if (EXTENT_WORD.test(head) || extentComplement(text.replace(/\s+(?:to|into|within|between|among|across|in|during|for|about)\s+.*$/i, ""))) return true;
+  if (identityHead(head)) return false;
+  if (VERDICT_INTRODUCER.test(head)) return ordinaryComplement(text.replace(/^\S+\s*/, ""), copular, subject);
+  if (EXTENT_WORD.test(head)) {
+    const destination = text.match(/\b(?:to|into|within|in|for|about|between|among|across)\s+(?:the\s+|a\s+|an\s+|this\s+|that\s+)?(\p{L}+)/iu);
+    const noun = destination?.[1] ?? "";
+    if (noun && (identityHead(noun) || DUMMY_NOUN.test(noun))) return false;
+    return true;
+  }
   if (locatingPhrase(text) || /^\d+\s*\/\s*\d+\s+of\s+(?:the|a|an)\b/i.test(text)) return true;
   const linked = text.match(/^(?:the|a|an)\s+(\p{L}+)\s+(?:of|for)\s+(?:the|a|an|this|that)\s+(\p{L}+)/iu);
   if (linked) {
     const left = linked[1] ?? "";
     const right = linked[2] ?? "";
+    if (identityHead(left) || identityHead(right)) return false;
     if (/^(?:actors?|actions?|proceedings?)$/i.test(left)) return false;
     if (/^objects?$/i.test(left) && !/^(?:votes?|motions?)$/i.test(right)) return false;
     if (sameNoun(right, subject)) return false;
@@ -328,13 +341,14 @@ function ordinaryComplement(complement: string, copular: boolean, subject: strin
   const single = text.match(/^(?:the|a|an)\s+(\p{L}+)$/iu);
   if (single && copular) {
     const noun = single[1] ?? "";
-    if (sameNoun(noun, subject) || /^rulings?$/i.test(subject)) return false;
-    return !DUMMY_NOUN.test(noun);
+    if (identityHead(noun) || sameNoun(noun, subject) || DUMMY_NOUN.test(noun)) return false;
+    return true;
   }
   if (/^(?:object|suspend|apply|agree|differ|cite|sit|remain)$/i.test(head) && !/^(?:the|a|an)\s/i.test(text)) return true;
+  if (/ed$/i.test(head) && head.length >= 5 && !identityHead(head)) return true;
   if (copular) return false;
   const last = contentTokens(text).filter((word) => !/^(?:the|a|an|of|to|and|as|earlier|later)$/i.test(word)).at(-1) ?? "";
-  if (sameNoun(last, subject) && /^rulings?|acts?$/i.test(subject)) return false;
+  if (identityHead(last) || (subject && sameNoun(last, subject))) return false;
   return /^when\b/i.test(text) || (!!last && !DUMMY_NOUN.test(last));
 }
 
@@ -353,11 +367,19 @@ function ordinaryPredicate(bare: string): boolean {
     return nounPhrase && clauses.slice(1).some((clause) => verbIndex(clauseTokens(clause, false)) >= 0);
   }
   const colon = first.indexOf(":");
-  if (colon >= 0) {
-    const right = first.slice(colon + 1).trim();
-    if (/^scope\s+of\s+(?:the|a|an|this|that)\b/i.test(first.slice(0, colon)) && /^(?:the|a|an|this|that)\s+\p{L}/iu.test(right) && verbIndex(contentTokens(right)) >= 0) return true;
+  if (colon >= 0 && /^scope\s+of\s+(?:the|a|an|this|that)\b/i.test(first.slice(0, colon))) {
+    return clauseOrdinary(first.slice(colon + 1).trim());
   }
+  return clauseOrdinary(first.replace(/^scope\s+/i, ""));
+}
+
+/** A clause is ordinary only when its own predicate is. A colon does not skip that judgment. */
+function clauseOrdinary(clause: string): boolean {
+  const tokens = contentTokens(clause);
+  const verbAt = verbIndex(tokens);
+  if (verbAt < 0) return false;
   const verb = plainWord(tokens[verbAt] ?? "");
+  if (identityHead(verb)) return false;
   const complement = tokens.slice(verbAt + 1).join(" ");
   if (!complement) return true;
   const copular = /^(?:is|are|was|were|be|been|being|am|remains?|appears?|seems?|looks?|stays?|may|might|must|shall|should|can|could|will|would)$/i.test(verb);
