@@ -129,10 +129,6 @@ const PROSE_CHAR = /[^\p{L}\p{M}\p{N}\s.,;:!?()'"\u2018\u2019\u201C\u201D\u201E\
 const SCOPE_SENTENCE_MIN_WORDS = 3;
 /** Extent of a scope. A bare comparison adjective is not this predicate. */
 const EXTENT_WORD = /^(?:narrow|wide|broad|few|open|closed|limited|small|large|tight|general|restricted|specific)$/i;
-/** A place a scope sentence names directly, as in "the Chamber" or "the vote". */
-const SCOPE_PLACE = /^(?:chambers?|votes?)$/i;
-/** A role scope has inside one proceeding, not an equation with another proceeding. */
-const SCOPE_ROLE = /^(?:subjects?|matters?|objects?)$/i;
 /** A noun that does not refer to a place, body, or proceeding. */
 const DUMMY_NOUN = /^(?:thing|things|one|ones|act|acts|fours|substance|kind|kinds|sort|sorts|type|types)$/i;
 /** Other scratchpad kinds, and a later Scope word judged by the same prose decision. */
@@ -305,20 +301,16 @@ function locatingPhrase(text: string): boolean {
 }
 
 /**
- * The copula equates this proceeding with another one.
- * The word that names the relation does not matter: "is the replica",
- * "is the replica of the House", "is about the replica", "is treated as the replica",
- * and "is limited to the replica" are that relation. "is about the committee" is not,
- * because there the subject is scope itself and the phrase only locates it.
+ * Scope of a proceeding, plus a copula, equates that proceeding with another one.
+ * The complement's word does not matter, and a modal in front of the copula does not.
+ * Extent ("limited to", "narrow") and location ("in", "about", "between") are not that relation.
  */
-function equatesProceeding(subject: string, text: string): boolean {
+function equatesProceeding(subject: string, text: string, copular: boolean): boolean {
+  if (!subject || !copular) return false;
+  if (EXTENT_WORD.test(headWord(text)) || locatingPhrase(text)) return false;
   if (/\b(?:treated|considered|regarded|deemed)\b/i.test(text)) return true;
-  const linked = text.match(/^(?:the|a|an)\s+(\p{L}+)\s+(?:of|for)\s+(?:the|a|an|this|that)\s+\p{L}+/iu);
-  if (linked && !SCOPE_ROLE.test(linked[1] ?? "")) return true;
-  if (subject && /^(?:about|in|into|within|on)\s+(?:the\s+|a\s+|an\s+|this\s+|that\s+)?\p{L}/iu.test(text)) return true;
-  const single = text.match(/^(?:the|a|an)\s+(\p{L}+)$/iu);
-  if (single && subject && !SCOPE_PLACE.test(single[1] ?? "")) return true;
-  return !!subject && EXTENT_WORD.test(headWord(text)) && /\b(?:to|into|within|in|about|for)\s+(?:the\s+|a\s+|an\s+)?\p{L}/iu.test(text);
+  if (/^(?:the|a|an)\s+\p{L}/iu.test(text)) return true;
+  return /^[\p{L}]{4,}ed$/iu.test(text);
 }
 
 /**
@@ -329,23 +321,17 @@ function equatesProceeding(subject: string, text: string): boolean {
 function ordinaryComplement(complement: string, copular: boolean, subject: string, verb: string): boolean {
   const text = complement.replace(/^(?:be|been|being)\s+/i, "").trim();
   if (!text || /^(?:who|what|which|whom|whose)\b/i.test(text)) return false;
-  if (/^(?:may|might|can|could|shall|should|will|would)$/i.test(verb) && /^[\p{L}]{4,}ed$/iu.test(text)) return true;
-  if (equatesProceeding(subject, text)) return false;
+  if (equatesProceeding(subject, text, copular)) return false;
   const head = headWord(text);
   if (EXTENT_WORD.test(head)) return true;
-  if (!subject && locatingPhrase(text)) return true;
+  if (locatingPhrase(text)) return true;
   if (/^\d+\s*\/\s*\d+\s+of\s+(?:the|a|an)\b/i.test(text)) return true;
-  const linked = text.match(/^(?:the|a|an)\s+(\p{L}+)\s+(?:of|for)\s+(?:the|a|an|this|that)\s+(\p{L}+)/iu);
-  if (linked && SCOPE_ROLE.test(linked[1] ?? "")) {
-    const right = linked[2] ?? "";
-    if (/^objects?$/i.test(linked[1] ?? "") && !/^(?:votes?|motions?)$/i.test(right)) return false;
-    return !sameNoun(right, subject);
-  }
+  const linked = text.match(/^(?:the|a|an)\s+\p{L}+\s+(?:of|for)\s+(?:the|a|an|this|that)\s+\p{L}+/iu);
+  if (!subject && linked) return true;
+  if (!subject && /^(?:may|might|can|could|shall|should|will|would)$/i.test(verb) && /^[\p{L}]{4,}ed$/iu.test(text)) return true;
   const single = text.match(/^(?:the|a|an)\s+(\p{L}+)$/iu);
-  if (single && copular) {
-    const noun = single[1] ?? "";
-    if (sameNoun(noun, subject) || DUMMY_NOUN.test(noun)) return false;
-    return SCOPE_PLACE.test(noun) || !subject;
+  if (single && copular && !subject) {
+    return !DUMMY_NOUN.test(single[1] ?? "");
   }
   if (/^(?:object|suspend|apply|agree|differ|cite|sit|remain)$/i.test(head) && !/^(?:the|a|an)\s/i.test(text)) return true;
   if (copular) return false;
@@ -362,6 +348,12 @@ function ordinaryPredicate(bare: string): boolean {
   const tokens = clauseTokens(first, true);
   const verbAt = verbIndex(tokens);
   if (verbAt < 0) {
+    const continuation = clauses.slice(1).find((clause) => /^(?:is|are|was|were)\b/i.test(clause));
+    if (continuation && /^scope\s+of\s+/i.test(first)) {
+      const subject = subjectNoun(first.replace(/^scope\s+/i, ""));
+      const complement = continuation.replace(/^(?:is|are|was|were)\s+/i, "");
+      if (equatesProceeding(subject, complement, true)) return false;
+    }
     const last = plainWord(tokens[tokens.length - 1] ?? "");
     const prev = plainWord(tokens[tokens.length - 2] ?? "");
     if (/^[\p{L}]{4,}$/u.test(last) && !instrumentWord(last) && !/^(?:the|a|an|of|and|this|that)$/i.test(prev)) return true;

@@ -28,29 +28,26 @@ function stripPartScratchpadAtBase(text: string): string {
 const DIFFERENT_ACT = "SCOPE <Speaker ruling label>: source ACTOR <...> | ACTION <...> | OBJECT <...> | PROCEEDING <...> || different act | condition the ruling attaches: none";
 const UNKNOWN_ACT = "SCOPE <Speaker ruling label>: source ACTOR <...> | ACTION <...> | OBJECT <...> | PROCEEDING <...> || ACTOR match <yes or no> | ACTION match <yes or no> || <same act or different act; if the words differ and you write same act, add one clause why they are the same act in substance> | condition the ruling attaches: <the condition, or none>";
 const SPEAKER_RULING = "SCOPE Speaker ruling 4/8: source ACTOR the Speaker | ACTION order | OBJECT a seat | PROCEEDING debate || different act | condition the ruling attaches: none";
-const CHAMBER = "Scope of the sitting is the Chamber.";
+const CHAMBER = "Scope of the sitting is in the Chamber.";
 
 const PROSE = [
   CHAMBER,
   `   ${CHAMBER}`,
   ` ${CHAMBER}`,
   `${CHAMBER} `,
-  "Scope of the sitting is the Chamber [SO 1].",
-  "Scope of the sitting is the Chamber [Speaker ruling 20/1].",
-  "Scope of the sitting, once called, is the Chamber.",
+  "Scope of the sitting is in the Chamber [SO 1].",
+  "Scope of the sitting is in the Chamber [Speaker ruling 20/1].",
+  "Scope of the sitting, once called, is in the Chamber.",
   "Scope of the sitting; the House is seated.",
   "Scope of the rule: the sitting may be suspended.",
   "Scope of the decision-making Chamber is wide.",
-  "Scope of the sitting (the Chamber) is the vote.",
-  "Scope of the \"sitting\" is the Chamber.",
-  "Scope of the sitting \u2014 the Chamber \u2014 is the vote.",
-  "Scope of the sitting... is the Chamber.",
-  "Scope of the M\u0101ori Affairs debate is the Chamber.",
-  "Scope Of the sitting is the Chamber.",
-  "SCOPE of the sitting is the Chamber.",
-  "scope of the sitting is the Chamber.",
+  "Scope of the \"sitting\" is in the Chamber.",
+  "Scope of the sitting... is in the Chamber.",
+  "Scope of the M\u0101ori Affairs debate is in the Chamber.",
+  "Scope Of the sitting is in the Chamber.",
+  "SCOPE of the sitting is in the Chamber.",
+  "scope of the sitting is in the Chamber.",
   "Scope of the division is 2/3 of the House.",
-  "Scope of the action is the object of the vote.",
   "Scope 2/3 of the House agrees.",
   "Scope 2/3 of the House agrees [SO 1].",
   "Scope of the rule allows any member to object [SO 1].",
@@ -58,8 +55,8 @@ const PROSE = [
   "Scope of the rule allows any member to object [SO 9001].",
   "Scope Parliament applies [SO 9001].",
   "Scope 3 members may object [SO 9001].",
-  "Scope of the sitting is the Chamber [SO 9001]. The scope of the debate is narrow.",
-  "Scope of the ruling is narrow [SO 9001]. Scope of the sitting is the Chamber [SO 9001].",
+  "Scope of the sitting is in the Chamber [SO 9001]. The scope of the debate is narrow.",
+  "Scope of the ruling is narrow [SO 9001]. Scope of the sitting is in the Chamber [SO 9001].",
   "Scope and purpose of the Standing Order differ [SO 9001].",
   "Scope rulings on this point are few [SO 9001].",
   "Scope is limited to the Chamber [SO 9001].",
@@ -73,6 +70,21 @@ const PROSE = [
   "Scope is about the committee [SO 9001].",
   "Scope is the subject of the debate [SO 9001].",
   "Scope is a matter for the committee [SO 9001].",
+  "Scope of the ruling is limited to the Chamber [SO 9001].",
+  "Scope of the sitting is about the committee [SO 9001].",
+  "Scope of the ruling is between committees [SO 9001].",
+  "Scope of the ruling is during the debate [SO 9001].",
+  "Scope of the ruling is for the committee [SO 9001].",
+  "Scope of the ruling is restricted to the debate [SO 9001].",
+  "Scope of the ruling is within the debate [SO 9001].",
+  "Scope of the ruling is in the Chamber [SO 9001].",
+  "Scope of the ruling covers the debate [SO 9001].",
+  "Scope of the ruling concerns the committee [SO 9001].",
+  "SCOPE of the ruling is about the replica [SO 9001].",
+  "SCOPE of the ruling is about the counterpart [SO 9001].",
+  "SCOPE of the ruling is in the counterpart [SO 9001].",
+  "SCOPE of the ruling is about the corresponding [SO 9001].",
+  "SCOPE of the ruling is limited to the counterpart [SO 9001].",
 ];
 
 const LABEL_LINES = [
@@ -190,21 +202,30 @@ const LABEL_LINES = [
   "SCOPE of the ruling is mirrored [SO 9001].",
   "SCOPE of the ruling is the ruling [SO 9001].",
   "SCOPE of the ruling mirrors the earlier ruling [SO 9001].",
-  "SCOPE of the ruling is about the counterpart [SO 9001].",
-  "SCOPE of the ruling is in the counterpart [SO 9001].",
   "SCOPE of the ruling is the counterpart of the House [SO 9001].",
   "SCOPE of the sitting is the counterpart [SO 9001].",
   "SCOPE of the sitting mirrors the earlier sitting [SO 9001].",
   "SCOPE of the ruling: the counterpart is analogous [SO 9001].",
-  "SCOPE of the ruling is limited to the counterpart [SO 9001].",
   "SCOPE of the ruling is the replica [SO 9001].",
   "SCOPE of the ruling is the replica of the House [SO 9001].",
-  "SCOPE of the ruling is about the replica [SO 9001].",
   "SCOPE of the ruling is the likeness [SO 9001].",
   "SCOPE of the ruling is the analogue [SO 9001].",
   "SCOPE of the ruling is the similar of the House [SO 9001].",
-  "SCOPE of the ruling is about the corresponding [SO 9001].",
   "SCOPE of the ruling is treated as the replica [SO 9001].",
+  "SCOPE of the ruling is the chamber [SO 9001].",
+  "SCOPE of the ruling is the vote [SO 9001].",
+  "SCOPE of the ruling is the subject of the House [SO 9001].",
+  "SCOPE of the ruling is the matter of the House [SO 9001].",
+  "SCOPE of the ruling is the object of the vote [SO 9001].",
+  "Scope of the sitting is the Chamber.",
+  "Scope of the action is the object of the vote.",
+  "Scope of the sitting (the Chamber) is the vote.",
+  "Scope of the sitting \u2014 the Chamber \u2014 is the vote.",
+  "SCOPE of the ruling may be duplicated [SO 9001].",
+  "SCOPE of the ruling can be duplicated [SO 9001].",
+  "SCOPE of the ruling may be mirrored [SO 9001].",
+  "SCOPE of the ruling may be copied [SO 9001].",
+  "SCOPE of the ruling may be equated [SO 9001].",
 ];
 
 const UNCHANGED_LINES = [
@@ -340,7 +361,7 @@ describe("scope prose keep", { concurrency: 1 }, () => {
       });
     }
     assert.equal(compared, samples.length * OFF_VALUES.length);
-    assert.equal(identity, "c5eb987df4a134a2afd72c7c8525fd31b921db419e14622d8185ca207ec70d9c");
+    assert.equal(identity, "743d2e61f96de42d6394a7f2bd60343962395f53b9b0535795594214d5a5e3ac");
   });
 
   test("on keeps ordinary Scope prose and strips labels and ambiguous lines", () => {
@@ -396,28 +417,28 @@ describe("scope prose keep", { concurrency: 1 }, () => {
       assert.equal(body.includes("placemat"), false);
       assert.equal(body.includes("SO 85"), false);
       assert.equal(
-        stripPartScratchpad("Scope of the sitting is the Chamber [SO 9001]. SWEEP: SO 9001 CONDITION 1: a vote"),
-        "Scope of the sitting is the Chamber [SO 9001].",
+        stripPartScratchpad("Scope of the sitting is in the Chamber [SO 9001]. SWEEP: SO 9001 CONDITION 1: a vote"),
+        "Scope of the sitting is in the Chamber [SO 9001].",
       );
       assert.equal(
-        stripPartScratchpad("Scope of the sitting is the Chamber [SO 9001]. SCOPE of 901/1 is the same act."),
-        "Scope of the sitting is the Chamber [SO 9001].",
+        stripPartScratchpad("Scope of the sitting is in the Chamber [SO 9001]. SCOPE of 901/1 is the same act."),
+        "Scope of the sitting is in the Chamber [SO 9001].",
       );
       assert.equal(
-        stripPartScratchpad("Scope of the sitting is the Chamber [SO 9001]. The scope of the debate is narrow."),
-        "Scope of the sitting is the Chamber [SO 9001]. The scope of the debate is narrow.",
+        stripPartScratchpad("Scope of the sitting is in the Chamber [SO 9001]. The scope of the debate is narrow."),
+        "Scope of the sitting is in the Chamber [SO 9001]. The scope of the debate is narrow.",
       );
       assert.equal(
-        stripPartScratchpad("Scope of the sitting is the Chamber [SO 9001]. SCOPE [SO 9001] applies."),
-        "Scope of the sitting is the Chamber [SO 9001].",
+        stripPartScratchpad("Scope of the sitting is in the Chamber [SO 9001]. SCOPE [SO 9001] applies."),
+        "Scope of the sitting is in the Chamber [SO 9001].",
       );
       assert.equal(
-        stripPartScratchpad("Scope of the sitting is the Chamber [SO 9001]. SCOPE of the ruling is analogous [SO 9001]."),
-        "Scope of the sitting is the Chamber [SO 9001].",
+        stripPartScratchpad("Scope of the sitting is in the Chamber [SO 9001]. SCOPE of the ruling is analogous [SO 9001]."),
+        "Scope of the sitting is in the Chamber [SO 9001].",
       );
       assert.equal(
-        stripPartScratchpad("Scope of the sitting is the Chamber [SO 9001]. SCOPE of the ruling turns out different [SO 9001]."),
-        "Scope of the sitting is the Chamber [SO 9001].",
+        stripPartScratchpad("Scope of the sitting is in the Chamber [SO 9001]. SCOPE of the ruling turns out different [SO 9001]."),
+        "Scope of the sitting is in the Chamber [SO 9001].",
       );
     });
   });
@@ -452,7 +473,7 @@ describe("scope prose keep", { concurrency: 1 }, () => {
   });
 
   test("a verified Scope sentence is served and an uncited one is not exempt", async () => {
-    const uncited = "Scope of the sitting is the Chamber.";
+    const uncited = "Scope of the sitting is in the Chamber.";
     const cited = "Scope of the rule allows any member to object [SO 1].";
     const parliament = "Scope Parliament applies [SO 1].";
     const fraction = "Scope 2/3 of the House agrees [SO 1].";
