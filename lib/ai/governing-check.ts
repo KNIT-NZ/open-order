@@ -1,8 +1,10 @@
 /**
- * Governing-act grantee check (v1). In memory only. No model call, no logging of
+ * Governing-act grantee check. In memory only. No model call, no logging of
  * question text, answer text, provision text, operative quotes, or query hashes.
- * Active only when OPEN_ORDER_P924_GOVERNING_CHECK is "1", or when a caller passes
- * an explicit boolean. The flag is read, never written.
+ * The v1 check is active only when OPEN_ORDER_P924_GOVERNING_CHECK is "1", or when
+ * a caller passes an explicit boolean. OPEN_ORDER_GOVERNING_CHECK_V2 is read, never
+ * written, and honours the deferred clause classes only when it is exactly "1" and
+ * the v1 check is enabled. Any other v2 value leaves every output unchanged.
  */
 import { createHash, timingSafeEqual } from "node:crypto";
 import {
@@ -19,6 +21,7 @@ import {
 import rawParams from "./hybrid-retrieval-params.json";
 
 export const GOVERNING_CHECK_ENV = "OPEN_ORDER_P924_GOVERNING_CHECK";
+export const GOVERNING_CHECK_V2_ENV = "OPEN_ORDER_GOVERNING_CHECK_V2";
 export const ATTEST_PARAMS_VERSION = "p924-attest-v2";
 export const ATTEST_SCHEMA_TAG = "p924-attest-v2";
 
@@ -27,10 +30,33 @@ export type FormEnum =
   | "NAMED_ACTOR_DUTY"
   | "SUBJECTLESS_PROHIBITION"
   | "PASSIVE_MAY"
+  | "TIMING_DEFERRAL"
   | "SUBJECT_TO_COMPANION"
   | "NON_MODAL_OR_AMBIGUOUS";
 
 export const V1_HONOURED_FORMS: ReadonlySet<FormEnum> = new Set<FormEnum>(["NAMED_ACTOR_MAY"]);
+
+const V2_DEFERRED_FORMS: ReadonlySet<FormEnum> = new Set<FormEnum>([
+  "NAMED_ACTOR_DUTY",
+  "TIMING_DEFERRAL",
+  "PASSIVE_MAY",
+  "SUBJECTLESS_PROHIBITION",
+]);
+
+/** Asked-actor heads bound by a "person" prohibition, and by an agentless negative passive. */
+const PERSON_CLASS_HEADS: ReadonlySet<string> = new Set([
+  "member",
+  "minister",
+  "speaker",
+  "chairperson",
+  "clerk",
+  "leader",
+  "whip",
+  "secretary",
+  "officer",
+  "convener",
+  "petitioner",
+]);
 
 export type HybridGuardRejectionEnum =
   | "grantee_guard"
@@ -68,6 +94,8 @@ export type AttestationUnit = {
   sectionContent: string;
   heading?: string | null;
   path?: readonly string[] | null;
+  documentCorpus?: string | null;
+  citationLabel?: string | null;
 };
 
 export type GoverningCheckCandidate = {
@@ -124,6 +152,23 @@ const CONSEQUENCE_RE = /[,;]\s+and\s+(?:the|a|an)\b[^.]{0,120}?\b(?:must|shall|m
 
 export function governingCheckEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
   return env[GOVERNING_CHECK_ENV] === "1";
+}
+
+/** True only for the exact value "1". Does not by itself enable the governing check. */
+export function governingCheckV2Enabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env[GOVERNING_CHECK_V2_ENV] === "1";
+}
+
+function governingCheckV2Active(env: NodeJS.ProcessEnv = process.env): boolean {
+  return governingCheckV2Enabled(env) && governingCheckEnabled(env);
+}
+
+type V2Option = { v2?: boolean };
+
+function v2On(explicit?: boolean, env: NodeJS.ProcessEnv = process.env): boolean {
+  if (explicit === true) return true;
+  if (explicit === false) return false;
+  return governingCheckV2Active(env);
 }
 
 export function p924Normalize(text: string): string {
@@ -330,26 +375,289 @@ function isSubjectlessProhibition(clause: GranteeClause): boolean {
   return clause.negative === true && (clause.modal === "may" || clause.modal === "must");
 }
 
-export function classifyClause(sentence: string): FormEnum {
+function isAgentlessNegativePassive(clause: GranteeClause): boolean {
+  return clause.modal === "may" && clause.passive && clause.negative && (clause.byActors?.length ?? 0) === 0;
+}
+
+const TIMING_OUTCOMES: readonly { readonly re: RegExp; readonly verb: string }[] = [
+  { re: /\b(?:is|are)\s+interrupted\b/i, verb: "interrupt" },
+  { re: /\bstands\s+deferred\b/i, verb: "defer" },
+  { re: /\b(?:is|are)\s+deferred\b/i, verb: "defer" },
+  { re: /\band\s+deferred\b/i, verb: "defer" },
+  { re: /\bset\s+down\b/i, verb: "set" },
+  { re: /\blapses\b/i, verb: "lapse" },
+];
+
+const TIMING_TIME = /\b(?:at\s+\d{1,2}(?::\d{2})?\s*(?:am|pm)?|at\s+the\s+close|before\s+the\s+[a-z]+|after\s+(?:the\s+)?[a-z0-9]+|on\s+(?:a\s+)?sitting\s+day|on\s+(?:monday|tuesday|wednesday|thursday|friday)|until\b|no\s+later\s+than|not\s+later\s+than)\b/i;
+const TIMING_AUX = new Set(["is", "are", "was", "were", "be", "been", "stands", "stand", "remain", "remains"]);
+const LEAVE_PHRASE = /\b(by\s+leave(?:\s+of\s+the\s+house)?|leave\s+of\s+the\s+house|grants\s+leave)\b/i;
+const COPULA_DUTY_RE = /^(?:\(\w{1,4}\)\s*)?(.*?)\s+\b(?:is|are)\s+(?:required\s+to|to)\s+([A-Za-z]+)\b([\s\S]*)$/i;
+const CLASS_NOUN_RE = /\bno\s+([a-z]+)\s+may\b/i;
+const INDEFINITE_CLASS_RE = /\b(?:a|an)\s+([a-z]+)\s+(?:cannot|must\s+not|shall\s+not)\b/i;
+
+function verbBase(value: string): string {
+  return value.replace(/e$/, "").replace(/([b-df-hj-np-tv-z])\1$/, "$1");
+}
+
+function sameVerb(left: string, right: string): boolean {
+  if (!left || !right) return false;
+  if (left === right) return true;
+  return verbBase(left) === verbBase(right);
+}
+
+function sentenceGrantsMayOrNamedDuty(sentence: string): boolean {
+  const clauses = granteeClauses(sentence).filter((clause) => !clause.copula);
+  if (clauses.some((clause) => clause.modal === "may" && !clause.negative)) return true;
+  if (clauses.some((clause) => clause.modal === "must" && !clause.passive && namedActorToken(clause) !== null)) return true;
+  return false;
+}
+
+function timingBusinessHead(before: string): string {
+  let text = before.replace(/^\(\w{1,4}\)\s*/, "").trim();
+  text = text.replace(/^(?:(?:at|on|before|after|when|if|unless|until)\b[^,]*,\s*)+/i, "");
+  text = (text.split(/\s+that\s+/i)[0] ?? text).trim();
+  const words = text.toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter((word) => word && !OBJECT_SKIP.has(word));
+  while (words.length > 0 && TIMING_AUX.has(words[words.length - 1] ?? "")) words.pop();
+  const head = words[words.length - 1] ?? "";
+  if (!head || OBJECT_STOP.has(head)) return "";
+  return stem(head);
+}
+
+function timingPredicate(sentence: string): { verb: string; detAction: string } | null {
+  if (sentenceGrantsMayOrNamedDuty(sentence)) return null;
+  let earliest: { index: number; verb: string } | null = null;
+  for (const outcome of TIMING_OUTCOMES) {
+    const match = outcome.re.exec(sentence);
+    if (!match || match.index === undefined) continue;
+    if (!earliest || match.index < earliest.index) earliest = { index: match.index, verb: outcome.verb };
+  }
+  if (!earliest) return null;
+  if (!TIMING_TIME.test(sentence)) return null;
+  const item = timingBusinessHead(sentence.slice(0, earliest.index));
+  if (!item) return null;
+  return { verb: earliest.verb, detAction: `timing:${earliest.verb}:${item}` };
+}
+
+function singleSubjectHead(subject: string): { head: string; pre: string[] } | null {
+  const words = subject.toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter(Boolean);
+  const heads = words.filter((word) => GRANTEE_ACTOR_HEADS.has(granteeFold(word)));
+  if (heads.length !== 1) return null;
+  let headIndex = -1;
+  for (let index = 0; index < words.length; index += 1) {
+    if (GRANTEE_ACTOR_HEADS.has(granteeFold(words[index] ?? ""))) headIndex = index;
+  }
+  if (headIndex < 0) return null;
+  const pre = words.slice(0, headIndex).filter((word) => !/^(?:a|an|the)$/.test(word)).map((word) => granteeFold(word));
+  return { head: granteeFold(words[headIndex] ?? ""), pre };
+}
+
+function copulaDutyExtraction(sentence: string): { actor: string; verb: string; detAction: string } | null {
+  const match = COPULA_DUTY_RE.exec(sentence.trim());
+  if (!match) return null;
+  const parsed = singleSubjectHead(match[1] ?? "");
+  const verbWord = (match[2] ?? "").toLowerCase();
+  const rest = match[3] ?? "";
+  if (!parsed || !verbWord) return null;
+  const verb = normVerb(verbWord);
+  const object = objectHead(`${verbWord}${rest}`, verbWord);
+  if (!verb || !object) return null;
+  const actor = normToken([...parsed.pre, parsed.head].join(" "));
+  if (!actor) return null;
+  return { actor, verb, detAction: `duty:${verb}:${object}` };
+}
+
+function passiveAgentToken(clause: GranteeClause): string | null {
+  if (!clause.passive || clause.negative) return null;
+  if (clause.byActors.length !== 1) return null;
+  const heads = clause.byActors[0]?.heads ?? [];
+  if (heads.length !== 1) return null;
+  const head = heads[0];
+  if (!head?.head || !GRANTEE_ACTOR_HEADS.has(head.head)) return null;
+  const raw = /\bby\s+((?:(?!\b(?:if|unless|when|where|before|after|until|except)\b).)+)/i.exec(clause.after);
+  const phrase = raw?.[1]?.replace(/[.,;:\s]+$/g, "").trim() ?? "";
+  const token = normToken(phrase);
+  return token || null;
+}
+
+function prohibitionAction(sentence: string, clauses: readonly GranteeClause[]): { detAction: string; verb: string } | null {
+  const clause = clauses.find((item) => item.negative && (item.modal === "may" || item.modal === "must") && !item.copula);
+  if (clause) {
+    const verb = clause.verbStem || stem(clause.verb);
+    if (!verb) return null;
+    const object = objectHead(clause.after, clause.verb || verb);
+    return { detAction: object ? `prohibit:${verb}:${object}` : `prohibit:${verb}`, verb };
+  }
+  const cannot = /\bcannot\s+([a-z]+)\b/i.exec(sentence);
+  if (!cannot?.[1]) return null;
+  const verb = stem(cannot[1]);
+  if (!verb) return null;
+  return { detAction: `prohibit:${verb}`, verb };
+}
+
+type ProhibitionClass = "member" | "person" | "agentless" | "closed" | "definite";
+
+function prohibitionClass(sentence: string, clauses: readonly GranteeClause[]): ProhibitionClass {
+  if (/\bthe\s+[a-z]+\s+may\s+not\b/i.test(sentence) && !CLASS_NOUN_RE.test(sentence)) return "definite";
+  const named = CLASS_NOUN_RE.exec(sentence);
+  if (named?.[1]) {
+    const noun = granteeFold(named[1]);
+    if (noun === "member") return "member";
+    if (noun === "person") return "person";
+    return "closed";
+  }
+  const indefinite = INDEFINITE_CLASS_RE.exec(sentence);
+  if (indefinite?.[1]) {
+    const noun = granteeFold(indefinite[1]);
+    if (noun === "member") return "member";
+    if (noun === "person") return "person";
+    return "closed";
+  }
+  if (clauses.some(isAgentlessNegativePassive)) return "agentless";
+  return "closed";
+}
+
+function askedBelongsToClass(question: string, kind: ProhibitionClass): boolean {
+  if (kind === "closed" || kind === "definite") return false;
+  const asked = granteeAskedActor(question);
+  if (!asked?.head) return false;
+  if (kind === "member") return asked.head === "member";
+  return PERSON_CLASS_HEADS.has(asked.head);
+}
+
+function markerParts(path: string): string[] {
+  return [...path.matchAll(/\(([^)]+)\)/g)].map((match) => match[1] ?? "").filter(Boolean);
+}
+
+function siblingSubunitText(content: string, path: string): string | null {
+  const parts = markerParts(path);
+  if (parts.length === 0) return null;
+  const parent = parts.slice(0, -1);
+  const groups = new Map<string, string[]>();
+  const order: string[] = [];
+  for (const sentence of indexClauseSentences(content)) {
+    const markers = markerParts(sentence.path);
+    if (markers.length !== parts.length) continue;
+    if (parent.some((marker, index) => markers[index] !== marker)) continue;
+    const bucket = groups.get(sentence.path);
+    if (!bucket) {
+      groups.set(sentence.path, [sentence.text]);
+      order.push(sentence.path);
+    } else {
+      bucket.push(sentence.text);
+    }
+  }
+  const index = order.indexOf(path);
+  if (index < 0 || index + 1 >= order.length) return null;
+  const next = order[index + 1];
+  if (!next) return null;
+  return (groups.get(next) ?? []).join(" ");
+}
+
+function leaveSpanIn(text: string): string | null {
+  const match = LEAVE_PHRASE.exec(text);
+  if (!match || match.index === undefined) return null;
+  const before = text.slice(0, match.index);
+  const comma = Math.max(before.lastIndexOf(","), before.lastIndexOf(";"));
+  const span = text.slice(comma >= 0 ? comma + 1 : 0, match.index + match[0].length);
+  const cleaned = span.replace(/^\s*\(\w{1,4}\)\s*/, "").replace(/\s+/g, " ").trim();
+  return cleaned || null;
+}
+
+function leaveOverrideSpan(sentence: string, content: string, locator: string): string | null {
+  const inSentence = leaveSpanIn(sentence);
+  if (inSentence) return inSentence;
+  const located = sentenceAtLocator(content, locator);
+  if (!located) return null;
+  const sibling = siblingSubunitText(content, located.path);
+  if (!sibling) return null;
+  return leaveSpanIn(sibling);
+}
+
+function withoutSpan(sentence: string): string | null {
+  const match = /\b(without\b[^.;]*)/i.exec(sentence);
+  if (!match?.[1]) return null;
+  const cleaned = match[1].replace(/[,;.\s]+$/g, "").replace(/\s+/g, " ").trim();
+  return cleaned || null;
+}
+
+function qualifiersForHonour(
+  sentence: string,
+  content: string,
+  locator: string,
+  form: FormEnum,
+  v2: boolean,
+): string[] {
+  if (form === "SUBJECT_TO_COMPANION" || form === "NON_MODAL_OR_AMBIGUOUS") return [];
+  const base = requiredQualifierSpans(sentence);
+  if (!v2 || form === "NAMED_ACTOR_MAY" || form === "NAMED_ACTOR_DUTY") return base;
+  const extra: string[] = [];
+  if (form === "TIMING_DEFERRAL") {
+    const leave = leaveOverrideSpan(sentence, content, locator);
+    if (leave && !base.some((span) => p924Normalize(span) === p924Normalize(leave))) extra.push(leave);
+  } else if (form === "PASSIVE_MAY" && /\bonly\b/i.test(sentence) && !base.some((span) => /\bonly\b/i.test(span))) {
+    extra.push("only");
+  } else if (form === "SUBJECTLESS_PROHIBITION") {
+    const excluded = withoutSpan(sentence);
+    if (excluded && !base.some((span) => p924Normalize(span) === p924Normalize(excluded))) extra.push(excluded);
+  }
+  return extra.length === 0 ? base : [...base, ...extra];
+}
+
+function askedActVerb(question: string): string {
+  const asked = granteeAskedActor(question);
+  const word = asked?.words.find((item) => item.length > 2 && !OBJECT_SKIP.has(item) && !OBJECT_STOP.has(item)) ?? "";
+  return normVerb(word);
+}
+
+function differentBodyMayGrantsAskedAct(content: string, question: string): boolean {
+  const asked = granteeAskedActor(question);
+  const verb = askedActVerb(question);
+  if (!asked || !verb) return false;
+  const askedHead = { head: asked.head, pre: asked.pre };
+  for (const clause of granteeClauses(content)) {
+    if (clause.modal !== "may" || clause.negative || clause.copula) continue;
+    const clauseVerb = normVerb(clause.verb || clause.verbStem);
+    if (!sameVerb(clauseVerb, verb) && !sameVerb(clause.verbStem, verb)) continue;
+    const grantees = granteeClauseGrantees(clause);
+    if (!grantees || grantees.length !== 1) return true;
+    const heads = grantees[0]?.heads ?? [];
+    if (heads.length !== 1 || !heads[0]) return true;
+    if (!granteeHeadMatches(heads[0], askedHead)) return true;
+  }
+  return false;
+}
+
+function isSubordinateRuling(unit: AttestationUnit): boolean {
+  if (unit.documentCorpus === "speakers_rulings") return true;
+  return /^SR\b/i.test(String(unit.citationLabel ?? "").trim());
+}
+
+export function classifyClause(sentence: string, options?: V2Option): FormEnum {
   const trimmed = String(sentence ?? "").trim();
   if (!trimmed) return "NON_MODAL_OR_AMBIGUOUS";
   if (SUBJECT_TO_LEAD.test(trimmed) || SUBJECT_TO_LEAD.test(trimmed.replace(BM_MARKER, ""))) return "SUBJECT_TO_COMPANION";
   const primary = primaryText(trimmed);
+  const v2 = v2On(options?.v2);
   const clauses = granteeClauses(primary).filter((clause) => !clause.copula);
   const namedMay = clauses.some(isNamedMay);
-  const passive = clauses.some((clause) => clause.modal === "may" && clause.passive);
+  const agentlessNegative = v2 && clauses.some(isAgentlessNegativePassive);
+  const passive = clauses.some((clause) => clause.modal === "may" && clause.passive) && !agentlessNegative;
   const namedDuty = clauses.some((clause) => clause.modal === "must" && !clause.passive && namedActorToken(clause) !== null);
   const copulaDuty = /\b(?:is|are)\s+(?:required\s+to|to)\s+[a-z]/i.test(primary);
   const cannot = /\bcannot\b/i.test(primary) || /\bno\s+[a-z]+\s+may\b/i.test(primary);
-  const subjectless = clauses.some(isSubjectlessProhibition) || (cannot && !namedMay && !passive);
+  const subjectless = clauses.some(isSubjectlessProhibition) || (cannot && !namedMay && !passive) || agentlessNegative;
   const duty = (namedDuty || copulaDuty) && !namedMay;
   const forms = [namedMay, duty, passive, subjectless].filter(Boolean).length;
   if (namedMay && (passive || namedDuty || copulaDuty)) return "NON_MODAL_OR_AMBIGUOUS";
-  if (forms !== 1) return "NON_MODAL_OR_AMBIGUOUS";
+  if (forms !== 1) {
+    if (v2 && forms === 0 && timingPredicate(primary)) return "TIMING_DEFERRAL";
+    return "NON_MODAL_OR_AMBIGUOUS";
+  }
   if (namedMay) return "NAMED_ACTOR_MAY";
   if (duty) return "NAMED_ACTOR_DUTY";
   if (passive) return "PASSIVE_MAY";
   if (subjectless) return "SUBJECTLESS_PROHIBITION";
+  if (v2 && timingPredicate(primary)) return "TIMING_DEFERRAL";
   return "NON_MODAL_OR_AMBIGUOUS";
 }
 
@@ -400,8 +708,10 @@ export function extractClausePredicate(
   sentence: string,
   path: readonly string[],
   heading: string | null,
+  options?: V2Option,
 ): ClauseExtraction | null {
-  const formEnum = classifyClause(sentence);
+  const v2 = v2On(options?.v2);
+  const formEnum = classifyClause(sentence, { v2 });
   const forum = resolveDetForum(sentence, path, heading);
   const qualifiers = formEnum === "SUBJECT_TO_COMPANION" || formEnum === "NON_MODAL_OR_AMBIGUOUS"
     ? []
@@ -419,22 +729,37 @@ export function extractClausePredicate(
     const clause = clauses.find((item) => item.modal === "must" && !item.passive && namedActorToken(item));
     const actor = clause ? namedActorToken(clause) : null;
     const action = clause ? dutyAction(clause) : null;
+    const copula = v2 && (!actor || !action) ? copulaDutyExtraction(primary) : null;
     return {
       formEnum,
-      detActor: actor ?? "",
+      detActor: actor ?? copula?.actor ?? "",
+      detAction: action?.detAction ?? copula?.detAction ?? "",
+      detActionVerb: action?.verb ?? copula?.verb ?? "",
+      detForum: forum,
+      requiredQualifiers: qualifiers,
+    };
+  }
+  if (formEnum === "SUBJECTLESS_PROHIBITION") {
+    const action = v2 ? prohibitionAction(primary, clauses) : null;
+    return {
+      formEnum,
+      detActor: "universal",
       detAction: action?.detAction ?? "",
       detActionVerb: action?.verb ?? "",
       detForum: forum,
       requiredQualifiers: qualifiers,
     };
   }
-  if (formEnum === "SUBJECTLESS_PROHIBITION") {
-    return { formEnum, detActor: "universal", detAction: "", detActionVerb: "", detForum: forum, requiredQualifiers: qualifiers };
-  }
   if (formEnum === "PASSIVE_MAY") {
     const clause = clauses.find((item) => item.modal === "may" && item.passive);
     const verb = clause?.verbStem || stem(clause?.verb ?? "");
-    return { formEnum, detActor: "", detAction: verb ? `may:${verb}` : "", detActionVerb: verb, detForum: forum, requiredQualifiers: qualifiers };
+    const agent = v2 && clause ? passiveAgentToken(clause) : null;
+    return { formEnum, detActor: agent ?? "", detAction: verb ? `may:${verb}` : "", detActionVerb: verb, detForum: forum, requiredQualifiers: qualifiers };
+  }
+  if (formEnum === "TIMING_DEFERRAL") {
+    const timing = timingPredicate(primary);
+    if (!timing) return { formEnum: "NON_MODAL_OR_AMBIGUOUS", detActor: "", detAction: "", detActionVerb: "", detForum: forum, requiredQualifiers: [] };
+    return { formEnum, detActor: "", detAction: timing.detAction, detActionVerb: timing.verb, detForum: forum, requiredQualifiers: qualifiers };
   }
   return { formEnum, detActor: "", detAction: "", detActionVerb: "", detForum: forum, requiredQualifiers: [] };
 }
@@ -481,6 +806,13 @@ function blankVerify(value: string | null | undefined): boolean {
 }
 
 function agrees(extracted: ClauseExtraction, verify: GranteeAttestationBundle["verifyFields"]): boolean {
+  if (extracted.formEnum === "TIMING_DEFERRAL") {
+    if (!extracted.detAction || !extracted.detActionVerb) return false;
+    if (extracted.detForum === "UNSPECIFIED") return false;
+    if (blankVerify(verify.actorInRule) || blankVerify(verify.actionInRule) || blankVerify(verify.forumInRule)) return false;
+    return extracted.detActionVerb === normVerb(verify.actionInRule)
+      && extracted.detForum === normForum(verify.forumInRule);
+  }
   if (!extracted.detActor || !extracted.detActionVerb) return false;
   if (extracted.detForum === "UNSPECIFIED") return false;
   return extracted.detActor === normToken(verify.actorInRule)
@@ -498,10 +830,30 @@ function candidateParts(candidate: GoverningCheckCandidate): { sectionId: string
   return { sectionId, sectionKey, heading, path, sectionContent };
 }
 
+function honourableForm(form: FormEnum, v2: boolean): boolean {
+  if (form === "NAMED_ACTOR_MAY") return true;
+  return v2 && V2_DEFERRED_FORMS.has(form);
+}
+
+function deferredGate(form: FormEnum, sentence: string, content: string, locator: string): boolean {
+  if (form === "NAMED_ACTOR_DUTY") return true;
+  if (form === "TIMING_DEFERRAL") return leaveOverrideSpan(sentence, content, locator) !== null;
+  if (form === "PASSIVE_MAY") {
+    const clause = granteeClauses(primaryText(sentence)).find((item) => item.modal === "may" && item.passive && !item.copula);
+    return Boolean(clause && passiveAgentToken(clause));
+  }
+  if (form === "SUBJECTLESS_PROHIBITION") {
+    const clauses = granteeClauses(primaryText(sentence)).filter((item) => !item.copula);
+    return prohibitionAction(sentence, clauses) !== null && prohibitionClass(sentence, clauses) !== "definite";
+  }
+  return false;
+}
+
 export function buildGranteeAttestationBundle(input: {
   candidate: GoverningCheckCandidate;
   assessment: GoverningCheckAssessment;
   params: GoverningCheckParams;
+  v2?: boolean;
 }): GranteeAttestationBundle | null {
   if (input.params.excerptCandidates === true) return null;
   if (input.assessment.governsDirectly === false) return null;
@@ -516,8 +868,12 @@ export function buildGranteeAttestationBundle(input: {
   if (!parts) return null;
   const located = locateOperativeClause(parts.sectionContent, input.assessment.operativeRuleQuote, parts.sectionKey);
   if (!located) return null;
-  const extracted = extractClausePredicate(located.text, parts.path, parts.heading);
-  if (!extracted || extracted.formEnum !== "NAMED_ACTOR_MAY" || !agrees(extracted, verify)) return null;
+  const v2 = v2On(input.v2);
+  const extracted = extractClausePredicate(located.text, parts.path, parts.heading, { v2 });
+  if (!extracted || !honourableForm(extracted.formEnum, v2) || !agrees(extracted, verify)) return null;
+  if (extracted.formEnum !== "NAMED_ACTOR_MAY" && !deferredGate(extracted.formEnum, located.text, parts.sectionContent, located.locator)) return null;
+  const qualifiers = qualifiersForHonour(located.text, parts.sectionContent, located.locator, extracted.formEnum, v2);
+  if (extracted.formEnum === "TIMING_DEFERRAL" && !qualifiers.some((span) => LEAVE_PHRASE.test(span))) return null;
   const hash = predicateInputHash({
     schemaVersion: schemaVersionString(input.params),
     unitId: parts.sectionId,
@@ -531,15 +887,15 @@ export function buildGranteeAttestationBundle(input: {
     actorInRule: verify.actorInRule,
     actionInRule: verify.actionInRule,
     forumInRule: verify.forumInRule,
-    requiredQualifiers: extracted.requiredQualifiers,
+    requiredQualifiers: qualifiers,
   });
   return {
     attestation: {
       unitId: parts.sectionId,
       clauseLocator: located.locator,
-      formEnum: "NAMED_ACTOR_MAY",
+      formEnum: extracted.formEnum,
       predicateInputHash: hash,
-      requiredQualifiers: extracted.requiredQualifiers,
+      requiredQualifiers: qualifiers,
     },
     clauseText: located.text,
     paramsVersion: ATTEST_PARAMS_VERSION,
@@ -586,11 +942,67 @@ function qualifiersEqual(left: readonly string[], right: readonly string[]): boo
   return left.every((item, index) => p924Normalize(item) === p924Normalize(right[index] ?? ""));
 }
 
+function v1Tail(
+  extracted: ClauseExtraction,
+  bundle: GranteeAttestationBundle,
+  question: string,
+  setting: string,
+): boolean {
+  if (!detActorMatchesAsked(extracted.detActor, question)) return false;
+  if (extracted.detForum === "UNSPECIFIED") return false;
+  if (p924Normalize(setting).length > 0 && !forumMatchesSetting(extracted.detForum, setting)) return false;
+  if (extracted.formEnum !== "NAMED_ACTOR_MAY" || bundle.attestation.formEnum !== "NAMED_ACTOR_MAY") return false;
+  if (!V1_HONOURED_FORMS.has(extracted.formEnum) || !V1_HONOURED_FORMS.has(bundle.attestation.formEnum)) return false;
+  return true;
+}
+
+function deferredHonour(
+  extracted: ClauseExtraction,
+  bundle: GranteeAttestationBundle,
+  unit: AttestationUnit,
+  question: string,
+  setting: string,
+  sentence: string,
+): boolean {
+  if (extracted.formEnum !== bundle.attestation.formEnum) return false;
+  if (!V2_DEFERRED_FORMS.has(extracted.formEnum)) return false;
+  if (isSubordinateRuling(unit)) return false;
+  if (unit.documentCorpus !== "standing_orders") return false;
+  if (extracted.detForum === "UNSPECIFIED") return false;
+  if (p924Normalize(setting).length > 0 && !forumMatchesSetting(extracted.detForum, setting)) return false;
+  if (extracted.formEnum === "NAMED_ACTOR_DUTY") {
+    if (!extracted.detActor || !extracted.detAction) return false;
+    if (!detActorMatchesAsked(extracted.detActor, question)) return false;
+    if (differentBodyMayGrantsAskedAct(unit.sectionContent, question)) return false;
+    return true;
+  }
+  if (extracted.formEnum === "TIMING_DEFERRAL") {
+    if (!extracted.detAction || !extracted.detActionVerb) return false;
+    if (!leaveOverrideSpan(sentence, unit.sectionContent, bundle.attestation.clauseLocator)) return false;
+    return true;
+  }
+  if (extracted.formEnum === "PASSIVE_MAY") {
+    const clause = granteeClauses(primaryText(sentence)).find((item) => item.modal === "may" && item.passive && !item.copula);
+    if (!clause || !passiveAgentToken(clause)) return false;
+    if (!detActorMatchesAsked(extracted.detActor, question)) return false;
+    return true;
+  }
+  if (extracted.formEnum === "SUBJECTLESS_PROHIBITION") {
+    if (normToken(bundle.verifyFields.actorInRule) !== "universal") return false;
+    if (!extracted.detActionVerb) return false;
+    const clauses = granteeClauses(primaryText(sentence)).filter((item) => !item.copula);
+    if (!askedBelongsToClass(question, prohibitionClass(sentence, clauses))) return false;
+    return true;
+  }
+  return false;
+}
+
 export function verifyV1AttestationForUnit(
   bundle: GranteeAttestationBundle | null | undefined,
   unit: AttestationUnit,
   question: string,
   setting: string,
+  options?: V2Option,
 ): boolean {
   try {
     if (!bundle) return false;
@@ -602,11 +1014,13 @@ export function verifyV1AttestationForUnit(
     const sameText = indexClauseSentences(unit.sectionContent).filter((sentence) => p924Normalize(sentence.text) === p924Normalize(bundle.clauseText));
     if (sameText.length !== 1) return false;
     if (sameText[0]?.path !== located.path || sameText[0]?.index !== located.index) return false;
-    const extracted = extractClausePredicate(located.text, unit.path ?? [], unit.heading ?? null);
+    const v2 = v2On(options?.v2);
+    const extracted = extractClausePredicate(located.text, unit.path ?? [], unit.heading ?? null, { v2 });
     if (!extracted) return false;
     if (extracted.formEnum !== bundle.attestation.formEnum) return false;
     if (!agrees(extracted, bundle.verifyFields)) return false;
-    if (!qualifiersEqual(extracted.requiredQualifiers, bundle.attestation.requiredQualifiers)) return false;
+    const qualifiers = qualifiersForHonour(located.text, unit.sectionContent, bundle.attestation.clauseLocator, extracted.formEnum, v2);
+    if (!qualifiersEqual(qualifiers, bundle.attestation.requiredQualifiers)) return false;
     const recomputed = predicateInputHash({
       schemaVersion: schemaVersionString(),
       unitId: unit.sectionId,
@@ -620,15 +1034,12 @@ export function verifyV1AttestationForUnit(
       actorInRule: bundle.verifyFields.actorInRule,
       actionInRule: bundle.verifyFields.actionInRule,
       forumInRule: bundle.verifyFields.forumInRule,
-      requiredQualifiers: extracted.requiredQualifiers,
+      requiredQualifiers: qualifiers,
     });
     if (!hashesEqual(recomputed, bundle.attestation.predicateInputHash)) return false;
-    if (!detActorMatchesAsked(extracted.detActor, question)) return false;
-    if (extracted.detForum === "UNSPECIFIED") return false;
-    if (p924Normalize(setting).length > 0 && !forumMatchesSetting(extracted.detForum, setting)) return false;
-    if (extracted.formEnum !== "NAMED_ACTOR_MAY" || bundle.attestation.formEnum !== "NAMED_ACTOR_MAY") return false;
-    if (!V1_HONOURED_FORMS.has(extracted.formEnum) || !V1_HONOURED_FORMS.has(bundle.attestation.formEnum)) return false;
-    return true;
+    if (!v2) return v1Tail(extracted, bundle, question, setting);
+    if (extracted.formEnum === "NAMED_ACTOR_MAY") return v1Tail(extracted, bundle, question, setting);
+    return deferredHonour(extracted, bundle, unit, question, setting, located.text);
   } catch {
     return false;
   }
@@ -647,7 +1058,9 @@ export function spanWithinAttestedClause(spanText: string, content: string, bund
 export function servedClaimHonoursQualifiers(claim: string, content: string, bundle: GranteeAttestationBundle): boolean {
   const located = sentenceAtLocator(content, bundle.attestation.clauseLocator);
   if (!located) return false;
-  const recomputed = requiredQualifierSpans(located.text);
+  const recomputed = governingCheckV2Active()
+    ? qualifiersForHonour(located.text, content, bundle.attestation.clauseLocator, bundle.attestation.formEnum, true)
+    : requiredQualifierSpans(located.text);
   if (!qualifiersEqual(recomputed, bundle.attestation.requiredQualifiers)) return false;
   const normalizedClaim = p924Normalize(claim);
   if (!recomputed.every((span) => normalizedClaim.includes(p924Normalize(span)))) return false;
