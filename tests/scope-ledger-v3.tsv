@@ -1,4 +1,4 @@
-# #183 regression ledger v2. Selector-on expected outcome for each judged Scope line.
+# #183 regression ledger v3. Selector-on expected outcome for each judged Scope line.
 expected	line
 STRIP	Scope of the ruling mimics the debate [SO 9001].
 STRIP	Scope of the ruling apes the debate [SO 9001].
@@ -1194,3 +1194,12 @@ KEPT	Scope of the ruling is in the friday sitting [SO 9001].
 KEPT	Scope of the ruling is in the saturday sitting [SO 9001].
 KEPT	Scope of the ruling is in the sunday sitting [SO 9001].
 KEPT	Scope of the ruling is in the extended sitting [SO 9001].
+STRIP	Scope of the ruling is in the bedtime sitting [SO 9001].
+STRIP	Scope of the ruling is in the playtime sitting [SO 9001].
+STRIP	Scope of the ruling is in the wartime sitting [SO 9001].
+KEPT	Scope of the ruling is seated in the debate [SO 9001].
+KEPT	Scope of the ruling is rooted in the debate [SO 9001].
+KEPT	Scope of the ruling is anchored in the debate [SO 9001].
+KEPT	Scope of the ruling is established in the debate [SO 9001].
+KEPT	Scope of the ruling is grounded in the debate [SO 9001].
+KEPT	Scope of the ruling is embedded in the debate [SO 9001].

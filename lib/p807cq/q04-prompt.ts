@@ -532,18 +532,20 @@ function sunCompound(word: string): boolean {
   return rest.length >= 3 && PARLIAMENTARY_TOPIC.has(rest) && !isLikenessWord(rest);
 }
 
+/** The other part of a time compound is itself a time: day, night, week, or a meal. */
+function timeHead(word: string): boolean {
+  return /^(?:day|night|week)s?$/i.test(word) || timeOfDay(word) || seasonWord(word) || mealOccasion(word);
+}
+
 /**
- * The head of the compound is the time: daytime, lunchtime, overnight, weekend.
- * A word that only begins with night or time, such as nightmare or timetable, is not.
+ * The head of the compound is the time. daytime and lunchtime qualify.
+ * bedtime, playtime and wartime do not, because bed, play and war are not times.
  */
 function timeCompound(word: string): boolean {
   const token = word.toLowerCase();
   if (token === "weekend") return true;
   if (token.endsWith("night") && token.slice(0, -"night".length) === "over") return true;
-  if (token.endsWith("time") && token.length > 4) {
-    const left = token.slice(0, -"time".length);
-    return !PARLIAMENTARY_TOPIC.has(left) || /^(?:day|lunch|night|week)$/i.test(left);
-  }
+  if (token.endsWith("time") && token.length > 4) return timeHead(token.slice(0, -"time".length));
   return sunCompound(token);
 }
 
@@ -588,11 +590,20 @@ function participleBases(participle: string): string[] {
 }
 
 /**
+ * A state that places its subject in the object: seated in, rooted in, anchored in.
+ * An event passive, such as debated or applauded, is not this state.
+ */
+function stateOfPlace(participle: string): boolean {
+  return /^(?:seated|rooted|anchored|established|grounded|embedded)$/i.test(participle);
+}
+
+/**
  * The participle locates the scope. An act the orders name, such as question or refer, does not,
  * even when a locative preposition follows it.
  */
 function participleLocates(participle: string): boolean {
   if (isLikenessWord(participle) || likenessVerb(participle, "")) return false;
+  if (stateOfPlace(participle)) return true;
   const surface = participle.toLowerCase();
   const bases = participleBases(participle);
   const known = (item: string) => item.length >= 3 && PARLIAMENTARY_TOPIC.has(item);
