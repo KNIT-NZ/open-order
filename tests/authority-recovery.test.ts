@@ -121,6 +121,11 @@ test("a stored act identity keeps the provision, including other words and a pro
   assert.equal(askedActId({ action: "suspend a standing order", verb: "suspend", object: "standing order" }, "May the House suspend a standing order?"), askedActId({ action: "suspend an order of the House", verb: "suspend", object: "order" }, "May an order be suspended?"));
   assert.ok(storedProvisions["Appendix A table 3 row 1"]?.length > 0);
   assert.equal(inventory.some((entry) => entry.act_id.includes("act:")), false);
+  for (const key of ["so-19", "so-21", "so-27", "so-93"]) assert.equal(key in storedProvisions, true, key);
+  assert.equal("so-183" in storedProvisions, false);
+  assert.equal("4/1" in storedProvisions, false);
+  const generated = inventory.filter((entry) => !["pa-01", "pa-02", "pa-03", "pa-04", "pa-05"].includes(entry.act_id));
+  assert.equal(generated.some((entry) => entry.terms.some((term) => /\b(?:may|must|shall|should|the)\b/.test(term))), false);
   assert.equal(unitGovernsAskedAct(REPORT, SUSPEND, SUSPEND_QUESTION), false);
   assert.equal(selectedUnitStays(REPORT, SUSPEND, SUSPEND_QUESTION), quoteAttestsActAndObject(REPORT, SUSPEND.action, SUSPEND.verb, SUSPEND.object));
   assert.equal(unitGovernsAskedAct(ADJOURN, SUSPEND, SUSPEND_QUESTION), false);
