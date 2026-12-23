@@ -820,6 +820,15 @@ test("a null claim serves only when the bottom line's actor and whole polarity m
   }
   expectCode(deputy("Yes. \u00BFThe deputy notes the time."), "CF-POLARITY");
   expectCode(deputy("Yes. The deputy notes the time\u055E"), "CF-POLARITY");
+  for (const mark of ["\u055C", "\u055B", "\u055A", "\u055F"]) {
+    assert.equal(deputy(`Yes. The deputy notes the time${mark}`).outcome, "pass", mark);
+  }
+  expectCode(deputy("Yes. The deputy notes the time\u2E18"), "CF-POLARITY");
+  expectCode(deputy("Yes. \u2E18The deputy notes the time."), "CF-POLARITY");
+  expectCode(deputy("Yes. The deputy may note the time\u2E18"), "CF-POLARITY");
+  expectCode(deputy(`Yes. The deputy may note the time${String.fromCodePoint(0xe003f)}`), "CF-POLARITY");
+  expectCode(deputy(`Yes. The deputy notes the time${String.fromCodePoint(0x1e95f)}`), "CF-POLARITY");
+  assert.equal(deputy(`Yes. The deputy notes the time${String.fromCodePoint(0x1e95e)}`).outcome, "pass");
   assert.equal(deputy("Yes. The deputy may be noting the time.").outcome, "pass");
   expectCode(deputy("Yes. The deputy may be noting the time time."), "CF-HOLDER");
   expectCode(deputy("Yes. The deputy may be noting the time note."), "CF-HOLDER");

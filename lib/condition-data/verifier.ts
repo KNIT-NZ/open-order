@@ -460,18 +460,21 @@ function restatesAct(words: string[], holder: string | null, unitText: string): 
 
 /**
  * A question mark, after compatibility folding, including a mark that does not fold to "?".
- * A sentence terminal that is not a stop or an exclamation is one, as is a terminal mark that
- * folds to a semicolon, the inverted mark whose ASCII counterpart is "?", and Armenian
- * punctuation that is not itself a sentence terminal.
+ * A sentence terminal that is not a stop or an exclamation is one. So is a terminal mark that
+ * folds to a semicolon, the inverted mark whose ASCII counterpart is "?", and a tag character
+ * whose ASCII counterpart is "?". The remaining punctuation question marks are the inverted
+ * interrobang, the Armenian question mark and the Adlam initial question mark. An exclamation,
+ * emphasis, apostrophe or abbreviation mark stays a statement.
  */
 function isQuestionMark(character: string): boolean {
   const folded = character.normalize("NFKD");
   if (folded.includes("?")) return true;
   if (/\p{Sentence_Terminal}/u.test(character) && !/[.!。｡]/.test(folded)) return true;
   if (folded === ";" && character !== ";" && /\p{Terminal_Punctuation}/u.test(character) && !/\p{Pattern_Syntax}/u.test(character)) return true;
-  if (/\p{Script=Armenian}/u.test(character) && /\p{Po}/u.test(character) && !/\p{Sentence_Terminal}/u.test(character)) return true;
   const code = character.codePointAt(0) ?? 0;
-  return code > 0x7f && String.fromCodePoint(code - 0x80) === "?";
+  if (code > 0x7f && String.fromCodePoint(code - 0x80) === "?") return true;
+  if (code >= 0xe0020 && code <= 0xe007e && code - 0xe0000 === 0x3f) return true;
+  return code === 0x2e18 || code === 0x055e || code === 0x1e95f;
 }
 
 function clauseAsks(text: string): boolean {
