@@ -17,6 +17,12 @@ import { withholdForUnverifiedGoverningAuthority } from "@/lib/ai/governing-auth
 import { mergeRecallAdmissions, recallSelectionFromEnv } from "@/lib/ai/recall-selectors";
 import { loadHybridCorpusIndex } from "@/lib/ai/hybrid-retrieval-db";
 import { createHybridAdmissionGuards } from "@/lib/ai/hybrid-retrieval-guards";
+import {
+  governingCheckEnabled,
+  governingHolderStatus,
+  guardSmokeFromReport,
+  type GranteeAttestationBundle,
+} from "@/lib/ai/governing-check";
 import { createGroqQuestionBudget } from "@/lib/ai/groq";
 import type { AiTask, GroqInputFit } from "@/lib/ai/types";
 import {
@@ -514,10 +520,12 @@ function hybridRetrievalSmoke(report: HybridRetrievalReport): {
   skippedReason: string | null;
   candidateLabels: string[];
   admittedLabels: string[];
+  guardRejectedCount?: number;
+  guardReasons?: readonly string[];
 } {
   const skipped = report.skippedReason;
   const code = skipped !== null && /^[a-z0-9_:-]{1,40}$/.test(skipped) ? skipped : null;
-  return {
+  const base = {
     clearedFloor: report.clearedFloor === true,
     queryCount: hybridSmokeCount(report.queryCount),
     hybridCount: hybridSmokeCount(report.hybridCount),
@@ -529,6 +537,9 @@ function hybridRetrievalSmoke(report: HybridRetrievalReport): {
     candidateLabels: report.candidateLabels.filter(hybridSmokeLabel).slice(0, 12),
     admittedLabels: report.admittedLabels.filter(hybridSmokeLabel).slice(0, 4),
   };
+  if (!governingCheckEnabled()) return base;
+  const extension = guardSmokeFromReport(report, base.candidateCount);
+  return { ...base, guardRejectedCount: extension.guardRejectedCount, guardReasons: extension.guardReasons };
 }
 
 /** True when the planner reply was unreadable JSON or failed the plan contract. */
@@ -667,6 +678,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
         recoveryRan: boolean;
       } | null = null;
       let hybridRetrievalReport: HybridRetrievalReport | null = null;
+      let hybridAttestations: ReadonlyMap<string, GranteeAttestationBundle> = new Map();
       const noteClaimRemovals = (codes: readonly string[]) => {
         for (const code of codes) {
           if (!/^[a-z0-9_]{1,40}$/.test(code)) continue;
@@ -1287,6 +1299,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 selection: recallSelection,
               });
               hybridRetrievalReport = hybrid.report;
+              hybridAttestations = hybrid.attestations ?? new Map();
               if (recallSelection.b1 && hybrid.newAdmissions.length > 0) {
                 v517Selection = mergeRecallAdmissions(v517BaseSelection, hybrid.newAdmissions);
               }
@@ -1294,6 +1307,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               if (error instanceof DOMException && error.name === "AbortError") throw error;
               v517Selection = v517BaseSelection;
               hybridRetrievalReport = null;
+              hybridAttestations = new Map();
             }
           }
           smokeSelectedLabels = v517Selection.selectedLabels.slice();
@@ -1794,8 +1808,11 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           // act, a unit that grants it to another holder is dropped, and the item is withheld unless a unit names
           // the asked actor as the holder. A "Subject to" companion clause is not a grant on its own.
           if (parseActorPowerQuestion(question)?.namedActorStem && forumKept.length > 0) {
-            const holders = forumKept.map((authority) =>
-              granteeHolder(String(authority.sectionContent ?? ""), question, String(authority.citationLabel ?? "")));
+            const governingCheck = governingCheckEnabled();
+            const holders = forumKept.map((authority) => {
+              const raw = granteeHolder(String(authority.sectionContent ?? ""), question, String(authority.citationLabel ?? ""));
+              return governingHolderStatus(raw, authority, question, forumSetting, hybridAttestations, governingCheck);
+            });
             if (!holders.includes("no-asked-actor")) {
               const kept = holders.includes("holder") ? forumKept.filter((_, index) => holders[index] !== "other-holder") : [];
               if (kept.length === 0 && citeTarget?.applies) citeTargetWithhold("stop4_guard_withhold");
@@ -3263,6 +3280,11 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                   authorities: finalAuthorities,
                 }),
                 unconfirmedLabels: [...actLabels, ...forumLabels, ...outageLabels, ...qualificationLabels],
+                ...(governingCheckEnabled() ? {
+                  governingCheck: true as const,
+                  granteeAttestations: hybridAttestations,
+                  forumSetting: plan.situation?.setting ?? "",
+                } : {}),
               });
               if (!verdict.ok) {
                 noteClaimRemovals(verdict.codes);
