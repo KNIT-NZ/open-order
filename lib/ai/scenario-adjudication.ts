@@ -322,28 +322,54 @@ export function recoveryWithinBudget(now: number, deadlineAt: number): boolean {
  * so a qualification or implementation witness is never served alone.
  * Doctrine: act_attestation_unconfirmed stays unserved. Such a governing witness is
  * withheld (row status rejected, reason kept) before the primary-witness rule runs.
+ * keepGoverning is absent unless authority recovery is on. When it returns true for a
+ * governing witness, that witness stays admitted. Any other unattested witness is still rejected.
  */
 export function applyCodeAdmission<T extends V40Authority>(
   review: V40Review<T>, admittedIds: ReadonlySet<string>,
+  keepGoverning?: (source: T) => boolean,
 ): V40Review<T> {
   if (review.reason !== "v40_quoted_source_adjudication") return review;
   const unattested = new Set(review.dispositions
     .filter((row) => row.status === "admitted" && row.reason === "act_attestation_unconfirmed")
     .map((row) => `${row.corpus}:${row.citationLabel}`));
-  const rows = review.dispositions.map((row) => unattested.has(`${row.corpus}:${row.citationLabel}`)
-    ? { ...row, status: "rejected" as const } : row);
+  const recovered = new Set<string>();
+  if (keepGoverning) {
+    const governingKeys = new Set(review.dispositions
+      .filter((row) => row.role === "governing" && row.status === "admitted" && row.reason === "act_attestation_unconfirmed")
+      .map((row) => `${row.corpus}:${row.citationLabel}`));
+    for (const source of review.authorities) {
+      const key = `${source.documentCorpus}:${source.citationLabel}`;
+      if (unattested.has(key) && governingKeys.has(key) && admittedIds.has(source.sectionId) && keepGoverning(source)) {
+        recovered.add(key);
+      }
+    }
+  }
+  const drop = recovered.size === 0
+    ? unattested
+    : new Set([...unattested].filter((key) => !recovered.has(key)));
+  const rows = review.dispositions.map((row) => {
+    const key = `${row.corpus}:${row.citationLabel}`;
+    if (recovered.has(key) && row.reason === "act_attestation_unconfirmed") {
+      return { ...row, reason: "verified_source_witness" };
+    }
+    return drop.has(key) ? { ...row, status: "rejected" as const } : row;
+  });
   const kept = review.authorities.filter((source) => admittedIds.has(source.sectionId) &&
-    !unattested.has(`${source.documentCorpus}:${source.citationLabel}`));
+    !drop.has(`${source.documentCorpus}:${source.citationLabel}`));
+  const qualifications = recovered.size > 0 && [...unattested].every((key) => recovered.has(key))
+    ? review.qualifications.filter((item) => item !== "act_attestation_unconfirmed")
+    : review.qualifications;
   const governing = kept.some((source) => rows.some((row) =>
     row.citationLabel === source.citationLabel && row.corpus === source.documentCorpus &&
     row.status === "admitted" && row.role === "governing"));
-  if (governing) return { ...review, authorities: kept, dispositions: rows };
+  if (governing) return { ...review, authorities: kept, dispositions: rows, qualifications };
   const dispositions = rows.map((row) => row.status === "admitted"
     ? { ...row, status: "withheld_no_primary" as const, reason: "missing-primary-governing-witness" }
     : row);
   return { ...review, authorities: [], accepted: [],
     rejected: [...review.rejected, "missing-primary-governing-witness"],
-    reason: "v40_no_governing_witness", dispositions };
+    reason: "v40_no_governing_witness", dispositions, qualifications };
 }
 
 /**

@@ -15,6 +15,7 @@ import { generateJson, streamText } from "@/lib/ai";
 import { buildCorpusIndex, runHybridRetrieval, type CorpusIndex, type HybridRetrievalReport } from "@/lib/ai/hybrid-retrieval";
 import { withholdForUnverifiedGoverningAuthority } from "@/lib/ai/governing-authority-guard";
 import { mergeRecallAdmissions, recallSelectionFromEnv } from "@/lib/ai/recall-selectors";
+import { authorityRecoveryEnabled, plannerActRecord, unitGovernsAskedAct, unitGovernsInOtherWords, type PlannerActRecord } from "@/lib/ai/authority-recovery";
 import { loadHybridCorpusIndex } from "@/lib/ai/hybrid-retrieval-db";
 import { createHybridAdmissionGuards } from "@/lib/ai/hybrid-retrieval-guards";
 import { createGroqQuestionBudget } from "@/lib/ai/groq";
@@ -90,7 +91,7 @@ import {
 import { findOmittedSourceQualifications } from "@/lib/ai/qualification-guard";
 import { pruneUnattributedClaimSentences } from "@/lib/ai/claim-provision-attribution";
 import {
-  applyCiteTargetRule, citeTargetCountLateDrops, citeTargetFailClosed, citeTargetGuardStop, citeTargetLatePass, parseActorPowerQuestion,
+  applyCiteTargetRule, citeTargetCountLateDrops, citeTargetFailClosed, citeTargetGuardStop, citeTargetLatePass, classifyCiteTarget, parseActorPowerQuestion,
   type CiteTargetMonitor,
 } from "@/lib/ai/cite-target";
 import {
@@ -269,6 +270,11 @@ type AnswerRouteDeps = {
     uncertainty: Array<{ class: string; facet: string }>;
     /** Present only when the actor check dropped a unit: an internal code and a count. */
     actorAttribution?: { code: string; dropped: number };
+    /**
+     * Planner act, verb and object. Held in memory for an offline replay so an empty selection can be
+     * attributed to the act check. Not sent on the stream and not written to the operational log.
+     */
+    plannerAct: PlannerActRecord | null;
   }) => void;
 };
 
@@ -870,10 +876,13 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
       };
 
       let send = (_event: string, _data?: unknown) => { void _event; void _data; };
+      // Set once the plan exists. Memory only: observeTerminal reads it, the stream does not.
+      let offlinePlannerAct: PlannerActRecord | null = null;
       let citationList = (_answerText: string): Array<{ citationLabel?: string; unconfirmed?: boolean }> => [];
       let editionFacts: EditionFacts = { ok: false, reason: "query_failed" };
       const run = async () => {
         const started = startedAt;
+        const authorityRecovery = authorityRecoveryEnabled();
         const groqQuestionBudget = createGroqQuestionBudget();
         const editionFactsPromise = (deps.loadEditionFacts ?? loadEditionFacts)();
         const releaseDegraded = (gapCount = 0) =>
@@ -1002,6 +1011,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           // The fallback keeps fallbackCode none: no existing code names a plan-parse fallback that still
           // answers, and a code other than none would turn every such answer into not_answered.
           if (plannerFallback) plannerFallbackAct = plan.situation?.action ? "question" : "none";
+          offlinePlannerAct = plannerActRecord(plan.situation);
           // On the fallback the act read from the question (deterministicSearchPlan) feeds the act checks
           // only. Retrieval and selection see no situation, as before: the fixed plan searches the question
           // as asked.
@@ -1470,7 +1480,9 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 const v40Review = applyCodeAdmission(validateV40Proposal({
                   question, candidates: dossier, proposal: v40Parsed,
                   setting: plan.situation?.setting, action: plan.situation?.action,
-                }), codeAdmittedIds);
+                }), codeAdmittedIds, authorityRecovery
+                  ? (source) => unitGovernsAskedAct(source.sectionContent ?? "", offlinePlannerAct ?? plannerActRecord(null), question)
+                  : undefined);
                 v40AuthoritySet = withinCodeAdmitted(v40Review.authorities);
                 noteActRows(v40Review.dispositions);
                 v40Diagnostic = {
@@ -1517,7 +1529,9 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                         candidates: candidates.map((source) => ({ ...source, sectionContent: source.sectionContent.slice(0, 1350) })),
                         proposal, setting: plan.situation?.setting, action: plan.situation?.action });
                       // F2: the recovered pack needs an admitted governing witness inside the code pack.
-                      const admittedRecovery = applyCodeAdmission(review, codeAdmittedIds);
+                      const admittedRecovery = applyCodeAdmission(review, codeAdmittedIds, authorityRecovery
+                        ? (source) => unitGovernsAskedAct(source.sectionContent ?? "", offlinePlannerAct ?? plannerActRecord(null), question)
+                        : undefined);
                       v40Diagnostic.recovery.dispositions = admittedRecovery.dispositions;
                       v40Diagnostic.recovery.unavailableNominations = admittedRecovery.unavailableNominations;
                       v40Diagnostic.recovery.selected = admittedRecovery.accepted;
@@ -1581,6 +1595,28 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             && buildV40Dossier({ question, searches, legacySelected: v40AuthoritySet }).length === 0) {
             markNoSourceBodies();
           }
+          // An already-empty selector pack stays empty unless authority recovery is on and a retrieved
+          // unit itself governs the asked act. This does not call a model and does not refill a pack
+          // adjudication emptied.
+          let authorityRecoveryFilled = false;
+          if (authorityRecovery && v517Selection.finalAuthorities.length === 0 && v40AuthoritySet.length === 0 && offlinePlannerAct) {
+            const seen = new Set<string>();
+            const admitted: typeof v40AuthoritySet = [];
+            for (const search of searches) {
+              for (const result of search.results) {
+                if (!result.sectionId || seen.has(result.sectionId) || bodiless(result)) continue;
+                if (!unitGovernsAskedAct(result.sectionContent ?? "", offlinePlannerAct, question)) continue;
+                seen.add(result.sectionId);
+                admitted.push(result);
+                if (admitted.length >= 4) break;
+              }
+              if (admitted.length >= 4) break;
+            }
+            if (admitted.length > 0) {
+              v40AuthoritySet = admitted;
+              authorityRecoveryFilled = true;
+            }
+          }
           // Cite target: on an actor-power question an already-served item keeps, swaps in or co-serves only
           // units whose own text confers the asked act, all from the code-admitted set, or it is withheld.
           // It does not run on recovery serves or on a qualification-only pack, and never on a non-serve.
@@ -1598,6 +1634,20 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             v40AuthoritySet = citeTarget.authorities;
             if (citeTarget.label === "partial" && !outcomeState.partial.includes("partial")) outcomeState.partial.push("partial");
           }
+          // Cite-target clearing: a unit that itself governs the asked act stays. A revoked unit or a
+          // different aspect stays cleared, as does a unit that governs a different act.
+          const recoverableUnit = (unit: { sectionId: string; citationLabel: string; heading?: string | null; sectionContent?: string | null }) => {
+            if (!authorityRecovery || !offlinePlannerAct) return false;
+            if (!unitGovernsInOtherWords(unit.sectionContent ?? "", offlinePlannerAct, question)) return false;
+            if (!citeTarget?.act) return true;
+            const reading = classifyCiteTarget(unit, citeTarget.act);
+            return reading.reason !== "revoked" && reading.class !== "different_aspect";
+          };
+          if (authorityRecovery && citeTarget?.applies) {
+            const keptIds = new Set(v40AuthoritySet.map((unit) => unit.sectionId));
+            const restored = preCiteTargetSet.filter((unit) => !keptIds.has(unit.sectionId) && recoverableUnit(unit));
+            if (restored.length > 0) v40AuthoritySet = [...v40AuthoritySet, ...restored];
+          }
           // L1: a route fail-closed also clears the withdrawn proposal from the monitor.
           const citeTargetWithhold = (stop: NonNullable<CiteTargetMonitor["stop"]>) => {
             if (citeTargetTrace) citeTargetFailClosed(citeTargetTrace, stop);
@@ -1614,9 +1664,13 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           const procedurePlannerOnlyAct = plannerReadsAct && adjudicationRoute.reason === "planner_procedure";
           const fullActCheck = adjudicationRoute.reason === "planner_explain_rule" || (v40IncidentGate && plan.intent === "explain_rule") || plannerOnlyAct;
           if (fullActCheck || procedurePlannerOnlyAct) {
-            const attestsAct = (authority: (typeof v40AuthoritySet)[number]) => quoteAttestsActAndObject(
-              authority.sectionContent ?? "", plan.situation?.action, plan.situation?.verb, plan.situation?.object,
-            );
+            const attestsAct = (authority: (typeof v40AuthoritySet)[number]) => {
+              const lexical = quoteAttestsActAndObject(
+                authority.sectionContent ?? "", plan.situation?.action, plan.situation?.verb, plan.situation?.object,
+              );
+              if (lexical || !authorityRecovery || !offlinePlannerAct) return lexical;
+              return unitGovernsAskedAct(authority.sectionContent ?? "", offlinePlannerAct, question);
+            };
             const attests = fullActCheck
               ? attestsAct
               : (authority: (typeof v40AuthoritySet)[number]) => !mayClauseLacksAct(
@@ -1679,7 +1733,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           // A1: an empty pack is never refilled from retrieval by a model judgment.
           // The plan-parse fallback adds no model call: its act, read from the question, feeds the act checks
           // only, so overlooked recovery (a model judgment) stays off on that path, as before.
-          if (!recoverySuppressed(v40Diagnostic) && askedAct && !plannerFallbackUsed && selected.finalAuthorities.length > 0) {
+          if (!recoverySuppressed(v40Diagnostic) && askedAct && !plannerFallbackUsed && !authorityRecoveryFilled && selected.finalAuthorities.length > 0) {
             const retrieved = searches.flatMap((search) => search.results);
             const chain = followOperatorChain({
               admitted: selected.finalAuthorities,
@@ -1784,11 +1838,17 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               after: forumKept,
               primaryId: citeTarget.primaryId,
             });
-            if (citeTargetTrace) citeTargetCountLateDrops(citeTargetTrace, late.dropped);
-            forumKept.splice(0, forumKept.length, ...late.authorities);
-            if (late.stop) citeTargetWithhold(late.stop);
-            else if (late.authorities.length === 0) citeTargetWithhold("primary_not_conferring");
-            else if (late.partial && !outcomeState.partial.includes("partial")) outcomeState.partial.push("partial");
+            const restored = authorityRecovery ? late.dropped.filter((unit) => recoverableUnit(unit)) : [];
+            if (citeTargetTrace) citeTargetCountLateDrops(citeTargetTrace, restored.length > 0
+              ? late.dropped.filter((unit) => !restored.some((item) => item.sectionId === unit.sectionId))
+              : late.dropped);
+            const lateAuthorities = restored.length > 0 ? [...late.authorities, ...restored] : late.authorities;
+            forumKept.splice(0, forumKept.length, ...lateAuthorities);
+            if (restored.length === 0) {
+              if (late.stop) citeTargetWithhold(late.stop);
+              else if (late.authorities.length === 0) citeTargetWithhold("primary_not_conferring");
+              else if (late.partial && !outcomeState.partial.includes("partial")) outcomeState.partial.push("partial");
+            }
           }
           // Holder check on the final list, every route: when the question asks whether a named actor may do the
           // act, a unit that grants it to another holder is dropped, and the item is withheld unless a unit names
@@ -3581,6 +3641,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 authoritiesLength: event === "done" ? citationList(typeof answerText === "string" ? answerText : "").length : null,
                 uncertainty: structuredClone(outcomeState.uncertainty),
                 ...(actorAttributionTrace ? { actorAttribution: { ...actorAttributionTrace } } : {}),
+                plannerAct: offlinePlannerAct ? { ...offlinePlannerAct } : null,
               });
             }
             if (event === "diagnostics") {
