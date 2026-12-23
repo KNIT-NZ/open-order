@@ -1595,9 +1595,9 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             && buildV40Dossier({ question, searches, legacySelected: v40AuthoritySet }).length === 0) {
             markNoSourceBodies();
           }
-          // An already-empty selector pack stays empty unless authority recovery is on and a retrieved
-          // unit itself governs the asked act. This does not call a model and does not refill a pack
-          // adjudication emptied.
+          // Selector-empty: the selector pack can be empty while retrieval candidates are present.
+          // Later admission does not refill it. With authority recovery on, a retrieved unit that itself
+          // governs the asked act is placed here, with no model call and no refill of a pack adjudication emptied.
           let authorityRecoveryFilled = false;
           if (authorityRecovery && v517Selection.finalAuthorities.length === 0 && v40AuthoritySet.length === 0 && offlinePlannerAct) {
             const seen = new Set<string>();
@@ -1618,8 +1618,10 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             }
           }
           // Cite target: on an actor-power question an already-served item keeps, swaps in or co-serves only
-          // units whose own text confers the asked act, all from the code-admitted set, or it is withheld.
-          // It does not run on recovery serves or on a qualification-only pack, and never on a non-serve.
+          // units whose own text confers the asked act, all from the code-admitted selector pack, or it is withheld.
+          // A unit confers only when its body has a modal grant whose verb stem equals the asked verb stem and
+          // whose clause covers an asked object stem. It does not run on recovery serves or on a qualification-only
+          // pack, and never on a non-serve. The candidate pool is not widened.
           const preCiteTargetSet = v40AuthoritySet;
           const citeTarget = outcomeState.adjudicationRecovery || qualificationOnlyPack
             ? null
@@ -1634,8 +1636,9 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             v40AuthoritySet = citeTarget.authorities;
             if (citeTarget.label === "partial" && !outcomeState.partial.includes("partial")) outcomeState.partial.push("partial");
           }
-          // Cite-target clearing: a unit that itself governs the asked act stays. A revoked unit or a
-          // different aspect stays cleared, as does a unit that governs a different act.
+          // Cite-target clearing: a selected unit that itself governs the asked act stays, including when it
+          // states that act in other words. A revoked unit, a different aspect, and a unit that governs a
+          // different act stay cleared. A unit admission adds later is not put back.
           const recoverableUnit = (unit: { sectionId: string; citationLabel: string; heading?: string | null; sectionContent?: string | null }) => {
             if (!authorityRecovery || !offlinePlannerAct) return false;
             if (!unitGovernsInOtherWords(unit.sectionContent ?? "", offlinePlannerAct, question)) return false;
@@ -1838,7 +1841,10 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               after: forumKept,
               primaryId: citeTarget.primaryId,
             });
-            const restored = authorityRecovery ? late.dropped.filter((unit) => recoverableUnit(unit)) : [];
+            const selectedBeforeCite = new Set(preCiteTargetSet.map((unit) => unit.sectionId));
+            const restored = authorityRecovery
+              ? late.dropped.filter((unit) => selectedBeforeCite.has(unit.sectionId) && recoverableUnit(unit))
+              : [];
             if (citeTargetTrace) citeTargetCountLateDrops(citeTargetTrace, restored.length > 0
               ? late.dropped.filter((unit) => !restored.some((item) => item.sectionId === unit.sectionId))
               : late.dropped);
@@ -2012,6 +2018,13 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             planner: {
               hasMaterialFacts: (plan.situation?.materialFacts ?? []).some((item) => String(item ?? "").trim().length > 0),
               hasAffectedPerson: String(plan.situation?.affectedPerson ?? "").trim().length > 0,
+              // Offline diagnosis only, and only while authority recovery is on. The withheld serialiser
+              // copies these three fields; with the selector off they are absent and the serialiser is unchanged.
+              ...(authorityRecovery && offlinePlannerAct ? {
+                action: offlinePlannerAct.action,
+                verb: offlinePlannerAct.verb,
+                object: offlinePlannerAct.object,
+              } : {}),
             },
             routingReason: adjudicationRoute.reason,
             inferredConcepts: diagnosticConcepts,

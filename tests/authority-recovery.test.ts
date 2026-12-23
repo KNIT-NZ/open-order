@@ -16,6 +16,7 @@ import {
 import { applyCodeAdmission, type V40Authority, type V40Review } from "../lib/ai/scenario-adjudication";
 import type { AiGenerateJsonRequest, AiStreamTextRequest } from "../lib/ai/types";
 import { quoteAttestsActAndObject } from "../lib/procedural-mechanisms";
+import { withheldDiagnostics } from "../lib/open-order/withheld-payload";
 import type { ProceduralSearchResponse, ProceduralSearchResult } from "../lib/procedural-search";
 import { EF_OK, answerDraft } from "./answer-route-harness";
 
@@ -79,6 +80,42 @@ test("a unit governs the asked act in another form, and a different act does not
   assert.deepEqual(plannerActRecord({ action: " direct the debate ", verb: "direct", object: " debate " }), {
     action: "direct the debate", verb: "direct", object: "debate",
   });
+});
+
+test("the withheld diagnosis carries the planner act only while authority recovery is on", () => {
+  const full = {
+    planner: {
+      hasMaterialFacts: false,
+      hasAffectedPerson: false,
+      action: "direct the debate",
+      verb: "direct",
+      object: "debate",
+      question: "Who may direct the debate?",
+      prompt: "plan this question",
+      queryHash: "abc123def456",
+    },
+  };
+  const previous = process.env[AUTHORITY_RECOVERY_ENV];
+  delete process.env[AUTHORITY_RECOVERY_ENV];
+  try {
+    const off = withheldDiagnostics(full).planner as Record<string, unknown>;
+    assert.deepEqual(off, { hasMaterialFacts: false, hasAffectedPerson: false });
+    process.env[AUTHORITY_RECOVERY_ENV] = "1";
+    const on = withheldDiagnostics(full).planner as Record<string, unknown>;
+    assert.deepEqual(on, {
+      hasMaterialFacts: false,
+      hasAffectedPerson: false,
+      action: "direct the debate",
+      verb: "direct",
+      object: "debate",
+    });
+    assert.equal("question" in on, false);
+    assert.equal("prompt" in on, false);
+    assert.equal("queryHash" in on, false);
+  } finally {
+    if (previous === undefined) delete process.env[AUTHORITY_RECOVERY_ENV];
+    else process.env[AUTHORITY_RECOVERY_ENV] = previous;
+  }
 });
 
 test("code admission keeps a governing witness of the asked act only when the predicate says so", () => {
@@ -202,7 +239,10 @@ async function runRoute(s: RouteCase) {
       if (event === "diagnostics" && data.length) diagnostics = JSON.parse(data.join("\n")) as Record<string, unknown>;
     }
     const shown = ((done.authorities ?? []) as Array<{ citationLabel: string }>).map((item) => item.citationLabel);
-    return { shown, abstained: done.abstained, fallbackCode: done.fallbackCode, calls, plannerAct, diagnostics };
+    return {
+      shown, abstained: done.abstained, fallbackCode: done.fallbackCode, calls, plannerAct,
+      diagnostics: diagnostics as { planner?: Record<string, unknown> },
+    };
   } finally {
     if (previous === undefined) delete process.env[AUTHORITY_RECOVERY_ENV];
     else process.env[AUTHORITY_RECOVERY_ENV] = previous;
@@ -242,7 +282,7 @@ test("with the selector off the same inputs stay empty, and with it on a governi
   assert.deepEqual(explainOff.shown, []);
   assert.equal(explainOff.fallbackCode, "no_authority_selected");
   assert.deepEqual(explainOff.plannerAct, { action: SUSPEND.action, verb: SUSPEND.verb, object: SUSPEND.object });
-  assert.equal("plannerAct" in explainOff.diagnostics, false);
+  assert.deepEqual(explainOff.diagnostics.planner, { hasMaterialFacts: false, hasAffectedPerson: false });
 
   const explainOn = await runRoute({
     question: INTERRUPT_QUESTION, kind: "procedure", facts: [], ...SUSPEND, pack: [interrupt], retrieved: [interrupt], selector: "1",
@@ -256,6 +296,13 @@ test("with the selector off the same inputs stay empty, and with it on a governi
   });
   assert.equal(explainOther.abstained, true);
   assert.deepEqual(explainOther.shown, []);
+  assert.deepEqual(explainOther.diagnostics.planner, {
+    hasMaterialFacts: false,
+    hasAffectedPerson: false,
+    action: SUSPEND.action,
+    verb: SUSPEND.verb,
+    object: SUSPEND.object,
+  });
 
   const notExact = await runRoute({
     question: INTERRUPT_QUESTION, kind: "procedure", facts: [], ...SUSPEND, pack: [interrupt], retrieved: [interrupt], selector: "true",
