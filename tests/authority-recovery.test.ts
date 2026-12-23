@@ -240,6 +240,24 @@ test("a stored act identity keeps the provision, including other words and a pro
   assert.equal(askedActId(noPlanner, "How is a member able to introduce a bill?"), askedActId(noPlanner, "introduce a bill"));
   assert.equal(askedActId(noPlanner, "Is a member able to introduce a bill?"), askedActId(noPlanner, "introduce a bill"));
   assert.equal(askedActId(noPlanner, "What happens when a member introduces a bill?"), askedActId(noPlanner, "introduce a bill"));
+  for (const question of [
+    "When interrupting a member speaking does the interruption of business happen straight away?",
+    "When a member is speaking is business interrupted?",
+    "Where a member is speaking is business interrupted?",
+    "Provided interrupting a member speaking does the interruption of business happen straight away?",
+    "Despite a member speaking is business interrupted?",
+    "During a member's speech is the interruption of business straight away?",
+  ]) {
+    assert.equal(askedActId(noPlanner, question), askedActId(noPlanner, "interrupt the business"), question);
+  }
+  assert.equal(askedActId(noPlanner, "Despite the interruption of business is a member able to introduce a bill?"), askedActId(noPlanner, "introduce a bill"));
+  assert.equal(askedActId(noPlanner, "During the interruption of business is it in order for a member to introduce a bill?"), askedActId(noPlanner, "introduce a bill"));
+  assert.equal(askedActId(noPlanner, "Despite a member speaking is a member able to introduce a bill?"), askedActId(noPlanner, "introduce a bill"));
+  assert.notEqual(askedActId(noPlanner, "Despite a member speaking is a member able to introduce a bill?"), askedActId(noPlanner, "introduce a member's bill"));
+  assert.equal(askedActId(noPlanner, "May a member record the names of members who voted?"), askedActId(noPlanner, "record the names of members who voted"));
+  assert.notEqual(askedActId(noPlanner, "May a member record the names of members who voted?"), askedActId(noPlanner, "cast a vote"));
+  assert.equal(askedActId(noPlanner, "May a member lodge a question for a legal opinion?"), askedActId(noPlanner, "ask for a legal opinion"));
+  assert.notEqual(askedActId(noPlanner, "May a member lodge a question for a legal opinion?"), askedActId(noPlanner, "lodge a question"));
   assert.notEqual(askedActId(noPlanner, "What is the procedure for a member to introduce a bill?"), askedActId(noPlanner, "introduce a member's bill"));
   assert.equal(askedActId(noPlanner, "May a member introduce a bill during the interruption of business?"), askedActId(noPlanner, "introduce a bill"));
   assert.notEqual(askedActId(noPlanner, "May a member introduce a bill during the interruption of business?"), askedActId(noPlanner, "interrupt the business"));
@@ -302,6 +320,13 @@ test("a stored act identity keeps the provision, including other words and a pro
   assert.equal(storedProvisions["so-53"].some((row) => termOf(row.act_id) === "interrupt the business"), true);
   assert.equal(storedProvisions["so-14"].some((row) => row.act_id === askedActId(noPlanner, "interrupt the business")), false);
   assert.equal(storedProvisions["so-52"].some((row) => row.act_id === askedActId(noPlanner, "interrupt the business")), true);
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-52" }, noPlanner, "May the Speaker interrupt the business?"), false);
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-53" }, noPlanner, "May the Speaker interrupt the business?"), true);
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-52" }, noPlanner, "May the chairperson interrupt the business when the House is in committee?"), true);
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-129" }, noPlanner, "May a member move a further amendment?"), false);
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-129" }, noPlanner, "May a member who has spoken prior to the member who moved the amendment move a further amendment?"), true);
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-395" }, noPlanner, "Must a Minister give an answer that addresses the question asked?"), false);
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-93" }, noPlanner, "May the Speaker name a member?"), true);
   assert.equal(unitGovernsAskedAct({ operativeProvisions: [{ act_id: askedActId(noPlanner, "address a question to a Minister")!, deontic: "may" }] }, noPlanner, "May a member ask a question?"), true);
   assert.equal(unitGovernsAskedAct({ operativeProvisions: [{ act_id: askedActId(noPlanner, "reply to a written question")!, deontic: "must" }] }, noPlanner, "Must a Minister give an answer?"), true);
   assert.equal(unitGovernsAskedAct({ operativeProvisions: [{ act_id: askedActId(noPlanner, "give an answer")!, deontic: "must" }] }, noPlanner, "Must a Minister reply to an oral question?"), false);

@@ -20,6 +20,10 @@ export type Deontic = "must" | "must_not" | "may" | "may_not" | "nothing_require
 export type OperativeProvision = {
   act_id: string;
   deontic: Deontic;
+  /** The setting in which this provision regulates the act. The act generally, when absent. */
+  setting?: string;
+  /** The point of a broader act this row decides when it is reached only as a kind of that act. */
+  decides?: string;
 };
 
 export type ProvisionCarrier = {
@@ -27,7 +31,7 @@ export type ProvisionCarrier = {
   sectionKey?: string;
   citationLabel?: string;
   sectionContent?: string | null;
-  operativeProvisions?: readonly { act_id: string; deontic: string }[] | null;
+  operativeProvisions?: readonly { act_id: string; deontic: string; setting?: string; decides?: string }[] | null;
 };
 
 const INVENTORY = inventoryData as ProceduralAct[];
@@ -151,32 +155,62 @@ function isKindOf(kind: string, broader: string): boolean {
 }
 
 const YES_NO = /^(?:does|do|did|is|are|was|were|may|might|must|can|could|should|shall|will|would|has|have|had)\b/i;
-const ASKING_AFTER_COMMA = /,\s*((?:does|do|did|is|are|was|were|may|might|must|can|could|should|shall|will|would|has|have|had)\b.+)$/i;
 /** The question itself begins here, including a wh-form. A leading circumstance is whatever precedes it. */
 const QUESTION_START = /^(?:what|who|whom|whose|which|how|why|when|where|does|do|did|is|are|was|were|may|might|must|can|could|should|shall|will|would|has|have|had)\b/i;
-const ASKING_WORD = /\s(what|who|whom|whose|which|how|why|does|do|did|may|might|must|can|could|should|shall|will|would)\b/i;
 /** A following subordinate clause. Coordinators stay in the asking clause. Drawn from the closed-class conjunctions. */
 const SUBORDINATOR = /\b(?:although|because|if|lest|once|since|so|than|though|unless|until|when|whenever|where|wherever|whereas|whether|while|whilst)\b/gi;
 
+const INVERSION_AUX = new Set(["does", "do", "did", "is", "are", "was", "were", "may", "might", "must", "can", "could", "should", "shall", "will", "would", "has", "have", "had"]);
+const QUESTION_WORD = new Set(["what", "who", "whom", "whose", "which", "how", "why", "when", "where"]);
+const PRONOUN = new Set(["it", "he", "she", "they", "we", "you", "i"]);
+
+function bareWord(word: string): string {
+  return word.toLowerCase().replace(/[^a-z]/g, "");
+}
+
+function participle(word: string): boolean {
+  const bare = bareWord(word);
+  return bare.endsWith("ing") || (bare.endsWith("ed") && bare.length > 4);
+}
+
 /**
- * The clause that asks the question. It may follow a leading circumstance, with
- * or without a comma, or it may come first and leave a circumstance after it.
+ * The main clause is the inverted question: the auxiliary comes before its subject.
+ * A leading circumstance, including one that opens with when or where, stays in front of that inversion.
+ */
+function mainClause(question: string): { text: string; yesNo: boolean } | null {
+  const words = wordsOf(question.trim());
+  for (let index = 0; index < words.length; index += 1) {
+    if (!INVERSION_AUX.has(bareWord(words[index] ?? ""))) continue;
+    const next = words[index + 1] ?? "";
+    if (!next || participle(next)) continue;
+    const nextBare = bareWord(next);
+    const previous = words[index - 1] ?? "";
+    const broke = previous.includes(",");
+    const prevBare = bareWord(previous);
+    const subjectBefore = !broke && prevBare.length > 0 && !QUESTION_WORD.has(prevBare) && !participle(previous)
+      && (PRONOUN.has(prevBare) || lemmas(previous).length > 0);
+    const newSubject = nextBare === "a" || nextBare === "an" || nextBare === "the" || PRONOUN.has(nextBare);
+    if (subjectBefore && !newSubject) continue;
+    const includeWh = QUESTION_WORD.has(prevBare) && !broke;
+    const start = includeWh ? index - 1 : index;
+    const text = words.slice(start).join(" ");
+    if (text.length < question.trim().length) return { text, yesNo: true };
+    return null;
+  }
+  return null;
+}
+
+/**
+ * The clause that asks the question. It is the main clause. A leading circumstance stays outside it.
  */
 function askingText(question: string): { text: string; yesNo: boolean } {
-  const after = question.match(ASKING_AFTER_COMMA);
-  const clause = after?.[1]?.trim();
-  if (clause && clause.length < question.length) return { text: clause, yesNo: true };
   const trimmed = question.trim();
-  if (QUESTION_START.test(trimmed)) return { text: question, yesNo: YES_NO.test(trimmed) };
-  const first = lemmas(wordsOf(trimmed)[0] ?? "")[0];
-  if (first && TERM_LEMMAS.some((term) => term[0] === first)) return { text: question, yesNo: false };
-  const later = trimmed.match(ASKING_WORD);
-  const asked = later?.[1];
-  if (asked && later.index !== undefined) {
-    const text = trimmed.slice(later.index).trim();
-    if (text.length < trimmed.length) return { text, yesNo: YES_NO.test(text) };
+  const asked = QUESTION_START.test(trimmed) || trimmed.includes("?");
+  if (asked) {
+    const main = mainClause(question);
+    if (main) return main;
   }
-  return { text: question, yesNo: false };
+  return { text: question, yesNo: YES_NO.test(trimmed) };
 }
 
 /** Word bounds of a stored term whose content words sit together. Latest such window. */
@@ -322,6 +356,33 @@ const AGENT = new Set(["member", "speaker", "minister", "house", "committee", "c
  * The person who performs the act is not a word of the act's name.
  * That person may sit before the act's verb under does, may, can, is, or no auxiliary.
  */
+/** Token span of a stored name whose content words occur in order. */
+function nameSpan(words: readonly string[], term: readonly string[]): { start: number; end: number } | null {
+  let matched = 0;
+  let start = -1;
+  for (let index = 0; index < words.length; index += 1) {
+    const lemma = lemmas(words[index] ?? "")[0];
+    if (!lemma) continue;
+    if (lemma === term[matched]) {
+      if (matched === 0) start = index;
+      matched += 1;
+      if (matched === term.length) return { start, end: index };
+    } else if (matched > 0) {
+      matched = lemma === term[0] ? 1 : 0;
+      start = matched === 1 ? index : -1;
+    }
+  }
+  return null;
+}
+
+function insideStoredName(words: readonly string[], index: number): boolean {
+  const present = new Set(lemmas(words.join(" ")));
+  return TERM_LEMMAS.some((term) => term.length > 1 && term.every((part) => present.has(part)) && (() => {
+    const span = nameSpan(words, term);
+    return Boolean(span && index >= span.start && index <= span.end);
+  })());
+}
+
 function withoutAgentSubject(text: string): string | null {
   if (!QUESTION_START.test(text.trim()) && !text.includes("?")) return null;
   const words = wordsOf(text);
@@ -338,7 +399,7 @@ function withoutAgentSubject(text: string): string | null {
       cursor -= 1;
     }
     const role = lemmas(words[cursor] ?? "")[0];
-    if (cursor < 0 || !role || !AGENT.has(role)) continue;
+    if (cursor < 0 || !role || !AGENT.has(role) || insideStoredName(words, cursor)) continue;
     drop.add(cursor);
     const determiner = (words[cursor - 1] ?? "").toLowerCase().replace(/[^a-z]/g, "");
     if (determiner === "a" || determiner === "an" || determiner === "the") drop.add(cursor - 1);
@@ -347,9 +408,30 @@ function withoutAgentSubject(text: string): string | null {
   return words.filter((_, index) => !drop.has(index)).join(" ");
 }
 
+/** A purpose phrase names a further act when its words are the rest of that act's stored name. */
+function furtherActs(text: string): ActHit[] {
+  const purpose = text.match(/\bfor\s+(.+)$/i)?.[1];
+  if (!purpose) return [];
+  const words = new Set(lemmas(purpose));
+  if (words.size === 0) return [];
+  const found: ActHit[] = [];
+  for (const entry of INVENTORY) {
+    for (const term of entry.terms) {
+      const parts = lemmas(term);
+      const rest = parts.slice(1);
+      if (rest.length !== words.size || !rest.every((word) => words.has(word))) continue;
+      if (found.some((hit) => hit.id === entry.act_id)) continue;
+      found.push({ id: entry.act_id, score: parts.length, lemmas: parts, start: 0 });
+    }
+  }
+  return found;
+}
+
 function resolveClause(text: string): string | null {
   const prefix = askingPrefix(text);
-  const candidates = actHits(prefix);
+  const named = actHits(prefix);
+  const further = furtherActs(text).filter((hit) => !named.some((have) => have.id === hit.id));
+  const candidates = [...named, ...further];
   if (candidates.length === 0) return null;
   return chooseAct(candidates);
 }
@@ -388,7 +470,7 @@ export function storedProvisionCount(): number {
   return count;
 }
 
-export function provisionsFor(unit: ProvisionCarrier): readonly { act_id: string; deontic: string }[] {
+export function provisionsFor(unit: ProvisionCarrier): readonly { act_id: string; deontic: string; setting?: string; decides?: string }[] {
   if (unit.operativeProvisions && unit.operativeProvisions.length > 0) return unit.operativeProvisions;
   for (const key of [unit.sectionKey, unit.sectionId, unit.citationLabel]) {
     if (!key) continue;
@@ -398,9 +480,33 @@ export function provisionsFor(unit: ProvisionCarrier): readonly { act_id: string
   return [];
 }
 
+function questionHas(question: string, phrase: string): boolean {
+  const have = new Set(lemmas(question));
+  const need = lemmas(phrase);
+  return need.length > 0 && need.every((word) => have.has(word));
+}
+
+/** Content words of the question that are not the asked act and not the person who performs it. */
+function pointWords(question: string, asked: string): string[] {
+  const entry = INVENTORY.find((item) => item.act_id === asked);
+  const have = new Set(lemmas(question));
+  const named = entry?.terms.map((term) => lemmas(term)).filter((parts) => parts.every((word) => have.has(word))) ?? [];
+  const actWords = new Set(named.sort((left, right) => right.length - left.length)[0] ?? []);
+  return lemmas(question).filter((word) => !actWords.has(word) && !AGENT.has(word));
+}
+
+function rowDecidesAskedAct(row: { act_id: string; setting?: string; decides?: string }, asked: string, question: string): boolean {
+  const same = row.act_id === asked;
+  const kind = !same && isKindOf(row.act_id, asked);
+  if (!same && !kind) return false;
+  if (row.setting && !questionHas(question, row.setting)) return false;
+  if (kind && row.decides && !pointWords(question, asked).every((word) => lemmas(row.decides ?? "").includes(word))) return false;
+  return true;
+}
+
 /** True when one of the unit's own operative provisions has the asked inventory act. */
 export function provisionGovernsAskedAct(unit: ProvisionCarrier, planner: AskedAct, question: string): boolean {
   const id = askedActId(planner, question);
   if (!id) return false;
-  return provisionsFor(unit).some((item) => actContainsAskedAct(item.act_id, id));
+  return provisionsFor(unit).some((item) => rowDecidesAskedAct(item, id, question));
 }

@@ -866,7 +866,8 @@
   "so-52": [
     {
       "act_id": "pa-27",
-      "deontic": "is"
+      "deontic": "is",
+      "setting": "the House is in committee"
     },
     {
       "act_id": "pa-01",
@@ -876,7 +877,8 @@
   "SO 52": [
     {
       "act_id": "pa-27",
-      "deontic": "is"
+      "deontic": "is",
+      "setting": "the House is in committee"
     },
     {
       "act_id": "pa-01",
@@ -1850,7 +1852,8 @@
     },
     {
       "act_id": "pa-670",
-      "deontic": "may_not"
+      "deontic": "may_not",
+      "setting": "a member who has spoken prior to the member who moved the amendment"
     }
   ],
   "SO 129": [
@@ -1860,7 +1863,8 @@
     },
     {
       "act_id": "pa-670",
-      "deontic": "may_not"
+      "deontic": "may_not",
+      "setting": "a member who has spoken prior to the member who moved the amendment"
     }
   ],
   "so-130": [
@@ -5546,13 +5550,15 @@
   "so-395": [
     {
       "act_id": "pa-570",
-      "deontic": "is"
+      "deontic": "is",
+      "decides": "give a reply"
     }
   ],
   "SO 395": [
     {
       "act_id": "pa-570",
-      "deontic": "is"
+      "deontic": "is",
+      "decides": "give a reply"
     }
   ],
   "so-396": [
