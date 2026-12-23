@@ -123,12 +123,14 @@ const RULING_ID_PREFIX = /^\s*scope\s+(?:(?!of\b)\S+\s+){0,6}\d+\/\d+\b\s*(?::|$
  */
 const SCOPE_SLOT_BODY = /\|[\s\S]*\b(?:[Ss]ource\s+[Aa]ctor|[Aa]ction|[Oo]bject|[Pp]roceeding)\b|\b(?:[Ss]ource\s+[Aa]ctor|[Aa]ction|[Oo]bject|[Pp]roceeding)\b[\s\S]*\||\b(?:ACTOR|ACTION|OBJECT|PROCEEDING)\b[\s\S]*\b(?:ACTOR|ACTION|OBJECT|PROCEEDING)\b/;
 
-const COPULA_OR_MODAL = /^(?:is|are|was|were|be|been|being|am|may|might|must|shall|should|can|could|will|would|do|does|did|has|have|had)$/i;
+const COPULA_OR_MODAL = /^(?:is|are|was|were|be|been|being|am|remains?|appears?|seems?|looks?|stays?|may|might|must|shall|should|can|could|will|would|do|does|did|has|have|had)$/i;
 const PROSE_CHAR = /[^\p{L}\p{M}\p{N}\s.,;:!?()'"\u2018\u2019\u201C\u201D\u201E\u201F\u00AB\u00BB\u2026\u2010\u2011\u2012\u2013\u2014\u2015\u2212/|\-\[\] ]/u;
-/** Comparison words for an act-identity verdict, including a synonym of same or different. */
-const IDENTITY_WORD = "same|different|identical|equivalent|alike|equal|distinct|dissimilar";
 /** A kept Scope sentence has at least this many words. Dropping it keeps label fragments. */
 const SCOPE_SENTENCE_MIN_WORDS = 3;
+/** Extent of a scope. A bare comparison adjective is not this predicate. */
+const EXTENT_WORD = /^(?:narrow|wide|broad|few|open|closed|limited|small|large|tight|general|restricted|specific)$/i;
+/** A noun that does not refer to a place, body, or proceeding. */
+const DUMMY_NOUN = /^(?:thing|things|one|ones|act|acts|fours|substance|kind|kinds|sort|sorts|type|types)$/i;
 /** Other scratchpad kinds, and a later Scope word judged by the same prose decision. */
 const LATER_SCRATCHPAD = /\s+(?:part\s+[12]\s*,|part\s+3\s*,\s*answer\b|condition\s+\d+\s*:|placement\s+question_conditions\b|question-act\s+|sweep\b|scope\b)/ig;
 const SENTENCE_CITATION = /\s*\[(?:so|s\.?\s*o\.?|standing\s+orders?|sr|s\.?\s*r\.?|speakers?'?s?\s+rulings?)\s+[\d/]+\](?=\s*(?:[.)]|$))/gi;
@@ -140,7 +142,9 @@ function plainWord(token: string): string {
 /** Compatibility forms: fullwidth digits, dotted or glued codes, and hyphenated verdicts. */
 function normalizeScopeLine(line: string): string {
   return line.normalize("NFKC")
-    .replace(new RegExp(`\\b(${IDENTITY_WORD})\\s*-\\s*(acts?)\\b`, "gi"), "$1 $2")
+    .replace(/\p{Pd}/gu, "-")
+    .replace(/\b(same|different)\s*-\s*(acts?)\b/gi, "$1 $2")
+    .replace(/\b(same|different)(acts?)\b/gi, "$1 $2")
     .replace(/\b((?:[A-Za-z]\.){1,4})(?=\s*\d)/g, (code) => code.replace(/\./g, ""))
     .replace(/\b(so|sr)(?=\d)/gi, "$1 ")
     .replace(/\(\s*(\d+\/\d+|[A-Za-z.]{1,6}\s*\d+(?:\/\d+)?)\s*\)/g, " $1 ")
@@ -164,85 +168,150 @@ function instrumentWord(word: string): boolean {
   return /^(?:orders?|rulings?|rules?|appendices|appendix|standing|speakers?)$/i.test(word);
 }
 
+function contentTokens(text: string): string[] {
+  return text.split(/\s+/).map(plainWord).filter((word) => /\p{L}|\p{N}/u.test(word));
+}
+
+function verbIndex(tokens: string[]): number {
+  let weak = -1;
+  let finite = -1;
+  for (let i = 0; i < tokens.length; i += 1) {
+    const word = plainWord(tokens[i] ?? "");
+    if (!word || instrumentWord(word)) continue;
+    if (COPULA_OR_MODAL.test(word)) {
+      finite = i;
+      break;
+    }
+    if (weak < 0 && wordIsVerb(tokens[i] ?? "")) weak = i;
+  }
+  if (finite >= 0 && weak >= 0 && weak < finite) {
+    const between = tokens.slice(weak + 1, finite).map(plainWord).join(" ");
+    if (!/\b(?:when|that|which|who|whom|whose|if|because|while|where|before|after)\b/i.test(between)) return finite;
+  }
+  if (weak >= 0) return weak;
+  return finite;
+}
+
 function textBeforePredicate(rest: string): string {
   const tokens = rest.split(/\s+/);
-  const copulaAt = tokens.findIndex((token) => COPULA_OR_MODAL.test(plainWord(token)));
-  const verbAt = copulaAt >= 0
-    ? copulaAt
-    : tokens.findIndex((token) => wordIsVerb(token) && !instrumentWord(plainWord(token)));
+  const verbAt = verbIndex(tokens);
   return verbAt < 0 ? rest : tokens.slice(0, verbAt).join(" ");
 }
 
-/**
- * The subject is one an ordinary sentence can have: "of the sitting", "and purpose",
- * a count, a fraction, a single name, or a plural noun with a preposition.
- * Anything else is an ambiguous or label head.
- */
-function positiveOrdinarySubject(rest: string): boolean {
-  if (/^of\s+(?:the|a|an)\b/i.test(rest)) return true;
-  if (/^and\s+\p{L}/iu.test(rest)) return true;
-  if (/^\d+\/\d+\s+of\s+(?:the|a|an)\b/i.test(rest)) return true;
-  if (/^\d+\s+\p{L}{3,}/u.test(rest)) return true;
-  if (/^\p{Lu}\p{L}*\s+\S/u.test(rest)) return true;
-  return /^\p{L}+s\s+(?:on|in|of|for|about|at|from|with|by)\b/iu.test(rest);
-}
-
-/** An act-identity verdict: the comparison, or that word alone after any verb. */
+/** The prompt's same-act or different-act verdict, in any hyphen, spacing, or position. */
 function sameOrDifferentActLabel(bare: string): boolean {
-  const identity = new RegExp(`\\b(?:${IDENTITY_WORD})\\s+acts?\\b`, "i");
-  if (identity.test(bare)) return true;
-  const tokens = bare.replace(/^scope\s+/i, "").split(/\s+/);
-  for (let i = 0; i < tokens.length; i += 1) {
-    if (!wordIsVerb(tokens[i] ?? "")) continue;
-    const rest = tokens.slice(i + 1).map(plainWord).filter(Boolean);
-    let at = 0;
-    while (at < rest.length && /^(?:not|the|a|an|as|to|be)$/i.test(rest[at] ?? "")) at += 1;
-    if (!new RegExp(`^(?:${IDENTITY_WORD})$`, "i").test(rest[at] ?? "")) continue;
-    const after = rest[at + 1];
-    if (!after || /^acts?$/i.test(after)) return true;
-  }
-  return false;
+  if (/\b(?:same|different)\b/i.test(bare)) return true;
+  const complement = predicateComplement(bare);
+  return /\bacts?\b/i.test(complement) && !/\b(?:of|to|between|when|while|where)\b/i.test(complement);
 }
 
-/** A code, a ruling id, a bracketed identifier, or a bare authority-noun phrase in the label head. */
+/** A code, a ruling id, a bracketed identifier, or a bare authority noun used as the label. */
 function authorityLabelHead(head: string): boolean {
   if (/\[[^\]]*\d[^\]]*\]/.test(head)) return true;
   const ruling = /\d+\/\d+\b/g;
   let found = ruling.exec(head);
   while (found) {
     const after = head.slice(found.index + found[0].length);
-    if (!/^\s+of\s+(?:the|a|an)\b/i.test(after)) return true;
+    if (!/^\s+of\s+(?:the|a|an|this|that)\b/i.test(after)) return true;
     found = ruling.exec(head);
   }
   if (/(?:^|\s)[A-Za-z]{1,4}\s+\d+\b/.test(head)) return true;
   if (/\b(?:orders?|rulings?|rules?|appendices|appendix)\s+\d/i.test(head)) return true;
   const words = head.split(/\s+/).map(plainWord).filter(Boolean);
   if (!words.some((word) => /^(?:orders?|rulings?|rules?|appendices|appendix)$/i.test(word))) return false;
-  return !words.some((word) => /^(?:of|and|the|a|an|on|in|for|about|at|from|with|by)$/i.test(word));
+  return !words.some((word) => /^(?:of|and|the|a|an|this|that|on|in|for|about|at|from|with|by)$/i.test(word));
 }
 
-/** Two or more slot names, singular or plural, in any case, not ordinary "the action". */
+/** Slot names used as labels. "the action and the object of the motion" is one noun phrase. */
 function slotList(bare: string): boolean {
   const names = /\b(actors?|actions?|objects?|proceedings?)\b/gi;
   let count = 0;
   let found = names.exec(bare);
   while (found) {
-    const before = bare.slice(Math.max(0, found.index - 6), found.index);
-    if (!/\b(?:the|a|an)\s+$/i.test(before)) count += 1;
+    const before = bare.slice(Math.max(0, found.index - 4), found.index);
+    const after = bare.slice(found.index + found[0].length);
+    const ordinaryNoun = /^\s+(?:of|and)\b/i.test(after) || /\bto\s+$/i.test(before);
+    if (!ordinaryNoun) count += 1;
     found = names.exec(bare);
   }
   return count >= 2;
 }
 
-function hasPredicate(tokens: string[]): boolean {
-  if (tokens.some((token) => wordIsVerb(token))) return true;
-  const last = plainWord(tokens[tokens.length - 1] ?? "");
-  const prev = plainWord(tokens[tokens.length - 2] ?? "");
-  return /^[\p{L}]{4,}$/u.test(last) && !/^(?:the|a|an|of|and)$/i.test(prev);
+/** A scratchpad field, including a plural or shortened condition field. */
+function scratchpadField(bare: string): boolean {
+  if (/\bthe ruling attaches\b/i.test(bare) || /\battached\s*:/i.test(bare)) return true;
+  const colon = bare.indexOf(":");
+  if (colon < 0) return false;
+  const left = bare.slice(0, colon).replace(/^scope\s+/i, "");
+  const right = bare.slice(colon + 1);
+  if (right.includes(":")) return true;
+  const ordinaryLeft = /\b(?:of|the|a|an|this|that)\b/i.test(left) && left.split(/\s+/).filter(Boolean).length >= 2;
+  const rightClause = /\b(?:is|are|was|were|may|might|can|could|shall|should|will|would|must)\b/i.test(right);
+  return !ordinaryLeft || !rightClause;
+}
+
+function predicateComplement(bare: string): string {
+  const rest = bare.replace(/^scope\s+/i, "");
+  const tokens = rest.split(/\s+/);
+  const verbAt = verbIndex(tokens);
+  return verbAt < 0 ? "" : tokens.slice(verbAt + 1).join(" ");
+}
+
+/** The complement names a place, body, proceeding, or other real referent. */
+function complementRefers(complement: string): boolean {
+  const determiner = /\b(?:the|a|an|this|that|these|those|any|its)\s+(\p{L}[\p{L}'-]*)/giu;
+  let found = determiner.exec(complement);
+  while (found) {
+    const noun = found[1] ?? "";
+    const after = complement.slice(found.index + found[0].length);
+    const slot = /^(?:actors?|actions?|objects?|proceedings?)$/i.test(noun);
+    if (!DUMMY_NOUN.test(noun) && (!slot || /^\s+of\b/i.test(after))) return true;
+    found = determiner.exec(complement);
+  }
+  const preposition = /\b(?:to|into|within|between|among|across|during|when|while|where|of)\s+(?:the\s+|a\s+|an\s+|this\s+|that\s+|any\s+)?(\p{L}[\p{L}'-]*)/giu;
+  found = preposition.exec(complement);
+  while (found) {
+    const noun = found[1] ?? "";
+    if (!DUMMY_NOUN.test(noun) && !/^(?:the|a|an|of|to|and)$/i.test(noun)) return true;
+    found = preposition.exec(complement);
+  }
+  return false;
+}
+
+function extentComplement(complement: string): boolean {
+  const words = contentTokens(complement).filter((word) => !/^(?:the|a|an|of|to|and|very|so|too|still)$/i.test(word));
+  return words.length > 0 && words.every((word) => EXTENT_WORD.test(word));
+}
+
+function clauseTokens(clause: string, first: boolean): string[] {
+  const rest = first ? clause.replace(/^scope\s+/i, "") : clause;
+  return contentTokens(rest);
+}
+
+/** The predicate locates scope, measures its extent, or is an ordinary intransitive verb. */
+function ordinaryPredicate(bare: string): boolean {
+  const clauses = bare.split(/\s*[.;]\s*/).map((part) => part.trim()).filter(Boolean);
+  const first = clauses[0] ?? "";
+  if (!first) return false;
+  const tokens = clauseTokens(first, true);
+  const verbAt = verbIndex(tokens);
+  if (verbAt < 0) {
+    const last = plainWord(tokens[tokens.length - 1] ?? "");
+    const prev = plainWord(tokens[tokens.length - 2] ?? "");
+    if (/^[\p{L}]{4,}$/u.test(last) && !instrumentWord(last) && !/^(?:the|a|an|of|and|this|that)$/i.test(prev)) return true;
+    const nounPhrase = /^scope\s+of\s+(?:the|a|an|this|that)\b/i.test(first) || /^scope\s+and\s+\p{L}/iu.test(first);
+    return nounPhrase && clauses.slice(1).some((clause) => verbIndex(clauseTokens(clause, false)) >= 0);
+  }
+  const verb = plainWord(tokens[verbAt] ?? "");
+  const complement = tokens.slice(verbAt + 1).join(" ");
+  if (!complement) return true;
+  if (/^(?:may|might|must|shall|should|can|could|will|would)$/i.test(verb)) return true;
+  if (/^(?:who|what|which|whom|whose)\b/i.test(complement)) return false;
+  return complementRefers(complement) || extentComplement(complement);
 }
 
 /**
- * Kept only when the whole line is an ordinary sentence.
+ * Kept only when the whole line, including its predicate, is ordinary prose.
  * A scratchpad class, or a line that is not positively that sentence, is not kept.
  */
 function readsAsScopeProse(line: string): boolean {
@@ -250,12 +319,10 @@ function readsAsScopeProse(line: string): boolean {
   if (!/^scope\s+\S/i.test(bare)) return false;
   if (PROSE_CHAR.test(bare) || bare.includes("|")) return false;
   const rest = bare.replace(/^scope\s+/i, "");
-  if (!positiveOrdinarySubject(rest)) return false;
   const head = textBeforePredicate(rest);
-  if (authorityLabelHead(head) || sameOrDifferentActLabel(bare) || slotList(bare)) return false;
-  if (/\bconditions?\s+the\s+ruling\s+attaches\b/i.test(bare)) return false;
-  const words = bare.split(/\s+/).filter((token) => /\p{L}|\p{N}/u.test(token));
-  return words.length >= SCOPE_SENTENCE_MIN_WORDS && hasPredicate(words);
+  if (authorityLabelHead(head) || sameOrDifferentActLabel(bare) || slotList(bare) || scratchpadField(bare)) return false;
+  const words = contentTokens(bare);
+  return words.length >= SCOPE_SENTENCE_MIN_WORDS && ordinaryPredicate(bare);
 }
 
 /** True when the selector keeps this line: ordinary Scope prose, not a scratchpad label. */

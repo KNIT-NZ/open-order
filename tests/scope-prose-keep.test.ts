@@ -62,6 +62,14 @@ const PROSE = [
   "Scope of the ruling is narrow [SO 9001]. Scope of the sitting is the Chamber [SO 9001].",
   "Scope and purpose of the Standing Order differ [SO 9001].",
   "Scope rulings on this point are few [SO 9001].",
+  "Scope is limited to the Chamber [SO 9001].",
+  "Scope matters when a Speaker ruling is cited [SO 9001].",
+  "Scope series remains open [SO 9001].",
+  "Scope covers the action and the object of the motion [SO 9001].",
+  "Scope is narrow; the rule still applies [SO 9001].",
+  "Scope is narrow. The rule applies [SO 9001].",
+  "Scope of this Standing Order is narrow [SO 9001].",
+  "Scope differs between committees [SO 9001].",
 ];
 
 const LABEL_LINES = [
@@ -148,6 +156,23 @@ const LABEL_LINES = [
   "SCOPE of [SO 9001] is applied.",
   "SCOPE members rules applies [SO 9001].",
   "SCOPE of the custom ruling: conditions the ruling attaches: leave [SO 9001].",
+  "SCOPE of the ruling turns out different [SO 9001].",
+  "SCOPE of the ruling is analogous [SO 9001].",
+  "SCOPE of the ruling is comparable [SO 9001].",
+  "SCOPE of the ruling is coincident [SO 9001].",
+  "SCOPE of the ruling is the same thing [SO 9001].",
+  "SCOPE of the ruling is different here [SO 9001].",
+  "SCOPE of the ruling is on all fours [SO 9001].",
+  "SCOPE of the ruling is who the House does suspend [SO 9001].",
+  "SCOPE of the ruling is the actor the House the action suspend [SO 9001].",
+  "SCOPE of the ruling is the same one [SO 9001].",
+  "SCOPE of the ruling is the same\u2010act [SO 9001].",
+  "SCOPE of the ruling is the same\u2013act [SO 9001].",
+  "SCOPE of the ruling is the same in substance [SO 9001].",
+  "SCOPE of the ruling is different in substance [SO 9001].",
+  "SCOPE of the ruling is the sameact [SO 9001].",
+  "SCOPE of the custom ruling: conditions attached: leave [SO 9001].",
+  "SCOPE of the custom ruling: limit the ruling attaches: leave [SO 9001].",
 ];
 
 const UNCHANGED_LINES = [
@@ -283,7 +308,7 @@ describe("scope prose keep", { concurrency: 1 }, () => {
       });
     }
     assert.equal(compared, samples.length * OFF_VALUES.length);
-    assert.equal(identity, "1cb4ae540659942c771b2af1323f8005e679046cfd62077565f469345fa9c009");
+    assert.equal(identity, "660f184b23d51349d1b0dba6c4ee684b081f1fe6f28923c9df5aed3fd0a786c2");
   });
 
   test("on keeps ordinary Scope prose and strips labels and ambiguous lines", () => {
@@ -352,6 +377,14 @@ describe("scope prose keep", { concurrency: 1 }, () => {
       );
       assert.equal(
         stripPartScratchpad("Scope of the sitting is the Chamber [SO 9001]. SCOPE [SO 9001] applies."),
+        "Scope of the sitting is the Chamber [SO 9001].",
+      );
+      assert.equal(
+        stripPartScratchpad("Scope of the sitting is the Chamber [SO 9001]. SCOPE of the ruling is analogous [SO 9001]."),
+        "Scope of the sitting is the Chamber [SO 9001].",
+      );
+      assert.equal(
+        stripPartScratchpad("Scope of the sitting is the Chamber [SO 9001]. SCOPE of the ruling turns out different [SO 9001]."),
         "Scope of the sitting is the Chamber [SO 9001].",
       );
     });
