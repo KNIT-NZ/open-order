@@ -17,10 +17,12 @@ import {
   granteeFold,
   granteeGuard,
   granteeHeadMatches,
+  granteeWords,
   stem,
   type GranteeClause,
   type GranteeHead,
 } from "@/lib/procedural-mechanisms.js";
+import { parseQuestionAct } from "@/lib/ai/question-act";
 import rawParams from "./hybrid-retrieval-params.json";
 
 export const GOVERNING_CHECK_ENV = "OPEN_ORDER_P924_GOVERNING_CHECK";
@@ -1075,23 +1077,143 @@ function spanStraddlesClauses(spanText: string, content: string): boolean {
   return sentences.filter((sentence) => span.includes(sentence)).length > 1;
 }
 
-function claimHonoursClauseQualifiers(claim: string, clauseText: string): boolean {
-  const qualifiers = requiredQualifierSpans(clauseText);
-  const normalizedClaim = p924Normalize(claim);
-  if (!qualifiers.every((span) => normalizedClaim.includes(p924Normalize(span)))) return false;
-  if (/\bonly\b/i.test(normalizedClaim) && !/\bonly\b/i.test(p924Normalize(clauseText))) return false;
+function objectHeadToken(objectText: string): string {
+  for (const word of p924Normalize(objectText).split(/\s+/)) {
+    if (!word || word.length < 3 || OBJECT_SKIP.has(word) || OBJECT_STOP.has(word)) continue;
+    return word;
+  }
+  return "";
+}
+
+function verbMatchesQuestion(clauseVerb: string, question: string, parsedVerb: string): boolean {
+  if (parsedVerb && sameVerb(clauseVerb, parsedVerb)) return true;
+  return granteeWords(question).some((word) => {
+    const token = normVerb(word);
+    if (sameVerb(clauseVerb, token) || sameVerb(clauseVerb, stem(word))) return true;
+    const raw = stem(word);
+    return raw.startsWith(clauseVerb) && raw.length - clauseVerb.length <= 2;
+  });
+}
+
+function isAskedNamedMay(text: string, question: string, path: readonly string[], heading: string | null): boolean {
+  const extracted = extractClausePredicate(text, path, heading, { v2: true });
+  if (!extracted || extracted.formEnum !== "NAMED_ACTOR_MAY" || !extracted.detActor || !extracted.detActionVerb) return false;
+  if (granteeAskedActor(question) && !detActorMatchesAsked(extracted.detActor, question)) return false;
+  const parsed = parseQuestionAct(question);
+  const parsedVerb = parsed.act ? normVerb(parsed.act.split(/\s+/)[0] ?? "") : "";
+  if (!verbMatchesQuestion(extracted.detActionVerb, question, parsedVerb)) return false;
+  const object = objectHeadToken(parsed.object);
+  if (object && !p924Normalize(text).includes(object)) return false;
   return true;
 }
 
-function selectedClauseSentence(clause: unknown): string {
-  if (!clause || typeof clause !== "object" || !("sentence" in clause)) return "";
-  const sentence = (clause as { sentence?: unknown }).sentence;
-  return typeof sentence === "string" ? sentence : "";
+function isIndependentNamedMay(text: string, path: readonly string[], heading: string | null): boolean {
+  if (/\bdo so\b/i.test(text) || /\bunder paragraph\b/i.test(text) || /\bthe withdrawal\b/i.test(text)) return false;
+  const extracted = extractClausePredicate(text, path, heading, { v2: true });
+  if (!extracted || extracted.formEnum !== "NAMED_ACTOR_MAY" || !extracted.detActionVerb) return false;
+  return !sameVerb(extracted.detActionVerb, "do");
+}
+
+function isMayLead(text: string): boolean {
+  return /\bmay\s*[—–-]\s*$/i.test(text.replace(/^\([^)]+\)\s*/, "").trim());
+}
+
+type SourceGrant = { text: string; order: number; path: string; index: number };
+
+function sourceGrants(content: string, question: string, path: readonly string[], heading: string | null): SourceGrant[] {
+  const indexed = indexClauseSentences(content);
+  const grants: SourceGrant[] = [];
+  indexed.forEach((sentence, order) => {
+    if (!isAskedNamedMay(sentence.text, question, path, heading)) return;
+    grants.push({ text: sentence.text, order, path: sentence.path, index: sentence.index });
+  });
+  for (let index = 0; index < indexed.length; index += 1) {
+    const lead = indexed[index];
+    if (!lead || !isMayLead(lead.text)) continue;
+    const leadBody = lead.text.replace(/^\([^)]+\)\s*/, "").trim();
+    for (let child = index + 1; child < indexed.length; child += 1) {
+      const item = indexed[child];
+      if (!item || !item.path.startsWith(lead.path) || item.path.length <= lead.path.length) break;
+      const itemBody = item.text.replace(/^\([^)]+\)\s*/, "").trim();
+      const cleanedLead = leadBody.replace(/[—–-]\s*$/, "").trim();
+      const cleanedItem = itemBody.replace(/[;,]\s*$/, "").replace(/\s+or$/i, "").trim();
+      const cleaned = `${cleanedLead} ${cleanedItem}`;
+      if (!isAskedNamedMay(cleaned, question, path, heading)) continue;
+      grants.push({ text: `${leadBody} ${itemBody}`, order: grants.length + indexed.length + child, path: item.path, index: item.index });
+    }
+  }
+  return grants;
+}
+
+function qualifierKey(span: string): string {
+  return p924Normalize(span).replace(/[?.!]+$/g, "");
+}
+
+function grantScore(text: string, question: string): number {
+  const questionText = p924Normalize(question);
+  const clauseText = p924Normalize(text);
+  const quals = requiredQualifierSpans(text);
+  const satisfied = quals.every((span) => questionText.includes(qualifierKey(span)));
+  const hits = requiredQualifierSpans(question).filter((span) => clauseText.includes(qualifierKey(span))).length;
+  return (satisfied ? 100 : 0) + hits;
+}
+
+function chooseGrant(grants: SourceGrant[], question: string): SourceGrant | null {
+  if (grants.length === 0) return null;
+  const best = Math.max(...grants.map((grant) => grantScore(grant.text, question)));
+  const top = grants.filter((grant) => grantScore(grant.text, question) === best);
+  top.sort((left, right) => left.order - right.order);
+  return top[0] ?? null;
+}
+
+function unitHasNamedMay(content: string, path: readonly string[], heading: string | null): boolean {
+  const indexed = indexClauseSentences(content);
+  if (indexed.some((sentence) => extractClausePredicate(sentence.text, path, heading, { v2: true })?.formEnum === "NAMED_ACTOR_MAY")) return true;
+  return indexed.some((sentence) => isMayLead(sentence.text));
+}
+
+function carriedQualifierSpans(
+  content: string,
+  grant: SourceGrant,
+  grants: SourceGrant[],
+  path: readonly string[],
+  heading: string | null,
+): { spans: string[]; only: boolean } {
+  const indexed = indexClauseSentences(content);
+  const extra: string[] = [];
+  let only = false;
+  const take = (text: string, sentencePath: string) => {
+    if (!text) return;
+    if (grants.some((item) => item !== grant && item.path === sentencePath)) return;
+    if (isIndependentNamedMay(text, path, heading)) return;
+    for (const span of requiredQualifierSpans(text)) {
+      if (!extra.some((item) => p924Normalize(item) === p924Normalize(span))) extra.push(span);
+    }
+    if (/\bonly\b/i.test(text)) only = true;
+  };
+  const following = indexed.find((sentence) => sentence.path === grant.path && sentence.index === grant.index + 1);
+  if (following) take(following.text, following.path);
+  const neighbour = siblingSubunitText(content, grant.path);
+  if (neighbour) {
+    const neighbourSentence = indexed.find((sentence) => p924Normalize(sentence.text) === p924Normalize(neighbour) || p924Normalize(neighbour).includes(p924Normalize(sentence.text)));
+    take(neighbour, neighbourSentence?.path ?? "");
+  }
+  return { spans: extra, only };
+}
+
+function claimHonoursClauseQualifiers(claim: string, clauseText: string, carried: { spans: string[]; only: boolean }): boolean {
+  const qualifiers = [...requiredQualifierSpans(clauseText), ...carried.spans];
+  const normalizedClaim = p924Normalize(claim);
+  if (!qualifiers.every((span) => normalizedClaim.includes(p924Normalize(span)))) return false;
+  const clauseOnly = /\bonly\b/i.test(p924Normalize(clauseText)) || carried.only;
+  if (/\bonly\b/i.test(normalizedClaim) && !clauseOnly) return false;
+  if (clauseOnly && !/\bonly\b/i.test(normalizedClaim)) return false;
+  return true;
 }
 
 /**
- * The one named-may sentence the base guard selects for this question.
- * "not-named-may" means this unit is not that case. "withhold" means it is, and no single clause could be derived.
+ * The one named-may clause in the unit text that grants the asked act to the asked actor.
+ * "not-named-may" means this unit is not that case. "withhold" means it is, and no granting clause could be derived.
  */
 export function unguardedNamedMaySourceClause(
   content: string,
@@ -1101,16 +1223,14 @@ export function unguardedNamedMaySourceClause(
   heading: string | null | undefined,
 ): { status: "not-named-may" } | { status: "withhold" } | { status: "clause"; text: string } {
   const guard = granteeGuard("", content, { question, label });
-  if (guard.fires || guard.reason !== "same-body") return { status: "not-named-may" };
-  const selected = p924Normalize(selectedClauseSentence(guard.clause));
-  if (!selected) return { status: "withhold" };
-  const hits = indexClauseSentences(content).filter((item) => p924Normalize(item.text) === selected);
-  if (hits.length !== 1) return { status: "withhold" };
-  const text = hits[0]?.text ?? "";
-  const extracted = extractClausePredicate(text, path ?? [], heading ?? null, { v2: true });
-  if (!extracted || extracted.formEnum !== "NAMED_ACTOR_MAY" || !extracted.detActor) return { status: "not-named-may" };
-  if (!detActorMatchesAsked(extracted.detActor, question)) return { status: "withhold" };
-  return { status: "clause", text };
+  if (guard.fires) return { status: "not-named-may" };
+  const clausePath = [...(path ?? [])];
+  const clauseHeading = heading ?? null;
+  const namedMay = unitHasNamedMay(content, clausePath, clauseHeading) || guard.reason === "negative-same-body";
+  if (!namedMay) return { status: "not-named-may" };
+  const grant = chooseGrant(sourceGrants(content, question, clausePath, clauseHeading), question);
+  if (!grant) return { status: "withhold" };
+  return { status: "clause", text: grant.text };
 }
 
 /** No-bundle acceptance for one witness. Null leaves the span on the existing path. */
@@ -1123,12 +1243,18 @@ export function unguardedNamedMaySourceSpanClears(input: {
   spanText: string;
   servedClaim: string;
 }): boolean | null {
-  const derived = unguardedNamedMaySourceClause(input.content, input.question, input.label, input.path, input.heading);
-  if (derived.status === "not-named-may") return null;
-  if (derived.status === "withhold") return false;
+  const guard = granteeGuard("", input.content, { question: input.question, label: input.label });
+  if (guard.fires) return null;
+  const clausePath = [...(input.path ?? [])];
+  const clauseHeading = input.heading ?? null;
+  const namedMay = unitHasNamedMay(input.content, clausePath, clauseHeading) || guard.reason === "negative-same-body";
+  if (!namedMay) return null;
+  const grants = sourceGrants(input.content, input.question, clausePath, clauseHeading);
+  const grant = chooseGrant(grants, input.question);
+  if (!grant) return false;
   if (spanStraddlesClauses(input.spanText, input.content)) return false;
-  if (!spanInsideOneClause(input.spanText, derived.text)) return false;
-  if (!claimHonoursClauseQualifiers(input.servedClaim, derived.text)) return false;
+  if (!spanInsideOneClause(input.spanText, grant.text)) return false;
+  if (!claimHonoursClauseQualifiers(input.servedClaim, grant.text, carriedQualifierSpans(input.content, grant, grants, clausePath, clauseHeading))) return false;
   return true;
 }
 

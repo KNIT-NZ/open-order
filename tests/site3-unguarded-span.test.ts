@@ -549,6 +549,106 @@ test("no bundle derives one clause, and another form or a straddling span does n
   });
 });
 
+function bareHeld(content: string, question: string, text: string, claim = text, order = "SO 9094") {
+  const unit = {
+    sectionId: "so-9094",
+    citationLabel: order,
+    documentCorpus: "standing_orders",
+    heading: HEADING,
+    path: [...PATH],
+    sectionContent: content,
+  };
+  const span: WitnessSpan = { unit, citation: order, text, scope: text, kind: "sentence", listItems: [] };
+  return checkHolder(
+    { proposition: claim, text: claim, isFirstBottomLine: true },
+    span,
+    question,
+    { governingCheck: true, attestations: new Map(), setting: "House", servedClaim: claim },
+  );
+}
+
+test("derivation covers other guard reasons, the granting clause, carried qualifiers, and a list lead", () => {
+  const negative = [
+    "(1) A member may not withdraw a notice of motion after the House has risen.",
+    "(2) A member may withdraw a notice of motion before it is called.",
+    "(3) A member may move an amendment to the order paper.",
+  ].join("\n");
+  const negativeQuestion = "Can a member withdraw a notice of motion?";
+  const negativeIn = "A member may withdraw a notice of motion before it is called.";
+  const negativeOut = "A member may not withdraw a notice of motion after the House has risen.";
+  const noActor = [
+    "(1) The Clerk may withdraw a notice of motion after the debate has opened.",
+    "(2) A member may withdraw a notice of motion before it is called.",
+  ].join("\n");
+  const noActorQuestion = "May a notice of motion be withdrawn before it is called?";
+  const bareSibling = [
+    "(1) A member may withdraw a notice of motion before it is called.",
+    "(2) A member may withdraw a notice of motion.",
+  ].join("\n");
+  const qualifiedSibling = [
+    "(1) A member may withdraw a notice of motion.",
+    "(2) A member may withdraw a notice of motion before it is called.",
+  ].join("\n");
+  const asked = "Can a member withdraw a notice of motion?";
+  const askedBefore = "Can a member withdraw a notice of motion before it is called?";
+  const following = "(2) A member may withdraw a notice of motion.\nThe member may do so only before it is called.";
+  const neighbour = [
+    "(2) A member may withdraw a notice of motion.",
+    "(3) A withdrawal under paragraph (2) may be made only before it is called.",
+  ].join("\n");
+  const grant = "A member may withdraw a notice of motion.";
+  const withQualifier = "A member may withdraw a notice of motion only before it is called.";
+  const list = [
+    "(3) A member may—",
+    "(a) withdraw a notice of motion before it is called; or",
+    "(b) withdraw a notice of motion after the debate has opened.",
+  ].join("\n");
+  const listIn = "A member may— withdraw a notice of motion before it is called; or";
+  const listOut = "withdraw a notice of motion after the debate has opened.";
+  withFlags("1", "1", "1", () => {
+    assert.equal(granteeGuard("", negative, { question: negativeQuestion, label: "SO 9094" }).reason, "negative-same-body");
+    assert.equal(bareHeld(negative, negativeQuestion, negativeIn), null, "negative-same in span");
+    assert.equal(bareHeld(negative, negativeQuestion, negativeOut), "verify_holder_asked", "negative sibling");
+    assert.equal(bareHeld(negative, negativeQuestion, "A member may move an amendment to the order paper."), "verify_holder_asked", "different act");
+    assert.equal(granteeGuard("", noActor, { question: noActorQuestion, label: "SO 9094" }).reason, "no-asked-actor");
+    assert.equal(bareHeld(noActor, noActorQuestion, negativeIn), null, "no asked actor in span");
+    assert.equal(bareHeld(noActor, noActorQuestion, "The Clerk may withdraw a notice of motion after the debate has opened."), "verify_holder_asked", "no asked actor outside");
+    assert.equal(bareHeld(bareSibling, asked, "A member may withdraw a notice of motion."), null, "bare grant");
+    assert.equal(bareHeld(bareSibling, asked, negativeIn), "verify_holder_asked", "qualified sibling");
+    assert.equal(bareHeld(qualifiedSibling, askedBefore, negativeIn), null, "qualifier matches the question");
+    assert.equal(bareHeld(qualifiedSibling, askedBefore, grant), "verify_holder_asked", "bare sibling of a qualified grant");
+    assert.equal(bareHeld(following, asked, grant), "verify_holder_asked", "following qualifier dropped");
+    assert.equal(bareHeld(following, asked, grant, withQualifier), null, "following qualifier honoured");
+    assert.equal(bareHeld(neighbour, asked, grant), "verify_holder_asked", "neighbouring qualifier dropped");
+    assert.equal(bareHeld(neighbour, asked, grant, withQualifier), null, "neighbouring qualifier honoured");
+    assert.equal(bareHeld(list, asked, listIn), null, "list lead in span");
+    assert.equal(bareHeld(list, asked, listOut), "verify_holder_asked", "list sibling");
+    assert.equal(bareHeld(list, asked, "A member may— withdraw a notice of motion before it is called; or withdraw a notice of motion after the debate has opened."), "verify_holder_asked", "list paragraph");
+    const other = { ...bundleOf(DIFF_QUAL), attestation: { ...bundleOf(DIFF_QUAL).attestation, formEnum: "NON_MODAL_OR_AMBIGUOUS" as const } };
+    const negativeUnit = {
+      sectionId: "so-9094",
+      citationLabel: "SO 9094",
+      documentCorpus: "standing_orders" as const,
+      heading: HEADING,
+      path: [...PATH],
+      sectionContent: negative,
+    };
+    const negativeSpan: WitnessSpan = { unit: negativeUnit, citation: "SO 9094", text: negativeIn, scope: negativeIn, kind: "sentence", listItems: [] };
+    assert.equal(checkHolder(
+      { proposition: negativeIn, text: negativeIn, isFirstBottomLine: false },
+      negativeSpan,
+      negativeQuestion,
+      { governingCheck: true, attestations: new Map([["so-9094", other]]), setting: "House", servedClaim: negativeIn },
+    ), "verify_holder_asked", "other form on a negative-same unit");
+  });
+  withFlags("1", "1", undefined, () => {
+    assert.equal(bareHeld(negative, negativeQuestion, negativeOut), null, "selector off negative sibling");
+    assert.equal(bareHeld(noActor, noActorQuestion, "The Clerk may withdraw a notice of motion after the debate has opened."), null, "selector off no asked actor");
+    assert.equal(bareHeld(following, asked, grant), null, "selector off dropped qualifier");
+    assert.equal(bareHeld(list, asked, "A member may— withdraw a notice of motion before it is called; or withdraw a notice of motion after the debate has opened."), null, "selector off list paragraph");
+  });
+});
+
 test("the selector does not change which unit is admitted", () => {
   const admit = (entry: Item, bundle: GranteeAttestationBundle | null) => createHybridAdmissionGuards(entry.question, {
     setting: "House",
