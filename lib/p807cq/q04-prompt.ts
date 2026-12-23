@@ -113,22 +113,34 @@ export function scopeProseKeepFromEnv(env: NodeJS.ProcessEnv = process.env): boo
 }
 
 /**
- * Scope lines the prompt tells the model to write begin
- * `SCOPE <Speaker ruling label>: source ACTOR ... | ACTION ... | OBJECT ... | PROCEEDING ...`
- * and end with the different-act line, the unknown line, or the verdict copied into that line.
- * A bracket label or the words Speaker ruling is the same label.
- * A bare ruling id before a colon, or the slot line under any other label, is still removed.
+ * A ruling id in the label, such as 20/1, in any spelling of the label around it.
+ * This is the prefix of a scratchpad SCOPE line.
  */
-const SCOPE_LABEL_PREFIX = /^\s*scope\s+(?:<[^>\n]*>|\[[^\]\n]*\]|speakers?['\u2019]?s?\s+rulings?\b|sr\s*\d+\/\d+\b|\d+\/\d+\s*(?::|$))/i;
-const SCOPE_LABEL_BODY = /\bsource\s+actor\b[^|\n]*\|\s*action\b[^|\n]*\|\s*object\b[^|\n]*\|\s*proceeding\b|\bcondition\s+the\s+ruling\s+attaches\s*:/i;
+const RULING_ID_PREFIX = /^\s*scope\s+\S.*\b\d+\/\d+\b/i;
+
+/**
+ * The prompt slot line, including a broken or reordered one.
+ * A pipe and a slot name are enough; the label spelling does not matter.
+ */
+const SCOPE_SLOT_BODY = /\|[\s\S]*\b(?:source\s+actor|action|object|proceeding)\b|\b(?:source\s+actor|action|object|proceeding)\b[\s\S]*\|/i;
+
+/**
+ * Ordinary prose is one sentence: "Scope" and then words.
+ * A ruling id or a slot body is still a scratchpad line.
+ * Any other character means the line is a label or is ambiguous.
+ */
+const ORDINARY_SCOPE_PROSE = /^\s*Scope\s+[a-z][A-Za-z0-9'\u2019/]*(?:\s+[A-Za-z0-9][A-Za-z0-9'\u2019/]*)*[.?!]?\s*$/;
 
 function scopeScratchpadLabel(line: string): boolean {
-  return SCOPE_LABEL_PREFIX.test(line) || (/^\s*scope\s+/i.test(line) && SCOPE_LABEL_BODY.test(line));
+  if (RULING_ID_PREFIX.test(line)) return true;
+  if (SCOPE_SLOT_BODY.test(line)) return true;
+  return !ORDINARY_SCOPE_PROSE.test(line);
 }
 
 function scratchpadLine(line: string, keepScopeProse: boolean): boolean {
-  if (!keepScopeProse || !/^\s*scope\s+/i.test(line)) return SCRATCHPAD_LINE.test(line);
-  return scopeScratchpadLabel(line);
+  if (!keepScopeProse) return SCRATCHPAD_LINE.test(line);
+  if (/^\s*scope(?:\s|$)/i.test(line)) return scopeScratchpadLabel(line);
+  return SCRATCHPAD_LINE.test(line);
 }
 
 function partHeadingKind(line: string): 1 | 2 | 3 | null {
