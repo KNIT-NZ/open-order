@@ -376,7 +376,7 @@ function knownWord(word: string): boolean {
 /** "debating" is the participle of a place word. "oral" is an adjective the standing orders use. */
 function ordinaryAdjective(word: string): boolean {
   if (PLACE_SPECIFIER.test(word)) return true;
-  if (/^(?:morning|afternoon|evening|night|noon|midday)$/i.test(word)) return true;
+  if (timeOfDay(word)) return true;
   if (/ing$/i.test(word)) {
     const stem = word.replace(/ing$/i, "");
     return knownWord(stem) || knownWord(`${stem}e`) || knownWord(word);
@@ -485,17 +485,21 @@ function verbForms(verb: string): string[] {
   return [...forms];
 }
 
+/** A part of the day. Twilight, dawn and dusk are that class, as morning and evening are. */
+function timeOfDay(word: string): boolean {
+  return /^(?:morning|afternoon|evening|night|noon|midday|twilight|dawn|dusk)s?$/i.test(word);
+}
+
 /**
  * The finite verb, or the participle after the copula, places or measures the scope.
- * The lemma must be that verb, not a longer word that only shares its prefix.
- * An unrecognised verb does not, and a following preposition does not make it do so.
+ * The lemma must be that verb. A vocabulary word is not a placement merely by being one,
+ * and a longer word that only shares a prefix is not that verb.
  */
 function verbPlacesOrMeasures(verb: string): boolean {
   const forms = verbForms(verb);
   if (forms.some((item) => /^(?:follow|follows|following)$/i.test(item))) return false;
-  const placed = /^(?:cover|concern|allow|apply|appl|extend|reach|govern|include|includ|span|sit|lie|fall|permit|object|encompass|embrace|embrac|rest|confine|confin|locate|locat|run|bound|base)$/i;
-  if (forms.some((item) => placed.test(item))) return true;
-  return forms.some((item) => item.length >= 4 && PARLIAMENTARY_TOPIC.has(item) && !isLikenessWord(item));
+  const placed = /^(?:cover|concern|allow|apply|appl|extend|reach|govern|include|includ|span|sit|lie|fall|permit|object|encompass|embrace|embrac|rest|confine|confin|locate|locat|run|bound|base|measure|occupy|comprise|fill|hold|limit|contain|place)$/i;
+  return forms.some((item) => placed.test(item));
 }
 
 /** "any member to object" measures what the scope permits. "to the debate" is a preposition, not this. */
@@ -540,6 +544,7 @@ function participleBound(text: string): boolean {
   if (likenessVerb(participle, object)) return false;
   if (bareHouse(object) && EXTENT_WORD.test(participle)) return false;
   if (!positivelyAPlace(object)) return false;
+  if (/^(?:with|for)$/i.test(prep) && !EXTENT_WORD.test(participle) && !verbPlacesOrMeasures(participle)) return false;
   return EXTENT_WORD.test(participle) || verbPlacesOrMeasures(participle);
 }
 
