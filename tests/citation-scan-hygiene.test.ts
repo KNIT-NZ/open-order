@@ -95,6 +95,19 @@ test("a joiner word followed by a digit or underscore is not a joiner", () => {
   ]);
 });
 
+test("a joiner that ends at the following group still splits that group", () => {
+  const rows = (input: string) => assessCitations(input, [SO("SO 1")]).mentions.map((mention) => [mention.where, mention.kind, mention.ref, mention.status]);
+  for (const word of ["and", "or", "plus"]) {
+    assert.deepEqual(rows(`[SO 1 ${word}(note)]`), [
+      ["bracket", "standing_order", "SO 1", "grounded"],
+      ["bracket", "residue", "(note)", "ungrounded"],
+    ], word);
+  }
+  assert.deepEqual(rows("[SO 1 andx(note)]"), [
+    ["bracket", "standing_order", "SO 1", "grounded"],
+  ]);
+});
+
 test("a one-level group after a joiner is residue and an unclosed tail stays linear", () => {
   const rows = (input: string) => assessCitations(input, [SO("SO 1")]).mentions.map((mention) => [mention.where, mention.kind, mention.ref, mention.status]);
   assert.deepEqual(rows("[SO 1, (note)]"), [
@@ -129,6 +142,24 @@ test("a one-level group after a joiner is residue and an unclosed tail stays lin
   assert.ok(widest <= k * 16_000 + c, `group 16k ${widest}`);
   assert.ok(wider <= base * 4.5 + c, `group 1k ${base} 4k ${wider}`);
   assert.ok(widest <= wider * 4.5 + c, `group 4k ${wider} 16k ${widest}`);
+});
+
+test("an unclosed group followed by tabs stays inside the one-level watermark bound", () => {
+  const stepsFor = (tabs: number) => {
+    const steps: ScanSteps = { count: 0 };
+    const graded = assessCitations(`[SO 1, (${"\t".repeat(tabs)}x]`, [SO("SO 1")], { steps });
+    assert.deepEqual(graded.mentions.map((mention) => mention.ref), ["SO 1"], String(tabs));
+    return steps.count;
+  };
+  const small = stepsFor(80);
+  const mid = stepsFor(160);
+  const large = stepsFor(320);
+  // Eight steps per tab, plus a small fixed cost. Dropping the watermark entry check or its store adds one step per tab.
+  assert.ok(small <= 8 * 80 + 64, `80 ${small}`);
+  assert.ok(mid <= 8 * 160 + 64, `160 ${mid}`);
+  assert.ok(large <= 8 * 320 + 64, `320 ${large}`);
+  assert.ok(mid - small <= 8 * 80 + 16, `80 ${small} 160 ${mid}`);
+  assert.ok(large - mid <= 8 * 160 + 16, `160 ${mid} 320 ${large}`);
 });
 
 test("list gaps bind a shared edition only when they are joiners", () => {
