@@ -293,24 +293,44 @@ function clauseTokens(clause: string, first: boolean): string[] {
   return contentTokens(rest);
 }
 
-/** A preposition that places scope in a proceeding, when the subject is not being equated with one. */
-function locatingPhrase(text: string): boolean {
-  const found = text.match(/^(?:about|between|among|within|during|into|across|in|for)\s+(?:the\s+|a\s+|an\s+|this\s+|that\s+)?(\p{L}+)/iu);
-  const noun = found?.[1] ?? "";
-  return !!noun && !DUMMY_NOUN.test(noun);
+/** Where a scope sentence places the scope itself: the committee, the debate, the Chamber, the sitting. */
+function scopeLocus(word: string): boolean {
+  return /^(?:committees?|debates?|chambers?|sittings?)$/i.test(word);
+}
+
+function phraseNoun(text: string): string {
+  const found = text.match(/^(?:about|between|among|within|during|into|across|in|on|for|to)\s+(?:the\s+|a\s+|an\s+|this\s+|that\s+)?(\p{L}+)/iu);
+  return found?.[1] ?? "";
+}
+
+/** The noun a locating or extent phrase points at. */
+function aimedNoun(text: string): string {
+  const found = text.match(/\b(?:about|between|among|within|during|into|across|in|on|for|to|like|as)\s+(?:the\s+|a\s+|an\s+|this\s+|that\s+)?(\p{L}+)/iu);
+  return found?.[1] ?? "";
 }
 
 /**
- * Scope of a proceeding, plus a copula, equates that proceeding with another one.
- * The complement's word does not matter, and a modal in front of the copula does not.
- * Extent ("limited to", "narrow") and location ("in", "about", "between") are not that relation.
+ * Scope of a proceeding is equated with another proceeding.
+ * A preposition or an extent word does not prevent that: "about the replica",
+ * "limited to the House", and "narrow like the House" still equate.
+ * "about the committee" and "limited to the Chamber" locate the scope itself.
  */
 function equatesProceeding(subject: string, text: string, copular: boolean): boolean {
   if (!subject || !copular) return false;
-  if (EXTENT_WORD.test(headWord(text)) || locatingPhrase(text)) return false;
+  if (/\blike\b/i.test(text)) return true;
   if (/\b(?:treated|considered|regarded|deemed)\b/i.test(text)) return true;
+  const aimed = aimedNoun(text);
+  if (aimed) return !scopeLocus(aimed);
+  const linked = text.match(/^(?:the|a|an)\s+\p{L}+\s+(?:of|for)\s+(?:the|a|an|this|that)\s+(\p{L}+)/iu);
+  if (linked) return !scopeLocus(linked[1] ?? "");
   if (/^(?:the|a|an)\s+\p{L}/iu.test(text)) return true;
   return /^[\p{L}]{4,}ed$/iu.test(text);
+}
+
+/** A preposition that places scope in its own committee, debate, Chamber, or sitting. */
+function locatingPhrase(text: string): boolean {
+  const noun = phraseNoun(text);
+  return !!noun && scopeLocus(noun) && !DUMMY_NOUN.test(noun);
 }
 
 /**
@@ -326,8 +346,8 @@ function ordinaryComplement(complement: string, copular: boolean, subject: strin
   if (EXTENT_WORD.test(head)) return true;
   if (locatingPhrase(text)) return true;
   if (/^\d+\s*\/\s*\d+\s+of\s+(?:the|a|an)\b/i.test(text)) return true;
-  const linked = text.match(/^(?:the|a|an)\s+\p{L}+\s+(?:of|for)\s+(?:the|a|an|this|that)\s+\p{L}+/iu);
-  if (!subject && linked) return true;
+  const linked = text.match(/^(?:the|a|an)\s+\p{L}+\s+(?:of|for)\s+(?:the|a|an|this|that)\s+(\p{L}+)/iu);
+  if (linked && (!subject || scopeLocus(linked[1] ?? ""))) return true;
   if (!subject && /^(?:may|might|can|could|shall|should|will|would)$/i.test(verb) && /^[\p{L}]{4,}ed$/iu.test(text)) return true;
   const single = text.match(/^(?:the|a|an)\s+(\p{L}+)$/iu);
   if (single && copular && !subject) {
@@ -337,6 +357,7 @@ function ordinaryComplement(complement: string, copular: boolean, subject: strin
   if (copular) return false;
   const last = contentTokens(text).filter((word) => !/^(?:the|a|an|of|to|and|as|earlier|later)$/i.test(word)).at(-1) ?? "";
   if (subject && sameNoun(last, subject)) return false;
+  if (subject && /^(?:the|a|an)\s+\p{L}+$/iu.test(text) && !scopeLocus(last)) return false;
   return /^when\b/i.test(text) || (!!last && !DUMMY_NOUN.test(last));
 }
 
