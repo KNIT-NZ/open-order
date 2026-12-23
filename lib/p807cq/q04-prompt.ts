@@ -175,6 +175,7 @@ function contentTokens(text: string): string[] {
 function verbIndex(tokens: string[]): number {
   let weak = -1;
   let finite = -1;
+  let later = -1;
   for (let i = 0; i < tokens.length; i += 1) {
     const word = plainWord(tokens[i] ?? "");
     if (!word || instrumentWord(word)) continue;
@@ -182,11 +183,19 @@ function verbIndex(tokens: string[]): number {
       finite = i;
       break;
     }
-    if (weak < 0 && wordIsVerb(tokens[i] ?? "")) weak = i;
+    if (!wordIsVerb(tokens[i] ?? "")) continue;
+    if (weak < 0) weak = i;
+    else later = i;
   }
   if (finite >= 0 && weak >= 0 && weak < finite) {
     const between = tokens.slice(weak + 1, finite).map(plainWord).join(" ");
     if (!/\b(?:when|that|which|who|whom|whose|if|because|while|where|before|after)\b/i.test(between)) return finite;
+  }
+  if (weak >= 0 && later >= 0) {
+    const word = plainWord(tokens[weak] ?? "");
+    const between = tokens.slice(weak + 1, later).map(plainWord).join(" ");
+    const plural = /s$/i.test(word) && !/(?:ies|es|ed)$/i.test(word);
+    if (plural && !/\b(?:when|that|which|who|whom|whose|if|because|while|where|before|after)\b/i.test(between)) return later;
   }
   if (weak >= 0) return weak;
   return finite;
@@ -257,25 +266,26 @@ function predicateComplement(bare: string): string {
   return verbAt < 0 ? "" : tokens.slice(verbAt + 1).join(" ");
 }
 
-/** The complement names a place, body, proceeding, or other real referent. */
-function complementRefers(complement: string): boolean {
-  const determiner = /\b(?:the|a|an|this|that|these|those|any|its)\s+(\p{L}[\p{L}'-]*)/giu;
-  let found = determiner.exec(complement);
-  while (found) {
-    const noun = found[1] ?? "";
-    const after = complement.slice(found.index + found[0].length);
-    const slot = /^(?:actors?|actions?|objects?|proceedings?)$/i.test(noun);
-    if (!DUMMY_NOUN.test(noun) && (!slot || /^\s+of\b/i.test(after))) return true;
-    found = determiner.exec(complement);
+/** What ordinary scope prose is about: a place, a body, a person, or a proceeding. */
+const ORDINARY_REFERENT = /^(?:chambers?|houses?|votes?|motions?|members?|committees?|sittings?|debates?|parliaments?|divisions?|speakers?|rulings?|bills?|questions?|seats?|business|galleries|gallery)$/i;
+
+function headWord(text: string): string {
+  const skip = /^(?:the|a|an|of|to|into|within|between|among|across|in|on|at|for|from|with|by|and|or|not|very|so|too|still|its|this|that|these|those|any|all|be|been|being)$/i;
+  for (const word of contentTokens(text)) {
+    if (skip.test(word) || /^\d/.test(word)) continue;
+    return word;
   }
-  const preposition = /\b(?:to|into|within|between|among|across|during|when|while|where|of)\s+(?:the\s+|a\s+|an\s+|this\s+|that\s+|any\s+)?(\p{L}[\p{L}'-]*)/giu;
-  found = preposition.exec(complement);
-  while (found) {
-    const noun = found[1] ?? "";
-    if (!DUMMY_NOUN.test(noun) && !/^(?:the|a|an|of|to|and)$/i.test(noun)) return true;
-    found = preposition.exec(complement);
-  }
-  return false;
+  return "";
+}
+
+/**
+ * A slot name heading the complement is the scratchpad slot.
+ * "the object of the vote" stays an ordinary noun phrase.
+ */
+function slotComplement(complement: string): boolean {
+  const text = complement.replace(/^(?:be|been|being)\s+/i, "").trim();
+  if (!/^(?:the|a|an)\s+(?:actors?|actions?|objects?|proceedings?)\b/i.test(text)) return false;
+  return !/^the\s+objects?\s+of\s+the\s+(?:vote|motion)\b/i.test(text);
 }
 
 function extentComplement(complement: string): boolean {
@@ -286,6 +296,21 @@ function extentComplement(complement: string): boolean {
 function clauseTokens(clause: string, first: boolean): string[] {
   const rest = first ? clause.replace(/^scope\s+/i, "") : clause;
   return contentTokens(rest);
+}
+
+/** The complement itself is ordinary. A following referent does not rescue a verdict or a slot. */
+function ordinaryComplement(complement: string, copular: boolean): boolean {
+  const text = complement.replace(/^(?:be|been|being)\s+/i, "").trim();
+  if (!text || /^(?:who|what|which|whom|whose)\b/i.test(text)) return false;
+  if (copular && /^the\s+objects?\s+of\s+the\s+(?:vote|motion)\b/i.test(text)) return true;
+  if (copular && slotComplement(text)) return false;
+  const head = headWord(text);
+  if (!head || DUMMY_NOUN.test(head)) return false;
+  if (EXTENT_WORD.test(head) || extentComplement(text.replace(/\s+(?:to|into|within|between|among|across|in|during)\s+.*$/i, ""))) return true;
+  if (/ed$/i.test(head) && head.length >= 5) return true;
+  if (/^(?:object|suspend|apply|agree|differ|cite|sit|remain)$/i.test(head) && !/^(?:the|a|an)\s/i.test(text)) return true;
+  if (copular) return ORDINARY_REFERENT.test(head);
+  return ORDINARY_REFERENT.test(head) || contentTokens(text).some((word) => ORDINARY_REFERENT.test(word)) || /^when\b/i.test(text);
 }
 
 /** The predicate locates scope, measures its extent, or is an ordinary intransitive verb. */
@@ -305,9 +330,8 @@ function ordinaryPredicate(bare: string): boolean {
   const verb = plainWord(tokens[verbAt] ?? "");
   const complement = tokens.slice(verbAt + 1).join(" ");
   if (!complement) return true;
-  if (/^(?:may|might|must|shall|should|can|could|will|would)$/i.test(verb)) return true;
-  if (/^(?:who|what|which|whom|whose)\b/i.test(complement)) return false;
-  return complementRefers(complement) || extentComplement(complement);
+  const copular = /^(?:is|are|was|were|be|been|being|am|remains?|appears?|seems?|looks?|stays?|may|might|must|shall|should|can|could|will|would)$/i.test(verb);
+  return ordinaryComplement(complement, copular);
 }
 
 /**

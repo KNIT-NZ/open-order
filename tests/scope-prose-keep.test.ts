@@ -173,6 +173,14 @@ const LABEL_LINES = [
   "SCOPE of the ruling is the sameact [SO 9001].",
   "SCOPE of the custom ruling: conditions attached: leave [SO 9001].",
   "SCOPE of the custom ruling: limit the ruling attaches: leave [SO 9001].",
+  "SCOPE of the ruling is analogous to the House [SO 9001].",
+  "SCOPE of the ruling is the counterpart of the ruling [SO 9001].",
+  "SCOPE of the ruling is the twin [SO 9001].",
+  "SCOPE of the ruling may be analogous [SO 9001].",
+  "SCOPE of the ruling may be comparable [SO 9001].",
+  "SCOPE of the ruling may be on all fours [SO 9001].",
+  "SCOPE of the ruling may be who the House does suspend [SO 9001].",
+  "SCOPE of the ruling is the actor of the House [SO 9001].",
 ];
 
 const UNCHANGED_LINES = [
@@ -308,7 +316,7 @@ describe("scope prose keep", { concurrency: 1 }, () => {
       });
     }
     assert.equal(compared, samples.length * OFF_VALUES.length);
-    assert.equal(identity, "660f184b23d51349d1b0dba6c4ee684b081f1fe6f28923c9df5aed3fd0a786c2");
+    assert.equal(identity, "3a4babda3e5c728f2d3aa8867b71f8b90d5193d5040defce81f30d6da1ed6efb");
   });
 
   test("on keeps ordinary Scope prose and strips labels and ambiguous lines", () => {
