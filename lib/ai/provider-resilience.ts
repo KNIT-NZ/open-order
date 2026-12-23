@@ -244,8 +244,23 @@ function shouldRetryOnce(diagnostic: Omit<AiFailureDiagnostic, "attempts" | "ela
 }
 
 /**
+ * Default off. Exactly "1" gives query.plan one HTTP 5xx retry in the
+ * zero-billed tester lane, the same retry answer validation and source
+ * verification already have. Any other value leaves that lane at one planning
+ * attempt. Production retries are unchanged either way.
+ */
+export const PLANNER_RETRY_ENV = "OPEN_ORDER_PLANNER_RETRY";
+
+export function plannerRetryFromEnv(
+  env: { readonly [key: string]: string | undefined } = process.env,
+): boolean {
+  return env[PLANNER_RETRY_ENV] === "1";
+}
+
+/**
  * True in the opt-in zero-billed tester lane. Application retries are disabled
- * there, except one HTTP 5xx retry for answer validation and one for source verification.
+ * there, except one HTTP 5xx retry for answer validation, one for source
+ * verification, and, when OPEN_ORDER_PLANNER_RETRY is exactly "1", one for planning.
  */
 export function zeroBilledTesterMode(): boolean {
   return process.env.OPEN_ORDER_INFERENCE_MODE?.trim() === "zero-billed-test";
@@ -259,11 +274,13 @@ export function zeroBilledTesterMode(): boolean {
  * that wait plus the reserve would meet the stream deadline, or when the
  * caller's AbortSignal has already aborted. The zero-billed tester lane skips
  * it too, except answer validation and source verification, which each keep
- * this one HTTP 5xx retry. An abort during the wait clears the timer and
- * rejects with that signal's AbortError, or with the deadline AbortError when
- * the signal has none. Callers that already sit inside this function pass
- * retryOwned so they do not start a second retry. This module stays free of
- * Node-only imports because the browser bundle loads it for diagnostic codes.
+ * this one HTTP 5xx retry. Planning keeps it in that lane only when
+ * OPEN_ORDER_PLANNER_RETRY is exactly "1". An abort during the wait clears the
+ * timer and rejects with that signal's AbortError, or with the deadline
+ * AbortError when the signal has none. Callers that already sit inside this
+ * function pass retryOwned so they do not start a second retry. This module
+ * stays free of Node-only imports because the browser bundle loads it
+ * for diagnostic codes.
  */
 export async function runClaimValidationWithRetry<T>(input: {
   invoke: () => Promise<T>;
@@ -288,6 +305,14 @@ export async function runClaimValidationWithRetry<T>(input: {
    * tester lane still allows one retry, and only for HTTP 500, 502, 503, or 504.
    */
   sourceVerification?: boolean;
+  /**
+   * Env for OPEN_ORDER_PLANNER_RETRY. Tests pass a plain object so they do not
+   * change process.env. Production callers leave it unset. The selector is on
+   * only when the value is exactly "1". With it on, phase planning keeps one
+   * HTTP 5xx retry in the zero-billed tester lane. With it off, that lane stays
+   * at one planning attempt.
+   */
+  plannerRetryEnv?: { readonly [key: string]: string | undefined };
   /**
    * Overrides the process lane for this call. Tests pass it so they do not
    * change OPEN_ORDER_INFERENCE_MODE. Production callers leave it unset.
@@ -348,6 +373,7 @@ async function performProviderRetry<T>(input: {
   emitted?: () => boolean;
   answerValidation?: boolean;
   sourceVerification?: boolean;
+  plannerRetryEnv?: { readonly [key: string]: string | undefined };
   testerLane?: boolean;
   signal?: AbortSignal;
 }): Promise<{ value: T; attempts: number }> {
@@ -356,12 +382,14 @@ async function performProviderRetry<T>(input: {
   const deadlineAt = input.deadlineAt ?? input.requestStartedAt + ANSWER_STREAM_DEADLINE_MS;
   const phase = input.phase ?? "claim_validation";
   // Answer validation and source verification each keep a single 5xx retry in
-  // the tester lane. Other stages, including callers that share this default
-  // phase, stay at one attempt there. The status check below still refuses 429 and 4xx.
+  // the tester lane. query.plan keeps that same retry only when the selector is
+  // exactly "1". Other stages, including callers that share this default phase,
+  // stay at one attempt there. The status check below still refuses 429 and 4xx.
   const validateRetry = input.answerValidation === true && phase === "claim_validation";
   const verifyRetry = input.sourceVerification === true && phase === "claim_validation";
+  const planRetry = phase === "planning" && plannerRetryFromEnv(input.plannerRetryEnv);
   const testerLane = input.testerLane ?? zeroBilledTesterMode();
-  const maxAttempts = testerLane && !validateRetry && !verifyRetry ? 1 : STAGE_MAX_ATTEMPTS;
+  const maxAttempts = testerLane && !validateRetry && !verifyRetry && !planRetry ? 1 : STAGE_MAX_ATTEMPTS;
   const operationStartedAt = now();
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
     try {
