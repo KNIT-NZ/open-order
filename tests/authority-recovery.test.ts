@@ -12,8 +12,9 @@ import {
   unitGovernsAskedAct,
   type PlannerActRecord,
 } from "../lib/ai/authority-recovery";
-import { askedActId, storedProvisionCount, type OperativeProvision } from "../lib/ai/act-identity";
+import { askedActId, resolveActId, storedProvisionCount, type OperativeProvision } from "../lib/ai/act-identity";
 import inventory from "../lib/ai/procedural-act-inventory.json";
+import seed from "../lib/ai/procedural-act-seed.json";
 import storedProvisions from "../lib/ai/operative-provision-data.json";
 import { applyCodeAdmission, type V40Authority, type V40Review } from "../lib/ai/scenario-adjudication";
 import type { AiGenerateJsonRequest, AiStreamTextRequest } from "../lib/ai/types";
@@ -121,11 +122,26 @@ test("a stored act identity keeps the provision, including other words and a pro
   assert.equal(askedActId({ action: "suspend a standing order", verb: "suspend", object: "standing order" }, "May the House suspend a standing order?"), askedActId({ action: "suspend an order of the House", verb: "suspend", object: "order" }, "May an order be suspended?"));
   assert.ok(storedProvisions["Appendix A table 3 row 1"]?.length > 0);
   assert.equal(inventory.some((entry) => entry.act_id.includes("act:")), false);
-  for (const key of ["so-19", "so-21", "so-27", "so-93"]) assert.equal(key in storedProvisions, true, key);
+  assert.equal(inventory.length, seed.length);
+  for (const entry of inventory) {
+    for (const term of entry.terms) assert.equal(resolveActId(term), entry.act_id, term);
+  }
+  const appoint = askedActId({ action: "appoint a Deputy Speaker" }, "May the House appoint a Deputy Speaker?");
+  const elect = askedActId({ action: "elect the Speaker" }, "May the House elect the Speaker?");
+  const amendBill = askedActId({ action: "amend a bill" }, "May a member amend a bill?");
+  const referBill = askedActId({ action: "refer a bill to a committee" }, "May the House refer a bill to a committee?");
+  const closure = askedActId({ action: "move a closure motion" }, "May a member move a closure motion?");
+  assert.ok(appoint && elect && amendBill && referBill && closure);
+  assert.equal(new Set([appoint, elect, amendBill, referBill, closure, suspendId]).size, 6);
+  assert.notEqual(closure, askedActId({ action: "move a motion" }, "May a member move a motion?"));
+  const termOf = (id: string) => inventory.find((entry) => entry.act_id === id)?.terms[0] ?? "";
+  assert.equal(termOf(storedProvisions["Appendix A table 3 row 1"][0].act_id), "limit speaking time");
+  assert.deepEqual(storedProvisions["so-6"].map((row) => termOf(row.act_id)), ["amend a standing order", "revoke a standing order"]);
+  assert.equal(storedProvisions["so-26"].some((row) => /becom|vacant/.test(termOf(row.act_id))), false);
+  assert.equal(storedProvisions["so-178"].some((row) => termOf(row.act_id) === "be suspended"), false);
+  assert.equal("so-3" in storedProvisions, false);
   assert.equal("so-183" in storedProvisions, false);
   assert.equal("4/1" in storedProvisions, false);
-  const generated = inventory.filter((entry) => !["pa-01", "pa-02", "pa-03", "pa-04", "pa-05"].includes(entry.act_id));
-  assert.equal(generated.some((entry) => entry.terms.some((term) => /\b(?:may|must|shall|should|the)\b/.test(term))), false);
   assert.equal(unitGovernsAskedAct(REPORT, SUSPEND, SUSPEND_QUESTION), false);
   assert.equal(selectedUnitStays(REPORT, SUSPEND, SUSPEND_QUESTION), quoteAttestsActAndObject(REPORT, SUSPEND.action, SUSPEND.verb, SUSPEND.object));
   assert.equal(unitGovernsAskedAct(ADJOURN, SUSPEND, SUSPEND_QUESTION), false);

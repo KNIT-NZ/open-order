@@ -36,7 +36,9 @@ const STORED = provisions as Record<string, OperativeProvision[]>;
 const E_FINAL = new Set([
   "move", "name", "state", "note", "close", "use", "require", "notice", "revoke", "include",
   "provide", "decide", "vote", "divide", "continue", "determine", "propose", "oppose",
-  "prescribe", "approve",
+  "prescribe", "approve", "observe", "declare", "become", "revise", "debate", "introduce",
+  "conclude", "receive", "agree", "resume", "recognise", "recognize", "raise", "serve",
+  "cause", "change",
 ]);
 
 export function verbLemma(word: string): string {
@@ -48,6 +50,8 @@ export function verbLemma(word: string): string {
   else if (value.endsWith("ed") && value.length > 4) value = value.slice(0, -2);
   else if (value.endsWith("es") && value.length > 4) value = value.slice(0, -2);
   else if (value.endsWith("s") && value.length > 4 && !value.endsWith("ss")) value = value.slice(0, -1);
+  const doubled = value.length > 3 ? value.at(-1) : "";
+  if (doubled && doubled === value.at(-2) && !"aeious".includes(doubled)) value = value.slice(0, -1);
   if (E_FINAL.has(`${value}e`)) value = `${value}e`;
   return value;
 }

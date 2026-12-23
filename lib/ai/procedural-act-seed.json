@@ -42,5 +42,110 @@
       "speak to a question",
       "speak twice to a question"
     ]
+  },
+  {
+    "act_id": "pa-06",
+    "terms": [
+      "move a closure motion",
+      "close the debate"
+    ]
+  },
+  {
+    "act_id": "pa-07",
+    "terms": [
+      "amend a standing order",
+      "amend standing orders"
+    ]
+  },
+  {
+    "act_id": "pa-08",
+    "terms": [
+      "revoke a standing order",
+      "revoke standing orders"
+    ]
+  },
+  {
+    "act_id": "pa-09",
+    "terms": [
+      "amend a bill",
+      "amend an amendment"
+    ]
+  },
+  {
+    "act_id": "pa-10",
+    "terms": [
+      "refer a bill to a committee",
+      "refer a bill"
+    ]
+  },
+  {
+    "act_id": "pa-11",
+    "terms": [
+      "elect the Speaker",
+      "elect a Speaker",
+      "election of a Speaker",
+      "election of the Speaker"
+    ]
+  },
+  {
+    "act_id": "pa-12",
+    "terms": [
+      "appoint a Deputy Speaker",
+      "appoint the Deputy Speaker",
+      "appoint a member to be Deputy Speaker"
+    ]
+  },
+  {
+    "act_id": "pa-13",
+    "terms": [
+      "limit speaking time",
+      "speaking time limit",
+      "time limit for a speech",
+      "time limit for a debate"
+    ]
+  },
+  {
+    "act_id": "pa-14",
+    "terms": [
+      "cast a vote",
+      "cast the vote"
+    ]
+  },
+  {
+    "act_id": "pa-15",
+    "terms": [
+      "record an abstention"
+    ]
+  },
+  {
+    "act_id": "pa-16",
+    "terms": [
+      "decide an election",
+      "decide the election"
+    ]
+  },
+  {
+    "act_id": "pa-17",
+    "terms": [
+      "suspend the committee"
+    ]
+  },
+  {
+    "act_id": "pa-18",
+    "terms": [
+      "put the question"
+    ]
+  },
+  {
+    "act_id": "pa-19",
+    "terms": [
+      "resume the Chair"
+    ]
+  },
+  {
+    "act_id": "pa-20",
+    "terms": [
+      "move an amendment"
+    ]
   }
 ]
