@@ -382,21 +382,25 @@
   "so-21": [
     {
       "act_id": "pa-699",
-      "deontic": "may_not"
+      "deontic": "may_not",
+      "setting": "on the election of a Speaker"
     },
     {
       "act_id": "pa-700",
-      "deontic": "may_not"
+      "deontic": "may_not",
+      "setting": "on the election of a Speaker"
     }
   ],
   "SO 21": [
     {
       "act_id": "pa-699",
-      "deontic": "may_not"
+      "deontic": "may_not",
+      "setting": "on the election of a Speaker"
     },
     {
       "act_id": "pa-700",
-      "deontic": "may_not"
+      "deontic": "may_not",
+      "setting": "on the election of a Speaker"
     }
   ],
   "so-22": [
@@ -422,13 +426,15 @@
   "so-23": [
     {
       "act_id": "pa-01",
-      "deontic": "is"
+      "deontic": "is",
+      "setting": "after electing a Speaker"
     }
   ],
   "SO 23": [
     {
       "act_id": "pa-01",
-      "deontic": "is"
+      "deontic": "is",
+      "setting": "after electing a Speaker"
     }
   ],
   "so-24": [
@@ -462,7 +468,8 @@
     },
     {
       "act_id": "pa-01",
-      "deontic": "is"
+      "deontic": "is",
+      "setting": "after electing a Speaker"
     }
   ],
   "SO 26": [
@@ -472,7 +479,8 @@
     },
     {
       "act_id": "pa-01",
-      "deontic": "is"
+      "deontic": "is",
+      "setting": "after electing a Speaker"
     }
   ],
   "so-27": [
@@ -706,7 +714,8 @@
     },
     {
       "act_id": "pa-01",
-      "deontic": "is"
+      "deontic": "is",
+      "setting": "where no Minister appears"
     }
   ],
   "SO 41": [
@@ -716,7 +725,8 @@
     },
     {
       "act_id": "pa-01",
-      "deontic": "is"
+      "deontic": "is",
+      "setting": "where no Minister appears"
     }
   ],
   "so-42": [
@@ -834,21 +844,37 @@
   "so-50": [
     {
       "act_id": "pa-01",
-      "deontic": "may"
+      "deontic": "may",
+      "setting": [
+        "when the Speaker thinks it necessary to maintain order",
+        "in an emergency"
+      ]
     },
     {
       "act_id": "pa-01",
-      "deontic": "is"
+      "deontic": "is",
+      "setting": [
+        "when the Speaker thinks it necessary to maintain order",
+        "in an emergency"
+      ]
     }
   ],
   "SO 50": [
     {
       "act_id": "pa-01",
-      "deontic": "may"
+      "deontic": "may",
+      "setting": [
+        "when the Speaker thinks it necessary to maintain order",
+        "in an emergency"
+      ]
     },
     {
       "act_id": "pa-01",
-      "deontic": "is"
+      "deontic": "is",
+      "setting": [
+        "when the Speaker thinks it necessary to maintain order",
+        "in an emergency"
+      ]
     }
   ],
   "so-51": [
@@ -992,13 +1018,15 @@
   "so-61": [
     {
       "act_id": "pa-01",
-      "deontic": "is"
+      "deontic": "is",
+      "setting": "when extraordinary urgency has been accorded"
     }
   ],
   "SO 61": [
     {
       "act_id": "pa-01",
-      "deontic": "is"
+      "deontic": "is",
+      "setting": "when extraordinary urgency has been accorded"
     }
   ],
   "so-62": [
@@ -1404,21 +1432,25 @@
   "so-96": [
     {
       "act_id": "pa-388",
-      "deontic": "may_not"
+      "deontic": "may_not",
+      "setting": "while the member is suspended"
     },
     {
       "act_id": "pa-14",
-      "deontic": "may_not"
+      "deontic": "may_not",
+      "setting": "while the member is suspended"
     }
   ],
   "SO 96": [
     {
       "act_id": "pa-388",
-      "deontic": "may_not"
+      "deontic": "may_not",
+      "setting": "while the member is suspended"
     },
     {
       "act_id": "pa-14",
-      "deontic": "may_not"
+      "deontic": "may_not",
+      "setting": "while the member is suspended"
     }
   ],
   "so-97": [
@@ -2024,33 +2056,39 @@
   "so-143": [
     {
       "act_id": "pa-404",
-      "deontic": "is"
+      "deontic": "is",
+      "setting": "in a party vote"
     },
     {
       "act_id": "pa-58",
-      "deontic": "is"
+      "deontic": "is",
+      "setting": "in a party vote"
     }
   ],
   "SO 143": [
     {
       "act_id": "pa-404",
-      "deontic": "is"
+      "deontic": "is",
+      "setting": "in a party vote"
     },
     {
       "act_id": "pa-58",
-      "deontic": "is"
+      "deontic": "is",
+      "setting": "in a party vote"
     }
   ],
   "so-144": [
     {
       "act_id": "pa-404",
-      "deontic": "may"
+      "deontic": "may",
+      "setting": "during a party vote"
     }
   ],
   "SO 144": [
     {
       "act_id": "pa-404",
-      "deontic": "may"
+      "deontic": "may",
+      "setting": "during a party vote"
     }
   ],
   "so-145": [
@@ -2516,7 +2554,8 @@
   "so-178": [
     {
       "act_id": "pa-01",
-      "deontic": "may"
+      "deontic": "may",
+      "setting": "in committee"
     },
     {
       "act_id": "pa-19",
@@ -2526,7 +2565,8 @@
   "SO 178": [
     {
       "act_id": "pa-01",
-      "deontic": "may"
+      "deontic": "may",
+      "setting": "in committee"
     },
     {
       "act_id": "pa-19",
@@ -7390,13 +7430,15 @@
   "15/5": [
     {
       "act_id": "pa-01",
-      "deontic": "is"
+      "deontic": "is",
+      "setting": "outside normal sitting hours"
     }
   ],
   "sr-15-5": [
     {
       "act_id": "pa-01",
-      "deontic": "is"
+      "deontic": "is",
+      "setting": "outside normal sitting hours"
     }
   ],
   "15/6": [
@@ -8198,13 +8240,15 @@
   "72/1": [
     {
       "act_id": "pa-404",
-      "deontic": "is"
+      "deontic": "is",
+      "setting": "in a party vote"
     }
   ],
   "sr-72-1": [
     {
       "act_id": "pa-404",
-      "deontic": "is"
+      "deontic": "is",
+      "setting": "in a party vote"
     }
   ],
   "72/4": [
@@ -8278,13 +8322,15 @@
   "74/2": [
     {
       "act_id": "pa-14",
-      "deontic": "may"
+      "deontic": "may",
+      "setting": "a member who comes in before the doors are locked"
     }
   ],
   "sr-74-2": [
     {
       "act_id": "pa-14",
-      "deontic": "may"
+      "deontic": "may",
+      "setting": "a member who comes in before the doors are locked"
     }
   ],
   "74/3": [
@@ -10334,13 +10380,15 @@
   "230/4": [
     {
       "act_id": "pa-81",
-      "deontic": "may_not"
+      "deontic": "may_not",
+      "setting": "once that matter of privilege is before the Speaker"
     }
   ],
   "sr-230-4": [
     {
       "act_id": "pa-81",
-      "deontic": "may_not"
+      "deontic": "may_not",
+      "setting": "once that matter of privilege is before the Speaker"
     }
   ],
   "231/2": [

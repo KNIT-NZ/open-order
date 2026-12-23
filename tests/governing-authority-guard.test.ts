@@ -32,6 +32,18 @@ const completed = (admittedLabels: string[]) => ({
   verifyStatus: "completed" as const,
 });
 
+test("a pack that already governs the asked act is not withheld because verify admitted a different unit", () => {
+  assert.equal(withholdForUnverifiedGoverningAuthority(input({
+    authorities: [unit("SO 107", ORDER)],
+    verification: completed(["SO 844"]),
+    packGovernsAskedAct: true,
+  })), false);
+  assert.equal(withholdForUnverifiedGoverningAuthority(input({
+    authorities: [unit("SO 107", ORDER)],
+    verification: completed(["SO 844"]),
+  })), true);
+});
+
 test("shape A withholds when a verified label is absent from the pack", () => {
   assert.equal(withholdForUnverifiedGoverningAuthority(input({
     authorities: [unit("SO 712", ORDER)],

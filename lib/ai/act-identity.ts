@@ -43,7 +43,7 @@ const E_FINAL = new Set([
   "provide", "decide", "vote", "divide", "continue", "determine", "propose", "oppose",
   "prescribe", "approve", "observe", "declare", "become", "revise", "debate", "introduce",
   "conclude", "receive", "agree", "resume", "recognise", "recognize", "raise", "serve",
-  "cause", "change", "exercise", "convene", "entitle", "leave", "require", "authorise", "authorize", "issue",
+  "cause", "change", "complete", "exercise", "convene", "entitle", "leave", "require", "authorise", "authorize", "issue",
   "nominate", "contribute", "circulate", "authenticate", "involve", "create", "relate",
   "allocate", "disclose", "postpone", "exclude", "damage", "lodge", "discharge", "house",
 ]);
@@ -158,7 +158,7 @@ const YES_NO = /^(?:does|do|did|is|are|was|were|may|might|must|can|could|should|
 /** The question itself begins here, including a wh-form. A leading circumstance is whatever precedes it. */
 const QUESTION_START = /^(?:what|who|whom|whose|which|how|why|when|where|does|do|did|is|are|was|were|may|might|must|can|could|should|shall|will|would|has|have|had)\b/i;
 /** A following subordinate clause. Coordinators stay in the asking clause. Drawn from the closed-class conjunctions. */
-const SUBORDINATOR = /\b(?:although|because|if|lest|once|since|so|than|though|unless|until|when|whenever|where|wherever|whereas|whether|while|whilst)\b/gi;
+const SUBORDINATOR = /\b(?:although|because|if|lest|once|since|so|than|though|unless|until|when|whenever|where|wherever|whereas|whether|while|whilst|without)\b/gi;
 
 const INVERSION_AUX = new Set(["does", "do", "did", "is", "are", "was", "were", "may", "might", "must", "can", "could", "should", "shall", "will", "would", "has", "have", "had"]);
 const QUESTION_WORD = new Set(["what", "who", "whom", "whose", "which", "how", "why", "when", "where"]);
@@ -457,8 +457,101 @@ function withoutAgentSubject(text: string): string | null {
  * that only states the occasion of an act the clause already names does not, and
  * neither does a for-phrase in a later clause.
  */
+/** The first question, before a coordinated second question. */
+function firstQuestion(text: string): string {
+  const cut = text.search(/,\s*and\s+(?:what|who|whom|whose|which|how|why|when|where|may|might|must|can|could|should|shall|will|would|does|do|did|is|are|was|were)\b/i);
+  return cut > 0 ? text.slice(0, cut).trim() : text;
+}
+
+const BE_FORM = new Set(["be", "is", "are", "was", "were", "been", "being"]);
+
+/** The verb the asking clause itself uses: its passive participle, or the verb after the subject. */
+function clauseVerb(text: string): string | null {
+  if (!QUESTION_START.test(text.trim()) && !text.includes("?")) return null;
+  const words = wordsOf(text);
+  let aux = -1;
+  for (let index = 0; index < words.length; index += 1) {
+    if (INVERSION_AUX.has(bareWord(words[index] ?? ""))) { aux = index; break; }
+  }
+  if (aux >= 0 && BE_FORM.has(bareWord(words[aux] ?? ""))) {
+    let participleVerb: string | null = null;
+    for (let index = aux + 1; index < words.length; index += 1) {
+      const word = words[index] ?? "";
+      if (!verbForm(word) && !bareWord(word).endsWith("ed")) continue;
+      const lemma = lemmas(word)[0];
+      if (lemma) participleVerb = lemma;
+    }
+    if (participleVerb) return participleVerb;
+  }
+  for (let index = 0; index < words.length; index += 1) {
+    if (bareWord(words[index] ?? "") !== "be") continue;
+    const next = words[index + 1] ?? "";
+    if (!verbForm(next) && !bareWord(next).endsWith("ed")) continue;
+    const lemma = lemmas(next)[0];
+    if (lemma) return lemma;
+  }
+  for (let index = aux + 1; index < words.length; index += 1) {
+    const lemma = lemmas(words[index] ?? "")[0];
+    if (!lemma || AGENT.has(lemma)) continue;
+    if (TERM_LEMMAS.some((term) => term[0] === lemma)) return lemma;
+  }
+  return null;
+}
+
+/** change names amend when the clause uses that other verb for the same object. */
+const OTHER_VERB: Record<string, string> = { change: "amend" };
+
+function otherVerbActs(text: string, verb: string | null): ActHit[] {
+  const stored = verb ? OTHER_VERB[verb] : undefined;
+  if (!verb || !stored) return [];
+  const present = new Set(lemmas(text));
+  if (TERM_LEMMAS.some((term) => term[0] === verb && term.every((part) => present.has(part)))) return [];
+  const found: ActHit[] = [];
+  for (const entry of INVENTORY) {
+    for (const term of entry.terms) {
+      const parts = lemmas(term);
+      if (parts[0] !== stored || parts.length < 2) continue;
+      if (!parts.slice(1).every((part) => present.has(part))) continue;
+      if (found.some((hit) => hit.id === entry.act_id)) continue;
+      found.push({ id: entry.act_id, score: parts.length, lemmas: parts, start: 0 });
+    }
+  }
+  return found;
+}
+
+function actsIn(text: string): ActHit[] {
+  return actHits(text);
+}
+
+function leadingKind(question: string, mainText: string, mainAct: string): string | null {
+  const at = question.toLowerCase().indexOf(mainText.toLowerCase());
+  if (at <= 0) return null;
+  const leading = question.slice(0, at);
+  const main = actsIn(mainText).find((hit) => hit.id === mainAct) ?? actsIn(leading).find((hit) => hit.lemmas.includes("vote") && hit.id === mainAct);
+  const mainLemmas = main?.lemmas ?? [];
+  if (mainLemmas.length === 0) {
+    const entry = INVENTORY.find((item) => item.act_id === mainAct);
+    const shortest = entry?.terms.map((term) => lemmas(term)).sort((left, right) => left.length - right.length)[0] ?? [];
+    if (shortest.length === 0) return null;
+    const kind = actsIn(leading).find((hit) => (isKindOf(hit.id, mainAct) || shortest.every((word) => hit.lemmas.includes(word))) && hit.lemmas.length > shortest.length);
+    return kind?.id ?? null;
+  }
+  const kind = actsIn(leading).find((hit) => hit.id !== mainAct && (isKindOf(hit.id, mainAct) || mainLemmas.every((word) => hit.lemmas.includes(word))) && hit.lemmas.length > mainLemmas.length);
+  return kind?.id ?? null;
+}
+
+function placedOutsideHouse(text: string, act: string): boolean {
+  if (!/\boutside\b[\s\S]{0,40}\bhouse\b/i.test(text)) return false;
+  const present = new Set(lemmas(text));
+  const entry = INVENTORY.find((item) => item.act_id === act);
+  return !entry?.terms.some((term) => {
+    const parts = lemmas(term);
+    return parts.length > 0 && parts.every((word) => present.has(word)) && [...present].every((word) => parts.includes(word) || AGENT.has(word));
+  });
+}
+
 function furtherActs(text: string): ActHit[] {
-  const clause = text.split(/,\s*and\s+(?:what|who|whom|whose|which|how|why|when|where)\b/i)[0] ?? text;
+  const clause = firstQuestion(text);
   const match = clause.match(/\bfor\s+(.+)$/i);
   if (!match || match.index == null) return [];
   const purpose = match[1] ?? "";
@@ -487,20 +580,26 @@ function resolveClause(text: string): string | null {
   const prefix = askingPrefix(text);
   const named = actHits(prefix);
   const further = furtherActs(text).filter((hit) => !named.some((have) => have.id === hit.id));
-  const candidates = [...named, ...further];
+  const verb = clauseVerb(text);
+  const verbAligned = verb == null ? [] : actHits(text).filter((hit) => hit.lemmas[0] === verb);
+  const candidates = further.length > 0
+    ? [...named, ...further]
+    : verbAligned.length > 0
+      ? verbAligned
+      : [...named, ...otherVerbActs(text, verb)];
   if (candidates.length === 0) return null;
   return chooseAct(candidates);
 }
 
 export function resolveActId(phrase: string): string | null {
   const asking = askingText(phrase);
-  const clause = withoutFollowingCircumstance(asking.text, asking.yesNo);
+  const focused = firstQuestion(asking.text);
+  const clause = withoutFollowingCircumstance(focused, asking.yesNo || focused !== asking.text);
   const predicate = withoutAgentSubject(clause);
-  if (predicate) {
-    const fromPredicate = resolveClause(predicate);
-    if (fromPredicate) return fromPredicate;
-  }
-  return resolveClause(clause);
+  const main = (predicate && resolveClause(predicate)) || resolveClause(clause);
+  if (!main) return null;
+  if (placedOutsideHouse(clause, main)) return null;
+  return leadingKind(phrase, focused, main) ?? main;
 }
 
 /**

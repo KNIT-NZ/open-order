@@ -11,6 +11,8 @@ export type GoverningAuthorityGuardInput = {
   evidenceRecovery: boolean;
   actAttestationUnconfirmed: boolean;
   authorities: readonly GoverningAuthorityUnit[];
+  /** The pack already contains a unit whose stored provision governs the asked act. */
+  packGovernsAskedAct?: boolean;
   /** Null when hybrid retrieval did not run. */
   verification: Pick<
     HybridRetrievalReport,
@@ -72,7 +74,7 @@ function subordinateRulingCitesAbsentOrder(authorities: readonly GoverningAuthor
 export function withholdForUnverifiedGoverningAuthority(input: GoverningAuthorityGuardInput): boolean {
   if (input.nominationCount !== 0 || input.evidenceRecovery) return false;
   if (input.authorities.length === 0) return false;
-  if (verifiedAdmissionDropped(input)) return true;
+  if (!input.packGovernsAskedAct && verifiedAdmissionDropped(input)) return true;
   if (verifyFailedAfterRetry(input)) return true;
   return subordinateRulingCitesAbsentOrder(input.authorities);
 }

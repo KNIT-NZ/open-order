@@ -1604,9 +1604,8 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           // already selected whose stored act is the asked act is not replaced. A unit the
           // selector-off act check already keeps is not removed. Later model admission does not refill it.
           let authorityRecoveryFilled = false;
-          const keptGoverning = v40AuthoritySet.filter((unit) => unitGovernsAskedAct(unit, offlinePlannerAct ?? plannerActRecord(null), question));
           const recoveryPlanner = offlinePlannerAct;
-          if (authorityRecovery && recoveryPlanner && askedActPresent(recoveryPlanner, question) && keptGoverning.length === 0) {
+          if (authorityRecovery && recoveryPlanner && askedActPresent(recoveryPlanner, question)) {
             const seen = new Set<string>();
             const admitted: typeof v40AuthoritySet = [];
             const carriesStoredProvision = (result: { operativeProvisions?: readonly { act_id: string }[] | null; sectionKey?: string; sectionId?: string }) => {
@@ -1643,9 +1642,14 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             if (admitted.length > 0) {
               const kept = v40AuthoritySet.filter((unit) => selectedUnitStays(unit, recoveryPlanner, question));
               const keptIds = new Set(kept.map((unit) => unit.sectionId));
-              v40AuthoritySet = [...kept, ...admitted.filter((unit) => !keptIds.has(unit.sectionId))];
-              authorityRecoveryFilled = true;
-              qualificationOnlyPack = false;
+              const extra = admitted.filter((unit) => !keptIds.has(unit.sectionId));
+              if (extra.length > 0 || kept.length !== v40AuthoritySet.length) {
+                v40AuthoritySet = [...kept, ...extra];
+                if (extra.length > 0) {
+                  authorityRecoveryFilled = true;
+                  qualificationOnlyPack = false;
+                }
+              }
             }
           }
           // Cite target: on an actor-power question an already-served item keeps, swaps in or co-serves only
@@ -1672,10 +1676,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           // different act stay cleared. A unit admission adds later is not put back.
           const recoverableUnit = (unit: { sectionId: string; citationLabel: string; heading?: string | null; sectionContent?: string | null }) => {
             if (!authorityRecovery || !offlinePlannerAct) return false;
-            if (!unitGovernsAskedAct(unit, offlinePlannerAct, question)) return false;
-            if (!citeTarget?.act) return true;
-            const reading = classifyCiteTarget(unit, citeTarget.act);
-            return reading.reason !== "revoked" && reading.class !== "different_aspect";
+            return unitGovernsAskedAct(unit, offlinePlannerAct, question);
           };
           if (authorityRecovery && citeTarget?.applies) {
             const keptIds = new Set(v40AuthoritySet.map((unit) => unit.sectionId));
@@ -1845,6 +1846,8 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             actAttestationUnconfirmed: outcomeState.uncertainty.some((item) => item.facet === "act_attestation_unconfirmed"),
             authorities: selected.finalAuthorities,
             verification: hybridRetrievalReport,
+            packGovernsAskedAct: authorityRecovery && recoveryPlanner != null
+              && selected.finalAuthorities.some((unit) => unitGovernsAskedAct(unit, recoveryPlanner, question)),
           })) {
             selected = { ...selected, finalAuthorities: [] };
           }
