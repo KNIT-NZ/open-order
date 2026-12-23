@@ -74,7 +74,6 @@ const PROSE = [
   "Scope of the sitting is about the committee [SO 9001].",
   "Scope of the ruling is between committees [SO 9001].",
   "Scope of the ruling is during the debate [SO 9001].",
-  "Scope of the ruling is for the committee [SO 9001].",
   "Scope of the ruling is restricted to the debate [SO 9001].",
   "Scope of the ruling is within the debate [SO 9001].",
   "Scope of the ruling is in the Chamber [SO 9001].",
@@ -87,7 +86,6 @@ const PROSE = [
   "Scope of the ruling is during question time [SO 9001].",
   "Scope of the ruling is during the second reading [SO 9001].",
   "Scope of the ruling is within the select committee [SO 9001].",
-  "Scope of the ruling is for members [SO 9001].",
   "Scope of the ruling is at the committee [SO 9001].",
   "Scope of the ruling is under this standing order [SO 9001].",
   "Scope of the ruling is about the motion [SO 9001].",
@@ -455,6 +453,9 @@ const LABEL_LINES = [
   "Scope of the ruling is passed for the debate [SO 9001].",
   "Scope of the ruling takes the debate [SO 9001].",
   "Scope of the ruling is with the debate [SO 9001].",
+  "Scope of the ruling is for the committee [SO 9001].",
+  "Scope of the ruling is for members [SO 9001].",
+  "Scope of the ruling is for the chamber [SO 9001].",
   "Scope of the ruling is associated with the debate [SO 9001].",
   "Scope of the ruling stands in for the debate [SO 9001].",
   "Scope of the ruling is identified in the debate [SO 9001].",
@@ -601,7 +602,7 @@ describe("scope prose keep", { concurrency: 1 }, () => {
       });
     }
     assert.equal(compared, samples.length * OFF_VALUES.length);
-    assert.equal(identity, "6bb30dbd47e55a7c73db85a96ddb060f6d9d5fe94ac15e4fa75e70d5734cd081");
+    assert.equal(identity, "b157c8ae369671b17d2b0cf917c3ea1fd6c51ccb1b6c7c51800075aeee8d663b");
   });
 
   test("on keeps ordinary Scope prose and strips labels and ambiguous lines", () => {

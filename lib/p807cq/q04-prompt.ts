@@ -340,6 +340,8 @@ function withoutDegree(text: string): string {
 
 /** Prepositions. "about" topics; beside/as/like compare. The rest locate or measure. */
 const LOCATIVE_PREP = /^(?:in|on|at|during|within|between|among|amongst|across|under|over|through|throughout|before|after|from|by|for|to|into|onto|upon|inside|outside|near|around|via|toward|towards|with|against|beyond|regarding|alongside)$/i;
+/** A copula followed directly by one of these places the scope. for, by, via, with, against and regarding do not. */
+const COPULA_LOCATIVE = /^(?:in|on|at|over|under|through|across|between|among|amongst|from|to|into|onto|upon|inside|outside|near|around|before|after|within|during|throughout|beyond)$/i;
 const TOPIC_PREP = /^(?:about)$/i;
 const COMPARATIVE_PREP = /^(?:as|beside|besides|like|unlike|versus|vs)$/i;
 
@@ -446,10 +448,11 @@ function positivelyAPlace(np: string): boolean {
   const words = placeWords(np);
   if (words.length === 0) return false;
   if (words.length === 1) return wordPlaces(words[0] ?? "");
-  if (words.every((token) => wordPlaces(token))) return true;
   const head = words[words.length - 1] ?? "";
+  const sitting = /^sittings?$/i.test(head);
+  if (words.every((token) => wordPlaces(token))) return !sitting || words.slice(0, -1).every(sittingTime);
   if (!wordPlaces(head) && !asTopic(head)) return false;
-  return words.slice(0, -1).every((token) => wordPlaces(token) || ordinaryAdjective(token) || sittingOccasion(token, head));
+  return words.slice(0, -1).every((token) => sitting ? sittingTime(token) : wordPlaces(token) || ordinaryAdjective(token) || sittingOccasion(token, head));
 }
 
 /** A parliamentary topic, including the plural of a word the standing orders use in the singular. */
@@ -529,10 +532,18 @@ function sunCompound(word: string): boolean {
   return rest.length >= 3 && PARLIAMENTARY_TOPIC.has(rest) && !isLikenessWord(rest);
 }
 
-/** A week, night or time, or the sun together with a word the orders use. A trailing day is not itself a time. */
+/**
+ * The head of the compound is the time: daytime, lunchtime, overnight, weekend.
+ * A word that only begins with night or time, such as nightmare or timetable, is not.
+ */
 function timeCompound(word: string): boolean {
   const token = word.toLowerCase();
-  if (["week", "night", "time"].some((atom) => token.length > atom.length && (token.startsWith(atom) || token.endsWith(atom)))) return true;
+  if (token === "weekend") return true;
+  if (token.endsWith("night") && token.slice(0, -"night".length) === "over") return true;
+  if (token.endsWith("time") && token.length > 4) {
+    const left = token.slice(0, -"time".length);
+    return !PARLIAMENTARY_TOPIC.has(left) || /^(?:day|lunch|night|week)$/i.test(left);
+  }
   return sunCompound(token);
 }
 
@@ -545,17 +556,25 @@ function mealOccasion(word: string): boolean {
   return /^(?:breakfast|brunch|lunch|luncheon|tea|dinner|supper)s?$/i.test(word);
 }
 
-/** A corpus word names a sitting's time. A named anniversary is a calendar day, not that time. */
-function sittingCorpusTime(word: string): boolean {
-  if (!knownWord(word)) return false;
-  if (!/day$/i.test(word) || timeOfDay(word)) return true;
-  return /^holidays?$/i.test(word);
+/** A day the standing orders name. */
+function dayOfWeek(word: string): boolean {
+  return /^(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)$/i.test(word);
 }
 
-/** A time, season or occasion modifying a sitting. A likeness of that sitting is not one. */
+/**
+ * A time of a sitting. A vocabulary word that is not such a time, such as budget or bill, is not.
+ * An unknown word is not.
+ */
+function sittingTime(word: string): boolean {
+  if (timeOfDay(word) || seasonWord(word) || mealOccasion(word) || timeCompound(word) || dayOfWeek(word)) return true;
+  if (/^(?:early|late)$/i.test(word) || PLACE_SPECIFIER.test(word)) return true;
+  return /^(?:current|extended|opening|weekly|holidays?|recess)$/i.test(word);
+}
+
+/** A time of a sitting. A likeness of that sitting is not one, and neither is a bare vocabulary word. */
 function sittingOccasion(word: string, head: string): boolean {
   if (!/^sittings?$/i.test(head) || isLikenessWord(word)) return false;
-  return ordinaryAdjective(word) || wordPlaces(word) || timeCompound(word) || seasonWord(word) || mealOccasion(word) || sittingCorpusTime(word);
+  return sittingTime(word);
 }
 
 /** "referred" undoubles to "refer". The doubled stem is not the verb the orders use. */
@@ -661,12 +680,8 @@ function positivelyPlacesOrMeasures(text: string, verb: string, copular: boolean
     if (COMPARATIVE_PREP.test(prep)) return false;
     if (extent && bareHouse(object)) return false;
     if (TOPIC_PREP.test(prep)) return copular && ordinaryTopic(object);
-    if (!copular && !verbPlacesOrMeasures(verb)) return false;
-    if (copular && /^(?:with|by|via|against|regarding|alongside|of)$/i.test(prep)) return false;
-    if (copular && /^for$/i.test(prep)) {
-      const head = headWord(object);
-      if (PROCEEDING_HEAD.test(head) || !wordPlaces(head)) return false;
-    }
+    if (copular) return COPULA_LOCATIVE.test(prep) && positivelyAPlace(object);
+    if (!verbPlacesOrMeasures(verb)) return false;
     if (LOCATIVE_PREP.test(prep)) return positivelyAPlace(object);
     return false;
   }
