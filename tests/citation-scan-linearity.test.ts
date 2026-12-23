@@ -1,7 +1,7 @@
 // Citation scans stay equivalent to the patterns they replaced and stay linear.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { assessCitations, isNumberRangeBracket, stripCountPhraseEdges, type ScanSteps } from "../lib/citations/grammar";
+import { assessCitations, isListJoiner, isNumberRangeBracket, stripCountPhraseEdges, type ScanSteps } from "../lib/citations/grammar";
 import { outageInlineHeadingParts, splitSentences } from "../lib/procedural-reasoning";
 
 const JS_WHITESPACE = [
@@ -95,18 +95,12 @@ function assertStepLinear(work: (steps: ScanSteps, count: number) => void, count
   assert.ok(wider <= base * 4.5 + c, `${count} ${base} steps, ${count * 4} ${wider} steps`);
 }
 
-test("a list gap of whitespace, a comma and and or an ampersand binds a shared edition", () => {
-  const admitted = ["SO 1", "SO 2"].map((citationLabel) => ({ citationLabel, sectionContent: "The House sits." }));
-  for (const gap of [" ", ",", ";", " and ", " or ", " & ", "\t", "\u00a0"]) {
-    const graded = assessCitations(`SO 1${gap}SO 2 (1990).`, admitted);
-    const first = graded.mentions.find((mention) => mention.ref === "SO 1");
-    assert.equal(first?.code, "ungrounded-edition", JSON.stringify(gap));
-  }
-  for (const gap of [" x ", ", x ", " andor ", ",,"]) {
-    const graded = assessCitations(`SO 1${gap}SO 2 (1990).`, admitted);
-    const first = graded.mentions.find((mention) => mention.ref === "SO 1");
-    assert.equal(first?.code, "grounded", JSON.stringify(gap));
-  }
+test("a list gap matches the base joiner rule for every generated gap", () => {
+  const previous = /^\s*[,;]?\s*(?:and|or|&)?\s*$/i;
+  for (const gap of shortStrings()) assert.equal(isListJoiner(gap), previous.test(gap), JSON.stringify(gap));
+  const heavy = `${"\t".repeat(40)}${"\n".repeat(40)}x`;
+  assert.equal(isListJoiner(heavy), previous.test(heavy));
+  assert.equal(isListJoiner(`${"\t".repeat(40)}${"\n".repeat(40)}`), true);
 });
 
 test("range brackets match the previous opener patterns", () => {

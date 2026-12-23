@@ -970,7 +970,7 @@ function isListLabel(item: Item): boolean {
  * and, or, or ampersand, and optional whitespace. One pass, the same strings as
  * `/^\s*[,;]?\s*(?:and|or|&)?\s*$/i`.
  */
-function isListJoiner(text: string): boolean {
+export function isListJoiner(text: string): boolean {
   let index = 0;
   while (index < text.length && isJsWhitespace(text.charCodeAt(index))) index += 1;
   if (index < text.length && (text[index] === "," || text[index] === ";")) index += 1;
