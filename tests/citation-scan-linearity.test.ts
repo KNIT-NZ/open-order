@@ -1,7 +1,7 @@
 // Citation scans stay equivalent to the patterns they replaced and stay linear.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { assessCitations, isListJoiner, isNumberRangeBracket, stripCountPhraseEdges } from "../lib/citations/grammar";
+import { assessCitations, isNumberRangeBracket, stripCountPhraseEdges, type ScanSteps } from "../lib/citations/grammar";
 import { outageInlineHeadingParts, splitSentences } from "../lib/procedural-reasoning";
 
 const JS_WHITESPACE = [
@@ -82,27 +82,61 @@ function fractionStarts(text: string): number[] {
   return starts;
 }
 
-function assertNearLinear(work: (count: number) => void, count: number, slackMs = 1_500, capMs = 8_000): void {
-  work(Math.min(count, 500));
-  const elapsed = (size: number) => {
-    const started = performance.now();
-    work(size);
-    return performance.now() - started;
-  };
-  const base = elapsed(count);
-  const wider = elapsed(count * 4);
-  assert.ok(
-    wider < base * 8 + slackMs && wider < capMs,
-    `${count} ${base.toFixed(1)} ms, ${count * 4} ${wider.toFixed(1)} ms`,
-  );
+function counted(work: (steps: ScanSteps) => void): number {
+  const steps: ScanSteps = { count: 0 };
+  work(steps);
+  return steps.count;
 }
 
-test("a list gap of whitespace, a comma and and or an ampersand matches the previous joiner", () => {
-  const previous = /^\s*[,;]?\s*(?:and|or|&)?\s*$/i;
-  for (const gap of shortStrings()) assert.equal(isListJoiner(gap), previous.test(gap), JSON.stringify(gap));
-  const heavy = `${"\t".repeat(40)}${"\n".repeat(40)}x`;
-  assert.equal(isListJoiner(heavy), previous.test(heavy));
-  assert.equal(isListJoiner(`${"\t".repeat(40)}${"\n".repeat(40)}`), true);
+function assertStepLinear(work: (steps: ScanSteps, count: number) => void, count: number, k: number, c: number): void {
+  const base = counted((steps) => work(steps, count));
+  const wider = counted((steps) => work(steps, count * 4));
+  assert.ok(base <= k * count + c, `${count} took ${base} steps, bound ${k * count + c}`);
+  assert.ok(wider <= base * 4.5 + c, `${count} ${base} steps, ${count * 4} ${wider} steps`);
+}
+
+test("a list gap of whitespace, a comma and and or an ampersand binds a shared edition", () => {
+  const admitted = ["SO 1", "SO 2"].map((citationLabel) => ({ citationLabel, sectionContent: "The House sits." }));
+  for (const gap of [" ", ",", ";", " and ", " or ", " & ", "\t", "\u00a0"]) {
+    const graded = assessCitations(`SO 1${gap}SO 2 (1990).`, admitted);
+    const first = graded.mentions.find((mention) => mention.ref === "SO 1");
+    assert.equal(first?.code, "ungrounded-edition", JSON.stringify(gap));
+  }
+  for (const gap of [" x ", ", x ", " andor ", ",,"]) {
+    const graded = assessCitations(`SO 1${gap}SO 2 (1990).`, admitted);
+    const first = graded.mentions.find((mention) => mention.ref === "SO 1");
+    assert.equal(first?.code, "grounded", JSON.stringify(gap));
+  }
+});
+
+test("a bracket joiner matches the base rule, including a following digit, underscore or letter", () => {
+  const rule = /(?:^|[^A-Za-z])(?:and|or|plus)\b|[,;&+]/i;
+  const admitted = [{ citationLabel: "SO 1", sectionContent: "" }];
+  const alphabet = [..."andorplusx _"];
+  const gaps = [""];
+  for (const word of ["and", "or", "plus", "AND", "Or", "PLUS"]) {
+    for (const suffix of ["", " ", "_", "1", "2", "9", "a", "b", "x", "A", "0"]) {
+      gaps.push(word + suffix, ` ${word}${suffix}`, `x${word}${suffix}`, `_${word}${suffix}`);
+    }
+  }
+  for (const mark of [",", ";", "&", "+", " ,", ", ", " and", " or", " plus"]) gaps.push(mark);
+  let seed = 0x6d2b79f5;
+  const next = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 2 ** 32;
+  };
+  for (let index = 0; index < 400; index += 1) {
+    const length = 1 + Math.floor(next() * 8);
+    let gap = "";
+    for (let cursor = 0; cursor < length; cursor += 1) gap += alphabet[Math.floor(next() * alphabet.length)]!;
+    gaps.push(gap);
+  }
+  for (const gap of gaps) {
+    const prefix = `SO 1 ${gap}`;
+    const graded = assessCitations(`[${prefix} (note)]`, admitted);
+    const split = graded.mentions.some((mention) => mention.ref === "(note)");
+    assert.equal(split, rule.test(`${prefix} `), JSON.stringify(gap));
+  }
 });
 
 test("range brackets match the previous opener patterns", () => {
@@ -186,35 +220,35 @@ test("a fraction in whitespace-heavy bracket text matches a per-character scan",
 });
 
 test("repeated openers without a closer stay linear", () => {
-  assertNearLinear((count) => {
-    isNumberRangeBracket(`(${"(".repeat(count)}`);
-    assessCitations(`[SO 1${"(".repeat(count)}]`, []);
-    splitSentences(`${"a'".repeat(count)}x`);
-    assessCitations("[".repeat(count), []);
-    assessCitations(`${"[".repeat(count)}]`, []);
-  }, 5_000, 2_000, 12_000);
+  assertStepLinear((steps, count) => {
+    isNumberRangeBracket(`(${"(".repeat(count)}`, steps);
+    assessCitations(`[SO 1${"(".repeat(count)}]`, [], { steps });
+    splitSentences(`${"a'".repeat(count)}x`, steps);
+    assessCitations("[".repeat(count), [], { steps });
+    assessCitations(`${"[".repeat(count)}]`, [], { steps });
+  }, 1_000, 24, 512);
 });
 
 test("bracket items separated by tabs and newlines stay linear", () => {
-  assertNearLinear((count) => {
+  assertStepLinear((steps, count) => {
     const gap = `${"\t".repeat(count)}${"\n".repeat(Math.min(count, 20))}`;
-    assessCitations(`[SO 1${gap}SO 2]`, []);
-    assessCitations(`SO 1${"\t".repeat(count)}SO 2 (1990).`, []);
-  }, 5_000, 2_000, 12_000);
+    assessCitations(`[SO 1${gap}SO 2]`, [], { steps });
+    assessCitations(`SO 1${"\t".repeat(count)}SO 2 (1990).`, [], { steps });
+  }, 1_000, 16, 256);
 });
 
 test("a long letter run and a chained provision stay linear", () => {
-  assertNearLinear((count) => {
-    assessCitations("a".repeat(count), []);
-    assessCitations(`[SO 1, three members${", and".repeat(Math.floor(count / 20))}]`, []);
-    assessCitations(("SO 1 and ").repeat(Math.floor(count / 4)), []);
-  }, 8_000, 3_000, 15_000);
+  assertStepLinear((steps, count) => {
+    assessCitations("a".repeat(count), [], { steps });
+    assessCitations(`[SO 1, three members${", and".repeat(Math.floor(count / 20))}]`, [], { steps });
+    assessCitations(("SO 1 and ").repeat(Math.floor(count / 4)), [], { steps });
+  }, 1_000, 24, 512);
 });
 
 test("an inline heading with a line separator stays linear", () => {
-  assertNearLinear((count) => {
-    outageInlineHeadingParts(`${"A".repeat(Math.floor(count / 2))}${"-".repeat(Math.ceil(count / 2))}\r`);
-    outageInlineHeadingParts(`Note${"\u2028".repeat(count)}x`);
-    outageInlineHeadingParts(`Note${"\u2029".repeat(count)}: kept`);
-  }, 5_000, 1_500, 8_000);
+  assertStepLinear((steps, count) => {
+    outageInlineHeadingParts(`${"A".repeat(Math.floor(count / 2))}${"-".repeat(Math.ceil(count / 2))}\r`, steps);
+    outageInlineHeadingParts(`Note${"\u2028".repeat(count)}x`, steps);
+    outageInlineHeadingParts(`Note${"\u2029".repeat(count)}: kept`, steps);
+  }, 1_000, 12, 256);
 });

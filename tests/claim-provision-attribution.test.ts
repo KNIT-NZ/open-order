@@ -8,6 +8,8 @@ import {
 } from "../lib/ai/claim-provision-attribution";
 import { FALLBACK_NOTICE } from "../lib/open-order/status-line";
 import { answerDraft, askRoute, assertWithheldPayload, EDITED_STATUS, QUOTE } from "./answer-route-harness";
+import { type ScanSteps } from "../lib/citations/grammar";
+import { outageInlineHeadingParts, splitSentences } from "../lib/procedural-reasoning";
 
 const SR_195_1 = {
   citationLabel: "195/1",
@@ -582,9 +584,18 @@ test("a long whitespace run on a line is handled quickly", async () => {
   const larger = await serve(80_000);
   assert.equal(larger.result.done.abstained, false);
   assert.equal(larger.result.done.answerText, `**Bottom line:**\n* ${cited}\n## Note${larger.gaps}x`);
-  // Four times the whitespace should stay well under the sixteen-fold cost of a quadratic scan.
   assert.ok(
     larger.elapsed < smaller.elapsed * 8 + 2_000 && larger.elapsed < 20_000,
     `20k ${smaller.elapsed.toFixed(0)} ms, 80k ${larger.elapsed.toFixed(0)} ms`,
   );
+  const visits = (count: number) => {
+    const steps: ScanSteps = { count: 0 };
+    outageInlineHeadingParts(`## Note${"\u00a0".repeat(count)}x`, steps);
+    splitSentences(`Note${" ".repeat(count)}x`, steps);
+    return steps.count;
+  };
+  const few = visits(1_000);
+  const many = visits(4_000);
+  assert.ok(few <= 4 * 1_000 + 64, `${few} steps`);
+  assert.ok(many <= few * 4.5 + 64, `1k ${few} steps, 4k ${many} steps`);
 });

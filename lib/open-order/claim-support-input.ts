@@ -20,6 +20,7 @@ export function verifierUnits(authorities: readonly RouteUnit[]): VerifierUnit[]
     citationLabel: authority.citationLabel,
     documentCorpus: authority.documentCorpus,
     heading: authority.heading ?? null,
+    path: authority.path ? [...authority.path] : [],
     sectionContent: String(authority.sectionContent ?? ""),
   }));
 }

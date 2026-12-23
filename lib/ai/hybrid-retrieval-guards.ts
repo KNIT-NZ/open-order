@@ -2,24 +2,32 @@ import { granteeGuard, powerGrantedToDifferentBody } from "@/lib/procedural-mech
 import type { ProceduralSearchResult } from "@/lib/procedural-search";
 import { v40SourceScopeMismatch } from "@/lib/ai/scenario-adjudication";
 import { granteePrecisionFromEnv, refineGranteeDecision } from "@/lib/ai/grantee-precision";
+import { governingCheckEnabled, verifyV1AttestationForUnit, type GranteeAttestationBundle } from "@/lib/ai/governing-check";
 import { selectorAdmissionGuards } from "@/lib/v5-17-semantic-selector";
 
-export type HybridGuardFn = (source: ProceduralSearchResult) => string | null;
+export type HybridGuardFn = (source: ProceduralSearchResult, bundle?: GranteeAttestationBundle | null) => string | null;
 
 /** Existing deterministic admission checks, in their established order. A string rejects the source. */
 export function createHybridAdmissionGuards(
   question: string,
-  options?: { setting?: string; actor?: string; granteePrecision?: boolean },
+  options?: { setting?: string; actor?: string; granteePrecision?: boolean; governingCheck?: boolean },
 ): HybridGuardFn {
   const actor = options?.actor?.trim() ?? "";
   const setting = options?.setting;
-  const precision = options?.granteePrecision ?? granteePrecisionFromEnv();
-  return (source) => {
+  const governing = options?.governingCheck ?? governingCheckEnabled();
+  const precision = governing ? false : (options?.granteePrecision ?? granteePrecisionFromEnv());
+  return (source, bundle) => {
     const body = String(source.sectionContent ?? "");
     const label = String(source.citationLabel ?? "");
     if (!precision) {
-      if (granteeGuard("", body, { question, label }).fires) return "grantee_guard";
-      if (actor && powerGrantedToDifferentBody(actor, body, { question, label })) return "power_granted_to_different_body";
+      const granteeFires = granteeGuard("", body, { question, label }).fires;
+      if (granteeFires || (actor && powerGrantedToDifferentBody(actor, body, { question, label }))) {
+        const cleared = governing && verifyV1AttestationForUnit(bundle, source, question, setting ?? "");
+        if (!cleared) {
+          if (granteeFires) return "grantee_guard";
+          return "power_granted_to_different_body";
+        }
+      }
     } else {
       if (refineGranteeDecision({ question, source: body, label, askedBody: "" }).fires) return "grantee_guard";
       if (actor && refineGranteeDecision({ question, source: body, label, askedBody: actor }).fires) return "power_granted_to_different_body";

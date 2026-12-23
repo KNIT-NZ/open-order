@@ -108,11 +108,42 @@ export type GrammarAssessment = {
   pinRangeReadback?: Array<{ start: number; end: number; text: string }>;
 };
 
+/** Loop iterations and character visits for one call. Omitted calls do not count. */
+export type ScanSteps = { count: number };
+
 export type GrammarOptions = {
   /** Test-only trees keyed by CPK. Omit to build from sectionContent. */
   provisionTree?: Record<string, string[]> | null;
   deferralTags?: string[];
+  /**
+   * Long embedded cross-references and the extra emitter labels.
+   * Off unless the caller passes exactly true. No production caller does.
+   */
+  extendedCitationChecks?: boolean;
+  /** Optional per-call step counter. Discarded with the call. */
+  steps?: ScanSteps;
 };
+
+function tick(steps: ScanSteps | undefined, n = 1): void {
+  if (steps && n > 0) steps.count += n;
+}
+
+type JoinerMemo = { text: string; to: number; from: number; at: number };
+
+/** Per-call scan state. It is discarded when the call returns, so no input text is retained. */
+type ScanState = {
+  steps?: ScanSteps;
+  extended: boolean;
+  joiner: JoinerMemo | null;
+  /** No ")" at or after this index. */
+  xrefClear: number;
+  /** No ")" at or after this index for a one-level group. */
+  groupClear: number;
+};
+
+function scanState(steps: ScanSteps | undefined, extended: boolean): ScanState {
+  return { steps, extended, joiner: null, xrefClear: Number.POSITIVE_INFINITY, groupClear: Number.POSITIVE_INFINITY };
+}
 
 type Norm = { text: string; starts: number[] };
 
@@ -153,7 +184,7 @@ export function normalizeGrammarText(input: string): Norm {
   return normalizeGrammarTextStable(input);
 }
 
-function normalizeGrammarTextStable(input: string): Norm {
+function normalizeGrammarTextStable(input: string, steps?: ScanSteps): Norm {
   const out: string[] = [];
   const starts: number[] = [];
   let orig = 0;
@@ -163,9 +194,11 @@ function normalizeGrammarTextStable(input: string): Norm {
   const nextSig = new Int32Array(chars.length + 1);
   nextSig[chars.length] = -1;
   for (let i = chars.length - 1; i >= 0; i -= 1) {
+    tick(steps);
     nextSig[i] = (!FORMAT.has(cps[i]) && !isSep(cps[i])) ? i : nextSig[i + 1];
   }
   for (let i = 0; i < chars.length; i += 1) {
+    tick(steps);
     const ch = chars[i];
     const cp = cps[i];
     const start = orig;
@@ -664,47 +697,43 @@ function skippedJoiner(text: string): boolean {
   return /^(?:see(?:\s+also)?|cf\.?|with)$/i.test(text.trim());
 }
 
-let joinerMemoText: string | null = null;
-let joinerMemoTo = -1;
-let joinerMemoFrom = -1;
-let joinerMemoAt = -1;
+function rememberJoiner(state: ScanState, text: string, from: number, to: number, at: number): void {
+  state.joiner = { text, to, from, at };
+}
 
-function nextJoinerFrom(text: string, from: number, to: number): number {
-  if (text === joinerMemoText && to === joinerMemoTo && from >= joinerMemoFrom && from <= joinerMemoAt) return joinerMemoAt;
+function nextJoinerFrom(text: string, from: number, to: number, state: ScanState): number {
+  const memo = state.joiner;
+  if (memo && text === memo.text && to === memo.to && from >= memo.from && from <= memo.at) return memo.at;
   let index = from;
   while (index < to) {
+    tick(state.steps);
     if (isJsWhitespace(text.charCodeAt(index))) {
       let end = index + 1;
-      while (end < to && isJsWhitespace(text.charCodeAt(end))) end += 1;
+      while (end < to && isJsWhitespace(text.charCodeAt(end))) {
+        tick(state.steps);
+        end += 1;
+      }
       const join = joinerAt(text, index);
       if (!join) {
         index = end;
         continue;
       }
       if (!skippedJoiner(join.text)) {
-        joinerMemoText = text;
-        joinerMemoTo = to;
-        joinerMemoFrom = from;
-        joinerMemoAt = index;
+        rememberJoiner(state, text, from, to, index);
         return index;
       }
+      // A skipped joiner (see, cf., with) advances past the whole joiner.
       index = Math.min(to, Math.max(join.end, end));
       continue;
     }
     const join = joinerAt(text, index);
     if (join && !skippedJoiner(join.text)) {
-      joinerMemoText = text;
-      joinerMemoTo = to;
-      joinerMemoFrom = from;
-      joinerMemoAt = index;
+      rememberJoiner(state, text, from, to, index);
       return index;
     }
     index = join ? Math.min(to, join.end) : index + 1;
   }
-  joinerMemoText = text;
-  joinerMemoTo = to;
-  joinerMemoFrom = from;
-  joinerMemoAt = to;
+  rememberJoiner(state, text, from, to, to);
   return to;
 }
 
@@ -799,37 +828,95 @@ function applyRangeTail(text: string, item: Item, cursor: number, currentYear: n
 
 const RANGE_DASH = "--|[‐‑‒–—−-]";
 
-function hasParenRangeOpen(text: string): boolean {
+function skipJsWs(text: string, index: number, limit: number, steps?: ScanSteps): number {
+  let cursor = index;
+  while (cursor < limit && isJsWhitespace(text.charCodeAt(cursor))) {
+    tick(steps);
+    cursor += 1;
+  }
+  return cursor;
+}
+
+function wordAtFolded(text: string, index: number, word: string): boolean {
+  if (index + word.length > text.length) return false;
+  for (let i = 0; i < word.length; i += 1) {
+    const code = text.charCodeAt(index + i);
+    const folded = code >= 65 && code <= 90 ? code + 32 : code;
+    if (folded !== word.charCodeAt(i)) return false;
+  }
+  const after = text.charCodeAt(index + word.length);
+  return !((after >= 65 && after <= 90) || (after >= 97 && after <= 122));
+}
+
+/** `\s*(?:-|to|through)\s*` then either "(" or `so\s*\d+`. No copy of the tail. */
+function rangeCueAfter(text: string, index: number, kind: "paren" | "so", steps?: ScanSteps): boolean {
+  const cue = skipJsWs(text, index, text.length, steps);
+  let after = cue;
+  if (text[cue] === "-") after = cue + 1;
+  else if (wordAtFolded(text, cue, "to")) after = cue + 2;
+  else if (wordAtFolded(text, cue, "through")) after = cue + 7;
+  else return false;
+  const rest = skipJsWs(text, after, text.length, steps);
+  if (kind === "paren") return text[rest] === "(";
+  if (!wordAtFolded(text, rest, "so")) return false;
+  const digit = skipJsWs(text, rest + 2, text.length, steps);
+  const code = text.charCodeAt(digit);
+  return code >= 48 && code <= 57;
+}
+
+function hasParenRangeOpen(text: string, steps?: ScanSteps): boolean {
   let from = 0;
   while (from < text.length) {
-    const open = text.indexOf("(", from);
-    if (open < 0) return false;
-    const close = text.indexOf(")", open + 1);
-    if (close < 0) return false;
-    if (close > open + 1 && /^\s*(?:-|to|through)\s*\(/i.test(text.slice(close + 1))) return true;
+    let open = from;
+    while (open < text.length && text[open] !== "(") {
+      tick(steps);
+      open += 1;
+    }
+    if (open >= text.length) return false;
+    tick(steps);
+    let close = open + 1;
+    while (close < text.length && text[close] !== ")") {
+      tick(steps);
+      close += 1;
+    }
+    if (close >= text.length) return false;
+    tick(steps);
+    if (close > open + 1 && rangeCueAfter(text, close + 1, "paren", steps)) return true;
     from = close + 1;
   }
   return false;
 }
 
 /** Any pin or section range, including a letter range and a unicode dash. */
-export function isNumberRangeBracket(text: string): boolean {
+export function isNumberRangeBracket(text: string, steps?: ScanSteps): boolean {
   const flat = text.replace(new RegExp(RANGE_DASH, "g"), "-").replace(/\s+/g, " ");
-  if (hasParenRangeOpen(flat)) return true;
-  if (hasSoPinRange(flat)) return true;
+  if (hasParenRangeOpen(flat, steps)) return true;
+  if (hasSoPinRange(flat, steps)) return true;
   return /\d+[A-Za-z]*(?:\s*\/\s*\d+)?\s*(?:-|to|through)\s*\d+/i.test(flat);
 }
 
-function hasSoPinRange(text: string): boolean {
+function hasSoPinRange(text: string, steps?: ScanSteps): boolean {
   const lead = /\bso\s*\d+[a-z]*/gi;
   let match: RegExpExecArray | null;
+  let covered = 0;
   while ((match = lead.exec(text))) {
+    tick(steps, Math.max(0, match.index + match[0].length - covered));
     const open = match.index + match[0].length;
+    covered = open;
     if (text[open] !== "(") continue;
-    const close = text.indexOf(")", open + 1);
-    if (close < 0) return false;
-    if (close > open + 1 && /^\s*(?:-|to|through)\s*so\s*\d+/i.test(text.slice(close + 1))) return true;
+    let close = open + 1;
+    while (close < text.length && text[close] !== ")") {
+      tick(steps);
+      close += 1;
+    }
+    if (close >= text.length) return false;
+    tick(steps);
+    if (close > open + 1 && rangeCueAfter(text, close + 1, "so", steps)) return true;
+    // Continue after this parenthesis. A later opener that shares it has the same cue.
+    lead.lastIndex = close + 1;
+    covered = close + 1;
   }
+  tick(steps, Math.max(0, text.length - covered));
   return false;
 }
 
@@ -883,7 +970,7 @@ function isListLabel(item: Item): boolean {
  * and, or, or ampersand, and optional whitespace. One pass, the same strings as
  * `/^\s*[,;]?\s*(?:and|or|&)?\s*$/i`.
  */
-export function isListJoiner(text: string): boolean {
+function isListJoiner(text: string): boolean {
   let index = 0;
   while (index < text.length && isJsWhitespace(text.charCodeAt(index))) index += 1;
   if (index < text.length && (text[index] === "," || text[index] === ";")) index += 1;
@@ -926,10 +1013,12 @@ class ItemSeq {
   count = 0;
   first: Item | null = null;
   last: Item | null = null;
+  constructor(private steps?: ScanSteps) {}
   get length(): number { return this.count; }
   push(item: Item): void {
     this.parts.push(item);
     this.count += 1;
+    tick(this.steps);
     if (!this.first) this.first = item;
     this.last = item;
   }
@@ -940,6 +1029,7 @@ class ItemSeq {
     if (seq.count === 0) return;
     this.parts.push(seq);
     this.count += seq.count;
+    tick(this.steps, seq.count);
     if (!this.first) this.first = seq.first;
     this.last = seq.last;
   }
@@ -1005,9 +1095,9 @@ type ProvisionFrame = {
   result: ProvisionParse | null;
 };
 
-function blankFrame(index: number, inBracket: boolean, singularComma: boolean): ProvisionFrame {
+function blankFrame(index: number, inBracket: boolean, singularComma: boolean, steps?: ScanSteps): ProvisionFrame {
   return {
-    index, inBracket, singularComma, prefix: null, items: new ItemSeq(), cursor: index, plural: false,
+    index, inBracket, singularComma, prefix: null, items: new ItemSeq(steps), cursor: index, plural: false,
     started: false, applyChild: false, child: null, result: null,
   };
 }
@@ -1314,8 +1404,8 @@ function provisionPass(text: string, frame: ProvisionFrame): "break" | "continue
   return "continue";
 }
 
-function readProvisionAt(text: string, index: number, inBracket: boolean, singularComma: boolean): { items: Item[]; end: number; plural: boolean } | null {
-  const stack: ProvisionFrame[] = [blankFrame(index, inBracket, singularComma)];
+function readProvisionAt(text: string, index: number, inBracket: boolean, singularComma: boolean, steps?: ScanSteps): { items: Item[]; end: number; plural: boolean } | null {
+  const stack: ProvisionFrame[] = [blankFrame(index, inBracket, singularComma, steps)];
   while (stack.length > 0) {
     const frame = stack[stack.length - 1];
     if (!frame.started) {
@@ -1746,9 +1836,10 @@ function plainIntegerCount(text: string, at: number): boolean {
  * counts as a number, unless it opens a quantity (readQuantityAt). A digit is skipped only as a
  * plain integer count; fractions, ratios, decimals, percentages and times stay residue.
  */
-function hasNumberToken(text: string, from: number, to: number): { found: boolean; freeFrom: number } {
+function hasNumberToken(text: string, from: number, to: number, steps?: ScanSteps): { found: boolean; freeFrom: number } {
   let freeFrom = from;
   for (let at = from; at < to; at += 1) {
+    tick(steps);
     if (/\d/.test(text[at])) {
       const quantity = (at === 0 || !/[A-Za-z0-9]/.test(text[at - 1])) && plainIntegerCount(text, at) ? readQuantityAt(text, at) : null;
       if (quantity) {
@@ -1807,60 +1898,144 @@ function advancePastUnmatchedWhitespace(text: string, cursor: number, limit: num
 }
 
 const EMBEDDED_PHRASES = ["cited in", "mentioned in", "referred to in", "set out in", "specified in"];
+const EMBEDDED_CLOSE_CAP = 256;
 
-function embeddedCrossReference(text: string, cursor: number): number {
+function embeddedPhraseEnd(text: string, phraseAt: number): number {
+  const head = text.slice(phraseAt, phraseAt + 16).toLowerCase();
+  for (const words of EMBEDDED_PHRASES) {
+    if (!head.startsWith(words)) continue;
+    const after = phraseAt + words.length;
+    const code = text.charCodeAt(after);
+    const word = (code >= 48 && code <= 57) || (code >= 65 && code <= 90) || (code >= 97 && code <= 122) || code === 95;
+    if (!word) return after;
+  }
+  return -1;
+}
+
+/** "as" plus the whitespace `\s+` matches. Bounded: it does not copy the tail. */
+function asPrefixLength(text: string, index: number): number {
+  const c0 = text.charCodeAt(index);
+  const c1 = text.charCodeAt(index + 1);
+  if (!((c0 === 65 || c0 === 97) && (c1 === 83 || c1 === 115))) return 0;
+  let end = index + 2;
+  if (!isJsWhitespace(text.charCodeAt(end))) return 0;
+  while (end < text.length && isJsWhitespace(text.charCodeAt(end))) end += 1;
+  return end - index;
+}
+
+function embeddedCrossReference(text: string, cursor: number, state: ScanState): number {
   let index = cursor;
-  while (index < text.length && isJsWhitespace(text.charCodeAt(index))) index += 1;
+  while (index < text.length && isJsWhitespace(text.charCodeAt(index))) {
+    tick(state.steps);
+    index += 1;
+  }
   if (text[index] !== "(") return -1;
   index += 1;
-  while (index < text.length && isJsWhitespace(text.charCodeAt(index))) index += 1;
-  const phraseEnd = (phraseAt: number) => {
-    const head = text.slice(phraseAt, phraseAt + 16).toLowerCase();
-    for (const words of EMBEDDED_PHRASES) {
-      if (!head.startsWith(words)) continue;
-      const after = phraseAt + words.length;
-      const code = text.charCodeAt(after);
-      const word = (code >= 48 && code <= 57) || (code >= 65 && code <= 90) || (code >= 97 && code <= 122) || code === 95;
-      if (!word) return after;
-    }
-    return -1;
-  };
-  const asLead = /^as\s+/i.exec(text.slice(index));
-  const matched = (asLead ? phraseEnd(index + asLead[0].length) : -1);
-  const phraseClose = matched >= 0 ? matched : phraseEnd(index);
+  while (index < text.length && isJsWhitespace(text.charCodeAt(index))) {
+    tick(state.steps);
+    index += 1;
+  }
+  const asLead = asPrefixLength(text, index);
+  const matched = asLead > 0 ? embeddedPhraseEnd(text, index + asLead) : -1;
+  const phraseClose = matched >= 0 ? matched : embeddedPhraseEnd(text, index);
   if (phraseClose < 0) return -1;
-  const close = text.indexOf(")", phraseClose);
-  if (close < 0) return -1;
+  if (phraseClose >= state.xrefClear) return -1;
+  const cap = state.extended ? Math.min(text.length, phraseClose + EMBEDDED_CLOSE_CAP) : text.length;
+  let close = phraseClose;
+  while (close < cap && text[close] !== ")") {
+    tick(state.steps);
+    close += 1;
+  }
+  if (close >= cap || text[close] !== ")") {
+    // Only a search that reached the real end proves there is no closer after this point.
+    if (cap === text.length) state.xrefClear = phraseClose;
+    return -1;
+  }
+  tick(state.steps);
   return close + 1;
 }
 
-function oneLevelGroup(text: string, cursor: number): { end: number; body: string; at: number } | null {
+function oneLevelGroup(text: string, cursor: number, state: ScanState): { end: number; body: string; at: number } | null {
+  if (cursor >= state.groupClear) return null;
   let index = cursor;
-  while (index < text.length && isJsWhitespace(text.charCodeAt(index))) index += 1;
+  while (index < text.length && isJsWhitespace(text.charCodeAt(index))) {
+    tick(state.steps);
+    index += 1;
+  }
   if (text[index] !== "(") return null;
   const at = index;
-  index += 1;
+  if (at >= state.groupClear) return null;
+  index = at + 1;
+  let lastClose = -1;
   while (index < text.length) {
+    tick(state.steps);
     const ch = text[index];
     if (ch === ")") return { end: index + 1, body: text.slice(at, index + 1), at };
     if (ch === "(") {
-      index += 1;
-      while (index < text.length && text[index] !== "(" && text[index] !== ")") index += 1;
-      if (text[index] !== ")") return null;
+      const inner = index + 1;
+      index = inner;
+      while (index < text.length && text[index] !== "(" && text[index] !== ")") {
+        tick(state.steps);
+        index += 1;
+      }
+      if (text[index] !== ")") {
+        // No ")" from `inner` through the end of the text.
+        if (index >= text.length) state.groupClear = Math.min(state.groupClear, inner);
+        return null;
+      }
+      lastClose = index;
       index += 1;
       continue;
     }
     index += 1;
   }
+  // No ")" remains after the last one this walk saw, or after the opener if it saw none.
+  state.groupClear = Math.min(state.groupClear, lastClose < 0 ? at + 1 : lastClose + 1);
   return null;
 }
 
-function scanRegion(text: string, from: number, to: number, where: "bracket" | "prose", rawGap?: RawGap): { items: Item[]; end: number } {
+function wordWithin(text: string, index: number, stop: number, word: string): boolean {
+  const end = index + word.length;
+  if (end > stop) return false;
+  for (let i = 0; i < word.length; i += 1) {
+    const code = text.charCodeAt(index + i);
+    const folded = code >= 65 && code <= 90 ? code + 32 : code;
+    if (folded !== word.charCodeAt(i)) return false;
+  }
+  if (end === stop) return true;
+  // `\b` fails before a digit or underscore as well as a letter.
+  return !isAsciiWordCode(text.charCodeAt(end));
+}
+
+function joinerSeenBetween(text: string, from: number, end: number, seen: { to: number; flag: boolean }, steps?: ScanSteps): boolean {
+  const stop = Math.min(Math.max(end, seen.to), text.length);
+  let index = seen.to < from ? from : seen.to;
+  while (index < stop) {
+    tick(steps);
+    const ch = text[index];
+    if (ch === "," || ch === ";" || ch === "&" || ch === "+") seen.flag = true;
+    else if (!seen.flag) {
+      const prev = index === from || !/[A-Za-z]/.test(text[index - 1] ?? "");
+      if (prev && (wordWithin(text, index, stop, "and") || wordWithin(text, index, stop, "or") || wordWithin(text, index, stop, "plus"))) seen.flag = true;
+    }
+    index += 1;
+  }
+  seen.to = stop;
+  return seen.flag;
+}
+
+function scanRegion(text: string, from: number, to: number, where: "bracket" | "prose", rawGap?: RawGap, scan?: { steps?: ScanSteps; extended?: boolean }): { items: Item[]; end: number } {
   const items: Item[] = [];
+  const state = scanState(scan?.steps, scan?.extended === true);
+  const seenJoiner = { to: from, flag: false };
   let cursor = from;
   let numberFreeFrom = Number.POSITIVE_INFINITY;
   while (cursor < to) {
-    while (text[cursor] === " ") cursor += 1;
+    tick(state.steps);
+    while (text[cursor] === " " && cursor < to) {
+      tick(state.steps);
+      cursor += 1;
+    }
     if (cursor >= to) break;
     const outside = readNotHeldAuthority(text, cursor, rawGap);
     if (outside && outside.textEnd <= to) {
@@ -1880,7 +2055,7 @@ function scanRegion(text: string, from: number, to: number, where: "bracket" | "
         const probe = readSoNumber(text, at, false);
         if (probe && probe.value !== null && probe.end <= to && !isQuantityTail(text, probe.end, false, "")) {
           const prefix = "SOs ";
-          const parsed = readProvisionAt(`${prefix}${text.slice(at, to)}`, 0, where === "bracket", false);
+          const parsed = readProvisionAt(`${prefix}${text.slice(at, to)}`, 0, where === "bracket", false, state.steps);
           if (parsed) {
             const delta = at - prefix.length;
             for (const item of parsed.items) {
@@ -1921,7 +2096,7 @@ function scanRegion(text: string, from: number, to: number, where: "bracket" | "
         continue;
       }
     }
-    const provision = readProvisionAt(text, cursor, where === "bracket", true);
+    const provision = readProvisionAt(text, cursor, where === "bracket", true, state.steps);
     if (provision && provision.end <= to && provision.items.length > 0) {
       items.push(...provision.items);
       cursor = provision.end;
@@ -1944,7 +2119,7 @@ function scanRegion(text: string, from: number, to: number, where: "bracket" | "
           continue;
         }
       }
-      const next = readProvisionAt(text, skipSpace(text, join.end), where === "bracket", false);
+      const next = readProvisionAt(text, skipSpace(text, join.end), where === "bracket", false, state.steps);
       if (next && next.items.length > 0 && next.end > join.end && next.end <= to) {
         items.push(...next.items);
         cursor = next.end;
@@ -1955,7 +2130,7 @@ function scanRegion(text: string, from: number, to: number, where: "bracket" | "
       const rest = text.slice(join.end, to);
       if (where === "bracket" && rest.trim()) {
         const start = skipSpace(text, join.end);
-        const boundary = nextJoinerFrom(text, start, to);
+        const boundary = nextJoinerFrom(text, start, to, state);
         const chunk = text.slice(start, boundary).trim();
         if (chunk) {
           const semi = /;/.test(join.text) || /oo-route-placeholder/i.test(chunk);
@@ -1981,7 +2156,7 @@ function scanRegion(text: string, from: number, to: number, where: "bracket" | "
       cursor = numericDate.end;
       continue;
     }
-    const embeddedEnd = embeddedCrossReference(text, cursor);
+    const embeddedEnd = embeddedCrossReference(text, cursor, state);
     if (embeddedEnd > cursor && !/not\s+retrieved\s*\)/i.test(text.slice(cursor, embeddedEnd))) {
       items.push(dateResidue(text, cursor, embeddedEnd));
       cursor = embeddedEnd;
@@ -1992,7 +2167,7 @@ function scanRegion(text: string, from: number, to: number, where: "bracket" | "
       let innerAt = cursor + wrapped[0].length;
       const lead = /^(?:cf\.|cf|see also|see|also)\s+/i.exec(text.slice(innerAt));
       if (lead) innerAt += lead[0].length;
-      const inner = readProvisionAt(text, innerAt, where === "bracket", false);
+      const inner = readProvisionAt(text, innerAt, where === "bracket", false, state.steps);
       if (inner && inner.end <= to && inner.items.some((item) => item.cpk || item.kind === "standing_order" || item.kind === "speakers_ruling" || item.kind === "appendix")) {
         items.push(...inner.items);
         cursor = inner.end;
@@ -2001,7 +2176,7 @@ function scanRegion(text: string, from: number, to: number, where: "bracket" | "
       }
     }
     if (where === "bracket" && items.length > 0 && cursor < numberFreeFrom) {
-      const numbers = hasNumberToken(text, cursor, to);
+      const numbers = hasNumberToken(text, cursor, to, state.steps);
       if (!numbers.found) numberFreeFrom = numbers.freeFrom;
       else {
         items.push(makeItem({
@@ -2060,8 +2235,8 @@ function scanRegion(text: string, from: number, to: number, where: "bracket" | "
     // residue unless it is a pin, a year qualifier, an xref suffix or a nested citation.
     // A real roman pin was already read as a pin, so a roman spelling is no exemption.
     if (where === "bracket") {
-      const group = oneLevelGroup(text, cursor);
-      if (group && isJoinTailResidue(text, group.at, group.body) && /(?:^|[^A-Za-z])(?:and|or|plus)\b|[,;&+]/i.test(text.slice(from, cursor))) {
+      const group = oneLevelGroup(text, cursor, state);
+      if (group && isJoinTailResidue(text, group.at, group.body) && joinerSeenBetween(text, from, cursor, seenJoiner, state.steps)) {
         items.push(makeItem({
           kind: "residue",
           ref: group.body.slice(0, 40),
@@ -3185,7 +3360,7 @@ function findBrackets(text: string): Array<{ start: number; end: number; content
 }
 
 export function assessCitations(text: string, authorities: GrammarAuthority[], options: GrammarOptions = {}): GrammarAssessment {
-  const norm = normalizeGrammarTextStable(text);
+  const norm = normalizeGrammarTextStable(text, options.steps);
   const tags = new Set(options.deferralTags ?? []);
   const { admitted, trees, texts } = indexTrees(authorities, options.provisionTree);
   const heldText = foldHeldPhrase([...texts.values()].join("\n"));
@@ -3203,7 +3378,8 @@ export function assessCitations(text: string, authorities: GrammarAuthority[], o
     for (let i = bracket.start; i < bracket.end && i < masked.length; i += 1) masked[i] = " ";
   }
   const rawGap: RawGap = (from, to) => text.slice(norm.starts[from] ?? text.length, norm.starts[to] ?? text.length);
-  const prose = scanRegion(masked.join(""), 0, masked.length, "prose", rawGap);
+  const scan = { steps: options.steps, extended: options.extendedCitationChecks === true };
+  const prose = scanRegion(masked.join(""), 0, masked.length, "prose", rawGap, scan);
   const mentions: GrammarMention[] = [];
   const extraGrounded: string[] = [];
   const rememberSpan = (item: Item, graded: { status: PartStatus }) => {
@@ -3230,7 +3406,7 @@ export function assessCitations(text: string, authorities: GrammarAuthority[], o
   }
   bracketsRaw.forEach((bracket) => {
     const content = norm.text.slice(bracket.contentStart, bracket.contentEnd);
-    const parsed = scanRegion(norm.text, bracket.contentStart, bracket.contentEnd, "bracket", rawGap);
+    const parsed = scanRegion(norm.text, bracket.contentStart, bracket.contentEnd, "bracket", rawGap, scan);
     const besidePlaceholder = content.replace(/citation\s+not\s+verified/ig, "").trim();
     if (/citation\s+not\s+verified/i.test(content) && besidePlaceholder.length > 0) {
       parsed.items.push(makeItem({

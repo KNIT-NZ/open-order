@@ -1,5 +1,6 @@
 /**
- * Claim-support verifier. Pure and synchronous: no I/O, no environment read, no model call.
+ * Claim-support verifier. Pure and synchronous: no I/O and no model call. The governing-check
+ * flags are read, and only to decide whether an already-enabled check may re-read an attestation.
  *
  * It reads the exact answer text about to be served and returns either "supported" or a list of reason codes.
  * It never edits, drops or adds text: the only outcomes are "serve the text unchanged" or "withhold through the
@@ -39,6 +40,7 @@ import {
   granteeClauseGrantees,
   granteeClauses,
   granteeFold,
+  granteeGuard,
   granteeHeadMatches,
   granteeHolder,
   granteeWords,
@@ -49,12 +51,14 @@ import {
 } from "@/lib/procedural-mechanisms.js";
 import { citedSubitemText } from "@/lib/ai/claim-appeal";
 import { parseQuestionAct } from "@/lib/ai/question-act";
+import { governingCheckClearsHolder, governingCheckV2Enabled, governingCheckEnabled, type GranteeAttestationBundle } from "@/lib/ai/governing-check";
 
 export type VerifierUnit = {
   sectionId: string;
   citationLabel: string;
   documentCorpus: string;
   heading: string | null;
+  path?: string[];
   sectionContent: string;
 };
 export type TextFingerprint = { length: number; sha256: string };
@@ -74,6 +78,10 @@ export type VerifierInput = {
   routeAuthoredLines: ReadonlySet<string>;
   /** Labels the route marked as not confirmed for the act or the forum. */
   unconfirmedLabels?: readonly string[];
+  /** Explicit opt-in. Absent or false leaves the holder check unchanged. */
+  governingCheck?: boolean;
+  granteeAttestations?: ReadonlyMap<string, GranteeAttestationBundle>;
+  forumSetting?: string;
 };
 export type VerifyCode =
   | "verify_uncited_sentence" | "verify_cite_unresolved" | "verify_cite_pin" | "verify_no_witness"
@@ -588,8 +596,72 @@ function spanHolder(span: WitnessSpan, verbs: Set<string>): { read: HolderRead; 
   return { read: actors.length > 0 ? { kind: "named", actors: actors.slice(0, 1), joint: false } : { kind: "none" }, clause: null };
 }
 
+type HolderClearance = {
+  governingCheck?: boolean;
+  /** Test override. Absent reads OPEN_ORDER_GOVERNING_CHECK_V2, and only when governingCheck is set. */
+  governingCheckV2?: boolean;
+  attestations?: ReadonlyMap<string, GranteeAttestationBundle>;
+  setting?: string;
+  servedClaim?: string;
+};
+
+const V2_DEFERRED_HOLDER_FORMS: ReadonlySet<string> = new Set([
+  "NAMED_ACTOR_DUTY",
+  "TIMING_DEFERRAL",
+  "PASSIVE_MAY",
+  "SUBJECTLESS_PROHIBITION",
+]);
+
+function v2HolderActive(clearance?: HolderClearance): boolean {
+  if (clearance?.governingCheck !== true) return false;
+  if (clearance.governingCheckV2 === false) return false;
+  if (clearance.governingCheckV2 === true) return true;
+  return governingCheckV2Enabled() && governingCheckEnabled();
+}
+
+function deferredHolderBundle(
+  span: WitnessSpan,
+  clearance?: HolderClearance,
+): GranteeAttestationBundle | null {
+  if (!v2HolderActive(clearance)) return null;
+  const bundle = clearance?.attestations?.get(span.unit.sectionId);
+  if (!bundle || !V2_DEFERRED_HOLDER_FORMS.has(bundle.attestation.formEnum)) return null;
+  return bundle;
+}
+
+function deferredHolderClears(
+  claim: Pick<ClaimSegment, "proposition" | "isFirstBottomLine" | "text">,
+  span: WitnessSpan,
+  question: string,
+  clearance: HolderClearance | undefined,
+  bundle: GranteeAttestationBundle | null | undefined,
+): boolean {
+  return governingCheckClearsHolder({
+    governingCheck: clearance?.governingCheck === true,
+    bundle,
+    unit: span.unit,
+    question,
+    setting: clearance?.setting ?? "",
+    spanText: span.text,
+    servedClaim: clearance?.servedClaim ?? claim.text ?? claim.proposition,
+  });
+}
+
+/** The unit-level grantee guard, the same call Site 1 makes before an attestation can clear it. */
+function baseGranteeGuardWithholds(span: WitnessSpan, question: string): boolean {
+  return granteeGuard("", span.unit.sectionContent, {
+    question,
+    label: span.unit.citationLabel,
+  }).fires;
+}
+
 /** The claim holder is the span grantee; the asked actor, when the question names one, must be the holder. */
-export function checkHolder(claim: Pick<ClaimSegment, "proposition" | "isFirstBottomLine">, span: WitnessSpan, question: string): VerifyCode | null {
+export function checkHolder(
+  claim: Pick<ClaimSegment, "proposition" | "isFirstBottomLine" | "text">,
+  span: WitnessSpan,
+  question: string,
+  clearance?: HolderClearance,
+): VerifyCode | null {
   const fromClaim = claimHolder(claim.proposition);
   const fromSpan = spanHolder(span, fromClaim.verbs);
   const asked = granteeAskedActor(question);
@@ -610,10 +682,47 @@ export function checkHolder(claim: Pick<ClaimSegment, "proposition" | "isFirstBo
     const askedHead = { head: asked.head, pre: asked.pre };
     const aboutAsked = claimActors.some((actor) => sameActor(actor, askedHead));
     if (claim.isFirstBottomLine || aboutAsked) {
-      if (fromSpan.read.kind !== "named" || !fromSpan.read.actors.some((actor) => sameActor(actor, askedHead))) return "verify_holder_asked";
+      if (fromSpan.read.kind !== "named" || !fromSpan.read.actors.some((actor) => sameActor(actor, askedHead))) {
+        const bundle = deferredHolderBundle(span, clearance);
+        const form = bundle?.attestation.formEnum;
+        if (bundle && (form === "TIMING_DEFERRAL" || form === "SUBJECTLESS_PROHIBITION")) {
+          if (!deferredHolderClears(claim, span, question, clearance, bundle)) return "verify_holder_asked";
+        } else {
+          return "verify_holder_asked";
+        }
+      }
       const clause = fromSpan.clause;
-      if (clause && clause.modal === "may" && !clause.negative && granteeHolder(span.text, question, "") !== "holder") return "verify_holder_asked";
+      if (clause && clause.modal === "may" && !clause.negative && granteeHolder(span.text, question, "") !== "holder") {
+        const cleared = governingCheckClearsHolder({
+          governingCheck: clearance?.governingCheck === true,
+          bundle: clearance?.attestations?.get(span.unit.sectionId),
+          unit: span.unit,
+          question,
+          setting: clearance?.setting ?? "",
+          spanText: span.text,
+          servedClaim: clearance?.servedClaim ?? claim.text ?? claim.proposition,
+        });
+        if (!cleared) return "verify_holder_asked";
+      } else if (
+        v2HolderActive(clearance)
+        && clause
+        && clause.modal === "may"
+        && !clause.negative
+        && granteeHolder(span.text, question, "") === "holder"
+        && baseGranteeGuardWithholds(span, question)
+      ) {
+        const bundle = clearance?.attestations?.get(span.unit.sectionId);
+        if (!deferredHolderClears(claim, span, question, clearance, bundle)) return "verify_holder_asked";
+      }
     }
+  }
+  const deferred = deferredHolderBundle(span, clearance);
+  if (deferred && !deferredHolderClears(claim, span, question, clearance, deferred)) return "verify_holder_asked";
+  // A unit admitted only because the guard was cleared still has to be rechecked on every span.
+  // An earlier rejection is left as it is.
+  if (v2HolderActive(clearance) && baseGranteeGuardWithholds(span, question)) {
+    const bundle = clearance?.attestations?.get(span.unit.sectionId);
+    if (!deferredHolderClears(claim, span, question, clearance, bundle)) return "verify_holder_asked";
   }
   return null;
 }
@@ -765,7 +874,12 @@ function spanChecks(segment: ClaimSegment, span: WitnessSpan, input: VerifierInp
   if (segment.quotes.length > 0 && !segment.quotes.every((quote) => normaliseQuoteStrict(span.text).includes(normaliseQuoteStrict(quote).replace(/[.,;:]$/, "")))) {
     return "verify_no_witness";
   }
-  const holder = checkHolder(segment, span, input.question);
+  const holder = checkHolder(segment, span, input.question, {
+    governingCheck: input.governingCheck === true,
+    attestations: input.granteeAttestations,
+    setting: input.forumSetting ?? "",
+    servedClaim: segment.text,
+  });
   if (holder) return holder;
   const qualification = checkQualifications(segment, span, { answerCitations, authorities: input.authorities, hop: 0 });
   if (qualification) return qualification;
