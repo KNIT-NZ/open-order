@@ -99,24 +99,61 @@ function foldLetter(ch: string): string {
   return ch;
 }
 
-const DECLARATION_TOKENS = ["endconditiondeclaration", "conditiondeclaration"] as const;
+const DECLARATION_TOKEN = {
+  close: "endconditiondeclaration",
+  open: "conditiondeclaration",
+} as const;
 
 /**
- * An unresolved letter may stand for one letter of the token.
- * A resolved letter must be that letter. Separators take no position.
+ * A letter or a digit can stand for one letter of the token. A digit may instead be only a separator.
+ * Case does not matter. An unresolved letter is not discarded.
  */
-function tokenKind(interior: string): "open" | "close" | null {
-  const units: Array<string | null> = [];
+function tokenGlyphs(interior: string): Array<"letter" | "digit"> {
+  const glyphs: Array<"letter" | "digit"> = [];
   for (const ch of interior) {
-    if (/[a-z]/i.test(ch)) units.push(ch.toLowerCase());
-    else if (/\p{L}/u.test(ch)) units.push(null);
+    if (/[0-9]/.test(ch)) glyphs.push("digit");
+    else if (/\p{L}/u.test(ch)) glyphs.push("letter");
   }
-  for (const token of DECLARATION_TOKENS) {
-    if (units.length !== token.length) continue;
-    const matched = units.every((unit, index) => unit === null || unit === token[index]);
-    if (matched) return token.startsWith("end") ? "close" : "open";
+  return glyphs;
+}
+
+function glyphsMatch(glyphs: Array<"letter" | "digit">, token: string): boolean {
+  const reachable: boolean[][] = Array.from({ length: glyphs.length + 1 }, () => Array(token.length + 1).fill(false));
+  reachable[0][0] = true;
+  for (let glyphIndex = 0; glyphIndex <= glyphs.length; glyphIndex += 1) {
+    for (let tokenIndex = 0; tokenIndex <= token.length; tokenIndex += 1) {
+      if (!reachable[glyphIndex][tokenIndex] || glyphIndex === glyphs.length) continue;
+      if (glyphs[glyphIndex] === "digit") reachable[glyphIndex + 1][tokenIndex] = true;
+      if (tokenIndex < token.length) reachable[glyphIndex + 1][tokenIndex + 1] = true;
+    }
   }
+  return reachable[glyphs.length][token.length];
+}
+
+function tokenKind(interior: string): "open" | "close" | null {
+  const glyphs = tokenGlyphs(interior);
+  const letters = glyphs.filter((glyph) => glyph === "letter").length;
+  const open = glyphsMatch(glyphs, DECLARATION_TOKEN.open);
+  const close = glyphsMatch(glyphs, DECLARATION_TOKEN.close);
+  if (close && letters === DECLARATION_TOKEN.close.length) return "close";
+  if (open && letters === DECLARATION_TOKEN.open.length) return "open";
+  if (close && !open) return "close";
+  if (open && !close) return "open";
+  if (close && open) return letters >= DECLARATION_TOKEN.close.length ? "close" : "open";
   return null;
+}
+
+/** Same character fold the marker scanner uses, so a confusable letter cannot hide a word. */
+export function normalizeScanWord(raw: string): string {
+  let out = "";
+  for (const ch of raw.normalize("NFKD")) {
+    if (isDropped(ch)) continue;
+    const folded = foldLetter(ch);
+    if (/[a-z]/i.test(folded)) out += folded.toLowerCase();
+    else if (/[0-9]/.test(folded)) out += folded;
+    else if (/\p{L}/u.test(folded) || /\p{L}/u.test(ch)) out += "?";
+  }
+  return out;
 }
 
 function isDropped(ch: string): boolean {
@@ -179,6 +216,9 @@ function normalizeTracked(text: string): { norm: string; map: number[] } {
 
 type MarkerSpan = { start: number; end: number; kind: "open" | "close" };
 
+const DECODED_ENTITY = new Set(["lt", "gt", "amp", "quot", "apos", "nbsp"]);
+const ENTITY_WRAP = /&([a-z][a-z0-9]*);([^&]{0,2000}?)&([a-z][a-z0-9]*);/gi;
+
 function findDeclarationMarkers(text: string): MarkerSpan[] {
   const tracked = normalizeTracked(text);
   WRAP.lastIndex = 0;
@@ -192,6 +232,16 @@ function findDeclarationMarkers(text: string): MarkerSpan[] {
       end: tracked.map[from + match[0].length] ?? text.length,
       kind,
     });
+  }
+  ENTITY_WRAP.lastIndex = 0;
+  for (const match of text.matchAll(ENTITY_WRAP)) {
+    const openName = match[1].toLowerCase();
+    const closeName = match[3].toLowerCase();
+    if (DECODED_ENTITY.has(openName) || DECODED_ENTITY.has(closeName)) continue;
+    const kind = tokenKind(match[2] ?? "");
+    if (!kind) continue;
+    const from = match.index ?? 0;
+    spans.push({ start: from, end: from + match[0].length, kind });
   }
   return spans;
 }
