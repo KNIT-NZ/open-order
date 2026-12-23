@@ -833,13 +833,13 @@
   ],
   "so-139": [
     {
-      "act_id": "pa-06",
+      "act_id": "pa-320",
       "deontic": "is"
     }
   ],
   "SO 139": [
     {
-      "act_id": "pa-06",
+      "act_id": "pa-320",
       "deontic": "is"
     }
   ],
@@ -3329,13 +3329,21 @@
   ],
   "72/5": [
     {
-      "act_id": "pa-14",
+      "act_id": "pa-321",
+      "deontic": "may_not"
+    },
+    {
+      "act_id": "pa-322",
       "deontic": "may"
     }
   ],
   "sr-72-5": [
     {
-      "act_id": "pa-14",
+      "act_id": "pa-321",
+      "deontic": "may_not"
+    },
+    {
+      "act_id": "pa-322",
       "deontic": "may"
     }
   ],

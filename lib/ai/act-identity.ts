@@ -1,5 +1,4 @@
 import { CLOSED_CLASS } from "@/lib/closed-class.js";
-import { parseQuestionAct } from "@/lib/ai/question-act";
 import inventoryData from "@/lib/ai/procedural-act-inventory.json";
 import provisions from "@/lib/ai/operative-provision-data.json";
 
@@ -112,16 +111,36 @@ export function resolveActId(phrase: string): string | null {
 }
 
 /**
- * The asked act, resolved to one inventory act through the stored terms.
- * The question itself is read when the planner supplies no act, and when the
- * question is outside the two actor-power forms parseQuestionAct reads.
+ * The act a question names, through the stored terms. A question may use fewer
+ * words than the stored term. The term's verb and at least one other word must
+ * be in the question. The closest term wins: more of its words present, then
+ * fewer of its words missing.
  */
-export function askedActId(planner: AskedAct, question: string): string | null {
-  const asked = parseQuestionAct(question);
-  const supplied = [planner.action, planner.verb, planner.object, asked.act, asked.object].filter(Boolean).join(" ");
-  const fromSupplied = supplied ? resolveActId(supplied) : null;
-  if (fromSupplied) return fromSupplied;
-  return resolveActId(question);
+function resolveQuestionAct(question: string): string | null {
+  const words = new Set(lemmas(question));
+  if (words.size === 0) return null;
+  let best: { id: string; matched: number; missing: number } | null = null;
+  for (const entry of INVENTORY) {
+    for (const term of entry.terms) {
+      const termWords = lemmas(term);
+      if (termWords.length < 2 || !words.has(termWords[0])) continue;
+      const matched = termWords.filter((word) => words.has(word)).length;
+      if (matched < 2) continue;
+      const missing = termWords.length - matched;
+      if (!best || matched > best.matched || (matched === best.matched && missing < best.missing)) {
+        best = { id: entry.act_id, matched, missing };
+      }
+    }
+  }
+  return best?.id ?? null;
+}
+
+/**
+ * The asked act, resolved from the question itself through the stored terms.
+ * A planner act does not override the question.
+ */
+export function askedActId(_planner: AskedAct, question: string): string | null {
+  return resolveQuestionAct(question);
 }
 
 /** Provisions that carry a stored act identity. Each section is counted once. */

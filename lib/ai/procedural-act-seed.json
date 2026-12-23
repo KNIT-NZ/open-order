@@ -45,8 +45,7 @@
   {
     "act_id": "pa-06",
     "terms": [
-      "move a closure motion",
-      "close the debate"
+      "move a closure motion"
     ]
   },
   {
@@ -1901,6 +1900,24 @@
     "act_id": "pa-319",
     "terms": [
       "consult on an electoral broadcasting appointment"
+    ]
+  },
+  {
+    "act_id": "pa-320",
+    "terms": [
+      "close the debate"
+    ]
+  },
+  {
+    "act_id": "pa-321",
+    "terms": [
+      "cast a party vote from the floor"
+    ]
+  },
+  {
+    "act_id": "pa-322",
+    "terms": [
+      "cast a party vote from a seat"
     ]
   }
 ]

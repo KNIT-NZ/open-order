@@ -123,6 +123,10 @@ test("a stored act identity keeps the provision, including other words and a pro
   assert.equal(askedActId(noPlanner, "Is a closure motion accepted in committee?"), askedActId(noPlanner, "accept a closure motion"));
   assert.equal(askedActId(noPlanner, "Must members attend the House?"), askedActId(noPlanner, "attend the House"));
   assert.equal(askedActId(noPlanner, "Who allocates seats in the Chamber?"), askedActId(noPlanner, "allocate seats in the Chamber"));
+  assert.equal(askedActId(noPlanner, "Can the presiding officer comment on tactics?"), askedActId(noPlanner, "comment on tactics in the House"));
+  assert.equal(askedActId(noPlanner, "Who decides when a closure is accepted?"), askedActId(noPlanner, "accept a closure motion"));
+  assert.equal(askedActId(noPlanner, "Is Hansard edited?"), askedActId(noPlanner, "edit the Hansard report"));
+  assert.equal(askedActId({ action: "cast a vote", verb: "cast", object: "vote" }, "May the House sit on a Sunday?"), askedActId(noPlanner, "sit on a Sunday"));
   assert.equal(unitGovernsAskedAct({ sectionId: "so-23" }, HOUSE, "Does the House adjourn?"), true);
   assert.equal(unitGovernsAskedAct({ sectionId: "so-49" }, HOUSE, "Does the House adjourn?"), true);
   assert.equal(unitGovernsAskedAct({ sectionId: "so-52" }, SUSPEND, SUSPEND_QUESTION), true);
@@ -169,6 +173,10 @@ test("a stored act identity keeps the provision, including other words and a pro
   assert.equal(storedProvisions["so-21"].some((row) => termOf(row.act_id) === "cast a vote" && row.deontic === "may_not"), true);
   assert.equal(storedProvisions["so-27"].some((row) => row.act_id === appoint), true);
   assert.equal(storedProvisions["so-154"].some((row) => termOf(row.act_id) === "a personal vote is of no effect" && row.deontic === "is"), true);
+  assert.equal(storedProvisions["so-139"].some((row) => termOf(row.act_id) === "close the debate" && row.deontic === "is"), true);
+  assert.equal(storedProvisions["so-139"].some((row) => termOf(row.act_id) === "move a closure motion"), false);
+  assert.equal(storedProvisions["72/5"].some((row) => termOf(row.act_id) === "cast a vote" && row.deontic === "may"), false);
+  assert.equal(storedProvisions["72/5"].some((row) => termOf(row.act_id) === "cast a party vote from the floor" && row.deontic === "may_not"), true);
   assert.equal(storedProvisions["so-48"].some((row) => termOf(row.act_id) === "sit on a Sunday" && row.deontic === "must_not"), true);
   assert.equal(storedProvisions["so-154"].some((row) => termOf(row.act_id) === "void the vote"), false);
   assert.equal("so-114" in storedProvisions, false);
