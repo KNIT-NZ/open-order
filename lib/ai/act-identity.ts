@@ -289,7 +289,7 @@ function askingPrefix(text: string): string {
   for (let index = anchorEnd + 1; index < words.length; index += 1) {
     const best = anchor.reduce((left, right) => (left.score >= right.score ? left : right));
     const word = words[index] ?? "";
-    if (!staysWithAct(best, word) && !tightTermEnds(words, index)) break;
+    if (!staysWithAct(best, word)) break;
     end = index;
     const hits = actHits(words.slice(0, index + 1).join(" "));
     const kept = hits.filter((hit) => compatible(best, hit));
@@ -308,20 +308,6 @@ function chooseAct(candidates: readonly ActHit[]): string | null {
   return best?.id ?? null;
 }
 
-/** A stored term's content words sit together in a window that ends at this word. */
-function tightTermEnds(words: readonly string[], index: number): boolean {
-  const window: string[] = [];
-  for (let start = index; start >= 0 && window.length <= 8; start -= 1) {
-    window.push(...lemmas(words[start] ?? ""));
-    if (window.length < 1) continue;
-    const same = TERM_LEMMAS.some((term) => term.length === window.length
-      && term.every((part) => window.includes(part))
-      && window.every((part) => term.includes(part)));
-    if (same) return true;
-  }
-  return false;
-}
-
 /**
  * The inventory act named by the clause that asks the question, wherever that
  * clause sits. A term that occurs only in a circumstance or a condition does
@@ -330,20 +316,30 @@ function tightTermEnds(words: readonly string[], index: number): boolean {
  * A named kind of a broader act is that kind. The broader act is used when the
  * phrase names only the broader act.
  */
-/** The words of a yes/no subject, which name the person and not the act. */
+const QUESTION_AUX = /^(?:does|do|did|may|might|must|can|could|should|shall|will|would)$/i;
+
+/** The words of the asking clause's subject, which name the person and not the act. */
 function withoutAgentSubject(text: string): string | null {
-  if (!YES_NO.test(text.trim())) return null;
   const words = wordsOf(text);
   const verbStarts = new Set(TERM_LEMMAS.map((term) => term[0]).filter((word): word is string => Boolean(word)));
+  let auxAt = -1;
+  for (let index = 0; index < words.length; index += 1) {
+    const bare = (words[index] ?? "").toLowerCase().replace(/[^a-z]/g, "");
+    if (QUESTION_AUX.test(bare)) {
+      auxAt = index;
+      break;
+    }
+  }
+  if (auxAt < 0) return null;
   let verbAt = -1;
-  for (let index = 1; index < words.length; index += 1) {
+  for (let index = auxAt + 1; index < words.length; index += 1) {
     if (lemmas(words[index] ?? "").some((word) => verbStarts.has(word))) {
       verbAt = index;
       break;
     }
   }
-  if (verbAt <= 1) return null;
-  return [words[0], ...words.slice(verbAt)].join(" ");
+  if (verbAt <= auxAt + 1) return null;
+  return [...words.slice(0, auxAt + 1), ...words.slice(verbAt)].join(" ");
 }
 
 function resolveClause(text: string): string | null {

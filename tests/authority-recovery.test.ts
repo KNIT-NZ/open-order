@@ -231,6 +231,13 @@ test("a stored act identity keeps the provision, including other words and a pro
   assert.notEqual(askedActId(noPlanner, "May a member ask a Minister for a legal opinion?"), askedActId(noPlanner, "ask a question of a Minister"));
   assert.equal(askedActId(noPlanner, "May a member introduce a bill?"), askedActId(noPlanner, "introduce a bill"));
   assert.notEqual(askedActId(noPlanner, "May a member introduce a bill?"), askedActId(noPlanner, "introduce a member's bill"));
+  assert.equal(askedActId(noPlanner, "What does a member do to introduce a bill?"), askedActId(noPlanner, "introduce a bill"));
+  assert.equal(askedActId(noPlanner, "How does a member introduce a bill?"), askedActId(noPlanner, "introduce a bill"));
+  assert.equal(askedActId(noPlanner, "When may a member introduce a bill?"), askedActId(noPlanner, "introduce a bill"));
+  assert.equal(askedActId(noPlanner, "May a member introduce a bill during the interruption of business?"), askedActId(noPlanner, "introduce a bill"));
+  assert.notEqual(askedActId(noPlanner, "May a member introduce a bill during the interruption of business?"), askedActId(noPlanner, "interrupt the business"));
+  assert.equal(askedActId(noPlanner, "May a member introduce a bill after the interruption of business?"), askedActId(noPlanner, "introduce a bill"));
+  assert.equal(askedActId(noPlanner, "May a member introduce a bill despite the interruption of business?"), askedActId(noPlanner, "introduce a bill"));
   assert.equal(askedActId(noPlanner, "May a member introduce a member's bill?"), askedActId(noPlanner, "introduce a member's bill"));
   assert.notEqual(askedActId(noPlanner, "May a member move a further amendment?"), askedActId(noPlanner, "move an amendment"));
   assert.equal(askedActId(noPlanner, "Despite a member being in the middle of a speech does the interruption of business happen straight away?"), askedActId(noPlanner, "interrupt the business"));
