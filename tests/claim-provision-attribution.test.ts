@@ -8,6 +8,8 @@ import {
 } from "../lib/ai/claim-provision-attribution";
 import { FALLBACK_NOTICE } from "../lib/open-order/status-line";
 import { answerDraft, askRoute, assertWithheldPayload, EDITED_STATUS, QUOTE } from "./answer-route-harness";
+import { type ScanSteps } from "../lib/citations/grammar";
+import { outageInlineHeadingParts, splitSentences } from "../lib/procedural-reasoning";
 
 const SR_195_1 = {
   citationLabel: "195/1",
@@ -565,26 +567,25 @@ test("dropping a heading does not leave a blank line before the answer", async (
   assert.equal(served.includes("What this means"), false);
 });
 
-test("a long whitespace run on a line is handled quickly", async () => {
+test("a long whitespace run on a line stays linear", async () => {
   const cited = `${QUOTE} [SO 1].`;
-  const serve = async (count: number) => {
-    const trailing = " ".repeat(count);
-    const gaps = "\u00a0".repeat(count);
-    const text = `**Bottom line:**\n* ${UNATTRIBUTED}${trailing}\n* ${cited}\n## Note${gaps}x`;
-    const started = performance.now();
-    const result = await askRoute({
-      draft: answerDraft([["Bottom line:", [cited]]]),
-      applyAnswerCheck: async () => ({ status: "clean", text }),
-    });
-    return { elapsed: performance.now() - started, result, gaps };
+  const gaps = "\u00a0".repeat(40);
+  const text = `**Bottom line:**\n* ${UNATTRIBUTED}\n* ${cited}\n## Note${gaps}x`;
+  const result = await askRoute({
+    draft: answerDraft([["Bottom line:", [cited]]]),
+    applyAnswerCheck: async () => ({ status: "clean", text }),
+  });
+  assert.equal(result.done.abstained, false);
+  assert.equal(result.done.answerText, `**Bottom line:**\n* ${cited}\n## Note${gaps}x`);
+  const visits = (count: number) => {
+    const steps: ScanSteps = { count: 0 };
+    const run = "\u00a0".repeat(count);
+    outageInlineHeadingParts(`## Note${run}x`, steps);
+    splitSentences(`Note${" ".repeat(count)}x`, steps);
+    return steps.count;
   };
-  const smaller = await serve(20_000);
-  const larger = await serve(80_000);
-  assert.equal(larger.result.done.abstained, false);
-  assert.equal(larger.result.done.answerText, `**Bottom line:**\n* ${cited}\n## Note${larger.gaps}x`);
-  // Four times the whitespace should stay well under the sixteen-fold cost of a quadratic scan.
-  assert.ok(
-    larger.elapsed < smaller.elapsed * 8 + 2_000 && larger.elapsed < 20_000,
-    `20k ${smaller.elapsed.toFixed(0)} ms, 80k ${larger.elapsed.toFixed(0)} ms`,
-  );
+  const smaller = visits(1_000);
+  const larger = visits(4_000);
+  assert.ok(smaller <= 4 * 1_000 + 64, `${smaller} steps`);
+  assert.ok(larger <= smaller * 4.5 + 64, `1k ${smaller} steps, 4k ${larger} steps`);
 });

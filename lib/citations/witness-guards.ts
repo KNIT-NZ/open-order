@@ -53,7 +53,11 @@ export type WitnessCiteUnit = { label: string; cpk: string; key: string; rangeEn
  * Grounding options. groundKey replaces the derived key at grounding only (the fixture
  * runner passes a row key_under_test here); the emitted unit keys are unchanged.
  */
-export type WitnessGroundOptions = { groundKey?: string | null };
+export type WitnessGroundOptions = {
+  groundKey?: string | null;
+  /** Quantity-fraction and open-tail labels. Off unless the caller passes exactly true. */
+  extendedCitationChecks?: boolean;
+};
 
 /**
  * The one key derivation: the key of a canonical unit CPK, or null when the
@@ -173,6 +177,20 @@ function pinExists(unit: WitnessUnit, cpk: string): boolean {
   return unit.nodes.includes(cpk);
 }
 
+const VULGAR_FRACTION = /[\u00BC\u00BD\u00BE\u2153\u2154]/;
+const EXTENDED_FRACTION = new RegExp(String.raw`(?:\d+\s*/\s*\d+|${VULGAR_FRACTION.source})\s*(?:of\b|members?\b|votes?\b|majority\b)`, "i");
+const EXTENDED_OPEN_TAIL = /(?:^|[^A-Za-z])(?:et\s+seqq?\.?|f\.f\.|ff\.?|f\.)\s*$/i;
+
+/** A slash or vulgar fraction used as a quantity, including inside a trailing gloss. */
+function extendedQuantityFraction(source: string): boolean {
+  return EXTENDED_FRACTION.test(source);
+}
+
+/** An open-ended tail after a unit citation: et seq, ff, f., f.f., with or without a space. */
+function extendedOpenTail(source: string): boolean {
+  return EXTENDED_OPEN_TAIL.test(source);
+}
+
 /** Parse one bracket's contents against the emission grammar. */
 export function parseWitnessCite(raw: string, corpus?: WitnessCorpus | null, options?: WitnessGroundOptions): WitnessCiteParse {
   const out: WitnessCiteParse = { kind: null, unitCpk: null, units: [], join: "single", guards: [] };
@@ -187,6 +205,10 @@ export function parseWitnessCite(raw: string, corpus?: WitnessCorpus | null, opt
   if (NUMBER_WORDS.test(source) && !/\d/.test(source)) lexical.push("G-NO-SPELLED");
   if (LONG_PREFIX.test(source)) lexical.push("G-PREFIX-CANON");
   if (lexical.length > 0) return fail(...lexical);
+  if (options?.extendedCitationChecks === true) {
+    if (extendedQuantityFraction(source)) return fail("G-NO-QTY");
+    if (extendedOpenTail(source)) return fail("G-NO-OPEN");
+  }
   if (/\bet\s+seq\b|\dff\b|\)ff\b/i.test(source)) return fail("G-NO-OPEN");
   if (/\bpara(?:graph)?s?\b/i.test(source)) return fail("G-NO-PARA");
   if (/^\s*\(/.test(source)) return fail("G-NO-BARE-PIN");
