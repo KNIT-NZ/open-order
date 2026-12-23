@@ -157,6 +157,10 @@ test("a stored act identity keeps the provision, including other words and a pro
   assert.equal(storedProvisions["so-23"].some((row) => row.act_id === elect), false);
   assert.equal(storedProvisions["so-14"].some((row) => row.act_id === suspendId), false);
   assert.equal(storedProvisions["so-26"].some((row) => row.act_id === elect), true);
+  assert.equal(storedProvisions["so-21"].some((row) => termOf(row.act_id) === "cast a vote" && row.deontic === "may_not"), true);
+  assert.equal(storedProvisions["so-27"].some((row) => row.act_id === appoint), true);
+  assert.equal("so-154" in storedProvisions, false);
+  assert.equal("so-114" in storedProvisions, false);
   const determine = askedActId({ action: "determine which proceedings are included in the report" }, "May the Speaker determine which proceedings are included in the report?");
   const examine = askedActId({ action: "examine notices of motion" }, "Does the Speaker examine notices of motion?");
   const recognise = askedActId({ action: "recognise the Leader of the Opposition" }, "Must the House recognise the Leader of the Opposition?");

@@ -39,6 +39,8 @@ const E_FINAL = new Set([
   "prescribe", "approve", "observe", "declare", "become", "revise", "debate", "introduce",
   "conclude", "receive", "agree", "resume", "recognise", "recognize", "raise", "serve",
   "cause", "change", "exercise", "convene", "entitle", "leave", "require", "authorise", "authorize", "issue",
+  "nominate", "contribute", "circulate", "authenticate", "involve", "create", "relate",
+  "allocate", "disclose", "postpone", "exclude", "damage", "lodge", "discharge", "house",
 ]);
 
 const IRREGULAR: Record<string, string> = {
@@ -55,17 +57,26 @@ export function verbLemma(word: string): string {
   let value = word.toLowerCase().replace(/[^a-z]/g, "");
   if (IRREGULAR[value]) return IRREGULAR[value];
   if (value.endsWith("wn") && value.length > 5) value = value.slice(0, -1);
+  let stripped = false;
   if (value.endsWith("ies") && value.length > 4) value = `${value.slice(0, -3)}y`;
   else if (value.endsWith("ied") && value.length > 4) value = `${value.slice(0, -3)}y`;
-  else if (value.endsWith("ing") && value.length > 5) value = value.slice(0, -3);
-  else if (value.endsWith("ed") && value.length > 4) value = value.slice(0, -2);
-  else if (value.endsWith("s") && !value.endsWith("ss") && value.length > 4) {
+  else if (value.endsWith("ing") && value.length > 5) {
+    value = value.slice(0, -3);
+    stripped = true;
+  } else if (value.endsWith("ed") && value.length > 4) {
+    value = value.slice(0, -2);
+    stripped = true;
+  } else if (/(?:ches|shes|ses|xes|zes|ces)$/.test(value) && value.length > 4) {
+    value = value.slice(0, -2);
+  } else if (value.endsWith("s") && !value.endsWith("ss") && value.length > 4) {
     const minusS = value.slice(0, -1);
     const doubledS = minusS.endsWith("e") && minusS.at(-2) === "s" && minusS.at(-3) === "s";
     value = doubledS ? value.slice(0, -2) : minusS;
   }
-  const doubled = value.length > 3 ? value.at(-1) : "";
-  if (doubled && doubled === value.at(-2) && !"aeious".includes(doubled)) value = value.slice(0, -1);
+  if (stripped) {
+    const doubled = value.length > 3 ? value.at(-1) : "";
+    if (doubled && doubled === value.at(-2) && !"aeioul".includes(doubled)) value = value.slice(0, -1);
+  }
   if (E_FINAL.has(`${value}e`)) value = `${value}e`;
   return value;
 }

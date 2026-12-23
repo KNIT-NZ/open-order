@@ -1,7 +1,7 @@
 // Reads the committed Standing Orders pack and the committed Speakers' rulings
-// corpus. The inventory names procedural acts in ordinary words. A provision
-// stores the act its main clause regulates. A new entry is added only for an
-// ordinary name that the inventory does not already have. A definition, a
+// corpus. The inventory is a closed list of procedural acts, each named in
+// ordinary words. A provision stores the inventory act its main clause regulates,
+// including when the clause states that act in other words. A definition, a
 // report, a recital, a question, and the condition of a conditional are not stored.
 import { readFileSync, writeFileSync } from "node:fs";
 import { verbLemma, type Deontic, type ProceduralAct } from "../lib/ai/act-identity";
@@ -14,7 +14,7 @@ const inventory: ProceduralAct[] = seed.map((entry) => ({ act_id: entry.act_id, 
 
 const MODAL = new Set(["may", "must", "shall", "should", "can", "cannot"]);
 const COPULA = new Set(["is", "are", "was", "were"]);
-const OBJECT_OF = new Set(["point", "notice", "election", "question", "matter"]);
+const OBJECT_OF = new Set(["point", "notice", "election", "question", "matter", "duty", "authority"]);
 const SUBJECT_OBJECT = new Set(["adjourn", "sit", "rise", "meet", "resume"]);
 const PARTICIPLE = new Set([
   "made", "held", "left", "given", "taken", "sat", "laid", "found", "kept", "lost", "told", "paid", "met",
@@ -27,7 +27,7 @@ function isParticiple(word: string): boolean {
 const NOT_A_VERB = new Set([
   "order", "orders", "member", "members", "house", "speaker", "speakers", "committee", "committees",
   "bill", "bills", "motion", "motions", "question", "questions", "day", "days", "time", "notice",
-  "notices", "amendment", "amendments", "paper", "papers", "business", "deputy", "chair",
+  "notices", "amendment", "amendments", "paper", "papers", "business", "deputy", "chair", "term", "terms",
 ]);
 
 function tokens(text: string): string[] {
@@ -40,12 +40,7 @@ function infinitive(word: string): string | null {
   return verbLemma(value);
 }
 
-function looksVerbal(word: string): boolean {
-  if (!infinitive(word)) return false;
-  return word.endsWith("ed") || word.endsWith("ing") || word.endsWith("s") || MODAL.has(word);
-}
-
-function lemmaKey(phrase: string): string {
+function phraseLemmas(phrase: string): string[] {
   const out: string[] = [];
   tokens(phrase).forEach((raw, index) => {
     if (index === 0 && raw === "be") {
@@ -56,43 +51,26 @@ function lemmaKey(phrase: string): string {
     const lemma = verbLemma(raw);
     if (lemma.length >= 3 && !CLOSED_CLASS.has(lemma)) out.push(lemma);
   });
-  return out.sort().join(" ");
+  return out;
 }
 
-const byKey = new Map<string, string>();
-for (const entry of inventory) {
-  for (const term of entry.terms) {
-    const key = lemmaKey(term);
-    if (key) byKey.set(key, entry.act_id);
-  }
-}
-
+/** The inventory act named by a phrase, including when the clause uses other words for that act. */
 function knownAct(phrase: string): string | null {
-  const key = lemmaKey(phrase);
-  return key ? byKey.get(key) ?? null : null;
-}
-
-/** Main clauses that regulate a named act in other words. */
-function namedAct(clause: string): string | null {
-  const text = clause.toLowerCase();
-  if (/\bproceeds?\s+to\s+the\s+election\s+of\s+(?:a|the)\s+speaker\b/.test(text)) return "elect the Speaker";
-  if (/\bdetermine\b/.test(text) && /\bproceedings\b/.test(text) && /\b(?:included|include)\b/.test(text) && /\breport\b/.test(text)) return "determine which proceedings are included in the report";
-  if (/\bexamines?\b/.test(text) && /\bnotices?\s+of\s+motion\b/.test(text)) return "examine notices of motion";
-  if (/\brecognis(?:e|ed)\b/.test(text) && /\bleader\s+of\s+the\s+opposition\b/.test(text)) return "recognise the Leader of the Opposition";
-  if (/\bare\s+recorded\s+in\s+the\s+journals\b/.test(text)) return "record an absence in the Journals";
-  if (/\bsubject\s+to\s+the\s+(?:final\s+)?approval\s+of\s+the\s+member\b/.test(text)) return "approve the Hansard text";
-  if (/\bdo\s+not\b[^.]{0,40}\bofficiate\b/.test(text)) return "officiate in a debate";
-  if (/\bthe\s+call\s+may\s+go\s+to\b/.test(text)) return "give the call";
-  if (/\breport\s+the\s+bill\s+back\b/.test(text)) return "report a bill to the House";
-  if (/\bgo\s+through\s+that\s+bill\b/.test(text)) return "consider a bill in committee";
-  if (/\bfinancial\s+veto\b/.test(text) && /\bcomplies\b/.test(text)) return "ensure a financial veto complies";
-  if (/\bpart\s+stand\s+part\b/.test(text)) return "put the question";
-  if (/\bapprove\b/.test(text) && /\bform of the report\b/.test(text)) return "approve the form of the report";
-  if (/\bmake\b[^.]{0,30}\bamendments\b/.test(text)) return "amend a bill";
-  if (/\bappoint\b/.test(text) && /\bassistant speakers?\b/.test(text)) return "appoint an Assistant Speaker";
-  if (/\bperforms?\b/.test(text) && /\bduties\b/.test(text)) return "perform the duties of the Speaker";
-  if (/\bexercises?\b/.test(text) && /\bauthority of the speaker\b/.test(text)) return "exercise the authority of the Speaker";
-  return null;
+  const lemmas = phraseLemmas(phrase);
+  if (lemmas.length < 2) return null;
+  const verb = lemmas[0];
+  const object = new Set(lemmas.slice(1));
+  let best: { id: string; score: number } | null = null;
+  for (const entry of inventory) {
+    for (const term of entry.terms) {
+      const termWords = phraseLemmas(term);
+      if (termWords[0] !== verb || termWords.length < 2) continue;
+      const rest = termWords.slice(1);
+      if (!rest.every((word) => object.has(word))) continue;
+      if (!best || rest.length > best.score) best = { id: entry.act_id, score: rest.length };
+    }
+  }
+  return best?.id ?? null;
 }
 
 function deonticIn(text: string): Deontic {
@@ -100,14 +78,14 @@ function deonticIn(text: string): Deontic {
   if (/\bnothing\b[^.]{0,40}\brequires\b/.test(lower) || /\bneed not\b/.test(lower)) return "nothing_requires";
   if (/\b(?:must|shall) not\b/.test(lower) || /\bmustn['’]?t\b/.test(lower) || /\bwill not\b/.test(lower)) return "must_not";
   if (/\b(?:may|can) not\b/.test(lower) || /\bmayn['’]?t\b/.test(lower) || /\bcannot\b/.test(lower)) return "may_not";
-  if (/^no\b/.test(lower) && /\b(?:may|can)\b/.test(lower)) return "may_not";
+  if (/\bno\b[^.]{0,200}\b(?:may|can)\b/.test(lower)) return "may_not";
   if (/^no\b/.test(lower) && /\b(?:must|shall)\b/.test(lower)) return "must_not";
   if (/\b(?:must|shall|should)\b/.test(lower)) return "must";
   if (/\b(?:may|can)\b/.test(lower)) return "may";
   const negatedCopula = [...lower.matchAll(/\b(?:is|are|was|were)\s+not\b/g)].pop();
   const afterNegation = negatedCopula ? lower.slice((negatedCopula.index ?? 0) + negatedCopula[0].length) : "";
   const laterGrant = /\b(?:is|are|was|were)\s+(?!not\b)/.test(afterNegation);
-  if ((negatedCopula && !laterGrant) || /\b(?:do|does|did) not\b/.test(lower) || /\bof no effect\b/.test(lower)) return "is_not";
+  if ((negatedCopula && !laterGrant) || /\b(?:do|does|did) not\b/.test(lower)) return "is_not";
   return "is";
 }
 
@@ -123,7 +101,6 @@ function prepare(sentence: string): string {
 
 function mainClause(sentence: string): string {
   const text = prepare(sentence).replace(/^\(\d+[a-z]?\)\s*/i, "").replace(/^at the conclusion of\b[^,]*,\s*/i, "").trim();
-  if (namedAct(text)) return text;
   if (!/^(?:if|when|unless|where|while|whenever|although|after|before|once|subject to)\b/i.test(text)) return text.replace(/,\s*$/, "");
   const parts = text.split(",");
   for (let index = parts.length - 1; index > 0; index -= 1) {
@@ -151,19 +128,20 @@ function isRecital(sentence: string): boolean {
   return /\b(?:would|might)\b/i.test(sentence) && !/\b(?:may|must|shall|cannot)\b/i.test(sentence);
 }
 
-function readObject(words: string[], start: number, headForOf: boolean): string[] {
+function readObject(words: string[], start: number, _headForOf: boolean, allowTo = false): string[] {
   let index = start;
   if (words[index] === "up" && words[index + 1] === "to") index += 2;
   const out: string[] = [];
+  if (words[index] === "no" || words[index] === "which") index += 1;
   const first = words[index];
   if (first && ["a", "an", "the", "any", "each", "every"].includes(first)) {
     out.push(first === "any" || first === "each" || first === "every" ? "a" : first);
     index += 1;
   }
   while (index < words.length && ["all", "any", "each", "every", "some", "such"].includes(words[index])) index += 1;
-  const head = words[index] ?? "";
-  const allowOf = headForOf || OBJECT_OF.has(verbLemma(head)) || head.startsWith("notice") || head.startsWith("point");
+  const allowOf = true;
   let ofs = 0;
+  let tos = 0;
   while (index < words.length) {
     const word = words[index];
     if (!word || word.includes("-") || word.endsWith("ly")) break;
@@ -173,8 +151,19 @@ function readObject(words: string[], start: number, headForOf: boolean): string[
       index += 1;
       continue;
     }
+    if (word === "to" && allowTo && tos < 1) {
+      out.push("to");
+      tos += 1;
+      index += 1;
+      continue;
+    }
+    if (["a", "an", "the"].includes(word)) {
+      out.push(word);
+      index += 1;
+      continue;
+    }
     if (CLOSED_CLASS.has(word) || MODAL.has(word) || word === "and" || word === "or") break;
-    if (looksVerbal(word) && out.some((item) => !["a", "an", "the", "of"].includes(item))) break;
+    if (isParticiple(word) && out.some((item) => !["a", "an", "the", "of", "to"].includes(item))) break;
     out.push(word);
     index += 1;
     if (out.length > 7) break;
@@ -182,11 +171,19 @@ function readObject(words: string[], start: number, headForOf: boolean): string[
   return out;
 }
 
+const DETERMINER = new Set(["a", "an", "the", "any", "no", "each", "every"]);
+
+/** The noun phrase immediately before the verb. A trailing "of ..." complement is not the subject. */
 function subjectPhrase(words: string[]): string[] {
   const cut = words.findIndex((word) => word === "who" || word === "which" || word === "that");
   const head = words.slice(0, cut < 0 ? words.length : cut);
-  const start = head.findIndex((word) => ["a", "an", "the", "any", "no", "each", "every"].includes(word));
-  return readObject(head, start < 0 ? 0 : start, true).filter((word) => word !== "no");
+  let index = head.length - 1;
+  while (index > 0 && !DETERMINER.has(head[index])) index -= 1;
+  if (index > 0 && head[index - 1] === "of") {
+    index -= 2;
+    while (index > 0 && !DETERMINER.has(head[index])) index -= 1;
+  }
+  return readObject(head, Math.max(0, index), true).filter((word) => word !== "no");
 }
 
 function nameAct(clause: string): string | null {
@@ -203,26 +200,20 @@ function nameAct(clause: string): string | null {
     const found = infinitive(words[cursor] ?? "");
     if (!found) return null;
     verb = found;
-    const complement = readObject(words, cursor + 1, OBJECT_OF.has(words[cursor + 1] ?? "") || verb === "appoint");
-    object = passive && verb !== "appoint" ? subjectPhrase(words.slice(0, modalAt)) : complement;
-    if (passive && verb === "appoint" && complement.length > 0) object = complement;
+    const allowTo = verb === "proceed" || verb === "refer" || verb === "commit";
+    const beAt = words.indexOf("be", cursor);
+    const office = verb === "appoint" && words[beAt - 1] === "to" ? readObject(words, beAt + 1, false) : [];
+    const complement = readObject(words, cursor + 1, false, allowTo);
+    object = office.length > 0 || (verb === "appoint" && complement.length > 0)
+      ? (office.length > 0 ? office : complement)
+      : (passive ? subjectPhrase(words.slice(0, modalAt)) : complement);
     if (object.length === 0 && passive) object = subjectPhrase(words.slice(0, modalAt));
   } else {
-    const copula = words.findIndex((word) => COPULA.has(word));
-    if (copula >= 0) {
-      const rest = words.slice(copula).join(" ");
-      if (/\bout of order\b/.test(rest)) return "declare the matter disorderly";
-      if (/\bin order\b(?! to\b)/.test(rest)) return "declare the matter orderly";
-      if (/\bof no effect\b/.test(rest)) return "void the vote";
-    }
-    if (copula >= 0 && infinitive(words[copula + (words[copula + 1] === "not" ? 2 : 1)] ?? "")) {
-      const at = copula + (words[copula + 1] === "not" ? 2 : 1);
-      const found = infinitive(words[at] ?? "");
-      if (found && isParticiple(words[at])) {
-        verb = found;
-        object = subjectPhrase(words.slice(0, copula));
-      }
-    }
+    const copula = words.findIndex((word, index) => {
+      if (!COPULA.has(word)) return false;
+      const at = index + (words[index + 1] === "not" ? 2 : 1);
+      return Boolean(infinitive(words[at] ?? "") && isParticiple(words[at] ?? ""));
+    });
     const denial = words.findIndex((word, index) => (word === "does" || word === "do" || word === "did") && words[index + 1] === "not");
     if (!verb && denial >= 0) {
       const found = infinitive(words[denial + 2] ?? "");
@@ -235,16 +226,39 @@ function nameAct(clause: string): string | null {
       for (let index = 0; index < words.length; index += 1) {
         const word = words[index];
         const previous = words[index - 1];
-        if (!infinitive(word) || (previous && ["a", "an", "the", "of", "any", "being", "been", "on"].includes(previous))) continue;
-        if (!(word.endsWith("s") || word.endsWith("ed"))) continue;
+        if (!infinitive(word) || (previous && ["a", "an", "the", "of", "any", "being", "been", "be", "on", "is", "are", "was", "were"].includes(previous))) continue;
+        if (isParticiple(word) || !(word.endsWith("s") || word.endsWith("ed"))) continue;
         verb = infinitive(word) ?? "";
-        object = readObject(words, index + 1, OBJECT_OF.has(words[index + 1] ?? ""));
-        if (object.length === 0 && SUBJECT_OBJECT.has(verb)) object = subjectPhrase(words.slice(0, index));
+        const allowTo = verb === "proceed" || verb === "refer" || verb === "commit";
+        const beAt = words.indexOf("be", index);
+        const office = verb === "appoint" && words[beAt - 1] === "to" ? readObject(words, beAt + 1, false) : [];
+        object = office.length > 0 ? office : readObject(words, index + 1, false, allowTo);
+        if (object.length === 0 && (SUBJECT_OBJECT.has(verb) || isParticiple(word))) object = subjectPhrase(words.slice(0, index));
+        if (object.length === 0) {
+          verb = "";
+          continue;
+        }
         if (verb === "stand" && words[index + 1] && infinitive(words[index + 1]) === "adjourn") {
           verb = "adjourn";
           object = ["the", "house"];
         }
         break;
+      }
+    }
+    if (!verb && copula >= 0 && infinitive(words[copula + (words[copula + 1] === "not" ? 2 : 1)] ?? "")) {
+      const at = copula + (words[copula + 1] === "not" ? 2 : 1);
+      const found = infinitive(words[at] ?? "");
+      if (found && isParticiple(words[at])) {
+        const toBe = words.indexOf("be", at);
+        const inner = words[toBe - 1] === "to" ? infinitive(words[toBe + 1] ?? "") : null;
+        if ((found === "entitle" || found === "require") && inner) {
+          verb = inner;
+          const asAt = words.indexOf("as", toBe);
+          object = asAt > toBe ? readObject(words, asAt + 1, true) : subjectPhrase(words.slice(0, copula));
+        } else {
+          verb = found;
+          object = subjectPhrase(words.slice(0, copula));
+        }
       }
     }
   }
@@ -295,7 +309,7 @@ function clauses(content: string): string[] {
   return out;
 }
 
-const SPEAKING_TIME = byKey.get(lemmaKey("speaking time limit"));
+const SPEAKING_TIME = inventory.find((entry) => entry.terms.includes("limit speaking time"))?.act_id ?? "";
 
 function rowsFrom(content: string, citation: string, heading = ""): Provision[] {
   const rows: Provision[] = [];
@@ -304,7 +318,7 @@ function rowsFrom(content: string, citation: string, heading = ""): Provision[] 
   };
   for (const clause of clauses(content)) {
     if (heading === "Definitions" && !/\b(?:may|must|shall|cannot)\b/i.test(clause)) continue;
-    const phrase = namedAct(clause) ?? nameAct(clause);
+    const phrase = nameAct(clause);
     if (!phrase) continue;
     const actId = knownAct(phrase);
     if (actId) add(actId, deonticIn(clause));

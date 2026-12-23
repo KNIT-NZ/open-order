@@ -81,7 +81,8 @@
     "act_id": "pa-11",
     "terms": [
       "elect the Speaker",
-      "elect a Speaker"
+      "elect a Speaker",
+      "proceed to the election of a Speaker"
     ]
   },
   {
@@ -192,7 +193,8 @@
   {
     "act_id": "pa-28",
     "terms": [
-      "determine which proceedings are included in the report"
+      "determine which proceedings are included in the report",
+      "determine the proceedings"
     ]
   },
   {
@@ -210,7 +212,8 @@
   {
     "act_id": "pa-31",
     "terms": [
-      "record an absence in the Journals"
+      "record an absence in the Journals",
+      "record the sitting day"
     ]
   },
   {
@@ -271,13 +274,15 @@
   {
     "act_id": "pa-41",
     "terms": [
-      "call a member to the Table"
+      "call a member to the Table",
+      "call a member"
     ]
   },
   {
     "act_id": "pa-42",
     "terms": [
-      "perform the duties of the Speaker"
+      "perform the duties of the Speaker",
+      "perform the duties"
     ]
   },
   {
@@ -331,7 +336,369 @@
   {
     "act_id": "pa-51",
     "terms": [
-      "void the vote"
+      "maintain order"
+    ]
+  },
+  {
+    "act_id": "pa-52",
+    "terms": [
+      "interrupt a member speaking",
+      "interrupt a members speech",
+      "interrupt the speech"
+    ]
+  },
+  {
+    "act_id": "pa-53",
+    "terms": [
+      "interrupt the proceedings"
+    ]
+  },
+  {
+    "act_id": "pa-54",
+    "terms": [
+      "hold a party vote"
+    ]
+  },
+  {
+    "act_id": "pa-55",
+    "terms": [
+      "hold a personal vote"
+    ]
+  },
+  {
+    "act_id": "pa-56",
+    "terms": [
+      "count votes",
+      "count a members proxy vote"
+    ]
+  },
+  {
+    "act_id": "pa-57",
+    "terms": [
+      "record a vote",
+      "record a personal vote",
+      "record members names"
+    ]
+  },
+  {
+    "act_id": "pa-58",
+    "terms": [
+      "declare the result"
+    ]
+  },
+  {
+    "act_id": "pa-59",
+    "terms": [
+      "appoint a member"
+    ]
+  },
+  {
+    "act_id": "pa-60",
+    "terms": [
+      "appoint a subcommittee"
+    ]
+  },
+  {
+    "act_id": "pa-61",
+    "terms": [
+      "appoint a time"
+    ]
+  },
+  {
+    "act_id": "pa-62",
+    "terms": [
+      "authorise a committee"
+    ]
+  },
+  {
+    "act_id": "pa-63",
+    "terms": [
+      "receive a bill"
+    ]
+  },
+  {
+    "act_id": "pa-64",
+    "terms": [
+      "agree a bill"
+    ]
+  },
+  {
+    "act_id": "pa-65",
+    "terms": [
+      "agree an amendment"
+    ]
+  },
+  {
+    "act_id": "pa-66",
+    "terms": [
+      "read a bill"
+    ]
+  },
+  {
+    "act_id": "pa-67",
+    "terms": [
+      "read the title"
+    ]
+  },
+  {
+    "act_id": "pa-68",
+    "terms": [
+      "notify the Speaker"
+    ]
+  },
+  {
+    "act_id": "pa-69",
+    "terms": [
+      "adopt a bill"
+    ]
+  },
+  {
+    "act_id": "pa-70",
+    "terms": [
+      "present a certificate"
+    ]
+  },
+  {
+    "act_id": "pa-71",
+    "terms": [
+      "publish a paper"
+    ]
+  },
+  {
+    "act_id": "pa-72",
+    "terms": [
+      "present a paper"
+    ]
+  },
+  {
+    "act_id": "pa-73",
+    "terms": [
+      "present a petition",
+      "present the petition",
+      "present an electronic petition"
+    ]
+  },
+  {
+    "act_id": "pa-74",
+    "terms": [
+      "present a bill"
+    ]
+  },
+  {
+    "act_id": "pa-75",
+    "terms": [
+      "present a motion"
+    ]
+  },
+  {
+    "act_id": "pa-76",
+    "terms": [
+      "debate a certificate"
+    ]
+  },
+  {
+    "act_id": "pa-77",
+    "terms": [
+      "withdraw a certificate"
+    ]
+  },
+  {
+    "act_id": "pa-78",
+    "terms": [
+      "withdraw a motion"
+    ]
+  },
+  {
+    "act_id": "pa-79",
+    "terms": [
+      "ask a question",
+      "ask an oral question"
+    ]
+  },
+  {
+    "act_id": "pa-80",
+    "terms": [
+      "ask a supplementary question"
+    ]
+  },
+  {
+    "act_id": "pa-81",
+    "terms": [
+      "raise a matter of privilege"
+    ]
+  },
+  {
+    "act_id": "pa-82",
+    "terms": [
+      "raise a matter"
+    ]
+  },
+  {
+    "act_id": "pa-83",
+    "terms": [
+      "close the doors"
+    ]
+  },
+  {
+    "act_id": "pa-84",
+    "terms": [
+      "restate the question"
+    ]
+  },
+  {
+    "act_id": "pa-85",
+    "terms": [
+      "stop the bells"
+    ]
+  },
+  {
+    "act_id": "pa-86",
+    "terms": [
+      "observe the voting"
+    ]
+  },
+  {
+    "act_id": "pa-87",
+    "terms": [
+      "direct the ayes"
+    ]
+  },
+  {
+    "act_id": "pa-88",
+    "terms": [
+      "resume business"
+    ]
+  },
+  {
+    "act_id": "pa-89",
+    "terms": [
+      "read a prayer"
+    ]
+  },
+  {
+    "act_id": "pa-90",
+    "terms": [
+      "lay the Mace"
+    ]
+  },
+  {
+    "act_id": "pa-91",
+    "terms": [
+      "discharge the petition"
+    ]
+  },
+  {
+    "act_id": "pa-92",
+    "terms": [
+      "discharge a bill"
+    ]
+  },
+  {
+    "act_id": "pa-93",
+    "terms": [
+      "refer to a minister"
+    ]
+  },
+  {
+    "act_id": "pa-94",
+    "terms": [
+      "sponsor a members bill"
+    ]
+  },
+  {
+    "act_id": "pa-95",
+    "terms": [
+      "hold a general debate"
+    ]
+  },
+  {
+    "act_id": "pa-96",
+    "terms": [
+      "deliver the budget speech"
+    ]
+  },
+  {
+    "act_id": "pa-97",
+    "terms": [
+      "issue a financial veto certificate"
+    ]
+  },
+  {
+    "act_id": "pa-98",
+    "terms": [
+      "issue a summons"
+    ]
+  },
+  {
+    "act_id": "pa-99",
+    "terms": [
+      "circulate the order paper"
+    ]
+  },
+  {
+    "act_id": "pa-100",
+    "terms": [
+      "seek the leave of the House"
+    ]
+  },
+  {
+    "act_id": "pa-101",
+    "terms": [
+      "give notice of business"
+    ]
+  },
+  {
+    "act_id": "pa-102",
+    "terms": [
+      "arrange a debate"
+    ]
+  },
+  {
+    "act_id": "pa-103",
+    "terms": [
+      "receive evidence"
+    ]
+  },
+  {
+    "act_id": "pa-104",
+    "terms": [
+      "present the report"
+    ]
+  },
+  {
+    "act_id": "pa-105",
+    "terms": [
+      "debate a personal explanation"
+    ]
+  },
+  {
+    "act_id": "pa-106",
+    "terms": [
+      "postpone a declaration of inconsistency"
+    ]
+  },
+  {
+    "act_id": "pa-107",
+    "terms": [
+      "publish a declaration of inconsistency"
+    ]
+  },
+  {
+    "act_id": "pa-108",
+    "terms": [
+      "maintain custody of the Journals"
+    ]
+  },
+  {
+    "act_id": "pa-109",
+    "terms": [
+      "take the votes"
+    ]
+  },
+  {
+    "act_id": "pa-110",
+    "terms": [
+      "present the ministers response"
     ]
   }
 ]
