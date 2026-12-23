@@ -135,6 +135,15 @@ function isKindOf(kind: string, broader: string): boolean {
 const CIRCUMSTANCE = /^(if|when|while|where|after|before|during|once)\b([^,]*),\s*(.+)$/i;
 const CIRCUMSTANCE_MARKER = /\b(?:if|when|while|where|after|before|during|once|to avoid)\b/gi;
 
+const ASKING_AFTER_COMMA = /,\s*((?:does|do|did|is|are|was|were|may|might|must|can|could|should|shall|will|would|has|have|had)\b.+)$/i;
+
+/** The clause that asks the question, when a leading circumstance leaves that clause after a comma. */
+function askingClause(question: string): string | null {
+  const found = question.match(ASKING_AFTER_COMMA);
+  const clause = found?.[1]?.trim();
+  return clause && clause.length < question.length ? clause : null;
+}
+
 function circumstanceSplits(question: string): Array<{ main: string; circumstance: string }> {
   const splits: Array<{ main: string; circumstance: string }> = [];
   const leading = question.match(CIRCUMSTANCE);
@@ -164,9 +173,19 @@ function chooseAct(candidates: readonly ActHit[]): string | null {
  * phrase names only the broader act.
  */
 export function resolveActId(phrase: string): string | null {
-  let candidates = actHits(phrase);
+  const asking = askingClause(phrase);
+  const focus = asking ?? phrase;
+  let candidates = actHits(focus);
+  if (candidates.length === 0) candidates = actHits(phrase);
   if (candidates.length === 0) return null;
-  for (const split of circumstanceSplits(phrase)) {
+  if (asking) {
+    const whole = actHits(phrase);
+    const extra = whole.filter((hit) => candidates.some((mainHit) =>
+      mainHit.lemmas.every((word) => hit.lemmas.includes(word)) && hit.score > mainHit.score)
+      && !candidates.some((hitOnFocus) => hitOnFocus.id === hit.id));
+    candidates = [...candidates, ...extra];
+  }
+  for (const split of circumstanceSplits(focus)) {
     const mainHits = actHits(split.main);
     if (mainHits.length === 0) continue;
     const extendsMain = candidates.filter((hit) => mainHits.some((mainHit) =>
