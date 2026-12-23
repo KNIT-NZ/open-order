@@ -428,7 +428,7 @@ function likenessCompound(np: string): boolean {
   if (words.length < 2) return false;
   const head = words[words.length - 1] ?? "";
   if (!PROCEEDING_HEAD.test(head)) return false;
-  return words.slice(0, -1).some((token) => !wordPlaces(token) && !ordinaryAdjective(token));
+  return words.slice(0, -1).some((token) => !wordPlaces(token) && !ordinaryAdjective(token) && !sittingOccasion(token, head));
 }
 
 /** The object can be read as a place, body, proceeding or time the scope occupies. */
@@ -449,7 +449,7 @@ function positivelyAPlace(np: string): boolean {
   if (words.every((token) => wordPlaces(token))) return true;
   const head = words[words.length - 1] ?? "";
   if (!wordPlaces(head) && !asTopic(head)) return false;
-  return words.slice(0, -1).every((token) => wordPlaces(token) || ordinaryAdjective(token));
+  return words.slice(0, -1).every((token) => wordPlaces(token) || ordinaryAdjective(token) || sittingOccasion(token, head));
 }
 
 /** A parliamentary topic, including the plural of a word the standing orders use in the singular. */
@@ -469,13 +469,17 @@ function ordinaryTopic(np: string): boolean {
   return asTopic(headWord(np));
 }
 
-/** A direct-object verb places or measures only when it is one the orders use that way. An unrecognised verb does not. */
+/**
+ * The finite verb, or the participle after the copula, places or measures the scope.
+ * An unrecognised verb does not, and a following preposition does not make it do so.
+ */
 function verbPlacesOrMeasures(verb: string): boolean {
-  const stem = verbStem(verb);
   const word = verb.toLowerCase();
-  if (/^spans?$/i.test(word) || stem === "span") return true;
-  const forms = [word, stem, `${stem}e`, `${stem}s`, `${stem}es`, `${stem}ed`, `${stem}ing`];
-  return forms.some((item) => item.length >= 4 && PARLIAMENTARY_TOPIC.has(item));
+  const lemma = /ies$/i.test(word) && word.length > 4 && word.slice(0, -1).endsWith("e")
+    ? word.slice(0, -1)
+    : verbStem(word);
+  return /^(?:cover|concern|allow|appl|extend|reach|govern|includ|span|sit|lie|fall|permit|object|encompass|embrac|rest|confin|locat)/.test(lemma)
+    || /^(?:lies?|sits?)$/i.test(word);
 }
 
 /** "any member to object" measures what the scope permits. "to the debate" is a preposition, not this. */
@@ -487,15 +491,26 @@ function infinitiveMeasure(text: string): boolean {
   return verbPlacesOrMeasures(action);
 }
 
-/** "confined to the debate" bounds the scope. A bare participle does not. */
+/** A time, season or occasion modifying a sitting is that sitting, unless the word itself is a likeness. */
+function sittingOccasion(word: string, head: string): boolean {
+  if (!/^sittings?$/i.test(head)) return false;
+  if (/^(?:copies|copy|equivalents?|substitutes?|replicas?|counterparts?|correspondings?)$/i.test(word)) return false;
+  if (sharesRelation(word.toLowerCase()) || likenessVerb(word, "")) return false;
+  return true;
+}
+
+/** "confined to the debate" bounds the scope. A likeness participle does not. */
 function participleBound(text: string): boolean {
-  const found = text.match(/^\p{L}+ed\s+(\p{L}+)\s+(.+)$/iu);
+  const found = text.match(/^(\p{L}+ed)\s+(\p{L}+)\s+(.+)$/iu);
   if (!found) return false;
-  const prep = found[1] ?? "";
-  const object = found[2] ?? "";
+  const participle = found[1] ?? "";
+  const prep = found[2] ?? "";
+  const object = found[3] ?? "";
   if (COMPARATIVE_PREP.test(prep) || !LOCATIVE_PREP.test(prep)) return false;
-  if (bareHouse(object)) return false;
-  return positivelyAPlace(object);
+  if (likenessVerb(participle, object)) return false;
+  if (bareHouse(object) && EXTENT_WORD.test(participle)) return false;
+  if (!positivelyAPlace(object)) return false;
+  return EXTENT_WORD.test(participle) || verbPlacesOrMeasures(participle);
 }
 
 /** The noun phrase after an extent word or at the start of the complement. Any preposition counts. */
@@ -551,6 +566,7 @@ function positivelyPlacesOrMeasures(text: string, verb: string, copular: boolean
     const object = found[2] ?? "";
     if (COMPARATIVE_PREP.test(prep)) return false;
     if (extent && bareHouse(object)) return false;
+    if (!copular && !verbPlacesOrMeasures(verb)) return false;
     if (LOCATIVE_PREP.test(prep)) return positivelyAPlace(object);
     if (TOPIC_PREP.test(prep)) return ordinaryTopic(object);
     return false;
