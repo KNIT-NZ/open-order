@@ -306,10 +306,21 @@ function verbStem(verb: string): string {
 const RELATION_NOUN = ["imitation", "reflection", "coincidence", "substitution", "replacement"];
 
 /** A verb that says one proceeding is the same as another, with or without a preposition. */
+function sharesRelation(stem: string): boolean {
+  if (/^equa/.test(stem)) return true;
+  if (stem.length < 5) return false;
+  return RELATION_NOUN.some((noun) => {
+    const n = Math.min(stem.length, noun.length);
+    let i = 0;
+    while (i < n && stem[i] === noun[i]) i += 1;
+    return i >= 5;
+  });
+}
+
 function likenessVerb(verb: string, complement: string): boolean {
   const stem = verbStem(verb);
   if (/^(?:resembl|correspond|equat|mirror|cop|duplicat|parallel|echo|match)$/.test(stem)) return true;
-  if (stem.length >= 5 && RELATION_NOUN.some((noun) => noun.startsWith(stem))) return true;
+  if (sharesRelation(stem)) return true;
   return /^(?:stand|serv)$/.test(stem) && /^(?:for|as|up)\b/i.test(complement);
 }
 
@@ -365,9 +376,10 @@ function knownWord(word: string): boolean {
 /** "debating" is the participle of a place word. "oral" is an adjective the standing orders use. */
 function ordinaryAdjective(word: string): boolean {
   if (PLACE_SPECIFIER.test(word)) return true;
+  if (/^(?:morning|afternoon|evening|night|noon|midday)$/i.test(word)) return true;
   if (/ing$/i.test(word)) {
     const stem = word.replace(/ing$/i, "");
-    return knownWord(stem) || knownWord(`${stem}e`);
+    return knownWord(stem) || knownWord(`${stem}e`) || knownWord(word);
   }
   if (knownWord(`${word}r`) || knownWord(`${word}er`)) return true;
   return /(?:al|ic|ous|ive|ary|en|ish|ful|less|ent|ly)$/i.test(word) && knownWord(word);
@@ -457,9 +469,33 @@ function ordinaryTopic(np: string): boolean {
   return asTopic(headWord(np));
 }
 
+/** A direct-object verb places or measures only when it is one the orders use that way. An unrecognised verb does not. */
+function verbPlacesOrMeasures(verb: string): boolean {
+  const stem = verbStem(verb);
+  const word = verb.toLowerCase();
+  if (/^spans?$/i.test(word) || stem === "span") return true;
+  const forms = [word, stem, `${stem}e`, `${stem}s`, `${stem}es`, `${stem}ed`, `${stem}ing`];
+  return forms.some((item) => item.length >= 4 && PARLIAMENTARY_TOPIC.has(item));
+}
+
 /** "any member to object" measures what the scope permits. "to the debate" is a preposition, not this. */
 function infinitiveMeasure(text: string): boolean {
-  return /\bto\s+(?!the\b|a\b|an\b|this\b|that\b)\p{L}/iu.test(text) && !npCarriesLikeness(text);
+  const found = text.match(/\bto\s+(?!the\b|a\b|an\b|this\b|that\b)(\p{L}+)/iu);
+  if (!found || npCarriesLikeness(text)) return false;
+  const action = found[1] ?? "";
+  if (likenessVerb(action, "")) return false;
+  return verbPlacesOrMeasures(action);
+}
+
+/** "confined to the debate" bounds the scope. A bare participle does not. */
+function participleBound(text: string): boolean {
+  const found = text.match(/^\p{L}+ed\s+(\p{L}+)\s+(.+)$/iu);
+  if (!found) return false;
+  const prep = found[1] ?? "";
+  const object = found[2] ?? "";
+  if (COMPARATIVE_PREP.test(prep) || !LOCATIVE_PREP.test(prep)) return false;
+  if (bareHouse(object)) return false;
+  return positivelyAPlace(object);
 }
 
 /** The noun phrase after an extent word or at the start of the complement. Any preposition counts. */
@@ -513,18 +549,20 @@ function positivelyPlacesOrMeasures(text: string, verb: string, copular: boolean
   const prep = found?.[1] ?? "";
   if (found && knownPreposition(prep)) {
     const object = found[2] ?? "";
-    if (COMPARATIVE_PREP.test(prep) || /^with$/i.test(prep)) return false;
+    if (COMPARATIVE_PREP.test(prep)) return false;
     if (extent && bareHouse(object)) return false;
     if (LOCATIVE_PREP.test(prep)) return positivelyAPlace(object);
     if (TOPIC_PREP.test(prep)) return ordinaryTopic(object);
     return false;
   }
   if (extent) return true;
+  if (participleBound(body)) return true;
   if (isContentRole(body)) return true;
   if (/^\d+\s*\/\s*\d+\s+of\s+(?:the|a|an)\b/i.test(body)) return true;
   if (copular) return false;
   if (npCarriesLikeness(body) || objectIsOtherProceeding(body, true)) return false;
-  if (positivelyAPlace(body) || ordinaryTopic(body) || infinitiveMeasure(body)) return true;
+  if (infinitiveMeasure(body)) return true;
+  if (verbPlacesOrMeasures(verb) && (positivelyAPlace(body) || ordinaryTopic(body))) return true;
   return false;
 }
 

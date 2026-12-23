@@ -118,6 +118,11 @@ const PROSE = [
   "Scope of the ruling is in the next sitting [SO 9001].",
   "Scope of the ruling is in the early sitting [SO 9001].",
   "Scope of the ruling is in the late sitting [SO 9001].",
+  "Scope of the ruling is in the morning sitting [SO 9001].",
+  "Scope of the ruling is confined to the debate [SO 9001].",
+  "Scope of the ruling lies with the debate [SO 9001].",
+  "Scope of the ruling rests with the House [SO 9001].",
+  "Scope of the ruling permits any member to object [SO 9001].",
   "Scope of the ruling extends to the debate [SO 9001].",
   "Scope of the ruling reaches the debate [SO 9001].",
   "Scope of the ruling governs the debate [SO 9001].",
@@ -379,6 +384,17 @@ const LABEL_LINES = [
   "Scope of the ruling covers the facsimile [SO 9001].",
   "Scope of the ruling concerns the facsimile [SO 9001].",
   "Scope of the ruling covers the facsimile debate [SO 9001].",
+  "Scope of the ruling mimics the debate [SO 9001].",
+  "Scope of the ruling apes the debate [SO 9001].",
+  "Scope of the ruling shadows the debate [SO 9001].",
+  "Scope of the ruling simulates the debate [SO 9001].",
+  "Scope of the ruling emulates the debate [SO 9001].",
+  "Scope of the ruling replicates the debate [SO 9001].",
+  "Scope of the ruling supplants the debate [SO 9001].",
+  "Scope of the ruling supersedes the debate [SO 9001].",
+  "Scope of the ruling equals the debate [SO 9001].",
+  "Scope of the ruling allows any member to mimic the debate [SO 9001].",
+  "Scope of the ruling covers any member to imitate the debate [SO 9001].",
 ];
 
 const UNCHANGED_LINES = [
@@ -514,7 +530,7 @@ describe("scope prose keep", { concurrency: 1 }, () => {
       });
     }
     assert.equal(compared, samples.length * OFF_VALUES.length);
-    assert.equal(identity, "f09c92c5d7dfb715ffa42d237386a538380290d9f44c90f566a692f34f1cfb9f");
+    assert.equal(identity, "75ad3b2a57ce5b503e66751de4492e2e5d7edb0690369f74a1d928b9a46d7fa5");
   });
 
   test("on keeps ordinary Scope prose and strips labels and ambiguous lines", () => {
