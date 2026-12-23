@@ -61,8 +61,8 @@ const NAMED_ENTITY: Record<string, string> = { lt: "<", gt: ">", amp: "&", quot:
  * One scanner for extraction, the residual check, held deltas and the terminal check.
  * Compatibility forms are folded and entities and percent-encoding are decoded until stable,
  * including a named-entity wrapper with a missing semicolon or a second layer of encoding.
- * Format and default-ignorable characters are dropped. An angle-bracket wrapper around a
- * declaration token is a marker. One differing letter, a digit, or an unresolved letter can
+ * Format and default-ignorable characters are dropped. Punctuation or a symbol around a
+ * declaration token is a marker, including an unclosed wrapper. One differing letter, a digit, or an unresolved letter can
  * stand for one token letter. A different interior of the same length is not a marker.
  */
 const WRAP = /<(?:\s*<)*([^<>]*?)(?:>\s*)*>/gi;
@@ -280,37 +280,48 @@ function findDeclarationMarkers(text: string): MarkerSpan[] {
   return spans;
 }
 
-/** A token at the start of a wrapper interior, so an unclosed wrapper still counts. */
+/** A token at the start of a short wrapper interior, so an unclosed wrapper still counts. */
 function tokenPrefix(text: string): { kind: "open" | "close"; end: number } | null {
-  const whole = tokenKind(text);
-  if (whole) return { kind: whole, end: text.length };
   let letters = 0;
-  const limit = DECLARATION_TOKEN.close.length + 2;
+  const min = DECLARATION_TOKEN.open.length - 1;
+  const max = DECLARATION_TOKEN.close.length + 2;
   for (let index = 0; index < text.length; index += 1) {
-    if (/\p{L}/u.test(text[index])) letters += 1;
-    if (letters < DECLARATION_TOKEN.open.length) continue;
+    const ch = text[index];
+    if (/\p{L}/u.test(ch)) letters += 1;
+    else if (!/[0-9]/.test(ch)) continue;
+    if (letters < min) continue;
     const kind = tokenKind(text.slice(0, index + 1));
     if (kind) return { kind, end: index + 1 };
-    if (letters > limit) break;
+    if (letters > max) break;
   }
   return null;
 }
 
-/** A declaration token inside any wrapper, including an unclosed one. Ordinary citations do not match. */
+function nextClass(norm: string, from: number, end: number, pattern: RegExp): number {
+  for (let index = from; index < end; index += 1) {
+    if (pattern.test(norm[index])) return index;
+  }
+  return -1;
+}
+
+/** A declaration token inside punctuation or a symbol, including an unclosed wrapper. Ordinary citations do not match. */
 function anyWrapperSpans(norm: string): MarkerSpan[] {
-  const closerFor: Record<string, string> = {
-    "[": "]", "(": ")", "{": "}", "\"": "\"",
-    "\u201C": "\u201D", "\u2018": "\u2019", "<": ">",
-  };
   const spans: MarkerSpan[] = [];
+  const window = (DECLARATION_TOKEN.close.length + 8) * 4;
   for (let index = 0; index < norm.length; index += 1) {
-    const closer = closerFor[norm[index]];
-    if (!closer) continue;
-    const closeAt = norm.indexOf(closer, index + 1);
-    const interiorEnd = closeAt < 0 ? norm.length : closeAt;
+    const opener = norm[index];
+    const horizon = Math.min(norm.length, index + 1 + window);
+    let closeAt = -1;
+    if (/^\p{Ps}$/u.test(opener)) closeAt = nextClass(norm, index + 1, horizon, /^\p{Pe}$/u);
+    else if (/^\p{Pi}$/u.test(opener)) closeAt = nextClass(norm, index + 1, horizon, /^\p{Pf}$/u);
+    else if (/^[\p{P}\p{S}\p{Lm}]$/u.test(opener)) {
+      const at = norm.indexOf(opener, index + 1);
+      closeAt = at >= 0 && at < horizon ? at : -1;
+    } else continue;
+    const interiorEnd = closeAt < 0 ? horizon : closeAt;
     const found = tokenPrefix(norm.slice(index + 1, interiorEnd));
     if (!found) continue;
-    const end = closeAt < 0 ? index + 1 + found.end : closeAt + closer.length;
+    const end = closeAt < 0 ? index + 1 + found.end : closeAt + 1;
     spans.push({ start: index, end, kind: found.kind });
   }
   return spans;
