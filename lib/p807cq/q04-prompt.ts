@@ -162,7 +162,8 @@ function wordIsVerb(token: string): boolean {
   const word = plainWord(token);
   if (!word || !/\p{L}/u.test(word)) return false;
   if (COPULA_OR_MODAL.test(word)) return true;
-  return /^[\p{L}]{4,}(?:ies|es|ed|s)$/iu.test(word);
+  if (/^[\p{L}]{4,}(?:ies|es|ed|s)$/iu.test(word)) return true;
+  return /^[\p{L}]{3}s$/iu.test(word) && !/^(?:this|thus|plus)$/i.test(word);
 }
 
 function instrumentWord(word: string): boolean {
@@ -298,11 +299,17 @@ function verbStem(verb: string): string {
   return verb.toLowerCase().replace(/(?:ies|es|ed|ing|s)$/u, "");
 }
 
+/**
+ * Nouns that name a likeness, imitation, reflection, substitution or coincidence.
+ * A verb carries that relation when its stem is the start of one of these nouns.
+ */
+const RELATION_NOUN = ["imitation", "reflection", "coincidence", "substitution", "replacement"];
+
 /** A verb that says one proceeding is the same as another, with or without a preposition. */
 function likenessVerb(verb: string, complement: string): boolean {
   const stem = verbStem(verb);
-  if (/^(?:resembl|correspond|equat|mirror|cop|duplicat|parallel|echo)$/.test(stem)) return true;
-  if (stem === "match") return npCarriesLikeness(complement);
+  if (/^(?:resembl|correspond|equat|mirror|cop|duplicat|parallel|echo|match)$/.test(stem)) return true;
+  if (stem.length >= 5 && RELATION_NOUN.some((noun) => noun.startsWith(stem))) return true;
   return /^(?:stand|serv)$/.test(stem) && /^(?:for|as|up)\b/i.test(complement);
 }
 
@@ -362,7 +369,8 @@ function ordinaryAdjective(word: string): boolean {
     const stem = word.replace(/ing$/i, "");
     return knownWord(stem) || knownWord(`${stem}e`);
   }
-  return /(?:al|ic|ous|ive|ary|en|ish|ful|less|ent)$/i.test(word) && knownWord(word);
+  if (knownWord(`${word}r`) || knownWord(`${word}er`)) return true;
+  return /(?:al|ic|ous|ive|ary|en|ish|ful|less|ent|ly)$/i.test(word) && knownWord(word);
 }
 
 /** The owner of a place is itself a place or a body, as in "the committee's lobby". */
@@ -449,9 +457,9 @@ function ordinaryTopic(np: string): boolean {
   return asTopic(headWord(np));
 }
 
-/** The verb puts the scope on a body, as in "concerns the House". */
-function placesOnBody(verb: string): boolean {
-  return /^(?:cover|concern|allow|appl)$/.test(verbStem(verb));
+/** "any member to object" measures what the scope permits. "to the debate" is a preposition, not this. */
+function infinitiveMeasure(text: string): boolean {
+  return /\bto\s+(?!the\b|a\b|an\b|this\b|that\b)\p{L}/iu.test(text) && !npCarriesLikeness(text);
 }
 
 /** The noun phrase after an extent word or at the start of the complement. Any preposition counts. */
@@ -505,9 +513,8 @@ function positivelyPlacesOrMeasures(text: string, verb: string, copular: boolean
   const prep = found?.[1] ?? "";
   if (found && knownPreposition(prep)) {
     const object = found[2] ?? "";
-    if (COMPARATIVE_PREP.test(prep)) return false;
+    if (COMPARATIVE_PREP.test(prep) || /^with$/i.test(prep)) return false;
     if (extent && bareHouse(object)) return false;
-    if (!copular && !placesOnBody(verb)) return false;
     if (LOCATIVE_PREP.test(prep)) return positivelyAPlace(object);
     if (TOPIC_PREP.test(prep)) return ordinaryTopic(object);
     return false;
@@ -515,11 +522,10 @@ function positivelyPlacesOrMeasures(text: string, verb: string, copular: boolean
   if (extent) return true;
   if (isContentRole(body)) return true;
   if (/^\d+\s*\/\s*\d+\s+of\s+(?:the|a|an)\b/i.test(body)) return true;
-  if (copular || !placesOnBody(verb)) return false;
+  if (copular) return false;
   if (npCarriesLikeness(body) || objectIsOtherProceeding(body, true)) return false;
-  const last = contentTokens(body).filter((word) => !/^(?:the|a|an|of|to|and|as|earlier|later)$/i.test(word)).at(-1) ?? "";
-  if (sameNoun(last, subject)) return false;
-  return !!last && !DUMMY_NOUN.test(last);
+  if (positivelyAPlace(body) || ordinaryTopic(body) || infinitiveMeasure(body)) return true;
+  return false;
 }
 
 /**
