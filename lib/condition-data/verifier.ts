@@ -156,17 +156,17 @@ function attachedQualifiers(fieldSet: FieldSet, provision: Provision): Qualifier
     || (qualifier.attaches_to_cond !== null && conditionIds.has(qualifier.attaches_to_cond)));
 }
 
-/** The bottom-line paragraph only: later sections are not the act assignment. */
+/** The whole bottom line, including text after a blank line. The next section heading ends it. */
 function bottomLineBody(answerText: string): string {
   const text = String(answerText ?? "").replace(/\r\n/g, "\n");
   const header = /bottom line:[ \t]*/i.exec(text);
-  const rest = (header ? text.slice(header.index + header[0].length) : text).split("\n").map((line) => line.trim());
+  const rest = (header ? text.slice(header.index + header[0].length) : text).split("\n");
   let start = 0;
-  while (start < rest.length && rest[start].length === 0) start += 1;
+  while (start < rest.length && rest[start].trim().length === 0) start += 1;
   const lines: string[] = [];
   for (let index = start; index < rest.length; index += 1) {
-    const line = rest[index];
-    if (line.length === 0 || (index > start && /^[A-Z][A-Za-z ]{0,40}:(?:\s|$)/.test(line))) break;
+    const line = rest[index].trim();
+    if (index > start && /^[A-Z][A-Za-z ]{0,40}:(?:\s|$)/.test(line)) break;
     lines.push(line);
   }
   return lines.join("\n");
@@ -176,75 +176,88 @@ function stripCitationBrackets(text: string): string {
   return text.replace(/\[[^\]]*\]/g, " ");
 }
 
-/** Yes. or No. A question mark does not decide polarity. */
-function polarityOpeners(body: string): Array<"yes" | "no"> {
-  const openers: Array<"yes" | "no"> = [];
-  for (const sentence of body.split(/(?<=[.!?])\s+|\n+/)) {
-    const match = /^(yes|no)(?=[.,]|$)/i.exec(sentence.trim());
-    if (match) openers.push(match[1].toLowerCase() === "yes" ? "yes" : "no");
-  }
-  return openers;
+const RECOGNISED_MODAL = /^(cannot|can|may|must|shall)\b(?:\s+not\b)?/i;
+const EXTRA_NEGATION = /\b(?:not|no|never|nor|neither|nobody|nothing|none|nowhere)\b/i;
+
+function bottomSentences(body: string): string[] {
+  return stripCitationBrackets(body).split(/\n+|(?<=[.!?])\s+/).map((sentence) => sentence.trim()).filter(Boolean);
 }
 
-const MODAL_SOURCE = "\\b(?:cannot|can not|(?:may|must|shall|can)\\s+not|may|must|shall|can)\\b";
-
-function modalPattern(): RegExp {
-  return new RegExp(MODAL_SOURCE, "gi");
-}
-
-function modalDirections(body: string): Array<"yes" | "no"> {
-  const directions: Array<"yes" | "no"> = [];
-  for (const match of body.matchAll(modalPattern())) {
-    directions.push(/\bnot\b|cannot/i.test(match[0]) ? "no" : "yes");
-  }
-  return directions;
-}
-
-/** The whole bottom line, not only its first word, agrees with the sealed polarity. */
-function polarityAgrees(body: string, sealed: "yes" | "no"): boolean {
-  const openers = polarityOpeners(body);
-  if (openers.length === 0 || openers.some((item) => item !== sealed)) return false;
-  return modalDirections(body).every((item) => item === sealed);
-}
-
-const ACTOR_SKIP = new Set(["the", "a", "an", "yes", "no"]);
-
-/** The head of the noun phrase immediately before one modal. Possessives and compounds stay whole. */
-function clauseActor(before: string): string | null {
-  const text = before.replace(/^(?:yes|no)[.,]?\s*/i, "").trim();
-  if (!text) return null;
-  const tokens = text.split(/\s+/).map((token) => token.replace(/^[("]+|[)",:;.]+$/g, "").replace(/['\u2019]/g, "'")).filter(Boolean);
-  const content = tokens.filter((token) => !ACTOR_SKIP.has(token.toLowerCase()));
-  if (content.length === 0 || content.some((token) => token.toLowerCase() === "not")) return null;
-  const actor = content.map((token) => token.toLowerCase()).join(" ");
-  if (actor.includes("'") || actor.includes("-")) return null;
-  return actor;
+function holderPhrase(holderId: string): string {
+  return holderId.toLowerCase().replace(/['\u2019]/g, "'").replace(/\s+/g, " ").trim();
 }
 
 /**
- * Actors of the bottom line's modal clauses. Ambiguous when a clause has several modals,
- * no recoverable actor, or more than one distinct actor.
+ * The contiguous actor phrase before one recognised modal.
+ * A leading article is outside the phrase. An article inside it stays, so two noun phrases do not join.
  */
-function bottomLineActors(body: string): { actors: string[]; ambiguous: boolean } {
-  const actors: string[] = [];
-  for (const sentence of stripCitationBrackets(body).split(/(?<=[.!?])\s+|\n+/)) {
-    const matches = [...sentence.matchAll(modalPattern())];
-    if (matches.length === 0) continue;
-    if (matches.length > 1) return { actors, ambiguous: true };
-    const actor = clauseActor(sentence.slice(0, matches[0].index ?? 0));
-    if (!actor) return { actors, ambiguous: true };
-    actors.push(actor);
-  }
-  if (actors.length === 0) return { actors, ambiguous: true };
-  const distinct = new Set(actors);
-  return { actors, ambiguous: distinct.size > 1 };
+function actorBeforeModal(before: string): string | null {
+  const text = before.replace(/^(?:(?:the|a|an)\s+)+/i, "").replace(/['\u2019]/g, "'").replace(/\s+/g, " ").trim();
+  if (!text || /\bnot\b/i.test(text)) return null;
+  return text.toLowerCase();
 }
 
-function holderIsActor(body: string, holderId: string): boolean {
-  const found = bottomLineActors(body);
-  if (found.ambiguous) return false;
-  const wanted = holderId.toLowerCase();
-  return found.actors.every((actor) => actor === wanted);
+type ClauseRead = { actor: string; polarity: "yes" | "no" | null; holderFail: boolean };
+
+/** A positive clause is one recognised modal, a simple predicate, and one contiguous actor. Anything else is unrecognised. */
+function readClause(sentence: string): ClauseRead | null {
+  const text = sentence.replace(/^(?:yes|no)[.]?\s+/i, "").trim();
+  const modalAt = text.search(/\b(?:cannot|can|may|must|shall)\b/i);
+  if (modalAt < 0) return null;
+  if (text.slice(modalAt + 1).search(/\b(?:cannot|can|may|must|shall)\b/i) >= 0) return { actor: "", polarity: null, holderFail: true };
+  const actor = actorBeforeModal(text.slice(0, modalAt));
+  const modal = RECOGNISED_MODAL.exec(text.slice(modalAt));
+  if (!actor || !modal) return { actor: actor ?? "", polarity: null, holderFail: true };
+  const rest = text.slice(modalAt + modal[0].length).trim();
+  const word = modal[1].toLowerCase();
+  if (word === "cannot" && /\s+not$/i.test(modal[0])) return { actor, polarity: null, holderFail: false };
+  const polarity: "yes" | "no" | null = word === "cannot" || /\s+not$/i.test(modal[0]) ? "no" : "yes";
+  const passive = /^(?:be|been|being|get|gets|got)\b/i.test(rest) || /\bby\s+(?:the\s+|a\s+|an\s+)?[a-z]/i.test(rest);
+  if (passive) return { actor, polarity, holderFail: true };
+  if (EXTRA_NEGATION.test(rest) || /\bto\b/i.test(rest) || /\b(?:may|must|shall|can|cannot)\b/i.test(rest)) {
+    return { actor, polarity: null, holderFail: false };
+  }
+  return { actor, polarity, holderFail: false };
+}
+
+/**
+ * The whole bottom line matches only when every sentence positively agrees.
+ * Negation, prohibition, passive reassignment, a later contradictory sentence and an unrecognised modal do not.
+ */
+function bottomLineMatches(body: string, holderId: string | null, sealed: "yes" | "no"): { holder: boolean; polarity: boolean } {
+  const sentences = bottomSentences(body);
+  const wanted = holderId === null ? null : holderPhrase(holderId);
+  if (sentences.length === 0) return { holder: false, polarity: false };
+  let holder = true;
+  let polarity = true;
+  let sawOpener = false;
+  let sawClause = false;
+  let sawHolder = false;
+  for (const sentence of sentences) {
+    const opener = /^(yes|no)[.]?$/i.exec(sentence);
+    if (opener) {
+      sawOpener = true;
+      if ((opener[1].toLowerCase() === "yes" ? "yes" : "no") !== sealed) polarity = false;
+      continue;
+    }
+    if (/^(yes|no)\?$/i.test(sentence)) {
+      polarity = false;
+      continue;
+    }
+    const clause = readClause(sentence);
+    if (!clause) {
+      polarity = false;
+      if (wanted !== null) holder = false;
+      continue;
+    }
+    if (clause.polarity !== null) sawClause = true;
+    if (clause.polarity === null || clause.polarity !== sealed) polarity = false;
+    if (wanted !== null && (clause.holderFail || clause.actor !== wanted)) holder = false;
+    else if (wanted !== null && !clause.holderFail) sawHolder = true;
+  }
+  if (!sawOpener || !sawClause) polarity = false;
+  if (wanted !== null && !sawHolder) holder = false;
+  return { holder, polarity };
 }
 
 function hasAttachedRecord(fieldSet: FieldSet, provision: Provision): boolean {
@@ -327,11 +340,12 @@ export function verifyConditionClaim(input: VerifyInput): VerifyResult {
         setReason("holder_conflict");
       }
       const holder = provision.holder_id ?? (attachedHolders.length === 1 ? attachedHolders[0] : null);
-      if (holder !== null && !holderIsActor(body, holder)) {
+      const matched = bottomLineMatches(body, holder, POLARITY[provision.deontic]);
+      if (holder !== null && !matched.holder) {
         add("CF-HOLDER");
         setReason("holder_mismatch");
       }
-      if (!polarityAgrees(body, POLARITY[provision.deontic])) {
+      if (!matched.polarity) {
         add("CF-POLARITY");
         setReason("unknown_polarity");
       }

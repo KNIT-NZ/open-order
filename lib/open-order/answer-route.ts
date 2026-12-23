@@ -3732,6 +3732,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                   : null;
                 return typeof text === "string" ? [text] : [];
               });
+              // Joined before the scan, so a marker split across held deltas is one marker.
               const heldAnswer = textsHaveDeclarationMarker(heldTexts);
               if (conditionOn && answerServed() && (heldAnswer || declarationMarkerPresent(answerText) || conditionWithholds(answerText))) {
                 outcomeState.abstained = true;

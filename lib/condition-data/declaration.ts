@@ -54,24 +54,69 @@ export type ExtractResult =
   | { ok: true; text: string; declaration: Declaration }
   | { ok: false; reason: "absent" | "duplicated" | "not_trailing" | "invalid"; text: string };
 
-const OPEN = "<<<CONDITION_DECLARATION>>>";
-const CLOSE = "<<<END_CONDITION_DECLARATION>>>";
-
-const MARKER_OPEN = /<<<\s*condition[\s_]+declaration\s*>>>/i;
-const MARKER_CLOSE = /<<<\s*end[\s_]+condition[\s_]+declaration\s*>>>/i;
+const KEPT_BRACKET = new Set(["(", ")", "[", "]", "{", "}", "\u201C", "\u201D", "\u2018", "\u2019"]);
 
 /**
- * True when a declaration marker appears anywhere.
- * The exact markers, a case variant, and a variant with spaces in place of the underscore all count.
+ * One scanner for extraction, the residual check, held deltas and the terminal check.
+ * Compatibility forms are folded, format characters are dropped, and any angle-bracket-like
+ * wrapper around a condition-declaration token, with or without separators, is a marker.
  */
-export function declarationMarkerPresent(text: string): boolean {
-  return MARKER_OPEN.test(text) || MARKER_CLOSE.test(text);
+const MARKER_PATTERN = /<(?:\s*<)*\s*((?:end[^a-z]{0,3})?)condition[^a-z]{0,3}declaration\s*(?:>\s*)*>/gi;
+
+function foldScanChar(ch: string): string {
+  if (KEPT_BRACKET.has(ch) || ch === "<" || ch === ">") return ch;
+  if (/^\p{Ps}$/u.test(ch) || /^\p{Pi}$/u.test(ch)) return "<";
+  if (/^\p{Pe}$/u.test(ch) || /^\p{Pf}$/u.test(ch)) return ">";
+  return ch;
 }
 
-/** True when any piece, or the pieces joined in order, contains a declaration marker. */
+function normalizeTracked(text: string): { norm: string; map: number[] } {
+  let norm = "";
+  const map: number[] = [];
+  for (let index = 0; index < text.length;) {
+    const code = text.codePointAt(index);
+    const raw = String.fromCodePoint(code ?? 0);
+    const next = index + raw.length;
+    if (/^\p{Cf}$/u.test(raw)) {
+      index = next;
+      continue;
+    }
+    for (const folded of raw.normalize("NFKC")) {
+      norm += foldScanChar(folded);
+      map.push(index);
+    }
+    index = next;
+  }
+  map.push(text.length);
+  return { norm, map };
+}
+
+type MarkerSpan = { start: number; end: number; kind: "open" | "close" };
+
+function findDeclarationMarkers(text: string): MarkerSpan[] {
+  const tracked = normalizeTracked(text);
+  MARKER_PATTERN.lastIndex = 0;
+  const spans: MarkerSpan[] = [];
+  for (const match of tracked.norm.matchAll(MARKER_PATTERN)) {
+    const from = match.index ?? 0;
+    spans.push({
+      start: tracked.map[from] ?? 0,
+      end: tracked.map[from + match[0].length] ?? text.length,
+      kind: match[1] ? "close" : "open",
+    });
+  }
+  return spans;
+}
+
+/** True when a declaration marker appears anywhere in the text. */
+export function declarationMarkerPresent(text: string): boolean {
+  MARKER_PATTERN.lastIndex = 0;
+  return findDeclarationMarkers(text).length > 0;
+}
+
+/** True when the pieces, joined in order, contain a declaration marker. */
 export function textsHaveDeclarationMarker(texts: readonly string[]): boolean {
-  if (texts.some((text) => declarationMarkerPresent(text))) return true;
-  return texts.length > 1 && declarationMarkerPresent(texts.join(""));
+  return declarationMarkerPresent(texts.join(""));
 }
 
 const ROLES = ["rule", "conditional", "consequence", "qualification", "other"] as const;
@@ -220,35 +265,34 @@ export function parsePlanInput(value: unknown): PlanInput | null {
   return { act_id: value.act_id, actor_id: value.actor_id, fixed_conditions: fixed };
 }
 
-function countOf(text: string, marker: string): number {
-  let count = 0;
-  let from = 0;
-  while (from <= text.length) {
-    const at = text.indexOf(marker, from);
-    if (at < 0) break;
-    count += 1;
-    from = at + marker.length;
+function removeSpans(text: string, spans: readonly MarkerSpan[]): string {
+  const ordered = [...spans].sort((left, right) => right.start - left.start);
+  let out = text;
+  for (const span of ordered) {
+    if (span.end > span.start) out = `${out.slice(0, span.start)}${out.slice(span.end)}`;
   }
-  return count;
+  return out;
 }
 
 /**
  * Remove one trailing declaration block. Absent, duplicated, non-trailing and invalid blocks fail closed.
- * The returned text has a valid trailing block removed. A non-trailing block is left in place and rejected.
+ * Any recognised marker is removed from the returned text. A block that is not one valid trailing object is a fault.
  */
 export function extractConditionDeclaration(text: string): ExtractResult {
   conditionDataCalls.extract += 1;
-  const opens = countOf(text, OPEN);
-  const closes = countOf(text, CLOSE);
-  if (opens === 0 && closes === 0) return { ok: false, reason: "absent", text };
-  if (opens !== 1 || closes !== 1) return { ok: false, reason: "duplicated", text };
-  const start = text.indexOf(OPEN);
-  const end = text.indexOf(CLOSE);
-  if (start < 0 || end < start) return { ok: false, reason: "invalid", text };
-  const after = text.slice(end + CLOSE.length);
-  if (after.trim() !== "") return { ok: false, reason: "not_trailing", text };
-  const jsonText = text.slice(start + OPEN.length, end).trim();
-  const stripped = text.slice(0, start).replace(/[ \t]*\n$/, "");
+  const markers = findDeclarationMarkers(text);
+  if (markers.length === 0) return { ok: false, reason: "absent", text };
+  const opens = markers.filter((marker) => marker.kind === "open");
+  const closes = markers.filter((marker) => marker.kind === "close");
+  const cleared = removeSpans(text, markers);
+  if (opens.length !== 1 || closes.length !== 1 || closes[0].start < opens[0].end) {
+    return { ok: false, reason: opens.length + closes.length > 2 ? "duplicated" : "invalid", text: cleared };
+  }
+  const open = opens[0];
+  const close = closes[0];
+  if (text.slice(close.end).trim() !== "") return { ok: false, reason: "not_trailing", text: cleared };
+  const jsonText = text.slice(open.end, close.start).trim();
+  const stripped = text.slice(0, open.start).replace(/[ \t]*\n$/, "");
   let parsed: unknown;
   try {
     parsed = JSON.parse(jsonText);
@@ -256,6 +300,6 @@ export function extractConditionDeclaration(text: string): ExtractResult {
     return { ok: false, reason: "invalid", text: stripped };
   }
   const declaration = parseDeclaration(parsed);
-  if (!declaration || declarationMarkerPresent(stripped)) return { ok: false, reason: "invalid", text: stripped };
+  if (!declaration || declarationMarkerPresent(stripped)) return { ok: false, reason: "invalid", text: cleared };
   return { ok: true, text: stripped, declaration };
 }
