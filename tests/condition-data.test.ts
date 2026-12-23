@@ -685,6 +685,33 @@ test("flag-off route output is unchanged and flag-on withholds", async () => {
   }
 });
 
+test("a null claim serves only when the bottom line's actor and whole polarity match", () => {
+  const bottom = (line: string) => `Bottom line:\n${line}`;
+  const deputy = (line: string) => run(EA, null, planOf("act-note", "deputy"), [], EA.field_set, EA.unit_text, bottom(line));
+  assert.equal(deputy("Yes. The deputy may note the time.").outcome, "pass");
+  expectCode(deputy("Yes. The clerk may note the time.\nThe deputy keeps the book."), "CF-HOLDER");
+  expectCode(deputy("Yes. Not the deputy. The clerk may note the time."), "CF-HOLDER");
+  expectCode(deputy("Yes. The deputy's clerk may note the time."), "CF-HOLDER");
+  expectCode(deputy("Yes. The deputy-clerk may note the time."), "CF-HOLDER");
+  expectCode(deputy("Yes. The clerk may note the time [the deputy]."), "CF-HOLDER");
+  expectCode(deputy("Yes? The deputy may note the time."), "CF-POLARITY");
+  expectCode(deputy("Yes. The deputy cannot note the time."), "CF-POLARITY");
+  expectCode(deputy("Yes. The deputy must not note the time."), "CF-POLARITY");
+  expectCode(deputy("Yes. The deputy may note the time.\nNo."), "CF-POLARITY");
+  const banned = reseal(EA, (draft) => {
+    draft.provisions[0].deontic = "must_not";
+    draft.provisions[0].kind = "prohibition";
+  });
+  expectCode(run(banned, null, planOf("act-note", "deputy"), [], banned.field_set, banned.unit_text, bottom("No. The deputy may note the time.")), "CF-POLARITY");
+  const neutral = reseal(EA, (draft) => {
+    draft.provisions[0].holder_id = null;
+  });
+  const neutralRun = (line: string) => run(neutral, null, planOf("act-note", null), [], neutral.field_set, neutral.unit_text, bottom(line));
+  expectCode(neutralRun("The deputy may note the time."), "CF-POLARITY");
+  expectCode(neutralRun("No. The deputy may not note the time."), "CF-POLARITY");
+  assert.equal(neutralRun("Yes. The deputy may note the time.").outcome, "pass");
+});
+
 test("an empty declaration does not pass a holder provision unless the served answer confirms it", () => {
   const answer = "Bottom line:\nYes. The chair may accept a point of order during the count.";
   const missing = run(F, null, planOf("act-accept", "chair"), [], F.field_set, F.unit_text, "Bottom line:\nYes. A member may speak.");

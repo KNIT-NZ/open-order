@@ -156,32 +156,93 @@ function attachedQualifiers(fieldSet: FieldSet, provision: Provision): Qualifier
     || (qualifier.attaches_to_cond !== null && conditionIds.has(qualifier.attaches_to_cond)));
 }
 
-function bottomLinePolarity(answerText: string): "yes" | "no" | null {
-  const text = String(answerText ?? "");
+/** The bottom-line paragraph only: later sections are not the act assignment. */
+function bottomLineBody(answerText: string): string {
+  const text = String(answerText ?? "").replace(/\r\n/g, "\n");
   const header = /bottom line:[ \t]*/i.exec(text);
   const rest = (header ? text.slice(header.index + header[0].length) : text).split("\n").map((line) => line.trim());
-  const line = rest.find((item) => item.length > 0) ?? "";
-  const yes = /^yes\b/i.test(line);
-  const no = /^no\b/i.test(line);
-  if (yes === no) return null;
-  return yes ? "yes" : "no";
+  let start = 0;
+  while (start < rest.length && rest[start].length === 0) start += 1;
+  const lines: string[] = [];
+  for (let index = start; index < rest.length; index += 1) {
+    const line = rest[index];
+    if (line.length === 0 || (index > start && /^[A-Z][A-Za-z ]{0,40}:(?:\s|$)/.test(line))) break;
+    lines.push(line);
+  }
+  return lines.join("\n");
 }
 
-function answerNamesHolder(answerText: string, holderId: string): boolean {
-  const needle = holderId.toLowerCase();
-  if (!/^[a-z0-9][a-z0-9 -]{0,80}$/.test(needle)) return false;
-  const hay = answerText.toLowerCase();
-  let from = 0;
-  while (from <= hay.length) {
-    const at = hay.indexOf(needle, from);
-    if (at < 0) return false;
-    const before = at === 0 || !/[a-z0-9]/.test(hay.charAt(at - 1));
-    const afterAt = at + needle.length;
-    const after = afterAt >= hay.length || !/[a-z0-9]/.test(hay.charAt(afterAt));
-    if (before && after) return true;
-    from = afterAt;
+function stripCitationBrackets(text: string): string {
+  return text.replace(/\[[^\]]*\]/g, " ");
+}
+
+/** Yes. or No. A question mark does not decide polarity. */
+function polarityOpeners(body: string): Array<"yes" | "no"> {
+  const openers: Array<"yes" | "no"> = [];
+  for (const sentence of body.split(/(?<=[.!?])\s+|\n+/)) {
+    const match = /^(yes|no)(?=[.,]|$)/i.exec(sentence.trim());
+    if (match) openers.push(match[1].toLowerCase() === "yes" ? "yes" : "no");
   }
-  return false;
+  return openers;
+}
+
+const MODAL_SOURCE = "\\b(?:cannot|can not|(?:may|must|shall|can)\\s+not|may|must|shall|can)\\b";
+
+function modalPattern(): RegExp {
+  return new RegExp(MODAL_SOURCE, "gi");
+}
+
+function modalDirections(body: string): Array<"yes" | "no"> {
+  const directions: Array<"yes" | "no"> = [];
+  for (const match of body.matchAll(modalPattern())) {
+    directions.push(/\bnot\b|cannot/i.test(match[0]) ? "no" : "yes");
+  }
+  return directions;
+}
+
+/** The whole bottom line, not only its first word, agrees with the sealed polarity. */
+function polarityAgrees(body: string, sealed: "yes" | "no"): boolean {
+  const openers = polarityOpeners(body);
+  if (openers.length === 0 || openers.some((item) => item !== sealed)) return false;
+  return modalDirections(body).every((item) => item === sealed);
+}
+
+const ACTOR_SKIP = new Set(["the", "a", "an", "yes", "no"]);
+
+/** The head of the noun phrase immediately before one modal. Possessives and compounds stay whole. */
+function clauseActor(before: string): string | null {
+  const text = before.replace(/^(?:yes|no)[.,]?\s*/i, "").trim();
+  if (!text) return null;
+  const tokens = text.split(/\s+/).map((token) => token.replace(/^[("]+|[)",:;.]+$/g, "").replace(/['\u2019]/g, "'")).filter(Boolean);
+  const content = tokens.filter((token) => !ACTOR_SKIP.has(token.toLowerCase()));
+  if (content.length === 0 || content.some((token) => token.toLowerCase() === "not")) return null;
+  return content[content.length - 1].toLowerCase();
+}
+
+/**
+ * Actors of the bottom line's modal clauses. Ambiguous when a clause has several modals,
+ * no recoverable actor, or more than one distinct actor.
+ */
+function bottomLineActors(body: string): { actors: string[]; ambiguous: boolean } {
+  const actors: string[] = [];
+  for (const sentence of stripCitationBrackets(body).split(/(?<=[.!?])\s+|\n+/)) {
+    const matches = [...sentence.matchAll(modalPattern())];
+    if (matches.length === 0) continue;
+    if (matches.length > 1) return { actors, ambiguous: true };
+    const actor = clauseActor(sentence.slice(0, matches[0].index ?? 0));
+    if (!actor) return { actors, ambiguous: true };
+    actors.push(actor);
+  }
+  if (actors.length === 0) return { actors, ambiguous: true };
+  const distinct = new Set(actors);
+  return { actors, ambiguous: distinct.size > 1 };
+}
+
+function holderIsActor(body: string, holderId: string): boolean {
+  const found = bottomLineActors(body);
+  if (found.ambiguous) return false;
+  const wanted = holderId.toLowerCase();
+  return found.actors.every((actor) => actor === wanted);
 }
 
 function hasAttachedRecord(fieldSet: FieldSet, provision: Provision): boolean {
@@ -256,7 +317,7 @@ export function verifyConditionClaim(input: VerifyInput): VerifyResult {
       add("CF-DECL-MISSING");
       setReason("decl_missing");
     }
-    const polarity = bottomLinePolarity(input.answerText ?? "");
+    const body = bottomLineBody(input.answerText ?? "");
     for (const provision of fieldSet.provisions) {
       const attachedHolders = holdersOf(fieldSet, provision);
       if (attachedHolders.length >= 2) {
@@ -264,12 +325,11 @@ export function verifyConditionClaim(input: VerifyInput): VerifyResult {
         setReason("holder_conflict");
       }
       const holder = provision.holder_id ?? (attachedHolders.length === 1 ? attachedHolders[0] : null);
-      if (holder === null) continue;
-      if (!answerNamesHolder(input.answerText ?? "", holder)) {
+      if (holder !== null && !holderIsActor(body, holder)) {
         add("CF-HOLDER");
         setReason("holder_mismatch");
       }
-      if (polarity !== POLARITY[provision.deontic]) {
+      if (!polarityAgrees(body, POLARITY[provision.deontic])) {
         add("CF-POLARITY");
         setReason("unknown_polarity");
       }
