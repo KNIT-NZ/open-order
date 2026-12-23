@@ -60,6 +60,8 @@ const PROSE = [
   "Scope 3 members may object [SO 9001].",
   "Scope of the sitting is the Chamber [SO 9001]. The scope of the debate is narrow.",
   "Scope of the ruling is narrow [SO 9001]. Scope of the sitting is the Chamber [SO 9001].",
+  "Scope and purpose of the Standing Order differ [SO 9001].",
+  "Scope rulings on this point are few [SO 9001].",
 ];
 
 const LABEL_LINES = [
@@ -133,6 +135,19 @@ const LABEL_LINES = [
   "SCOPE of the ruling [901/1] is narrow.",
   "SCOPE of the custom ruling: condition the ruling attaches: leave.",
   "Scope applies.",
+  "SCOPE of the ruling appears different [SO 9001].",
+  "SCOPE of the ruling seems different [SO 9001].",
+  "SCOPE of the ruling looks the same [SO 9001].",
+  "SCOPE of the ruling counts as different [SO 9001].",
+  "SCOPE of the ruling is identical act [SO 9001].",
+  "SCOPE of the ruling is actor the House action suspend [SO 9001].",
+  "SCOPE of the ruling is actors the House actions suspend objects the sitting proceedings debate [SO 9001].",
+  "SCOPE of S.O. 9001 is applied [SO 9001].",
+  "SCOPE [SO 9001] applies.",
+  "SCOPE [SO 9001] - the House may suspend the sitting when the Speaker so decides. [SO 9001]",
+  "SCOPE of [SO 9001] is applied.",
+  "SCOPE members rules applies [SO 9001].",
+  "SCOPE of the custom ruling: conditions the ruling attaches: leave [SO 9001].",
 ];
 
 const UNCHANGED_LINES = [
@@ -268,7 +283,7 @@ describe("scope prose keep", { concurrency: 1 }, () => {
       });
     }
     assert.equal(compared, samples.length * OFF_VALUES.length);
-    assert.equal(identity, "61b0e7258f71530a80ab4442e43a75c57cfc478f35021bd25bb34e837adcfb67");
+    assert.equal(identity, "1cb4ae540659942c771b2af1323f8005e679046cfd62077565f469345fa9c009");
   });
 
   test("on keeps ordinary Scope prose and strips labels and ambiguous lines", () => {
@@ -335,6 +350,10 @@ describe("scope prose keep", { concurrency: 1 }, () => {
         stripPartScratchpad("Scope of the sitting is the Chamber [SO 9001]. The scope of the debate is narrow."),
         "Scope of the sitting is the Chamber [SO 9001]. The scope of the debate is narrow.",
       );
+      assert.equal(
+        stripPartScratchpad("Scope of the sitting is the Chamber [SO 9001]. SCOPE [SO 9001] applies."),
+        "Scope of the sitting is the Chamber [SO 9001].",
+      );
     });
   });
 
@@ -361,6 +380,10 @@ describe("scope prose keep", { concurrency: 1 }, () => {
     assert.equal(source.includes("scopeProseLineKept"), false);
     assert.equal(source.includes("scopeProseKeepFromEnv"), false);
     assert.equal(source.includes("fractionInKeptScopeProse"), false);
+    const prune = source.slice(source.indexOf("export function pruneValidatedAnswerContent"));
+    assert.equal(prune.includes("scopeProse"), false);
+    assert.equal(prune.includes("SCOPE_PROSE"), false);
+    assert.equal(/if\s*\([^)]*\bscope\b/i.test(prune), false);
   });
 
   test("a verified Scope sentence is served and an uncited one is not exempt", async () => {
