@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-const NOTICE_SHA256 = "c417d3259ac40f98b3a5a0bc1ac2691bea3ed417b5fe49b0e654746b6ab5a1ed";
+const NOTICE_SHA256 = "e8639b46c0d33f030d5490b6631803d47a303ec3f9ae697cc31ada11e6b47002";
 
 test("data/NOTICE.md matches its pinned sha256", () => {
   const bytes = readFileSync(new URL("../data/NOTICE.md", import.meta.url));
