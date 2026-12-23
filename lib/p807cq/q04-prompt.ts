@@ -293,44 +293,59 @@ function clauseTokens(clause: string, first: boolean): string[] {
   return contentTokens(rest);
 }
 
-/** Where a scope sentence places the scope itself: the committee, the debate, the Chamber, the sitting. */
-function scopeLocus(word: string): boolean {
-  return /^(?:committees?|debates?|chambers?|sittings?)$/i.test(word);
+function verbStem(verb: string): string {
+  return verb.toLowerCase().replace(/(?:ies|es|ed|ing|s)$/u, "");
 }
 
-function phraseNoun(text: string): string {
-  const found = text.match(/^(?:about|between|among|within|during|into|across|in|on|for|to)\s+(?:the\s+|a\s+|an\s+|this\s+|that\s+)?(\p{L}+)/iu);
-  return found?.[1] ?? "";
+/** A verb that says one proceeding is the same as another, with or without a preposition. */
+function likenessVerb(verb: string, complement: string): boolean {
+  const stem = verbStem(verb);
+  if (/^(?:resembl|correspond|equat|match|mirror|cop|duplicat|parallel|echo)$/.test(stem)) return true;
+  return /^(?:stand|serv)$/.test(stem) && /^(?:for|as|up)\b/i.test(complement);
 }
 
-/** The noun a locating or extent phrase points at. */
-function aimedNoun(text: string): string {
-  const found = text.match(/\b(?:about|between|among|within|during|into|across|in|on|for|to|like|as)\s+(?:the\s+|a\s+|an\s+|this\s+|that\s+)?(\p{L}+)/iu);
-  return found?.[1] ?? "";
+/** The noun phrase after an extent word or at the start of the complement, for any preposition. */
+function prepositionalObject(text: string): string | null {
+  const body = EXTENT_WORD.test(headWord(text)) ? text.replace(/^\S+\s+/, "") : text;
+  const found = body.match(/^(\p{L}+)\s+(.+)$/u);
+  if (!found) return null;
+  if (/^(?:the|a|an|this|that|these|those)$/i.test(found[1] ?? "")) return null;
+  return found[2] ?? "";
+}
+
+/**
+ * The object is another proceeding the subject is equated with, not the scope's own place,
+ * body, proceeding or time. A copy ("the committee's replica") and the bare House are that
+ * other proceeding. "the House of Representatives" is a body the scope can occupy.
+ */
+function objectIsOtherProceeding(np: string): boolean {
+  if (/'s\b/i.test(np)) return true;
+  const head = headWord(np);
+  if (DUMMY_NOUN.test(head)) return true;
+  if (/^(?:replicas?|counterparts?|correspondings?)$/i.test(head)) return true;
+  return /^houses?$/i.test(head) && !/\bof\s+\p{L}/iu.test(np);
 }
 
 /**
  * Scope of a proceeding is equated with another proceeding.
- * A preposition or an extent word does not prevent that: "about the replica",
- * "limited to the House", and "narrow like the House" still equate.
- * "about the committee" and "limited to the Chamber" locate the scope itself.
+ * Any preposition can carry that, including after an extent word.
+ * A phrase that only places or measures the scope is not this relation.
  */
 function equatesProceeding(subject: string, text: string, copular: boolean): boolean {
   if (!subject || !copular) return false;
   if (/\blike\b/i.test(text)) return true;
   if (/\b(?:treated|considered|regarded|deemed)\b/i.test(text)) return true;
-  const aimed = aimedNoun(text);
-  if (aimed) return !scopeLocus(aimed);
-  const linked = text.match(/^(?:the|a|an)\s+\p{L}+\s+(?:of|for)\s+(?:the|a|an|this|that)\s+(\p{L}+)/iu);
-  if (linked) return !scopeLocus(linked[1] ?? "");
+  const object = prepositionalObject(text);
+  if (object) return objectIsOtherProceeding(object);
+  if (/^the\s+subject\s+of\s+the\s+(?!houses?\b)\p{L}+/iu.test(text)) return false;
   if (/^(?:the|a|an)\s+\p{L}/iu.test(text)) return true;
   return /^[\p{L}]{4,}ed$/iu.test(text);
 }
 
-/** A preposition that places scope in its own committee, debate, Chamber, or sitting. */
+/** The complement places the scope in an ordinary place, body, proceeding or time. */
 function locatingPhrase(text: string): boolean {
-  const noun = phraseNoun(text);
-  return !!noun && scopeLocus(noun) && !DUMMY_NOUN.test(noun);
+  const object = prepositionalObject(text);
+  return !!object && !objectIsOtherProceeding(object) && !EXTENT_WORD.test(headWord(text));
 }
 
 /**
@@ -341,13 +356,15 @@ function locatingPhrase(text: string): boolean {
 function ordinaryComplement(complement: string, copular: boolean, subject: string, verb: string): boolean {
   const text = complement.replace(/^(?:be|been|being)\s+/i, "").trim();
   if (!text || /^(?:who|what|which|whom|whose)\b/i.test(text)) return false;
+  if (likenessVerb(verb, text)) return false;
   if (equatesProceeding(subject, text, copular)) return false;
   const head = headWord(text);
   if (EXTENT_WORD.test(head)) return true;
   if (locatingPhrase(text)) return true;
   if (/^\d+\s*\/\s*\d+\s+of\s+(?:the|a|an)\b/i.test(text)) return true;
-  const linked = text.match(/^(?:the|a|an)\s+\p{L}+\s+(?:of|for)\s+(?:the|a|an|this|that)\s+(\p{L}+)/iu);
-  if (linked && (!subject || scopeLocus(linked[1] ?? ""))) return true;
+  if (/^the\s+subject\s+of\s+the\s+(?!houses?\b)\p{L}+/iu.test(text)) return true;
+  const linked = text.match(/^(?:the|a|an)\s+\p{L}+\s+(?:of|for)\s+(?:the|a|an|this|that)\s+\p{L}+/iu);
+  if (!subject && linked) return true;
   if (!subject && /^(?:may|might|can|could|shall|should|will|would)$/i.test(verb) && /^[\p{L}]{4,}ed$/iu.test(text)) return true;
   const single = text.match(/^(?:the|a|an)\s+(\p{L}+)$/iu);
   if (single && copular && !subject) {
@@ -357,7 +374,6 @@ function ordinaryComplement(complement: string, copular: boolean, subject: strin
   if (copular) return false;
   const last = contentTokens(text).filter((word) => !/^(?:the|a|an|of|to|and|as|earlier|later)$/i.test(word)).at(-1) ?? "";
   if (subject && sameNoun(last, subject)) return false;
-  if (subject && /^(?:the|a|an)\s+\p{L}+$/iu.test(text) && !scopeLocus(last)) return false;
   return /^when\b/i.test(text) || (!!last && !DUMMY_NOUN.test(last));
 }
 

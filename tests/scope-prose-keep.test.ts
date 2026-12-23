@@ -82,6 +82,23 @@ const PROSE = [
   "Scope of the ruling concerns the committee [SO 9001].",
   "Scope of the debate is the subject of the sitting [SO 9001].",
   "Scope of the ruling is on the committee [SO 9001].",
+  "Scope of the ruling is in Parliament [SO 9001].",
+  "Scope of the ruling is in the House of Representatives [SO 9001].",
+  "Scope of the ruling is during question time [SO 9001].",
+  "Scope of the ruling is during the second reading [SO 9001].",
+  "Scope of the ruling is within the select committee [SO 9001].",
+  "Scope of the ruling is for members [SO 9001].",
+  "Scope of the ruling is at the committee [SO 9001].",
+  "Scope of the ruling is under this standing order [SO 9001].",
+  "Scope of the ruling is about the motion [SO 9001].",
+  "Scope of the ruling is on the floor [SO 9001].",
+  "Scope of the ruling is in the lobby [SO 9001].",
+  "Scope of the ruling is limited to question time [SO 9001].",
+  "Scope of the ruling is limited to the adjournment [SO 9001].",
+  "Scope of the ruling is broad across Parliament [SO 9001].",
+  "Scope of the ruling covers the motion [SO 9001].",
+  "Scope of the ruling concerns the House [SO 9001].",
+  "Scope of the debate is the subject of the sitting [SO 9001].",
 ];
 
 const LABEL_LINES = [
@@ -238,6 +255,33 @@ const LABEL_LINES = [
   "SCOPE of the ruling is in the counterpart [SO 9001].",
   "SCOPE of the ruling is about the corresponding [SO 9001].",
   "SCOPE of the ruling is limited to the counterpart [SO 9001].",
+  "SCOPE of the ruling is limited beside the replica [SO 9001].",
+  "SCOPE of the ruling is limited under the replica [SO 9001].",
+  "SCOPE of the ruling is limited against the replica [SO 9001].",
+  "SCOPE of the ruling is limited beyond the replica [SO 9001].",
+  "SCOPE of the ruling is limited with the replica [SO 9001].",
+  "SCOPE of the ruling is limited from the replica [SO 9001].",
+  "SCOPE of the ruling is limited at the replica [SO 9001].",
+  "SCOPE of the ruling is limited by the replica [SO 9001].",
+  "SCOPE of the ruling is limited throughout the replica [SO 9001].",
+  "SCOPE of the ruling is limited over the replica [SO 9001].",
+  "SCOPE of the ruling is limited upon the replica [SO 9001].",
+  "SCOPE of the ruling is limited toward the replica [SO 9001].",
+  "SCOPE of the ruling is limited around the replica [SO 9001].",
+  "SCOPE of the ruling is limited alongside the replica [SO 9001].",
+  "SCOPE of the ruling is limited via the replica [SO 9001].",
+  "SCOPE of the ruling is limited before the replica [SO 9001].",
+  "SCOPE of the ruling is limited after the replica [SO 9001].",
+  "SCOPE of the ruling is limited regarding the replica [SO 9001].",
+  "SCOPE of the ruling is about the committee's replica [SO 9001].",
+  "SCOPE of the ruling resembles the replica of the House [SO 9001].",
+  "SCOPE of the ruling resembles closely the replica [SO 9001].",
+  "SCOPE of the ruling corresponds to the replica [SO 9001].",
+  "SCOPE of the ruling corresponds with the replica [SO 9001].",
+  "SCOPE of the ruling equates with the replica [SO 9001].",
+  "SCOPE of the ruling matches up with the replica [SO 9001].",
+  "SCOPE of the ruling stands for the replica [SO 9001].",
+  "SCOPE of the ruling serves as the replica [SO 9001].",
 ];
 
 const UNCHANGED_LINES = [
@@ -373,7 +417,7 @@ describe("scope prose keep", { concurrency: 1 }, () => {
       });
     }
     assert.equal(compared, samples.length * OFF_VALUES.length);
-    assert.equal(identity, "1eb2bb0bba21f8cf0d4c69e7bfdc6ebf0640622d49bd29743cd454cf87afd141");
+    assert.equal(identity, "67b55530dc9d4083c6ce3f7f31fac2887137b45f192426f81bac7f3bfb1d08ed");
   });
 
   test("on keeps ordinary Scope prose and strips labels and ambiguous lines", () => {
