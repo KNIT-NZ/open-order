@@ -218,7 +218,16 @@ test("a stored act identity keeps the provision, including other words and a pro
   assert.equal(storedProvisions["so-26"].some((row) => /becom|vacant/.test(termOf(row.act_id))), false);
   assert.equal(storedProvisions["so-178"].some((row) => termOf(row.act_id) === "be suspended"), false);
   assert.equal("so-3" in storedProvisions, false);
-  assert.equal("so-183" in storedProvisions, false);
+  assert.equal(storedProvisions["so-183"].some((row) => termOf(row.act_id) === "report to the House" && row.deontic === "is"), true);
+  assert.equal(storedProvisions["so-183"].some((row) => termOf(row.act_id) === "report progress" && row.deontic === "is"), true);
+  assert.equal(storedProvisions["so-8"].some((row) => termOf(row.act_id) === "broadcast official coverage of the House live" && row.deontic === "is"), true);
+  assert.equal(storedProvisions["so-8"].some((row) => termOf(row.act_id) === "consult a select committee before delaying or altering official coverage" && row.deontic === "must"), true);
+  assert.equal(storedProvisions["so-257"].some((row) => termOf(row.act_id) === "show the type of a bill" && row.deontic === "must"), true);
+  assert.equal(storedProvisions["so-257"].some((row) => termOf(row.act_id) === "decide the classification of a bill" && row.deontic === "is"), true);
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-183" }, { action: "report progress", verb: "report", object: "progress" }, "Does the chairperson report progress?"), true);
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-183" }, { action: "report to the House", verb: "report", object: "House" }, "Does the chairperson report to the House?"), true);
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-8" }, { action: "broadcast official coverage of the House live", verb: "broadcast", object: "official coverage" }, "Is official coverage of the House broadcast live?"), true);
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-257" }, { action: "decide the classification of a bill", verb: "decide", object: "classification" }, "Does the Speaker decide the classification of a bill?"), true);
   assert.equal("4/1" in storedProvisions, false);
   assert.equal(unitGovernsAskedAct(REPORT, SUSPEND, SUSPEND_QUESTION), false);
   assert.equal(selectedUnitStays(REPORT, SUSPEND, SUSPEND_QUESTION), quoteAttestsActAndObject(REPORT, SUSPEND.action, SUSPEND.verb, SUSPEND.object));

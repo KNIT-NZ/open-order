@@ -2798,14 +2798,68 @@
   "SO 282": [],
   "Appendix B cl 19": [],
   "SO 265": [],
-  "SO 8": [],
+  "SO 8": [
+    {
+      "act_id": "pa-632",
+      "deontic": "is"
+    },
+    {
+      "act_id": "pa-633",
+      "deontic": "is"
+    },
+    {
+      "act_id": "pa-634",
+      "deontic": "is"
+    },
+    {
+      "act_id": "pa-635",
+      "deontic": "may"
+    },
+    {
+      "act_id": "pa-636",
+      "deontic": "may"
+    },
+    {
+      "act_id": "pa-637",
+      "deontic": "must"
+    },
+    {
+      "act_id": "pa-638",
+      "deontic": "must"
+    },
+    {
+      "act_id": "pa-639",
+      "deontic": "must"
+    },
+    {
+      "act_id": "pa-640",
+      "deontic": "is"
+    },
+    {
+      "act_id": "pa-641",
+      "deontic": "must"
+    },
+    {
+      "act_id": "pa-642",
+      "deontic": "must"
+    }
+  ],
   "SO 189": [],
   "SO 258": [],
   "SO 67": [],
   "SO 135": [],
   "Appendix B cl 2": [],
   "SO 165": [],
-  "SO 257": [],
+  "SO 257": [
+    {
+      "act_id": "pa-643",
+      "deontic": "must"
+    },
+    {
+      "act_id": "pa-644",
+      "deontic": "is"
+    }
+  ],
   "SO 208": [],
   "Appendix F cl 1": [],
   "Appendix B cl 15": [],
@@ -3743,7 +3797,16 @@
       "deontic": "may"
     }
   ],
-  "SO 183": [],
+  "SO 183": [
+    {
+      "act_id": "pa-154",
+      "deontic": "is"
+    },
+    {
+      "act_id": "pa-425",
+      "deontic": "is"
+    }
+  ],
   "SO 184": [
     {
       "act_id": "pa-426",
