@@ -68,6 +68,8 @@ export type VerifyInput = {
   claim: Claim | null;
   sentences: Sentence[];
   plan: PlanInput;
+  /** Served answer, used when no claim is declared for a holder provision. */
+  answerText?: string;
 };
 
 export type VerifyResult = {
@@ -154,6 +156,34 @@ function attachedQualifiers(fieldSet: FieldSet, provision: Provision): Qualifier
     || (qualifier.attaches_to_cond !== null && conditionIds.has(qualifier.attaches_to_cond)));
 }
 
+function bottomLinePolarity(answerText: string): "yes" | "no" | null {
+  const text = String(answerText ?? "");
+  const header = /bottom line:[ \t]*/i.exec(text);
+  const rest = (header ? text.slice(header.index + header[0].length) : text).split("\n").map((line) => line.trim());
+  const line = rest.find((item) => item.length > 0) ?? "";
+  const yes = /^yes\b/i.test(line);
+  const no = /^no\b/i.test(line);
+  if (yes === no) return null;
+  return yes ? "yes" : "no";
+}
+
+function answerNamesHolder(answerText: string, holderId: string): boolean {
+  const needle = holderId.toLowerCase();
+  if (!/^[a-z0-9][a-z0-9 -]{0,80}$/.test(needle)) return false;
+  const hay = answerText.toLowerCase();
+  let from = 0;
+  while (from <= hay.length) {
+    const at = hay.indexOf(needle, from);
+    if (at < 0) return false;
+    const before = at === 0 || !/[a-z0-9]/.test(hay.charAt(at - 1));
+    const afterAt = at + needle.length;
+    const after = afterAt >= hay.length || !/[a-z0-9]/.test(hay.charAt(afterAt));
+    if (before && after) return true;
+    from = afterAt;
+  }
+  return false;
+}
+
 function hasAttachedRecord(fieldSet: FieldSet, provision: Provision): boolean {
   if (attachedConditions(fieldSet, provision).length > 0) return true;
   if (attachedQualifiers(fieldSet, provision).length > 0) return true;
@@ -225,6 +255,24 @@ export function verifyConditionClaim(input: VerifyInput): VerifyResult {
     if (fieldSet.provisions.some((provision) => hasAttachedRecord(fieldSet, provision))) {
       add("CF-DECL-MISSING");
       setReason("decl_missing");
+    }
+    const polarity = bottomLinePolarity(input.answerText ?? "");
+    for (const provision of fieldSet.provisions) {
+      const attachedHolders = holdersOf(fieldSet, provision);
+      if (attachedHolders.length >= 2) {
+        add("CF-HOLDER");
+        setReason("holder_conflict");
+      }
+      const holder = provision.holder_id ?? (attachedHolders.length === 1 ? attachedHolders[0] : null);
+      if (holder === null) continue;
+      if (!answerNamesHolder(input.answerText ?? "", holder)) {
+        add("CF-HOLDER");
+        setReason("holder_mismatch");
+      }
+      if (polarity !== POLARITY[provision.deontic]) {
+        add("CF-POLARITY");
+        setReason("unknown_polarity");
+      }
     }
     return result({
       unitKey,

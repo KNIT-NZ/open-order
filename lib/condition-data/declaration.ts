@@ -57,6 +57,11 @@ export type ExtractResult =
 const OPEN = "<<<CONDITION_DECLARATION>>>";
 const CLOSE = "<<<END_CONDITION_DECLARATION>>>";
 
+/** True when either declaration marker appears anywhere in the text. */
+export function declarationMarkerPresent(text: string): boolean {
+  return text.includes(OPEN) || text.includes(CLOSE);
+}
+
 const ROLES = ["rule", "conditional", "consequence", "qualification", "other"] as const;
 const SENSES = ["affirmed", "negated", "unknown"] as const;
 const CONNECTIVES = ["all", "any", "single"] as const;

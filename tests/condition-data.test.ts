@@ -4,6 +4,7 @@ import test from "node:test";
 import { conditionDataCalls, conditionDataEnabled } from "../lib/condition-data/flag";
 import { covers, keyDisplayLabel, parseKey, unitOf } from "../lib/condition-data/keys";
 import { conditionDataProductionReads, loadConditionUnit, type ConditionSource, type LoadResult } from "../lib/condition-data/loader";
+import { conditionServeWithholds } from "../lib/condition-data/serve";
 import { extractConditionDeclaration, type Claim, type PlanInput, type Sentence } from "../lib/condition-data/declaration";
 import { renderConditionBlock, renderConditionPrompt } from "../lib/condition-data/prompt-block";
 import { fieldSetDigest, reviewDigest, sealFieldSet, validateFieldSet, type FieldSet } from "../lib/condition-data/schema";
@@ -103,13 +104,14 @@ function planOf(act: string, actor: string | null, fixed: PlanInput["fixed_condi
   return { act_id: act, actor_id: actor, fixed_conditions: fixed };
 }
 
-function run(file: FixtureFile, claim: Claim | null, plan: PlanInput, sentences: Sentence[] = ruleSentences(claim?.cited_cpk ?? file.unit_key), fieldSet = file.field_set, text = file.unit_text): VerifyResult {
+function run(file: FixtureFile, claim: Claim | null, plan: PlanInput, sentences: Sentence[] = ruleSentences(claim?.cited_cpk ?? file.unit_key), fieldSet = file.field_set, text = file.unit_text, answerText = ""): VerifyResult {
   return verifyConditionClaim({
     load: loadOf(file, fieldSet, text),
     unitText: text,
     claim,
     sentences,
     plan,
+    answerText,
   });
 }
 
@@ -510,22 +512,23 @@ test("fail-closed negatives withhold with the stated code", () => {
   expectCode(otherUnit, "CF-PIN-AMBIG");
   assert.equal(loadOf(EA).status, "sealed");
 
+  const revokedKey = "so-9099";
   const revoked = structuredClone(C.field_set);
-  revoked.unit_key = "so-135";
-  revoked.nodes = [{ key: "so-135", ord: 0, parent: null }];
-  revoked.provisions[0].pin_key = "so-135";
-  revoked.provisions[0].host = "so-135";
-  revoked.conditions[0].host = "so-135";
-  revoked.conditions[0].rec = "so-135|1";
-  revoked.conditions[0].attaches_to = ["so-135"];
-  revoked.conditions[0].scope_end.at = "so-135";
+  revoked.unit_key = revokedKey;
+  revoked.nodes = [{ key: revokedKey, ord: 0, parent: null }];
+  revoked.provisions[0].pin_key = revokedKey;
+  revoked.provisions[0].host = revokedKey;
+  revoked.conditions[0].host = revokedKey;
+  revoked.conditions[0].rec = `${revokedKey}|1`;
+  revoked.conditions[0].attaches_to = [revokedKey];
+  revoked.conditions[0].scope_end.at = revokedKey;
   revoked.qualifiers = [];
   revoked.provisions[0].qualifiers = [];
-  assert.equal(validateFieldSet(revoked).ok, false);
-  const revokedLoad = loadConditionUnit("so-135", C.unit_text, {
-    readManifest: () => JSON.stringify({ schema_version: "condition-data/1", units: { "so-135": { ...C.manifest_entry, file: "so-135.json" } } }),
+  assert.equal(validateFieldSet(revoked, { revokedKeys: [revokedKey] }).ok, false);
+  const revokedLoad = loadConditionUnit(revokedKey, C.unit_text, {
+    readManifest: () => JSON.stringify({ schema_version: "condition-data/1", units: { [revokedKey]: { ...C.manifest_entry, file: `${revokedKey}.json` } } }),
     readUnit: () => JSON.stringify(revoked),
-  });
+  }, { revokedKeys: [revokedKey] });
   expectCode(verifyConditionClaim({ load: revokedLoad, unitText: C.unit_text, claim: null, sentences: [], plan: planOf("act-table", "secretary") }), "CF-FIELDS-UNSEALED");
 
   const arm = fixtureContentArm();
@@ -680,6 +683,129 @@ test("flag-off route output is unchanged and flag-on withholds", async () => {
     if (saved === undefined) delete process.env.OPEN_ORDER_CONDITION_DATA;
     else process.env.OPEN_ORDER_CONDITION_DATA = saved;
   }
+});
+
+test("an empty declaration does not pass a holder provision unless the served answer confirms it", () => {
+  const answer = "Bottom line:\nYes. The chair may accept a point of order during the count.";
+  const missing = run(F, null, planOf("act-accept", "chair"), [], F.field_set, F.unit_text, "Bottom line:\nYes. A member may speak.");
+  expectCode(missing, "CF-HOLDER");
+  const unnamedPolarity = run(F, null, planOf("act-accept", "chair"), [], F.field_set, F.unit_text, "Bottom line:\nThe chair may accept a point of order.");
+  expectCode(unnamedPolarity, "CF-POLARITY");
+  const confirmed = run(F, null, planOf("act-accept", "chair"), [], F.field_set, F.unit_text, answer);
+  assert.equal(confirmed.outcome, "pass", confirmed.recorded_codes.join(","));
+  assert.equal(conditionServeWithholds({
+    declaration: { sentences: [], claims: [] },
+    fault: false,
+    units: [],
+    answerText: answer,
+  }), true);
+});
+
+test("later model and guard text cannot emit a declaration block", async () => {
+  const text = QUOTE;
+  const draftSet = structuredClone(F.field_set);
+  draftSet.unit_key = "so-9001";
+  draftSet.citation_label = "SO 9001";
+  draftSet.nodes = [{ key: "so-9001", ord: 0, parent: null }];
+  draftSet.lead_ins = [];
+  draftSet.conditions = [];
+  draftSet.exceptions = [];
+  draftSet.qualifiers = [];
+  draftSet.provisions = [{
+    ...draftSet.provisions[0],
+    pin_key: "so-9001",
+    host: "so-9001",
+    span: [0, text.length],
+    span_sha: "00000000",
+    holder_id: "chair",
+    deontic: "may",
+    kind: "permission",
+    source: "so",
+    conditions: [],
+    exceptions: [],
+    qualifiers: [],
+    complement: null,
+  }];
+  const fieldSet = sealFieldSet(draftSet, text);
+  const file: FixtureFile = {
+    synthetic: true,
+    unit_key: "so-9001",
+    unit_text: text,
+    field_set: fieldSet,
+    manifest_entry: {
+      file: "so-9001.json",
+      section_sha256: fieldSet.section_sha256,
+      field_set_sha256: fieldSet.field_set_sha256,
+      review_sha256: {
+        doctrine: reviewDigest(fieldSet.review[0]),
+        keys: reviewDigest(fieldSet.review[1]),
+      },
+    },
+  };
+  const pack = {
+    ...authority("SO 9001", "so-9001"),
+    sectionKey: "so-9001",
+    sectionContent: text,
+  };
+  const source = sourceOf(file);
+  const marker = "<<<CONDITION_DECLARATION>>>";
+  const end = "<<<END_CONDITION_DECLARATION>>>";
+  const emptyBlock = `${marker}\n${JSON.stringify({ sentences: [], claims: [] })}\n${end}`;
+  const cited = `${QUOTE} [SO 9001]`;
+  const hidden = (result: { text: string; serverAnswerText: string | null }) => {
+    assert.equal(result.text.includes(marker), false);
+    assert.equal(result.text.includes(end), false);
+    assert.equal(String(result.serverAnswerText ?? "").includes(marker), false);
+  };
+  const repair = await askRoute({
+    draft: `${answerDraft([["What this means:", [cited]]])}\n${emptyBlock}`,
+    incident: true,
+    repair: `${answerDraft([["Bottom line:", ["Yes. The chair records the REPAIRED BODY. [SO 9001]"]], ["What this means:", [cited]]])}\n${marker}\n{]\n${end}`,
+    authorities: [pack],
+    conditionData: true,
+    conditionSource: source,
+    question: "What does the cited provision provide?",
+  });
+  hidden(repair);
+  assert.equal(repair.done.repairAccepted, true);
+  assert.equal(repair.done.abstained === true || repair.done.answerState === "not_answered", true);
+  assert.equal(repair.events.includes("answer_delta"), false);
+  assert.match(String(repair.serverAnswerText), /REPAIRED BODY/);
+
+  const recovery = await askRoute({
+    draft: answerDraft([["What this means:", [cited]]]),
+    bottomLine: `Yes. ${cited} ${marker}${JSON.stringify({ sentences: [], claims: [] })}${end}`,
+    authorities: [pack],
+    conditionData: true,
+    conditionSource: source,
+    question: "What does the cited provision provide?",
+  });
+  hidden(recovery);
+  assert.match(String(recovery.done.claimValidationNote), /bottom_line_recovery=accepted_after_recheck/);
+
+  const edited = `${answerDraft([["Bottom line:", [`Yes. ${cited}`]], ["What this means:", [cited]]])}\n${marker}\n{]\n${end}`;
+  const guard = await askRoute({
+    draft: answerDraft([["Bottom line:", [`Yes. ${cited}`]], ["What this means:", [cited]]]),
+    authorities: [pack],
+    conditionData: true,
+    conditionSource: source,
+    question: "What does the cited provision provide?",
+    applyAnswerCheck: async () => ({ status: "g1v28_edited", text: edited }),
+  });
+  hidden(guard);
+  assert.equal(guard.events.includes("answer_delta"), false);
+  assert.equal(guard.done.abstained === true || guard.done.answerState === "not_answered", true);
+
+  const unnamed = await askRoute({
+    draft: `${answerDraft([["Bottom line:", ["Yes. A member may speak. [SO 9001]"]], ["What this means:", ["A member may speak. [SO 9001]"]]])}\n${emptyBlock}`,
+    authorities: [pack],
+    conditionData: true,
+    conditionSource: source,
+    question: "What does the cited provision provide?",
+  });
+  hidden(unnamed);
+  assert.equal(unnamed.events.includes("answer_delta"), false);
+  assert.equal(unnamed.done.abstained === true || unnamed.done.answerState === "not_answered", true);
 });
 
 test("condition-data modules do not log and fixtures are synthetic", () => {

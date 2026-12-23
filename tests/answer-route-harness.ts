@@ -133,6 +133,8 @@ export type AskInput = {
   route?: RunAnswerRoute;
   /** Passes the condition-data test seam. Absent leaves the route to read the flag. */
   conditionData?: boolean;
+  /** Sealed condition data for this request. Absent uses the empty production manifest. */
+  conditionSource?: import("../lib/condition-data/loader").ConditionSource;
 };
 
 export type AskResult = {
@@ -223,6 +225,7 @@ export async function askRoute(input: AskInput): Promise<AskResult> {
       retryClock: input.retryClock,
       applyAnswerCheck: input.applyAnswerCheck,
       conditionData: input.conditionData,
+      conditionSource: input.conditionSource,
       observeTerminal: (seen) => { terminal = seen; },
       loadEditionFacts: async () => input.facts ?? EF_OK,
       searchProceduralAuthorities: async (): Promise<ProceduralSearchResponse> => ({

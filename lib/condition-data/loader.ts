@@ -174,11 +174,11 @@ export function loadConditionUnit(
   unitKey: string,
   unitText: string,
   source?: ConditionSource,
-  confirmedParts: readonly string[] = [],
+  options: KeyOptions = {},
 ): LoadResult {
   conditionDataCalls.load += 1;
   try {
-    return loadInner(unitKey, unitText, source ?? productionSource(), { confirmedParts });
+    return loadInner(unitKey, unitText, source ?? productionSource(), options);
   } catch {
     return unsealed(typeof unitKey === "string" ? unitKey : "", "schema_invalid");
   }

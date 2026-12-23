@@ -30,8 +30,10 @@ export function conditionServeWithholds(input: {
   units: readonly ServeUnit[];
   plan?: PlanInput;
   loadUnit?: (unitKey: string, unitText: string) => LoadResult;
+  answerText?: string;
 }): boolean {
   if (input.fault || !input.declaration) return true;
+  if (input.units.length === 0) return true;
   const loadUnit = input.loadUnit ?? ((unitKey: string, unitText: string) => loadConditionUnit(unitKey, unitText));
   const plan = input.plan ?? EMPTY_PLAN;
   const declaration = input.declaration;
@@ -48,6 +50,7 @@ export function conditionServeWithholds(input: {
         claim: null,
         sentences: declaration.sentences,
         plan,
+        answerText: input.answerText ?? "",
       });
       if (checked.outcome === "withhold") return true;
       continue;

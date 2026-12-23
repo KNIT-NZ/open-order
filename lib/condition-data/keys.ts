@@ -47,7 +47,11 @@ export type RefRelation =
   | "sr_to_so_as_cited"
   | "revoked_see";
 
-export type KeyOptions = { confirmedParts?: readonly string[] };
+export type KeyOptions = {
+  confirmedParts?: readonly string[];
+  /** Extra revoked keys for a synthetic test. Production calls leave this empty. */
+  revokedKeys?: readonly string[];
+};
 
 function splitPins(base: string): { head: string; pins: string } | null {
   const at = base.indexOf("(");
@@ -214,7 +218,9 @@ export function structuralParent(key: string, options: KeyOptions = {}): string 
 }
 
 export function keyIsRevoked(key: string, options: KeyOptions = {}): boolean {
-  const parsed = parseKey(stripSlice(key), options);
+  const stripped = stripSlice(key);
+  if ((options.revokedKeys ?? []).includes(stripped) || (options.revokedKeys ?? []).includes(key)) return true;
+  const parsed = parseKey(stripped, options);
   if (!parsed.ok) return false;
   return isRevokedCitation(parsed.key.cpk);
 }
