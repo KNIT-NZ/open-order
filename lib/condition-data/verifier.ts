@@ -197,13 +197,12 @@ function appearsIn(word: string, unitText: string): boolean {
 
 type ServedClause = { text: string; continues: boolean };
 
-function clausesOf(body: string, holder: string | null, unitText: string): ServedClause[] {
+function clausesOf(body: string): ServedClause[] {
   const clauses: ServedClause[] = [];
   const lines = stripCitationBrackets(body).replace(/[{}]/g, " ").split(/\n+/);
   for (const rawLine of lines) {
     const line = rawLine.trim();
-    if (!line || isBareListLine(line, holder, unitText)) continue;
-    if (/^(?:what this means|your options|risks or constraints|bottom line)\s*:?\s*$/i.test(line)) continue;
+    if (!line || isKnownHeading(line)) continue;
     const prepared = line
       .replace(/\b(?:which|who|whom|whose)\b/gi, "\n")
       .replace(/[ \t]*[,;:][ \t]*/g, "\n");
@@ -213,7 +212,7 @@ function clausesOf(body: string, holder: string | null, unitText: string): Serve
         const sentences = parts[partIndex].split(/(?<=[.!?])\s+/);
         for (let sentenceIndex = 0; sentenceIndex < sentences.length; sentenceIndex += 1) {
           const text = sentences[sentenceIndex].trim();
-          if (!text || isBareListLine(text, holder, unitText)) continue;
+          if (!text || isKnownHeading(text)) continue;
           clauses.push({ text, continues: partIndex > 0 && sentenceIndex === 0 });
         }
       }
@@ -222,27 +221,11 @@ function clausesOf(body: string, holder: string | null, unitText: string): Serve
   return clauses;
 }
 
-const SETTLEMENT_STATUS = new Set(["supported", "partial"]);
-
-/**
- * An authorities or settlement line is exempt only when its residue is empty or only a citation.
- * A bare noun is residue. A settlement status is the settlement record, not a claim.
- */
-function isBareListLine(clause: string, _holder: string | null, _unitText: string): boolean {
-  if (/^(?:so|sr)\s+[\d/a-z]+$/i.test(clause)) return true;
-  const settlement = /^\s*settlement\b\s*:?\s*(.*)$/i.exec(clause);
-  if (settlement) {
-    const rest = settlement[1].replace(/[.:\s]+$/g, "").trim();
-    if (!rest) return true;
-    const words = wordsOf(rest);
-    return words.length > 0 && words.every((word) => SETTLEMENT_STATUS.has(word));
-  }
-  const authorities = /^\s*(?:best\s+)?authorities\b\s*:?\s*(.*)$/i.exec(clause);
-  if (!authorities) return false;
-  const rest = authorities[1].replace(/[.:\s]+$/g, "").trim();
-  if (!rest) return true;
-  if (/^(?:to\s+)?inspect\s+or\s+cite$/i.test(rest)) return true;
-  return /^(?:so|sr)\s+[\d/a-z]+$/i.test(rest);
+/** A line is skipped only when it is one of the answer's own section headings. */
+function isKnownHeading(line: string): boolean {
+  const text = line.replace(/[:\s]+$/g, "").trim();
+  if (/^(?:what this means|your options|risks or constraints|bottom line|best authorities to inspect or cite|authorities|settlement)$/i.test(text)) return true;
+  return /^\s*settlement\b\s*:?\s*(?:supported|partial)\s*\.?\s*$/i.test(line);
 }
 
 function holderPhrase(holderId: string): string {
@@ -419,21 +402,6 @@ function wrongSealedObject(words: string[], holder: string | null, unitText: str
   return false;
 }
 
-const INDEFINITE = new Set(["someone", "somebody", "anyone", "anybody", "everyone", "everybody"]);
-
-/** Words that carry "This follows the rule." and "The rule is clear." without changing the sealed claim. */
-const NEUTRAL_COMMENTARY = new Set(["follow", "rule", "clear"]);
-
-/**
- * Commentary matches only when every content word is a neutral commentary word.
- * A sealed word in another role is not commentary.
- */
-function changesNeither(words: string[], _holder: string | null, _unitText: string, otherHolder: boolean): boolean {
-  if (otherHolder || words.some((word) => isNegationWord(word) || INDEFINITE.has(word) || PRONOUN.has(word))) return false;
-  const content = words.filter((word) => !FUNCTION.has(word));
-  return content.length > 0 && content.every((word) => NEUTRAL_COMMENTARY.has(stem(word)));
-}
-
 function restatesAct(words: string[], holder: string | null, unitText: string): boolean {
   const sealed = sealedPredicate(unitText);
   if (!sealed.verb || holder === null) return false;
@@ -468,8 +436,7 @@ function readClause(sentence: string, holder: string | null, unitText: string, m
       && !words.some((word) => isNegationWord(word))
       && !otherHolder
       && !wrongSealedObject(words, holder, unitText);
-    const explanatory = affirms || changesNeither(words, holder, unitText, otherHolder);
-    return { kind: "other", actor: "", polarity: explanatory ? "yes" : null, holderFail: otherHolder, affirms };
+    return { kind: "other", actor: "", polarity: affirms ? "yes" : null, holderFail: otherHolder, affirms };
   }
   const actor = actorPhrase(words.slice(0, found.index));
   if (!recognised) {
@@ -502,14 +469,13 @@ function readClause(sentence: string, holder: string | null, unitText: string, m
 }
 
 /**
- * Every served clause matches only when it agrees.
- * A continuation that names another holder or reverses polarity does not.
- * An authorities list, a settlement line, and an explanatory sentence that changes neither do.
+ * Every served clause matches only when it restates the sealed holder, polarity and object.
+ * A known section heading is not a clause. Anything else that cannot be matched withholds.
  */
 function bottomLineMatches(body: string, holderId: string | null, sealed: "yes" | "no", unitText: string, modality: "may" | "must" | null): { holder: boolean; polarity: boolean } {
   if (declarationMarkerPresent(body)) return { holder: false, polarity: false };
   const wanted = holderId === null ? null : holderPhrase(holderId);
-  const sentences = clausesOf(body, wanted, unitText);
+  const sentences = clausesOf(body);
   if (sentences.length === 0) return { holder: false, polarity: false };
   let holder = true;
   let polarity = true;

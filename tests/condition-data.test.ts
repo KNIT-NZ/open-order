@@ -727,7 +727,7 @@ test("a null claim serves only when the bottom line's actor and whole polarity m
   assert.equal(deputy("Yes. The deputy may note the time and the deputy may note the time.").outcome, "pass");
   assert.equal(deputy("Yes. The deputy may note the time and may note the time.").outcome, "pass");
   const listed = (tail: string) => run(EA, null, planOf("act-note", "deputy"), [], EA.field_set, EA.unit_text, `Bottom line:\nYes. The deputy may note the time.\n\n${tail}`);
-  assert.equal(listed("Authorities:\nSO 9005A\n\nSettlement: supported").outcome, "pass");
+  expectCode(listed("Authorities:\nSO 9005A\n\nSettlement: supported"), "CF-HOLDER");
   assert.equal(listed("Authorities:").outcome, "pass");
   expectCode(listed("Authorities: this concerns the registrar."), "CF-POLARITY");
   expectCode(listed("Authorities: reversed."), "CF-POLARITY");
@@ -757,7 +757,7 @@ test("a null claim serves only when the bottom line's actor and whole polarity m
   expectCode(deputy("Yes. Clerk, note the time."), "CF-HOLDER");
   expectCode(deputy(`Yes. The deputy may note the time. The deputy m${"\u0430"}y omit the time.`), "CF-POLARITY");
   assert.equal(deputy("Yes. The deputy may note the time when asked.").outcome, "pass");
-  assert.equal(listed("Best authorities to inspect or cite:\nSO 9005A").outcome, "pass");
+  expectCode(listed("Best authorities to inspect or cite:\nSO 9005A"), "CF-HOLDER");
   const lookalikeO = "\u043e";
   expectCode(deputy(`Yes. The deputy may n${lookalikeO}t note the time.`), "CF-POLARITY");
   expectCode(deputy(`Yes. The deputy may n${lookalikeO} note the time.`), "CF-POLARITY");
@@ -793,8 +793,8 @@ test("a null claim serves only when the bottom line's actor and whole polarity m
   expectCode(deputy("Yes. The deputy may note the time. This is the time of the deputy."), "CF-POLARITY");
   expectCode(deputy("Yes. The deputy may note the time. This is 2."), "CF-POLARITY");
   expectCode(listed("Authorities: 2."), "CF-HOLDER");
-  assert.equal(deputy("Yes. The deputy may note the time. This follows the rule.").outcome, "pass");
-  assert.equal(deputy("Yes. The deputy may note the time. The rule is clear.").outcome, "pass");
+  expectCode(deputy("Yes. The deputy may note the time. This follows the rule."), "CF-POLARITY");
+  expectCode(deputy("Yes. The deputy may note the time. The rule is clear."), "CF-POLARITY");
   assert.equal(deputy("Yes. The deputy may note the time. This means the deputy notes the time.").outcome, "pass");
   assert.equal(deputy("Yes. This means the deputy notes the time.").outcome, "pass");
   expectCode(multiRun("Yes. The deputy may note the time."), "CF-HOLDER");
@@ -816,7 +816,7 @@ test("a null claim serves only when the bottom line's actor and whole polarity m
   }
   expectCode(deputy("Yes. The deputy may note the time which is banned."), "CF-POLARITY");
   const kept = `Bottom line:\nYes. The deputy may note the time.\n\nWhat this means:\nThis means the deputy notes the time.\n\nAuthorities:\nSO 9005A\n\nSettlement: supported`;
-  assert.equal(run(EA, null, planOf("act-note", "deputy"), [], EA.field_set, EA.unit_text, kept).outcome, "pass");
+  expectCode(run(EA, null, planOf("act-note", "deputy"), [], EA.field_set, EA.unit_text, kept), "CF-HOLDER");
   const later = (line: string) => run(EA, null, planOf("act-note", "deputy"), [], EA.field_set, EA.unit_text, `Bottom line:\nYes. The deputy may note the time.\n\nWhat this means:\n${line}`);
   assert.equal(later("The deputy may note the time.").outcome, "pass");
   expectCode(later("The clerk may note the time."), "CF-HOLDER");
@@ -1018,9 +1018,8 @@ test("later model and guard text cannot emit a declaration block", async () => {
     conditionSource: source,
     question: "What does the cited provision provide?",
   });
-  assert.equal(proseServed.done.abstained, false);
-  assert.match(String(proseServed.serverAnswerText), /condition declaration/);
-  assert.equal(declarationMarkerPresent(String(proseServed.serverAnswerText ?? "")), false);
+  assert.equal(proseServed.done.abstained === true || proseServed.done.answerState === "not_answered", true);
+  assert.equal(proseServed.events.includes("answer_delta"), false);
   const residual = await askRoute({
     draft: `${confirming}\n${emptyBlock}`,
     authorities: [pack],
@@ -1065,7 +1064,9 @@ test("later model and guard text cannot emit a declaration block", async () => {
   assert.equal(textsHaveDeclarationMarker(["<<<CONDITION", "\u200BDECLARATION>>>"]), true);
   assert.equal(textsHaveDeclarationMarker(["<<<CONDITION-", "DECLARATION>>>"]), true);
   assert.equal(textsHaveDeclarationMarker(["plain", " text"]), false);
-  assert.equal(declarationMarkerPresent("The condition declaration is a note."), false);
+  assert.equal(declarationMarkerPresent("The condition declaration is a note."), true);
+  assert.equal(declarationMarkerPresent("CONDITION_DECLARATION"), true);
+  assert.equal(declarationMarkerPresent("END_CONDITION_DECLARATION"), true);
   assert.equal(declarationMarkerPresent("<<<COND\u200BITION_DECLARATION>>>"), true);
   assert.equal(declarationMarkerPresent("<<<conditio\u0301n_declaration>>>"), true);
   assert.equal(declarationMarkerPresent("\u3008CONDITION_DECLARATION\u3009"), true);
@@ -1079,7 +1080,9 @@ test("later model and guard text cannot emit a declaration block", async () => {
   assert.equal(declarationMarkerPresent("<<<COND\u3164ITION_DECLARATION>>>"), true);
   assert.equal(declarationMarkerPresent(`<<<CONDITION${" - ".repeat(20)}DECLARATION>>>`), true);
   assert.equal(declarationMarkerPresent(`<<<COND\u2800ITION_DECLARATION>>>`), true);
-  assert.equal(declarationMarkerPresent("The condition declaration is a note."), false);
+  assert.equal(declarationMarkerPresent("The condition declaration is a note."), true);
+  assert.equal(declarationMarkerPresent("CONDITION_DECLARATION"), true);
+  assert.equal(declarationMarkerPresent("END_CONDITION_DECLARATION"), true);
   assert.equal(declarationMarkerPresent("<<<condition_declaration>>>"), true);
   assert.equal(declarationMarkerPresent("<<<C0NDITION_DECLARATION>>>"), true);
   assert.equal(declarationMarkerPresent("<<<COND1TION_DECLARATION>>>"), true);
