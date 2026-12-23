@@ -1414,43 +1414,63 @@ function spanStem(text: string): string {
   return p924Normalize(clauseBody(text)).replace(/[;,]?\s+(?:or|and)$/i, "").replace(/[;,]+$/g, "").trim();
 }
 
-const PROVISION_VERB = "(?:apply|applies|govern|governs|operate|operates|hold|holds|bind|binds|have\\s+effect|has\\s+effect|are\\s+in\\s+force|is\\s+in\\s+force)";
-
 const PROVISION_HEAD = /^(?:rules?|provisions?|conditions?|powers?|clauses?|orders?|procedures?|paragraphs?|subclauses?)$/i;
 const SUBJECT_POINTER = /^(?:following|below|hereunder|hereinafter|herein|foregoing|above)$/i;
-const SUBJECT_DET = /^(?:the|a|an|these|those|this|that|all|each|any|such|every)$/i;
-const SUBJECT_FILLER = /^(?:set|out|down|forth|shall)$/i;
+const SUBJECT_DET = /^(?:the|a|an|these|those|all|each|such)$/i;
+const SUBJECT_FILLER = /^(?:set|out|down|forth|shall|must|may|only|of|to)$/i;
+const FRONTED_LIMIT = /^(?:while|until|before|after|when|where|if|unless|during|in|for|despite|notwithstanding|subject\s+to)\b/i;
 
 /**
  * The sibling's own subject is the provisions that follow, and the sibling limits them.
- * A fronted limiter still belongs to that subject. An actor, or that actor's own object, does not.
+ * A fronted limiter still belongs to that subject, with or without a comma.
+ * An actor, or that actor's own object, does not.
  */
 function introducesFollowingProvisions(text: string): boolean {
   if (/\bappl(?:y|ies)\s+(?:only\s+)?to\b/i.test(text)) return false;
   if (/\bappl(?:y|ies)\s+(?:the\s+)?following\b/i.test(text)) return false;
   if (/\bfollowing\s+is\s+the\s+\S+'s\b/i.test(text)) return false;
   const subject = provisionSubject(text);
-  if (!subject) return false;
-  if (/'s\b/i.test(subject) || /\bof the\b/i.test(subject)) return false;
-  // "below the desk" and "following the notice" name a place or an object, not the provisions that follow.
-  if (/\b(?:below|following|hereunder|above)\s+(?:the|a|an|this|that|those|these)\b/i.test(subject)) return false;
-  return subjectIsFollowingProvisions(subject);
-}
-
-function provisionVerbAt(text: string): number {
-  const verb = text.match(new RegExp(`\\b(?:shall\\s+)?(?:${PROVISION_VERB})\\b`, "i"));
-  if (verb?.index !== undefined && verb.index > 0) return verb.index;
-  const copula = text.match(/\b(?:is|are)\s+(?:as\s+follows|the\s+\w+)/i);
-  return copula?.index !== undefined && copula.index > 0 ? copula.index : -1;
+  return subject !== null && acceptProvisionSubject(subject);
 }
 
 function provisionSubject(text: string): string | null {
-  const verbAt = provisionVerbAt(text);
-  if (verbAt <= 0) return null;
-  let subject = text.slice(0, verbAt).trim();
-  const comma = subject.lastIndexOf(",");
-  if (comma >= 0) subject = subject.slice(comma + 1).trim();
-  return subject || null;
+  const clean = text.replace(/[:.]+\s*$/u, "").trim();
+  const comma = clean.lastIndexOf(",");
+  if (comma >= 0) return subjectFromWords(clean.slice(comma + 1).trim());
+  if (FRONTED_LIMIT.test(clean)) {
+    const words = clean.split(/\s+/);
+    for (let index = 1; index < words.length; index += 1) {
+      const bare = words[index]?.replace(/[^A-Za-z]/g, "") ?? "";
+      if (!/^(?:the|these|those|all|each|a|an)$/i.test(bare)) continue;
+      const subject = subjectFromWords(words.slice(index).join(" "));
+      if (subject) return subject;
+    }
+    return null;
+  }
+  return subjectFromWords(clean);
+}
+
+function subjectFromWords(text: string): string | null {
+  const words = text.split(/\s+/).filter(Boolean);
+  for (let end = 1; end < words.length; end += 1) {
+    if (continuesSubject(words[end] ?? "")) continue;
+    const subject = words.slice(0, end).join(" ");
+    if (acceptProvisionSubject(subject)) return subject;
+  }
+  return null;
+}
+
+function continuesSubject(word: string): boolean {
+  const bare = word.replace(/[^A-Za-z']/g, "");
+  if (!bare || /'s$/i.test(bare)) return true;
+  return SUBJECT_DET.test(bare) || SUBJECT_POINTER.test(bare) || SUBJECT_FILLER.test(bare) || PROVISION_HEAD.test(bare)
+    || /^(?:until|before|after|when|where|while|if|unless|during|in|for|subject)$/i.test(bare);
+}
+
+function acceptProvisionSubject(subject: string): boolean {
+  if (/'s\b/i.test(subject) || /\bof the\b/i.test(subject)) return false;
+  if (/\b(?:below|following|hereunder|above)\s+(?:the|a|an|this|that|those|these)\b/i.test(subject)) return false;
+  return subjectIsFollowingProvisions(subject);
 }
 
 function subjectIsFollowingProvisions(subject: string): boolean {
@@ -1458,12 +1478,13 @@ function subjectIsFollowingProvisions(subject: string): boolean {
   const core = (qual > 0 ? subject.slice(0, qual) : subject).trim();
   const words = core.split(/\s+/).map((word) => word.replace(/[^A-Za-z]/g, "")).filter(Boolean);
   const content = words.filter((word) => !SUBJECT_DET.test(word) && !SUBJECT_POINTER.test(word) && !SUBJECT_FILLER.test(word));
-  if (content.length === 0) return words.some((word) => SUBJECT_POINTER.test(word) || SUBJECT_DET.test(word));
+  if (content.length === 0) return words.some((word) => SUBJECT_POINTER.test(word) || /^(?:these|those|all|each)$/i.test(word));
   return content.every((word) => PROVISION_HEAD.test(word));
 }
 
 function limitsThoseProvisions(body: string): boolean {
   if (requiredQualifierSpans(body).length > 0 || /\bonly\b/i.test(body)) return true;
+  if (FRONTED_LIMIT.test(body.trim())) return true;
   const intro = body.search(/\b(?:following|below|these|those|as follows)\b/i);
   return intro > 0 && body.slice(0, intro).includes(",");
 }

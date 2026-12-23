@@ -1,4 +1,4 @@
-# #185 regression ledger v2. Selector-on expected outcome. ACCEPT or REFUSE.
+# #185 regression ledger v3. Selector-on expected outcome. ACCEPT or REFUSE.
 expected	case	source
 ACCEPT	yes-keep	show("yes-keep", brief, bl("Yes. " + keep, brief));
 ACCEPT	yes-witness	show("yes-witness", brief, bl("Yes. " + W, brief));
@@ -990,3 +990,12 @@ ACCEPT	rules-hereunder	The rules hereunder apply until the notice is called.
 ACCEPT	until-called-rules	Until the notice is called, the rules apply.
 REFUSE	sibling-house-below	The House below applies only in the Chamber.
 REFUSE	sibling-notice-following	The notice following applies only in the Chamber.
+ACCEPT	rules-below-continue	The rules below continue until the notice is called.
+ACCEPT	rules-below-remain	The rules below remain until the notice is called.
+ACCEPT	rules-below-stand	The rules below stand until the notice is called.
+ACCEPT	fronted-no-comma	Until the notice is called the following rules apply.
+ACCEPT	while-no-comma	While the House sits the following rules apply.
+REFUSE	sibling-this-order	This order applies only in the Chamber.
+REFUSE	sibling-that-rule	That rule applies only in the Chamber.
+REFUSE	sibling-any-rule	Any rule applies only in the Chamber.
+REFUSE	sibling-every-rule	Every rule applies only in the Chamber.
