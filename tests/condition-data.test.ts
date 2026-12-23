@@ -756,6 +756,8 @@ test("a null claim serves only when the bottom line's actor and whole polarity m
   expectCode(deputy("Yes. The deputy may note the time. This belongs to the clerk."), "CF-HOLDER");
   expectCode(deputy("Yes. The deputy may note the time. This omits the time."), "CF-POLARITY");
   expectCode(deputy("Yes. The deputy may note the time. This skips the time."), "CF-POLARITY");
+  expectCode(deputy("Yes. The deputy may note the time. This concerns the clerk."), "CF-HOLDER");
+  expectCode(deputy("Yes. The deputy may note the time. This leaves out the time."), "CF-POLARITY");
   expectCode(deputy("Yes. The deputy may note the clerk."), "CF-HOLDER");
   assert.equal(deputy("Yes. The deputy may note the time. This means the deputy notes the time.").outcome, "pass");
   assert.equal(deputy("Yes. This means the deputy notes the time.").outcome, "pass");
