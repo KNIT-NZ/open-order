@@ -722,6 +722,27 @@ test("a qualified list lead and a preceding limiter are part of the governing cl
   });
 });
 
+test("a chapeau limits a lettered item that is itself a named-may grant", () => {
+  const question = "Can a member withdraw a notice of motion?";
+  const content = [
+    "(2) The following powers apply only before the notice is called.",
+    "(a) A member may withdraw a notice of motion before noon.",
+    "(b) A member may withdraw a notice of motion after the recess.",
+    "(c) The Clerk must record the withdrawal after the debate has opened.",
+  ].join("\n");
+  const before = "A member may withdraw a notice of motion before noon.";
+  const after = "A member may withdraw a notice of motion after the recess.";
+  const honoured = "A member may withdraw a notice of motion before noon only before the notice is called.";
+  withFlags("1", "1", "1", () => {
+    assert.equal(bareHeld(content, question, before), "verify_holder_asked", "chapeau dropped");
+    assert.equal(bareHeld(content, question, before, honoured), null, "chapeau and item qualifier honoured");
+    assert.equal(bareHeld(content, question, after, honoured), "verify_holder_asked", "other lettered grant");
+  });
+  withFlags("1", "1", undefined, () => {
+    assert.equal(bareHeld(content, question, before), null, "selector off lettered grant");
+  });
+});
+
 test("the selector does not change which unit is admitted", () => {
   const admit = (entry: Item, bundle: GranteeAttestationBundle | null) => createHybridAdmissionGuards(entry.question, {
     setting: "House",

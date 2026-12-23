@@ -1182,7 +1182,7 @@ function sourceGrants(content: string, question: string, path: readonly string[]
 }
 
 function qualifierKey(span: string): string {
-  return p924Normalize(span).replace(/[?.!]+$/g, "");
+  return p924Normalize(span).replace(/[?.!—–-]+$/g, "");
 }
 
 function clauseQualifiersHonoured(
@@ -1254,20 +1254,32 @@ function carriedQualifierSpans(
     const neighbourSentence = indexed.find((sentence) => p924Normalize(sentence.text) === p924Normalize(neighbour) || p924Normalize(neighbour).includes(p924Normalize(sentence.text)));
     take(neighbour, neighbourSentence?.path ?? "");
   }
-  if (grant.leadPath) {
-    const chapeau = previousSiblingText(content, grant.leadPath);
-    if (chapeau) {
-      const chapeauSentence = indexed.find((sentence) => p924Normalize(chapeau).includes(p924Normalize(sentence.text)));
-      take(chapeau, chapeauSentence?.path ?? "");
+  const chapeauPath = grant.leadPath ?? parentMarkerPath(grant.path);
+  if (chapeauPath) {
+    const ownLead = !grant.leadPath;
+    if (ownLead) {
+      const parentText = indexed.filter((sentence) => sentence.path === chapeauPath).map((sentence) => sentence.text).join(" ");
+      if (parentText) take(parentText, chapeauPath);
+    }
+    const above = grant.leadPath ? previousSiblingText(content, grant.leadPath) : (isMayLead(indexed.find((sentence) => sentence.path === chapeauPath)?.text ?? "") ? previousSiblingText(content, chapeauPath) : null);
+    if (above) {
+      const aboveSentence = indexed.find((sentence) => p924Normalize(above).includes(p924Normalize(sentence.text)));
+      take(above, aboveSentence?.path ?? "");
     }
   }
   return { spans: extra, only };
 }
 
+function parentMarkerPath(path: string): string | null {
+  const parts = markerParts(path);
+  if (parts.length < 2) return null;
+  return `(${parts.slice(0, -1).join(")(")})`;
+}
+
 function claimHonoursClauseQualifiers(claim: string, clauseText: string, carried: { spans: string[]; only: boolean }): boolean {
   const qualifiers = [...requiredQualifierSpans(clauseText), ...carried.spans];
   const normalizedClaim = p924Normalize(claim);
-  if (!qualifiers.every((span) => normalizedClaim.includes(p924Normalize(span)))) return false;
+  if (!qualifiers.every((span) => normalizedClaim.includes(qualifierKey(span)))) return false;
   const clauseOnly = /\bonly\b/i.test(p924Normalize(clauseText)) || carried.only;
   if (/\bonly\b/i.test(normalizedClaim) && !clauseOnly) return false;
   if (clauseOnly && !/\bonly\b/i.test(normalizedClaim)) return false;
