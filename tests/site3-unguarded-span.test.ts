@@ -17,6 +17,7 @@ import {
   buildGranteeAttestationBundle,
   site3UnguardedSpanEnabled,
   spanWithinAttestedClause,
+  verifyV1AttestationForUnit,
   type GranteeAttestationBundle,
 } from "../lib/ai/governing-check";
 import { createHybridAdmissionGuards } from "../lib/ai/hybrid-retrieval-guards";
@@ -428,6 +429,53 @@ test("full claim support rejects the outside witness and still clears an in-span
   });
   run(undefined);
   run("1");
+});
+
+function tamper(bundle: GranteeAttestationBundle): GranteeAttestationBundle {
+  const flipped = Buffer.from(bundle.attestation.predicateInputHash, "hex");
+  flipped[0] ^= 0x01;
+  return { ...bundle, attestation: { ...bundle.attestation, predicateInputHash: flipped.toString("hex") } };
+}
+
+test("a named-may bundle that does not verify does not clear the span", () => {
+  const entry = DIFF_QUAL;
+  withFlags("1", "1", "1", () => {
+    const bundle = bundleOf(entry);
+    const broken = tamper(bundle);
+    assert.equal(broken.attestation.formEnum, "NAMED_ACTOR_MAY");
+    assert.equal(verifyV1AttestationForUnit(broken, sourceOf(entry), entry.question, "House"), false);
+    const outside = outsideSpan(entry, bundle, "after the debate has opened", "sentence");
+    const inside = insideSpan(entry, bundle);
+    assert.equal(held(entry, broken, outside, true), "verify_holder_asked", "bottom line outside");
+    assert.equal(held(entry, broken, inside, true), "verify_holder_asked", "bottom line in span");
+    assert.equal(held(entry, broken, outside, false), "verify_holder_asked", "secondary outside");
+    assert.equal(held(entry, broken, inside, false), "verify_holder_asked", "secondary in span");
+    assert.equal(held(entry, bundle, inside, true), null, "valid bundle in span still clears");
+
+    const outsideAnswer = `Bottom line:\n${cited(entry, outside.text, true)}`;
+    const explanatory = `Bottom line:\n${cited(entry, inside.text, true)}\n\nWhat this means:\n${cited(entry, outside.text, false)}`;
+    const outsideResult = verify(entry, broken, outsideAnswer);
+    const explained = verify(entry, broken, explanatory);
+    assert.deepEqual(outsideResult, { ok: false, claims: 1, failedClaims: 1, codes: ["verify_holder_asked"] });
+    assert.equal(explained.ok, false);
+    if (!explained.ok) assert.deepEqual(explained.codes, ["verify_holder_asked"]);
+    assert.equal(verify(entry, bundle, `Bottom line:\n${cited(entry, inside.text, true)}`).ok, true, "valid bundle full check");
+
+    assert.equal(checkHolder(
+      { proposition: outside.text, text: outside.text, isFirstBottomLine: true },
+      outside,
+      entry.question,
+      { governingCheck: true, attestations: new Map(), setting: "House", servedClaim: outside.text },
+    ), null, "no bundle stays accepted");
+  });
+  withFlags("1", "1", undefined, () => {
+    const bundle = bundleOf(entry);
+    const broken = tamper(bundle);
+    const outside = outsideSpan(entry, bundle, "after the debate has opened", "sentence");
+    assert.equal(held(entry, broken, outside, true), null, "selector off bottom line");
+    assert.equal(held(entry, broken, outside, false), null, "selector off secondary");
+    assert.equal(verify(entry, broken, `Bottom line:\n${cited(entry, outside.text, true)}`).ok, true, "selector off full check");
+  });
 });
 
 test("the selector does not change which unit is admitted", () => {

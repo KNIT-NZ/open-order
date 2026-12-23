@@ -731,14 +731,14 @@ export function checkHolder(
     if (!deferredHolderClears(claim, span, question, clearance, bundle)) return "verify_holder_asked";
   }
   // The recheck above does not run for an unguarded named-may unit. Close that acceptance here.
+  // A named-may bundle that does not verify cannot clear the span. A verified one clears only inside its clause.
   if (unguardedSpanActive(clearance) && !baseGranteeGuardWithholds(span, question)) {
     const bundle = clearance?.attestations?.get(span.unit.sectionId);
-    if (
-      bundle?.attestation.formEnum === "NAMED_ACTOR_MAY"
-      && verifyV1AttestationForUnit(bundle, span.unit, question, clearance?.setting ?? "")
-      && !spanWithinAttestedClause(span.text, span.unit.sectionContent, bundle)
-    ) {
-      return "verify_holder_asked";
+    if (bundle?.attestation.formEnum === "NAMED_ACTOR_MAY") {
+      const verified = verifyV1AttestationForUnit(bundle, span.unit, question, clearance?.setting ?? "");
+      if (!verified || !spanWithinAttestedClause(span.text, span.unit.sectionContent, bundle)) {
+        return "verify_holder_asked";
+      }
     }
   }
   return null;
