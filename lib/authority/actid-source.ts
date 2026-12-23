@@ -304,19 +304,18 @@ export type SplitAttachmentQualifications = {
   readonly subject: string;
   /** Verbatim span that keeps the act, the subject, and any source limiter together. */
   readonly text: string;
-  /** Verbatim span of the ruling's own words. It keeps every limiter that ruling uses. */
+  /** The ruling's own pinned words, carried whole. */
   readonly rulingText: string;
 };
 
 /**
- * Independently pinned words for one or more rulings.
- * `sha256` is the SHA-256 of the canonical JSON of `rulings`. The resolver recomputes that hash.
- * It is not the hash stored beside a ruling record.
+ * Ruling key to that ruling's own public words.
+ * The expected hash of these words is held by the resolver, not stored on this object.
  */
-export type SplitRulingSource = {
-  readonly sha256: string;
-  readonly rulings: Readonly<Record<string, string>>;
-};
+export type SplitRulingSource = Readonly<Record<string, string>>;
+
+/** Absent until an approved public ruling source is pinned. A hash supplied with the rulings is not this pin. */
+export const HELD_RULING_SOURCE_SHA256: string | null = null;
 
 /** Internal review records. These are not legal qualifications. */
 export type SplitAttachmentReview = {
@@ -770,8 +769,6 @@ export function loadSplitAttachmentSource(
 const CONSEQUENCE_WORD = /\b(?:must|shall|may|will)\s+(?:then|accordingly|therefore)\b|(?:^|\s)(?:Then|Accordingly|Therefore)\b/;
 const LIMITER_WORD = /\b(?:only|unless|except|whenever|relating to|provided that|subject to|if|when|where)\b/i;
 const LETTER_ITEM = /\(([a-z])\)/g;
-const NOTE_CODE = /^[A-Z][A-Z0-9_]+$/;
-
 type Span = { start: number; end: number };
 
 let packByHash: Map<string, string> | null = null;
@@ -829,20 +826,6 @@ function sectionContent(unit: Record<string, unknown>): string | null {
   return packSection(pinned);
 }
 
-const RULING_LIMITER = /\b(?:only|unless|except|whenever|relating to|provided that|subject to|if|when|where|then|accordingly|therefore)\b/gi;
-
-function limiterWords(text: string): string[] {
-  const found: string[] = [];
-  const seen = new Set<string>();
-  for (const match of text.matchAll(RULING_LIMITER)) {
-    const word = match[0].toLowerCase();
-    if (seen.has(word)) continue;
-    seen.add(word);
-    found.push(word);
-  }
-  return found;
-}
-
 function rulingSourcePin(rulings: Readonly<Record<string, string>>): string | null {
   const body: Record<string, string> = {};
   const keys = Object.keys(rulings);
@@ -857,30 +840,24 @@ function rulingSourcePin(rulings: Readonly<Record<string, string>>): string | nu
 }
 
 /**
- * Accept a supplied span only when it is copied from the ruling's own words in `supplied`
- * and the span still contains every limiter those words use.
- * The hash stored on the ruling record is not this check.
+ * Carry the ruling's own words only when they match the held pin and are copied whole.
+ * `heldPin` is a synthetic stand-in for `HELD_RULING_SOURCE_SHA256`. A hash on `rulings` is ignored.
  */
-function acceptedRulingSpan(ruling: Record<string, unknown>, rulingKey: string, supplied: SplitRulingSource | null | undefined): string | null {
-  if (supplied === null || supplied === undefined) return null;
-  if (!isPlainObject(supplied) || !isPlainObject(supplied.rulings) || !isSha256Hex(supplied.sha256)) return null;
-  const pin = rulingSourcePin(supplied.rulings);
-  if (pin === null || pin !== supplied.sha256) return null;
-  const own = supplied.rulings[rulingKey];
+function acceptedRulingText(
+  ruling: Record<string, unknown>,
+  rulingKey: string,
+  rulings: SplitRulingSource | null | undefined,
+  heldPin: string | null | undefined,
+): string | null {
+  const expected = heldPin === undefined ? HELD_RULING_SOURCE_SHA256 : heldPin;
+  if (!isSha256Hex(expected)) return null;
+  if (rulings === null || rulings === undefined || !isPlainObject(rulings)) return null;
+  const pin = rulingSourcePin(rulings);
+  if (pin === null || pin !== expected) return null;
+  const own = rulings[rulingKey];
   if (typeof own !== "string" || own.length === 0) return null;
-  if (typeof ruling.public_text !== "string" || ruling.public_text.length === 0) return null;
-  const span = ruling.public_text;
-  if (!own.includes(span)) return null;
-  const limiters = limiterWords(own);
-  if (limiters.length === 0) return null;
-  for (const limiter of limiters) {
-    const pattern = limiter.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(" ", "\\s+");
-    if (!new RegExp(`\\b${pattern}\\b`, "i").test(span)) return null;
-  }
-  if (NOTE_CODE.test(span.trim())) return null;
-  if (span.includes("[") || span.includes("]")) return null;
-  if (/SPLIT BY|kept whole|^chapeau:/i.test(span)) return null;
-  return span;
+  if (ruling.public_text !== own) return null;
+  return own;
 }
 
 function trimSpan(source: string, span: Span): Span {
@@ -1131,7 +1108,8 @@ function carryQualifications(source: string, limbLabel: string, scopeText: strin
 function resolveSplitAttachmentInner(
   source: SplitAttachmentSource | ActIdSource | null,
   label: string,
-  rulingSource: SplitRulingSource | null | undefined,
+  rulings: SplitRulingSource | null | undefined,
+  heldRulingSourceSha256: string | null | undefined,
 ): SplitAttachmentResolution {
   if (source === null) return splitRefusal("SPLIT_SOURCE_ABSENT");
   if (!Object.hasOwn(source, "splitLedger")) return splitRefusal("SPLIT_LEDGER_ABSENT");
@@ -1224,7 +1202,7 @@ function resolveSplitAttachmentInner(
   const section = sectionContent(unit);
   if (section === null) return splitRefusal("SPLIT_QUALIFICATION_MISSING");
   const carried = carryQualifications(section, limbOrParagraph, scopeText);
-  const rulingText = acceptedRulingSpan(ruling, rulingKey, rulingSource);
+  const rulingText = acceptedRulingText(ruling, rulingKey, rulings, heldRulingSourceSha256);
   if (carried === null || rulingText === null) return splitRefusal("SPLIT_QUALIFICATION_MISSING");
   if (carried.act.trim().length === 0 || carried.subject.trim().length === 0 || carried.text.trim().length === 0) {
     return splitRefusal("SPLIT_QUALIFICATION_MISSING");
@@ -1269,15 +1247,16 @@ function resolveSplitAttachmentInner(
 /**
  * Attach a ruling label using the public split ledger, or refuse.
  * An incomplete attachment returns no act id and does not use the ordinary resolver.
- * `rulingSource` is the independently pinned text of the rulings. Without it, a placed ruling is refused.
+ * `heldRulingSourceSha256` stands in for the resolver's held pin in tests. The held pin is otherwise absent.
  */
 export function resolveSplitAttachment(
   source: SplitAttachmentSource | ActIdSource | null,
   label: string,
-  rulingSource?: SplitRulingSource | null,
+  rulings?: SplitRulingSource | null,
+  heldRulingSourceSha256?: string | null,
 ): SplitAttachmentResolution {
   try {
-    return resolveSplitAttachmentInner(source, label, rulingSource);
+    return resolveSplitAttachmentInner(source, label, rulings, heldRulingSourceSha256);
   } catch {
     return splitRefusal("SPLIT_RESOLVER_FAILED");
   }
@@ -1288,10 +1267,11 @@ export function compareSplitAttachments(
   source: SplitAttachmentSource | ActIdSource | null,
   labelA: string,
   labelB: string,
-  rulingSource?: SplitRulingSource | null,
+  rulings?: SplitRulingSource | null,
+  heldRulingSourceSha256?: string | null,
 ): ActComparison {
-  const left = resolveSplitAttachment(source, labelA, rulingSource);
-  const right = resolveSplitAttachment(source, labelB, rulingSource);
+  const left = resolveSplitAttachment(source, labelA, rulings, heldRulingSourceSha256);
+  const right = resolveSplitAttachment(source, labelB, rulings, heldRulingSourceSha256);
   if (left.reason !== "SPLIT_ATTACHED" || right.reason !== "SPLIT_ATTACHED") return "code-unknown";
   const leftAct = left.attachment?.actId ?? null;
   const rightAct = right.attachment?.actId ?? null;
