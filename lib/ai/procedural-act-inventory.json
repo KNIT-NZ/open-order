@@ -18,7 +18,8 @@
     "terms": [
       "suspend a standing order",
       "suspend standing orders",
-      "suspend an order of the house"
+      "suspend an order of the house",
+      "suspend an order"
     ]
   },
   {
@@ -105,7 +106,9 @@
     "act_id": "pa-14",
     "terms": [
       "cast a vote",
-      "cast the vote"
+      "cast the vote",
+      "vote",
+      "vote by proxy"
     ]
   },
   {
@@ -1161,7 +1164,7 @@
   {
     "act_id": "pa-196",
     "terms": [
-      "speak for another member"
+      "speak on behalf of a member"
     ]
   },
   {
@@ -1329,7 +1332,8 @@
   {
     "act_id": "pa-224",
     "terms": [
-      "edit the Hansard report"
+      "edit the Hansard report",
+      "edit Hansard"
     ]
   },
   {
@@ -1353,7 +1357,8 @@
   {
     "act_id": "pa-228",
     "terms": [
-      "comment on tactics in the House"
+      "comment on tactics in the House",
+      "comment on tactics"
     ]
   },
   {
@@ -1533,7 +1538,8 @@
   {
     "act_id": "pa-258",
     "terms": [
-      "accept a closure motion"
+      "accept a closure motion",
+      "accept a closure"
     ]
   },
   {

@@ -103,7 +103,7 @@ export function resolveActId(phrase: string): string | null {
   for (const entry of INVENTORY) {
     for (const term of entry.terms) {
       const termWords = lemmas(term);
-      if (termWords.length < 2 || !termWords.every((word) => words.has(word))) continue;
+      if (termWords.length < 1 || !termWords.every((word) => words.has(word))) continue;
       if (!best || termWords.length > best.score) best = { id: entry.act_id, score: termWords.length };
     }
   }
@@ -111,36 +111,12 @@ export function resolveActId(phrase: string): string | null {
 }
 
 /**
- * The act a question names, through the stored terms. A question may use fewer
- * words than the stored term. The term's verb and at least one other word must
- * be in the question. The closest term wins: more of its words present, then
- * fewer of its words missing.
- */
-function resolveQuestionAct(question: string): string | null {
-  const words = new Set(lemmas(question));
-  if (words.size === 0) return null;
-  let best: { id: string; matched: number; missing: number } | null = null;
-  for (const entry of INVENTORY) {
-    for (const term of entry.terms) {
-      const termWords = lemmas(term);
-      if (termWords.length < 2 || !words.has(termWords[0])) continue;
-      const matched = termWords.filter((word) => words.has(word)).length;
-      if (matched < 2) continue;
-      const missing = termWords.length - matched;
-      if (!best || matched > best.matched || (matched === best.matched && missing < best.missing)) {
-        best = { id: entry.act_id, matched, missing };
-      }
-    }
-  }
-  return best?.id ?? null;
-}
-
-/**
  * The asked act, resolved from the question itself through the stored terms.
- * A planner act does not override the question.
+ * The question must name that act: every word of a stored term is in the question.
+ * A broader question does not resolve to a more specific term. A planner act does not override the question.
  */
 export function askedActId(_planner: AskedAct, question: string): string | null {
-  return resolveQuestionAct(question);
+  return resolveActId(question);
 }
 
 /** Provisions that carry a stored act identity. Each section is counted once. */
