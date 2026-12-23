@@ -71,6 +71,10 @@ test("Part 3 body content is presence only for a three-part draft with the selec
   const probes = part3BottomLinePresence(draft, on);
   assert.equal(probes.length > 0, true);
   assert.equal(part3BodySatisfiesBottomLine(SENTENCE, probes), true);
+  const inline = "The House may suspend [SO 77] the sitting when the Speaker so decides.";
+  const inlineProbes = part3BottomLinePresence(threePart(inline), on);
+  assert.equal(inlineProbes.length > 0, true);
+  assert.equal(part3BodySatisfiesBottomLine(inline, inlineProbes), true);
   assert.equal(part3BodySatisfiesBottomLine("What this means:\nA different sentence.", probes), false);
   assert.equal(part3BottomLinePresence(draft, envWith(undefined)).length, 0);
   assert.equal(part3BottomLinePresence(draft, envWith("true")).length, 0);
@@ -179,6 +183,23 @@ async function withSelector(value: string | undefined, run: () => Promise<void>)
     else process.env[THREE_PART_BOTTOM_LINE_ENV] = previous;
   }
 }
+
+test("a citation inside the Part 3 sentence satisfies Bottom line presence", async () => {
+  const inline = "The House may suspend [SO 77] the sitting when the Speaker so decides.";
+  await withSelector("1", async () => {
+    const inlinePass = await askDraft(threePart(inline));
+    assert.equal(inlinePass.recovery, 0);
+    assert.equal(inlinePass.validator > 0, true);
+    assert.equal(String(inlinePass.result.done.claimValidationNote ?? "").includes("bottom_line_recovery="), false);
+    assert.equal(inlinePass.result.done.answerState === "not_answered", false);
+    const served = String(inlinePass.result.done.answerText);
+    assert.equal(served.includes("The House may suspend"), true);
+    assert.equal(served.includes("[SO 77]"), true);
+    assert.equal(served.includes("the sitting when the Speaker so decides."), true);
+    assert.equal(served.includes("Bottom line:"), false);
+    assertNoScratchpad(served);
+  });
+});
 
 test("Bottom line presence follows the selector for a three-part draft and still checks claims", async () => {
   await withSelector(undefined, async () => {

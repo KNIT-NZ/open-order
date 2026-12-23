@@ -11,6 +11,11 @@ export const THREE_PART_BOTTOM_LINE_ENV = "OPEN_ORDER_THREE_PART_BOTTOM_LINE";
 /** The route drops this trailer before the presence check. It is not Part 3 body content. */
 const SETTLEMENT_LINE = /^Settlement:\s*(?:supported|partial|not_answered|settled|partly_settled|insufficient)\s*$/i;
 
+/** Drop bracket citations and collapse spaces so both sides of the presence check use one form. */
+function withoutBracketCitations(text: string): string {
+  return text.replace(/\s*\[[^\]]*\]/g, " ").replace(/\s+/g, " ").trim();
+}
+
 export function threePartBottomLineEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
   return env[THREE_PART_BOTTOM_LINE_ENV] === "1";
 }
@@ -24,7 +29,7 @@ export function part3BottomLinePresence(draft: string, env: NodeJS.ProcessEnv = 
   for (const line of normalizeAnswerFormatting(body).split("\n")) {
     const trimmed = line.trim();
     if (!trimmed || isStructuralHeading(trimmed) || SETTLEMENT_LINE.test(trimmed)) continue;
-    const probe = trimmed.replace(/\s*\[[^\]]*\]/g, " ").replace(/\s+/g, " ").trim();
+    const probe = withoutBracketCitations(trimmed);
     if (probe && !probes.includes(probe)) probes.push(probe);
   }
   return probes;
@@ -33,6 +38,6 @@ export function part3BottomLinePresence(draft: string, env: NodeJS.ProcessEnv = 
 /** True when the text still carries a Part 3 body sentence. An empty probe list never matches. */
 export function part3BodySatisfiesBottomLine(text: string, probes: readonly string[]): boolean {
   if (probes.length === 0) return false;
-  const hay = text.replace(/\s+/g, " ");
+  const hay = withoutBracketCitations(text);
   return probes.some((probe) => hay.includes(probe));
 }
