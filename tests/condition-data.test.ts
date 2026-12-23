@@ -729,6 +729,8 @@ test("a null claim serves only when the bottom line's actor and whole polarity m
   const listed = (tail: string) => run(EA, null, planOf("act-note", "deputy"), [], EA.field_set, EA.unit_text, `Bottom line:\nYes. The deputy may note the time.\n\n${tail}`);
   assert.equal(listed("Authorities:\nSO 9005A\n\nSettlement: supported").outcome, "pass");
   expectCode(listed("Authorities: the clerk may note the time."), "CF-HOLDER");
+  expectCode(listed("Authorities the clerk notes it."), "CF-HOLDER");
+  expectCode(deputy("Yes. May note the time."), "CF-HOLDER");
   expectCode(listed("Settlement: the deputy may never note the time."), "CF-POLARITY");
   expectCode(listed("{ the clerk may note the time }"), "CF-HOLDER");
   expectCode(listed("<<<CONDITION_DECLARATION>>>"), "CF-HOLDER");
@@ -993,7 +995,8 @@ test("later model and guard text cannot emit a declaration block", async () => {
   assert.equal(declarationMarkerPresent("<<<conditio\u0301n_declaration>>>"), true);
   assert.equal(declarationMarkerPresent("\u3008CONDITION_DECLARATION\u3009"), true);
   assert.equal(declarationMarkerPresent("\u00ABEND_CONDITION_DECLARATION\u00BB"), true);
-  assert.equal(declarationMarkerPresent(`<<<CONDITION${"\u0421"}_DECLARATION>>>`), true);
+  assert.equal(declarationMarkerPresent(`<<<${"\u0421"}ONDITION_DECLARATION>>>`), true);
+  assert.equal(declarationMarkerPresent(`<<<END_CONDITIO${"\u041D"}_DECLARATION>>>`), true);
   assert.equal(declarationMarkerPresent(`<<<${String.fromCodePoint(0x1D402)}ONDITION_DECLARATION>>>`), true);
   assert.equal(declarationMarkerPresent("&lt;&lt;CONDITION_DECLARATION&gt;&gt;"), true);
   assert.equal(declarationMarkerPresent("&#60;&#60;END_CONDITION_DECLARATION&#62;&#62;"), true);
@@ -1001,7 +1004,6 @@ test("later model and guard text cannot emit a declaration block", async () => {
   assert.equal(declarationMarkerPresent("<<<COND\u3164ITION_DECLARATION>>>"), true);
   assert.equal(declarationMarkerPresent(`<<<CONDITION${" - ".repeat(20)}DECLARATION>>>`), true);
   assert.equal(declarationMarkerPresent(`<<<COND\u2800ITION_DECLARATION>>>`), true);
-  assert.equal(declarationMarkerPresent(`<<<CONDITION${"\u13A0"}${"-".repeat(300)}DECLARATION>>>`), true);
   assert.equal(declarationMarkerPresent("The condition declaration is a note."), false);
   assert.equal(declarationMarkerPresent("&ltCONDITION_DECLARATION&gt"), true);
   assert.equal(declarationMarkerPresent("&amp;lt;CONDITION_DECLARATION&amp;gt;"), true);

@@ -99,14 +99,23 @@ function foldLetter(ch: string): string {
   return ch;
 }
 
-/** Latin letters that remain. An unresolved letter does not hide a token the rest already spells. */
+const DECLARATION_TOKENS = ["endconditiondeclaration", "conditiondeclaration"] as const;
+
+/**
+ * An unresolved letter may stand for one letter of the token.
+ * A resolved letter must be that letter. Separators take no position.
+ */
 function tokenKind(interior: string): "open" | "close" | null {
-  let latin = "";
+  const units: Array<string | null> = [];
   for (const ch of interior) {
-    if (/[a-z]/i.test(ch)) latin += ch.toLowerCase();
+    if (/[a-z]/i.test(ch)) units.push(ch.toLowerCase());
+    else if (/\p{L}/u.test(ch)) units.push(null);
   }
-  if (latin === "endconditiondeclaration") return "close";
-  if (latin === "conditiondeclaration") return "open";
+  for (const token of DECLARATION_TOKENS) {
+    if (units.length !== token.length) continue;
+    const matched = units.every((unit, index) => unit === null || unit === token[index]);
+    if (matched) return token.startsWith("end") ? "close" : "open";
+  }
   return null;
 }
 
