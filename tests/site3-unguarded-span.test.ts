@@ -460,13 +460,6 @@ test("a named-may bundle that does not verify does not clear the span", () => {
     assert.equal(explained.ok, false);
     if (!explained.ok) assert.deepEqual(explained.codes, ["verify_holder_asked"]);
     assert.equal(verify(entry, bundle, `Bottom line:\n${cited(entry, inside.text, true)}`).ok, true, "valid bundle full check");
-
-    assert.equal(checkHolder(
-      { proposition: outside.text, text: outside.text, isFirstBottomLine: true },
-      outside,
-      entry.question,
-      { governingCheck: true, attestations: new Map(), setting: "House", servedClaim: outside.text },
-    ), null, "no bundle stays accepted");
   });
   withFlags("1", "1", undefined, () => {
     const bundle = bundleOf(entry);
@@ -475,6 +468,84 @@ test("a named-may bundle that does not verify does not clear the span", () => {
     assert.equal(held(entry, broken, outside, true), null, "selector off bottom line");
     assert.equal(held(entry, broken, outside, false), null, "selector off secondary");
     assert.equal(verify(entry, broken, `Bottom line:\n${cited(entry, outside.text, true)}`).ok, true, "selector off full check");
+  });
+});
+
+function withoutBundle(
+  entry: Item,
+  span: WitnessSpan,
+  first: boolean,
+) {
+  return checkHolder(
+    { proposition: span.text, text: span.text, isFirstBottomLine: first },
+    span,
+    entry.question,
+    { governingCheck: true, attestations: new Map(), setting: "House", servedClaim: span.text },
+  );
+}
+
+test("no bundle derives one clause, and another form or a straddling span does not clear", () => {
+  const entry = DIFF_QUAL;
+  const duty = item({
+    id: "duty-only",
+    key: "so-9091",
+    order: "SO 9091",
+    question: "Can a member lodge a petition before presenting it?",
+    actor: "member",
+    verb: "lodge",
+    attested: "A member must lodge the petition with the Clerk at least one sitting day in advance.",
+    content: "(1) A member must lodge the petition with the Clerk at least one sitting day in advance.",
+  });
+  const dutySpan = spansOf(duty)[0];
+  assert.ok(dutySpan);
+  let dutyOn: string | null = null;
+  withFlags("1", "1", "1", () => {
+    const bundle = bundleOf(entry);
+    const outside = outsideSpan(entry, bundle, "after the debate has opened", "sentence");
+    const inside = insideSpan(entry, bundle);
+    const whole = { ...inside, text: entry.content, scope: entry.content };
+    assert.equal(withoutBundle(entry, outside, true), "verify_holder_asked", "no bundle bottom line");
+    assert.equal(withoutBundle(entry, outside, false), "verify_holder_asked", "no bundle secondary");
+    assert.equal(withoutBundle(entry, inside, true), null, "no bundle in span");
+    assert.equal(withoutBundle(entry, inside, false), null, "no bundle in span secondary");
+    assert.equal(withoutBundle(entry, whole, true), "verify_holder_asked", "whole order bottom line");
+    assert.equal(withoutBundle(entry, whole, false), "verify_holder_asked", "whole order secondary");
+
+    const bareAnswer = (text: string, yes: boolean) => verifyClaimSupport({
+      question: entry.question,
+      answerText: `Bottom line:\n${cited(entry, text, yes)}`,
+      authorities: [unitOf(entry)],
+      askedAct: null,
+      corpus: { editionOk: true },
+      producerViews: [producerView([unitOf(entry)])],
+      routeAuthoredLines: new Set<string>(),
+      governingCheck: true,
+      granteeAttestations: new Map(),
+      forumSetting: "House",
+    });
+    const outsideFull = bareAnswer(outside.text, true);
+    const insideFull = bareAnswer(inside.text, true);
+    assert.deepEqual(outsideFull, { ok: false, claims: 1, failedClaims: 1, codes: ["verify_holder_asked"] });
+    assert.equal(insideFull.ok, true, "no bundle in span full check");
+
+    const other = { ...bundle, attestation: { ...bundle.attestation, formEnum: "NON_MODAL_OR_AMBIGUOUS" as const } };
+    assert.equal(held(entry, other, inside, true), "verify_holder_asked", "other form in span");
+    assert.equal(held(entry, other, outside, false), "verify_holder_asked", "other form outside");
+    assert.equal(verify(entry, other, `Bottom line:\n${cited(entry, inside.text, true)}`).ok, false, "other form full check");
+
+    dutyOn = withoutBundle(duty, dutySpan, true);
+  });
+  withFlags("1", "1", undefined, () => {
+    const bundle = bundleOf(entry);
+    const outside = outsideSpan(entry, bundle, "after the debate has opened", "sentence");
+    const inside = insideSpan(entry, bundle);
+    const whole = { ...inside, text: entry.content, scope: entry.content };
+    assert.equal(withoutBundle(entry, outside, true), null, "selector off no bundle");
+    assert.equal(withoutBundle(entry, inside, true), null, "selector off in span");
+    assert.equal(withoutBundle(entry, whole, true), null, "selector off whole order");
+    const other = { ...bundle, attestation: { ...bundle.attestation, formEnum: "NON_MODAL_OR_AMBIGUOUS" as const } };
+    assert.equal(held(entry, other, inside, true), null, "selector off other form");
+    assert.equal(withoutBundle(duty, dutySpan, true), dutyOn, "a duty unit stays on the existing path");
   });
 });
 

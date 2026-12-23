@@ -15,6 +15,7 @@ import {
   granteeClauseGrantees,
   granteeClauses,
   granteeFold,
+  granteeGuard,
   granteeHeadMatches,
   stem,
   type GranteeClause,
@@ -1057,10 +1058,78 @@ export function spanWithinAttestedClause(spanText: string, content: string, bund
   const located = sentenceAtLocator(content, bundle.attestation.clauseLocator);
   if (!located) return false;
   if (p924Normalize(located.text) !== p924Normalize(bundle.clauseText)) return false;
+  return spanInsideOneClause(spanText, located.text);
+}
+
+function spanInsideOneClause(spanText: string, clauseText: string): boolean {
   const span = p924Normalize(spanText);
-  const clause = p924Normalize(located.text);
+  const clause = p924Normalize(clauseText);
   if (!span || !clause) return false;
   return span === clause || clause.includes(span);
+}
+
+function spanStraddlesClauses(spanText: string, content: string): boolean {
+  const span = p924Normalize(spanText);
+  if (!span) return false;
+  const sentences = indexClauseSentences(content).map((item) => p924Normalize(item.text)).filter(Boolean);
+  return sentences.filter((sentence) => span.includes(sentence)).length > 1;
+}
+
+function claimHonoursClauseQualifiers(claim: string, clauseText: string): boolean {
+  const qualifiers = requiredQualifierSpans(clauseText);
+  const normalizedClaim = p924Normalize(claim);
+  if (!qualifiers.every((span) => normalizedClaim.includes(p924Normalize(span)))) return false;
+  if (/\bonly\b/i.test(normalizedClaim) && !/\bonly\b/i.test(p924Normalize(clauseText))) return false;
+  return true;
+}
+
+function selectedClauseSentence(clause: unknown): string {
+  if (!clause || typeof clause !== "object" || !("sentence" in clause)) return "";
+  const sentence = (clause as { sentence?: unknown }).sentence;
+  return typeof sentence === "string" ? sentence : "";
+}
+
+/**
+ * The one named-may sentence the base guard selects for this question.
+ * "not-named-may" means this unit is not that case. "withhold" means it is, and no single clause could be derived.
+ */
+export function unguardedNamedMaySourceClause(
+  content: string,
+  question: string,
+  label: string,
+  path: readonly string[] | null | undefined,
+  heading: string | null | undefined,
+): { status: "not-named-may" } | { status: "withhold" } | { status: "clause"; text: string } {
+  const guard = granteeGuard("", content, { question, label });
+  if (guard.fires || guard.reason !== "same-body") return { status: "not-named-may" };
+  const selected = p924Normalize(selectedClauseSentence(guard.clause));
+  if (!selected) return { status: "withhold" };
+  const hits = indexClauseSentences(content).filter((item) => p924Normalize(item.text) === selected);
+  if (hits.length !== 1) return { status: "withhold" };
+  const text = hits[0]?.text ?? "";
+  const extracted = extractClausePredicate(text, path ?? [], heading ?? null, { v2: true });
+  if (!extracted || extracted.formEnum !== "NAMED_ACTOR_MAY" || !extracted.detActor) return { status: "not-named-may" };
+  if (!detActorMatchesAsked(extracted.detActor, question)) return { status: "withhold" };
+  return { status: "clause", text };
+}
+
+/** No-bundle acceptance for one witness. Null leaves the span on the existing path. */
+export function unguardedNamedMaySourceSpanClears(input: {
+  content: string;
+  question: string;
+  label: string;
+  path?: readonly string[] | null;
+  heading?: string | null;
+  spanText: string;
+  servedClaim: string;
+}): boolean | null {
+  const derived = unguardedNamedMaySourceClause(input.content, input.question, input.label, input.path, input.heading);
+  if (derived.status === "not-named-may") return null;
+  if (derived.status === "withhold") return false;
+  if (spanStraddlesClauses(input.spanText, input.content)) return false;
+  if (!spanInsideOneClause(input.spanText, derived.text)) return false;
+  if (!claimHonoursClauseQualifiers(input.servedClaim, derived.text)) return false;
+  return true;
 }
 
 export function servedClaimHonoursQualifiers(claim: string, content: string, bundle: GranteeAttestationBundle): boolean {

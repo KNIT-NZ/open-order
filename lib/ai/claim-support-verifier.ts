@@ -52,7 +52,7 @@ import {
 } from "@/lib/procedural-mechanisms.js";
 import { citedSubitemText } from "@/lib/ai/claim-appeal";
 import { parseQuestionAct } from "@/lib/ai/question-act";
-import { governingCheckClearsHolder, governingCheckV2Enabled, governingCheckEnabled, site3UnguardedSpanEnabled, spanWithinAttestedClause, verifyV1AttestationForUnit, type GranteeAttestationBundle } from "@/lib/ai/governing-check";
+import { governingCheckClearsHolder, governingCheckV2Enabled, governingCheckEnabled, site3UnguardedSpanEnabled, spanWithinAttestedClause, unguardedNamedMaySourceClause, unguardedNamedMaySourceSpanClears, verifyV1AttestationForUnit, type GranteeAttestationBundle } from "@/lib/ai/governing-check";
 
 export type VerifierUnit = {
   sectionId: string;
@@ -731,14 +731,28 @@ export function checkHolder(
     if (!deferredHolderClears(claim, span, question, clearance, bundle)) return "verify_holder_asked";
   }
   // The recheck above does not run for an unguarded named-may unit. Close that acceptance here.
-  // A named-may bundle that does not verify cannot clear the span. A verified one clears only inside its clause.
   if (unguardedSpanActive(clearance) && !baseGranteeGuardWithholds(span, question)) {
     const bundle = clearance?.attestations?.get(span.unit.sectionId);
+    const servedClaim = clearance?.servedClaim ?? claim.text ?? claim.proposition;
     if (bundle?.attestation.formEnum === "NAMED_ACTOR_MAY") {
       const verified = verifyV1AttestationForUnit(bundle, span.unit, question, clearance?.setting ?? "");
       if (!verified || !spanWithinAttestedClause(span.text, span.unit.sectionContent, bundle)) {
         return "verify_holder_asked";
       }
+    } else if (bundle) {
+      const derived = unguardedNamedMaySourceClause(span.unit.sectionContent, question, span.unit.citationLabel, span.unit.path, span.unit.heading);
+      if (derived.status !== "not-named-may") return "verify_holder_asked";
+    } else {
+      const clears = unguardedNamedMaySourceSpanClears({
+        content: span.unit.sectionContent,
+        question,
+        label: span.unit.citationLabel,
+        path: span.unit.path,
+        heading: span.unit.heading,
+        spanText: span.text,
+        servedClaim,
+      });
+      if (clears === false) return "verify_holder_asked";
     }
   }
   return null;
