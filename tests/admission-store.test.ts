@@ -25,9 +25,23 @@ function restoreEnv(saved: Map<string, string | undefined>): void {
 const ADMISSION_ENV = [
   "OPEN_ORDER_INFERENCE_MODE",
   "OPEN_ORDER_ADMISSION_STORE",
+  "OPEN_ORDER_BUNDLED_CORPUS",
+  "DATABASE_URL",
   "UPSTASH_REDIS_REST_URL",
   "UPSTASH_REDIS_REST_TOKEN",
 ];
+
+type PoolHolder = { __openOrderPool?: { query: (sql: string, params?: unknown[]) => Promise<{ rows: unknown[] }> } };
+
+function installPool(query: PoolHolder["__openOrderPool"]): () => void {
+  const holder = globalThis as unknown as PoolHolder;
+  const previous = holder.__openOrderPool;
+  holder.__openOrderPool = query;
+  return () => {
+    if (previous === undefined) delete holder.__openOrderPool;
+    else holder.__openOrderPool = previous;
+  };
+}
 
 test("the admission window admits 9 per minute and 480 per day, then refuses", async () => {
   let now = 1_000_000;
@@ -49,43 +63,87 @@ test("the admission window admits 9 per minute and 480 per day, then refuses", a
   assert.equal(await day.tryAdmit(), false);
 });
 
-test("tester admission stays fail-closed and does not call the corpus database", async () => {
+test("with the bundled corpus off, tester admission uses the corpus database counter", async () => {
   const source = readFileSync(new URL("../lib/ai/tester-admission.ts", import.meta.url), "utf8");
-  assert.equal(source.includes("open_order_try_admit_inference"), false);
-  assert.equal(source.includes("../db"), false);
-  assert.equal(source.includes("@/lib/db"), false);
+  assert.match(source, /SELECT public\.open_order_try_admit_inference\(\) AS allowed/);
+  assert.match(source, /bundledCorpusEnabled\(\)/);
   assert.match(ADMISSION_LUA, /last_minute >= 9/);
   assert.match(ADMISSION_LUA, /last_day >= 480/);
   assert.match(ADMISSION_LUA, /25 \* 60 \* 60 \* 1000|90000000/);
 
   const saved = saveEnv(ADMISSION_ENV);
-  const calls: string[] = [];
+  const queries: string[] = [];
+  const restorePool = installPool({
+    query: async (sql) => {
+      queries.push(sql);
+      return { rows: [{ allowed: queries.length === 1 }] };
+    },
+  });
+  const storeCalls: string[] = [];
   const throwing: AdmissionStore = {
     tryAdmit: () => {
-      calls.push("store");
+      storeCalls.push("store");
       throw new Error("secret-token");
     },
   };
   try {
+    delete process.env.OPEN_ORDER_BUNDLED_CORPUS;
+    delete process.env.OPEN_ORDER_ADMISSION_STORE;
+    delete process.env.DATABASE_URL;
     delete process.env.OPEN_ORDER_INFERENCE_MODE;
     await reserveTesterModelAttempt(throwing);
-    assert.deepEqual(calls, []);
+    assert.deepEqual(queries, []);
+    assert.deepEqual(storeCalls, []);
 
     process.env.OPEN_ORDER_INFERENCE_MODE = "zero-billed-test";
-    await assert.rejects(reserveTesterModelAttempt(throwing), (error: unknown) => {
-      assert.ok(error instanceof Error);
-      assert.match(error.message, /temporarily exhausted or unavailable/);
-      assert.equal(error.message.includes("secret-token"), false);
-      return true;
-    });
+    await reserveTesterModelAttempt(throwing);
+    assert.match(queries[0] ?? "", /open_order_try_admit_inference/);
+    assert.deepEqual(storeCalls, []);
+
+    await assert.rejects(() => reserveTesterModelAttempt(throwing), /temporarily exhausted/);
+    assert.equal(queries.length, 2);
+    assert.deepEqual(storeCalls, []);
+  } finally {
+    restorePool();
+    restoreEnv(saved);
+  }
+});
+
+test("with the bundled corpus on, tester admission stays fail-closed and does not call the corpus database", async () => {
+  const saved = saveEnv(ADMISSION_ENV);
+  let databaseCalls = 0;
+  const restorePool = installPool({
+    query: async () => {
+      databaseCalls += 1;
+      throw new Error("corpus-database");
+    },
+  });
+  try {
+    delete process.env.DATABASE_URL;
+    delete process.env.OPEN_ORDER_ADMISSION_STORE;
+    process.env.OPEN_ORDER_BUNDLED_CORPUS = "1";
+    process.env.OPEN_ORDER_INFERENCE_MODE = "zero-billed-test";
+    await assert.rejects(() => reserveTesterModelAttempt(), /temporarily exhausted/);
 
     const memory = new MemoryAdmissionStore(() => 0);
     for (let index = 0; index < 9; index += 1) await reserveTesterModelAttempt(memory);
     await assert.rejects(() => reserveTesterModelAttempt(memory), /temporarily exhausted/);
 
-    delete process.env.OPEN_ORDER_ADMISSION_STORE;
-    await assert.rejects(() => reserveTesterModelAttempt(), /temporarily exhausted/);
+    const throwing: AdmissionStore = {
+      tryAdmit: () => {
+        throw new Error("secret-token");
+      },
+    };
+    await assert.rejects(reserveTesterModelAttempt(throwing), (error: unknown) => {
+      assert.ok(error instanceof Error);
+      assert.match(error.message, /temporarily exhausted or unavailable/);
+      assert.equal(error.message.includes("secret-token"), false);
+      assert.equal(error.message.includes("corpus-database"), false);
+      return true;
+    });
+    assert.equal(databaseCalls, 0);
   } finally {
+    restorePool();
     restoreEnv(saved);
   }
 });
@@ -99,6 +157,7 @@ test("the Upstash adapter admits only a script result of 1 and otherwise fails c
     return new Response(JSON.stringify({ result: scriptResult }), { status: 200 });
   });
   try {
+    process.env.OPEN_ORDER_BUNDLED_CORPUS = "1";
     process.env.OPEN_ORDER_INFERENCE_MODE = "zero-billed-test";
     await reserveTesterModelAttempt(store);
     await assert.rejects(() => reserveTesterModelAttempt(store), (error: unknown) => {

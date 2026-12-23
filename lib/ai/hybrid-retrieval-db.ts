@@ -84,21 +84,16 @@ function toRow(row: CorpusRow): CorpusIndexRow {
   };
 }
 
-/** Read-only corpus load. The index is reused while the edition key is unchanged. */
+/** Read-only corpus load. A hit returns before any whole-corpus read. */
 export async function loadHybridCorpusIndex(): Promise<CorpusIndex> {
-  if (bundledCorpusEnabled()) {
-    if (cached?.source === "bundle") return cached.index;
-    const result = await queryBundledCorpus<CorpusRow>(CORPUS_SQL);
-    const key = result.rows[0]?.edition_key ?? ":0";
-    const index = buildCorpusIndex(result.rows.map(toRow));
-    cached = { key, index, source: "bundle" };
-    return index;
-  }
-  const result = await db.query<CorpusRow>(CORPUS_SQL);
+  const source = bundledCorpusEnabled() ? "bundle" : "neon";
+  if (cached?.source === source) return cached.index;
+  const result = source === "bundle"
+    ? await queryBundledCorpus<CorpusRow>(CORPUS_SQL)
+    : await db.query<CorpusRow>(CORPUS_SQL);
   const key = result.rows[0]?.edition_key ?? ":0";
-  if (cached?.source === "neon" && cached.key === key) return cached.index;
   const index = buildCorpusIndex(result.rows.map(toRow));
-  cached = { key, index, source: "neon" };
+  cached = { key, index, source };
   return index;
 }
 

@@ -159,6 +159,67 @@ export async function insertCorpus(
   );
 }
 
+/** The pack pin lives on this builds row, not on the speakers-rulings document. */
+export const SPEAKERS_RULINGS_PIN_BUILD = "speakers_rulings_pack_pin";
+
+export async function recordSpeakersRulingsPackPin(db: PGlite, pin: string): Promise<void> {
+  const normalized = pin.trim().toLowerCase();
+  if (!/^[0-9a-f]{64}$/.test(normalized)) {
+    throw new Error("Speakers' rulings pack pin is not a sha256.");
+  }
+  await db.query(
+    `insert into public.builds (build_type, status, completed_at, metadata)
+     values ($1, 'completed', now(), $2::jsonb)`,
+    [SPEAKERS_RULINGS_PIN_BUILD, JSON.stringify({ speakersRulingsPackSha256: normalized })],
+  );
+}
+
+function metadataRecord(value: unknown): Record<string, unknown> | null {
+  if (typeof value === "string") {
+    try {
+      return metadataRecord(JSON.parse(value) as unknown);
+    } catch {
+      return null;
+    }
+  }
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  return value as Record<string, unknown>;
+}
+
+/** Document rows match the local twin: no priorEdition, and no rulings checksum. */
+export async function assertBundledCorpusDocuments(
+  db: PGlite,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<void> {
+  const standingOrders = await db.query<{ source_checksum: string | null; metadata: unknown }>(
+    "select source_checksum, metadata from public.documents where corpus = 'standing_orders'",
+  );
+  const standingMetadata = metadataRecord(standingOrders.rows[0]?.metadata);
+  if (standingOrders.rows.length !== 1
+    || standingOrders.rows[0]?.source_checksum !== EXPECTED_SNAPSHOT.standingOrders.packSha256
+    || !standingMetadata
+    || Object.prototype.hasOwnProperty.call(standingMetadata, "priorEdition")) {
+    throw new Error("Bundled corpus snapshot does not match the Standing Orders pack.");
+  }
+  const rulings = await db.query<{ source_checksum: string | null }>(
+    "select source_checksum from public.documents where corpus = 'speakers_rulings'",
+  );
+  if (rulings.rows.length !== 1 || rulings.rows[0]?.source_checksum !== null) {
+    throw new Error("Bundled corpus snapshot stores a Speakers' rulings checksum.");
+  }
+  const pin = env.OPEN_ORDER_SR_PACK_SHA256?.trim().toLowerCase() ?? "";
+  if (!pin) return;
+  const stored = await db.query<{ pin: string | null }>(
+    `select metadata->>'speakersRulingsPackSha256' as pin
+     from public.builds
+     where build_type = $1`,
+    [SPEAKERS_RULINGS_PIN_BUILD],
+  );
+  if (stored.rows.length !== 1 || stored.rows[0]?.pin !== pin) {
+    throw new Error("Bundled corpus snapshot does not match the Speakers' rulings pack pin.");
+  }
+}
+
 export async function dumpCorpusSnapshot(db: PGlite): Promise<Buffer> {
   const dump = await db.dumpDataDir("gzip");
   return Buffer.from(await dump.arrayBuffer());
@@ -178,22 +239,7 @@ async function assertLiveSnapshot(db: PGlite): Promise<void> {
   if (!countsMatchExpected(counts)) {
     throw new Error("Bundled corpus snapshot counts do not match the expected snapshot.");
   }
-  const standingOrders = await db.query<{ source_checksum: string | null }>(
-    "select source_checksum from public.documents where corpus = 'standing_orders'",
-  );
-  if (standingOrders.rows.length !== 1
-    || standingOrders.rows[0]?.source_checksum !== EXPECTED_SNAPSHOT.standingOrders.packSha256) {
-    throw new Error("Bundled corpus snapshot does not match the Standing Orders pack.");
-  }
-  const pin = process.env.OPEN_ORDER_SR_PACK_SHA256?.trim().toLowerCase() ?? "";
-  if (pin) {
-    const rulings = await db.query<{ source_checksum: string | null }>(
-      "select source_checksum from public.documents where corpus = 'speakers_rulings'",
-    );
-    if (rulings.rows.length !== 1 || rulings.rows[0]?.source_checksum !== pin) {
-      throw new Error("Bundled corpus snapshot does not match the Speakers' rulings pack pin.");
-    }
-  }
+  await assertBundledCorpusDocuments(db);
 }
 
 async function openLiveSnapshot(): Promise<PGlite> {

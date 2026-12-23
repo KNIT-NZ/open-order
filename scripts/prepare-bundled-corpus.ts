@@ -13,6 +13,7 @@ import {
   dumpCorpusSnapshot,
   insertCorpus,
   readCorpusCounts,
+  recordSpeakersRulingsPackPin,
   type CorpusDocument,
 } from "../lib/corpus/snapshot-db";
 import {
@@ -45,6 +46,38 @@ export function assertPrivatePackIsUntracked(filePath: string): void {
   }
 }
 
+/** Standing Orders document metadata as stored on the local twin: priorEdition is absent. */
+export function standingOrdersSnapshotDocument(loaded: {
+  slug: string;
+  title: string;
+  source_type: string;
+  source_url: string;
+  source_checksum: string;
+  edition: string;
+  metadata: Record<string, unknown>;
+}): CorpusDocument {
+  const metadata: Record<string, string> = {};
+  for (const key of ["effectiveDate", "wordSha256", "sourceManifestSha256", "candidateSha256"] as const) {
+    const value = loaded.metadata[key];
+    if (typeof value !== "string" || !value) {
+      throw new Error("Standing Orders document metadata is incomplete.");
+    }
+    metadata[key] = value;
+  }
+  return {
+    slug: loaded.slug,
+    title: loaded.title,
+    corpus: "standing_orders",
+    sourceType: loaded.source_type,
+    sourceUrl: loaded.source_url,
+    sourceChecksum: loaded.source_checksum,
+    edition: loaded.edition,
+    publishedDate: null,
+    language: "en",
+    metadata,
+  };
+}
+
 function readStandingOrders(): { document: CorpusDocument; sections: PackSection[]; packSha256: string } {
   const packPath = resolve(process.cwd(), EXPECTED_SNAPSHOT.standingOrders.source);
   const raw = readFileSync(packPath);
@@ -67,18 +100,7 @@ function readStandingOrders(): { document: CorpusDocument; sections: PackSection
   return {
     packSha256,
     sections: pack.sections,
-    document: {
-      slug: loaded.slug,
-      title: loaded.title,
-      corpus: "standing_orders",
-      sourceType: loaded.source_type,
-      sourceUrl: loaded.source_url,
-      sourceChecksum: loaded.source_checksum,
-      edition: loaded.edition,
-      publishedDate: null,
-      language: "en",
-      metadata: loaded.metadata,
-    },
+    document: standingOrdersSnapshotDocument(loaded),
   };
 }
 
@@ -103,7 +125,7 @@ export async function readPrivateSpeakersRulings(
     return { bytes, pin: pin.toLowerCase() };
   }
   if (url) {
-    const bytes = await fetchSpeakersRulingsPack(url, pin, fetchImpl);
+    const bytes = await fetchSpeakersRulingsPack(url, pin, fetchImpl, env);
     return { bytes, pin: pin.toLowerCase() };
   }
   throw new Error("Speakers' rulings pack location is not set.");
@@ -128,12 +150,13 @@ export async function prepareBundledCorpus(
       corpus: "speakers_rulings",
       sourceType: pack.document.sourceType,
       sourceUrl: pack.document.sourceUrl,
-      sourceChecksum: rulings.pin.toLowerCase(),
+      sourceChecksum: null,
       edition: pack.document.edition,
       publishedDate: pack.document.publishedDate ?? null,
       language: pack.document.language ?? "en",
       metadata: pack.document.metadata ?? {},
     }, pack.sections, { strategy: "semantic_lexical_v2" });
+    await recordSpeakersRulingsPackPin(db, rulings.pin);
     const counts = await readCorpusCounts(db);
     if (!countsMatchExpected(counts)) {
       throw new Error("Bundled corpus snapshot counts do not match the expected snapshot.");

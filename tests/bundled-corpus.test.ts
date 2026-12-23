@@ -8,21 +8,24 @@ import { corpusHeadingLabels, resetCorpusHeadingCacheForTest } from "../lib/corp
 import { EXPECTED_SNAPSHOT } from "../lib/corpus/expected-snapshot";
 import { bundledCorpusEnabled } from "../lib/corpus/selector";
 import {
+  assertBundledCorpusDocuments,
   createCorpusDatabase,
   insertCorpus,
   readCorpusCounts,
+  recordSpeakersRulingsPackPin,
   setSnapshotDatabaseForTest,
   setSnapshotQueryForTest,
 } from "../lib/corpus/snapshot-db";
 import {
   verifySpeakersRulingsPack,
   fetchSpeakersRulingsPack,
+  SPEAKERS_RULINGS_READ_TOKEN_ENV,
   type PackSection,
   type SpeakersRulingsPack,
 } from "../lib/corpus/speakers-rulings-pack";
 import { loadHybridCorpusIndex, resetHybridCorpusIndexCacheForTest } from "../lib/ai/hybrid-retrieval-db";
 import { searchProceduralAuthorities } from "../lib/procedural-search";
-import { assertPrivatePackIsUntracked } from "../scripts/prepare-bundled-corpus";
+import { assertPrivatePackIsUntracked, standingOrdersSnapshotDocument } from "../scripts/prepare-bundled-corpus";
 import { loaderDocument, PRIOR_EDITION_LABEL } from "../scripts/so-cutover-start-state.mjs";
 
 function saveEnv(names: string[]): Map<string, string | undefined> {
@@ -126,27 +129,149 @@ test("a rulings pack is accepted only when the pin and the counts match", () => 
   assert.throws(() => verifySpeakersRulingsPack(Buffer.from("[]"), pin, { sections: 1, chunks: 2 }), /checksum/);
 });
 
-test("the rulings fetch refuses a non-https URL and a checksum mismatch without echoing the body", async () => {
-  let calls = 0;
-  const fetchImpl: typeof fetch = async () => {
-    calls += 1;
+test("the rulings fetch sends a read credential and does not follow a redirect with it", async () => {
+  const token = "read-credential";
+  const env: NodeJS.ProcessEnv = { NODE_ENV: "test", [SPEAKERS_RULINGS_READ_TOKEN_ENV]: token };
+  const seen: Array<{ url: string; authorization: string | null; redirect: RequestRedirect | undefined }> = [];
+  const fetchImpl: typeof fetch = async (input, init) => {
+    const headers = new Headers(init?.headers);
+    seen.push({
+      url: String(input),
+      authorization: headers.get("authorization"),
+      redirect: init?.redirect,
+    });
+    assert.equal(String(input).includes(token), false);
+    if (headers.get("authorization")) assert.equal(headers.get("authorization"), `Bearer ${token}`);
+    else assert.equal(JSON.stringify(init ?? {}).includes(token), false);
+    if (String(input) === "https://example.test/sr-pack.json") {
+      return new Response(null, { status: 302, headers: { location: "https://cdn.example.test/pack.json" } });
+    }
+    if (String(input) === "http://cdn.example.test/pack.json") {
+      return new Response("private ruling text", { status: 200 });
+    }
     return new Response("private ruling text", { status: 200 });
   };
   await assert.rejects(
-    fetchSpeakersRulingsPack("http://example.test/sr-pack.json", "ab".repeat(32), fetchImpl),
+    fetchSpeakersRulingsPack("http://example.test/sr-pack.json", "ab".repeat(32), fetchImpl, env),
     /https/,
   );
-  assert.equal(calls, 0);
+  assert.equal(seen.length, 0);
   await assert.rejects(
-    fetchSpeakersRulingsPack("https://example.test/sr-pack.json", "ab".repeat(32), fetchImpl),
+    fetchSpeakersRulingsPack("https://example.test/sr-pack.json", "ab".repeat(32), fetchImpl, { NODE_ENV: "test" }),
+    /read credential/,
+  );
+  assert.equal(seen.length, 0);
+
+  await assert.rejects(
+    fetchSpeakersRulingsPack("https://example.test/sr-pack.json", "ab".repeat(32), fetchImpl, env),
     (error: unknown) => {
       assert.ok(error instanceof Error);
       assert.equal(error.message.includes("private ruling text"), false);
+      assert.equal(error.message.includes(token), false);
       assert.match(error.message, /checksum/);
       return true;
     },
   );
-  assert.equal(calls, 1);
+  assert.equal(seen.length, 2);
+  assert.equal(seen[0]?.authorization, `Bearer ${token}`);
+  assert.equal(seen[0]?.redirect, "manual");
+  assert.equal(seen[1]?.url, "https://cdn.example.test/pack.json");
+  assert.equal(seen[1]?.authorization, null);
+  assert.equal(seen[1]?.redirect, "manual");
+
+  const blocked = seen.length;
+  await assert.rejects(
+    fetchSpeakersRulingsPack("https://example.test/sr-pack.json", "ab".repeat(32), async (input, init) => {
+      const headers = new Headers(init?.headers);
+      seen.push({ url: String(input), authorization: headers.get("authorization"), redirect: init?.redirect });
+      return new Response(null, { status: 302, headers: { location: "http://cdn.example.test/pack.json" } });
+    }, env),
+    (error: unknown) => {
+      assert.ok(error instanceof Error);
+      assert.equal(error.message.includes(token), false);
+      assert.match(error.message, /could not be fetched/);
+      return true;
+    },
+  );
+  assert.equal(seen.length, blocked + 1);
+  assert.equal(seen.at(-1)?.authorization, `Bearer ${token}`);
+
+  let followed = 0;
+  await assert.rejects(
+    fetchSpeakersRulingsPack("https://example.test/sr-pack.json", "ab".repeat(32), async (_input, init) => {
+      const headers = new Headers(init?.headers);
+      if (headers.get("authorization")) {
+        assert.equal(headers.get("authorization"), `Bearer ${token}`);
+        return new Response(null, { status: 302, headers: { location: "https://cdn.example.test/once.json" } });
+      }
+      followed += 1;
+      assert.equal(headers.get("authorization"), null);
+      return new Response(null, { status: 302, headers: { location: "https://cdn.example.test/twice.json" } });
+    }, env),
+    /could not be fetched/,
+  );
+  assert.equal(followed, 1);
+});
+
+test("the rulings checksum stays off the document and the pack pin is still checked", async () => {
+  const pin = "ab".repeat(32);
+  const saved = saveEnv(["OPEN_ORDER_SR_PACK_SHA256"]);
+  const db = await createCorpusDatabase();
+  try {
+    await insertCorpus(db, {
+      slug: "standing-orders-2026",
+      title: "Standing Orders",
+      corpus: "standing_orders",
+      sourceType: "test",
+      sourceUrl: "https://www3.parliament.nz/en/pb/parliamentary-rules/standing-orders/",
+      sourceChecksum: EXPECTED_SNAPSHOT.standingOrders.packSha256,
+      edition: "2026",
+      publishedDate: null,
+      language: "en",
+      metadata: {
+        effectiveDate: "2026-10-02",
+        wordSha256: "bd8fb64c2513279debc5f869c94b8f855c6e07e16291d9e3f0677cf7dcef27d0",
+        sourceManifestSha256: "a0850c179400da769a2cd50ea1c1c7cbd15f0c63ee21af22fb77c7eacf995916",
+        candidateSha256: EXPECTED_SNAPSHOT.standingOrders.packSha256,
+      },
+    }, [section("so-1", "SO 1", "Opening", "The Speaker takes the Chair.")], {
+      strategy: "semantic_lexical_v2",
+      edition: "2026",
+    });
+    await insertCorpus(db, {
+      slug: "speakers-rulings-2023",
+      title: "Speakers' Rulings",
+      corpus: "speakers_rulings",
+      sourceType: "test",
+      sourceUrl: "https://www.parliament.nz/en/pb/parliamentary-rules/speakers-rulings/",
+      sourceChecksum: null,
+      edition: "2023",
+      publishedDate: null,
+      language: "en",
+      metadata: {},
+    }, [section("1/2", "1/2", "Points", "A point of order.")], { strategy: "semantic_lexical_v2" });
+    await recordSpeakersRulingsPackPin(db, pin);
+    const stored = await db.query<{ source_checksum: string | null; metadata: string }>(
+      "select source_checksum, metadata::text as metadata from public.documents where corpus = 'speakers_rulings'",
+    );
+    assert.equal(stored.rows[0]?.source_checksum, null);
+    assert.equal(String(stored.rows[0]?.metadata).includes(pin), false);
+    process.env.OPEN_ORDER_SR_PACK_SHA256 = pin;
+    await assertBundledCorpusDocuments(db);
+    process.env.OPEN_ORDER_SR_PACK_SHA256 = "cd".repeat(32);
+    await assert.rejects(() => assertBundledCorpusDocuments(db), /pack pin/);
+    delete process.env.OPEN_ORDER_SR_PACK_SHA256;
+    await db.query("update public.documents set source_checksum = $1 where corpus = 'speakers_rulings'", [pin]);
+    await assert.rejects(() => assertBundledCorpusDocuments(db), /checksum/);
+    await db.query("update public.documents set source_checksum = null where corpus = 'speakers_rulings'");
+    await db.query(
+      "update public.documents set metadata = metadata || '{\"priorEdition\":\"2023\"}'::jsonb where corpus = 'standing_orders'",
+    );
+    await assert.rejects(() => assertBundledCorpusDocuments(db), /Standing Orders/);
+  } finally {
+    restoreEnv(saved);
+    await db.close();
+  }
 });
 
 test("a tracked rulings path is refused", () => {
@@ -253,19 +378,36 @@ test("with the switch on, the hybrid load checks its cache before a second corpu
   }
 });
 
-test("with the switch off, the hybrid load still queries before it checks the cache", () => {
-  const source = readFileSync(new URL("../lib/ai/hybrid-retrieval-db.ts", import.meta.url), "utf8");
-  const bundleCache = source.indexOf('cached?.source === "bundle"');
-  const bundleRead = source.indexOf("queryBundledCorpus<CorpusRow>(CORPUS_SQL)");
-  const neonRead = source.indexOf("const result = await db.query<CorpusRow>(CORPUS_SQL)");
-  const neonCache = source.indexOf('cached?.source === "neon"');
-  assert.ok(bundleCache !== -1 && bundleRead !== -1 && bundleCache < bundleRead);
-  assert.ok(neonRead !== -1 && neonCache !== -1 && neonRead < neonCache);
-  const search = readFileSync(new URL("../lib/procedural-search.ts", import.meta.url), "utf8");
-  assert.match(search, /if \(bundledCorpusEnabled\(\)\) return queryBundledCorpus/);
-  assert.match(search, /return db\.query/);
-  assert.match(search, /websearch_to_tsquery\('english', \$1\)/);
-  assert.equal(bundledCorpusEnabled({ VERCEL_ENV: "preview" }), false);
+test("with the switch off, the hybrid load checks its cache before a second corpus read", async () => {
+  const saved = saveEnv(["OPEN_ORDER_BUNDLED_CORPUS", "DATABASE_URL"]);
+  const holder = globalThis as unknown as { __openOrderPool?: { query: (sql: string) => Promise<{ rows: unknown[] }> } };
+  const previous = holder.__openOrderPool;
+  let reads = 0;
+  try {
+    delete process.env.OPEN_ORDER_BUNDLED_CORPUS;
+    delete process.env.DATABASE_URL;
+    holder.__openOrderPool = {
+      query: async () => {
+        reads += 1;
+        return { rows: [] };
+      },
+    };
+    resetHybridCorpusIndexCacheForTest();
+    const first = await loadHybridCorpusIndex();
+    const second = await loadHybridCorpusIndex();
+    assert.equal(reads, 1);
+    assert.equal(first, second);
+    const search = readFileSync(new URL("../lib/procedural-search.ts", import.meta.url), "utf8");
+    assert.match(search, /if \(bundledCorpusEnabled\(\)\) return queryBundledCorpus/);
+    assert.match(search, /return db\.query/);
+    assert.match(search, /websearch_to_tsquery\('english', \$1\)/);
+    assert.equal(bundledCorpusEnabled({ VERCEL_ENV: "preview" }), false);
+  } finally {
+    if (previous === undefined) delete holder.__openOrderPool;
+    else holder.__openOrderPool = previous;
+    resetHybridCorpusIndexCacheForTest();
+    restoreEnv(saved);
+  }
 });
 
 test("Standing Orders from so-pack.json match the twin section and chunk counts", { timeout: 180_000 }, async () => {
@@ -283,20 +425,21 @@ test("Standing Orders from so-pack.json match the twin section and chunk counts"
   assert.equal(chunks, 620);
   const provenance = JSON.parse(readFileSync(new URL("../data/sources/standing-orders-2026.provenance.json", import.meta.url), "utf8")) as Parameters<typeof loaderDocument>[0];
   const loaded = loaderDocument(provenance, pack.officialEffectiveDate, PRIOR_EDITION_LABEL);
+  const document = standingOrdersSnapshotDocument(loaded);
+  assert.equal(Object.prototype.hasOwnProperty.call(document.metadata, "priorEdition"), false);
+  assert.deepEqual(document.metadata, {
+    effectiveDate: loaded.metadata.effectiveDate,
+    wordSha256: loaded.metadata.wordSha256,
+    sourceManifestSha256: loaded.metadata.sourceManifestSha256,
+    candidateSha256: loaded.metadata.candidateSha256,
+  });
   const db = await createCorpusDatabase();
   try {
-    await insertCorpus(db, {
-      slug: loaded.slug,
-      title: loaded.title,
-      corpus: "standing_orders",
-      sourceType: loaded.source_type,
-      sourceUrl: loaded.source_url,
-      sourceChecksum: loaded.source_checksum,
-      edition: loaded.edition,
-      publishedDate: null,
-      language: "en",
-      metadata: loaded.metadata as Record<string, unknown>,
-    }, pack.sections, { strategy: "semantic_lexical_v2", edition: "2026" });
+    await insertCorpus(db, document, pack.sections, { strategy: "semantic_lexical_v2", edition: "2026" });
+    const stored = await db.query<{ metadata: Record<string, unknown> }>(
+      "select metadata from public.documents where corpus = 'standing_orders'",
+    );
+    assert.equal(Object.prototype.hasOwnProperty.call(stored.rows[0]?.metadata ?? {}, "priorEdition"), false);
     const counts = await readCorpusCounts(db);
     assert.equal(counts.documents, 1);
     assert.equal(counts.standingOrdersSections, 561);

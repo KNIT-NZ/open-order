@@ -107,25 +107,73 @@ export function verifySpeakersRulingsPack(
   return parsed as unknown as SpeakersRulingsPack;
 }
 
+/** Build-time read credential for the private pack. This module never sets it. */
+export const SPEAKERS_RULINGS_READ_TOKEN_ENV = "OPEN_ORDER_SR_PACK_READ_TOKEN";
+
+function httpsPackUrl(value: string, base?: URL): URL {
+  let parsed: URL;
+  try {
+    parsed = new URL(value, base);
+  } catch {
+    throw new Error("Speakers' rulings pack URL is not a fetchable https URL.");
+  }
+  if (parsed.protocol !== "https:" || parsed.username || parsed.password) {
+    throw new Error("Speakers' rulings pack URL is not a fetchable https URL.");
+  }
+  return parsed;
+}
+
+function readCredential(env: NodeJS.ProcessEnv): string {
+  const token = env[SPEAKERS_RULINGS_READ_TOKEN_ENV]?.trim() ?? "";
+  if (!token || /[\r\n]/.test(token)) {
+    throw new Error("Speakers' rulings pack read credential is not set.");
+  }
+  return token;
+}
+
+/**
+ * Fetch the private pack. The read credential is sent only on the first
+ * request. A redirect is followed once, without that credential, and a
+ * further redirect is refused.
+ */
 export async function fetchSpeakersRulingsPack(
   url: string,
   pin: string,
   fetchImpl: typeof fetch = fetch,
+  env: NodeJS.ProcessEnv = process.env,
 ): Promise<Buffer> {
-  let parsed: URL;
-  try {
-    parsed = new URL(url);
-  } catch {
-    throw new Error("Speakers' rulings pack URL is not a fetchable https URL.");
-  }
-  if (parsed.protocol !== "https:") {
-    throw new Error("Speakers' rulings pack URL is not a fetchable https URL.");
-  }
+  const first = httpsPackUrl(url);
+  const token = readCredential(env);
   let response: Response;
   try {
-    response = await fetchImpl(url, { redirect: "follow", signal: AbortSignal.timeout(60_000) });
+    response = await fetchImpl(first.toString(), {
+      redirect: "manual",
+      headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(60_000),
+    });
   } catch {
     throw new Error("Speakers' rulings pack could not be fetched.");
+  }
+  if (response.status >= 300 && response.status < 400) {
+    const location = response.headers.get("location");
+    if (!location) throw new Error("Speakers' rulings pack could not be fetched.");
+    let next: URL;
+    try {
+      next = httpsPackUrl(location, first);
+    } catch {
+      throw new Error("Speakers' rulings pack could not be fetched.");
+    }
+    try {
+      response = await fetchImpl(next.toString(), {
+        redirect: "manual",
+        signal: AbortSignal.timeout(60_000),
+      });
+    } catch {
+      throw new Error("Speakers' rulings pack could not be fetched.");
+    }
+    if (response.status >= 300 && response.status < 400) {
+      throw new Error("Speakers' rulings pack could not be fetched.");
+    }
   }
   if (!response.ok) {
     throw new Error("Speakers' rulings pack could not be fetched.");
