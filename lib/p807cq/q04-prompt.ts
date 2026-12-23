@@ -340,7 +340,8 @@ function bareHouse(np: string): boolean {
 }
 
 /** A modifier already used to name an ordinary body, time or instrument. Not a likeness. */
-const PLACE_SPECIFIER = /^(?:select|standing|first|second|third|fourth|fifth)$/i;
+const PLACE_SPECIFIER = /^(?:select|standing|whole|first|second|third|fourth|fifth)$/i;
+const PROCEEDING_HEAD = /^(?:debates?|motions?|sittings?|proceedings?|questions?|readings?)$/i;
 
 function placeWords(np: string): string[] {
   return contentTokens(np).filter((token) => !/^(?:the|a|an|this|that|these|those|its|of|for)$/i.test(token));
@@ -350,9 +351,23 @@ function wordPlaces(word: string): boolean {
   return ORDINARY_PLACE.test(word) || PLACE_SPECIFIER.test(word) || /^houses?$/i.test(word);
 }
 
+function knownWord(word: string): boolean {
+  return wordPlaces(word) || asTopic(word);
+}
+
+/** "debating" is the participle of a place word. "oral" is an adjective the standing orders use. */
+function ordinaryAdjective(word: string): boolean {
+  if (PLACE_SPECIFIER.test(word)) return true;
+  if (/ing$/i.test(word)) {
+    const stem = word.replace(/ing$/i, "");
+    return knownWord(stem) || knownWord(`${stem}e`);
+  }
+  return /(?:al|ic|ous|ive|ary|en|ish|ful|less)$/i.test(word) && knownWord(word);
+}
+
 /** The owner of a place is itself a place or a body, as in "the committee's lobby". */
 function ordinaryOwner(np: string): boolean {
-  return wordPlaces(headWord(np));
+  return knownWord(headWord(np));
 }
 
 /**
@@ -373,18 +388,27 @@ function npCarriesLikeness(np: string): boolean {
   const word = headWord(np);
   if (DUMMY_NOUN.test(word)) return true;
   if (/^(?:copies|copy|equivalents?|substitutes?)$/i.test(word)) return true;
-  if (/\b(?:of|for)\s+(?:the|a|an|this|that\s+)?\p{L}/iu.test(np)) {
+  const ofPhrase = np.match(/\b(?:of|for)\s+(?:(?:the|a|an|this|that)\s+)?(.+)$/iu);
+  if (ofPhrase) {
     if (/^(?:subjects?|matters?|questions?)$/i.test(word)) return false;
     if (/^houses?$/i.test(word)) return false;
+    const complement = ofPhrase[1] ?? "";
+    if (wordPlaces(word) && positivelyAPlace(complement)) return false;
     return true;
   }
   return false;
 }
 
-/** A word that is not a place modifies the proceeding. The phrase is that proceeding's likeness, not a place. */
+/**
+ * A noun that is not a place modifies a proceeding, so the phrase is a likeness of that proceeding.
+ * An ordinary adjective or participle of a place is not this relation.
+ */
 function likenessCompound(np: string): boolean {
   const words = placeWords(np);
-  return words.length >= 2 && words.some((token) => !wordPlaces(token));
+  if (words.length < 2) return false;
+  const head = words[words.length - 1] ?? "";
+  if (!PROCEEDING_HEAD.test(head)) return false;
+  return words.slice(0, -1).some((token) => !wordPlaces(token) && !ordinaryAdjective(token));
 }
 
 /** The object can be read as a place, body, proceeding or time the scope occupies. */
@@ -395,11 +419,17 @@ function positivelyAPlace(np: string): boolean {
   if (owned && owned.index !== undefined) {
     const owner = np.slice(0, owned.index);
     const rest = np.slice(owned.index + owned[0].length);
-    return ordinaryOwner(owner) && positivelyAPlace(rest);
+    return ordinaryOwner(owner) && (positivelyAPlace(rest) || asTopic(headWord(rest)));
   }
-  if (likenessCompound(np)) return false;
+  const ofPhrase = np.match(/\b(?:of|for)\s+(?:(?:the|a|an|this|that)\s+)?(.+)$/iu);
+  if (ofPhrase && wordPlaces(headWord(np)) && positivelyAPlace(ofPhrase[1] ?? "")) return true;
   const words = placeWords(np);
-  return words.length > 0 && words.every((token) => wordPlaces(token));
+  if (words.length === 0) return false;
+  if (words.length === 1) return wordPlaces(words[0] ?? "");
+  if (words.every((token) => wordPlaces(token))) return true;
+  const head = words[words.length - 1] ?? "";
+  if (!wordPlaces(head) && !asTopic(head)) return false;
+  return words.slice(0, -1).every((token) => wordPlaces(token) || ordinaryAdjective(token));
 }
 
 /** A parliamentary topic, including the plural of a word the standing orders use in the singular. */
