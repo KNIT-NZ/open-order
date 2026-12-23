@@ -795,8 +795,13 @@ test("a null claim serves only when the bottom line's actor and whole polarity m
   expectCode(listed("Authorities: 2."), "CF-HOLDER");
   expectCode(deputy("Yes. The deputy may note the time. This follows the rule."), "CF-POLARITY");
   expectCode(deputy("Yes. The deputy may note the time. The rule is clear."), "CF-POLARITY");
-  assert.equal(deputy("Yes. The deputy may note the time. This means the deputy notes the time.").outcome, "pass");
-  assert.equal(deputy("Yes. This means the deputy notes the time.").outcome, "pass");
+  expectCode(deputy("Yes. The deputy may note the time. This means the deputy notes the time."), "CF-POLARITY");
+  expectCode(deputy("Yes. This means the deputy notes the time."), "CF-POLARITY");
+  expectCode(deputy("Yes. The deputy may note the time. This denies the deputy notes the time."), "CF-POLARITY");
+  expectCode(deputy("Yes. The deputy may note the time. This doubts the deputy notes the time."), "CF-POLARITY");
+  expectCode(deputy("Yes. The deputy may note the time. This forbids the deputy notes the time."), "CF-POLARITY");
+  expectCode(deputy("Yes. The deputy may note the time. This says the deputy notes the time."), "CF-POLARITY");
+  expectCode(deputy("Yes. The deputy may note the time the."), "CF-HOLDER");
   expectCode(multiRun("Yes. The deputy may note the time."), "CF-HOLDER");
   expectCode(deputy("Yes. The deputy may omit."), "CF-POLARITY");
   expectCode(deputy("Yes. The deputy may skip."), "CF-POLARITY");

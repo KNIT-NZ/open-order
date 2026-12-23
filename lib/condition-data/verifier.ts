@@ -344,6 +344,11 @@ function extraAgent(words: string[], verbIndex: number, holder: string | null, u
   for (; index < words.length; index += 1) {
     const word = words[index];
     if (!word) continue;
+    if (word === "the" || word === "a" || word === "an") {
+      const next = words[index + 1] ?? "";
+      if (!next || FUNCTION.has(next) || !appearsIn(next, unitText)) return true;
+      continue;
+    }
     if (PRONOUN.has(word) || isHolderWord(word, holder) || !appearsIn(word, unitText)) return true;
   }
   return false;
@@ -376,6 +381,20 @@ function subjectBefore(words: string[], verbIndex: number): string {
   return word;
 }
 
+/** A content word before the sealed holder means the clause is not only the sealed claim. */
+function prefixBeforeHolder(words: string[], verbIndex: number, holder: string): boolean {
+  const parts = holder.split(" ");
+  let index = verbIndex - parts.length;
+  if (index < 0 || words.slice(index, verbIndex).join(" ") !== holder) return false;
+  index -= 1;
+  while (index >= 0 && (words[index] === "the" || words[index] === "a" || words[index] === "an")) index -= 1;
+  for (let cursor = 0; cursor <= index; cursor += 1) {
+    const word = words[cursor];
+    if (word && !FUNCTION.has(word)) return true;
+  }
+  return false;
+}
+
 /** A preposition that hands the act to a nominal outside the sealed text names another holder. */
 function assignsOtherHolder(words: string[], holder: string | null, unitText: string): boolean {
   for (let index = 0; index < words.length; index += 1) {
@@ -406,6 +425,7 @@ function restatesAct(words: string[], holder: string | null, unitText: string): 
   if (!sealed.verb || holder === null) return false;
   for (let index = 0; index < words.length; index += 1) {
     if (stem(words[index]) !== sealed.verb || subjectBefore(words, index) !== holder) continue;
+    if (prefixBeforeHolder(words, index, holder)) continue;
     const object = objectHead(words, index);
     if (sealed.object && object !== sealed.object) continue;
     if (extraAgent(words, index, holder, unitText)) continue;
