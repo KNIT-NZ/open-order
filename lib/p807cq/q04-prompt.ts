@@ -340,7 +340,7 @@ function bareHouse(np: string): boolean {
 }
 
 /** A modifier already used to name an ordinary body, time or instrument. Not a likeness. */
-const PLACE_SPECIFIER = /^(?:select|standing|whole|first|second|third|fourth|fifth)$/i;
+const PLACE_SPECIFIER = /^(?:select|standing|whole|first|second|third|fourth|fifth|next|last|previous)$/i;
 const PROCEEDING_HEAD = /^(?:debates?|motions?|sittings?|proceedings?|questions?|readings?)$/i;
 
 function placeWords(np: string): string[] {
@@ -362,7 +362,7 @@ function ordinaryAdjective(word: string): boolean {
     const stem = word.replace(/ing$/i, "");
     return knownWord(stem) || knownWord(`${stem}e`);
   }
-  return /(?:al|ic|ous|ive|ary|en|ish|ful|less)$/i.test(word) && knownWord(word);
+  return /(?:al|ic|ous|ive|ary|en|ish|ful|less|ent)$/i.test(word) && knownWord(word);
 }
 
 /** The owner of a place is itself a place or a body, as in "the committee's lobby". */
@@ -507,6 +507,7 @@ function positivelyPlacesOrMeasures(text: string, verb: string, copular: boolean
     const object = found[2] ?? "";
     if (COMPARATIVE_PREP.test(prep)) return false;
     if (extent && bareHouse(object)) return false;
+    if (!copular && !placesOnBody(verb)) return false;
     if (LOCATIVE_PREP.test(prep)) return positivelyAPlace(object);
     if (TOPIC_PREP.test(prep)) return ordinaryTopic(object);
     return false;
@@ -514,9 +515,8 @@ function positivelyPlacesOrMeasures(text: string, verb: string, copular: boolean
   if (extent) return true;
   if (isContentRole(body)) return true;
   if (/^\d+\s*\/\s*\d+\s+of\s+(?:the|a|an)\b/i.test(body)) return true;
-  if (copular) return false;
+  if (copular || !placesOnBody(verb)) return false;
   if (npCarriesLikeness(body) || objectIsOtherProceeding(body, true)) return false;
-  if (bareHouse(body) && !placesOnBody(verb)) return false;
   const last = contentTokens(body).filter((word) => !/^(?:the|a|an|of|to|and|as|earlier|later)$/i.test(word)).at(-1) ?? "";
   if (sameNoun(last, subject)) return false;
   return !!last && !DUMMY_NOUN.test(last);
