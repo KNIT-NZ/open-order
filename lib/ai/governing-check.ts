@@ -1416,6 +1416,11 @@ function spanStem(text: string): string {
 
 const PROVISION_VERB = "(?:apply|applies|govern|governs|operate|operates|hold|holds|bind|binds|have\\s+effect|has\\s+effect|are\\s+in\\s+force|is\\s+in\\s+force)";
 
+const PROVISION_HEAD = /^(?:rules?|provisions?|conditions?|powers?|clauses?|orders?|procedures?|paragraphs?|subclauses?)$/i;
+const SUBJECT_POINTER = /^(?:following|below|hereunder|hereinafter|herein|foregoing|above)$/i;
+const SUBJECT_DET = /^(?:the|a|an|these|those|this|that|all|each|any|such|every)$/i;
+const SUBJECT_FILLER = /^(?:set|out|down|forth|shall)$/i;
+
 /**
  * The sibling's own subject is the provisions that follow, and the sibling limits them.
  * A fronted limiter still belongs to that subject. An actor, or that actor's own object, does not.
@@ -1423,18 +1428,38 @@ const PROVISION_VERB = "(?:apply|applies|govern|governs|operate|operates|hold|ho
 function introducesFollowingProvisions(text: string): boolean {
   if (/\bappl(?:y|ies)\s+(?:only\s+)?to\b/i.test(text)) return false;
   if (/\bappl(?:y|ies)\s+(?:the\s+)?following\b/i.test(text)) return false;
-  const verbAt = text.search(new RegExp(`\\b(?:${PROVISION_VERB}|is|are)\\b`, "i"));
-  const subject = verbAt > 0 ? text.slice(0, verbAt) : text;
-  if (/'s\b/i.test(subject) || /\bof the\b/i.test(subject)) return false;
   if (/\bfollowing\s+is\s+the\s+\S+'s\b/i.test(text)) return false;
-  const points = (
-    new RegExp(`\\b(?:the\\s+)?following\\b(?:\\s+\\w+){0,8}\\s+(?:${PROVISION_VERB}|is|are)\\b`, "i").test(text)
-    || new RegExp(`\\bbelow\\s+${PROVISION_VERB}\\b`, "i").test(text)
-    || /\b(?:is|are)\s+as\s+follows\b/i.test(text)
-    || new RegExp(`\\b(?:these|those|all|each)\\s+(?:\\w+\\s+){0,6}${PROVISION_VERB}\\b`, "i").test(text)
-    || /\bthese\s+are\s+the\s+\w+/i.test(text)
-  );
-  return points;
+  const subject = provisionSubject(text);
+  if (!subject) return false;
+  if (/'s\b/i.test(subject) || /\bof the\b/i.test(subject)) return false;
+  // "below the desk" and "following the notice" name a place or an object, not the provisions that follow.
+  if (/\b(?:below|following|hereunder|above)\s+(?:the|a|an|this|that|those|these)\b/i.test(subject)) return false;
+  return subjectIsFollowingProvisions(subject);
+}
+
+function provisionVerbAt(text: string): number {
+  const verb = text.match(new RegExp(`\\b(?:shall\\s+)?(?:${PROVISION_VERB})\\b`, "i"));
+  if (verb?.index !== undefined && verb.index > 0) return verb.index;
+  const copula = text.match(/\b(?:is|are)\s+(?:as\s+follows|the\s+\w+)/i);
+  return copula?.index !== undefined && copula.index > 0 ? copula.index : -1;
+}
+
+function provisionSubject(text: string): string | null {
+  const verbAt = provisionVerbAt(text);
+  if (verbAt <= 0) return null;
+  let subject = text.slice(0, verbAt).trim();
+  const comma = subject.lastIndexOf(",");
+  if (comma >= 0) subject = subject.slice(comma + 1).trim();
+  return subject || null;
+}
+
+function subjectIsFollowingProvisions(subject: string): boolean {
+  const qual = subject.search(/\b(?:until|before|after|when|where|while|if|unless)\b/i);
+  const core = (qual > 0 ? subject.slice(0, qual) : subject).trim();
+  const words = core.split(/\s+/).map((word) => word.replace(/[^A-Za-z]/g, "")).filter(Boolean);
+  const content = words.filter((word) => !SUBJECT_DET.test(word) && !SUBJECT_POINTER.test(word) && !SUBJECT_FILLER.test(word));
+  if (content.length === 0) return words.some((word) => SUBJECT_POINTER.test(word) || SUBJECT_DET.test(word));
+  return content.every((word) => PROVISION_HEAD.test(word));
 }
 
 function limitsThoseProvisions(body: string): boolean {

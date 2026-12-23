@@ -139,6 +139,10 @@ function rows(): Row[] {
       else out.push({ expected: accept, name, answer: value, holder: false });
       continue;
     }
+    if (src) {
+      out.push({ expected: accept, name, sentence: src, holder: name.endsWith("-holder") });
+      continue;
+    }
     const preset = Object.keys(SIBLING).find((key) => name.startsWith(key));
     if (preset) {
       out.push({ expected: accept, name, sentence: SIBLING[preset], holder: name.endsWith("-holder") });
