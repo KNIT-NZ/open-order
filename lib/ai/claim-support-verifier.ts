@@ -909,7 +909,23 @@ export function claimSegments(answerText: string, routeAuthored: ReadonlySet<str
       for (const piece of sentencePieces(sentence)) {
         const citations = citationTokensInBrackets(piece);
         const { proposition, polarity } = propositionOf(piece);
-        if (!/[A-Za-z0-9]/.test(proposition) && citations.length === 0) continue;
+        if (!/[A-Za-z0-9]/.test(proposition) && citations.length === 0) {
+          if (polarity === "no" && governingCheckEnabled() && governingCheckV2Enabled() && site3UnguardedSpanEnabled()) {
+            const denied = {
+              text: piece,
+              proposition: piece,
+              citations,
+              section,
+              isBottomLine: section === "Bottom line:",
+              isFirstBottomLine: false,
+              answerPolarity: polarity,
+              quotes: [],
+            };
+            segments.push(denied);
+            ordered.push({ segment: denied, section });
+          }
+          continue;
+        }
         if (citations.length === 0) {
           uncited.push(piece);
           ordered.push({ uncited: piece, section });
@@ -1094,12 +1110,14 @@ function joinChapeauLeadClaim(
       const citation = next.citations[0] ?? "";
       const unit = citation ? resolveUnit(citation, input.authorities) : null;
       if (unit && chapeauLeadWitnesses(unit, citation, parsed.proposition, input.question, true).length > 0) {
+        const headPolarity = current?.segment?.answerPolarity ?? propositionOf(current?.uncited ?? "").polarity;
+        const denied = headPolarity === "no" || next.answerPolarity === "no";
         kept.push({
           segment: {
             ...next,
             text: `${head} ${next.text}`.replace(/\s+/g, " ").trim(),
             proposition: parsed.proposition,
-            answerPolarity: parsed.polarity ?? next.answerPolarity,
+            answerPolarity: denied ? "no" : (parsed.polarity ?? next.answerPolarity),
             quotes: quotesIn(parsed.proposition),
           },
         });

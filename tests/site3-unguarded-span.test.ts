@@ -1154,6 +1154,13 @@ test("the serving verifier offers a chapeau above a lead when the claim honours 
     assert.equal(denied(`Bottom line:\nYes. ${witness}. [${order}]\nWhat this means:\nNo. ${witness}. [${order}]`).ok, false, "later section No");
     assert.equal(denied(`Bottom line:\nYes. ${paraphrase} [${order}]\nWhat this means:\nNo. ${paraphrase} [${order}]`).ok, false, "later paraphrase No");
     assert.equal(denied(`Bottom line:\nYes. ${witness}. [${order}] No. ${witness}. [${order}]`).ok, false, "later sentence No");
+    const chapeau = "The following rules apply until the notice is called.";
+    const grant = "A member may— withdraw a notice of motion.";
+    assert.equal(denied(`Bottom line:\nNo. ${chapeau} [${order}] ${grant} [${order}]`).ok, false, "No on a cited chapeau");
+    assert.equal(denied(`Bottom line:\nYes. ${witness}. [${order}]\nWhat this means:\nNo. ${chapeau} [${order}] ${grant} [${order}]`).ok, false, "later No on a cited chapeau");
+    assert.equal(denied(`Bottom line:\nYes. ${chapeau} A member may— withdraw a notice of motion [${order}] No. ${chapeau} A member may— withdraw a notice of motion [${order}]`).ok, false, "bare No after a citation");
+    assert.equal(denied(`Bottom line:\nYes. ${witness}. [${order}] No.`).ok, false, "bare No at the end of the bottom line");
+    assert.equal(denied(`Bottom line:\nYes. ${witness}. [${order}]\nWhat this means:\nNo.`).ok, false, "bare No in a later section");
   });
   withFlags("1", "1", undefined, () => {
     assert.equal(answer(witness, null).ok, false, "selector off serving verifier");
