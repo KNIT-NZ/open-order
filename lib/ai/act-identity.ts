@@ -20,8 +20,8 @@ export type Deontic = "must" | "must_not" | "may" | "may_not" | "nothing_require
 export type OperativeProvision = {
   act_id: string;
   deontic: Deontic;
-  /** The setting in which this provision regulates the act. The act generally, when absent. */
-  setting?: string;
+  /** The setting in which this provision regulates the act, in each authored wording. The act generally, when absent. */
+  setting?: string | readonly string[];
   /** The point of a broader act this row decides when it is reached only as a kind of that act. */
   decides?: string;
 };
@@ -31,7 +31,7 @@ export type ProvisionCarrier = {
   sectionKey?: string;
   citationLabel?: string;
   sectionContent?: string | null;
-  operativeProvisions?: readonly { act_id: string; deontic: string; setting?: string; decides?: string }[] | null;
+  operativeProvisions?: readonly { act_id: string; deontic: string; setting?: string | readonly string[]; decides?: string }[] | null;
 };
 
 const INVENTORY = inventoryData as ProceduralAct[];
@@ -173,12 +173,33 @@ function participle(word: string): boolean {
   return bare.endsWith("ing") || (bare.endsWith("ed") && bare.length > 4);
 }
 
+/** A non-finite verb, including an irregular participle such as spoken. */
+function verbForm(word: string): boolean {
+  const bare = bareWord(word);
+  if (!bare) return false;
+  return participle(word) || Object.prototype.hasOwnProperty.call(IRREGULAR, bare);
+}
+
+/** A finite lexical verb: its form is not the lemma, and it is not an auxiliary. */
+function finiteVerb(word: string): boolean {
+  const bare = bareWord(word);
+  if (!bare || INVERSION_AUX.has(bare) || verbForm(word)) return false;
+  const lemma = lemmas(word)[0];
+  return Boolean(lemma && lemma !== bare);
+}
+
+const WH_SUBJECT = new Set(["what", "who", "whom", "whose", "which"]);
+
 /**
- * The main clause is the inverted question: the auxiliary comes before its subject.
- * A leading circumstance, including one that opens with when or where, stays in front of that inversion.
+ * The main clause is the question's own clause. That is an inverted auxiliary
+ * before its subject, including a bare noun subject, or a wh-word that is itself
+ * the subject of a finite verb. A leading circumstance stays in front of it.
+ * A wh-word inside a clause that has already inverted is not a new main clause.
  */
 function mainClause(question: string): { text: string; yesNo: boolean } | null {
-  const words = wordsOf(question.trim());
+  const trimmed = question.trim();
+  const words = wordsOf(trimmed);
+  let inversion = -1;
   for (let index = 0; index < words.length; index += 1) {
     if (!INVERSION_AUX.has(bareWord(words[index] ?? ""))) continue;
     const next = words[index + 1] ?? "";
@@ -187,15 +208,30 @@ function mainClause(question: string): { text: string; yesNo: boolean } | null {
     const previous = words[index - 1] ?? "";
     const broke = previous.includes(",");
     const prevBare = bareWord(previous);
-    const subjectBefore = !broke && prevBare.length > 0 && !QUESTION_WORD.has(prevBare) && !participle(previous)
+    const subjectBefore = !broke && prevBare.length > 0 && !QUESTION_WORD.has(prevBare) && !verbForm(previous)
       && (PRONOUN.has(prevBare) || lemmas(previous).length > 0);
     const newSubject = nextBare === "a" || nextBare === "an" || nextBare === "the" || PRONOUN.has(nextBare);
     if (subjectBefore && !newSubject) continue;
-    const includeWh = QUESTION_WORD.has(prevBare) && !broke;
-    const start = includeWh ? index - 1 : index;
+    inversion = index;
+    break;
+  }
+  let whSubject = -1;
+  for (let index = 1; index < words.length; index += 1) {
+    if (!WH_SUBJECT.has(bareWord(words[index] ?? ""))) continue;
+    if (!finiteVerb(words[index + 1] ?? "")) continue;
+    whSubject = index;
+    break;
+  }
+  if (whSubject > 0 && (inversion < 0 || whSubject < inversion)) {
+    const text = words.slice(whSubject).join(" ");
+    if (text.length < trimmed.length) return { text, yesNo: false };
+  }
+  if (inversion >= 0) {
+    const previous = words[inversion - 1] ?? "";
+    const includeWh = QUESTION_WORD.has(bareWord(previous)) && !previous.includes(",");
+    const start = includeWh ? inversion - 1 : inversion;
     const text = words.slice(start).join(" ");
-    if (text.length < question.trim().length) return { text, yesNo: true };
-    return null;
+    if (text.length < trimmed.length) return { text, yesNo: true };
   }
   return null;
 }
@@ -323,7 +359,13 @@ function askingPrefix(text: string): string {
   for (let index = anchorEnd + 1; index < words.length; index += 1) {
     const best = anchor.reduce((left, right) => (left.score >= right.score ? left : right));
     const word = words[index] ?? "";
-    if (!staysWithAct(best, word)) break;
+    // A word that does not itself lengthen the act still belongs to the name when a
+    // later word does: the longer name is split, including by a passive. A following
+    // circumstance has no such later word.
+    if (!staysWithAct(best, word)) {
+      const laterExtends = words.slice(index + 1).some((later) => lemmas(later).length > 0 && staysWithAct(best, later));
+      if (!laterExtends) break;
+    }
     end = index;
     const hits = actHits(words.slice(0, index + 1).join(" "));
     const kept = hits.filter((hit) => compatible(best, hit));
@@ -408,15 +450,21 @@ function withoutAgentSubject(text: string): string | null {
   return words.filter((_, index) => !drop.has(index)).join(" ");
 }
 
-/** A purpose phrase names a further act when its words are the rest of that act's stored name. */
+/**
+ * A for-phrase names a further act of this clause when it is the whole complement
+ * of a stored name built as a verb plus for. A for-phrase that only mentions
+ * another act does not, and neither does a for-phrase in a later clause.
+ */
 function furtherActs(text: string): ActHit[] {
-  const purpose = text.match(/\bfor\s+(.+)$/i)?.[1];
+  const clause = text.split(/,\s*and\s+(?:what|who|whom|whose|which|how|why|when|where)\b/i)[0] ?? text;
+  const purpose = clause.match(/\bfor\s+(.+)$/i)?.[1];
   if (!purpose) return [];
   const words = new Set(lemmas(purpose));
   if (words.size === 0) return [];
   const found: ActHit[] = [];
   for (const entry of INVENTORY) {
     for (const term of entry.terms) {
+      if (!/\bfor\b/i.test(term)) continue;
       const parts = lemmas(term);
       const rest = parts.slice(1);
       if (rest.length !== words.size || !rest.every((word) => words.has(word))) continue;
@@ -470,7 +518,7 @@ export function storedProvisionCount(): number {
   return count;
 }
 
-export function provisionsFor(unit: ProvisionCarrier): readonly { act_id: string; deontic: string; setting?: string; decides?: string }[] {
+export function provisionsFor(unit: ProvisionCarrier): readonly { act_id: string; deontic: string; setting?: string | readonly string[]; decides?: string }[] {
   if (unit.operativeProvisions && unit.operativeProvisions.length > 0) return unit.operativeProvisions;
   for (const key of [unit.sectionKey, unit.sectionId, unit.citationLabel]) {
     if (!key) continue;
@@ -495,11 +543,16 @@ function pointWords(question: string, asked: string): string[] {
   return lemmas(question).filter((word) => !actWords.has(word) && !AGENT.has(word));
 }
 
-function rowDecidesAskedAct(row: { act_id: string; setting?: string; decides?: string }, asked: string, question: string): boolean {
+function settingStated(question: string, setting: string | readonly string[]): boolean {
+  const phrases = typeof setting === "string" ? [setting] : setting;
+  return phrases.some((phrase) => questionHas(question, phrase));
+}
+
+function rowDecidesAskedAct(row: { act_id: string; setting?: string | readonly string[]; decides?: string }, asked: string, question: string): boolean {
   const same = row.act_id === asked;
   const kind = !same && isKindOf(row.act_id, asked);
   if (!same && !kind) return false;
-  if (row.setting && !questionHas(question, row.setting)) return false;
+  if (row.setting && !settingStated(question, row.setting)) return false;
   if (kind && row.decides && !pointWords(question, asked).every((word) => lemmas(row.decides ?? "").includes(word))) return false;
   return true;
 }

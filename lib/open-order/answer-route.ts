@@ -16,6 +16,7 @@ import { buildCorpusIndex, runHybridRetrieval, type CorpusIndex, type HybridRetr
 import { withholdForUnverifiedGoverningAuthority } from "@/lib/ai/governing-authority-guard";
 import { mergeRecallAdmissions, recallSelectionFromEnv } from "@/lib/ai/recall-selectors";
 import { askedActPresent, authorityRecoveryEnabled, plannerActRecord, selectedUnitStays, unitGovernsAskedAct, type PlannerActRecord } from "@/lib/ai/authority-recovery";
+import { provisionsFor } from "@/lib/ai/act-identity";
 import { loadHybridCorpusIndex } from "@/lib/ai/hybrid-retrieval-db";
 import { createHybridAdmissionGuards } from "@/lib/ai/hybrid-retrieval-guards";
 import { createGroqQuestionBudget } from "@/lib/ai/groq";
@@ -1599,21 +1600,27 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           // selection can be emptied for want of a governing primary while the code-admitted pack still
           // holds other units. Later model admission does not refill it. With authority recovery on, a
           // retrieved unit is placed here only when its stored operative provision is the asked act,
-          // including from outside a non-empty code-admitted pack. An incident whose stage is not
+          // including from outside a non-empty code-admitted pack, and including when the selection
+          // holds only units with no stored act identity. An incident whose stage is not
           // missing-primary is left as it is. A unit already selected whose stored act is the asked act
-          // is not replaced.
+          // is not replaced. A unit the selector-off act check already keeps is not removed.
           let authorityRecoveryFilled = false;
           const incident = plan.situation?.kind === "incident";
           const missingPrimary = incident && v40Diagnostic.status === "v40_no_governing_witness";
           const selectorEmpty = !incident && v517Selection.finalAuthorities.length === 0 && v40AuthoritySet.length === 0;
           const keptGoverning = v40AuthoritySet.filter((unit) => unitGovernsAskedAct(unit, offlinePlannerAct ?? plannerActRecord(null), question));
-          if (authorityRecovery && offlinePlannerAct && askedActPresent(offlinePlannerAct, question) && keptGoverning.length === 0 && (selectorEmpty || missingPrimary)) {
+          const recoveryPlanner = offlinePlannerAct;
+          const selectionStoresNoAct = recoveryPlanner != null
+            && askedActPresent(recoveryPlanner, question)
+            && v40AuthoritySet.length > 0
+            && v40AuthoritySet.every((unit) => provisionsFor(unit).length === 0 && !selectedUnitStays(unit, recoveryPlanner, question));
+          if (authorityRecovery && recoveryPlanner && askedActPresent(recoveryPlanner, question) && keptGoverning.length === 0 && (selectorEmpty || missingPrimary || selectionStoresNoAct)) {
             const seen = new Set<string>();
             const admitted: typeof v40AuthoritySet = [];
             for (const search of searches) {
               for (const result of search.results) {
                 if (!result.sectionId || seen.has(result.sectionId) || bodiless(result)) continue;
-                if (!unitGovernsAskedAct(result, offlinePlannerAct, question)) continue;
+                if (!unitGovernsAskedAct(result, recoveryPlanner, question)) continue;
                 seen.add(result.sectionId);
                 admitted.push(result);
                 if (admitted.length >= 4) break;
@@ -1621,7 +1628,13 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               if (admitted.length >= 4) break;
             }
             if (admitted.length > 0) {
-              v40AuthoritySet = admitted;
+              if (selectionStoresNoAct) {
+                const kept = v40AuthoritySet.filter((unit) => selectedUnitStays(unit, recoveryPlanner, question));
+                const keptIds = new Set(kept.map((unit) => unit.sectionId));
+                v40AuthoritySet = [...kept, ...admitted.filter((unit) => !keptIds.has(unit.sectionId))];
+              } else {
+                v40AuthoritySet = admitted;
+              }
               authorityRecoveryFilled = true;
               qualificationOnlyPack = false;
             }

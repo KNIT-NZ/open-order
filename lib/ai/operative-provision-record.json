@@ -324,7 +324,10 @@
     {
       "act_id": "pa-670",
       "deontic": "may_not",
-      "setting": "a member who has spoken prior to the member who moved the amendment"
+      "setting": [
+        "a member who has spoken prior to the member who moved the amendment",
+        "a member who spoke before the mover of the amendment"
+      ]
     }
   ],
   "SO 130": [
