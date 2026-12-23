@@ -182,6 +182,8 @@ test("a stored act identity keeps the provision, including other words and a pro
   assert.equal(storedProvisions["so-126"].some((row) => row.act_id === withdrawAmendment && row.deontic === "may_not"), true);
   assert.equal(storedProvisions["so-4"].some((row) => termOf(row.act_id) === "move an amendment to a suspension motion" && row.deontic === "may_not"), true);
   assert.equal(storedProvisions["so-4"].some((row) => termOf(row.act_id) === "move an amendment" && row.deontic === "may_not"), false);
+  assert.equal(askedActId(noPlanner, "Does the interruption of business happen straight away to avoid interrupting a member's speech?"), askedActId(noPlanner, "interrupt the business"));
+  assert.notEqual(askedActId(noPlanner, "Does the interruption of business happen straight away to avoid interrupting a member's speech?"), askedActId(noPlanner, "interrupt a member speaking"));
   assert.equal(askedActId(noPlanner, "If a member's speech is interrupted, does the interruption of business happen straight away?"), askedActId(noPlanner, "interrupt the business"));
   assert.notEqual(askedActId(noPlanner, "If a member's speech is interrupted, does the interruption of business happen straight away?"), askedActId(noPlanner, "interrupt a member speaking"));
   assert.equal(askedActId(noPlanner, "Must a Minister give an actual answer when asked an oral question?"), askedActId(noPlanner, "give an answer"));
@@ -199,6 +201,16 @@ test("a stored act identity keeps the provision, including other words and a pro
   assert.equal(unitGovernsAskedAct({ operativeProvisions: [{ act_id: furtherAmendment, deontic: "may" }] }, noPlanner, "May a member move an amendment?"), true);
   assert.equal(unitGovernsAskedAct({ operativeProvisions: [{ act_id: generalAmendment, deontic: "may" }] }, noPlanner, "Can a second amendment be moved?"), false);
   assert.equal(unitGovernsAskedAct({ operativeProvisions: [{ act_id: secondReadingAmendment, deontic: "may" }] }, noPlanner, "Can a second amendment be moved?"), false);
+  const partyVote = askedActId(noPlanner, "cast a party vote")!;
+  const proxyVote = askedActId(noPlanner, "cast a proxy vote")!;
+  const legalOpinion = askedActId(noPlanner, "ask for a legal interpretation")!;
+  const ministerQuestion = askedActId(noPlanner, "ask a question of a Minister")!;
+  assert.equal(unitGovernsAskedAct({ operativeProvisions: [{ act_id: partyVote, deontic: "may" }] }, noPlanner, "Can a member vote?"), true);
+  assert.equal(unitGovernsAskedAct({ operativeProvisions: [{ act_id: proxyVote, deontic: "may" }] }, noPlanner, "Can a member vote?"), true);
+  assert.equal(unitGovernsAskedAct({ operativeProvisions: [{ act_id: partyVote, deontic: "may" }] }, noPlanner, "Can a member vote by proxy?"), false);
+  assert.equal(unitGovernsAskedAct({ operativeProvisions: [{ act_id: castVote!, deontic: "may" }] }, noPlanner, "Can a member vote by proxy?"), false);
+  assert.equal(unitGovernsAskedAct({ operativeProvisions: [{ act_id: legalOpinion, deontic: "may_not" }] }, noPlanner, "May a member ask a question?"), true);
+  assert.equal(unitGovernsAskedAct({ operativeProvisions: [{ act_id: ministerQuestion, deontic: "may" }] }, noPlanner, "May a member ask a Minister for a legal opinion?"), false);
   assert.equal(storedProvisions["so-93"].some((row) => termOf(row.act_id) === "name a member in committee of the whole House"), true);
   assert.equal(storedProvisions["so-93"].some((row) => termOf(row.act_id) === "suspend the committee"), false);
   assert.equal(storedProvisions["so-53"].some((row) => termOf(row.act_id) === "interrupt the business"), true);

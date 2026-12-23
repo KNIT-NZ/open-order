@@ -133,7 +133,7 @@ function isKindOf(kind: string, broader: string): boolean {
 }
 
 const CIRCUMSTANCE = /^(if|when|while|where|after|before|during|once)\b([^,]*),\s*(.+)$/i;
-const CIRCUMSTANCE_MARKER = /\b(?:if|when|while|where|after|before|during|once)\b/gi;
+const CIRCUMSTANCE_MARKER = /\b(?:if|when|while|where|after|before|during|once|to avoid)\b/gi;
 
 function circumstanceSplits(question: string): Array<{ main: string; circumstance: string }> {
   const splits: Array<{ main: string; circumstance: string }> = [];
