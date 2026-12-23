@@ -341,22 +341,59 @@ const FRAME_OPENERS: readonly RegExp[] = [
 ];
 
 const ANSWER_POLARITY = /^(yes|no)(?:\s*[,.;:!]|\s+-|\s*\u2014|\s*$)\s*/i;
-const SMALL_CAPITALS = /[\u0299\u0262\u026A\u0274\u0280\u028F\u029C\u029F\u1D00\u1D04\u1D05\u1D07\u1D0A\u1D0B\u1D0D\u1D0F\u1D18\u1D1B\u1D1C\u1D20\u1D21\u1D22\uA730\uA731\uA7AF]/g;
-const SMALL_CAPITAL_LETTER: Readonly<Record<string, string>> = {
+/** Latin small capitals and other single characters that stand for one Latin letter. */
+const ONE_LETTER_LOOKALIKE: Readonly<Record<string, string>> = {
   "\u1D00": "a", "\u0299": "b", "\u1D04": "c", "\u1D05": "d", "\u1D07": "e", "\uA730": "f",
   "\u0262": "g", "\u029C": "h", "\u026A": "i", "\u1D0A": "j", "\u1D0B": "k", "\u029F": "l",
   "\u1D0D": "m", "\u0274": "n", "\u1D0F": "o", "\u1D18": "p", "\uA7AF": "q", "\u0280": "r",
   "\uA731": "s", "\u1D1B": "t", "\u1D1C": "u", "\u1D20": "v", "\u1D21": "w", "\u028F": "y",
   "\u1D22": "z",
+  "\u0391": "a", "\u03B1": "a", "\u0392": "b", "\u0395": "e", "\u03B5": "e", "\u0396": "z",
+  "\u0397": "h", "\u03B7": "n", "\u0399": "i", "\u03B9": "i", "\u039A": "k", "\u03BA": "k",
+  "\u039C": "m", "\u039D": "n", "\u039F": "o", "\u03BF": "o", "\u03A1": "p", "\u03C1": "p",
+  "\u03A4": "t", "\u03C4": "t", "\u03A5": "y", "\u03C5": "u", "\u03A7": "x", "\u03C7": "x",
+  "\u0410": "a", "\u0430": "a", "\u0412": "b", "\u0432": "b", "\u0415": "e", "\u0435": "e",
+  "\u041A": "k", "\u043A": "k", "\u041C": "m", "\u043C": "m", "\u041D": "h", "\u043D": "h",
+  "\u041E": "o", "\u043E": "o", "\u0420": "p", "\u0440": "p", "\u0421": "c", "\u0441": "c",
+  "\u0422": "t", "\u0442": "t", "\u0423": "y", "\u0443": "y", "\u0425": "x", "\u0445": "x",
+  "\u0405": "s", "\u0455": "s", "\u0406": "i", "\u0456": "i", "\u0408": "j", "\u0458": "j",
+  "\u04BB": "h", "\u04CF": "i", "\u0454": "e",
+  "\u2C80": "a", "\u2C81": "a", "\u2C82": "b", "\u2C88": "e", "\u2C89": "e", "\u2C8C": "z",
+  "\u2C8E": "h", "\u2C92": "i", "\u2C93": "i", "\u2C94": "k", "\u2C95": "k", "\u2C98": "m",
+  "\u2C9A": "n", "\u2C9B": "n", "\u2C9E": "o", "\u2C9F": "o", "\u2CA2": "p", "\u2CA3": "p",
+  "\u2CA4": "c", "\u2CA5": "c", "\u2CA6": "t", "\u2CA7": "t", "\u2CA8": "y", "\u2CA9": "u",
+  "\u2CAC": "x", "\u2CAD": "x",
+  "\uA4D0": "b", "\uA4D5": "t", "\uA4D8": "k", "\uA4E0": "n", "\uA4E7": "y", "\uA4F3": "o",
+  "\u0555": "o", "\u0585": "o",
 };
 
 function polarityFoldActive(): boolean {
   return governingCheckEnabled() && governingCheckV2Enabled() && site3UnguardedSpanEnabled();
 }
 
-/** NFKC, then Latin small capitals. Used only while the unguarded-span selector is on. */
+/** One source character, folded to the single Latin letter it stands for. */
+function foldAnswerChar(char: string): string | null {
+  const cp = char.codePointAt(0) ?? 0;
+  if (cp >= 0x1F1E6 && cp <= 0x1F1FF) return String.fromCharCode(0x61 + cp - 0x1F1E6);
+  if (cp >= 0x249C && cp <= 0x24B5) return String.fromCharCode(0x61 + cp - 0x249C);
+  if (cp >= 0x1F110 && cp <= 0x1F129) return String.fromCharCode(0x61 + cp - 0x1F110);
+  return ONE_LETTER_LOOKALIKE[char] ?? null;
+}
+
+/**
+ * Compatibility forms, Latin small capitals, and one-letter lookalikes.
+ * Used only while the unguarded-span selector is on.
+ */
 function foldAnswerPolarity(text: string): string {
-  return text.normalize("NFKC").replace(SMALL_CAPITALS, (char) => SMALL_CAPITAL_LETTER[char] ?? char);
+  let out = "";
+  for (const char of text.normalize("NFC")) {
+    const mapped = foldAnswerChar(char);
+    if (mapped !== null) { out += mapped; continue; }
+    const compat = char.normalize("NFKC");
+    if (compat === char) { out += char; continue; }
+    for (const piece of compat) out += foldAnswerChar(piece) ?? piece;
+  }
+  return out;
 }
 
 /** Drop the prefix of value whose polarity fold equals the polarity match. */

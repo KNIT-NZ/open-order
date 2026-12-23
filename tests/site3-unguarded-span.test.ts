@@ -1169,6 +1169,18 @@ test("the serving verifier offers a chapeau above a lead when the claim honours 
     assert.equal(denied(`Bottom line:\nYes. ${chapeau} A member may— withdraw a notice of motion [${order}] ${fullwidthNo} ${chapeau} A member may— withdraw a notice of motion [${order}]`).ok, false, "fullwidth No after a citation");
     assert.equal(denied(`Bottom line:\nYes. ${witness}. [${order}]\nWhat this means:\n${smallNo} ${witness}. [${order}]`).ok, false, "small-capital No");
     assert.equal(denied(`Bottom line:\nYes. ${chapeau} A member may— withdraw a notice of motion [${order}] ${smallNo} ${chapeau} A member may— withdraw a notice of motion [${order}]`).ok, false, "small-capital No after a citation");
+    const lookalikes = [
+      ["Greek", "\u039Do."],
+      ["Coptic", "\u2C9A\u2C9F."],
+      ["Lisu", "\uA4E0\uA4F3."],
+      ["parenthesized", "\u24A9\u24AA."],
+      ["regional", "\u{1F1F3}\u{1F1F4}."],
+      ["mixed", "\u0274\u043E."],
+    ] as const;
+    for (const [name, token] of lookalikes) {
+      assert.equal(denied(`Bottom line:\nYes. ${witness}. [${order}]\nWhat this means:\n${token} ${witness}. [${order}]`).ok, false, `${name} No in a later section`);
+      assert.equal(denied(`Bottom line:\nYes. ${chapeau} A member may— withdraw a notice of motion [${order}] ${token} ${chapeau} A member may— withdraw a notice of motion [${order}]`).ok, false, `${name} No after a citation`);
+    }
   });
   withFlags("1", "1", undefined, () => {
     assert.equal(answer(witness, null).ok, false, "selector off serving verifier");
