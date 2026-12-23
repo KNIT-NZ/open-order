@@ -885,6 +885,10 @@
     {
       "act_id": "pa-162",
       "deontic": "may"
+    },
+    {
+      "act_id": "pa-666",
+      "deontic": "must_not"
     }
   ],
   "SO 393": [

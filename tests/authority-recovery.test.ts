@@ -275,6 +275,10 @@ test("a stored act identity keeps the provision, including other words and a pro
   assert.notEqual(askedActId(noPlanner, "When more than one member rises to speak, how does the Speaker decide who gets the call?"), askedActId(noPlanner, "call a member to speak"));
   assert.equal(askedActId(noPlanner, "May a member record the names of members who voted?"), askedActId(noPlanner, "record the names of members who voted"));
   assert.notEqual(askedActId(noPlanner, "May a member record the names of members who voted?"), askedActId(noPlanner, "cast a vote"));
+  assert.equal(askedActId(noPlanner, "After a party vote has been taken, may a member ask for a personal vote?"), askedActId(noPlanner, "hold a personal vote"));
+  assert.notEqual(askedActId(noPlanner, "After a party vote has been taken, may a member ask for a personal vote?"), askedActId(noPlanner, "cast a vote"));
+  assert.equal(askedActId(noPlanner, "May a member call for a personal vote?"), askedActId(noPlanner, "hold a personal vote"));
+  assert.notEqual(askedActId(noPlanner, "May a member call for a personal vote?"), askedActId(noPlanner, "cast a vote"));
   assert.equal(askedActId(noPlanner, "May a member lodge a question for a legal opinion?"), askedActId(noPlanner, "ask for a legal opinion"));
   assert.notEqual(askedActId(noPlanner, "May a member lodge a question for a legal opinion?"), askedActId(noPlanner, "lodge a question"));
   assert.notEqual(askedActId(noPlanner, "What is the procedure for a member to introduce a bill?"), askedActId(noPlanner, "introduce a member's bill"));
@@ -345,6 +349,7 @@ test("a stored act identity keeps the provision, including other words and a pro
   assert.equal(unitGovernsAskedAct({ sectionId: "so-129" }, noPlanner, "May a member move a further amendment?"), false);
   assert.equal(unitGovernsAskedAct({ sectionId: "so-129" }, noPlanner, "May a member who has spoken prior to the member who moved the amendment move a further amendment?"), true);
   assert.equal(unitGovernsAskedAct({ sectionId: "so-129" }, noPlanner, "May a member who spoke before the mover of the amendment move a further amendment?"), true);
+  assert.equal(storedProvisions["so-390"].some((row) => row.act_id === askedActId(noPlanner, "ask for a legal opinion") && row.deontic === "must_not"), true);
   assert.equal(unitGovernsAskedAct({ sectionId: "so-395" }, noPlanner, "Must a Minister give an answer?"), true);
   assert.equal(unitGovernsAskedAct({ sectionId: "so-395" }, noPlanner, "Must a Minister give an answer that addresses the question asked?"), false);
   assert.equal(unitGovernsAskedAct({ sectionId: "so-93" }, noPlanner, "May the Speaker name a member?"), true);
@@ -503,8 +508,10 @@ type RouteCase = {
   object: string;
   pack: ProceduralSearchResult[];
   retrieved: ProceduralSearchResult[];
+  byCitation?: ProceduralSearchResult[];
   selector: "1" | "off" | "true";
   draftLabel?: string;
+  draftLabels?: string[];
 };
 
 async function runRoute(s: RouteCase) {
@@ -560,17 +567,20 @@ async function runRoute(s: RouteCase) {
       request.onProviderAttemptStart?.("mock");
       request.onProviderAttempt?.({ model: "mock", outcome: "ok" });
       calls.push("draft");
-      const label = s.draftLabel ?? (s.facts.length > 0 ? s.retrieved[0] : (s.pack[0] ?? s.retrieved[0]))?.citationLabel ?? "SO 8801";
-      return answerDraft([["Bottom line", [`The constructed rule applies [${label}].`]]]);
+      const labels = s.draftLabels ?? [s.draftLabel ?? (s.facts.length > 0 ? s.retrieved[0] : (s.pack[0] ?? s.retrieved[0]))?.citationLabel ?? "SO 8801"];
+      return answerDraft([["Bottom line", labels.map((label) => `The constructed rule applies [${label}].`)]]);
     };
     const { runAnswerRoute } = await import("../lib/open-order/answer-route");
     const response = await runAnswerRoute(new NextRequest("http://localhost/api/ai/answer", {
       method: "POST", body: JSON.stringify({ question: s.question }),
     }), {
       generateJson, streamText, loadEditionFacts: async () => EF_OK, loadHeadings: async () => [],
-      searchProceduralAuthorities: async (): Promise<ProceduralSearchResponse> => ({
-        query: "q", corpus: null, limit: 10, offset: 0, total: s.retrieved.length, hasMore: false, results: s.retrieved,
-      }),
+      searchProceduralAuthorities: async (params): Promise<ProceduralSearchResponse> => {
+        const compact = String(params?.q ?? "").toLowerCase().replace(/\s+/g, "");
+        const cited = (s.byCitation ?? []).filter((item) => item.citationLabel.toLowerCase().replace(/\s+/g, "") === compact);
+        const results = cited.length > 0 ? cited : s.retrieved;
+        return { query: String(params?.q ?? "q"), corpus: null, limit: 10, offset: 0, total: results.length, hasMore: false, results };
+      },
       selectV517ProductionAuthorities: async () => ({
         finalAuthorities: s.pack, prePruneLabels: [], selectedLabels: s.pack.map((item) => item.citationLabel),
         prunedRedundant: [], minObligationCoverage: 1, allObligationsComplete: true,
@@ -757,7 +767,7 @@ test("with the selector off the same inputs stay as before, and with it on only 
     question: SUSPEND_QUESTION, kind: "incident", facts: ["The House suspended the sitting."],
     ...SUSPEND, pack: [], retrieved: [adjourn], selector: "1",
   });
-  assert.ok(!notMissingPrimary.shown.includes("SO 8801"));
+  assert.ok(notMissingPrimary.shown.includes("SO 8801"));
 
   const unstored = unit("SO 8810", "s8810", "The order of the day is set out.");
   const unstoredOff = await runRoute({
@@ -773,4 +783,65 @@ test("with the selector off the same inputs stay as before, and with it on only 
     question: SUSPEND_QUESTION, kind: "procedure", facts: [], ...SUSPEND, pack: [adjourn], retrieved: [adjourn], selector: "1",
   });
   assert.ok(citeKeepsGoverning.shown.includes("SO 8801"));
+
+  const differentOnly = await runRoute({
+    question: SUSPEND_QUESTION, kind: "procedure", facts: [], ...SUSPEND, pack: [postpone], retrieved: [adjourn], selector: "1",
+    draftLabel: "SO 8801",
+  });
+  assert.ok(differentOnly.shown.includes("SO 8801"));
+  const differentOff = await runRoute({
+    question: SUSPEND_QUESTION, kind: "procedure", facts: [], ...SUSPEND, pack: [postpone], retrieved: [adjourn], selector: "off",
+  });
+  assert.ok(!differentOff.shown.includes("SO 8801"));
+  const mixed = unit("SO 8811", "s8811", "The order of the day is set out.");
+  const differentAndUnstored = await runRoute({
+    question: SUSPEND_QUESTION, kind: "procedure", facts: [], ...SUSPEND, pack: [postpone, mixed], retrieved: [adjourn], selector: "1",
+    draftLabel: "SO 8801",
+  });
+  assert.ok(differentAndUnstored.shown.includes("SO 8801"));
+  const keptBare = unit("SO 8806", "s8806", "The House may suspend the sitting when the Speaker so decides.");
+  const keptUnstored = await runRoute({
+    question: SUSPEND_QUESTION, kind: "procedure", facts: [], ...SUSPEND, pack: [keptBare], retrieved: [adjourn], selector: "1",
+    draftLabels: ["SO 8806", "SO 8801"],
+  });
+  assert.ok(keptUnstored.shown.includes("SO 8806"));
+  assert.ok(keptUnstored.shown.includes("SO 8801"));
+
+  const recordNames = "Must the names of members who voted be recorded?";
+  const lockedOut = unit("77/5", "77/5", "A locked-out member is not recorded in the voting lists.");
+  const namesRecord = unit("SO 153", "so-153", "The names of members who voted are recorded.");
+  const namesOn = await runRoute({
+    question: recordNames, kind: "procedure", facts: [], action: "record the names of members who voted", verb: "record", object: "names",
+    pack: [lockedOut], retrieved: [], byCitation: [namesRecord], selector: "1", draftLabel: "SO 153",
+  });
+  assert.ok(namesOn.shown.includes("SO 153"));
+  const namesOff = await runRoute({
+    question: recordNames, kind: "procedure", facts: [], action: "record the names of members who voted", verb: "record", object: "names",
+    pack: [lockedOut], retrieved: [], byCitation: [namesRecord], selector: "off",
+  });
+  assert.ok(!namesOff.shown.includes("SO 153"));
+
+  const callQuestion = "When more than one member rises to speak, how does the Speaker decide who gets the call?";
+  const speakerCall = unit("SO 107", "so-107", "The Speaker decides whom to call.");
+  const callOn = await runRoute({
+    question: callQuestion, kind: "procedure", facts: [], action: "decide whom to call", verb: "decide", object: "call",
+    pack: [lockedOut], retrieved: [], byCitation: [speakerCall], selector: "1", draftLabel: "SO 107",
+  });
+  assert.ok(callOn.shown.includes("SO 107"));
+
+  const amendmentQuestion = "May a member move a further amendment?";
+  const further = unit("SO 130", "so-130", "A further amendment may not be moved.");
+  const amendmentOn = await runRoute({
+    question: amendmentQuestion, kind: "procedure", facts: [], action: "move a further amendment", verb: "move", object: "amendment",
+    pack: [lockedOut], retrieved: [], byCitation: [further], selector: "1", draftLabel: "SO 130",
+  });
+  assert.ok(amendmentOn.shown.includes("SO 130"));
+
+  const opinionQuestion = "May a member lodge a question for a legal opinion?";
+  const opinion = unit("SO 390", "so-390", "A question must not seek a legal opinion.");
+  const opinionOn = await runRoute({
+    question: opinionQuestion, kind: "procedure", facts: [], action: "ask for a legal opinion", verb: "ask", object: "legal opinion",
+    pack: [lockedOut], retrieved: [], byCitation: [opinion], selector: "1", draftLabel: "SO 390",
+  });
+  assert.ok(opinionOn.shown.includes("SO 390"));
 });

@@ -16,7 +16,7 @@ import { buildCorpusIndex, runHybridRetrieval, type CorpusIndex, type HybridRetr
 import { withholdForUnverifiedGoverningAuthority } from "@/lib/ai/governing-authority-guard";
 import { mergeRecallAdmissions, recallSelectionFromEnv } from "@/lib/ai/recall-selectors";
 import { askedActPresent, authorityRecoveryEnabled, plannerActRecord, selectedUnitStays, unitGovernsAskedAct, type PlannerActRecord } from "@/lib/ai/authority-recovery";
-import { provisionsFor } from "@/lib/ai/act-identity";
+import { governingCitations, provisionsFor } from "@/lib/ai/act-identity";
 import { loadHybridCorpusIndex } from "@/lib/ai/hybrid-retrieval-db";
 import { createHybridAdmissionGuards } from "@/lib/ai/hybrid-retrieval-guards";
 import { createGroqQuestionBudget } from "@/lib/ai/groq";
@@ -1596,45 +1596,54 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             && buildV40Dossier({ question, searches, legacySelected: v40AuthoritySet }).length === 0) {
             markNoSourceBodies();
           }
-          // Selector-empty on a procedure route, and missing-primary on an incident: the incident
-          // selection can be emptied for want of a governing primary while the code-admitted pack still
-          // holds other units. Later model admission does not refill it. With authority recovery on, a
-          // retrieved unit is placed here only when its stored operative provision is the asked act,
-          // including from outside a non-empty code-admitted pack, and including when the selection
-          // holds only units with no stored act identity. An incident whose stage is not
-          // missing-primary is left as it is. A unit already selected whose stored act is the asked act
-          // is not replaced. A unit the selector-off act check already keeps is not removed.
+          // With authority recovery on, when no unit already selected stores the asked act, a
+          // retrieved unit whose stored operative provision governs that act is placed. The same
+          // placement obtains a governing provision by its stored citation when search did not
+          // retrieve it, from the corpus the route already searches, and only that citation.
+          // This is not confined to an empty selection or a missing-primary incident. A unit
+          // already selected whose stored act is the asked act is not replaced. A unit the
+          // selector-off act check already keeps is not removed. Later model admission does not refill it.
           let authorityRecoveryFilled = false;
-          const incident = plan.situation?.kind === "incident";
-          const missingPrimary = incident && v40Diagnostic.status === "v40_no_governing_witness";
-          const selectorEmpty = !incident && v517Selection.finalAuthorities.length === 0 && v40AuthoritySet.length === 0;
           const keptGoverning = v40AuthoritySet.filter((unit) => unitGovernsAskedAct(unit, offlinePlannerAct ?? plannerActRecord(null), question));
           const recoveryPlanner = offlinePlannerAct;
-          const selectionStoresNoAct = recoveryPlanner != null
-            && askedActPresent(recoveryPlanner, question)
-            && v40AuthoritySet.length > 0
-            && v40AuthoritySet.every((unit) => provisionsFor(unit).length === 0 && !selectedUnitStays(unit, recoveryPlanner, question));
-          if (authorityRecovery && recoveryPlanner && askedActPresent(recoveryPlanner, question) && keptGoverning.length === 0 && (selectorEmpty || missingPrimary || selectionStoresNoAct)) {
+          if (authorityRecovery && recoveryPlanner && askedActPresent(recoveryPlanner, question) && keptGoverning.length === 0) {
             const seen = new Set<string>();
             const admitted: typeof v40AuthoritySet = [];
+            const carriesStoredProvision = (result: { operativeProvisions?: readonly { act_id: string }[] | null; sectionKey?: string; sectionId?: string }) => {
+              if (result.operativeProvisions && result.operativeProvisions.length > 0) return true;
+              return [result.sectionKey, result.sectionId].some((key) => Boolean(key) && provisionsFor({ sectionKey: key }).length > 0);
+            };
+            const consider = (result: (typeof v40AuthoritySet)[number]) => {
+              if (!result.sectionId || seen.has(result.sectionId) || bodiless(result)) return;
+              if (!carriesStoredProvision(result) || !unitGovernsAskedAct(result, recoveryPlanner, question)) return;
+              seen.add(result.sectionId);
+              admitted.push(result);
+            };
             for (const search of searches) {
               for (const result of search.results) {
-                if (!result.sectionId || seen.has(result.sectionId) || bodiless(result)) continue;
-                if (!unitGovernsAskedAct(result, recoveryPlanner, question)) continue;
-                seen.add(result.sectionId);
-                admitted.push(result);
+                consider(result);
                 if (admitted.length >= 4) break;
               }
               if (admitted.length >= 4) break;
             }
-            if (admitted.length > 0) {
-              if (selectionStoresNoAct) {
-                const kept = v40AuthoritySet.filter((unit) => selectedUnitStays(unit, recoveryPlanner, question));
-                const keptIds = new Set(kept.map((unit) => unit.sectionId));
-                v40AuthoritySet = [...kept, ...admitted.filter((unit) => !keptIds.has(unit.sectionId))];
-              } else {
-                v40AuthoritySet = admitted;
+            if (admitted.length === 0) {
+              const retrievedLabels = new Set(searches.flatMap((search) => search.results.map((result) => result.citationLabel.toLowerCase().replace(/\s+/g, ""))));
+              for (const citation of governingCitations(recoveryPlanner, question)) {
+                if (admitted.length >= 4) break;
+                const compact = citation.toLowerCase().replace(/\s+/g, "");
+                if (retrievedLabels.has(compact)) continue;
+                const found = await searchAuthorities({ q: citation, corpus: null, limit: 4, offset: 0 });
+                for (const result of found.results) {
+                  if (result.citationLabel.toLowerCase().replace(/\s+/g, "") !== compact) continue;
+                  consider(result);
+                  if (admitted.length >= 4) break;
+                }
               }
+            }
+            if (admitted.length > 0) {
+              const kept = v40AuthoritySet.filter((unit) => selectedUnitStays(unit, recoveryPlanner, question));
+              const keptIds = new Set(kept.map((unit) => unit.sectionId));
+              v40AuthoritySet = [...kept, ...admitted.filter((unit) => !keptIds.has(unit.sectionId))];
               authorityRecoveryFilled = true;
               qualificationOnlyPack = false;
             }

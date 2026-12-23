@@ -452,22 +452,30 @@ function withoutAgentSubject(text: string): string | null {
 
 /**
  * A for-phrase names a further act of this clause when it is the whole complement
- * of a stored name built as a verb plus for. A for-phrase that only mentions
- * another act does not, and neither does a for-phrase in a later clause.
+ * of a stored name built as a verb plus for, or when asking or calling takes a
+ * stored act as its object even if that act's own verb is different. A for-phrase
+ * that only states the occasion of an act the clause already names does not, and
+ * neither does a for-phrase in a later clause.
  */
 function furtherActs(text: string): ActHit[] {
   const clause = text.split(/,\s*and\s+(?:what|who|whom|whose|which|how|why|when|where)\b/i)[0] ?? text;
-  const purpose = clause.match(/\bfor\s+(.+)$/i)?.[1];
-  if (!purpose) return [];
+  const match = clause.match(/\bfor\s+(.+)$/i);
+  if (!match || match.index == null) return [];
+  const purpose = match[1] ?? "";
   const words = new Set(lemmas(purpose));
   if (words.size === 0) return [];
+  const before = clause.slice(0, match.index);
+  const lead = lemmas(before).at(-1);
+  const asksOrCalls = lead === "ask" || lead === "call";
+  const occasion = actHits(before).some((hit) => hit.lemmas[0] !== "ask" && hit.lemmas[0] !== "call");
   const found: ActHit[] = [];
   for (const entry of INVENTORY) {
     for (const term of entry.terms) {
-      if (!/\bfor\b/i.test(term)) continue;
       const parts = lemmas(term);
       const rest = parts.slice(1);
       if (rest.length !== words.size || !rest.every((word) => words.has(word))) continue;
+      const builtWithFor = /\bfor\b/i.test(term);
+      if (!builtWithFor && !(asksOrCalls && !occasion)) continue;
       if (found.some((hit) => hit.id === entry.act_id)) continue;
       found.push({ id: entry.act_id, score: parts.length, lemmas: parts, start: 0 });
     }
@@ -516,6 +524,23 @@ export function storedProvisionCount(): number {
     count += rows.length;
   }
   return count;
+}
+
+const SECTION_KEY = /^(?:so-|sr-|appendix-)/;
+
+/** Citations whose stored provisions govern the asked act. Section keys are not citations. */
+export function governingCitations(planner: AskedAct, question: string): string[] {
+  const id = askedActId(planner, question);
+  if (!id) return [];
+  const exact: string[] = [];
+  const kinds: string[] = [];
+  for (const [key, rows] of Object.entries(STORED)) {
+    if (SECTION_KEY.test(key) || rows.length === 0) continue;
+    const governs = rows.filter((row) => rowDecidesAskedAct(row, id, question));
+    if (governs.length === 0) continue;
+    (governs.some((row) => row.act_id === id) ? exact : kinds).push(key);
+  }
+  return [...exact, ...kinds];
 }
 
 export function provisionsFor(unit: ProvisionCarrier): readonly { act_id: string; deontic: string; setting?: string | readonly string[]; decides?: string }[] {
