@@ -207,6 +207,10 @@ test("a stored act identity keeps the provision, including other words and a pro
   assert.equal(storedProvisions["so-26"].some((row) => row.act_id === elect), true);
   assert.equal(storedProvisions["so-21"].some((row) => termOf(row.act_id) === "cast a proxy vote on the election of a Speaker" && row.deontic === "may_not"), true);
   assert.equal(storedProvisions["so-21"].some((row) => termOf(row.act_id) === "cast a vote"), false);
+  const speakerProxy = askedActId(noPlanner, "Can a member vote by proxy on the election of a Speaker?");
+  assert.equal(speakerProxy, askedActId(noPlanner, "cast a proxy vote on the election of a Speaker"));
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-21" }, { action: "cast a proxy vote on the election of a Speaker", verb: "cast", object: "proxy vote" }, "Can a member vote by proxy on the election of a Speaker?"), true);
+  assert.equal(inventory.some((entry) => entry.terms.includes("a member for election as Speaker")), false);
   assert.equal(storedProvisions["so-27"].some((row) => row.act_id === appoint), true);
   assert.equal(storedProvisions["so-154"].some((row) => termOf(row.act_id) === "a personal vote is of no effect" && row.deontic === "is"), true);
   assert.equal(storedProvisions["so-139"].some((row) => termOf(row.act_id) === "close the debate" && row.deontic === "is"), true);
@@ -227,7 +231,10 @@ test("a stored act identity keeps the provision, including other words and a pro
   const determine = askedActId({ action: "determine which proceedings are included in the report" }, "May the Speaker determine which proceedings are included in the report?");
   const examine = askedActId({ action: "examine notices of motion" }, "Does the Speaker examine notices of motion?");
   const recognise = askedActId({ action: "recognise the Leader of the Opposition" }, "Must the House recognise the Leader of the Opposition?");
-  const nominate = askedActId({ action: "nominate a member for election as Speaker" }, "May a member nominate a member for election as Speaker?");
+  const nominate = askedActId({ action: "nominate a member for election as Speaker" }, "May the Speaker nominate a member for election as Speaker?");
+  assert.equal(nominate, askedActId(noPlanner, "nominate a member for election as Speaker"));
+  assert.notEqual(nominate, askedActId(noPlanner, "Can a member vote by proxy on the election of a Speaker?"));
+  assert.equal(Object.values(storedProvisions).some((rows) => rows.some((row) => row.act_id === askedActId(noPlanner, "move an amendment"))), false);
   assert.ok(determine && examine && recognise);
   assert.equal(storedProvisions["so-10"].some((row) => row.act_id === determine), true);
   assert.equal(storedProvisions["so-100"].some((row) => row.act_id === examine), true);

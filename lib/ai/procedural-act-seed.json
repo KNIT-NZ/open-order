@@ -2142,8 +2142,7 @@
   {
     "act_id": "pa-345",
     "terms": [
-      "nominate a member for election as Speaker",
-      "a member for election as Speaker"
+      "nominate a member for election as Speaker"
     ]
   },
   {
@@ -4367,7 +4366,8 @@
   {
     "act_id": "pa-699",
     "terms": [
-      "cast a proxy vote on the election of a Speaker"
+      "cast a proxy vote on the election of a Speaker",
+      "vote by proxy on the election of a Speaker"
     ]
   },
   {
