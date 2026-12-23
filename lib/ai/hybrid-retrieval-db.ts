@@ -1,3 +1,5 @@
+import { queryBundledCorpus } from "@/lib/corpus/snapshot-db";
+import { bundledCorpusEnabled } from "@/lib/corpus/selector";
 import { db } from "@/lib/db";
 import { buildCorpusIndex, type CorpusIndex, type CorpusIndexRow } from "@/lib/ai/hybrid-retrieval";
 
@@ -59,7 +61,7 @@ const CORPUS_SQL = `
   order by joined.ordinal
 `;
 
-let cached: { key: string; index: CorpusIndex } | null = null;
+let cached: { key: string; index: CorpusIndex; source: "neon" | "bundle" } | null = null;
 
 function asPath(value: string[] | null): string[] {
   return Array.isArray(value) ? value.map((item) => String(item)) : [];
@@ -84,11 +86,19 @@ function toRow(row: CorpusRow): CorpusIndexRow {
 
 /** Read-only corpus load. The index is reused while the edition key is unchanged. */
 export async function loadHybridCorpusIndex(): Promise<CorpusIndex> {
+  if (bundledCorpusEnabled()) {
+    if (cached?.source === "bundle") return cached.index;
+    const result = await queryBundledCorpus<CorpusRow>(CORPUS_SQL);
+    const key = result.rows[0]?.edition_key ?? ":0";
+    const index = buildCorpusIndex(result.rows.map(toRow));
+    cached = { key, index, source: "bundle" };
+    return index;
+  }
   const result = await db.query<CorpusRow>(CORPUS_SQL);
   const key = result.rows[0]?.edition_key ?? ":0";
-  if (cached && cached.key === key) return cached.index;
+  if (cached?.source === "neon" && cached.key === key) return cached.index;
   const index = buildCorpusIndex(result.rows.map(toRow));
-  cached = { key, index };
+  cached = { key, index, source: "neon" };
   return index;
 }
 

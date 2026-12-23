@@ -1,3 +1,5 @@
+import { queryBundledCorpus } from "@/lib/corpus/snapshot-db";
+import { bundledCorpusEnabled } from "@/lib/corpus/selector";
 import { REVIEWED_SO_PACK, formatStatusDate, type EditionFacts } from "@/lib/open-order/status-line";
 import provenanceJson from "@/data/sources/standing-orders-2026.provenance.json";
 
@@ -13,6 +15,10 @@ export type { EditionFacts };
 
 const CACHE_MS = 60_000;
 let cached: { at: number; facts: EditionFacts } | null = null;
+
+export function resetEditionFactsCacheForTest(): void {
+  cached = null;
+}
 
 type DocumentRow = {
   edition?: string | null;
@@ -73,6 +79,10 @@ function factsFromRows(rows: unknown[], provenance: Provenance): EditionFacts {
 }
 
 async function defaultQuery(sql: string): Promise<{ rows: unknown[] }> {
+  if (bundledCorpusEnabled()) {
+    const result = await queryBundledCorpus<Record<string, unknown>>(sql);
+    return { rows: result.rows };
+  }
   const { db } = await import("@/lib/db");
   const result = await db.query(sql);
   return { rows: result.rows as unknown[] };

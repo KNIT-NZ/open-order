@@ -1,4 +1,6 @@
 // lib/procedural-search.ts
+import { queryBundledCorpus } from "@/lib/corpus/snapshot-db";
+import { bundledCorpusEnabled } from "@/lib/corpus/selector";
 import { db } from "@/lib/db";
 import {
   buildSingularizedPhrase,
@@ -67,6 +69,14 @@ export type ProceduralSearchResponse = {
   debug?: ProceduralSearchDebug;
 };
 
+async function querySearchDb<Row extends Record<string, unknown>>(
+  sql: string,
+  params: unknown[],
+): Promise<{ rows: Row[] }> {
+  if (bundledCorpusEnabled()) return queryBundledCorpus<Row>(sql, params);
+  return db.query<Row>(sql, params);
+}
+
 // Table-row boost is 420, between path rank (280) and heading rank (650), so a
 // row can surface without outranking an exact heading. The candidate scan is
 // limited to appendix_table sections after EXPLAIN showed an unbounded scan.
@@ -89,7 +99,7 @@ export async function searchProceduralAuthorities(
   let singularPhraseQuery: string | null = null;
 
   if (params.includeDebug) {
-    const tsQueryResult = await db.query<{
+    const tsQueryResult = await querySearchDb<{
       ts_query: string;
       phrase_query: string;
       singular_phrase_query: string | null;
@@ -113,7 +123,7 @@ export async function searchProceduralAuthorities(
       tsQueryResult.rows[0]?.singular_phrase_query ?? null;
   }
 
-  const result = await db.query<{
+  const result = await querySearchDb<{
     section_id: string;
     section_key: string;
     citation_label: string;

@@ -32,6 +32,7 @@
     "gen:corpus-proceedings": "node --env-file=.env.local --import tsx scripts/gen-corpus-proceedings.ts"
   },
   "dependencies": {
+    "@electric-sql/pglite": "0.3.16",
     "@google/genai": "^1.48.0",
     "dotenv": "^17.4.1",
     "next": "^16.2.2",

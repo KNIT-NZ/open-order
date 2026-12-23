@@ -2,6 +2,8 @@
 
 Open Order is one Next.js application. The App Router serves the pages. Route handlers serve search and the assistant. PostgreSQL is the system of record. Ingestion and edition replacement are scripts, not request handlers.
 
+Corpus reads stay on that database unless `OPEN_ORDER_BUNDLED_CORPUS` is `1`. The switch is off by default, and preview deployments follow it: when it is on they read the bundled snapshot, and when it is off they read the shared database. See [Bundled corpus snapshot](bundled-corpus.md).
+
 A document is one indexed work, such as Standing Orders 2026 or Speakers' Rulings 2023. A section is one citable unit of that work. A chunk is a search fragment derived from a section. Search uses chunks. Citations point at sections.
 
 How a question becomes an answer, and when that answer is withheld, is the authority model below. Corpus loading is separate: see [Standing Orders edition replacement](standing-orders-edition-migration.md).

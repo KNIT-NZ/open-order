@@ -23,7 +23,7 @@ This is not an official version of the Standing Orders. Check the official text 
 
 ## Speakers' Rulings
 
-This repository does not store the text of Speakers' Rulings 2023. It stores ruling numbers, the publication title and checksums of the official PDF. Test data that looks like a ruling was written for this project. The Open Order service built from this code searches Speakers' Rulings 2023, which is credited as follows:
+This repository does not store the text of Speakers' Rulings 2023. It stores ruling numbers, the publication title and checksums of the official PDF. Test data that looks like a ruling was written for this project. A deployment snapshot that includes the rulings is fetched when that deployment is built and is not committed. See [docs/bundled-corpus.md](../docs/bundled-corpus.md). The Open Order service built from this code searches Speakers' Rulings 2023, which is credited as follows:
 
 This work includes part of Office of the Clerk/Parliamentary Service's Speakers' Rulings 2023, which is licensed by the Clerk of the House of Representatives and/or the Parliamentary Corporation on behalf of Parliamentary Service for re-use under the Creative Commons Attribution 4.0 International licence. Full licence available at https://creativecommons.org/licenses/by/4.0/.
 
