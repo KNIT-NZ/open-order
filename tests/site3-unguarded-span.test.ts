@@ -1199,6 +1199,7 @@ test("the serving verifier offers a chapeau above a lead when the claim honours 
       ["N with dot", "\u1E44o."],
       ["combining dot", "N\u0307o."],
       ["combining low line", "N\u0332o\u0332."],
+      ["Coptic small", "\u2C9B\u2C9F."],
     ] as const;
     for (const [name, token] of skeletons) {
       assert.equal(denied(`Bottom line:\n${token} ${witness}. [${order}]`).ok, false, `${name} No on the bottom line`);
@@ -1349,6 +1350,50 @@ test("a non-chapeau sibling and a lead alone stay outside the chosen grant", () 
       });
       assert.equal(served.ok, false, `${name} composed witness stays refused`);
     }
+    const chapeaus = [
+      ["these rules", "These rules apply until the notice is called."],
+      ["provisions below", "The provisions below apply until the notice is called."],
+      ["rules below", "The rules below govern until the notice is called."],
+    ] as const;
+    for (const [name, sentence] of chapeaus) {
+      const content = ["(1) " + sentence, "(2) A member may—", "(a) withdraw a notice of motion; or", "(b) amend a notice of motion."].join("\n");
+      const text = `${sentence} A member may— withdraw a notice of motion`;
+      assert.equal(held(content, text, text, null), null, `${name} chapeau`);
+      const served = verifyClaimSupport({
+        question,
+        answerText: `Bottom line:\n${text}. [SO 9094]`,
+        authorities: [unitFor(content)],
+        askedAct: null,
+        corpus: { editionOk: true },
+        producerViews: [producerView([unitFor(content)])],
+        routeAuthoredLines: new Set<string>(),
+        governingCheck: true,
+        granteeAttestations: new Map(),
+        forumSetting: "House",
+      });
+      assert.equal(served.ok, true, `${name} serving`);
+    }
+    const falseFollowing = [
+      "(1) The Clerk applies the following notice book only in the Chamber.",
+      "(2) A member may—",
+      "(a) withdraw a notice of motion; or",
+      "(b) amend a notice of motion.",
+    ].join("\n");
+    const falseText = "The Clerk applies the following notice book only in the Chamber. A member may— withdraw a notice of motion";
+    assert.equal(held(falseFollowing, falseText, claim, null), "verify_holder_asked", "following inside an independent rule");
+    const falseServed = verifyClaimSupport({
+      question,
+      answerText: `Bottom line:\n${falseText}. [SO 9094]`,
+      authorities: [unitFor(falseFollowing)],
+      askedAct: null,
+      corpus: { editionOk: true },
+      producerViews: [producerView([unitFor(falseFollowing)])],
+      routeAuthoredLines: new Set<string>(),
+      governingCheck: true,
+      granteeAttestations: new Map(),
+      forumSetting: "House",
+    });
+    assert.equal(falseServed.ok, false, "following inside an independent rule stays refused");
     assert.equal(held(lead, leadItem, leadClaim, null), null, "lead with the chosen grant");
     assert.equal(held(lead, leadItem, leadClaim, bundle), null, "bundle lead with the chosen grant");
     const clerkBundle = built(clerk, "A member may— withdraw a notice of motion");
