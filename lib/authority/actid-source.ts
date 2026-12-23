@@ -9,6 +9,9 @@ export const PINNED_ACTID_SOURCE_SHA256 = "ba3651cb338509709d2ca9b9b00168d47540d
 /** Repo-relative path of the adopted act-id source. */
 export const DEFAULT_ACTID_SOURCE_PATH = "data/authority/ACTID-SOURCE-v2-rev-c.json";
 
+/** Repo-relative path of the committed standing-order text used to copy limiting words. */
+const STANDING_ORDER_SECTIONS_PATH = "data/sources/standing-orders-2026-old-pack-sections.json";
+
 const FORMAT = "actid-source-v2-rev-c";
 
 export type ActIdSource = {
@@ -293,7 +296,29 @@ export type SplitAttachmentSource = ActIdSource & {
   readonly splitLedger: SplitLedger | null;
 };
 
+/** Legal words copied from the public source. Review labels are not part of this object. */
 export type SplitAttachmentQualifications = {
+  /** Verbatim words that limit the act, including a consequence word and a proviso when the source has them. */
+  readonly act: string;
+  /** Verbatim words that limit the subject, including the antecedent trigger or the joined criteria when the source requires them. */
+  readonly subject: string;
+  /** Verbatim span that keeps the act, the subject, and any source limiter together. */
+  readonly text: string;
+  /** The ruling's own pinned words, carried whole. */
+  readonly rulingText: string;
+};
+
+/**
+ * Ruling key to that ruling's own public words.
+ * The expected hash of these words is held by the resolver, not stored on this object.
+ */
+export type SplitRulingSource = Readonly<Record<string, string>>;
+
+/** Absent until an approved public ruling source is pinned. A hash supplied with the rulings is not this pin. */
+export const HELD_RULING_SOURCE_SHA256: string | null = null;
+
+/** Internal review records. These are not legal qualifications. */
+export type SplitAttachmentReview = {
   readonly limbOrParagraph: string;
   readonly provisoOrChapeau: string;
   readonly scopeText: string;
@@ -319,6 +344,7 @@ export type SplitAttachment = {
   readonly actId: string;
   readonly pinMulti: boolean;
   readonly qualifications: SplitAttachmentQualifications;
+  readonly review: SplitAttachmentReview;
   readonly evidence: SplitAttachmentEvidence;
 };
 
@@ -345,10 +371,10 @@ export type SplitAttachmentReason =
   | "SPLIT_ACT_ABSENT"
   | "SPLIT_AMBIGUOUS"
   | "SPLIT_PIN_INCONSISTENT"
-  | "SPLIT_QUALIFICATION_MISSING";
+  | "SPLIT_QUALIFICATION_MISSING"
+  | "SPLIT_RESOLVER_FAILED";
 
 export type SplitAttachmentResolution = {
-  readonly actId: string | null;
   readonly reason: SplitAttachmentReason;
   readonly attachment: SplitAttachment | null;
 };
@@ -672,7 +698,7 @@ function actBelongsToUnit(actId: string, unitKey: string): boolean {
 }
 
 function splitRefusal(reason: SplitAttachmentReason): SplitAttachmentResolution {
-  return Object.freeze({ actId: null, reason, attachment: null });
+  return Object.freeze({ reason, attachment: null });
 }
 
 function copyNonBlankNotes(value: unknown): string[] | null {
@@ -740,13 +766,384 @@ export function loadSplitAttachmentSource(
   }
 }
 
+const CONSEQUENCE_WORD = /\b(?:must|shall|may|will)\s+(?:then|accordingly|therefore)\b|(?:^|\s)(?:Then|Accordingly|Therefore)\b/;
+const LIMITER_WORD = /\b(?:only|unless|except|whenever|relating to|provided that|subject to|if|when|where)\b/i;
+const LETTER_ITEM = /\(([a-z])\)/g;
+type Span = { start: number; end: number };
+
+let packByHash: Map<string, string> | null = null;
+
+function textSha256(value: string): string {
+  return sha256Hex(new TextEncoder().encode(value));
+}
+
+function standingOrderSectionsPath(): string | null {
+  const modulePath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", STANDING_ORDER_SECTIONS_PATH);
+  if (existsSync(modulePath)) return modulePath;
+  const cwdPath = path.resolve(process.cwd(), STANDING_ORDER_SECTIONS_PATH);
+  if (existsSync(cwdPath)) return cwdPath;
+  return null;
+}
+
+function loadPackByHash(): Map<string, string> {
+  const found = new Map<string, string>();
+  const selected = standingOrderSectionsPath();
+  if (selected === null) return found;
+  try {
+    const parsed: unknown = JSON.parse(readFileSync(selected, "utf8"));
+    const document = asRecord(parsed);
+    if (document === null || !Array.isArray(document.sections)) return found;
+    for (const entry of document.sections) {
+      const section = asRecord(entry);
+      if (section === null || typeof section.content !== "string") continue;
+      const hash = textSha256(section.content);
+      if (!found.has(hash)) found.set(hash, section.content);
+    }
+  } catch {
+    return found;
+  }
+  return found;
+}
+
+function packSection(hash: string): string | null {
+  if (packByHash === null) packByHash = loadPackByHash();
+  return packByHash.get(hash) ?? null;
+}
+
 /**
- * Attach a ruling label using the public split ledger, or refuse.
- * An incomplete attachment returns no act id and does not use the ordinary resolver.
+ * Public section text whose bytes match the unit pin.
+ * An embedded section_content is used only when its hash matches that pin.
+ * Otherwise the committed standing-order pack is used.
  */
-export function resolveSplitAttachment(
+function sectionContent(unit: Record<string, unknown>): string | null {
+  const pinned = unit.section_content_sha256;
+  if (!isSha256Hex(pinned)) return null;
+  if (Object.hasOwn(unit, "section_content") && unit.section_content !== undefined && unit.section_content !== null) {
+    if (typeof unit.section_content !== "string") return null;
+    if (textSha256(unit.section_content) !== pinned) return null;
+    return unit.section_content;
+  }
+  return packSection(pinned);
+}
+
+function rulingSourcePin(rulings: Readonly<Record<string, string>>): string | null {
+  const body: Record<string, string> = {};
+  const keys = Object.keys(rulings);
+  if (keys.length === 0) return null;
+  for (const key of keys) {
+    if (!RULING_KEY.test(key)) return null;
+    const text = rulings[key];
+    if (typeof text !== "string" || text.length === 0) return null;
+    body[key] = text;
+  }
+  return textSha256(canonicalJson(body));
+}
+
+const REVIEW_LABEL = /\b(?:UNIT_[A-Z0-9_]+|SAME_PAGE_[A-Z0-9_]+|RANGE_REFERENCE|SPLIT BY)\b|\bkept whole\b|\bchapeau:/i;
+
+const SPELLED_STANDING_ORDER = new RegExp(`^Standing Order (\\d+[A-Za-z]*)(${PIN_TAIL})$`);
+
+/** A bracket is operative when it cites a Standing Order, abbreviated or spelled out. */
+function isBracketedStandingOrder(bracket: string): boolean {
+  const parsed = parseLabel(bracket);
+  if (parsed !== null && parsed.kind === "pin" && parsed.unit.startsWith("so-")) return true;
+  if (!bracket.startsWith("[") || !bracket.endsWith("]")) return false;
+  const body = bracket.slice(1, -1);
+  if (body.length === 0 || body !== body.trim() || body.includes("[") || body.includes("]")) return false;
+  return SPELLED_STANDING_ORDER.test(body);
+}
+
+function bracketsAreStandingOrderReferences(text: string): boolean {
+  let index = 0;
+  while (index < text.length) {
+    const open = text.indexOf("[", index);
+    const close = text.indexOf("]", index);
+    if (open === -1 && close === -1) return true;
+    if (open === -1 || close === -1 || close < open) return false;
+    if (!isBracketedStandingOrder(text.slice(open, close + 1))) return false;
+    index = close + 1;
+  }
+  return true;
+}
+
+function inTestRunner(): boolean {
+  const context = process.env.NODE_TEST_CONTEXT;
+  return typeof context === "string" && context.startsWith("child");
+}
+
+/**
+ * Carry the ruling's own words only when they match the held pin and are copied whole.
+ * A bracketed Standing Order reference in those words is kept. A review-note bracket or other review label is refused.
+ * `heldPin` is the resolver constant, or the synthetic pin supplied by the test runner. A hash on `rulings` is ignored.
+ */
+function acceptedRulingText(
+  ruling: Record<string, unknown>,
+  rulingKey: string,
+  rulings: SplitRulingSource | null | undefined,
+  heldPin: string | null | undefined,
+): string | null {
+  const expected = heldPin === undefined ? HELD_RULING_SOURCE_SHA256 : heldPin;
+  if (!isSha256Hex(expected)) return null;
+  if (rulings === null || rulings === undefined || !isPlainObject(rulings)) return null;
+  const pin = rulingSourcePin(rulings);
+  if (pin === null || pin !== expected) return null;
+  const own = rulings[rulingKey];
+  if (typeof own !== "string" || own.length === 0) return null;
+  if (ruling.public_text !== own) return null;
+  if (!bracketsAreStandingOrderReferences(own) || REVIEW_LABEL.test(own)) return null;
+  return own;
+}
+
+function trimSpan(source: string, span: Span): Span {
+  let start = span.start;
+  let end = span.end;
+  while (start < end && /\s/.test(source[start] ?? "")) start += 1;
+  while (end > start && /\s/.test(source[end - 1] ?? "")) end -= 1;
+  return { start, end };
+}
+
+function cut(source: string, span: Span): string {
+  const trimmed = trimSpan(source, span);
+  return source.slice(trimmed.start, trimmed.end);
+}
+
+function sentenceBounds(source: string): Span[] {
+  const spans: Span[] = [];
+  let start = 0;
+  for (let index = 0; index < source.length; index += 1) {
+    const char = source[index];
+    const boundary = char === "." || char === "!" || char === "?";
+    if (!boundary) continue;
+    if (index + 1 !== source.length && !/\s/.test(source[index + 1] ?? "")) continue;
+    if (source.slice(start, index + 1).trim().length > 0) spans.push({ start, end: index + 1 });
+    let next = index + 1;
+    while (next < source.length && /\s/.test(source[next] ?? "")) next += 1;
+    start = next;
+    index = next - 1;
+  }
+  if (start < source.length && source.slice(start).trim().length > 0) spans.push({ start, end: source.length });
+  return spans;
+}
+
+function findVerbatim(source: string, needle: string): Span | null {
+  const wanted = needle.replace(/\s+/g, " ").trim();
+  if (wanted.length === 0) return null;
+  let norm = "";
+  const map: number[] = [];
+  let pending = -1;
+  for (let index = 0; index < source.length; index += 1) {
+    const char = source[index] ?? "";
+    if (/\s/.test(char)) {
+      if (norm.length > 0 && pending < 0) pending = index;
+      continue;
+    }
+    if (pending >= 0) {
+      norm += " ";
+      map.push(pending);
+      pending = -1;
+    }
+    norm += char;
+    map.push(index);
+  }
+  const at = norm.indexOf(wanted);
+  if (at < 0) return null;
+  const start = map[at];
+  const last = map[at + wanted.length - 1];
+  if (start === undefined || last === undefined) return null;
+  return { start, end: last + 1 };
+}
+
+function findScopeSpan(source: string, scope: string): Span | null {
+  const cleaned = scope.replace(/\[[^\]]*\]/g, " ").replace(/\s+/g, " ").trim();
+  const words = cleaned.split(" ").filter((word) => word.length > 0);
+  if (words.length === 0) return null;
+  const minimum = Math.min(3, words.length);
+  for (let drop = 0; drop <= words.length - minimum; drop += 1) {
+    const span = findVerbatim(source, words.slice(drop).join(" "));
+    if (span) return span;
+  }
+  return null;
+}
+
+function joinerBefore(source: string, index: number): "and" | "or" | null {
+  const match = /\b(and|or)\b\s*$/.exec(source.slice(0, index));
+  if (match === null) return null;
+  if (match[1] === "and" || match[1] === "or") return match[1];
+  return null;
+}
+
+function letterItems(source: string): Array<{ mark: string; index: number }> {
+  const items: Array<{ mark: string; index: number }> = [];
+  LETTER_ITEM.lastIndex = 0;
+  let match = LETTER_ITEM.exec(source);
+  while (match) {
+    const index = match.index;
+    if (index === 0 || /\s/.test(source[index - 1] ?? "")) items.push({ mark: match[0], index });
+    match = LETTER_ITEM.exec(source);
+  }
+  return items;
+}
+
+function provisionStart(source: string, firstItemIndex: number): number {
+  const before = source.slice(0, firstItemIndex);
+  const marker = /\((\d+[A-Za-z]*)\)/g;
+  let start = 0;
+  let match = marker.exec(before);
+  while (match) {
+    if (match.index === 0 || /\s/.test(source[match.index - 1] ?? "")) start = match.index;
+    match = marker.exec(before);
+  }
+  return start;
+}
+
+function provisionEnd(source: string, lastItemIndex: number): number {
+  const after = source.slice(lastItemIndex);
+  const next = /\n\s*\(\d+[A-Za-z]*\)/.exec(after);
+  if (next === null || next.index === undefined || next.index === 0) return source.length;
+  return lastItemIndex + next.index;
+}
+
+type ListCarry = { kind: "and" | "or"; provision: Span; item: Span };
+
+function listCarry(source: string, marker: string): ListCarry | null {
+  const items = letterItems(source);
+  const placed = items.find((item) => item.mark === marker);
+  if (placed === undefined) return null;
+  const run: Array<{ mark: string; index: number }> = [placed];
+  const placedAt = items.indexOf(placed);
+  const joiners: Array<"and" | "or"> = [];
+  for (let index = placedAt - 1; index >= 0; index -= 1) {
+    const item = items[index];
+    if (item === undefined) break;
+    const joiner = joinerBefore(source, items[index + 1]?.index ?? placed.index);
+    if (joiner === null) break;
+    run.unshift(item);
+    joiners.unshift(joiner);
+  }
+  for (let index = placedAt + 1; index < items.length; index += 1) {
+    const item = items[index];
+    if (item === undefined) break;
+    const joiner = joinerBefore(source, item.index);
+    if (joiner === null) break;
+    run.push(item);
+    joiners.push(joiner);
+  }
+  if (run.length < 2 || joiners.length === 0) return null;
+  if (joiners.some((joiner) => joiner !== joiners[0])) return null;
+  const kind = joiners[0];
+  if (kind !== "and" && kind !== "or") return null;
+  const first = run[0];
+  const last = run[run.length - 1];
+  if (first === undefined || last === undefined) return null;
+  const next = items[items.indexOf(last) + 1];
+  const itemEnd = next === undefined ? provisionEnd(source, last.index) : next.index;
+  return {
+    kind,
+    provision: { start: provisionStart(source, first.index), end: provisionEnd(source, last.index) },
+    item: { start: placed.index, end: itemEnd },
+  };
+}
+
+function splitAtLimiter(text: string): { act: string; subject: string } | null {
+  const match = LIMITER_WORD.exec(text);
+  if (match === null || match.index === undefined) return null;
+  if (match.index === 0) {
+    const fronted = /^(whenever|if|when|where|only)\b[^,]*,\s+/i.exec(text);
+    if (fronted === null) return null;
+    const subject = text.slice(0, fronted[0].length).trim();
+    const act = text.slice(fronted[0].length).trim();
+    if (act.length === 0 || subject.length === 0) return null;
+    return { act, subject };
+  }
+  const act = text.slice(0, match.index).trim();
+  const subject = text.slice(match.index).trim();
+  if (act.length === 0 || subject.length === 0) return null;
+  return { act, subject };
+}
+
+function withRulingText(qualifications: Omit<SplitAttachmentQualifications, "rulingText">): Omit<SplitAttachmentQualifications, "rulingText"> | null {
+  if (/\bonly\b/.test(qualifications.text) && !/\bonly\b/.test(qualifications.act) && !/\bonly\b/.test(qualifications.subject)) {
+    return null;
+  }
+  if (!qualifications.text.includes(qualifications.act) || !qualifications.text.includes(qualifications.subject)) return null;
+  return qualifications;
+}
+
+function carryConsequence(source: string, limb: Span): Omit<SplitAttachmentQualifications, "rulingText"> | null {
+  const sentences = sentenceBounds(source);
+  const duty = sentences.find((span) => span.end > limb.start && span.start < limb.end && CONSEQUENCE_WORD.test(cut(source, span)));
+  if (duty === undefined) return null;
+  const previous = [...sentences].reverse().find((span) => span.end <= duty.start);
+  if (previous === undefined) return null;
+  const act = cut(source, duty);
+  const subject = cut(source, previous);
+  const text = cut(source, { start: previous.start, end: duty.end });
+  if (!CONSEQUENCE_WORD.test(act) || !text.includes(subject) || !text.includes(act)) return null;
+  return withRulingText({ act, subject, text });
+}
+
+function carryList(source: string, list: ListCarry): Omit<SplitAttachmentQualifications, "rulingText"> | null {
+  const text = cut(source, list.provision);
+  const item = cut(source, list.item);
+  if (list.kind === "and") {
+    const split = splitAtLimiter(text);
+    if (split === null) return null;
+    if (!/\band\b/.test(split.subject) && !/\band\b/.test(split.act)) return null;
+    if (!split.subject.includes(item.trim()) && !split.act.includes(item.trim()) && !text.includes(item.trim())) return null;
+    return withRulingText({ act: split.act, subject: split.subject, text });
+  }
+  const chapeau = cut(source, { start: list.provision.start, end: list.item.start });
+  const limiter = LIMITER_WORD.exec(chapeau);
+  const act = limiter === null || limiter.index === undefined ? chapeau.trim() : chapeau.slice(0, limiter.index + limiter[0].length).trim();
+  const subject = item.trim();
+  if (act.length === 0 || subject.length === 0) return null;
+  if (!text.includes(act) || !text.includes(subject)) return null;
+  return withRulingText({ act, subject, text });
+}
+
+function carryLimb(source: string, limb: Span): Omit<SplitAttachmentQualifications, "rulingText"> | null {
+  const before = source.slice(0, limb.start);
+  const joiner = /\b(and|or)\b\s*$/.exec(before);
+  const start = joiner === null || joiner.index === undefined ? limb.start : joiner.index;
+  const text = cut(source, { start, end: limb.end });
+  const split = splitAtLimiter(text);
+  if (split === null) return null;
+  if (joiner !== null && joiner[1] === "and" && !/\band\b/.test(text)) return null;
+  return withRulingText({ act: split.act, subject: split.subject, text });
+}
+
+function markerOf(label: string): string | null {
+  const match = /^\(([a-z])\)$/.exec(label.trim());
+  if (match === null) return null;
+  return match[0];
+}
+
+/**
+ * Copy the placed limb's limiting words from the public section.
+ * A following-consequence duty keeps the previous sentence.
+ * A limb joined to its siblings by "and" keeps that conjunctive marker.
+ * Returns null when those words cannot be copied verbatim.
+ */
+function carryQualifications(source: string, limbLabel: string, scopeText: string): Omit<SplitAttachmentQualifications, "rulingText"> | null {
+  const marker = markerOf(limbLabel);
+  if (marker !== null) {
+    const list = listCarry(source, marker);
+    if (list !== null) {
+      const carried = carryList(source, list);
+      if (carried !== null) return carried;
+    }
+  }
+  const limb = findScopeSpan(source, scopeText);
+  if (limb === null) return null;
+  if (CONSEQUENCE_WORD.test(cut(source, limb))) return carryConsequence(source, limb);
+  return carryLimb(source, limb);
+}
+
+function resolveSplitAttachmentInner(
   source: SplitAttachmentSource | ActIdSource | null,
   label: string,
+  rulings: SplitRulingSource | null | undefined,
+  heldRulingSourceSha256: string | null | undefined,
 ): SplitAttachmentResolution {
   if (source === null) return splitRefusal("SPLIT_SOURCE_ABSENT");
   if (!Object.hasOwn(source, "splitLedger")) return splitRefusal("SPLIT_LEDGER_ABSENT");
@@ -836,13 +1233,31 @@ export function resolveSplitAttachment(
   const rulingNotes = copyNonBlankNotes(ruling.notes);
   const unitNotes = copyUnitNotes(unit);
   if (rulingNotes === null || unitNotes === null) return splitRefusal("SPLIT_QUALIFICATION_MISSING");
+  const section = sectionContent(unit);
+  if (section === null) return splitRefusal("SPLIT_QUALIFICATION_MISSING");
+  const carried = carryQualifications(section, limbOrParagraph, scopeText);
+  const rulingText = acceptedRulingText(ruling, rulingKey, rulings, heldRulingSourceSha256);
+  if (carried === null || rulingText === null) return splitRefusal("SPLIT_QUALIFICATION_MISSING");
+  if (carried.act.trim().length === 0 || carried.subject.trim().length === 0 || carried.text.trim().length === 0) {
+    return splitRefusal("SPLIT_QUALIFICATION_MISSING");
+  }
+  if (carried.act === actId || carried.subject === actId || carried.text === actId || rulingText === actId) {
+    return splitRefusal("SPLIT_QUALIFICATION_MISSING");
+  }
+  const qualifications: SplitAttachmentQualifications = Object.freeze({
+    act: carried.act,
+    subject: carried.subject,
+    text: carried.text,
+    rulingText,
+  });
   const attachment: SplitAttachment = Object.freeze({
     rulingKey,
     unitKey,
     pinKey,
     actId,
     pinMulti: pin.multi,
-    qualifications: Object.freeze({
+    qualifications,
+    review: Object.freeze({
       limbOrParagraph,
       provisoOrChapeau,
       scopeText,
@@ -860,7 +1275,41 @@ export function resolveSplitAttachment(
       sectionContentSha256,
     }),
   });
-  return Object.freeze({ actId, reason: "SPLIT_ATTACHED", attachment });
+  return Object.freeze({ reason: "SPLIT_ATTACHED", attachment });
+}
+
+/**
+ * Attach a ruling label using the public split ledger, or refuse.
+ * An incomplete attachment returns no act id and does not use the ordinary resolver.
+ * The held ruling-source pin is `HELD_RULING_SOURCE_SHA256`. A caller cannot replace it.
+ */
+export function resolveSplitAttachment(
+  source: SplitAttachmentSource | ActIdSource | null,
+  label: string,
+  rulings?: SplitRulingSource | null,
+): SplitAttachmentResolution {
+  try {
+    return resolveSplitAttachmentInner(source, label, rulings, HELD_RULING_SOURCE_SHA256);
+  } catch {
+    return splitRefusal("SPLIT_RESOLVER_FAILED");
+  }
+}
+
+/**
+ * Same attachment check with a synthetic held pin. Available only while the Node test runner is executing this process.
+ */
+export function resolveSplitAttachmentForTest(
+  source: SplitAttachmentSource | ActIdSource | null,
+  label: string,
+  rulings: SplitRulingSource | null | undefined,
+  heldPin: string,
+): SplitAttachmentResolution {
+  if (!inTestRunner()) throw new Error("The held ruling-source pin cannot be replaced");
+  try {
+    return resolveSplitAttachmentInner(source, label, rulings, heldPin);
+  } catch {
+    return splitRefusal("SPLIT_RESOLVER_FAILED");
+  }
 }
 
 /** Compare two ruling labels by split-attachment act id. A refusal on either side is code-unknown. */
@@ -868,11 +1317,33 @@ export function compareSplitAttachments(
   source: SplitAttachmentSource | ActIdSource | null,
   labelA: string,
   labelB: string,
+  rulings?: SplitRulingSource | null,
 ): ActComparison {
-  const left = resolveSplitAttachment(source, labelA);
-  const right = resolveSplitAttachment(source, labelB);
+  const left = resolveSplitAttachment(source, labelA, rulings);
+  const right = resolveSplitAttachment(source, labelB, rulings);
   if (left.reason !== "SPLIT_ATTACHED" || right.reason !== "SPLIT_ATTACHED") return "code-unknown";
-  if (left.actId === null || right.actId === null) return "code-unknown";
-  if (left.actId === right.actId) return "same";
+  const leftAct = left.attachment?.actId ?? null;
+  const rightAct = right.attachment?.actId ?? null;
+  if (leftAct === null || rightAct === null) return "code-unknown";
+  if (leftAct === rightAct) return "same";
+  return "different";
+}
+
+/** Same comparison with a synthetic held pin. Available only while the Node test runner is executing this process. */
+export function compareSplitAttachmentsForTest(
+  source: SplitAttachmentSource | ActIdSource | null,
+  labelA: string,
+  labelB: string,
+  rulings: SplitRulingSource | null | undefined,
+  heldPin: string,
+): ActComparison {
+  if (!inTestRunner()) throw new Error("The held ruling-source pin cannot be replaced");
+  const left = resolveSplitAttachmentForTest(source, labelA, rulings, heldPin);
+  const right = resolveSplitAttachmentForTest(source, labelB, rulings, heldPin);
+  if (left.reason !== "SPLIT_ATTACHED" || right.reason !== "SPLIT_ATTACHED") return "code-unknown";
+  const leftAct = left.attachment?.actId ?? null;
+  const rightAct = right.attachment?.actId ?? null;
+  if (leftAct === null || rightAct === null) return "code-unknown";
+  if (leftAct === rightAct) return "same";
   return "different";
 }
