@@ -329,10 +329,30 @@ export function indexClauseSentences(content: string): IndexedSentence[] {
 export function locateOperativeClause(content: string, quote: string, sectionKey: string): { locator: string; text: string } | null {
   const needle = p924Normalize(quote);
   if (!needle) return null;
-  const hits = indexClauseSentences(content).filter((sentence) => p924Normalize(sentence.text).includes(needle));
-  if (hits.length !== 1) return null;
-  const hit = hits[0];
+  const indexed = indexClauseSentences(content);
+  const hits = indexed.filter((sentence) => p924Normalize(sentence.text).includes(needle));
+  if (hits.length > 1) return null;
+  let hit = hits[0];
+  if (!hit) {
+    const composed = indexed
+      .map((sentence) => composeMayLeadItem(content, sentence))
+      .filter((sentence): sentence is IndexedSentence => sentence !== null && p924Normalize(sentence.text).includes(needle));
+    if (composed.length !== 1) return null;
+    hit = composed[0];
+  } else {
+    hit = composeMayLeadItem(content, hit) ?? hit;
+  }
   return { locator: `${sectionKey}#${hit.path}@s${hit.index}`, text: hit.text };
+}
+
+function composeMayLeadItem(content: string, sentence: IndexedSentence): IndexedSentence | null {
+  const parent = parentMarkerPath(sentence.path);
+  if (!parent) return null;
+  const lead = indexClauseSentences(content).find((item) => item.path === parent && isMayLead(item.text));
+  if (!lead) return null;
+  const itemBody = clauseBody(sentence.text);
+  if (/\bmay\b/i.test(itemBody)) return null;
+  return { path: sentence.path, index: sentence.index, text: `${clauseBody(lead.text)} ${itemBody}` };
 }
 
 function sentenceAtLocator(content: string, locator: string): IndexedSentence | null {
@@ -1021,23 +1041,25 @@ export function verifyV1AttestationForUnit(
     if (bundle.paramsVersion !== ATTEST_PARAMS_VERSION) return false;
     const located = sentenceAtLocator(unit.sectionContent, bundle.attestation.clauseLocator);
     if (!located) return false;
-    if (p924Normalize(located.text) !== p924Normalize(bundle.clauseText)) return false;
-    const sameText = indexClauseSentences(unit.sectionContent).filter((sentence) => p924Normalize(sentence.text) === p924Normalize(bundle.clauseText));
+    const composed = composeMayLeadItem(unit.sectionContent, located);
+    const clauseText = composed && p924Normalize(composed.text) === p924Normalize(bundle.clauseText) ? composed.text : located.text;
+    if (p924Normalize(clauseText) !== p924Normalize(bundle.clauseText)) return false;
+    const sameText = indexClauseSentences(unit.sectionContent).filter((sentence) => p924Normalize(sentence.text) === p924Normalize(located.text));
     if (sameText.length !== 1) return false;
     if (sameText[0]?.path !== located.path || sameText[0]?.index !== located.index) return false;
     const v2 = v2On(options?.v2);
-    const extracted = extractClausePredicate(located.text, unit.path ?? [], unit.heading ?? null, { v2 });
+    const extracted = extractClausePredicate(clauseText, unit.path ?? [], unit.heading ?? null, { v2 });
     if (!extracted) return false;
     if (extracted.formEnum !== bundle.attestation.formEnum) return false;
     if (!agrees(extracted, bundle.verifyFields)) return false;
-    const qualifiers = qualifiersForHonour(located.text, unit.sectionContent, bundle.attestation.clauseLocator, extracted.formEnum, v2);
+    const qualifiers = qualifiersForHonour(clauseText, unit.sectionContent, bundle.attestation.clauseLocator, extracted.formEnum, v2);
     if (!qualifiersEqual(qualifiers, bundle.attestation.requiredQualifiers)) return false;
     const recomputed = predicateInputHash({
       schemaVersion: schemaVersionString(),
       unitId: unit.sectionId,
       sectionContent: unit.sectionContent,
       clauseLocator: bundle.attestation.clauseLocator,
-      clauseText: located.text,
+      clauseText,
       formEnum: extracted.formEnum,
       detActor: extracted.detActor,
       detAction: extracted.detAction,
@@ -1050,17 +1072,25 @@ export function verifyV1AttestationForUnit(
     if (!hashesEqual(recomputed, bundle.attestation.predicateInputHash)) return false;
     if (!v2) return v1Tail(extracted, bundle, question, setting);
     if (extracted.formEnum === "NAMED_ACTOR_MAY") return v1Tail(extracted, bundle, question, setting);
-    return deferredHonour(extracted, bundle, unit, question, setting, located.text);
+    return deferredHonour(extracted, bundle, unit, question, setting, clauseText);
   } catch {
     return false;
   }
 }
 
-export function spanWithinAttestedClause(spanText: string, content: string, bundle: GranteeAttestationBundle): boolean {
+function attestedClauseText(content: string, bundle: GranteeAttestationBundle): string | null {
   const located = sentenceAtLocator(content, bundle.attestation.clauseLocator);
-  if (!located) return false;
-  if (p924Normalize(located.text) !== p924Normalize(bundle.clauseText)) return false;
-  return spanInsideOneClause(spanText, located.text);
+  if (!located) return null;
+  const composed = composeMayLeadItem(content, located);
+  if (composed && p924Normalize(composed.text) === p924Normalize(bundle.clauseText)) return composed.text;
+  if (p924Normalize(located.text) === p924Normalize(bundle.clauseText)) return located.text;
+  return null;
+}
+
+export function spanWithinAttestedClause(spanText: string, content: string, bundle: GranteeAttestationBundle): boolean {
+  const clauseText = attestedClauseText(content, bundle);
+  if (!clauseText) return false;
+  return spanInsideOneClause(spanText, clauseText);
 }
 
 function spanInsideOneClause(spanText: string, clauseText: string): boolean {
@@ -1143,28 +1173,31 @@ function isDutyText(text: string, path: readonly string[], heading: string | nul
   return extractClausePredicate(text, path, heading, { v2: true })?.formEnum === "NAMED_ACTOR_DUTY";
 }
 
-function previousSiblingText(content: string, path: string): string | null {
+function siblingPaths(content: string, path: string): string[] {
   const parts = markerParts(path);
-  if (parts.length === 0) return null;
+  if (parts.length === 0) return [];
   const parent = parts.slice(0, -1);
-  const groups = new Map<string, string[]>();
   const order: string[] = [];
   for (const sentence of indexClauseSentences(content)) {
     const markers = markerParts(sentence.path);
     if (markers.length !== parts.length) continue;
     if (parent.some((marker, index) => markers[index] !== marker)) continue;
-    if (!groups.has(sentence.path)) {
-      groups.set(sentence.path, [sentence.text]);
-      order.push(sentence.path);
-    } else {
-      groups.get(sentence.path)?.push(sentence.text);
-    }
+    if (!order.includes(sentence.path)) order.push(sentence.path);
   }
+  return order;
+}
+
+function previousSiblingPath(content: string, path: string): string | null {
+  const order = siblingPaths(content, path);
   const index = order.indexOf(path);
   if (index <= 0) return null;
-  const previous = order[index - 1];
+  return order[index - 1] ?? null;
+}
+
+function previousSiblingText(content: string, path: string): string | null {
+  const previous = previousSiblingPath(content, path);
   if (!previous) return null;
-  return (groups.get(previous) ?? []).join(" ");
+  return indexClauseSentences(content).filter((sentence) => sentence.path === previous).map((sentence) => sentence.text).join(" ") || null;
 }
 
 type SourceGrant = { text: string; order: number; path: string; index: number; leadPath?: string };
@@ -1363,18 +1396,24 @@ function clauseBody(text: string): string {
   return text.replace(/^\([^)]+\)\s*/, "").trim();
 }
 
+function spanStem(text: string): string {
+  return p924Normalize(clauseBody(text)).replace(/[;,]?\s+(?:or|and)$/i, "").replace(/[;,]+$/g, "").trim();
+}
+
 function spanWithinGrant(spanText: string, grant: SourceGrant, content: string): boolean {
   const parent = grant.leadPath ?? parentMarkerPath(grant.path);
+  const aboveLead = grant.leadPath ? previousSiblingPath(content, grant.leadPath) : null;
   const span = p924Normalize(spanText);
   const covered = indexClauseSentences(content).filter((sentence) => {
-    const body = p924Normalize(clauseBody(sentence.text));
+    const body = spanStem(sentence.text);
     return body.length > 0 && span.includes(body);
   });
   if (covered.length > 0) {
     const hasGrant = covered.some((sentence) => sentence.path === grant.path && sentence.index === grant.index);
     const allowed = covered.every((sentence) =>
       (sentence.path === grant.path && sentence.index === grant.index)
-      || (parent !== null && sentence.path === parent));
+      || (parent !== null && sentence.path === parent)
+      || (aboveLead !== null && sentence.path === aboveLead));
     return hasGrant && allowed;
   }
   return spanInsideOneClause(spanText, grant.text);
@@ -1414,16 +1453,16 @@ export function spanWithinAttestedGrant(input: {
 }
 
 export function servedClaimHonoursQualifiers(claim: string, content: string, bundle: GranteeAttestationBundle): boolean {
-  const located = sentenceAtLocator(content, bundle.attestation.clauseLocator);
-  if (!located) return false;
+  const clauseText = attestedClauseText(content, bundle);
+  if (!clauseText) return false;
   const recomputed = governingCheckV2Active()
-    ? qualifiersForHonour(located.text, content, bundle.attestation.clauseLocator, bundle.attestation.formEnum, true)
-    : requiredQualifierSpans(located.text);
+    ? qualifiersForHonour(clauseText, content, bundle.attestation.clauseLocator, bundle.attestation.formEnum, true)
+    : requiredQualifierSpans(clauseText);
   if (!qualifiersEqual(recomputed, bundle.attestation.requiredQualifiers)) return false;
   const normalizedClaim = p924Normalize(claim);
   if (!recomputed.every((span) => normalizedClaim.includes(p924Normalize(span)))) return false;
   const claimOnly = /\bonly\b/i.test(normalizedClaim);
-  const clauseOnly = /\bonly\b/i.test(p924Normalize(located.text));
+  const clauseOnly = /\bonly\b/i.test(p924Normalize(clauseText));
   if (claimOnly && !clauseOnly) return false;
   return true;
 }

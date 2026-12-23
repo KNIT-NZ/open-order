@@ -1000,6 +1000,69 @@ test("agentless and limiting passives, another bundle form, and a chapeau-only s
   });
 });
 
+test("a chapeau above a lead stays with the chosen grant when the claim honours it", () => {
+  const question = "Can a member withdraw a notice of motion?";
+  const content = [
+    "(1) The following rules apply until the notice is called.",
+    "(2) A member may—",
+    "(a) withdraw a notice of motion; or",
+    "(b) amend a notice of motion.",
+  ].join("\n");
+  const witness = "The following rules apply until the notice is called. A member may— withdraw a notice of motion";
+  const dropped = "A member may— withdraw a notice of motion";
+  const whole = "The following rules apply until the notice is called. A member may— withdraw a notice of motion; or amend a notice of motion.";
+  const unit = {
+    sectionId: "so-9094",
+    citationLabel: "SO 9094",
+    documentCorpus: "standing_orders" as const,
+    heading: HEADING,
+    path: [...PATH],
+    sectionContent: content,
+  };
+  const held = (text: string, claim: string, bundle: GranteeAttestationBundle | null) => checkHolder(
+    { proposition: claim, text: claim, isFirstBottomLine: false },
+    { unit, citation: "SO 9094", text, scope: text, kind: "sentence", listItems: [] },
+    question,
+    { governingCheck: true, attestations: new Map(bundle ? [[unit.sectionId, bundle]] : []), setting: "House", servedClaim: claim },
+  );
+  const built = () => {
+    const bundle = buildGranteeAttestationBundle({
+      candidate: { sectionId: "so-9094", sectionKey: "so-9094", heading: HEADING, path: PATH, sectionContent: content },
+      assessment: {
+        operativeRuleQuote: "A member may— withdraw a notice of motion",
+        actorInRule: "member",
+        actionInRule: "withdraw",
+        forumInRule: "house",
+        governsDirectly: true,
+      },
+      params: HYBRID_RETRIEVAL_PARAMS,
+    });
+    assert.equal(bundle?.attestation.formEnum, "NAMED_ACTOR_MAY");
+    return bundle;
+  };
+  withFlags("1", "1", "1", () => {
+    const bundle = built();
+    assert.ok(bundle);
+    assert.equal(verifyV1AttestationForUnit(bundle, unit, question, "House"), true);
+    assert.equal(held(witness, witness, null), null, "no bundle chapeau with the grant");
+    assert.equal(held(witness, dropped, null), "verify_holder_asked", "no bundle drops the chapeau");
+    assert.equal(held(whole, witness, null), "verify_holder_asked", "no bundle whole order");
+    assert.equal(held(witness, witness, bundle), null, "bundle chapeau with the grant");
+    assert.equal(held(witness, dropped, bundle), "verify_holder_asked", "bundle drops the chapeau");
+    assert.equal(held(whole, witness, bundle), "verify_holder_asked", "bundle whole order");
+  });
+  withFlags("1", "1", undefined, () => {
+    const bundle = built();
+    assert.ok(bundle);
+    assert.equal(held(witness, witness, null), null, "selector off no bundle");
+    assert.equal(held(witness, dropped, null), null, "selector off dropped chapeau");
+    assert.equal(held(whole, witness, null), null, "selector off whole order");
+    assert.equal(held(witness, witness, bundle), null, "selector off bundle");
+    assert.equal(held(witness, dropped, bundle), null, "selector off bundle dropped");
+    assert.equal(held(whole, witness, bundle), null, "selector off bundle whole order");
+  });
+});
+
 test("the selector does not change which unit is admitted", () => {
   const admit = (entry: Item, bundle: GranteeAttestationBundle | null) => createHybridAdmissionGuards(entry.question, {
     setting: "House",
