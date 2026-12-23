@@ -211,6 +211,11 @@ test("a stored act identity keeps the provision, including other words and a pro
   assert.equal(speakerProxy, askedActId(noPlanner, "cast a proxy vote on the election of a Speaker"));
   assert.equal(unitGovernsAskedAct({ sectionId: "so-21" }, { action: "cast a proxy vote on the election of a Speaker", verb: "cast", object: "proxy vote" }, "Can a member vote by proxy on the election of a Speaker?"), true);
   assert.equal(inventory.some((entry) => entry.terms.includes("a member for election as Speaker")), false);
+  assert.notEqual(askedActId(noPlanner, "May the House publish a select committee report?"), askedActId(noPlanner, "adopt a select committee report"));
+  assert.notEqual(askedActId(noPlanner, "Can a member be sent to a select committee?"), askedActId(noPlanner, "appoint a member to a select committee"));
+  assert.notEqual(askedActId(noPlanner, "Can a bill be introduced a first time?"), askedActId(noPlanner, "read a bill a first time"));
+  assert.notEqual(askedActId(noPlanner, "May a member speak on a bill a second time?"), askedActId(noPlanner, "read a bill a second time"));
+  assert.equal(inventory.some((entry) => entry.terms.includes("a select committee report") || entry.terms.includes("a member to a select committee") || entry.terms.includes("a bill a first time") || entry.terms.includes("a bill a second time")), false);
   assert.equal(storedProvisions["so-27"].some((row) => row.act_id === appoint), true);
   assert.equal(storedProvisions["so-154"].some((row) => termOf(row.act_id) === "a personal vote is of no effect" && row.deontic === "is"), true);
   assert.equal(storedProvisions["so-139"].some((row) => termOf(row.act_id) === "close the debate" && row.deontic === "is"), true);
