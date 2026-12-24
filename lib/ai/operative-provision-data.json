@@ -561,7 +561,7 @@
       "act_id": "pa-01",
       "deontic": "is",
       "setting": "after electing a Speaker",
-      "decides": "adjourn the sitting"
+      "decides": "adjourn the House when the office of Speaker becomes vacant after electing a Speaker"
     }
   ],
   "SO 26": [
@@ -574,7 +574,7 @@
       "act_id": "pa-01",
       "deontic": "is",
       "setting": "after electing a Speaker",
-      "decides": "adjourn the sitting"
+      "decides": "adjourn the House when the office of Speaker becomes vacant after electing a Speaker"
     }
   ],
   "so-27": [
@@ -1003,7 +1003,7 @@
     {
       "act_id": "pa-704",
       "deontic": "may",
-      "decides": "suspend the sitting"
+      "decides": "the Speaker may suspend the sitting"
     },
     {
       "act_id": "pa-01",
@@ -1028,7 +1028,7 @@
     {
       "act_id": "pa-704",
       "deontic": "may",
-      "decides": "suspend the sitting"
+      "decides": "the Speaker may suspend the sitting"
     },
     {
       "act_id": "pa-01",
@@ -1915,14 +1915,14 @@
     {
       "act_id": "pa-05",
       "deontic": "may",
-      "decides": "speak to a question"
+      "decides": "speak once to a question"
     }
   ],
   "SO 110": [
     {
       "act_id": "pa-05",
       "deontic": "may",
-      "decides": "speak to a question"
+      "decides": "speak once to a question"
     }
   ],
   "so-111": [
@@ -6645,14 +6645,14 @@
     {
       "act_id": "pa-570",
       "deontic": "is",
-      "decides": "give a reply"
+      "decides": "reply to an oral question"
     }
   ],
   "SO 395": [
     {
       "act_id": "pa-570",
       "deontic": "is",
-      "decides": "give a reply"
+      "decides": "reply to an oral question"
     }
   ],
   "so-396": [
@@ -9331,14 +9331,14 @@
     {
       "act_id": "pa-05",
       "deontic": "is",
-      "decides": "speak to a question"
+      "decides": "the time limit for speaking to a point of order"
     }
   ],
   "sr-54-3": [
     {
       "act_id": "pa-05",
       "deontic": "is",
-      "decides": "speak to a question"
+      "decides": "the time limit for speaking to a point of order"
     }
   ],
   "54/4": [
@@ -10971,14 +10971,14 @@
     {
       "act_id": "pa-05",
       "deontic": "may",
-      "decides": "speak to a question"
+      "decides": "speaking in a third reading debate"
     }
   ],
   "sr-138-1": [
     {
       "act_id": "pa-05",
       "deontic": "may",
-      "decides": "speak to a question"
+      "decides": "speaking in a third reading debate"
     }
   ],
   "138/2": [
@@ -11923,14 +11923,14 @@
     {
       "act_id": "pa-182",
       "deontic": "may",
-      "decides": "give an answer"
+      "decides": "whether a hypothetical answer is permitted"
     }
   ],
   "sr-203-4": [
     {
       "act_id": "pa-182",
       "deontic": "may",
-      "decides": "give an answer"
+      "decides": "whether a hypothetical answer is permitted"
     }
   ],
   "203/6": [
@@ -11979,14 +11979,14 @@
     {
       "act_id": "pa-182",
       "deontic": "must",
-      "decides": "give an answer"
+      "decides": "whether an answer must be relevant to the subject matter of the question"
     }
   ],
   "sr-206-3": [
     {
       "act_id": "pa-182",
       "deontic": "must",
-      "decides": "give an answer"
+      "decides": "whether an answer must be relevant to the subject matter of the question"
     }
   ],
   "209/3": [

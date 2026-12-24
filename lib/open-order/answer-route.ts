@@ -1621,9 +1621,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             for (const search of searches) {
               for (const result of search.results) {
                 consider(result);
-                if (admitted.length >= 4) break;
               }
-              if (admitted.length >= 4) break;
             }
             const retrievedLabels = new Set(searches.flatMap((search) => search.results.map((result) => result.citationLabel.toLowerCase().replace(/\s+/g, ""))));
             for (const citation of governingCitations(recoveryPlanner, question)) {
@@ -1639,7 +1637,6 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               for (const result of found.results) {
                 if (result.citationLabel.toLowerCase().replace(/\s+/g, "") !== compact) continue;
                 consider(result);
-                if (admitted.length >= 4) break;
               }
             }
             if (admitted.length > 0) {
@@ -1933,6 +1930,13 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           // runs on every other served item: any other question shape, and recovery or qualification-only packs.
           if (forumKept.length > 0 && !citeTarget?.applies) {
             const actorChecked = dropDifferentActorUnits(question, forumKept);
+            const recoveryAct = offlinePlannerAct;
+            if (authorityRecovery && recoveryAct) {
+              const keptIds = new Set(actorChecked.kept.map((unit) => unit.sectionId));
+              const restored = forumKept.filter((unit) => !keptIds.has(unit.sectionId) && unitGovernsAskedAct(unit, recoveryAct, question));
+              if (restored.length > 0) actorChecked.kept = [...actorChecked.kept, ...restored];
+              actorChecked.dropped = forumKept.length - actorChecked.kept.length;
+            }
             if (actorChecked.dropped > 0) {
               actorAttributionTrace = { code: DIFFERENT_ACTOR_CODE, dropped: actorChecked.dropped };
               // A unit the draft cited is then an invalid citation and the draft is checked as before; a unit it did
