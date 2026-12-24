@@ -24,6 +24,8 @@ export type OperativeProvision = {
   setting?: string | readonly string[];
   /** The point or points this provision decides, in each authored wording. */
   decides?: string | readonly string[];
+  /** The actor this provision gives the act to. */
+  actor?: string;
 };
 
 export type ProvisionCarrier = {
@@ -685,7 +687,11 @@ function officeSpan(words: readonly string[], start: number): number {
 }
 
 /** Names of this House. Any other body named on the office is another parliament. */
-const THIS_HOUSE = new Set(["house", "representative", "representatives", "parliament", "zealand", "our"]);
+const THIS_HOUSE = new Set(["house", "representative", "representatives", "parliament", "zealand", "aotearoa", "our"]);
+/** A word that modifies the office and does not name a body. */
+const OFFICE_MODIFIER = new Set(["current", "new", "sitting", "present", "incumbent"]);
+/** A determiner that names a body other than this one. */
+const OTHER_BODY = new Set(["another", "other", "foreign"]);
 
 /** The named body is this House when every word that names it is a name of this House. */
 function officeOfAnotherBody(words: readonly string[], at: number): boolean {
@@ -700,18 +706,24 @@ function officeOfAnotherBody(words: readonly string[], at: number): boolean {
   }
   if (start < 0) return false;
   const body: string[] = [];
+  const take = (word: string) => {
+    if (!word || word === "s" || OFFICE_MODIFIER.has(word)) return;
+    if (OTHER_BODY.has(word)) {
+      body.push(word);
+      return;
+    }
+    if (CLOSED_CLASS.has(word) || word === "of" || word === "for") return;
+    body.push(word);
+  };
   for (let cursor = start - 1; cursor >= 0; cursor -= 1) {
     const word = bareWord(words[cursor] ?? "");
-    if (!word || CLOSED_CLASS.has(word) || word === "of" || word === "for") break;
-    body.unshift(word);
+    if (!word || ((CLOSED_CLASS.has(word) || word === "of" || word === "for") && !OTHER_BODY.has(word))) break;
+    take(word);
   }
-  const tail = words.slice(start + officeSpan(words, start), start + officeSpan(words, start) + 10).join(" ");
+  const tail = words.slice(start + officeSpan(words, start), start + officeSpan(words, start) + 12).join(" ");
   const ofBody = /\bof\s+(.+)$/i.exec(tail)?.[1] ?? "";
-  for (const word of ofBody.toLowerCase().split(/[^a-z]+/)) {
-    if (!word || word === "s" || CLOSED_CLASS.has(word) || word === "new") continue;
-    body.push(word);
-  }
-  return body.some((word) => word !== "new" && !THIS_HOUSE.has(word));
+  for (const word of ofBody.toLowerCase().split(/[^a-z]+/)) take(word);
+  return body.some((word) => OTHER_BODY.has(word) || !THIS_HOUSE.has(word));
 }
 
 function houseOfficeElection(text: string): boolean {
@@ -728,7 +740,7 @@ function houseOfficeElection(text: string): boolean {
     let after = index + 1;
     while (after < words.length) {
       const word = bareWord(words[after] ?? "");
-      if (!link.has(word) && !THIS_HOUSE.has(word) && word !== "new") break;
+      if (!link.has(word) && !THIS_HOUSE.has(word) && !OFFICE_MODIFIER.has(word)) break;
       after += 1;
     }
     if (officeCovers(words, after) && !officeOfAnotherBody(words, after)) return true;
@@ -826,14 +838,23 @@ export function resolveActId(phrase: string): string | null {
   if (!main && !office) return suspendsInWholeCommittee(phrase);
   const chosen = office ?? main;
   if (!chosen || placedOutsideHouse(clause, chosen) || electionTheHouseDoesNotHold(phrase, chosen)) return null;
-  return proxyPlaced(phrase, focused, chosen) ?? leadingKind(phrase, focused, chosen) ?? objectKind(clause, chosen) ?? chosen;
+  const resolved = proxyPlaced(phrase, focused, chosen) ?? leadingKind(phrase, focused, chosen) ?? objectKind(clause, chosen) ?? chosen;
+  // "A personal vote is being taken" predicates the vote. It is not the act of taking the votes.
+  if (resolved === "pa-109") {
+    const personal = voteClause(phrase, "personal");
+    const party = voteClause(phrase, "party");
+    if (personal && /\bis\s+being\s+taken\b/i.test(voteOwnTail(voteTail(personal, "personal")))) return "pa-55";
+    if (party && /\bis\s+being\s+taken\b/i.test(voteOwnTail(voteTail(party, "party")))) return "pa-54";
+  }
+  return resolved;
 }
 
 /** Electing an office asks the stored appointing or electing of that office, the longer office first. */
 function appointedOffice(text: string): string | null {
   const present = new Set(lemmas(text));
   if (present.has("vote") || present.has("cast")) return null;
-  if (!present.has("elect") && !present.has("appoint") && !present.has("choose") && !/\belections?\b/i.test(text)) return null;
+  const selectVerb = /\bselects?\b(?!\s+committees?\b)/i.test(text);
+  if (!present.has("elect") && !present.has("appoint") && !present.has("choose") && !selectVerb && !/\belections?\b/i.test(text)) return null;
   let best: { id: string; length: number } | null = null;
   for (const entry of INVENTORY) {
     for (const term of entry.terms) {
@@ -850,8 +871,11 @@ function appointedOffice(text: string): string | null {
 /** The noun of a stored act, when the clause names that act's object and not a different verb. */
 function deverbal(word: string): string | null {
   const bare = word.toLowerCase().replace(/[^a-z]/g, "");
-  if (!bare.endsWith("ion") || bare.length < 5) return null;
-  const stems = bare.endsWith("tion")
+  const appointed = bare === "appointment";
+  if (!appointed && (!bare.endsWith("ion") || bare.length < 5)) return null;
+  const stems = appointed
+    ? ["appoint"]
+    : bare.endsWith("tion")
     ? [bare.slice(0, -4), `${bare.slice(0, -4)}e`, bare.slice(0, -3)]
     : [bare.slice(0, -3), `${bare.slice(0, -3)}e`];
   for (const candidate of stems) {
@@ -1040,10 +1064,12 @@ function placersSatisfied(question: string, wording: string, placers: readonly s
 
 /** Another committee is named when a word of its own stands on committee. */
 function namesAnotherCommittee(question: string): boolean {
-  return [...question.matchAll(/\b([A-Za-z]+)\s+committee\b/gi)].some((match) => {
+  const namedBefore = [...question.matchAll(/\b([A-Za-z]+)\s+committee\b/gi)].some((match) => {
     const word = (match[1] ?? "").toLowerCase();
     return word.length > 0 && !CLOSED_CLASS.has(word) && word !== "whole";
   });
+  if (namedBefore) return true;
+  return /\bcommittee\s+on\s+(?!the\s+(?:whole|house)\b)[A-Za-z]/i.test(question);
 }
 
 /**
@@ -1060,14 +1086,44 @@ function namesWholeCommittee(question: string): boolean {
  * affirmative, and the time of the asked act. Another committee, a negation,
  * a past or future, or a shift off that time, is not now.
  */
+/** The clause that places the House in committee, split from a later or earlier clause. */
+function committeePieces(question: string): string[] {
+  return question.split(/,|(?=\b(?:before|if|after|when|while|unless|until|except)\b)/i).map((piece) => piece.trim()).filter((piece) => piece.length > 0);
+}
+
+function placesWholeCommittee(piece: string): boolean {
+  return /\bcommittee\s+of\s+the\s+whole\b/i.test(piece)
+    || /\b(?:in|into)\s+committee\b/i.test(piece)
+    || /\bduring\s+(?:the\s+|a\s+)?committee\b/i.test(piece);
+}
+
+/** A verbless adjunct before the placement, such as a time, shifts that placement off now. */
+function verblessAdjunct(piece: string): boolean {
+  return !/\b(?:is|are|was|were|has|have|had|been|will|shall|would|could|might|can|may|must|do|does|did|goes|go|going|sitting|meeting)\b/i.test(piece);
+}
+
+/**
+ * The placement clause itself is not now when its own verb is negative, past,
+ * modal or prospective, or a shifter introduces that clause. The same said of
+ * another clause does not decide this placement.
+ */
+function placementShifted(clause: string): boolean {
+  if (/^(?:after|before|until|unless|except)\b/i.test(clause)) return true;
+  if (/n't|\bnot\b|\bnever\b|\bno\s+longer\b|\bnot\s+yet\b/i.test(clause)) return true;
+  if (/\b(?:was|were|been|had|previously)\b/i.test(clause)) return true;
+  if (/\b(?:will|shall|would|might|could|cannot|can't)\b/i.test(clause)) return true;
+  if (/\b(?:going|about|due)\s+to\b/i.test(clause)) return true;
+  return false;
+}
+
 function placedInWholeCommittee(question: string): boolean {
-  if (namesAnotherCommittee(question)) return false;
-  if (!/\bcommittee\s+of\s+the\s+whole\b/i.test(question) && !/\b(?:in|into)\s+committee\b/i.test(question)) return false;
-  if (/n't|\bnot\b|\bnever\b|\bno\s+longer\b|\bnot\s+yet\b/i.test(question)) return false;
-  if (/\b(?:was|were|been|had|previously)\b/i.test(question)) return false;
-  if (/\b(?:will|shall|would)\b|\b(?:going|about)\s+to\b/i.test(question)) return false;
-  if (/\b(?:after|before|until|unless|except|later|tomorrow)\b/i.test(question)) return false;
-  return true;
+  const pieces = committeePieces(question);
+  const placement = pieces.find((piece) => placesWholeCommittee(piece));
+  if (!placement || namesAnotherCommittee(placement)) return false;
+  const index = pieces.indexOf(placement);
+  const before = index > 0 ? pieces[index - 1] ?? "" : "";
+  if (before.length > 0 && verblessAdjunct(before)) return false;
+  return !placementShifted(placement);
 }
 
 function suspendsInWholeCommittee(question: string): string | null {
@@ -1104,31 +1160,51 @@ function voteTail(clause: string, kind: "party" | "personal"): string {
   return (new RegExp(`\\b${name}\\b([\\s\\S]*)$`, "i").exec(clause)?.[1] ?? "").replace(/[’']/g, "'").trim();
 }
 
-/** The vote's own predicate, not a placer that only names it. */
+/**
+ * The vote's own predicate. A prepositional modifier, and a whose-clause whose
+ * subject is something else, are not that predicate. A that/which clause is.
+ */
+function voteOwnTail(tail: string): string {
+  let rest = tail.trim();
+  if (/^whose\b/i.test(rest)) return "";
+  while (/^(?:of|on)\b/i.test(rest)) {
+    const next = rest.replace(/^(?:of|on)\s+(?:(?:the|a|an|its|their)\s+)?[a-z][a-z'-]*/i, "").trim();
+    if (next === rest) break;
+    rest = next;
+  }
+  rest = rest.replace(/^that(?:'s|'re)\b/i, "is").replace(/^(?:that|which)\s+/i, "");
+  return rest.trim();
+}
+
+/** The vote's own predicate, not a modifier and not a word merely because it inflects. */
 function voteHasPredicate(tail: string): boolean {
-  return /\b(?:is|are|was|were|has|have|had|been|will|shall|would|about|going)\b/i.test(tail)
-    || /\b\w+(?:s|ed|ing)\b/i.test(tail)
-    || /^(?:that|which)\b/i.test(tail);
+  const own = voteOwnTail(tail);
+  if (!own) return false;
+  if (/^(?:is|are|was|were|has|have|had|been|being|will|shall|would|could|might|can|about|going|due)\b/i.test(own)) return true;
+  const first = own.split(/\s+/)[0] ?? "";
+  return /(?:ed|ing)$/i.test(first) || (/s$/i.test(first) && !/ss$/i.test(first));
 }
 
 /**
- * The vote is occurring now when its predicate is a present occurrence of that vote.
- * A future, a modal, a prospective, or a result of running is not that vote occurring now.
- * Running late, running behind, and running its course are the vote still occurring.
+ * The vote is occurring now when its own predicate is a present occurrence of that vote.
+ * A modal, a prospective, or a completed run is not that vote occurring now.
+ * A manner or a duration of a run that is still going, and a present passive, are.
  */
 function predicateOccursNow(tail: string): boolean {
-  if (!voteHasPredicate(tail)) return false;
-  if (/\b(?:will|shall|would)\b/i.test(tail) || /\b(?:about|going)\s+to\b/i.test(tail)) return false;
-  const run = /\b(running|runs|run)\b([\s\S]*)$/i.exec(tail);
+  const own = voteOwnTail(tail);
+  if (!voteHasPredicate(own)) return false;
+  if (/\b(?:will|shall|would|could|might)\b/i.test(own) || /\b(?:about|going|due)\s+to\b/i.test(own)) return false;
+  if (/\b(?:is|are)\s+being\b/i.test(own) || /\bin\s+progress\b/i.test(own) || /\boccurs?\b/i.test(own)) return true;
+  const run = /\b(running|runs|run)\b([\s\S]*)$/i.exec(own);
   if (run) {
     const after = (run[2] ?? "").trim();
-    if (/^its\b/i.test(after) || /^(?:late|behind)\b/i.test(after)) return true;
-    if (after.length > 0 && !/^[,?.]/.test(after)) return false;
-    return true;
+    if (/^(?:out|down|off)\b/i.test(after) || /^short\b/i.test(after)) return false;
+    if (after.length === 0 || /^its\b/i.test(after) || /^(?:late|behind|long)\b/i.test(after) || /^[a-z]+ly\b/i.test(after)) return true;
+    return false;
   }
-  return /\b(?:happening|proceeding|underway|continues|continuing|ongoing)\b/i.test(tail)
-    || /\bgoing\s+on\b/i.test(tail) || /\bin\s+session\b/i.test(tail)
-    || /\btaking\s+place\b/i.test(tail) || /\bunder\s+way\b/i.test(tail);
+  return /\b(?:happening|proceeding|underway|continues|continuing|ongoing)\b/i.test(own)
+    || /\bgoing\s+on\b/i.test(own) || /\bin\s+session\b/i.test(own)
+    || /\btaking\s+place\b/i.test(own) || /\bunder\s+way\b/i.test(own);
 }
 
 /** The vote is closed when the circumstance that names it predicates something other than the vote occurring now. */
@@ -1225,8 +1301,8 @@ function clauseAsksPoint(question: string, decides: string | readonly string[], 
   for (const wording of wordings) {
     if (!votePointOpen(question, wording, asked)) continue;
     if (/\bcall\w*\s+for\b/i.test(wording) && !/\bcall(?:s|ed|ing)?\s+for\b/i.test(question)) continue;
-    const obligation = /\b(?:must|shall|required|oblig)\b|\b(?:have|has)\s+to\b/i.test(question);
-    const permission = /\b(?:may|allowed)\b/i.test(question);
+    const obligation = /\b(?:must|shall|required|ought)\b|\boblig|\b(?:have|has|need|needs)\s+to\b|\bunder\s+an\s+obligation\b/i.test(question);
+    const permission = /\b(?:may|allowed|permitted)\b/i.test(question);
     if (/\boblig/i.test(wording) && obligation && !permission
       && lemmas(wording).filter((word) => word !== "oblig" && word !== "oblige").every((word) => have.has(word) || AGENT.has(word) || word === "whether" || word === "present")) return true;
     if (!kind && asksStoredPoint(question, wording, asked) && placersSatisfied(question, wording, placingWords(wording), raw)) return true;
@@ -1263,7 +1339,14 @@ function clauseAsksPoint(question: string, decides: string | readonly string[], 
         const stored = lemmas(term).filter((word) => word !== "be");
         return stored.length === parts.length && stored.every((word) => parts.includes(word));
       });
-      return isTerm && parts.filter((word) => !parentWords.has(word)).every((word) => AGENT.has(word));
+      const rawWords = wording.toLowerCase().split(/[^a-z]+/).filter((word) => word.length > 0);
+      const complement = parts.filter((word) => !parentWords.has(word)).some((word) => {
+        const at = rawWords.lastIndexOf(word);
+        let cursor = at - 1;
+        while (cursor >= 0 && (rawWords[cursor] === "a" || rawWords[cursor] === "an" || rawWords[cursor] === "the")) cursor -= 1;
+        return rawWords[cursor] === "of" || rawWords[cursor] === "to";
+      });
+      return isTerm && !complement && parts.filter((word) => !parentWords.has(word)).every((word) => AGENT.has(word));
     });
     if (onlyAgent) return true;
   }
@@ -1286,14 +1369,50 @@ function coordinatedAskedActs(question: string): string[] {
   return ids;
 }
 
-function rowDecidesAskedAct(row: { act_id: string; setting?: string | readonly string[]; decides?: string | readonly string[] }, asked: string, question: string): boolean {
+function decisionLemmas(row: { setting?: string | readonly string[]; decides?: string | readonly string[] }): Set<string> {
+  const decides = !row.decides ? [] : typeof row.decides === "string" ? [row.decides] : [...row.decides];
+  const setting = !row.setting ? [] : typeof row.setting === "string" ? [row.setting] : [...row.setting];
+  return new Set([...decides, ...setting].flatMap((phrase) => lemmas(phrase)));
+}
+
+/** The subject the question gives the act to, when the modal names one. */
+function questionSubject(question: string): string | null {
+  return /\b(?:may|must|shall|can|could|does|do|did|will)\s+(?:the|a|an)\s+([a-z]+)/i.exec(question)?.[1]?.toLowerCase() ?? null;
+}
+
+/**
+ * The question gives this act to another actor, in a setting that other actor's
+ * own row stores. This row's ordinary point is not that setting.
+ */
+function statesAnotherActorsSetting(question: string, row: { act_id: string; actor?: string; setting?: string | readonly string[] }): boolean {
+  const subject = questionSubject(question);
+  if (!subject || lemmas(String(row.actor ?? "")).includes(subject)) return false;
+  for (const rows of Object.values(STORED)) {
+    for (const other of rows) {
+      if (other.act_id !== row.act_id || other === row || !other.setting) continue;
+      if (!lemmas(String(other.actor ?? "")).includes(subject)) continue;
+      if (settingStated(question, other.setting)) return true;
+    }
+  }
+  return false;
+}
+
+/** A further point the question asks, such as the stage or the effect, is not this decision. */
+function asksFurtherPoint(question: string, row: { setting?: string | readonly string[]; decides?: string | readonly string[] }): boolean {
+  const focus = /\b(?:at\s+what\s+stage|what\s+effect|what\s+stage)\b/i.exec(question);
+  if (!focus) return false;
+  const own = decisionLemmas(row);
+  return lemmas(focus[0] ?? "").some((word) => !own.has(word));
+}
+
+function rowDecidesAskedAct(row: { act_id: string; actor?: string; setting?: string | readonly string[]; decides?: string | readonly string[] }, asked: string, question: string): boolean {
   const same = row.act_id === asked;
   const kind = !same && isKindOf(row.act_id, asked);
   if (!same && !kind) return false;
   if (!row.decides) return false;
   if (row.setting && !settingStated(question, row.setting) && !(inCommitteeSetting(row.setting) && placedInWholeCommittee(question))) return false;
-  if (row.decides && !clauseAsksPoint(question, row.decides, asked, row.act_id, kind)) return false;
-  return true;
+  if (same && (statesAnotherActorsSetting(question, row) || asksFurtherPoint(question, row))) return false;
+  return clauseAsksPoint(question, row.decides, asked, row.act_id, kind);
 }
 
 /** True when one of the unit's own operative provisions has the asked inventory act. */

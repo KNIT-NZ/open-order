@@ -845,6 +845,81 @@ test("a governing citation keeps the point that citation itself decides", () => 
   assert.equal(unitGovernsAskedAct({ sectionId: "so-51" }, noPlanner, "If the next business would require the House to go into committee within five minutes of the conclusion of a sitting, does the House adjourn?"), true);
 });
 
+test("each stored citation stores its own point and actor, and the relations follow the clause", () => {
+  const noPlanner = { action: null, verb: null, object: null };
+  for (const [label, rows] of Object.entries(authoredProvisions)) {
+    for (const row of rows) assert.equal(typeof row.actor, "string", label);
+  }
+  assert.equal(authoredProvisions["SO 49"][0]?.actor, "the House");
+  assert.equal(authoredProvisions["SO 396"][0]?.actor, "a Minister");
+  const governs = (label: string, question: string) => unitGovernsAskedAct({ citationLabel: label, sectionId: label.toLowerCase().replaceAll(" ", "-").replaceAll("/", "-") }, noPlanner, question)
+    || unitGovernsAskedAct({ citationLabel: label }, noPlanner, question);
+  const ask = (question: string) => askedActId(noPlanner, question);
+  const vote = ask("cast a vote");
+  assert.equal(ask("In a party vote whose debate is over, may a member vote?"), ask("hold a party vote"));
+  assert.equal(governs("SO 143", "In a party vote whose debate is over, may a member vote?"), true);
+  assert.equal(governs("SO 144", "During a party vote of members, may a member vote?"), true);
+  assert.equal(governs("SO 143", "During a party vote on amendments, may a member vote?"), true);
+  assert.equal(governs("SO 148", "During a personal vote of members, where may members vote?"), true);
+  assert.equal(governs("SO 143", "In a party vote that is over, may a member vote?"), false);
+  assert.equal(ask("While a personal vote occurs, where may members vote?"), ask("hold a personal vote"));
+  assert.equal(governs("SO 148", "While a personal vote is in progress, where may members vote?"), true);
+  assert.equal(governs("SO 148", "While a personal vote is being held, where may members vote?"), true);
+  assert.equal(governs("SO 148", "When a personal vote is being held, may a member vote?"), true);
+  assert.equal(governs("SO 148", "While a personal vote is being taken, where may members vote?"), true);
+  assert.equal(governs("SO 20", "While a personal vote is being taken, where may members vote?"), false);
+  assert.equal(governs("SO 148", "While a personal vote is running smoothly, where may members vote?"), true);
+  assert.equal(governs("SO 148", "While a personal vote runs normally, where may members vote?"), true);
+  assert.equal(governs("SO 148", "While a personal vote is running long, where may members vote?"), true);
+  assert.equal(governs("SO 148", "While a personal vote is due to run, where may members vote?"), false);
+  assert.equal(governs("SO 148", "While a personal vote could run, where may members vote?"), false);
+  assert.equal(governs("SO 148", "While a personal vote might run, where may members vote?"), false);
+  assert.equal(governs("SO 148", "While a personal vote is running out of time, where may members vote?"), false);
+  assert.equal(governs("SO 148", "While a personal vote will run, where may members vote?"), false);
+  assert.equal(ask("Next week, when the House is in committee, may the presiding officer suspend the proceedings?"), null);
+  assert.equal(ask("While the House might be in committee, may the presiding officer suspend the proceedings?"), null);
+  assert.equal(ask("Yesterday, while the House is in committee, may the presiding officer suspend the proceedings?"), null);
+  assert.equal(ask("Soon, when the House is in committee, may the presiding officer suspend the proceedings?"), null);
+  assert.equal(ask("While the House cannot be in committee, may the presiding officer suspend the proceedings?"), null);
+  assert.equal(ask("While the House is in committee, will the presiding officer suspend the proceedings?"), ask("suspend the proceedings of the committee"));
+  assert.equal(governs("SO 178", "While the House is in committee, may the presiding officer suspend the proceedings before members will leave?"), true);
+  assert.equal(governs("SO 178", "While the House is in committee, may the presiding officer suspend the proceedings if members are not ready?"), true);
+  assert.equal(governs("SO 178", "While the House is in committee, may the presiding officer suspend the proceedings after a division?"), true);
+  assert.equal(ask("May a member vote in the election of the Speaker of Aotearoa New Zealand?"), vote);
+  assert.equal(ask("May a member vote in the election of the Speaker of Aotearoa?"), vote);
+  assert.equal(ask("May a member vote in the election of the current Speaker?"), vote);
+  assert.equal(ask("May a member vote in an election for the Speaker of another House?"), null);
+  assert.equal(ask("May a member vote in the election of the Speaker of Canada?"), null);
+  assert.equal(ask("May a member vote in the election of the Speaker of the United Kingdom?"), null);
+  assert.equal(ask("May a member vote in the election of the UK Speaker?"), null);
+  assert.equal(ask("May a member vote in the election of the Speaker of the Australian Parliament?"), null);
+  assert.equal(ask("May a member vote in the election of the Australian Speaker?"), null);
+  assert.equal(ask("May a member vote in the election of the Speaker of the New Zealand House of Representatives?"), vote);
+  assert.equal(ask("May a member vote in the election of the Speaker of the House of Representatives?"), vote);
+  assert.equal(ask("Is the appointment of a Deputy Speaker possible?"), ask("appoint a Deputy Speaker"));
+  assert.equal(ask("Can a member select a Deputy Speaker?"), ask("appoint a Deputy Speaker"));
+  assert.equal(governs("SO 27", "Can a member select a Deputy Speaker?"), true);
+  assert.equal(governs("SO 13", "Is the appointment of a Deputy Speaker possible?"), false);
+  assert.equal(governs("SO 26", "Can a member select a Deputy Speaker?"), false);
+  assert.equal(governs("156/4", "Is a member under an obligation to present a petition?"), true);
+  assert.equal(governs("156/4", "Does a member need to present a petition?"), true);
+  assert.equal(governs("156/4", "Ought a member present a petition?"), true);
+  assert.equal(governs("156/4", "Is a member permitted to present a petition?"), false);
+  assert.equal(governs("SO 388", "May a member ask a question?"), false);
+  assert.equal(governs("192/6", "May a member ask a question?"), true);
+  assert.equal(governs("SO 49", "In an emergency, may the Speaker adjourn the House?"), false);
+  assert.equal(governs("SO 49", "When the Speaker thinks it necessary to maintain order, may the Speaker adjourn the House?"), false);
+  assert.equal(governs("SO 50", "In an emergency, may the Speaker adjourn the House?"), true);
+  assert.equal(governs("SO 335", "At what stage may the Government present a financial veto certificate about a bill, and what effect does that certificate have on the third reading?"), false);
+  assert.equal(governs("SO 335", "May a member present a certificate for the third reading?"), true);
+  assert.equal(governs("SO 396", "Must a Minister give an answer?"), true);
+  assert.equal(governs("70/5", "During a party vote, may a member who is called vote?"), false);
+  assert.equal(governs("SO 143", "During a party vote, may a member who is called vote?"), true);
+  assert.equal(governs("SO 196A", "What happens if a member is named while the House is sitting and a select committee is meeting?"), false);
+  assert.equal(governs("86/2", "What happens if a member is named while the House is sitting and a select committee is meeting?"), false);
+  assert.equal(governs("86/5", "What happens if a member is named while the House is sitting and a select committee is meeting?"), false);
+});
+
 test("the diagnostics stream does not carry the planner act, verb or object", () => {
   const full = {
     planner: {

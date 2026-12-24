@@ -1791,7 +1791,13 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               verb: plan.situation?.verb,
               objectText: plan.situation?.object,
             });
-            const overlooked = eligible.slice(0, 4);
+            const recoveryActForOverlooked = offlinePlannerAct;
+            const overlookedHead = eligible.slice(0, 4);
+            const overlookedIds = new Set(overlookedHead.map((unit) => unit.sectionId));
+            const overlookedGoverning = authorityRecovery && recoveryActForOverlooked
+              ? eligible.filter((unit) => !overlookedIds.has(unit.sectionId) && unitGovernsAskedAct(unit, recoveryActForOverlooked, question))
+              : [];
+            const overlooked = overlookedGoverning.length > 0 ? [...overlookedHead, ...overlookedGoverning] : overlookedHead;
             if (eligible.length > overlooked.length && !outcomeState.uncertainty.some((item) => item.facet === "cross-reference chain truncated")) {
               outcomeState.uncertainty.push({ class: "retrieval_uncertainty", facet: "cross-reference chain truncated" });
               if (!outcomeState.partial.includes("partial")) outcomeState.partial.push("partial");
