@@ -70,21 +70,25 @@
   "so-6": [
     {
       "act_id": "pa-07",
-      "deontic": "may"
+      "deontic": "may",
+      "decides": "amend a standing order"
     },
     {
       "act_id": "pa-08",
-      "deontic": "may"
+      "deontic": "may",
+      "decides": "revoke a standing order"
     }
   ],
   "SO 6": [
     {
       "act_id": "pa-07",
-      "deontic": "may"
+      "deontic": "may",
+      "decides": "amend a standing order"
     },
     {
       "act_id": "pa-08",
-      "deontic": "may"
+      "deontic": "may",
+      "decides": "revoke a standing order"
     }
   ],
   "so-7": [
@@ -846,7 +850,8 @@
   "so-50": [
     {
       "act_id": "pa-704",
-      "deontic": "may"
+      "deontic": "may",
+      "decides": "suspend the sitting"
     },
     {
       "act_id": "pa-01",
@@ -868,7 +873,8 @@
   "SO 50": [
     {
       "act_id": "pa-704",
-      "deontic": "may"
+      "deontic": "may",
+      "decides": "suspend the sitting"
     },
     {
       "act_id": "pa-01",
@@ -928,21 +934,25 @@
   "so-53": [
     {
       "act_id": "pa-27",
-      "deontic": "may"
+      "deontic": "may",
+      "decides": "interrupt the business"
     },
     {
       "act_id": "pa-18",
-      "deontic": "is"
+      "deontic": "is",
+      "decides": "put the question"
     }
   ],
   "SO 53": [
     {
       "act_id": "pa-27",
-      "deontic": "may"
+      "deontic": "may",
+      "decides": "interrupt the business"
     },
     {
       "act_id": "pa-18",
-      "deontic": "is"
+      "deontic": "is",
+      "decides": "put the question"
     }
   ],
   "so-54": [
@@ -1594,13 +1604,15 @@
   "so-107": [
     {
       "act_id": "pa-120",
-      "deontic": "is"
+      "deontic": "is",
+      "decides": "decide whom to call"
     }
   ],
   "SO 107": [
     {
       "act_id": "pa-120",
-      "deontic": "is"
+      "deontic": "is",
+      "decides": "decide whom to call"
     }
   ],
   "so-108": [
@@ -1876,13 +1888,15 @@
   "so-127": [
     {
       "act_id": "pa-125",
-      "deontic": "is"
+      "deontic": "is",
+      "decides": "debate the question"
     }
   ],
   "SO 127": [
     {
       "act_id": "pa-125",
-      "deontic": "is"
+      "deontic": "is",
+      "decides": "debate the question"
     }
   ],
   "so-128": [
@@ -1928,13 +1942,15 @@
   "so-130": [
     {
       "act_id": "pa-670",
-      "deontic": "may_not"
+      "deontic": "may_not",
+      "decides": "move a further amendment"
     }
   ],
   "SO 130": [
     {
       "act_id": "pa-670",
-      "deontic": "may_not"
+      "deontic": "may_not",
+      "decides": "move a further amendment"
     }
   ],
   "so-131": [
@@ -2186,7 +2202,8 @@
       "setting": [
         "after a party vote",
         "a personal vote follows a party vote"
-      ]
+      ],
+      "decides": "a personal vote"
     }
   ],
   "SO 147": [
@@ -2196,7 +2213,8 @@
       "setting": [
         "after a party vote",
         "a personal vote follows a party vote"
-      ]
+      ],
+      "decides": "a personal vote"
     }
   ],
   "so-148": [
@@ -2340,13 +2358,15 @@
   "so-153": [
     {
       "act_id": "pa-57",
-      "deontic": "is"
+      "deontic": "is",
+      "decides": "record the names of members who voted"
     }
   ],
   "SO 153": [
     {
       "act_id": "pa-57",
-      "deontic": "is"
+      "deontic": "is",
+      "decides": "record the names of members who voted"
     }
   ],
   "so-154": [
@@ -2637,22 +2657,26 @@
     {
       "act_id": "pa-705",
       "deontic": "may",
-      "setting": "in committee"
+      "setting": "in committee",
+      "decides": "suspend the proceedings of the committee"
     },
     {
       "act_id": "pa-19",
-      "deontic": "is"
+      "deontic": "is",
+      "decides": "resume the Chair"
     }
   ],
   "SO 178": [
     {
       "act_id": "pa-705",
       "deontic": "may",
-      "setting": "in committee"
+      "setting": "in committee",
+      "decides": "suspend the proceedings of the committee"
     },
     {
       "act_id": "pa-19",
-      "deontic": "is"
+      "deontic": "is",
+      "decides": "resume the Chair"
     }
   ],
   "so-179": [
@@ -2838,13 +2862,15 @@
   "so-193": [
     {
       "act_id": "pa-432",
-      "deontic": "may_not"
+      "deontic": "may_not",
+      "decides": "meet on a Friday"
     }
   ],
   "SO 193": [
     {
       "act_id": "pa-432",
-      "deontic": "may_not"
+      "deontic": "may_not",
+      "decides": "meet on a Friday"
     }
   ],
   "so-194": [
@@ -4296,13 +4322,15 @@
   "so-303": [
     {
       "act_id": "pa-506",
-      "deontic": "must"
+      "deontic": "must",
+      "decides": "report on a bill"
     }
   ],
   "SO 303": [
     {
       "act_id": "pa-506",
-      "deontic": "must"
+      "deontic": "must",
+      "decides": "report on a bill"
     }
   ],
   "so-304": [
@@ -5408,41 +5436,49 @@
   "so-376": [
     {
       "act_id": "pa-161",
-      "deontic": "may_not"
+      "deontic": "may_not",
+      "decides": "copy a signature"
     }
   ],
   "SO 376": [
     {
       "act_id": "pa-161",
-      "deontic": "may_not"
+      "deontic": "may_not",
+      "decides": "copy a signature"
     }
   ],
   "so-377": [
     {
       "act_id": "pa-73",
-      "deontic": "may"
+      "deontic": "may",
+      "decides": "present a petition"
     },
     {
       "act_id": "pa-73",
-      "deontic": "may_not"
+      "deontic": "may_not",
+      "decides": "present a petition"
     },
     {
       "act_id": "pa-73",
-      "deontic": "is"
+      "deontic": "is",
+      "decides": "present a petition"
     }
   ],
   "SO 377": [
     {
       "act_id": "pa-73",
-      "deontic": "may"
+      "deontic": "may",
+      "decides": "present a petition"
     },
     {
       "act_id": "pa-73",
-      "deontic": "may_not"
+      "deontic": "may_not",
+      "decides": "present a petition"
     },
     {
       "act_id": "pa-73",
-      "deontic": "is"
+      "deontic": "is",
+      "decides": "present a petition"
     }
   ],
   "so-378": [
@@ -5616,21 +5652,25 @@
   "so-390": [
     {
       "act_id": "pa-162",
-      "deontic": "may"
+      "deontic": "may",
+      "decides": "disallow a question"
     },
     {
       "act_id": "pa-666",
-      "deontic": "must_not"
+      "deontic": "must_not",
+      "decides": "ask for a legal opinion"
     }
   ],
   "SO 390": [
     {
       "act_id": "pa-162",
-      "deontic": "may"
+      "deontic": "may",
+      "decides": "disallow a question"
     },
     {
       "act_id": "pa-666",
-      "deontic": "must_not"
+      "deontic": "must_not",
+      "decides": "ask for a legal opinion"
     }
   ],
   "so-391": [
@@ -5706,13 +5746,15 @@
   "so-396": [
     {
       "act_id": "pa-182",
-      "deontic": "must"
+      "deontic": "must",
+      "decides": "give an answer"
     }
   ],
   "SO 396": [
     {
       "act_id": "pa-182",
-      "deontic": "must"
+      "deontic": "must",
+      "decides": "give an answer"
     }
   ],
   "so-397": [
@@ -5902,21 +5944,25 @@
   "so-410": [
     {
       "act_id": "pa-81",
-      "deontic": "may"
+      "deontic": "may",
+      "decides": "raise a matter of privilege"
     },
     {
       "act_id": "pa-81",
-      "deontic": "must"
+      "deontic": "must",
+      "decides": "raise a matter of privilege"
     }
   ],
   "SO 410": [
     {
       "act_id": "pa-81",
-      "deontic": "may"
+      "deontic": "may",
+      "decides": "raise a matter of privilege"
     },
     {
       "act_id": "pa-81",
-      "deontic": "must"
+      "deontic": "must",
+      "decides": "raise a matter of privilege"
     }
   ],
   "so-411": [
@@ -9896,13 +9942,15 @@
   "174/1": [
     {
       "act_id": "pa-182",
-      "deontic": "is"
+      "deontic": "is",
+      "decides": "give an answer"
     }
   ],
   "sr-174-1": [
     {
       "act_id": "pa-182",
-      "deontic": "is"
+      "deontic": "is",
+      "decides": "give an answer"
     }
   ],
   "184/1": [
@@ -9996,13 +10044,15 @@
   "186/6": [
     {
       "act_id": "pa-666",
-      "deontic": "may_not"
+      "deontic": "may_not",
+      "decides": "ask for a legal opinion"
     }
   ],
   "sr-186-6": [
     {
       "act_id": "pa-666",
-      "deontic": "may_not"
+      "deontic": "may_not",
+      "decides": "ask for a legal opinion"
     }
   ],
   "187/6": [
@@ -10224,25 +10274,29 @@
   "199/4": [
     {
       "act_id": "pa-182",
-      "deontic": "may"
+      "deontic": "may",
+      "decides": "give an answer"
     }
   ],
   "sr-199-4": [
     {
       "act_id": "pa-182",
-      "deontic": "may"
+      "deontic": "may",
+      "decides": "give an answer"
     }
   ],
   "200/5": [
     {
       "act_id": "pa-182",
-      "deontic": "must"
+      "deontic": "must",
+      "decides": "give an answer"
     }
   ],
   "sr-200-5": [
     {
       "act_id": "pa-182",
-      "deontic": "must"
+      "deontic": "must",
+      "decides": "give an answer"
     }
   ],
   "203/4": [
