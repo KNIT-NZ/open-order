@@ -35,3 +35,7 @@ next-env.d.ts
 
 # Local corpus backups written by the Standing Orders reload. Never commit them.
 /backups/
+
+# Deployment corpus snapshot and the private Speakers' rulings pack. Never commit them.
+/data/corpus-snapshot/*
+!/data/corpus-snapshot/expected.json

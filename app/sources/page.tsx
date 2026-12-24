@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { queryBundledCorpus } from "@/lib/corpus/snapshot-db";
+import { bundledCorpusEnabled } from "@/lib/corpus/selector";
 import { db } from "@/lib/db";
 import { PolicyLayout, SourcesContent } from "@/components/open-order/LaunchNotice";
 import { describeStandingOrders } from "@/lib/sources-edition-label";
@@ -12,9 +14,10 @@ export default async function Page() {
   let speakersRulings = "not verified";
   let reconciled = false;
   try {
-    const result = await db.query<{ corpus: string; edition: string | null; source_checksum: string | null }>(
-      "SELECT corpus, edition, source_checksum FROM public.documents WHERE corpus IN ('standing_orders', 'speakers_rulings') ORDER BY corpus",
-    );
+    const documentsSql = "SELECT corpus, edition, source_checksum FROM public.documents WHERE corpus IN ('standing_orders', 'speakers_rulings') ORDER BY corpus";
+    const result = bundledCorpusEnabled()
+      ? await queryBundledCorpus<{ corpus: string; edition: string | null; source_checksum: string | null }>(documentsSql)
+      : await db.query<{ corpus: string; edition: string | null; source_checksum: string | null }>(documentsSql);
     const so = result.rows.filter((row) => row.corpus === "standing_orders");
     const sr = result.rows.filter((row) => row.corpus === "speakers_rulings");
     if (so.length === 1) {
