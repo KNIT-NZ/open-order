@@ -323,17 +323,17 @@ function dropLaterFiniteClause(text: string): string {
 
 function withoutFollowingCircumstance(text: string, yesNo: boolean): string {
   let cut = text;
-  if (yesNo) {
-    for (const marker of text.matchAll(SUBORDINATOR)) {
-      const index = marker.index ?? 0;
-      if (index === 0) continue;
-      if (subordinatorInStoredName(text, index)) continue;
-      const before = text.slice(0, index).trim();
-      if (before) {
-        cut = before;
-        break;
-      }
-    }
+  for (const marker of text.matchAll(SUBORDINATOR)) {
+    const index = marker.index ?? 0;
+    if (index === 0) continue;
+    const word = (marker[0] ?? "").toLowerCase();
+    if (!yesNo && word !== "while" && word !== "whilst" && word !== "during" && word !== "when") continue;
+    if (subordinatorInStoredName(text, index)) continue;
+    const before = text.slice(0, index).trim();
+    if (!before) continue;
+    if (!yesNo && actHits(before).length === 0) continue;
+    cut = before;
+    break;
   }
   return dropLaterFiniteClause(cut);
 }
@@ -575,7 +575,7 @@ function saysOccurring(raw: string, objectWords: readonly string[], leading: str
   if (namesStoredAct(lemma, objectWords)) return false;
   if ((lemma === "go" || bare === "going" || bare === "goes") && /\b(?:going|goes|go)\s+on\b/.test(text)) return true;
   if (lemma === "session" && /\bin\s+session\b/.test(text)) return true;
-  if (lemma === "run" || bare === "running" || bare === "runs") return true;
+  if ((lemma === "run" || bare === "running" || bare === "runs") && !/\brunning\s+out\b/.test(text) && !/\bwill\s+run\b/.test(text)) return true;
   if (lemma === "course" && /\bruns?\s+its\s+course\b/.test(text)) return true;
   return lemma === "happen" || lemma === "proceed" || lemma === "continue";
 }
@@ -688,9 +688,11 @@ function officeOfAnotherBody(words: readonly string[], at: number): boolean {
   const start = officeSpan(words, at) > 0 ? at : HOUSE_OFFICES.map((name) => at - name.split(" ").length + 1).find((index) => officeSpan(words, index) > 0 && index + officeSpan(words, index) - 1 === at);
   if (start == null || start < 0) return false;
   const tail = words.slice(start + officeSpan(words, start), start + officeSpan(words, start) + 8).join(" ");
+  if (/\bof\s+the\s+(?:new\s+zealand\s+)?house\b/i.test(tail)) return false;
   if (/\bof\s+(?:a\s+|an\s+|the\s+)?(?:foreign|another|other)\b/i.test(tail)) return true;
-  // An office of another parliament, including one named by its country, is not an office of this House.
-  return /\bof\s+the\s+(?!house\b)/i.test(tail);
+  if (/\bof\b/i.test(tail)) return true;
+  const before = bareWord(words[start - 1] ?? "");
+  return before.length > 0 && !CLOSED_CLASS.has(before) && before !== "of" && before !== "for";
 }
 
 function houseOfficeElection(text: string): boolean {
@@ -793,12 +795,48 @@ export function resolveActId(phrase: string): string | null {
   const focused = firstQuestion(asking.text);
   const clause = withoutFollowingCircumstance(focused, asking.yesNo || focused !== asking.text);
   const predicate = withoutAgentSubject(clause);
-  const main = (predicate && resolveClause(predicate)) || resolveClause(clause);
+  const byNoun = /^(?:is|are|was|were)\b/i.test(clause.trim()) || /\b(?:is|are)\s+there\b/i.test(clause);
+  const main = (predicate && resolveClause(predicate)) || resolveClause(clause) || (byNoun ? nounOfAct(clause) : null);
+  const office = appointedOffice(clause);
   // Bare suspending of the proceedings is the committee's act only while the House
   // is in committee. A circumstance that the House has been in committee does not place it there.
-  if (!main) return suspendsInWholeCommittee(phrase);
-  if (placedOutsideHouse(clause, main) || electionTheHouseDoesNotHold(phrase, main)) return null;
-  return proxyPlaced(phrase, focused, main) ?? leadingKind(phrase, focused, main) ?? objectKind(clause, main) ?? main;
+  if (!main && !office) return suspendsInWholeCommittee(phrase);
+  const chosen = office ?? main;
+  if (!chosen || placedOutsideHouse(clause, chosen) || electionTheHouseDoesNotHold(phrase, chosen)) return null;
+  return proxyPlaced(phrase, focused, chosen) ?? leadingKind(phrase, focused, chosen) ?? objectKind(clause, chosen) ?? chosen;
+}
+
+/** Electing an office asks the stored appointing or electing of that office, the longer office first. */
+function appointedOffice(text: string): string | null {
+  const present = new Set(lemmas(text));
+  if (!present.has("elect") && !present.has("appoint")) return null;
+  let best: { id: string; length: number } | null = null;
+  for (const entry of INVENTORY) {
+    for (const term of entry.terms) {
+      const parts = lemmas(term);
+      if (parts[0] !== "appoint" && parts[0] !== "elect") continue;
+      const rest = parts.slice(1);
+      if (rest.length < 2 || !rest.every((word) => present.has(word))) continue;
+      if (!best || rest.length > best.length) best = { id: entry.act_id, length: rest.length };
+    }
+  }
+  return best?.id ?? null;
+}
+
+/** The noun of a stored act, when the clause names that act's object and not a different verb. */
+function nounOfAct(text: string): string | null {
+  const present = new Set(lemmas(text));
+  let best: { id: string; length: number } | null = null;
+  for (const entry of INVENTORY) {
+    for (const term of entry.terms) {
+      const parts = lemmas(term);
+      const rest = parts.slice(1).filter((word) => !AGENT.has(word));
+      if (rest.length < 2 || !rest.every((word) => present.has(word))) continue;
+      if (parts[0] && present.has(parts[0])) continue;
+      if (!best || rest.length > best.length) best = { id: entry.act_id, length: rest.length };
+    }
+  }
+  return best?.id ?? null;
 }
 
 /**
@@ -960,6 +998,9 @@ function placedInWholeCommittee(question: string): boolean {
   if (/\bnot\s+(?:in|into)\s+committee\b/i.test(question)) return false;
   if (/\b(?:has|had)\s+been\b[\s\S]{0,80}\b(?:in|into)\s+committee\b/i.test(question)) return false;
   if (/\bbefore\b[\s\S]{0,50}\b(?:in|into)\s+committee\b/i.test(question)) return false;
+  if (/\b(?:unless|until|later|never)\b[\s\S]{0,50}\b(?:in|into)\s+committee\b/i.test(question)) return false;
+  if (/\b(?:was|were)\s+in\s+committee\b/i.test(question)) return false;
+  if (/\bwill\s+be\s+in\s+committee\b/i.test(question)) return false;
   return /\bcommittee\s+of\s+the\s+whole\b/i.test(question) || /\b(?:in|into)\s+committee\b/i.test(question);
 }
 
@@ -971,6 +1012,7 @@ function suspendsInWholeCommittee(question: string): string | null {
 function inCommitteeSetting(setting: string | readonly string[]): boolean {
   const phrases = typeof setting === "string" ? [setting] : setting;
   return phrases.some((phrase) => {
+    if (/\b(?:after|before|until|unless|been|had|was|were|will|never)\b/i.test(phrase)) return false;
     const words = phrase.toLowerCase().split(/[^a-z]+/);
     return words.includes("in") && words.includes("committee");
   });
@@ -994,7 +1036,7 @@ function voteClause(question: string, kind: "party" | "personal"): string {
 function voteClosedIn(clause: string, kind: "party" | "personal"): boolean {
   const name = kind === "party" ? "party\\s+votes?" : "personal\\s+votes?";
   const state = "lost|finished|pending|called|over|concluded|deferred";
-  return new RegExp(`\\b${name}\\s+(?:is|are|was|were|has|have|had)\\s+(?:been\\s+)?(?:${state})\\b`, "i").test(clause);
+  return new RegExp(`\\b${name}\\s+(?:that\\s+)?(?:is|are|was|were|has|have|had)\\s+(?:been\\s+|now\\s+)?(?:${state})\\b`, "i").test(clause);
 }
 
 /** A phase of that vote is not the vote occurring. */
@@ -1005,7 +1047,9 @@ function votePhase(clause: string, kind: "party" | "personal"): boolean {
 }
 
 function voteOccursIn(clause: string): boolean {
-  if (/\b(?:happening|proceeding|underway|continues|continuing|ongoing|running|runs)\b/i.test(clause)) return true;
+  if (/\b(?:happening|proceeding|underway|continues|continuing|ongoing)\b/i.test(clause)) return true;
+  if (/\brunning\b/i.test(clause) && !/\brunning\s+out\b/i.test(clause)) return true;
+  if (/\bruns\b/i.test(clause) && !/\bwill\s+run\b/i.test(clause)) return true;
   if (/\bgoing\s+on\b/i.test(clause) || /\bin\s+session\b/i.test(clause)) return true;
   if (/\btaking\s+place\b/i.test(clause) || /\bunder\s+way\b/i.test(clause)) return true;
   return /\b(?:during|in)\b/i.test(clause);
@@ -1034,6 +1078,32 @@ function namesThisAct(wording: string, actId: string): boolean {
     const parts = lemmas(term).filter((word) => word !== "be");
     return parts.length === decided.length && parts.every((word) => decided.includes(word));
   });
+}
+
+/**
+ * The clause asks this stored point in this act's own words, in the noun of that act,
+ * or in another stored term that names the same object. A different object of the same
+ * act is a different point.
+ */
+function asksStoredPoint(question: string, wording: string, actId: string): boolean {
+  if (!namesThisAct(wording, actId)) return false;
+  const have = new Set(lemmas(question));
+  const decided = lemmas(wording).filter((word) => word !== "be");
+  const missing = decided.filter((word) => !have.has(word));
+  if (missing.length === 0 || (missing.length === 1 && missing[0] === decided[0])) return true;
+  const entry = INVENTORY.find((item) => item.act_id === actId);
+  if (entry?.terms.some((term) => {
+    const parts = lemmas(term);
+    return parts.length === 1 && have.has(parts[0] ?? "");
+  })) return true;
+  const head = decided[decided.length - 1];
+  return entry?.terms.some((term) => {
+    const parts = lemmas(term).filter((word) => word !== "be");
+    if (parts.length === 0 || parts[parts.length - 1] !== head) return false;
+    if (parts.every((word) => have.has(word))) return true;
+    const rest = parts.slice(1);
+    return rest.length >= 1 && rest.every((word) => have.has(word)) && (parts.length === 1 || rest[rest.length - 1] === head);
+  }) ?? false;
 }
 
 /** The question asks a decided point in other words: a vote apart from the party, or one act after another. */
@@ -1065,7 +1135,10 @@ function clauseAsksPoint(question: string, decides: string | readonly string[], 
   const raw = new Set(question.toLowerCase().split(/[^a-z]+/));
   for (const wording of wordings) {
     if (!votePointOpen(question, wording, asked)) continue;
-    if (!kind && namesThisAct(wording, asked) && placersSatisfied(question, wording, placingWords(wording), raw)) return true;
+    if (/\bcall\w*\s+for\b/i.test(wording) && !/\bcall(?:s|ed|ing)?\s+for\b/i.test(question)) continue;
+    if (/\boblig/i.test(wording) && /\bmust\b/i.test(question) && !/\bmay\b/i.test(question)
+      && lemmas(wording).filter((word) => word !== "oblig" && word !== "oblige").every((word) => have.has(word) || AGENT.has(word) || word === "whether" || word === "present")) return true;
+    if (!kind && asksStoredPoint(question, wording, asked) && placersSatisfied(question, wording, placingWords(wording), raw)) return true;
     const decided = lemmas(wording).filter((word) => word !== "be");
     const placers = placingWords(wording);
     const covered = (word: string) => have.has(word) || (votingWord(word) && [...have].some((got) => votingWord(got)));

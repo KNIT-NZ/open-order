@@ -1627,7 +1627,6 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             }
             const retrievedLabels = new Set(searches.flatMap((search) => search.results.map((result) => result.citationLabel.toLowerCase().replace(/\s+/g, ""))));
             for (const citation of governingCitations(recoveryPlanner, question)) {
-              if (admitted.length >= 4) break;
               const compact = citation.toLowerCase().replace(/\s+/g, "");
               if (retrievedLabels.has(compact)) continue;
               let found: { results: typeof searches[number]["results"] };
@@ -1916,11 +1915,9 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               const plannerAct = offlinePlannerAct;
               const kept = authorityRecovery && plannerAct
                 ? forumKept.filter((authority, index) => holders[index] === "holder"
-                  || (holders[index] === "none" && (
-                    unitGovernsAskedAct(authority, plannerAct, question)
-                    || (holders.includes("holder") && quoteAttestsActAndObject(
-                      authority.sectionContent ?? "", plannerAct.action ?? "", plannerAct.verb ?? "", plannerAct.object ?? "",
-                    ))
+                  || unitGovernsAskedAct(authority, plannerAct, question)
+                  || (holders[index] === "none" && holders.includes("holder") && quoteAttestsActAndObject(
+                    authority.sectionContent ?? "", plannerAct.action ?? "", plannerAct.verb ?? "", plannerAct.object ?? "",
                   )))
                 : (holders.includes("holder") ? forumKept.filter((_, index) => holders[index] !== "other-holder") : []);
               if (kept.length === 0 && citeTarget?.applies) citeTargetWithhold("stop4_guard_withhold");

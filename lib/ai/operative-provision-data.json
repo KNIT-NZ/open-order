@@ -303,24 +303,24 @@
     {
       "act_id": "pa-40",
       "deontic": "is",
-      "decides": "take the oath"
+      "decides": "the proceedings on the meeting of a new Parliament"
     },
     {
       "act_id": "pa-11",
       "deontic": "is",
-      "decides": "elect the Speaker"
+      "decides": "the proceedings on the meeting of a new Parliament"
     }
   ],
   "SO 13": [
     {
       "act_id": "pa-40",
       "deontic": "is",
-      "decides": "take the oath"
+      "decides": "the proceedings on the meeting of a new Parliament"
     },
     {
       "act_id": "pa-11",
       "deontic": "is",
-      "decides": "elect the Speaker"
+      "decides": "the proceedings on the meeting of a new Parliament"
     }
   ],
   "so-14": [
@@ -555,7 +555,7 @@
     {
       "act_id": "pa-11",
       "deontic": "is",
-      "decides": "elect the Speaker"
+      "decides": "a vacancy in the Speakership"
     },
     {
       "act_id": "pa-01",
@@ -568,7 +568,7 @@
     {
       "act_id": "pa-11",
       "deontic": "is",
-      "decides": "elect the Speaker"
+      "decides": "a vacancy in the Speakership"
     },
     {
       "act_id": "pa-01",
@@ -677,28 +677,28 @@
     {
       "act_id": "pa-12",
       "deontic": "may_not",
-      "decides": "appoint a Deputy Speaker"
+      "decides": "a party leader or a whip may not be appointed Deputy Speaker or Assistant Speaker"
     }
   ],
   "SO 31": [
     {
       "act_id": "pa-12",
       "deontic": "may_not",
-      "decides": "appoint a Deputy Speaker"
+      "decides": "a party leader or a whip may not be appointed Deputy Speaker or Assistant Speaker"
     }
   ],
   "so-32": [
     {
       "act_id": "pa-12",
       "deontic": "is",
-      "decides": "appoint a Deputy Speaker"
+      "decides": "appointing a new Deputy Speaker or Assistant Speaker when that office is vacant"
     }
   ],
   "SO 32": [
     {
       "act_id": "pa-12",
       "deontic": "is",
-      "decides": "appoint a Deputy Speaker"
+      "decides": "appointing a new Deputy Speaker or Assistant Speaker when that office is vacant"
     }
   ],
   "so-33": [
@@ -1012,7 +1012,7 @@
         "when the Speaker thinks it necessary to maintain order",
         "in an emergency"
       ],
-      "decides": "adjourn the sitting"
+      "decides": "adjourn the House"
     },
     {
       "act_id": "pa-01",
@@ -1021,7 +1021,7 @@
         "when the Speaker thinks it necessary to maintain order",
         "in an emergency"
       ],
-      "decides": "adjourn the sitting"
+      "decides": "adjourn the House"
     }
   ],
   "SO 50": [
@@ -1037,7 +1037,7 @@
         "when the Speaker thinks it necessary to maintain order",
         "in an emergency"
       ],
-      "decides": "adjourn the sitting"
+      "decides": "adjourn the House"
     },
     {
       "act_id": "pa-01",
@@ -1046,7 +1046,7 @@
         "when the Speaker thinks it necessary to maintain order",
         "in an emergency"
       ],
-      "decides": "adjourn the sitting"
+      "decides": "adjourn the House"
     }
   ],
   "so-51": [
@@ -1076,7 +1076,7 @@
       "act_id": "pa-01",
       "deontic": "is",
       "setting": "after the House has been in committee",
-      "decides": "adjourn the sitting"
+      "decides": "adjourn the House"
     }
   ],
   "SO 52": [
@@ -1090,7 +1090,7 @@
       "act_id": "pa-01",
       "deontic": "is",
       "setting": "after the House has been in committee",
-      "decides": "adjourn the sitting"
+      "decides": "adjourn the House"
     }
   ],
   "so-53": [
@@ -3620,7 +3620,7 @@
       "act_id": "pa-01",
       "deontic": "is",
       "setting": "when there is no quorum",
-      "decides": "adjourn the sitting"
+      "decides": "adjourn the meeting"
     }
   ],
   "SO 213": [
@@ -3628,7 +3628,7 @@
       "act_id": "pa-01",
       "deontic": "is",
       "setting": "when there is no quorum",
-      "decides": "adjourn the sitting"
+      "decides": "adjourn the meeting"
     }
   ],
   "so-214": [
@@ -4689,14 +4689,14 @@
     {
       "act_id": "pa-50",
       "deontic": "may",
-      "decides": "introduce a bill"
+      "decides": "introduction of a bill arising from a law-change engagement plan"
     }
   ],
   "SO 281": [
     {
       "act_id": "pa-50",
       "deontic": "may",
-      "decides": "introduce a bill"
+      "decides": "introduction of a bill arising from a law-change engagement plan"
     }
   ],
   "so-284": [
@@ -4769,14 +4769,14 @@
     {
       "act_id": "pa-50",
       "deontic": "is_not",
-      "decides": "introduce a bill"
+      "decides": "support for a proposed member's bill"
     }
   ],
   "SO 288": [
     {
       "act_id": "pa-50",
       "deontic": "is_not",
-      "decides": "introduce a bill"
+      "decides": "support for a proposed member's bill"
     }
   ],
   "so-289": [
@@ -4825,14 +4825,14 @@
     {
       "act_id": "pa-50",
       "deontic": "may",
-      "decides": "introduce a bill"
+      "decides": "introduction of an Appropriation Bill, an imprest supply bill or a bill under urgency"
     }
   ],
   "SO 292": [
     {
       "act_id": "pa-50",
       "deontic": "may",
-      "decides": "introduce a bill"
+      "decides": "introduction of an Appropriation Bill, an imprest supply bill or a bill under urgency"
     }
   ],
   "so-293": [
@@ -10549,28 +10549,28 @@
     {
       "act_id": "pa-50",
       "deontic": "may_not",
-      "decides": "introduce a bill"
+      "decides": "a bill the same in substance as one read or defeated in the same calendar year is not permitted into the ballot"
     }
   ],
   "sr-111-5": [
     {
       "act_id": "pa-50",
       "deontic": "may_not",
-      "decides": "introduce a bill"
+      "decides": "a bill the same in substance as one read or defeated in the same calendar year is not permitted into the ballot"
     }
   ],
   "112/1": [
     {
       "act_id": "pa-50",
       "deontic": "may",
-      "decides": "introduce a bill"
+      "decides": "a bill to repeal an Act passed earlier in the same session may still be introduced"
     }
   ],
   "sr-112-1": [
     {
       "act_id": "pa-50",
       "deontic": "may",
-      "decides": "introduce a bill"
+      "decides": "a bill to repeal an Act passed earlier in the same session may still be introduced"
     }
   ],
   "112/2": [
