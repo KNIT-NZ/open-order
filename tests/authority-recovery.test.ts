@@ -97,8 +97,10 @@ test("a stored act identity keeps the provision, including other words and a pro
   const MOVE = { action: "move a motion to suspend Standing Orders", verb: "move", object: "motion" };
   assert.equal(unitGovernsAskedAct({ sectionId: "so-4" }, MOVE, "May a member move a motion to suspend Standing Orders?"), true);
   const MEETING = "May the committee suspend the meeting?";
-  assert.equal(unitGovernsAskedAct({ sectionId: "so-213" }, { action: "suspend the meeting", verb: "suspend", object: "meeting" }, MEETING), true);
-  assert.equal(unitGovernsAskedAct({ sectionId: "so-213" }, { action: "adjourn the meeting", verb: "adjourn", object: "meeting" }, MEETING), true);
+  const noQuorum = "When there is no quorum, may the committee adjourn the meeting?";
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-213" }, { action: "suspend the meeting", verb: "suspend", object: "meeting" }, MEETING), false);
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-213" }, { action: "adjourn the meeting", verb: "adjourn", object: "meeting" }, MEETING), false);
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-213" }, { action: "adjourn the meeting", verb: "adjourn", object: "meeting" }, noQuorum), true);
   assert.equal(unitGovernsAskedAct({ sectionId: "so-41" }, { action: "adjourn the House", verb: "adjourn", object: "house" }, "Does the Speaker adjourn the House?"), false);
   assert.equal(unitGovernsAskedAct({ sectionId: "so-41" }, { action: "adjourn the House", verb: "adjourn", object: "house" }, "Where no Minister appears, does the Speaker adjourn the House?"), true);
   const orderedOut = "The Speaker may order a member whose conduct is grossly disorderly to withdraw immediately from the Chamber.";
@@ -150,7 +152,10 @@ test("a stored act identity keeps the provision, including other words and a pro
   assert.equal(unitGovernsAskedAct({ sectionId: "so-23" }, HOUSE, "Does the House adjourn?"), false);
   assert.equal(unitGovernsAskedAct({ sectionId: "so-23" }, HOUSE, "After electing a Speaker, does the House adjourn?"), true);
   assert.equal(unitGovernsAskedAct({ sectionId: "so-49" }, HOUSE, "Does the House adjourn?"), true);
-  assert.equal(unitGovernsAskedAct({ sectionId: "so-52" }, SUSPEND, SUSPEND_QUESTION), true);
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-51" }, HOUSE, "Does the House adjourn?"), false);
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-52" }, HOUSE, "Does the House adjourn?"), false);
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-213" }, HOUSE, "Does the House adjourn?"), false);
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-52" }, SUSPEND, SUSPEND_QUESTION), false);
   assert.equal(unitGovernsAskedAct({ sectionId: "so-178" }, { action: "suspend the proceedings", verb: "suspend", object: "proceedings" }, "May the chairperson suspend the proceedings?"), false);
   assert.equal(unitGovernsAskedAct({ sectionId: "missing", citationLabel: "SO 23" }, HOUSE, "Does the House adjourn?"), false);
   assert.equal(unitGovernsAskedAct({ sectionId: "so-178" }, { action: "suspend the proceedings", verb: "suspend", object: "proceedings" }, "May the chairperson suspend the proceedings when the House is in committee?"), true);
@@ -372,6 +377,57 @@ test("a stored act identity keeps the provision, including other words and a pro
   assert.equal(unitGovernsAskedAct({ sectionId: "so-395" }, noPlanner, "Must a Minister give an answer?"), true);
   assert.equal(unitGovernsAskedAct({ sectionId: "so-395" }, noPlanner, "Must a Minister give an answer that addresses the question asked?"), false);
   assert.equal(unitGovernsAskedAct({ sectionId: "so-93" }, noPlanner, "May the Speaker name a member?"), true);
+  assert.equal(askedActId(noPlanner, "During a personal vote, may a member vote?"), askedActId(noPlanner, "hold a personal vote"));
+  assert.equal(askedActId(noPlanner, "In a personal vote, may a member vote?"), askedActId(noPlanner, "hold a personal vote"));
+  assert.notEqual(askedActId(noPlanner, "During a personal vote, may a member vote?"), askedActId(noPlanner, "cast a vote"));
+  assert.equal(askedActId(noPlanner, "During a party vote, may a member vote?"), askedActId(noPlanner, "hold a party vote"));
+  assert.notEqual(askedActId(noPlanner, "During a party vote, may a member vote?"), askedActId(noPlanner, "cast a vote"));
+  assert.notEqual(askedActId(noPlanner, "During a party vote, may a member vote?"), askedActId(noPlanner, "cast a party vote"));
+  assert.equal(storedProvisions["so-148"].some((row) => row.act_id === askedActId(noPlanner, "hold a personal vote")), true);
+  assert.equal(unitGovernsAskedAct({ citationLabel: "74/1" }, noPlanner, "After a party vote has been taken, may a member ask for a personal vote?"), true);
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-147" }, noPlanner, "After a party vote has been taken, may a member ask for a personal vote?"), true);
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-147" }, noPlanner, "May a member hold a personal vote?"), false);
+  const splitParty = "During a party vote, may a party's votes be cast as a split-party vote?";
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-145" }, noPlanner, splitParty), true);
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-145" }, noPlanner, "During a party vote, may a member vote?"), false);
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-145" }, noPlanner, "May a member vote?"), false);
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-146" }, noPlanner, "May a member vote?"), false);
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-152" }, noPlanner, "May a member vote?"), false);
+  assert.equal(unitGovernsAskedAct({ citationLabel: "69/1" }, noPlanner, "May a member vote?"), false);
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-146" }, noPlanner, "May a member cast a proxy vote during a party vote?"), true);
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-152" }, noPlanner, "May a member cast a proxy vote during a personal vote?"), true);
+  assert.equal(unitGovernsAskedAct({ citationLabel: "69/1" }, noPlanner, "May a member be recorded as having voted before taking the oath?"), true);
+  assert.equal(unitGovernsAskedAct({ citationLabel: "72/1" }, noPlanner, "May a member vote?"), false);
+  assert.equal(unitGovernsAskedAct({ citationLabel: "72/1" }, noPlanner, "In a party vote, may a member cast a party vote on behalf of another party?"), true);
+  assert.equal(unitGovernsAskedAct({ citationLabel: "68/6" }, noPlanner, "Is the main question put, and are amendments put, when a closure motion is carried?"), true);
+  assert.equal(unitGovernsAskedAct({ citationLabel: "68/6" }, noPlanner, "May the Speaker put the question?"), false);
+  assert.equal(unitGovernsAskedAct({ citationLabel: "230/1" }, noPlanner, "Does a member have to raise a matter of privilege with the Speaker?"), true);
+  assert.equal(unitGovernsAskedAct({ citationLabel: "230/1" }, noPlanner, "May a member raise a matter of privilege?"), false);
+  assert.equal(unitGovernsAskedAct({ citationLabel: "230/4" }, noPlanner, "May a member raise a matter of privilege with the Speaker?"), false);
+  assert.equal(unitGovernsAskedAct({ citationLabel: "230/4" }, noPlanner, "Once that matter of privilege is before the Speaker, may a member raise a matter of privilege?"), true);
+  assert.equal(unitGovernsAskedAct({ citationLabel: "156/2" }, noPlanner, "What is the presenting member's responsibility for a petition?"), true);
+  assert.equal(unitGovernsAskedAct({ citationLabel: "156/2" }, noPlanner, "May a member present a petition?"), false);
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-91" }, noPlanner, "May the Speaker name a member whose conduct is grossly disorderly?"), true);
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-91" }, noPlanner, "May the Speaker name a member?"), false);
+  assert.equal(askedActId(noPlanner, "May a member vote in a general election?"), null);
+  assert.equal(askedActId(noPlanner, "May a member vote in a local election?"), null);
+  assert.notEqual(askedActId(noPlanner, "May a member vote on the election of a Speaker?"), null);
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-49" }, noPlanner, "May a member vote in a general election?"), false);
+  assert.equal(askedActId(noPlanner, "May business be interrupted after a member has spoken?"), askedActId(noPlanner, "interrupt the business"));
+  assert.notEqual(askedActId(noPlanner, "May business be interrupted after a member has spoken?"), askedActId(noPlanner, "interrupt a member speaking"));
+  assert.equal(askedActId(noPlanner, "Is a member able to record the names of members who voted?"), askedActId(noPlanner, "record the names of members who voted"));
+  assert.notEqual(askedActId(noPlanner, "Is a member able to record the names of members who voted?"), askedActId(noPlanner, "cast a vote"));
+  const clerk = "During the clerk, may the presiding officer suspend the proceedings?";
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-49" }, noPlanner, clerk), false);
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-51" }, noPlanner, clerk), false);
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-52" }, noPlanner, clerk), false);
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-213" }, noPlanner, clerk), false);
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-49" }, noPlanner, "Does the House adjourn?"), true);
+  assert.equal(unitGovernsAskedAct({ citationLabel: "82/5" }, noPlanner, "Must a Minister give an answer?"), false);
+  assert.equal(unitGovernsAskedAct({ citationLabel: "143/5" }, noPlanner, "Must a Minister give an answer?"), false);
+  assert.equal(unitGovernsAskedAct({ citationLabel: "82/5" }, noPlanner, "When the Minister is in the chair, must a Minister give an answer?"), true);
+  assert.equal(unitGovernsAskedAct({ citationLabel: "143/5" }, noPlanner, "In the Estimates debate, must a Minister give an answer?"), true);
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-51" }, noPlanner, "When the next business would require the House to go into committee within five minutes of the time for the conclusion of a sitting, does the House adjourn?"), true);
   assert.equal(unitGovernsAskedAct({ operativeProvisions: [{ act_id: askedActId(noPlanner, "address a question to a Minister")!, deontic: "may" }] }, noPlanner, "May a member ask a question?"), true);
   assert.equal(unitGovernsAskedAct({ operativeProvisions: [{ act_id: askedActId(noPlanner, "reply to a written question")!, deontic: "must" }] }, noPlanner, "Must a Minister give an answer?"), true);
   assert.equal(unitGovernsAskedAct({ operativeProvisions: [{ act_id: askedActId(noPlanner, "give an answer")!, deontic: "must" }] }, noPlanner, "Must a Minister reply to an oral question?"), false);
@@ -878,4 +934,21 @@ test("with the selector off the same inputs stay as before, and with it on only 
     pack: [lockedOut], retrieved: [conclusion], selector: "1", draftLabel: "SO 49",
   });
   assert.ok(adjournOn.shown.includes("SO 49"));
+
+  const clerkQuestion = "During the clerk, may the presiding officer suspend the proceedings?";
+  const clerkOn = await runRoute({
+    question: clerkQuestion, kind: "procedure", facts: [], action: "suspend the proceedings", verb: "suspend", object: "proceedings",
+    pack: [lockedOut], retrieved: [conclusion], selector: "1",
+  });
+  assert.ok(!clerkOn.shown.includes("SO 49"));
+
+  const revoked = unit("SO 8812", "s8812", "[Revoked] The House may suspend the sitting.", [SUSPEND_ACT]);
+  const revokedOn = await runRoute({
+    question: SUSPEND_QUESTION, kind: "procedure", facts: [], ...SUSPEND, pack: [revoked], retrieved: [revoked], selector: "1",
+  });
+  assert.ok(!revokedOn.shown.includes("SO 8812"));
+  assert.equal(classifyCiteTarget(
+    { sectionId: "s8801", citationLabel: "SO 8801", sectionContent: ADJOURN },
+    parseActorPowerQuestion(SUSPEND_QUESTION)!,
+  ).reason !== "revoked", true);
 });

@@ -363,13 +363,15 @@
     "act_id": "pa-54",
     "terms": [
       "hold a party vote"
-    ]
+    ],
+    "containing_act": "pa-14"
   },
   {
     "act_id": "pa-55",
     "terms": [
       "hold a personal vote"
-    ]
+    ],
+    "containing_act": "pa-14"
   },
   {
     "act_id": "pa-56",
@@ -2434,7 +2436,7 @@
     "terms": [
       "cast a party vote"
     ],
-    "containing_act": "pa-14"
+    "containing_act": "pa-54"
   },
   {
     "act_id": "pa-405",

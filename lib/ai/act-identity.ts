@@ -158,7 +158,7 @@ const YES_NO = /^(?:does|do|did|is|are|was|were|may|might|must|can|could|should|
 /** The question itself begins here, including a wh-form. A leading circumstance is whatever precedes it. */
 const QUESTION_START = /^(?:what|who|whom|whose|which|how|why|when|where|does|do|did|is|are|was|were|may|might|must|can|could|should|shall|will|would|has|have|had)\b/i;
 /** A following subordinate clause. Coordinators stay in the asking clause. Drawn from the closed-class conjunctions. */
-const SUBORDINATOR = /\b(?:although|because|if|lest|once|since|so|than|though|unless|until|when|whenever|where|wherever|whereas|whether|while|whilst|without)\b/gi;
+const SUBORDINATOR = /\b(?:after|although|because|despite|during|if|lest|once|since|so|than|though|unless|until|when|whenever|where|wherever|whereas|whether|while|whilst|without)\b/gi;
 
 const INVERSION_AUX = new Set(["does", "do", "did", "is", "are", "was", "were", "may", "might", "must", "can", "could", "should", "shall", "will", "would", "has", "have", "had"]);
 const QUESTION_WORD = new Set(["what", "who", "whom", "whose", "which", "how", "why", "when", "where"]);
@@ -468,6 +468,11 @@ const BE_FORM = new Set(["be", "is", "are", "was", "were", "been", "being"]);
 /** The verb the asking clause itself uses: its passive participle, or the verb after the subject. */
 function clauseVerb(text: string): string | null {
   if (!QUESTION_START.test(text.trim()) && !text.includes("?")) return null;
+  const able = text.match(/\bable\s+to\s+([A-Za-z]+)/);
+  if (able) {
+    const lemma = lemmas(able[1] ?? "")[0];
+    if (lemma && TERM_LEMMAS.some((term) => term[0] === lemma)) return lemma;
+  }
   const words = wordsOf(text);
   let aux = -1;
   for (let index = 0; index < words.length; index += 1) {
@@ -523,6 +528,25 @@ function actsIn(text: string): ActHit[] {
   return actHits(text);
 }
 
+/** A direct kind of the asked act whose object is exactly what the leading circumstance names. */
+function objectKind(leading: string, mainAct: string): string | null {
+  const words = lemmas(leading).filter((word) => !AGENT.has(word));
+  if (words.length === 0) return null;
+  let best: string | null = null;
+  let bestLength = Number.POSITIVE_INFINITY;
+  for (const entry of INVENTORY) {
+    if (CONTAINING.get(entry.act_id) !== mainAct) continue;
+    for (const term of entry.terms) {
+      const rest = lemmas(term).slice(1);
+      if (rest.length !== words.length || rest.length >= bestLength) continue;
+      if (!rest.every((word) => words.includes(word)) || !words.every((word) => rest.includes(word))) continue;
+      best = entry.act_id;
+      bestLength = rest.length;
+    }
+  }
+  return best;
+}
+
 function leadingKind(question: string, mainText: string, mainAct: string): string | null {
   const at = question.toLowerCase().indexOf(mainText.toLowerCase());
   if (at <= 0) return null;
@@ -532,12 +556,17 @@ function leadingKind(question: string, mainText: string, mainAct: string): strin
   if (mainLemmas.length === 0) {
     const entry = INVENTORY.find((item) => item.act_id === mainAct);
     const shortest = entry?.terms.map((term) => lemmas(term)).sort((left, right) => left.length - right.length)[0] ?? [];
-    if (shortest.length === 0) return null;
+    if (shortest.length === 0) return objectKind(leading, mainAct);
     const kind = actsIn(leading).find((hit) => (isKindOf(hit.id, mainAct) || shortest.every((word) => hit.lemmas.includes(word))) && hit.lemmas.length > shortest.length);
-    return kind?.id ?? null;
+    return kind?.id ?? objectKind(leading, mainAct);
   }
   const kind = actsIn(leading).find((hit) => hit.id !== mainAct && (isKindOf(hit.id, mainAct) || mainLemmas.every((word) => hit.lemmas.includes(word))) && hit.lemmas.length > mainLemmas.length);
-  return kind?.id ?? null;
+  return kind?.id ?? objectKind(leading, mainAct);
+}
+
+/** A general election and a local election are elections the House does not hold. */
+function electionTheHouseDoesNotHold(text: string): boolean {
+  return /\b(?:general|local)\s+election\b/i.test(text);
 }
 
 function placedOutsideHouse(text: string, act: string): boolean {
@@ -598,7 +627,7 @@ export function resolveActId(phrase: string): string | null {
   const predicate = withoutAgentSubject(clause);
   const main = (predicate && resolveClause(predicate)) || resolveClause(clause);
   if (!main) return null;
-  if (placedOutsideHouse(clause, main)) return null;
+  if (placedOutsideHouse(clause, main) || electionTheHouseDoesNotHold(phrase)) return null;
   return leadingKind(phrase, focused, main) ?? main;
 }
 
@@ -658,6 +687,13 @@ function questionHas(question: string, phrase: string): boolean {
   return need.length > 0 && need.every((word) => have.has(word));
 }
 
+/** Closed-class words that place an act in a setting. Content words alone do not. */
+const PLACING = new Set(["once", "before", "after", "while", "whilst", "during", "when", "whenever", "where", "wherever", "within", "until", "into", "in", "on"]);
+
+function placingWords(phrase: string): string[] {
+  return phrase.toLowerCase().split(/[^a-z]+/).filter((word) => PLACING.has(word));
+}
+
 /** Content words of the question that are not the asked act and not the person who performs it. */
 function pointWords(question: string, asked: string): string[] {
   const entry = INVENTORY.find((item) => item.act_id === asked);
@@ -669,7 +705,25 @@ function pointWords(question: string, asked: string): string[] {
 
 function settingStated(question: string, setting: string | readonly string[]): boolean {
   const phrases = typeof setting === "string" ? [setting] : setting;
-  return phrases.some((phrase) => questionHas(question, phrase));
+  const have = new Set(question.toLowerCase().split(/[^a-z]+/));
+  return phrases.some((phrase) => questionHas(question, phrase) && placingWords(phrase).every((word) => have.has(word)));
+}
+
+/**
+ * The clause asks this decided point when it uses the point's words.
+ * A direct kind whose decision only renames its own verb still answers a general question of the parent.
+ * A further point the question asks has to be part of the decision.
+ */
+function clauseAsksPoint(question: string, decides: string, asked: string, rowAct: string, kind: boolean): boolean {
+  const decided = lemmas(decides);
+  const have = new Set(lemmas(question));
+  const extras = pointWords(question, asked);
+  if (kind && !extras.every((word) => decided.includes(word))) return false;
+  const missing = decided.filter((word) => !have.has(word));
+  if (missing.length === 0) return true;
+  if (!kind || extras.length > 0 || CONTAINING.get(rowAct) !== asked) return false;
+  const rowVerb = INVENTORY.find((item) => item.act_id === rowAct)?.terms.map((term) => lemmas(term)[0]).find((word) => word);
+  return missing.length === 1 && missing[0] === rowVerb;
 }
 
 function rowDecidesAskedAct(row: { act_id: string; setting?: string | readonly string[]; decides?: string }, asked: string, question: string): boolean {
@@ -677,7 +731,7 @@ function rowDecidesAskedAct(row: { act_id: string; setting?: string | readonly s
   const kind = !same && isKindOf(row.act_id, asked);
   if (!same && !kind) return false;
   if (row.setting && !settingStated(question, row.setting)) return false;
-  if (kind && row.decides && !pointWords(question, asked).every((word) => lemmas(row.decides ?? "").includes(word))) return false;
+  if (row.decides && !clauseAsksPoint(question, row.decides, asked, row.act_id, kind)) return false;
   return true;
 }
 

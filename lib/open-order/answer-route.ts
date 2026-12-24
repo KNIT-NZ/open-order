@@ -1672,11 +1672,13 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             if (citeTarget.label === "partial" && !outcomeState.partial.includes("partial")) outcomeState.partial.push("partial");
           }
           // Cite-target clearing: a selected unit that itself governs the asked act stays, including when it
-          // states that act in other words. A revoked unit, a different aspect, and a unit that governs a
-          // different act stay cleared. A unit admission adds later is not put back.
+          // states that act in other words. A unit cite-target classified revoked stays cleared. A unit that
+          // governs a different act stays cleared. A unit admission adds later is not put back.
           const recoverableUnit = (unit: { sectionId: string; citationLabel: string; heading?: string | null; sectionContent?: string | null }) => {
             if (!authorityRecovery || !offlinePlannerAct) return false;
-            return unitGovernsAskedAct(unit, offlinePlannerAct, question);
+            if (!unitGovernsAskedAct(unit, offlinePlannerAct, question)) return false;
+            if (!citeTarget?.act) return true;
+            return classifyCiteTarget(unit, citeTarget.act).reason !== "revoked";
           };
           if (authorityRecovery && citeTarget?.applies) {
             const keptIds = new Set(v40AuthoritySet.map((unit) => unit.sectionId));
