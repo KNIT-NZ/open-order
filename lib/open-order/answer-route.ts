@@ -1882,12 +1882,21 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             const restored = authorityRecovery
               ? late.dropped.filter((unit) => selectedBeforeCite.has(unit.sectionId) && recoverableUnit(unit))
               : [];
+            // A unit admitted because its stored provision governs the asked act stays, including one
+            // recovered from an empty selection. The noun of that act is not a different act.
+            const recoveredGoverning = authorityRecovery && restored.length === 0 && late.authorities.length === 0
+              ? forumKept.filter((unit) => recoverableUnit(unit))
+              : [];
             if (citeTargetTrace) citeTargetCountLateDrops(citeTargetTrace, restored.length > 0
               ? late.dropped.filter((unit) => !restored.some((item) => item.sectionId === unit.sectionId))
               : late.dropped);
-            const lateAuthorities = restored.length > 0 ? [...late.authorities, ...restored] : late.authorities;
+            const lateAuthorities = restored.length > 0
+              ? [...late.authorities, ...restored]
+              : late.authorities.length > 0
+                ? late.authorities
+                : recoveredGoverning;
             forumKept.splice(0, forumKept.length, ...lateAuthorities);
-            if (restored.length === 0) {
+            if (restored.length === 0 && recoveredGoverning.length === 0) {
               if (late.stop) citeTargetWithhold(late.stop);
               else if (late.authorities.length === 0) citeTargetWithhold("primary_not_conferring");
               else if (late.partial && !outcomeState.partial.includes("partial")) outcomeState.partial.push("partial");

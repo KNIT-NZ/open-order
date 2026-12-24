@@ -372,9 +372,8 @@
   ],
   "SO 143": [
     {
-      "act_id": "pa-404",
-      "deontic": "is",
-      "setting": "in a party vote"
+      "act_id": "pa-54",
+      "deontic": "is"
     },
     {
       "act_id": "pa-58",
@@ -2701,7 +2700,8 @@
   "229/2": [
     {
       "act_id": "pa-81",
-      "deontic": "may_not"
+      "deontic": "may_not",
+      "decides": "whether a matter of privilege can be raised afterwards when no notice was taken at the time"
     }
   ],
   "230/1": [
@@ -2862,7 +2862,7 @@
   ],
   "SO 178": [
     {
-      "act_id": "pa-01",
+      "act_id": "pa-705",
       "deontic": "may",
       "setting": "in committee"
     },
@@ -3728,9 +3728,8 @@
   ],
   "SO 144": [
     {
-      "act_id": "pa-404",
-      "deontic": "may",
-      "setting": "during a party vote"
+      "act_id": "pa-54",
+      "deontic": "may"
     }
   ],
   "SO 146": [

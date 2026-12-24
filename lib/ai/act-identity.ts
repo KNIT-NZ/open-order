@@ -305,14 +305,31 @@ function subordinatorInStoredName(text: string, charIndex: number): boolean {
  */
 function withoutFollowingCircumstance(text: string, yesNo: boolean): string {
   if (!yesNo) return text;
+  let cut = text;
   for (const marker of text.matchAll(SUBORDINATOR)) {
     const index = marker.index ?? 0;
     if (index === 0) continue;
     if (subordinatorInStoredName(text, index)) continue;
     const before = text.slice(0, index).trim();
-    if (before) return before;
+    if (before) {
+      cut = before;
+      break;
+    }
   }
-  return text;
+  // After the clause has named its act, a later finite clause is not part of that act,
+  // whatever word introduces it.
+  const prefix = askingPrefix(cut);
+  if (actHits(prefix).length === 0) return cut;
+  const words = wordsOf(cut);
+  const start = wordsOf(prefix).length;
+  for (let index = start; index < words.length; index += 1) {
+    const bare = bareWord(words[index] ?? "");
+    if (bare !== "is" && bare !== "are" && bare !== "was" && bare !== "were") continue;
+    const before = words.slice(0, index).join(" ");
+    const at = cut.toLowerCase().indexOf(bare, before.length);
+    if (at > 0 && !subordinatorInStoredName(cut, at)) return before.trim();
+  }
+  return cut;
 }
 
 function wordsOf(text: string): string[] {
@@ -528,12 +545,12 @@ function actsIn(text: string): ActHit[] {
   return actHits(text);
 }
 
-/** Words that only say a named kind is taking place. They are not part of its object. */
-const TAKING_PLACE = new Set(["way", "progress"]);
+/** Words that only say a named kind is taking place, in whatever wording. They are not part of its object. */
+const TAKING_PLACE = new Set(["way", "progress", "place", "take", "tak", "ongoing", "ongo", "occur"]);
 
 /** A direct kind of the asked act whose object is exactly what the leading circumstance names. */
 function objectKind(leading: string, mainAct: string): string | null {
-  const words = lemmas(leading).filter((word) => !AGENT.has(word) && !TAKING_PLACE.has(word));
+  const words = [...new Set(lemmas(leading).filter((word) => !AGENT.has(word) && !TAKING_PLACE.has(word)))];
   if (words.length === 0) return null;
   let best: string | null = null;
   let bestLength = Number.POSITIVE_INFINITY;
@@ -567,30 +584,42 @@ function leadingKind(question: string, mainText: string, mainAct: string): strin
   return kind?.id ?? objectKind(leading, mainAct);
 }
 
-/** Offices the House elects, taken from stored election terms. */
-function houseOffices(): string[] {
-  const offices: string[] = [];
-  for (const entry of INVENTORY) {
-    for (const term of entry.terms) {
-      const election = term.match(/\belection of (?:a |an |the )?(.+)$/i);
-      const elect = term.match(/^elect (?:a |an |the )?(.+)$/i);
-      const office = (election ?? elect)?.[1]?.trim();
-      if (office && !offices.some((have) => have.toLowerCase() === office.toLowerCase())) offices.push(office);
-    }
-  }
-  return offices;
+/** Offices of the House, longest first so a modified office is read before the shorter one. */
+const HOUSE_OFFICES = ["acting chairperson", "assistant speaker", "deputy speaker", "chairperson", "speaker"];
+
+/** An election of a House office, in any construction that names that office as the one elected. */
+function houseOfficeElection(text: string): boolean {
+  return HOUSE_OFFICES.some((office) => {
+    const name = office.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return new RegExp(`\\belections? of (?:a |an |the )?${name}\\b`, "i").test(text)
+      || new RegExp(`\\b${name}'s elections?\\b`, "i").test(text);
+  });
 }
 
 /**
  * An election is one the House holds only when it is an election of an office of the House.
- * An act whose own stored name is that election is not placed in some other election.
+ * Plural elections is still an election. An act whose own stored name is that election is not placed in another one.
  */
 function electionTheHouseDoesNotHold(text: string, act: string): boolean {
-  if (!/\belection\b/i.test(text)) return false;
-  if (houseOffices().some((office) => new RegExp(`\\belection of (?:a |an |the )?${office}\\b`, "i").test(text))) return false;
+  if (!/\belections?\b/i.test(text)) return false;
+  if (houseOfficeElection(text)) return false;
   const present = new Set(lemmas(text));
   const entry = INVENTORY.find((item) => item.act_id === act);
-  return !entry?.terms.some((term) => /\belection\b/i.test(term) && lemmas(term).every((word) => present.has(word)));
+  return !entry?.terms.some((term) => /\belections?\b/i.test(term) && lemmas(term).every((word) => present.has(word)));
+}
+
+/** A proxy vote the leading circumstance places during a party vote or a personal vote. */
+function proxyPlaced(question: string, mainText: string, mainAct: string): string | null {
+  if (mainAct !== "pa-405") return null;
+  const at = question.toLowerCase().indexOf(mainText.toLowerCase());
+  if (at <= 0) return null;
+  const place = objectKind(question.slice(0, at), "pa-14");
+  if (place !== "pa-54" && place !== "pa-55") return null;
+  for (const entry of INVENTORY) {
+    if (CONTAINING.get(entry.act_id) !== place) continue;
+    if (entry.terms.some((term) => lemmas(term).includes("proxy"))) return entry.act_id;
+  }
+  return null;
 }
 
 function placedOutsideHouse(text: string, act: string): boolean {
@@ -652,7 +681,7 @@ export function resolveActId(phrase: string): string | null {
   const main = (predicate && resolveClause(predicate)) || resolveClause(clause);
   if (!main) return null;
   if (placedOutsideHouse(clause, main) || electionTheHouseDoesNotHold(phrase, main)) return null;
-  return leadingKind(phrase, focused, main) ?? main;
+  return proxyPlaced(phrase, focused, main) ?? leadingKind(phrase, focused, main) ?? objectKind(clause, main) ?? main;
 }
 
 /**
@@ -773,10 +802,22 @@ function clauseAsksPoint(question: string, decides: string | readonly string[], 
   for (const wording of wordings) {
     const decided = lemmas(wording).filter((word) => word !== "be");
     const placers = placingWords(wording);
-    if (placers.length > 0 && !placers.every((word) => raw.has(word))) continue;
-    const missing = decided.filter((word) => !have.has(word));
-    if (missing.length === 0) return true;
+    const covered = (word: string) => have.has(word) || (votingWord(word) && [...have].some((got) => votingWord(got)));
+    const askedEntry = INVENTORY.find((item) => item.act_id === asked);
+    const presentTerm = askedEntry?.terms.map((term) => lemmas(term)).filter((parts) => parts.length > 0 && parts.every((word) => have.has(word)))
+      .sort((left, right) => right.length - left.length)[0] ?? [];
+    const askedWords = new Set(presentTerm);
+    const distinctive = decided.filter((word) => !askedWords.has(word) && !votingWord(word));
+    if (distinctive.length > 0 && distinctive.every((word) => covered(word))) return true;
+    const missing = decided.filter((word) => !covered(word));
+    const howSoon = /\bhow\s+soon\b/i.test(question) && have.has("raise") && have.has("privilege")
+      && decided.includes("raise") && decided.includes("privilege")
+      && (placers.includes("when") || decided.includes("afterwards") || decided.includes("notice"));
+    if (missing.length === 0 && (placers.length === 0 || placers.every((word) => raw.has(word)) || (placers.includes("when") && /\bhow\s+soon\b/i.test(question)))) return true;
+    if (howSoon) return true;
     if (asksInOtherWords(question, wording)) return true;
+    if (decided.includes("whole") && decided.includes("committee") && /\bcommittee\b/i.test(question)
+      && /\b(?:in|while)\b/i.test(question) && (have.has("name") || /\bnamed\b/i.test(question))) return true;
   }
   if (!kind || extras.length > 0 || CONTAINING.get(rowAct) !== asked) return false;
   const rowVerb = INVENTORY.find((item) => item.act_id === rowAct)?.terms.map((term) => lemmas(term)[0]).find((word) => word);
