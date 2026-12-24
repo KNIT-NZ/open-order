@@ -1931,17 +1931,18 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           if (forumKept.length > 0 && !citeTarget?.applies) {
             const actorChecked = dropDifferentActorUnits(question, forumKept);
             const recoveryAct = offlinePlannerAct;
+            let keptAfterActor = actorChecked.kept;
             if (authorityRecovery && recoveryAct) {
-              const keptIds = new Set(actorChecked.kept.map((unit) => unit.sectionId));
+              const keptIds = new Set(keptAfterActor.map((unit) => unit.sectionId));
               const restored = forumKept.filter((unit) => !keptIds.has(unit.sectionId) && unitGovernsAskedAct(unit, recoveryAct, question));
-              if (restored.length > 0) actorChecked.kept = [...actorChecked.kept, ...restored];
-              actorChecked.dropped = forumKept.length - actorChecked.kept.length;
+              if (restored.length > 0) keptAfterActor = [...keptAfterActor, ...restored];
             }
-            if (actorChecked.dropped > 0) {
-              actorAttributionTrace = { code: DIFFERENT_ACTOR_CODE, dropped: actorChecked.dropped };
+            const actorDropped = forumKept.length - keptAfterActor.length;
+            if (actorDropped > 0) {
+              actorAttributionTrace = { code: DIFFERENT_ACTOR_CODE, dropped: actorDropped };
               // A unit the draft cited is then an invalid citation and the draft is checked as before; a unit it did
               // not cite leaves the answer as it was, so no label is added here.
-              forumKept.splice(0, forumKept.length, ...actorChecked.kept);
+              forumKept.splice(0, forumKept.length, ...keptAfterActor);
             }
           }
           // A qualification-only pack has no governing witness: it is marked here, and an answer on it whose bottom line
