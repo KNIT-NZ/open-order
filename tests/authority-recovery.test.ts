@@ -2,6 +2,7 @@
 // Synthetic standing orders only. Mocks: no provider, database or network.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
 import { NextRequest } from "next/server";
 import { classifyCiteTarget, parseActorPowerQuestion } from "../lib/ai/cite-target";
 import {
@@ -12,7 +13,9 @@ import {
   unitGovernsAskedAct,
   type PlannerActRecord,
 } from "../lib/ai/authority-recovery";
-import { askedActId, resolveActId, storedProvisionCount, type OperativeProvision } from "../lib/ai/act-identity";
+import { askedActId, resolveActId, storedProvisionCount, verbLemma, type OperativeProvision } from "../lib/ai/act-identity";
+import { actAttributions } from "../lib/ai/act-actor";
+import { CLOSED_CLASS } from "../lib/closed-class.js";
 import inventory from "../lib/ai/procedural-act-inventory.json";
 import seed from "../lib/ai/procedural-act-seed.json";
 import storedProvisions from "../lib/ai/operative-provision-data.json";
@@ -600,7 +603,7 @@ test("a stored act identity keeps the provision, including other words and a pro
   assert.equal(unitGovernsAskedAct({ citationLabel: "12/5" }, noPlanner, "May a member debate the question on a motion?"), false);
   assert.equal(unitGovernsAskedAct({ citationLabel: "133/4" }, noPlanner, "May a member debate the question on a motion?"), false);
   assert.equal(unitGovernsAskedAct({ sectionId: "so-349" }, noPlanner, "By when must the debate on the third reading of the main Appropriation Bill be completed, and may that debate be taken together with another bill?"), true);
-  assert.equal(unitGovernsAskedAct({ sectionId: "so-335" }, noPlanner, "May a member present a certificate for the third reading?"), true);
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-335" }, noPlanner, "May a member present a certificate for the third reading?"), false);
   assert.equal(unitGovernsAskedAct({ sectionId: "so-129" }, noPlanner, "May a member who has spoken prior to the member who moved the amendment move a further amendment?"), true);
   assert.equal(unitGovernsAskedAct({ sectionId: "so-129" }, noPlanner, "May a member move a further amendment?"), false);
   assert.equal(unitGovernsAskedAct({ sectionId: "so-213" }, noPlanner, "When there is no quorum, may the committee adjourn the meeting?"), true);
@@ -848,10 +851,13 @@ test("a governing citation keeps the point that citation itself decides", () => 
 test("each stored citation stores its own point and actor, and the relations follow the clause", () => {
   const noPlanner = { action: null, verb: null, object: null };
   for (const [label, rows] of Object.entries(authoredProvisions)) {
-    for (const row of rows) assert.equal(typeof row.actor, "string", label);
+    for (const row of rows) {
+      const actor = (row as { actor?: string }).actor;
+      if (actor !== undefined) assert.equal(typeof actor, "string", label);
+    }
   }
   assert.equal(authoredProvisions["SO 49"][0]?.actor, "the House");
-  assert.equal(authoredProvisions["SO 396"][0]?.actor, "a Minister");
+  assert.equal(authoredProvisions["SO 396"][0]?.decides, "whether an answer must be given");
   const governs = (label: string, question: string) => unitGovernsAskedAct({ citationLabel: label, sectionId: label.toLowerCase().replaceAll(" ", "-").replaceAll("/", "-") }, noPlanner, question)
     || unitGovernsAskedAct({ citationLabel: label }, noPlanner, question);
   const ask = (question: string) => askedActId(noPlanner, question);
@@ -911,7 +917,7 @@ test("each stored citation stores its own point and actor, and the relations fol
   assert.equal(governs("SO 49", "When the Speaker thinks it necessary to maintain order, may the Speaker adjourn the House?"), false);
   assert.equal(governs("SO 50", "In an emergency, may the Speaker adjourn the House?"), true);
   assert.equal(governs("SO 335", "At what stage may the Government present a financial veto certificate about a bill, and what effect does that certificate have on the third reading?"), false);
-  assert.equal(governs("SO 335", "May a member present a certificate for the third reading?"), true);
+  assert.equal(governs("SO 335", "May a member present a certificate for the third reading?"), false);
   assert.equal(governs("SO 396", "Must a Minister give an answer?"), true);
   assert.equal(governs("70/5", "During a party vote, may a member who is called vote?"), false);
   assert.equal(governs("SO 143", "During a party vote, may a member who is called vote?"), true);
@@ -1507,4 +1513,90 @@ test("with the selector off the same inputs stay as before, and with it on only 
     { sectionId: "s8801", citationLabel: "SO 8801", sectionContent: ADJOURN },
     parseActorPowerQuestion(SUSPEND_QUESTION)!,
   ).reason !== "revoked", true);
+});
+
+test("every stored row's decides and actor are the point and actor its own body gives", () => {
+  const pack = JSON.parse(readFileSync(new URL("./fixtures/so-pack.json", import.meta.url), "utf8")) as { sections: Array<{ citation_label: string; content?: string }> };
+  const rulings = JSON.parse(readFileSync(new URL("./fixtures/sr-operative-corpus.json", import.meta.url), "utf8")) as Record<string, string>;
+  const bodyOf = new Map<string, string>();
+  for (const section of pack.sections) bodyOf.set(section.citation_label, String(section.content ?? ""));
+  for (const [label, body] of Object.entries(rulings)) if (!bodyOf.has(label)) bodyOf.set(label, body);
+  const walk = (node: unknown) => {
+    if (!node || typeof node !== "object") return;
+    if (Array.isArray(node)) { node.forEach(walk); return; }
+    const row = node as { authority_label?: unknown; unit_text?: unknown; provision_excerpt?: unknown };
+    const label = typeof row.authority_label === "string" ? row.authority_label : "";
+    const text = typeof row.unit_text === "string" ? row.unit_text : typeof row.provision_excerpt === "string" ? row.provision_excerpt : "";
+    if (/^\d+\/\d+$/.test(label) && text.trim() && !bodyOf.has(label)) bodyOf.set(label, text);
+    for (const value of Object.values(row)) walk(value);
+  };
+  for (const name of readdirSync(new URL("./fixtures/", import.meta.url))) {
+    if (!name.endsWith(".json") || name === "sr-operative-corpus.json") continue;
+    walk(JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8")));
+  }
+  const terms = new Map(inventory.map((entry) => [entry.act_id, entry.terms.map((term) => term.toLowerCase())]));
+  const content = (value: string) => value.toLowerCase().split(/[^a-z]+/).filter((word) => word.length > 2 && !CLOSED_CLASS.has(word)).map((word) => verbLemma(word));
+  const headOf = (actor: string) => actor.toLowerCase().replace(/^(?:the|a|an)\s+/, "").split(/\s+/).pop() ?? "";
+  let termDecides = 0;
+  let termWithoutAct = 0;
+  let badActors = 0;
+  let rows = 0;
+  for (const [label, list] of Object.entries(authoredProvisions)) {
+    const body = bodyOf.get(label) ?? "";
+    const have = new Set(content(body));
+    for (const row of list) {
+      rows += 1;
+      const stored = row as { act_id?: string; decides?: string | readonly string[]; actor?: string };
+      const named = terms.get(stored.act_id ?? "") ?? [];
+      const points = (Array.isArray(stored.decides) ? stored.decides : [stored.decides ?? ""]).map(String);
+      const bare = points.filter((point) => named.includes(point.toLowerCase()));
+      const longer = points.filter((point) => point.length > 0 && !named.includes(point.toLowerCase()));
+      if (bare.length > 0 && longer.length > 0) termWithoutAct += 1;
+      termDecides += bare.length;
+      const actor = String(stored.actor ?? "");
+      if (!actor) continue;
+      const head = headOf(actor);
+      const verbs = new Set(content(points.join(" ")));
+      const namedInBody = head.length > 0 && new RegExp(`\\b${head}s?\\b`, "i").test(body);
+      const given = namedInBody && (actAttributions(body).some((item) => {
+        const actorHead = item.actor.toLowerCase().split(/\s+/).pop() ?? "";
+        if (actorHead !== head) return false;
+        const act = verbLemma(item.act.toLowerCase().split(/[^a-z]+/)[0] ?? "");
+        return verbs.size === 0 || [...verbs].some((verb) => act.startsWith(verb) || verb.startsWith(act) || act.slice(0, 4) === verb.slice(0, 4));
+      }) || new RegExp(`\\b${head}s?\\b[\\s\\S]{0,160}\\b(?:may|must|shall|should|will|${[...verbs].join("|")})`, "i").test(body));
+      if (!given) badActors += 1;
+    }
+  }
+  assert.equal(termWithoutAct, 0, `decides copies an inventory term the body does not decide (${termDecides} term rows, ${termWithoutAct} unsupported)`);
+  assert.equal(badActors, 0, `actors the body does not give that act to: ${badActors}; decides still equal to an inventory term: ${termDecides}`);
+  const noPlanner = { action: null, verb: null, object: null };
+  assert.equal(governingLabel("SO 49", "May the House adjourn?"), true);
+  assert.equal(governingLabel("SO 49", "In an emergency, may the Speaker adjourn the House?"), false);
+  assert.equal(governingLabel("SO 335", "May a member present a certificate for the third reading?"), false);
+  assert.equal(governingLabel("SO 336", "When can the Government present a financial veto certificate on a bill, and what does it mean for the third reading?"), true);
+  assert.equal(governingLabel("SO 336", "At what stage may the Government present a financial veto certificate about a bill, and what effect does that certificate have on the third reading?"), true);
+  assert.equal(governingLabel("192/6", "May questions be put to a member?"), true);
+  assert.equal(governingLabel("SO 388", "May questions be put to a member?"), false);
+  assert.equal(askedActId(noPlanner, "Can a member nominate a Deputy Speaker?"), askedActId(noPlanner, "appoint a Deputy Speaker"));
+  assert.equal(askedActId(noPlanner, "May a member vote in the election of the Speaker of Te Whare Māngai?"), askedActId(noPlanner, "cast a vote"));
+  assert.equal(askedActId(noPlanner, "May a member vote in the election of the Speaker of their House?"), null);
+  assert.equal(askedActId(noPlanner, "May a member vote in the election of the former Speaker?"), null);
+  assert.equal(unitGovernsAskedAct({ citationLabel: "156/4" }, noPlanner, "Is a member bound to present a petition?"), true);
+  assert.equal(unitGovernsAskedAct({ citationLabel: "156/4" }, noPlanner, "Is it incumbent upon a member to present a petition?"), true);
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-93" }, noPlanner, "What happens if a member is named in the committee of finance?"), false);
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-148" }, noPlanner, "While a personal vote may run, where may members vote?"), false);
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-148" }, noPlanner, "While a personal vote takes place, where may members vote?"), true);
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-20" }, noPlanner, "While a personal vote takes place, where may members vote?"), false);
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-143" }, noPlanner, "In a party vote who is over, may a member vote?"), false);
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-144" }, noPlanner, "In a party vote who is over, may a member vote?"), false);
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-143" }, noPlanner, "In a party vote whose outcome is known, may a member vote?"), false);
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-143" }, noPlanner, "In a party vote whose result is settled, may a member vote?"), false);
+  assert.equal(askedActId(noPlanner, "Later today the House is in committee, may the presiding officer suspend the proceedings?"), null);
+  assert.equal(askedActId(noPlanner, "While the House is in committee, may the presiding officer suspend the proceedings tomorrow?"), null);
+  assert.equal(authoredProvisions["SO 148"].find((row) => row.act_id === "pa-55")?.actor, "a member");
+  assert.equal(authoredProvisions["199/4"][0]?.actor, "a Minister");
+  assert.equal(authoredProvisions["200/5"][0]?.actor, "a Minister");
+  function governingLabel(label: string, question: string) {
+    return unitGovernsAskedAct({ citationLabel: label, sectionId: label.toLowerCase().replaceAll(" ", "-") }, noPlanner, question);
+  }
 });
