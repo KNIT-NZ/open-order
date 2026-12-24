@@ -1625,18 +1625,16 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               }
               if (admitted.length >= 4) break;
             }
-            if (admitted.length === 0) {
-              const retrievedLabels = new Set(searches.flatMap((search) => search.results.map((result) => result.citationLabel.toLowerCase().replace(/\s+/g, ""))));
-              for (const citation of governingCitations(recoveryPlanner, question)) {
+            const retrievedLabels = new Set(searches.flatMap((search) => search.results.map((result) => result.citationLabel.toLowerCase().replace(/\s+/g, ""))));
+            for (const citation of governingCitations(recoveryPlanner, question)) {
+              if (admitted.length >= 4) break;
+              const compact = citation.toLowerCase().replace(/\s+/g, "");
+              if (retrievedLabels.has(compact)) continue;
+              const found = await searchAuthorities({ q: citation, corpus: null, limit: 4, offset: 0 });
+              for (const result of found.results) {
+                if (result.citationLabel.toLowerCase().replace(/\s+/g, "") !== compact) continue;
+                consider(result);
                 if (admitted.length >= 4) break;
-                const compact = citation.toLowerCase().replace(/\s+/g, "");
-                if (retrievedLabels.has(compact)) continue;
-                const found = await searchAuthorities({ q: citation, corpus: null, limit: 4, offset: 0 });
-                for (const result of found.results) {
-                  if (result.citationLabel.toLowerCase().replace(/\s+/g, "") !== compact) continue;
-                  consider(result);
-                  if (admitted.length >= 4) break;
-                }
               }
             }
             if (admitted.length > 0) {
@@ -1882,25 +1880,23 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             const restored = authorityRecovery
               ? late.dropped.filter((unit) => selectedBeforeCite.has(unit.sectionId) && recoverableUnit(unit))
               : [];
-            // A unit admitted because its stored provision governs the asked act stays, including one
-            // recovered from an empty selection. The noun of that act is not a different act.
-            const recoveredGoverning = authorityRecovery && restored.length === 0 && late.authorities.length === 0
-              ? forumKept.filter((unit) => recoverableUnit(unit))
+            // Every unit admitted because its stored provision governs stays through this pass,
+            // including beside a restored companion and when the late list is empty. A unit
+            // cite-target classified revoked stays out.
+            const base = restored.length > 0 ? [...late.authorities, ...restored] : [...late.authorities];
+            const keptIds = new Set(base.map((unit) => unit.sectionId));
+            const recoveredGoverning = authorityRecovery
+              ? forumKept.filter((unit) => !keptIds.has(unit.sectionId) && recoverableUnit(unit))
               : [];
-            if (citeTargetTrace) citeTargetCountLateDrops(citeTargetTrace, restored.length > 0
-              ? late.dropped.filter((unit) => !restored.some((item) => item.sectionId === unit.sectionId))
-              : late.dropped);
-            const lateAuthorities = restored.length > 0
-              ? [...late.authorities, ...restored]
-              : late.authorities.length > 0
-                ? late.authorities
-                : recoveredGoverning;
+            const stayed = new Set([...restored, ...recoveredGoverning].map((unit) => unit.sectionId));
+            if (citeTargetTrace) citeTargetCountLateDrops(citeTargetTrace, late.dropped.filter((unit) => !stayed.has(unit.sectionId)));
+            const lateAuthorities = [...base, ...recoveredGoverning];
             forumKept.splice(0, forumKept.length, ...lateAuthorities);
-            if (restored.length === 0 && recoveredGoverning.length === 0) {
+            if (lateAuthorities.length === 0) {
               if (late.stop) citeTargetWithhold(late.stop);
-              else if (late.authorities.length === 0) citeTargetWithhold("primary_not_conferring");
-              else if (late.partial && !outcomeState.partial.includes("partial")) outcomeState.partial.push("partial");
-            }
+              else citeTargetWithhold("primary_not_conferring");
+            } else if (restored.length === 0 && recoveredGoverning.length === 0 && late.partial
+              && !outcomeState.partial.includes("partial")) outcomeState.partial.push("partial");
           }
           // Holder check on the final list, every route: when the question asks whether a named actor may do the
           // act, a unit that grants it to another holder is dropped, and the item is withheld unless a unit names

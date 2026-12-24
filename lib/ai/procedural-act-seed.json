@@ -6,9 +6,7 @@
       "adjourn the house",
       "adjournment of the house",
       "suspend the meeting",
-      "adjourn the meeting",
-      "suspend the proceedings",
-      "suspend proceedings"
+      "adjourn the meeting"
     ]
   },
   {
@@ -4329,7 +4327,9 @@
   {
     "act_id": "pa-705",
     "terms": [
-      "suspend the proceedings of the committee"
+      "suspend the proceedings of the committee",
+      "suspend the proceedings",
+      "suspend proceedings"
     ]
   }
 ]

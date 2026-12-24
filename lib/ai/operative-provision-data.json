@@ -10463,14 +10463,20 @@
     {
       "act_id": "pa-81",
       "deontic": "may_not",
-      "decides": "whether a matter of privilege can be raised afterwards when no notice was taken at the time"
+      "decides": [
+        "when a matter of privilege may be raised",
+        "whether a matter of privilege can be raised afterwards when no notice was taken at the time"
+      ]
     }
   ],
   "sr-229-2": [
     {
       "act_id": "pa-81",
       "deontic": "may_not",
-      "decides": "whether a matter of privilege can be raised afterwards when no notice was taken at the time"
+      "decides": [
+        "when a matter of privilege may be raised",
+        "whether a matter of privilege can be raised afterwards when no notice was taken at the time"
+      ]
     }
   ],
   "230/1": [
