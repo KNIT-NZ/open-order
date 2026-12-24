@@ -2,8 +2,6 @@
   {
     "act_id": "pa-01",
     "terms": [
-      "suspend the sitting",
-      "suspend a sitting",
       "adjourn the sitting",
       "adjourn the house",
       "adjournment of the house",
@@ -3958,7 +3956,7 @@
     "terms": [
       "cast a vote separately from the party"
     ],
-    "containing_act": "pa-14"
+    "containing_act": "pa-54"
   },
   {
     "act_id": "pa-651",
@@ -4304,5 +4302,28 @@
       "name a member in committee of the whole House"
     ],
     "containing_act": "pa-22"
+  },
+  {
+    "act_id": "pa-702",
+    "terms": [
+      "cast a proxy vote during a party vote",
+      "vote by proxy during a party vote"
+    ],
+    "containing_act": "pa-54"
+  },
+  {
+    "act_id": "pa-703",
+    "terms": [
+      "cast a proxy vote during a personal vote",
+      "vote by proxy during a personal vote"
+    ],
+    "containing_act": "pa-55"
+  },
+  {
+    "act_id": "pa-704",
+    "terms": [
+      "suspend the sitting",
+      "suspend a sitting"
+    ]
   }
 ]

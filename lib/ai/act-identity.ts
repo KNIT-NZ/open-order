@@ -22,8 +22,8 @@ export type OperativeProvision = {
   deontic: Deontic;
   /** The setting in which this provision regulates the act, in each authored wording. The act generally, when absent. */
   setting?: string | readonly string[];
-  /** The point of a broader act this row decides when it is reached only as a kind of that act. */
-  decides?: string;
+  /** The point or points this provision decides, in each authored wording. */
+  decides?: string | readonly string[];
 };
 
 export type ProvisionCarrier = {
@@ -31,7 +31,7 @@ export type ProvisionCarrier = {
   sectionKey?: string;
   citationLabel?: string;
   sectionContent?: string | null;
-  operativeProvisions?: readonly { act_id: string; deontic: string; setting?: string | readonly string[]; decides?: string }[] | null;
+  operativeProvisions?: readonly { act_id: string; deontic: string; setting?: string | readonly string[]; decides?: string | readonly string[] }[] | null;
 };
 
 const INVENTORY = inventoryData as ProceduralAct[];
@@ -158,7 +158,7 @@ const YES_NO = /^(?:does|do|did|is|are|was|were|may|might|must|can|could|should|
 /** The question itself begins here, including a wh-form. A leading circumstance is whatever precedes it. */
 const QUESTION_START = /^(?:what|who|whom|whose|which|how|why|when|where|does|do|did|is|are|was|were|may|might|must|can|could|should|shall|will|would|has|have|had)\b/i;
 /** A following subordinate clause. Coordinators stay in the asking clause. Drawn from the closed-class conjunctions. */
-const SUBORDINATOR = /\b(?:after|although|because|despite|during|if|lest|once|since|so|than|though|unless|until|when|whenever|where|wherever|whereas|whether|while|whilst|without)\b/gi;
+const SUBORDINATOR = /\b(?:after|although|because|case|despite|during|if|lest|once|provided|since|so|than|though|unless|until|when|whenever|where|wherever|whereas|whether|while|whilst|without)\b/gi;
 
 const INVERSION_AUX = new Set(["does", "do", "did", "is", "are", "was", "were", "may", "might", "must", "can", "could", "should", "shall", "will", "would", "has", "have", "had"]);
 const QUESTION_WORD = new Set(["what", "who", "whom", "whose", "which", "how", "why", "when", "where"]);
@@ -528,9 +528,12 @@ function actsIn(text: string): ActHit[] {
   return actHits(text);
 }
 
+/** Words that only say a named kind is taking place. They are not part of its object. */
+const TAKING_PLACE = new Set(["way", "progress"]);
+
 /** A direct kind of the asked act whose object is exactly what the leading circumstance names. */
 function objectKind(leading: string, mainAct: string): string | null {
-  const words = lemmas(leading).filter((word) => !AGENT.has(word));
+  const words = lemmas(leading).filter((word) => !AGENT.has(word) && !TAKING_PLACE.has(word));
   if (words.length === 0) return null;
   let best: string | null = null;
   let bestLength = Number.POSITIVE_INFINITY;
@@ -564,9 +567,30 @@ function leadingKind(question: string, mainText: string, mainAct: string): strin
   return kind?.id ?? objectKind(leading, mainAct);
 }
 
-/** A general election and a local election are elections the House does not hold. */
-function electionTheHouseDoesNotHold(text: string): boolean {
-  return /\b(?:general|local)\s+election\b/i.test(text);
+/** Offices the House elects, taken from stored election terms. */
+function houseOffices(): string[] {
+  const offices: string[] = [];
+  for (const entry of INVENTORY) {
+    for (const term of entry.terms) {
+      const election = term.match(/\belection of (?:a |an |the )?(.+)$/i);
+      const elect = term.match(/^elect (?:a |an |the )?(.+)$/i);
+      const office = (election ?? elect)?.[1]?.trim();
+      if (office && !offices.some((have) => have.toLowerCase() === office.toLowerCase())) offices.push(office);
+    }
+  }
+  return offices;
+}
+
+/**
+ * An election is one the House holds only when it is an election of an office of the House.
+ * An act whose own stored name is that election is not placed in some other election.
+ */
+function electionTheHouseDoesNotHold(text: string, act: string): boolean {
+  if (!/\belection\b/i.test(text)) return false;
+  if (houseOffices().some((office) => new RegExp(`\\belection of (?:a |an |the )?${office}\\b`, "i").test(text))) return false;
+  const present = new Set(lemmas(text));
+  const entry = INVENTORY.find((item) => item.act_id === act);
+  return !entry?.terms.some((term) => /\belection\b/i.test(term) && lemmas(term).every((word) => present.has(word)));
 }
 
 function placedOutsideHouse(text: string, act: string): boolean {
@@ -627,7 +651,7 @@ export function resolveActId(phrase: string): string | null {
   const predicate = withoutAgentSubject(clause);
   const main = (predicate && resolveClause(predicate)) || resolveClause(clause);
   if (!main) return null;
-  if (placedOutsideHouse(clause, main) || electionTheHouseDoesNotHold(phrase)) return null;
+  if (placedOutsideHouse(clause, main) || electionTheHouseDoesNotHold(phrase, main)) return null;
   return leadingKind(phrase, focused, main) ?? main;
 }
 
@@ -658,20 +682,20 @@ const SECTION_KEY = /^(?:so-|sr-|appendix-)/;
 
 /** Citations whose stored provisions govern the asked act. Section keys are not citations. */
 export function governingCitations(planner: AskedAct, question: string): string[] {
-  const id = askedActId(planner, question);
-  if (!id) return [];
+  const ids = coordinatedAskedActs(question);
+  if (ids.length === 0) return [];
   const exact: string[] = [];
   const kinds: string[] = [];
   for (const [key, rows] of Object.entries(STORED)) {
     if (SECTION_KEY.test(key) || rows.length === 0) continue;
-    const governs = rows.filter((row) => rowDecidesAskedAct(row, id, question));
+    const governs = rows.filter((row) => ids.some((id) => rowDecidesAskedAct(row, id, question)));
     if (governs.length === 0) continue;
-    (governs.some((row) => row.act_id === id) ? exact : kinds).push(key);
+    (governs.some((row) => ids.includes(row.act_id)) ? exact : kinds).push(key);
   }
   return [...exact, ...kinds];
 }
 
-export function provisionsFor(unit: ProvisionCarrier): readonly { act_id: string; deontic: string; setting?: string | readonly string[]; decides?: string }[] {
+export function provisionsFor(unit: ProvisionCarrier): readonly { act_id: string; deontic: string; setting?: string | readonly string[]; decides?: string | readonly string[] }[] {
   if (unit.operativeProvisions && unit.operativeProvisions.length > 0) return unit.operativeProvisions;
   for (const key of [unit.sectionKey, unit.sectionId, unit.citationLabel]) {
     if (!key) continue;
@@ -709,27 +733,75 @@ function settingStated(question: string, setting: string | readonly string[]): b
   return phrases.some((phrase) => questionHas(question, phrase) && placingWords(phrase).every((word) => have.has(word)));
 }
 
+function contrastStem(word: string): string | null {
+  if (word.startsWith("separat")) return "separate";
+  if (word.startsWith("differ")) return "different";
+  return null;
+}
+
+function votingWord(word: string): boolean {
+  return word === "cast" || word === "vote";
+}
+
+/** The question asks a decided point in other words: a vote apart from the party, or one act after another. */
+function asksInOtherWords(question: string, wording: string): boolean {
+  const decided = lemmas(wording).filter((word) => word !== "be");
+  const have = lemmas(question);
+  const haveSet = new Set(have);
+  const placers = placingWords(wording);
+  const raw = new Set(question.toLowerCase().split(/[^a-z]+/));
+  if (placers.length > 0 && !placers.every((word) => raw.has(word))) return false;
+  if (decided.includes("follow") && /\bafter\b/i.test(question)) {
+    return decided.filter((word) => word !== "follow").every((word) => haveSet.has(word));
+  }
+  if (decided.some((word) => contrastStem(word)) && have.some((word) => contrastStem(word))) {
+    return decided.filter((word) => !contrastStem(word)).every((word) => haveSet.has(word) || (votingWord(word) && have.some((got) => votingWord(got))));
+  }
+  return false;
+}
+
 /**
- * The clause asks this decided point when it uses the point's words.
+ * The clause asks this decided point when it uses the point's words, or those words in other words.
  * A direct kind whose decision only renames its own verb still answers a general question of the parent.
  * A further point the question asks has to be part of the decision.
  */
-function clauseAsksPoint(question: string, decides: string, asked: string, rowAct: string, kind: boolean): boolean {
-  const decided = lemmas(decides);
+function clauseAsksPoint(question: string, decides: string | readonly string[], asked: string, rowAct: string, kind: boolean): boolean {
+  const wordings = typeof decides === "string" ? [decides] : decides;
   const have = new Set(lemmas(question));
   const extras = pointWords(question, asked);
-  if (kind && !extras.every((word) => decided.includes(word))) return false;
-  const missing = decided.filter((word) => !have.has(word));
-  if (missing.length === 0) return true;
+  const raw = new Set(question.toLowerCase().split(/[^a-z]+/));
+  for (const wording of wordings) {
+    const decided = lemmas(wording).filter((word) => word !== "be");
+    const placers = placingWords(wording);
+    if (placers.length > 0 && !placers.every((word) => raw.has(word))) continue;
+    const missing = decided.filter((word) => !have.has(word));
+    if (missing.length === 0) return true;
+    if (asksInOtherWords(question, wording)) return true;
+  }
   if (!kind || extras.length > 0 || CONTAINING.get(rowAct) !== asked) return false;
   const rowVerb = INVENTORY.find((item) => item.act_id === rowAct)?.terms.map((term) => lemmas(term)[0]).find((word) => word);
-  return missing.length === 1 && missing[0] === rowVerb;
+  return wordings.some((wording) => {
+    const missing = lemmas(wording).filter((word) => !have.has(word));
+    return missing.length === 1 && missing[0] === rowVerb;
+  });
 }
 
-function rowDecidesAskedAct(row: { act_id: string; setting?: string | readonly string[]; decides?: string }, asked: string, question: string): boolean {
+function coordinatedAskedActs(question: string): string[] {
+  const primary = resolveActId(question);
+  const ids = primary ? [primary] : [];
+  const cut = question.search(/,\s*and\s+(?:what|who|whom|whose|which|how|why|when|where|may|might|must|can|could|should|shall|will|would|does|do|did|is|are|was|were)\b/i);
+  if (cut > 0) {
+    const second = resolveActId(question.slice(cut).replace(/^,\s*and\s+/i, "").trim());
+    if (second && !ids.includes(second)) ids.push(second);
+  }
+  return ids;
+}
+
+function rowDecidesAskedAct(row: { act_id: string; setting?: string | readonly string[]; decides?: string | readonly string[] }, asked: string, question: string): boolean {
   const same = row.act_id === asked;
   const kind = !same && isKindOf(row.act_id, asked);
   if (!same && !kind) return false;
+  if (kind && !row.decides) return false;
   if (row.setting && !settingStated(question, row.setting)) return false;
   if (row.decides && !clauseAsksPoint(question, row.decides, asked, row.act_id, kind)) return false;
   return true;
@@ -737,7 +809,7 @@ function rowDecidesAskedAct(row: { act_id: string; setting?: string | readonly s
 
 /** True when one of the unit's own operative provisions has the asked inventory act. */
 export function provisionGovernsAskedAct(unit: ProvisionCarrier, planner: AskedAct, question: string): boolean {
-  const id = askedActId(planner, question);
-  if (!id) return false;
-  return provisionsFor(unit).some((item) => rowDecidesAskedAct(item, id, question));
+  const ids = coordinatedAskedActs(question);
+  if (ids.length === 0) return false;
+  return provisionsFor(unit).some((item) => ids.some((id) => rowDecidesAskedAct(item, id, question)));
 }

@@ -845,6 +845,10 @@
   ],
   "so-50": [
     {
+      "act_id": "pa-704",
+      "deontic": "may"
+    },
+    {
       "act_id": "pa-01",
       "deontic": "may",
       "setting": [
@@ -862,6 +866,10 @@
     }
   ],
   "SO 50": [
+    {
+      "act_id": "pa-704",
+      "deontic": "may"
+    },
     {
       "act_id": "pa-01",
       "deontic": "may",
@@ -1023,14 +1031,14 @@
   ],
   "so-61": [
     {
-      "act_id": "pa-01",
+      "act_id": "pa-704",
       "deontic": "is",
       "setting": "when extraordinary urgency has been accorded"
     }
   ],
   "SO 61": [
     {
-      "act_id": "pa-01",
+      "act_id": "pa-704",
       "deontic": "is",
       "setting": "when extraordinary urgency has been accorded"
     }
@@ -1404,13 +1412,15 @@
   "so-93": [
     {
       "act_id": "pa-701",
-      "deontic": "is"
+      "deontic": "is",
+      "decides": "naming a member in committee of the whole House"
     }
   ],
   "SO 93": [
     {
       "act_id": "pa-701",
-      "deontic": "is"
+      "deontic": "is",
+      "decides": "naming a member in committee of the whole House"
     }
   ],
   "so-94": [
@@ -2052,13 +2062,15 @@
   "so-142": [
     {
       "act_id": "pa-54",
-      "deontic": "is"
+      "deontic": "is",
+      "decides": "whether a further vote is a party vote or a personal vote for a conscience issue"
     }
   ],
   "SO 142": [
     {
       "act_id": "pa-54",
-      "deontic": "is"
+      "deontic": "is",
+      "decides": "whether a further vote is a party vote or a personal vote for a conscience issue"
     }
   ],
   "so-143": [
@@ -2103,36 +2115,64 @@
     {
       "act_id": "pa-334",
       "deontic": "may",
-      "decides": "a party's votes being cast as a split-party vote"
+      "decides": [
+        "a split-party vote",
+        "a separate vote during a party vote"
+      ]
     },
     {
       "act_id": "pa-333",
       "deontic": "must",
-      "decides": "a party's votes being cast as a split-party vote"
+      "decides": [
+        "a split-party vote",
+        "a separate vote during a party vote"
+      ]
+    },
+    {
+      "act_id": "pa-650",
+      "deontic": "may",
+      "decides": [
+        "a split-party vote",
+        "a separate vote during a party vote"
+      ]
     }
   ],
   "SO 145": [
     {
       "act_id": "pa-334",
       "deontic": "may",
-      "decides": "a party's votes being cast as a split-party vote"
+      "decides": [
+        "a split-party vote",
+        "a separate vote during a party vote"
+      ]
     },
     {
       "act_id": "pa-333",
       "deontic": "must",
-      "decides": "a party's votes being cast as a split-party vote"
+      "decides": [
+        "a split-party vote",
+        "a separate vote during a party vote"
+      ]
+    },
+    {
+      "act_id": "pa-650",
+      "deontic": "may",
+      "decides": [
+        "a split-party vote",
+        "a separate vote during a party vote"
+      ]
     }
   ],
   "so-146": [
     {
-      "act_id": "pa-405",
+      "act_id": "pa-702",
       "deontic": "may",
       "decides": "proxy votes cast during a party vote"
     }
   ],
   "SO 146": [
     {
-      "act_id": "pa-405",
+      "act_id": "pa-702",
       "deontic": "may",
       "decides": "proxy votes cast during a party vote"
     }
@@ -2251,7 +2291,7 @@
   ],
   "so-152": [
     {
-      "act_id": "pa-405",
+      "act_id": "pa-703",
       "deontic": "may",
       "decides": "proxy votes cast during a personal vote"
     },
@@ -2273,7 +2313,7 @@
   ],
   "SO 152": [
     {
-      "act_id": "pa-405",
+      "act_id": "pa-703",
       "deontic": "may",
       "decides": "proxy votes cast during a personal vote"
     },
@@ -8190,13 +8230,15 @@
   "69/3": [
     {
       "act_id": "pa-649",
-      "deontic": "may_not"
+      "deontic": "may_not",
+      "decides": "a secret vote"
     }
   ],
   "sr-69-3": [
     {
       "act_id": "pa-649",
-      "deontic": "may_not"
+      "deontic": "may_not",
+      "decides": "a secret vote"
     }
   ],
   "70/1": [
@@ -8222,33 +8264,39 @@
   "70/5": [
     {
       "act_id": "pa-54",
-      "deontic": "may"
+      "deontic": "may",
+      "decides": "who may call for a party vote"
     }
   ],
   "sr-70-5": [
     {
       "act_id": "pa-54",
-      "deontic": "may"
+      "deontic": "may",
+      "decides": "who may call for a party vote"
     }
   ],
   "71/1": [
     {
       "act_id": "pa-54",
-      "deontic": "may"
+      "deontic": "may",
+      "decides": "recording an abstention by a party vote"
     },
     {
       "act_id": "pa-15",
-      "deontic": "may"
+      "deontic": "may",
+      "decides": "recording an abstention by a party vote"
     }
   ],
   "sr-71-1": [
     {
       "act_id": "pa-54",
-      "deontic": "may"
+      "deontic": "may",
+      "decides": "recording an abstention by a party vote"
     },
     {
       "act_id": "pa-15",
-      "deontic": "may"
+      "deontic": "may",
+      "decides": "recording an abstention by a party vote"
     }
   ],
   "71/4": [
@@ -8314,21 +8362,25 @@
   "72/5": [
     {
       "act_id": "pa-321",
-      "deontic": "may_not"
+      "deontic": "may_not",
+      "decides": "casting a party vote from a seat"
     },
     {
       "act_id": "pa-322",
-      "deontic": "may"
+      "deontic": "may",
+      "decides": "casting a party vote from a seat"
     }
   ],
   "sr-72-5": [
     {
       "act_id": "pa-321",
-      "deontic": "may_not"
+      "deontic": "may_not",
+      "decides": "casting a party vote from a seat"
     },
     {
       "act_id": "pa-322",
-      "deontic": "may"
+      "deontic": "may",
+      "decides": "casting a party vote from a seat"
     }
   ],
   "72/7": [
@@ -8346,25 +8398,29 @@
   "72/8": [
     {
       "act_id": "pa-650",
-      "deontic": "may"
+      "deontic": "may",
+      "decides": "a member casting a vote separately from the party during a party vote"
     }
   ],
   "sr-72-8": [
     {
       "act_id": "pa-650",
-      "deontic": "may"
+      "deontic": "may",
+      "decides": "a member casting a vote separately from the party during a party vote"
     }
   ],
   "74/1": [
     {
       "act_id": "pa-55",
-      "deontic": "may"
+      "deontic": "may",
+      "decides": "whether a personal vote follows a party vote"
     }
   ],
   "sr-74-1": [
     {
       "act_id": "pa-55",
-      "deontic": "may"
+      "deontic": "may",
+      "decides": "whether a personal vote follows a party vote"
     }
   ],
   "74/2": [
@@ -10622,15 +10678,18 @@
   "229/3": [
     {
       "act_id": "pa-684",
-      "deontic": "must"
+      "deontic": "must",
+      "decides": "when a matter of privilege must be raised"
     },
     {
       "act_id": "pa-685",
-      "deontic": "must"
+      "deontic": "must",
+      "decides": "when a matter of privilege must be raised"
     },
     {
       "act_id": "pa-686",
-      "deontic": "may"
+      "deontic": "may",
+      "decides": "when a matter of privilege must be raised"
     },
     {
       "act_id": "pa-687",
@@ -10640,15 +10699,18 @@
   "sr-229-3": [
     {
       "act_id": "pa-684",
-      "deontic": "must"
+      "deontic": "must",
+      "decides": "when a matter of privilege must be raised"
     },
     {
       "act_id": "pa-685",
-      "deontic": "must"
+      "deontic": "must",
+      "decides": "when a matter of privilege must be raised"
     },
     {
       "act_id": "pa-686",
-      "deontic": "may"
+      "deontic": "may",
+      "decides": "when a matter of privilege must be raised"
     },
     {
       "act_id": "pa-687",
