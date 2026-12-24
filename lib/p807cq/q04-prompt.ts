@@ -98,3 +98,40 @@ export function buildP807Exchange(input: {
     verdicts,
   };
 }
+
+const PART3_HEADING = /^\s*part\s+3\s*,\s*answer\b\.?\s*/im;
+const PART1_HEADING = /^\s*part\s+1\s*,\s*conditions\b/im;
+/** Scratchpad lines that must not be shown or checked as the answer. */
+const SCRATCHPAD_LINE = /^\s*(?:part\s+[12]\s*,|condition\s+\d+\s*:|placement\s+question_conditions\b|question-act\s+|scope\s+|sweep\s+)/im;
+
+/** True when the draft uses the three-part Q04 headings, including "Part 3, ANSWER." */
+export function isThreePartDraft(draft: string): boolean {
+  return PART1_HEADING.test(String(draft ?? "")) && PART3_HEADING.test(String(draft ?? ""));
+}
+
+/**
+ * The text after "Part 3, ANSWER.", or null when that heading is absent or has no body.
+ * The heading itself is not part of the answer.
+ */
+export function extractPart3Answer(draft: string): string | null {
+  const lines = String(draft ?? "").replace(/\r\n/g, "\n").split("\n");
+  const index = lines.findIndex((line) => PART3_HEADING.test(line));
+  if (index < 0) return null;
+  const inline = (lines[index] ?? "").replace(PART3_HEADING, "").trim();
+  const body = lines.slice(index + 1).join("\n").trim();
+  const text = [inline, body].filter(Boolean).join("\n").trim();
+  return text || null;
+}
+
+/**
+ * The answer to check and display after the three-part draft has been checked.
+ * Uses the Part 3 body when that heading is present. A checked edit that no longer
+ * has the heading is used only when it does not still carry the scratchpad.
+ */
+export function part3AnswerText(checked: string): string | null {
+  const extracted = extractPart3Answer(checked);
+  if (extracted) return extracted;
+  const text = String(checked ?? "").trim();
+  if (!text || isThreePartDraft(text) || SCRATCHPAD_LINE.test(text) || PART3_HEADING.test(text)) return null;
+  return text;
+}

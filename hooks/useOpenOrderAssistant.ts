@@ -3,6 +3,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { answerGateFromDone, type AnswerGate } from "../lib/open-order/answer-gate";
+import { presentCitedPart3Answer } from "../lib/open-order/served-part3-display";
 import { buildCanonicalCitationHref, formatAiDebugSnapshot, getAiProgressValue } from "../lib/open-order/format";
 import {
   ANSWER_ERROR_MESSAGE,
@@ -232,16 +233,31 @@ export function useOpenOrderAssistant() {
                 ),
               })) ?? [];
 
+            const rawAnswer = typeof payload.answerText === "string" ? payload.answerText : "";
+            const answerState = typeof (payload as { answerState?: unknown }).answerState === "string"
+              ? (payload as { answerState: string }).answerState
+              : "";
+            const nextStatus = statusLineFromEvents([{ event: "done", data }]);
+            const citedPart3 = (answerState === "supported" || answerState === "partial")
+              && rawAnswer.length > 0
+              && !/^bottom line:/im.test(rawAnswer);
+            const presented = citedPart3
+              ? presentCitedPart3Answer({
+                answerText: rawAnswer,
+                answerState,
+                authorityCount: finalAuthorities.length,
+                statusLine: nextStatus,
+              })
+              : null;
             if (typeof payload.answerText === "string") {
-              setAnswerText(payload.answerText);
+              setAnswerText(presented ? presented.answerText : payload.answerText);
             }
 
             setAuthorities(finalAuthorities);
             setStageLabel(PROGRESS_MESSAGES.done);
             setProgressValue(100);
             setIsLoading(false);
-            const nextStatus = statusLineFromEvents([{ event: "done", data }]);
-            setStatusLine(nextStatus);
+            setStatusLine(presented?.statusLine ?? nextStatus);
             setAnswerGate(answerGateFromDone(data));
             setDiagnostics((current) => ({
               ...current,
@@ -255,10 +271,11 @@ export function useOpenOrderAssistant() {
                   : current.latencyMs,
               authorities: finalAuthorities,
               answerText:
-                typeof payload.answerText === "string"
-                  ? payload.answerText
-                  : current.answerText,
-              statusLine: nextStatus,
+                presented ? presented.answerText
+                  : typeof payload.answerText === "string"
+                    ? payload.answerText
+                    : current.answerText,
+              statusLine: presented?.statusLine ?? nextStatus,
               stageLabel: "Complete",
               pipelineTrace: payload.trace ?? current.pipelineTrace,
               terminalValidation: {
