@@ -471,6 +471,32 @@ test("a stored act identity keeps the provision, including other words and a pro
   assert.equal(unitGovernsAskedAct({ sectionId: "so-144" }, noPlanner, "May a member vote?"), false);
   assert.equal(unitGovernsAskedAct({ sectionId: "so-143" }, noPlanner, differently), true);
   assert.equal(unitGovernsAskedAct({ sectionId: "so-144" }, noPlanner, differently), true);
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-146" }, noPlanner, "After a party vote, may a member vote by proxy?"), false);
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-146" }, noPlanner, "May a member vote by proxy at a party vote?"), true);
+  assert.equal(unitGovernsAskedAct({ citationLabel: "229/2" }, noPlanner, "May a member raise a matter of privilege in the House?"), false);
+  assert.equal(unitGovernsAskedAct({ citationLabel: "229/3" }, noPlanner, "May a member raise a matter of privilege in the House?"), false);
+  assert.equal(unitGovernsAskedAct({ citationLabel: "229/2" }, noPlanner, "Where may a member raise a matter of privilege?"), false);
+  assert.equal(unitGovernsAskedAct({ citationLabel: "229/3" }, noPlanner, "Where may a member raise a matter of privilege?"), false);
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-93" }, noPlanner, "What happens if a member is named in committee?"), true);
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-93" }, noPlanner, "May a member be named in committee?"), true);
+  assert.notEqual(askedActId(noPlanner, "While a party vote is lost, may a member vote?"), askedActId(noPlanner, "hold a party vote"));
+  assert.notEqual(askedActId(noPlanner, "When a party vote is finished, may a member vote?"), askedActId(noPlanner, "hold a party vote"));
+  assert.notEqual(askedActId(noPlanner, "While a personal vote is pending tomorrow, where may members vote?"), askedActId(noPlanner, "hold a personal vote"));
+  assert.notEqual(askedActId(noPlanner, "While a personal vote is called, where may members vote?"), askedActId(noPlanner, "hold a personal vote"));
+  assert.equal(askedActId(noPlanner, "May a member vote at an election before the Speaker is elected?"), null);
+  assert.equal(askedActId(noPlanner, "After an election, may the Speaker vote?"), null);
+  assert.equal(askedActId(noPlanner, "May a member vote in a general election for the Speaker?"), null);
+  assert.equal(askedActId(noPlanner, "May a member vote in Speakers' elections?"), askedActId(noPlanner, "cast a vote"));
+  assert.equal(askedActId(noPlanner, "After the House has been in committee, may the presiding officer suspend the proceedings?"), null);
+  assert.equal(askedActId(noPlanner, "May the presiding officer suspend the proceedings?"), null);
+  assert.equal(askedActId(noPlanner, "May the House suspend the proceedings?"), null);
+  assert.notEqual(askedActId(noPlanner, "May the presiding officer suspend the proceedings?"), askedActId(noPlanner, "adjourn the house"));
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-178" }, noPlanner, "After the House has been in committee, may the presiding officer suspend the proceedings?"), false);
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-112" }, noPlanner, "May a member debate the question on a motion?"), false);
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-319" }, noPlanner, "May a member debate the question on a motion?"), false);
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-339" }, noPlanner, "May a member debate the question on a motion?"), false);
+  assert.equal(unitGovernsAskedAct({ citationLabel: "157/2" }, noPlanner, "May a member present a petition?"), false);
+  assert.equal(unitGovernsAskedAct({ citationLabel: "234/1" }, noPlanner, "How soon does a member have to raise a matter of privilege?"), false);
   assert.equal(askedActId(noPlanner, "May a member vote in a party vote?"), askedActId(noPlanner, "hold a party vote"));
   assert.equal(askedActId(noPlanner, "May a member vote in a personal vote?"), askedActId(noPlanner, "hold a personal vote"));
   assert.equal(askedActId(noPlanner, "During a party vote, may a member vote by proxy?"), askedActId(noPlanner, "cast a proxy vote during a party vote"));
@@ -689,6 +715,7 @@ type RouteCase = {
   selector: "1" | "off" | "true";
   draftLabel?: string;
   draftLabels?: string[];
+  searchFails?: boolean;
 };
 
 async function runRoute(s: RouteCase) {
@@ -754,6 +781,9 @@ async function runRoute(s: RouteCase) {
       generateJson, streamText, loadEditionFacts: async () => EF_OK, loadHeadings: async () => [],
       searchProceduralAuthorities: async (params): Promise<ProceduralSearchResponse> => {
         const compact = String(params?.q ?? "").toLowerCase().replace(/\s+/g, "");
+        if (s.searchFails && (s.byCitation ?? []).some((item) => item.citationLabel.toLowerCase().replace(/\s+/g, "") === compact)) {
+          throw new Error("lookup failed");
+        }
         const cited = (s.byCitation ?? []).filter((item) => item.citationLabel.toLowerCase().replace(/\s+/g, "") === compact);
         const results = cited.length > 0 ? cited : s.retrieved;
         return { query: String(params?.q ?? "q"), corpus: null, limit: 10, offset: 0, total: results.length, hasMore: false, results };
@@ -1082,6 +1112,57 @@ test("with the selector off the same inputs stay as before, and with it on only 
   });
   assert.ok(partyOn.shown.includes("SO 143"));
   assert.ok(partyOn.shown.includes("SO 144"));
+
+  const soonHolding = unit("229/3", "229/3", "A matter of privilege must be raised at the earliest opportunity.");
+  const notThePoint = unit("234/1", "234/1", "A matter arising at a select committee is raised with that committee.");
+  const soonBeside = await runRoute({
+    question: "How soon does a member have to raise a matter of privilege?", kind: "procedure", facts: [],
+    action: "raise a matter of privilege", verb: "raise", object: "privilege",
+    pack: [soonHolding], retrieved: [soonHolding], byCitation: [notThePoint, soonTwo], selector: "1",
+    draftLabels: ["229/3", "229/2"],
+  });
+  assert.ok(soonBeside.shown.includes("229/3"));
+  assert.ok(soonBeside.shown.includes("229/2"));
+  assert.ok(!soonBeside.shown.includes("234/1"));
+
+  const debateQuestion = "May a member debate the question on a motion?";
+  const debateHeld = unit("SO 107", "so-107", "The Speaker decides whom to call.");
+  const debateOthers = [
+    unit("SO 112", "so-112", "Debate must be relevant to the question before the House."),
+    unit("SO 319", "so-319", "There is no debate on the question for recommittal."),
+    unit("SO 339", "so-339", "There is no debate on the question for the third reading of an imprest supply bill."),
+  ];
+  const debateOn = await runRoute({
+    question: debateQuestion, kind: "procedure", facts: [], action: "debate the question", verb: "debate", object: "question",
+    pack: [debateHeld], retrieved: [debateHeld], byCitation: debateOthers, selector: "1", draftLabel: "SO 107",
+  });
+  assert.ok(!debateOn.shown.includes("SO 112"));
+  assert.ok(!debateOn.shown.includes("SO 319"));
+  assert.ok(!debateOn.shown.includes("SO 339"));
+
+  const petitionHeld = unit("SO 370", "so-370", "A member may present a petition.");
+  const petitionPoint = unit("157/2", "157/2", "A petition relating to a bill before a select committee may be presented.");
+  const petitionOn = await runRoute({
+    question: "May a member present a petition?", kind: "procedure", facts: [], action: "present a petition", verb: "present", object: "petition",
+    pack: [petitionHeld], retrieved: [petitionHeld], byCitation: [petitionPoint], selector: "1", draftLabel: "SO 370",
+  });
+  assert.ok(!petitionOn.shown.includes("157/2"));
+
+  const revokedCompanion = unit("SO 8808 (Revoked)", "s8808", "The order of the day is set out (Revoked).", [SUSPEND_ACT]);
+  const revokedBeside = await runRoute({
+    question: suspendSitting, kind: "procedure", facts: [], action: "suspend the sitting", verb: "suspend", object: "sitting",
+    pack: [revokedCompanion], retrieved: [speakerSuspend], selector: "1", draftLabel: "SO 50",
+  });
+  assert.ok(revokedBeside.shown.includes("SO 50"));
+  assert.ok(!revokedBeside.shown.some((label) => /revoked/i.test(label)));
+
+  const lookupFails = await runRoute({
+    question: "During a party vote, may a member vote?", kind: "procedure", facts: [], action: "hold a party vote", verb: "vote", object: "party vote",
+    pack: [partyHeld], retrieved: [partyHeld], byCitation: [partyMember], selector: "1", draftLabel: "SO 143",
+    searchFails: true,
+  });
+  assert.ok(lookupFails.shown.includes("SO 143"));
+  assert.equal(lookupFails.fallbackCode, "none");
 
   const companion = unit("SO 8804", "s8804", "The order of the day is set out.", [SUSPEND_ACT]);
   const withCompanion = await runRoute({

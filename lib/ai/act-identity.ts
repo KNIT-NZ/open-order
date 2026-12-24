@@ -554,6 +554,25 @@ function actsIn(text: string): ActHit[] {
 /** Words that only say a named kind is taking place, in whatever wording. They are not part of its object. */
 const TAKING_PLACE = new Set(["way", "progress", "place", "take", "tak", "ongoing", "ongo", "occur"]);
 
+function namesStoredAct(verb: string, objectWords: readonly string[]): boolean {
+  if (!verb || objectWords.length === 0) return false;
+  return INVENTORY.some((entry) => entry.terms.some((term) => {
+    const parts = lemmas(term);
+    return parts[0] === verb && objectWords.every((word) => parts.includes(word));
+  }));
+}
+
+/** A word says the kind is occurring. A result, a time, or another act does not. */
+function saysOccurring(raw: string, objectWords: readonly string[]): boolean {
+  const bare = raw.toLowerCase().replace(/[^a-z]/g, "");
+  const lemma = lemmas(raw)[0] ?? bare;
+  if (TAKING_PLACE.has(lemma) || TAKING_PLACE.has(bare)) return true;
+  if ([...TAKING_PLACE].some((word) => word.length >= 3 && lemma.endsWith(word) && lemma !== word)) return true;
+  if (namesStoredAct(lemma, objectWords)) return false;
+  if (bare.endsWith("ing") && bare.length > 5) return true;
+  return bare.endsWith("s") && !bare.endsWith("ss") && !bare.endsWith("ed") && lemma !== bare;
+}
+
 /**
  * A direct kind of the asked act whose object the circumstance names.
  * Words that only say the kind is occurring are not part of that object, so they
@@ -572,8 +591,11 @@ function objectKind(leading: string, mainAct: string): string | null {
       const rest = lemmas(term).slice(1);
       if (rest.length === 0 || !rest.every((word) => words.includes(word))) continue;
       const extras = words.filter((word) => !rest.includes(word));
-      // A word of the act already named is not a word that only says a kind is occurring.
-      if (extras.some((word) => namedAct.has(word))) continue;
+      // A word of the act already named, or a word that says something other than that the
+      // kind is occurring, is part of the circumstance and stops this kind.
+      const rawWords = leading.toLowerCase().split(/[^a-z'’]+/).filter((word) => word.length > 0);
+      const occurring = (lemma: string) => rawWords.some((word) => (lemmas(word)[0] ?? "") === lemma && saysOccurring(word, rest));
+      if (extras.some((word) => namedAct.has(word) || !occurring(word))) continue;
       if (extras.length < bestExtras || (extras.length === bestExtras && rest.length > bestLength)) {
         best = entry.act_id;
         bestExtras = extras.length;
@@ -614,26 +636,31 @@ function officeCovers(words: readonly string[], index: number): boolean {
   return HOUSE_OFFICES.some((office) => {
     const parts = office.split(" ");
     if (index < 0 || index + parts.length > words.length) return false;
-    return parts.every((part, offset) => officeToken(words[index + offset] ?? "") === part);
+    return parts.every((part, offset) => {
+      const token = officeToken(words[index + offset] ?? "");
+      return token === part || token === `${part}s`;
+    });
   });
 }
 
 /**
- * The question names a House office as the office elected when that office sits
- * against the word election. Only closed-class words may come between them.
- * That covers election of or for the office, the office before election, a
- * possessive, and the plural, without a list of constructions.
+ * The office is the office elected when it is the complement or the modifier of
+ * election. A later clause, and an election modified by something other than that
+ * office, do not elect the office.
  */
 function houseOfficeElection(text: string): boolean {
   const words = wordsOf(text);
+  const link = new Set(["of", "for", "a", "an", "the"]);
   for (let index = 0; index < words.length; index += 1) {
     if (!/^elections?$/.test(bareWord(words[index] ?? ""))) continue;
-    if (HOUSE_OFFICES.some((office) => {
-      const parts = office.split(" ");
-      return officeCovers(words, index - parts.length);
-    })) return true;
+    let modifier = index - 1;
+    while (modifier >= 0 && link.has(bareWord(words[modifier] ?? "")) && bareWord(words[modifier] ?? "") !== "of" && bareWord(words[modifier] ?? "") !== "for") modifier -= 1;
+    const modifiedByOffice = HOUSE_OFFICES.some((office) => officeCovers(words, modifier - office.split(" ").length + 1));
+    const modifierWord = bareWord(words[modifier] ?? "");
+    if (modifier >= 0 && modifierWord && !CLOSED_CLASS.has(modifierWord) && !modifiedByOffice) continue;
+    if (modifiedByOffice) return true;
     let after = index + 1;
-    while (after < words.length && CLOSED_CLASS.has(bareWord(words[after] ?? ""))) after += 1;
+    while (after < words.length && link.has(bareWord(words[after] ?? ""))) after += 1;
     if (officeCovers(words, after)) return true;
   }
   return false;
@@ -722,7 +749,9 @@ export function resolveActId(phrase: string): string | null {
   const clause = withoutFollowingCircumstance(focused, asking.yesNo || focused !== asking.text);
   const predicate = withoutAgentSubject(clause);
   const main = (predicate && resolveClause(predicate)) || resolveClause(clause);
-  if (!main) return null;
+  // Bare suspending of the proceedings is the committee's act only while the House
+  // is in committee. A circumstance that the House has been in committee does not place it there.
+  if (!main) return /\bsuspend\w*\s+(?:the\s+)?proceedings\b/i.test(phrase) && /\bis\s+in\s+committee\b/i.test(phrase) ? "pa-705" : null;
   if (placedOutsideHouse(clause, main) || electionTheHouseDoesNotHold(phrase, main)) return null;
   return proxyPlaced(phrase, focused, main) ?? leadingKind(phrase, focused, main) ?? objectKind(clause, main) ?? main;
 }
@@ -815,6 +844,62 @@ function votingWord(word: string): boolean {
   return word === "cast" || word === "vote";
 }
 
+function placerRelation(word: string): string {
+  if (word === "during" || word === "while" || word === "whilst") return "current";
+  if (word === "when" || word === "whenever") return "time";
+  if (word === "where" || word === "wherever") return "location";
+  if (word === "in" || word === "on" || word === "into" || word === "within") return "location";
+  if (word === "after") return "ended";
+  if (word === "before") return "prior";
+  return word;
+}
+
+/**
+ * A placing word satisfies the decided point only in the same relation.
+ * A time word does not satisfy a place word. A word that says the occasion has
+ * ended does not place the act in that occasion. A preposition whose complement
+ * is the occasion does place it there.
+ */
+function placersSatisfied(question: string, wording: string, placers: readonly string[], raw: Set<string>): boolean {
+  if (placers.length === 0) return true;
+  if (placers.every((word) => raw.has(word))) return true;
+  const questionPlacers = [...raw].filter((word) => PLACING.has(word));
+  const sameRelation = placers.every((decided) => questionPlacers.some((got) => placerRelation(decided) === placerRelation(got)));
+  if (sameRelation && placers.every((word) => placerRelation(word) === "current" || placerRelation(word) === "time")) return true;
+  if (!placers.every((word) => placerRelation(word) === "current")) return false;
+  const parts = wording.toLowerCase().split(/[^a-z]+/).filter((word) => word.length > 0);
+  const at = parts.findIndex((word) => placerRelation(word) === "current");
+  const occasion = lemmas(parts.slice(at + 1).join(" "));
+  if (occasion.length === 0) return false;
+  const words = question.toLowerCase().split(/[^a-z]+/).filter((word) => word.length > 0);
+  for (let index = 0; index < words.length; index += 1) {
+    if ((lemmas(words[index] ?? "")[0] ?? "") !== occasion[0]) continue;
+    let cursor = index;
+    const fits = occasion.every((need) => {
+      while (cursor < words.length && CLOSED_CLASS.has(words[cursor] ?? "") && (lemmas(words[cursor] ?? "")[0] ?? "") !== need) cursor += 1;
+      if ((lemmas(words[cursor] ?? "")[0] ?? "") !== need) return false;
+      cursor += 1;
+      return true;
+    });
+    if (!fits) continue;
+    let intro = index - 1;
+    while (intro >= 0 && (words[intro] === "a" || words[intro] === "an" || words[intro] === "the")) intro -= 1;
+    const word = words[intro] ?? "";
+    if (word === "after" || word === "before" || word === "until" || word === "once") return false;
+    if (placerRelation(word) === "current" || placerRelation(word) === "location") return true;
+    if (CLOSED_CLASS.has(word) && !PLACING.has(word)) return true;
+  }
+  return false;
+}
+
+/** Unqualified "in committee", or committee of the whole House. Another committee is named by its own word. */
+function namesWholeCommittee(question: string): boolean {
+  const functional = new Set(["in", "the", "a", "an", "of", "whole", "this", "that"]);
+  const modifiers = [...question.matchAll(/\b([A-Za-z]+)\s+committee\b/g)].map((match) => (match[1] ?? "").toLowerCase());
+  if (modifiers.some((word) => !functional.has(word))) return false;
+  return /\bin\s+committee\b/i.test(question) || /\bcommittee\s+of\s+the\s+whole\b/i.test(question);
+}
+
 /** The question asks a decided point in other words: a vote apart from the party, or one act after another. */
 function asksInOtherWords(question: string, wording: string): boolean {
   const decided = lemmas(wording).filter((word) => word !== "be");
@@ -856,14 +941,11 @@ function clauseAsksPoint(question: string, decides: string | readonly string[], 
     const howSoon = /\bhow\s+soon\b/i.test(question) && have.has("raise") && have.has("privilege")
       && decided.includes("raise") && decided.includes("privilege")
       && (placers.includes("when") || decided.includes("afterwards") || decided.includes("notice"));
-    // Whatever word places the act in the point satisfies a placing word of that point.
-    const placed = placers.length === 0 || placers.every((word) => raw.has(word))
-      || (placers.length > 0 && [...raw].some((word) => PLACING.has(word)));
-    if (missing.length === 0 && (placed || (placers.includes("when") && /\bhow\s+soon\b/i.test(question)))) return true;
+    if (missing.length === 0 && (placersSatisfied(question, wording, placers, raw) || (placers.includes("when") && /\bhow\s+soon\b/i.test(question)))) return true;
     if (howSoon) return true;
     if (asksInOtherWords(question, wording)) return true;
-    // The House meeting in committee is committee of the whole House. Another committee is not.
-    if (decided.includes("whole") && decided.includes("committee") && /\bhouse\b[\s\S]{0,80}\bin\s+committee\b/i.test(question)
+    // Unqualified "in committee" is committee of the whole House. Another named committee is not.
+    if (decided.includes("whole") && decided.includes("committee") && namesWholeCommittee(question)
       && (have.has("name") || /\bnamed\b/i.test(question))) return true;
   }
   if (!kind || extras.length > 0 || CONTAINING.get(rowAct) !== asked) return false;

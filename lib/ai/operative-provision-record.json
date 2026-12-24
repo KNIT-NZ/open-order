@@ -373,7 +373,8 @@
   "SO 143": [
     {
       "act_id": "pa-54",
-      "deontic": "is"
+      "deontic": "is",
+      "decides": "a party vote"
     },
     {
       "act_id": "pa-58",
@@ -408,7 +409,8 @@
   "SO 148": [
     {
       "act_id": "pa-55",
-      "deontic": "is"
+      "deontic": "is",
+      "decides": "a personal vote"
     },
     {
       "act_id": "pa-87",
@@ -732,7 +734,8 @@
     },
     {
       "act_id": "pa-125",
-      "deontic": "may_not"
+      "deontic": "may_not",
+      "decides": "whether there is debate on the question for the recommittal of a bill"
     }
   ],
   "SO 320": [
@@ -822,7 +825,8 @@
     },
     {
       "act_id": "pa-125",
-      "deontic": "may_not"
+      "deontic": "may_not",
+      "decides": "whether there is debate on the question for a reading of an imprest supply bill"
     }
   ],
   "SO 347": [
@@ -2350,7 +2354,8 @@
   "157/2": [
     {
       "act_id": "pa-73",
-      "deontic": "may"
+      "deontic": "may",
+      "decides": "whether a petition relating to a bill before a select committee may be presented"
     }
   ],
   "157/3": [],
@@ -2736,7 +2741,8 @@
   "234/1": [
     {
       "act_id": "pa-81",
-      "deontic": "is"
+      "deontic": "is",
+      "decides": "whether a matter of privilege arising at a select committee is raised with that committee"
     }
   ],
   "234/3": [
@@ -3616,7 +3622,8 @@
   "SO 112": [
     {
       "act_id": "pa-125",
-      "deontic": "must"
+      "deontic": "must",
+      "decides": "whether debate is relevant to the question before the House"
     }
   ],
   "SO 113": [
@@ -3732,7 +3739,8 @@
   "SO 144": [
     {
       "act_id": "pa-54",
-      "deontic": "may"
+      "deontic": "may",
+      "decides": "a party vote"
     }
   ],
   "SO 146": [

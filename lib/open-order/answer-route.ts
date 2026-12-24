@@ -1630,7 +1630,13 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               if (admitted.length >= 4) break;
               const compact = citation.toLowerCase().replace(/\s+/g, "");
               if (retrievedLabels.has(compact)) continue;
-              const found = await searchAuthorities({ q: citation, corpus: null, limit: 4, offset: 0 });
+              let found: { results: typeof searches[number]["results"] };
+              try {
+                found = await searchAuthorities({ q: citation, corpus: null, limit: 4, offset: 0 });
+              } catch {
+                // A failed lookup keeps the units already admitted.
+                continue;
+              }
               for (const result of found.results) {
                 if (result.citationLabel.toLowerCase().replace(/\s+/g, "") !== compact) continue;
                 consider(result);
