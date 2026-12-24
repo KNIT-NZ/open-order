@@ -596,8 +596,8 @@
     {
       "act_id": "pa-01",
       "deontic": "is",
-      "setting": "after electing a Speaker",
-      "decides": "adjourn the House when the office of Speaker becomes vacant after electing a Speaker",
+      "setting": "the office of Speaker is vacant after electing a Speaker",
+      "decides": "adjourn the House",
       "actor": "the House"
     }
   ],
@@ -610,8 +610,8 @@
     {
       "act_id": "pa-01",
       "deontic": "is",
-      "setting": "after electing a Speaker",
-      "decides": "adjourn the House when the office of Speaker becomes vacant after electing a Speaker",
+      "setting": "the office of Speaker is vacant after electing a Speaker",
+      "decides": "adjourn the House",
       "actor": "the House"
     }
   ],
@@ -1186,7 +1186,7 @@
       "act_id": "pa-27",
       "deontic": "may",
       "decides": "interrupt the business",
-      "actor": "the Speaker"
+      "actor": "The Speaker or the chairperson"
     },
     {
       "act_id": "pa-18",
@@ -1199,7 +1199,7 @@
       "act_id": "pa-27",
       "deontic": "may",
       "decides": "interrupt the business",
-      "actor": "the Speaker"
+      "actor": "The Speaker or the chairperson"
     },
     {
       "act_id": "pa-18",
@@ -5958,10 +5958,13 @@
       "act_id": "pa-70",
       "deontic": "may",
       "setting": [
-        "on the third reading of a bill",
-        "for the third reading of a bill"
+        "for the third reading",
+        "when the bill is awaiting its third reading"
       ],
-      "decides": "a certificate may be presented",
+      "decides": [
+        "a certificate may be presented",
+        "The Speaker will not put any question for the third reading of a bill to which such a certificate relates unless the House has first amended the bill to remove any provision that the Government has certified that it does not concur in"
+      ],
       "actor": "the Government"
     }
   ],
@@ -5986,10 +5989,13 @@
       "act_id": "pa-70",
       "deontic": "may",
       "setting": [
-        "on the third reading of a bill",
-        "for the third reading of a bill"
+        "for the third reading",
+        "when the bill is awaiting its third reading"
       ],
-      "decides": "a certificate may be presented",
+      "decides": [
+        "a certificate may be presented",
+        "The Speaker will not put any question for the third reading of a bill to which such a certificate relates unless the House has first amended the bill to remove any provision that the Government has certified that it does not concur in"
+      ],
       "actor": "the Government"
     }
   ],
@@ -6290,7 +6296,8 @@
     },
     {
       "act_id": "pa-157",
-      "deontic": "is"
+      "deontic": "is",
+      "actor": "the house"
     }
   ],
   "SO 351": [
@@ -6304,7 +6311,8 @@
     },
     {
       "act_id": "pa-157",
-      "deontic": "is"
+      "deontic": "is",
+      "actor": "the house"
     }
   ],
   "so-352": [
@@ -6929,14 +6937,16 @@
     {
       "act_id": "pa-653",
       "deontic": "may",
-      "decides": "whether questions may be put to a Minister"
+      "decides": "whether questions may be put to a Minister",
+      "actor": "a member"
     }
   ],
   "SO 388": [
     {
       "act_id": "pa-653",
       "deontic": "may",
-      "decides": "whether questions may be put to a Minister"
+      "decides": "whether questions may be put to a Minister",
+      "actor": "a member"
     }
   ],
   "so-389": [
@@ -12093,7 +12103,8 @@
     {
       "act_id": "pa-183",
       "deontic": "may",
-      "decides": "call for submissions"
+      "decides": "call for submissions",
+      "actor": "the chair"
     },
     {
       "act_id": "pa-660",
@@ -12105,7 +12116,8 @@
     {
       "act_id": "pa-183",
       "deontic": "may",
-      "decides": "call for submissions"
+      "decides": "call for submissions",
+      "actor": "the chair"
     },
     {
       "act_id": "pa-660",
@@ -12947,14 +12959,16 @@
     {
       "act_id": "pa-688",
       "deontic": "may_not",
-      "decides": "alter a motion on notice without the leave of the House"
+      "decides": "alter a motion on notice without the leave of the House",
+      "actor": "the mover"
     }
   ],
   "sr-28-8": [
     {
       "act_id": "pa-688",
       "deontic": "may_not",
-      "decides": "alter a motion on notice without the leave of the House"
+      "decides": "alter a motion on notice without the leave of the House",
+      "actor": "the mover"
     }
   ],
   "93/2": [

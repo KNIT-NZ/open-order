@@ -4,7 +4,8 @@
 // act_id, and that every retrieved label has an authored entry: the acts on that
 // unit, or an explicit record that the unit has no operative provision.
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
-import type { Deontic, ProceduralAct } from "../lib/ai/act-identity";
+import type { Deontic, OperativeProvision, ProceduralAct } from "../lib/ai/act-identity";
+import { deriveRecord, loadCorpus } from "../lib/ai/provision-derivation";
 
 type Provision = { act_id: string; deontic: Deontic };
 
@@ -23,7 +24,8 @@ for (const entry of inventory) {
   if (entry.containing_act === entry.act_id) throw new Error(`${entry.act_id} contains itself`);
 }
 
-const record = JSON.parse(readFileSync(new URL("../lib/ai/operative-provision-record.json", import.meta.url), "utf8")) as Record<string, Provision[]>;
+const authored = JSON.parse(readFileSync(new URL("../lib/ai/operative-provision-record.json", import.meta.url), "utf8")) as Record<string, OperativeProvision[]>;
+const record = deriveRecord(authored, loadCorpus());
 const retrieved = JSON.parse(readFileSync(new URL("../lib/ai/retrieved-labels.json", import.meta.url), "utf8")) as {
   labels: { standing_orders: string[]; standing_orders_appendix: string[]; speakers_rulings: string[] };
 };
@@ -101,5 +103,6 @@ for (const label of rulingLabels) {
 }
 
 writeFileSync(new URL("../lib/ai/procedural-act-inventory.json", import.meta.url), `${JSON.stringify(inventory, null, 2)}\n`);
+writeFileSync(new URL("../lib/ai/operative-provision-record.json", import.meta.url), `${JSON.stringify(record, null, 2)}\n`);
 writeFileSync(new URL("../lib/ai/operative-provision-data.json", import.meta.url), `${JSON.stringify(data, null, 2)}\n`);
 console.log(`inventory ${inventory.length} authored ${Object.keys(record).length} provisions ${provisions} rulings ${rulingProvisions}`);
