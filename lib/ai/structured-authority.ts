@@ -972,12 +972,32 @@ function clauseGroup(tokens: DepToken[], clause: DepToken): DepToken[] {
   return found;
 }
 
+function relativePronoun(lemma: string): boolean {
+  if (RELATIVE.has(lemma)) return true;
+  for (const item of RELATIVE) {
+    if (lemma.length === item.length + 1 && lemma.startsWith(item) && lemma[item.length] === "m") return true;
+  }
+  return false;
+}
+
 function opensAsking(tokens: DepToken[], noun: DepToken, clause: DepToken, catalog: Catalog): boolean {
   if (clause.head !== noun.i || (clause.dep !== "acl" && clause.dep !== "relcl")) return false;
   const group = clauseGroup(tokens, clause);
   let first = group[0];
   for (const tok of group) if (!first || tok.i < first.i) first = tok;
-  return Boolean(first && hitsState(catalog.interrogativeOpeners, first));
+  if (!first || !hitsState(catalog.interrogativeOpeners, first)) return false;
+  if (!relativePronoun(depLemma(first))) return true;
+  const subject = depKids(tokens, clause.i).find((tok) => tok.dep === "nsubj" || tok.dep === "nsubjpass");
+  const openerIsSubject = Boolean(subject && subject.i === first.i);
+  const modal = group.some((tok) => (tok.dep === "aux" || tok.dep === "auxpass") && (PERMISSION.has(depLemma(tok)) || OBLIGATION.has(depLemma(tok))));
+  if (openerIsSubject && !modal) return false;
+  return true;
+}
+
+function placedVoteNoun(tokens: DepToken[], host: DepToken | undefined, catalog: Catalog): boolean {
+  if (!host || host.dep !== "pobj" || depLemma(host) !== catalog.voteHead) return false;
+  const prep = tokens[host.head];
+  return Boolean(prep && prep.i !== host.i && (prep.dep === "prep" || prep.pos === "ADP" || prep.pos === "SCONJ"));
 }
 
 function placementEnd(tokens: DepToken[], noun: DepToken, catalog: Catalog): number {
@@ -1070,7 +1090,7 @@ function depCircumstances(tokens: DepToken[], predicate: DepToken, root: DepToke
   const out: Circumstance[] = [];
   const host = tokens[predicate.head];
   const prep = host ? tokens[host.head] : undefined;
-  if (host && prep && host.dep === "pobj" && (predicate.dep === "acl" || predicate.dep === "relcl") && opensAsking(tokens, host, predicate, catalog)) {
+  if (placedVoteNoun(tokens, host, catalog) && (predicate.dep === "acl" || predicate.dep === "relcl") && opensAsking(tokens, host, predicate, catalog)) {
     const placed = placedVote(tokens, host, catalog, true);
     const phrase = depPhrase(tokens, host);
     out.push({
@@ -1365,7 +1385,7 @@ function depReadings(tokens: DepToken[], catalog: Catalog): Reading[] {
   const asking = tokens.filter((tok) => {
     if (tok.i === root.i || (tok.dep !== "acl" && tok.dep !== "relcl")) return false;
     const host = tokens[tok.head];
-    return Boolean(host && opensAsking(tokens, host, tok, catalog));
+    return placedVoteNoun(tokens, host, catalog) && opensAsking(tokens, host, tok, catalog);
   });
   const roots = [root, ...coordinated, ...asking];
   return roots.map((item) => depReading(tokens, item, catalog)).filter((reading) => reading.predicate || reading.subject || reading.objects.length || reading.circumstances.length);
