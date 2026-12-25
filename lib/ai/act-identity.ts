@@ -588,19 +588,14 @@ function actsIn(text: string): ActHit[] {
 }
 
 /** Words that only say a named kind is taking place, in whatever wording. They are not part of its object. */
-let takingPlace: Set<string> | null = null;
+const RETIRED_OCCURRING = new Set(["way", "progress", "place", "take", "tak", "ongoing", "ongo", "occur"]);
+
+function authorityRecoveryOn(): boolean {
+  return process.env.OPEN_ORDER_AUTHORITY_RECOVERY === "1";
+}
+
 function occurringWords(): Set<string> {
-  if (takingPlace) return takingPlace;
-  const words = new Set<string>();
-  for (const form of occurringSurface()) {
-    words.add(form);
-    for (const part of form.split(" ")) {
-      if (part.length > 3) words.add(part);
-      if (part.endsWith("en") && part.length > 4) words.add(part.slice(0, 3));
-    }
-  }
-  takingPlace = words;
-  return words;
+  return RETIRED_OCCURRING;
 }
 
 function namesStoredAct(verb: string, objectWords: readonly string[]): boolean {
@@ -619,15 +614,37 @@ function saysOccurring(raw: string, objectWords: readonly string[], leading: str
   const bare = raw.toLowerCase().replace(/[^a-z]/g, "");
   const lemma = lemmas(raw)[0] ?? bare;
   const text = leading.toLowerCase();
+  if (!authorityRecoveryOn()) return retiredOccurring(lemma, bare, objectWords, text);
+  return catalogOccurring(lemma, bare, objectWords, text);
+}
+
+function retiredOccurring(lemma: string, bare: string, objectWords: readonly string[], text: string): boolean {
   const words = occurringWords();
-  const modal = /\b(?:may|might|could|would|shall|will)\b/i.test(text) || /\b(?:about|going|due)\s+to\b/i.test(text);
-  const stretches = [...words].some((word) => word.length >= 3 && word !== lemma && (lemma.startsWith(word) || word.startsWith(lemma)));
-  if (words.has(lemma) || words.has(bare) || [...words].some((word) => word.length >= 3 && lemma.endsWith(word) && lemma !== word)) {
-    if (modal && stretches) return false;
+  if (words.has(lemma) || words.has(bare)) return true;
+  if ([...words].some((word) => word.length >= 3 && lemma.endsWith(word) && lemma !== word)) return true;
+  if (namesStoredAct(lemma, objectWords)) return false;
+  if ((lemma === "go" || bare === "going" || bare === "goes") && /\b(?:going|goes|go)\s+on\b/.test(text)) return true;
+  if (lemma === "session" && /\bin\s+session\b/.test(text)) return true;
+  if (lemma === "run" || bare === "running" || bare === "runs") {
+    if (/\b(?:may|might|could|would|shall|will)\b/i.test(text) || /\b(?:about|going|due)\s+to\b/i.test(text)) return false;
     return true;
   }
+  if (lemma === "course" && /\bruns?\s+its\s+course\b/.test(text)) return true;
+  return lemma === "happen" || lemma === "proceed" || lemma === "continue";
+}
+
+function catalogOccurring(lemma: string, bare: string, objectWords: readonly string[], text: string): boolean {
+  for (const form of occurringSurface()) {
+    const parts = form.split(" ");
+    if (parts.length === 1) {
+      if (parts[0] === lemma || parts[0] === bare) return true;
+      continue;
+    }
+    if (parts[0] !== lemma && parts[0] !== bare && !bare.startsWith(parts[0])) continue;
+    const rest = parts.slice(1).join(" ");
+    if (rest && (text.includes(`${parts[0]} ${rest}`) || text.includes(`${bare} ${rest}`))) return true;
+  }
   if (namesStoredAct(lemma, objectWords)) return false;
-  if (lemma.length === 2 && new RegExp(`\\b${lemma}\\s+on\\b`).test(text)) return true;
   return false;
 }
 

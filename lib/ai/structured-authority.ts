@@ -237,7 +237,6 @@ type Catalog = {
   committeeWholeModifiers: Set<string>;
   houseElectionModifiers: Set<string>;
   outsideMarkers: Set<string>;
-  votePatterns: Pattern[];
   electionHeads: Set<string>;
   electionActors: Set<string>;
   ownModifiers: Set<string>;
@@ -437,7 +436,7 @@ function buildCatalog(): Catalog {
     genericVote, voteHead, nounLemmas, rowsByAct, actsByKind, wholeForum: null, lexicon, bells, houseNames,
     timePast, timeFuture, closedState, notOccurring, occurringState, perfectOccurring,
     committeeWholeModifiers, houseElectionModifiers, outsideMarkers,
-    votePatterns: [...voteByHead.values()].flat(), electionHeads, electionActors, ownModifiers,
+    electionHeads, electionActors, ownModifiers,
   };
   catalogCache.wholeForum = forumOfBare(catalogCache);
   return catalogCache;
@@ -507,7 +506,8 @@ function forumOfPhrase(phrase: NounPhrase, catalog: Catalog): string | null {
 }
 
 function voteOfPhrase(phrase: NounPhrase, catalog: Catalog): string | null {
-  const pool = catalog.votePatterns.filter((pattern) => near(pattern.head, phrase.head) && pattern.voteKind);
+  const direct = (catalog.voteByHead.get(phrase.head) ?? []).filter((pattern) => pattern.voteKind);
+  const pool = direct.length ? direct : [...catalog.voteByHead.entries()].filter(([head]) => near(head, phrase.head)).flatMap(([, patterns]) => patterns).filter((pattern) => pattern.voteKind);
   const best = bestPattern(pool, phrase);
   return best?.voteKind ?? null;
 }
@@ -1143,13 +1143,18 @@ function depReading(tokens: DepToken[], root: DepToken, catalog: Catalog): Readi
 
 function outsideHouse(tokens: DepToken[], catalog: Catalog): boolean {
   const known = (lemma: string) => catalog.electionActors.has(lemma) || catalog.electionHeads.has(lemma) || catalog.houseNames.has(lemma) || catalog.ownModifiers.has(lemma);
-  const marked = (tok: DepToken) => {
-    if (catalog.outsideMarkers.has(depLemma(tok)) || catalog.outsideMarkers.has((tok.text || "").toLowerCase())) return true;
+  const hyphenElection = (tok: DepToken) => {
+    const text = (tok.text || "").toLowerCase();
+    if (text.includes("-")) {
+      const tail = text.split("-").pop() || "";
+      if (catalog.electionHeads.has(tail) && catalog.outsideMarkers.has(text)) return true;
+    }
     const hyphen = tokens.find((item) => item.i === tok.i + 1 && item.text === "-");
     const tail = hyphen ? tokens.find((item) => item.i === tok.i + 2) : undefined;
-    return Boolean(tail && catalog.outsideMarkers.has(`${depLemma(tok)}-${depLemma(tail)}`));
+    return Boolean(tail && catalog.electionHeads.has(depLemma(tail)) && catalog.outsideMarkers.has(`${depLemma(tok)}-${depLemma(tail)}`));
   };
-  const elections = tokens.filter((tok) => catalog.electionHeads.has(depLemma(tok)) || marked(tok));
+  if (tokens.some((tok) => hyphenElection(tok))) return true;
+  const elections = tokens.filter((tok) => catalog.electionHeads.has(depLemma(tok)));
   const linked = (election: DepToken): DepToken[] => {
     const seen = new Set<number>();
     const found: DepToken[] = [];
@@ -1170,7 +1175,7 @@ function outsideHouse(tokens: DepToken[], catalog: Catalog): boolean {
   };
   const foreign = elections.some((election) => linked(election).some((tok) => {
     const lemma = depLemma(tok);
-    if (marked(tok)) return true;
+    if (catalog.outsideMarkers.has(lemma) || catalog.outsideMarkers.has((tok.text || "").toLowerCase())) return true;
     if ((tok.pos === "PROPN" || tok.pos === "ADJ") && !known(lemma)) return true;
     if (catalog.houseNames.has(lemma)) {
       const possessor = depKids(tokens, tok.i).find((child) => child.dep === "poss" && child.pos === "PRON");
@@ -1239,7 +1244,7 @@ function coveredObjects(term: TermEntry, reading: Reading, catalog: Catalog): bo
       const extras = asked ? contentModifiers(asked).filter((modifier) => !contentModifiers(object).some((kept) => near(kept, modifier)) && !catalog.committeeWholeModifiers.has(modifier)) : [];
       if (extras.some((modifier) => {
         if (PERMISSION.has(modifier) || OBLIGATION.has(modifier) || FUTURE.has(modifier)) return false;
-        const kinds = catalog.votePatterns.filter((pattern) => pattern.voteKind && pattern.modifiers.some((item) => near(item, modifier))).map((pattern) => pattern.voteKind);
+        const kinds = [...catalog.voteByHead.values()].flat().filter((pattern) => pattern.voteKind && pattern.modifiers.some((item) => near(item, modifier))).map((pattern) => pattern.voteKind);
         if (kinds.length) return !term.voteKind || !kinds.includes(term.voteKind);
         if (!asked) return false;
         const withExtra = depForum(asked, catalog);
@@ -1533,7 +1538,7 @@ function rowGoverns(row: FrozenRow, asked: string, readings: Reading[], catalog:
 
 function decidesReading(reading: Reading, row: FrozenRow, decided: FrozenReading, catalog: Catalog): boolean {
   if (specialHeadMissing(reading, decided)) return false;
-  if (!pointsAgree(reading, decided, row.deontic || "")) return false;
+  if (!pointsAgree(reading, decided, row.deontic || "", row)) return false;
   if (conflicts(reading, row.setting ?? null, row.act_id, catalog)) return false;
   if (conductClosed(reading, row, catalog)) return false;
   const allowed = decided.forums?.length ? decided.forums : decided.forum ? [decided.forum] : [];
@@ -1683,7 +1688,32 @@ function mentionsPlace(reading: FrozenReading): boolean {
   return (reading.circumstances ?? []).some((item) => item.forum || item.relation === "in" || item.relation === "at" || item.relation === "with" || item.relation === "where");
 }
 
-function asksFurther(question: Reading, decided: FrozenReading): boolean {
+function actorPlacement(row: FrozenRow | undefined): string[] {
+  const found: string[] = [];
+  for (const actor of row?.actors ?? []) {
+    const text = (actor.reading?.text || "").toLowerCase();
+    const subject = actor.reading?.subject?.head || "";
+    let word = "";
+    const take = () => {
+      if (word.length > 3 && word !== subject) found.push(word);
+      word = "";
+    };
+    for (const character of text) {
+      if (character >= "a" && character <= "z") word += character;
+      else take();
+    }
+    take();
+  }
+  return found;
+}
+
+function carriesPlacement(question: Reading, words: string[]): boolean {
+  if (!words.length) return false;
+  const have = readingHeads(question);
+  return words.every((word) => have.some((got) => near(got, word)));
+}
+
+function asksFurther(question: Reading, decided: FrozenReading, row?: FrozenRow): boolean {
   const admittedBy = decided.admitted_by ?? [];
   if (admittedBy.length) {
     if (admittedBy.some((head) => readingHeads(question).some((got) => near(got, head)))) return true;
@@ -1710,7 +1740,7 @@ function asksFurther(question: Reading, decided: FrozenReading): boolean {
   }
   const matter = decided.point?.matter;
   if (matter !== "further") return true;
-  if (decided.point?.type === "whether" && question.circumstances.some((item) => (item.noun_phrases ?? []).some((phrase) => phrase.head && phrase.head !== question.subject?.head && !catalogCache?.houseNames.has(phrase.head)))) return true;
+  if (decided.point?.type === "whether" && carriesPlacement(question, actorPlacement(row))) return true;
   const shared = new Set([question.predicate?.lemma || "", ...question.objects.map((object) => object.head), question.subject?.head || ""]);
   const gates = (decided.circumstances ?? []).filter((item) => item.relation && (item.noun_phrases ?? []).some((phrase) => phrase.head));
   if (gates.length && gates.every((gate) => question.circumstances.some((item) => item.relation === gate.relation && overlapsHeads(headsOfCircumstance(gate), headsOfCircumstance(item))))) return true;
@@ -1719,17 +1749,16 @@ function asksFurther(question: Reading, decided: FrozenReading): boolean {
   return distinctive.length > 0 && distinctive.every((head) => readingHeads(question).some((got) => near(got, head)));
 }
 
-function pointsAgree(question: Reading, decided: FrozenReading, deontic: string): boolean {
+function pointsAgree(question: Reading, decided: FrozenReading, deontic: string, row?: FrozenRow): boolean {
   const stored = decided.modality || "none";
   const descriptive = deontic === "is" || deontic === "is_not";
   const onPhrase = question.objects.some((object) => object.modifiers.some((modifier) => modifier.kind === "on")) || question.circumstances.some((item) => item.relation === "on");
   if (!descriptive && question.modality === "permission" && stored === "obligation" && !(decided.modality_negated && onPhrase)) return false;
   if (question.point.type === "where" && !mentionsPlace(decided)) return false;
-  const occupied = question.circumstances.some((item) => (item.noun_phrases ?? []).some((phrase) => phrase.head && phrase.head !== question.subject?.head && !catalogCache?.houseNames.has(phrase.head)));
-  if (!descriptive && question.modality === "obligation" && stored === "permission" && !occupied) return false;
+  if (!descriptive && question.modality === "obligation" && stored === "permission" && !carriesPlacement(question, actorPlacement(row))) return false;
   const admittedPoint = (decided.admitted_points ?? []).some((point) => point === question.point.type || point.startsWith(question.point.type) || question.point.type.startsWith(point));
   if (!descriptive && question.modality === "obligation" && stored === "prohibition" && question.point.type !== "when" && !admittedPoint) return false;
-  if (!asksFurther(question, decided)) return false;
+  if (!asksFurther(question, decided, row)) return false;
   if (decided.point?.type === "whether" && question.point.type !== "whether") return false;
   return true;
 }
@@ -1811,6 +1840,11 @@ function conductClosed(question: Reading, row: FrozenRow, catalog: Catalog): boo
 function eligible(rowAct: string, asked: string, catalog: Catalog, reading: Reading): boolean {
   if (rowAct === asked) return true;
   if (isKindOf(rowAct, asked, catalog.containing)) {
+    const rowKind = catalog.voteKindByAct.get(rowAct);
+    if (rowKind && rowKind !== catalog.genericVote) {
+      const carried = reading.voteKind === rowKind || reading.circumstances.some((item) => item.voteKind === rowKind && !SUBSEQUENT.has(item.relation));
+      if (!carried) return false;
+    }
     const pointWords = reading.point.type.split(" ");
     if (reading.point.type === "when" || (pointWords.length === 2 && pointWords[0] === "how")) return true;
     const broader = catalog.containing.get(rowAct);

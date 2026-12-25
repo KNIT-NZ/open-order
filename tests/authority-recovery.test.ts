@@ -1780,7 +1780,7 @@ test("selector-on resolution and the recovery decision do not match raw text", (
   const identity = readFileSync(new URL("../lib/ai/act-identity.ts", import.meta.url), "utf8");
   const structured = readFileSync(new URL("../lib/ai/structured-authority.ts", import.meta.url), "utf8");
   const names = ["governingCitations", "provisionGovernsAskedAct", "selectorAskedAct", "selectorAskedActs", "actFromReading", "selectorAliases", "selectorWords", "termHead", "covered", "placedInCommitteeNow", "pointsMatch", "furtherMatter", "sharedWord", "holdsTogether", "sameCondition", "placesRestriction", "performerAllows", "conductClosed", "rowEligible", "rowDecidesAskedAct", "decisionWords", "fieldWords", "near", "splitTerm", "termBare", "joinPhrases", "isKindOf", "phrasesOf"];
-  const grammatical = new Set(["whether", "when", "where", "follows", "content", "whole", "other", "active", "passive", "possibility", "obligation", "actual", "prospective", "affirmative", "negative", "occurrence", "phase", "state", "result", "body", "recipient", "further", "modifier", "true", "false", "null", "undefined", "past", "present", "future", "with", "from", "that", "this", "have", "these", "those", "each", "every", "their", "string", "number", "boolean", "object", "circumstances", "none", "permission", "prohibition", "general", "nominal", "positive", "infinitive", "gerund", "main", "even", "though", "once", "does", "were", "there", "whose", "which", "whereof", "about", "although", "before", "without", "while", "whom", "during", "after", "until", "unless", "cannot", "whilst", "whenever", "except", "provided", "providing", "supposing", "assuming", "what", "following", "being", "been", "manner", "nsubj", "nsubjpass", "dobj", "attr", "expl", "xcomp", "ccomp", "prep", "pobj", "pcomp", "aux", "auxpass", "amod", "compound", "advmod", "advcl", "relcl", "acomp", "mark", "conj", "poss", "nummod", "nmod", "punct", "neg", "appos", "prt", "acl", "npadvmod", "oprd", "numeral", "adjective", "possessive", "existential", "must", "shall", "should", "ought", "will", "would", "could", "might", "expect", "oblige", "require", "bind", "compel", "need", "duty", "incumbent", "able", "possible", "permit", "allow", "liberty", "conclude", "cease", "complete", "close", "fail", "approach", "underway", "ongoing", "despite", "stop", "down", "occur", "happening", "proceeding", "continuing", "running", "run", "progress", "session", "course", "place", "way", "into", "leave", "end", "tion", "sion", "ment", "behalf", "acted", "performs", "agent"]);
+  const grammatical = new Set(["whether", "when", "where", "follows", "content", "whole", "other", "active", "passive", "possibility", "obligation", "actual", "prospective", "affirmative", "negative", "occurrence", "phase", "state", "result", "body", "recipient", "further", "modifier", "true", "false", "null", "undefined", "past", "present", "future", "with", "from", "that", "this", "have", "these", "those", "each", "every", "their", "string", "number", "boolean", "object", "circumstances", "none", "permission", "prohibition", "general", "nominal", "positive", "infinitive", "gerund", "main", "even", "though", "once", "does", "were", "there", "whose", "which", "whereof", "about", "although", "before", "without", "while", "whom", "during", "after", "until", "unless", "cannot", "whilst", "whenever", "except", "provided", "providing", "supposing", "assuming", "what", "following", "being", "been", "manner", "nsubj", "nsubjpass", "dobj", "attr", "expl", "xcomp", "ccomp", "prep", "pobj", "pcomp", "aux", "auxpass", "amod", "compound", "advmod", "advcl", "relcl", "acomp", "mark", "conj", "poss", "nummod", "nmod", "punct", "neg", "appos", "prt", "acl", "npadvmod", "oprd", "numeral", "adjective", "possessive", "existential", "must", "shall", "should", "ought", "will", "would", "could", "might", "expect", "oblige", "require", "bind", "compel", "need", "duty", "incumbent", "able", "possible", "permit", "allow", "liberty", "conclude", "cease", "complete", "close", "fail", "approach", "despite", "stop", "down", "into", "leave", "end", "tion", "sion", "ment", "behalf", "acted", "performs", "agent"]);
   const literals = (source: string) => {
     const found: string[] = [];
     let index = 0;
@@ -1834,12 +1834,17 @@ test("selector-on resolution and the recovery decision do not match raw text", (
     return found;
   };
   const wordsOf = (body: string) => [...body.matchAll(/[a-z]{4,}/g)].map((item) => item[0] ?? "");
+  const occurrence = ["happening", "proceeding", "continuing", "place", "underway", "ongoing", "occur", "running", "run", "progress", "session", "course", "way"];
+  const catchesOccurrence = (body: string, where: string) => {
+    for (const word of occurrence) if (new RegExp(`\\b${word}\\b`).test(body)) assert.equal(false, true, `${where} ${word}`);
+  };
   const knownFile = (body: string) => ["procedural-act-inventory.json", "structured-authority.json", "question-dependencies.json"].some((name) => body === name || body.endsWith(`/${name}`));
-  if (structured.includes("fromCharCode")) assert.equal(false, true, "character codes");
+  if (structured.includes("fromCharCode") || structured.includes("fromCodePoint") || identity.includes("fromCodePoint")) assert.equal(false, true, "character codes");
   for (const body of literals(structured)) {
     if (knownFile(body)) continue;
     if (body.includes(".")) assert.equal(false, true, "quoted dot");
     if (body.includes(":") || body.includes("/")) continue;
+    catchesOccurrence(body, "structured");
     for (const word of wordsOf(body)) {
       if (grammatical.has(word)) continue;
       assert.equal(false, true, `structured ${word}`);
@@ -1863,6 +1868,7 @@ test("selector-on resolution and the recovery decision do not match raw text", (
   for (const name of names) {
     for (const literal of literals(bodyOf(identity, name))) {
       if (literal.includes(".") || literal.includes(":") || literal.includes("/")) continue;
+      catchesOccurrence(literal, name);
       for (const word of wordsOf(literal)) assert.equal(grammatical.has(word), true, `${name} ${word}`);
     }
   }
