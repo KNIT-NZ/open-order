@@ -104,6 +104,7 @@ type AuthorityFile = {
     possessor_past_modifiers?: string[];
     interrogative_openers?: string[];
     time_relations?: string[];
+    day_nouns?: string[];
   };
 };
 
@@ -244,6 +245,7 @@ type Catalog = {
   possessorPast: Set<string>;
   interrogativeOpeners: Set<string>;
   timeRelations: Set<string>;
+  dayNouns: Set<string>;
   electionHeads: Set<string>;
   electionActors: Set<string>;
   ownModifiers: Set<string>;
@@ -404,6 +406,7 @@ function buildCatalog(): Catalog {
   const possessorPast = listed(file.catalog?.possessor_past_modifiers);
   const interrogativeOpeners = listed(file.catalog?.interrogative_openers);
   const timeRelations = listed(file.catalog?.time_relations);
+  const dayNouns = listed(file.catalog?.day_nouns);
   const lexicon = new Set<string>();
   const remember = (phrase: NounPhrase | null | undefined) => {
     if (!phrase?.head) return;
@@ -447,7 +450,7 @@ function buildCatalog(): Catalog {
     rowsByKey, rowsById, keyIndex: file.key_index, restricting, otherProceeding, resultHeads,
     genericVote, voteHead, nounLemmas, rowsByAct, actsByKind, wholeForum: null, lexicon, bells, houseNames,
     timePast, timeFuture, closedState, notOccurring, occurringState, perfectOccurring,
-    committeeWholeModifiers, houseElectionModifiers, outsideMarkers, possessorPast, interrogativeOpeners, timeRelations,
+    committeeWholeModifiers, houseElectionModifiers, outsideMarkers, possessorPast, interrogativeOpeners, timeRelations, dayNouns,
     electionHeads, electionActors, ownModifiers,
   };
   catalogCache.wholeForum = forumOfBare(catalogCache);
@@ -857,8 +860,8 @@ function depObjects(tokens: DepToken[], predicate: DepToken, root: DepToken, sub
     for (const child of depKids(tokens, predicate.i)) {
       if (child.dep !== "ccomp") continue;
       const named = depKids(tokens, child.i).find((tok) => (tok.dep === "nsubj" || tok.dep === "nsubjpass") && tok.pos !== "PRON" && tok.pos !== "VERB");
-      const participial = named ? depKids(tokens, named.i).some((tok) => tok.dep === "amod" && (tok.tag === "VBN" || (tok.morph.includes("Part") && tok.morph.includes("Past"))) && (tok.text || "").toLowerCase() !== depLemma(tok) && !catalog.predicates.has(depLemma(tok))) : false;
-      if (participial) take(named);
+      const modified = named ? depKids(tokens, named.i).some((tok) => tok.dep === "amod" || tok.dep === "compound") : false;
+      if (modified) take(named);
     }
   }
   for (const child of depKids(tokens, predicate.i)) {
@@ -1644,15 +1647,9 @@ function actsFromReading(reading: Reading, catalog: Catalog): string[] {
       if (!best || score > best.score) best = { id: term.actId, score };
     }
   }
-  const participleSurface = (modifier: Modifier) => Boolean(modifier.head && modifier.head !== modifier.lemma);
-  const surfaces = new Set([reading.subject, ...reading.objects, ...reading.circumstances.flatMap((item) => item.noun_phrases)].flatMap((phrase) => (phrase?.modifiers ?? []).filter(participleSurface).map((modifier) => modifier.lemma)));
   for (const term of catalog.terms) {
     const score = scoreTerm(term, reading, catalog);
     if (score == null) continue;
-    const parent = best ? catalog.containing.get(term.actId) : undefined;
-    const parentModifiers = new Set(catalog.terms.filter((item) => item.actId === parent).flatMap((item) => item.objects.flatMap((object) => contentModifiers(object))));
-    const added = term.objects.flatMap((object) => contentModifiers(object)).filter((modifier) => !parentModifiers.has(modifier));
-    if (parent && best && isKindOf(term.actId, best.id, catalog.containing) && added.length > 0 && added.every((modifier) => surfaces.has(modifier)) && catalog.terms.some((item) => item.actId === parent && scoreTerm(item, reading, catalog) != null)) continue;
     if (!best || score > best.score) best = { id: term.actId, score };
   }
   if (reading.predicate?.lemma === "be") {
@@ -1771,13 +1768,13 @@ export function structuredGoverning(question: string): string[] {
 function rowGoverns(row: FrozenRow, asked: string, readings: Reading[], catalog: Catalog): boolean {
   const decided = row.decides?.reading;
   if (!decided?.predicate) return false;
-  return readings.some((reading) => eligible(row.act_id, asked, catalog, reading) && decidesReading(reading, row, decided, catalog));
+  return readings.some((reading) => eligible(row.act_id, asked, catalog, reading) && decidesReading(reading, row, decided, catalog, asked));
 }
 
-function decidesReading(reading: Reading, row: FrozenRow, decided: FrozenReading, catalog: Catalog): boolean {
+function decidesReading(reading: Reading, row: FrozenRow, decided: FrozenReading, catalog: Catalog, asked: string): boolean {
   if (inCourseWithheld(reading, row, catalog)) return false;
-  if (specialHeadMissing(reading, decided)) return false;
-  if (!pointsAgree(reading, decided, row.deontic || "", row, catalog)) return false;
+  if (specialHeadMissing(reading, decided, catalog, asked, row.act_id)) return false;
+  if (!pointsAgree(reading, decided, row.deontic || "", row, catalog, asked)) return false;
   if (conflicts(reading, row.setting ?? null, row.act_id, catalog)) return false;
   if (conductClosed(reading, row, catalog)) return false;
   const allowed = decided.forums?.length ? decided.forums : decided.forum ? [decided.forum] : [];
@@ -1798,7 +1795,7 @@ function recipientDiffers(reading: Reading, row: FrozenRow, catalog: Catalog): b
   return recipients.some((head) => !asked.some((got) => near(got, head)));
 }
 
-function specialHeadMissing(reading: Reading, decided: FrozenReading): boolean {
+function specialHeadMissing(reading: Reading, decided: FrozenReading, catalog: Catalog, asked: string, rowAct: string): boolean {
   const have = readingHeads(reading);
   const pointWords = reading.point.type.split(" ");
   const asksWhen = reading.point.type === "when" || (pointWords.length === 2 && pointWords[0] === "how" && catalogHas(catalogCache?.timeFuture ?? new Set(), pointWords[1]));
@@ -1808,6 +1805,7 @@ function specialHeadMissing(reading: Reading, decided: FrozenReading): boolean {
     if (item.relation === "at") continue;
     if (SCENE.has(item.relation) || SUBSEQUENT.has(item.relation) || CONDITIONAL.has(item.relation) || SIMULTANEOUS.has(item.relation)) continue;
     const heads = (item.noun_phrases ?? []).map((phrase) => phrase.head).filter((head) => head.length > 2);
+    if (item.relation === "on" && rowAct === asked && heads.length > 0 && heads.every((head) => catalog.dayNouns.has(head))) continue;
     if (heads.some((head) => !have.some((got) => near(got, head)))) return true;
   }
   return false;
@@ -2010,11 +2008,18 @@ function asksAct(question: Reading, row: FrozenRow, catalog: Catalog): boolean {
   return actPredicates(row.act_id, catalog).some((item) => near(item, question.predicate?.lemma || ""));
 }
 
-function pointsAgree(question: Reading, decided: FrozenReading, deontic: string, row?: FrozenRow, catalog?: Catalog): boolean {
+function statedDuty(item: Circumstance): boolean {
+  if (timeCircumstance(item)) return false;
+  if (item.predicate?.lemma) return true;
+  return (item.noun_phrases ?? []).some((phrase) => phrase.head.length > 2);
+}
+
+function pointsAgree(question: Reading, decided: FrozenReading, deontic: string, row?: FrozenRow, catalog?: Catalog, asked?: string): boolean {
   const stored = decided.modality || "none";
   const descriptive = deontic === "is" || deontic === "is_not";
   const onPhrase = question.objects.some((object) => object.modifiers.some((modifier) => modifier.kind === "on")) || question.circumstances.some((item) => item.relation === "on");
-  if (!descriptive && question.modality === "permission" && stored === "obligation" && !(decided.modality_negated && onPhrase)) return false;
+  const ownDuty = question.point.type === "whether" && question.modality === "permission" && Boolean(row && asked && row.act_id === asked) && deontic === "must" && decided.modality === "obligation" && !decided.modality_negated && (decided.circumstances ?? []).some(statedDuty);
+  if (!descriptive && question.modality === "permission" && stored === "obligation" && !(decided.modality_negated && onPhrase) && !ownDuty) return false;
   if (question.point.type === "where" && !mentionsPlace(decided)) {
     const placed = Boolean(decided.voteKind) && question.circumstances.some((item) => item.voteKind === decided.voteKind && item.inCourse !== false && !SUBSEQUENT.has(item.relation));
     if (!placed) return false;
@@ -2218,7 +2223,7 @@ export function structuredRowDecides(row: OperativeLike, asked: string, question
   const frozen = frozenRow(row);
   const decided = frozen?.decides?.reading;
   if (!frozen || !decided?.predicate) return false;
-  return readings.some((reading) => eligible(frozen.act_id, asked, catalog, reading) && decidesReading(reading, frozen, decided, catalog));
+  return readings.some((reading) => eligible(frozen.act_id, asked, catalog, reading) && decidesReading(reading, frozen, decided, catalog, asked));
 }
 
 export function structuredLabels(question: string): { exact: string[]; kinds: string[] } {

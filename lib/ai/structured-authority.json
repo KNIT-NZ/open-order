@@ -201680,6 +201680,10 @@
       "within",
       "as soon as",
       "afterwards"
+    ],
+    "day_nouns": [
+      "day",
+      "friday"
     ]
   }
 }
