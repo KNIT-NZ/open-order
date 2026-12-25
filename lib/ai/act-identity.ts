@@ -129,10 +129,13 @@ function tightStart(words: readonly string[], termWords: readonly string[]): num
 /** A whose-noun that is the vote's own result is not the verb of another act. */
 function resultNouns(phrase: string): Set<string> {
   const nouns = new Set<string>();
-  for (const match of phrase.matchAll(/\bwhose\s+([a-z]+)/gi)) {
-    const noun = match[1] ?? "";
-    if (analyzeClause(`whose ${noun}`).complement?.role === "result") nouns.add(lemmas(noun)[0] ?? noun);
+  for (const match of phrase.matchAll(/\bwhose\s+([a-z]+)|\bthe\s+([a-z]+)\s+of\s+which\b/gi)) {
+    const noun = match[1] ?? match[2] ?? "";
+    const sample = match[1] ? `whose ${noun}` : `the ${noun} of which`;
+    if (analyzeClause(sample).complement?.role === "result") nouns.add(lemmas(noun)[0] ?? noun);
   }
+  const dangling = phrase.match(/\bthe\s+([a-z]+)\s+of\s*$/i);
+  if (dangling?.[1] && analyzeClause(`the ${dangling[1]} of which`).complement?.role === "result") nouns.add(lemmas(dangling[1])[0] ?? dangling[1]);
   return nouns;
 }
 
@@ -217,6 +220,8 @@ function mainClause(question: string): { text: string; yesNo: boolean } | null {
   let inversion = -1;
   for (let index = 0; index < words.length; index += 1) {
     if (!INVERSION_AUX.has(bareWord(words[index] ?? ""))) continue;
+    if (bareWord(words[index - 1] ?? "") === "which" && bareWord(words[index - 2] ?? "") === "of") continue;
+    if (index === 0 && /^(?:were|was|had|should)$/i.test(bareWord(words[0] ?? "")) && words.some((word) => word.includes(","))) continue;
     const next = words[index + 1] ?? "";
     if (!next || participle(next)) continue;
     const nextBare = bareWord(next);
@@ -233,6 +238,7 @@ function mainClause(question: string): { text: string; yesNo: boolean } | null {
   let whSubject = -1;
   for (let index = 1; index < words.length; index += 1) {
     if (!WH_SUBJECT.has(bareWord(words[index] ?? ""))) continue;
+    if (bareWord(words[index] ?? "") === "which" && bareWord(words[index - 1] ?? "") === "of") continue;
     if (!finiteVerb(words[index + 1] ?? "")) continue;
     whSubject = index;
     break;
@@ -319,7 +325,44 @@ function subordinatorInStoredName(text: string, charIndex: number): boolean {
  * question or a wh-form, whatever word introduces the later clause and whatever
  * verb it uses. The clause's own infinitive passive stays.
  */
+/**
+ * A second inversion after the asking clause has its own verb starts another
+ * clause: "may the officer suspend the proceedings should the vote be tomorrow".
+ * A second auxiliary that continues the same verb phrase stays: "have called".
+ */
+function dropSecondInversion(text: string): string {
+  const words = wordsOf(text);
+  let auxAt = -1;
+  for (let index = 0; index < words.length; index += 1) {
+    if (!INVERSION_AUX.has(bareWord(words[index] ?? ""))) continue;
+    const previous = bareWord(words[index - 1] ?? "");
+    if (index !== 0 && !QUESTION_WORD.has(previous)) continue;
+    auxAt = index;
+    break;
+  }
+  if (auxAt < 0) return text;
+  let lexical = false;
+  for (let index = auxAt + 1; index < words.length; index += 1) {
+    const bare = bareWord(words[index] ?? "");
+    if (INVERSION_AUX.has(bare)) {
+      const next = bareWord(words[index + 1] ?? "");
+      if (lexical && (next === "a" || next === "an" || next === "the" || PRONOUN.has(next))) {
+        const before = words.slice(0, index).join(" ");
+        const at = text.toLowerCase().indexOf(bare, before.length);
+        if (at > 0 && subordinatorInStoredName(text, at)) continue;
+        return before.trim();
+      }
+      continue;
+    }
+    const lemma = lemmas(words[index] ?? "")[0];
+    if (lemma && TERM_LEMMAS.some((term) => term[0] === lemma)) lexical = true;
+  }
+  return text;
+}
+
 function dropLaterFiniteClause(text: string): string {
+  const clipped = dropSecondInversion(text);
+  if (clipped !== text) return clipped;
   const prefix = askingPrefix(text);
   if (actHits(prefix).length === 0) return text;
   const words = wordsOf(text);
@@ -605,7 +648,7 @@ function saysOccurring(raw: string, objectWords: readonly string[], leading: str
  */
 /** The clause that names these object words. A later clause does not qualify them. */
 function holdingClause(text: string, needed: readonly string[]): string {
-  const pieces = text.split(/,|(?=\b(?:if|who|which)\b)/i);
+  const pieces = text.split(/,|(?=\b(?:if|who)\b)|(?<!of )(?=\bwhich\b)/i);
   const hit = pieces.find((piece) => {
     const words = new Set(lemmas(piece));
     return needed.length > 0 && needed.every((word) => words.has(word));
@@ -870,7 +913,7 @@ export function resolveActId(phrase: string): string | null {
   if (!chosen || placedOutsideHouse(clause, chosen) || electionTheHouseDoesNotHold(phrase, chosen)) return null;
   const resolved = proxyPlaced(phrase, focused, chosen) ?? leadingKind(phrase, focused, chosen) ?? objectKind(clause, chosen) ?? chosen;
   // Putting questions to a person asks a question. It is not putting the question on a motion.
-  if ((resolved === "pa-18" || resolved == null) && /\bquestions\b/i.test(clause) && /\bput\b/i.test(clause) && /\bto\s+(?:a|an|the)\s+\w+/i.test(clause)) return "pa-79";
+  if ((resolved === "pa-18" || resolved == null) && /\bquestions?\b/i.test(clause) && /\bput\b/i.test(clause) && /\bto\s+(?:a|an|the)\s+\w+/i.test(clause)) return "pa-79";
   // "A personal vote is being taken" predicates the vote. It is not the act of taking the votes.
   if (resolved === "pa-109") {
     const personal = voteClause(phrase, "personal");
@@ -1137,9 +1180,13 @@ function verblessAdjunct(piece: string): boolean {
 /** A bare time after the proceedings, not a prepositional or clausal adjunct of them. */
 function laterTime(piece: string): boolean {
   const after = piece.replace(/^[\s\S]*\bproceedings\b/i, "").trim();
-  const first = (after.split(/\s+/)[0] ?? "").toLowerCase().replace(/[^a-z]/g, "");
+  const words = after.split(/\s+/).map((word) => word.toLowerCase().replace(/[^a-z]/g, "")).filter((word) => word.length > 0);
+  const first = words[0] ?? "";
   if (!first) return false;
-  return !PREPOSITIONS.includes(first) && !CONJUNCTIONS.includes(first);
+  if (PREPOSITIONS.includes(first) || CONJUNCTIONS.includes(first)) return false;
+  const next = words[1] ?? "";
+  if (INVERSION_AUX.has(first) && (next === "a" || next === "an" || next === "the")) return false;
+  return true;
 }
 
 function placementShifted(clause: string): boolean {
@@ -1401,7 +1448,7 @@ function statesAnotherActorsSetting(question: string, row: { act_id: string; act
   const subject = questionSubject(question);
   const own = lemmas(String(row.actor ?? ""));
   if (!subject || own.length === 0 || own.includes(subject)) return false;
-  const answerer = new Set(["speaker", "minister", "chairperson"]);
+  const answerer = new Set(["speaker", "minister", "chairperson", "clerk"]);
   if (answerer.has(subject) && own.some((word) => answerer.has(word))) return true;
   for (const rows of Object.values(STORED)) {
     for (const other of rows) {

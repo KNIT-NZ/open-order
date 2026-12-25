@@ -43,7 +43,7 @@ const DETERMINER = new Set<string>(DETERMINERS);
 const ADVERB = new Set<string>(ADVERBS);
 const CONJUNCTION = new Set<string>(CONJUNCTIONS);
 /** Conjunctions and prepositions that place the clause at the time of the act. */
-const SAME_TIME = new Set(["when", "while", "whilst", "during"]);
+const SAME_TIME = new Set(["when", "while", "whilst", "during", "once"]);
 /**
  * The name of this House: the New Zealand House of Representatives,
  * Parliament, and Te Whare Māngai o Aotearoa. A word names it when that
@@ -127,24 +127,24 @@ function classifyPredicate(surface: string): ClausePredicate {
   const polarity = /n't|\bnot\b|\bnever\b/.test(text) ? "negative" : "affirmative";
   let modality: ClausePredicate["modality"] = "actual";
   if (/\b(?:about|going|due)\s+to\b/.test(text)) modality = "prospective";
-  else if (/\b(?:may|might|could|can)\b/.test(text) || /\bat\s+liberty\b/.test(text) || /\bable\s+to\b/.test(text)) modality = "possibility";
-  else if (/\b(?:must|shall|should|ought)\b|\boblig|\b(?:bound|compelled|expected)\s+to\b|\bincumbent\s+upon\b|\bduty\b|\brequired\b|\b(?:have|has|need|needs)\s+to\b/.test(text)) modality = "obligation";
+  else if (/\b(?:is|are)\s+(?!being\b)\w+\s+(?:of|to)\s+\w+/.test(text) || /\b(?:may|might|could|can)\b/.test(text) || /\bat\s+liberty\b/.test(text) || /\bable\s+to\b/.test(text)) modality = "possibility";
+  else if (/\b(?:must|shall|should|ought)\b|\boblig|\b(?:bound|compelled)\s+to\b|\bexpected\s+(?:to|of)\b|\bincumbent\s+upon\b|\bduty\b|\brequired\b|\b(?:have|has|need|needs)\s+to\b/.test(text)) modality = "obligation";
   let tense: ClausePredicate["tense"] = "present";
   if (/\b(?:will|shall|would)\b/.test(text)) tense = "future";
   else if (/\b(?:was|were|been|had|previously)\b/.test(text)) tense = "past";
   const course = /\b(?:in\s+progress|under\s+way|in\s+session)\b/.test(text)
     || /\b(?:underway|ongoing)\b/.test(text)
-    || /\bbeing\s+(?:held|taken)\b/.test(text)
+    || /\bbeing\s+\w+/.test(text)
     || /\b(?:is|are)\s+(?:held|taken)\b/.test(text)
     || /\btak(?:e|es|ing)\s+place\b/.test(text)
     || /\bgoing\s+on\b/.test(text)
-    || /\boccurs?\b/.test(text)
+    || /\boccurr?(?:ing|s)?\b/.test(text)
     || /\bcontinues?\b/.test(text)
     || /\b(?:happening|proceeding)\b/.test(text);
   const depleted = /\b(?:running|runs|run)\s+(?:out|down|off|short)\b/.test(text);
   const running = /\b(?:running|runs|run)\b/.test(text) && !depleted;
-  const begun = /\b(?:has|have)\s+begun\b/.test(text);
-  const result = /\b(?:is|are|has|have)\s+\w+ed\b/.test(text)
+  const begun = /\b(?:has|have)\s+(?:begun|started)\b/.test(text);
+  const result = !begun && (/\b(?:is|are|has|have)\s+\w+ed\b/.test(text))
     || /\b(?:is|are)\s+over\b/.test(text)
     || /\b(?:is|are|was|were)\s+pending\b/.test(text)
     || /\bpending\b/.test(text);
@@ -219,7 +219,8 @@ export function clauseAppointsOffice(text: string): boolean {
     || /\bselects?\b(?!\s+committees?\b)/i.test(text)
     || /\bput\s+forward\b/i.test(text)
     || /\bproposal\b/i.test(text)
-    || /\bname\s+(?:a|an|the)\s+(?:deputy\s+|assistant\s+)?speaker\b/i.test(text);
+    || /\bname\s+(?:a|an|the)\s+(?:deputy\s+|assistant\s+)?speaker\b/i.test(text)
+    || /\bnaming\s+of\b/i.test(text);
   return appoints && OFFICE.test(text);
 }
 
@@ -240,7 +241,7 @@ function readComplement(text: string): ClauseAnalysis["complement"] {
   const ofWhich = /\bthe\s+([a-z]+)\s+of\s+which\b/i.exec(text);
   const head = (whose?.[1] ?? ofWhich?.[1] ?? "").toLowerCase();
   if (!head) {
-    const attached = /\b(?:of|for|on|belonging\s+to)\s+(?:the\s+|a\s+|an\s+)?([a-z]+)/i.exec(text);
+    const attached = /\b(?:of|for|on|with|belonging\s+to|attached\s+to)\s+(?:the\s+|a\s+|an\s+)?([a-z]+)/i.exec(text);
     return attached ? { head: attached[1].toLowerCase(), role: "body" } : null;
   }
   return { head, role: otherProceeding(head) ? "other" : "result" };
