@@ -201684,6 +201684,47 @@
     "day_nouns": [
       "day",
       "friday"
+    ],
+    "term_function_words": [
+      "against",
+      "and",
+      "another",
+      "are",
+      "for",
+      "has",
+      "not",
+      "only",
+      "out",
+      "same",
+      "the",
+      "under",
+      "within"
+    ],
+    "subordinate_markers": [
+      "when",
+      "whenever",
+      "while",
+      "whilst",
+      "if",
+      "unless",
+      "provided",
+      "providing",
+      "despite",
+      "although",
+      "though",
+      "because",
+      "during",
+      "before",
+      "after",
+      "once"
+    ],
+    "placement_words": [
+      "during",
+      "party",
+      "personal",
+      "committee",
+      "whole",
+      "house"
     ]
   }
 }
