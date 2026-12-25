@@ -3,6 +3,7 @@ import { AUXILIARIES, CLOSED_CLASS, CONJUNCTIONS, MODALS, PREPOSITIONS } from "@
 import inventoryData from "@/lib/ai/procedural-act-inventory.json";
 import provisions from "@/lib/ai/operative-provision-data.json";
 import { analyzeClause, lemmaOf } from "@/lib/ai/clause-analysis";
+import { structuredAskedActs, structuredRowDecides, type OperativeLike } from "@/lib/ai/structured-authority";
 
 type AskedAct = { verb?: string | null; action?: string | null; object?: string | null };
 
@@ -1672,7 +1673,12 @@ function placedInCommitteeNow(reading: ReturnType<typeof analyzeClause>): boolea
   return true;
 }
 
-function actFromReading(reading: ReturnType<typeof analyzeClause>): string | null {
+function actFromReading(question: string): string | null {
+  const acts = structuredAskedActs(question);
+  return acts[0] ?? null;
+}
+
+function actFromReadingUnused(reading: ReturnType<typeof analyzeClause>): string | null {
   const verb = reading.predicate?.lemma ?? "";
   if (!verb || verb === "be") return null;
   const words = selectorWords(reading);
@@ -1733,13 +1739,11 @@ function fieldWords(reading: ReturnType<typeof analyzeClause>): string[] {
 
 /** The inventory act named by the asking clause's predicate and object. */
 export function selectorAskedAct(question: string): string | null {
-  return actFromReading(analyzeClause(question));
+  return actFromReading(question);
 }
 
 function selectorAskedActs(question: string): string[] {
-  const reading = analyzeClause(question);
-  const ids = [actFromReading(reading), ...reading.restClauses.map((clause) => actFromReading(analyzeClause(clause)))];
-  return [...new Set(ids.filter((id): id is string => id != null))];
+  return structuredAskedActs(question);
 }
 
 function decisionWords(reading: ReturnType<typeof analyzeClause>): string[] {
@@ -1850,6 +1854,10 @@ function rowEligible(rowAct: string, asked: string): boolean {
 }
 
 function rowDecidesAskedAct(row: StoredRow, asked: string, question: string): boolean {
+  return structuredRowDecides(row as OperativeLike, asked, question);
+}
+
+function rowDecidesAskedActUnused(row: StoredRow, asked: string, question: string): boolean {
   if (!row.decides) return false;
   const asking = analyzeClause(question);
   if (!asking.predicate) return false;
