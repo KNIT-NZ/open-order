@@ -65,6 +65,6 @@ export function selectedUnitStays(
   planner: PlannerActRecord,
   question: string,
 ): boolean {
-  if (!askedActPresent(planner, question)) return true;
+  if (!authorityRecoveryEnabled() && !askedActPresent(planner, question)) return true;
   return provisionGovernsAskedAct(carrier(unit), planner, question);
 }

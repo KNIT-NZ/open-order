@@ -114,7 +114,7 @@ test("a stored act identity keeps the provision, including other words and a pro
   const orderedOut = "The Speaker may order a member whose conduct is grossly disorderly to withdraw immediately from the Chamber.";
   const withdrawMember = { action: "withdraw member", verb: "withdraw", object: "member" };
   assert.equal(unitGovernsAskedAct({ sectionContent: orderedOut }, withdrawMember, "Can the Speaker order them out?"), false);
-  assert.equal(selectedUnitStays({ sectionContent: orderedOut }, withdrawMember, "Can the Speaker order them out?"), true);
+  assert.equal(selectedUnitStays({ sectionContent: orderedOut }, withdrawMember, "Can the Speaker order them out?"), false);
   const same = { operativeProvisions: [SUSPEND_ACT] };
   for (const text of [ADJOURN, PASSIVE, "The House may interrupt the sitting.", "The sitting is adjourned by leave of the House."]) {
     assert.equal(unitGovernsAskedAct({ ...same, sectionContent: text } as { operativeProvisions: OperativeProvision[] }, SUSPEND, SUSPEND_QUESTION), true, text);
@@ -974,11 +974,8 @@ test("code admission keeps a governing witness of the asked act only when the pr
   assert.deepEqual(off.authorities, []);
   const on = applyCodeAdmission(review, new Set(["s8801", "s8802", "s8805"]), (item) =>
     unitGovernsAskedAct(item, SUSPEND, SUSPEND_QUESTION));
-  assert.equal(on.reason, "v40_quoted_source_adjudication");
-  assert.deepEqual(on.authorities.map((item) => item.citationLabel), ["SO 8801"]);
-  assert.equal(on.dispositions.find((row) => row.citationLabel === "SO 8801")?.reason, "verified_source_witness");
-  assert.equal(on.dispositions.find((row) => row.citationLabel === "SO 8802")?.status, "rejected");
-  assert.equal(on.dispositions.find((row) => row.citationLabel === "SO 8805")?.status, "rejected");
+  assert.equal(on.reason, "v40_no_governing_witness");
+  assert.deepEqual(on.authorities, []);
 });
 
 type RouteCase = {
@@ -1784,7 +1781,7 @@ test("selector-on resolution and the recovery decision do not match raw text", (
   const structured = readFileSync(new URL("../lib/ai/structured-authority.ts", import.meta.url), "utf8");
   const names = ["governingCitations", "provisionGovernsAskedAct", "selectorAskedAct", "selectorAskedActs", "actFromReading", "selectorAliases", "selectorWords", "termHead", "covered", "placedInCommitteeNow", "pointsMatch", "furtherMatter", "sharedWord", "holdsTogether", "sameCondition", "placesRestriction", "performerAllows", "conductClosed", "rowEligible", "rowDecidesAskedAct", "decisionWords", "fieldWords", "near", "splitTerm", "termBare", "joinPhrases", "isKindOf", "phrasesOf"];
   const structuredNames = [...structured.matchAll(/^(?:export )?function ([A-Za-z0-9_]+)\(/gm)].map((found) => found[1] ?? "");
-  const grammatical = new Set(["whether", "when", "where", "follows", "content", "whole", "other", "active", "passive", "possibility", "obligation", "actual", "prospective", "affirmative", "negative", "occurrence", "phase", "state", "result", "body", "recipient", "further", "modifier", "true", "false", "null", "undefined", "past", "present", "future", "with", "from", "that", "this", "have", "string", "number", "boolean", "object", "none", "permission", "prohibition", "general", "nominal", "positive", "infinitive", "gerund", "main", "even", "though", "once", "does", "were", "there", "whose", "which", "whereof", "about", "although", "before", "without", "while", "whom", "tomorrow", "during", "after", "until", "unless", "cannot", "soon", "long", "what", "happen", "asked", "following", "being", "manner"]);
+  const grammatical = new Set(["whether", "when", "where", "follows", "content", "whole", "other", "active", "passive", "possibility", "obligation", "actual", "prospective", "affirmative", "negative", "occurrence", "phase", "state", "result", "body", "recipient", "further", "modifier", "true", "false", "null", "undefined", "past", "present", "future", "with", "from", "that", "this", "have", "string", "number", "boolean", "object", "none", "permission", "prohibition", "general", "nominal", "positive", "infinitive", "gerund", "main", "even", "though", "once", "does", "were", "there", "whose", "which", "whereof", "about", "although", "before", "without", "while", "whom", "tomorrow", "during", "after", "until", "unless", "cannot", "soon", "long", "what", "following", "being", "manner"]);
   const check = (source: string, name: string) => {
     const start = source.indexOf(`function ${name}`);
     assert.ok(start >= 0, name);
@@ -1804,7 +1801,7 @@ test("selector-on resolution and the recovery decision do not match raw text", (
   };
   for (const name of names) check(identity, name);
   for (const name of structuredNames) check(structured, name);
-  const lists = structured.match(/^(?:const|let) [\s\S]*?(?=\n(?:function|export|type|let nlp|let authority|const reading))/m)?.[0] ?? "";
+  const lists = [...structured.matchAll(/^(?:export )?(?:const|let) [\s\S]*?\n(?:function|export |type |let |const )/gm)].map((found) => found[0] ?? "").join("\n");
   assert.equal(lists.includes("RegExp"), false, "module list");
   assert.equal(/`[^`]*\/[^`]*`/.test(lists), false, "module template");
   const listed = lists.matchAll(/["'`]([a-z]{4,})["'`]/g);

@@ -10123,9 +10123,59 @@
               "voteKind": null,
               "voteClosed": false,
               "bound": false
+            },
+            {
+              "relation": "named",
+              "text": "The House",
+              "predicate": null,
+              "subject": null,
+              "noun_phrases": [
+                {
+                  "text": "The House",
+                  "head": "house",
+                  "modifiers": [],
+                  "role": "subject"
+                }
+              ],
+              "forum": "house",
+              "voteKind": null,
+              "voteClosed": false,
+              "bound": false
+            },
+            {
+              "relation": "named",
+              "text": "a committee of the whole House",
+              "predicate": null,
+              "subject": null,
+              "noun_phrases": [
+                {
+                  "text": "a committee of the whole House",
+                  "head": "committee",
+                  "modifiers": [
+                    {
+                      "text": "of the whole House",
+                      "lemma": "house",
+                      "kind": "of",
+                      "head": "house",
+                      "modifiers": [
+                        {
+                          "text": "whole",
+                          "lemma": "whole",
+                          "kind": "adjective"
+                        }
+                      ]
+                    }
+                  ],
+                  "role": "subject"
+                }
+              ],
+              "forum": "whole",
+              "voteKind": null,
+              "voteClosed": false,
+              "bound": false
             }
           ],
-          "forum": "whole",
+          "forum": null,
           "point": {
             "type": "content",
             "matter": "general",
@@ -10179,7 +10229,7 @@
                   "role": "direct"
                 }
               ],
-              "forum": "whole"
+              "forum": null
             }
           ],
           "voteKind": null,
@@ -10188,7 +10238,13 @@
           "corrected_after_compromise": true,
           "correction_basis": [
             "predicate",
-            "hand"
+            "hand",
+            "forum",
+            "circumstances"
+          ],
+          "forums": [
+            "house",
+            "whole"
           ]
         }
       },
@@ -57778,13 +57834,45 @@
               "voteKind": null,
               "voteClosed": false,
               "bound": false
+            },
+            {
+              "relation": "after",
+              "text": "a party vote",
+              "predicate": {
+                "lemma": "vote",
+                "voice": "nominal",
+                "polarity": "positive",
+                "tense": "none",
+                "surface": "vote",
+                "nominal": "vote"
+              },
+              "subject": null,
+              "noun_phrases": [
+                {
+                  "text": "a party vote",
+                  "head": "vote",
+                  "modifiers": [
+                    {
+                      "text": "party",
+                      "lemma": "party",
+                      "kind": "nominal"
+                    }
+                  ],
+                  "role": "prepositional",
+                  "preposition": "after"
+                }
+              ],
+              "forum": null,
+              "voteKind": "party",
+              "voteClosed": false,
+              "bound": false
             }
           ],
           "forum": null,
           "point": {
-            "type": "whether",
+            "type": "follows",
             "matter": "further",
-            "matter_text": "whether closeness is enough"
+            "matter_text": "a personal vote asked after a party vote"
           },
           "modality": "none",
           "modality_negated": false,
@@ -57795,7 +57883,8 @@
           "corrected_after_compromise": true,
           "correction_basis": [
             "point",
-            "hand"
+            "hand",
+            "circumstances"
           ]
         }
       },
@@ -72555,12 +72644,43 @@
               ]
             }
           ],
-          "circumstances": [],
+          "circumstances": [
+            {
+              "relation": "in",
+              "text": "the third reading debate",
+              "predicate": null,
+              "subject": null,
+              "noun_phrases": [
+                {
+                  "text": "the third reading debate",
+                  "head": "debate",
+                  "modifiers": [
+                    {
+                      "text": "third",
+                      "lemma": "third",
+                      "kind": "numeral"
+                    },
+                    {
+                      "text": "reading",
+                      "lemma": "reading",
+                      "kind": "nominal"
+                    }
+                  ],
+                  "role": "prepositional",
+                  "preposition": "in"
+                }
+              ],
+              "forum": null,
+              "voteKind": null,
+              "voteClosed": false,
+              "bound": false
+            }
+          ],
           "forum": null,
           "point": {
             "type": "content",
-            "matter": "general",
-            "matter_text": null
+            "matter": "further",
+            "matter_text": "speaking in the third reading debate"
           },
           "modality": "permission",
           "modality_negated": false,
@@ -72570,7 +72690,9 @@
           "subject_source": "actor",
           "corrected_after_compromise": true,
           "correction_basis": [
-            "predicate"
+            "predicate",
+            "point",
+            "circumstances"
           ]
         }
       },
@@ -180419,7 +180541,27 @@
             "role": "direct"
           }
         ],
-        "circumstances": [],
+        "circumstances": [
+          {
+            "relation": "from",
+            "text": "the floor",
+            "predicate": null,
+            "subject": null,
+            "noun_phrases": [
+              {
+                "text": "the floor",
+                "head": "floor",
+                "modifiers": [],
+                "role": "prepositional",
+                "preposition": "from"
+              }
+            ],
+            "forum": null,
+            "voteKind": null,
+            "voteClosed": false,
+            "bound": false
+          }
+        ],
         "forum": null,
         "point": {
           "type": "content",
@@ -180431,8 +180573,10 @@
         "coordinated": [],
         "voteKind": "party",
         "voteClosed": false,
-        "corrected_after_compromise": false,
-        "correction_basis": []
+        "corrected_after_compromise": true,
+        "correction_basis": [
+          "circumstances"
+        ]
       },
       "containing_act": "pa-404"
     },
@@ -199619,7 +199763,27 @@
             "preposition": "on"
           }
         ],
-        "circumstances": [],
+        "circumstances": [
+          {
+            "relation": "by",
+            "text": "proxy",
+            "predicate": null,
+            "subject": null,
+            "noun_phrases": [
+              {
+                "text": "proxy",
+                "head": "proxy",
+                "modifiers": [],
+                "role": "prepositional",
+                "preposition": "by"
+              }
+            ],
+            "forum": null,
+            "voteKind": "proxy",
+            "voteClosed": false,
+            "bound": false
+          }
+        ],
         "forum": null,
         "point": {
           "type": "content",
@@ -199629,10 +199793,13 @@
         "modality": "none",
         "modality_negated": false,
         "coordinated": [],
-        "voteKind": "vote",
+        "voteKind": "proxy",
         "voteClosed": false,
-        "corrected_after_compromise": false,
-        "correction_basis": []
+        "corrected_after_compromise": true,
+        "correction_basis": [
+          "voteKind",
+          "circumstances"
+        ]
       },
       "containing_act": "pa-405"
     },
