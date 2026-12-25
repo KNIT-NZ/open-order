@@ -201547,7 +201547,9 @@
     "time_past": [
       "yesterday",
       "previously",
-      "previous"
+      "previous",
+      "past",
+      "former"
     ],
     "time_future": [
       "tomorrow",
@@ -201555,14 +201557,26 @@
       "today",
       "soon",
       "next",
-      "future"
+      "future",
+      "tonight"
     ],
     "vote_state_closed": [
       "final",
       "over",
       "finish",
       "settle",
-      "know"
+      "know",
+      "complete",
+      "completed",
+      "conclude",
+      "concluded",
+      "close",
+      "closed",
+      "cancel",
+      "cancelled",
+      "canceled",
+      "abandon",
+      "abandoned"
     ],
     "vote_state_not_occurring": [
       "pending",
@@ -201585,7 +201599,17 @@
       "expect",
       "expected",
       "propose",
-      "proposed"
+      "proposed",
+      "postpone",
+      "postponed",
+      "adjourn",
+      "adjourned",
+      "delay",
+      "delayed",
+      "imminent",
+      "forthcoming",
+      "possible",
+      "prospective"
     ],
     "vote_state_occurring": [
       "happen",

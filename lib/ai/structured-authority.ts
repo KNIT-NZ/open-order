@@ -18,6 +18,7 @@ export type Circumstance = {
   voteKind: string | null;
   voteClosed: boolean;
   occurring: boolean;
+  inCourse?: boolean;
   distinguishing?: boolean;
   required?: boolean;
   modality?: string;
@@ -956,27 +957,60 @@ function ownVoteState(tokens: DepToken[], noun: DepToken, catalog: Catalog): { b
     if (closes) closed = true;
     if (shifts) blocked = true;
   };
+  const relative = (lemma: string) => lemma === "that" || lemma === "which" || lemma === "who" || lemma === "whose";
+  const readClause = (clause: DepToken) => {
+    const subject = depKids(tokens, clause.i).find((tok) => tok.dep === "nsubj" || tok.dep === "nsubjpass");
+    const subjectLemma = subject ? depLemma(subject) : "";
+    if (subject && !relative(subjectLemma) && !catalog.resultHeads.has(subjectLemma)) return;
+    consider(clause, false);
+    for (const child of depKids(tokens, clause.i)) {
+      if (child.dep === "aux" && (FUTURE.has(depLemma(child)) || depLemma(child) === "to")) blocked = true;
+      if (child.dep === "acomp" || child.dep === "attr" || child.dep === "advmod" || child.dep === "npadvmod" || child.dep === "oprd") consider(child, false);
+      if (child.dep === "prep") for (const object of depKids(tokens, child.i)) if (object.dep === "pobj" || object.dep === "pcomp") consider(object, false);
+    }
+  };
   for (const tok of depKids(tokens, noun.i)) {
-    if (tok.dep === "amod" || tok.dep === "compound" || tok.dep === "poss") consider(tok, true);
-    if (tok.dep !== "acl") continue;
-    consider(tok, false);
-    for (const prep of depKids(tokens, tok.i)) {
-      if (prep.dep !== "prep") continue;
-      for (const object of depKids(tokens, prep.i)) if (object.dep === "pobj") consider(object, false);
+    if (tok.dep === "amod" || tok.dep === "compound" || tok.dep === "npadvmod" || tok.dep === "advmod") {
+      consider(tok, tok.dep === "amod" || tok.dep === "compound");
+      for (const nested of depKids(tokens, tok.i)) if (nested.dep === "amod" || nested.dep === "advmod" || nested.dep === "npadvmod") consider(nested, false);
+    }
+    if (tok.dep === "poss") {
+      consider(tok, false);
+      for (const nested of depKids(tokens, tok.i)) {
+        if (nested.dep !== "amod" && nested.dep !== "compound" && nested.dep !== "advmod" && nested.dep !== "npadvmod") continue;
+        if ((nested.text || "").toLowerCase() === "last") blocked = true;
+        else consider(nested, false);
+      }
+    }
+    if (tok.dep === "prep" && (depLemma(tok) === "about" || depLemma(tok) === "after")) {
+      blocked = true;
+      for (const child of depKids(tokens, tok.i)) consider(child, false);
+    }
+    if (tok.dep === "acl" || tok.dep === "relcl") readClause(tok);
+  }
+  const comma = tokens.find((tok) => tok.i > noun.i && tok.text === ",");
+  const prep = tokens[noun.head];
+  const end = comma ? comma.i : prep && prep.i > noun.i ? prep.i : noun.i;
+  for (const tok of tokens) {
+    if (tok.i <= noun.i || tok.i >= end) continue;
+    if (hitsState(catalog.timePast, tok) || hitsState(catalog.timeFuture, tok)) blocked = true;
+    for (const nested of depKids(tokens, tok.i)) {
+      if (nested.dep !== "amod" && nested.dep !== "advmod") continue;
+      if (hitsState(catalog.timePast, nested) || hitsState(catalog.timeFuture, nested)) blocked = true;
     }
   }
   return { blocked, closed };
 }
 
-function placedVote(tokens: DepToken[], noun: DepToken, relation: string, catalog: Catalog): { voteKind: string | null; occurring: boolean; voteClosed: boolean } {
+function placedVote(tokens: DepToken[], noun: DepToken, catalog: Catalog, preposition: boolean): { voteKind: string | null; occurring: boolean; voteClosed: boolean; inCourse: boolean } {
   const phrase = depPhrase(tokens, noun);
   const voteKind = phrase.head === catalog.voteHead ? voteOfPhrase({ ...phrase, head: catalog.voteHead || phrase.head }, catalog) : null;
   const state = depVoteState(tokens, noun, catalog);
-  if (!voteKind || (relation !== "during" && relation !== "in")) return { voteKind, occurring: state.occurring, voteClosed: state.closed };
-  if (state.occurring) return { voteKind, occurring: true, voteClosed: false };
+  if (!voteKind || !preposition) return { voteKind, occurring: state.occurring, voteClosed: state.closed, inCourse: true };
+  if (state.occurring) return { voteKind, occurring: true, voteClosed: false, inCourse: true };
   const own = ownVoteState(tokens, noun, catalog);
-  if (own.blocked || state.closed) return { voteKind: null, occurring: false, voteClosed: own.closed || state.closed };
-  return { voteKind, occurring: false, voteClosed: state.closed };
+  if (own.blocked || state.closed) return { voteKind, occurring: false, voteClosed: own.closed || state.closed, inCourse: false };
+  return { voteKind, occurring: false, voteClosed: state.closed, inCourse: true };
 }
 
 function depCircumstances(tokens: DepToken[], predicate: DepToken, root: DepToken, catalog: Catalog): Circumstance[] {
@@ -1021,7 +1055,7 @@ function depCircumstances(tokens: DepToken[], predicate: DepToken, root: DepToke
     for (const child of depKids(tokens, source.i)) {
       if (source.pos === "ADP" && child.dep === "pobj") {
         const phrase = depPhrase(tokens, child);
-        const placed = placedVote(tokens, child, depLemma(source), catalog);
+        const placed = placedVote(tokens, child, catalog, true);
         out.push({
           relation: depLemma(source),
           predicate: null,
@@ -1030,6 +1064,7 @@ function depCircumstances(tokens: DepToken[], predicate: DepToken, root: DepToke
           voteKind: placed.voteKind,
           voteClosed: placed.voteClosed,
           occurring: placed.occurring,
+          inCourse: placed.inCourse,
         });
         continue;
       }
@@ -1098,7 +1133,7 @@ function depCircumstances(tokens: DepToken[], predicate: DepToken, root: DepToke
       const voteToken = child.dep === "prep"
         ? depKids(tokens, child.i).find((tok) => depLemma(tok) === catalog.voteHead)
         : depKids(tokens, child.i).find((tok) => (tok.dep === "nsubj" || tok.dep === "nsubjpass") && depLemma(tok) === catalog.voteHead);
-      const placed = voteToken ? placedVote(tokens, voteToken, relation, catalog) : { voteKind: null, occurring: false, voteClosed: false };
+      const placed = voteToken ? placedVote(tokens, voteToken, catalog, child.dep === "prep") : { voteKind: null, occurring: false, voteClosed: false, inCourse: true };
       const bellsNamed = phrases.some((phrase) => catalog.bells.has(phrase.head)) || bellsLinked;
       const occurring = bellsNamed ? true : placed.occurring;
       const voteClosed = bellsNamed ? false : placed.voteClosed;
@@ -1111,6 +1146,7 @@ function depCircumstances(tokens: DepToken[], predicate: DepToken, root: DepToke
         voteKind: bellsNamed ? (voteNoun ? voteOfPhrase({ ...voteNoun, head: catalog.voteHead || voteNoun.head }, catalog) : null) : placed.voteKind,
         voteClosed,
         occurring,
+        inCourse: bellsNamed ? true : placed.inCourse,
       });
     }
   }
@@ -1590,6 +1626,7 @@ function rowGoverns(row: FrozenRow, asked: string, readings: Reading[], catalog:
 }
 
 function decidesReading(reading: Reading, row: FrozenRow, decided: FrozenReading, catalog: Catalog): boolean {
+  if (inCourseWithheld(reading, row, catalog)) return false;
   if (specialHeadMissing(reading, decided)) return false;
   if (!pointsAgree(reading, decided, row.deontic || "", row)) return false;
   if (conflicts(reading, row.setting ?? null, row.act_id, catalog)) return false;
@@ -1709,6 +1746,7 @@ function conflicts(question: Reading, setting: FrozenSetting, actId: string, cat
   }
   if (setting.reading.voteKind && setting.reading.voteKind === question.voteKind) {
     const scene = question.circumstances.find((item) => item.voteKind === setting.reading?.voteKind);
+    if (scene?.inCourse === false) return true;
     if (scene?.predicate && !scene.occurring && !scene.voteClosed) return true;
   }
   if (setting.reading.forum && question.forum && setting.reading.forum !== question.forum) return true;
@@ -1879,6 +1917,14 @@ function actorAllows(question: Reading, row: FrozenRow, catalog: Catalog): boole
   const acted = (row.decides?.reading?.objects ?? []).some((object) => near(object.head, performer));
   if (acted && !blocked) return true;
   return Boolean(voting) && !blocked;
+}
+
+function inCourseWithheld(question: Reading, row: FrozenRow, catalog: Catalog): boolean {
+  const withheld = question.circumstances.filter((item) => item.inCourse === false && item.voteKind);
+  if (!withheld.length) return false;
+  const rowKind = row.setting?.reading?.voteKind || row.decides?.reading?.voteKind || catalog.voteKindByAct.get(row.act_id) || null;
+  if (!rowKind) return false;
+  return withheld.some((item) => item.voteKind === rowKind);
 }
 
 function conductClosed(question: Reading, row: FrozenRow, catalog: Catalog): boolean {
