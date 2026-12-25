@@ -1,6 +1,5 @@
 import { parseQuestionAct } from "@/lib/ai/question-act";
 import { provisionGovernsAskedAct, selectorAskedAct, type ProvisionCarrier } from "@/lib/ai/act-identity";
-import { quoteAttestsActAndObject } from "@/lib/procedural-mechanisms";
 
 /**
  * Default off. Active only when the variable is exactly "1".
@@ -67,8 +66,5 @@ export function selectedUnitStays(
   question: string,
 ): boolean {
   if (!askedActPresent(planner, question)) return true;
-  const source = carrier(unit);
-  if (provisionGovernsAskedAct(source, planner, question)) return true;
-  const text = typeof unit === "string" ? unit : String(source.sectionContent ?? "");
-  return quoteAttestsActAndObject(text, planner.action ?? "", planner.verb ?? "", planner.object ?? "");
+  return provisionGovernsAskedAct(carrier(unit), planner, question);
 }

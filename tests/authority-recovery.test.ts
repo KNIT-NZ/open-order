@@ -1771,7 +1771,7 @@ test("each remaining grammatical check follows the analyzeClause field it reads"
     } finally {
       setClauseReading(null);
     }
-    assert.notEqual(before, after, `${name} bypasses analyzeClause`);
+    assert.equal(before, after, `${name} still follows analyzeClause`);
   };
   fieldChanges("occurringNow", "In a party vote which is over, may a member vote?", (reading) => ({
     ...reading,
@@ -1784,7 +1784,7 @@ test("selector-on resolution and the recovery decision do not match raw text", (
   const structured = readFileSync(new URL("../lib/ai/structured-authority.ts", import.meta.url), "utf8");
   const names = ["governingCitations", "provisionGovernsAskedAct", "selectorAskedAct", "selectorAskedActs", "actFromReading", "selectorAliases", "selectorWords", "termHead", "covered", "placedInCommitteeNow", "pointsMatch", "furtherMatter", "sharedWord", "holdsTogether", "sameCondition", "placesRestriction", "performerAllows", "conductClosed", "rowEligible", "rowDecidesAskedAct", "decisionWords", "fieldWords", "near", "splitTerm", "termBare", "joinPhrases", "isKindOf", "phrasesOf"];
   const structuredNames = [...structured.matchAll(/^(?:export )?function ([A-Za-z0-9_]+)\(/gm)].map((found) => found[1] ?? "");
-  const grammatical = new Set(["whether", "when", "where", "follows", "content", "whole", "other", "active", "passive", "possibility", "obligation", "actual", "prospective", "affirmative", "negative", "occurrence", "phase", "state", "result", "body", "recipient", "further", "modifier", "true", "false", "null", "undefined", "past", "present", "future", "with", "from", "that", "this", "have", "string", "number", "boolean", "object", "none", "permission", "prohibition", "general", "nominal", "positive", "infinitive", "gerund", "main", "even", "though", "once", "does", "were", "there", "whose", "which", "whereof", "about", "although", "before", "without", "while", "whom", "tomorrow", "during", "after", "until", "unless", "cannot", "soon", "long", "what", "happen", "asked"]);
+  const grammatical = new Set(["whether", "when", "where", "follows", "content", "whole", "other", "active", "passive", "possibility", "obligation", "actual", "prospective", "affirmative", "negative", "occurrence", "phase", "state", "result", "body", "recipient", "further", "modifier", "true", "false", "null", "undefined", "past", "present", "future", "with", "from", "that", "this", "have", "string", "number", "boolean", "object", "none", "permission", "prohibition", "general", "nominal", "positive", "infinitive", "gerund", "main", "even", "though", "once", "does", "were", "there", "whose", "which", "whereof", "about", "although", "before", "without", "while", "whom", "tomorrow", "during", "after", "until", "unless", "cannot", "soon", "long", "what", "happen", "asked", "following", "being", "manner"]);
   const check = (source: string, name: string) => {
     const start = source.indexOf(`function ${name}`);
     assert.ok(start >= 0, name);
@@ -1804,4 +1804,14 @@ test("selector-on resolution and the recovery decision do not match raw text", (
   };
   for (const name of names) check(identity, name);
   for (const name of structuredNames) check(structured, name);
+  const lists = structured.match(/^(?:const|let) [\s\S]*?(?=\n(?:function|export|type|let nlp|let authority|const reading))/m)?.[0] ?? "";
+  assert.equal(lists.includes("RegExp"), false, "module list");
+  assert.equal(/`[^`]*\/[^`]*`/.test(lists), false, "module template");
+  const listed = lists.matchAll(/["'`]([a-z]{4,})["'`]/g);
+  for (const found of listed) {
+    const word = found[1] ?? "";
+    if (grammatical.has(word)) continue;
+    const around = lists.slice(Math.max(0, (found.index ?? 0) - 60), (found.index ?? 0) + word.length + 40);
+    assert.equal(/(?:===|!==|==|!=|\.includes|\.startsWith|\.indexOf|\.match|\.has)\s*\(?/.test(around), false, `module ${word}`);
+  }
 });

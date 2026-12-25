@@ -3,7 +3,7 @@ import { AUXILIARIES, CLOSED_CLASS, CONJUNCTIONS, MODALS, PREPOSITIONS } from "@
 import inventoryData from "@/lib/ai/procedural-act-inventory.json";
 import provisions from "@/lib/ai/operative-provision-data.json";
 import { analyzeClause, lemmaOf } from "@/lib/ai/clause-analysis";
-import { structuredAskedActs, structuredRowDecides, type OperativeLike } from "@/lib/ai/structured-authority";
+import { structuredAskedActs, structuredGoverning, structuredRowDecides, type OperativeLike } from "@/lib/ai/structured-authority";
 
 type AskedAct = { verb?: string | null; action?: string | null; object?: string | null };
 
@@ -969,17 +969,7 @@ const SECTION_KEY = /^(?:so-|sr-|appendix-)/;
 
 /** Citations whose stored provisions govern the asked act. Section keys are not citations. */
 export function governingCitations(planner: AskedAct, question: string): string[] {
-  const ids = selectorAskedActs(question);
-  if (ids.length === 0) return [];
-  const exact: string[] = [];
-  const kinds: string[] = [];
-  for (const [key, rows] of Object.entries(STORED)) {
-    if (key.startsWith("so-") || key.startsWith("sr-") || key.startsWith("appendix-") || rows.length === 0) continue;
-    const governs = rows.filter((row) => row.decides && ids.some((id) => rowDecidesAskedAct(row, id, question)));
-    if (governs.length === 0) continue;
-    (governs.some((row) => ids.includes(row.act_id)) ? exact : kinds).push(key);
-  }
-  return [...exact, ...kinds];
+  return structuredGoverning(question);
 }
 
 export function provisionsFor(unit: ProvisionCarrier): readonly { act_id: string; deontic: string; setting?: string | readonly string[]; decides?: string | readonly string[] }[] {

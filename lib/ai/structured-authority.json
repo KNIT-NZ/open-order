@@ -30360,14 +30360,118 @@
             "tense": "past",
             "surface": "may be introduced"
           },
-          "subject": null,
+          "subject": {
+            "text": "An Appropriation Bill, an imprest supply bill, and any bill to which the House has accorded urgency",
+            "head": "bill",
+            "modifiers": [
+              {
+                "text": "Appropriation",
+                "lemma": "appropriation",
+                "kind": "nominal"
+              },
+              {
+                "text": "an imprest supply bill",
+                "lemma": "bill",
+                "kind": "coordinated",
+                "head": "bill",
+                "modifiers": [
+                  {
+                    "text": "imprest",
+                    "lemma": "imprest",
+                    "kind": "nominal"
+                  },
+                  {
+                    "text": "supply",
+                    "lemma": "supply",
+                    "kind": "nominal"
+                  }
+                ]
+              },
+              {
+                "text": "any bill to which the House has accorded urgency",
+                "lemma": "bill",
+                "kind": "coordinated",
+                "head": "bill",
+                "modifiers": [
+                  {
+                    "text": "any",
+                    "lemma": "any",
+                    "kind": "quantifier"
+                  },
+                  {
+                    "text": "to which the House has accorded urgency",
+                    "lemma": "accord",
+                    "kind": "relative",
+                    "predicate": {
+                      "lemma": "accord",
+                      "voice": "active",
+                      "polarity": "positive",
+                      "tense": "past",
+                      "surface": "has accorded"
+                    }
+                  }
+                ]
+              }
+            ],
+            "role": "subject"
+          },
           "objects": [],
-          "circumstances": [],
+          "circumstances": [
+            {
+              "relation": "at",
+              "text": "any time",
+              "predicate": null,
+              "subject": null,
+              "noun_phrases": [
+                {
+                  "text": "any time",
+                  "head": "time",
+                  "modifiers": [
+                    {
+                      "text": "any",
+                      "lemma": "any",
+                      "kind": "quantifier"
+                    }
+                  ],
+                  "role": "prepositional",
+                  "preposition": "at"
+                }
+              ],
+              "forum": null,
+              "voteKind": null,
+              "voteClosed": false,
+              "bound": false
+            },
+            {
+              "relation": "but not so as to",
+              "text": "interrupt a debate",
+              "predicate": {
+                "lemma": "interrupt",
+                "voice": "active",
+                "polarity": "negative",
+                "tense": "infinitive",
+                "surface": "interrupt"
+              },
+              "subject": null,
+              "noun_phrases": [
+                {
+                  "text": "a debate",
+                  "head": "debate",
+                  "modifiers": [],
+                  "role": "direct"
+                }
+              ],
+              "forum": null,
+              "voteKind": null,
+              "voteClosed": false,
+              "bound": false
+            }
+          ],
           "forum": null,
           "point": {
             "type": "content",
-            "matter": "general",
-            "matter_text": null
+            "matter": "further",
+            "matter_text": "introduction of an Appropriation Bill, an imprest supply bill, or a bill under urgency"
           },
           "modality": "permission",
           "modality_negated": false,
@@ -30388,8 +30492,12 @@
           "voteClosed": false,
           "corrected_after_compromise": true,
           "correction_basis": [
-            "predicate"
-          ]
+            "predicate",
+            "subject",
+            "circumstances",
+            "point"
+          ],
+          "subject_source": "body"
         }
       },
       "setting": null,
@@ -66595,8 +66703,8 @@
           "forum": null,
           "point": {
             "type": "content",
-            "matter": "general",
-            "matter_text": null
+            "matter": "further",
+            "matter_text": "introduction of a bill to repeal an Act passed earlier in the same session"
           },
           "modality": "permission",
           "modality_negated": false,
@@ -66606,7 +66714,8 @@
           "subject_source": "actor",
           "corrected_after_compromise": true,
           "correction_basis": [
-            "predicate"
+            "predicate",
+            "point"
           ]
         }
       },
@@ -71879,6 +71988,13 @@
                 "text": "Extended",
                 "lemma": "extended",
                 "kind": "participial"
+              },
+              {
+                "text": "on matters not in the bill as it emerged from committee",
+                "lemma": "matter",
+                "kind": "prepositional",
+                "preposition": "on",
+                "head": "matter"
               }
             ],
             "role": "subject"
@@ -71888,8 +72004,8 @@
           "forum": null,
           "point": {
             "type": "content",
-            "matter": "general",
-            "matter_text": null
+            "matter": "further",
+            "matter_text": "extended debate on matters not in the bill as it emerged from committee"
           },
           "modality": "prohibition",
           "modality_negated": false,
@@ -71897,8 +72013,11 @@
           "voteKind": null,
           "voteClosed": false,
           "subject_source": "actor",
-          "corrected_after_compromise": false,
-          "correction_basis": []
+          "corrected_after_compromise": true,
+          "correction_basis": [
+            "point",
+            "subject"
+          ]
         }
       },
       "setting": null,
@@ -71931,12 +72050,64 @@
             "modality_negated": false,
             "coordinated": [],
             "role": "acted_on",
-            "qualifying_condition": null,
-            "corrected_after_compromise": false,
-            "correction_basis": []
+            "qualifying_condition": {
+              "text": "on matters not in the bill as it emerged from committee",
+              "predicate": {
+                "lemma": "be",
+                "voice": "copular",
+                "polarity": "negative",
+                "tense": "none",
+                "surface": "not"
+              },
+              "noun_phrases": [
+                {
+                  "text": "matters",
+                  "head": "matter",
+                  "modifiers": [],
+                  "role": "prepositional",
+                  "preposition": "on"
+                },
+                {
+                  "text": "the bill",
+                  "head": "bill",
+                  "modifiers": [],
+                  "role": "prepositional",
+                  "preposition": "in"
+                }
+              ]
+            },
+            "corrected_after_compromise": true,
+            "correction_basis": [
+              "qualifying_condition"
+            ]
           },
           "role": "acted_on",
-          "qualifying_condition": null
+          "qualifying_condition": {
+            "text": "on matters not in the bill as it emerged from committee",
+            "predicate": {
+              "lemma": "be",
+              "voice": "copular",
+              "polarity": "negative",
+              "tense": "none",
+              "surface": "not"
+            },
+            "noun_phrases": [
+              {
+                "text": "matters",
+                "head": "matter",
+                "modifiers": [],
+                "role": "prepositional",
+                "preposition": "on"
+              },
+              {
+                "text": "the bill",
+                "head": "bill",
+                "modifiers": [],
+                "role": "prepositional",
+                "preposition": "in"
+              }
+            ]
+          }
         }
       ]
     },
