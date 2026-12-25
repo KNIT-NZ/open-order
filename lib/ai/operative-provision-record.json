@@ -231,7 +231,7 @@
     {
       "act_id": "pa-01",
       "deontic": "is",
-      "setting": "After the House deals with the report",
+      "setting": "After the House has been in committee and the House deals with the report",
       "decides": "adjourns the House until its next sitting day",
       "actor": "the Speaker",
       "setting_restricts": true
@@ -3303,7 +3303,7 @@
     {
       "act_id": "pa-182",
       "deontic": "is",
-      "setting": "If the member has a short, specific question [in the Estimates debate]",
+      "setting": "In the Estimates debate",
       "decides": "should try and answer it in a short, specific way",
       "actor": "the Minister",
       "setting_restricts": true

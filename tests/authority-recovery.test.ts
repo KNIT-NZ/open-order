@@ -1779,10 +1779,16 @@ test("each remaining grammatical check follows the analyzeClause field it reads"
   }), (question) => governs("SO 143", question));
 });
 
-test("the recovery decision body has no regular-expression literal", () => {
+test("selector-on resolution and the recovery decision do not match raw text", () => {
   const source = readFileSync(new URL("../lib/ai/act-identity.ts", import.meta.url), "utf8");
-  const start = source.indexOf("function rowDecidesAskedAct");
-  const end = source.indexOf("\nfunction ", start + 1);
-  const body = source.slice(start, end);
-  assert.equal(body.includes("/"), false);
+  const names = ["selectorAskedAct", "selectorAskedActs", "pointsMatch", "holdsTogether", "placesRestriction", "performerAllows", "conductClosed", "rowDecidesAskedAct", "fieldWords", "decisionWords", "near", "personWord", "splitTerm", "termBare", "joinPhrases", "isKindOf", "phrasesOf"];
+  for (const name of names) {
+    const start = source.indexOf(`function ${name}`);
+    assert.ok(start >= 0, name);
+    const end = source.indexOf("\n}", start);
+    const body = source.slice(start, end < 0 ? source.length : end).replace(/\/\*[\s\S]*?\*\//g, "");
+    assert.equal(body.includes("/"), false, name);
+    assert.equal(body.includes("RegExp"), false, name);
+    assert.equal(/\b(?:question|decides|setting|actor)\b[^;\n]{0,80}\b(?:includes|startsWith|indexOf)\s*\(\s*["'][a-z]{4,}/.test(body), false, name);
+  }
 });
