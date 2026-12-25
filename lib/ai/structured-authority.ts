@@ -129,7 +129,7 @@ const SCENE = new Set(["while", "whilst", "when", "whenever", "during", "in", "w
 const LIGHT = new Set(["be", "do"]);
 const COMPLETIVE = new Set(["end", "conclude", "stop", "cease", "complete", "close", "fail", "approach"]);
 const COMPLETION_PARTICLE = new Set(["out", "down", "up"]);
-const RELATIVE = new Set(["who", "whose", "which", "whereof", "that"]);
+const RELATIVE = new Set(["who", "whose", "whom", "which", "whereof", "that"]);
 const DETERMINER = new Set(["a", "an", "the", "this", "that", "these", "those", "any", "no", "each", "every", "its", "their", "his", "her", "our"]);
 const KIND_POSSESSIVE = "possessive";
 
@@ -973,11 +973,7 @@ function clauseGroup(tokens: DepToken[], clause: DepToken): DepToken[] {
 }
 
 function relativePronoun(lemma: string): boolean {
-  if (RELATIVE.has(lemma)) return true;
-  for (const item of RELATIVE) {
-    if (lemma.length === item.length + 1 && lemma.startsWith(item) && lemma[item.length] === "m") return true;
-  }
-  return false;
+  return RELATIVE.has(lemma);
 }
 
 function opensAsking(tokens: DepToken[], noun: DepToken, clause: DepToken, catalog: Catalog): boolean {
@@ -1239,18 +1235,6 @@ function depCircumstances(tokens: DepToken[], predicate: DepToken, root: DepToke
       });
     }
   }
-  for (const clause of tokens.filter((tok) => tok.dep === "relcl" && clauseTense(tokens, tok, catalog) === "past")) {
-    const object = depKids(tokens, clause.i).find((tok) => tok.dep === "dobj" || tok.dep === "obj");
-    out.push({
-      relation: "after",
-      predicate: { lemma: depLemma(clause), voice: "active", polarity: "positive", tense: "past" },
-      noun_phrases: object ? [depPhrase(tokens, object)] : [],
-      forum: null,
-      voteKind: null,
-      voteClosed: false,
-      occurring: false,
-    });
-  }
   return out;
 }
 
@@ -1267,6 +1251,13 @@ function depReading(tokens: DepToken[], root: DepToken, catalog: Catalog): Readi
     voice = "nominal";
   }
   if (existential) voice = "existential";
+  const subject = subjectTok && depLemma(subjectTok) !== "there" ? depPhrase(tokens, subjectTok) : null;
+  if (subject && subjectTok) {
+    for (const clause of depKids(tokens, subjectTok.i)) {
+      if (clause.dep !== "relcl" && clause.dep !== "acl") continue;
+      subject.modifiers.push({ lemma: depLemma(clause), kind: "nominal" });
+    }
+  }
   const objects = depObjects(tokens, { ...predicate, lemma }, root, subjectTok, catalog);
   const circumstances = depCircumstances(tokens, predicate, root, catalog);
   const complementTokens = depKids(tokens, predicate.i).filter((tok) => tok.dep === "ccomp");
@@ -1298,14 +1289,14 @@ function depReading(tokens: DepToken[], root: DepToken, catalog: Catalog): Readi
   const pointKids = [...depKids(tokens, predicate.i), ...(pointHost && wraps(pointHost) ? depKids(tokens, pointHost.i) : [])];
   const modified = pointKids.find((tok) => depKids(tokens, tok.i).some((child) => depLemma(child) === "how"));
   const how = modified ? depKids(tokens, modified.i).find((tok) => depLemma(tok) === "how") : pointKids.find((tok) => depLemma(tok) === "how") ?? (depLemma(predicate) === "how" ? predicate : undefined);
-  const soon = modified ?? (how && how.dep === "advmod" ? tokens[how.head] : undefined) ?? (how ? pointKids.find((tok) => tok.dep === "advmod" && tok.i > how.i && depLemma(tok) !== "how") : undefined);
-  const askingPoint = (predicate.dep === "acl" || predicate.dep === "relcl") && opensAsking(tokens, tokens[predicate.head], predicate, catalog);
-  const point = askingPoint ? undefined : pointKids.find((tok) => tok.dep === "advmod" && (depLemma(tok) === "where" || depLemma(tok) === "when" || depLemma(tok) === "who"));
+  const howHost = how && how.dep === "advmod" ? tokens[how.head] : undefined;
+  const soon = modified && modified.i !== predicate.i ? modified : howHost && howHost.i !== predicate.i ? howHost : undefined;
+  const point = pointKids.find((tok) => tok.dep === "advmod" && (depLemma(tok) === "where" || depLemma(tok) === "when" || depLemma(tok) === "who"));
   const pointType = how && soon && depLemma(soon) !== "how" ? `${depLemma(how)} ${depLemma(soon)}` : point ? depLemma(point) : how ? "manner" : "whether";
   return {
     text: tokens.map((tok) => tok.text).join(" "),
     predicate: { lemma, voice, polarity: negative ? "negative" : "positive", tense },
-    subject: subjectTok && depLemma(subjectTok) !== "there" ? depPhrase(tokens, subjectTok) : null,
+    subject,
     objects,
     circumstances,
     forum,
@@ -1747,10 +1738,11 @@ function recipientDiffers(reading: Reading, row: FrozenRow, catalog: Catalog): b
 
 function specialHeadMissing(reading: Reading, decided: FrozenReading): boolean {
   const have = readingHeads(reading);
-  const asksWhen = reading.point.type === "when" || reading.point.type.split(" ")[0] === "how";
+  const pointWords = reading.point.type.split(" ");
+  const asksWhen = reading.point.type === "when" || (pointWords.length === 2 && pointWords[0] === "how");
   for (const item of decided.circumstances ?? []) {
     if (item.distinguishing === false) continue;
-    if (asksWhen && item.relation) continue;
+    if (asksWhen && timeCircumstance(item)) continue;
     if (item.relation === "at") continue;
     if (SCENE.has(item.relation) || SUBSEQUENT.has(item.relation) || CONDITIONAL.has(item.relation) || SIMULTANEOUS.has(item.relation)) continue;
     const heads = (item.noun_phrases ?? []).map((phrase) => phrase.head).filter((head) => head.length > 2);
@@ -1922,8 +1914,10 @@ function asksFurther(question: Reading, decided: FrozenReading, row?: FrozenRow)
   });
   if (admittedPoints.length || (decided.admitted_settings ?? []).length) return pointsAdmit || settingsAdmit;
   if (decided.admitted_when) {
-    const after = question.circumstances.some((item) => SUBSEQUENT.has(item.relation));
-    return after && Boolean(question.voteKind);
+    const parts = decided.admitted_when.toLowerCase().split(" ").filter((word) => word.length > 0);
+    const marker = parts.lastIndexOf("after");
+    const named = marker >= 0 ? parts.slice(marker + 1) : [];
+    return question.circumstances.some((item) => SUBSEQUENT.has(item.relation) && Boolean(item.voteKind) && named.some((word) => word === item.voteKind));
   }
   const matter = decided.point?.matter;
   if (matter !== "further") return true;
@@ -1941,7 +1935,10 @@ function pointsAgree(question: Reading, decided: FrozenReading, deontic: string,
   const descriptive = deontic === "is" || deontic === "is_not";
   const onPhrase = question.objects.some((object) => object.modifiers.some((modifier) => modifier.kind === "on")) || question.circumstances.some((item) => item.relation === "on");
   if (!descriptive && question.modality === "permission" && stored === "obligation" && !(decided.modality_negated && onPhrase)) return false;
-  if (question.point.type === "where" && !mentionsPlace(decided)) return false;
+  if (question.point.type === "where" && !mentionsPlace(decided)) {
+    const placed = Boolean(decided.voteKind) && question.circumstances.some((item) => item.voteKind === decided.voteKind && item.inCourse !== false && !SUBSEQUENT.has(item.relation));
+    if (!placed) return false;
+  }
   if (!descriptive && question.modality === "obligation" && stored === "permission" && !carriesPlacement(question, actorPlacement(row))) return false;
   const admittedPoint = (decided.admitted_points ?? []).some((point) => point === question.point.type || point.startsWith(question.point.type) || question.point.type.startsWith(point));
   if (!descriptive && question.modality === "obligation" && stored === "prohibition" && question.point.type !== "when" && !admittedPoint) return false;
@@ -1954,7 +1951,7 @@ function conditionStated(question: Reading, qual: Qualifying): boolean {
   if (!qual) return true;
   const pred = qual.predicate?.lemma || "";
   if (pred) {
-    const predicates = [question.predicate?.lemma || "", ...question.circumstances.map((item) => item.predicate?.lemma || "")];
+    const predicates = [question.predicate?.lemma || "", ...question.circumstances.map((item) => item.predicate?.lemma || ""), ...(question.subject?.modifiers ?? []).map((modifier) => modifier.lemma)];
     return predicates.some((item) => near(item, pred) || near(item, pred.split(" ")[0] || ""));
   }
   const heads = (qual.noun_phrases ?? []).flatMap((phrase) => phraseHeads(phrase)).filter((head) => head.length > 2);
@@ -2032,6 +2029,29 @@ function conductClosed(question: Reading, row: FrozenRow, catalog: Catalog): boo
   return rowKind === kind || rowKind === catalog.genericVote;
 }
 
+function timeCircumstance(item: Circumstance): boolean {
+  const relation = item.relation || "";
+  return SUBSEQUENT.has(relation) || relation === "when" || relation === "whenever";
+}
+
+function onlyTimeDistinction(rowAct: string, catalog: Catalog): boolean {
+  const broader = catalog.containing.get(rowAct);
+  if (!broader) return false;
+  const shared = new Set(catalog.terms.filter((item) => item.actId === broader).flatMap((item) => [...item.objects.flatMap((object) => [object.head, ...contentModifiers(object)]), ...item.circumstances.flatMap((circumstance) => (circumstance.noun_phrases ?? []).flatMap((phrase) => phraseHeads(phrase)))]));
+  const narrow = catalog.terms.filter((item) => item.actId === rowAct);
+  const objectExtra = narrow.flatMap((item) => item.objects.flatMap((object) => [object.head, ...contentModifiers(object)])).filter((head) => head.length > 2 && head !== catalog.voteHead && !shared.has(head));
+  if (objectExtra.length) return false;
+  const rowKind = catalog.voteKindByAct.get(rowAct);
+  const broaderKind = catalog.voteKindByAct.get(broader);
+  if (rowKind && broaderKind && rowKind !== broaderKind) return false;
+  const extras = narrow.flatMap((item) => item.circumstances).filter((item) => {
+    const heads = (item.noun_phrases ?? []).flatMap((phrase) => phraseHeads(phrase)).filter((head) => head !== catalog.voteHead && !shared.has(head));
+    const predicate = item.predicate?.lemma || "";
+    return heads.length > 0 || (predicate.length > 2 && !shared.has(predicate));
+  });
+  return extras.length > 0 && extras.every((item) => timeCircumstance(item));
+}
+
 function eligible(rowAct: string, asked: string, catalog: Catalog, reading: Reading): boolean {
   if (rowAct === asked) return true;
   if (isKindOf(rowAct, asked, catalog.containing)) {
@@ -2041,7 +2061,8 @@ function eligible(rowAct: string, asked: string, catalog: Catalog, reading: Read
       if (!carried) return false;
     }
     const pointWords = reading.point.type.split(" ");
-    if (reading.point.type === "when" || (pointWords.length === 2 && pointWords[0] === "how")) return true;
+    const howSoon = pointWords.length === 2 && pointWords[0] === "how" && catalogHas(catalog.timeFuture, pointWords[1]);
+    const timedPoint = reading.point.type === "when" || howSoon;
     const broader = catalog.containing.get(rowAct);
     const shared = new Set(catalog.terms.filter((item) => item.actId === broader).flatMap((item) => [...item.objects.flatMap((object) => [object.head, ...contentModifiers(object)]), ...item.circumstances.flatMap((circumstance) => (circumstance.noun_phrases ?? []).flatMap((phrase) => phraseHeads(phrase)))]));
     const distinctive = catalog.terms.filter((item) => item.actId === rowAct).flatMap((item) => [...item.objects.flatMap((object) => contentModifiers(object)), ...item.circumstances.flatMap((circumstance) => (circumstance.noun_phrases ?? []).flatMap((phrase) => phraseHeads(phrase)))]).filter((head) => !shared.has(head) && head !== catalog.voteHead);
@@ -2054,7 +2075,8 @@ function eligible(rowAct: string, asked: string, catalog: Catalog, reading: Read
     }
     const later = new Set(reading.circumstances.filter((item) => SUBSEQUENT.has(item.relation)).flatMap((item) => item.noun_phrases.flatMap((phrase) => phraseHeads(phrase))));
     const have = [...readingHeads(reading), ...reading.point.type.split(" ")].filter((head) => !later.has(head));
-    return distinctive.some((head) => have.some((got) => near(got, head)));
+    if (distinctive.some((head) => have.some((got) => near(got, head)))) return true;
+    return timedPoint && onlyTimeDistinction(rowAct, catalog);
   }
   if (isKindOf(asked, rowAct, catalog.containing)) {
     const bare = catalog.wholeForum;
