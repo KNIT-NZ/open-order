@@ -326,9 +326,8 @@ test("monitor, controls: no stop when a unit is served, or when the check keeps 
   assert.equal(kept.citeTarget?.stop ?? null, null);
 });
 
-// Known limit, kept as it is: when the pre-change set has a unit the act check would keep, the act check
-// does not withhold the pre-change set, so stop4_guard_withhold (defined on the pre-change set) is not
-// recorded, although the item is withheld. No existing stop code names this case.
+// The pre-change set has a unit that attests the asked act, so stop4_guard_withhold is not recorded.
+// The prohibition has no stored act identity, so the selector does not recover it, and the answer stays withheld.
 test("monitor: no stop4 is recorded when the pre-change set has a unit that attests the act", async () => {
   const so996 = unit("SO 996", "A convener may not grant leave.");
   const so997 = unit("SO 997", "A convener may grant a delegate permission to be away from the Assembly.");

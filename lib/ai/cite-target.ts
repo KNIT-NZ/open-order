@@ -134,7 +134,7 @@ const MODAL = /\b(?:may|can|is entitled to|are entitled to|is able to|are able t
 const CONSENT = /\b(?:by|with)\s+(?:the\s+)?(?:leave|consent)\s+of\b/;
 const CONDITION = /\b(?:before or after|at any stage|for any stage|any or all|within)\b/;
 const DIFFERENT_ASPECT_MARKER = /\b(?:no further|no second|not in order|out of order|is meant to|are meant to|is intended to|is designed to|should not|should avoid|must not be|unsuitable|not suitable|in scrutinising|in considering|consideration of|scope of)\b/;
-const REVOKED = /\[\s*revoked\b|^\s*revoked\b/;
+const REVOKED = /\[\s*revoked\b|^\s*revoked\b|\(\s*revoked\s*\)/;
 /** A paragraph marker counts only at the start of a line, never inside running text (C10-R, S1, S2). */
 const LINE_MARKER = /(?:^|\n)[ \t]*\((\d{1,3}[a-z]{0,3})\)[ \t]+/gi;
 const PINPOINT = /\((\d{1,3}[a-z]{0,3})\)$/i;
@@ -369,7 +369,7 @@ function readParagraph(paragraph: Paragraph, act: ActorPowerAct, revoked: boolea
 }
 
 function isRevoked(unit: CiteTargetUnit): boolean {
-  return REVOKED.test(normalise(String(unit.heading ?? ""))) || REVOKED.test(normalise(String(unit.sectionContent ?? "")));
+  return [unit.heading, unit.sectionContent, unit.citationLabel].some((part) => REVOKED.test(normalise(String(part ?? ""))));
 }
 
 function readUnit(unit: CiteTargetUnit, act: ActorPowerAct): { classification: CiteTargetClassification; readings: ParagraphReading[] } {

@@ -34,6 +34,8 @@ export type ProceduralSearchResult = {
   chunkRank: number | null;
   clusterSupportCount: number;
   sectionContent: string;
+  /** Stored act identity of the unit's operative provisions, when the caller already has it. */
+  operativeProvisions?: ReadonlyArray<{ act_id: string; deontic: string }>;
   matchSignals: {
     exactSectionKeyMatch: boolean;
     exactCitationMatch: boolean;

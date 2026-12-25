@@ -668,8 +668,8 @@ test("a restatement that drops a condition the cited clause states withholds (qu
 test("control: a restatement that carries the condition in other words is served (qualification)", async () => {
   await served({ ...SPEAK_TWICE, draft: SPEAK_PASS }, "qualification");
 });
-// The other paths do not reach the done check for these shapes today (the selector or the act checks withhold the
-// item first, the twin with the limiter as well): pinned so a change is seen.
+// These paths do not reach the done check: the selector or the act check withholds the item first.
+// The constructed units carry no stored act identity, so the selector does not keep them either.
 test("a dropped limiter shape is withheld on the paths that do not reach the done check (lock-in)", async () => {
   for (const mode of ["rule", "adjudicated", "recovery", "qualification"] as const) {
     await withheld(ADJOURN_AGAIN, mode);

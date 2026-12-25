@@ -15,6 +15,8 @@ import { generateJson, streamText } from "@/lib/ai";
 import { buildCorpusIndex, runHybridRetrieval, type CorpusIndex, type HybridRetrievalReport } from "@/lib/ai/hybrid-retrieval";
 import { withholdForUnverifiedGoverningAuthority } from "@/lib/ai/governing-authority-guard";
 import { mergeRecallAdmissions, recallSelectionFromEnv } from "@/lib/ai/recall-selectors";
+import { askedActPresent, authorityRecoveryEnabled, plannerActRecord, selectedUnitStays, unitGovernsAskedAct, type PlannerActRecord } from "@/lib/ai/authority-recovery";
+import { governingCitations, provisionsFor } from "@/lib/ai/act-identity";
 import { loadHybridCorpusIndex } from "@/lib/ai/hybrid-retrieval-db";
 import { createHybridAdmissionGuards } from "@/lib/ai/hybrid-retrieval-guards";
 import { createGroqQuestionBudget } from "@/lib/ai/groq";
@@ -90,7 +92,7 @@ import {
 import { findOmittedSourceQualifications } from "@/lib/ai/qualification-guard";
 import { pruneUnattributedClaimSentences } from "@/lib/ai/claim-provision-attribution";
 import {
-  applyCiteTargetRule, citeTargetCountLateDrops, citeTargetFailClosed, citeTargetGuardStop, citeTargetLatePass, parseActorPowerQuestion,
+  applyCiteTargetRule, citeTargetCountLateDrops, citeTargetFailClosed, citeTargetGuardStop, citeTargetLatePass, classifyCiteTarget, parseActorPowerQuestion,
   type CiteTargetMonitor,
 } from "@/lib/ai/cite-target";
 import {
@@ -269,6 +271,11 @@ type AnswerRouteDeps = {
     uncertainty: Array<{ class: string; facet: string }>;
     /** Present only when the actor check dropped a unit: an internal code and a count. */
     actorAttribution?: { code: string; dropped: number };
+    /**
+     * Planner act, verb and object. Held in memory for an offline replay so an empty selection can be
+     * attributed to the act check. Not sent on the stream and not written to the operational log.
+     */
+    plannerAct: PlannerActRecord | null;
   }) => void;
 };
 
@@ -870,10 +877,13 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
       };
 
       let send = (_event: string, _data?: unknown) => { void _event; void _data; };
+      // Set once the plan exists. Memory only: observeTerminal reads it, the stream does not.
+      let offlinePlannerAct: PlannerActRecord | null = null;
       let citationList = (_answerText: string): Array<{ citationLabel?: string; unconfirmed?: boolean }> => [];
       let editionFacts: EditionFacts = { ok: false, reason: "query_failed" };
       const run = async () => {
         const started = startedAt;
+        const authorityRecovery = authorityRecoveryEnabled();
         const groqQuestionBudget = createGroqQuestionBudget();
         const editionFactsPromise = (deps.loadEditionFacts ?? loadEditionFacts)();
         const releaseDegraded = (gapCount = 0) =>
@@ -1002,6 +1012,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           // The fallback keeps fallbackCode none: no existing code names a plan-parse fallback that still
           // answers, and a code other than none would turn every such answer into not_answered.
           if (plannerFallback) plannerFallbackAct = plan.situation?.action ? "question" : "none";
+          offlinePlannerAct = plannerActRecord(plan.situation);
           // On the fallback the act read from the question (deterministicSearchPlan) feeds the act checks
           // only. Retrieval and selection see no situation, as before: the fixed plan searches the question
           // as asked.
@@ -1470,7 +1481,9 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 const v40Review = applyCodeAdmission(validateV40Proposal({
                   question, candidates: dossier, proposal: v40Parsed,
                   setting: plan.situation?.setting, action: plan.situation?.action,
-                }), codeAdmittedIds);
+                }), codeAdmittedIds, authorityRecovery
+                  ? (source) => unitGovernsAskedAct(source, offlinePlannerAct ?? plannerActRecord(null), question)
+                  : undefined);
                 v40AuthoritySet = withinCodeAdmitted(v40Review.authorities);
                 noteActRows(v40Review.dispositions);
                 v40Diagnostic = {
@@ -1517,7 +1530,9 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                         candidates: candidates.map((source) => ({ ...source, sectionContent: source.sectionContent.slice(0, 1350) })),
                         proposal, setting: plan.situation?.setting, action: plan.situation?.action });
                       // F2: the recovered pack needs an admitted governing witness inside the code pack.
-                      const admittedRecovery = applyCodeAdmission(review, codeAdmittedIds);
+                      const admittedRecovery = applyCodeAdmission(review, codeAdmittedIds, authorityRecovery
+                        ? (source) => unitGovernsAskedAct(source, offlinePlannerAct ?? plannerActRecord(null), question)
+                        : undefined);
                       v40Diagnostic.recovery.dispositions = admittedRecovery.dispositions;
                       v40Diagnostic.recovery.unavailableNominations = admittedRecovery.unavailableNominations;
                       v40Diagnostic.recovery.selected = admittedRecovery.accepted;
@@ -1581,9 +1596,67 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             && buildV40Dossier({ question, searches, legacySelected: v40AuthoritySet }).length === 0) {
             markNoSourceBodies();
           }
+          // With authority recovery on, when no unit already selected stores the asked act, a
+          // retrieved unit whose stored operative provision governs that act is placed. The same
+          // placement obtains a governing provision by its stored citation when search did not
+          // retrieve it, from the corpus the route already searches, and only that citation.
+          // This is not confined to an empty selection or a missing-primary incident. A unit
+          // already selected whose stored act is the asked act is not replaced. A unit the
+          // selector-off act check already keeps is not removed. Later model admission does not refill it.
+          let authorityRecoveryFilled = false;
+          const recoveryPlanner = offlinePlannerAct;
+          if (authorityRecovery && recoveryPlanner && askedActPresent(recoveryPlanner, question)) {
+            const seen = new Set<string>();
+            const admitted: typeof v40AuthoritySet = [];
+            const carriesStoredProvision = (result: { operativeProvisions?: readonly { act_id: string }[] | null; sectionKey?: string; sectionId?: string }) => {
+              if (result.operativeProvisions && result.operativeProvisions.length > 0) return true;
+              return [result.sectionKey, result.sectionId].some((key) => Boolean(key) && provisionsFor({ sectionKey: key }).length > 0);
+            };
+            const consider = (result: (typeof v40AuthoritySet)[number]) => {
+              if (!result.sectionId || seen.has(result.sectionId) || bodiless(result)) return;
+              if (!carriesStoredProvision(result) || !unitGovernsAskedAct(result, recoveryPlanner, question)) return;
+              seen.add(result.sectionId);
+              admitted.push(result);
+            };
+            for (const search of searches) {
+              for (const result of search.results) {
+                consider(result);
+              }
+            }
+            const retrievedLabels = new Set(searches.flatMap((search) => search.results.map((result) => result.citationLabel.toLowerCase().replace(/\s+/g, ""))));
+            for (const citation of governingCitations(recoveryPlanner, question)) {
+              const compact = citation.toLowerCase().replace(/\s+/g, "");
+              if (retrievedLabels.has(compact)) continue;
+              let found: { results: typeof searches[number]["results"] };
+              try {
+                found = await searchAuthorities({ q: citation, corpus: null, limit: 4, offset: 0 });
+              } catch {
+                // A failed lookup keeps the units already admitted.
+                continue;
+              }
+              for (const result of found.results) {
+                if (result.citationLabel.toLowerCase().replace(/\s+/g, "") !== compact) continue;
+                consider(result);
+              }
+            }
+            if (admitted.length > 0) {
+              const kept = v40AuthoritySet.filter((unit) => selectedUnitStays(unit, recoveryPlanner, question));
+              const keptIds = new Set(kept.map((unit) => unit.sectionId));
+              const extra = admitted.filter((unit) => !keptIds.has(unit.sectionId));
+              if (extra.length > 0 || kept.length !== v40AuthoritySet.length) {
+                v40AuthoritySet = [...kept, ...extra];
+                if (extra.length > 0) {
+                  authorityRecoveryFilled = true;
+                  qualificationOnlyPack = false;
+                }
+              }
+            }
+          }
           // Cite target: on an actor-power question an already-served item keeps, swaps in or co-serves only
-          // units whose own text confers the asked act, all from the code-admitted set, or it is withheld.
-          // It does not run on recovery serves or on a qualification-only pack, and never on a non-serve.
+          // units whose own text confers the asked act, all from the code-admitted selector pack, or it is withheld.
+          // A unit confers only when its body has a modal grant whose verb stem equals the asked verb stem and
+          // whose clause covers an asked object stem. It does not run on recovery serves or on a qualification-only
+          // pack, and never on a non-serve. The candidate pool is not widened.
           const preCiteTargetSet = v40AuthoritySet;
           const citeTarget = outcomeState.adjudicationRecovery || qualificationOnlyPack
             ? null
@@ -1597,6 +1670,20 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           if (citeTarget?.applies) {
             v40AuthoritySet = citeTarget.authorities;
             if (citeTarget.label === "partial" && !outcomeState.partial.includes("partial")) outcomeState.partial.push("partial");
+          }
+          // Cite-target clearing: a selected unit that itself governs the asked act stays, including when it
+          // states that act in other words. A unit cite-target classified revoked stays cleared. A unit that
+          // governs a different act stays cleared. A unit admission adds later is not put back.
+          const recoverableUnit = (unit: { sectionId: string; citationLabel: string; heading?: string | null; sectionContent?: string | null }) => {
+            if (!authorityRecovery || !offlinePlannerAct) return false;
+            if (!unitGovernsAskedAct(unit, offlinePlannerAct, question)) return false;
+            if (!citeTarget?.act) return true;
+            return classifyCiteTarget(unit, citeTarget.act).reason !== "revoked";
+          };
+          if (authorityRecovery && citeTarget?.applies) {
+            const keptIds = new Set(v40AuthoritySet.map((unit) => unit.sectionId));
+            const restored = preCiteTargetSet.filter((unit) => !keptIds.has(unit.sectionId) && recoverableUnit(unit));
+            if (restored.length > 0) v40AuthoritySet = [...v40AuthoritySet, ...restored];
           }
           // L1: a route fail-closed also clears the withdrawn proposal from the monitor.
           const citeTargetWithhold = (stop: NonNullable<CiteTargetMonitor["stop"]>) => {
@@ -1614,9 +1701,14 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           const procedurePlannerOnlyAct = plannerReadsAct && adjudicationRoute.reason === "planner_procedure";
           const fullActCheck = adjudicationRoute.reason === "planner_explain_rule" || (v40IncidentGate && plan.intent === "explain_rule") || plannerOnlyAct;
           if (fullActCheck || procedurePlannerOnlyAct) {
-            const attestsAct = (authority: (typeof v40AuthoritySet)[number]) => quoteAttestsActAndObject(
-              authority.sectionContent ?? "", plan.situation?.action, plan.situation?.verb, plan.situation?.object,
-            );
+            const attestsAct = (authority: (typeof v40AuthoritySet)[number]) => {
+              if (authorityRecovery && offlinePlannerAct) {
+                return selectedUnitStays(authority, offlinePlannerAct, question);
+              }
+              return quoteAttestsActAndObject(
+                authority.sectionContent ?? "", plan.situation?.action, plan.situation?.verb, plan.situation?.object,
+              );
+            };
             const attests = fullActCheck
               ? attestsAct
               : (authority: (typeof v40AuthoritySet)[number]) => !mayClauseLacksAct(
@@ -1679,7 +1771,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           // A1: an empty pack is never refilled from retrieval by a model judgment.
           // The plan-parse fallback adds no model call: its act, read from the question, feeds the act checks
           // only, so overlooked recovery (a model judgment) stays off on that path, as before.
-          if (!recoverySuppressed(v40Diagnostic) && askedAct && !plannerFallbackUsed && selected.finalAuthorities.length > 0) {
+          if (!recoverySuppressed(v40Diagnostic) && askedAct && !plannerFallbackUsed && !authorityRecoveryFilled && selected.finalAuthorities.length > 0) {
             const retrieved = searches.flatMap((search) => search.results);
             const chain = followOperatorChain({
               admitted: selected.finalAuthorities,
@@ -1699,7 +1791,13 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               verb: plan.situation?.verb,
               objectText: plan.situation?.object,
             });
-            const overlooked = eligible.slice(0, 4);
+            const recoveryActForOverlooked = offlinePlannerAct;
+            const overlookedHead = eligible.slice(0, 4);
+            const overlookedIds = new Set(overlookedHead.map((unit) => unit.sectionId));
+            const overlookedGoverning = authorityRecovery && recoveryActForOverlooked
+              ? eligible.filter((unit) => !overlookedIds.has(unit.sectionId) && unitGovernsAskedAct(unit, recoveryActForOverlooked, question))
+              : [];
+            const overlooked = overlookedGoverning.length > 0 ? [...overlookedHead, ...overlookedGoverning] : overlookedHead;
             if (eligible.length > overlooked.length && !outcomeState.uncertainty.some((item) => item.facet === "cross-reference chain truncated")) {
               outcomeState.uncertainty.push({ class: "retrieval_uncertainty", facet: "cross-reference chain truncated" });
               if (!outcomeState.partial.includes("partial")) outcomeState.partial.push("partial");
@@ -1756,6 +1854,8 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             actAttestationUnconfirmed: outcomeState.uncertainty.some((item) => item.facet === "act_attestation_unconfirmed"),
             authorities: selected.finalAuthorities,
             verification: hybridRetrievalReport,
+            packGovernsAskedAct: authorityRecovery && recoveryPlanner != null
+              && selected.finalAuthorities.some((unit) => unitGovernsAskedAct(unit, recoveryPlanner, question)),
           })) {
             selected = { ...selected, finalAuthorities: [] };
           }
@@ -1784,20 +1884,45 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               after: forumKept,
               primaryId: citeTarget.primaryId,
             });
-            if (citeTargetTrace) citeTargetCountLateDrops(citeTargetTrace, late.dropped);
-            forumKept.splice(0, forumKept.length, ...late.authorities);
-            if (late.stop) citeTargetWithhold(late.stop);
-            else if (late.authorities.length === 0) citeTargetWithhold("primary_not_conferring");
-            else if (late.partial && !outcomeState.partial.includes("partial")) outcomeState.partial.push("partial");
+            const selectedBeforeCite = new Set(preCiteTargetSet.map((unit) => unit.sectionId));
+            const restored = authorityRecovery
+              ? late.dropped.filter((unit) => selectedBeforeCite.has(unit.sectionId) && recoverableUnit(unit))
+              : [];
+            // Every unit admitted because its stored provision governs stays through this pass,
+            // including beside a restored companion and when the late list is empty. A unit
+            // cite-target classified revoked stays out.
+            const base = restored.length > 0 ? [...late.authorities, ...restored] : [...late.authorities];
+            const keptIds = new Set(base.map((unit) => unit.sectionId));
+            const recoveredGoverning = authorityRecovery
+              ? forumKept.filter((unit) => !keptIds.has(unit.sectionId) && recoverableUnit(unit))
+              : [];
+            const stayed = new Set([...restored, ...recoveredGoverning].map((unit) => unit.sectionId));
+            if (citeTargetTrace) citeTargetCountLateDrops(citeTargetTrace, late.dropped.filter((unit) => !stayed.has(unit.sectionId)));
+            const lateAuthorities = [...base, ...recoveredGoverning];
+            forumKept.splice(0, forumKept.length, ...lateAuthorities);
+            if (lateAuthorities.length === 0) {
+              if (late.stop) citeTargetWithhold(late.stop);
+              else citeTargetWithhold("primary_not_conferring");
+            } else if (restored.length === 0 && recoveredGoverning.length === 0 && late.partial
+              && !outcomeState.partial.includes("partial")) outcomeState.partial.push("partial");
           }
           // Holder check on the final list, every route: when the question asks whether a named actor may do the
           // act, a unit that grants it to another holder is dropped, and the item is withheld unless a unit names
-          // the asked actor as the holder. A "Subject to" companion clause is not a grant on its own.
+          // the asked actor as the holder. A "Subject to" companion clause is not a grant on its own. A unit with
+          // no named holder stays when its stored act is the asked act, or when the selector-off act check already
+          // keeps it beside a unit that names the holder.
           if (parseActorPowerQuestion(question)?.namedActorStem && forumKept.length > 0) {
             const holders = forumKept.map((authority) =>
               granteeHolder(String(authority.sectionContent ?? ""), question, String(authority.citationLabel ?? "")));
             if (!holders.includes("no-asked-actor")) {
-              const kept = holders.includes("holder") ? forumKept.filter((_, index) => holders[index] !== "other-holder") : [];
+              const plannerAct = offlinePlannerAct;
+              const kept = authorityRecovery && plannerAct
+                ? forumKept.filter((authority, index) => holders[index] === "holder"
+                  || unitGovernsAskedAct(authority, plannerAct, question)
+                  || (holders[index] === "none" && holders.includes("holder") && quoteAttestsActAndObject(
+                    authority.sectionContent ?? "", plannerAct.action ?? "", plannerAct.verb ?? "", plannerAct.object ?? "",
+                  )))
+                : (holders.includes("holder") ? forumKept.filter((_, index) => holders[index] !== "other-holder") : []);
               if (kept.length === 0 && citeTarget?.applies) citeTargetWithhold("stop4_guard_withhold");
               else if (kept.length < forumKept.length && !outcomeState.partial.includes("partial")) outcomeState.partial.push("partial");
               forumKept.splice(0, forumKept.length, ...kept);
@@ -1811,11 +1936,19 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           // runs on every other served item: any other question shape, and recovery or qualification-only packs.
           if (forumKept.length > 0 && !citeTarget?.applies) {
             const actorChecked = dropDifferentActorUnits(question, forumKept);
-            if (actorChecked.dropped > 0) {
-              actorAttributionTrace = { code: DIFFERENT_ACTOR_CODE, dropped: actorChecked.dropped };
+            const recoveryAct = offlinePlannerAct;
+            let keptAfterActor = actorChecked.kept;
+            if (authorityRecovery && recoveryAct) {
+              const keptIds = new Set(keptAfterActor.map((unit) => unit.sectionId));
+              const restored = forumKept.filter((unit) => !keptIds.has(unit.sectionId) && unitGovernsAskedAct(unit, recoveryAct, question));
+              if (restored.length > 0) keptAfterActor = [...keptAfterActor, ...restored];
+            }
+            const actorDropped = forumKept.length - keptAfterActor.length;
+            if (actorDropped > 0) {
+              actorAttributionTrace = { code: DIFFERENT_ACTOR_CODE, dropped: actorDropped };
               // A unit the draft cited is then an invalid citation and the draft is checked as before; a unit it did
               // not cite leaves the answer as it was, so no label is added here.
-              forumKept.splice(0, forumKept.length, ...actorChecked.kept);
+              forumKept.splice(0, forumKept.length, ...keptAfterActor);
             }
           }
           // A qualification-only pack has no governing witness: it is marked here, and an answer on it whose bottom line
@@ -3581,6 +3714,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 authoritiesLength: event === "done" ? citationList(typeof answerText === "string" ? answerText : "").length : null,
                 uncertainty: structuredClone(outcomeState.uncertainty),
                 ...(actorAttributionTrace ? { actorAttribution: { ...actorAttributionTrace } } : {}),
+                plannerAct: offlinePlannerAct ? { ...offlinePlannerAct } : null,
               });
             }
             if (event === "diagnostics") {

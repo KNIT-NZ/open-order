@@ -215,7 +215,8 @@ test("LIVE-ANSWER-1: the act qualification appears at most twice per rule (Botto
   assert.ok(listed.every((item) => ["SO 4", "SO 5"].includes(String(item.citationLabel))));
 });
 
-// A1 (review finding (a)): the reported empty-pack shape now withholds via no_authority_selected; labels still agree.
+// A1 (review finding (a)): the reported empty-pack shape withholds via no_authority_selected.
+// The constructed units carry no stored act identity, so the selector does not refill the pack.
 test("LIVE-ANSWER-1: outcome label, fallback reason, degradation reasons and coverage agree", async () => {
   const events = await askLiveAnswer1();
   const done = events.find((item) => item.event === "done")?.data ?? {};
