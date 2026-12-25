@@ -201575,7 +201575,10 @@
     "vote_state_occurring": [
       "happen",
       "proceed",
-      "continue"
+      "continue",
+      "happening",
+      "proceeding",
+      "continuing"
     ],
     "vote_state_perfect_occurring": [
       "begin",
@@ -201595,7 +201598,8 @@
       "foreign",
       "general",
       "another",
-      "outside"
+      "outside",
+      "former"
     ]
   }
 }
