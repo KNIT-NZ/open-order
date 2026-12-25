@@ -35,6 +35,15 @@ export type ClauseCircumstance = {
   text: string;
   predicate: ClausePredicate | null;
   complement: ClauseComplement | null;
+  /** The vote this circumstance names, when it names one. */
+  voteKind: "party" | "personal" | null;
+  /** The vote's own predicate says that vote is closed. Another proceeding's predicate does not. */
+  voteClosed: boolean;
+  /** The vote is occurring now. */
+  occurringNow: boolean;
+  /** The placement is before or after the asked act, or the House has already left it. */
+  displaced: boolean;
+  forum: "whole" | "other" | null;
 };
 
 export type ClauseAnalysis = {
@@ -45,6 +54,22 @@ export type ClauseAnalysis = {
   complement: ClauseComplement | null;
   /** A leading circumstance of the asking clause. It does not replace the subject. */
   circumstance: ClauseCircumstance | null;
+  /** Committee of the whole House, or another committee named in the question. */
+  forum: "whole" | "other" | null;
+  /** The clause contrasts one vote with the rest of a party. */
+  contrast: boolean;
+  /** A party or personal vote named anywhere in the question. */
+  voteKind: "party" | "personal" | null;
+  /** The clause's own predicate, when it has one. */
+  focus: string;
+  /** The clause begins after another act. */
+  sequel: boolean;
+  /** Content lemmas of the clause. */
+  anchors: string[];
+  /** The question asks when, not whether. */
+  asksTime: boolean;
+  /** The question asks where. */
+  asksPlace: boolean;
 };
 
 const AUX = new Set<string>([...AUXILIARIES, ...MODALS, "ought"]);
@@ -247,6 +272,14 @@ function voteAttachment(tokens: Token[]): { role: "result" | "other" | "modifier
   while (index < tokens.length && (tokens[index]?.bare === "the" || tokens[index]?.bare === "a")) index += 1;
   const first = tokens[index];
   if (!first) return null;
+  if (first.bare === "whereof") {
+    let cursor = index + 1;
+    while (tokens[cursor] && (tokens[cursor]?.bare === "the" || tokens[cursor]?.bare === "a" || tokens[cursor]?.bare === "an")) cursor += 1;
+    const noun = tokens[cursor];
+    if (!noun) return null;
+    const role = otherProceeding(noun.bare) ? "other" : "result";
+    return { role, head: noun.lemma, rest: tokens.slice(cursor + 1) };
+  }
   if (first.bare === "whose") {
     const noun = tokens[index + 1];
     if (!noun) return null;
@@ -650,9 +683,64 @@ function askingTokens(text: string): Token[] {
   return tokens.slice(start, next);
 }
 
+function forumOf(tokens: Token[]): "whole" | "other" | null {
+  if (anotherCommittee(tokens)) return "other";
+  for (let index = 0; index < tokens.length; index += 1) {
+    if (tokens[index]?.lemma !== "committee") continue;
+    const previous = tokens[index - 1];
+    if (!previous || closed(previous) || LOCATIVE.has(previous.bare) || previous.bare === "whole" || thisHouse(previous.lemma)) return "whole";
+  }
+  return null;
+}
+
+function voteKindOf(tokens: Token[]): "party" | "personal" | null {
+  const words = tokens.map((token) => token.lemma);
+  if (words.includes("personal") && words.includes("vote")) return "personal";
+  if (words.includes("party") && words.includes("vote")) return "party";
+  return null;
+}
+
+function contrastOf(tokens: Token[]): boolean {
+  return tokens.some((token) => token.lemma.startsWith("differ") || token.lemma.startsWith("separat") || token.bare.startsWith("differ") || token.bare.startsWith("separat"));
+}
+
+function completion(lemma: string): boolean {
+  return lemma === "be" || lemma === "final" || lemma === "finish" || lemma === "end" || lemma === "over" || boundaryVerb(lemma);
+}
+
+function markCircumstance(text: string, predicate: ClausePredicate | null, complement: ClauseComplement | null): ClauseCircumstance {
+  const tokens = tokenize(text);
+  const whoseAt = tokens.findIndex((token) => token.bare === "whose" || token.bare === "whereof");
+  const ofWhich = tokens.findIndex((token, index) => token.bare === "of" && tokens[index + 1]?.bare === "which");
+  const whichAt = tokens.findIndex((token) => token.bare === "which" || token.bare === "that");
+  const attachment = whoseAt >= 0
+    ? voteAttachment(tokens.slice(whoseAt))
+    : ofWhich > 0
+      ? voteAttachment(tokens.slice(Math.max(0, ofWhich - 1)))
+      : whichAt >= 0
+        ? voteAttachment(tokens.slice(whichAt))
+        : voteAttachment(tokens);
+  const attached = attachment
+    ? { head: attachment.head, role: attachment.role === "modifier" ? "modifier" as const : attachment.role }
+    : complement;
+  const aboutVote = tokens.some((token) => token.lemma === "vote");
+  const other = attached?.role === "other" || attached?.role === "modifier";
+  const phase = predicate?.aspect === "phase" || predicate?.tense === "past";
+  const count = attached?.role === "result" && attached.head === "count";
+  const bare = !attached?.head && phase && predicate != null && completion(predicate.lemma);
+  const voteClosed = aboutVote && !other && (count || bare);
+  const occurringNow = aboutVote && !other && !voteClosed && predicate != null && predicate.polarity === "affirmative" && predicate.modality === "actual" && predicate.tense === "present" && (predicate.aspect === "occurrence" || predicate.lemma === "vote" || predicate.lemma === "course" || predicate.lemma === "occur");
+  const displaced = tokens[0]?.bare === "before" || tokens.some((token) => token.bare === "been" || token.bare === "were" || token.bare === "was");
+  const negative = tokens.some((token) => token.bare === "not" || token.bare === "outside" || token.bare === "no");
+  const marked = predicate && negative ? { ...predicate, polarity: "negative" as const } : predicate;
+  return { text, predicate: marked, complement: attached, voteKind: voteKindOf(tokens), voteClosed, occurringNow, displaced, forum: forumOf(tokens) };
+}
+
 function readClause(text: string): ClauseAnalysis {
   const medialWhile = text.search(/\bwhile\b/i);
-  const askingSource = medialWhile > 0 ? text.slice(0, medialWhile) : text;
+  const trailingWhen = text.search(/\bwhen\b/i);
+  const cutAt = medialWhile > 0 ? medialWhile : trailingWhen > 0 ? trailingWhen : -1;
+  const askingSource = cutAt > 0 ? text.slice(0, cutAt) : text;
   const tokens = askingTokens(askingSource);
   const asking = askingCluster(tokens);
   const preliminary = readCluster(tokens);
@@ -676,18 +764,24 @@ function readClause(text: string): ClauseAnalysis {
   const predicateSurface = read.owned ? cluster?.surface ?? "" : "";
   let complement = read.complement;
   if (complement?.role === "body" && officeAt(tokens) < 0 && tokens.length > 8) complement = null;
-  const whileLead = medialWhile > 0 ? text.slice(medialWhile).replace(/\?+\s*$/, "").trim() : "";
+  const tailLead = cutAt > 0 ? text.slice(cutAt).replace(/\?+\s*$/, "").trim() : "";
   const comma = askingSource.indexOf(",");
   const commaLead = comma > 0 ? askingSource.slice(0, comma).trim() : "";
-  const lead = whileLead || commaLead;
+  const lead = tailLead || commaLead;
   let circumstance: ClauseCircumstance | null = null;
-  if (lead && !/^(?:can|could|may|might|must|should|shall|will|would|does|do|did|is|are|was|were)\b/i.test(lead)) {
+  if (lead && !/^(?:can|could|may|might|must|shall|will|does|do|did|is|are|was|were)\b/i.test(lead)) {
     const leadTokens = tokenize(lead);
     const leadCluster = readCluster(leadTokens);
     const leadRead = readComplement(leadTokens, leadCluster?.predicate ?? null);
-    circumstance = { text: lead, predicate: leadCluster?.predicate ?? null, complement: leadRead.complement };
+    circumstance = markCircumstance(lead, leadCluster?.predicate ?? null, leadRead.complement);
   }
-  return { subject, predicate, predicateSurface, complement, circumstance };
+  const all = tokenize(text);
+  const focus = predicate && predicate.lemma.length > 2 && predicate.lemma !== "be" && predicate.lemma !== "the" ? predicate.lemma : (complement?.head ?? "");
+  const sequel = all[0]?.bare === "after";
+  const anchors = [...new Set(all.map((token) => token.lemma).filter((word) => word.length > 4 && !CLOSED_CLASS.has(word)))];
+  const asksTime = (all[0]?.bare === "how" && all[1]?.bare === "soon") || (all[0]?.bare === "when" && (all[1]?.bare === "must" || all[1]?.bare === "can"));
+  const asksPlace = all[0]?.bare === "where";
+  return { subject, predicate, predicateSurface, complement, circumstance, forum: forumOf(all), contrast: contrastOf(all), voteKind: voteKindOf(all), focus, sequel, anchors, asksTime, asksPlace };
 }
 
 let clauseOverride: ((text: string, reading: ClauseAnalysis) => ClauseAnalysis) | null = null;
@@ -697,7 +791,15 @@ export function setClauseReading(next: ((text: string, reading: ClauseAnalysis) 
   clauseOverride = next;
 }
 
+const clauseCache = new Map<string, ClauseAnalysis>();
+
 export function analyzeClause(text: string): ClauseAnalysis {
+  if (!clauseOverride) {
+    const cached = clauseCache.get(text);
+    if (cached) return cached;
+  }
   const reading = readClause(text);
-  return clauseOverride ? clauseOverride(text, reading) : reading;
+  const result = clauseOverride ? clauseOverride(text, reading) : reading;
+  if (!clauseOverride) clauseCache.set(text, result);
+  return result;
 }

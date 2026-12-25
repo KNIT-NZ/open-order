@@ -13,14 +13,16 @@
       "deontic": "is",
       "setting": "On the first day of the meeting of a new Parliament",
       "decides": "are called in alphabetical order to take the oath or make the affirmation required by law",
-      "actor": "members"
+      "actor": "members",
+      "setting_restricts": true
     },
     {
       "act_id": "pa-11",
       "deontic": "is",
       "setting": "then",
       "decides": "proceeds to the election of a Speaker",
-      "actor": "the House"
+      "actor": "the House",
+      "setting_restricts": true
     }
   ],
   "SO 14": [
@@ -29,7 +31,8 @@
       "deontic": "may",
       "setting": "taking the oath or making the affirmation",
       "decides": "must do so using only the words required by law",
-      "actor": "A member"
+      "actor": "A member",
+      "setting_restricts": false
     },
     {
       "act_id": "pa-41",
@@ -47,7 +50,8 @@
       "act_id": "pa-16",
       "deontic": "is",
       "setting": "If two members are nominated for election as Speaker",
-      "decides": "is decided by a personal vote"
+      "decides": "is decided by a personal vote",
+      "setting_restricts": true
     }
   ],
   "SO 20": [
@@ -61,7 +65,8 @@
       "act_id": "pa-16",
       "deontic": "is",
       "setting": "when the number of members is reduced to two",
-      "decides": "is decided by a personal vote as provided in Standing Order 19"
+      "decides": "is decided by a personal vote as provided in Standing Order 19",
+      "setting_restricts": true
     }
   ],
   "SO 21": [
@@ -69,13 +74,15 @@
       "act_id": "pa-699",
       "deontic": "may_not",
       "setting": "On the election of a Speaker",
-      "decides": "may not be cast"
+      "decides": "may not be cast",
+      "setting_restricts": true
     },
     {
       "act_id": "pa-700",
       "deontic": "may_not",
       "setting": "On the election of a Speaker",
-      "decides": "may not be... recorded"
+      "decides": "may not be... recorded",
+      "setting_restricts": true
     }
   ],
   "SO 27": [
@@ -92,14 +99,16 @@
       "deontic": "is",
       "setting": "in relation to all proceedings of the House during a sitting and an adjournment of the House and during any recess of Parliament",
       "decides": "performs the duties... of the Speaker",
-      "actor": "The Deputy Speaker"
+      "actor": "The Deputy Speaker",
+      "setting_restricts": false
     },
     {
       "act_id": "pa-43",
       "deontic": "is",
       "setting": "in relation to all proceedings of the House during a sitting and an adjournment of the House and during any recess of Parliament",
       "decides": "exercises the authority of the Speaker",
-      "actor": "The Deputy Speaker"
+      "actor": "The Deputy Speaker",
+      "setting_restricts": false
     }
   ],
   "SO 37": [
@@ -115,7 +124,8 @@
       "act_id": "pa-31",
       "deontic": "is",
       "setting": "If a member is not recorded as being present in the House on a sitting day and that member did not have permission to be absent on that day",
-      "decides": "are recorded in the Journals"
+      "decides": "are recorded in the Journals",
+      "setting_restricts": true
     }
   ],
   "SO 41": [
@@ -124,14 +134,16 @@
       "deontic": "is",
       "setting": "If a Minister is not present",
       "decides": "interrupts proceedings",
-      "actor": "the Speaker"
+      "actor": "the Speaker",
+      "setting_restricts": true
     },
     {
       "act_id": "pa-01",
       "deontic": "is",
       "setting": "Where no Minister appears",
       "decides": "adjourns the House",
-      "actor": "the Speaker"
+      "actor": "the Speaker",
+      "setting_restricts": true
     }
   ],
   "SO 47": [
@@ -154,13 +166,15 @@
       "deontic": "must_not",
       "setting": "on a Sunday",
       "decides": "must not sit",
-      "actor": "The House"
+      "actor": "The House",
+      "setting_restricts": true
     },
     {
       "act_id": "pa-53",
       "deontic": "is",
       "setting": "Whenever a sitting extends to midnight or, in committee, five minutes before midnight, on a Saturday",
-      "decides": "are interrupted"
+      "decides": "are interrupted",
+      "setting_restricts": true
     }
   ],
   "SO 49": [
@@ -169,7 +183,8 @@
       "deontic": "is",
       "setting": "At the conclusion of each sitting",
       "decides": "adjourns until its next sitting day",
-      "actor": "the House"
+      "actor": "the House",
+      "setting_restricts": false
     }
   ],
   "SO 50": [
@@ -190,7 +205,8 @@
       "deontic": "is",
       "setting": "Whenever the Speaker adjourns the House",
       "decides": "stands adjourned until its next sitting day",
-      "actor": "the Speaker"
+      "actor": "the Speaker",
+      "setting_restricts": true
     }
   ],
   "SO 51": [
@@ -199,7 +215,8 @@
       "deontic": "is",
       "setting": "Whenever the next business would require the House to go into committee within five minutes of the time for the conclusion of a sitting",
       "decides": "adjourns the House until its next sitting day",
-      "actor": "the Speaker"
+      "actor": "the Speaker",
+      "setting_restricts": true
     }
   ],
   "SO 52": [
@@ -208,14 +225,16 @@
       "deontic": "is",
       "setting": "whenever the House is in committee five minutes before the time for the conclusion of a sitting",
       "decides": "interrupts the business and leaves the Chair",
-      "actor": "the chairperson"
+      "actor": "the chairperson",
+      "setting_restricts": true
     },
     {
       "act_id": "pa-01",
       "deontic": "is",
       "setting": "After the House deals with the report",
       "decides": "adjourns the House until its next sitting day",
-      "actor": "the Speaker"
+      "actor": "the Speaker",
+      "setting_restricts": true
     }
   ],
   "SO 53": [
@@ -234,7 +253,8 @@
       "act_id": "pa-18",
       "deontic": "is",
       "setting": "At the time for the Speaker or the chairperson to interrupt business, if a question is being put to the House or a vote is in progress",
-      "decides": "is deferred"
+      "decides": "is deferred",
+      "setting_restricts": true
     }
   ],
   "SO 54": [
@@ -242,7 +262,8 @@
       "act_id": "pa-88",
       "deontic": "is",
       "setting": "Business that has been interrupted for any reason",
-      "decides": "is resumed at the point of interruption"
+      "decides": "is resumed at the point of interruption",
+      "setting_restricts": false
     }
   ],
   "SO 61": [
@@ -250,7 +271,8 @@
       "act_id": "pa-704",
       "deontic": "is",
       "setting": "Whenever extraordinary urgency has been accorded... on a sitting that has been extended",
-      "decides": "is suspended between 8 am and 9 am, 1 pm and 2 pm, and 6 pm and 7 pm"
+      "decides": "is suspended between 8 am and 9 am, 1 pm and 2 pm, and 6 pm and 7 pm",
+      "setting_restricts": true
     }
   ],
   "SO 66": [
@@ -275,21 +297,24 @@
       "deontic": "is",
       "setting": "when it is notified in writing to all members of Parliament",
       "decides": "takes effect",
-      "actor": "A determination of the Business Committee"
+      "actor": "A determination of the Business Committee",
+      "setting_restricts": false
     },
     {
       "act_id": "pa-115",
       "deontic": "must",
       "setting": "before any sitting of the House at which it is to apply",
       "decides": "must be published",
-      "actor": "A determination"
+      "actor": "A determination",
+      "setting_restricts": false
     },
     {
       "act_id": "pa-116",
       "deontic": "must",
       "setting": "before any sitting of the House at which it is to apply",
       "decides": "must be... circulated on the Order Paper",
-      "actor": "A determination"
+      "actor": "A determination",
+      "setting_restricts": false
     }
   ],
   "SO 85": [
@@ -328,7 +353,8 @@
       "deontic": "is",
       "setting": "If a member is named in a committee of the whole House",
       "decides": "is suspended",
-      "actor": "the committee"
+      "actor": "the committee",
+      "setting_restricts": true
     }
   ],
   "SO 97": [
@@ -345,7 +371,8 @@
       "deontic": "may",
       "setting": "unless a Standing Order or the practice of the House provides to the contrary",
       "decides": "may be moved only after notice of it is given and the notice appears on the Order Paper",
-      "actor": "A motion"
+      "actor": "A motion",
+      "setting_restricts": false
     }
   ],
   "SO 100": [
@@ -370,7 +397,8 @@
       "deontic": "is",
       "setting": "When two or more members rise together",
       "decides": "is entitled to speak",
-      "actor": "the member called upon by the Speaker"
+      "actor": "the member called upon by the Speaker",
+      "setting_restricts": false
     }
   ],
   "SO 107": [
@@ -379,7 +407,8 @@
       "deontic": "is",
       "setting": "In deciding whom to call",
       "decides": "takes account of the following factors",
-      "actor": "the Speaker"
+      "actor": "the Speaker",
+      "setting_restricts": false
     }
   ],
   "SO 111": [
@@ -407,14 +436,16 @@
       "act_id": "pa-123",
       "deontic": "may_not",
       "setting": "Matters awaiting or under adjudication in, or suppressed by an order of, any New Zealand court",
-      "decides": "may not be referred to in any motion, debate, or question, including a supplementary question"
+      "decides": "may not be referred to in any motion, debate, or question, including a supplementary question",
+      "setting_restricts": false
     },
     {
       "act_id": "pa-124",
       "deontic": "must",
       "setting": "To enable the exercise of the Speaker's discretion under paragraph (1)",
       "decides": "must give written notice to the Speaker of this intention",
-      "actor": "a member who intends to refer to such a matter"
+      "actor": "a member who intends to refer to such a matter",
+      "setting_restricts": false
     }
   ],
   "SO 117": [
@@ -423,14 +454,16 @@
       "deontic": "is",
       "setting": "in relation to a criminal case, from the moment the law is set in motion by a charge being made; in relation to cases other than criminal, from the time when proceedings have been initiated by the filing of the appropriate document in the registry or office of the court",
       "decides": "has effect",
-      "actor": "Standing Order 116"
+      "actor": "Standing Order 116",
+      "setting_restricts": false
     },
     {
       "act_id": "pa-222",
       "deontic": "is",
       "setting": "in any case when the verdict and sentence have been announced or judgment given",
       "decides": "ceases to have effect",
-      "actor": "Standing Order 116"
+      "actor": "Standing Order 116",
+      "setting_restricts": false
     }
   ],
   "SO 123": [
@@ -447,14 +480,16 @@
       "deontic": "is",
       "setting": "When an amendment has been moved",
       "decides": "proposes the question, “That the amendment be agreed to”",
-      "actor": "the Speaker"
+      "actor": "the Speaker",
+      "setting_restricts": false
     },
     {
       "act_id": "pa-25",
       "deontic": "may_not",
       "setting": "After the Speaker has proposed the question on an amendment",
       "decides": "cannot be withdrawn without leave",
-      "actor": "the amendment"
+      "actor": "the amendment",
+      "setting_restricts": false
     }
   ],
   "SO 127": [
@@ -462,7 +497,8 @@
       "act_id": "pa-125",
       "deontic": "is",
       "setting": "After the question has been proposed on an amendment",
-      "decides": "are open for debate"
+      "decides": "both the main question and the amendment, and any other amendments already moved, are open for debate",
+      "setting_restricts": false
     }
   ],
   "SO 128": [
@@ -479,14 +515,16 @@
       "deontic": "may",
       "setting": "After an amendment has been moved",
       "decides": "may speak a further time",
-      "actor": "a member who has spoken prior to the member who moved the amendment"
+      "actor": "a member who has spoken prior to the member who moved the amendment",
+      "setting_restricts": true
     },
     {
       "act_id": "pa-670",
       "deontic": "may_not",
       "setting": "After an amendment has been moved",
       "decides": "may not move a further amendment",
-      "actor": "a member who has spoken prior to the member who moved the amendment"
+      "actor": "a member who has spoken prior to the member who moved the amendment",
+      "setting_restricts": true
     }
   ],
   "SO 130": [
@@ -503,7 +541,8 @@
       "deontic": "may",
       "setting": "by a point of order; by the raising of a matter of privilege relating to the conduct of strangers present; by the suspension or conclusion of a sitting; in accordance with a decision of the House or a determination of the Business Committee",
       "decides": "may be interrupted",
-      "actor": "A member speaking"
+      "actor": "A member speaking",
+      "setting_restricts": false
     }
   ],
   "SO 139": [
@@ -512,7 +551,8 @@
       "deontic": "is",
       "setting": "If a closure motion is agreed to",
       "decides": "closes",
-      "actor": "the debate then in progress"
+      "actor": "the debate then in progress",
+      "setting_restricts": false
     }
   ],
   "SO 142": [
@@ -521,7 +561,8 @@
       "deontic": "is",
       "setting": "Where a further vote is called for",
       "decides": "a party vote is held unless the subject of the vote is to be treated as a conscience issue",
-      "actor": "the Speaker"
+      "actor": "the Speaker",
+      "setting_restricts": true
     }
   ],
   "SO 143": [
@@ -535,14 +576,16 @@
         "a leader",
         "whip",
         "the Speaker"
-      ]
+      ],
+      "setting_restricts": false
     },
     {
       "act_id": "pa-58",
       "deontic": "is",
       "setting": "In a party vote",
       "decides": "declares the result to the House",
-      "actor": "The Speaker"
+      "actor": "The Speaker",
+      "setting_restricts": false
     }
   ],
   "SO 145": [
@@ -563,7 +606,8 @@
       "deontic": "may",
       "setting": "if, during a party vote, a member wishes to cast a vote that differs from the votes cast by that member’s party",
       "decides": "may cast their vote separately",
-      "actor": "the member"
+      "actor": "the member",
+      "setting_restricts": true
     }
   ],
   "SO 147": [
@@ -572,7 +616,8 @@
       "deontic": "may",
       "setting": "if a member requests one and the Speaker considers that the decision on the party vote is so close that a personal vote may make a material difference to the result",
       "decides": "may be held following a party vote",
-      "actor": "A personal vote"
+      "actor": "A personal vote",
+      "setting_restricts": false
     }
   ],
   "SO 148": [
@@ -580,50 +625,57 @@
       "act_id": "pa-55",
       "deontic": "is",
       "setting": "In a personal vote",
-      "decides": "are rung for the period set out in Standing Order 149",
-      "actor": "the bells"
+      "decides": "all members present within the Chamber or the lobbies when the doors are locked must vote or record their abstentions",
+      "actor": "a member",
+      "setting_restricts": false
     },
     {
       "act_id": "pa-87",
       "deontic": "is",
       "setting": "In a personal vote",
       "decides": "directs the Ayes to go to the right, the Noes to the left, and abstentions to the Table",
-      "actor": "the Speaker"
+      "actor": "the Speaker",
+      "setting_restricts": false
     },
     {
       "act_id": "pa-83",
       "deontic": "is",
       "setting": "In a personal vote",
       "decides": "are closed and locked as soon after the bells have stopped as the Speaker directs",
-      "actor": "the doors"
+      "actor": "the doors",
+      "setting_restricts": false
     },
     {
       "act_id": "pa-84",
       "deontic": "is",
       "setting": "In a personal vote, as soon after the bells have stopped as the Speaker directs",
       "decides": "restates the question",
-      "actor": "the Speaker"
+      "actor": "the Speaker",
+      "setting_restricts": false
     },
     {
       "act_id": "pa-56",
       "deontic": "is",
       "setting": "In a personal vote",
       "decides": "counts all votes and abstentions and records members' names",
-      "actor": "the Clerk"
+      "actor": "the Clerk",
+      "setting_restricts": false
     },
     {
       "act_id": "pa-57",
       "deontic": "is",
       "setting": "In a personal vote",
       "decides": "records members' names",
-      "actor": "the Clerk"
+      "actor": "the Clerk",
+      "setting_restricts": false
     },
     {
       "act_id": "pa-58",
       "deontic": "is",
       "setting": "In a personal vote",
       "decides": "declares the result to the House",
-      "actor": "the Speaker"
+      "actor": "the Speaker",
+      "setting_restricts": false
     },
     {
       "act_id": "pa-86",
@@ -638,7 +690,8 @@
       "deontic": "is",
       "setting": "During a personal vote",
       "decides": "are rung under Standing Order 148(1)(a) for the following period",
-      "actor": "the bells"
+      "actor": "the bells",
+      "setting_restricts": false
     }
   ],
   "SO 152": [
@@ -647,14 +700,16 @@
       "deontic": "may",
       "setting": "During a personal vote",
       "decides": "may cast a proxy vote on behalf of another member",
-      "actor": "any member"
+      "actor": "any member",
+      "setting_restricts": true
     },
     {
       "act_id": "pa-645",
       "deontic": "may",
       "setting": "During a personal vote",
       "decides": "may cast a proxy vote on behalf of another member",
-      "actor": "any member"
+      "actor": "any member",
+      "setting_restricts": true
     },
     {
       "act_id": "pa-646",
@@ -683,7 +738,8 @@
       "deontic": "is",
       "setting": "If fewer than 20 members are present in person to vote or abstain on a personal vote",
       "decides": "is of no effect",
-      "actor": "that vote"
+      "actor": "that vote",
+      "setting_restricts": true
     }
   ],
   "SO 155": [
@@ -692,14 +748,16 @@
       "deontic": "is",
       "setting": "In the case of confusion or error concerning the result of a vote, unless any error can be otherwise corrected",
       "decides": "proceeds to a second vote",
-      "actor": "the House"
+      "actor": "the House",
+      "setting_restricts": true
     },
     {
       "act_id": "pa-129",
       "deontic": "may",
       "setting": "If the result of a vote has been inaccurately reported",
       "decides": "may correct it",
-      "actor": "the Speaker"
+      "actor": "the Speaker",
+      "setting_restricts": true
     }
   ],
   "SO 162": [
@@ -708,7 +766,8 @@
       "deontic": "must",
       "setting": "If the Speaker decides that the response should not be incorporated in the parliamentary record",
       "decides": "must inform the person concerned that no further action will be taken",
-      "actor": "the Speaker"
+      "actor": "the Speaker",
+      "setting_restricts": true
     }
   ],
   "SO 181": [
@@ -761,7 +820,8 @@
       "deontic": "may_not",
       "setting": "Without the express authority of the House",
       "decides": "may not inquire into, or make findings in respect of, allegations of crime by persons who are named or otherwise identifiable",
-      "actor": "a select committee"
+      "actor": "a select committee",
+      "setting_restricts": false
     }
   ],
   "SO 205": [
@@ -770,7 +830,8 @@
       "deontic": "may",
       "setting": "while the deputy chairperson is acting as chairperson, or absent from duty",
       "decides": "may appoint a member of the committee to act as deputy chairperson",
-      "actor": "A select committee"
+      "actor": "A select committee",
+      "setting_restricts": true
     },
     {
       "act_id": "pa-176",
@@ -783,7 +844,8 @@
       "deontic": "is",
       "setting": "while the deputy chairperson is—",
       "decides": "may appoint a member of the committee to act as deputy chairperson",
-      "actor": "A select committee"
+      "actor": "A select committee",
+      "setting_restricts": true
     }
   ],
   "SO 209": [
@@ -792,7 +854,8 @@
       "deontic": "must",
       "setting": "no later than the day before the meeting",
       "decides": "must be circulated",
-      "actor": "the clerk of the committee"
+      "actor": "the clerk of the committee",
+      "setting_restricts": false
     }
   ],
   "SO 210": [
@@ -809,7 +872,8 @@
       "deontic": "is",
       "setting": "that is the same in substance as a motion or amendment that was agreed to or defeated in a select committee",
       "decides": "may be proposed again in that committee in the same calendar year only by leave or if notice has been given",
-      "actor": "A motion or an amendment"
+      "actor": "A motion or an amendment",
+      "setting_restricts": true
     }
   ],
   "SO 212": [
@@ -826,7 +890,8 @@
       "deontic": "may",
       "setting": "during its consideration of a matter",
       "decides": "may seek the assistance of persons as advisers to the committee",
-      "actor": "A select committee"
+      "actor": "A select committee",
+      "setting_restricts": false
     }
   ],
   "SO 217": [
@@ -843,14 +908,16 @@
       "deontic": "may",
       "setting": "if that person's conduct is disorderly",
       "decides": "may order any stranger to withdraw from a meeting",
-      "actor": "The chairperson"
+      "actor": "The chairperson",
+      "setting_restricts": true
     },
     {
       "act_id": "pa-136",
       "deontic": "may",
       "setting": "if that member's conduct is disorderly",
       "decides": "may order any member (not being a member of the committee) to withdraw from a meeting",
-      "actor": "The chairperson"
+      "actor": "The chairperson",
+      "setting_restricts": true
     }
   ],
   "SO 249": [
@@ -859,7 +926,8 @@
       "deontic": "must",
       "setting": "when one or more members indicate a wish to do so",
       "decides": "must, in its report, include differing views",
-      "actor": "a select committee"
+      "actor": "a select committee",
+      "setting_restricts": false
     }
   ],
   "SO 250": [
@@ -868,7 +936,8 @@
       "deontic": "must",
       "setting": "As soon as practicable after a select committee has determined any findings to be included in a report to the House, and prior to the adoption of the report",
       "decides": "must be acquainted with any such findings and afforded a reasonable opportunity to respond to the committee on them",
-      "actor": "any person named in the report whose reputation may be seriously damaged by those findings"
+      "actor": "any person named in the report whose reputation may be seriously damaged by those findings",
+      "setting_restricts": false
     }
   ],
   "SO 252": [
@@ -877,7 +946,8 @@
       "deontic": "must",
       "setting": "When a day is fixed for the presentation of a select committee's report, unless the House or the Business Committee grants further time",
       "decides": "must be made on or before that day",
-      "actor": "the final report"
+      "actor": "the final report",
+      "setting_restricts": false
     },
     {
       "act_id": "pa-141",
@@ -887,7 +957,8 @@
       "actor": [
         "the House",
         "the Business Committee"
-      ]
+      ],
+      "setting_restricts": false
     }
   ],
   "SO 253": [
@@ -896,14 +967,16 @@
       "deontic": "is",
       "setting": "on any working day but no later than 1 pm on a day on which the House sits",
       "decides": "is presented by delivering it to the Clerk",
-      "actor": "A report of a select committee"
+      "actor": "A report of a select committee",
+      "setting_restricts": false
     },
     {
       "act_id": "pa-39",
       "deontic": "is",
       "setting": "Once a report has been presented",
       "decides": "is published under the authority of the House",
-      "actor": "A report"
+      "actor": "A report",
+      "setting_restricts": false
     }
   ],
   "SO 268": [
@@ -926,7 +999,8 @@
       "deontic": "is",
       "setting": "On every order for the reading of a bill",
       "decides": "is read",
-      "actor": "the title only"
+      "actor": "the title only",
+      "setting_restricts": false
     }
   ],
   "SO 277": [
@@ -935,7 +1009,8 @@
       "deontic": "may",
       "setting": "by consensus",
       "decides": "may jointly sponsor a member’s bill",
-      "actor": "Two or more members"
+      "actor": "Two or more members",
+      "setting_restricts": false
     }
   ],
   "SO 278": [
@@ -958,7 +1033,8 @@
       "deontic": "is",
       "setting": "A bill that has been withdrawn",
       "decides": "is discharged from further consideration by the House",
-      "actor": "The House"
+      "actor": "The House",
+      "setting_restricts": false
     }
   ],
   "SO 280": [
@@ -974,7 +1050,8 @@
       "act_id": "pa-50",
       "deontic": "may",
       "setting": "if the Clerk is satisfied that the bill—(a) contains no provisions that are inconsistent with, or unrelated to, the policy objectives or issues that were identified in the plan, and(b) was developed in accordance with the plan",
-      "decides": "may be introduced and passed in accordance with the arrangements determined by the Business Committee under Standing Order 280"
+      "decides": "may be introduced and passed in accordance with the arrangements determined by the Business Committee under Standing Order 280",
+      "setting_restricts": true
     }
   ],
   "SO 286": [
@@ -1005,7 +1082,8 @@
       "deontic": "is_not",
       "setting": "Subject to paragraph (5), if 61 or more members indicate support for a proposed member’s bill",
       "decides": "the bill is not introduced",
-      "actor": "the Clerk"
+      "actor": "the Clerk",
+      "setting_restricts": true
     }
   ],
   "SO 292": [
@@ -1021,7 +1099,8 @@
       "deontic": "must",
       "setting": "on the commencement of that member’s speech",
       "decides": "must nominate the select committee to consider the bill",
-      "actor": "The member moving the bill’s first reading"
+      "actor": "The member moving the bill’s first reading",
+      "setting_restricts": false
     }
   ],
   "SO 307": [
@@ -1030,7 +1109,8 @@
       "deontic": "is",
       "setting": "Subject to paragraphs (2) and (3)",
       "decides": "is set down for consideration in committee next sitting day",
-      "actor": "a bill"
+      "actor": "a bill",
+      "setting_restricts": false
     }
   ],
   "SO 314": [
@@ -1159,7 +1239,8 @@
       "deontic": "is",
       "setting": "Where a certificate is presented",
       "decides": "is out of order and no question is put on it",
-      "actor": "The Speaker"
+      "actor": "The Speaker",
+      "setting_restricts": false
     }
   ],
   "SO 338": [
@@ -1176,7 +1257,8 @@
       "deontic": "is",
       "setting": "After the second reading of the bill",
       "decides": "proceeds to the third reading immediately",
-      "actor": "the House"
+      "actor": "the House",
+      "setting_restricts": true
     },
     {
       "act_id": "pa-675",
@@ -1202,7 +1284,8 @@
       "act_id": "pa-24",
       "deontic": "is",
       "setting": "As the debate on the Votes within each portfolio area is reached",
-      "decides": "the question is proposed that the Votes within that portfolio area stand part"
+      "decides": "the question is proposed that the Votes within that portfolio area stand part",
+      "setting_restricts": true
     }
   ],
   "SO 349": [
@@ -1229,7 +1312,8 @@
       "deontic": "is",
       "setting": "After the second reading of an Appropriation (Supplementary Estimates) Bill",
       "decides": "proceeds to the third reading immediately",
-      "actor": "the House"
+      "actor": "the House",
+      "setting_restricts": true
     }
   ],
   "SO 365": [
@@ -1241,7 +1325,8 @@
       "actor": [
         "the leader of each party with six or more members",
         "a member authorised by the leader"
-      ]
+      ],
+      "setting_restricts": false
     }
   ],
   "SO 371": [],
@@ -1257,7 +1342,8 @@
       "deontic": "may",
       "setting": "after consulting the Petitions Committee",
       "decides": "may allow a petition to be accepted despite paragraph (1)",
-      "actor": "The Speaker"
+      "actor": "The Speaker",
+      "setting_restricts": false
     }
   ],
   "SO 376": [
@@ -1273,7 +1359,8 @@
       "deontic": "may",
       "setting": "Subject to paragraph (2)",
       "decides": "may present a petition to the House",
-      "actor": "any member"
+      "actor": "any member",
+      "setting_restricts": false
     },
     {
       "act_id": "pa-73",
@@ -1286,7 +1373,8 @@
       "deontic": "is",
       "setting": "Subject to paragraph (4)",
       "decides": "is presented to the House,—",
-      "actor": "the member"
+      "actor": "the member",
+      "setting_restricts": false
     }
   ],
   "SO 380": [
@@ -1301,14 +1389,16 @@
       "deontic": "is",
       "setting": "When a petition is referred to a Minister for response",
       "decides": "is discharged from the committee that was considering it",
-      "actor": "the petition"
+      "actor": "the petition",
+      "setting_restricts": true
     },
     {
       "act_id": "pa-110",
       "deontic": "is",
       "setting": "When a petition is referred to a Minister for response,—",
       "decides": "the Minister’s response is presented to the House by the Minister as a parliamentary paper",
-      "actor": "the Minister"
+      "actor": "the Minister",
+      "setting_restricts": true
     }
   ],
   "SO 381": [
@@ -1328,7 +1418,8 @@
       "deontic": "may",
       "setting": "If, by inadvertence, such a notice is accepted",
       "decides": "may be subsequently disallowed by the Speaker unless it is amended or revised so as to comply with the Standing Orders",
-      "actor": "the Speaker"
+      "actor": "the Speaker",
+      "setting_restricts": true
     },
     {
       "act_id": "pa-666",
@@ -1342,7 +1433,8 @@
       "deontic": "is",
       "setting": "Subject to the Standing Orders",
       "decides": "are taken at the time appointed by Standing Order 66",
-      "actor": "oral questions"
+      "actor": "oral questions",
+      "setting_restricts": false
     }
   ],
   "SO 397": [
@@ -1351,7 +1443,8 @@
       "deontic": "may",
       "setting": "At the discretion of the Speaker",
       "decides": "may be asked by any member to elucidate or clarify a matter raised in an oral question or in an answer given to a question",
-      "actor": "any member"
+      "actor": "any member",
+      "setting_restricts": false
     },
     {
       "act_id": "pa-80",
@@ -1365,7 +1458,8 @@
       "deontic": "may",
       "setting": "if, in the Speaker’s opinion, the matter—(a) is a particular case of recent occurrence, and(b) involves the administrative or ministerial responsibility of the Government, and(c) requires the immediate attention of the House and the Government",
       "decides": "may allow the urgent debate to be held",
-      "actor": "The Speaker"
+      "actor": "The Speaker",
+      "setting_restricts": true
     }
   ],
   "SO 400": [
@@ -1374,7 +1468,8 @@
       "deontic": "is",
       "setting": "At the start of an urgent debate",
       "decides": "moves that the House take note of the matter of urgent public importance",
-      "actor": "the member who applied for it"
+      "actor": "the member who applied for it",
+      "setting_restricts": false
     },
     {
       "act_id": "pa-677",
@@ -1401,7 +1496,8 @@
       "act_id": "pa-81",
       "deontic": "must",
       "setting": "In any case",
-      "decides": "a matter of privilege must be raised before the next sitting of the House or, if the matter relates to the proceedings of a select committee, before the commencement of the sitting of the House following the day of the next meeting of the committee concerned"
+      "decides": "a matter of privilege must be raised before the next sitting of the House or, if the matter relates to the proceedings of a select committee, before the commencement of the sitting of the House following the day of the next meeting of the committee concerned",
+      "setting_restricts": false
     }
   ],
   "SO 413": [
@@ -1418,7 +1514,8 @@
       "deontic": "is",
       "setting": "If the Speaker considers that a matter involves a question of privilege",
       "decides": "this is reported to the House at the first opportunity",
-      "actor": "the Speaker"
+      "actor": "the Speaker",
+      "setting_restricts": false
     },
     {
       "act_id": "pa-218",
@@ -1444,7 +1541,8 @@
       "actor": [
         "the Legislative Scrutiny Committee",
         "any committee while meeting jointly with the Legislative Scrutiny Committee"
-      ]
+      ],
+      "setting_restricts": false
     }
   ],
   "SO 296A": [
@@ -1458,14 +1556,16 @@
       "deontic": "is",
       "setting": "After a bill’s first reading, if the House has accorded urgency to the bill’s second reading",
       "decides": "may move “That the bill be set down for second reading immediately, without being considered by a select committee”",
-      "actor": "the member in charge of the bill"
+      "actor": "the member in charge of the bill",
+      "setting_restricts": true
     },
     {
       "act_id": "pa-324",
       "deontic": "is",
       "setting": "After a bill’s first reading, if the House has accorded urgency to the bill’s second reading",
       "decides": "may move “That the bill be set down for second reading immediately, without being considered by a select committee”",
-      "actor": "the member in charge of the bill"
+      "actor": "the member in charge of the bill",
+      "setting_restricts": true
     }
   ],
   "SO 338B": [
@@ -1488,7 +1588,8 @@
       "act_id": "pa-13",
       "deontic": "is",
       "setting": "Each Part or provision—",
-      "decides": "Each member: Multiple speeches of up to 5 minutes each, but not normally more than 2 consecutive speeches"
+      "decides": "Each member: Multiple speeches of up to 5 minutes each, but not normally more than 2 consecutive speeches",
+      "setting_restricts": false
     }
   ],
   "Appendix A table 2 row 15": [
@@ -1503,7 +1604,8 @@
       "act_id": "pa-13",
       "deontic": "is",
       "setting": "On second reading—",
-      "decides": "Each member: 10 minutes Whole debate: 2 hours"
+      "decides": "Each member: 10 minutes Whole debate: 2 hours",
+      "setting_restricts": true
     }
   ],
   "Appendix A table 3 row 11": [
@@ -1564,7 +1666,8 @@
       "deontic": "may",
       "setting": "Despite clause 1",
       "decides": "may prohibit the making of images or recordings during particular proceedings of that committee",
-      "actor": "a select committee"
+      "actor": "a select committee",
+      "setting_restricts": false
     }
   ],
   "Appendix D cl 8": [
@@ -1638,13 +1741,15 @@
       "act_id": "pa-224",
       "deontic": "is",
       "setting": "During the production of the official report",
-      "decides": "the content of debates is edited to make the report more readable, recognising the conventional difference between the spoken and the written word"
+      "decides": "the content of debates is edited to make the report more readable, recognising the conventional difference between the spoken and the written word",
+      "setting_restricts": false
     },
     {
       "act_id": "pa-225",
       "deontic": "must",
       "setting": "With the convergence of audio, video, and print publishing, and a more searchable service",
-      "decides": "a more verbatim approach is required"
+      "decides": "a more verbatim approach is required",
+      "setting_restricts": false
     }
   ],
   "5/5": [
@@ -1669,7 +1774,8 @@
       "actor": [
         "the Speaker",
         "the presiding officer"
-      ]
+      ],
+      "setting_restricts": false
     }
   ],
   "7/1": [
@@ -1728,7 +1834,8 @@
       "deontic": "may_not",
       "setting": "Once the House has agreed to pass a bill under urgency",
       "decides": "is not in order, since it is inconsistent with that decision",
-      "actor": "a motion to discharge the bill and refer it to a select committee"
+      "actor": "a motion to discharge the bill and refer it to a select committee",
+      "setting_restricts": true
     }
   ],
   "15/5": [
@@ -1736,7 +1843,8 @@
       "act_id": "pa-01",
       "deontic": "is",
       "setting": "The moment the Speaker gets an indication [which can be as simple as no one in the Government moving further business]",
-      "decides": "urgency terminates and—assuming that it is outside normal sitting hours—the House adjourns"
+      "decides": "urgency terminates and—assuming that it is outside normal sitting hours—the House adjourns",
+      "setting_restricts": true
     }
   ],
   "15/6": [
@@ -1753,13 +1861,15 @@
       "deontic": "may",
       "setting": "Exceptionally",
       "decides": "may be necessary for the House to continue sitting beyond midnight to pass a particularly urgent piece of legislation",
-      "actor": "the House"
+      "actor": "the House",
+      "setting_restricts": true
     },
     {
       "act_id": "pa-232",
       "deontic": "may",
       "setting": "To deal with these latter cases",
-      "decides": "provision is made [in the Standing Orders] for another motion, to be termed a motion for “extraordinary” urgency"
+      "decides": "provision is made [in the Standing Orders] for another motion, to be termed a motion for “extraordinary” urgency",
+      "setting_restricts": true
     }
   ],
   "18/6": [
@@ -1771,7 +1881,8 @@
       "actor": [
         "the party leaders and whips",
         "the Speaker"
-      ]
+      ],
+      "setting_restricts": true
     }
   ],
   "19/1": [
@@ -1780,7 +1891,8 @@
       "deontic": "may",
       "setting": "In terms of a member changing seats to make a contribution",
       "decides": "is speaking in the debate as part of another Minister’s team and I judge that to be in order",
-      "actor": "the Minister"
+      "actor": "the Minister",
+      "setting_restricts": false
     }
   ],
   "19/2": [
@@ -1804,7 +1916,8 @@
       "deontic": "is",
       "setting": "If members are making a point of order",
       "decides": "should indicate to the Chair where there has been a breach of the rules of the House",
-      "actor": "members"
+      "actor": "members",
+      "setting_restricts": false
     }
   ],
   "24/3": [
@@ -1812,7 +1925,8 @@
       "act_id": "pa-194",
       "deontic": "may_not",
       "setting": "Once a point of order has been decided",
-      "decides": "comment on the action taken is not allowed"
+      "decides": "comment on the action taken is not allowed",
+      "setting_restricts": false
     }
   ],
   "24/5": [
@@ -1826,7 +1940,8 @@
       "act_id": "pa-237",
       "deontic": "may",
       "setting": "where the point of order is decided in favour of the member speaking",
-      "decides": "it is fair to allow the member a little extra time"
+      "decides": "it is fair to allow the member a little extra time",
+      "setting_restricts": true
     }
   ],
   "25/6": [
@@ -1858,7 +1973,8 @@
       "deontic": "may",
       "setting": "if satisfied that an abuse is proceeding",
       "decides": "has an inherent authority to intervene",
-      "actor": "the Speaker"
+      "actor": "the Speaker",
+      "setting_restricts": true
     }
   ],
   "27/4": [
@@ -1867,7 +1983,8 @@
       "deontic": "must",
       "setting": "If a member quotes another member",
       "decides": "would require authentication of that, usually a statement in a newspaper report or perhaps a transcript of a radio or television programme",
-      "actor": "the Speaker"
+      "actor": "the Speaker",
+      "setting_restricts": false
     }
   ],
   "28/6": [
@@ -1884,7 +2001,8 @@
       "deontic": "must",
       "setting": "Before a motion is withdrawn",
       "decides": "must also be withdrawn",
-      "actor": "any amendment proposed to it"
+      "actor": "any amendment proposed to it",
+      "setting_restricts": false
     }
   ],
   "30/3": [
@@ -1917,7 +2035,8 @@
       "deontic": "is_not",
       "setting": "as soon as the presiding officer becomes aware of that fact",
       "decides": "should be terminated",
-      "actor": "the member’s speech"
+      "actor": "the member’s speech",
+      "setting_restricts": false
     }
   ],
   "32/1": [
@@ -1926,7 +2045,8 @@
       "deontic": "is_not",
       "setting": "[during the committee stage]",
       "decides": "is no right to a call [during the committee stage]",
-      "actor": "There"
+      "actor": "There",
+      "setting_restricts": true
     }
   ],
   "35/1": [
@@ -1992,7 +2112,8 @@
       "deontic": "is",
       "setting": "When a member claims to have been misrepresented",
       "decides": "is confined to the specific words which it is alleged have been misquoted",
-      "actor": "the member"
+      "actor": "the member",
+      "setting_restricts": false
     }
   ],
   "46/5": [
@@ -2001,7 +2122,8 @@
       "deontic": "may",
       "setting": "If the spouses or family members of members of Parliament hold political positions, commercial positions, or other public positions that are entirely separate from their relationship to the member",
       "decides": "may be referred to in debate",
-      "actor": "they"
+      "actor": "they",
+      "setting_restricts": true
     }
   ],
   "48/7": [
@@ -2047,7 +2169,8 @@
       "act_id": "pa-251",
       "deontic": "may",
       "setting": "When it is a split call [informally arranged between members or parties]",
-      "actor": "the member"
+      "actor": "the member",
+      "setting_restricts": true
     }
   ],
   "54/1": [
@@ -2070,7 +2193,8 @@
       "act_id": "pa-34",
       "deontic": "may",
       "setting": "In a time-limited debate, once those calls allocated by the Business Committee are exhausted or not sought",
-      "actor": "the call"
+      "actor": "the call",
+      "setting_restricts": true
     }
   ],
   "55/1": [
@@ -2108,7 +2232,8 @@
       "deontic": "must",
       "setting": "with regard to persons outside Parliament",
       "decides": "should be used",
-      "actor": "Temperate and decorous language"
+      "actor": "Temperate and decorous language",
+      "setting_restricts": true
     }
   ],
   "60/1": [],
@@ -2118,7 +2243,8 @@
       "deontic": "must",
       "setting": "if the chairperson directs a member to apologise in a certain way",
       "decides": "should apologise in that way",
-      "actor": "the member so directed"
+      "actor": "the member so directed",
+      "setting_restricts": true
     },
     {
       "act_id": "pa-185",
@@ -2170,7 +2296,8 @@
       "act_id": "pa-258",
       "deontic": "may",
       "setting": "In considering accepting the closure",
-      "actor": "the Chair"
+      "actor": "the Chair",
+      "setting_restricts": false
     }
   ],
   "68/1": [
@@ -2195,14 +2322,16 @@
       "deontic": "is",
       "setting": "If the closure motion is carried",
       "decides": "are also put immediately and decided without further amendment or debate",
-      "actor": "the main question and any properly proposed amendments tabled before the closure"
+      "actor": "the main question and any properly proposed amendments tabled before the closure",
+      "setting_restricts": true
     },
     {
       "act_id": "pa-125",
       "deontic": "may_not",
       "setting": "If the closure motion is carried",
       "decides": "are also put immediately and decided without further amendment or debate",
-      "actor": "the main question and any properly proposed amendments tabled before the closure"
+      "actor": "the main question and any properly proposed amendments tabled before the closure",
+      "setting_restricts": true
     }
   ],
   "69/1": [
@@ -2241,7 +2370,8 @@
       "deontic": "may",
       "setting": "In a clear case",
       "decides": "could refuse to allow a party vote to be held",
-      "actor": "the Chair"
+      "actor": "the Chair",
+      "setting_restricts": true
     }
   ],
   "70/5": [
@@ -2257,7 +2387,8 @@
       "deontic": "may",
       "setting": "Normally the expectation is that",
       "decides": "call for a further vote only if they wish to challenge the outcome and have given their voices in the minority",
-      "actor": "members"
+      "actor": "members",
+      "setting_restricts": false
     },
     {
       "act_id": "pa-15",
@@ -2286,7 +2417,8 @@
       "deontic": "is_not",
       "setting": "If, during a party vote, a party’s name is called by the Clerk and nobody answers",
       "decides": "is not counted",
-      "actor": "that party’s vote"
+      "actor": "that party’s vote",
+      "setting_restricts": true
     }
   ],
   "72/1": [
@@ -2303,7 +2435,8 @@
       "deontic": "must",
       "setting": "Without particular evidence",
       "decides": "must be taken",
-      "actor": "the word of whips or other people casting votes"
+      "actor": "the word of whips or other people casting votes",
+      "setting_restricts": false
     }
   ],
   "72/5": [
@@ -2318,7 +2451,8 @@
       "deontic": "may",
       "setting": "So long as they represent the particular party concerned",
       "decides": "may vote from any seat in the House",
-      "actor": "members"
+      "actor": "members",
+      "setting_restricts": false
     }
   ],
   "72/7": [
@@ -2334,7 +2468,8 @@
       "deontic": "may",
       "setting": "unless the member votes contrary to the party",
       "decides": "may cast a separate vote",
-      "actor": "the member"
+      "actor": "the member",
+      "setting_restricts": true
     }
   ],
   "74/1": [
@@ -2350,7 +2485,8 @@
       "deontic": "may",
       "setting": "If the voting sheets are handed back to the Clerk before the 7 minutes [during which the bell is being rung] are up—that is, before the doors are locked—and a member comes in and wants to vote",
       "decides": "may still vote",
-      "actor": "a member"
+      "actor": "a member",
+      "setting_restricts": true
     }
   ],
   "74/3": [
@@ -2383,14 +2519,16 @@
       "deontic": "may",
       "setting": "If a member does not want a general proxy to continue to be exercised",
       "decides": "terminate it or attach conditions to it",
-      "actor": "that member"
+      "actor": "that member",
+      "setting_restricts": false
     },
     {
       "act_id": "pa-266",
       "deontic": "may",
       "setting": "If a member does not want a general proxy to continue to be exercised",
       "decides": "terminate it or attach conditions to it",
-      "actor": "that member"
+      "actor": "that member",
+      "setting_restricts": false
     }
   ],
   "76/2": [
@@ -2450,14 +2588,16 @@
       "deontic": "is",
       "setting": "In committee, when a point of order is taken",
       "decides": "is stopped",
-      "actor": "the clock"
+      "actor": "the clock",
+      "setting_restricts": true
     },
     {
       "act_id": "pa-269",
       "deontic": "is_not",
       "setting": "when the Chair rises to point out to a member that the member is not being relevant",
       "decides": "the clock is not stopped",
-      "actor": "the Chair"
+      "actor": "the Chair",
+      "setting_restricts": true
     }
   ],
   "82/1": [
@@ -2465,7 +2605,8 @@
       "act_id": "pa-34",
       "deontic": "is",
       "setting": "In deciding who gets the call",
-      "actor": "members of a select committee [that considered the bill being debated]"
+      "actor": "members of a select committee [that considered the bill being debated]",
+      "setting_restricts": false
     }
   ],
   "82/4": [
@@ -2498,7 +2639,8 @@
       "deontic": "may",
       "setting": "If a committee has power to meet while the House is sitting",
       "decides": "it is up to the committee whether it exercises it",
-      "actor": "a committee"
+      "actor": "a committee",
+      "setting_restricts": true
     }
   ],
   "86/4": [
@@ -2507,7 +2649,8 @@
       "deontic": "may_not",
       "setting": "Once a committee has called a select committee meeting",
       "decides": "may not cancel it",
-      "actor": "the chairperson"
+      "actor": "the chairperson",
+      "setting_restricts": false
     }
   ],
   "86/5": [
@@ -2515,7 +2658,8 @@
       "act_id": "pa-168",
       "deontic": "may_not",
       "setting": "Unless all members of a committee are in agreement, or the House has specifically authorised a committee to do so",
-      "actor": "committees"
+      "actor": "committees",
+      "setting_restricts": false
     }
   ],
   "87/1": [
@@ -2579,7 +2723,8 @@
       "deontic": "must",
       "setting": "When a chairperson judges that a committee has effectively interrupted a hearing of evidence to discuss and make decisions about how to proceed",
       "decides": "should move into a closed session",
-      "actor": "the meeting"
+      "actor": "the meeting",
+      "setting_restricts": true
     }
   ],
   "93/1": [
@@ -2612,7 +2757,8 @@
       "deontic": "may_not",
       "setting": "The Speaker having ruled, at the request of a select committee on a ruling given by its chairperson",
       "decides": "is closed",
-      "actor": "the matter"
+      "actor": "the matter",
+      "setting_restricts": true
     }
   ],
   "94/6": [
@@ -2645,7 +2791,8 @@
       "deontic": "may_not",
       "setting": "When “Temporarily absent” means that it is expected that the member will return",
       "decides": "is not intended to allow a committee meeting to be inquorate for its final 10 minutes",
-      "actor": "[Standing Order 213(5)]"
+      "actor": "[Standing Order 213(5)]",
+      "setting_restricts": false
     }
   ],
   "95/6": [
@@ -2654,7 +2801,8 @@
       "deontic": "may",
       "setting": "When a select committee excludes a member for disorder",
       "decides": "may not exceed the remainder of the meeting held on that day",
-      "actor": "a select committee"
+      "actor": "a select committee",
+      "setting_restricts": false
     }
   ],
   "99/1": [
@@ -2678,7 +2826,8 @@
       "act_id": "pa-279",
       "deontic": "may",
       "setting": "In debating the report",
-      "actor": "members"
+      "actor": "members",
+      "setting_restricts": false
     }
   ],
   "102/1": [
@@ -2695,7 +2844,8 @@
       "deontic": "may",
       "setting": "When a select committee reports finally on an item of business",
       "decides": "become available to the public",
-      "actor": "the committee’s proceedings"
+      "actor": "the committee’s proceedings",
+      "setting_restricts": false
     }
   ],
   "103/3": [
@@ -2741,7 +2891,8 @@
       "deontic": "is",
       "setting": "The only proper course for the House to follow if it wants a report of a select committee amended",
       "decides": "to refer it back to the committee",
-      "actor": "the House"
+      "actor": "the House",
+      "setting_restricts": true
     }
   ],
   "108/3": [
@@ -2799,7 +2950,8 @@
       "deontic": "may_not",
       "setting": "as part of this debate",
       "decides": "can’t",
-      "actor": "She"
+      "actor": "She",
+      "setting_restricts": true
     }
   ],
   "115/4": [
@@ -2808,7 +2960,8 @@
       "deontic": "must",
       "setting": "before the bill can be referred to a select committee",
       "decides": "must be discharged",
-      "actor": "An order for the further consideration of a bill in committee"
+      "actor": "An order for the further consideration of a bill in committee",
+      "setting_restricts": false
     }
   ],
   "116/1": [
@@ -2857,7 +3010,8 @@
       "deontic": "is",
       "setting": "When a bill is reported back with amendments",
       "decides": "is made to carry out the reprinting work on the bill before it is reported back so that the reprinted copy is available as soon as the report is presented",
-      "actor": "every endeavour"
+      "actor": "every endeavour",
+      "setting_restricts": false
     }
   ],
   "120/4": [
@@ -2882,7 +3036,8 @@
       "deontic": "may",
       "setting": "on any subsequent day by motion without notice, and if the authority of the Crown has already been given to such bill no further recommendation is necessary",
       "decides": "May be revived",
-      "actor": "It"
+      "actor": "It",
+      "setting_restricts": false
     }
   ],
   "124/4": [
@@ -2891,7 +3046,8 @@
       "deontic": "must",
       "setting": "Bills of a similar nature [that have been associated] may be taken together for purposes of discussion",
       "decides": "must be put separately after the conclusion of the debate",
-      "actor": "the question for the second reading of each bill"
+      "actor": "the question for the second reading of each bill",
+      "setting_restricts": true
     }
   ],
   "126/8": [
@@ -2900,7 +3056,8 @@
       "deontic": "is",
       "setting": "Since leave has been declined [to address the bill’s five parts as one question]",
       "decides": "will stick very closely to each part for the rest of the debate",
-      "actor": "the committee"
+      "actor": "the committee",
+      "setting_restricts": true
     }
   ],
   "128/3": [
@@ -2909,7 +3066,8 @@
       "deontic": "is",
       "setting": "which are too vague",
       "decides": "are out of order",
-      "actor": "Amendments or parts of amendments"
+      "actor": "Amendments or parts of amendments",
+      "setting_restricts": false
     }
   ],
   "128/4": [
@@ -2950,14 +3108,16 @@
       "deontic": "is",
       "setting": "In committee, when no member wishes to speak further to a question, whether or not a closure has been moved",
       "decides": "proceeds to put all amendments of which notice has been given to the committee for decision",
-      "actor": "the Chairperson"
+      "actor": "the Chairperson",
+      "setting_restricts": true
     },
     {
       "act_id": "pa-125",
       "deontic": "may_not",
       "setting": "If members do not call",
       "decides": "there can be no further debate on the clause",
-      "actor": "members"
+      "actor": "members",
+      "setting_restricts": true
     }
   ],
   "133/5": [
@@ -2966,7 +3126,8 @@
       "deontic": "is",
       "setting": "Once the debate on a part concludes",
       "decides": "is that the part stand part",
-      "actor": "the motion that is then put"
+      "actor": "the motion that is then put",
+      "setting_restricts": true
     },
     {
       "act_id": "pa-125",
@@ -2980,7 +3141,8 @@
       "deontic": "may",
       "setting": "where it does not detract from the intent of the amendments",
       "decides": "allows the grouping of a member’s amendments",
-      "actor": "[Standing Order 315(3)]"
+      "actor": "[Standing Order 315(3)]",
+      "setting_restricts": false
     }
   ],
   "135/2": [
@@ -2989,7 +3151,8 @@
       "deontic": "is",
       "setting": "Where two members wish to move the recommittal of a bill",
       "decides": "has prior right to the call",
-      "actor": "the Minister in charge of the bill"
+      "actor": "the Minister in charge of the bill",
+      "setting_restricts": true
     }
   ],
   "136/7": [
@@ -3012,7 +3175,8 @@
       "deontic": "may",
       "setting": "During this third reading debate [of a bill passed through all stages under urgency]",
       "decides": "will allow a much wider and looser approach than is normally the case at the third reading stage of a bill",
-      "actor": "I"
+      "actor": "I",
+      "setting_restricts": true
     }
   ],
   "137/2": [
@@ -3029,7 +3193,8 @@
       "deontic": "may_not",
       "setting": "On the third reading of a bill",
       "decides": "cannot discuss—(1) any matter not included in the clauses of the bill; (2) a clause that was ruled out of order by the Speaker; (3) the merits of an amendment proposed by the member and ruled out of order in committee; (4) the provisions of a bill about to be introduced; (5) a scheme foreign to the one proposed in the bill; (6) nor may a member go through the bill clause by clause",
-      "actor": "a member"
+      "actor": "a member",
+      "setting_restricts": true
     }
   ],
   "138/1": [
@@ -3054,7 +3219,8 @@
       "deontic": "may_not",
       "setting": "If a bill is a detailed technical bill and the committee stage took that form",
       "decides": "will not be permitted",
-      "actor": "broad dissertations on expanded subjects"
+      "actor": "broad dissertations on expanded subjects",
+      "setting_restricts": true
     }
   ],
   "139/1": [
@@ -3063,14 +3229,16 @@
       "deontic": "must",
       "setting": "if there is any possibility that the amendment may have an impact on the fiscal aggregates",
       "decides": "is on a member proposing to move an amendment to a bill to give 24 hours’ notice",
-      "actor": "a member proposing to move an amendment to a bill"
+      "actor": "a member proposing to move an amendment to a bill",
+      "setting_restricts": true
     },
     {
       "act_id": "pa-184",
       "deontic": "is",
       "setting": "If there is doubt about whether a proposed amendment may have more than a minor impact and 24 hours’ notice has not been given",
       "decides": "should be ruled out",
-      "actor": "the proposed amendment or change"
+      "actor": "the proposed amendment or change",
+      "setting_restricts": true
     }
   ],
   "139/2": [
@@ -3127,7 +3295,8 @@
       "deontic": "must",
       "setting": "If a Minister whose Estimates are being debated is in the Chamber",
       "decides": "must be in the Minister’s chair",
-      "actor": "that Minister"
+      "actor": "that Minister",
+      "setting_restricts": true
     }
   ],
   "143/5": [
@@ -3136,7 +3305,8 @@
       "deontic": "is",
       "setting": "If the member has a short, specific question [in the Estimates debate]",
       "decides": "should try and answer it in a short, specific way",
-      "actor": "the Minister"
+      "actor": "the Minister",
+      "setting_restricts": true
     }
   ],
   "143/6": [
@@ -3145,7 +3315,8 @@
       "deontic": "may",
       "setting": "[When the Business Committee has determined that all Votes are available for debate, with debate organised by portfolios]",
       "decides": "is in order for any member to ask a Minister any question in the Estimates debate",
-      "actor": "any member"
+      "actor": "any member",
+      "setting_restricts": true
     }
   ],
   "145/2": [
@@ -3154,7 +3325,8 @@
       "deontic": "is",
       "setting": "In debating Vote State-Owned Enterprises",
       "decides": "is confined to matters set out in the Estimates and the proposed appropriations",
-      "actor": "the discussion"
+      "actor": "the discussion",
+      "setting_restricts": true
     }
   ],
   "147/3": [
@@ -3163,7 +3335,8 @@
       "deontic": "is",
       "setting": "As chairperson of the select committee",
       "decides": "are to report back to the committee according to the reports",
-      "actor": "you"
+      "actor": "you",
+      "setting_restricts": false
     }
   ],
   "147/4": [
@@ -3180,7 +3353,8 @@
       "deontic": "is",
       "setting": "The purpose of the annual reviews carried out by select committees",
       "decides": "is to consider whether individual departments and Offices of Parliament are performing as intended—that is, whether their actual performance, both in supplying services and in managing their balance sheets and other assets, is consistent with forecast performance",
-      "actor": "select committees"
+      "actor": "select committees",
+      "setting_restricts": false
     }
   ],
   "151/1": [
@@ -3189,7 +3363,8 @@
       "deontic": "is",
       "setting": "Under [Standing Order 366]",
       "decides": "has no absolute right—as members have to correct words under [Standing Order 111]—but seeks the leave of the House",
-      "actor": "A member"
+      "actor": "A member",
+      "setting_restricts": false
     }
   ],
   "151/2": [
@@ -3238,7 +3413,8 @@
       "deontic": "may_not",
       "setting": "As long as the member who made a personal statement remains a member of the House",
       "decides": "may not be debated or otherwise challenged",
-      "actor": "the member’s personal explanation"
+      "actor": "the member’s personal explanation",
+      "setting_restricts": false
     }
   ],
   "154/3": [
@@ -3255,7 +3431,8 @@
       "deontic": "may",
       "setting": "The fact that a member makes a personal explanation with the leave of the House",
       "decides": "does not deny another member the right to discuss comments made by the first member or by any other member",
-      "actor": "another member"
+      "actor": "another member",
+      "setting_restricts": true
     }
   ],
   "154/5": [
@@ -3297,7 +3474,8 @@
       "deontic": "may",
       "setting": "if there was a substantial and material change in the circumstances that led to the petition; or substantial and material new evidence that came to light",
       "decides": "would only be allowed",
-      "actor": "A new petition that was substantially the same as one reported to the House (or referred to a Minister)"
+      "actor": "A new petition that was substantially the same as one reported to the House (or referred to a Minister)",
+      "setting_restricts": true
     }
   ],
   "160/1": [],
@@ -3331,7 +3509,8 @@
       "deontic": "may",
       "setting": "provided that he or she has the authority of that other member to do so",
       "decides": "may lodge a question in the name of another member",
-      "actor": "A member"
+      "actor": "A member",
+      "setting_restricts": false
     }
   ],
   "170/1": [
@@ -3356,7 +3535,8 @@
       "deontic": "may_not",
       "setting": "The primary condition of asking a question of a Minister is that",
       "decides": "has ministerial responsibility for the subject matter of the question",
-      "actor": "the Minister"
+      "actor": "the Minister",
+      "setting_restricts": false
     }
   ],
   "174/1": [
@@ -3365,7 +3545,8 @@
       "deontic": "is",
       "setting": "A connection having been made to a matter of ministerial responsibility",
       "decides": "should be given",
-      "actor": "an informative answer"
+      "actor": "an informative answer",
+      "setting_restricts": false
     }
   ],
   "184/1": [
@@ -3433,7 +3614,8 @@
       "act_id": "pa-666",
       "deontic": "may_not",
       "setting": "When opinions are sought that in effect are asking for a legal interpretation",
-      "decides": "Opinions that in effect are asking for a legal interpretation are not permitted under Standing Orders"
+      "decides": "Opinions that in effect are asking for a legal interpretation are not permitted under Standing Orders",
+      "setting_restricts": false
     }
   ],
   "187/6": [
@@ -3442,7 +3624,8 @@
       "deontic": "may_not",
       "setting": "If a question ends with “if not, why not?”",
       "decides": "must only have one preceding leg",
-      "actor": "A question"
+      "actor": "A question",
+      "setting_restricts": true
     }
   ],
   "188/2": [],
@@ -3460,7 +3643,8 @@
       "deontic": "must",
       "setting": "up until the commencement of question time",
       "decides": "should be raised with the Clerk’s Office",
-      "actor": "All issues relating to the acceptance of a question"
+      "actor": "All issues relating to the acceptance of a question",
+      "setting_restricts": false
     }
   ],
   "189/3": [
@@ -3508,7 +3692,8 @@
       "deontic": "is",
       "setting": "If possible",
       "decides": "should be resolved by 11.30 a.m. when the oral questions for the day are published to the Parliament website",
-      "actor": "doubts about the wording of a question"
+      "actor": "doubts about the wording of a question",
+      "setting_restricts": false
     }
   ],
   "193/3": [
@@ -3541,7 +3726,8 @@
       "deontic": "may",
       "setting": "if that member so desires",
       "decides": "to substitute for that member in asking the first supplementary",
-      "actor": "another member on the same side of the House as the member who asked the question"
+      "actor": "another member on the same side of the House as the member who asked the question",
+      "setting_restricts": false
     }
   ],
   "194/7": [
@@ -3561,7 +3747,8 @@
       "deontic": "is",
       "setting": "When members trade their supplementary questions",
       "decides": "should give the Speaker notice of that fact before they rise to their feet",
-      "actor": "members"
+      "actor": "members",
+      "setting_restricts": true
     }
   ],
   "195/3": [
@@ -3593,7 +3780,7 @@
       "act_id": "pa-182",
       "deontic": "may",
       "decides": "cannot force a Minister to give an answer to a question and has no responsibility for the quality of the answer that is given nor its content",
-      "actor": "The Speaker"
+      "actor": "a Minister"
     }
   ],
   "200/5": [
@@ -3707,7 +3894,8 @@
       "deontic": "may_not",
       "setting": "under our system of government",
       "decides": "is not a matter of ministerial responsibility",
-      "actor": "the decision to prosecute or not"
+      "actor": "the decision to prosecute or not",
+      "setting_restricts": false
     }
   ],
   "221/3": [
@@ -3750,7 +3938,8 @@
       "deontic": "may",
       "setting": "if the member is not here for any reason",
       "decides": "can equally be moved by somebody else",
-      "actor": "somebody else"
+      "actor": "somebody else",
+      "setting_restricts": true
     }
   ],
   "227/3": [
@@ -3759,7 +3948,8 @@
       "deontic": "is",
       "setting": "regardless of who initiates the debate",
       "decides": "goes to a Minister",
-      "actor": "The second call in an urgent debate"
+      "actor": "The second call in an urgent debate",
+      "setting_restricts": false
     }
   ],
   "229/2": [
@@ -3768,7 +3958,8 @@
       "deontic": "may_not",
       "setting": "If no notice is taken at the time of an alleged breach of order",
       "decides": "cannot afterwards be raised as a matter of privilege",
-      "actor": "an alleged breach of order"
+      "actor": "an alleged breach of order",
+      "setting_restricts": false
     }
   ],
   "230/1": [
@@ -3785,7 +3976,8 @@
       "deontic": "may_not",
       "setting": "Once the matter [of privilege] is before the Speaker",
       "decides": "it is inappropriate for it to be raised in the House in any way whatsoever",
-      "actor": "the matter [of privilege]"
+      "actor": "the matter [of privilege]",
+      "setting_restricts": true
     }
   ],
   "231/2": [
@@ -3810,7 +4002,8 @@
       "deontic": "is",
       "setting": "when an incident occurs at a select committee that may involve a matter of privilege",
       "decides": "is raised with the committee",
-      "actor": "it"
+      "actor": "an incident at a select committee",
+      "setting_restricts": true
     }
   ],
   "234/3": [
@@ -3825,7 +4018,8 @@
       "deontic": "may",
       "setting": "if the newspaper paragraphs complained of are the same in more than one newspaper",
       "decides": "may be taken together",
-      "actor": "they"
+      "actor": "they",
+      "setting_restricts": true
     }
   ],
   "244/2": [
@@ -3834,7 +4028,8 @@
       "deontic": "may_not",
       "setting": "As appointments to the Intelligence and Security Committee are made on the nomination of the Prime Minister and the Leader of the Opposition and are submitted to the House for endorsement only",
       "decides": "cannot amend the nominations",
-      "actor": "the House"
+      "actor": "the House",
+      "setting_restricts": false
     }
   ],
   "244/3": [
@@ -3850,7 +4045,8 @@
       "act_id": "pa-184",
       "deontic": "is",
       "setting": "If it appears to the Speaker that it has not been carried out",
-      "decides": "should be ruled out of order"
+      "decides": "should be ruled out of order",
+      "setting_restricts": true
     }
   ],
   "245/5": [
@@ -3858,7 +4054,8 @@
       "act_id": "pa-319",
       "deontic": "nothing_requires",
       "setting": "unlike what is required for the Intelligence and Security Committee",
-      "decides": "is not essential"
+      "decides": "is not essential",
+      "setting_restricts": false
     }
   ],
   "247/2": [
@@ -3866,7 +4063,8 @@
       "act_id": "pa-211",
       "deontic": "is",
       "setting": "In a doubtful case",
-      "decides": "will involve consideration by the Privileges Committee and the House"
+      "decides": "will involve consideration by the Privileges Committee and the House",
+      "setting_restricts": true
     }
   ],
   "SO 4": [
@@ -3893,7 +4091,8 @@
       "deontic": "must",
       "setting": "in speaking to the motion",
       "decides": "must inform the House with some particularity of the circumstances that warrant the proposed suspension",
-      "actor": "The member moving a suspension motion"
+      "actor": "The member moving a suspension motion",
+      "setting_restricts": false
     },
     {
       "act_id": "pa-20",
@@ -3922,7 +4121,8 @@
       "deontic": "is",
       "setting": "on being elected by the House",
       "decides": "takes the Chair as Speaker-Elect",
-      "actor": "A member"
+      "actor": "A member",
+      "setting_restricts": false
     },
     {
       "act_id": "pa-90",
@@ -3937,7 +4137,8 @@
       "deontic": "is",
       "setting": "After electing a Speaker",
       "decides": "adjourns until the time indicated by the Governor-General for the delivery of the Speech from the Throne",
-      "actor": "the House"
+      "actor": "the House",
+      "setting_restricts": true
     }
   ],
   "SO 26": [
@@ -3946,14 +4147,16 @@
       "deontic": "is",
       "setting": "When, during the term of Parliament, the office of Speaker becomes vacant",
       "decides": "proceeds to the election of a Speaker as prescribed in Standing Orders 16 to 22",
-      "actor": "the House"
+      "actor": "the House",
+      "setting_restricts": true
     },
     {
       "act_id": "pa-01",
       "deontic": "is",
-      "setting": "After electing a Speaker",
+      "setting": "After electing a Speaker when the office of Speaker becomes vacant",
       "decides": "adjourns until the next sitting day",
-      "actor": "the House"
+      "actor": "the House",
+      "setting_restricts": true
     }
   ],
   "SO 29": [
@@ -3968,21 +4171,24 @@
       "deontic": "is",
       "setting": "while presiding over the House",
       "decides": "performs the duties and exercises the authority of the Speaker",
-      "actor": "An Assistant Speaker"
+      "actor": "An Assistant Speaker",
+      "setting_restricts": true
     },
     {
       "act_id": "pa-43",
       "deontic": "is",
       "setting": "while presiding over the House",
       "decides": "performs the duties and exercises the authority of the Speaker",
-      "actor": "An Assistant Speaker"
+      "actor": "An Assistant Speaker",
+      "setting_restricts": true
     },
     {
       "act_id": "pa-42",
       "deontic": "may",
       "setting": "during an adjournment of the House, if both the Speaker and the Deputy Speaker are absent from duty (for whatever reason)",
       "decides": "may perform all duties and exercise the authority of the Speaker",
-      "actor": "An Assistant Speaker"
+      "actor": "An Assistant Speaker",
+      "setting_restricts": true
     }
   ],
   "SO 31": [
@@ -4005,7 +4211,8 @@
       "deontic": "is",
       "setting": "Where the proceedings of a committee are temporarily suspended under paragraph (1)(a) or (b)",
       "decides": "automatically resumes the Chair",
-      "actor": "the Speaker"
+      "actor": "the Speaker",
+      "setting_restricts": true
     }
   ],
   "SO 213": [
@@ -4014,7 +4221,8 @@
       "deontic": "is",
       "setting": "If there is no quorum present within 10 minutes of the time for a meeting to commence",
       "decides": "is adjourned",
-      "actor": "the meeting"
+      "actor": "the meeting",
+      "setting_restricts": true
     }
   ],
   "SO 282": [],
@@ -4038,7 +4246,8 @@
       "deontic": "is",
       "setting": "Where practicable",
       "decides": "is made available, subject to paragraph (3A)",
-      "actor": "official coverage of evidence heard in public by select committees"
+      "actor": "official coverage of evidence heard in public by select committees",
+      "setting_restricts": false
     },
     {
       "act_id": "pa-635",
@@ -4057,21 +4266,24 @@
       "deontic": "must",
       "setting": "If the availability of official coverage is delayed or altered under paragraph (3A) on the Clerk’s own initiative",
       "decides": "must consult the committee concerned",
-      "actor": "the Clerk"
+      "actor": "the Clerk",
+      "setting_restricts": true
     },
     {
       "act_id": "pa-638",
       "deontic": "must",
       "setting": "If the availability of official coverage is delayed or altered under paragraph (3A) on the Clerk’s own initiative",
       "decides": "take the committee’s views into account in deciding whether any delay or alteration should be continued",
-      "actor": "the Clerk"
+      "actor": "the Clerk",
+      "setting_restricts": true
     },
     {
       "act_id": "pa-639",
       "deontic": "must",
       "setting": "any time the availability of official coverage is delayed or altered under paragraph (3A)",
       "decides": "must inform the Speaker",
-      "actor": "The Clerk"
+      "actor": "The Clerk",
+      "setting_restricts": true
     },
     {
       "act_id": "pa-640",
@@ -4110,7 +4322,8 @@
       "deontic": "is",
       "setting": "If any question arises as to the classification of a bill",
       "decides": "decides the matter",
-      "actor": "the Speaker"
+      "actor": "the Speaker",
+      "setting_restricts": false
     }
   ],
   "SO 208": [],
@@ -4464,7 +4677,8 @@
       "deontic": "is",
       "setting": "subject to paragraph (2) and Standing Order 12",
       "decides": "maintains custody of the Journals and of all petitions and papers presented and all records belonging to the House",
-      "actor": "The Clerk"
+      "actor": "The Clerk",
+      "setting_restricts": false
     }
   ],
   "SO 12": [
@@ -4481,7 +4695,8 @@
       "deontic": "may",
       "setting": "Despite Standing Order 14",
       "decides": "may permit the member to be sworn in by taking the oath or making the affirmation required by law",
-      "actor": "the Speaker"
+      "actor": "the Speaker",
+      "setting_restricts": false
     }
   ],
   "SO 15": [
@@ -4490,7 +4705,8 @@
       "deontic": "is",
       "setting": "On the second day of the meeting of a new Parliament and on the first day of each subsequent session of Parliament",
       "decides": "reads a prayer to the House and reports the Speaker’s confirmation in office and any other communication from the Governor-General",
-      "actor": "the Speaker"
+      "actor": "the Speaker",
+      "setting_restricts": true
     }
   ],
   "SO 16": [
@@ -4499,7 +4715,8 @@
       "deontic": "is",
       "setting": "For the purposes of the election of a Speaker",
       "decides": "acts as chairperson and calls for nominations",
-      "actor": "the Clerk"
+      "actor": "the Clerk",
+      "setting_restricts": false
     }
   ],
   "SO 17": [
@@ -4516,7 +4733,8 @@
       "deontic": "is",
       "setting": "If only one member is nominated for election as Speaker",
       "decides": "declares that member elected",
-      "actor": "the Clerk"
+      "actor": "the Clerk",
+      "setting_restricts": true
     }
   ],
   "SO 24": [
@@ -4525,7 +4743,8 @@
       "deontic": "is",
       "setting": "On being confirmed by the Governor-General as Speaker of a new Parliament",
       "decides": "lays claim to all the House’s privileges; especially to freedom of speech in debate, to free access to the Governor-General whenever occasion may require it, and that the most favourable construction may be put on all the House’s proceedings",
-      "actor": "the Speaker"
+      "actor": "the Speaker",
+      "setting_restricts": true
     }
   ],
   "SO 25": [
@@ -4550,7 +4769,8 @@
       "deontic": "is",
       "setting": "When a vacancy occurs in the office of Deputy Speaker or Assistant Speaker",
       "decides": "appoints a new Deputy Speaker or Assistant Speaker",
-      "actor": "the House"
+      "actor": "the House",
+      "setting_restricts": true
     }
   ],
   "SO 33": [
@@ -4559,7 +4779,8 @@
       "deontic": "may",
       "setting": "In the absence of the Speaker",
       "decides": "may take the Chair",
-      "actor": "the Deputy Speaker or an Assistant Speaker"
+      "actor": "the Deputy Speaker or an Assistant Speaker",
+      "setting_restricts": true
     }
   ],
   "SO 34": [
@@ -4568,7 +4789,8 @@
       "deontic": "may",
       "setting": "on being asked",
       "decides": "may take the Chair as temporary Speaker",
-      "actor": "The member"
+      "actor": "The member",
+      "setting_restricts": true
     }
   ],
   "SO 35": [
@@ -4577,7 +4799,8 @@
       "deontic": "is",
       "setting": "subject to paragraph (3)",
       "decides": "is entitled to be recognised as a party for parliamentary purposes",
-      "actor": "Every political party registered under Part 4 of the Electoral Act 1993, and in whose interest a member was elected at the preceding general election or at any subsequent by-election"
+      "actor": "Every political party registered under Part 4 of the Electoral Act 1993, and in whose interest a member was elected at the preceding general election or at any subsequent by-election",
+      "setting_restricts": false
     }
   ],
   "SO 36": [
@@ -4661,7 +4884,8 @@
       "deontic": "may",
       "setting": "On behalf of the House",
       "decides": "controls admission to the Chamber, the lobbies, and the galleries",
-      "actor": "the Speaker"
+      "actor": "the Speaker",
+      "setting_restricts": false
     }
   ],
   "SO 46": [
@@ -4678,7 +4902,8 @@
       "deontic": "may",
       "setting": "Whenever the House is adjourned and it appears to the Prime Minister desirable in the public interest that the House should sit at an earlier time than that to which it is adjourned",
       "decides": "may inform the Speaker that the House should sit at an earlier time",
-      "actor": "the Prime Minister"
+      "actor": "the Prime Minister",
+      "setting_restricts": true
     }
   ],
   "SO 56": [
@@ -4703,7 +4928,8 @@
       "deontic": "may",
       "setting": "If the House agrees to accord urgency to business",
       "decides": "may be proceeded with to a completion at that sitting of the House",
-      "actor": "that business"
+      "actor": "that business",
+      "setting_restricts": true
     }
   ],
   "SO 59": [
@@ -4712,7 +4938,8 @@
       "deontic": "may",
       "setting": "After urgency has been accorded",
       "decides": "may transact only the business to which urgency was accorded",
-      "actor": "the House"
+      "actor": "the House",
+      "setting_restricts": true
     }
   ],
   "SO 60": [
@@ -4721,7 +4948,8 @@
       "deontic": "may",
       "setting": "after the House has accorded urgency",
       "decides": "may move, without notice, a motion to accord extraordinary urgency to some or all of the business being considered under urgency",
-      "actor": "a Minister"
+      "actor": "a Minister",
+      "setting_restricts": true
     }
   ],
   "SO 62": [
@@ -4730,14 +4958,16 @@
       "deontic": "is",
       "setting": "On taking the Chair at the commencement of each sitting",
       "decides": "reads a prayer to the House",
-      "actor": "the Speaker"
+      "actor": "the Speaker",
+      "setting_restricts": false
     },
     {
       "act_id": "pa-90",
       "deontic": "is",
       "setting": "On taking the Chair at the commencement of each sitting",
       "decides": "is placed upon the Table",
-      "actor": "the Mace"
+      "actor": "the Mace",
+      "setting_restricts": false
     }
   ],
   "SO 63": [
@@ -4746,7 +4976,8 @@
       "deontic": "is",
       "setting": "At each sitting",
       "decides": "transacts its business in the order shown on the Order Paper",
-      "actor": "the House"
+      "actor": "the House",
+      "setting_restricts": false
     }
   ],
   "SO 64": [
@@ -4763,7 +4994,8 @@
       "deontic": "is",
       "setting": "subject to any requirements in the Standing Orders that a particular debate be taken ahead of other Government orders of the day",
       "decides": "decides the order in which Government orders of the day are arranged on the Order Paper",
-      "actor": "The Government"
+      "actor": "The Government",
+      "setting_restricts": false
     }
   ],
   "SO 70": [
@@ -4780,7 +5012,8 @@
       "deontic": "is",
       "setting": "Subject to paragraph (2)",
       "decides": "are arranged in the following order:\n\n1. third reading of bills\n\n2. committee stage of bills\n\n3. second reading of bills\n\n4. first reading of bills\n\n5. consideration of reports of committees\n\n6. notices of motion",
-      "actor": "members’ orders of the day"
+      "actor": "members’ orders of the day",
+      "setting_restricts": false
     }
   ],
   "SO 73": [
@@ -4811,7 +5044,8 @@
       "deontic": "is",
       "setting": "At a Tuesday and aThursday sitting, and on any other day specially appointed by the House or the Business Committee to be a sitting day",
       "decides": "are taken ahead of private and local orders of the day and members’ orders of the day",
-      "actor": "Government orders of the day"
+      "actor": "Government orders of the day",
+      "setting_restricts": true
     }
   ],
   "SO 76": [
@@ -4820,7 +5054,8 @@
       "deontic": "is",
       "setting": "For every alternate Wednesday sitting is a members’ day",
       "decides": "take precedence over Government orders of the day",
-      "actor": "private and local orders of the day and members’ orders of the day"
+      "actor": "private and local orders of the day and members’ orders of the day",
+      "setting_restricts": true
     }
   ],
   "SO 78": [
@@ -4861,7 +5096,8 @@
       "deontic": "may",
       "setting": "After receiving a proposal from the Prime Minister",
       "decides": "may determine arrangements for a State occasion",
-      "actor": "the Business Committee"
+      "actor": "the Business Committee",
+      "setting_restricts": true
     }
   ],
   "SO 84": [
@@ -4878,7 +5114,8 @@
       "deontic": "must",
       "setting": "Except when voting",
       "decides": "must make an acknowledgement to the Chair on entering and leaving the Chamber",
-      "actor": "members"
+      "actor": "members",
+      "setting_restricts": false
     }
   ],
   "SO 87": [
@@ -4887,7 +5124,8 @@
       "deontic": "must",
       "setting": "except when speaking in debate or voting",
       "decides": "must be seated when they are in the Chamber",
-      "actor": "Members"
+      "actor": "Members",
+      "setting_restricts": false
     }
   ],
   "SO 88": [
@@ -4896,7 +5134,8 @@
       "deontic": "is",
       "setting": "When the Speaker is about to leave the Chamber at the conclusion of a sitting",
       "decides": "rise in their places and remain standing until the Speaker has left the Chamber",
-      "actor": "members"
+      "actor": "members",
+      "setting_restricts": false
     }
   ],
   "SO 90": [
@@ -4913,7 +5152,8 @@
       "deontic": "is",
       "setting": "Whenever a member has been named",
       "decides": "immediately puts a question, “That [such member] be suspended from the service of the House”",
-      "actor": "the Speaker"
+      "actor": "the Speaker",
+      "setting_restricts": false
     }
   ],
   "SO 94": [
@@ -4922,7 +5162,8 @@
       "deontic": "is",
       "setting": "If a member is suspended under Standing Order 92",
       "decides": "is—\n\n(a) the day on which the House resolves to suspend the member, and\n\n(b) the following additional days, depending on the number of occasions in that term of Parliament on which the member has been suspended under Standing Order 92:\n\n(i) on the first occasion, the next day on which a sitting commences, or\n\n(ii) on the second occasion, 6 days, commencing on the next sitting day, or\n\n(iii) on the third or a subsequent occasion, 27 days, commencing on the next sitting day",
-      "actor": "the period for which the member is suspended"
+      "actor": "the period for which the member is suspended",
+      "setting_restricts": false
     }
   ],
   "SO 95": [
@@ -4931,7 +5172,8 @@
       "deontic": "is",
       "setting": "If any member who is suspended under Standing Order 92 refuses to obey a direction of the Speaker to leave the Chamber",
       "decides": "is, without any further question being put, suspended from the service of the House for the remainder of the calendar year",
-      "actor": "that member"
+      "actor": "that member",
+      "setting_restricts": true
     }
   ],
   "SO 96": [
@@ -4940,7 +5182,8 @@
       "deontic": "may_not",
       "setting": "who is suspended from the service of the House",
       "decides": "may not enter the Chamber, vote, serve on a committee, or lodge questions or notices of motion.",
-      "actor": "A member"
+      "actor": "A member",
+      "setting_restricts": true
     },
     {
       "act_id": "pa-14",
@@ -4955,7 +5198,8 @@
       "deontic": "may",
       "setting": "Subject to paragraph (2), notice of a motion a member intends to move",
       "decides": "may be given",
-      "actor": "any member"
+      "actor": "any member",
+      "setting_restricts": false
     }
   ],
   "SO 101": [
@@ -4964,7 +5208,8 @@
       "deontic": "is",
       "setting": "Subject to Standing Orders 329, 331, and 332",
       "decides": "lapse and are struck off the Order Paper",
-      "actor": "all members’ notices of motion that have not been dealt with within one week of their first appearance on the Order Paper"
+      "actor": "all members’ notices of motion that have not been dealt with within one week of their first appearance on the Order Paper",
+      "setting_restricts": false
     }
   ],
   "SO 103": [
@@ -4979,7 +5224,8 @@
       "deontic": "is",
       "setting": "When a motion has been moved",
       "decides": "proposes the question, “That the motion be agreed to”",
-      "actor": "the Speaker"
+      "actor": "the Speaker",
+      "setting_restricts": false
     }
   ],
   "SO 105": [
@@ -4996,7 +5242,8 @@
       "deontic": "is",
       "setting": "on being called to speak",
       "decides": "addresses the Speaker and, through the Speaker, the House",
-      "actor": "A member"
+      "actor": "A member",
+      "setting_restricts": false
     }
   ],
   "SO 109": [
@@ -5013,7 +5260,8 @@
       "deontic": "may",
       "setting": "Except as otherwise provided",
       "decides": "may speak only once to a question before the House",
-      "actor": "a member"
+      "actor": "a member",
+      "setting_restricts": false
     }
   ],
   "SO 112": [
@@ -5030,7 +5278,8 @@
       "deontic": "may",
       "setting": "provided that the aid does not inconvenience other members or obstruct the proceedings of the House",
       "decides": "may use an appropriate visual aid to illustrate a point being made during the member’s speech",
-      "actor": "A member"
+      "actor": "A member",
+      "setting_restricts": false
     }
   ],
   "SO 114": [
@@ -5071,7 +5320,8 @@
       "deontic": "is",
       "setting": "If any offensive or disorderly words are used, whether by a member who is speaking or by a member who is present",
       "decides": "intervenes",
-      "actor": "the Speaker"
+      "actor": "the Speaker",
+      "setting_restricts": false
     }
   ],
   "SO 121": [
@@ -5107,7 +5357,8 @@
       "act_id": "pa-18",
       "deontic": "is",
       "setting": "At the conclusion of the debate on a motion",
-      "decides": "is put"
+      "decides": "is put",
+      "setting_restricts": false
     }
   ],
   "SO 133": [
@@ -5124,7 +5375,8 @@
       "deontic": "may",
       "setting": "Subject to paragraph (6), after a question has been proposed, on being called to speak to that question",
       "decides": "may move “That this debate be now interrupted”",
-      "actor": "any member"
+      "actor": "any member",
+      "setting_restricts": false
     }
   ],
   "SO 137": [
@@ -5133,7 +5385,8 @@
       "deontic": "may",
       "setting": "After a question has been proposed, on being called to speak to that question",
       "decides": "may move “That debate on this question now close”",
-      "actor": "any member"
+      "actor": "any member",
+      "setting_restricts": false
     }
   ],
   "SO 138": [
@@ -5147,7 +5400,8 @@
       "act_id": "pa-18",
       "deontic": "is",
       "setting": "If the Speaker accepts a closure motion",
-      "decides": "is put on the closure and decided without amendment or debate."
+      "decides": "is put on the closure and decided without amendment or debate.",
+      "setting_restricts": false
     }
   ],
   "SO 140": [
@@ -5156,7 +5410,8 @@
       "deontic": "is",
       "setting": "Except where otherwise provided, as soon as the debate upon a question closes (when a closure motion is agreed to, the end time for the debate is reached, or no further calls are sought)",
       "decides": "puts the question to the House",
-      "actor": "the Speaker"
+      "actor": "the Speaker",
+      "setting_restricts": false
     }
   ],
   "SO 141": [
@@ -5179,7 +5434,8 @@
       "deontic": "may",
       "setting": "During a party vote",
       "decides": "has general authority to cast votes on behalf of members of that party",
-      "actor": "the leader or whip of a party"
+      "actor": "the leader or whip of a party",
+      "setting_restricts": false
     }
   ],
   "SO 146": [
@@ -5188,7 +5444,8 @@
       "deontic": "may",
       "setting": "During a party vote",
       "decides": "may cast proxy votes for members of that party who are not present within the parliamentary precincts",
-      "actor": "the leader or whip of a party"
+      "actor": "the leader or whip of a party",
+      "setting_restricts": true
     }
   ],
   "SO 151": [
@@ -5204,7 +5461,8 @@
       "act_id": "pa-407",
       "deontic": "is",
       "setting": "In the case of a tie on a vote",
-      "decides": "is lost."
+      "decides": "is lost.",
+      "setting_restricts": true
     }
   ],
   "SO 157": [
@@ -5269,7 +5527,8 @@
       "deontic": "must",
       "setting": "before participating in the consideration of any item of business",
       "decides": "must... declare any financial interest that the member has in that business",
-      "actor": "A member"
+      "actor": "A member",
+      "setting_restricts": false
     }
   ],
   "SO 167": [
@@ -5278,7 +5537,8 @@
       "deontic": "is",
       "setting": "If any dispute arises as to whether a member has a financial interest",
       "decides": "is referred to the Speaker, whose decision is final",
-      "actor": "the matter"
+      "actor": "the matter",
+      "setting_restricts": false
     }
   ],
   "SO 168": [
@@ -5311,7 +5571,8 @@
       "deontic": "is",
       "setting": "On the order of the day being called for going into committee for any purpose",
       "decides": "declares the House in committee and leaves the Chair without putting any question",
-      "actor": "the Speaker"
+      "actor": "the Speaker",
+      "setting_restricts": false
     }
   ],
   "SO 172": [
@@ -5320,7 +5581,8 @@
       "deontic": "is",
       "setting": "When the Speaker has left the Chair",
       "decides": "is placed under the Table",
-      "actor": "the Mace"
+      "actor": "the Mace",
+      "setting_restricts": false
     }
   ],
   "SO 173": [
@@ -5340,7 +5602,8 @@
       "deontic": "is",
       "setting": "Subject to the express provisions of the Standing Orders",
       "decides": "are followed in a committee of the whole House as apply to the conduct of proceedings in the House itself",
-      "actor": "the same rules for the conduct of proceedings"
+      "actor": "the same rules for the conduct of proceedings",
+      "setting_restricts": false
     }
   ],
   "SO 175": [
@@ -5381,7 +5644,8 @@
       "deontic": "may",
       "setting": "Whenever the proceedings of a committee are suspended under Standing Order 178 or 179",
       "decides": "may, after dealing with such matters as are necessary, declare the House in committee again and leave the Chair",
-      "actor": "the Speaker"
+      "actor": "the Speaker",
+      "setting_restricts": true
     }
   ],
   "SO 182": [
@@ -5398,14 +5662,16 @@
       "deontic": "is",
       "setting": "When all the matters referred to a committee of the whole House have been considered",
       "decides": "reports them to the House",
-      "actor": "the chairperson"
+      "actor": "the chairperson",
+      "setting_restricts": false
     },
     {
       "act_id": "pa-425",
       "deontic": "is",
       "setting": "When all such matters have not been considered",
       "decides": "reports progress, or no progress, as the case may be",
-      "actor": "the chairperson"
+      "actor": "the chairperson",
+      "setting_restricts": false
     }
   ],
   "SO 184": [
@@ -5414,7 +5680,8 @@
       "deontic": "is",
       "setting": "In reporting to the House",
       "decides": "moves that the report be adopted",
-      "actor": "the chairperson"
+      "actor": "the chairperson",
+      "setting_restricts": false
     }
   ],
   "SO 185": [
@@ -5463,7 +5730,8 @@
       "deontic": "may_not",
       "setting": "in a week in which there has been a sitting of the House, except by leave of the committee",
       "decides": "may not meet on a Friday",
-      "actor": "a select committee"
+      "actor": "a select committee",
+      "setting_restricts": false
     }
   ],
   "SO 195": [
@@ -5480,7 +5748,8 @@
       "deontic": "may_not",
       "setting": "When meeting within the Wellington area",
       "decides": "may not meet—\n\n(a) during oral questions",
-      "actor": "a select committee"
+      "actor": "a select committee",
+      "setting_restricts": false
     }
   ],
   "SO 197": [
@@ -5505,7 +5774,8 @@
       "deontic": "may",
       "setting": "with the power to send for persons, papers, and records",
       "decides": "may order that a summons be issued to any person",
-      "actor": "A committee"
+      "actor": "A committee",
+      "setting_restricts": true
     }
   ],
   "SO 200": [
@@ -5530,7 +5800,8 @@
       "deontic": "may_not",
       "setting": "unless it is specially directed by the House to do so",
       "decides": "may not inquire into, or make findings in respect of, the private conduct of any member of the House",
-      "actor": "A select committee (except the Privileges Committee)"
+      "actor": "A select committee (except the Privileges Committee)",
+      "setting_restricts": false
     }
   ],
   "SO 204": [
@@ -5539,7 +5810,8 @@
       "deontic": "must",
       "setting": "At its first meeting, or at its first meeting after a vacancy occurs in the office",
       "decides": "must proceed to the election of a chairperson and the appointment of a deputy chairperson",
-      "actor": "a select committee"
+      "actor": "a select committee",
+      "setting_restricts": false
     }
   ],
   "SO 206": [
@@ -5556,7 +5828,8 @@
       "deontic": "is",
       "setting": "Subject to the express provisions of the Standing Orders or any practice of the House to the contrary",
       "decides": "are followed by select committees as apply to the conduct of proceedings in a committee of the whole House.",
-      "actor": "select committees"
+      "actor": "select committees",
+      "setting_restricts": false
     }
   ],
   "SO 212A": [
@@ -5565,7 +5838,8 @@
       "deontic": "may",
       "setting": "Subject to paragraph (2)",
       "decides": "may participate remotely in the proceedings of a select committee",
-      "actor": "members"
+      "actor": "members",
+      "setting_restricts": false
     }
   ],
   "SO 214": [
@@ -5574,7 +5848,8 @@
       "deontic": "may",
       "setting": "Subject to this Standing Order",
       "decides": "may attend any meeting of a select committee",
-      "actor": "any member"
+      "actor": "any member",
+      "setting_restricts": false
     }
   ],
   "SO 216": [
@@ -5631,7 +5906,8 @@
       "deontic": "may",
       "setting": "where--(a) information that it wishes to obtain can be obtained only if it can assure a witness, or other person in possession of that information, that evidence given to it will remain confidential, or--(b) it is satisfied that it is necessary to do so to protect the reputation of any person.",
       "decides": "A select committee may, by leave, declare evidence to be secret evidence",
-      "actor": "A select committee"
+      "actor": "A select committee",
+      "setting_restricts": false
     }
   ],
   "SO 224": [
@@ -5643,7 +5919,8 @@
       "actor": [
         "a person",
         "a witness"
-      ]
+      ],
+      "setting_restricts": false
     }
   ],
   "SO 225": [
@@ -5659,7 +5936,8 @@
       "act_id": "pa-453",
       "deontic": "is",
       "setting": "unless the evidence is private or secret.",
-      "decides": "The proceedings of any select committee during the hearing of evidence are open to the public"
+      "decides": "The proceedings of any select committee during the hearing of evidence are open to the public",
+      "setting_restricts": false
     }
   ],
   "SO 227": [
@@ -5668,7 +5946,8 @@
       "deontic": "may",
       "setting": "who is to appear before a committee",
       "decides": "may raise any matters of concern relating to that evidence with the clerk of the committee before appearing before the committee.",
-      "actor": "A person"
+      "actor": "A person",
+      "setting_restricts": false
     }
   ],
   "SO 228": [
@@ -5700,7 +5979,8 @@
       "deontic": "is",
       "setting": "Where a witness objects to answering a question on any ground",
       "decides": "the select committee, unless it decides immediately that the question should not be pressed, will then consider in private whether it will insist upon an answer to the question, having regard to the importance to the proceedings of the information sought by the question.",
-      "actor": "the select committee"
+      "actor": "the select committee",
+      "setting_restricts": false
     }
   ],
   "SO 232": [
@@ -5759,7 +6039,8 @@
       "deontic": "may",
       "setting": "At any stage during a select committee’s proceedings",
       "decides": "the committee may consider hearing in private evidence that contains an allegation that may seriously damage the reputation of a person.",
-      "actor": "the committee"
+      "actor": "the committee",
+      "setting_restricts": false
     }
   ],
   "SO 239": [
@@ -5776,7 +6057,8 @@
       "deontic": "may",
       "setting": "When a witness gives evidence that contains an allegation that may seriously damage the reputation of a person, and the select committee is not satisfied that that evidence is relevant to its proceedings or is satisfied that the evidence creates a risk of harm to that person, which risk exceeds the benefit of the evidence",
       "decides": "will give consideration—",
-      "actor": "the committee"
+      "actor": "the committee",
+      "setting_restricts": true
     }
   ],
   "SO 241": [
@@ -5785,7 +6067,8 @@
       "deontic": "must",
       "setting": "When, in evidence heard or received in public or in private, an allegation is made against a person that may seriously damage the reputation of that person",
       "decides": "the committee will--(a) apply Standing Order 240, and--(b) if the evidence is not to be returned, resubmitted, or expunged under that Standing Order, inform that person of the allegation.",
-      "actor": "the committee"
+      "actor": "the committee",
+      "setting_restricts": true
     }
   ],
   "SO 242": [
@@ -5847,7 +6130,8 @@
       "deontic": "is",
       "setting": "subject to any time for the presentation of a report that is fixed by the House, the Business Committee, or otherwise under the Standing Orders.",
       "decides": "A select committee decides when it is ready to adopt a report",
-      "actor": "A select committee"
+      "actor": "A select committee",
+      "setting_restricts": false
     }
   ],
   "SO 254": [
@@ -5855,7 +6139,8 @@
       "act_id": "pa-472",
       "deontic": "is",
       "setting": "Following their presentation",
-      "decides": "are set down as follows:"
+      "decides": "are set down as follows:",
+      "setting_restricts": false
     }
   ],
   "SO 255": [
@@ -5864,7 +6149,8 @@
       "deontic": "is",
       "setting": "On the consideration of any select committee report (other than a report on a bill or a report to which paragraph (2) applies)",
       "decides": "the chairperson or a member of the select committee moves a motion to take note of the report.",
-      "actor": "the chairperson or a member of the select committee"
+      "actor": "the chairperson or a member of the select committee",
+      "setting_restricts": false
     }
   ],
   "SO 256": [
@@ -5873,7 +6159,8 @@
       "deontic": "must",
       "setting": "not more than 60 working days after a select committee report has been presented",
       "decides": "The Government must, not more than 60 working days after a select committee report has been presented, present a paper to the House responding to any recommendations of the committee which are addressed to it.",
-      "actor": "The Government"
+      "actor": "The Government",
+      "setting_restricts": false
     }
   ],
   "SO 259": [
@@ -5909,7 +6196,8 @@
       "act_id": "pa-479",
       "deontic": "must",
       "setting": "If a bill for an Act provides that the whole of the Act itself is to be repealed or is to expire",
-      "decides": "that repeal or expiry must be provided for in a distinct clause in the bill."
+      "decides": "that repeal or expiry must be provided for in a distinct clause in the bill.",
+      "setting_restricts": true
     }
   ],
   "SO 263A": [
@@ -5939,7 +6227,8 @@
       "act_id": "pa-482",
       "deontic": "may",
       "setting": "if--(a) the amendments deal with an interrelated topic that can be regarded as implementing a single broad policy, or--(b) the amendments to be effected to each Act are of a similar nature in each case, or--(c) the Business Committee has agreed to the bill’s introduction as an omnibus bill.",
-      "decides": "An omnibus bill to amend more than one Act may be introduced"
+      "decides": "An omnibus bill to amend more than one Act may be introduced",
+      "setting_restricts": true
     }
   ],
   "SO 269": [
@@ -5948,7 +6237,8 @@
       "deontic": "must",
       "setting": "Whenever a bill, as introduced, contains any provision which appears to the Attorney-General to be inconsistent with any of the rights and freedoms contained in the New Zealand Bill of Rights Act 1990",
       "decides": "the Attorney-General must indicate to the House what that provision is and how it appears to be inconsistent with the New Zealand Bill of Rights Act 1990.",
-      "actor": "the Attorney-General"
+      "actor": "the Attorney-General",
+      "setting_restricts": true
     }
   ],
   "SO 269A": [
@@ -5971,7 +6261,8 @@
       "deontic": "must",
       "setting": "On the introduction of a bill",
       "decides": "must provide printed copies of the bill to the Clerk for circulation.",
-      "actor": "the member in charge"
+      "actor": "the member in charge",
+      "setting_restricts": false
     }
   ],
   "SO 272": [
@@ -5999,7 +6290,8 @@
       "act_id": "pa-489",
       "deontic": "is",
       "setting": "If a certificate given under section 98 of the Legislation Act 2019 is presented to the House on the introduction of a bill",
-      "decides": "the bill is a revision bill for the purposes of the Standing Orders."
+      "decides": "the bill is a revision bill for the purposes of the Standing Orders.",
+      "setting_restricts": true
     }
   ],
   "SO 278A": [
@@ -6031,7 +6323,8 @@
       "deontic": "may",
       "setting": "As the chairperson of the Legislative Scrutiny Committee",
       "decides": "may delegate their duties and authority—",
-      "actor": "the Deputy Speaker"
+      "actor": "the Deputy Speaker",
+      "setting_restricts": false
     }
   ],
   "SO 284": [
@@ -6055,7 +6348,8 @@
       "deontic": "is",
       "setting": "When it appears to the Clerk that fewer than eight such orders of the day will be available",
       "decides": "the Clerk conducts a ballot to select which proposed members’ bills are to be introduced and the order in which they are to be introduced.",
-      "actor": "the Clerk"
+      "actor": "the Clerk",
+      "setting_restricts": true
     }
   ],
   "SO 290": [
@@ -6063,7 +6357,8 @@
       "act_id": "pa-491",
       "deontic": "is",
       "setting": "Subject to paragraph (2), on any working day, and if on a sitting day, by 1 pm on that day",
-      "decides": "is introduced when the member in charge of the bill informs the Clerk of their intention to introduce the bill."
+      "decides": "is introduced when the member in charge of the bill informs the Clerk of their intention to introduce the bill.",
+      "setting_restricts": false
     }
   ],
   "SO 291": [
@@ -6093,7 +6388,8 @@
       "act_id": "pa-500",
       "deontic": "is",
       "setting": "Subject to paragraph (2) and Standing Order 296A",
-      "decides": "after each bill is read a first time, the bill stands referred to a select committee for consideration."
+      "decides": "after each bill is read a first time, the bill stands referred to a select committee for consideration.",
+      "setting_restricts": false
     }
   ],
   "SO 297": [
@@ -6102,7 +6398,8 @@
       "deontic": "may",
       "setting": "At any time before the question is put on a bill’s first reading",
       "decides": "a member may deliver to the Clerk at the Table a nomination of a select committee, other than the committee nominated under Standing Order 295(1)(a), to consider the bill.",
-      "actor": "a member"
+      "actor": "a member",
+      "setting_restricts": false
     }
   ],
   "SO 298": [
@@ -6111,7 +6408,8 @@
       "deontic": "may",
       "setting": "When the House has determined the committee to consider the bill, and if the terms of a motion for any special powers or instruction in respect of the committee’s consideration of the bill have been indicated under Standing Order 295(1)(b)",
       "decides": "the member in charge may move that motion.",
-      "actor": "the member in charge"
+      "actor": "the member in charge",
+      "setting_restricts": true
     }
   ],
   "SO 299": [
@@ -6119,7 +6417,8 @@
       "act_id": "pa-502",
       "deontic": "is",
       "setting": "When a bill is referred to a select committee",
-      "decides": "the committee’s primary purpose in considering the bill is to ensure that, if the bill is passed, it will result in high-quality legislation."
+      "decides": "the committee’s primary purpose in considering the bill is to ensure that, if the bill is passed, it will result in high-quality legislation.",
+      "setting_restricts": false
     }
   ],
   "SO 300": [
@@ -6128,7 +6427,8 @@
       "deontic": "may",
       "setting": "Except as otherwise provided in this Standing Order",
       "decides": "a select committee may recommend only amendments that are relevant to the subject matter of the bill, are consistent with the principles and objects of the bill, and otherwise conform to the Standing Orders and the practices of the House.",
-      "actor": "a select committee"
+      "actor": "a select committee",
+      "setting_restricts": false
     }
   ],
   "SO 301": [
@@ -6160,7 +6460,8 @@
       "act_id": "pa-507",
       "deontic": "is",
       "setting": "Following the presentation of a select committee report on a bill,--(a) in the case of a report other than an interim report or a special report",
-      "decides": "the bill is set down for second reading"
+      "decides": "the bill is set down for second reading",
+      "setting_restricts": false
     }
   ],
   "SO 305": [
@@ -6176,7 +6477,8 @@
       "deontic": "is",
       "setting": "At the conclusion of the debate on the second reading of a bill",
       "decides": "the Speaker puts a question that the amendments recommended by the committee by majority be agreed to.",
-      "actor": "the Speaker"
+      "actor": "the Speaker",
+      "setting_restricts": true
     }
   ],
   "SO 308": [
@@ -6208,7 +6510,8 @@
       "deontic": "is",
       "setting": "Subject to this Standing Order",
       "decides": "the committee considers a bill as set out in paragraph (2)",
-      "actor": "the committee"
+      "actor": "the committee",
+      "setting_restricts": false
     }
   ],
   "SO 312": [
@@ -6253,7 +6556,8 @@
       "act_id": "pa-515",
       "deontic": "is",
       "setting": "If the report on a bill is adopted",
-      "decides": "the bill is set down for third reading or for further consideration in committee next sitting day, as the case may be."
+      "decides": "the bill is set down for third reading or for further consideration in committee next sitting day, as the case may be.",
+      "setting_restricts": false
     }
   ],
   "SO 318A": [
@@ -6269,7 +6573,8 @@
       "act_id": "pa-517",
       "deontic": "is",
       "setting": "When the Legislative Scrutiny Committee is undertaking consideration in detail of a bill",
-      "decides": "Standing Orders 309(1) and (2)(a), 310 to 316, and 317(1) to (3) apply and the committee is treated as a committee of the whole House for the purposes of those Standing Orders"
+      "decides": "Standing Orders 309(1) and (2)(a), 310 to 316, and 317(1) to (3) apply and the committee is treated as a committee of the whole House for the purposes of those Standing Orders",
+      "setting_restricts": true
     }
   ],
   "SO 318C": [
@@ -6278,7 +6583,8 @@
       "deontic": "is",
       "setting": "When the Legislative Scrutiny Committee has completed consideration in detail of a bill",
       "decides": "the committee reports to the House.",
-      "actor": "the committee"
+      "actor": "the committee",
+      "setting_restricts": true
     }
   ],
   "SO 321": [
@@ -6308,7 +6614,8 @@
       "deontic": "may",
       "setting": "In preparing the bill for the Royal assent",
       "decides": "amendments of a verbal or formal nature may be made and clerical or typographical errors may be corrected in any part of the bill by the Clerk.",
-      "actor": "the Clerk"
+      "actor": "the Clerk",
+      "setting_restricts": false
     }
   ],
   "SO 325": [
@@ -6317,7 +6624,8 @@
       "deontic": "is",
       "setting": "When the Royal assent to a bill has been given",
       "decides": "the Clerk deposits one of the fair prints of the bill with the Registrar of the High Court at Wellington, and retains the second.",
-      "actor": "the Clerk"
+      "actor": "the Clerk",
+      "setting_restricts": false
     }
   ],
   "SO 325A": [
@@ -6326,7 +6634,8 @@
       "deontic": "must",
       "setting": "For the purpose of section 114 of the Legislation Act 2019",
       "decides": "the relevant Minister must present secondary legislation to the House within 20 working days after the day on which the secondary legislation is made.",
-      "actor": "the relevant Minister"
+      "actor": "the relevant Minister",
+      "setting_restricts": false
     }
   ],
   "SO 326": [
@@ -6343,7 +6652,8 @@
       "deontic": "may",
       "setting": "In examining secondary legislation",
       "decides": "the committee considers whether it ought to be drawn to the special attention of the House on one or more of the grounds set out in paragraph (2).",
-      "actor": "the committee"
+      "actor": "the committee",
+      "setting_restricts": false
     }
   ],
   "SO 328": [
@@ -6351,7 +6661,8 @@
       "act_id": "pa-526",
       "deontic": "is",
       "setting": "Where a complaint is made to the committee or to the chairperson of the committee by a person or organisation aggrieved at the operation of secondary legislation",
-      "decides": "the complaint must be placed before the committee at its next meeting for the committee to consider whether, on the face of it, the complaint relates to one of the grounds on which the committee may draw secondary legislation to the special attention of the House."
+      "decides": "the complaint must be placed before the committee at its next meeting for the committee to consider whether, on the face of it, the complaint relates to one of the grounds on which the committee may draw secondary legislation to the special attention of the House.",
+      "setting_restricts": false
     }
   ],
   "SO 330": [
@@ -6373,7 +6684,8 @@
       "act_id": "pa-528",
       "deontic": "is",
       "setting": "Where the purpose of a bill is limited to the confirmation of secondary legislation that otherwise would lapse",
-      "decides": "the procedures set out in this Standing Order apply to the bill."
+      "decides": "the procedures set out in this Standing Order apply to the bill.",
+      "setting_restricts": true
     }
   ],
   "SO 338A": [
@@ -6396,7 +6708,8 @@
       "act_id": "pa-531",
       "deontic": "is",
       "setting": "A scrutiny week is a designated week in which--(a) the sitting programme does not include any sittings of the House, and--(b) subject select committees must meet primarily for the purpose of conducting scrutiny activities.",
-      "decides": "subject select committees must meet primarily for the purpose of conducting scrutiny activities."
+      "decides": "subject select committees must meet primarily for the purpose of conducting scrutiny activities.",
+      "setting_restricts": false
     }
   ],
   "SO 340": [
@@ -6427,7 +6740,8 @@
       "deontic": "may",
       "setting": "After delivering the Budget or introducing an Appropriation Bill, or at any time prior to that time on the same day",
       "decides": "a Minister may present the Estimates or any other papers relating to the Budget or the bill.",
-      "actor": "a Minister"
+      "actor": "a Minister",
+      "setting_restricts": false
     }
   ],
   "SO 344": [
@@ -6442,7 +6756,8 @@
       "act_id": "pa-537",
       "deontic": "is",
       "setting": "As soon as practicable after the opening of a new Parliament",
-      "decides": "allocates to subject select committees the task of examining Estimates during that Parliament."
+      "decides": "allocates to subject select committees the task of examining Estimates during that Parliament.",
+      "setting_restricts": true
     }
   ],
   "SO 346": [
@@ -6450,7 +6765,8 @@
       "act_id": "pa-538",
       "deontic": "is",
       "setting": "Following the delivery of the Budget",
-      "decides": "stand referred to the subject select committees to which they have been allocated by the Finance and Expenditure Committee."
+      "decides": "stand referred to the subject select committees to which they have been allocated by the Finance and Expenditure Committee.",
+      "setting_restricts": false
     }
   ],
   "SO 350": [
@@ -6458,7 +6774,8 @@
       "act_id": "pa-539",
       "deontic": "is",
       "setting": "Following the introduction of an Appropriation (Supplementary Estimates) Bill",
-      "decides": "any associated Supplementary Estimates stand referred to the Finance and Expenditure Committee."
+      "decides": "any associated Supplementary Estimates stand referred to the Finance and Expenditure Committee.",
+      "setting_restricts": true
     }
   ],
   "SO 352": [
@@ -6467,7 +6784,8 @@
       "deontic": "is",
       "setting": "When a committee of the whole House considers a bill that includes an annual taxing provision",
       "decides": "the committee considers the annual taxing provision as a separately debatable provision.",
-      "actor": "the committee of the whole House"
+      "actor": "the committee of the whole House",
+      "setting_restricts": true
     }
   ],
   "SO 353": [
@@ -6482,7 +6800,8 @@
       "act_id": "pa-542",
       "deontic": "is",
       "setting": "When the annual report of an organisation that is subject to annual review is presented",
-      "decides": "stands referred to the subject select committee to which it has been allocated by the Finance and Expenditure Committee."
+      "decides": "stands referred to the subject select committee to which it has been allocated by the Finance and Expenditure Committee.",
+      "setting_restricts": false
     }
   ],
   "SO 354": [
@@ -6523,7 +6842,8 @@
       "act_id": "pa-515",
       "deontic": "is",
       "setting": "When the report of the committee of the whole House on the Appropriation (Confirmation and Validation) Bill is adopted",
-      "decides": "the bill is set down for third reading immediately."
+      "decides": "the bill is set down for third reading immediately.",
+      "setting_restricts": true
     }
   ],
   "SO 358A": [
@@ -6560,7 +6880,8 @@
       "deontic": "must",
       "setting": "At 2 pm on the first sitting day of each year",
       "decides": "must present in the House a statement reviewing public affairs and outlining the Government’s legislative and other policy intentions for the next 12 months",
-      "actor": "the Prime Minister"
+      "actor": "the Prime Minister",
+      "setting_restricts": true
     }
   ],
   "SO 363": [
@@ -6569,7 +6890,8 @@
       "deontic": "is",
       "setting": "Immediately after presenting the Prime Minister’s statement",
       "decides": "moves a motion relating to the statement",
-      "actor": "the Prime Minister"
+      "actor": "the Prime Minister",
+      "setting_restricts": false
     }
   ],
   "SO 364": [
@@ -6586,7 +6908,8 @@
       "deontic": "may",
       "setting": "with the leave of the House",
       "decides": "may explain matters of a personal nature",
-      "actor": "A member"
+      "actor": "A member",
+      "setting_restricts": false
     }
   ],
   "SO 367": [
@@ -6603,7 +6926,8 @@
       "deontic": "may",
       "setting": "who has not made a maiden speech during an Address in Reply debate or has not already made a maiden statement",
       "decides": "may make a maiden statement.",
-      "actor": "A member"
+      "actor": "A member",
+      "setting_restricts": true
     }
   ],
   "SO 369": [
@@ -6626,7 +6950,8 @@
       "deontic": "may",
       "setting": "if they are satisfied that the content of the petition is highly discriminatory",
       "decides": "may refuse to host an electronic petition on the Parliament website",
-      "actor": "The Clerk"
+      "actor": "The Clerk",
+      "setting_restricts": true
     }
   ],
   "SO 373": [
@@ -6666,7 +6991,8 @@
       "deontic": "is",
       "setting": "When a petition is presented",
       "decides": "stands referred to the Petitions Committee",
-      "actor": "it"
+      "actor": "it",
+      "setting_restricts": false
     }
   ],
   "SO 382": [
@@ -6706,7 +7032,8 @@
       "deontic": "must",
       "setting": "unless it is of a confidential nature",
       "decides": "must then table the document",
-      "actor": "The Minister"
+      "actor": "The Minister",
+      "setting_restricts": false
     }
   ],
   "SO 387": [
@@ -6715,7 +7042,8 @@
       "deontic": "may",
       "setting": "by leave of the House or a committee of the whole House",
       "decides": "may table a document",
-      "actor": "A member"
+      "actor": "A member",
+      "setting_restricts": false
     }
   ],
   "SO 388": [
@@ -6754,7 +7082,8 @@
       "deontic": "may",
       "setting": "Subject to paragraph (2), during a session of Parliament",
       "decides": "may be lodged no later than 10:30 am on any working day",
-      "actor": "notices of written questions"
+      "actor": "notices of written questions",
+      "setting_restricts": false
     }
   ],
   "SO 394": [
@@ -6763,14 +7092,16 @@
       "deontic": "is",
       "setting": "When an oral question is called by the Speaker",
       "decides": "indicates the Minister or member to whom it is addressed and reads it to the House",
-      "actor": "the member in whose name it stands"
+      "actor": "the member in whose name it stands",
+      "setting_restricts": false
     },
     {
       "act_id": "pa-651",
       "deontic": "may",
       "setting": "when authorised by that member to do so",
       "decides": "may ask an oral question on behalf of a member who is absent",
-      "actor": "A member"
+      "actor": "A member",
+      "setting_restricts": false
     }
   ],
   "SO 395": [
@@ -6779,7 +7110,8 @@
       "deontic": "is",
       "setting": "When an oral question has been asked",
       "decides": "then calls upon the Minister or member to give a reply",
-      "actor": "the Speaker"
+      "actor": "the Speaker",
+      "setting_restricts": false
     }
   ],
   "SO 396": [
@@ -6787,7 +7119,8 @@
       "act_id": "pa-182",
       "deontic": "must",
       "setting": "if it can be given consistently with the public interest",
-      "decides": "An answer that seeks to address the question asked must be given"
+      "decides": "An answer that seeks to address the question asked must be given",
+      "setting_restricts": false
     }
   ],
   "SO 398": [
@@ -6810,7 +7143,8 @@
       "act_id": "pa-95",
       "deontic": "is",
       "setting": "Each Wednesday, after questions for oral answer",
-      "decides": "is held on a motion that the House take note of miscellaneous business."
+      "decides": "is held on a motion that the House take note of miscellaneous business.",
+      "setting_restricts": true
     }
   ],
   "SO 403": [
@@ -6894,7 +7228,8 @@
       "deontic": "may_not",
       "setting": "who makes an allegation of breach of privilege or of contempt",
       "decides": "may not serve on an inquiry into that allegation.",
-      "actor": "A member"
+      "actor": "A member",
+      "setting_restricts": true
     }
   ],
   "SO 418": [
@@ -6903,7 +7238,8 @@
       "deontic": "may",
       "setting": "Without limiting the generality of Standing Order 417",
       "decides": "may treat as a contempt any of the following",
-      "actor": "the House"
+      "actor": "the House",
+      "setting_restricts": false
     }
   ],
   "SO 419": [
@@ -6911,7 +7247,8 @@
       "act_id": "pa-584",
       "deontic": "may",
       "setting": "Subject to this Standing Order",
-      "decides": "is not required for reference to be made to proceedings in Parliament in any proceedings before a court"
+      "decides": "is not required for reference to be made to proceedings in Parliament in any proceedings before a court",
+      "setting_restricts": false
     }
   ],
   "SO 420": [
@@ -6935,7 +7272,8 @@
       "deontic": "must",
       "setting": "after coming into office",
       "decides": "must make an initial return",
-      "actor": "every member"
+      "actor": "every member",
+      "setting_restricts": false
     }
   ],
   "Appendix B cl 4": [
@@ -6944,7 +7282,8 @@
       "deontic": "must",
       "setting": "Subject to subclause (2)",
       "decides": "must make an annual return each year",
-      "actor": "every member"
+      "actor": "every member",
+      "setting_restricts": false
     }
   ],
   "Appendix B cl 5": [
@@ -6968,7 +7307,8 @@
       "deontic": "nothing_requires",
       "setting": "if the debt is for the supply of goods or services and payment is required within 90 days after the supply of the goods or services, or because the supply of the goods or services is continuous and periodic invoices are rendered for the goods or services, within 90 days after the date of an invoice rendered for those goods or services",
       "decides": "does not have to disclose the name of any debtor or creditor of the member and a description of the debt owed by that debtor or to that creditor",
-      "actor": "A member"
+      "actor": "A member",
+      "setting_restricts": true
     }
   ],
   "Appendix B cl 8A": [
@@ -6977,7 +7317,8 @@
       "deontic": "must",
       "setting": "in making a return",
       "decides": "must also declare an indirect interest",
-      "actor": "a member"
+      "actor": "a member",
+      "setting_restricts": false
     }
   ],
   "Appendix B cl 9": [],
@@ -7015,7 +7356,8 @@
       "deontic": "may",
       "setting": "who has reasonable grounds to believe that another member has not complied with their obligations to make a return",
       "decides": "may request that the Registrar conduct an inquiry into the matter.",
-      "actor": "A member"
+      "actor": "A member",
+      "setting_restricts": true
     }
   ],
   "Appendix B cl 17": [
@@ -7024,7 +7366,8 @@
       "deontic": "is",
       "setting": "A request under clause 16 and",
       "decides": "are confidential until the Registrar determines whether to conduct an inquiry in respect of the request",
-      "actor": "all returns and information relating to the Registrar’s consideration of that request"
+      "actor": "all returns and information relating to the Registrar’s consideration of that request",
+      "setting_restricts": false
     }
   ],
   "Appendix B cl 18": [
@@ -7041,7 +7384,8 @@
       "deontic": "must",
       "setting": "As soon as possible after becoming aware of any error or omission in a return they have made",
       "decides": "must—",
-      "actor": "a member"
+      "actor": "a member",
+      "setting_restricts": false
     }
   ],
   "Appendix B cl 21": [
@@ -7050,7 +7394,8 @@
       "deontic": "is",
       "setting": "Subject to clauses 16 and 17",
       "decides": "are confidential until destroyed under subclause (2)",
-      "actor": "all returns and information held by the Registrar relating to an individual member"
+      "actor": "all returns and information held by the Registrar relating to an individual member",
+      "setting_restricts": false
     }
   ],
   "Appendix B cl 22": [
@@ -7135,7 +7480,8 @@
       "act_id": "pa-610",
       "deontic": "must",
       "setting": "Where it is intended in any private bill or local bill to take power to deal with any land",
-      "decides": "must be prepared"
+      "decides": "must be prepared",
+      "setting_restricts": true
     }
   ],
   "Appendix C cl 10": [
@@ -7206,7 +7552,8 @@
       "act_id": "pa-619",
       "deontic": "may",
       "setting": "When the Minister has provisionally approved a clause or clauses",
-      "decides": "may be included in a local legislation bill"
+      "decides": "may be included in a local legislation bill",
+      "setting_restricts": true
     }
   ],
   "Appendix C cl 20": [
@@ -7214,7 +7561,8 @@
       "act_id": "pa-620",
       "deontic": "may",
       "setting": "If a local legislation bill is already before the House",
-      "decides": "may, after being provisionally approved by the Minister, be published on an Amendment Paper by the Minister, and may be considered by the select committee that is considering the bill"
+      "decides": "may, after being provisionally approved by the Minister, be published on an Amendment Paper by the Minister, and may be considered by the select committee that is considering the bill",
+      "setting_restricts": true
     }
   ],
   "Appendix C cl 21": [
@@ -7246,7 +7594,8 @@
       "deontic": "may",
       "setting": "In the case of any failure to comply with the rules in this Part, or any other rule of the House,—",
       "decides": "may revoke or suspend a person’s permission to make images and recordings of proceedings, or take action in accordance with the Press Gallery Rules, if applicable",
-      "actor": "the Speaker"
+      "actor": "the Speaker",
+      "setting_restricts": true
     }
   ],
   "Appendix D cl 5": [
@@ -7262,7 +7611,8 @@
       "deontic": "may",
       "setting": "If the Speaker considers that official coverage has been used in a manner that breaches any of the conditions in clause 5",
       "decides": "may—\n\n(a) make a direction that the use of official coverage be stopped, or altered to ensure that the use complies with the conditions, and\n\n(b) determine that the use of official coverage involves a question of privilege.",
-      "actor": "the Speaker"
+      "actor": "the Speaker",
+      "setting_restricts": true
     }
   ],
   "Appendix D cl 7": [
@@ -7270,7 +7620,8 @@
       "act_id": "pa-166",
       "deontic": "is",
       "setting": "When the Speaker determines that a question of privilege is involved under clause 6",
-      "decides": "reports the determination to the House and the question of privilege is referred to the Privileges Committee."
+      "decides": "reports the determination to the House and the question of privilege is referred to the Privileges Committee.",
+      "setting_restricts": true
     }
   ],
   "Appendix D cl 9": [
@@ -7285,7 +7636,8 @@
       "act_id": "pa-627",
       "deontic": "is",
       "setting": "When a notice is presented",
-      "decides": "is referred to a select committee for consideration"
+      "decides": "is referred to a select committee for consideration",
+      "setting_restricts": false
     }
   ],
   "Appendix F cl 5": [
@@ -7302,7 +7654,8 @@
       "deontic": "must",
       "setting": "considering a declaration of inconsistency",
       "decides": "must finally report to the House on it no later than four months after the date on which the notice relating to the declaration of inconsistency was presented.",
-      "actor": "The select committee"
+      "actor": "The select committee",
+      "setting_restricts": false
     }
   ],
   "Appendix F cl 8": [
@@ -7345,7 +7698,8 @@
       "deontic": "may",
       "setting": "if a breach occurs in secret and no one can appreciate it at the time",
       "decides": "can raise it when they become aware of it",
-      "actor": "members"
+      "actor": "members",
+      "setting_restricts": true
     },
     {
       "act_id": "pa-687",
@@ -7367,7 +7721,8 @@
       "deontic": "may_not",
       "setting": "if he has been ordered to withdraw from the Chamber",
       "decides": "cannot remain in any of the galleries",
-      "actor": "A member of the House"
+      "actor": "A member of the House",
+      "setting_restricts": true
     }
   ],
   "241/1": [
@@ -7383,7 +7738,8 @@
       "act_id": "pa-691",
       "deontic": "is",
       "setting": "the House having accepted them in the first instance",
-      "decides": "will be made available on request"
+      "decides": "will be made available on request",
+      "setting_restricts": false
     },
     {
       "act_id": "pa-692",
@@ -7403,7 +7759,8 @@
       "act_id": "pa-694",
       "deontic": "is",
       "setting": "In select committees",
-      "decides": "is a matter for the chairperson of each select committee to determine, after having taken account of submissions from members of the committee"
+      "decides": "is a matter for the chairperson of each select committee to determine, after having taken account of submissions from members of the committee",
+      "setting_restricts": true
     }
   ],
   "90/2": [
@@ -7424,7 +7781,8 @@
       "act_id": "pa-697",
       "deontic": "may_not",
       "setting": "A motion to report progress moved pursuant to [Standing Order 182(1)] having been defeated by the committee",
-      "decides": "may not be moved while the procedural circumstances remain unchanged—in other words, while that committee continues to consider the same substantive question proposed by the Chair"
+      "decides": "may not be moved while the procedural circumstances remain unchanged—in other words, while that committee continues to consider the same substantive question proposed by the Chair",
+      "setting_restricts": true
     }
   ]
 }

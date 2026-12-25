@@ -59,6 +59,7 @@ export type FrozenReadingRow = {
   decides?: string | readonly string[] | null;
   setting?: string | readonly string[] | null;
   actor?: string | readonly string[] | null;
+  setting_restricts?: boolean;
 };
 
 export type FrozenBodyReading = {
@@ -138,8 +139,8 @@ function given(value: string | readonly string[] | null | undefined): value is s
 export function deriveFromReading<Deontic extends string>(
   row: { act_id: string; deontic: Deontic },
   reading: FrozenReadingRow | null,
-): { act_id: string; deontic: Deontic; setting?: string | readonly string[]; decides?: string | readonly string[]; actor?: string | readonly string[] } {
-  const next: { act_id: string; deontic: Deontic; setting?: string | readonly string[]; decides?: string | readonly string[]; actor?: string | readonly string[] } = {
+): { act_id: string; deontic: Deontic; setting?: string | readonly string[]; decides?: string | readonly string[]; actor?: string | readonly string[]; setting_restricts?: boolean } {
+  const next: { act_id: string; deontic: Deontic; setting?: string | readonly string[]; decides?: string | readonly string[]; actor?: string | readonly string[]; setting_restricts?: boolean } = {
     act_id: row.act_id,
     deontic: row.deontic,
   };
@@ -147,5 +148,6 @@ export function deriveFromReading<Deontic extends string>(
   if (given(reading.setting)) next.setting = reading.setting;
   if (given(reading.decides)) next.decides = reading.decides;
   if (reading.actor) next.actor = reading.actor;
+  if (typeof reading.setting_restricts === "boolean") next.setting_restricts = reading.setting_restricts;
   return next;
 }

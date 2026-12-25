@@ -1773,12 +1773,16 @@ test("each remaining grammatical check follows the analyzeClause field it reads"
     }
     assert.notEqual(before, after, `${name} bypasses analyzeClause`);
   };
-  fieldChanges("namesAnotherCommittee", "What happens if a member is named in committee?", (reading) => ({ ...reading, complement: { head: "committee", role: "committee" } }), (question) => governs("SO 93", question));
-  fieldChanges("placementShifted", "Once the House is in committee, may the presiding officer suspend the proceedings?", (reading) => ({
+  fieldChanges("occurringNow", "In a party vote which is over, may a member vote?", (reading) => ({
     ...reading,
-    circumstance: reading.circumstance
-      ? { ...reading.circumstance, predicate: reading.circumstance.predicate ? { ...reading.circumstance.predicate, tense: "past" } : reading.circumstance.predicate, text: `${reading.circumstance.text} been` }
-      : reading.circumstance,
-  }), (question) => governs("SO 178", question));
-  fieldChanges("appointedOffice", "Is the naming of a Deputy Speaker possible?", (reading) => ({ ...reading, complement: null, predicate: reading.predicate ? { ...reading.predicate, lemma: "vote" } : null }), (question) => askedActId(noPlanner, question));
+    circumstance: reading.circumstance ? { ...reading.circumstance, occurringNow: true } : reading.circumstance,
+  }), (question) => governs("SO 143", question));
+});
+
+test("the recovery decision body has no regular-expression literal", () => {
+  const source = readFileSync(new URL("../lib/ai/act-identity.ts", import.meta.url), "utf8");
+  const start = source.indexOf("function rowDecidesAskedAct");
+  const end = source.indexOf("\nfunction ", start + 1);
+  const body = source.slice(start, end);
+  assert.equal(body.includes("/"), false);
 });
