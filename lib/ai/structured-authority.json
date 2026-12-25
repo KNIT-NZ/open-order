@@ -201662,6 +201662,9 @@
       "local",
       "parliamentary",
       "by-election"
+    ],
+    "possessor_past_modifiers": [
+      "last"
     ]
   }
 }

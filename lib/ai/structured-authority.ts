@@ -101,6 +101,7 @@ type AuthorityFile = {
     committee_whole_forum_modifiers?: string[];
     house_own_election_modifiers?: string[];
     outside_election_markers?: string[];
+    possessor_past_modifiers?: string[];
   };
 };
 
@@ -238,6 +239,7 @@ type Catalog = {
   committeeWholeModifiers: Set<string>;
   houseElectionModifiers: Set<string>;
   outsideMarkers: Set<string>;
+  possessorPast: Set<string>;
   electionHeads: Set<string>;
   electionActors: Set<string>;
   ownModifiers: Set<string>;
@@ -393,6 +395,7 @@ function buildCatalog(): Catalog {
   const committeeWholeModifiers = listed(file.catalog?.committee_whole_forum_modifiers);
   const houseElectionModifiers = listed(file.catalog?.house_own_election_modifiers);
   const outsideMarkers = listed(file.catalog?.outside_election_markers);
+  const possessorPast = listed(file.catalog?.possessor_past_modifiers);
   const lexicon = new Set<string>();
   const remember = (phrase: NounPhrase | null | undefined) => {
     if (!phrase?.head) return;
@@ -436,7 +439,7 @@ function buildCatalog(): Catalog {
     rowsByKey, rowsById, keyIndex: file.key_index, restricting, otherProceeding, resultHeads,
     genericVote, voteHead, nounLemmas, rowsByAct, actsByKind, wholeForum: null, lexicon, bells, houseNames,
     timePast, timeFuture, closedState, notOccurring, occurringState, perfectOccurring,
-    committeeWholeModifiers, houseElectionModifiers, outsideMarkers,
+    committeeWholeModifiers, houseElectionModifiers, outsideMarkers, possessorPast,
     electionHeads, electionActors, ownModifiers,
   };
   catalogCache.wholeForum = forumOfBare(catalogCache);
@@ -941,6 +944,34 @@ function hitsState(group: Set<string>, tok: DepToken): boolean {
   return catalogHas(group, lemma) || catalogHas(group, surface) || catalogHas(group, loosened(lemma)) || catalogHas(group, loosened(surface));
 }
 
+function underNoun(tokens: DepToken[], noun: DepToken, tok: DepToken): boolean {
+  let cursor: DepToken | undefined = tok;
+  const seen = new Set<number>();
+  while (cursor && !seen.has(cursor.i)) {
+    if (cursor.i === noun.i) return true;
+    seen.add(cursor.i);
+    if (cursor.head === cursor.i) return false;
+    cursor = tokens[cursor.head];
+  }
+  return false;
+}
+
+function placementEnd(tokens: DepToken[], noun: DepToken, catalog: Catalog): number {
+  const prep = tokens[noun.head];
+  const owner = prep && prep.head !== prep.i ? tokens[prep.head] : undefined;
+  for (const tok of tokens) {
+    if (tok.i <= noun.i || underNoun(tokens, noun, tok)) continue;
+    const text = tok.text || "";
+    if (text === "," || text === ";" || text === ":") return tok.i;
+    const head = tokens[tok.head];
+    if (tok.dep === "advcl" || tok.dep === "ccomp" || (tok.dep === "mark" && head && (head.dep === "advcl" || head.dep === "ccomp"))) return tok.i;
+    if (owner && tok.i === owner.i) return tok.i;
+    if (owner && tok.head === owner.i && (tok.dep === "aux" || tok.dep === "auxpass" || tok.dep === "nsubj" || tok.dep === "nsubjpass")) return tok.i;
+    if (tok.dep === "advmod" && owner && tok.head === owner.i && !hitsState(catalog.timePast, tok) && !hitsState(catalog.timeFuture, tok)) return tok.i;
+  }
+  return tokens.length;
+}
+
 function ownVoteState(tokens: DepToken[], noun: DepToken, catalog: Catalog): { blocked: boolean; closed: boolean } {
   let blocked = false;
   let closed = false;
@@ -978,7 +1009,7 @@ function ownVoteState(tokens: DepToken[], noun: DepToken, catalog: Catalog): { b
       consider(tok, false);
       for (const nested of depKids(tokens, tok.i)) {
         if (nested.dep !== "amod" && nested.dep !== "compound" && nested.dep !== "advmod" && nested.dep !== "npadvmod") continue;
-        if ((nested.text || "").toLowerCase() === "last") blocked = true;
+        if (hitsState(catalog.possessorPast, nested)) blocked = true;
         else consider(nested, false);
       }
     }
@@ -988,9 +1019,7 @@ function ownVoteState(tokens: DepToken[], noun: DepToken, catalog: Catalog): { b
     }
     if (tok.dep === "acl" || tok.dep === "relcl") readClause(tok);
   }
-  const comma = tokens.find((tok) => tok.i > noun.i && tok.text === ",");
-  const prep = tokens[noun.head];
-  const end = comma ? comma.i : prep && prep.i > noun.i ? prep.i : noun.i;
+  const end = placementEnd(tokens, noun, catalog);
   for (const tok of tokens) {
     if (tok.i <= noun.i || tok.i >= end) continue;
     if (hitsState(catalog.timePast, tok) || hitsState(catalog.timeFuture, tok)) blocked = true;
