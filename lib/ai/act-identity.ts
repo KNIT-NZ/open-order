@@ -1,7 +1,8 @@
+import { readFileSync } from "node:fs";
 import { AUXILIARIES, CLOSED_CLASS, CONJUNCTIONS, MODALS, PREPOSITIONS } from "@/lib/closed-class.js";
 import inventoryData from "@/lib/ai/procedural-act-inventory.json";
 import provisions from "@/lib/ai/operative-provision-data.json";
-import { analyzeClause } from "@/lib/ai/clause-analysis";
+import { analyzeClause, lemmaOf } from "@/lib/ai/clause-analysis";
 
 type AskedAct = { verb?: string | null; action?: string | null; object?: string | null };
 
@@ -972,12 +973,8 @@ export function governingCitations(planner: AskedAct, question: string): string[
   const exact: string[] = [];
   const kinds: string[] = [];
   for (const [key, rows] of Object.entries(STORED)) {
-    if (SECTION_KEY.test(key) || rows.length === 0) continue;
-    const primary = ids[0] ?? "";
-    const governs = rows.filter((row) => row.decides && ids.some((id) => {
-      if (id !== primary && isKindOf(primary, id) && row.act_id === id) return false;
-      return rowDecidesAskedAct(row, id, question);
-    }));
+    if (key.startsWith("so-") || key.startsWith("sr-") || key.startsWith("appendix-") || rows.length === 0) continue;
+    const governs = rows.filter((row) => row.decides && ids.some((id) => rowDecidesAskedAct(row, id, question)));
     if (governs.length === 0) continue;
     (governs.some((row) => ids.includes(row.act_id)) ? exact : kinds).push(key);
   }
@@ -1619,7 +1616,7 @@ function splitTerm(term: string): string[] {
   const out: string[] = [];
   let current = "";
   const push = () => {
-    if (current.length > 2 && current !== "the" && current !== "and" && current !== "for" && current !== "with" && current !== "from" && current !== "that" && current !== "this") out.push(termBare(current));
+    if (current.length > 2 && current !== "the" && current !== "and" && current !== "for" && current !== "with" && current !== "from" && current !== "that" && current !== "this") out.push(lemmaOf(current));
     current = "";
   };
   for (const ch of term.toLowerCase()) {
@@ -1636,6 +1633,92 @@ function near(left: string, right: string): boolean {
   return left === right || stem(left) === stem(right);
 }
 
+type AliasFile = { aliases: { act_id: string; terms: readonly string[] }[] };
+let aliasCache: AliasFile | null = null;
+
+function selectorAliases(): AliasFile {
+  if (!aliasCache) {
+    const url = new URL("selector-act-aliases.json", import.meta.url);
+    aliasCache = JSON.parse(readFileSync(url, "utf8")) as AliasFile;
+  }
+  return aliasCache;
+}
+
+function selectorWords(reading: ReturnType<typeof analyzeClause>): string[] {
+  const words = [
+    reading.predicate?.lemma ?? "",
+    reading.subject ?? "",
+    reading.complement?.head ?? "",
+    ...reading.objectWords,
+    ...reading.circumstances.flatMap((item) => [item.predicate?.lemma ?? "", item.complement?.head ?? ""]),
+  ].filter((word) => word.length > 2);
+  return [...new Set(words.flatMap((word) => [word, termBare(word)]))];
+}
+
+function termHead(parts: string[]): { head: string; rest: string[] } {
+  const start = parts[0] === "be" ? 1 : 0;
+  return { head: parts[start] ?? "", rest: parts.slice(start + 1) };
+}
+
+function covered(rest: string[], words: string[]): boolean {
+  return rest.every((word) => words.some((got) => near(got, word)));
+}
+
+function placedInCommitteeNow(reading: ReturnType<typeof analyzeClause>): boolean {
+  if (reading.forum !== "whole") return false;
+  const circ = reading.circumstances.find((item) => item.forum === "whole");
+  if (circ?.displaced || circ?.predicate?.polarity === "negative" || circ?.predicate?.tense === "past") return false;
+  if (circ?.predicate && circ.predicate.modality !== "actual" && circ.predicate.modality !== "possibility") return false;
+  return true;
+}
+
+function actFromReading(reading: ReturnType<typeof analyzeClause>): string | null {
+  const verb = reading.predicate?.lemma ?? "";
+  if (!verb || verb === "be") return null;
+  const words = selectorWords(reading);
+  const entries = [
+    ...selectorAliases().aliases.map((entry) => ({ id: entry.act_id, terms: entry.terms })),
+    ...INVENTORY.map((entry) => ({ id: entry.act_id, terms: entry.terms })),
+  ];
+  let best: { id: string; score: number } | null = null;
+  for (const entry of entries) {
+    for (const term of entry.terms) {
+      const parts = termHead(splitTerm(term));
+      if (!near(parts.head, verb)) continue;
+      if (!covered(parts.rest, words)) continue;
+      if (!best || parts.rest.length > best.score) best = { id: entry.id, score: parts.rest.length };
+    }
+  }
+  if (!best) return null;
+  let chosen = best;
+  for (const entry of entries) {
+    if (!isKindOf(entry.id, chosen.id)) continue;
+    for (const term of entry.terms) {
+      const termReading = analyzeClause(term);
+      const parts = termHead(splitTerm(term));
+      const extras = parts.rest.filter((word) => !near(word, verb));
+      const extrasCovered = covered(extras, words);
+      const sameVote = reading.voteKind != null && termReading.voteKind === reading.voteKind && (near(parts.head, verb) || parts.rest.some((word) => near(word, verb)));
+      const named = sameVote && extrasCovered && !termReading.contrast;
+      const contrasted = sameVote && reading.contrast && termReading.contrast;
+      const placed = (reading.forum === "whole" || reading.forum === "other") && termReading.forum === reading.forum && near(parts.head, verb) && extrasCovered && isKindOf(entry.id, chosen.id);
+      if (!named && !contrasted && !placed) continue;
+      const score = parts.rest.length + (contrasted ? 3 : 0);
+      if (entry.id !== chosen.id && score > chosen.score) chosen = { id: entry.id, score };
+    }
+  }
+  const winner = entries.find((entry) => entry.id === chosen.id);
+  const committeeAct = winner?.terms.some((term) => {
+    const termReading = analyzeClause(term);
+    return termReading.forum === "whole" || termReading.complement?.role === "committee";
+  });
+  if (committeeAct && (reading.forum === "other" || !placedInCommitteeNow(reading))) {
+    const broader = INVENTORY.find((entry) => entry.act_id === chosen.id)?.containing_act ?? null;
+    return broader;
+  }
+  return chosen.id;
+}
+
 function fieldWords(reading: ReturnType<typeof analyzeClause>): string[] {
   const words = [
     reading.predicate?.lemma ?? "",
@@ -1648,150 +1731,142 @@ function fieldWords(reading: ReturnType<typeof analyzeClause>): string[] {
   return [...new Set(words.flatMap((word) => [word, termBare(word)]))];
 }
 
-/** The inventory act named by the asking clause. Kinds are asked only by the clause itself. */
+/** The inventory act named by the asking clause's predicate and object. */
 export function selectorAskedAct(question: string): string | null {
-  const reading = analyzeClause(question);
-  const verb = reading.predicate?.lemma ?? "";
-  if (!verb || verb === "be") return null;
-  const have = fieldWords(reading);
-  let best: { id: string; score: number } | null = null;
-  for (const entry of INVENTORY) {
-    for (const term of entry.terms) {
-      const parts = splitTerm(term);
-      if (!near(parts[0] ?? "", verb)) continue;
-      const rest = parts.slice(1).filter((word) => word.length > 2);
-      const covered = rest.every((word) => have.some((got) => near(got, word)) || (reading.forum === "whole" && (word === "committee" || word === "whole" || word === "house")));
-      if (!covered) continue;
-      const score = rest.length;
-      if (!best || score > best.score) best = { id: entry.act_id, score };
-    }
-  }
-  if (!best && reading.subject) {
-    const head = INVENTORY.flatMap((entry) => entry.terms.map((term) => splitTerm(term)[0] ?? "")).find((word) => word.length > 3 && (reading.subject ?? "").startsWith(word));
-    if (head) {
-      const again = INVENTORY.find((entry) => entry.terms.some((term) => near(splitTerm(term)[0] ?? "", head) && splitTerm(term).slice(1).filter((word) => word.length > 2).every((word) => have.some((got) => near(got, word)))));
-      if (again) best = { id: again.act_id, score: 1 };
-    }
-  }
-  if ((verb === "vote" || verb === "cast") && reading.voteKind) {
-    const voted = INVENTORY.find((entry) => entry.terms.some((term) => {
-      const parts = splitTerm(term);
-      return parts.includes(reading.voteKind ?? "") && parts.includes("vote");
-    }));
-    if (voted) best = { id: voted.act_id, score: 3 };
-  }
-  if (!best) return null;
-  if (reading.contrast) {
-    const kind = INVENTORY.find((entry) => isKindOf(entry.act_id, best.id) && entry.terms.some((term) => splitTerm(term).some((word) => word.startsWith("separat") || word.startsWith("differ"))));
-    if (kind) return kind.act_id;
-  }
-  if (reading.forum === "whole" && near(verb, "name")) {
-    const kind = INVENTORY.find((entry) => isKindOf(entry.act_id, best.id) && entry.terms.some((term) => splitTerm(term).includes("committee")));
-    if (kind) return kind.act_id;
-  }
-  return best.id;
+  return actFromReading(analyzeClause(question));
 }
 
 function selectorAskedActs(question: string): string[] {
-  const primary = selectorAskedAct(question);
-  return primary ? [primary] : [];
+  const reading = analyzeClause(question);
+  const ids = [actFromReading(reading), ...reading.restClauses.map((clause) => actFromReading(analyzeClause(clause)))];
+  return [...new Set(ids.filter((id): id is string => id != null))];
 }
 
 function decisionWords(reading: ReturnType<typeof analyzeClause>): string[] {
-  const words = [
-    reading.predicate?.lemma ?? "",
-    reading.subject ?? "",
-    reading.complement?.head ?? "",
-    ...reading.circumstances.flatMap((item) => [item.predicate?.lemma ?? "", item.complement?.head ?? ""]),
-  ].filter((word) => word.length > 2);
-  return [...new Set(words.flatMap((word) => [word, termBare(word)]))];
+  return selectorWords(reading);
 }
 
-function pointsMatch(asking: ReturnType<typeof analyzeClause>, decided: ReturnType<typeof analyzeClause>): boolean {
-  const generalHead = new Set(["house", "day", "time", "minute", "hour", "week", "member", "question", "speaker"]);
-  const got = decisionWords(asking);
-  if (decided.circumstances.some((item) => {
-    const head = item.complement?.head ?? "";
-    return head.length > 2 && !generalHead.has(head) && !got.some((word) => near(word, head));
-  })) return false;
-  if ((asking.point === "where" && decided.point === "when") || (asking.point === "when" && decided.point === "where")) return false;
-  if (asking.point === "content" || decided.point === "content") return asking.point === decided.point;
-  if (asking.point === "when" && decided.point !== "when" && decided.point !== "whether") return false;
-  if (asking.point === "where" && decided.point !== "where" && decided.point !== "whether") return false;
-  if (asking.point === "follows" && decided.point === "whether") return true;
-  if (decided.complement?.head && asking.complement?.head && !near(decided.complement.head, asking.complement.head) && decided.complement.role === "other") return false;
-  return asking.point === decided.point || decided.point === "whether" || asking.point === "whether";
+function sharedWord(word: string, reading: ReturnType<typeof analyzeClause>): boolean {
+  if (word.length < 3) return true;
+  return decisionWords(reading).some((have) => near(have, word));
 }
 
-function holdsTogether(asking: ReturnType<typeof analyzeClause>, setting: ReturnType<typeof analyzeClause>): boolean {
-  if (asking.forum === "other" && (setting.forum === "whole" || asking.circumstances.some((item) => item.forum === "whole"))) return false;
-  if (asking.forum === "whole" && setting.forum === "other") return false;
-  const circ = asking.circumstance;
-  if (circ?.predicate && setting.predicate && near(circ.predicate.lemma, setting.predicate.lemma) && circ.predicate.polarity !== setting.predicate.polarity) return false;
-  if (circ?.displaced && setting.predicate && !asking.circumstances.some((item) => near(item.predicate?.lemma ?? "", setting.predicate?.lemma ?? ""))) return false;
-  if (circ?.displaced && circ.forum === "whole" && setting.forum !== "whole" && !setting.sequel && setting.predicate?.aspect === "phase") return false;
-  if (circ?.predicate?.polarity === "negative" && setting.forum === "whole") return false;
-  return true;
-}
-
-function placesRestriction(asking: ReturnType<typeof analyzeClause>, setting: ReturnType<typeof analyzeClause>): boolean {
-  const got = decisionWords(asking);
-  const head = setting.predicate?.lemma ?? "";
-  if (head.length > 2 && !got.some((have) => near(have, head))) return false;
-  const bounds = setting.circumstances.filter((item) => item.bound);
-  return bounds.every((item) => {
+function furtherMatter(asking: ReturnType<typeof analyzeClause>, decided: ReturnType<typeof analyzeClause>): boolean {
+  if (decided.predicate?.polarity === "negative" && decided.complement?.head && !sharedWord(decided.complement.head, asking)) return true;
+  if (decided.predicate?.polarity === "negative" && decided.circumstances.some((item) => item.complement?.head && !sharedWord(item.complement.head, asking))) return true;
+  return decided.circumstances.some((item) => {
+    if (!item.bound) return false;
     const words = [item.predicate?.lemma ?? "", item.complement?.head ?? ""].filter((word) => word.length > 2);
-    return words.length === 0 || words.every((word) => got.some((have) => near(have, word)));
+    return words.length > 0 && words.every((word) => !sharedWord(word, asking));
   });
 }
 
-function personWord(word: string): boolean {
-  return word === "minister" || word === "speaker" || word === "member" || word === "clerk" || word === "chairperson" || word === "house" || word === "leader" || word === "whip" || word === "committee" || word === "chair";
+function pointsMatch(asking: ReturnType<typeof analyzeClause>, decided: ReturnType<typeof analyzeClause>): boolean {
+  const askingMode = asking.predicate?.modality;
+  const decidedMode = decided.predicate?.modality;
+  if (askingMode === "possibility" && decidedMode === "obligation") return false;
+  if (askingMode === "obligation" && decidedMode === "possibility") return false;
+  if (furtherMatter(asking, decided)) return false;
+  if (asking.point === decided.point) return true;
+  if (asking.point === "follows") return decided.point === "whether" || decided.point === "follows";
+  return decided.point === "whether";
+}
+
+function sameCondition(left: { predicate?: { lemma: string } | null; complement?: { head: string } | null; forum: string | null; displaced?: boolean }, right: { predicate?: { lemma: string } | null; complement?: { head: string } | null; forum: string | null; displaced?: boolean }): boolean {
+  if (left.forum && right.forum && left.forum !== right.forum) return false;
+  const leftVerb = left.predicate?.lemma ?? "";
+  const rightVerb = right.predicate?.lemma ?? "";
+  if (leftVerb.length > 2 && rightVerb.length > 2 && near(leftVerb, rightVerb)) return true;
+  const leftHead = left.complement?.head ?? "";
+  const rightHead = right.complement?.head ?? "";
+  if (leftHead.length > 2 && rightHead.length > 2 && near(leftHead, rightHead)) return true;
+  return Boolean(left.forum && right.forum && left.forum === right.forum && left.displaced === right.displaced && left.displaced);
+}
+
+function holdsTogether(asking: ReturnType<typeof analyzeClause>, setting: ReturnType<typeof analyzeClause>): boolean {
+  if (asking.forum && setting.forum && asking.forum !== setting.forum) return false;
+  if (setting.voteKind && setting.voteKind !== asking.voteKind) return false;
+  const marked = asking.circumstances.filter((item) => item.bound || item.displaced || item.forum);
+  if (marked.length === 0) return true;
+  const settingParts = [setting, ...setting.circumstances];
+  return marked.some((item) => settingParts.some((part) => sameCondition(item, part)));
+}
+
+function placesRestriction(asking: ReturnType<typeof analyzeClause>, setting: ReturnType<typeof analyzeClause>): boolean {
+  const bounds = setting.circumstances.filter((item) => item.bound);
+  const settingParts = [setting, ...setting.circumstances];
+  const askingParts = asking.point === "follows" ? [asking, ...asking.circumstances] : asking.circumstances;
+  const main = setting.circumstances.find((item) => item.forum || item.displaced) ?? null;
+  if (main && !askingParts.some((item) => settingParts.some((part) => sameCondition(item, part)))) return false;
+  const boundPlaced = (item: (typeof bounds)[number]) => {
+    const words = [item.predicate?.lemma ?? "", item.complement?.head ?? ""].filter((word) => word.length > 2);
+    if (words.length === 0) return askingParts.some((part) => sameCondition(part, item));
+    return words.some((word) => asking.circumstances.some((part) => near(part.predicate?.lemma ?? "", word) || near(part.complement?.head ?? "", word)));
+  };
+  if (setting.restricts) {
+    const verb = setting.predicate?.lemma ?? "";
+    const placed = verb.length > 2 && askingParts.some((part) => near(part.predicate?.lemma ?? "", verb) || near(part.complement?.head ?? "", verb));
+    if (!placed) return false;
+  }
+  if (!bounds.every(boundPlaced)) return false;
+  return asking.circumstances.filter((item) => item.bound).every((item) => {
+    const verb = item.predicate?.lemma ?? "";
+    if (verb.length < 3) return true;
+    return bounds.some((part) => [part.predicate?.lemma ?? "", part.complement?.head ?? ""].some((word) => word.length > 2 && near(word, verb))) || near(setting.predicate?.lemma ?? "", verb);
+  });
 }
 
 function performerAllows(row: StoredRow, asking: ReturnType<typeof analyzeClause>, decided: ReturnType<typeof analyzeClause>): boolean {
   const phrases = phrasesOf(row.actor);
-  if (phrases.length === 0 || !asking.subject || asking.predicate?.voice === "passive") return true;
+  if (phrases.length === 0) return true;
+  let qualified = false;
   const heads = phrases.flatMap((phrase) => {
     const read = analyzeClause(phrase);
-    const head = read.subject && read.subject !== "be" ? read.subject : (read.predicate?.lemma && read.predicate.lemma !== "be" ? read.predicate.lemma : "");
-    if (!head) return [];
-    if (decided.predicate?.voice === "passive" && !personWord(head)) return [];
-    return [head];
+    if (read.circumstances.some((item) => {
+      const word = item.predicate?.lemma || item.complement?.head || "";
+      return word.length > 2 && !sharedWord(word, asking);
+    })) { qualified = true; return []; }
+    const head = read.subject && read.subject !== "be" ? read.subject : (read.complement?.head || read.anchors[0] || (read.predicate?.lemma && read.predicate.lemma !== "be" ? read.predicate.lemma : ""));
+    return head ? [head] : [];
   });
-  if (heads.length === 0 || near(asking.subject ?? "", decided.subject ?? "")) return true;
+  if (heads.length === 0 && qualified) return false;
+  if (!asking.subject || heads.length === 0) return true;
   if (heads.some((head) => near(head, asking.subject ?? "") || near(head, asking.complement?.head ?? ""))) return true;
-  if (phrases.some((phrase) => splitTerm(phrase).some((word) => near(word, asking.subject ?? "")))) return true;
-  return !near(asking.predicate?.lemma ?? "", decided.predicate?.lemma ?? "");
+  if (decided.predicate?.voice === "passive" && heads.some((head) => near(head, decided.subject ?? "") || near(head, decided.complement?.head ?? ""))) return true;
+  if (near(asking.subject, decided.complement?.head ?? "") || near(asking.subject, decided.subject ?? "")) return true;
+  if (!near(asking.predicate?.lemma ?? "", decided.predicate?.lemma ?? "")) return true;
+  return decisionWords(decided).some((word) => near(word, asking.subject ?? ""));
 }
 
 function conductClosed(asking: ReturnType<typeof analyzeClause>, decided: ReturnType<typeof analyzeClause>): boolean {
   const circ = asking.circumstance?.voteKind ? asking.circumstance : asking.circumstances.find((item) => item.voteKind);
-  if (!circ) return false;
-  const ownPhase = circ.predicate?.aspect === "phase" && circ.complement?.role !== "other" && circ.complement?.role !== "modifier";
-  if (circ.occurringNow || (!circ.voteClosed && !ownPhase)) return false;
-  const vote = circ.voteKind;
-  return vote != null && (decided.voteKind === vote || decided.predicate?.lemma === "vote" || decided.predicate?.lemma === "hold" || decided.predicate?.lemma === "cast" || decided.predicate?.lemma === "ask");
+  if (!circ?.voteClosed || circ.occurringNow || circ.complement?.role === "other" || circ.complement?.role === "modifier") return false;
+  if (decided.voteKind && decided.voteKind === circ.voteKind) return true;
+  return decided.circumstances.some((item) => item.voteKind === circ.voteKind);
 }
 
-/** One decision from the repaired clause fields. The older helpers are not used. */
+function rowEligible(rowAct: string, asked: string): boolean {
+  return rowAct === asked || isKindOf(rowAct, asked) || isKindOf(asked, rowAct);
+}
+
 function rowDecidesAskedAct(row: StoredRow, asked: string, question: string): boolean {
   if (!row.decides) return false;
   const asking = analyzeClause(question);
   if (!asking.predicate) return false;
-  const kind = row.act_id !== asked && isKindOf(row.act_id, asked) && selectorAskedAct(question) === row.act_id;
-  if (row.act_id !== asked && !kind) return false;
+  if (!rowEligible(row.act_id, asked)) return false;
   const decided = analyzeClause(joinPhrases(row.decides));
   if (!decided.predicate) return false;
-  if (!pointsMatch(asking, decided) && !kind) return false;
+  if (!pointsMatch(asking, decided)) return false;
   const settingText = joinPhrases(row.setting);
-  const setting = settingText ? analyzeClause(settingText) : null;
-  if (setting && !holdsTogether(asking, setting)) return false;
+  const setting = settingText ? { ...analyzeClause(settingText) } : null;
+  if (setting && phrasesOf(row.actor).length > 0) {
+    const actorForum = analyzeClause(phrasesOf(row.actor)[0] ?? "").forum;
+    if (actorForum === "other" && setting.forum !== "other") setting.forum = "other";
+  }
+  if (setting && row.setting_restricts !== true && !holdsTogether(asking, setting)) return false;
   if (row.setting_restricts === true && (!setting || !placesRestriction(asking, setting))) return false;
   if (conductClosed(asking, decided)) return false;
   if (!performerAllows(row, asking, decided)) return false;
-  if (asking.forum === "other" && (decided.forum === "whole" || setting?.forum === "whole")) return false;
-  if (asking.circumstances.some((item) => item.displaced || item.predicate?.polarity === "negative") && (decided.forum === "whole" || setting?.forum === "whole")) return false;
   return true;
 }
 
@@ -1810,9 +1885,5 @@ function restrictivePieces(text: string): string[] {
 export function provisionGovernsAskedAct(unit: ProvisionCarrier, planner: AskedAct, question: string): boolean {
   const ids = selectorAskedActs(question);
   if (ids.length === 0) return false;
-  const primary = ids[0] ?? "";
-  return provisionsFor(unit).some((item) => ids.some((id) => {
-    if (id !== primary && isKindOf(primary, id) && item.act_id === id) return false;
-    return rowDecidesAskedAct(item, id, question);
-  }));
+  return provisionsFor(unit).some((item) => ids.some((id) => rowDecidesAskedAct(item, id, question)));
 }

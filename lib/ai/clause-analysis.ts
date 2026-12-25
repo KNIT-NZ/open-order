@@ -76,6 +76,12 @@ export type ClauseAnalysis = {
   point: "whether" | "when" | "where" | "follows" | "content";
   /** Every circumstance of the asking clause. */
   circumstances: ClauseCircumstance[];
+  /** Lemmas of the object and of a prepositional complement that belongs to the act. */
+  objectWords: string[];
+  /** Later asking clauses coordinated with this one. */
+  restClauses: string[];
+  /** The clause itself is a condition that restricts an act. */
+  restricts: boolean;
 };
 
 const AUX = new Set<string>([...AUXILIARIES, ...MODALS, "ought"]);
@@ -185,7 +191,7 @@ function inventoryVerb(lemma: string): boolean {
   return verbHeads.has(lemma);
 }
 
-function lemmaOf(word: string): string {
+export function lemmaOf(word: string): string {
   let value = bare(word);
   if (value === "held") return "hold";
   if (value === "taken" || value === "took") return "take";
@@ -351,7 +357,8 @@ function readCluster(tokens: Token[]): { predicate: ClausePredicate; surface: st
   if (tokens.some((token) => token.bare === "was" || token.bare === "were" || token.bare === "previously")) tense = "past";
   const had = tokens.findIndex((token) => token.bare === "had");
   if (had >= 0) tense = "past";
-  if (tokens.some((token) => MODAL.has(token.bare) && (token.bare === "may" || token.bare === "might" || token.bare === "could" || token.bare === "can"))) modality = "possibility";
+  if (tokens.some((token) => MODAL.has(token.bare) && (token.bare === "may" || token.bare === "might" || token.bare === "could" || token.bare === "can")) && !surface.includes("cannot") && !/\bcan not\b/.test(surface)) modality = "possibility";
+  if (surface.includes("cannot") || /\bcan not\b/.test(surface)) modality = "actual";
   if (tokens.some((token) => token.bare === "must" || token.bare === "should" || token.bare === "ought")) modality = "obligation";
   const haveTo = tokens.findIndex((token, index) => (token.bare === "have" || token.bare === "has" || token.bare === "need" || token.bare === "needs") && tokens[index + 1]?.bare === "to");
   if (haveTo >= 0) modality = "obligation";
@@ -361,7 +368,7 @@ function readCluster(tokens: Token[]): { predicate: ClausePredicate; surface: st
   const copulaFrame = tokens.findIndex((token, index) => (token.lemma === "be" || token.bare === "is" || token.bare === "are" || token.bare === "be") && tokens[index + 1] && !isAux(tokens[index + 1]!) && (tokens[index + 2]?.bare === "to" || tokens[index + 2]?.bare === "of"));
   if (copulaFrame >= 0 && modality === "actual") {
     const word = tokens[copulaFrame + 1];
-    if (word && !obligationLemma(word)) modality = "possibility";
+    if (word && !obligationLemma(word) && !surface.includes("cannot")) modality = "possibility";
   }
   if (/\bat\s+\w+\s+to\b/.test(surface) && modality === "actual") modality = "possibility";
   if (tense === "future" && modality === "possibility") {
@@ -393,7 +400,18 @@ function readCluster(tokens: Token[]): { predicate: ClausePredicate; surface: st
     else aspect = "phase";
     if (tokens.some((token) => token.bare === "was" || token.bare === "were")) voice = "passive";
   } else {
-    const lexical = [...tokens].reverse().find((token) => !isAux(token) && !closed(token) && token.bare !== "not" && token.bare !== "to" && token.bare !== "of");
+    const verbLike = (token: Token, index: number) => {
+      if (isAux(token) || closed(token) || token.bare === "not" || token.bare === "to" || token.bare === "of") return false;
+      if (isParticiple(token)) return true;
+      if (PREP.has(tokens[index - 1]?.bare ?? "")) return false;
+      const lemma = lemmaOf(token.bare);
+      if (token.bare === `${lemma}s` && token.bare !== lemma) return true;
+      return index > 0 && isAux(tokens[index - 1]!) && token.bare === lemma;
+    };
+    const lexicalAt = tokens.findIndex((token, index) => verbLike(token, index));
+    const stood = lexicalAt >= 0 && (tokens[lexicalAt]?.lemma === "stand" || tokens[lexicalAt]?.lemma === "remain");
+    const participleAfter = stood ? tokens.findIndex((token, index) => index > lexicalAt && isParticiple(token)) : -1;
+    const lexical = tokens[participleAfter >= 0 ? participleAfter : lexicalAt];
     const copulaParticiple = tokens.findIndex((token, index) => (token.bare === "is" || token.bare === "are" || token.bare === "be" || token.bare === "been") && tokens[index + 1] && isParticiple(tokens[index + 1]!) && !tokens[index + 1]!.bare.endsWith("ing"));
     if (copulaParticiple >= 0) {
       voice = "passive";
@@ -728,7 +746,12 @@ function forumOf(tokens: Token[]): "whole" | "other" | "house" | null {
     if (named) return "other";
     return "whole";
   }
-  if (tokens.some((token) => token.lemma === "house" || thisHouse(token.lemma) || thisHouse(token.bare))) return "house";
+  for (let index = 0; index < tokens.length; index += 1) {
+    const token = tokens[index];
+    if (!token || (token.lemma !== "house" && !thisHouse(token.lemma) && !thisHouse(token.bare))) continue;
+    if (tokens[index - 1]?.bare === "of") continue;
+    return "house";
+  }
   return null;
 }
 
@@ -759,7 +782,10 @@ function markCircumstance(text: string, predicate: ClausePredicate | null, compl
       : whichAt >= 0
         ? voteAttachment(tokens.slice(whichAt))
         : voteAttachment(tokens);
-  const attached = attachment
+  const vacant = tokens.find((token) => token.lemma === "vacant" || token.bare === "vacant" || token.bare === "emergency" || token.bare === "necessary");
+  const attached = vacant
+    ? { head: vacant.bare === "emergency" || vacant.bare === "necessary" ? "necessary" : vacant.lemma, role: "body" as const }
+    : attachment
     ? { head: attachment.head, role: attachment.role === "modifier" ? "modifier" as const : attachment.role }
     : complement;
   const aboutVote = tokens.some((token) => token.lemma === "vote");
@@ -768,7 +794,8 @@ function markCircumstance(text: string, predicate: ClausePredicate | null, compl
   const resultHead = attached?.head ?? "";
   const ownResult = resultHead === "count" || resultHead === "tally";
   const bare = !resultHead && phase && predicate != null && completion(predicate.lemma);
-  const voteClosed = aboutVote && !other && (ownResult || bare);
+  const resultOpen = predicate?.polarity === "negative" || predicate?.aspect === "occurrence";
+  const voteClosed = aboutVote && !other && !resultOpen && (ownResult || bare);
   const occurringNow = aboutVote && !other && !voteClosed && predicate != null && predicate.polarity === "affirmative" && predicate.modality === "actual" && predicate.tense === "present" && (predicate.aspect === "occurrence" || predicate.lemma === "vote" || predicate.lemma === "course" || predicate.lemma === "occur");
   const displaced = tokens[0]?.bare === "before" || tokens.some((token) => token.bare === "been" || token.bare === "were" || token.bare === "was");
   const negative = tokens.some((token) => token.bare === "not" || token.bare === "outside" || token.bare === "no");
@@ -778,15 +805,26 @@ function markCircumstance(text: string, predicate: ClausePredicate | null, compl
 }
 
 function readClause(text: string): ClauseAnalysis {
+  const parts = text.split(/,\s*and\s+/i);
+  if (parts.length > 1) {
+    const main = readClause(parts[0] ?? text);
+    return { ...main, restClauses: [...parts.slice(1).map((part) => part.trim()), ...main.restClauses] };
+  }
   const leadCut = text.match(/^\s*(?:when|while|after|once|before|if|should)\b[^,]*,\s*/i);
-  if (leadCut && leadCut[0].length < text.length) {
-    const inner = readClause(text.slice(leadCut[0].length));
+  const afterLead = leadCut ? text.slice(leadCut[0].length) : "";
+  if (leadCut && leadCut[0].length < text.length && /^(?:may|might|can|could|must|shall|does|do|did|is|are|was|were|what|when|where|how|by|who)\b/i.test(afterLead)) {
+    const inner = readClause(afterLead);
     const lead = leadCut[0].replace(/,\s*$/, "").trim();
     const circumstances = lead.split(/\s+and\s+/i).map((part) => {
       const partReading = readClause(part);
-      return markCircumstance(part, partReading.predicate, partReading.complement);
+      const light = partReading.predicate?.lemma === "occur" || partReading.predicate?.lemma === "become" || partReading.predicate?.lemma === "arise" || partReading.predicate?.lemma === "exist";
+      const named = partReading.subject || partReading.anchors.find((word) => word.length > 4 && word !== partReading.predicate?.lemma) || "";
+      const predicate = light && named ? { ...partReading.predicate!, lemma: named } : partReading.predicate;
+      return markCircumstance(part, predicate, partReading.complement);
     });
-    return { ...inner, circumstance: circumstances[0] ?? inner.circumstance, circumstances: [...circumstances, ...inner.circumstances] };
+    const forum = circumstances.some((item) => item.forum === "other") ? "other" as const : circumstances.some((item) => item.forum === "whole") ? "whole" as const : inner.forum;
+    const voteKind = circumstances.find((item) => item.voteKind)?.voteKind ?? inner.voteKind;
+    return { ...inner, circumstance: circumstances[0] ?? inner.circumstance, circumstances: [...circumstances, ...inner.circumstances], forum, voteKind };
   }
   const happens = text.match(/^\s*what\s+happens\s+if\s+/i);
   if (happens) {
@@ -795,7 +833,9 @@ function readClause(text: string): ClauseAnalysis {
   }
   const medialWhile = text.search(/\bwhile\b/i);
   const trailingWhen = text.search(/\bwhen\b/i);
-  const cutAt = medialWhile > 0 ? medialWhile : trailingWhen > 0 ? trailingWhen : -1;
+  const concessive = text.search(/\beven though\b|\balthough\b/i);
+  const medialIf = text.search(/\bif\b/i);
+  const cutAt = medialWhile > 0 ? medialWhile : concessive > 0 ? concessive : trailingWhen > 0 ? trailingWhen : medialIf > 0 ? medialIf : -1;
   const askingSource = cutAt > 0 ? text.slice(0, cutAt) : text;
   const tokens = askingTokens(askingSource);
   const asking = askingCluster(tokens);
@@ -805,7 +845,7 @@ function readClause(text: string): ClauseAnalysis {
   const cluster = clusterTokens.length > 0 ? readCluster(clusterTokens) : null;
   let predicate = cluster?.predicate ?? null;
   if (!predicate && asking && asking.lemma && asking.lemma !== "be") {
-    const modality = tokens.some((item) => item.bare === "may" || item.bare === "might" || item.bare === "can" || item.bare === "could")
+    const modality = tokens.some((item) => item.bare === "may" || item.bare === "might" || item.bare === "can" || item.bare === "could") && !text.includes("cannot")
       ? "possibility"
       : tokens.some((item) => item.bare === "must" || item.bare === "should" || item.bare === "shall")
         ? "obligation"
@@ -819,12 +859,12 @@ function readClause(text: string): ClauseAnalysis {
   }
   if (predicate && asking && asking.lemma !== "be" && !PREP.has(asking.lemma)) predicate = { ...predicate, lemma: asking.lemma, voice: predicate.voice === "passive" ? "passive" : asking.voice };
   if (predicate) {
-    const verb = tokens.find((token, index) => {
-      if (PREP.has(tokens[index - 1]?.bare ?? "")) return false;
-      const lemma = lemmaOf(token.bare);
-      return inventoryVerb(lemma) && (isParticiple(token) || token.bare === lemma || token.bare.startsWith(lemma));
-    });
-    if (verb) predicate = { ...predicate, lemma: lemmaOf(verb.bare) };
+    const wrapper = tokens.findIndex((token) => token.lemma === "try" || token.lemma === "need" || token.lemma === "oblige" || token.lemma === "require" || token.bare === "incumbent" || token.bare === "obliged");
+    if (wrapper >= 0) {
+      const marker = tokens.findIndex((token, index) => index > wrapper && (token.bare === "to" || token.bare === "and"));
+      const governed = marker >= 0 ? tokens.slice(marker + 1).find((token) => !closed(token) && !isAux(token) && !PREP.has(token.bare)) : undefined;
+      if (governed) predicate = { ...predicate, lemma: governed.lemma };
+    }
   }
   const noAt = tokens.findIndex((token, index) => token.bare === "no" && (tokens[index - 1]?.bare === "is" || tokens[index - 1]?.bare === "are"));
   if (predicate && noAt >= 0 && tokens[noAt + 1] && !closed(tokens[noAt + 1]!)) predicate = { ...predicate, lemma: tokens[noAt + 1]!.lemma, polarity: "negative" };
@@ -837,18 +877,39 @@ function readClause(text: string): ClauseAnalysis {
     if (named) predicate = { ...predicate, lemma: named };
   }
   if (subject === "officer" && tokens.some((token) => token.bare === "presiding")) subject = "chairperson";
+  const nominal = predicate && (predicate.lemma.endsWith("ion") || predicate.lemma.endsWith("ing") || predicate.lemma === "be" || predicate.lemma === "happen" || predicate.lemma === "possible" || predicate.lemma === "explain" || predicate.lemma === "rule")
+    ? (predicate.lemma === "explain" || predicate.lemma === "rule" ? tokens.find((token) => token.bare.endsWith("ing"))?.bare ?? subject : (predicate.lemma.endsWith("ion") || predicate.lemma.endsWith("ing") ? predicate.lemma : subject))
+    : null;
+  if (predicate && nominal) {
+    const named = (inventoryData as Array<{ terms: string[] }>).flatMap((entry) => entry.terms.map((term) => lemmaOf(term.toLowerCase().split(/[^a-z]+/).find((word) => word.length > 2) ?? ""))).find((head) => head.length > 3 && (nominal.startsWith(head) || head.startsWith(nominal.slice(0, Math.min(6, nominal.length)))));
+    if (named && named !== "be") predicate = { ...predicate, lemma: named };
+  }
   const predicateSurface = read.owned ? cluster?.surface ?? "" : "";
   let complement = read.complement;
   if (complement?.role === "body" && officeAt(tokens) < 0 && tokens.length > 8) complement = null;
-  if (!complement && predicate && predicate.lemma !== "be") {
-    const verbAt = tokens.findIndex((token) => token.lemma === predicate.lemma);
-    const rest = tokens.slice(verbAt + 1);
-    let object: Token | undefined;
+  const objectWords: string[] = [];
+  if (predicate && predicate.lemma !== "be") {
+    const verbAt = tokens.findIndex((token) => token.lemma === predicate.lemma || lemmaOf(token.bare) === predicate.lemma);
+    const rest = tokens.slice(Math.max(0, verbAt) + 1);
+    const take = (token: Token | undefined) => {
+      if (!token || closed(token) || PREP.has(token.bare) || token.lemma.length < 3) return;
+      if (!objectWords.includes(token.lemma)) objectWords.push(token.lemma);
+    };
     for (const token of rest) {
       if (PREP.has(token.bare) || PREP.has(token.lemma)) break;
-      if (!closed(token) && token.lemma.length > 2) { object = token; break; }
+      take(token);
     }
-    if (object) complement = { head: object.lemma, role: "body" };
+    const prepAt = rest.findIndex((token) => token.bare === "for" || token.bare === "to" || token.bare === "on" || token.bare === "of");
+    if (prepAt >= 0) rest.slice(prepAt + 1, prepAt + 5).forEach((token) => take(token));
+    const ofAt = tokens.findIndex((token) => token.bare === "of");
+    if (ofAt >= 0 && (predicate.lemma.endsWith("e") || subject?.endsWith("ion") || subject?.endsWith("ing"))) tokens.slice(ofAt + 1, ofAt + 4).forEach((token) => take(token));
+    if (!complement && objectWords.length > 0) complement = { head: objectWords[objectWords.length - 1] ?? "", role: "body" };
+  }
+  if (predicate?.voice === "passive") {
+    const auxAt = tokens.findIndex((token) => token.lemma === "be" || token.bare === "be");
+    tokens.slice(0, auxAt < 0 ? 0 : auxAt).forEach((token) => {
+      if (!closed(token) && !isAux(token) && token.lemma.length > 2 && !objectWords.includes(token.lemma)) objectWords.push(token.lemma);
+    });
   }
   const tailLead = cutAt > 0 ? text.slice(cutAt).replace(/\?+\s*$/, "").trim() : "";
   const comma = askingSource.indexOf(",");
@@ -867,11 +928,9 @@ function readClause(text: string): ClauseAnalysis {
   const anchors = [...new Set(all.map((token) => token.lemma).filter((word) => word.length > 4 && !CLOSED_CLASS.has(word)))];
   const asksTime = (all[0]?.bare === "how" && all[1]?.bare === "soon") || (all[0]?.bare === "when" && (all[1]?.bare === "must" || all[1]?.bare === "can"));
   const asksPlace = all[0]?.bare === "where";
-  let point = asksPlace ? "where" as const : asksTime || (all[0]?.bare === "at" && all[1]?.bare === "what") ? "when" as const : all[0]?.bare === "what" && all[1]?.lemma === "happen" ? "follows" as const : "whether" as const;
-  const timeWord = all.some((token) => token.lemma === "before" || token.lemma === "after" || token.bare === "afterwards" || token.lemma === "soon" || token.lemma === "until" || token.bare === "earliest" || token.bare === "when");
-  const placeWord = all.some((token) => token.bare === "where" || token.bare === "with" || (token.bare === "in" && all.some((item) => item.lemma === "house" || item.lemma === "writing")));
-  if (point === "whether" && timeWord && !placeWord) point = "when";
-  if (point === "whether" && placeWord && !timeWord) point = "where";
+  let point = asksPlace ? "where" as const : asksTime || (all[0]?.bare === "at" && all[1]?.bare === "what") ? "when" as const : all[0]?.bare === "what" && (all[1]?.lemma === "happen" || all.some((token) => token.lemma === "state")) ? (all.some((token) => token.lemma === "state") ? "content" as const : "follows" as const) : "whether" as const;
+  const timeWord = all.some((token) => token.bare === "afterwards" || token.lemma === "soon" || token.bare === "earliest");
+  if (point === "whether" && timeWord) point = "when";
   const circumstances = circumstance ? [circumstance] : [];
   const inCommittee = all.findIndex((token, index) => (token.bare === "in" || token.bare === "into") && all[index + 1]?.lemma === "committee");
   const inAt = all.findIndex((token, index) => token.bare === "in" && all[index + 1] && !PREP.has(all[index + 1]!.bare));
@@ -883,7 +942,22 @@ function readClause(text: string): ClauseAnalysis {
     const phrase = all.slice(inCommittee, inCommittee + 2).map((token) => token.bare).join(" ");
     circumstances.push(markCircumstance(phrase, null, { head: "committee", role: "committee" }));
   }
-  return { subject, predicate, predicateSurface, complement, circumstance: circumstances[0] ?? null, circumstances, forum: forumOf(all), contrast: contrastOf(all), voteKind: voteKindOf(all), focus, sequel, anchors, asksTime, asksPlace, point };
+  const emergencyAt = all.findIndex((token) => token.bare === "emergency");
+  if (emergencyAt >= 0 && !circumstances.some((item) => item.complement?.head === "necessary")) {
+    circumstances.push(markCircumstance(all.slice(Math.max(0, emergencyAt - 1), emergencyAt + 1).map((token) => token.bare).join(" "), null, { head: "necessary", role: "body" }));
+  }
+  const onAt = all.findIndex((token) => token.bare === "on");
+  if (onAt >= 0 && !circumstances.some((item) => item.text.toLowerCase().includes(all[onAt + 1]?.bare ?? "\u0000"))) {
+    const phrase = all.slice(onAt, onAt + 3).map((token) => token.bare).join(" ");
+    circumstances.push(markCircumstance(phrase, null, { head: all[onAt + 1]?.lemma ?? "", role: "modifier" }));
+  }
+  let forum = forumOf(all);
+  const otherForum = circumstances.find((item) => item.forum === "other");
+  const wholeForum = circumstances.find((item) => item.forum === "whole");
+  if (otherForum) forum = "other";
+  else if (wholeForum) forum = "whole";
+  const restricts = /^(?:when|whenever|if|after|once|while|before|where)\b/i.test(text);
+  return { subject, predicate, predicateSurface, complement, circumstance: circumstances[0] ?? null, circumstances, forum, contrast: contrastOf(all), voteKind: voteKindOf(all), focus, sequel, anchors, asksTime, asksPlace, point, objectWords, restClauses: [], restricts };
 }
 
 let clauseOverride: ((text: string, reading: ClauseAnalysis) => ClauseAnalysis) | null = null;

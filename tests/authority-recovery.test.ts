@@ -1781,7 +1781,8 @@ test("each remaining grammatical check follows the analyzeClause field it reads"
 
 test("selector-on resolution and the recovery decision do not match raw text", () => {
   const source = readFileSync(new URL("../lib/ai/act-identity.ts", import.meta.url), "utf8");
-  const names = ["selectorAskedAct", "selectorAskedActs", "pointsMatch", "holdsTogether", "placesRestriction", "performerAllows", "conductClosed", "rowDecidesAskedAct", "fieldWords", "decisionWords", "near", "personWord", "splitTerm", "termBare", "joinPhrases", "isKindOf", "phrasesOf"];
+  const names = ["governingCitations", "provisionGovernsAskedAct", "selectorAskedAct", "selectorAskedActs", "actFromReading", "selectorAliases", "selectorWords", "termHead", "covered", "placedInCommitteeNow", "pointsMatch", "furtherMatter", "sharedWord", "holdsTogether", "sameCondition", "placesRestriction", "performerAllows", "conductClosed", "rowEligible", "rowDecidesAskedAct", "decisionWords", "fieldWords", "near", "splitTerm", "termBare", "joinPhrases", "isKindOf", "phrasesOf"];
+  const grammatical = new Set(["whether", "when", "where", "follows", "content", "whole", "other", "house", "active", "passive", "possibility", "obligation", "actual", "prospective", "affirmative", "negative", "occurrence", "phase", "state", "result", "body", "office", "committee", "recipient", "further", "modifier", "party", "personal", "true", "false", "null", "undefined", "past", "present", "future", "with", "from", "that", "this", "have", "string", "number", "boolean", "object"]);
   for (const name of names) {
     const start = source.indexOf(`function ${name}`);
     assert.ok(start >= 0, name);
@@ -1789,6 +1790,14 @@ test("selector-on resolution and the recovery decision do not match raw text", (
     const body = source.slice(start, end < 0 ? source.length : end).replace(/\/\*[\s\S]*?\*\//g, "");
     assert.equal(body.includes("/"), false, name);
     assert.equal(body.includes("RegExp"), false, name);
-    assert.equal(/\b(?:question|decides|setting|actor)\b[^;\n]{0,80}\b(?:includes|startsWith|indexOf)\s*\(\s*["'][a-z]{4,}/.test(body), false, name);
+    assert.equal(body.includes(".match"), false, name);
+    assert.equal(body.includes(".test"), false, name);
+    const quoted = body.matchAll(/["']([a-z]{4,})["']/g);
+    for (const found of quoted) {
+      const word = found[1] ?? "";
+      if (grammatical.has(word)) continue;
+      const around = body.slice(Math.max(0, (found.index ?? 0) - 60), (found.index ?? 0) + word.length + 40);
+      assert.equal(/(?:===|!==|==|!=|\.includes|\.startsWith|\.indexOf|\.match|\.has)\s*\(?/.test(around), false, `${name} ${word}`);
+    }
   }
 });

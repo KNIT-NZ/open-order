@@ -1,0 +1,53 @@
+{
+  "format": "selector-act-aliases",
+  "version": 1,
+  "scope": "selector-on only",
+  "aliases": [
+    {
+      "act_id": "pa-55",
+      "terms": [
+        "ask for a personal vote",
+        "call for a personal vote"
+      ]
+    },
+    {
+      "act_id": "pa-12",
+      "terms": [
+        "choose a Deputy Speaker",
+        "select a Deputy Speaker",
+        "nominate a Deputy Speaker",
+        "propose a Deputy Speaker",
+        "put forward a Deputy Speaker",
+        "name a Deputy Speaker",
+        "elect a Deputy Speaker"
+      ]
+    },
+    {
+      "act_id": "pa-07",
+      "terms": [
+        "change a standing order",
+        "change standing orders"
+      ]
+    },
+    {
+      "act_id": "pa-666",
+      "terms": [
+        "lodge a question for a legal opinion",
+        "lodge a question for a legal interpretation"
+      ]
+    },
+    {
+      "act_id": "pa-79",
+      "terms": [
+        "put a question to a member",
+        "put a question to a Minister"
+      ]
+    },
+    {
+      "act_id": "pa-120",
+      "terms": [
+        "decide who gets the call"
+      ]
+    }
+  ]
+}
