@@ -3,7 +3,7 @@ import { AUXILIARIES, CLOSED_CLASS, CONJUNCTIONS, MODALS, PREPOSITIONS } from "@
 import inventoryData from "@/lib/ai/procedural-act-inventory.json";
 import provisions from "@/lib/ai/operative-provision-data.json";
 import { analyzeClause, lemmaOf } from "@/lib/ai/clause-analysis";
-import { structuredAskedActs, structuredGoverning, structuredRowDecides, type OperativeLike } from "@/lib/ai/structured-authority";
+import { occurringSurface, structuredAskedActs, structuredGoverning, structuredRowDecides, type OperativeLike } from "@/lib/ai/structured-authority";
 
 type AskedAct = { verb?: string | null; action?: string | null; object?: string | null };
 
@@ -588,7 +588,20 @@ function actsIn(text: string): ActHit[] {
 }
 
 /** Words that only say a named kind is taking place, in whatever wording. They are not part of its object. */
-const TAKING_PLACE = new Set(["way", "progress", "place", "take", "tak", "ongoing", "ongo", "occur"]);
+let takingPlace: Set<string> | null = null;
+function occurringWords(): Set<string> {
+  if (takingPlace) return takingPlace;
+  const words = new Set<string>();
+  for (const form of occurringSurface()) {
+    words.add(form);
+    for (const part of form.split(" ")) {
+      if (part.length > 3) words.add(part);
+      if (part.endsWith("en") && part.length > 4) words.add(part.slice(0, 3));
+    }
+  }
+  takingPlace = words;
+  return words;
+}
 
 function namesStoredAct(verb: string, objectWords: readonly string[]): boolean {
   if (!verb || objectWords.length === 0) return false;
@@ -606,17 +619,16 @@ function saysOccurring(raw: string, objectWords: readonly string[], leading: str
   const bare = raw.toLowerCase().replace(/[^a-z]/g, "");
   const lemma = lemmas(raw)[0] ?? bare;
   const text = leading.toLowerCase();
-  if (TAKING_PLACE.has(lemma) || TAKING_PLACE.has(bare)) return true;
-  if ([...TAKING_PLACE].some((word) => word.length >= 3 && lemma.endsWith(word) && lemma !== word)) return true;
-  if (namesStoredAct(lemma, objectWords)) return false;
-  if ((lemma === "go" || bare === "going" || bare === "goes") && /\b(?:going|goes|go)\s+on\b/.test(text)) return true;
-  if (lemma === "session" && /\bin\s+session\b/.test(text)) return true;
-  if (lemma === "run" || bare === "running" || bare === "runs") {
-    if (/\b(?:may|might|could|would|shall|will)\b/i.test(text) || /\b(?:about|going|due)\s+to\b/i.test(text)) return false;
+  const words = occurringWords();
+  const modal = /\b(?:may|might|could|would|shall|will)\b/i.test(text) || /\b(?:about|going|due)\s+to\b/i.test(text);
+  const stretches = [...words].some((word) => word.length >= 3 && word !== lemma && (lemma.startsWith(word) || word.startsWith(lemma)));
+  if (words.has(lemma) || words.has(bare) || [...words].some((word) => word.length >= 3 && lemma.endsWith(word) && lemma !== word)) {
+    if (modal && stretches) return false;
     return true;
   }
-  if (lemma === "course" && /\bruns?\s+its\s+course\b/.test(text)) return true;
-  return lemma === "happen" || lemma === "proceed" || lemma === "continue";
+  if (namesStoredAct(lemma, objectWords)) return false;
+  if (lemma.length === 2 && new RegExp(`\\b${lemma}\\s+on\\b`).test(text)) return true;
+  return false;
 }
 
 /**
@@ -635,7 +647,7 @@ function holdingClause(text: string, needed: readonly string[]): string {
 }
 
 function objectKind(leading: string, mainAct: string): string | null {
-  const words = [...new Set(lemmas(leading).filter((word) => !AGENT.has(word) && !TAKING_PLACE.has(word)))];
+  const words = [...new Set(lemmas(leading).filter((word) => !AGENT.has(word) && !occurringWords().has(word)))];
   if (words.length === 0) return null;
   const namedAct = new Set((INVENTORY.find((item) => item.act_id === mainAct)?.terms ?? []).flatMap((term) => lemmas(term)));
   let best: string | null = null;
@@ -652,7 +664,7 @@ function objectKind(leading: string, mainAct: string): string | null {
         : null;
       if (voteKind && voteIsClosed(clause, voteKind)) continue;
       const occurringNow = voteKind != null && votePredicateNow(clause, voteKind);
-      const clauseWords = [...new Set(lemmas(clause).filter((word) => !AGENT.has(word) && !TAKING_PLACE.has(word)))];
+      const clauseWords = [...new Set(lemmas(clause).filter((word) => !AGENT.has(word) && !occurringWords().has(word)))];
       const extras = clauseWords.filter((word) => !rest.includes(word));
       // A word of the act already named, or a word that says something other than that the
       // kind is occurring, is part of the circumstance and stops this kind.

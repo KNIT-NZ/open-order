@@ -201591,7 +201591,9 @@
       "way",
       "is held",
       "is being held",
-      "is being carried out"
+      "is being carried out",
+      "is taken",
+      "is being taken"
     ],
     "vote_state_perfect_occurring": [
       "begin",
@@ -201603,7 +201605,9 @@
       "house"
     ],
     "house_own_election_modifiers": [
-      "current"
+      "current",
+      "deputy",
+      "assistant"
     ],
     "outside_election_markers": [
       "uk",
@@ -201614,7 +201618,10 @@
       "outside",
       "former",
       "other",
-      "previous"
+      "previous",
+      "local",
+      "parliamentary",
+      "by-election"
     ]
   }
 }
