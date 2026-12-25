@@ -5,6 +5,7 @@
 // unit, or an explicit record that the unit has no operative provision.
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import type { Deontic, OperativeProvision, ProceduralAct } from "../lib/ai/act-identity";
+import { loadFrozenBodyReading } from "../lib/ai/offline-body-reading";
 import { assembleProvisionData, deriveRecord, loadCorpus } from "../lib/ai/provision-derivation";
 
 const DEONTIC = new Set<Deontic>(["must", "must_not", "may", "may_not", "nothing_requires", "is", "is_not"]);
@@ -23,6 +24,11 @@ for (const entry of inventory) {
 }
 
 const authored = JSON.parse(readFileSync(new URL("../lib/ai/operative-provision-record.json", import.meta.url), "utf8")) as Record<string, OperativeProvision[]>;
+const frozen = loadFrozenBodyReading();
+if (!frozen) {
+  console.log("offline body reading is not supplied; stored record and data are left unchanged");
+  process.exit(0);
+}
 const record = deriveRecord(authored, loadCorpus());
 const retrieved = JSON.parse(readFileSync(new URL("../lib/ai/retrieved-labels.json", import.meta.url), "utf8")) as {
   labels: { standing_orders: string[]; standing_orders_appendix: string[]; speakers_rulings: string[] };
