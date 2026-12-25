@@ -103,6 +103,7 @@ type AuthorityFile = {
     outside_election_markers?: string[];
     possessor_past_modifiers?: string[];
     interrogative_openers?: string[];
+    time_relations?: string[];
   };
 };
 
@@ -242,6 +243,7 @@ type Catalog = {
   outsideMarkers: Set<string>;
   possessorPast: Set<string>;
   interrogativeOpeners: Set<string>;
+  timeRelations: Set<string>;
   electionHeads: Set<string>;
   electionActors: Set<string>;
   ownModifiers: Set<string>;
@@ -399,6 +401,7 @@ function buildCatalog(): Catalog {
   const outsideMarkers = listed(file.catalog?.outside_election_markers);
   const possessorPast = listed(file.catalog?.possessor_past_modifiers);
   const interrogativeOpeners = listed(file.catalog?.interrogative_openers);
+  const timeRelations = listed(file.catalog?.time_relations);
   const lexicon = new Set<string>();
   const remember = (phrase: NounPhrase | null | undefined) => {
     if (!phrase?.head) return;
@@ -442,7 +445,7 @@ function buildCatalog(): Catalog {
     rowsByKey, rowsById, keyIndex: file.key_index, restricting, otherProceeding, resultHeads,
     genericVote, voteHead, nounLemmas, rowsByAct, actsByKind, wholeForum: null, lexicon, bells, houseNames,
     timePast, timeFuture, closedState, notOccurring, occurringState, perfectOccurring,
-    committeeWholeModifiers, houseElectionModifiers, outsideMarkers, possessorPast, interrogativeOpeners,
+    committeeWholeModifiers, houseElectionModifiers, outsideMarkers, possessorPast, interrogativeOpeners, timeRelations,
     electionHeads, electionActors, ownModifiers,
   };
   catalogCache.wholeForum = forumOfBare(catalogCache);
@@ -1739,7 +1742,7 @@ function recipientDiffers(reading: Reading, row: FrozenRow, catalog: Catalog): b
 function specialHeadMissing(reading: Reading, decided: FrozenReading): boolean {
   const have = readingHeads(reading);
   const pointWords = reading.point.type.split(" ");
-  const asksWhen = reading.point.type === "when" || (pointWords.length === 2 && pointWords[0] === "how");
+  const asksWhen = reading.point.type === "when" || (pointWords.length === 2 && pointWords[0] === "how" && catalogHas(catalogCache?.timeFuture ?? new Set(), pointWords[1]));
   for (const item of decided.circumstances ?? []) {
     if (item.distinguishing === false) continue;
     if (asksWhen && timeCircumstance(item)) continue;
@@ -1917,7 +1920,7 @@ function asksFurther(question: Reading, decided: FrozenReading, row?: FrozenRow)
     const parts = decided.admitted_when.toLowerCase().split(" ").filter((word) => word.length > 0);
     const marker = parts.lastIndexOf("after");
     const named = marker >= 0 ? parts.slice(marker + 1) : [];
-    return question.circumstances.some((item) => SUBSEQUENT.has(item.relation) && Boolean(item.voteKind) && named.some((word) => word === item.voteKind));
+    return question.circumstances.some((item) => (item.relation === "after" || item.relation === "once" || item.relation === "following") && Boolean(item.voteKind) && named.some((word) => word === item.voteKind));
   }
   const matter = decided.point?.matter;
   if (matter !== "further") return true;
@@ -2031,7 +2034,8 @@ function conductClosed(question: Reading, row: FrozenRow, catalog: Catalog): boo
 
 function timeCircumstance(item: Circumstance): boolean {
   const relation = item.relation || "";
-  return SUBSEQUENT.has(relation) || relation === "when" || relation === "whenever";
+  if (SUBSEQUENT.has(relation) || relation === "when" || relation === "whenever") return true;
+  return Boolean(catalogCache?.timeRelations.has(relation));
 }
 
 function onlyTimeDistinction(rowAct: string, catalog: Catalog): boolean {

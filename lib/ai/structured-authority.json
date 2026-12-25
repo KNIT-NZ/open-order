@@ -201675,6 +201675,11 @@
       "who",
       "whom",
       "which"
+    ],
+    "time_relations": [
+      "within",
+      "as soon as",
+      "afterwards"
     ]
   }
 }
