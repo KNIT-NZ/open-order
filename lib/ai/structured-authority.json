@@ -6789,8 +6789,10 @@
           "voteKind": null,
           "voteClosed": false,
           "subject_source": "actor",
-          "corrected_after_compromise": false,
-          "correction_basis": []
+          "corrected_after_compromise": true,
+          "correction_basis": [
+            "actors"
+          ]
         }
       },
       "setting": null,
@@ -6820,6 +6822,37 @@
             "qualifying_condition": null,
             "corrected_after_compromise": false,
             "correction_basis": []
+          },
+          "role": "performs",
+          "qualifying_condition": null
+        },
+        {
+          "reading": {
+            "text": "a member",
+            "predicate": null,
+            "subject": {
+              "text": "a member",
+              "head": "member",
+              "modifiers": [],
+              "role": "actor"
+            },
+            "objects": [],
+            "circumstances": [],
+            "forum": null,
+            "point": {
+              "type": "content",
+              "matter": "general",
+              "matter_text": null
+            },
+            "modality": "none",
+            "modality_negated": false,
+            "coordinated": [],
+            "role": "performs",
+            "qualifying_condition": null,
+            "corrected_after_compromise": true,
+            "correction_basis": [
+              "performer"
+            ]
           },
           "role": "performs",
           "qualifying_condition": null
@@ -8829,13 +8862,32 @@
               "voteKind": null,
               "voteClosed": false,
               "bound": false
+            },
+            {
+              "relation": "in",
+              "text": "an emergency",
+              "predicate": null,
+              "subject": null,
+              "noun_phrases": [
+                {
+                  "text": "an emergency",
+                  "head": "emergency",
+                  "modifiers": [],
+                  "role": "prepositional",
+                  "preposition": "in"
+                }
+              ],
+              "forum": null,
+              "voteKind": null,
+              "voteClosed": false,
+              "bound": false
             }
           ],
           "forum": null,
           "point": {
             "type": "content",
             "matter": "further",
-            "matter_text": "an adjournment or suspension if the Speaker thinks it is necessary"
+            "matter_text": "an emergency"
           },
           "modality": "permission",
           "modality_negated": false,
@@ -8846,7 +8898,12 @@
           "corrected_after_compromise": true,
           "correction_basis": [
             "predicate",
-            "point"
+            "point",
+            "admitted_by",
+            "circumstances"
+          ],
+          "admitted_by": [
+            "emergency"
           ]
         }
       },
@@ -8963,13 +9020,32 @@
               "voteKind": null,
               "voteClosed": false,
               "bound": false
+            },
+            {
+              "relation": "in",
+              "text": "an emergency",
+              "predicate": null,
+              "subject": null,
+              "noun_phrases": [
+                {
+                  "text": "an emergency",
+                  "head": "emergency",
+                  "modifiers": [],
+                  "role": "prepositional",
+                  "preposition": "in"
+                }
+              ],
+              "forum": null,
+              "voteKind": null,
+              "voteClosed": false,
+              "bound": false
             }
           ],
           "forum": "house",
           "point": {
             "type": "content",
             "matter": "further",
-            "matter_text": "an adjournment if the Speaker thinks it is necessary"
+            "matter_text": "an emergency"
           },
           "modality": "permission",
           "modality_negated": false,
@@ -8981,7 +9057,12 @@
           "correction_basis": [
             "predicate",
             "point",
-            "hand"
+            "hand",
+            "admitted_by",
+            "circumstances"
+          ],
+          "admitted_by": [
+            "emergency"
           ]
         }
       },
@@ -9829,8 +9910,10 @@
           "voteKind": null,
           "voteClosed": false,
           "subject_source": "actor",
-          "corrected_after_compromise": false,
-          "correction_basis": []
+          "corrected_after_compromise": true,
+          "correction_basis": [
+            "actors"
+          ]
         }
       },
       "setting": {
@@ -10024,6 +10107,37 @@
           },
           "role": "performs",
           "qualifying_condition": null
+        },
+        {
+          "reading": {
+            "text": "the House",
+            "predicate": null,
+            "subject": {
+              "text": "the House",
+              "head": "house",
+              "modifiers": [],
+              "role": "actor"
+            },
+            "objects": [],
+            "circumstances": [],
+            "forum": null,
+            "point": {
+              "type": "content",
+              "matter": "general",
+              "matter_text": null
+            },
+            "modality": "none",
+            "modality_negated": false,
+            "coordinated": [],
+            "role": "performs",
+            "qualifying_condition": null,
+            "corrected_after_compromise": true,
+            "correction_basis": [
+              "performer"
+            ]
+          },
+          "role": "performs",
+          "qualifying_condition": null
         }
       ]
     },
@@ -10122,7 +10236,9 @@
               "forum": null,
               "voteKind": null,
               "voteClosed": false,
-              "bound": false
+              "bound": false,
+              "distinguishing": false,
+              "kind": "purpose"
             },
             {
               "relation": "named",
@@ -17023,7 +17139,8 @@
           "subject_source": "actor",
           "corrected_after_compromise": true,
           "correction_basis": [
-            "predicate"
+            "predicate",
+            "actors"
           ]
         }
       },
@@ -17086,7 +17203,8 @@
                   "modifiers": [],
                   "role": "noun"
                 }
-              ]
+              ],
+              "satisfied_when": "existential second amendment"
             },
             "corrected_after_compromise": false,
             "correction_basis": []
@@ -17108,7 +17226,8 @@
                 "modifiers": [],
                 "role": "noun"
               }
-            ]
+            ],
+            "satisfied_when": "existential second amendment"
           }
         }
       ]
@@ -18006,8 +18125,10 @@
           "voteKind": "vote",
           "voteClosed": false,
           "subject_source": "clause",
-          "corrected_after_compromise": false,
-          "correction_basis": []
+          "corrected_after_compromise": true,
+          "correction_basis": [
+            "actors"
+          ]
         }
       },
       "setting": {
@@ -18213,6 +18334,37 @@
             "qualifying_condition": null,
             "corrected_after_compromise": false,
             "correction_basis": []
+          },
+          "role": "performs",
+          "qualifying_condition": null
+        },
+        {
+          "reading": {
+            "text": "a member",
+            "predicate": null,
+            "subject": {
+              "text": "a member",
+              "head": "member",
+              "modifiers": [],
+              "role": "actor"
+            },
+            "objects": [],
+            "circumstances": [],
+            "forum": null,
+            "point": {
+              "type": "content",
+              "matter": "general",
+              "matter_text": null
+            },
+            "modality": "none",
+            "modality_negated": false,
+            "coordinated": [],
+            "role": "performs",
+            "qualifying_condition": null,
+            "corrected_after_compromise": true,
+            "correction_basis": [
+              "performer"
+            ]
           },
           "role": "performs",
           "qualifying_condition": null
@@ -57972,8 +58124,10 @@
           "correction_basis": [
             "point",
             "hand",
-            "circumstances"
-          ]
+            "circumstances",
+            "admitted_when"
+          ],
+          "admitted_when": "a personal vote is asked after a party vote"
         }
       },
       "setting": null,
@@ -80986,7 +81140,9 @@
               "forum": null,
               "voteKind": null,
               "voteClosed": false,
-              "bound": false
+              "bound": false,
+              "distinguishing": false,
+              "kind": "authority citation"
             }
           ],
           "forum": null,
@@ -81004,7 +81160,8 @@
           "corrected_after_compromise": true,
           "correction_basis": [
             "predicate",
-            "permission-passive"
+            "permission-passive",
+            "circumstances"
           ]
         }
       },
@@ -86890,7 +87047,12 @@
           "correction_basis": [
             "predicate",
             "point",
-            "circumstances"
+            "circumstances",
+            "admitted_points"
+          ],
+          "admitted_points": [
+            "when",
+            "how soon"
           ]
         }
       },
@@ -91217,7 +91379,14 @@
               "condition": "vacancy",
               "equivalent_forms": [
                 "vacancy",
-                "vacant"
+                "vacant",
+                "occurs",
+                "exists",
+                "has arisen",
+                "arises",
+                "has fallen vacant",
+                "becomes vacant",
+                "there is a vacancy"
               ]
             }
           ],
@@ -91304,12 +91473,20 @@
           "correction_basis": [
             "hand",
             "condition",
-            "circumstances"
+            "circumstances",
+            "equivalent_forms"
           ],
           "condition": "vacancy",
           "equivalent_forms": [
             "vacancy",
-            "vacant"
+            "vacant",
+            "occurs",
+            "exists",
+            "has arisen",
+            "arises",
+            "has fallen vacant",
+            "becomes vacant",
+            "there is a vacancy"
           ]
         },
         "restricts": true,
@@ -92507,7 +92684,8 @@
           "subject_source": "actor",
           "corrected_after_compromise": true,
           "correction_basis": [
-            "predicate"
+            "predicate",
+            "actors"
           ]
         }
       },
@@ -92538,6 +92716,43 @@
             "qualifying_condition": null,
             "corrected_after_compromise": false,
             "correction_basis": []
+          },
+          "role": "performs",
+          "qualifying_condition": null
+        },
+        {
+          "reading": {
+            "text": "the presiding officer",
+            "predicate": null,
+            "subject": {
+              "text": "the presiding officer",
+              "head": "officer",
+              "modifiers": [
+                {
+                  "text": "presiding",
+                  "lemma": "presiding",
+                  "kind": "participial"
+                }
+              ],
+              "role": "actor"
+            },
+            "objects": [],
+            "circumstances": [],
+            "forum": null,
+            "point": {
+              "type": "content",
+              "matter": "general",
+              "matter_text": null
+            },
+            "modality": "none",
+            "modality_negated": false,
+            "coordinated": [],
+            "role": "performs",
+            "qualifying_condition": null,
+            "corrected_after_compromise": true,
+            "correction_basis": [
+              "performer"
+            ]
           },
           "role": "performs",
           "qualifying_condition": null
@@ -114691,7 +114906,8 @@
           "subject_source": "actor",
           "corrected_after_compromise": true,
           "correction_basis": [
-            "predicate"
+            "predicate",
+            "actors"
           ]
         }
       },
@@ -114826,6 +115042,37 @@
             "qualifying_condition": null,
             "corrected_after_compromise": false,
             "correction_basis": []
+          },
+          "role": "performs",
+          "qualifying_condition": null
+        },
+        {
+          "reading": {
+            "text": "a member",
+            "predicate": null,
+            "subject": {
+              "text": "a member",
+              "head": "member",
+              "modifiers": [],
+              "role": "actor"
+            },
+            "objects": [],
+            "circumstances": [],
+            "forum": null,
+            "point": {
+              "type": "content",
+              "matter": "general",
+              "matter_text": null
+            },
+            "modality": "none",
+            "modality_negated": false,
+            "coordinated": [],
+            "role": "performs",
+            "qualifying_condition": null,
+            "corrected_after_compromise": true,
+            "correction_basis": [
+              "performer"
+            ]
           },
           "role": "performs",
           "qualifying_condition": null
@@ -134398,7 +134645,7 @@
       "section_keys": [
         "so-285"
       ],
-      "act_id": "pa-495",
+      "act_id": "pa-50",
       "deontic": "is",
       "decides": {
         "reading": {
@@ -134482,7 +134729,8 @@
           "subject_source": "clause",
           "corrected_after_compromise": true,
           "correction_basis": [
-            "predicate"
+            "predicate",
+            "act_id"
           ]
         }
       },
@@ -196875,6 +197123,31 @@
             "voteKind": "split",
             "voteClosed": false,
             "bound": true
+          },
+          {
+            "relation": "from",
+            "text": "differently from the party",
+            "predicate": null,
+            "subject": null,
+            "noun_phrases": [
+              {
+                "text": "differently",
+                "head": "differently",
+                "modifiers": [],
+                "role": "adverb"
+              },
+              {
+                "text": "the party",
+                "head": "party",
+                "modifiers": [],
+                "role": "prepositional",
+                "preposition": "from"
+              }
+            ],
+            "forum": null,
+            "voteKind": "split",
+            "voteClosed": false,
+            "bound": false
           }
         ],
         "forum": null,
@@ -196890,7 +197163,13 @@
         "voteClosed": false,
         "corrected_after_compromise": true,
         "correction_basis": [
-          "split-vote"
+          "split-vote",
+          "equivalent_terms",
+          "circumstances"
+        ],
+        "equivalent_terms": [
+          "differently from the party",
+          "differently from the rest of their party"
         ]
       },
       "containing_act": "pa-54"

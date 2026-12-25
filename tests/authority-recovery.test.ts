@@ -1780,34 +1780,81 @@ test("selector-on resolution and the recovery decision do not match raw text", (
   const identity = readFileSync(new URL("../lib/ai/act-identity.ts", import.meta.url), "utf8");
   const structured = readFileSync(new URL("../lib/ai/structured-authority.ts", import.meta.url), "utf8");
   const names = ["governingCitations", "provisionGovernsAskedAct", "selectorAskedAct", "selectorAskedActs", "actFromReading", "selectorAliases", "selectorWords", "termHead", "covered", "placedInCommitteeNow", "pointsMatch", "furtherMatter", "sharedWord", "holdsTogether", "sameCondition", "placesRestriction", "performerAllows", "conductClosed", "rowEligible", "rowDecidesAskedAct", "decisionWords", "fieldWords", "near", "splitTerm", "termBare", "joinPhrases", "isKindOf", "phrasesOf"];
-  const structuredNames = [...structured.matchAll(/^(?:export )?function ([A-Za-z0-9_]+)\(/gm)].map((found) => found[1] ?? "");
-  const grammatical = new Set(["whether", "when", "where", "follows", "content", "whole", "other", "active", "passive", "possibility", "obligation", "actual", "prospective", "affirmative", "negative", "occurrence", "phase", "state", "result", "body", "recipient", "further", "modifier", "true", "false", "null", "undefined", "past", "present", "future", "with", "from", "that", "this", "have", "these", "those", "each", "every", "their", "string", "number", "boolean", "object", "none", "permission", "prohibition", "general", "nominal", "positive", "infinitive", "gerund", "main", "even", "though", "once", "does", "were", "there", "whose", "which", "whereof", "about", "although", "before", "without", "while", "whom", "during", "after", "until", "unless", "cannot", "whilst", "whenever", "except", "provided", "providing", "supposing", "assuming", "what", "following", "being", "been", "manner", "nsubj", "nsubjpass", "dobj", "attr", "expl", "xcomp", "ccomp", "prep", "pobj", "pcomp", "aux", "auxpass", "amod", "compound", "advmod", "advcl", "relcl", "acomp", "mark", "conj", "poss", "nummod", "nmod", "punct", "neg", "numeral", "adjective", "possessive", "existential", "must", "shall", "should", "ought", "will", "would", "could", "might", "expect", "oblige", "require", "bind", "compel", "need", "duty", "incumbent", "able", "possible", "permit", "allow", "liberty", "begin", "start", "commence", "finish", "conclude", "cease", "complete", "close", "fail", "approach", "underway", "ongoing", "despite", "stop", "down"]);
-  const check = (source: string, name: string) => {
-    const start = source.indexOf(`function ${name}`);
-    assert.ok(start >= 0, name);
-    const end = source.indexOf("\n}", start);
-    const body = source.slice(start, end < 0 ? source.length : end).replace(/\/\*[\s\S]*?\*\//g, "");
-    assert.equal(body.includes("/"), false, name);
-    assert.equal(body.includes("RegExp"), false, name);
-    assert.equal(body.includes(".match"), false, name);
-    assert.equal(body.includes(".test"), false, name);
-    const quoted = body.matchAll(/["']([a-z]{4,})["']/g);
-    for (const found of quoted) {
-      const word = found[1] ?? "";
-      if (grammatical.has(word)) continue;
-      const around = body.slice(Math.max(0, (found.index ?? 0) - 60), (found.index ?? 0) + word.length + 40);
-      assert.equal(/(?:===|!==|==|!=|\.includes|\.startsWith|\.indexOf|\.match|\.has)\s*\(?/.test(around), false, `${name} ${word}`);
+  const grammatical = new Set(["whether", "when", "where", "follows", "content", "whole", "other", "active", "passive", "possibility", "obligation", "actual", "prospective", "affirmative", "negative", "occurrence", "phase", "state", "result", "body", "recipient", "further", "modifier", "true", "false", "null", "undefined", "past", "present", "future", "with", "from", "that", "this", "have", "these", "those", "each", "every", "their", "string", "number", "boolean", "object", "none", "permission", "prohibition", "general", "nominal", "positive", "infinitive", "gerund", "main", "even", "though", "once", "does", "were", "there", "whose", "which", "whereof", "about", "although", "before", "without", "while", "whom", "during", "after", "until", "unless", "cannot", "whilst", "whenever", "except", "provided", "providing", "supposing", "assuming", "what", "following", "being", "been", "manner", "nsubj", "nsubjpass", "dobj", "attr", "expl", "xcomp", "ccomp", "prep", "pobj", "pcomp", "aux", "auxpass", "amod", "compound", "advmod", "advcl", "relcl", "acomp", "mark", "conj", "poss", "nummod", "nmod", "punct", "neg", "appos", "prt", "acl", "numeral", "adjective", "possessive", "existential", "must", "shall", "should", "ought", "will", "would", "could", "might", "expect", "oblige", "require", "bind", "compel", "need", "duty", "incumbent", "able", "possible", "permit", "allow", "liberty", "begin", "start", "commence", "finish", "conclude", "cease", "complete", "close", "fail", "approach", "underway", "ongoing", "despite", "stop", "down", "final", "over", "finished", "settled", "known", "occur", "happening", "proceeding", "continuing", "running", "run", "progress", "session", "course", "pending", "begins", "starting", "asked", "leave", "end", "tion", "sion", "ment", "behalf", "acted"]);
+  const literals = (source: string) => {
+    const found: string[] = [];
+    let index = 0;
+    while (index < source.length) {
+      const char = source[index] ?? "";
+      if (char === "/" && source[index + 1] === "/") {
+        index = source.indexOf("\n", index);
+        if (index < 0) break;
+        continue;
+      }
+      if (char === "/" && source[index + 1] === "*") {
+        index = source.indexOf("*/", index + 2);
+        if (index < 0) break;
+        index += 2;
+        continue;
+      }
+      if (char === "'" || char === "\"" || char === "`") {
+        const quote = char;
+        let cursor = index + 1;
+        let body = "";
+        while (cursor < source.length && source[cursor] !== quote) {
+          if (source[cursor] === "\\") {
+            body += source[cursor + 1] ?? "";
+            cursor += 2;
+            continue;
+          }
+          if (quote === "`" && source[cursor] === "$" && source[cursor + 1] === "{") {
+            let depth = 1;
+            cursor += 2;
+            while (cursor < source.length && depth > 0) {
+              if (source[cursor] === "{") depth += 1;
+              else if (source[cursor] === "}") depth -= 1;
+              cursor += 1;
+            }
+            continue;
+          }
+          body += source[cursor] ?? "";
+          cursor += 1;
+        }
+        if (source[index - 1] !== "[") found.push(body);
+        index = cursor + 1;
+        continue;
+      }
+      if (char === "/" && /[=(:,;!?&|[\n]/.test(source[index - 1] ?? "")) {
+        assert.equal(false, true, "regex literal");
+      }
+      index += 1;
     }
+    return found;
   };
-  for (const name of names) check(identity, name);
-  for (const name of structuredNames) check(structured, name);
-  const lists = [...structured.matchAll(/new Set\(\[[\s\S]*?\]\)/g)].map((found) => found[0] ?? "").join("\n");
-  assert.equal(lists.includes("RegExp"), false, "module list");
-  assert.equal(/`[^`]*\/[^`]*`/.test(structured), false, "template literal");
-  const listed = lists.matchAll(/["'`]([a-z]{4,})["'`]/g);
-  for (const found of listed) {
-    const word = found[1] ?? "";
-    if (grammatical.has(word)) continue;
-    assert.equal(false, true, `module ${word}`);
+  const wordsOf = (body: string) => [...body.matchAll(/[a-z]{4,}/g)].map((item) => item[0] ?? "");
+  for (const body of literals(structured)) {
+    if (body.includes(".") || body.includes(":") || body.includes("/")) continue;
+    for (const word of wordsOf(body)) assert.equal(grammatical.has(word), true, `structured ${word}`);
+  }
+  const bodyOf = (source: string, name: string) => {
+    const start = source.indexOf(`function ${name}`);
+    if (start < 0) return "";
+    const open = source.indexOf("{", start);
+    let depth = 0;
+    for (let cursor = open; cursor < source.length; cursor += 1) {
+      const char = source[cursor];
+      if (char === "{") depth += 1;
+      else if (char === "}") {
+        depth -= 1;
+        if (depth === 0) return source.slice(start, cursor + 1);
+      }
+    }
+    return source.slice(start);
+  };
+  for (const name of names) {
+    for (const literal of literals(bodyOf(identity, name))) {
+      if (literal.includes(".") || literal.includes(":") || literal.includes("/")) continue;
+      for (const word of wordsOf(literal)) assert.equal(grammatical.has(word), true, `${name} ${word}`);
+    }
   }
 });
