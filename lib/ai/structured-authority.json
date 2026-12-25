@@ -201546,14 +201546,16 @@
     ],
     "time_past": [
       "yesterday",
-      "previously"
+      "previously",
+      "previous"
     ],
     "time_future": [
       "tomorrow",
       "later",
       "today",
       "soon",
-      "next"
+      "next",
+      "future"
     ],
     "vote_state_closed": [
       "final",
@@ -201570,7 +201572,20 @@
       "lose",
       "begin",
       "start",
-      "commence"
+      "commence",
+      "schedule",
+      "scheduled",
+      "plan",
+      "planned",
+      "upcoming",
+      "arrange",
+      "arranged",
+      "announce",
+      "announced",
+      "expect",
+      "expected",
+      "propose",
+      "proposed"
     ],
     "vote_state_occurring": [
       "happen",

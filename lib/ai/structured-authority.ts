@@ -926,6 +926,59 @@ function storedOccurring(tokens: DepToken[], clause: DepToken, catalog: Catalog)
   return false;
 }
 
+function loosened(word: string): string {
+  if (word.length < 6 || !word.endsWith("ed")) return word;
+  const stem = word.slice(0, -2);
+  const last = stem[stem.length - 1] ?? "";
+  const before = stem[stem.length - 2] ?? "";
+  return last === before ? stem.slice(0, -1) : stem;
+}
+
+function hitsState(group: Set<string>, tok: DepToken): boolean {
+  const lemma = depLemma(tok);
+  const surface = (tok.text || "").toLowerCase();
+  return catalogHas(group, lemma) || catalogHas(group, surface) || catalogHas(group, loosened(lemma)) || catalogHas(group, loosened(surface));
+}
+
+function ownVoteState(tokens: DepToken[], noun: DepToken, catalog: Catalog): { blocked: boolean; closed: boolean } {
+  let blocked = false;
+  let closed = false;
+  const consider = (tok: DepToken, direct: boolean) => {
+    const lemma = depLemma(tok);
+    const surface = (tok.text || "").toLowerCase();
+    let closes = hitsState(catalog.closedState, tok);
+    if (direct) {
+      for (const item of catalog.closedState) {
+        if (item.length === 5 && (item === lemma || item === surface)) closes = false;
+      }
+    }
+    const shifts = closes || hitsState(catalog.notOccurring, tok) || hitsState(catalog.timePast, tok) || hitsState(catalog.timeFuture, tok);
+    if (closes) closed = true;
+    if (shifts) blocked = true;
+  };
+  for (const tok of depKids(tokens, noun.i)) {
+    if (tok.dep === "amod" || tok.dep === "compound" || tok.dep === "poss") consider(tok, true);
+    if (tok.dep !== "acl") continue;
+    consider(tok, false);
+    for (const prep of depKids(tokens, tok.i)) {
+      if (prep.dep !== "prep") continue;
+      for (const object of depKids(tokens, prep.i)) if (object.dep === "pobj") consider(object, false);
+    }
+  }
+  return { blocked, closed };
+}
+
+function placedVote(tokens: DepToken[], noun: DepToken, relation: string, catalog: Catalog): { voteKind: string | null; occurring: boolean; voteClosed: boolean } {
+  const phrase = depPhrase(tokens, noun);
+  const voteKind = phrase.head === catalog.voteHead ? voteOfPhrase({ ...phrase, head: catalog.voteHead || phrase.head }, catalog) : null;
+  const state = depVoteState(tokens, noun, catalog);
+  if (!voteKind || (relation !== "during" && relation !== "in")) return { voteKind, occurring: state.occurring, voteClosed: state.closed };
+  if (state.occurring) return { voteKind, occurring: true, voteClosed: false };
+  const own = ownVoteState(tokens, noun, catalog);
+  if (own.blocked || state.closed) return { voteKind: null, occurring: false, voteClosed: own.closed || state.closed };
+  return { voteKind, occurring: false, voteClosed: state.closed };
+}
+
 function depCircumstances(tokens: DepToken[], predicate: DepToken, root: DepToken, catalog: Catalog): Circumstance[] {
   const out: Circumstance[] = [];
   const sources = [...new Map([predicate, root, ...depKids(tokens, root.i).filter((tok) => tok.dep === "advcl")].map((tok) => [tok.i, tok])).values()];
@@ -968,15 +1021,15 @@ function depCircumstances(tokens: DepToken[], predicate: DepToken, root: DepToke
     for (const child of depKids(tokens, source.i)) {
       if (source.pos === "ADP" && child.dep === "pobj") {
         const phrase = depPhrase(tokens, child);
-        const voteKind = phrase.head === catalog.voteHead ? voteOfPhrase({ ...phrase, head: catalog.voteHead || phrase.head }, catalog) : null;
+        const placed = placedVote(tokens, child, depLemma(source), catalog);
         out.push({
           relation: depLemma(source),
           predicate: null,
           noun_phrases: [phrase],
           forum: depLemma(source) === "to" || depLemma(source) === "from" || depLemma(source) === "by" ? null : depForum(phrase, catalog),
-          voteKind,
-          voteClosed: false,
-          occurring: false,
+          voteKind: placed.voteKind,
+          voteClosed: placed.voteClosed,
+          occurring: placed.occurring,
         });
         continue;
       }
@@ -1045,17 +1098,17 @@ function depCircumstances(tokens: DepToken[], predicate: DepToken, root: DepToke
       const voteToken = child.dep === "prep"
         ? depKids(tokens, child.i).find((tok) => depLemma(tok) === catalog.voteHead)
         : depKids(tokens, child.i).find((tok) => (tok.dep === "nsubj" || tok.dep === "nsubjpass") && depLemma(tok) === catalog.voteHead);
-      const state = voteToken ? depVoteState(tokens, voteToken, catalog) : { closed: false, occurring: false };
+      const placed = voteToken ? placedVote(tokens, voteToken, relation, catalog) : { voteKind: null, occurring: false, voteClosed: false };
       const bellsNamed = phrases.some((phrase) => catalog.bells.has(phrase.head)) || bellsLinked;
-      const occurring = bellsNamed ? true : state.occurring;
-      const voteClosed = bellsNamed ? false : state.closed;
+      const occurring = bellsNamed ? true : placed.occurring;
+      const voteClosed = bellsNamed ? false : placed.voteClosed;
       out.push({
         relation,
         predicate: verbComplement || child.dep === "advcl" || child.dep === "ccomp" ? { lemma: depLemma(verbComplement ?? child), voice: "active", polarity: clauseNegative(tokens, verbComplement ?? child) ? "negative" : "positive", tense: clauseTense(tokens, verbComplement ?? child, catalog) } : null,
         modality: child.dep === "advcl" ? clauseModality(tokens, child) : "none",
         noun_phrases: phrases,
         forum: relation === "to" || relation === "from" || relation === "by" ? null : phraseForum(phrases, catalog),
-        voteKind: voteNoun ? voteOfPhrase({ ...voteNoun, head: catalog.voteHead || voteNoun.head }, catalog) : null,
+        voteKind: bellsNamed ? (voteNoun ? voteOfPhrase({ ...voteNoun, head: catalog.voteHead || voteNoun.head }, catalog) : null) : placed.voteKind,
         voteClosed,
         occurring,
       });
