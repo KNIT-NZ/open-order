@@ -201665,6 +201665,16 @@
     ],
     "possessor_past_modifiers": [
       "last"
+    ],
+    "interrogative_openers": [
+      "where",
+      "when",
+      "why",
+      "how",
+      "what",
+      "who",
+      "whom",
+      "which"
     ]
   }
 }

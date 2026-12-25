@@ -102,6 +102,7 @@ type AuthorityFile = {
     house_own_election_modifiers?: string[];
     outside_election_markers?: string[];
     possessor_past_modifiers?: string[];
+    interrogative_openers?: string[];
   };
 };
 
@@ -240,6 +241,7 @@ type Catalog = {
   houseElectionModifiers: Set<string>;
   outsideMarkers: Set<string>;
   possessorPast: Set<string>;
+  interrogativeOpeners: Set<string>;
   electionHeads: Set<string>;
   electionActors: Set<string>;
   ownModifiers: Set<string>;
@@ -396,6 +398,7 @@ function buildCatalog(): Catalog {
   const houseElectionModifiers = listed(file.catalog?.house_own_election_modifiers);
   const outsideMarkers = listed(file.catalog?.outside_election_markers);
   const possessorPast = listed(file.catalog?.possessor_past_modifiers);
+  const interrogativeOpeners = listed(file.catalog?.interrogative_openers);
   const lexicon = new Set<string>();
   const remember = (phrase: NounPhrase | null | undefined) => {
     if (!phrase?.head) return;
@@ -439,7 +442,7 @@ function buildCatalog(): Catalog {
     rowsByKey, rowsById, keyIndex: file.key_index, restricting, otherProceeding, resultHeads,
     genericVote, voteHead, nounLemmas, rowsByAct, actsByKind, wholeForum: null, lexicon, bells, houseNames,
     timePast, timeFuture, closedState, notOccurring, occurringState, perfectOccurring,
-    committeeWholeModifiers, houseElectionModifiers, outsideMarkers, possessorPast,
+    committeeWholeModifiers, houseElectionModifiers, outsideMarkers, possessorPast, interrogativeOpeners,
     electionHeads, electionActors, ownModifiers,
   };
   catalogCache.wholeForum = forumOfBare(catalogCache);
@@ -956,18 +959,39 @@ function underNoun(tokens: DepToken[], noun: DepToken, tok: DepToken): boolean {
   return false;
 }
 
+function clauseGroup(tokens: DepToken[], clause: DepToken): DepToken[] {
+  const found: DepToken[] = [];
+  const seen = new Set<number>();
+  const walk = (tok: DepToken) => {
+    if (seen.has(tok.i)) return;
+    seen.add(tok.i);
+    found.push(tok);
+    for (const child of depKids(tokens, tok.i)) walk(child);
+  };
+  walk(clause);
+  return found;
+}
+
+function opensAsking(tokens: DepToken[], noun: DepToken, clause: DepToken, catalog: Catalog): boolean {
+  if (clause.head !== noun.i || (clause.dep !== "acl" && clause.dep !== "relcl")) return false;
+  const group = clauseGroup(tokens, clause);
+  let first = group[0];
+  for (const tok of group) if (!first || tok.i < first.i) first = tok;
+  return Boolean(first && hitsState(catalog.interrogativeOpeners, first));
+}
+
 function placementEnd(tokens: DepToken[], noun: DepToken, catalog: Catalog): number {
-  const prep = tokens[noun.head];
-  const owner = prep && prep.head !== prep.i ? tokens[prep.head] : undefined;
+  const asking = new Set<number>();
+  for (const child of depKids(tokens, noun.i)) {
+    if ((child.dep !== "acl" && child.dep !== "relcl") || !opensAsking(tokens, noun, child, catalog)) continue;
+    for (const tok of clauseGroup(tokens, child)) asking.add(tok.i);
+  }
   for (const tok of tokens) {
-    if (tok.i <= noun.i || underNoun(tokens, noun, tok)) continue;
-    const text = tok.text || "";
-    if (text === "," || text === ";" || text === ":") return tok.i;
-    const head = tokens[tok.head];
-    if (tok.dep === "advcl" || tok.dep === "ccomp" || (tok.dep === "mark" && head && (head.dep === "advcl" || head.dep === "ccomp"))) return tok.i;
-    if (owner && tok.i === owner.i) return tok.i;
-    if (owner && tok.head === owner.i && (tok.dep === "aux" || tok.dep === "auxpass" || tok.dep === "nsubj" || tok.dep === "nsubjpass")) return tok.i;
-    if (tok.dep === "advmod" && owner && tok.head === owner.i && !hitsState(catalog.timePast, tok) && !hitsState(catalog.timeFuture, tok)) return tok.i;
+    if (tok.i <= noun.i) continue;
+    if (asking.has(tok.i)) return tok.i;
+    if (underNoun(tokens, noun, tok)) continue;
+    if (hitsState(catalog.timePast, tok) || hitsState(catalog.timeFuture, tok)) continue;
+    return tok.i;
   }
   return tokens.length;
 }
@@ -1044,6 +1068,22 @@ function placedVote(tokens: DepToken[], noun: DepToken, catalog: Catalog, prepos
 
 function depCircumstances(tokens: DepToken[], predicate: DepToken, root: DepToken, catalog: Catalog): Circumstance[] {
   const out: Circumstance[] = [];
+  const host = tokens[predicate.head];
+  const prep = host ? tokens[host.head] : undefined;
+  if (host && prep && host.dep === "pobj" && (predicate.dep === "acl" || predicate.dep === "relcl") && opensAsking(tokens, host, predicate, catalog)) {
+    const placed = placedVote(tokens, host, catalog, true);
+    const phrase = depPhrase(tokens, host);
+    out.push({
+      relation: depLemma(prep),
+      predicate: null,
+      noun_phrases: [phrase],
+      forum: depLemma(prep) === "to" || depLemma(prep) === "from" || depLemma(prep) === "by" ? null : depForum(phrase, catalog),
+      voteKind: placed.voteKind,
+      voteClosed: placed.voteClosed,
+      occurring: placed.occurring,
+      inCourse: placed.inCourse,
+    });
+  }
   const sources = [...new Map([predicate, root, ...depKids(tokens, root.i).filter((tok) => tok.dep === "advcl")].map((tok) => [tok.i, tok])).values()];
   if (predicate.i !== root.i) {
     const subject = depKids(tokens, root.i).find((tok) => (tok.dep === "nsubj" || tok.dep === "nsubjpass") && depLemma(tok) === catalog.voteHead);
@@ -1239,7 +1279,8 @@ function depReading(tokens: DepToken[], root: DepToken, catalog: Catalog): Readi
   const modified = pointKids.find((tok) => depKids(tokens, tok.i).some((child) => depLemma(child) === "how"));
   const how = modified ? depKids(tokens, modified.i).find((tok) => depLemma(tok) === "how") : pointKids.find((tok) => depLemma(tok) === "how") ?? (depLemma(predicate) === "how" ? predicate : undefined);
   const soon = modified ?? (how && how.dep === "advmod" ? tokens[how.head] : undefined) ?? (how ? pointKids.find((tok) => tok.dep === "advmod" && tok.i > how.i && depLemma(tok) !== "how") : undefined);
-  const point = pointKids.find((tok) => tok.dep === "advmod" && (depLemma(tok) === "where" || depLemma(tok) === "when" || depLemma(tok) === "who"));
+  const askingPoint = (predicate.dep === "acl" || predicate.dep === "relcl") && opensAsking(tokens, tokens[predicate.head], predicate, catalog);
+  const point = askingPoint ? undefined : pointKids.find((tok) => tok.dep === "advmod" && (depLemma(tok) === "where" || depLemma(tok) === "when" || depLemma(tok) === "who"));
   const pointType = how && soon && depLemma(soon) !== "how" ? `${depLemma(how)} ${depLemma(soon)}` : point ? depLemma(point) : how ? "manner" : "whether";
   return {
     text: tokens.map((tok) => tok.text).join(" "),
@@ -1318,9 +1359,15 @@ function outsideHouse(tokens: DepToken[], catalog: Catalog): boolean {
 }
 
 function depReadings(tokens: DepToken[], catalog: Catalog): Reading[] {
-  const root = tokens.find((tok) => tok.dep === "ROOT") ?? tokens[0];
+  const root = tokens.find((tok) => tok.dep === "ROOT") ?? tokens.find((tok) => tok.head === tok.i) ?? tokens[0];
   if (!root) return [];
-  const roots = [root, ...tokens.filter((tok) => (tok.dep === "conj" && tok.head === root.i || tok.dep === "pcomp") && tok.i !== root.i && (tok.pos === "VERB" || tok.pos === "AUX" || tok.pos === "NOUN"))];
+  const coordinated = tokens.filter((tok) => (tok.dep === "conj" && tok.head === root.i || tok.dep === "pcomp") && tok.i !== root.i && (tok.pos === "VERB" || tok.pos === "AUX" || tok.pos === "NOUN"));
+  const asking = tokens.filter((tok) => {
+    if (tok.i === root.i || (tok.dep !== "acl" && tok.dep !== "relcl")) return false;
+    const host = tokens[tok.head];
+    return Boolean(host && opensAsking(tokens, host, tok, catalog));
+  });
+  const roots = [root, ...coordinated, ...asking];
   return roots.map((item) => depReading(tokens, item, catalog)).filter((reading) => reading.predicate || reading.subject || reading.objects.length || reading.circumstances.length);
 }
 
