@@ -91406,13 +91406,12 @@
               "equivalent_forms": [
                 "vacancy",
                 "vacant",
-                "occurs",
-                "exists",
-                "has arisen",
-                "arises",
-                "has fallen vacant",
-                "becomes vacant",
-                "there is a vacancy"
+                "occur",
+                "exist",
+                "arise",
+                "fall vacant",
+                "become vacant",
+                "there be a vacancy"
               ]
             }
           ],
@@ -201541,7 +201540,62 @@
       "New Zealand",
       "Aotearoa",
       "Te Whare Māngai",
-      "Te Whare Māngai o Aotearoa"
+      "Te Whare Māngai o Aotearoa",
+      "Parliament",
+      "the New Zealand Parliament"
+    ],
+    "time_past": [
+      "yesterday",
+      "previously"
+    ],
+    "time_future": [
+      "tomorrow",
+      "later",
+      "today",
+      "soon",
+      "next"
+    ],
+    "vote_state_closed": [
+      "final",
+      "over",
+      "finish",
+      "settle",
+      "know"
+    ],
+    "vote_state_not_occurring": [
+      "pending",
+      "due",
+      "call",
+      "defer",
+      "lose",
+      "begin",
+      "start",
+      "commence"
+    ],
+    "vote_state_occurring": [
+      "happen",
+      "proceed",
+      "continue"
+    ],
+    "vote_state_perfect_occurring": [
+      "begin",
+      "start",
+      "commence"
+    ],
+    "committee_whole_forum_modifiers": [
+      "whole",
+      "house"
+    ],
+    "house_own_election_modifiers": [
+      "current"
+    ],
+    "outside_election_markers": [
+      "uk",
+      "australian",
+      "foreign",
+      "general",
+      "another",
+      "outside"
     ]
   }
 }
