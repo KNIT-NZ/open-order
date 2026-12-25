@@ -494,10 +494,24 @@ function askingCluster(tokens: Token[]): { subject: string | null; voice: "activ
     if (tokens[cursor]?.bare === "the" || tokens[cursor]?.bare === "a" || tokens[cursor]?.bare === "an") cursor += 1;
     const noun = tokens[cursor];
     if (!noun || closed(noun) || isAux(noun)) continue;
-    const inventoryVerb = (token: Token) => (inventoryData as Array<{ terms: string[] }>).some((entry) => entry.terms.some((term) => term.toLowerCase().startsWith(`${token.lemma} `) || term.toLowerCase() === token.lemma));
+    const modalQuestion = token.bare === "can" || token.bare === "could" || token.bare === "may" || token.bare === "might" || token.bare === "must" || token.bare === "should" || token.bare === "shall";
+    const inventoryVerb = (item: Token) => item.lemma.length > 2 && (inventoryData as Array<{ terms: string[] }>).some((entry) => entry.terms.some((term) => term.toLowerCase().startsWith(`${item.lemma} `) || term.toLowerCase() === item.lemma));
+    if (modalQuestion) {
+      let head = noun;
+      let look = cursor + 1;
+      while (tokens[look] && !inventoryVerb(tokens[look]) && !isAux(tokens[look]) && tokens[look].bare !== "to" && tokens[look].bare !== "be" && look < cursor + 4) {
+        if (!closed(tokens[look]!)) head = tokens[look]!;
+        look += 1;
+      }
+      if (tokens[look] && inventoryVerb(tokens[look])) return { subject: head.lemma, voice: "active", lemma: tokens[look].lemma, start: index };
+      const following = tokens[cursor + 1];
+      if (following && !isAux(following) && following.bare !== "be" && following.bare !== "to") return { subject: noun.lemma, voice: "active", lemma: following.lemma, start: index };
+    }
     let end = cursor;
     while (tokens[end + 1]) {
       const follow = tokens[end + 1]!;
+      const infinitive = tokens[end + 2]?.bare === "to";
+      if (isParticiple(follow) && infinitive) break;
       if (isAux(follow) || follow.bare === "to" || follow.bare === "whether" || follow.bare === "if" || follow.bare === "be" || follow.lemma === "be" || inventoryVerb(follow)) break;
       end += 1;
       if (end > cursor + 3) break;
@@ -508,7 +522,10 @@ function askingCluster(tokens: Token[]): { subject: string | null; voice: "activ
     }
     const head = tokens[end] ?? noun;
     const agent = head.bare === "it" || head.bare === "there" ? null : head.lemma;
-    const verb = tokens.slice(end + 1).find((item) => !isAux(item) && item.bare !== "to" && item.bare !== "of" && item.bare !== "not" && !DETERMINER.has(item.bare));
+    const infinitiveAt = tokens.findIndex((token, at) => at > end && token.bare === "to" && tokens[at + 1] && !isAux(tokens[at + 1]!));
+    const verb = infinitiveAt >= 0
+      ? tokens[infinitiveAt + 1]
+      : tokens.slice(end + 1).find((item) => !isAux(item) && item.bare !== "to" && item.bare !== "of" && item.bare !== "not" && !DETERMINER.has(item.bare));
     return { subject: agent, voice: "active", lemma: verb?.lemma ?? "be", start: index };
   }
   return null;

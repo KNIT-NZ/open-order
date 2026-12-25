@@ -1765,8 +1765,11 @@ test("every stored row's decides and actor are the point and actor its own body 
     const start = identity.search(new RegExp(`function ${name}\\b`));
     assert.ok(start >= 0, name);
     const body = identity.slice(start, identity.indexOf("\nfunction ", start + 1));
-    assert.match(body, /analyzeClause\(/, name);
+    const call = body.match(/analyzeClause\([^)\n]*\)/);
+    assert.ok(call, `${name} bypasses analyzeClause`);
     assert.match(body, new RegExp(field), name);
+    const after = body.slice(body.indexOf(call[0]) + call[0].length);
+    assert.match(after, new RegExp(field), `${name} discards analyzeClause`);
     console.log(`${name} reads ${field}`);
   }
   const occurring = analyzeClause("While a personal vote is occurring");
