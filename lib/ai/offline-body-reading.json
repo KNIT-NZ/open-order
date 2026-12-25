@@ -277,8 +277,10 @@
       "index": 0,
       "act_id": "pa-27",
       "deontic": "may",
-      "decides": "may, by leave, interrupt business despite paragraph (2)",
+      "decides": "The Speaker or the chairperson may interrupt business up to five minutes before or after the scheduled time, to avoid interrupting a member’s speech. The House or a committee of the whole House may, by leave, interrupt business despite paragraph (2).",
       "actor": [
+        "The Speaker",
+        "the chairperson",
         "The House",
         "a committee of the whole House"
       ]
@@ -1356,9 +1358,8 @@
       "index": 0,
       "act_id": "pa-70",
       "deontic": "must",
-      "decides": "must be presented by a Minister in the House or in a committee of the whole House",
-      "setting": "For a certificate to have effect",
-      "actor": "a Minister"
+      "decides": "A certificate by the Government not concurring in a bill, amendment, or motion on the ground that, in its view, the bill, amendment, or motion would have more than a minor impact on the Government’s fiscal aggregates must state with some particularity the nature of the impact on the fiscal aggregate or aggregates concerned and the reason why the Government does not concur in the bill, amendment, or motion. A certificate by the Government not concurring in a change to a Vote on the ground that, in its view, the change would have more than a minor impact on the composition of the Vote must state with some particularity the nature of the impact on the composition of the Vote and the reason why the Government does not concur in the change.",
+      "actor": "The Government"
     },
     {
       "id": "SO 335#1",
@@ -2810,7 +2811,7 @@
       "index": 0,
       "act_id": "pa-55",
       "deontic": "may",
-      "actor": "The fact that the House may, on a party vote, divide rather closely"
+      "decides": "Closeness on a party vote is not enough, of itself, for a personal vote unless there is something that might make a material difference."
     },
     {
       "id": "74/2#0",
@@ -3999,9 +4000,8 @@
       "index": 1,
       "act_id": "pa-660",
       "deontic": "may",
-      "decides": "can be questioned on that",
-      "setting": "If the Chair has acted independently [that is, without a decision of the committee] to call for submissions",
-      "actor": "the Chair"
+      "decides": "The Chair can call for submissions, and can be asked in this House whether he has done that.",
+      "actor": "The Chair"
     },
     {
       "id": "185/4#0",
@@ -4054,8 +4054,8 @@
       "index": 0,
       "act_id": "pa-666",
       "deontic": "may_not",
-      "decides": "is not permitted under Standing Orders",
-      "actor": "When opinions are sought that in effect are asking for a legal interpretation"
+      "setting": "When opinions are sought that in effect are asking for a legal interpretation",
+      "decides": "is not permitted under Standing Orders"
     },
     {
       "id": "187/6#0",
@@ -4183,8 +4183,11 @@
       "index": 0,
       "act_id": "pa-119",
       "deontic": "is",
-      "decides": "must stand and call to the Speaker",
-      "actor": "Members seeking to ask supplementary questions"
+      "decides": "Members seeking to ask supplementary questions must stand and call to the Speaker. The Speaker calls whomever the Speaker determines that it is appropriate to call, regardless of who rises first.",
+      "actor": [
+        "Members seeking to ask supplementary questions",
+        "The Speaker"
+      ]
     },
     {
       "id": "195/2#0",
@@ -7856,8 +7859,8 @@
       "index": 0,
       "act_id": "pa-182",
       "deontic": "must",
-      "decides": "must be given",
-      "setting": "if it can be given consistently with the public interest"
+      "setting": "if it can be given consistently with the public interest",
+      "decides": "An answer that seeks to address the question asked must be given"
     },
     {
       "id": "SO 398#0",
