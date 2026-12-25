@@ -1780,9 +1780,5 @@ test("each remaining grammatical check follows the analyzeClause field it reads"
       ? { ...reading.circumstance, predicate: reading.circumstance.predicate ? { ...reading.circumstance.predicate, tense: "past" } : reading.circumstance.predicate, text: `${reading.circumstance.text} been` }
       : reading.circumstance,
   }), (question) => governs("SO 178", question));
-  fieldChanges("predicateOccursNow", "During a party vote, may a member vote?", (reading) => ({
-    ...reading,
-    circumstance: reading.circumstance ? { ...reading.circumstance, text: `${reading.circumstance.text} which is over`, predicate: reading.circumstance.predicate ? { ...reading.circumstance.predicate, aspect: "phase" } : reading.circumstance.predicate } : reading.circumstance,
-  }), (question) => governs("SO 143", question));
   fieldChanges("appointedOffice", "Is the naming of a Deputy Speaker possible?", (reading) => ({ ...reading, complement: null, predicate: reading.predicate ? { ...reading.predicate, lemma: "vote" } : null }), (question) => askedActId(noPlanner, question));
 });

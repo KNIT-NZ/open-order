@@ -456,9 +456,9 @@ function anotherCommittee(tokens: Token[]): boolean {
   for (let index = 0; index < tokens.length; index += 1) {
     if (tokens[index]?.lemma !== "committee") continue;
     const previous = tokens[index - 1];
-    if (previous && !closed(previous) && previous.bare !== "whole" && !thisHouse(previous.lemma)) return true;
+    if (previous && !closed(previous) && !LOCATIVE.has(previous.bare) && previous.bare !== "whole" && !thisHouse(previous.lemma)) return true;
     const prep = tokens[index + 1];
-    if (!prep || !PREP.has(prep.bare)) continue;
+    if (!prep || prep.bare !== "of") continue;
     const rest = tokens.slice(index + 2).filter((token) => !closed(token) && !PREP.has(token.bare));
     if (rest.length === 0) continue;
     if (rest.every((token) => token.bare === "whole" || thisHouse(token.lemma) || thisHouse(token.bare))) continue;
@@ -577,7 +577,8 @@ function askingCluster(tokens: Token[]): { subject: string | null; voice: "activ
       return { subject: null, voice: "passive", lemma: tokens[end + 2]!.lemma, start: index };
     }
     const head = tokens[end] ?? noun;
-    const agent = head.bare === "it" || head.bare === "there" ? null : head.lemma;
+    const agentNoun = noun && !closed(noun) && noun.bare !== "it" && noun.bare !== "there" ? noun : head;
+    const agent = agentNoun.bare === "it" || agentNoun.bare === "there" ? null : agentNoun.lemma;
     const infinitiveAt = tokens.findIndex((token, at) => at > end && token.bare === "to" && tokens[at + 1] && !isAux(tokens[at + 1]!));
     const verb = infinitiveAt >= 0
       ? tokens[infinitiveAt + 1]
