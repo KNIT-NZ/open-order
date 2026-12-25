@@ -14,8 +14,8 @@ import {
   type PlannerActRecord,
 } from "../lib/ai/authority-recovery";
 import { askedActId, resolveActId, storedProvisionCount, verbLemma, type OperativeProvision } from "../lib/ai/act-identity";
-import { actAttributions } from "../lib/ai/act-actor";
-import { deriveRecord, loadCorpus } from "../lib/ai/provision-derivation";
+import { actAttributions, sameAct } from "../lib/ai/act-actor";
+import { assembleProvisionData, deriveRecord, loadCorpus } from "../lib/ai/provision-derivation";
 import provisionData from "../lib/ai/operative-provision-data.json";
 import { CLOSED_CLASS } from "../lib/closed-class.js";
 import inventory from "../lib/ai/procedural-act-inventory.json";
@@ -1574,6 +1574,25 @@ test("every stored row's decides and actor are the point and actor its own body 
   }
   assert.equal(termWithoutAct, 0, `decides copies an inventory term the body does not decide (${termDecides} term rows, ${termWithoutAct} unsupported)`);
   assert.equal(badActors, 0, `actors the body does not give that act to: ${badActors}; decides still equal to an inventory term: ${termDecides}`);
+  const actorGaps = (file: Record<string, readonly { act_id?: string; decides?: string | readonly string[]; actor?: string }[]>) => {
+    let missing = 0;
+    let omitted = 0;
+    for (const [label, list] of Object.entries(file)) {
+      const given = actAttributions(bodyOf.get(label) ?? "");
+      for (const row of list) {
+        const point = (Array.isArray(row.decides) ? row.decides[0] : row.decides) ?? "";
+        const verb = verbLemma(String(point).toLowerCase().split(/[^a-z]+/)[0] ?? "");
+        const actors = [...new Set(given.filter((item) => verb && sameAct(item.act, verb)).map((item) => item.actor.toLowerCase()))];
+        const stored = String(row.actor ?? "").toLowerCase();
+        if (!stored && actors.length > 0) missing += 1;
+        if (actors.length > 1 && actors.some((actor) => !stored.includes(actor.split(/\s+/).pop() ?? actor))) omitted += 1;
+      }
+    }
+    return { missing, omitted };
+  };
+  assert.deepEqual(actorGaps(authoredProvisions), { missing: 0, omitted: 0 });
+  const cited = Object.fromEntries(Object.entries(provisionData).filter(([label]) => label in authoredProvisions));
+  assert.deepEqual(actorGaps(cited), { missing: 0, omitted: 0 });
   const noPlanner = { action: null, verb: null, object: null };
   assert.equal(governingLabel("SO 49", "May the House adjourn?"), true);
   assert.equal(governingLabel("SO 49", "In an emergency, may the Speaker adjourn the House?"), false);
@@ -1604,10 +1623,13 @@ test("every stored row's decides and actor are the point and actor its own body 
   assert.equal(authoredProvisions["SO 388"][0]?.actor, "a member");
   assert.match(String(authoredProvisions["SO 53"].find((row) => row.act_id === "pa-27")?.actor), /speaker/i);
   assert.match(String(authoredProvisions["SO 53"].find((row) => row.act_id === "pa-27")?.actor), /chairperson/i);
-  assert.deepEqual(deriveRecord(authoredProvisions as unknown as Record<string, OperativeProvision[]>, loadCorpus()), authoredProvisions);
-  for (const [label, rows] of Object.entries(provisionData)) {
-    if (label in authoredProvisions) assert.deepEqual(rows, authoredProvisions[label as keyof typeof authoredProvisions], label);
-  }
+  const authored = authoredProvisions as unknown as Record<string, OperativeProvision[]>;
+  const strip = (source: Record<string, OperativeProvision[]>) => Object.fromEntries(Object.entries(source).map(([label, rows]) => [label, rows.map((row) => ({ act_id: row.act_id, deontic: row.deontic }))]));
+  const junk = (source: Record<string, OperativeProvision[]>) => Object.fromEntries(Object.entries(source).map(([label, rows]) => [label, rows.map((row) => ({ ...row, decides: "unrelated point", setting: "nowhere in particular", actor: "a stranger" }))]));
+  const corpus = loadCorpus();
+  assert.deepEqual(deriveRecord(strip(authored), corpus), authored);
+  assert.deepEqual(deriveRecord(junk(authored), corpus), authored);
+  assert.deepEqual(assembleProvisionData(authored), provisionData);
   assert.equal(governingLabel("SO 26", "Once the office of Speaker is vacant and a Speaker has been elected, may the House adjourn?"), true);
   assert.equal(governingLabel("SO 26", "If the office of Speaker has fallen vacant and the House has elected a Speaker, may the House adjourn?"), true);
   assert.equal(governingLabel("SO 26", "If the office of Speaker is vacant and the House elects a Speaker, may the House adjourn?"), true);
@@ -1628,6 +1650,30 @@ test("every stored row's decides and actor are the point and actor its own body 
   assert.equal(askedActId(noPlanner, "While the House is in committee, may the presiding officer suspend the proceedings if the vote is tomorrow?"), askedActId(noPlanner, "suspend the proceedings of the committee"));
   assert.equal(askedActId(noPlanner, "Assuming the House is in committee, may the presiding officer suspend the proceedings?"), null);
   assert.equal(askedActId(noPlanner, "While the House ought to be in committee, may the presiding officer suspend the proceedings?"), null);
+  assert.equal(governingLabel("SO 26", "If there is a vacancy in the office of Speaker and a Speaker has been elected, may the House adjourn?"), true);
+  assert.equal(governingLabel("199/4", "In the Estimates debate, must the chairperson give an answer?"), false);
+  assert.equal(governingLabel("200/5", "In the Estimates debate, must the chairperson give an answer?"), false);
+  assert.equal(governingLabel("156/4", "Is a member expected to present a petition?"), true);
+  assert.equal(governingLabel("156/4", "Is a member at liberty to present a petition?"), false);
+  assert.equal(askedActId(noPlanner, "May a member put forward a Deputy Speaker?"), askedActId(noPlanner, "appoint a Deputy Speaker"));
+  assert.equal(governingLabel("SO 27", "Is a proposal for a Deputy Speaker possible?"), true);
+  assert.equal(governingLabel("SO 13", "Can a member name a Deputy Speaker?"), false);
+  assert.equal(governingLabel("SO 26", "Can a member name a Deputy Speaker?"), false);
+  assert.equal(askedActId(noPlanner, "May a member vote in the election of the Speaker of your House?"), null);
+  assert.equal(askedActId(noPlanner, "May a member vote in the election of the Speaker for Canada?"), null);
+  assert.equal(askedActId(noPlanner, "May a member vote in the election of the Speaker belonging to Canada?"), null);
+  assert.equal(governingLabel("SO 148", "While a personal vote has begun, where may members vote?"), true);
+  assert.equal(governingLabel("SO 143", "In a party vote having concluded, may a member vote?"), false);
+  assert.equal(governingLabel("SO 144", "In a party vote whose count is final, may a member vote?"), false);
+  assert.equal(governingLabel("SO 148", "In a party vote whose count is final, may a member vote?"), false);
+  assert.equal(governingLabel("SO 143", "In a party vote the tally of which is final, may a member vote?"), false);
+  assert.equal(governingLabel("SO 148", "In a personal vote whose bells are over, where may members vote?"), true);
+  assert.equal(governingLabel("SO 148", "While a personal vote could take place, where may members vote?"), false);
+  assert.equal(governingLabel("SO 20", "While a personal vote could take place, where may members vote?"), false);
+  assert.equal(governingLabel("SO 148", "While a personal vote is able to run, where may members vote?"), false);
+  assert.equal(askedActId(noPlanner, "If the House is in committee, may the presiding officer suspend the proceedings?"), null);
+  assert.equal(askedActId(noPlanner, "Provided that the House is in committee, may the presiding officer suspend the proceedings?"), null);
+  assert.equal(askedActId(noPlanner, "While the House may be in committee, may the presiding officer suspend the proceedings?"), null);
   function governingLabel(label: string, question: string) {
     return unitGovernsAskedAct({ citationLabel: label, sectionId: label.toLowerCase().replaceAll(" ", "-") }, noPlanner, question);
   }

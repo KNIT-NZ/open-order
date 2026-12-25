@@ -5,9 +5,7 @@
 // unit, or an explicit record that the unit has no operative provision.
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import type { Deontic, OperativeProvision, ProceduralAct } from "../lib/ai/act-identity";
-import { deriveRecord, loadCorpus } from "../lib/ai/provision-derivation";
-
-type Provision = { act_id: string; deontic: Deontic };
+import { assembleProvisionData, deriveRecord, loadCorpus } from "../lib/ai/provision-derivation";
 
 const DEONTIC = new Set<Deontic>(["must", "must_not", "may", "may_not", "nothing_requires", "is", "is_not"]);
 
@@ -73,34 +71,9 @@ for (const [label, rows] of Object.entries(record)) {
   }
 }
 
-const pack = JSON.parse(readFileSync(new URL("../tests/fixtures/so-pack.json", import.meta.url), "utf8")) as {
-  sections: Array<{ section_key: string; citation_label: string }>;
-};
-const rulings = JSON.parse(readFileSync(new URL("../tests/fixtures/sr-operative-corpus.json", import.meta.url), "utf8")) as Record<string, string>;
-const data: Record<string, Provision[]> = {};
-const citationCount = new Map<string, number>();
-for (const section of pack.sections) citationCount.set(section.citation_label, (citationCount.get(section.citation_label) ?? 0) + 1);
-
-let provisions = 0;
-for (const section of pack.sections) {
-  const rows = record[section.citation_label];
-  if (!rows || rows.length === 0) continue;
-  data[section.section_key] = rows;
-  if ((citationCount.get(section.citation_label) ?? 0) === 1) data[section.citation_label] = rows;
-  provisions += rows.length;
-}
-let rulingProvisions = 0;
-const rulingLabels = new Set<string>([...Object.keys(rulings), ...fixtureRulingLabels]);
-for (const label of rulingLabels) {
-  const rows = record[label];
-  if (!rows || rows.length === 0) continue;
-  if (!data[label]) {
-    data[label] = rows;
-    data[`sr-${label.replaceAll("/", "-")}`] = rows;
-    rulingProvisions += rows.length;
-    provisions += rows.length;
-  }
-}
+const data = assembleProvisionData(record);
+const provisions = Object.values(data).reduce((sum, rows) => sum + rows.length, 0);
+const rulingProvisions = Object.keys(data).filter((key) => key.startsWith("sr-")).reduce((sum, key) => sum + data[key].length, 0);
 
 writeFileSync(new URL("../lib/ai/procedural-act-inventory.json", import.meta.url), `${JSON.stringify(inventory, null, 2)}\n`);
 writeFileSync(new URL("../lib/ai/operative-provision-record.json", import.meta.url), `${JSON.stringify(record, null, 2)}\n`);

@@ -1,4 +1,4 @@
-import { AUXILIARIES, CLOSED_CLASS, COMPLEMENT_PREPOSITIONS, DETERMINERS, MODALS, PREPOSITIONS } from "@/lib/closed-class.js";
+import { ADVERBS, AUXILIARIES, CLOSED_CLASS, COMPLEMENT_PREPOSITIONS, CONJUNCTIONS, DETERMINERS, PREPOSITIONS } from "@/lib/closed-class.js";
 import inventoryData from "@/lib/ai/procedural-act-inventory.json";
 
 /**
@@ -37,29 +37,23 @@ export type ClauseAnalysis = {
 };
 
 const AUX = new Set<string>(AUXILIARIES);
-const MODAL = new Set<string>(MODALS);
 const PREP = new Set<string>(PREPOSITIONS);
 const COMPLEMENT = new Set<string>(COMPLEMENT_PREPOSITIONS);
 const DETERMINER = new Set<string>(DETERMINERS);
-
-/** Aspectual verbs: they place an event at its beginning or its end. They are not the event. */
-const ASPECTUAL = new Set(["begin", "start", "end", "finish", "fail", "approach", "pend", "conclude", "defer"]);
-/** A particle that completes a run rather than describing one that is still going. */
-const COMPLETION = new Set(["out", "down", "off", "short"]);
-/** Passive of a verb that is the event being conducted. */
-const CONDUCTED = new Set(["hold", "take", "run"]);
-/** Deictic time that is not now. */
-const DEICTIC = new Set(["tomorrow", "yesterday", "soon", "next", "later"]);
-/** A shifter introduces a clause that is not the time of the act. */
-const SHIFTER = new Set(["after", "before", "until", "unless", "except", "supposing", "suppose", "assuming"]);
-/** A past marker. */
-const PAST = new Set(["was", "were", "been", "had", "previously"]);
-/** Possessor that is not this House. Grammatical, not a name. */
-const OTHER_POSSESSOR = new Set(["another", "other", "their", "its", "his", "her", "my", "former", "foreign"]);
-/** A present, deictic modifier of an office. It does not name a body. */
-const PRESENT_MODIFIER = new Set(["current", "new", "sitting", "present", "incumbent"]);
-/** The name of this House, including Te Whare Māngai o Aotearoa. */
-const THIS_HOUSE = new Set(["house", "representative", "representatives", "parliament", "zealand", "aotearoa", "whare", "mangai", "our"]);
+const ADVERB = new Set<string>(ADVERBS);
+const CONJUNCTION = new Set<string>(CONJUNCTIONS);
+/** Conjunctions and prepositions that place the clause at the time of the act. */
+const SAME_TIME = new Set(["when", "while", "whilst", "during"]);
+/**
+ * The name of this House: the New Zealand House of Representatives,
+ * Parliament, and Te Whare Māngai o Aotearoa. A word names it when that
+ * word is one of these names. A different body is not.
+ */
+const HOUSE_NAME = new Set(
+  "new zealand house of representatives parliament te whare mangai o aotearoa"
+    .split(" ")
+    .filter((word) => !CLOSED_CLASS.has(word) && word !== "te" && word !== "o"),
+);
 
 function bare(word: string): string {
   return word.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[^a-z]/g, "");
@@ -69,16 +63,17 @@ function lemma(word: string): string {
   let value = bare(word);
   if (value === "held") return "hold";
   if (value === "taken") return "take";
+  if (value === "begun") return "begin";
   if (value.endsWith("ies") && value.length > 4) value = `${value.slice(0, -3)}y`;
   else if (value.endsWith("ing") && value.length > 5) {
     value = value.slice(0, -3);
-    if (value.length > 3 && value.at(-1) === value.at(-2) && ASPECTUAL.has(value.slice(0, -1))) value = value.slice(0, -1);
+    if (value.length > 3 && value.at(-1) === value.at(-2)) value = value.slice(0, -1);
   }
   else if (value.endsWith("ed") && value.length > 4) {
-    const stem = value.slice(0, -2);
-    value = ASPECTUAL.has(`${stem}e`) ? `${stem}e` : stem;
+    value = value.slice(0, -2);
+    if (value.length > 3 && value.at(-1) === value.at(-2)) value = value.slice(0, -1);
   }
-  else if (value.endsWith("es") && ASPECTUAL.has(value.slice(0, -2))) value = value.slice(0, -2);
+  else if (value.endsWith("es") && value.length > 4) value = value.slice(0, -2);
   else if (value.endsWith("s") && !value.endsWith("ss") && value.length > 3) value = value.slice(0, -1);
   return value;
 }
@@ -94,7 +89,7 @@ function otherProceeding(noun: string): boolean {
   for (const entry of inventoryData as Array<{ terms: string[] }>) {
     for (const term of entry.terms) {
       const parts = term.toLowerCase().split(/[^a-z]+/).filter((word) => word.length > 2 && !CLOSED_CLASS.has(word));
-      if (parts[parts.length - 1] !== head) continue;
+      if (lemma(parts[parts.length - 1] ?? "") !== head) continue;
       const first = parts[0] ?? "";
       if (first !== "declare" && first !== head) return true;
     }
@@ -111,9 +106,11 @@ export function votePredicate(tail: string): { surface: string; predicate: Claus
   let rest = tail.trim().replace(/[’']/g, "'");
   if (/^who\b/i.test(rest)) rest = rest.replace(/^who\s+/i, "");
   const whose = /^whose\s+([a-z]+)\b\s*([\s\S]*)$/i.exec(rest);
-  if (whose) {
-    if (otherProceeding(whose[1] ?? "")) return { surface: "", predicate: null };
-    rest = (whose[2] ?? "").trim();
+  const ofWhich = /^(?:the\s+)?([a-z]+)\s+of\s+which\b\s*([\s\S]*)$/i.exec(rest);
+  const relative = whose ?? ofWhich;
+  if (relative) {
+    if (otherProceeding(relative[1] ?? "")) return { surface: "", predicate: null };
+    rest = (relative[2] ?? "").trim();
   }
   while (/^(?:of|on)\b/i.test(rest)) {
     const next = rest.replace(/^(?:of|on)\s+(?:(?:the|a|an|its|their)\s+)?[a-z][a-z'-]*/i, "").trim();
@@ -130,28 +127,31 @@ function classifyPredicate(surface: string): ClausePredicate {
   const polarity = /n't|\bnot\b|\bnever\b/.test(text) ? "negative" : "affirmative";
   let modality: ClausePredicate["modality"] = "actual";
   if (/\b(?:about|going|due)\s+to\b/.test(text)) modality = "prospective";
-  else if (/\b(?:may|might|could|can)\b/.test(text)) modality = "possibility";
-  else if (/\b(?:must|should|ought)\b|\boblig|\b(?:bound|compelled)\s+to\b|\bincumbent\s+upon\b|\bduty\b|\brequired\b|\b(?:have|has|need|needs)\s+to\b/.test(text)) modality = "obligation";
+  else if (/\b(?:may|might|could|can)\b/.test(text) || /\bat\s+liberty\b/.test(text) || /\bable\s+to\b/.test(text)) modality = "possibility";
+  else if (/\b(?:must|shall|should|ought)\b|\boblig|\b(?:bound|compelled|expected)\s+to\b|\bincumbent\s+upon\b|\bduty\b|\brequired\b|\b(?:have|has|need|needs)\s+to\b/.test(text)) modality = "obligation";
   let tense: ClausePredicate["tense"] = "present";
   if (/\b(?:will|shall|would)\b/.test(text)) tense = "future";
   else if (/\b(?:was|were|been|had|previously)\b/.test(text)) tense = "past";
+  const course = /\b(?:in\s+progress|under\s+way|in\s+session)\b/.test(text)
+    || /\b(?:underway|ongoing)\b/.test(text)
+    || /\bbeing\s+(?:held|taken)\b/.test(text)
+    || /\b(?:is|are)\s+(?:held|taken)\b/.test(text)
+    || /\btak(?:e|es|ing)\s+place\b/.test(text)
+    || /\bgoing\s+on\b/.test(text)
+    || /\boccurs?\b/.test(text)
+    || /\bcontinues?\b/.test(text)
+    || /\b(?:happening|proceeding)\b/.test(text);
+  const depleted = /\b(?:running|runs|run)\s+(?:out|down|off|short)\b/.test(text);
+  const running = /\b(?:running|runs|run)\b/.test(text) && !depleted;
+  const begun = /\b(?:has|have)\s+begun\b/.test(text);
+  const result = /\b(?:is|are|has|have)\s+\w+ed\b/.test(text)
+    || /\b(?:is|are)\s+over\b/.test(text)
+    || /\b(?:is|are|was|were)\s+pending\b/.test(text)
+    || /\bpending\b/.test(text);
+  const boundary = /\b(?:ending|begins?|starting|fails?|approaches?)\b/.test(text);
   let aspect: ClausePredicate["aspect"] = "state";
-  const run = /\b(running|runs|run)\b([\s\S]*)$/.exec(text);
-  if (run) {
-    const after = (run[2] ?? "").trim();
-    aspect = COMPLETION.has(bare(after.split(/\s+/)[0] ?? "")) ? "phase" : "occurrence";
-  } else if (/\b(?:in\s+progress|under\s+way|in\s+session)\b/.test(text) || /\b(?:underway|ongoing)\b/.test(text)) {
-    aspect = "occurrence";
-  } else {
-    const tokens = wordsOf(text);
-    const lexical = tokens.map(lemma).find((word) => word.length > 2 && !AUX.has(word) && !MODAL.has(word) && !CLOSED_CLASS.has(word) && !COMPLETION.has(word) && !DEICTIC.has(word));
-    const progressive = tokens.some((word) => word.endsWith("ing") && lemma(word) !== "be" && !ASPECTUAL.has(lemma(word)));
-    const copula = /\b(?:is|are|was|were|being)\b/.test(text);
-    if (lexical && ASPECTUAL.has(lexical)) aspect = "phase";
-    else if (progressive) aspect = "occurrence";
-    else if (lexical && CONDUCTED.has(lexical) && copula) aspect = "occurrence";
-    else if (lexical && !copula && tense === "present" && modality === "actual") aspect = "occurrence";
-  }
+  if (depleted || result || boundary) aspect = "phase";
+  else if (course || running || begun) aspect = "occurrence";
   return { tense, polarity, modality, aspect };
 }
 
@@ -162,15 +162,24 @@ export function clauseSubject(text: string): string | null {
 }
 
 export function wordNamesThisHouse(word: string): boolean {
-  return THIS_HOUSE.has(bare(word));
+  return HOUSE_NAME.has(bare(word));
 }
 
-/** The named body is this House when every word that names it is a name of this House. */
+/** A determiner that possesses a body other than ours. */
+function otherPossessor(word: string): boolean {
+  return DETERMINER.has(word) && word !== "our" && word !== "such" && word !== "what" && word !== "whatever" && word !== "which" && word !== "whichever" && word !== "whose";
+}
+
+/**
+ * The named body is this House when the words that name it are words of this
+ * House's name. A grammatical possessor other than "our" is a different body.
+ * A word that is not that name is a different body.
+ */
 export function bodyIsThisHouse(words: readonly string[]): boolean {
   const raw = words.map(bare).filter((word) => word.length > 0);
-  if (raw.some((word) => OTHER_POSSESSOR.has(word))) return false;
-  const naming = raw.filter((word) => word !== "s" && word !== "te" && word !== "o" && !PRESENT_MODIFIER.has(word) && !CLOSED_CLASS.has(word));
-  if (naming.length === 0) return true;
+  if (raw.some((word) => otherPossessor(word))) return false;
+  const naming = raw.filter((word) => word !== "s" && word !== "te" && word !== "o" && !CLOSED_CLASS.has(word));
+  if (naming.length === 0) return raw.length === 0 || raw.some((word) => word === "our" || word === "house");
   return naming.every((word) => wordNamesThisHouse(word));
 }
 
@@ -190,11 +199,12 @@ export function committeeNamesOther(question: string): boolean {
 export function clauseDisplaced(clause: string): boolean {
   const text = clause.trim().toLowerCase();
   const first = bare(text.split(/\s+/)[0] ?? "");
-  if (SHIFTER.has(first)) return true;
-  if (DEICTIC.has(first) || /^later\s+today\b/.test(text)) return true;
+  const shiftedOpen = (PREP.has(first) || CONJUNCTION.has(first) || ADVERB.has(first)) && !SAME_TIME.has(first);
+  const supposed = /(?:ing|ed)$/.test(first) && !AUX.has(first) && !PREP.has(first) && !CONJUNCTION.has(first) && !ADVERB.has(first);
+  if (shiftedOpen || supposed) return true;
   if (/n't|\bnot\b|\bnever\b|\bno\s+longer\b|\bnot\s+yet\b/.test(text)) return true;
-  if ([...PAST].some((word) => new RegExp(`\\b${word}\\b`).test(text))) return true;
-  if (/\b(?:will|shall|would|might|could|should|cannot|can't|ought)\b/.test(text)) return true;
+  if (/\b(?:was|were|been|had|previously)\b/.test(text)) return true;
+  if (/\b(?:will|shall|would|might|could|should|may|cannot|can't|ought)\b/.test(text)) return true;
   if (/\b(?:going|about|due)\s+to\b/.test(text)) return true;
   return false;
 }
@@ -205,8 +215,11 @@ const OFFICE = /\b(?:deputy\s+speaker|assistant\s+speaker|speaker|chairperson)\b
 export function clauseAppointsOffice(text: string): boolean {
   if (/\b(?:votes?|cast)\b/i.test(text)) return false;
   const appoints = /\b(?:elects?|appoints?|chooses?|choose|nominates?|proposes?)\b/i.test(text)
-    || /\belections?\b/i.test(text)
-    || /\bselects?\b(?!\s+committees?\b)/i.test(text);
+    || /\b(?:elections?|appointments?|selections?|nominations?)\b/i.test(text)
+    || /\bselects?\b(?!\s+committees?\b)/i.test(text)
+    || /\bput\s+forward\b/i.test(text)
+    || /\bproposal\b/i.test(text)
+    || /\bname\s+(?:a|an|the)\s+(?:deputy\s+|assistant\s+)?speaker\b/i.test(text);
   return appoints && OFFICE.test(text);
 }
 
@@ -222,13 +235,25 @@ export function clauseModality(question: string): ClausePredicate["modality"] {
   return "actual";
 }
 
+function readComplement(text: string): ClauseAnalysis["complement"] {
+  const whose = /\bwhose\s+([a-z]+)/i.exec(text);
+  const ofWhich = /\bthe\s+([a-z]+)\s+of\s+which\b/i.exec(text);
+  const head = (whose?.[1] ?? ofWhich?.[1] ?? "").toLowerCase();
+  if (!head) {
+    const attached = /\b(?:of|for|on|belonging\s+to)\s+(?:the\s+|a\s+|an\s+)?([a-z]+)/i.exec(text);
+    return attached ? { head: attached[1].toLowerCase(), role: "body" } : null;
+  }
+  return { head, role: otherProceeding(head) ? "other" : "result" };
+}
+
 export function analyzeClause(text: string): ClauseAnalysis {
   const vote = votePredicate(text);
+  const complement = readComplement(text);
   return {
     subject: clauseSubject(text),
     predicate: vote.predicate,
-    predicateSurface: vote.surface,
-    complement: null,
+    predicateSurface: complement?.role === "other" ? "" : vote.surface,
+    complement,
     thisHouse: bodyIsThisHouse(wordsOf(text)),
     committeeOther: committeeNamesOther(text),
     displaced: clauseDisplaced(text),

@@ -1,7 +1,7 @@
-import { CLOSED_CLASS } from "@/lib/closed-class.js";
+import { CLOSED_CLASS, CONJUNCTIONS, PREPOSITIONS } from "@/lib/closed-class.js";
 import inventoryData from "@/lib/ai/procedural-act-inventory.json";
 import provisions from "@/lib/ai/operative-provision-data.json";
-import { bodyIsThisHouse, clauseAppointsOffice, clauseAsksFurther, clauseDisplaced, clauseModality, clauseSubject, committeeNamesOther, votePredicate, wordNamesThisHouse } from "@/lib/ai/clause-analysis";
+import { analyzeClause } from "@/lib/ai/clause-analysis";
 
 type AskedAct = { verb?: string | null; action?: string | null; object?: string | null };
 
@@ -126,16 +126,28 @@ function tightStart(words: readonly string[], termWords: readonly string[]): num
   return found;
 }
 
+/** A whose-noun that is the vote's own result is not the verb of another act. */
+function resultNouns(phrase: string): Set<string> {
+  const nouns = new Set<string>();
+  for (const match of phrase.matchAll(/\bwhose\s+([a-z]+)/gi)) {
+    const noun = match[1] ?? "";
+    if (analyzeClause(`whose ${noun}`).complement?.role === "result") nouns.add(lemmas(noun)[0] ?? noun);
+  }
+  return nouns;
+}
+
 function actHits(phrase: string): ActHit[] {
   const words = wordsOf(phrase);
   const present = new Set(lemmas(phrase));
   if (present.size === 0) return [];
+  const resultNoun = resultNouns(phrase);
   const found: ActHit[] = [];
   for (const entry of INVENTORY) {
     let best: ActHit | null = null;
     for (const term of entry.terms) {
       const termWords = lemmas(term);
       if (termWords.length < 1 || !termWords.every((word) => present.has(word))) continue;
+      if (resultNoun.has(termWords[0] ?? "")) continue;
       const start = tightStart(words, termWords);
       const hit = { id: entry.act_id, score: termWords.length, lemmas: termWords, start };
       if (!best || hit.score > best.score || (hit.score === best.score && hit.start > best.start)) best = hit;
@@ -695,7 +707,7 @@ function officeSpan(words: readonly string[], start: number): number {
  * New Zealand, Aotearoa, or Te Whare Māngai. A different possessor is not this name.
  */
 function namesThisHouse(word: string): boolean {
-  return wordNamesThisHouse(word);
+  return analyzeClause(word).thisHouse;
 }
 /** A present modifier of the office, not a name and not a past office. */
 function presentOfficeModifier(word: string): boolean {
@@ -704,7 +716,7 @@ function presentOfficeModifier(word: string): boolean {
 /** The word marks a body other than this one, or a past office. */
 function otherBodyWord(word: string): boolean {
   return word === "another" || word === "other" || word === "foreign" || word === "former"
-    || word === "their" || word === "its" || word === "his" || word === "her" || word === "my";
+    || word === "their" || word === "its" || word === "his" || word === "her" || word === "my" || word === "your";
 }
 
 /** The named body is this House when every word that names it is a name of this House. */
@@ -738,7 +750,9 @@ function officeOfAnotherBody(words: readonly string[], at: number): boolean {
   const ofBody = /\bof\s+(.+)$/i.exec(tail)?.[1] ?? "";
   const folded = ofBody.normalize("NFD").replace(/\p{M}/gu, "");
   for (const word of folded.toLowerCase().split(/[^a-z]+/)) take(word);
-  return !bodyIsThisHouse(body);
+  const attached = analyzeClause(tail).complement;
+  if (attached?.role === "body" && attached.head) take(attached.head);
+  return !analyzeClause(body.join(" ")).thisHouse;
 }
 
 function houseOfficeElection(text: string): boolean {
@@ -841,13 +855,14 @@ function resolveClause(text: string): string | null {
 }
 
 export function resolveActId(phrase: string): string | null {
+  const clauseAnalysis = analyzeClause(phrase);
   const asking = askingText(phrase);
   const focused = firstQuestion(asking.text);
   const clause = withoutFollowingCircumstance(focused, asking.yesNo || focused !== asking.text);
   const predicate = withoutAgentSubject(clause);
   const byNoun = /^(?:is|are|was|were)\b/i.test(clause.trim()) || /\b(?:is|are)\s+there\b/i.test(clause);
   const main = (predicate && resolveClause(predicate)) || resolveClause(clause) || (byNoun ? nounOfAct(clause) : null);
-  const office = appointedOffice(clause);
+  const office = clauseAnalysis.appointsOffice ? appointedOffice(clause) : null;
   // Bare suspending of the proceedings is the committee's act only while the House
   // is in committee. A circumstance that the House has been in committee does not place it there.
   if (!main && !office) return suspendsInWholeCommittee(phrase);
@@ -860,8 +875,8 @@ export function resolveActId(phrase: string): string | null {
   if (resolved === "pa-109") {
     const personal = voteClause(phrase, "personal");
     const party = voteClause(phrase, "party");
-    if (personal && votePredicateNow(personal, "personal")) return "pa-55";
-    if (party && votePredicateNow(party, "party")) return "pa-54";
+    if (personal) return votePredicateNow(personal, "personal") ? "pa-55" : null;
+    if (party) return votePredicateNow(party, "party") ? "pa-54" : null;
   }
   return resolved;
 }
@@ -870,9 +885,7 @@ export function resolveActId(phrase: string): string | null {
 function appointedOffice(text: string): string | null {
   const present = new Set(lemmas(text));
   if (present.has("vote") || present.has("cast")) return null;
-  const selectVerb = /\bselects?\b(?!\s+committees?\b)/i.test(text);
-  const nominateVerb = /\bnominates?\b/i.test(text);
-  if (!clauseAppointsOffice(text) && !present.has("elect") && !present.has("appoint") && !present.has("choose") && !selectVerb && !nominateVerb && !/\belections?\b/i.test(text)) return null;
+  if (!analyzeClause(text).appointsOffice) return null;
   let best: { id: string; length: number } | null = null;
   for (const entry of INVENTORY) {
     for (const term of entry.terms) {
@@ -1017,7 +1030,7 @@ function settingStated(question: string, setting: string | readonly string[]): b
   return phrases.some((phrase) => {
     const have = new Set(lemmas(question));
     const need = lemmas(phrase);
-    const missing = need.filter((word) => !have.has(word));
+    const missing = need.filter((word) => !have.has(word) && !(word.startsWith("vacan") && [...have].some((got) => got.startsWith("vacan"))));
     return need.length > 0 && missing.every((word) => word === "time") && placingWords(phrase).every((word) => placingHeld(question, word, phrase));
   });
 }
@@ -1082,7 +1095,7 @@ function placersSatisfied(question: string, wording: string, placers: readonly s
 
 /** Another committee is named when a word of its own stands on committee. */
 function namesAnotherCommittee(question: string): boolean {
-  return committeeNamesOther(question);
+  return analyzeClause(question).committeeOther;
 }
 
 /**
@@ -1121,13 +1134,16 @@ function verblessAdjunct(piece: string): boolean {
  * another clause does not decide this placement.
  */
 /** A deictic time that is not now, read from the clause rather than from a list of occasions. */
+/** A bare time after the proceedings, not a prepositional or clausal adjunct of them. */
 function laterTime(piece: string): boolean {
-  return /\b(?:tomorrow|yesterday)\b/i.test(piece) || /\blater\s+today\b/i.test(piece)
-    || /\b(?:soon|next)\b/i.test(piece) || /\blater\b/i.test(piece);
+  const after = piece.replace(/^[\s\S]*\bproceedings\b/i, "").trim();
+  const first = (after.split(/\s+/)[0] ?? "").toLowerCase().replace(/[^a-z]/g, "");
+  if (!first) return false;
+  return !PREPOSITIONS.includes(first) && !CONJUNCTIONS.includes(first);
 }
 
 function placementShifted(clause: string): boolean {
-  return clauseDisplaced(clause);
+  return analyzeClause(clause).displaced;
 }
 
 function placedInWholeCommittee(question: string): boolean {
@@ -1180,7 +1196,7 @@ function voteTail(clause: string, kind: "party" | "personal"): string {
  * subject is something else, are not that predicate. A that/which clause is.
  */
 function voteOwnTail(tail: string): string {
-  return votePredicate(tail).surface;
+  return analyzeClause(tail).predicateSurface;
 }
 
 /** The vote's own predicate, not a modifier and not a word merely because it inflects. */
@@ -1198,9 +1214,8 @@ function voteHasPredicate(tail: string): boolean {
  * A manner or a duration of a run that is still going, and a present passive, are.
  */
 function predicateOccursNow(tail: string): boolean {
-  const found = votePredicate(tail);
-  const predicate = found.predicate;
-  if (!found.surface || !predicate) return false;
+  const predicate = analyzeClause(tail).predicate;
+  if (!predicate) return false;
   return predicate.tense === "present" && predicate.polarity === "affirmative" && predicate.modality === "actual" && predicate.aspect === "occurrence";
 }
 
@@ -1298,8 +1313,9 @@ function clauseAsksPoint(question: string, decides: string | readonly string[], 
   for (const wording of wordings) {
     if (!votePointOpen(question, wording, asked)) continue;
     if (/\bcall\w*\s+for\b/i.test(wording) && !/\bcall(?:s|ed|ing)?\s+for\b/i.test(question)) continue;
-    const obligation = clauseModality(question) === "obligation";
-    const permission = clauseModality(question) === "possibility";
+    const modality = analyzeClause(question).predicate?.modality;
+    const obligation = modality === "obligation";
+    const permission = modality === "possibility";
     if (/\boblig/i.test(wording) && obligation && !permission
       && lemmas(wording).filter((word) => word !== "oblig" && word !== "oblige").every((word) => have.has(word) || AGENT.has(word) || word === "whether" || word === "present")) return true;
     if (!kind && asksStoredPoint(question, wording, asked) && placersSatisfied(question, wording, placingWords(wording), raw)) return true;
@@ -1374,7 +1390,7 @@ function decisionLemmas(row: { setting?: string | readonly string[]; decides?: s
 
 /** The subject the question gives the act to, when the modal names one. */
 function questionSubject(question: string): string | null {
-  return clauseSubject(question);
+  return analyzeClause(question).subject;
 }
 
 /**
@@ -1385,7 +1401,7 @@ function statesAnotherActorsSetting(question: string, row: { act_id: string; act
   const subject = questionSubject(question);
   const own = lemmas(String(row.actor ?? ""));
   if (!subject || own.length === 0 || own.includes(subject)) return false;
-  const answerer = new Set(["speaker", "minister"]);
+  const answerer = new Set(["speaker", "minister", "chairperson"]);
   if (answerer.has(subject) && own.some((word) => answerer.has(word))) return true;
   for (const rows of Object.values(STORED)) {
     for (const other of rows) {
@@ -1399,7 +1415,7 @@ function statesAnotherActorsSetting(question: string, row: { act_id: string; act
 
 /** A further point the question asks, such as the stage or the effect, is not this decision. */
 function asksFurtherPoint(question: string, row: { setting?: string | readonly string[]; decides?: string | readonly string[] }): boolean {
-  if (!clauseAsksFurther(question)) return false;
+  if (!analyzeClause(question).furtherPoint) return false;
   const own = decisionLemmas(row);
   return !own.has("present") && !own.has("effect");
 }
