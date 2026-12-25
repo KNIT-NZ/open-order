@@ -145,6 +145,7 @@ function lemmaOf(word: string): string {
   } else if (value.endsWith("ed") && value.length > 4) {
     value = value.slice(0, -2);
     if (value.length > 3 && value.at(-1) === value.at(-2)) value = value.slice(0, -1);
+    if (/[^s][csvz]$/.test(value)) value = `${value}e`;
     if (value === "expect" || value === "requir" || value === "oblig") {
       /* keep the stem the deontic category uses */
     }
@@ -185,7 +186,7 @@ function isAux(token: Token): boolean {
 }
 
 function isParticiple(token: Token): boolean {
-  return token.bare.endsWith("ing") || (token.bare.endsWith("ed") && token.bare.length > 4) || token.bare === "begun" || token.bare === "held" || token.bare === "taken" || token.bare === "gone";
+  return token.bare.endsWith("ing") || (token.bare.endsWith("ed") && token.bare.length > 4) || (token.bare.endsWith("en") && token.bare.length > 4 && token.bare !== "been") || token.bare === "begun" || token.bare === "held" || token.bare === "taken" || token.bare === "gone" || token.bare === "put" || token.bare === "rung" || token.bare === "hung";
 }
 
 function closed(token: Token): boolean {
@@ -482,8 +483,33 @@ function asksFurther(tokens: Token[]): boolean {
   return false;
 }
 
-function askingCluster(tokens: Token[]): { subject: string | null; voice: "active" | "passive"; lemma: string; start: number } | null {
+const QUESTION_AUX = new Set(["can", "could", "may", "might", "must", "should", "shall", "will", "would", "does", "do", "did"]);
+
+/** The finite of the question, not the finite of a leading circumstance or a relative. */
+function questionAuxIndex(tokens: Token[]): number {
+  let found = -1;
   for (let index = 0; index < tokens.length; index += 1) {
+    const token = tokens[index];
+    if (!token || !QUESTION_AUX.has(token.bare)) continue;
+    const previous = tokens[index - 1];
+    if (previous && (previous.bare === "which" || previous.bare === "who" || previous.bare === "that" || previous.bare === "whereof")) continue;
+    found = index;
+  }
+  if (found >= 0) return found;
+  for (let index = 0; index < tokens.length; index += 1) {
+    const token = tokens[index];
+    if (!token || (token.bare !== "is" && token.bare !== "are" && token.bare !== "was" && token.bare !== "were")) continue;
+    const previous = tokens[index - 1];
+    if (previous && !QUESTION_AUX.has(previous.bare) && previous.bare !== "where" && previous.bare !== "when" && previous.bare !== "what" && previous.bare !== "who" && index !== 0) continue;
+    return index;
+  }
+  return -1;
+}
+
+function askingCluster(tokens: Token[]): { subject: string | null; voice: "active" | "passive"; lemma: string; start: number } | null {
+  const preferred = questionAuxIndex(tokens);
+  for (let index = 0; index < tokens.length; index += 1) {
+    if (preferred >= 0 && index !== preferred) continue;
     const token = tokens[index];
     if (!token || !isAux(token)) continue;
     const previous = tokens[index - 1];
@@ -494,7 +520,7 @@ function askingCluster(tokens: Token[]): { subject: string | null; voice: "activ
     if (tokens[cursor]?.bare === "the" || tokens[cursor]?.bare === "a" || tokens[cursor]?.bare === "an") cursor += 1;
     const noun = tokens[cursor];
     if (!noun || closed(noun) || isAux(noun)) continue;
-    const modalQuestion = token.bare === "can" || token.bare === "could" || token.bare === "may" || token.bare === "might" || token.bare === "must" || token.bare === "should" || token.bare === "shall";
+    const modalQuestion = QUESTION_AUX.has(token.bare);
     const inventoryVerb = (item: Token) => item.lemma.length > 2 && (inventoryData as Array<{ terms: string[] }>).some((entry) => entry.terms.some((term) => term.toLowerCase().startsWith(`${item.lemma} `) || term.toLowerCase() === item.lemma));
     if (modalQuestion) {
       let head = noun;
@@ -503,8 +529,16 @@ function askingCluster(tokens: Token[]): { subject: string | null; voice: "activ
         if (!closed(tokens[look]!)) head = tokens[look]!;
         look += 1;
       }
+      const passiveWord = (item: Token | undefined) => item != null && (isParticiple(item) || item.bare === "put" || item.bare === "set");
+      const afterNoun = tokens[look];
+      if (afterNoun && (afterNoun.bare === "be" || afterNoun.lemma === "be") && passiveWord(tokens[look + 1])) {
+        return { subject: null, voice: "passive", lemma: tokens[look + 1]!.lemma, start: index };
+      }
       if (tokens[look] && inventoryVerb(tokens[look])) return { subject: head.lemma, voice: "active", lemma: tokens[look].lemma, start: index };
       const following = tokens[cursor + 1];
+      if (following && (following.bare === "be" || following.lemma === "be") && tokens[cursor + 2] && isParticiple(tokens[cursor + 2])) {
+        return { subject: null, voice: "passive", lemma: tokens[cursor + 2].lemma, start: index };
+      }
       if (following && !isAux(following) && following.bare !== "be" && following.bare !== "to") return { subject: noun.lemma, voice: "active", lemma: following.lemma, start: index };
     }
     let end = cursor;
@@ -572,9 +606,17 @@ export function analyzeClause(text: string): ClauseAnalysis {
   const clusterTokens = read.owned ? read.predicateTokens : [];
   const cluster = clusterTokens.length > 0 ? readCluster(clusterTokens) : null;
   let predicate = cluster?.predicate ?? null;
+  if (!predicate && asking && asking.lemma && asking.lemma !== "be") {
+    const modality = tokens.some((item) => item.bare === "may" || item.bare === "might" || item.bare === "can" || item.bare === "could")
+      ? "possibility"
+      : tokens.some((item) => item.bare === "must" || item.bare === "should" || item.bare === "shall")
+        ? "obligation"
+        : "actual";
+    predicate = { lemma: asking.lemma, tense: "present", polarity: "affirmative", modality, aspect: "occurrence", voice: asking.voice };
+  }
   if (predicate) predicate = applyOpener(tokens, predicate);
-  if (predicate && asking && asking.lemma !== "be") predicate = { ...predicate, lemma: asking.lemma, voice: asking.voice };
-  else if (predicate && asking) predicate = { ...predicate, voice: asking.voice };
+  if (predicate && asking && asking.lemma !== "be") predicate = { ...predicate, lemma: asking.lemma, voice: predicate.voice === "passive" ? "passive" : asking.voice };
+  else if (predicate && asking && predicate.voice !== "passive") predicate = { ...predicate, voice: asking.voice };
   const subject = asking?.voice === "passive" ? null : asking?.subject ?? null;
   const predicateSurface = read.owned ? cluster?.surface ?? "" : "";
   let complement = read.complement;

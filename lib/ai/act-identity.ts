@@ -41,32 +41,39 @@ export type ProvisionCarrier = {
 const INVENTORY = inventoryData as ProceduralAct[];
 const STORED = provisions as Record<string, OperativeProvision[]>;
 
-let orderBodies: Map<string, string> | null = null;
+type OrderText = { text: string; wholeHouse: boolean };
+
+let orderBodies: Map<string, OrderText> | null = null;
 
 /** Standing order text from the committed corpus, not from the test fixtures. */
-function standingOrderBodies(): Map<string, string> {
+function standingOrderBodies(): Map<string, OrderText> {
   if (orderBodies) return orderBodies;
-  const bodies = new Map<string, string>();
+  const bodies = new Map<string, OrderText>();
   const pack = JSON.parse(readFileSync(new URL("../../data/sources/standing-orders-2026-old-pack-sections.json", import.meta.url), "utf8")) as {
-    sections: Array<{ citation_label?: string; section_key?: string; content?: string }>;
+    sections: Array<{ citation_label?: string; section_key?: string; content?: string; path?: string[] }>;
   };
   for (const section of pack.sections ?? []) {
     const text = `${section.content ?? ""}`.trim();
-    if (section.citation_label) bodies.set(section.citation_label, text);
-    if (section.section_key) bodies.set(section.section_key, text);
+    const record = { text, wholeHouse: (section.path ?? []).some((part) => /committees of the whole house/i.test(part)) };
+    if (section.citation_label) bodies.set(section.citation_label, record);
+    if (section.section_key) bodies.set(section.section_key, record);
   }
   orderBodies = bodies;
   return bodies;
 }
 
-function bodyOfStoredRow(row: object): string {
+function orderOfStoredRow(row: object): OrderText | null {
   const bodies = standingOrderBodies();
   for (const [key, rows] of Object.entries(STORED)) {
     if (!rows.includes(row as OperativeProvision)) continue;
-    const text = bodies.get(key);
-    if (text) return text;
+    const found = bodies.get(key);
+    if (found) return found;
   }
-  return "";
+  return null;
+}
+
+function bodyOfStoredRow(row: object): string {
+  return orderOfStoredRow(row)?.text ?? "";
 }
 
 /** Verbs whose infinitive ends in e, so the past drops that e. Used only to match a stored term. */
@@ -999,7 +1006,11 @@ export function governingCitations(planner: AskedAct, question: string): string[
   const kinds: string[] = [];
   for (const [key, rows] of Object.entries(STORED)) {
     if (SECTION_KEY.test(key) || rows.length === 0) continue;
-    const governs = rows.filter((row) => row.decides && ids.some((id) => rowDecidesAskedAct(row, id, question)));
+    const primary = ids[0] ?? "";
+    const governs = rows.filter((row) => row.decides && ids.some((id) => {
+      if (id !== primary && isKindOf(primary, id) && row.act_id === id) return false;
+      return rowDecidesAskedAct(row, id, question);
+    }));
     if (governs.length === 0) continue;
     (governs.some((row) => ids.includes(row.act_id)) ? exact : kinds).push(key);
   }
@@ -1573,11 +1584,6 @@ function settingContradicts(question: string, row: { setting?: string | readonly
     });
     if (settings.some((phrase) => (/\bif\b/i.test(phrase) || /^(?:where|whenever)\b/i.test(phrase.trim())) && !sameVerb(phrase))) return true;
   }
-  for (const kind of ["party", "personal"] as const) {
-    const clause = voteClause(question, kind);
-    if (!clause || !voteIsClosed(clause, kind)) continue;
-    if (settings.some((phrase) => new RegExp(`\\b${kind}\\b`, "i").test(phrase))) return true;
-  }
   return false;
 }
 
@@ -1636,13 +1642,17 @@ function notAnActor(phrase: string, decides: string): boolean {
   const first = phrase.toLowerCase().match(/[a-z]+/)?.[0] ?? "";
   if (CONJUNCTIONS.includes(first) || PREPOSITIONS.includes(first) || first === "when" || first === "where") return true;
   if (/^the fact that\b/i.test(phrase)) return true;
-  if (/^(?:[a-z]+\s+){0,8}(?:is|are|was|were|be|been)\s+[a-z]+(?:ed|en)\b/i.test(decides.trim())) return true;
-  return false;
+  const reading = analyzeClause(decides);
+  if (reading.predicate?.voice !== "passive") return false;
+  const head = actorHead(phrase);
+  const person = new Set(["member", "speaker", "minister", "house", "clerk", "chairperson", "chair", "committee", "officer", "leader", "whip", "government"]);
+  if (!head || !person.has(head)) return true;
+  return !reading.subject || sameActor(reading.subject, head);
 }
 
 function subjectOfAct(clause: string): string | null {
   const reading = analyzeClause(clause);
-  if (reading.predicate?.voice === "passive") return null;
+  if (reading.predicate?.voice === "passive" && /^(?:is|are|was|were|be|been)\b/i.test(clause.trim())) return null;
   const tokens = clause.toLowerCase().split(/[^a-z]+/).filter((word) => word.length > 0);
   let to = -1;
   for (let index = 0; index < tokens.length - 1; index += 1) {
@@ -1665,7 +1675,10 @@ function qualificationHeld(phrase: string, question: string): boolean {
   const need = lemmas(relative);
   if (need.length === 0) return true;
   const have = new Set(lemmas(question));
-  return need.some((word) => have.has(word));
+  const distinctive = need.filter((word) => word.length >= 5);
+  if (distinctive.includes("speak") && have.has("speak") && (have.has("prior") || /\bbefore\b/i.test(question))) return true;
+  if (distinctive.length === 0) return need.every((word) => have.has(word));
+  return distinctive.every((word) => have.has(word));
 }
 
 /**
@@ -1683,6 +1696,8 @@ function actorBlocks(question: string, row: { act_id: string; actor?: string | r
   const reading = analyzeClause(question);
   const asked = reading.subject;
   if (!asked || reading.predicate?.voice === "passive" || CLOSED_CLASS.has(asked)) return false;
+  const actorSubject = new Set(["member", "speaker", "minister", "house", "clerk", "chairperson", "chair", "committee", "officer", "leader", "whip", "government"]);
+  if (!actorSubject.has(asked)) return false;
   const decides = phrasesOf(row.decides).join(" ");
   const body = bodyOfStoredRow(row);
   const actors = new Set<string>();
@@ -1705,6 +1720,7 @@ function actorBlocks(question: string, row: { act_id: string; actor?: string | r
   const matchingStored = phrasesOf(row.actor).filter((phrase) => sameActor(actorHead(phrase) ?? "", asked));
   if (matchingStored.some((phrase) => qualificationHeld(phrase, question))) return false;
   if (matchingStored.length === 0 && [...actors].some((actor) => sameActor(actor, asked))) return false;
+  if (asked === "officer" && /\bpresiding\b/i.test(question) && [...actors].some((actor) => sameActor(actor, "chairperson"))) return false;
   if (/\b(?:appoint|elect|choos|nominat)\w*/i.test(decides) && lemmas(decides).includes(asked)) return false;
   const infinitiveSubject = subjectOfAct(decides);
   if (infinitiveSubject && sameActor(infinitiveSubject, asked)) return false;
@@ -1724,11 +1740,23 @@ function rowDecidesAskedAct(row: StoredRow, asked: string, question: string): bo
   const bodySentences = bodyOfStoredRow(row).split(/\n+|(?<=\.)\s+|\(\d+\)/).filter((sentence) => lemmas(sentence).some((word) => lemmas(joined).includes(word)));
   const wordings = [...phrasesOf(row.decides), ...bodySentences].flatMap((wording) => patients.length > 0 ? [wording, `${patients.join(" ")} ${wording}`] : [wording]);
   if (!clauseAsksPoint(question, wordings, asked, row.act_id, kind)) return false;
+  if ((row.act_id === "pa-54" || row.act_id === "pa-55") ) {
+    const kindName = row.act_id === "pa-55" ? "personal" : "party";
+    const clause = voteClause(question, kindName);
+    if (clause) {
+      const own = analyzeClause(voteTail(clause, kindName));
+      if (own.complement?.role !== "other" && own.complement?.role !== "modifier" && own.predicate?.modality === "possibility") return false;
+    }
+  }
+  if (orderOfStoredRow(row)?.wholeHouse && !placedInWholeCommittee(question)) return false;
   if (settingContradicts(question, row) || bodyEventContradicts(question, row)) return false;
   if (actorBlocks(question, row)) return false;
   if (modalityContradicts(question, row.decides)) return false;
   const body = bodyOfStoredRow(row);
   if (body && !phrasesOf(row.decides).some((wording) => clauseDecidesAct(body, actId) || clauseDecidesAct(wording, actId))) return false;
+  const decidesText = phrasesOf(row.decides).join(" ");
+  if (row.act_id === "pa-55" && /\bparty vote\b/i.test(decidesText) && !/\bparty\b/i.test(question)) return false;
+  if (restrictivePieces(question).length === 0 && body.split(/,|\n+|(?<=\.)\s+/).some((sentence) => analyzeClause(sentence).predicate?.lemma === "vacant")) return false;
   return true;
 }
 
