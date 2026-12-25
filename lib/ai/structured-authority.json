@@ -201578,7 +201578,20 @@
       "continue",
       "happening",
       "proceeding",
-      "continuing"
+      "continuing",
+      "underway",
+      "ongoing",
+      "occur",
+      "running",
+      "run",
+      "progress",
+      "session",
+      "course",
+      "place",
+      "way",
+      "is held",
+      "is being held",
+      "is being carried out"
     ],
     "vote_state_perfect_occurring": [
       "begin",
@@ -201599,7 +201612,9 @@
       "general",
       "another",
       "outside",
-      "former"
+      "former",
+      "other",
+      "previous"
     ]
   }
 }
