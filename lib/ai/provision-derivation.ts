@@ -1,8 +1,23 @@
-import { readFileSync, readdirSync } from "node:fs";
 import type { OperativeProvision } from "@/lib/ai/act-identity";
 import { deriveFromReading, loadFrozenReadings, type FrozenReadingRow } from "@/lib/ai/offline-body-reading";
 
 export type CorpusUnit = { text: string; part: string };
+
+export type ProvisionSection = {
+  citation_label: string;
+  section_key?: string;
+  heading?: string;
+  content?: string;
+  partHeading?: string;
+  path?: string[];
+};
+
+/** Corpus parts the caller read. This module does not open tests/fixtures. */
+export type ProvisionSources = {
+  sections: readonly ProvisionSection[];
+  rulings: Record<string, string>;
+  extras: readonly { label: string; text: string }[];
+};
 
 type Row = OperativeProvision;
 
@@ -24,75 +39,37 @@ export function deriveRecord(record: Record<string, Row[]>, corpus: Map<string, 
   return derived;
 }
 
-export function loadCorpus(): Map<string, CorpusUnit> {
-  const pack = JSON.parse(readFileSync(new URL("../../tests/fixtures/so-pack.json", import.meta.url), "utf8")) as {
-    sections: Array<{ citation_label: string; heading?: string; content?: string; partHeading?: string; path?: string[] }>;
-  };
-  const rulings = JSON.parse(readFileSync(new URL("../../tests/fixtures/sr-operative-corpus.json", import.meta.url), "utf8")) as Record<string, string>;
+export function loadCorpus(sources: ProvisionSources): Map<string, CorpusUnit> {
   const corpus = new Map<string, CorpusUnit>();
-  for (const section of pack.sections) {
+  for (const section of sources.sections) {
     corpus.set(section.citation_label, {
       text: `${section.heading ?? ""}\n${section.content ?? ""}`,
       part: section.partHeading || (section.path ?? []).filter((item) => item !== section.citation_label && item !== section.heading).join(" "),
     });
   }
-  for (const [label, body] of Object.entries(rulings)) {
+  for (const [label, body] of Object.entries(sources.rulings)) {
     if (!corpus.has(label)) corpus.set(label, { text: body, part: "" });
   }
-  const fixtureDir = new URL("../../tests/fixtures/", import.meta.url);
-  const walk = (node: unknown) => {
-    if (!node || typeof node !== "object") return;
-    if (Array.isArray(node)) {
-      node.forEach(walk);
-      return;
-    }
-    const row = node as { authority_label?: unknown; unit_text?: unknown; provision_excerpt?: unknown };
-    const label = typeof row.authority_label === "string" ? row.authority_label : "";
-    const text = typeof row.unit_text === "string" ? row.unit_text : typeof row.provision_excerpt === "string" ? row.provision_excerpt : "";
-    if (/^\d+\/\d+$/.test(label) && text.trim() && !corpus.has(label)) corpus.set(label, { text, part: "" });
-    for (const value of Object.values(row)) walk(value);
-  };
-  for (const name of readdirSync(fixtureDir)) {
-    if (!name.endsWith(".json") || name === "sr-operative-corpus.json") continue;
-    walk(JSON.parse(readFileSync(new URL(name, fixtureDir), "utf8")));
+  for (const extra of sources.extras) {
+    if (extra.text.trim() && !corpus.has(extra.label)) corpus.set(extra.label, { text: extra.text, part: "" });
   }
   return corpus;
 }
 
 /** The committed data file: each row under its section key and, when the citation is unique, its label. */
-export function assembleProvisionData(record: Record<string, readonly OperativeProvision[]>): Record<string, readonly OperativeProvision[]> {
-  const pack = JSON.parse(readFileSync(new URL("../../tests/fixtures/so-pack.json", import.meta.url), "utf8")) as {
-    sections: Array<{ section_key: string; citation_label: string }>;
-  };
-  const rulings = JSON.parse(readFileSync(new URL("../../tests/fixtures/sr-operative-corpus.json", import.meta.url), "utf8")) as Record<string, string>;
-  const fixtureDir = new URL("../../tests/fixtures/", import.meta.url);
-  const fixtureLabels = new Set<string>();
-  const walk = (node: unknown) => {
-    if (!node || typeof node !== "object") return;
-    if (Array.isArray(node)) {
-      node.forEach(walk);
-      return;
-    }
-    const row = node as { authority_label?: unknown; unit_text?: unknown; provision_excerpt?: unknown };
-    const label = typeof row.authority_label === "string" ? row.authority_label : "";
-    const text = typeof row.unit_text === "string" ? row.unit_text : typeof row.provision_excerpt === "string" ? row.provision_excerpt : "";
-    if (/^\d+\/\d+$/.test(label) && text.trim()) fixtureLabels.add(label);
-    for (const value of Object.values(row)) walk(value);
-  };
-  for (const name of readdirSync(fixtureDir)) {
-    if (!name.endsWith(".json") || name === "sr-operative-corpus.json") continue;
-    walk(JSON.parse(readFileSync(new URL(name, fixtureDir), "utf8")));
-  }
+export function assembleProvisionData(record: Record<string, readonly OperativeProvision[]>, sources: ProvisionSources): Record<string, readonly OperativeProvision[]> {
   const data: Record<string, readonly OperativeProvision[]> = {};
   const citationCount = new Map<string, number>();
-  for (const section of pack.sections) citationCount.set(section.citation_label, (citationCount.get(section.citation_label) ?? 0) + 1);
-  for (const section of pack.sections) {
+  for (const section of sources.sections) citationCount.set(section.citation_label, (citationCount.get(section.citation_label) ?? 0) + 1);
+  for (const section of sources.sections) {
+    if (!section.section_key) continue;
     const rows = record[section.citation_label];
     if (!rows || rows.length === 0) continue;
     data[section.section_key] = rows;
     if ((citationCount.get(section.citation_label) ?? 0) === 1) data[section.citation_label] = rows;
   }
-  for (const label of new Set<string>([...Object.keys(rulings), ...fixtureLabels])) {
+  const labels = new Set<string>([...Object.keys(sources.rulings), ...sources.extras.map((extra) => extra.label)]);
+  for (const label of labels) {
     const rows = record[label];
     if (!rows || rows.length === 0 || data[label]) continue;
     data[label] = rows;

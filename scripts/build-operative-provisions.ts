@@ -7,6 +7,7 @@ import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import type { Deontic, OperativeProvision, ProceduralAct } from "../lib/ai/act-identity";
 import { loadFrozenBodyReading } from "../lib/ai/offline-body-reading";
 import { assembleProvisionData, deriveRecord, loadCorpus } from "../lib/ai/provision-derivation";
+import { readOperativeSources } from "./operative-sources";
 
 const DEONTIC = new Set<Deontic>(["must", "must_not", "may", "may_not", "nothing_requires", "is", "is_not"]);
 
@@ -29,7 +30,8 @@ if (!frozen) {
   console.log("offline body reading is not supplied; stored record and data are left unchanged");
   process.exit(0);
 }
-const record = deriveRecord(authored, loadCorpus());
+const sources = readOperativeSources();
+const record = deriveRecord(authored, loadCorpus(sources));
 const retrieved = JSON.parse(readFileSync(new URL("../lib/ai/retrieved-labels.json", import.meta.url), "utf8")) as {
   labels: { standing_orders: string[]; standing_orders_appendix: string[]; speakers_rulings: string[] };
 };
@@ -77,7 +79,7 @@ for (const [label, rows] of Object.entries(record)) {
   }
 }
 
-const data = assembleProvisionData(record);
+const data = assembleProvisionData(record, sources);
 const provisions = Object.values(data).reduce((sum, rows) => sum + rows.length, 0);
 const rulingProvisions = Object.keys(data).filter((key) => key.startsWith("sr-")).reduce((sum, key) => sum + data[key].length, 0);
 
