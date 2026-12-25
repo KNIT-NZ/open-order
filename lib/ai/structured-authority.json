@@ -55440,10 +55440,19 @@
           },
           "objects": [
             {
-              "text": "first",
-              "head": "first",
+              "text": "as having voted before taking the oath",
+              "head": "vote",
               "modifiers": [],
-              "role": "direct"
+              "role": "complement",
+              "preposition": "as",
+              "clause_type": "as",
+              "predicate": {
+                "lemma": "vote",
+                "voice": "active",
+                "polarity": "positive",
+                "tense": "gerund",
+                "surface": "having voted"
+              }
             },
             {
               "text": "the Oath of Allegiance",
@@ -55460,12 +55469,37 @@
               "role": "additional"
             }
           ],
-          "circumstances": [],
+          "circumstances": [
+            {
+              "relation": "before",
+              "text": "taking the oath",
+              "predicate": {
+                "lemma": "take",
+                "voice": "active",
+                "polarity": "positive",
+                "tense": "gerund",
+                "surface": "taking"
+              },
+              "subject": null,
+              "noun_phrases": [
+                {
+                  "text": "the oath",
+                  "head": "oath",
+                  "modifiers": [],
+                  "role": "direct"
+                }
+              ],
+              "forum": null,
+              "voteKind": null,
+              "voteClosed": false,
+              "bound": false
+            }
+          ],
           "forum": null,
           "point": {
             "type": "content",
-            "matter": "general",
-            "matter_text": null
+            "matter": "further",
+            "matter_text": "being recorded as having voted before taking the oath"
           },
           "modality": "prohibition",
           "modality_negated": false,
@@ -55475,7 +55509,10 @@
           "subject_source": "actor",
           "corrected_after_compromise": true,
           "correction_basis": [
-            "predicate"
+            "predicate",
+            "point",
+            "objects",
+            "circumstances"
           ]
         }
       },
@@ -56914,7 +56951,26 @@
               ]
             }
           ],
-          "circumstances": [],
+          "circumstances": [
+            {
+              "relation": "proxy",
+              "text": "a proxy",
+              "predicate": null,
+              "subject": null,
+              "noun_phrases": [
+                {
+                  "text": "a proxy",
+                  "head": "proxy",
+                  "modifiers": [],
+                  "role": "noun"
+                }
+              ],
+              "forum": null,
+              "voteKind": "proxy",
+              "voteClosed": false,
+              "bound": false
+            }
+          ],
           "forum": null,
           "point": {
             "type": "content",
@@ -56924,12 +56980,14 @@
           "modality": "obligation",
           "modality_negated": false,
           "coordinated": [],
-          "voteKind": null,
+          "voteKind": "proxy",
           "voteClosed": false,
           "subject_source": "actor",
           "corrected_after_compromise": true,
           "correction_basis": [
-            "predicate"
+            "predicate",
+            "voteKind",
+            "circumstances"
           ]
         }
       },
@@ -57230,13 +57288,40 @@
               "voteKind": null,
               "voteClosed": false,
               "bound": false
+            },
+            {
+              "relation": "from",
+              "text": "the floor of the House",
+              "predicate": null,
+              "subject": null,
+              "noun_phrases": [
+                {
+                  "text": "the floor of the House",
+                  "head": "floor",
+                  "modifiers": [
+                    {
+                      "text": "of the House",
+                      "lemma": "house",
+                      "kind": "of",
+                      "head": "house",
+                      "modifiers": []
+                    }
+                  ],
+                  "role": "prepositional",
+                  "preposition": "from"
+                }
+              ],
+              "forum": "house",
+              "voteKind": null,
+              "voteClosed": false,
+              "bound": false
             }
           ],
           "forum": "house",
           "point": {
             "type": "content",
-            "matter": "general",
-            "matter_text": null
+            "matter": "further",
+            "matter_text": "casting a party vote from the floor"
           },
           "modality": "obligation",
           "modality_negated": false,
@@ -57244,8 +57329,11 @@
           "voteKind": "party",
           "voteClosed": false,
           "subject_source": "actor",
-          "corrected_after_compromise": false,
-          "correction_basis": []
+          "corrected_after_compromise": true,
+          "correction_basis": [
+            "point",
+            "circumstances"
+          ]
         }
       },
       "setting": null,
@@ -70897,8 +70985,8 @@
           "forum": null,
           "point": {
             "type": "content",
-            "matter": "general",
-            "matter_text": null
+            "matter": "further",
+            "matter_text": "the debate on a part"
           },
           "modality": "none",
           "modality_negated": false,
@@ -70908,7 +70996,8 @@
           "subject_source": "actor",
           "corrected_after_compromise": true,
           "correction_basis": [
-            "predicate"
+            "predicate",
+            "point"
           ]
         }
       },
@@ -71123,8 +71212,8 @@
           "forum": null,
           "point": {
             "type": "content",
-            "matter": "general",
-            "matter_text": null
+            "matter": "further",
+            "matter_text": "further debate on any of those amendments"
           },
           "modality": "prohibition",
           "modality_negated": false,
@@ -71133,7 +71222,8 @@
           "voteClosed": false,
           "corrected_after_compromise": true,
           "correction_basis": [
-            "predicate"
+            "predicate",
+            "point"
           ]
         }
       },
@@ -72788,8 +72878,8 @@
           "forum": "whole",
           "point": {
             "type": "content",
-            "matter": "general",
-            "matter_text": null
+            "matter": "further",
+            "matter_text": "the third reading debate"
           },
           "modality": "none",
           "modality_negated": false,
@@ -72799,7 +72889,8 @@
           "subject_source": "actor",
           "corrected_after_compromise": true,
           "correction_basis": [
-            "predicate"
+            "predicate",
+            "point"
           ]
         }
       },
@@ -86764,12 +86855,30 @@
               "preposition": "as"
             }
           ],
-          "circumstances": [],
+          "circumstances": [
+            {
+              "relation": "afterwards",
+              "text": "afterwards",
+              "predicate": {
+                "lemma": "raise",
+                "voice": "passive",
+                "polarity": "negative",
+                "tense": "past",
+                "surface": "afterwards be raised"
+              },
+              "subject": null,
+              "noun_phrases": [],
+              "forum": null,
+              "voteKind": null,
+              "voteClosed": false,
+              "bound": false
+            }
+          ],
           "forum": null,
           "point": {
-            "type": "content",
-            "matter": "general",
-            "matter_text": null
+            "type": "when",
+            "matter": "further",
+            "matter_text": "when a matter of privilege may afterwards be raised"
           },
           "modality": "prohibition",
           "modality_negated": false,
@@ -86779,7 +86888,9 @@
           "subject_source": "actor",
           "corrected_after_compromise": true,
           "correction_basis": [
-            "predicate"
+            "predicate",
+            "point",
+            "circumstances"
           ]
         }
       },
@@ -91085,13 +91196,29 @@
                   "head": "vacant",
                   "modifiers": [],
                   "role": "complement"
+                },
+                {
+                  "text": "vacant",
+                  "head": "vacant",
+                  "modifiers": [],
+                  "role": "complement"
+                },
+                {
+                  "text": "vacancy",
+                  "head": "vacancy",
+                  "modifiers": [],
+                  "role": "noun"
                 }
               ],
               "forum": null,
               "voteKind": null,
               "voteClosed": false,
               "bound": true,
-              "condition": "vacancy"
+              "condition": "vacancy",
+              "equivalent_forms": [
+                "vacancy",
+                "vacant"
+              ]
             }
           ],
           "forum": null,
@@ -91175,7 +91302,14 @@
           ],
           "corrected_after_compromise": true,
           "correction_basis": [
-            "hand"
+            "hand",
+            "condition",
+            "circumstances"
+          ],
+          "condition": "vacancy",
+          "equivalent_forms": [
+            "vacancy",
+            "vacant"
           ]
         },
         "restricts": true,
@@ -92126,8 +92260,8 @@
           "forum": null,
           "point": {
             "type": "content",
-            "matter": "general",
-            "matter_text": null
+            "matter": "further",
+            "matter_text": "the Assistant Speaker"
           },
           "modality": "prohibition",
           "modality_negated": false,
@@ -92138,7 +92272,8 @@
           "corrected_after_compromise": true,
           "correction_basis": [
             "predicate",
-            "excluded-actor-modality"
+            "excluded-actor-modality",
+            "point"
           ]
         }
       },
@@ -147586,8 +147721,8 @@
           "forum": null,
           "point": {
             "type": "content",
-            "matter": "general",
-            "matter_text": null
+            "matter": "further",
+            "matter_text": "the language of a petition"
           },
           "modality": "obligation",
           "modality_negated": false,
@@ -147596,7 +147731,8 @@
           "voteClosed": false,
           "corrected_after_compromise": true,
           "correction_basis": [
-            "predicate"
+            "predicate",
+            "point"
           ]
         }
       },

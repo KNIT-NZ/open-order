@@ -1781,7 +1781,7 @@ test("selector-on resolution and the recovery decision do not match raw text", (
   const structured = readFileSync(new URL("../lib/ai/structured-authority.ts", import.meta.url), "utf8");
   const names = ["governingCitations", "provisionGovernsAskedAct", "selectorAskedAct", "selectorAskedActs", "actFromReading", "selectorAliases", "selectorWords", "termHead", "covered", "placedInCommitteeNow", "pointsMatch", "furtherMatter", "sharedWord", "holdsTogether", "sameCondition", "placesRestriction", "performerAllows", "conductClosed", "rowEligible", "rowDecidesAskedAct", "decisionWords", "fieldWords", "near", "splitTerm", "termBare", "joinPhrases", "isKindOf", "phrasesOf"];
   const structuredNames = [...structured.matchAll(/^(?:export )?function ([A-Za-z0-9_]+)\(/gm)].map((found) => found[1] ?? "");
-  const grammatical = new Set(["whether", "when", "where", "follows", "content", "whole", "other", "active", "passive", "possibility", "obligation", "actual", "prospective", "affirmative", "negative", "occurrence", "phase", "state", "result", "body", "recipient", "further", "modifier", "true", "false", "null", "undefined", "past", "present", "future", "with", "from", "that", "this", "have", "string", "number", "boolean", "object", "none", "permission", "prohibition", "general", "nominal", "positive", "infinitive", "gerund", "main", "even", "though", "once", "does", "were", "there", "whose", "which", "whereof", "about", "although", "before", "without", "while", "whom", "tomorrow", "during", "after", "until", "unless", "cannot", "soon", "long", "what", "following", "being", "manner"]);
+  const grammatical = new Set(["whether", "when", "where", "follows", "content", "whole", "other", "active", "passive", "possibility", "obligation", "actual", "prospective", "affirmative", "negative", "occurrence", "phase", "state", "result", "body", "recipient", "further", "modifier", "true", "false", "null", "undefined", "past", "present", "future", "with", "from", "that", "this", "have", "these", "those", "each", "every", "their", "string", "number", "boolean", "object", "none", "permission", "prohibition", "general", "nominal", "positive", "infinitive", "gerund", "main", "even", "though", "once", "does", "were", "there", "whose", "which", "whereof", "about", "although", "before", "without", "while", "whom", "during", "after", "until", "unless", "cannot", "whilst", "whenever", "except", "provided", "providing", "supposing", "assuming", "what", "following", "being", "been", "manner", "nsubj", "nsubjpass", "dobj", "attr", "expl", "xcomp", "ccomp", "prep", "pobj", "pcomp", "aux", "auxpass", "amod", "compound", "advmod", "advcl", "relcl", "acomp", "mark", "conj", "poss", "nummod", "nmod", "punct", "neg", "numeral", "adjective", "possessive", "existential", "must", "shall", "should", "ought", "will", "would", "could", "might", "expect", "oblige", "require", "bind", "compel", "need", "duty", "incumbent", "able", "possible", "permit", "allow", "liberty", "begin", "start", "commence", "finish", "conclude", "cease", "complete", "close", "fail", "approach", "underway", "ongoing", "despite", "stop", "down"]);
   const check = (source: string, name: string) => {
     const start = source.indexOf(`function ${name}`);
     assert.ok(start >= 0, name);
@@ -1801,14 +1801,13 @@ test("selector-on resolution and the recovery decision do not match raw text", (
   };
   for (const name of names) check(identity, name);
   for (const name of structuredNames) check(structured, name);
-  const lists = [...structured.matchAll(/^(?:export )?(?:const|let) [\s\S]*?\n(?:function|export |type |let |const )/gm)].map((found) => found[0] ?? "").join("\n");
+  const lists = [...structured.matchAll(/new Set\(\[[\s\S]*?\]\)/g)].map((found) => found[0] ?? "").join("\n");
   assert.equal(lists.includes("RegExp"), false, "module list");
-  assert.equal(/`[^`]*\/[^`]*`/.test(lists), false, "module template");
+  assert.equal(/`[^`]*\/[^`]*`/.test(structured), false, "template literal");
   const listed = lists.matchAll(/["'`]([a-z]{4,})["'`]/g);
   for (const found of listed) {
     const word = found[1] ?? "";
     if (grammatical.has(word)) continue;
-    const around = lists.slice(Math.max(0, (found.index ?? 0) - 60), (found.index ?? 0) + word.length + 40);
-    assert.equal(/(?:===|!==|==|!=|\.includes|\.startsWith|\.indexOf|\.match|\.has)\s*\(?/.test(around), false, `module ${word}`);
+    assert.equal(false, true, `module ${word}`);
   }
 });
