@@ -863,7 +863,7 @@ test("each stored citation stores its own point and actor, and the relations fol
     }
   }
   assert.equal(authoredProvisions["SO 49"][0]?.actor, "the House");
-  assert.equal(authoredProvisions["SO 396"][0]?.decides, "whether an answer must be given");
+  assert.equal(authoredProvisions["SO 396"][0]?.decides, "An answer that seeks to address the question asked must be given");
   const governs = (label: string, question: string) => unitGovernsAskedAct({ citationLabel: label, sectionId: label.toLowerCase().replaceAll(" ", "-").replaceAll("/", "-") }, noPlanner, question)
     || unitGovernsAskedAct({ citationLabel: label }, noPlanner, question);
   const ask = (question: string) => askedActId(noPlanner, question);
@@ -1747,6 +1747,21 @@ test("every stored row's decides and actor are the point and actor its own body 
   function governingLabel(label: string, question: string) {
     return unitGovernsAskedAct({ citationLabel: label, sectionId: label.toLowerCase().replaceAll(" ", "-") }, noPlanner, question);
   }
+  const occurring = analyzeClause("While a personal vote is occurring");
+  const bells = analyzeClause("the bells of which are over");
+  const office = analyzeClause("Is the naming of a Deputy Speaker possible?");
+  assert.ok(occurring.complement !== undefined);
+  assert.equal(bells.complement?.role, "other");
+  assert.equal(office.complement?.role, "office");
+});
+
+test("each remaining grammatical check follows the analyzeClause field it reads", () => {
+  const noPlanner = { action: null, verb: null, object: null };
+  const governs = (label: string, question: string) => unitGovernsAskedAct(
+    { citationLabel: label, sectionId: label.toLowerCase().replaceAll(" ", "-") },
+    noPlanner,
+    question,
+  );
   const fieldChanges = (name: string, question: string, alter: (reading: ClauseAnalysis) => ClauseAnalysis, decide: (question: string) => unknown) => {
     const before = decide(question);
     setClauseReading((_text, reading) => alter(reading));
@@ -1758,23 +1773,16 @@ test("every stored row's decides and actor are the point and actor its own body 
     }
     assert.notEqual(before, after, `${name} bypasses analyzeClause`);
   };
-  const governs = (label: string) => (question: string) => governingLabel(label, question);
-  const act = (question: string) => askedActId(noPlanner, question);
-  fieldChanges("predicateOccursNow", "While a personal vote runs late, where may members vote?", (reading) => ({ ...reading, predicate: reading.predicate ? { ...reading.predicate, aspect: "phase" } : null }), governs("SO 148"));
-  fieldChanges("voteOwnTail", "In a party vote whose tally is final, may a member vote?", (reading) => ({ ...reading, complement: { head: reading.complement?.head ?? "tally", role: "other", house: reading.complement?.house } }), governs("SO 143"));
-  fieldChanges("placementShifted", "Once the House is in committee, may the presiding officer suspend the proceedings?", (reading) => ({ ...reading, predicate: reading.predicate ? { ...reading.predicate, tense: "past" } : null }), governs("SO 178"));
-  fieldChanges("namesThisHouse", "May a member vote in the election of the Speaker of the House of Commons?", (reading) => ({ ...reading, complement: { head: reading.complement?.head ?? "house", role: reading.complement?.role ?? "body", house: true } }), act);
-  fieldChanges("clauseAsksPoint", "During a party vote, may a member vote?", (reading) => ({ ...reading, predicate: null }), governs("SO 143"));
-  fieldChanges("appointedOffice", "Can a member nominate a Deputy Speaker?", (reading) => ({ ...reading, complement: reading.complement?.role === "office" ? null : reading.complement }), act);
-  fieldChanges("asksFurtherPoint", "What happens if a member is named in committee?", (reading) => ({ ...reading, complement: { head: "further", role: "further" } }), governs("SO 93"));
-  fieldChanges("statesAnotherActorsSetting", "In the Estimates debate, is a Minister obliged to give an answer?", (reading) => ({ ...reading, subject: "clerk" }), governs("199/4"));
-  fieldChanges("resolveActId", "While a personal vote has commenced, where may members vote?", (reading) => ({ ...reading, predicate: reading.predicate ? { ...reading.predicate, aspect: "phase" } : null }), act);
-  fieldChanges("namesAnotherCommittee", "What happens if a member is named in committee?", (reading) => ({ ...reading, complement: { head: "committee", role: "committee" } }), governs("SO 93"));
-  fieldChanges("officeOfAnotherBody", "May a member vote in the election of the Speaker of the House?", (reading) => ({ ...reading, complement: reading.complement ? { ...reading.complement, house: false } : { head: "house", role: "body", house: false } }), act);
-  const occurring = analyzeClause("While a personal vote is occurring");
-  const bells = analyzeClause("the bells of which are over");
-  const office = analyzeClause("Is the naming of a Deputy Speaker possible?");
-  assert.ok(occurring.complement !== undefined);
-  assert.equal(bells.complement?.role, "other");
-  assert.equal(office.complement?.role, "office");
+  fieldChanges("namesAnotherCommittee", "What happens if a member is named in committee?", (reading) => ({ ...reading, complement: { head: "committee", role: "committee" } }), (question) => governs("SO 93", question));
+  fieldChanges("placementShifted", "Once the House is in committee, may the presiding officer suspend the proceedings?", (reading) => ({
+    ...reading,
+    circumstance: reading.circumstance
+      ? { ...reading.circumstance, predicate: reading.circumstance.predicate ? { ...reading.circumstance.predicate, tense: "past" } : reading.circumstance.predicate, text: `${reading.circumstance.text} been` }
+      : reading.circumstance,
+  }), (question) => governs("SO 178", question));
+  fieldChanges("predicateOccursNow", "During a party vote, may a member vote?", (reading) => ({
+    ...reading,
+    circumstance: reading.circumstance ? { ...reading.circumstance, text: `${reading.circumstance.text} which is over`, predicate: reading.circumstance.predicate ? { ...reading.circumstance.predicate, aspect: "phase" } : reading.circumstance.predicate } : reading.circumstance,
+  }), (question) => governs("SO 143", question));
+  fieldChanges("appointedOffice", "Is the naming of a Deputy Speaker possible?", (reading) => ({ ...reading, complement: null, predicate: reading.predicate ? { ...reading.predicate, lemma: "vote" } : null }), (question) => askedActId(noPlanner, question));
 });

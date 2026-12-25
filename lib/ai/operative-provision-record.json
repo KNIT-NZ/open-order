@@ -3433,7 +3433,7 @@
       "act_id": "pa-666",
       "deontic": "may_not",
       "setting": "When opinions are sought that in effect are asking for a legal interpretation",
-      "decides": "is not permitted under Standing Orders"
+      "decides": "Opinions that in effect are asking for a legal interpretation are not permitted under Standing Orders"
     }
   ],
   "187/6": [
@@ -3768,7 +3768,7 @@
       "deontic": "may_not",
       "setting": "If no notice is taken at the time of an alleged breach of order",
       "decides": "cannot afterwards be raised as a matter of privilege",
-      "actor": "it"
+      "actor": "an alleged breach of order"
     }
   ],
   "230/1": [

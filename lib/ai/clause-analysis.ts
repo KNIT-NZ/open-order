@@ -31,12 +31,20 @@ export type ClauseComplement = {
   house?: boolean;
 };
 
+export type ClauseCircumstance = {
+  text: string;
+  predicate: ClausePredicate | null;
+  complement: ClauseComplement | null;
+};
+
 export type ClauseAnalysis = {
   subject: string | null;
   predicate: ClausePredicate | null;
   /** Surface of the finite predicate. Empty when that predicate is not the subject's own. */
   predicateSurface: string;
   complement: ClauseComplement | null;
+  /** A leading circumstance of the asking clause. It does not replace the subject. */
+  circumstance: ClauseCircumstance | null;
 };
 
 const AUX = new Set<string>([...AUXILIARIES, ...MODALS, "ought"]);
@@ -145,8 +153,17 @@ function lemmaOf(word: string): string {
     if (value.length > 3 && value.at(-1) === value.at(-2)) value = value.slice(0, -1);
   } else if (value.endsWith("ed") && value.length > 4) {
     value = value.slice(0, -2);
-    if (value.length > 3 && value.at(-1) === value.at(-2)) value = value.slice(0, -1);
+    if (value.length > 3 && value.at(-1) === value.at(-2)) {
+      const stripped = value.slice(0, -1);
+      const inventoryHead = (candidate: string) => (inventoryData as Array<{ terms: string[] }>).some((entry) => entry.terms.some((term) => (term.toLowerCase().split(/[^a-z]+/)[0] ?? "") === candidate));
+      value = inventoryHead(value) && !inventoryHead(stripped) ? value : stripped;
+    }
     if (/[^s][csvz]$/.test(value)) value = `${value}e`;
+    const withE = `${value}e`;
+    if (withE !== value && (inventoryData as Array<{ terms: string[] }>).some((entry) => entry.terms.some((term) => {
+      const head = term.toLowerCase().split(/[^a-z]+/)[0] ?? "";
+      return head === withE;
+    }))) value = withE;
     if (value === "expect" || value === "requir" || value === "oblig") {
       /* keep the stem the deontic category uses */
     }
@@ -633,7 +650,9 @@ function askingTokens(text: string): Token[] {
 }
 
 function readClause(text: string): ClauseAnalysis {
-  const tokens = askingTokens(text);
+  const medialWhile = text.search(/\bwhile\b/i);
+  const askingSource = medialWhile > 0 ? text.slice(0, medialWhile) : text;
+  const tokens = askingTokens(askingSource);
   const asking = askingCluster(tokens);
   const preliminary = readCluster(tokens);
   const read = readComplement(tokens, preliminary?.predicate ?? null);
@@ -656,7 +675,18 @@ function readClause(text: string): ClauseAnalysis {
   const predicateSurface = read.owned ? cluster?.surface ?? "" : "";
   let complement = read.complement;
   if (complement?.role === "body" && officeAt(tokens) < 0 && tokens.length > 8) complement = null;
-  return { subject, predicate, predicateSurface, complement };
+  const whileLead = medialWhile > 0 ? text.slice(medialWhile).replace(/\?+\s*$/, "").trim() : "";
+  const comma = askingSource.indexOf(",");
+  const commaLead = comma > 0 ? askingSource.slice(0, comma).trim() : "";
+  const lead = whileLead || commaLead;
+  let circumstance: ClauseCircumstance | null = null;
+  if (lead && !/^(?:can|could|may|might|must|should|shall|will|would|does|do|did|is|are|was|were)\b/i.test(lead)) {
+    const leadTokens = tokenize(lead);
+    const leadCluster = readCluster(leadTokens);
+    const leadRead = readComplement(leadTokens, leadCluster?.predicate ?? null);
+    circumstance = { text: lead, predicate: leadCluster?.predicate ?? null, complement: leadRead.complement };
+  }
+  return { subject, predicate, predicateSurface, complement, circumstance };
 }
 
 let clauseOverride: ((text: string, reading: ClauseAnalysis) => ClauseAnalysis) | null = null;

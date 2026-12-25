@@ -3530,6 +3530,21 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               }
             } catch (error) {
               if (!p807Unavailable(error)) throw error;
+              if (authorityRecovery) {
+                send("stage", { key: "validating", label: "Answer check could not run" });
+                send("answer_delta", { text: finalAnswer });
+                verifiedServeText = finalAnswer;
+                send(markOperationalTerminal("done"), {
+                  ok: true,
+                  degraded: releaseDegraded(),
+                  question,
+                  corpus: effectiveCorpus,
+                  latencyMs: Date.now() - started,
+                  answerText: finalAnswer,
+                  authorities: shownAuthorities,
+                });
+                return;
+              }
               outcomeState.abstained = true;
               outcomeState.fallbackCode = "answer_check_unavailable";
               send("stage", { key: "validating", label: "Answer check could not run" });
