@@ -856,8 +856,9 @@ test("each stored citation stores its own point and actor, and the relations fol
   const noPlanner = { action: null, verb: null, object: null };
   for (const [label, rows] of Object.entries(authoredProvisions)) {
     for (const row of rows) {
-      const actor = (row as { actor?: string }).actor;
-      if (actor !== undefined) assert.equal(typeof actor, "string", label);
+      const actor = (row as { actor?: string | readonly string[] }).actor;
+      if (Array.isArray(actor)) assert.ok(actor.every((item) => typeof item === "string"), label);
+      else if (actor !== undefined) assert.equal(typeof actor, "string", label);
     }
   }
   assert.equal(authoredProvisions["SO 49"][0]?.actor, "the House");
@@ -1645,6 +1646,11 @@ test("every stored row's decides and actor are the point and actor its own body 
     { id: sample.id, label: sample.label, index: sample.index, act_id: sample.act_id, deontic: sampleDeontic, decides: "what a financial veto certificate must state", actor: "the Government" },
   );
   assert.deepEqual(trial, { act_id: "pa-70", deontic: sampleDeontic, decides: "what a financial veto certificate must state", actor: "the Government" });
+  const several = deriveRow(
+    { act_id: "pa-27", deontic: "may" },
+    { id: "SO 53#0", label: "SO 53", index: 0, act_id: "pa-27", deontic: "may", actor: ["the Speaker", "the chairperson", "the House", "a committee of the whole House"] },
+  );
+  assert.deepEqual(several.actor, ["the Speaker", "the chairperson", "the House", "a committee of the whole House"]);
   const frozen = loadFrozenBodyReading();
   if (frozen) {
     assert.equal(frozen.format, "offline-body-reading");
@@ -1673,7 +1679,20 @@ test("every stored row's decides and actor are the point and actor its own body 
   assert.equal(askedActId(noPlanner, "While the House is in committee, may the presiding officer suspend the proceedings if the vote is tomorrow?"), askedActId(noPlanner, "suspend the proceedings of the committee"));
   assert.equal(askedActId(noPlanner, "Assuming the House is in committee, may the presiding officer suspend the proceedings?"), null);
   assert.equal(askedActId(noPlanner, "While the House ought to be in committee, may the presiding officer suspend the proceedings?"), null);
-  assert.equal(governingLabel("SO 26", "If there is a vacancy in the office of Speaker and a Speaker has been elected, may the House adjourn?"), true);
+  const vacancy = "If there is a vacancy in the office of Speaker and a Speaker has been elected, may the House adjourn?";
+  assert.equal(askedActId(noPlanner, vacancy), askedActId(noPlanner, "adjourn the House"));
+  assert.notEqual(askedActId(noPlanner, vacancy), askedActId(noPlanner, "elect the Speaker"));
+  assert.equal(governingLabel("SO 26", vacancy), true);
+  assert.equal(governingLabel("SO 13", vacancy), false);
+  assert.equal(governingLabel("74/2", "May a member vote?"), false);
+  const duringPartyVote = "During a party vote, may a member vote?";
+  assert.equal(governingLabel("SO 143", duringPartyVote), true);
+  assert.equal(governingLabel("SO 144", duringPartyVote), true);
+  assert.equal(governingLabel("SO 142", duringPartyVote), false);
+  assert.equal(governingLabel("71/1", duringPartyVote), false);
+  assert.equal(governingLabel("72/1", duringPartyVote), false);
+  assert.equal(governingLabel("185/2", "May a member ask a committee chairperson whether submissions have been called for?"), true);
+  assert.equal(governingLabel("194/7", "May the Speaker call a member to speak?"), true);
   assert.equal(governingLabel("SO 148", "In a party vote the count of which is final, may a member vote?"), false);
   assert.equal(governingLabel("SO 148", "In a personal vote the bells of which are over, where may members vote?"), true);
   assert.equal(governingLabel("SO 148", "While a personal vote is capable of running, where may members vote?"), false);

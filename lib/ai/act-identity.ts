@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { AUXILIARIES, CLOSED_CLASS, CONJUNCTIONS, MODALS, PREPOSITIONS } from "@/lib/closed-class.js";
 import inventoryData from "@/lib/ai/procedural-act-inventory.json";
 import provisions from "@/lib/ai/operative-provision-data.json";
@@ -25,8 +26,8 @@ export type OperativeProvision = {
   setting?: string | readonly string[];
   /** The point or points this provision decides, in each authored wording. */
   decides?: string | readonly string[];
-  /** The actor this provision gives the act to. */
-  actor?: string;
+  /** Every actor this provision gives the act to. One actor, or each of them. */
+  actor?: string | readonly string[];
 };
 
 export type ProvisionCarrier = {
@@ -232,9 +233,14 @@ function mainClause(question: string): { text: string; yesNo: boolean } | null {
     const newSubject = nextBare === "a" || nextBare === "an" || nextBare === "the" || PRONOUN.has(nextBare);
     // "of which are over" is a relative copula, not the question's inversion.
     const relativeCopula = (prevBare === "which" || prevBare === "who" || prevBare === "that") && !newSubject;
-    if (relativeCopula || (subjectBefore && !newSubject)) continue;
-    inversion = index;
-    break;
+    // "there is a vacancy" is existential, inside the circumstance, not the question.
+    if (relativeCopula || prevBare === "there" || (subjectBefore && !newSubject)) continue;
+    const commaBefore = words.slice(0, index).some((word) => word.includes(","));
+    if (!commaBefore) {
+      inversion = index;
+      break;
+    }
+    if (inversion < 0) inversion = index;
   }
   let whSubject = -1;
   for (let index = 1; index < words.length; index += 1) {
@@ -1389,12 +1395,12 @@ function decisionLemmas(row: { setting?: string | readonly string[]; decides?: s
  * predicate say who the clause gives the act to. A passive subject is the
  * patient. An actor that is only a word of the decision is the thing acted on.
  */
-function statesAnotherActorsSetting(question: string, row: { act_id: string; actor?: string; setting?: string | readonly string[] }): boolean {
+function statesAnotherActorsSetting(question: string, row: { act_id: string; actor?: string | readonly string[]; setting?: string | readonly string[] }): boolean {
   const reading = analyzeClause(question);
   const subject = reading.subject;
   const predicate = reading.predicate;
   if (!subject || !predicate || predicate.voice === "passive") return false;
-  const own = lemmas(String(row.actor ?? ""));
+  const own = lemmas(Array.isArray(row.actor) ? row.actor.join(" ") : String(row.actor ?? ""));
   if (own.length === 0 || own.includes(subject)) return false;
   const decided = decisionLemmas(row);
   const external = own.filter((actor) => !decided.has(actor));
@@ -1443,14 +1449,100 @@ function actInItsOwnSetting(wording: string, actId: string): boolean {
   });
 }
 
-function rowDecidesAskedAct(row: { act_id: string; actor?: string; setting?: string | readonly string[]; decides?: string | readonly string[] }, asked: string, question: string): boolean {
+let citationBodies: Map<string, string> | null = null;
+
+function loadCitationBodies(): Map<string, string> {
+  if (citationBodies) return citationBodies;
+  const bodies = new Map<string, string>();
+  const read = (name: string) => JSON.parse(readFileSync(new URL(`../../tests/fixtures/${name}`, import.meta.url), "utf8")) as unknown;
+  try {
+    const pack = read("so-pack.json") as { sections: Array<{ citation_label: string; section_key?: string; heading?: string; content?: string }> };
+    for (const section of pack.sections) {
+      const text = `${section.content ?? ""}`.trim();
+      bodies.set(section.citation_label, text);
+      if (section.section_key) bodies.set(section.section_key, text);
+    }
+    const rulings = read("sr-operative-corpus.json") as Record<string, string>;
+    for (const [label, text] of Object.entries(rulings)) bodies.set(label, text);
+  } catch {
+    /* a build without the fixtures still resolves from the stored point */
+  }
+  citationBodies = bodies;
+  return bodies;
+}
+
+function bodyOfRow(row: { act_id: string }): string {
+  const bodies = loadCitationBodies();
+  for (const [key, rows] of Object.entries(STORED)) {
+    if (!rows.includes(row as OperativeProvision)) continue;
+    const text = bodies.get(key);
+    if (text) return text;
+  }
+  return "";
+}
+
+/**
+ * An inventory-term decides is this row's own point only when the body's first
+ * statement of it is not placed in a circumstance the question does not state.
+ */
+function inventoryTermUnstated(row: { act_id: string; decides?: string | readonly string[] }, question: string): boolean {
+  const wordings = !row.decides ? [] : typeof row.decides === "string" ? [row.decides] : [...row.decides];
+  const general = wordings.some((wording) => /^(?:vote|hold a party vote|cast a party vote)$/i.test(wording.trim()));
+  if (!general) return false;
+  const body = bodyOfRow(row);
+  if (!body) return false;
+  const sentence = (body.split(/\n+|(?<=\.)\s+/).map((part) => part.trim()).find((part) => part.length > 0) ?? "").replace(/^\s*\(\d+\)\s*/, "");
+  const lower = sentence.toLowerCase();
+  const pieces = [
+    /^(?:where|if|unless|before)\b([\s\S]*?)(?:,|—|$)/i.exec(lower)?.[1],
+    /\bonly if\b([\s\S]*?)(?:\.|,|$)/i.exec(lower)?.[1],
+    /\bwho\s+(?:is|are|has|have|was|were)\s+([a-z]+)/i.exec(lower)?.[1],
+    /\bon behalf of\b([\s\S]*?)\b(?:does|do|is|are|may|must|shall)\b/i.exec(lower)?.[1],
+  ].filter((piece): piece is string => Boolean(piece));
+  if (pieces.length === 0) return false;
+  const asked = new Set(lemmas(question));
+  const questionNamesAnother = /\banother\b/i.test(question);
+  return pieces.some((piece) => lemmas(piece).some((word) => !asked.has(word)) || (/\banother\b/i.test(piece) && !questionNamesAnother));
+}
+
+function rowsOfAct(actId: string): number {
+  const seen = new Set<string>();
+  for (const [key, rows] of Object.entries(STORED)) {
+    if (/^(?:so-|sr-|appendix-)/.test(key)) continue;
+    for (const row of rows) {
+      if (row.act_id === actId) seen.add(`${key}\n${JSON.stringify(row.decides ?? "")}`);
+    }
+  }
+  return seen.size;
+}
+
+/**
+ * The question names this act in the act's own words, and the row's decision is
+ * that act stated at length. A shared act with several different points is not.
+ */
+function glossOfNamedAct(row: { act_id: string; decides?: string | readonly string[] }, question: string): boolean {
+  if (rowsOfAct(row.act_id) > 2) return false;
+  const subject = analyzeClause(question).subject;
+  const have = lemmas(question).filter((word) => word !== subject);
+  const entry = INVENTORY.find((item) => item.act_id === row.act_id);
+  const names = entry?.terms.some((term) => {
+    const parts = lemmas(term);
+    return parts.length > 0 && parts.length === have.length && parts.every((word) => have.includes(word));
+  }) ?? false;
+  if (!names) return false;
+  const wordings = !row.decides ? [] : typeof row.decides === "string" ? [row.decides] : [...row.decides];
+  return wordings.some((wording) => wording.length > 40 && !namesThisAct(wording, row.act_id));
+}
+
+function rowDecidesAskedAct(row: { act_id: string; actor?: string | readonly string[]; setting?: string | readonly string[]; decides?: string | readonly string[] }, asked: string, question: string): boolean {
   const same = row.act_id === asked;
   const kind = !same && isKindOf(row.act_id, asked);
   if (!same && !kind) return false;
   if (!row.decides) return false;
   if (row.setting && !settingStated(question, row.setting) && !(inCommitteeSetting(row.setting) && placedInWholeCommittee(question))) return false;
   if (same && (statesAnotherActorsSetting(question, row) || asksFurtherPoint(question, row))) return false;
-  if (clauseAsksPoint(question, row.decides, asked, row.act_id, kind)) return true;
+  if (clauseAsksPoint(question, row.decides, asked, row.act_id, kind)) return !inventoryTermUnstated(row, question);
+  if (same && glossOfNamedAct(row, question)) return true;
   if (!same) return false;
   const wordings = typeof row.decides === "string" ? [row.decides] : [...row.decides];
   if (row.setting && settingStated(question, row.setting)) return false;

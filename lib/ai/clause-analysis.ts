@@ -1,4 +1,4 @@
-import { ADVERBS, AUXILIARIES, CLOSED_CLASS, CONJUNCTIONS, DETERMINERS, MODALS, PREPOSITIONS } from "@/lib/closed-class.js";
+import { ADVERBS, AUXILIARIES, CLOSED_CLASS, COMPLETIVE_PARTICLE, CONJUNCTIONS, DEONTIC, DETERMINERS, INCHOATIVE, INSTITUTION, LIGHT_VERB, MODALS, OFFICE_HEAD, OFFICE_MODIFIER, PAST_TEMPORAL, PREPOSITIONS, PRESENT_TEMPORAL, TERMINATIVE } from "@/lib/closed-class.js";
 import inventoryData from "@/lib/ai/procedural-act-inventory.json";
 
 /**
@@ -46,26 +46,20 @@ const ADVERB = new Set<string>(ADVERBS);
 const CONJUNCTION = new Set<string>(CONJUNCTIONS);
 const MODAL = new Set<string>([...MODALS, "ought"]);
 
-/** Aspectual verbs mark the phase of an event. They are a grammatical category, not names of acts. */
-const INCHOATIVE = new Set(["begin", "start", "commence"]);
-const TERMINATIVE = new Set(["end", "finish", "conclude", "stop", "cease", "complete", "fail", "approach"]);
-/** Light verbs whose simple passive is the event occurring, not a result state. */
-const LIGHT = new Set(["hold", "take"]);
-/** Particles that complete a verb. Continuative "on" is not among them. */
-const COMPLETIVE = new Set(["out", "off", "down", "up"]);
-/** Deontic participles and nouns. Permission participles are not in this category. */
-const OBLIGATION = new Set(["expect", "require", "compel", "bind", "oblige", "duty", "incumbent", "obligation"]);
+const INCHOATIVE_VERB = new Set<string>(INCHOATIVE);
+const TERMINATIVE_VERB = new Set<string>(TERMINATIVE);
+const LIGHT = new Set<string>(LIGHT_VERB);
+const COMPLETIVE = new Set<string>(COMPLETIVE_PARTICLE);
+const OBLIGATION = new Set<string>(DEONTIC);
+const HOUSE_NAME = new Set<string>(INSTITUTION);
+const PRESENT = new Set<string>(PRESENT_TEMPORAL);
+const PAST = new Set<string>(PAST_TEMPORAL);
+const OFFICE = new Set<string>(OFFICE_HEAD);
+const OFFICE_MOD = new Set<string>(OFFICE_MODIFIER);
 const CONDITIONAL = new Set(["if", "unless", "except", "provided", "providing", "supposing", "assuming", "suppose", "assume"]);
 const SHIFT_FUTURE = new Set(["after", "before", "until", "later", "tomorrow", "soon", "next"]);
 const SHIFT_PAST = new Set(["yesterday", "previously"]);
-/** The proper name of this House, including Te Whare Māngai o Aotearoa. */
-const HOUSE_NAME = new Set(["new", "zealand", "house", "representatives", "parliament", "aotearoa", "whare", "mangai"]);
-/** A present temporal does not name another body. A past temporal does. */
-const PRESENT_TEMPORAL = new Set(["current", "present", "sitting", "incumbent"]);
-const PAST_TEMPORAL = new Set(["former", "previous", "previously"]);
-const OTHER_POSSESSOR = new Set(["another", "other", "their", "its", "his", "her", "my", "your"]);
-const OFFICE_HEAD = new Set(["speaker", "chairperson"]);
-const OFFICE_MODIFIER = new Set(["deputy", "assistant", "acting"]);
+const OTHER_POSSESSOR = new Set(DETERMINERS.filter((word) => word !== "our" && word !== "such" && word !== "what" && word !== "whatever" && word !== "which" && word !== "whichever" && word !== "whose"));
 
 type Token = { bare: string; lemma: string };
 
@@ -90,7 +84,7 @@ function lemmaOf(word: string): string {
     if (value === "expect" || value === "requir" || value === "oblig") {
       /* keep the stem the deontic category uses */
     }
-  } else if (value.endsWith("es") && value.length > 4) value = value.slice(0, -2);
+  } else if (/(?:ches|shes|sses|xes|zes|oes)$/.test(value) && value.length > 4) value = value.slice(0, -2);
   else if (value.endsWith("s") && !value.endsWith("ss") && value.length > 3) value = value.slice(0, -1);
   if (value === "requir") return "require";
   if (value === "oblig") return "oblige";
@@ -157,7 +151,7 @@ function pluralNoun(noun: string): boolean {
 }
 
 function phaseLemma(lemma: string): boolean {
-  return INCHOATIVE.has(lemma) || TERMINATIVE.has(lemma);
+  return INCHOATIVE_VERB.has(lemma) || TERMINATIVE_VERB.has(lemma);
 }
 
 /**
@@ -258,7 +252,7 @@ function readCluster(tokens: Token[]): { predicate: ClausePredicate; surface: st
   } else if (afterHave && isParticiple(afterHave)) {
     lemma = afterHave.lemma;
     if (afterHave.lemma === "be" || afterHave.bare === "been") tense = "past";
-    else if (INCHOATIVE.has(lemma) && tense !== "past") aspect = "occurrence";
+    else if (INCHOATIVE_VERB.has(lemma) && tense !== "past") aspect = "occurrence";
     else aspect = "phase";
     if (tokens.some((token) => token.bare === "was" || token.bare === "were")) voice = "passive";
   } else {
@@ -323,7 +317,7 @@ function applyOpener(tokens: Token[], predicate: ClausePredicate): ClausePredica
 function officeAt(tokens: Token[]): number {
   for (let index = 0; index < tokens.length; index += 1) {
     const token = tokens[index];
-    if (!token || !OFFICE_HEAD.has(token.lemma)) continue;
+    if (!token || !OFFICE.has(token.lemma)) continue;
     return index;
   }
   return -1;
@@ -338,7 +332,7 @@ function bodyWordsAroundOffice(tokens: Token[]): Token[] {
     if (!token) break;
     if (token.bare === "the" || token.bare === "a" || token.bare === "an") continue;
     if (token.bare === "of" || token.bare === "for") break;
-    if (PRESENT_TEMPORAL.has(token.bare) || HOUSE_NAME.has(token.lemma) || PAST_TEMPORAL.has(token.bare) || OTHER_POSSESSOR.has(token.bare) || OFFICE_MODIFIER.has(token.bare) || !closed(token)) {
+    if (PRESENT.has(token.bare) || HOUSE_NAME.has(token.lemma) || PAST.has(token.bare) || OTHER_POSSESSOR.has(token.bare) || OFFICE_MOD.has(token.bare) || !closed(token)) {
       body.unshift(token);
       continue;
     }
@@ -365,12 +359,12 @@ function bodyWordsAroundOffice(tokens: Token[]): Token[] {
 function houseOf(tokens: Token[]): boolean {
   const naming = tokens.filter((token) => {
     if (token.bare === "s" || token.bare === "te" || token.bare === "o") return false;
-    if (PRESENT_TEMPORAL.has(token.bare) || PRESENT_TEMPORAL.has(token.lemma)) return false;
-    if (OFFICE_MODIFIER.has(token.bare) || OFFICE_HEAD.has(token.lemma)) return false;
+    if (PRESENT.has(token.bare) || PRESENT.has(token.lemma)) return false;
+    if (OFFICE_MOD.has(token.bare) || OFFICE.has(token.lemma)) return false;
     if (closed(token) || PREP.has(token.bare)) return false;
     return true;
   });
-  if (tokens.some((token) => PAST_TEMPORAL.has(token.bare) || OTHER_POSSESSOR.has(token.bare))) return false;
+  if (tokens.some((token) => PAST.has(token.bare) || OTHER_POSSESSOR.has(token.bare))) return false;
   if (naming.length === 0) return true;
   return naming.every((token) => HOUSE_NAME.has(token.lemma) || HOUSE_NAME.has(token.bare));
 }
@@ -396,7 +390,7 @@ function appointsOffice(tokens: Token[], predicate: ClausePredicate | null): Cla
   const at = officeAt(tokens);
   if (at < 0) return null;
   let cursor = at - 1;
-  while (cursor >= 0 && (OFFICE_MODIFIER.has(tokens[cursor]?.bare ?? "") || tokens[cursor]?.bare === "the" || tokens[cursor]?.bare === "a" || tokens[cursor]?.bare === "an")) cursor -= 1;
+  while (cursor >= 0 && (OFFICE_MOD.has(tokens[cursor]?.bare ?? "") || tokens[cursor]?.bare === "the" || tokens[cursor]?.bare === "a" || tokens[cursor]?.bare === "an")) cursor -= 1;
   const governor = tokens[cursor];
   if (!governor) return null;
   const link = governor.bare === "of" || governor.bare === "for" || governor.bare === "forward";
@@ -404,7 +398,7 @@ function appointsOffice(tokens: Token[], predicate: ClausePredicate | null): Cla
   const auxBefore = tokens.slice(0, cursor).some((token) => isAux(token));
   const verb = auxBefore && !closed(governor) && !PREP.has(governor.bare) && predicate?.voice !== "passive";
   if (!link && !nominal && !verb) return null;
-  const head = tokens.slice(Math.max(0, at - 2), at + 1).filter((token) => OFFICE_MODIFIER.has(token.bare) || OFFICE_HEAD.has(token.lemma)).map((token) => token.bare).join(" ");
+  const head = tokens.slice(Math.max(0, at - 2), at + 1).filter((token) => OFFICE_MOD.has(token.bare) || OFFICE.has(token.lemma)).map((token) => token.bare).join(" ");
   return { head, role: "office" };
 }
 
@@ -436,18 +430,22 @@ function askingCluster(tokens: Token[]): { subject: string | null; voice: "activ
     if (tokens[cursor]?.bare === "the" || tokens[cursor]?.bare === "a" || tokens[cursor]?.bare === "an") cursor += 1;
     const noun = tokens[cursor];
     if (!noun || closed(noun) || isAux(noun)) continue;
-    const subject = noun.bare === "it" || noun.bare === "there" ? null : noun.lemma;
-    const after = tokens[cursor + 1];
-    if ((token.lemma === "be" || token.bare === "is" || token.bare === "are") && after && isParticiple(after)) {
-      return { subject: null, voice: "passive", lemma: after.lemma, start: index };
+    const inventoryVerb = (token: Token) => (inventoryData as Array<{ terms: string[] }>).some((entry) => entry.terms.some((term) => term.toLowerCase().startsWith(`${token.lemma} `) || term.toLowerCase() === token.lemma));
+    let end = cursor;
+    while (tokens[end + 1]) {
+      const follow = tokens[end + 1]!;
+      if (isAux(follow) || follow.bare === "to" || follow.bare === "whether" || follow.bare === "if" || follow.bare === "be" || follow.lemma === "be" || inventoryVerb(follow)) break;
+      end += 1;
+      if (end > cursor + 3) break;
     }
-    const later = tokens.slice(cursor + 1);
-    const beAt = later.findIndex((item) => item.bare === "be" || item.lemma === "be");
-    if (beAt >= 0 && later[beAt + 1] && isParticiple(later[beAt + 1]!)) {
-      return { subject: null, voice: "passive", lemma: later[beAt + 1]!.lemma, start: index };
+    const next = tokens[end + 1];
+    if (next && (next.bare === "be" || next.lemma === "be") && tokens[end + 2] && isParticiple(tokens[end + 2]!)) {
+      return { subject: null, voice: "passive", lemma: tokens[end + 2]!.lemma, start: index };
     }
-    const verb = later.find((item) => !isAux(item) && item.bare !== "to" && item.bare !== "of" && item.bare !== "not" && !DETERMINER.has(item.bare));
-    return { subject, voice: "active", lemma: verb?.lemma ?? "be", start: index };
+    const head = tokens[end] ?? noun;
+    const agent = head.bare === "it" || head.bare === "there" ? null : head.lemma;
+    const verb = tokens.slice(end + 1).find((item) => !isAux(item) && item.bare !== "to" && item.bare !== "of" && item.bare !== "not" && !DETERMINER.has(item.bare));
+    return { subject: agent, voice: "active", lemma: verb?.lemma ?? "be", start: index };
   }
   return null;
 }
@@ -474,7 +472,7 @@ function readComplement(tokens: Token[], predicate: ClausePredicate | null): { c
   }
   if (tokens.length === 1 && officeAt(tokens) < 0) {
     const token = tokens[0]!;
-    const house = PRESENT_TEMPORAL.has(token.bare) || token.bare === "our" || HOUSE_NAME.has(token.lemma) || HOUSE_NAME.has(token.bare);
+    const house = PRESENT.has(token.bare) || token.bare === "our" || HOUSE_NAME.has(token.lemma) || HOUSE_NAME.has(token.bare);
     if (house || !closed(token)) return { complement: { head: token.lemma, role: "body", house }, predicateTokens: stripped, owned: true };
   }
   if (tokens.length > 1 && tokens.length <= 6 && officeAt(tokens) < 0 && !tokens.some((token) => isAux(token))) {

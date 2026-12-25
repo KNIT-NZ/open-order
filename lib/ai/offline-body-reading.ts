@@ -21,12 +21,13 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
  *       "act_id": "pa-70",
  *       "deontic": "must",
  *       "decides": "what a financial veto certificate must state",
- *       "actor": "the Government"
+ *       "actor": ["the Speaker", "the chairperson", "the House", "a committee of the whole House"]
  *     }
  *   ]
  * }
  * id is `${label}#${index}` from the request batch. decides and setting may be
- * a string or an array of strings. Omit a field the body does not give.
+ * a string or an array of strings. actor is every actor the body gives that
+ * act to: one string, or an array with each actor. Omit a field the body does not give.
  * Until that file is present, derivation leaves decides, setting and actor off
  * the row, and the stored record is not rewritten.
  */
@@ -57,7 +58,7 @@ export type FrozenReadingRow = {
   deontic: string;
   decides?: string | readonly string[] | null;
   setting?: string | readonly string[] | null;
-  actor?: string | null;
+  actor?: string | readonly string[] | null;
 };
 
 export type FrozenBodyReading = {
@@ -137,8 +138,8 @@ function given(value: string | readonly string[] | null | undefined): value is s
 export function deriveFromReading<Deontic extends string>(
   row: { act_id: string; deontic: Deontic },
   reading: FrozenReadingRow | null,
-): { act_id: string; deontic: Deontic; setting?: string | readonly string[]; decides?: string | readonly string[]; actor?: string } {
-  const next: { act_id: string; deontic: Deontic; setting?: string | readonly string[]; decides?: string | readonly string[]; actor?: string } = {
+): { act_id: string; deontic: Deontic; setting?: string | readonly string[]; decides?: string | readonly string[]; actor?: string | readonly string[] } {
+  const next: { act_id: string; deontic: Deontic; setting?: string | readonly string[]; decides?: string | readonly string[]; actor?: string | readonly string[] } = {
     act_id: row.act_id,
     deontic: row.deontic,
   };
