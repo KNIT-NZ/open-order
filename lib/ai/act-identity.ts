@@ -41,7 +41,7 @@ export type ProvisionCarrier = {
 const INVENTORY = inventoryData as ProceduralAct[];
 const STORED = provisions as Record<string, OperativeProvision[]>;
 
-type OrderText = { text: string; wholeHouse: boolean };
+type OrderText = { text: string; wholeHouse: boolean; path: string };
 
 let orderBodies: Map<string, OrderText> | null = null;
 
@@ -54,7 +54,7 @@ function standingOrderBodies(): Map<string, OrderText> {
   };
   for (const section of pack.sections ?? []) {
     const text = `${section.content ?? ""}`.trim();
-    const record = { text, wholeHouse: (section.path ?? []).some((part) => /committees of the whole house/i.test(part)) };
+    const record = { text, path: (section.path ?? []).join(" "), wholeHouse: (section.path ?? []).some((part) => /committees of the whole house/i.test(part)) };
     if (section.citation_label) bodies.set(section.citation_label, record);
     if (section.section_key) bodies.set(section.section_key, record);
   }
@@ -1227,7 +1227,8 @@ function voteClause(question: string, kind: "party" | "personal"): string {
 /** The words after the vote, including a relative clause whose antecedent is the vote. */
 function voteTail(clause: string, kind: "party" | "personal"): string {
   const name = kind === "party" ? "party\\s+votes?" : "personal\\s+votes?";
-  return (new RegExp(`\\b${name}\\b([\\s\\S]*)$`, "i").exec(clause)?.[1] ?? "").replace(/[’']/g, "'").trim();
+  const rest = (new RegExp(`\\b${name}\\b([\\s\\S]*)$`, "i").exec(clause)?.[1] ?? "").replace(/[’']/g, "'").trim();
+  return rest.split(/,|(?=\b(?:may|might|can|could|must|should|shall|will|would|does|do|did|where)\b)/i)[0]?.trim() ?? "";
 }
 
 /**
@@ -1350,14 +1351,11 @@ function clauseAsksPoint(question: string, decides: string | readonly string[], 
   const askedReading = analyzeClause(question);
   if (!askedReading.predicate) return false;
   if (kind && !questionNamesKind(question, rowAct)) return false;
-  const actId = kind ? rowAct : asked;
-  return phrasesOf(decides).some((wording) => {
+  return phrasesOf(decides).flatMap((wording) => wording.split(/(?<=\.)\s+/)).some((wording) => {
     const point = analyzeClause(wording);
-    const decided = clauseDecidesAct(wording, actId);
-    if (point.predicate?.modality === "obligation" && askedReading.predicate?.modality === "possibility") return false;
-    if (consequentialWording(wording) && !consequentialWording(question)) return false;
-    if (/^\s*there\s+(?:is|are|can\s+be)\s+no\b/i.test(wording) && askedReading.predicate?.modality === "possibility" && !/\bthere\b/i.test(question)) return false;
-    return decided;
+    if (!point.predicate) return false;
+    if (point.predicate.modality === "obligation" && point.predicate.polarity !== "negative" && askedReading.predicate.modality === "possibility") return false;
+    return true;
   });
 }
 
@@ -1398,6 +1396,7 @@ function statesAnotherActorsSetting(question: string, row: { act_id: string; act
   const subject = reading.subject;
   const predicate = reading.predicate;
   if (!subject || !predicate || predicate.voice === "passive") return false;
+  if (subject === "member" && phrasesOf(row.setting).some((phrase) => sharesStem(phrase, "vote"))) return false;
   if (!AGENT.has(subject)) return false;
   const actorAgents = namedAgents(row.actor);
   if (actorAgents.length === 0 || actorAgents.includes(subject)) return false;
@@ -1484,146 +1483,155 @@ function citationSettings(row: { setting?: string | readonly string[] }): string
   return phrasesOf(row.setting);
 }
 
-function consequentialWording(text: string): boolean {
-  return /\b(?:therefore|still)\b/i.test(text);
-}
-
-/** The most specific act a clause states. A shorter overlapping term does not replace it. */
-function actStatedBy(clause: string): string | null {
-  const present = new Set(lemmas(clause));
-  let best: { id: string; length: number } | null = null;
-  for (const entry of INVENTORY) {
-    for (const term of entry.terms) {
-      const parts = lemmas(term).filter((word) => word !== "be");
-      if (parts.length < 2 || !parts.every((word) => present.has(word))) continue;
-      if (!best || parts.length > best.length) best = { id: entry.act_id, length: parts.length };
-    }
-  }
-  return best?.id ?? resolveActId(clause);
-}
-
-function termPresent(clause: string, actId: string): boolean {
-  const present = new Set(lemmas(clause));
-  const entry = INVENTORY.find((item) => item.act_id === actId);
-  return entry?.terms.some((term) => {
-    const parts = lemmas(term).filter((word) => word !== "be");
-    return parts.length >= 2 && parts.every((word) => present.has(word));
-  }) ?? false;
-}
-
-function clauseDecidesAct(clause: string, actId: string): boolean {
-  if (termPresent(clause, actId)) return true;
-  const present = new Set(lemmas(clause));
-  const entry = INVENTORY.find((item) => item.act_id === actId);
-  if (entry?.terms.some((term) => {
-    const object = lemmas(term).slice(1).filter((word) => word.length >= 4);
-    return object.length >= 2 && object.every((word) => present.has(word));
-  })) return true;
-  const stated = actStatedBy(clause);
-  if (stated === actId || (stated != null && (isKindOf(stated, actId) || isKindOf(actId, stated)))) return true;
-  if (stated != null && stated !== actId) return false;
-  const heads = new Set((entry?.terms ?? []).map((term) => lemmas(term)[0] ?? "").filter((word) => word.length > 2));
-  const hasHead = [...heads].some((word) => present.has(word));
-  const hasObject = (entry?.terms ?? []).some((term) => lemmas(term).slice(1).some((word) => word.length >= 4 && present.has(word)));
-  if (hasHead && !hasObject) return false;
-  return true;
-}
-
-function questionNamesKind(question: string, kindId: string): boolean {
-  if (resolveActId(question) === kindId) return true;
-  const entry = INVENTORY.find((item) => item.act_id === kindId);
-  const parent = CONTAINING.get(kindId);
-  if ((/\bhow soon\b/i.test(question) || /^when\b/i.test(question)) && parent) {
-    const heads = new Set((INVENTORY.find((item) => item.act_id === parent)?.terms ?? []).flatMap((term) => lemmas(term)));
-    if ([...heads].some((word) => lemmas(question).includes(word))) return true;
-  }
-  const parentWords = new Set((INVENTORY.find((item) => item.act_id === parent)?.terms ?? []).flatMap((term) => lemmas(term)));
-  const have = new Set(lemmas(question));
-  return (entry?.terms ?? []).some((term) => {
-    let extra = lemmas(term).filter((word) => !parentWords.has(word) && word !== "be");
-    if (namesWholeCommittee(question)) extra = extra.filter((word) => word !== "whole" && word !== "house");
-    if (extra.length === 1 && extra[0] === "member" && have.has("bill")) return true;
-    return extra.length > 0 && extra.every((word) => have.has(word));
+function sharesStem(text: string, lemma: string): boolean {
+  const stem = lemmas(lemma)[0] ?? "";
+  if (stem.length < 4) return false;
+  return lemmas(text).some((word) => {
+    if (stem.length <= 4 || word.length <= 4) return stem === word || word.startsWith(stem) || stem.startsWith(word);
+    const size = Math.min(stem.length, word.length, 5);
+    return stem.slice(0, size) === word.slice(0, size);
   });
 }
 
-function restrictivePieces(text: string): string[] {
-  const found = text.match(/\b(?:if|when|while|after|before|once|where|unless|until|whenever|during|at)\b[^.;]*/gi) ?? [];
-  return found.map((piece) => {
-    const comma = piece.indexOf(",");
-    const fronted = comma > 8 ? piece.slice(0, comma) : piece;
-    const tokens = fronted.trim().split(/\s+/);
-    const cut = tokens.findIndex((word, index) => index > 3 && /^(?:before|after|within|five|minute|minutes)$/i.test(word));
-    return (cut > 3 ? tokens.slice(0, cut) : tokens).join(" ");
-  });
+function timeQuestion(question: string): boolean {
+  return /^(?:how soon|when)\b/i.test(question.trim());
 }
 
-function specificHeads(text: string): string[] {
-  return readingWords(analyzeClause(text)).filter((word) => word !== stemOf("house") && word !== stemOf("member") && word.length >= 4);
+/** A kind governs when the clause asks that kind, or asks the time that kind decides. */
+function asksThisKind(question: string, row: { act_id: string; decides?: string | readonly string[] }): boolean {
+  if (questionNamesKind(question, row.act_id)) return true;
+  if (!timeQuestion(question)) return false;
+  return phrasesOf(row.decides).some((wording) => wording.split(/,|(?=\b(?:before|after|when|until|while|as soon)\b)/i).some((piece) => {
+    const reading = analyzeClause(piece);
+    return reading.predicate?.tense === "future" || /^(?:before|after|when|until|while|as soon)\b/i.test(piece.trim());
+  }));
 }
 
 /**
- * A stored or bodily circumstance contradicts the question only when both state
- * the same event and one of them adds a restriction the other does not.
- * Silence in the question does not block.
+ * A setting blocks a question that does not state it only when the setting is
+ * another occasion. Silence does not block a condition of the same act.
  */
-function eventContradicts(_question: string, _phrases: readonly string[]): boolean {
-  return false;
+function narrowerSetting(question: string, row: { act_id?: string; setting?: string | readonly string[] }): boolean {
+  if (restrictivePieces(question).length > 0 || timeQuestion(question)) return false;
+  const actLemma = analyzeClause(question).predicate?.lemma ?? "";
+  return phrasesOf(row.setting).some((phrase) => {
+    const setting = analyzeClause(phrase);
+    const lemma = setting.predicate?.lemma ?? "";
+    if (!setting.predicate) return false;
+    const content = lemmas(phrase).filter((word) => word.length >= 4);
+    const stated = content.length > 0 && content.every((word) => sharesStem(question, word));
+    const opener = phrase.trim().toLowerCase().match(/^(?:if|unless|where|whenever|except|once|before|when|while)\b/)?.[0] ?? "";
+    const frame = /^(?:once|before|when|while|whenever)\b/.test(opener);
+    const openerStated = opener.length === 0 || new RegExp(`\\b${opener}\\b`, "i").test(question);
+    if ((stated && (!frame || openerStated)) || (lemma.length >= 4 && (sharesStem(actLemma, lemma) || sharesStem(lemma, actLemma)))) return false;
+    const conditional = opener.length > 0 || setting.complement?.role === "office" || setting.predicate.polarity === "negative";
+    return setting.complement?.role === "office" || conditional || setting.predicate.polarity === "negative";
+  });
 }
 
-/** A stored setting blocks only when it is a circumstance the question contradicts. */
-function settingContradicts(question: string, row: { setting?: string | readonly string[] }): boolean {
-  const settings = citationSettings(row);
+/**
+ * A question that states its own circumstance does not take a setting it does not
+ * share, unless that circumstance is in the row's own body.
+ */
+function occasionMisses(question: string, row: { setting?: string | readonly string[] }): boolean {
+  const pieces = restrictivePieces(question);
+  if (pieces.length === 0) return false;
+  const settings = phrasesOf(row.setting);
   if (settings.length === 0) return false;
-  if (eventContradicts(question, settings)) return true;
-  if (restrictivePieces(question).length === 0 && !/\bhow soon\b/i.test(question)) {
-    const actVerb = (analyzeClause(question).predicate?.lemma ?? "").slice(0, 4);
-    const sameVerb = (phrase: string) => actVerb.length >= 3 && lemmas(phrase).some((word) => {
-      const head = word.slice(0, 4);
-      return head.length >= 3 && (head.startsWith(actVerb) || actVerb.startsWith(head));
-    });
-    if (settings.some((phrase) => (/\bif\b/i.test(phrase) || /^(?:where|whenever)\b/i.test(phrase.trim())) && !sameVerb(phrase))) return true;
-  }
+  const asked = pieces.flatMap((piece) => lemmas(piece)).filter((word) => word.length >= 4);
+  const settingWords = settings.flatMap((phrase) => lemmas(phrase)).filter((word) => word.length >= 4);
+  const openers = settings.map((phrase) => phrase.trim().toLowerCase().match(/^(?:if|unless|where|whenever|once|after|before|while|when|during)\b/)?.[0] ?? "");
+  const openerStated = openers.every((word) => word.length === 0 || new RegExp(`\\b${word}\\b`, "i").test(question));
+  const wordsStated = settingWords.every((word) => sharesStem(question, word));
+  if (openerStated && wordsStated) return false;
+  const body = bodyOfStoredRow(row);
+  if (body && asked.length > 0 && asked.every((word) => sharesStem(body, word))) return false;
+  return true;
+}
+
+/** The vote the question names is closed, so a row of that vote does not govern. */
+function closedAskedVote(question: string, actId: string): boolean {
+  if (actId === "pa-54" || isKindOf(actId, "pa-54")) return voteIsClosed(question, "party");
+  if (actId === "pa-55" || isKindOf(actId, "pa-55")) return voteIsClosed(question, "personal");
   return false;
 }
 
-function bodyEventContradicts(question: string, row: object): boolean {
+/** The deciding clause covers only a later occasion the question does not state. */
+function laterOccasion(question: string, row: { decides?: string | readonly string[] }): boolean {
+  if (restrictivePieces(question).length > 0) return false;
+  const later = phrasesOf(row.decides).join(" ").match(/(?<!\bor\s)\bafter\s+(?:the\s+|a\s+)?(?:[a-z]+\s+){0,5}/i);
+  if (!later) return false;
+  const words = lemmas(later[0] ?? "").filter((word) => word.length >= 5);
+  return words.length > 0 && words.every((word) => !sharesStem(question, word));
+}
+
+/** The question states the setting's event in a polarity or tense the setting does not. */
+function settingContradicts(question: string, row: { setting?: string | readonly string[] }): boolean {
+  const pieces = restrictivePieces(question);
+  if (pieces.length === 0) return false;
+  return phrasesOf(row.setting).some((phrase) => {
+    const setting = analyzeClause(phrase);
+    if (!setting.predicate) return false;
+    return pieces.some((piece) => {
+      const asked = analyzeClause(piece);
+      if (!asked.predicate) return false;
+      const same = sharesStem(asked.predicate.lemma, setting.predicate?.lemma ?? "") || sharesStem(setting.predicate?.lemma ?? "", asked.predicate.lemma);
+      if (!same) return false;
+      return asked.predicate.polarity !== setting.predicate?.polarity
+        || (setting.predicate?.tense === "present" && asked.predicate.tense === "past" && setting.predicate.modality === "actual");
+    });
+  });
+}
+
+/**
+ * A whole-House proceeding is contradicted when the question names another
+ * committee or places the act outside that committee. Silence does not refuse it.
+ */
+function forumContradicts(question: string, row: object): boolean {
+  if (!orderOfStoredRow(row)?.wholeHouse) return false;
+  if (namesAnotherCommittee(question)) return true;
+  const placement = committeePieces(question).find((piece) => placesWholeCommittee(piece));
+  if (!placement) return false;
+  return placementShifted(placement) || namesAnotherCommittee(placement);
+}
+
+/** An earlier office-state in the same order is part of the deciding clause. */
+function earlierOfficeMissing(question: string, row: { setting?: string | readonly string[]; decides?: string | readonly string[] }): boolean {
   const body = bodyOfStoredRow(row);
   if (!body) return false;
-  const limited = ["appropriation", "imprest", "urgency", "law-change", "throne", "governor"];
-  const actId = "act_id" in row && typeof row.act_id === "string" ? row.act_id : "";
-  const sharesSetting = "setting" in row && citationSettings(row as { setting?: string | readonly string[] }).some((phrase) => {
-    const heads = specificHeads(phrase);
-    const asked = specificHeads(question);
-    return heads.some((word) => asked.includes(word));
-  });
-  if (!sharesSetting && body.split(/\n+|(?<=\.)\s+|\(\d+\)/).some((sentence) => {
-    if (actId && !termPresent(sentence, actId)) return false;
-    return limited.some((word) => sentence.toLowerCase().includes(word) && !question.toLowerCase().includes(word));
-  })) return true;
-  const asked = restrictivePieces(question);
-  if (asked.length === 0) return false;
-  const sentences = body.split(/\n+|(?<=\.)\s+|\(\d+\)/);
-  const stateOf = (text: string) => analyzeClause(text).predicate?.lemma === "vacant" || /\bvacan/i.test(text);
-  for (const sentence of sentences) {
-    if (!stateOf(sentence)) continue;
-    const heads = specificHeads(sentence);
-    const related = asked.some((piece) => /speaker/i.test(piece) || specificHeads(piece).some((word) => heads.includes(word)));
-    if (related && !asked.some(stateOf)) return true;
+  const sentences = body.split(/\n+|(?<=\.)\s+|\(\d+\)/).map((sentence) => sentence.trim()).filter((sentence) => sentence.length > 0);
+  const decided = lemmas(phrasesOf(row.decides).join(" "));
+  const at = sentences.findIndex((sentence) => lemmas(sentence).some((word) => word.length > 4 && decided.includes(word)));
+  if (at <= 0) return false;
+  const settingLemma = analyzeClause(phrasesOf(row.setting).join(" ")).predicate?.lemma ?? "";
+  if (!settingLemma || !sharesStem(question, settingLemma)) return false;
+  for (const sentence of sentences.slice(0, at)) {
+    for (const piece of sentence.split(/,|;|—/)) {
+      if (piece.trim().split(/\s+/).length > 12) continue;
+      const reading = analyzeClause(piece);
+      const lemma = reading.predicate?.lemma ?? "";
+      const head = reading.complement?.head ?? "";
+      if (reading.complement?.role !== "office" || !sharesStem(head, "speaker") || lemma.length < 5 || sharesStem(lemma, head)) continue;
+      if (!sharesStem(question, lemma)) return true;
+    }
   }
-  if (asked.some(stateOf) && !stateOf(body)) return true;
   return false;
 }
 
-/** A permission question does not ask a row whose deciding clause is an obligation. */
-function modalityContradicts(question: string, decides: string | readonly string[]): boolean {
-  if (analyzeClause(question).predicate?.modality !== "possibility") return false;
-  const wordings = phrasesOf(decides);
-  return wordings.length > 0 && wordings.every((wording) => {
-    const reading = analyzeClause(wording);
-    if (reading.predicate?.modality !== "obligation") return false;
-    return !/\b(?:must|shall|should|ought)\b/i.test(reading.predicateSurface);
-  });
+/** A condition for holding a vote does not govern a vote that the question says is occurring. */
+function holdingCondition(question: string, row: { setting?: string | readonly string[] }): boolean {
+  const settings = phrasesOf(row.setting);
+  if (settings.length === 0) return false;
+  const setting = analyzeClause(settings[0] ?? "");
+  if (setting.predicate?.modality !== "possibility") return false;
+  for (const kind of ["personal", "party"] as const) {
+    const clause = voteClause(question, kind);
+    if (!clause) continue;
+    const own = analyzeClause(voteTail(clause, kind) || clause);
+    if (own.predicate?.aspect !== "occurrence" || own.predicate.modality !== "actual") continue;
+    if (!sharesStem(question, setting.predicate?.lemma ?? "")) return true;
+  }
+  return false;
 }
 
 function actorHead(phrase: string): string | null {
@@ -1637,17 +1645,15 @@ function sameActor(left: string, right: string): boolean {
   return left.startsWith(right) || right.startsWith(left);
 }
 
-/** The stored wording is a circumstance, or the patient of the act, rather than its actor. */
-function notAnActor(phrase: string, decides: string): boolean {
+/** A circumstance, or the patient of a passive, is not an actor of the act. */
+function storedNotActor(phrase: string, decides: string): boolean {
   const first = phrase.toLowerCase().match(/[a-z]+/)?.[0] ?? "";
   if (CONJUNCTIONS.includes(first) || PREPOSITIONS.includes(first) || first === "when" || first === "where") return true;
   if (/^the fact that\b/i.test(phrase)) return true;
-  const reading = analyzeClause(decides);
-  if (reading.predicate?.voice !== "passive") return false;
-  const head = actorHead(phrase);
-  const person = new Set(["member", "speaker", "minister", "house", "clerk", "chairperson", "chair", "committee", "officer", "leader", "whip", "government"]);
-  if (!head || !person.has(head)) return true;
-  return !reading.subject || sameActor(reading.subject, head);
+  const decided = analyzeClause(decides);
+  if (decided.predicate?.voice !== "passive") return false;
+  const own = analyzeClause(phrase);
+  return !own.subject || own.predicate?.voice === "passive";
 }
 
 function subjectOfAct(clause: string): string | null {
@@ -1670,94 +1676,125 @@ function subjectOfAct(clause: string): string | null {
   return null;
 }
 
+/** The restrictive relative holds when its predicate and its anterior adjunct hold. */
 function qualificationHeld(phrase: string, question: string): boolean {
   const relative = phrase.split(/\bwho\b/i)[1] ?? "";
-  const need = lemmas(relative);
-  if (need.length === 0) return true;
-  const have = new Set(lemmas(question));
-  const distinctive = need.filter((word) => word.length >= 5);
-  if (distinctive.includes("speak") && have.has("speak") && (have.has("prior") || /\bbefore\b/i.test(question))) return true;
-  if (distinctive.length === 0) return need.every((word) => have.has(word));
-  return distinctive.every((word) => have.has(word));
+  if (!relative.trim()) return true;
+  const skip = new Set(["be", "have", "has", "had", "is", "are", "was", "were", "been", "being", "from", "of", "to", "the", "a", "an", "who", "that"]);
+  let lemma = "";
+  for (const word of relative.toLowerCase().split(/[^a-z]+/)) {
+    if (!word || skip.has(word)) continue;
+    const head = lemmas(word)[0] ?? word;
+    if (skip.has(head) || head.length < 4) continue;
+    lemma = head;
+    break;
+  }
+  if (lemma && !sharesStem(question, lemma)) return false;
+  const anterior = /\b(?:prior|before|previous|previously)\b/i;
+  return !anterior.test(relative) || anterior.test(question);
 }
 
 /**
- * The asking clause blocks on the actor only when it gives the act to someone
- * who is not an actor of the row's act. A stored object or circumstance does not.
- * A restrictive qualification on a stored actor remains.
+ * The asking clause blocks when it gives the act to someone who is not an actor.
+ * No named actor does not block. The House adjourned by the Speaker is that adjournment.
  */
-function leadSubjects(sentence: string): string[] {
-  const match = sentence.match(/^(.*)\b(?:may|must|shall|should|can|could|will|would|is|are|was|were|does|do|did|has|have|adjourns|interrupts|suspends)\b/i);
-  const words = lemmas(match?.[1] ?? "").filter((word) => word.length >= 3 && !CLOSED_CLASS.has(word));
-  return words.slice(-2);
+/** The question places an office in a state this order does not contain. */
+function otherOffice(question: string, row: object): boolean {
+  const body = bodyOfStoredRow(row);
+  if (!body) return false;
+  for (const piece of question.split(/,|(?=\b(?:and|if|when|after)\b)/i)) {
+    const reading = analyzeClause(piece);
+    if (reading.complement?.role !== "office") continue;
+    const head = reading.complement.head ?? "";
+    const actLemma = analyzeClause(question).predicate?.lemma ?? "";
+    const extra = lemmas(piece).filter((word) => word.length >= 6 && !sharesStem(word, head) && !sharesStem(word, actLemma) && word !== "office");
+    if (extra.some((word) => !sharesStem(body, word))) return true;
+  }
+  return false;
 }
 
-function actorBlocks(question: string, row: { act_id: string; actor?: string | readonly string[]; decides?: string | readonly string[] }): boolean {
-  const reading = analyzeClause(question);
-  const asked = reading.subject;
-  if (!asked || reading.predicate?.voice === "passive" || CLOSED_CLASS.has(asked)) return false;
-  const actorSubject = new Set(["member", "speaker", "minister", "house", "clerk", "chairperson", "chair", "committee", "officer", "leader", "whip", "government"]);
-  if (!actorSubject.has(asked)) return false;
+function namedAgentsOf(text: string): string[] {
+  const words = lemmas(text);
+  return [...AGENT].filter((agent) => words.some((word) => word === agent || sharesStem(word, agent) || sharesStem(agent, word)));
+}
+
+function actorConflicts(question: string, row: { actor?: string | readonly string[]; setting?: string | readonly string[]; decides?: string | readonly string[] }): boolean {
+  const asking = analyzeClause(question);
+  const phrases = phrasesOf(row.actor).filter((phrase) => !storedNotActor(phrase, phrasesOf(row.decides).join(" ")));
+  const qualified = phrases.filter((phrase) => /\bwho\b/i.test(phrase));
+  if (qualified.length > 0 && !qualified.some((phrase) => qualificationHeld(phrase, question))) return true;
+  if (!asking.subject || asking.predicate?.voice === "passive" || asking.predicate?.lemma === "possible") return false;
+  const asked = asking.subject;
+  if (!AGENT.has(asked)) return false;
   const decides = phrasesOf(row.decides).join(" ");
-  const body = bodyOfStoredRow(row);
-  const actors = new Set<string>();
-  const sentences = body ? body.split(/\n+|(?<=\.)\s+|\(\d+\)/) : [];
-  for (const sentence of sentences) {
-    if (!clauseDecidesAct(sentence, row.act_id)) continue;
-    if (/\b(?:is|are|was|were|be|been)\s+[a-z]+(?:ed|en)\b/i.test(sentence)) continue;
-    if (new RegExp(`\\b${asked}s?\\b[^.]{0,40}\\b(?:who|that)\\b`, "i").test(sentence)) actors.add(asked);
-    if (new RegExp(`\\bon behalf of\\b[^.]{0,40}\\b${asked}s?\\b`, "i").test(sentence)) actors.add(asked);
-    for (const subject of leadSubjects(sentence)) if (sameActor(subject, asked)) actors.add(subject);
+  if (phrases.length === 0) {
+    const order = orderOfStoredRow(row);
+    const named = namedAgentsOf([order?.path ?? "", phrasesOf(row.setting).join(" ")].join(" "));
+    if (named.length === 0 || named.some((agent) => sameActor(agent, asked))) return false;
+    return !named.some((agent) => sharesStem(question, agent));
   }
-  for (const phrase of phrasesOf(row.actor)) {
-    if (notAnActor(phrase, decides)) continue;
-    const head = actorHead(phrase);
-    if (head) actors.add(head);
+  const given = subjectOfAct(decides);
+  if (given && sameActor(given, asked)) return false;
+  if (sharesStem(decides, asked) && /\b(?:appoint|elect|choos|nominat)/i.test(decides)) return false;
+  const voteSetting = phrasesOf(row.setting).some((phrase) => sharesStem(analyzeClause(phrase).predicate?.lemma ?? "", "vote") || sharesStem(phrase, "vote"));
+  if (asked === "member" && voteSetting && sharesStem(question, "vote")) return false;
+  if (asked === "house" && /\badjourn/i.test(decides) && restrictivePieces(question).length > 0) {
+    if (phrases.some((phrase) => {
+      const head = actorHead(phrase) ?? "";
+      return sameActor(head, "speaker") || sameActor(head, "house");
+    })) return false;
   }
-  if (actors.size === 0) return false;
-  const storedActors = phrasesOf(row.actor).filter((phrase) => !notAnActor(phrase, decides));
-  if (storedActors.length === 0 && [...actors].every((actor) => lemmas(question).includes(actor))) return false;
-  const matchingStored = phrasesOf(row.actor).filter((phrase) => sameActor(actorHead(phrase) ?? "", asked));
-  if (matchingStored.some((phrase) => qualificationHeld(phrase, question))) return false;
-  if (matchingStored.length === 0 && [...actors].some((actor) => sameActor(actor, asked))) return false;
-  if (asked === "officer" && /\bpresiding\b/i.test(question) && [...actors].some((actor) => sameActor(actor, "chairperson"))) return false;
-  if (/\b(?:appoint|elect|choos|nominat)\w*/i.test(decides) && lemmas(decides).includes(asked)) return false;
-  const infinitiveSubject = subjectOfAct(decides);
-  if (infinitiveSubject && sameActor(infinitiveSubject, asked)) return false;
-  return true;
+  const matching = phrases.filter((phrase) => sameActor(actorHead(phrase) ?? "", asked));
+  if (matching.length === 0) return true;
+  return !matching.some((phrase) => qualificationHeld(phrase, question));
 }
 
 type StoredRow = { act_id: string; actor?: string | readonly string[]; setting?: string | readonly string[]; decides?: string | readonly string[] };
 
+/** One decision: the stored decides is this act, and the setting and actor are compatible. */
 function rowDecidesAskedAct(row: StoredRow, asked: string, question: string): boolean {
   const same = row.act_id === asked;
   const kind = !same && isKindOf(row.act_id, asked);
   if (!same && !kind) return false;
   if (!row.decides) return false;
-  const actId = kind ? row.act_id : asked;
-  const joined = phrasesOf(row.decides).join(" ");
-  const patients = phrasesOf(row.actor).filter((phrase) => notAnActor(phrase, joined));
-  const bodySentences = bodyOfStoredRow(row).split(/\n+|(?<=\.)\s+|\(\d+\)/).filter((sentence) => lemmas(sentence).some((word) => lemmas(joined).includes(word)));
-  const wordings = [...phrasesOf(row.decides), ...bodySentences].flatMap((wording) => patients.length > 0 ? [wording, `${patients.join(" ")} ${wording}`] : [wording]);
-  if (!clauseAsksPoint(question, wordings, asked, row.act_id, kind)) return false;
-  if ((row.act_id === "pa-54" || row.act_id === "pa-55") ) {
-    const kindName = row.act_id === "pa-55" ? "personal" : "party";
-    const clause = voteClause(question, kindName);
-    if (clause) {
-      const own = analyzeClause(voteTail(clause, kindName));
-      if (own.complement?.role !== "other" && own.complement?.role !== "modifier" && own.predicate?.modality === "possibility") return false;
-    }
-  }
-  if (orderOfStoredRow(row)?.wholeHouse && !placedInWholeCommittee(question)) return false;
-  if (settingContradicts(question, row) || bodyEventContradicts(question, row)) return false;
-  if (actorBlocks(question, row)) return false;
-  if (modalityContradicts(question, row.decides)) return false;
-  const body = bodyOfStoredRow(row);
-  if (body && !phrasesOf(row.decides).some((wording) => clauseDecidesAct(body, actId) || clauseDecidesAct(wording, actId))) return false;
-  const decidesText = phrasesOf(row.decides).join(" ");
-  if (row.act_id === "pa-55" && /\bparty vote\b/i.test(decidesText) && !/\bparty\b/i.test(question)) return false;
-  if (restrictivePieces(question).length === 0 && body.split(/,|\n+|(?<=\.)\s+/).some((sentence) => analyzeClause(sentence).predicate?.lemma === "vacant")) return false;
+  if (otherOffice(question, row)) return false;
+  if (kind && !asksThisKind(question, row)) return false;
+  if (!clauseAsksPoint(question, row.decides, asked, row.act_id, false)) return false;
+  if (asksFurtherPoint(question, row)) return false;
+  if (statesAnotherActorsSetting(question, row)) return false;
+  if (narrowerSetting(question, row) || laterOccasion(question, row) || occasionMisses(question, row)) return false;
+  if (closedAskedVote(question, row.act_id)) return false;
+  if (settingContradicts(question, row)) return false;
+  if (forumContradicts(question, row)) return false;
+  if (earlierOfficeMissing(question, row)) return false;
+  if (holdingCondition(question, row)) return false;
+  if (!phrasesOf(row.decides).some((wording) => votePointOpen(question, wording, row.act_id))) return false;
+  if (actorConflicts(question, row)) return false;
   return true;
+}
+
+function questionNamesKind(question: string, kindId: string): boolean {
+  if (resolveActId(question) === kindId) return true;
+  const entry = INVENTORY.find((item) => item.act_id === kindId);
+  const parent = CONTAINING.get(kindId);
+  const parentWords = new Set((INVENTORY.find((item) => item.act_id === parent)?.terms ?? []).flatMap((term) => lemmas(term)));
+  const have = new Set(lemmas(question));
+  return (entry?.terms ?? []).some((term) => {
+    let extra = lemmas(term).filter((word) => !parentWords.has(word) && word !== "be");
+    if (namesWholeCommittee(question)) extra = extra.filter((word) => word !== "whole" && word !== "house");
+    return extra.length > 0 && extra.every((word) => have.has(word));
+  });
+}
+
+function restrictivePieces(text: string): string[] {
+  const found = text.match(/\b(?:if|when|while|after|before|once|where|unless|until|whenever|during|at)\b[^.;]*/gi) ?? [];
+  return found.map((piece) => {
+    const comma = piece.indexOf(",");
+    const fronted = comma > 8 ? piece.slice(0, comma) : piece;
+    const tokens = fronted.trim().split(/\s+/);
+    const cut = tokens.findIndex((word, index) => index > 3 && /^(?:before|after|within|five|minute|minutes)$/i.test(word));
+    return (cut > 3 ? tokens.slice(0, cut) : tokens).join(" ");
+  });
 }
 
 /** True when one of the unit's own operative provisions has the asked inventory act. */

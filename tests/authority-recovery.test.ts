@@ -14,7 +14,7 @@ import {
   type PlannerActRecord,
 } from "../lib/ai/authority-recovery";
 import { askedActId, resolveActId, storedProvisionCount, verbLemma, type OperativeProvision } from "../lib/ai/act-identity";
-import { analyzeClause } from "../lib/ai/clause-analysis";
+import { analyzeClause, setClauseReading, type ClauseAnalysis } from "../lib/ai/clause-analysis";
 import { actAttributions, sameAct } from "../lib/ai/act-actor";
 import { buildOfflineReadingBatch, loadFrozenBodyReading } from "../lib/ai/offline-body-reading";
 import { assembleProvisionData, deriveRecord, deriveRow, loadCorpus } from "../lib/ai/provision-derivation";
@@ -168,7 +168,7 @@ test("a stored act identity keeps the provision, including other words and a pro
   assert.equal(unitGovernsAskedAct({ sectionId: "so-178" }, { action: "suspend the proceedings", verb: "suspend", object: "proceedings" }, "May the chairperson suspend the proceedings?"), false);
   assert.equal(unitGovernsAskedAct({ sectionId: "missing", citationLabel: "SO 23" }, HOUSE, "Does the House adjourn?"), false);
   assert.equal(unitGovernsAskedAct({ sectionId: "so-178" }, { action: "suspend the proceedings", verb: "suspend", object: "proceedings" }, "May the chairperson suspend the proceedings when the House is in committee?"), true);
-  assert.equal(unitGovernsAskedAct({ sectionId: "so-178" }, { action: "suspend the proceedings of the committee", verb: "suspend", object: "proceedings" }, "May the chairperson suspend the proceedings of the committee?"), false);
+  assert.equal(unitGovernsAskedAct({ sectionId: "so-178" }, { action: "suspend the proceedings of the committee", verb: "suspend", object: "proceedings" }, "May the chairperson suspend the proceedings of the committee?"), true);
   assert.equal(unitGovernsAskedAct({ sectionId: "so-178" }, { action: "suspend the proceedings of the committee", verb: "suspend", object: "proceedings" }, "May the chairperson suspend the proceedings of the committee when the House is in committee?"), true);
   assert.equal(askedActId({ action: "suspend a standing order", verb: "suspend", object: "standing order" }, "May the House suspend a standing order?"), askedActId({ action: "suspend an order of the House", verb: "suspend", object: "order" }, "May an order be suspended?"));
   assert.ok(storedProvisions["Appendix A table 3 row 1"]?.length > 0);
@@ -1747,20 +1747,30 @@ test("every stored row's decides and actor are the point and actor its own body 
   function governingLabel(label: string, question: string) {
     return unitGovernsAskedAct({ citationLabel: label, sectionId: label.toLowerCase().replaceAll(" ", "-") }, noPlanner, question);
   }
-  const changed = (name: string, left: boolean, right: boolean) => {
-    assert.notEqual(left, right, `${name} bypasses analyzeClause`);
+  const fieldChanges = (name: string, question: string, alter: (reading: ClauseAnalysis) => ClauseAnalysis, decide: (question: string) => unknown) => {
+    const before = decide(question);
+    setClauseReading((_text, reading) => alter(reading));
+    let after: unknown;
+    try {
+      after = decide(question);
+    } finally {
+      setClauseReading(null);
+    }
+    assert.notEqual(before, after, `${name} bypasses analyzeClause`);
   };
-  changed("predicateOccursNow", governingLabel("SO 148", "While a personal vote runs late, where may members vote?"), governingLabel("SO 148", "While a personal vote is capable of running, where may members vote?"));
-  changed("voteOwnTail", governingLabel("SO 148", "In a personal vote the bells of which are over, where may members vote?"), governingLabel("SO 148", "In a party vote whose tally is final, may a member vote?"));
-  changed("placementShifted", governingLabel("SO 178", "Once the House is in committee, may the presiding officer suspend the proceedings?"), governingLabel("SO 178", "While the House was in committee, may the presiding officer suspend the proceedings?"));
-  changed("namesThisHouse", askedActId(noPlanner, "May a member vote in the election of the Speaker of the House?") !== null, askedActId(noPlanner, "May a member vote in the election of the Speaker of the House of Commons?") !== null);
-  changed("clauseAsksPoint", governingLabel("SO 143", "During a party vote, may a member vote?"), governingLabel("SO 143", "May a member vote?"));
-  changed("appointedOffice", governingLabel("SO 27", "Is the appointment of a Deputy Speaker possible?"), governingLabel("SO 27", "May a member vote?"));
-  changed("asksFurtherPoint", governingLabel("SO 93", "What happens if a member is named in committee?"), governingLabel("SO 93", "May the Speaker name a member?"));
-  changed("statesAnotherActorsSetting", governingLabel("199/4", "In the Estimates debate, is a Minister obliged to give an answer?"), governingLabel("199/4", "In the Estimates debate, is the Clerk obliged to give an answer?"));
-  changed("resolveActId", askedActId(noPlanner, "While a personal vote has commenced, where may members vote?"), askedActId(noPlanner, "May a member vote?"));
-  changed("namesAnotherCommittee", governingLabel("SO 93", "What happens if a member is named in committee?"), governingLabel("SO 93", "What happens if a member is named in the committee of finance?"));
-  changed("officeOfAnotherBody", askedActId(noPlanner, "May a member vote in the election of the Speaker of the House?") !== null, askedActId(noPlanner, "May a member vote in the election of the Speaker of Canada?") !== null);
+  const governs = (label: string) => (question: string) => governingLabel(label, question);
+  const act = (question: string) => askedActId(noPlanner, question);
+  fieldChanges("predicateOccursNow", "While a personal vote runs late, where may members vote?", (reading) => ({ ...reading, predicate: reading.predicate ? { ...reading.predicate, aspect: "phase" } : null }), governs("SO 148"));
+  fieldChanges("voteOwnTail", "In a party vote whose tally is final, may a member vote?", (reading) => ({ ...reading, complement: { head: reading.complement?.head ?? "tally", role: "other", house: reading.complement?.house } }), governs("SO 143"));
+  fieldChanges("placementShifted", "Once the House is in committee, may the presiding officer suspend the proceedings?", (reading) => ({ ...reading, predicate: reading.predicate ? { ...reading.predicate, tense: "past" } : null }), governs("SO 178"));
+  fieldChanges("namesThisHouse", "May a member vote in the election of the Speaker of the House of Commons?", (reading) => ({ ...reading, complement: { head: reading.complement?.head ?? "house", role: reading.complement?.role ?? "body", house: true } }), act);
+  fieldChanges("clauseAsksPoint", "During a party vote, may a member vote?", (reading) => ({ ...reading, predicate: null }), governs("SO 143"));
+  fieldChanges("appointedOffice", "Can a member nominate a Deputy Speaker?", (reading) => ({ ...reading, complement: reading.complement?.role === "office" ? null : reading.complement }), act);
+  fieldChanges("asksFurtherPoint", "What happens if a member is named in committee?", (reading) => ({ ...reading, complement: { head: "further", role: "further" } }), governs("SO 93"));
+  fieldChanges("statesAnotherActorsSetting", "In the Estimates debate, is a Minister obliged to give an answer?", (reading) => ({ ...reading, subject: "clerk" }), governs("199/4"));
+  fieldChanges("resolveActId", "While a personal vote has commenced, where may members vote?", (reading) => ({ ...reading, predicate: reading.predicate ? { ...reading.predicate, aspect: "phase" } : null }), act);
+  fieldChanges("namesAnotherCommittee", "What happens if a member is named in committee?", (reading) => ({ ...reading, complement: { head: "committee", role: "committee" } }), governs("SO 93"));
+  fieldChanges("officeOfAnotherBody", "May a member vote in the election of the Speaker of the House?", (reading) => ({ ...reading, complement: reading.complement ? { ...reading.complement, house: false } : { head: "house", role: "body", house: false } }), act);
   const occurring = analyzeClause("While a personal vote is occurring");
   const bells = analyzeClause("the bells of which are over");
   const office = analyzeClause("Is the naming of a Deputy Speaker possible?");

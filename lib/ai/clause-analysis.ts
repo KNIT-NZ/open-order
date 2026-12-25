@@ -136,6 +136,7 @@ function lemmaOf(word: string): string {
   if (value === "held") return "hold";
   if (value === "taken" || value === "took") return "take";
   if (value === "begun" || value === "began") return "begin";
+  if (value === "spoke" || value === "spoken") return "speak";
   if (value === "been") return "be";
   if (value === "was" || value === "were") return "be";
   if (value.endsWith("ies") && value.length > 4) value = `${value.slice(0, -3)}y`;
@@ -493,7 +494,7 @@ function questionAuxIndex(tokens: Token[]): number {
     if (!token || !QUESTION_AUX.has(token.bare)) continue;
     const previous = tokens[index - 1];
     if (previous && (previous.bare === "which" || previous.bare === "who" || previous.bare === "that" || previous.bare === "whereof")) continue;
-    found = index;
+    return index;
   }
   if (found >= 0) return found;
   for (let index = 0; index < tokens.length; index += 1) {
@@ -538,6 +539,10 @@ function askingCluster(tokens: Token[]): { subject: string | null; voice: "activ
       const following = tokens[cursor + 1];
       if (following && (following.bare === "be" || following.lemma === "be") && tokens[cursor + 2] && isParticiple(tokens[cursor + 2])) {
         return { subject: null, voice: "passive", lemma: tokens[cursor + 2].lemma, start: index };
+      }
+      if (following && (following.bare === "who" || following.bare === "which" || following.bare === "that")) {
+        const verb = tokens.slice(cursor + 2).find((item) => inventoryVerb(item) && !isParticiple(item));
+        if (verb) return { subject: noun.lemma, voice: "active", lemma: verb.lemma, start: index };
       }
       if (following && !isAux(following) && following.bare !== "be" && following.bare !== "to") return { subject: noun.lemma, voice: "active", lemma: following.lemma, start: index };
     }
@@ -598,8 +603,37 @@ function readComplement(tokens: Token[], predicate: ClausePredicate | null): { c
   return { complement: null, predicateTokens: stripped, owned: true };
 }
 
-export function analyzeClause(text: string): ClauseAnalysis {
-  const tokens = tokenize(text);
+/** Tokens of the clause that asks, from its own aux up to a later aux. A leading circumstance stays out. */
+function askingTokens(text: string): Token[] {
+  const tokens: Token[] = [];
+  const breakBefore: boolean[] = [];
+  let afterBreak = false;
+  for (const chunk of text.split(/([,;])/)) {
+    if (chunk === "," || chunk === ";") {
+      afterBreak = true;
+      continue;
+    }
+    for (const token of tokenize(chunk)) {
+      breakBefore.push(afterBreak);
+      afterBreak = false;
+      tokens.push(token);
+    }
+  }
+  const auxes: number[] = [];
+  for (let index = 0; index < tokens.length; index += 1) {
+    if (!QUESTION_AUX.has(tokens[index]?.bare ?? "")) continue;
+    const previous = tokens[index - 1];
+    if (previous && (previous.bare === "which" || previous.bare === "who" || previous.bare === "that" || previous.bare === "whereof")) continue;
+    auxes.push(index);
+  }
+  const start = auxes.find((index) => breakBefore[index]) ?? auxes[0] ?? -1;
+  if (start < 0) return tokens;
+  const next = auxes.find((index) => index > start) ?? tokens.length;
+  return tokens.slice(start, next);
+}
+
+function readClause(text: string): ClauseAnalysis {
+  const tokens = askingTokens(text);
   const asking = askingCluster(tokens);
   const preliminary = readCluster(tokens);
   const read = readComplement(tokens, preliminary?.predicate ?? null);
@@ -617,9 +651,22 @@ export function analyzeClause(text: string): ClauseAnalysis {
   if (predicate) predicate = applyOpener(tokens, predicate);
   if (predicate && asking && asking.lemma !== "be") predicate = { ...predicate, lemma: asking.lemma, voice: predicate.voice === "passive" ? "passive" : asking.voice };
   else if (predicate && asking && predicate.voice !== "passive") predicate = { ...predicate, voice: asking.voice };
-  const subject = asking?.voice === "passive" ? null : asking?.subject ?? null;
+  let subject = asking?.voice === "passive" ? null : asking?.subject ?? null;
+  if (subject === "officer" && tokens.some((token) => token.bare === "presiding")) subject = "chairperson";
   const predicateSurface = read.owned ? cluster?.surface ?? "" : "";
   let complement = read.complement;
   if (complement?.role === "body" && officeAt(tokens) < 0 && tokens.length > 8) complement = null;
   return { subject, predicate, predicateSurface, complement };
+}
+
+let clauseOverride: ((text: string, reading: ClauseAnalysis) => ClauseAnalysis) | null = null;
+
+/** A test changes one field of the reading. The checks read that field. */
+export function setClauseReading(next: ((text: string, reading: ClauseAnalysis) => ClauseAnalysis) | null): void {
+  clauseOverride = next;
+}
+
+export function analyzeClause(text: string): ClauseAnalysis {
+  const reading = readClause(text);
+  return clauseOverride ? clauseOverride(text, reading) : reading;
 }
