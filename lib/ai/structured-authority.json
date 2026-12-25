@@ -10256,7 +10256,9 @@
               "forum": "house",
               "voteKind": null,
               "voteClosed": false,
-              "bound": false
+              "bound": false,
+              "distinguishing": false,
+              "kind": "forum"
             },
             {
               "relation": "named",
@@ -10288,7 +10290,9 @@
               "forum": "whole",
               "voteKind": null,
               "voteClosed": false,
-              "bound": false
+              "bound": false,
+              "distinguishing": false,
+              "kind": "forum"
             }
           ],
           "forum": null,
@@ -21506,7 +21510,9 @@
               "forum": null,
               "voteKind": null,
               "voteClosed": false,
-              "bound": false
+              "bound": false,
+              "distinguishing": false,
+              "kind": "on behalf"
             }
           ],
           "forum": null,
@@ -21523,7 +21529,8 @@
           "subject_source": "actor",
           "corrected_after_compromise": true,
           "correction_basis": [
-            "predicate"
+            "predicate",
+            "circumstances"
           ]
         }
       },
@@ -21730,7 +21737,9 @@
               "forum": null,
               "voteKind": null,
               "voteClosed": false,
-              "bound": false
+              "bound": false,
+              "distinguishing": false,
+              "kind": "on behalf"
             }
           ],
           "forum": null,
@@ -21747,7 +21756,8 @@
           "subject_source": "actor",
           "corrected_after_compromise": true,
           "correction_basis": [
-            "predicate"
+            "predicate",
+            "circumstances"
           ]
         }
       },
@@ -87048,11 +87058,15 @@
             "predicate",
             "point",
             "circumstances",
-            "admitted_points"
+            "admitted_points",
+            "admitted_settings"
           ],
           "admitted_points": [
             "when",
             "how soon"
+          ],
+          "admitted_settings": [
+            "no notice"
           ]
         }
       },
@@ -91312,7 +91326,9 @@
               "forum": null,
               "voteKind": null,
               "voteClosed": false,
-              "bound": false
+              "bound": false,
+              "required": false,
+              "distinguishing": false
             },
             {
               "relation": "when",
@@ -91474,7 +91490,8 @@
             "hand",
             "condition",
             "circumstances",
-            "equivalent_forms"
+            "equivalent_forms",
+            "one_condition"
           ],
           "condition": "vacancy",
           "equivalent_forms": [
@@ -91487,7 +91504,8 @@
             "has fallen vacant",
             "becomes vacant",
             "there is a vacancy"
-          ]
+          ],
+          "one_condition": true
         },
         "restricts": true,
         "setting_restricts": true

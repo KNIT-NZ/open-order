@@ -1780,7 +1780,7 @@ test("selector-on resolution and the recovery decision do not match raw text", (
   const identity = readFileSync(new URL("../lib/ai/act-identity.ts", import.meta.url), "utf8");
   const structured = readFileSync(new URL("../lib/ai/structured-authority.ts", import.meta.url), "utf8");
   const names = ["governingCitations", "provisionGovernsAskedAct", "selectorAskedAct", "selectorAskedActs", "actFromReading", "selectorAliases", "selectorWords", "termHead", "covered", "placedInCommitteeNow", "pointsMatch", "furtherMatter", "sharedWord", "holdsTogether", "sameCondition", "placesRestriction", "performerAllows", "conductClosed", "rowEligible", "rowDecidesAskedAct", "decisionWords", "fieldWords", "near", "splitTerm", "termBare", "joinPhrases", "isKindOf", "phrasesOf"];
-  const grammatical = new Set(["whether", "when", "where", "follows", "content", "whole", "other", "active", "passive", "possibility", "obligation", "actual", "prospective", "affirmative", "negative", "occurrence", "phase", "state", "result", "body", "recipient", "further", "modifier", "true", "false", "null", "undefined", "past", "present", "future", "with", "from", "that", "this", "have", "these", "those", "each", "every", "their", "string", "number", "boolean", "object", "none", "permission", "prohibition", "general", "nominal", "positive", "infinitive", "gerund", "main", "even", "though", "once", "does", "were", "there", "whose", "which", "whereof", "about", "although", "before", "without", "while", "whom", "during", "after", "until", "unless", "cannot", "whilst", "whenever", "except", "provided", "providing", "supposing", "assuming", "what", "following", "being", "been", "manner", "nsubj", "nsubjpass", "dobj", "attr", "expl", "xcomp", "ccomp", "prep", "pobj", "pcomp", "aux", "auxpass", "amod", "compound", "advmod", "advcl", "relcl", "acomp", "mark", "conj", "poss", "nummod", "nmod", "punct", "neg", "appos", "prt", "acl", "numeral", "adjective", "possessive", "existential", "must", "shall", "should", "ought", "will", "would", "could", "might", "expect", "oblige", "require", "bind", "compel", "need", "duty", "incumbent", "able", "possible", "permit", "allow", "liberty", "begin", "start", "commence", "finish", "conclude", "cease", "complete", "close", "fail", "approach", "underway", "ongoing", "despite", "stop", "down", "final", "over", "finished", "settled", "known", "occur", "happening", "proceeding", "continuing", "running", "run", "progress", "session", "course", "pending", "begins", "starting", "asked", "leave", "end", "tion", "sion", "ment", "behalf", "acted"]);
+  const grammatical = new Set(["whether", "when", "where", "follows", "content", "whole", "other", "active", "passive", "possibility", "obligation", "actual", "prospective", "affirmative", "negative", "occurrence", "phase", "state", "result", "body", "recipient", "further", "modifier", "true", "false", "null", "undefined", "past", "present", "future", "with", "from", "that", "this", "have", "these", "those", "each", "every", "their", "string", "number", "boolean", "object", "circumstances", "none", "permission", "prohibition", "general", "nominal", "positive", "infinitive", "gerund", "main", "even", "though", "once", "does", "were", "there", "whose", "which", "whereof", "about", "although", "before", "without", "while", "whom", "during", "after", "until", "unless", "cannot", "whilst", "whenever", "except", "provided", "providing", "supposing", "assuming", "what", "following", "being", "been", "manner", "nsubj", "nsubjpass", "dobj", "attr", "expl", "xcomp", "ccomp", "prep", "pobj", "pcomp", "aux", "auxpass", "amod", "compound", "advmod", "advcl", "relcl", "acomp", "mark", "conj", "poss", "nummod", "nmod", "punct", "neg", "appos", "prt", "acl", "npadvmod", "oprd", "numeral", "adjective", "possessive", "existential", "must", "shall", "should", "ought", "will", "would", "could", "might", "expect", "oblige", "require", "bind", "compel", "need", "duty", "incumbent", "able", "possible", "permit", "allow", "liberty", "begin", "start", "commence", "finish", "conclude", "cease", "complete", "close", "fail", "approach", "underway", "ongoing", "despite", "stop", "down", "over", "finished", "settled", "known", "occur", "happening", "proceeding", "continuing", "running", "run", "progress", "session", "course", "place", "way", "pending", "begins", "starting", "called", "deferred", "lost", "into", "leave", "end", "tion", "sion", "ment", "behalf", "acted"]);
   const literals = (source: string) => {
     const found: string[] = [];
     let index = 0;
@@ -1820,7 +1820,8 @@ test("selector-on resolution and the recovery decision do not match raw text", (
           body += source[cursor] ?? "";
           cursor += 1;
         }
-        if (source[index - 1] !== "[") found.push(body);
+        if (quote === "`" && body.includes(".")) assert.equal(false, true, "template dot");
+        found.push(body);
         index = cursor + 1;
         continue;
       }
@@ -1834,7 +1835,13 @@ test("selector-on resolution and the recovery decision do not match raw text", (
   const wordsOf = (body: string) => [...body.matchAll(/[a-z]{4,}/g)].map((item) => item[0] ?? "");
   for (const body of literals(structured)) {
     if (body.includes(".") || body.includes(":") || body.includes("/")) continue;
-    for (const word of wordsOf(body)) assert.equal(grammatical.has(word), true, `structured ${word}`);
+    for (const word of wordsOf(body)) {
+      if (grammatical.has(word)) continue;
+      const at = structured.indexOf(`"${word}"`);
+      const structural = at > 0 && structured[at - 1] === "[";
+      if (structural && (word === "final" || word === "asked")) continue;
+      assert.equal(false, true, `structured ${word}`);
+    }
   }
   const bodyOf = (source: string, name: string) => {
     const start = source.indexOf(`function ${name}`);
