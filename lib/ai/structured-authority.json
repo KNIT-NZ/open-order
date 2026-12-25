@@ -9763,7 +9763,8 @@
               "forum": null,
               "voteKind": null,
               "voteClosed": false,
-              "bound": false
+              "bound": false,
+              "required": false
             }
           ],
           "forum": "whole",
@@ -33982,7 +33983,8 @@
               "forum": null,
               "voteKind": null,
               "voteClosed": false,
-              "bound": false
+              "bound": false,
+              "distinguishing": false
             }
           ],
           "forum": null,
@@ -57939,7 +57941,11 @@
               "forum": null,
               "voteKind": "split",
               "voteClosed": false,
-              "bound": false
+              "bound": false,
+              "equivalent_forms": [
+                "differently from the party",
+                "separately from the party"
+              ]
             }
           ],
           "forum": null,
@@ -57964,6 +57970,10 @@
           "corrected_after_compromise": true,
           "correction_basis": [
             "split-vote"
+          ],
+          "equivalent_forms": [
+            "differently from the party",
+            "separately from the party"
           ]
         },
         "restricts": true,
@@ -91497,13 +91507,12 @@
           "equivalent_forms": [
             "vacancy",
             "vacant",
-            "occurs",
-            "exists",
-            "has arisen",
-            "arises",
-            "has fallen vacant",
-            "becomes vacant",
-            "there is a vacancy"
+            "occur",
+            "exist",
+            "arise",
+            "fall vacant",
+            "become vacant",
+            "there be a vacancy"
           ],
           "one_condition": true
         },
@@ -201516,5 +201525,23 @@
         "correction_basis": []
       }
     }
-  ]
+  ],
+  "catalog": {
+    "vote_result_nouns": [
+      "tally",
+      "count",
+      "result",
+      "outcome"
+    ],
+    "vote_bells": [
+      "bell"
+    ],
+    "house_own_names": [
+      "the House of Representatives",
+      "New Zealand",
+      "Aotearoa",
+      "Te Whare Māngai",
+      "Te Whare Māngai o Aotearoa"
+    ]
+  }
 }
