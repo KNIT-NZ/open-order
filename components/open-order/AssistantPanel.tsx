@@ -124,7 +124,10 @@ export function AssistantPanel({
   const showProgress = (assistant.isLoading || assistant.stageLabel) && !assistant.error && !(cardLayout && resultShown);
   const layoutWithheld = cardLayout && !withheldCard && assistant.answerGate === "withheld";
   const withheldDiagnostics = layoutWithheld;
-  const withheldCase = withheldCard && assistant.answerGate === "withheld" ? withheldCardDecision(assistant.question) : null;
+  // The case follows the question that was submitted. Later edits to the question box do not change it.
+  const withheldCase = withheldCard && assistant.answerGate === "withheld"
+    ? withheldCardDecision(assistant.diagnostics.question)
+    : null;
   const unfinished = withheldCard && assistant.error === ANSWER_DEADLINE_MESSAGE;
   const officialLinks = heldOfficialHrefs(SOURCES_PAGE_OFFICIAL_HREFS);
   const returnToQuestion = () => returnToQuestionBox(questionRef.current);

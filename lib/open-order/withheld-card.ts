@@ -1,6 +1,7 @@
 // Withheld card for an outside reader. Off unless OPEN_ORDER_WITHHELD_CARD is exactly "1".
 // New sentences here are collected in docs/offline-card-wording.md and are not approved for live serving.
 // This route decision does not change selection, retrieval, or a served answer, and it does not store the question.
+import { assessCitations, type GrammarMention } from "@/lib/citations/grammar";
 import { COVERAGE_STATEMENT_LINES } from "@/lib/open-order/corrections-wording";
 
 export const WITHHELD_CARD_ENV = "OPEN_ORDER_WITHHELD_CARD";
@@ -84,10 +85,18 @@ export function returnToQuestionBox(box: { focus: () => void } | null): void {
   box?.focus();
 }
 
-type Hit = { name: string; plain: boolean; ask: boolean };
+type Hit = { name: string };
+
+const CONTENT_VERB = String.raw`say|says|said|state|states|provide|provides|require|requires|record|records|decide|decides|decided|determine|determines|determined|set|sets|contain|contains|mean|means|allow|allows|permit|permits`;
 
 function normalizeQuestion(question: string): string {
   return question.replace(/[’‘ʼ]/g, "'").replace(/\s+/g, " ").trim();
+}
+
+function heldCitations(text: string): GrammarMention[] {
+  return assessCitations(text, []).mentions.filter(
+    (mention) => mention.kind === "standing_order" || mention.kind === "speakers_ruling",
+  );
 }
 
 function withoutPassingMentions(text: string, source: RegExp): string {
@@ -105,65 +114,97 @@ function withoutPassingMentions(text: string, source: RegExp): string {
   return out;
 }
 
-function sourcePlain(text: string, source: RegExp): boolean {
+function asksWhetherMemberMayQuote(text: string, source: RegExp): boolean {
   const s = source.source;
-  const patterns = [
-    new RegExp(String.raw`\bwhat\s+(?:does|do|did|is|are)\s+[^?.!]{0,120}?\b(?:${s})\b[^?.!]{0,80}?\b(?:say|says|said|state|states|provide|provides|require|requires|record|records|decide|decides|decided|determine|determines|set|sets|contain|contains|mean|means|allow|allows|permit|permits)\b`, "i"),
-    new RegExp(String.raw`\bwhat\s+(?:the\s+|a\s+|an\s+)?(?:${s})\s+(?:says?|said|states?|provides?|requires?|records?|decides?|sets?\s+out)\b`, "i"),
-    new RegExp(String.raw`\b(?:does|do|did)\s+[^?.!]{0,80}?\b(?:${s})\b[^?.!]{0,40}?\b(?:say|state|provide|require|record|decide|determine|allow|permit|set\s+out|contain)\b`, "i"),
-    new RegExp(String.raw`\baccording\s+to\s+(?:the\s+|a\s+|an\s+)?(?:${s})\b`, "i"),
-    new RegExp(String.raw`\b(?:quote|quoting)\s+(?:from\s+)?(?:the\s+|a\s+|an\s+)?(?:${s})\b`, "i"),
-    new RegExp(String.raw`\b(?:the\s+)?(?:text|wording|contents?)\s+of\s+(?:the\s+|a\s+|an\s+)?(?:${s})\b`, "i"),
-    new RegExp(String.raw`\bwhat\s+(?:is|are)\s+(?:the\s+|a\s+|an\s+)?(?:${s})\b`, "i"),
-  ];
-  return patterns.some((pattern) => pattern.test(text));
+  return [
+    new RegExp(String.raw`\b(?:can|may|might|could)\s+(?:a\s+|an\s+|the\s+)?(?:members?|mps?|someone)\s+quote(?:\s+from)?\s+(?:the\s+|a\s+|an\s+)?(?:${s})\b`, "i"),
+    new RegExp(String.raw`\b(?:is|are)\s+quot(?:e|es|ed|ing)\s+(?:from\s+)?(?:the\s+|a\s+|an\s+)?(?:${s})\b[^?.!]{0,24}?\b(?:allow(?:ed)?|permitted|permissible)\b`, "i"),
+    new RegExp(String.raw`\bquot(?:e|es|ed|ing)\s+(?:from\s+)?(?:the\s+|a\s+|an\s+)?(?:${s})\b[^?.!]{0,40}?\b(?:allow(?:ed)?|permitted|permissible)\b`, "i"),
+  ].some((pattern) => pattern.test(text));
 }
 
-function sourceAsk(text: string, source: RegExp): boolean {
+function asksProceduralRole(text: string, source: RegExp): boolean {
   const s = source.source;
-  const patterns = [
-    new RegExp(String.raw`\b(?:under|per)\s+(?:the\s+|a\s+|an\s+)?(?:${s})\b`, "i"),
-    new RegExp(String.raw`\b(?:${s})\b[^?.!]{0,40}?\b(?:allow|allows|require|requires|provide|provides|permit|permits|decide|decides|say|says)\b`, "i"),
-  ];
-  return patterns.some((pattern) => pattern.test(text));
+  return new RegExp(String.raw`\b(?:${s})(?:'s)?\s+role\b|\brole\s+of\s+(?:the\s+|a\s+|an\s+)?(?:${s})\b`, "i").test(text);
 }
 
-function hitFor(
+function withoutNegatedAsks(text: string, source: RegExp): string {
+  const s = source.source;
+  return text
+    .replace(new RegExp(String.raw`\bnot\s+asking\s+what\s+(?:the\s+|a\s+|an\s+)?(?:${s})\b[^?.!]*`, "gi"), " ")
+    .replace(new RegExp(String.raw`\bnot\s+according\s+to\s+(?:the\s+|a\s+|an\s+)?(?:${s})\b`, "gi"), " ")
+    .replace(new RegExp(String.raw`\bnot\s+what\s+(?:the\s+|a\s+|an\s+)?(?:${s})\s+(?:says?|said|records?|states?|provides?)\b`, "gi"), " ");
+}
+
+function subjectSpans(text: string): Array<{ start: number; end: number }> {
+  const spans: Array<{ start: number; end: number }> = [];
+  const verb = new RegExp(String.raw`\b(?:${CONTENT_VERB})\b`, "i");
+  const leads = [
+    /\bwhat\s+(?:does|do|did)\s+/gi,
+    /\bwhat\s+(?:the\s+|a\s+|an\s+)/gi,
+    /(?:^|[.?!]\s+)(?:does|do|did)\s+(?:the\s+|a\s+|an\s+)?/gi,
+  ];
+  for (const lead of leads) {
+    for (const match of text.matchAll(lead)) {
+      const from = match.index + match[0].length;
+      const found = verb.exec(text.slice(from));
+      if (!found || found.index > 120) continue;
+      if (/[?.!]/.test(text.slice(from, from + found.index))) continue;
+      if (found.index > 0) spans.push({ start: from, end: from + found.index });
+    }
+  }
+  for (const match of text.matchAll(/\bwhat\s+(?:is|are)\s+(?:the\s+|a\s+|an\s+)?/gi)) {
+    const from = match.index + match[0].length;
+    const tail = text.slice(from);
+    const stop = /[.?!]|\b(?:when|while|if|about|during)\b/i.exec(tail);
+    const end = from + Math.min(stop?.index ?? 60, 60);
+    if (end > from) spans.push({ start: from, end });
+  }
+  for (const match of text.matchAll(/\b(?:text|wording|contents?)\s+of\s+(?:the\s+|a\s+|an\s+)?/gi)) {
+    const from = match.index + match[0].length;
+    spans.push({ start: from, end: from + 80 });
+  }
+  return spans;
+}
+
+function heldBeside(held: readonly GrammarMention[], start: number, end: number): boolean {
+  return held.some((mention) => mention.start < end && mention.end > start);
+}
+
+/** The not-held source is the subject of an ask for its own content. A setting, a quotation, a negation, or a held citation in that subject is not enough. */
+function sourceIsContentSubject(text: string, source: RegExp): boolean {
+  const flags = source.flags.includes("g") ? source.flags : `${source.flags}g`;
+  const re = new RegExp(source.source, flags);
+  const held = heldCitations(text);
+  for (const match of text.matchAll(re)) {
+    const at = match.index;
+    const to = at + match[0].length;
+    for (const span of subjectSpans(text)) {
+      if (at >= span.end || to <= span.start) continue;
+      if (heldBeside(held, span.start, span.end)) continue;
+      return true;
+    }
+  }
+  return false;
+}
+
+function contentHit(
   text: string,
   name: string,
   source: RegExp,
   accept: (value: string) => boolean = () => true,
-  extraPlain: readonly RegExp[] = [],
 ): Hit | null {
   if (!name || !accept(text) || !source.test(text)) return null;
-  const scope = withoutPassingMentions(text, source);
-  if (!source.test(scope)) return null;
-  const plain = sourcePlain(scope, source) || extraPlain.some((pattern) => pattern.test(scope));
-  const ask = plain || sourceAsk(scope, source);
-  if (!plain && !ask) return null;
-  return { name, plain, ask };
+  if (asksProceduralRole(text, source) || asksWhetherMemberMayQuote(text, source)) return null;
+  const scope = withoutNegatedAsks(withoutPassingMentions(text, source), source);
+  if (!source.test(scope) || !sourceIsContentSubject(scope, source)) return null;
+  return { name };
 }
 
-function asksHeldSource(text: string): boolean {
-  return [
-    /\bwhat\s+(?:does|do|did|is|are)\s+[^?.!]{0,80}?\b(?:standing\s+orders?|standing\s+order\s+\d[\dA-Za-z]*|so\s*\d|speakers?'\s+rulings?(?:\s+2023)?)\b[^?.!]{0,60}?\b(?:say|says|said|state|states|provide|provides|require|requires|allow|allows|mean|means)\b/i,
-    /\b(?:under|per|according\s+to)\s+(?:the\s+|a\s+|an\s+)?(?:standing\s+orders?|standing\s+order\s+\d[\dA-Za-z]*|so\s*\d)\b/i,
-    /\bwhat\s+(?:does|do|did)\s+(?:speakers?'\s+rulings?\s+2023|sr\s*\d)\b/i,
-    /\b(?:under|according\s+to)\s+speakers?'\s+rulings?\s+2023\b/i,
-  ].some((pattern) => pattern.test(text));
-}
-
-function workMcGee(text: string): boolean {
-  if (/\bparliamentary\s+practice\s+in\s+new\s+zealand\b/i.test(text)) return true;
-  const named = /\bmcgee(?:'s)?\b/gi;
-  let match: RegExpExecArray | null;
-  while ((match = named.exec(text))) {
-    const before = text.slice(Math.max(0, match.index - 24), match.index);
-    const courtesy = /(?:^|[^A-Za-z])(?:mr|mrs|ms|dr|hon)\.?\s+$/i.test(before);
-    const title = /(?:^|[^A-Za-z])(?:miss|sir|dame|member|speaker)\s+$/i.test(before);
-    if (!courtesy && !title) return true;
-  }
-  return false;
+/** A bare "McGee" names the book only when the question identifies Parliamentary Practice. */
+function identifiesMcGeeBook(text: string): boolean {
+  return /\bparliamentary\s+practice\s+in\s+new\s+zealand\b/i.test(text)
+    || /\bmcgee(?:'s)?\s+parliamentary\s+practice\b/i.test(text);
 }
 
 function mentionsPost2023Ruling(text: string): boolean {
@@ -185,11 +226,9 @@ function post2023RulingHit(text: string, name: string): Hit | null {
     /\bwhat\s+(?:did|does|do)\s+the\s+speaker\s+rule\s+(?:in|during|after|since)\s+20(?:2[4-9]|[3-9]\d)\b/i,
     /\bwhat\s+(?:is|are|does|do|did)\s+(?:the\s+|a\s+|any\s+)?speakers?'\s+rulings?\s+(?:made\s+)?after\s+2023\b/i,
     /\bwhat\s+(?:is|are|does|do|did)\s+(?:the\s+|a\s+|any\s+)?(?:20(?:2[4-9]|[3-9]\d)\s+)?speakers?'\s+rulings?\s+(?:made\s+)?(?:in|of|from|after|since)\s+20(?:2[4-9]|[3-9]\d)\b/i,
-    /\b(?:according\s+to|under)\s+(?:a\s+|the\s+|any\s+)?speakers?'\s+ruling\s+(?:made\s+)?(?:after\s+2023|in\s+20(?:2[4-9]|[3-9]\d)|since\s+20(?:2[4-9]|[3-9]\d))\b/i,
   ].some((pattern) => pattern.test(text));
-  const ask = plain || /\b(?:under|according\s+to)\s+(?:a\s+|the\s+|any\s+)?speakers?'\s+ruling\s+(?:made\s+)?after\s+2023\b/i.test(text);
-  if (!plain && !ask) return null;
-  return { name, plain, ask };
+  if (!plain) return null;
+  return { name };
 }
 
 function joinNames(names: readonly string[]): string {
@@ -200,9 +239,10 @@ function joinNames(names: readonly string[]): string {
 
 /**
  * Which withheld card a question takes.
- * not_held only when the question asks about a source on the coverage not-held list.
- * A passing mention is not enough. A question that asks about a held source and also names a
- * not-held source stays on held_not_served unless it plainly asks what the not-held source says.
+ * not_held only when the question asks for the content of a coverage not-held source and that source is the subject.
+ * A setting, a quotation, a negated source, a procedural role, or a source beside a held citation stays held_not_served.
+ * A bare McGee is not_held only when the question identifies the book.
+ * Leave decisions and post-2023 rulings that do not match these content asks stay held_not_served.
  * Anything unsure, including an empty question, is held_not_served.
  */
 export function withheldCardDecision(question: string): WithheldCardDecision {
@@ -226,34 +266,29 @@ export function withheldCardDecision(question: string): WithheldCardDecision {
   const add = (hit: Hit | null) => {
     if (hit) hits.push(hit);
   };
-  add(hitFor(text, sessional, /\bsessional\s+orders?\b/i));
-  add(hitFor(text, amendments, /\b(?:later|subsequent)\s+amendments?\b|\bamendments?\s+made\s+after\s+2023\b/i));
-  add(hitFor(
+  add(contentHit(text, sessional, /\bsessional\s+orders?\b/i));
+  add(contentHit(text, amendments, /\b(?:later|subsequent)\s+amendments?\b|\bamendments?\s+made\s+after\s+2023\b/i));
+  add(contentHit(
     text,
     business,
     /\b(?:business\s+committee(?:'s)?\s+(?:decisions?|determinations?|decided|determined|decide|determines?)|(?:decisions?|determinations?)\s+of\s+the\s+business\s+committee)\b/i,
-    () => true,
-    [/\bwhat\s+(?:did|does|do|was|were|is|are)\s+(?:the\s+)?business\s+committee(?:'s)?\s+(?:decide|decided|determine|determined|decisions?|determinations?)\b/i],
   ));
-  add(hitFor(
+  add(contentHit(
     text,
     selectPractice,
     /\b(?:select\s+committee\s+practice(?:\s+(?:notes?|material))?|practice\s+of\s+select\s+committees|guide\s+to\s+(?:the\s+)?select\s+committee(?:\s+process)?)\b/i,
   ));
-  add(hitFor(
+  add(contentHit(
     text,
     mcgee,
     /\b(?:mcgee(?:'s)?(?:\s+parliamentary\s+practice(?:\s+in\s+new\s+zealand)?)?|parliamentary\s+practice\s+in\s+new\s+zealand)\b/i,
-    workMcGee,
+    identifiesMcGeeBook,
   ));
-  add(hitFor(text, cabinet, /\bcabinet\s+manual\b/i));
-  add(hitFor(text, hansard, /\b(?:hansard|nzpd|new\s+zealand\s+parliamentary\s+debates)\b/i));
-  add(hitFor(legislationScope(text), legislation, /\blegislation\b/i));
+  add(contentHit(text, cabinet, /\bcabinet\s+manual\b/i));
+  add(contentHit(text, hansard, /\b(?:hansard|nzpd|new\s+zealand\s+parliamentary\s+debates)\b/i));
+  add(contentHit(legislationScope(text), legislation, /\blegislation\b/i));
   add(post2023RulingHit(text, laterRuling));
   if (hits.length === 0) return fallback;
-  const heldAsked = asksHeldSource(text);
-  if (heldAsked && !hits.some((hit) => hit.plain)) return fallback;
-  const chosen = hits.filter((hit) => hit.plain || !heldAsked);
-  const unique = [...new Set(chosen.map((hit) => hit.name))];
+  const unique = [...new Set(hits.map((hit) => hit.name))];
   return { route: "not_held", namedSource: joinNames(unique) };
 }

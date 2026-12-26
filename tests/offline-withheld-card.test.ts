@@ -69,6 +69,7 @@ function withheld(question: string, extra: { cardLayout?: boolean; fallback?: st
     authorities: [SO_990],
     diagnostics: {
       ...DIAGNOSTICS_WITH_TRACE,
+      question,
       terminalValidation: validation(extra.fallback ?? "validation_rejected"),
       retrievals: DIAGNOSTICS_WITH_TRACE.retrievals,
     },
@@ -121,7 +122,7 @@ test("the route decision defaults to held_not_served and names a not-held source
   assert.deepEqual(withheldCardDecision("What are the later amendments to the sitting rules?"), { route: "not_held", namedSource: "later amendments" });
   assert.deepEqual(withheldCardDecision("What does select committee practice say about hearing evidence?"), { route: "not_held", namedSource: "select committee practice material" });
   assert.deepEqual(withheldCardDecision("What did the Speaker rule in 2024 about naming a member?"), { route: "not_held", namedSource: "any Speaker's ruling made after 2023" });
-  assert.deepEqual(withheldCardDecision("Under a sessional order, may the House sit on Friday?"), { route: "not_held", namedSource: "sessional orders" });
+  assert.deepEqual(withheldCardDecision("Under a sessional order, may the House sit on Friday?"), { route: "held_not_served", namedSource: null });
   assert.deepEqual(withheldCardDecision("Under the Standing Orders and a sessional order, may the House sit?"), { route: "held_not_served", namedSource: null });
   assert.deepEqual(withheldCardDecision("What does Standing Order 84 say, including later amendments?"), { route: "held_not_served", namedSource: null });
   assert.deepEqual(withheldCardDecision("What does the Cabinet Manual say, and what do the Standing Orders say?"), { route: "not_held", namedSource: "the Cabinet Manual" });
@@ -129,6 +130,28 @@ test("the route decision defaults to held_not_served and names a not-held source
   assert.equal(notHeldCaseLine("the Cabinet Manual"), "Open Order does not hold the Cabinet Manual.");
   assert.equal(/no held provision|does not govern|no provision governs/i.test(HELD_NOT_SERVED_CASE_LINE), false);
   assert.equal(/no held provision|does not govern|no provision governs/i.test(HELD_NOT_SERVED_NEXT_STEP), false);
+});
+
+test("a not-held source is not_held only when the question asks for its content and that source is the subject", () => {
+  const held = { route: "held_not_served" as const, namedSource: null };
+  const content = (namedSource: string) => ({ route: "not_held" as const, namedSource });
+  assert.deepEqual(withheldCardDecision("What does SO 30 say under legislation?"), held);
+  assert.deepEqual(withheldCardDecision("What does SO 137 say under Hansard?"), held);
+  assert.deepEqual(withheldCardDecision("What does SO 84A(2) say under Hansard?"), held);
+  assert.deepEqual(withheldCardDecision("What does SO 8(a) say under legislation?"), held);
+  assert.deepEqual(withheldCardDecision("What does SR 66/5 say under Hansard?"), held);
+  assert.deepEqual(withheldCardDecision("Under Hansard and SR 66/5, can closure be moved?"), held);
+  assert.deepEqual(withheldCardDecision("Can a member quote Hansard in the House?"), held);
+  assert.deepEqual(withheldCardDecision("May a member quote from Hansard?"), held);
+  assert.deepEqual(withheldCardDecision("Is quoting Hansard allowed?"), held);
+  assert.deepEqual(withheldCardDecision("Can members quote the Cabinet Manual?"), held);
+  assert.deepEqual(withheldCardDecision("I am not asking what Hansard says. Can closure be moved?"), held);
+  assert.deepEqual(withheldCardDecision("Not according to Hansard, but can closure be moved?"), held);
+  assert.deepEqual(withheldCardDecision("Under Hansard, what does SO 84 allow?"), held);
+  assert.deepEqual(withheldCardDecision("What is Hansard's role when a member disputes the record?"), held);
+  assert.deepEqual(withheldCardDecision("What does McGee say about closure?"), held);
+  assert.deepEqual(withheldCardDecision("What does Hansard record about the vote?"), content("Hansard"));
+  assert.deepEqual(withheldCardDecision("What does the Cabinet Manual say about collective responsibility?"), content("the Cabinet Manual"));
 });
 
 test("no official publisher URL is settled for a not-held source, and the held links are the sources-page links", () => {
@@ -191,6 +214,26 @@ test("a not-held card keeps the approved lines, names the source, and shows no r
   const detailsAt = html.indexOf("<details");
   assert.ok(noticeAt >= 0 && noticeAt < caseAt && caseAt < nextAt && nextAt < statusAt && statusAt < editionAt && editionAt < detailsAt);
   assert.equal(html.includes(`value="${NOT_HELD_QUESTION}"`) || html.includes(`>${NOT_HELD_QUESTION}</textarea>`), true);
+});
+
+test("the case follows the submitted question when the question box is edited later", async () => {
+  const html = decode(await panel({
+    withheldCard: true,
+    answerGate: "withheld",
+    answerText: WITHHELD_TEXT,
+    statusLine: NOT_VERIFIED,
+    question: "May the House suspend the sitting?",
+    diagnostics: {
+      ...DIAGNOSTICS_WITH_TRACE,
+      question: NOT_HELD_QUESTION,
+      terminalValidation: validation("validation_rejected"),
+      retrievals: [],
+    },
+  }));
+  assert.equal(html.includes("Open Order does not hold the Cabinet Manual."), true);
+  assert.equal(html.includes('data-withheld-route="not_held"'), true);
+  assert.equal(html.includes('value="May the House suspend the sitting?"') || html.includes(">May the House suspend the sitting?</textarea>"), true);
+  assert.equal(html.includes(HELD_NOT_SERVED_CASE_LINE), false);
 });
 
 test("the default card is held_not_served, and an unsure question stays on that default", async () => {
