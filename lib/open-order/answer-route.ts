@@ -17,6 +17,7 @@ import { withholdForUnverifiedGoverningAuthority } from "@/lib/ai/governing-auth
 import { mergeRecallAdmissions, recallSelectionFromEnv } from "@/lib/ai/recall-selectors";
 import { askedActPresent, authorityRecoveryEnabled, plannerActRecord, selectedUnitStays, unitGovernsAskedAct, type PlannerActRecord } from "@/lib/ai/authority-recovery";
 import { governingCitations, provisionsFor } from "@/lib/ai/act-identity";
+import { part3BodySatisfiesBottomLine, part3BottomLinePresence } from "@/lib/ai/three-part-bottom-line";
 import { loadHybridCorpusIndex } from "@/lib/ai/hybrid-retrieval-db";
 import { createHybridAdmissionGuards } from "@/lib/ai/hybrid-retrieval-guards";
 import { createGroqQuestionBudget } from "@/lib/ai/groq";
@@ -2232,11 +2233,16 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             // A partial draft that has a part heading but no Part 3 body is emptied
             // so the existing empty-draft withhold runs and the scratchpad is not served.
             let part3Answer = false;
+            // Read before Part 3 is lifted out. With the selector off this is empty,
+            // so every later presence check stays on the Bottom line heading.
+            const part3Probes = part3BottomLinePresence(finalAnswer);
             if (isThreePartDraft(finalAnswer) || hasThreePartHeading(finalAnswer)) {
               const body = stripPartScratchpad(extractPart3Answer(finalAnswer) ?? "");
               finalAnswer = body;
               part3Answer = body.trim().length > 0;
             }
+            const bottomLinePresent = (text: string) =>
+              answerSectionHasContent(text, "Bottom line:") || part3BodySatisfiesBottomLine(text, part3Probes);
             const readClaims = (text: string) => extractAnswerClaims(text, part3Answer ? { part3: true } : undefined);
             const draftedSettlement = parseSettlement(finalAnswer);
             finalAnswer = draftedSettlement.text;
@@ -2678,7 +2684,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             // replacement until ALL its claims and responsiveness are validated
             // independently against the same selected authority pack.
             const v401NeedsRepair = v40IncidentGate && (
-              !answerSectionHasContent(finalAnswer, "Bottom line:") ||
+              !bottomLinePresent(finalAnswer) ||
               claimValidation.responsiveness?.answersUserQuestion !== true ||
               (claimValidation.responsiveness?.unaddressedParts.length ?? 0) > 0
             );
@@ -2695,7 +2701,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                   prompt: buildV401IncidentRepairPrompt({
                     question, currentAnswer: finalAnswer,
                     missingParts: [
-                      ...(!answerSectionHasContent(finalAnswer, "Bottom line:")
+                      ...(!bottomLinePresent(finalAnswer)
                         ? ["A substantive Bottom line directly answering the question"] : []),
                       ...(claimValidation.responsiveness?.unaddressedParts ?? []),
                       ...(claimValidation.responsiveness?.reason
@@ -2836,7 +2842,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             // when every drafted claim passes below. The facet strings are never served.
             const facetOnlyGap = v40IncidentGate &&
               claimValidation.responsiveness?.answersUserQuestion === true &&
-              answerSectionHasContent(finalAnswer, "Bottom line:") &&
+              bottomLinePresent(finalAnswer) &&
               (claimValidation.responsiveness?.unaddressedParts.length ?? 0) > 0;
             const withholdNotResponsive = () => {
               outcomeState.fallbackCode = "not_responsive";
@@ -2863,7 +2869,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             };
             if (v40IncidentGate && !facetOnlyGap && (
                 claimValidation.responsiveness?.answersUserQuestion !== true ||
-                !answerSectionHasContent(finalAnswer, "Bottom line:") ||
+                !bottomLinePresent(finalAnswer) ||
                 (claimValidation.responsiveness?.unaddressedParts.length ?? 0) > 0)) {
               withholdNotResponsive();
               return;
@@ -2932,8 +2938,8 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             });
             const acceptedAppeals = new Set<string>();
             let appealDiagnostic: string | null = null;
-            if (answerSectionHasContent(finalAnswer, "Bottom line:") &&
-                !answerSectionHasContent(initialPruned.prunedText, "Bottom line:")) {
+            if (bottomLinePresent(finalAnswer) &&
+                !bottomLinePresent(initialPruned.prunedText)) {
               const disputed = rejectedBottomLineClaims({
                 answerText: finalAnswer,
                 claims: answerClaims,
@@ -2999,10 +3005,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               .map((claim) => claim.id);
 
             // v29: diagnostics only. Preserve the exact pre-prune bottom-line state.
-            const ooV29BottomLineBeforeSemanticPrune = answerSectionHasContent(
-              finalAnswer,
-              "Bottom line:",
-            );
+            const ooV29BottomLineBeforeSemanticPrune = bottomLinePresent(finalAnswer);
             // Rejected claims that all sit in the Bottom line, read before the semantic prune.
             const bottomLineOnlyRejected = unsupportedClaimIds.length > 0 && rejectedBottomLineClaims({
               answerText: finalAnswer,
@@ -3048,10 +3051,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             let finalCitationValidation = citeCheck(finalAnswer);
             let finalMentionValidation = checkMentions(finalAnswer);
 
-            let hasBottomLine = answerSectionHasContent(
-              finalAnswer,
-              "Bottom line:",
-            );
+            let hasBottomLine = bottomLinePresent(finalAnswer);
             // v38: one bounded fresh rewrite when a correctly rejected Bottom
             // line leaves other source-supported claims intact. This is NOT an
             // appeal of the old claim and never overrides the qualification veto.
@@ -3149,7 +3149,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                       remainingClaims = readClaims(finalAnswer);
                       finalCitationValidation = citeCheck(finalAnswer);
                       finalMentionValidation = checkMentions(finalAnswer);
-                      hasBottomLine = answerSectionHasContent(finalAnswer,"Bottom line:");
+                      hasBottomLine = bottomLinePresent(finalAnswer);
                       reconstructionDiagnostic = "accepted_after_recheck";
                       outcomeState.repairAccepted = true;
                       outcomeState.settlement = null;
@@ -3189,7 +3189,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               remainingClaims = readClaims(finalAnswer);
               finalCitationValidation = citeCheck(finalAnswer);
               finalMentionValidation = checkMentions(finalAnswer);
-              hasBottomLine = answerSectionHasContent(finalAnswer, "Bottom line:");
+              hasBottomLine = bottomLinePresent(finalAnswer);
               outcomeState.pruned = true;
               noteCheckedWithholding();
               noteClaimRemovals(retainedProse.removed.map(() => "unsupported_by_passage"));
@@ -3324,7 +3324,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 });
               }
             }
-            const gateBottomLine = answerSectionHasContent(finalAnswer, "Bottom line:");
+            const gateBottomLine = bottomLinePresent(finalAnswer);
             if (countGate.failing || !finalAnswer.trim() || (countGate.removedClaimIds.length > 0 && !gateBottomLine)) {
               outcomeState.fallbackCode = !gateBottomLine ? "bottom_line_lost" : "validation_rejected";
               outcomeState.abstained = true;
@@ -3425,7 +3425,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                   fallbackReason,
                   claimValidationNote: clientCheckNote([
                     "v29_semantic_fallback",
-                    `bottom_line_after=${answerSectionHasContent(finalAnswer, "Bottom line:")}`,
+                    `bottom_line_after=${bottomLinePresent(finalAnswer)}`,
                     `rejected_claims=${boundedCount(verdict.failedClaims, COUNT_DIGITS)}`,
                   ]),
                 });
