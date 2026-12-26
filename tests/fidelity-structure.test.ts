@@ -1,32 +1,18 @@
-// Synthetic provisions only. The parser is the one dependency_parser.py already loads.
+// Synthetic provisions only. Evaluation case identifiers are not stored here.
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import test from "node:test";
 import { checkFidelityStructure, FIDELITY_STRUCTURE_ENV } from "../lib/ai/fidelity-structure";
 
 const PARSER_ENV = "OPEN_ORDER_DEPENDENCY_PARSER";
 
-const CONDITION = "The Speaker must suspend the sitting if grave disorder arises in the House.";
-const EXCEPTION = "The Speaker must suspend the sitting except during a division.";
-const NEIGHBOUR = "If grave disorder arises,—\n\n(a) the member rises.\n\n(b) the Speaker must suspend the sitting.";
-
-function configuredParser(): string {
-  return process.env[PARSER_ENV] || "python3";
-}
-
-function parserReady(command: string): boolean {
-  const probe = spawnSync(command, ["-c", "import spacy\nnlp = spacy.load('en_core_web_sm')\nok = spacy.__version__ == '3.8.21' and nlp.meta.get('version') == '3.8.0'\nraise SystemExit(0 if ok else 1)"], { encoding: "utf8" });
-  return probe.status === 0;
-}
-
 function check(answer: string, content: string, label = "SO 1") {
   return checkFidelityStructure({
-    answerText: answer,
+    answerText: `Bottom line:\n${answer} [${label}].`,
     authorities: [{ citationLabel: label, sectionContent: content, documentCorpus: "standing_orders" }],
   });
 }
 
-test("the selector is off unless it is exactly 1, and off does not need the parser", () => {
+test("the selector is off unless it is exactly 1, and off does not start the parser", () => {
   const selector = process.env[FIDELITY_STRUCTURE_ENV];
   const parser = process.env[PARSER_ENV];
   try {
@@ -34,7 +20,7 @@ test("the selector is off unless it is exactly 1, and off does not need the pars
     for (const value of [undefined, "", "0", "true", "yes"]) {
       if (value === undefined) delete process.env[FIDELITY_STRUCTURE_ENV];
       else process.env[FIDELITY_STRUCTURE_ENV] = value;
-      const result = check("Bottom line:\nThe Speaker must suspend the sitting [SO 1].", CONDITION);
+      const result = check("The Speaker must suspend the sitting", "The Speaker must suspend the sitting if grave disorder arises.");
       assert.deepEqual(result, { ok: true, claims: 0, codes: [] });
     }
   } finally {
@@ -45,37 +31,80 @@ test("the selector is off unless it is exactly 1, and off does not need the pars
   }
 });
 
-test("a dropped condition, exception or duty is withheld, a neighbouring sentence is carried, and a faithful claim is kept", () => {
-  const ready = parserReady(configuredParser());
-  if (!ready) return;
+test("an unavailable parse withholds a structured source and keeps a source with no structure", () => {
   const selector = process.env[FIDELITY_STRUCTURE_ENV];
+  const parser = process.env[PARSER_ENV];
   try {
     process.env[FIDELITY_STRUCTURE_ENV] = "1";
-    const droppedCondition = check("Bottom line:\nThe Speaker must suspend the sitting [SO 1].", CONDITION);
-    assert.equal(droppedCondition.ok, false);
-    assert.deepEqual(droppedCondition.codes, ["fidelity_condition"]);
-
-    const droppedException = check("Bottom line:\nThe Speaker must suspend the sitting [SO 2].", EXCEPTION, "SO 2");
-    assert.equal(droppedException.ok, false);
-    assert.deepEqual(droppedException.codes, ["fidelity_exception"]);
-
-    const droppedDuty = check("Bottom line:\nThe Speaker suspends the sitting if grave disorder arises in the House [SO 3].", CONDITION, "SO 3");
-    assert.equal(droppedDuty.ok, false);
-    assert.deepEqual(droppedDuty.codes, ["fidelity_duty"]);
-
-    const droppedNeighbour = check("Bottom line:\nThe Speaker must suspend the sitting [SO 5(b)].", NEIGHBOUR, "SO 5");
-    assert.equal(droppedNeighbour.ok, false);
-    assert.ok(droppedNeighbour.codes.includes("fidelity_condition"));
-
-    const carriedNeighbour = check("Bottom line:\nIf grave disorder arises, the Speaker must suspend the sitting [SO 5(b)].", NEIGHBOUR, "SO 5");
-    assert.equal(carriedNeighbour.ok, true);
-    assert.deepEqual(carriedNeighbour.codes, []);
-
-    const faithful = check("Bottom line:\nThe Speaker must suspend the sitting if grave disorder arises in the House [SO 1].", CONDITION);
-    assert.equal(faithful.ok, true);
-    assert.ok(faithful.claims >= 1);
+    process.env[PARSER_ENV] = "false";
+    const dropped = check("The Speaker must suspend the sitting", "The Speaker must suspend the sitting if grave disorder arises.");
+    assert.equal(dropped.ok, false);
+    assert.deepEqual(dropped.codes, ["fidelity_unparsed"]);
+    const plain = check("The bells ring at noon", "The bells ring at noon.");
+    assert.equal(plain.ok, true);
   } finally {
     if (selector === undefined) delete process.env[FIDELITY_STRUCTURE_ENV];
     else process.env[FIDELITY_STRUCTURE_ENV] = selector;
+    if (parser === undefined) delete process.env[PARSER_ENV];
+    else process.env[PARSER_ENV] = parser;
+  }
+});
+
+test("the structure check keeps a faithful claim and withholds each named structural drop", () => {
+  const selector = process.env[FIDELITY_STRUCTURE_ENV];
+  const parser = process.env[PARSER_ENV];
+  try {
+    delete process.env[PARSER_ENV];
+    process.env[FIDELITY_STRUCTURE_ENV] = "1";
+    // A missing parser fail-closes a structured source, so a kept faithful claim shows the default parser ran.
+
+    const condition = "The Speaker must suspend the sitting if grave disorder arises in the House.";
+    assert.equal(check("The Speaker must suspend the sitting", condition).ok, false);
+    assert.equal(check("The Speaker must suspend the sitting if grave disorder arises in the House", condition).ok, true);
+    assert.equal(check("The Speaker suspends the sitting if grave disorder arises in the House", condition).codes[0], "fidelity_duty");
+
+    const neighbour = "If grave disorder arises.\n\nThe Speaker must suspend the sitting.";
+    assert.equal(check("The Speaker must suspend the sitting", neighbour).ok, false);
+    assert.equal(check("If grave disorder arises, the Speaker must suspend the sitting", neighbour).ok, true);
+
+    const joined = "If the House is adjourned and an emergency has occurred and it is necessary for arrangements to be made, the Speaker may postpone the sitting.";
+    assert.equal(check("If the House is adjourned and an emergency has occurred, the Speaker may postpone the sitting", joined).ok, false);
+    assert.equal(check("If the House is adjourned and an emergency has occurred and it is necessary for arrangements to be made, the Speaker may postpone the sitting", joined).ok, true);
+
+    const only = "A motion may be moved only if notice of it appears on the Order Paper.";
+    assert.equal(check("A motion may be moved if notice of it appears on the Order Paper", only).ok, false);
+    const except = "The Speaker must suspend the sitting except when the House is in committee.";
+    assert.equal(check("The Speaker must suspend the sitting when the House is in committee", except).ok, false);
+
+    const provided = "The Speaker may postpone the sitting, provided that a sitting is not postponed for more than seven days.";
+    assert.equal(check("The Speaker may postpone the sitting", provided).ok, false);
+    const long = "A member may cast a proxy vote, as long as the member has been given authority to do so.";
+    assert.equal(check("A member may cast a proxy vote", long).ok, false);
+    assert.equal(check("A member may cast a proxy vote, as long as the member has been given authority to do so", long).ok, true);
+
+    const unaligned = "If the House does not agree to the motion, a nomination does not require written notice.";
+    assert.equal(check("The permission of the Speaker.", unaligned).ok, false);
+
+    const delivered = "Following the speech, written notice of the instruction must be delivered to the Clerk.";
+    assert.equal(check("Following the speech, written notice of the instruction is delivered to the Clerk", delivered).codes[0], "fidelity_duty");
+    const scheduled = "The matter is to be included in a local bill rather than a finance bill.";
+    assert.equal(check("The matter may be included in a local bill rather than a finance bill", scheduled).codes[0], "fidelity_duty");
+
+    const earlier = "The proceedings other than during the hearing of evidence are not open to the public and remain strictly confidential until the committee reports.";
+    assert.equal(check("The proceedings remain strictly confidential until the committee reports", earlier).ok, false);
+
+    const lead = "If an instruction relates only to the time for report,—\n\n(a) the member must, on moving the motion, inform the House.";
+    assert.equal(check("The member must, on moving the motion, inform the House", lead, "SO 9").ok, false);
+    assert.equal(check("If an instruction relates only to the time for report, the member must, on moving the motion, inform the House", lead, "SO 9").ok, true);
+
+    const whenever = "The Speaker is responsible for ruling whenever any question arises as to the interpretation of a Standing Order.";
+    assert.equal(check(whenever.slice(0, -1), whenever).ok, true);
+    const where = "If the Government intends for the treaty to be implemented through a bill, the committee must draw this to the attention of the House.";
+    assert.equal(check("The committee must draw this to the attention of the House in cases where the Government plans to implement the treaty by a bill", where).ok, true);
+  } finally {
+    if (selector === undefined) delete process.env[FIDELITY_STRUCTURE_ENV];
+    else process.env[FIDELITY_STRUCTURE_ENV] = selector;
+    if (parser === undefined) delete process.env[PARSER_ENV];
+    else process.env[PARSER_ENV] = parser;
   }
 });

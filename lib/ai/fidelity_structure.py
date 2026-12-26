@@ -1,14 +1,43 @@
 """Whether a claim kept a condition, exception or duty in the dependency structure.
 
 The tokens come from lib/ai/dependency_parser.py. This module does not load a
-second parser. A missing or broken parse does not invent a withhold.
+second parser. When the parser cannot run, a structured source is withheld.
 """
 import json
+import os
+import platform
 import re
 import sys
 from pathlib import Path
 
+sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+
+def _vendor_packages():
+    """The cp313 tree the combined reader loads when the interpreter has no pinned spaCy."""
+    current = os.path.dirname(os.path.abspath(__file__))
+    while True:
+        root = os.path.join(current, "vendor", "spacy-3.8.21")
+        if os.path.isdir(root):
+            folder = os.path.join(root, f"cp{sys.version_info.major}{sys.version_info.minor}")
+            if os.path.isdir(os.path.join(folder, "spacy")) and os.path.isdir(os.path.join(folder, "en_core_web_sm")):
+                machine = platform.machine().lower()
+                arch = "x86_64" if machine in {"x86_64", "amd64"} else machine
+                tag = f"cpython-{sys.version_info.major}{sys.version_info.minor}-{arch}"
+                if any(name.endswith(".so") and tag in name for _dir, _names, names in os.walk(folder) for name in names):
+                    return folder
+            return None
+        parent = os.path.dirname(current)
+        if parent == current:
+            return None
+        current = parent
+
+
+_packages = _vendor_packages()
+if _packages and _packages not in sys.path:
+    sys.path.insert(0, _packages)
+
 from dependency_parser import load_parser, record
 
 _nlp = None
@@ -238,38 +267,55 @@ def duty_of(tokens, verb):
         return "no_duty"
     if has("will"):
         return "prohibition" if neg else "future"
-    head = tokens[verb.head] if verb.head < len(tokens) else verb
+    head = tokens[verb.head] if 0 <= verb.head < len(tokens) else verb
     if verb.dep == "xcomp" and head.lemma in ("require", "need"):
         head_neg = any(k.dep == "neg" for k in kids(tokens, head.i))
         return "no_duty" if head_neg else "obligation"
+    # "is to be" is a duty on the infinitive, read from the auxiliaries of that verb.
+    if verb.dep == "xcomp" and head.lemma == "be" and has("to"):
+        return "prohibition" if neg else "obligation"
     return "declarative"
 
 
+def part_ids(tokens, node, sibling_ids):
+    ids = set()
+
+    def walk(index):
+        if index in ids:
+            return
+        ids.add(index)
+        for token in tokens:
+            if token.head != index or token.i == index:
+                continue
+            if token.dep == "conj" and token.i in sibling_ids:
+                continue
+            walk(token.i)
+
+    walk(node.i)
+    return ids
+
+
 def parts_of(tokens, head):
-    # split on direct conj
+    # Each conjunct of the qualifier is its own part. A conjunct's subtree is not
+    # also the head's subtree, or the later part is emptied.
     nodes = [head]
-    for k in kids(tokens, head.i):
-        if k.dep == "conj":
-            nodes.append(k)
+    for child in kids(tokens, head.i):
+        if child.dep == "conj":
+            nodes.append(child)
+    sibling_ids = {node.i for node in nodes}
     parts = []
     for node in nodes:
-        # lemmas in subtree excluding nested conj subtrees of other parts and the mark
-        excluded = set()
-        for other in nodes:
-            if other.i != node.i:
-                for t in subtree(tokens, other.i):
-                    excluded.add(t.i)
         lemmas = []
         texts = []
-        for t in subtree(tokens, node.i):
-            if t.i in excluded:
+        for token in tokens:
+            if token.i not in part_ids(tokens, node, sibling_ids):
                 continue
-            if t.dep in ("mark", "punct", "cc") or t.i == head.i and t.dep == "mark":
+            if token.dep in ("mark", "punct", "cc"):
                 continue
-            if t.dep == "mark":
-                continue
-            lemmas.append(t.lemma)
-            texts.append(t.text)
+            lemmas.append(token.lemma)
+            texts.append(token.text)
+        if not content_lemmas(lemmas):
+            continue
         parts.append((lemmas, " ".join(texts)))
     return parts
 
@@ -283,10 +329,30 @@ def mark_in(tokens, head):
 
 def add_qual(out, tokens, head, kind):
     ps = parts_of(tokens, head)
-    lemmas = [w for p in ps for w in p[0]]
+    lemmas = [word for part in ps for word in part[0]]
     if opinion_only(lemmas):
         return
-    out.append({"kind": kind, "parts": ps, "carry": "attached"})
+    exclusive = any(token.dep == "advmod" and token.lemma == "only" for token in subtree(tokens, head.i))
+    out.append({"kind": kind, "parts": ps, "carry": "attached", "exclusive": exclusive})
+
+
+def local_subtree(tokens, verb):
+    """The verb's subtree, without a later coordinated predicate that has its own subject."""
+    ids = set()
+
+    def walk(index):
+        if index in ids:
+            return
+        ids.add(index)
+        for token in tokens:
+            if token.head != index or token.i == index:
+                continue
+            if token.dep == "conj" and any(child.dep in ("nsubj", "nsubjpass") for child in kids(tokens, token.i)):
+                continue
+            walk(token.i)
+
+    walk(verb.i)
+    return [token for token in tokens if token.i in ids]
 
 
 def qualifiers_of(tokens, verb):
@@ -325,16 +391,52 @@ def qualifiers_of(tokens, verb):
                 add_qual(out, tokens, child, "condition")
                 for t in subtree(tokens, child.i):
                     covered.add(t.i)
-        elif child.dep == "acl" and child.lemma == "provide":
-            # "provided" introduces the following circumstance.
-            add_qual(out, tokens, child, "condition")
-            for t in subtree(tokens, child.i):
-                covered.add(t.i)
+        elif child.lemma == "provide" and child.dep in ("prep", "advcl", "acl"):
+            # "provided that" is a marker whose complement is the condition clause.
+            clause = next((item for item in kids(tokens, child.i) if item.dep in ("pcomp", "ccomp", "advcl")), None)
+            add_qual(out, tokens, clause or child, "condition")
+            for token in subtree(tokens, child.i):
+                covered.add(token.i)
+        elif child.dep == "advmod":
+            # A finite clause hanging from a degree modifier ("as … as") is a condition.
+            for item in kids(tokens, child.i):
+                if item.dep != "advcl" or item.pos != "VERB":
+                    continue
+                if not any(token.dep == "mark" for token in kids(tokens, item.i)):
+                    continue
+                add_qual(out, tokens, item, "condition")
+                for token in subtree(tokens, item.i):
+                    covered.add(token.i)
+        elif child.dep == "prep":
+            for obj in kids(tokens, child.i):
+                if obj.dep != "pobj":
+                    continue
+                for rel in kids(tokens, obj.i):
+                    if rel.dep != "relcl":
+                        continue
+                    mark = mark_in(tokens, rel)
+                    kind = kind_of(mark) if mark else None
+                    if not kind:
+                        continue
+                    add_qual(out, tokens, rel, kind)
+                    for token in subtree(tokens, rel.i):
+                        covered.add(token.i)
         elif child.dep == "conj" and child.pos == "AUX":
             # A copular continuation ("provided ... are in the Chamber") keeps the circumstance on this verb.
             add_qual(out, tokens, child, "condition")
-    for t in subtree(tokens, verb.i):
+    for t in local_subtree(tokens, verb):
         if t.i in covered:
+            continue
+        if t.dep == "prep" and t.lemma in EXC_MARK:
+            host = t
+            host_lemmas = [item.lemma for item in subtree(tokens, t.i)]
+            if opinion_only(host_lemmas):
+                nxt = next((item for item in kids(tokens, verb.i) if item.i > t.i and item.dep == "prep"), None)
+                if nxt:
+                    host = nxt
+            add_qual(out, tokens, host, "exception")
+            for item in subtree(tokens, host.i):
+                covered.add(item.i)
             continue
         if t.dep == "prep" and t.lemma == "on":
             pobj = next((k for k in kids(tokens, t.i) if k.dep in ("pobj", "pcomp")), None)
@@ -358,14 +460,19 @@ def main_verbs(tokens):
         return []
     root = next((t for t in tokens if t.dep == "ROOT" or t.head == t.i), tokens[0])
     verbs = []
+    def modal(tok):
+        return any(child.dep in ("aux", "auxpass") and child.lemma in {"must", "shall", "should", "may", "can", "will", "need"} for child in kids(tokens, tok.i))
+
     def add(tok):
         if tok.pos not in ("VERB", "AUX"):
             return
-        compelled = next((k for k in kids(tokens, tok.i) if k.dep == "xcomp" and k.pos == "VERB" and tok.lemma in ("require", "need")), None)
-        verbs.append(compelled or tok)
-        for k in kids(tokens, tok.i):
-            if k.dep == "conj" and k.pos == "VERB":
-                add(k)
+        compelled = next((child for child in kids(tokens, tok.i) if child.dep == "xcomp" and child.pos == "VERB" and tok.lemma in ("require", "need")), None)
+        scheduled = next((child for child in kids(tokens, tok.i) if child.dep == "xcomp" and child.pos == "VERB" and tok.lemma == "be" and any(item.lemma == "to" and item.dep == "aux" for item in kids(tokens, child.i))), None)
+        carried = next((child for child in kids(tokens, tok.i) if child.dep == "ccomp" and child.pos == "VERB" and modal(child) and not modal(tok)), None)
+        verbs.append(compelled or scheduled or carried or tok)
+        for child in kids(tokens, tok.i):
+            if child.dep == "conj" and child.pos == "VERB":
+                add(child)
     if root.pos in ("VERB", "AUX"):
         add(root)
     return verbs
@@ -420,18 +527,32 @@ def matrix_verbs(tokens, root):
 def condition_from_root(tokens, root, matrix):
     skip = set()
     for verb in matrix:
-        for t in subtree(tokens, verb.i):
-            skip.add(t.i)
-    lemmas = []
-    texts = []
-    for t in subtree(tokens, root.i):
-        if t.i in skip or t.dep in ("mark", "punct"):
+        for token in subtree(tokens, verb.i):
+            skip.add(token.i)
+    nodes = [root]
+    for child in kids(tokens, root.i):
+        if child.dep == "conj" and child.i not in skip:
+            nodes.append(child)
+    sibling = {node.i for node in nodes}
+    parts = []
+    for node in nodes:
+        if node.i in skip:
             continue
-        lemmas.append(t.lemma)
-        texts.append(t.text)
-    if opinion_only(lemmas):
+        lemmas = []
+        texts = []
+        for token in tokens:
+            if token.i not in part_ids(tokens, node, sibling) or token.i in skip:
+                continue
+            if token.dep in ("mark", "punct", "cc"):
+                continue
+            lemmas.append(token.lemma)
+            texts.append(token.text)
+        if content_lemmas(lemmas):
+            parts.append((lemmas, " ".join(texts)))
+    if not parts or opinion_only([word for part in parts for word in part[0]]):
         return None
-    return {"kind": "condition", "parts": [(lemmas, " ".join(texts))], "carry": "attached"}
+    exclusive = any(token.dep == "advmod" and token.lemma == "only" and token.i not in skip for token in subtree(tokens, root.i))
+    return {"kind": "condition", "parts": parts, "carry": "attached", "exclusive": exclusive}
 
 
 def analyse(text):
@@ -443,12 +564,23 @@ def analyse(text):
         forced = matrix_verbs(tokens, root)
         if forced:
             inherited = condition_from_root(tokens, root, forced)
-    verbs = forced or main_verbs(tokens)
+    verbs = list(forced or main_verbs(tokens))
+    chosen = {verb.i for verb in verbs}
+    stray = []
+    for token in tokens:
+        if token.i in chosen or token.pos != "VERB":
+            continue
+        if any(child.dep == "aux" and child.lemma in {"must", "shall", "should"} for child in kids(tokens, token.i)):
+            stray.append(token)
+            verbs.append(token)
+            chosen.add(token.i)
+    if inherited is None and root and mark and kind_of(mark.lemma) == "condition" and stray:
+        inherited = condition_from_root(tokens, root, stray)
     preds = []
     for verb in verbs:
         qids = qual_ids(tokens, verb)
         quals = qualifiers_of(tokens, verb)
-        if inherited and not any(q["kind"] == "condition" for q in quals):
+        if inherited and not any(qualifier.get("parts") == inherited["parts"] for qualifier in quals):
             quals = [inherited, *quals]
         preds.append({
             "lemma": verb.lemma,
@@ -459,6 +591,20 @@ def analyse(text):
             "tokens": tokens,
             "verb": verb,
         })
+    # An exception on an earlier coordinated verb also qualifies the later verb.
+    by_index = {pred["verb"].i: pred for pred in preds}
+    for pred in preds:
+        if pred["verb"].dep != "conj":
+            continue
+        earlier = by_index.get(pred["verb"].head)
+        if not earlier:
+            continue
+        for qualifier in earlier["quals"]:
+            if qualifier["kind"] != "exception":
+                continue
+            if any(item["kind"] == "exception" and item["parts"] == qualifier["parts"] for item in pred["quals"]):
+                continue
+            pred["quals"].append(qualifier)
     return preds
 
 
@@ -483,8 +629,11 @@ def broken(text):
 def carry_attached(source_q, claim_pred):
     if broken(claim_pred["text"]):
         return False
-    same = [q for q in claim_pred["quals"] if q["kind"] == source_q["kind"] or (source_q["kind"] == "condition" and q["kind"] == "exception") or (source_q["kind"] == "exception" and q["kind"] == "condition")]
+    same = [qualifier for qualifier in claim_pred["quals"] if qualifier["kind"] == source_q["kind"]]
     if not same:
+        return False
+    # "only if" is not kept by a bare "if", and the marker has to be on the claim's own qualifier.
+    if source_q.get("exclusive") and not any(qualifier.get("exclusive") for qualifier in same):
         return False
     have_lemmas = [w for q in same for p in q["parts"] for w in p[0]]
     have_text = " ".join(p[1] for q in same for p in q["parts"])
@@ -511,16 +660,22 @@ def carry_any(source_q, claim_preds):
     return True
 
 
+def predicate_words(pred):
+    words = list(pred["args"])
+    for qualifier in pred["quals"]:
+        for lemmas, _text in qualifier["parts"]:
+            words.extend(lemmas)
+    return set(content_lemmas(words))
+
+
 def align_score(claim, source):
     if claim["lemma"] == source["lemma"]:
         base = 12
     else:
         base = 0
     shared = set(claim["args"]) & set(source["args"])
-    # Sentence content keeps a paraphrase on the provision sentence it restates.
-    claim_all = set(content_lemmas(claim["text"].lower().split()))
-    source_all = set(content_lemmas(source["text"].lower().split()))
-    overlap = len(claim_all & source_all)
+    # Overlap uses this predicate's own arguments and qualifiers, not the whole sentence.
+    overlap = len(predicate_words(claim) & predicate_words(source))
     if base == 0 and len(shared) < 2 and overlap < 3:
         return 0
     return base + len(shared) + overlap + (4 if claim["duty"] == source["duty"] else 0)
@@ -543,6 +698,24 @@ def check_counted(answer, content, label):
         preds = analyse(sent)
         sent_preds.append(preds)
         source_preds.append(preds)
+    # A preceding sentence that is only a condition qualifies the next sentence.
+    for index, preds in enumerate(sent_preds):
+        if index == 0 or not preds:
+            continue
+        previous = parse(sources[index - 1])
+        root, mark = root_mark(previous)
+        if not root or not mark or not kind_of(mark.lemma) or matrix_verbs(previous, root):
+            continue
+        qualifier = condition_from_root(previous, root, [])
+        if not qualifier:
+            qualifier = {"kind": "condition", "parts": [([token.lemma for token in previous], sources[index - 1])], "carry": "attached", "exclusive": False}
+        # A bare following statement is its own sentence. The fragment qualifies a later duty.
+        for pred in preds:
+            if pred["duty"] == "declarative":
+                continue
+            if any(item["kind"] == "condition" for item in pred["quals"]):
+                continue
+            pred["quals"].append(qualifier)
     # neighbour: contrastive following sentence qualifies the previous
     for i, preds in enumerate(sent_preds):
         if i + 1 >= len(sources):
@@ -562,13 +735,20 @@ def check_counted(answer, content, label):
     claim_preds = []
     for sent in claim_sents:
         claim_preds.extend(analyse(sent))
+    def source_scope():
+        duties = [pred["duty"] for preds in source_preds for pred in preds]
+        quals = [qual for preds in source_preds for pred in preds for qual in pred["quals"]]
+        return duties, quals
+
     if not claim_preds:
-        # no predicate: a bare answer drops a duty when the source has one
-        duties = [p["duty"] for preds in source_preds for p in preds]
-        if any(d in ("obligation", "prohibition", "future", "no_duty") for d in duties):
+        duties, quals = source_scope()
+        if any(duty in ("obligation", "prohibition", "future", "no_duty") for duty in duties):
             return "fidelity_duty", 0
+        if quals:
+            return "fidelity_condition", 0
         return None, 0
     codes = []
+    aligned = False
     for claim in claim_preds:
         best = None
         best_score = 0
@@ -580,6 +760,7 @@ def check_counted(answer, content, label):
                     best = source
         if not best:
             continue
+        aligned = True
         if duty_dropped(best["duty"], claim["duty"]):
             codes.append("fidelity_duty")
             continue
@@ -590,6 +771,10 @@ def check_counted(answer, content, label):
                 ok = carry_attached(qual, claim)
             if not ok:
                 codes.append("fidelity_condition" if qual["kind"] == "condition" else "fidelity_exception")
+    if not aligned:
+        duties, quals = source_scope()
+        if any(duty in ("obligation", "prohibition", "future", "no_duty") for duty in duties) or quals:
+            codes.append("fidelity_duty" if any(duty != "declarative" for duty in duties) else "fidelity_condition")
     return (codes[0] if codes else None), len(claim_preds)
 
 
@@ -625,7 +810,7 @@ def main():
             payload = json.loads(line)
             result = decide(str(payload.get("answer") or ""), payload.get("authorities") or [])
         except Exception:
-            result = {"ok": True, "claims": 0, "codes": []}
+            result = {"ok": False, "claims": 0, "codes": ["fidelity_unparsed"]}
         sys.stdout.write(json.dumps(result, ensure_ascii=False))
         sys.stdout.write("\n")
         sys.stdout.flush()

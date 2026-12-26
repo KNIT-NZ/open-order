@@ -1,10 +1,11 @@
 /**
  * Withhold-only fidelity check. Active only when OPEN_ORDER_FIDELITY_STRUCTURE is exactly "1".
  * The decision reads the dependency structure from lib/ai/dependency_parser.py.
- * Selector-off does not start the parser. A failed parse does not withhold and does not edit text.
+ * Selector-off does not start the parser. An unavailable parse withholds a structured source.
  */
-import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
-import { readSync, writeSync } from "node:fs";
+import { spawn, spawnSync, type ChildProcessWithoutNullStreams } from "node:child_process";
+import { existsSync, readSync, writeSync } from "node:fs";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const FIDELITY_STRUCTURE_ENV = "OPEN_ORDER_FIDELITY_STRUCTURE";
@@ -35,8 +36,55 @@ function scriptPath(): string {
   return fileURLToPath(new URL("fidelity_structure.py", import.meta.url));
 }
 
+const PIN_PROBE = [
+  "import importlib.metadata as metadata",
+  "try:",
+  "    ok = metadata.version('spacy') == '3.8.21' and metadata.version('en-core-web-sm') == '3.8.0'",
+  "except metadata.PackageNotFoundError:",
+  "    ok = False",
+  "raise SystemExit(0 if ok else 1)",
+].join("\n");
+
+function bundledPython(): string | null {
+  let dir = path.dirname(fileURLToPath(import.meta.url));
+  while (true) {
+    const candidate = path.join(dir, "vendor", "cpython-3.13", "bin", "python3.13");
+    if (existsSync(candidate)) return candidate;
+    const parent = path.dirname(dir);
+    if (parent === dir) return null;
+    dir = parent;
+  }
+}
+
+function interpreterHasPin(command: string): boolean {
+  const probe = spawnSync(command, ["-c", PIN_PROBE], { encoding: "utf8", timeout: 30000 });
+  return probe.status === 0;
+}
+
+let selectedInterpreter: string | null = null;
+
+/** The configured interpreter, or the bundled 3.13 when python3 cannot load the pin. */
+export function parserCommand(): string {
+  const configured = process.env.OPEN_ORDER_DEPENDENCY_PARSER;
+  if (configured) return configured;
+  if (selectedInterpreter) return selectedInterpreter;
+  selectedInterpreter = interpreterHasPin("python3") ? "python3" : (bundledPython() ?? "python3");
+  return selectedInterpreter;
+}
+
 function command(): string {
-  return process.env.OPEN_ORDER_DEPENDENCY_PARSER || "python3";
+  return parserCommand();
+}
+
+const MARK = /\b(?:if|unless|except|provided|whenever|must|shall|should|may|will)\b/i;
+
+function sourceStructured(authorities: readonly FidelityStructureAuthority[]): boolean {
+  return authorities.some((authority) => MARK.test(String(authority.sectionContent ?? "")));
+}
+
+function unavailable(authorities: readonly FidelityStructureAuthority[]): FidelityStructureResult {
+  if (!sourceStructured(authorities)) return { ...KEPT };
+  return { ok: false, claims: 0, codes: ["fidelity_unparsed"] };
 }
 
 function startWorker(): Worker | null {
@@ -102,10 +150,10 @@ function readResult(current: Worker): FidelityStructureResult | null {
 
 function ask(answerText: string, authorities: readonly FidelityStructureAuthority[]): FidelityStructureResult {
   const current = ensure();
-  if (!current) return { ...KEPT };
+  if (!current) return unavailable(authorities);
   try {
     const input = current.child.stdin as ChildProcessWithoutNullStreams["stdin"] & { _handle?: { fd?: number } };
-    if (typeof input._handle?.fd !== "number") return { ...KEPT };
+    if (typeof input._handle?.fd !== "number") return unavailable(authorities);
     writeSync(input._handle.fd, `${JSON.stringify({
       answer: answerText,
       authorities: authorities.map((authority) => ({
@@ -114,14 +162,14 @@ function ask(answerText: string, authorities: readonly FidelityStructureAuthorit
         documentCorpus: authority.documentCorpus ?? "",
       })),
     })}\n`);
-    return readResult(current) ?? { ...KEPT };
+    return readResult(current) ?? unavailable(authorities);
   } catch {
     worker = null;
-    return { ...KEPT };
+    return unavailable(authorities);
   }
 }
 
-/** Kept when the selector is off, the parse cannot run, or the claim kept the structure. */
+/** Kept when the selector is off. An unavailable parse does not count as a checked serve. */
 export function checkFidelityStructure(input: {
   answerText: string;
   authorities: readonly FidelityStructureAuthority[];
