@@ -239,6 +239,7 @@ def parser():
 def parse(text):
     rows = record(parser()(text))
     tokens = []
+    cursor = 0
     for row in rows:
         token = Tok.__new__(Tok)
         token.i = row["i"]
@@ -248,6 +249,11 @@ def parse(text):
         token.dep = row["dep"]
         token.head = row["head"]
         token.morph = str(row.get("morph") or "")
+        found = text.find(token.text, cursor)
+        token.gap_before = ""
+        if found >= 0:
+            token.gap_before = text[cursor:found]
+            cursor = found + len(token.text)
         tokens.append(token)
     return tokens
 
@@ -329,6 +335,8 @@ def parts_of(tokens, head):
     sibling_ids = {node.i for node in nodes}
     parts = []
     for node in nodes:
+        if outside_later_clause(tokens, head, node):
+            continue
         lemmas = []
         texts = []
         for token in tokens:
@@ -340,8 +348,8 @@ def parts_of(tokens, head):
             texts.append(token.text)
         if not content_lemmas(lemmas):
             # A conjunct of a pronoun stays a part even when the pronoun is shorter than three letters.
-            head = tokens[node.head] if node.dep == "conj" and 0 <= node.head < len(tokens) else None
-            if node.dep == "conj" and (node.pos == "PRON" or (head and head.pos == "PRON")):
+            parent = tokens[node.head] if node.dep == "conj" and 0 <= node.head < len(tokens) else None
+            if node.pos == "PRON" or (node.dep == "conj" and parent and parent.pos == "PRON"):
                 parts.append((lemmas, " ".join(texts), "PRON"))
             continue
         parts.append((lemmas, " ".join(texts), node.pos))
@@ -353,6 +361,17 @@ def mark_in(tokens, head):
         if t.dep in ("mark", "advmod", "prep") and kind_of(t.lemma):
             return t.lemma
     return None
+
+
+def outside_later_clause(tokens, head, node):
+    """A later clause with its own subject and a duty is not a part of this qualifier."""
+    if node.i == head.i:
+        return False
+    if node.pos not in ("VERB", "AUX"):
+        return False
+    if not own_subject(tokens, node):
+        return False
+    return duty_modal(tokens, node)
 
 
 def add_qual(out, tokens, head, kind):
@@ -596,6 +615,30 @@ def nonfinite(token):
 
 
 CLOSERS = {",", ";", ":", "—", "–", "--", "-", ")", "]", "}"}
+DUTY_MODALS = {"must", "shall", "should", "may", "can", "could", "might", "will"}
+
+
+def duty_modal(tokens, token):
+    return any(child.dep in ("aux", "auxpass") and child.lemma in DUTY_MODALS for child in kids(tokens, token.i))
+
+
+def is_closer(tokens, token):
+    """An ASCII hyphen is a dash only when it is not a range between numerals."""
+    if token.text not in CLOSERS:
+        return False
+    if token.text == "-":
+        before = tokens[token.i - 1] if token.i > 0 else None
+        after = tokens[token.i + 1] if token.i + 1 < len(tokens) else None
+        if before is not None and after is not None and before.pos == "NUM" and after.pos == "NUM":
+            return False
+        if before is not None and before.pos == "NUM" and (after is None or after.pos == "NUM"):
+            return False
+        if before is not None and after is not None and before.text[-1:].isalpha() and after.text[:1].isalpha():
+            joined_before = getattr(token, "gap_before", " ") == ""
+            joined_after = getattr(after, "gap_before", " ") == ""
+            if joined_before and joined_after:
+                return False
+    return True
 
 
 def finite_provided(tokens, marker):
@@ -606,8 +649,11 @@ def finite_provided(tokens, marker):
     if subject is None:
         return False
     for token in tokens:
-        if subject.i < token.i < marker.i and token.text in CLOSERS:
+        if subject.i < token.i < marker.i and is_closer(tokens, token):
             return False
+    after = next((token for token in tokens if token.i > marker.i), None)
+    if after is not None and after.text == ":":
+        return False
     return True
 
 
@@ -627,7 +673,7 @@ def participle_closed(tokens, marker):
         nxt = next((token for token in tokens if token.i > index), None)
         if nxt is None:
             return True
-        if nxt.text in CLOSERS:
+        if is_closer(tokens, nxt):
             return True
         if nxt.pos == "PUNCT" or nxt.dep == "punct":
             index = nxt.i
@@ -639,7 +685,40 @@ def participle_closed(tokens, marker):
             subject = next((k for k in kids(tokens, nxt.i) if k.dep in ("nsubj", "nsubjpass")), None)
             if subject is None or subject.i <= marker.i or subject.i == noun.i:
                 return True
+        # An adjunct already closed the participle. A following clause with its own
+        # subject is the matrix, not a condition opened by that participle.
+        if index > marker.i and nxt.pos in ("DET", "NOUN", "PROPN", "PRON"):
+            later = next((token for token in tokens if token.i >= nxt.i and token.pos in ("VERB", "AUX") and token.dep not in ("aux", "auxpass")), None)
+            if later is not None and noun.dep in ("nsubj", "nsubjpass") and noun.head == later.i:
+                return True
         return False
+
+
+def nominal_predicate_after(tokens, marker, obj):
+    """A joined-noun condition can end in a predicate the parser tagged as a noun."""
+    last = None
+    for token in tokens:
+        if token.i <= obj.i:
+            continue
+        if token.text == "." or token.text in {",", ";", ":"}:
+            break
+        if token.pos in ("PUNCT", "SYM", "DET", "CCONJ", "NUM") or token.dep in ("punct", "det", "cc", "amod", "compound"):
+            continue
+        last = token
+    if last is None:
+        return False
+    if last.pos in ("VERB", "AUX"):
+        return True
+    if last.pos in ("NOUN", "ADJ") and last.dep in ("conj", "dobj", "ROOT", "ccomp", "xcomp", "advcl"):
+        # A plural or bare noun that closes the phrase after another noun is read as its predicate
+        # only when it is not itself introduced as a coordinated noun.
+        before = tokens[last.i - 1] if last.i > 0 else None
+        if before is not None and before.dep == "cc":
+            return False
+        if before is not None and before.pos == "DET":
+            return False
+        return True
+    return False
 
 
 def object_only(tokens, marker):
@@ -658,6 +737,11 @@ def object_only(tokens, marker):
             break
         if token.pos in ("VERB", "AUX") and token.i not in inside:
             return False
+    if nominal_predicate_after(tokens, marker, obj):
+        return False
+    for token in tokens:
+        if token.i in inside and token.pos in ("VERB", "AUX") and token.dep in ("relcl", "acl", "ccomp", "xcomp"):
+            return False
     return True
 
 
@@ -667,11 +751,20 @@ def clause_after_provided(tokens, marker):
     A participle, including one with an adverbial adjunct, does not open a condition.
     A later coordinated predicate is not chosen over the first one.
     """
-    if finite_provided(tokens, marker) or participle_closed(tokens, marker) or object_only(tokens, marker):
+    if finite_provided(tokens, marker) or participle_closed(tokens, marker):
         return None
+    if object_only(tokens, marker):
+        obj = next((k for k in kids(tokens, marker.i) if k.i > marker.i and k.dep in ("dobj", "pobj")), None)
+        if obj is None:
+            return None
+        determined = any(k.dep == "det" for k in kids(tokens, obj.i))
+        joined = any(k.dep == "conj" for k in kids(tokens, obj.i))
+        if not determined and not joined:
+            return None
+        return obj
     after = next((token for token in tokens if token.i > marker.i), None)
     # A colon immediately after "provided" closes that word. The clause follows it.
-    if after is not None and after.text in CLOSERS and after.text != ":":
+    if after is not None and is_closer(tokens, after) and after.text != ":":
         return None
     nxt = next_content(tokens, marker.i)
     if nxt is None:
@@ -696,7 +789,7 @@ def clause_after_provided(tokens, marker):
         for token in tokens:
             if token.i <= nxt.i:
                 continue
-            if token.text == "." or token.text in CLOSERS:
+            if token.text == "." or is_closer(tokens, token):
                 break
             if token.pos in ("NOUN", "PROPN", "PRON"):
                 follows = token
@@ -721,7 +814,28 @@ def clause_after_provided(tokens, marker):
     if subject is None:
         return None
     head = tokens[subject.head] if 0 <= subject.head < len(tokens) else None
+    if head and head.i > subject.i and head.dep in ("relcl", "acl"):
+        later = next((item for item in tokens if item.i > head.i and item.pos in ("VERB", "AUX") and item.dep not in ("aux", "auxpass", "relcl", "acl") and not duty_modal(tokens, item)), None)
+        if later is not None:
+            head = None
     if head and head.i > subject.i and head.i != marker.i and head.pos in ("VERB", "AUX", "NOUN", "ADJ", "PROPN"):
+        # A leading joined-noun condition can close on a predicate the parser tagged as a noun,
+        # while the subject noun is hung from the later matrix.
+        if earlier_matrix(tokens, marker) is None:
+            comma = next((token for token in tokens if subject.i < token.i < head.i and token.text in {",", ";", ":"}), None)
+            if comma is not None or (duty_modal(tokens, head) and own_subject(tokens, head)):
+                limit = comma.i if comma is not None else clause_start(tokens, head)
+                inner = None
+                for token in tokens:
+                    if subject.i < token.i < limit and token.pos in ("NOUN", "VERB", "AUX", "ADJ"):
+                        before = tokens[token.i - 1]
+                        if before.dep == "cc" or before.pos == "DET":
+                            continue
+                        if token.dep == "compound" and token.pos == "NOUN":
+                            continue
+                        inner = token
+                if inner is not None and any(item.dep == "cc" and subject.i < item.i < inner.i for item in tokens):
+                    return inner
         return head
     for token in tokens:
         if token.i <= subject.i:
@@ -729,6 +843,10 @@ def clause_after_provided(tokens, marker):
         if token.text == ".":
             break
         if token.pos in ("VERB", "AUX") and token.i != marker.i:
+            if token.dep in ("relcl", "acl"):
+                later = next((item for item in tokens if item.i > token.i and item.pos in ("VERB", "AUX") and item.dep not in ("aux", "auxpass", "relcl", "acl") and not duty_modal(tokens, item)), None)
+                if later is not None:
+                    continue
             return token
     for token in tokens:
         if token.i <= subject.i:
@@ -754,9 +872,34 @@ def marker_outside(tokens, marker, mark):
     return False
 
 
+def embedded_clause(tokens, predicate, token):
+    """A relative or complement clause inside the condition."""
+    if predicate is None or token.i <= predicate.i:
+        return False
+    if duty_modal(tokens, token):
+        return False
+    if token.dep in ("relcl", "acl", "ccomp", "xcomp"):
+        return True
+    seen = set()
+    cursor = token.head
+    while 0 <= cursor < len(tokens) and cursor not in seen and cursor != predicate.i:
+        seen.add(cursor)
+        host = tokens[cursor]
+        if host.dep in ("relcl", "acl"):
+            return True
+        cursor = host.head
+    # A relative pronoun before this verb, inside the condition, marks a relative clause.
+    for item in tokens:
+        if predicate.i < item.i < token.i and item.lemma in {"which", "who", "whom", "whose"}:
+            return True
+    return False
+
+
 def coordinated_with(tokens, predicate, token):
-    """A conjunct whose head chain stays inside this predicate."""
+    """A conjunct whose head chain stays inside this predicate and is itself a condition."""
     if token.dep != "conj" or predicate is None:
+        return False
+    if duty_modal(tokens, token):
         return False
     seen = set()
     cursor = token.head
@@ -781,8 +924,31 @@ def later_duty(tokens, marker, token, predicate=None):
         return False
     if not own_subject(tokens, token):
         return False
-    if coordinated_with(tokens, predicate, token):
+    if token.dep == "conj" and token.head == marker.i and not duty_modal(tokens, token) and predicate is not None and token.i > predicate.i:
+        comma = any(item.text in {",", ";"} and predicate.i < item.i < token.i for item in tokens)
+        if not comma and any(item.dep == "cc" and predicate.i < item.i < token.i for item in tokens):
+            return False
+    if token.dep == "advcl" and not duty_modal(tokens, token) and predicate is not None and token.head in (predicate.i, marker.i):
         return False
+    if coordinated_with(tokens, predicate, token):
+        leading = earlier_matrix(tokens, marker) is None
+        if leading and not any(item.dep == "cc" and predicate.i < item.i < token.i for item in tokens):
+            return True
+        return False
+    if embedded_clause(tokens, predicate, token):
+        if token.dep == "ccomp" and duty_modal(tokens, token) and earlier_matrix(tokens, marker) is None:
+            return True
+        if token.dep == "ccomp" and duty_modal(tokens, token):
+            introduced = any(item.lemma == "that" and predicate is not None and predicate.i < item.i < token.i for item in tokens)
+            if not introduced:
+                return True
+        return False
+    # The passive participle of the condition's own auxiliary stays in the condition.
+    if predicate is not None and predicate.pos == "AUX" and (token.head == predicate.i or predicate.head == token.i):
+        subject = next((k for k in kids(tokens, token.i) if k.dep in ("nsubj", "nsubjpass")), None)
+        own = next((k for k in kids(tokens, predicate.i) if k.dep in ("nsubj", "nsubjpass")), None)
+        if subject is None or (own is not None and subject.i == own.i) or predicate.dep in ("aux", "auxpass"):
+            return False
     return True
 
 
@@ -816,19 +982,35 @@ def provided_span(tokens, marker):
             break
         if predicate is not None and token.i > predicate.i:
             opened = True
-        if opened and kind_of(token.lemma) and token.dep in ("mark", "prep", "advmod") and token.text.lower() != "provided":
+        subordinate = token.dep in ("mark", "advmod") and 0 <= token.head < len(tokens) and tokens[token.head].dep == "advcl"
+        if opened and (kind_of(token.lemma) or subordinate) and token.dep in ("mark", "prep", "advmod") and token.text.lower() != "provided":
+            clause = tokens[token.head] if 0 <= token.head < len(tokens) else None
+            if clause is not None and clause.i > token.i and clause.pos in ("VERB", "AUX") and not duty_modal(tokens, clause) and predicate is not None:
+                host = clause.head
+                if host == predicate.i or host == marker.i or (0 <= host < len(tokens) and tokens[host].head == predicate.i):
+                    continue
             stop = token.i
             break
         if later_duty(tokens, marker, token, predicate) and predicate is not None and token.i > predicate.i:
             stop = min(stop, clause_start(tokens, token))
             break
         if leading and opened and token.head == token.i and token.pos in ("VERB", "AUX"):
+            if predicate is not None and predicate.pos == "AUX" and predicate.head == token.i and not duty_modal(tokens, token):
+                ids.add(token.i)
+                continue
+            if predicate is not None and not duty_modal(tokens, token) and predicate.dep in ("relcl", "acl", "aux", "auxpass"):
+                ids.add(token.i)
+                continue
             stop = min(stop, clause_start(tokens, token))
             break
         if opened and token.i == marker.head and token.pos in ("VERB", "AUX") and token.i != predicate.i:
             stop = min(stop, clause_start(tokens, token))
             break
-        if opened and token.text in {";", ":"} or (leading and opened and token.text in CLOSERS):
+        if opened and token.text in {";", ":"} or (leading and opened and is_closer(tokens, token)):
+            if leading and token.text in {"-", "—", "–", "--"}:
+                paired = next((item for item in tokens if item.i > token.i and item.text == token.text), None)
+                if paired is not None:
+                    continue
             rest = [item for item in tokens if item.i > token.i and item.pos in ("VERB", "AUX") and item.text.lower() != "provided"]
             if rest:
                 stop = token.i
@@ -843,6 +1025,14 @@ def provided_condition(tokens, marker):
     predicate = clause_after_provided(tokens, marker)
     if predicate is None:
         return None
+    # The first predicate of the condition is the earliest one after "provided".
+    if predicate.dep == "conj":
+        earlier_pred = next((token for token in tokens if marker.i < token.i < predicate.i and token.i != predicate.i and (token.pos in ("VERB", "AUX") or (token.pos == "NOUN" and token.head == marker.i and any(item.dep == "cc" and token.i < item.i < predicate.i for item in tokens)))), None)
+        if earlier_pred is not None and earlier_pred.dep not in ("aux", "auxpass"):
+            # Keep a subject noun from being taken as that predicate.
+            nxt = tokens[earlier_pred.i + 1] if earlier_pred.i + 1 < len(tokens) else None
+            if earlier_pred.pos in ("VERB", "AUX") or (nxt is not None and nxt.dep == "cc"):
+                predicate = earlier_pred
     ids = provided_span(tokens, marker)
     if predicate.i not in ids:
         ids.add(predicate.i)
@@ -857,6 +1047,13 @@ def provided_condition(tokens, marker):
         if token.i in ids and token.dep == "conj" and token.i not in seen:
             seen.add(token.i)
             nodes.append(token)
+    # A coordinated predicate inside a leading provided-clause is its own part
+    # even when the parser hangs it from "provided".
+    for token in tokens:
+        if token.i in ids and token.i not in seen and token.i > predicate.i and token.head == marker.i and token.pos in ("VERB", "AUX", "NOUN"):
+            if any(item.dep == "cc" and predicate.i < item.i < token.i for item in tokens):
+                seen.add(token.i)
+                nodes.append(token)
     sibling = {node.i for node in nodes}
     owned = set()
     for node in nodes:
@@ -877,14 +1074,14 @@ def provided_condition(tokens, marker):
                 continue
             lemmas.append(token.lemma)
             texts.append(token.text)
-        pronoun = node.dep == "conj" and (node.pos == "PRON" or (0 <= node.head < len(tokens) and tokens[node.head].pos == "PRON"))
+        pronoun = node.pos == "PRON" or (node.dep == "conj" and 0 <= node.head < len(tokens) and tokens[node.head].pos == "PRON")
         if content_lemmas(lemmas) and not opinion_only(lemmas):
             parts.append((lemmas, " ".join(texts), node.pos))
         elif pronoun and lemmas:
             parts.append((lemmas, " ".join(texts), "PRON"))
     if not parts:
         return None
-    return {"kind": "condition", "parts": parts, "carry": "attached", "exclusive": False, "at": marker.i}
+    return {"kind": "condition", "parts": parts, "carry": "attached", "exclusive": False, "at": marker.i, "object": object_only(tokens, marker)}
 
 
 def earlier_matrix(tokens, marker):
@@ -933,9 +1130,17 @@ def following_qualifiers(tokens, marker, span):
     return out
 
 
+def colon_closed_finite(tokens, marker):
+    subject = next((k for k in kids(tokens, marker.i) if k.dep in ("nsubj", "nsubjpass") and k.i < marker.i), None)
+    after = next((token for token in tokens if token.i > marker.i), None)
+    return subject is not None and after is not None and after.text == ":"
+
+
 def attach_provided(tokens, preds):
     for marker in tokens:
         if marker.text.lower() != "provided":
+            continue
+        if colon_closed_finite(tokens, marker):
             continue
         qualifier = provided_condition(tokens, marker)
         if not qualifier:
@@ -951,6 +1156,12 @@ def attach_provided(tokens, preds):
                 break
             cursor = tokens[cursor].head
         hosts = [h for h in hosts if h not in span]
+        earlier = earlier_matrix(tokens, marker)
+        if earlier is not None and hosts:
+            end = max(span) if span else marker.i
+            separated = any(token.text in {";", ":"} and end <= token.i < hosts[0] for token in tokens)
+            if separated and hosts[0] > marker.i:
+                hosts = [earlier.i]
         if not hosts:
             earlier = earlier_matrix(tokens, marker)
             if earlier is not None and any(pred["verb"].i == earlier.i for pred in preds):
@@ -994,14 +1205,13 @@ def analyse(text):
     if inherited is None and root and mark and kind_of(mark.lemma) == "condition" and stray:
         inherited = condition_from_root(tokens, root, stray)
     for token in tokens:
-        if token.text.lower() == "provided" and object_only(tokens, token):
-            host = earlier_matrix(tokens, token)
-            if host is not None:
-                verbs = [verb for verb in verbs if verb.i != token.i]
-                chosen = {verb.i for verb in verbs}
-                if host.i not in chosen:
-                    verbs.append(host)
-                    chosen.add(host.i)
+        if token.text.lower() == "provided" and colon_closed_finite(tokens, token):
+            later = next((item for item in tokens if item.i > token.i and item.pos in ("VERB", "AUX") and item.dep not in ("aux", "auxpass")), None)
+            verbs = [verb for verb in verbs if verb.i != token.i]
+            chosen = {verb.i for verb in verbs}
+            if later is not None and later.i not in chosen:
+                verbs.append(later)
+                chosen.add(later.i)
             continue
         if token.text.lower() != "provided" or not clause_after_provided(tokens, token):
             continue
@@ -1037,8 +1247,108 @@ def analyse(text):
             "verb": verb,
         })
     attach_provided(tokens, preds)
+    attach_if_object(tokens, preds)
     carry_from_provided(tokens, preds)
+    require_embedded(tokens, preds)
     return preds
+
+
+def require_embedded(tokens, preds):
+    """A relative, complement or subordinate clause inside a condition is its own required part."""
+    for pred in preds:
+        for qualifier in pred["quals"]:
+            if qualifier.get("kind") != "condition" or qualifier.get("object"):
+                continue
+            start = qualifier.get("at")
+            if not isinstance(start, int):
+                continue
+            present = {word.lower() for part in qualifier["parts"] for word in part[1].split()}
+            end = len(tokens)
+            for token in tokens:
+                if token.i <= start:
+                    continue
+                if token.text == ".":
+                    end = token.i
+                    break
+                if token.pos in ("VERB", "AUX") and duty_modal(tokens, token) and own_subject(tokens, token) and token.i != pred["verb"].i:
+                    end = clause_start(tokens, token)
+                    break
+            for token in tokens:
+                if not (start < token.i < end):
+                    continue
+                if token.pos not in ("VERB", "AUX") or token.dep in ("aux", "auxpass"):
+                    continue
+                embedded = token.dep in ("relcl", "acl", "ccomp", "xcomp")
+                if token.dep == "advcl" and any(item.dep in ("mark", "advmod") and item.pos == "SCONJ" for item in kids(tokens, token.i)):
+                    embedded = True
+                if not embedded or duty_modal(tokens, token):
+                    continue
+                # The qualifier's own predicate is not an embedded clause.
+                if token.i == start:
+                    continue
+                # The predicate that opens this qualifier is not embedded in it.
+                opener = next((item for item in tokens if start < item.i < end and item.pos in ("VERB", "AUX") and item.dep not in ("aux", "auxpass", "relcl", "acl")), None)
+                if opener is not None and opener.i == token.i:
+                    continue
+                ids = set()
+                for item in subtree(tokens, token.i):
+                    if item.i >= end:
+                        continue
+                    if item.pos in ("VERB", "AUX") and duty_modal(tokens, item) and own_subject(tokens, item):
+                        continue
+                    ids.add(item.i)
+                cut = [item.i for item in subtree(tokens, token.i) if item.pos in ("VERB", "AUX") and duty_modal(tokens, item) and own_subject(tokens, item)]
+                if cut:
+                    boundary = min(clause_start(tokens, tokens[i]) for i in cut)
+                    ids = {i for i in ids if i < boundary}
+                lemmas = []
+                texts = []
+                for item in tokens:
+                    if item.i in ids and item.dep not in ("mark", "punct", "cc"):
+                        lemmas.append(item.lemma)
+                        texts.append(item.text)
+                content = content_lemmas(lemmas)
+                if not content:
+                    continue
+                if not all(item.lower() in present for item in texts if item.isalpha() and len(item) > 3):
+                    # Only a clause already inside this qualifier is required.
+                    if token.text.lower() not in present:
+                        continue
+                qualifier["parts"].append((lemmas, " ".join(texts), "EMBED"))
+
+
+def attach_if_object(tokens, preds):
+    """An object phrase after "if" keeps the same object phrase as "provided"."""
+    for marker in tokens:
+        if marker.text.lower() != "if":
+            continue
+        obj = next((k for k in kids(tokens, marker.i) if k.i > marker.i and k.pos in ("PRON", "NOUN", "PROPN")), None)
+        if obj is None:
+            obj = next((k for k in tokens if k.i == marker.i + 1 and k.pos in ("PRON", "NOUN", "PROPN")), None)
+        if obj is None:
+            continue
+        determined = any(k.dep == "det" for k in kids(tokens, obj.i))
+        joined = any(k.dep == "conj" for k in kids(tokens, obj.i))
+        if not determined and not joined:
+            continue
+        inside = {item.i for item in subtree(tokens, obj.i)}
+        if any(token.i in inside and token.pos in ("VERB", "AUX") for token in tokens):
+            continue
+        if any(token.i > marker.i and token.pos in ("VERB", "AUX") and token.i not in inside and token.dep not in ("aux", "auxpass") for token in tokens):
+            continue
+        parts = parts_of(tokens, obj)
+        if not parts:
+            continue
+        qualifier = {"kind": "condition", "parts": parts, "carry": "attached", "exclusive": False, "at": marker.i, "object": True}
+        host = earlier_matrix(tokens, marker)
+        for pred in preds:
+            if host is not None and pred["verb"].i != host.i:
+                continue
+            if host is None and pred["verb"].i > marker.i:
+                continue
+            if not any(item["kind"] == "condition" for item in pred["quals"]):
+                pred["quals"].append(qualifier)
+            break
 
 
 def carry_from_provided(tokens, preds):
@@ -1135,7 +1445,12 @@ def carry_attached(source_q, claim_pred):
             if token.i <= start:
                 continue
             if token.pos in ("VERB", "AUX") and own_subject(claim_tokens, token) and token.dep not in ("aux", "auxpass"):
-                if token.dep == "conj" and any(item.i == token.head and item.i == start for item in claim_tokens):
+                if duty_modal(claim_tokens, token) and not duty_modal(claim_tokens, claim_tokens[start] if 0 <= start < len(claim_tokens) else token):
+                    limit = min(limit, clause_start(claim_tokens, token))
+                    break
+                if token.dep == "conj" and not duty_modal(claim_tokens, token):
+                    continue
+                if token.dep in ("relcl", "acl", "ccomp", "xcomp", "advcl") and not duty_modal(claim_tokens, token):
                     continue
                 limit = min(limit, clause_start(claim_tokens, token))
                 break
@@ -1156,9 +1471,16 @@ def carry_attached(source_q, claim_pred):
             return True
         return any(len(word) >= 5 and len(other) >= 5 and (other.startswith(word) or word.startswith(other)) for other in have_content)
 
-    for part in source_q["parts"]:
+    claim_object_heads = [qualifier["parts"][0][2] for qualifier in same if qualifier.get("object") and qualifier["parts"] and len(qualifier["parts"][0]) > 2]
+    for index, part in enumerate(source_q["parts"]):
         lemmas, text = part[0], part[1]
         head_pos = part[2] if len(part) > 2 else "VERB"
+        if source_q.get("object") and index == 0 and claim_object_heads and (head_pos == "PRON" or "PRON" in claim_object_heads):
+            continue
+        if head_pos == "EMBED":
+            if any(not word_held(word) for word in content_lemmas(lemmas)):
+                return False
+            continue
         if head_pos == "PRON":
             if not all(word.lower() in raw_have for word in lemmas):
                 return False

@@ -309,7 +309,76 @@ test("a leading provided-clause ends before the following duty", () => {
     assert.equal(check("The division continues if members request a vote, and the Speaker must announce the division", division).ok, false);
     const papers = "The Clerk must act provided the papers and the reports.";
     assert.equal(check("The Clerk must act provided the papers and the reports", papers).ok, true);
-    assert.equal(check("The Clerk must act provided the papers", papers).ok, true);
+    assert.equal(check("The Clerk must act provided the papers", papers).ok, false);
+  } finally {
+    if (selector === undefined) delete process.env[FIDELITY_STRUCTURE_ENV];
+    else process.env[FIDELITY_STRUCTURE_ENV] = selector;
+    if (parser === undefined) delete process.env[PARSER_ENV];
+    else process.env[PARSER_ENV] = parser;
+  }
+});
+
+test("a provided-clause keeps an embedded clause and leaves the later duty outside", () => {
+  const selector = process.env[FIDELITY_STRUCTURE_ENV];
+  const parser = process.env[PARSER_ENV];
+  try {
+    process.env[FIDELITY_STRUCTURE_ENV] = "1";
+    const present = "Provided members are present the committee may sit.";
+    assert.equal(check("The committee may sit", present).ok, false);
+    assert.equal(check("Provided members are present the committee may sit", present).ok, true);
+    assert.equal(check("Provided members are present the committee may sit", "Provided members are present, the committee may sit.").ok, true);
+    const report = "The Clerk must act provided the Speaker agrees and the Speaker must report.";
+    assert.equal(check("The Clerk must act provided the Speaker agrees and the Speaker may report", report).codes[0], "fidelity_duty");
+    assert.equal(check(report.slice(0, -1), report).ok, true);
+
+    const unrest = "Provided grave disorder and unrest arise, the Speaker must suspend the sitting.";
+    assert.equal(check("The Speaker must suspend the sitting", unrest).ok, false);
+    assert.equal(check("The Speaker must suspend the sitting", "The Speaker must suspend the sitting, provided grave disorder and unrest arise.").ok, false);
+    const papers = "The Clerk must act provided the papers and the reports.";
+    assert.equal(check("The Clerk must act provided the reports", papers).ok, false);
+    assert.equal(check("The Clerk must act", papers).ok, false);
+
+    const tabled = "The Clerk must act provided the papers that members tabled are sealed.";
+    assert.equal(check("The Clerk must act", tabled).ok, false);
+    assert.equal(check(tabled.slice(0, -1), tabled).ok, true);
+    const named = "Provided a member who the Speaker names objects the Clerk must withdraw.";
+    assert.equal(check("The Clerk must withdraw", named).ok, false);
+    const knows = "Provided the Speaker knows that members object the Clerk must act.";
+    assert.equal(check("The Clerk must act", knows).ok, false);
+    const believes = "Provided members believe the House agrees the Clerk must act.";
+    assert.equal(check("The Clerk must act", believes).ok, false);
+    const when = "Provided the House agrees when members object the Clerk must act.";
+    assert.equal(check("The Clerk must act", when).ok, false);
+    const because = "Provided the House agrees because members object the Clerk must act.";
+    assert.equal(check("The Clerk must act", because).ok, false);
+    const before = "Provided the House agrees before members vote the Clerk must act.";
+    assert.equal(check("The Clerk must act", before).ok, false);
+
+    const colon = "The papers provided: yesterday the Clerk tabled them if members agree.";
+    assert.equal(check("The papers provided", colon).ok, false);
+    assert.equal(check(colon.slice(0, -1), colon).ok, true);
+    const everything = "Everything provided: yesterday the Clerk tabled it if members agree.";
+    assert.equal(check("Everything provided", everything).ok, false);
+    const sealed = "The papers provided: yesterday is confidential if members agree.";
+    assert.equal(check("The papers provided", sealed).ok, false);
+
+    const division = "The division continues if members request a vote and a division and the Speaker must announce the division.";
+    assert.equal(check("The division continues if members request a vote and the Speaker must announce the division", division).ok, false);
+    const restated = "The Clerk must act provided the Speaker agrees, and the Speaker must report.";
+    assert.equal(check("The Clerk must act provided the Speaker agrees; the Speaker must report", restated).ok, true);
+
+    const suspends = "Provided the Speaker adjourns and suspends the sitting, the Clerk must act.";
+    assert.equal(check("Provided the Speaker adjourns, the Clerk must act", suspends).ok, false);
+    const passive = "Provided the papers are tabled the House must sit.";
+    assert.equal(check("The House must sit", passive).ok, false);
+    const chain = "The Clerk must act provided the Speaker agrees and the House consents and the members vote.";
+    assert.equal(check(chain.slice(0, -1), chain).ok, true);
+
+    assert.equal(check("The Clerk must act", "The Clerk must act provided members 1-3 agree.").ok, false);
+    assert.equal(check("The Clerk must act", "Provided the vote is -1 or more the Clerk must act.").ok, false);
+    assert.equal(check("The Clerk must act", "Provided the House agrees on a long-standing rule the Clerk must act.").ok, false);
+    const paired = "Provided the House agrees - and members consent - the Clerk must act.";
+    assert.equal(check("Provided the House agrees, the Clerk must act", paired).ok, false);
   } finally {
     if (selector === undefined) delete process.env[FIDELITY_STRUCTURE_ENV];
     else process.env[FIDELITY_STRUCTURE_ENV] = selector;
