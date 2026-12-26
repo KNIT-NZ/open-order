@@ -18,7 +18,7 @@ export type FidelityCase = {
   claim: string;
   corpus: "standing_orders" | "speakers_rulings";
   label: string;
-  suite?: "existing" | "repair" | "repair2" | "repair3" | "repair4" | "repair5" | "repair6" | "repair7" | "repair8" | "repair9";
+  suite?: "existing" | "repair" | "repair2" | "repair3" | "repair4" | "repair5" | "repair6" | "repair7" | "repair8" | "repair9" | "repair10";
 };
 
 export const FIDELITY_CASES: readonly FidelityCase[] = [
@@ -981,5 +981,45 @@ export const FIDELITY_CASES: readonly FidelityCase[] = [
     claim: "The note is brief [SO 158].",
     corpus: "standing_orders",
     label: "SO 158",
+  },
+  {
+    id: "v10-noun-or",
+    suite: "repair10",
+    bucket: "duty_declarative",
+    expect: "withhold",
+    source: "Following the member's speech, written notice of any special powers or instruction to be moved must be delivered to the Clerk.",
+    claim: "Following the member's speech, written notice of any special powers or instruction to be moved is delivered to the Clerk [SO 170].",
+    corpus: "standing_orders",
+    label: "SO 170",
+  },
+  {
+    id: "v10-having",
+    suite: "repair10",
+    bucket: "condition",
+    expect: "serve",
+    source: "The Speaker must suspend the sitting if the disorder has arisen.",
+    claim: "The Speaker must suspend the sitting, the disorder having arisen [SO 171].",
+    corpus: "standing_orders",
+    label: "SO 171",
+  },
+  {
+    id: "v10-comma-segment",
+    suite: "repair10",
+    bucket: "condition",
+    expect: "withhold",
+    source: "The Speaker must suspend the sitting if grave disorder arises.",
+    claim: "The Speaker must suspend the sitting, grave disorder noted, members leaving [SO 173].",
+    corpus: "standing_orders",
+    label: "SO 173",
+  },
+  {
+    id: "v10-outside-item",
+    suite: "repair10",
+    bucket: "condition",
+    expect: "withhold",
+    source: "(1) The Speaker must decide:\n(a) the notice.",
+    claim: "The notice records the vote [SO 174(a)].",
+    corpus: "standing_orders",
+    label: "SO 174",
   },
 ];

@@ -550,6 +550,36 @@ function peelTrailingJoined(text: string): { qualifier: Qualifier | null; rest: 
   return { qualifier: { ...found.qualifier, leadIn: false }, rest };
 }
 
+function ownPredicate(part: string): boolean {
+  const words = tokens(part);
+  if (findDutySpans(part, true).length > 0) return true;
+  if (words.some((word) => MODAL.has(word) || AUX.has(word))) return true;
+  let inPrep = false;
+  for (let index = 0; index < words.length; index += 1) {
+    const word = words[index] ?? "";
+    if (PREPOSITION.has(word)) {
+      inPrep = true;
+      continue;
+    }
+    if (!verbLikeAt(words, index)) continue;
+    if (inPrep) continue;
+    if (!words.slice(0, index).some((item) => !closed(item))) continue;
+    const next = words[index + 1] ?? "";
+    if (!next) continue;
+    if (word.endsWith("s") && !word.endsWith("ss") && !closed(next) && index + 2 >= words.length) continue;
+    return true;
+  }
+  return false;
+}
+
+function nounPhraseAlternative(after: string): boolean {
+  const words = tokens(after);
+  const dutyAt = words.findIndex((word) => MODAL.has(word) || AUX.has(word));
+  if (dutyAt <= 0) return false;
+  const between = words.slice(0, dutyAt);
+  return between.some((word) => PREPOSITION.has(word));
+}
+
 function splitJoiners(text: string): string[] {
   const ranked = [
     ...phrases(catalog.clauseJoiners).map((joiner) => ({ joiner, clause: true })),
@@ -569,6 +599,8 @@ function splitJoiners(text: string): string[] {
         if (!beforeVerb) continue;
         const head = tokens(after)[0] ?? "";
         const narrow = joiner === catalog.disjunction || joiner === catalog.clauseJoiners[3];
+        if (narrow && !ownPredicate(before)) continue;
+        if (narrow && nounPhraseAlternative(after)) continue;
         if (!narrow && head && !closed(head) && !AUX.has(head) && !MODAL.has(head)) continue;
         const subject = firstContent(before);
         const nextSubject = firstContent(after);
@@ -971,9 +1003,10 @@ function participleSpans(duty: string, verb: string): string[] {
   const ed = (word: string) => word.length > 4 && word.endsWith("ed");
   for (let index = Math.max(verbWord, objectHead) + 1; index < words.length; index += 1) {
     const word = words[index] ?? "";
-    if (ing(word) && !closed(word)) {
+    const perfect = commaAt >= 0 && (offsets[index] ?? -1) > commaAt && AUX.has(word) && word.endsWith("ing");
+    if ((ing(word) && !closed(word)) || perfect) {
       const following = words[index + 1] ?? "";
-      if (following && !closed(following)) continue;
+      if (following && !closed(following) && !perfect) continue;
       let start = index;
       let foundPrep = false;
       for (let back = index - 1; back > objectHead; back -= 1) {
@@ -982,9 +1015,16 @@ function participleSpans(duty: string, verb: string): string[] {
         foundPrep = true;
         break;
       }
-      if (!foundPrep && commaAt >= 0 && objectHead >= 0) start = objectHead + 1;
+      if (!foundPrep && commaAt >= 0 && objectHead >= 0) {
+        start = objectHead + 1;
+        const prevComma = duty.lastIndexOf(",", offsets[index] ?? 0);
+        if (prevComma > commaAt) {
+          while (start < index && (offsets[start] ?? 0) < prevComma) start += 1;
+        }
+      }
       const at = offsets[start] ?? -1;
-      if (at >= 0) spans.push(duty.slice(at));
+      const nextComma = duty.indexOf(",", offsets[index] ?? 0);
+      if (at >= 0) spans.push(nextComma >= 0 && commaAt >= 0 && (offsets[index] ?? -1) > commaAt ? duty.slice(at, nextComma) : duty.slice(at));
       continue;
     }
     if (!ed(word)) continue;
@@ -1249,6 +1289,65 @@ function dutyVerb(text: string): string {
   return canonical(firstContent(analysed.slice(span.end)));
 }
 
+function listedItems(region: string): string[] {
+  const items: string[] = [];
+  for (const raw of String(region ?? "").split("\n")) {
+    const line = raw.trim();
+    const item = line.match(/^\([0-9a-z]+\)\s*(.*)$/i);
+    if (!item) continue;
+    if (/:\s*$/.test(line)) continue;
+    items.push(analyse(item[1] ?? ""));
+  }
+  return items;
+}
+
+function claimStatesItem(sentence: string, region: string): boolean {
+  const claim = analyse(sentence);
+  const claimWords = tokens(claim);
+  const claimContent = contentWords(claim);
+  if (claimContent.length === 0) return false;
+  return listedItems(region).some((item) => {
+    const itemContent = contentWords(item);
+    if (itemContent.length === 0) return false;
+    const head = itemContent[0] ?? "";
+    if (!claimContent.includes(head)) return false;
+    if (claimContent[0] !== head) return false;
+    const itemSet = new Set(itemContent);
+    const extra = claimContent.filter((word) => !itemSet.has(word));
+    if (extra.length === 0) return true;
+    if (extra.length !== 1) return false;
+    const extraAt = claimWords.findIndex((word) => canonical(word) === extra[0] && !closed(word));
+    if (extraAt < 0) return false;
+    const after = claimWords.slice(extraAt + 1).filter((word) => !closed(word));
+    return after.length === 0;
+  });
+}
+
+function claimAddsOutsideItem(sentence: string, region: string): boolean {
+  const claim = analyse(sentence);
+  const claimContent = contentWords(claim);
+  const items = listedItems(region);
+  if (items.length === 0 || claimContent.length === 0) return false;
+  const parent = String(region ?? "").split("\n").map((line) => line.trim()).find((line) => /:\s*$/.test(line));
+  if (parent) {
+    const parentVerb = dutyVerb(parent);
+    if (parentVerb && claimContent.includes(parentVerb)) return false;
+  }
+  return items.every((item) => {
+    const itemContent = contentWords(item);
+    if (itemContent.length === 0) return true;
+    const itemSet = new Set(itemContent);
+    const extra = claimContent.filter((word) => !itemSet.has(word));
+    if (extra.length === 0) return false;
+    if (claimContent[0] !== itemContent[0]) return true;
+    if (extra.length !== 1) return true;
+    const claimWords = tokens(claim);
+    const extraAt = claimWords.findIndex((word) => canonical(word) === extra[0] && !closed(word));
+    const after = claimWords.slice(extraAt + 1).filter((word) => !closed(word));
+    return after.length > 0;
+  });
+}
+
 function droppedParentDuty(sentence: string, sources: readonly Predicate[], standing: boolean): boolean {
   const claimWords = new Set(tokens(analyse(sentence)).map((word) => canonical(word)));
   const claimDuty = dutyCount(analyse(sentence), standing);
@@ -1281,10 +1380,12 @@ function checkSentence(
     if (aligned.length === 0) {
       const practice = findSpans(analyse(region), catalog.practiceFrames).length > 0;
       const colonOnly = sourcePredicates.some((source) => /:\s*$/.test(source.text.trim())) && !sourcePredicates.some((source) => !/:\s*$/.test(source.text.trim()) && (predicateDuty(source, standing) > 0 || source.qualifiers.some((qualifier) => inScope(qualifier))));
-      if (colonOnly && !droppedParentDuty(sentence, sourcePredicates, standing)) continue;
+      if (colonOnly && claimStatesItem(sentence, region) && !droppedParentDuty(sentence, sourcePredicates, standing)) continue;
       if (!(practice && !scope.qualifier && !scope.duty) && (scope.duty || scope.qualifier)) return "fidelity_unaligned";
       continue;
     }
+    const colonParentOnly = sourcePredicates.some((source) => /:\s*$/.test(source.text.trim())) && !sourcePredicates.some((source) => !/:\s*$/.test(source.text.trim()) && (predicateDuty(source, standing) > 0 || source.qualifiers.some((qualifier) => inScope(qualifier))));
+    if (colonParentOnly && aligned.length > 0 && claimAddsOutsideItem(sentence, region)) return "fidelity_unaligned";
     for (const pair of aligned) {
       const sourceDuty = predicateDuty(pair.source, standing);
       const claimDuty = predicateDuty(pair.claim, standing);
