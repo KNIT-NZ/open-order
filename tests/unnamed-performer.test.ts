@@ -511,7 +511,8 @@ test("an active reading with no performer keeps the asked act, and a named misma
       for (const question of [MACE_BY, MACE_PERMITTED]) {
         const laid = read(question);
         assert.ok(laid.acts.includes("pa-90"), label);
-        assert.equal(laid.units.includes("SO 8"), false, label);
+        assert.ok(laid.units.includes("SO 22"), label);
+        assert.ok(laid.units.every((unit) => unit === "SO 22" || unit === "SO 62"), label);
       }
     }
     process.env[PARSER_ENV] = "false";

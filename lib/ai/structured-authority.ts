@@ -1068,7 +1068,21 @@ function depPredicate(tokens: DepToken[], root: DepToken, catalog: Catalog): Dep
     const existential = depKids(tokens, root.i).some((tok) => tok.dep === "expl" || depLemma(tok) === "there");
     if (attribute && fromAttribute && !existential) return { ...attribute, lemma: fromAttribute, pos: "VERB" };
     const subject = depKids(tokens, root.i).find((tok) => tok.dep === "nsubj" || tok.dep === "nsubjpass");
-    const clause = subject ? depKids(tokens, subject.i).find((tok) => (tok.dep === "relcl" || tok.dep === "acl") && catalog.predicates.has(depLemma(tok)) && !OBLIGATION_WRAP.has(depLemma(tok)) && !PERMISSION_WRAP.has(depLemma(tok))) : undefined;
+    const recoveryOn = process.env.OPEN_ORDER_AUTHORITY_RECOVERY === "1";
+    if (recoveryOn) {
+      const complement = depKids(tokens, root.i).find((tok) => tok.dep === "ccomp" && catalog.predicates.has(depLemma(tok)));
+      if (complement) return complement;
+    }
+    const clause = subject ? depKids(tokens, subject.i).find((tok) => {
+      if ((recoveryOn ? tok.dep === "acl" || tok.dep === "relcl" : tok.dep === "relcl" || tok.dep === "acl") && catalog.predicates.has(depLemma(tok)) && !OBLIGATION_WRAP.has(depLemma(tok)) && !PERMISSION_WRAP.has(depLemma(tok))) {
+        if (recoveryOn && tok.dep === "relcl") {
+          const pronoun = depKids(tokens, tok.i).some((child) => (child.dep === "nsubj" || child.dep === "nsubjpass" || child.dep === "mark") && (depLemma(child) === "that" || depLemma(child) === "which" || depLemma(child) === "who" || depLemma(child) === "whom"));
+          if (pronoun) return false;
+        }
+        return true;
+      }
+      return false;
+    }) : undefined;
     if (clause) return clause;
     const named = subject ? deverbal(depLemma(subject), catalog.predicates) : null;
     if (named) return { ...root, lemma: named, pos: "VERB" };
@@ -2866,7 +2880,7 @@ function blankSpan(text: string, span: string): string {
 }
 
 function withoutIncidental(reading: LooseReading, quotes: string[]): string {
-  let text = blankRelatives(reading.text || "");
+  let text = blankRelatives(reading.text || "", reading);
   const walk = (phrase: LoosePhrase | undefined) => {
     if (!phrase) return;
     if (phrase.kind && INCIDENTAL_KIND.has(phrase.kind) && !insideQuote(phrase.text || "", quotes)) text = blankSpan(text, phrase.text || "");
@@ -2882,6 +2896,15 @@ function withoutIncidental(reading: LooseReading, quotes: string[]): string {
 
 const RELATIVE_AUX = new Set(["is", "are", "was", "were", "be", "been", "being", "has", "have", "had"]);
 
+function contentClause(text: string): boolean {
+  const body = folded(text);
+  if (!body.startsWith("that ")) return false;
+  const words = body.slice(5).split(" ").filter((word) => word);
+  if (!words.length || RELATIVE_AUX.has(words[0] || "")) return false;
+  if ((PERMISSION.has(words[0] || "") || OBLIGATION.has(words[0] || "") || FUTURE.has(words[0] || "")) && words.includes("be")) return false;
+  return true;
+}
+
 function followingWord(text: string, at: number): string {
   let cursor = at;
   while (cursor < text.length && text[cursor] === " ") cursor += 1;
@@ -2890,9 +2913,22 @@ function followingWord(text: string, at: number): string {
   return text.slice(cursor, end);
 }
 
-function blankRelatives(text: string): string {
+function relativeTexts(reading: unknown): string[] {
+  const found: string[] = [];
+  const walk = (node: unknown) => {
+    if (!node || typeof node !== "object") return;
+    const record = node as { kind?: string; text?: string };
+    if (record.kind && INCIDENTAL_KIND.has(record.kind) && record.text) found.push(record.text);
+    for (const value of Object.values(node as Record<string, unknown>)) walk(value);
+  };
+  walk(reading);
+  return found;
+}
+
+function blankRelatives(text: string, reading?: unknown): string {
   const marks = [" which ", " who ", " whom ", " whose "];
   let out = text.toLowerCase();
+  for (const span of reading ? relativeTexts(reading) : []) if (!contentClause(span)) out = blankSpan(out, span);
   let cursor = 0;
   while (cursor < out.length) {
     let at = -1;
@@ -2904,15 +2940,9 @@ function blankRelatives(text: string): string {
         length = mark.length;
       }
     }
-    let that = out.indexOf(" that ", cursor);
-    while (that >= 0 && contentThat(out.slice(that + 1))) that = out.indexOf(" that ", that + 6);
-    if (that >= 0 && (at < 0 || that < at)) {
-      at = that;
-      length = 6;
-    }
     if (at < 0) break;
     let end = out.length;
-    for (const boundary of [",", ";", "\n", " that "]) {
+    for (const boundary of [",", ";", "\n"]) {
       const found = out.indexOf(boundary, at + length);
       if (found >= 0 && found < end) end = found;
     }
@@ -2922,12 +2952,12 @@ function blankRelatives(text: string): string {
   return out;
 }
 
-function insideRelative(text: string, surface: string): boolean {
+function insideRelative(text: string, surface: string, reading?: unknown): boolean {
   const words = surface.toLowerCase().split(" ").filter((word) => word);
   const needle = words[words.length - 1] || "";
   if (!needle) return false;
   const original = text.toLowerCase();
-  const blank = blankRelatives(text);
+  const blank = blankRelatives(text, reading);
   let seen = false;
   let cursor = 0;
   while (cursor < original.length) {
@@ -2938,21 +2968,6 @@ function insideRelative(text: string, surface: string): boolean {
     cursor = at + needle.length;
   }
   return seen;
-}
-
-function modalWord(word: string): boolean {
-  return PERMISSION.has(word) || OBLIGATION.has(word) || FUTURE.has(word);
-}
-
-function contentThat(text: string): boolean {
-  const body = folded(text);
-  if (!body.startsWith("that ")) return false;
-  if (body.includes(" which ") || body.includes(" who ") || body.includes(" whom ")) return false;
-  const words = body.slice(5).split(" ").filter((word) => word);
-  if (!words.length || RELATIVE_AUX.has(words[0] || "")) return false;
-  const beAt = words.indexOf("be");
-  if (beAt > 0 && words.slice(0, beAt).some((word) => modalWord(word))) return false;
-  return true;
 }
 
 function inflectedPredicate(form: string, catalog: Catalog): string {
@@ -2998,14 +3013,14 @@ function carriedPredicates(reading: LooseReading, catalog: Catalog): string[] {
   const text = reading.text || "";
   const keep = (lemma?: string, surface?: string) => {
     if (!lemma) return;
-    if (insideRelative(text, surface || lemma)) return;
+    if (insideRelative(text, surface || lemma, reading)) return;
     found.push(lemma);
   };
   const walk = (phrase: LoosePhrase | undefined) => {
     if (!phrase) return;
     const quoted = insideQuote(phrase.text || "", quotes);
-    const thatContent = contentThat(phrase.text || "");
-    const incidental = Boolean(phrase.kind && INCIDENTAL_KIND.has(phrase.kind) && !quoted && !thatContent);
+    const keptComplement = phrase.kind && INCIDENTAL_KIND.has(phrase.kind) && contentClause(phrase.text || "");
+    const incidental = Boolean(phrase.kind && INCIDENTAL_KIND.has(phrase.kind) && !quoted && !keptComplement);
     if (!incidental) keep(phrase.predicate?.lemma, phrase.predicate?.surface || phrase.lemma);
     if (!incidental) for (const child of phrase.modifiers ?? []) walk(child);
     if (!incidental) for (const noun of phrase.noun_phrases ?? []) if (noun.predicate?.lemma) keep(noun.predicate.lemma);
@@ -3150,7 +3165,7 @@ function readingBlocked(reading: Reading, row: FrozenRow, decided: FrozenReading
   if (inCourseWithheld(reading, row, catalog)) return true;
   if (specialHeadMissing(reading, row, decided, catalog, asked)) return true;
   if (limitingHeadMissing(reading, row, decided, catalog)) return true;
-  if (!pointsAgree(reading, decided, row.deontic || "", row, catalog, asked) && !classSubjectAllows(reading, row)) return true;
+  if (!pointsAgree(reading, decided, row.deontic || "", row, catalog, asked)) return true;
   if (conflicts(reading, row.setting ?? null, row.act_id, catalog, row)) return true;
   if (conductClosed(reading, row, catalog)) return true;
   const allowed = decided.forums?.length ? decided.forums : decided.forum ? [decided.forum] : [];
@@ -3174,19 +3189,9 @@ function readingVetoes(reading: Reading, row: FrozenRow, decided: FrozenReading,
   return mismatch;
 }
 
-function classSubjectAllows(reading: Reading, row: FrozenRow): boolean {
-  const decided = row.decides?.reading;
-  if (!decided || !ordinaryPlural(decided)) return false;
-  const performer = reading.subject?.head || "";
-  const stored = decided.subject?.head || "";
-  if (!performer || !stored || !actorHead(stored) || sameLemma(performer, stored)) return false;
-  return proceduralActorHeads.some((head) => sameLemma(head, performer));
-}
-
 function decidesReading(reading: Reading, row: FrozenRow, decided: FrozenReading, catalog: Catalog, asked: string, allowUnnamed = true): boolean {
   if (readingBlocked(reading, row, decided, catalog, asked)) return false;
-  if (actorAllows(reading, row, catalog, asked, allowUnnamed)) return true;
-  return classSubjectAllows(reading, row) && readingExpresses(reading, asked, catalog);
+  return actorAllows(reading, row, catalog, asked, allowUnnamed);
 }
 
 function recipientDiffers(reading: Reading, row: FrozenRow, catalog: Catalog): boolean {
@@ -3347,7 +3352,11 @@ function infinitiveLimits(item: Circumstance, reading: Reading, decided: FrozenR
   if (stored && !sameLemma(stored, verb) && !catalog.predicates.has(stored) && !LIGHT.has(stored) && isContentWord(stored, catalog)) return true;
   if (isKindOf(rowAct, asked, catalog.containing) && actMentions(rowAct, verb, catalog) && !actMentions(asked, verb, catalog)) return true;
   if (sameLemma(verb, decided.predicate?.lemma || "")) return false;
-  if (catalog.predicates.has(verb)) return Boolean(item.forum) || contentHeads(item).some((head) => !actorHead(head));
+  if (catalog.predicates.has(verb)) {
+    const placed = Boolean(item.forum) || (item.noun_phrases ?? []).some((phrase) => Boolean((phrase as { preposition?: string }).preposition));
+    if (placed) return true;
+    return contentHeads(item).some((head) => !actorHead(head));
+  }
   return termNames(verb, catalog, rowAct);
 }
 
@@ -3628,7 +3637,9 @@ function specialHeadMissing(reading: Reading, row: FrozenRow, decided: FrozenRea
         excused = true;
         continue;
       }
-      if (rowAct === asked && heads.length > 0 && heads.every((head) => continuedName(head, decided))) continue;
+      const otherPerformer = questionPerformers(reading).some((performer) => !heads.some((head) => sameLemma(head, performer) || officeWords(performer).some((word) => sameLemma(word, head))));
+      const sameVerb = sameLemma(decided.predicate?.lemma || "", reading.predicate?.lemma || "");
+      if (rowAct === asked && !(sameVerb && otherPerformer) && heads.length > 0 && heads.every((head) => continuedName(head, decided))) continue;
       return true;
     }
   }
@@ -3767,8 +3778,6 @@ function placeKeepsAct(question: Reading, scene: Circumstance, row: FrozenRow | 
 
 function conflicts(question: Reading, setting: FrozenSetting, actId: string, catalog: Catalog, row: FrozenRow | null = null): boolean {
   if (question.openForum) {
-    const headsOf = (items: { noun_phrases?: { head: string }[] }[] | undefined) => (items ?? []).flatMap((item) => (item.noun_phrases ?? []).map((phrase) => phrase.head));
-    const own = new Set([...headsOf(catalog.terms.filter((term) => term.actId === actId).flatMap((term) => term.circumstances)), ...headsOf(row?.decides?.reading?.circumstances)]);
     const body = (row?.decides?.reading?.text || "").toLowerCase();
     const stated = (head: string) => {
       let cursor = 0;
@@ -3786,7 +3795,7 @@ function conflicts(question: Reading, setting: FrozenSetting, actId: string, cat
     const extra = question.circumstances.filter((scene) => scene.unlisted);
     if (extra.some((scene) => {
       const heads = scene.noun_phrases.map((phrase) => phrase.head).filter((head) => head);
-      return !heads.length || heads.some((head) => !own.has(head) && !stated(head));
+      return !heads.length || heads.some((head) => !stated(head));
     })) return true;
   }
   if (!setting?.reading) return false;
