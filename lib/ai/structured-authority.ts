@@ -1154,7 +1154,13 @@ function depSubject(tokens: DepToken[], predicate: DepToken, root: DepToken): De
   }
   return depKids(tokens, predicate.i).find((tok) => tok.dep === "nsubj" || tok.dep === "nsubjpass")
     || depKids(tokens, root.i).find((tok) => tok.dep === "nsubj" || tok.dep === "nsubjpass")
-    || (predicate.pos === "NOUN" ? depKids(tokens, predicate.i).find((tok) => tok.dep === "compound" && (tok.pos === "NOUN" || tok.pos === "PROPN")) : undefined);
+    || (predicate.pos === "NOUN" ? depKids(tokens, predicate.i).find((tok) => tok.dep === "compound" && (tok.pos === "NOUN" || tok.pos === "PROPN")) : undefined)
+    || leadingCompound(tokens, root);
+}
+
+function leadingCompound(tokens: DepToken[], root: DepToken): DepToken | undefined {
+  if (root.pos !== "VERB" && root.pos !== "AUX") return undefined;
+  return depKids(tokens, root.i).find((tok) => tok.dep === "compound" && tok.i < root.i && (tok.pos === "NOUN" || tok.pos === "PROPN"));
 }
 
 function depObjects(tokens: DepToken[], predicate: DepToken, root: DepToken, subject: DepToken | undefined, catalog: Catalog): NounPhrase[] {
@@ -2251,7 +2257,7 @@ function decidesReading(reading: Reading, row: FrozenRow, decided: FrozenReading
   const rowForum = catalog.terms.find((term) => term.actId === row.act_id && term.forum)?.forum;
   if (rowForum && reading.forum && rowForum !== reading.forum) return false;
   if (recipientDiffers(reading, row, catalog)) return false;
-  return actorAllows(reading, row, catalog);
+  return actorAllows(reading, row, catalog, asked);
 }
 
 function recipientDiffers(reading: Reading, row: FrozenRow, catalog: Catalog): boolean {
@@ -2532,7 +2538,7 @@ function qualificationStated(question: Reading, qual: Qualifying): boolean {
   return conditionStated(question, qual) || clauseStates(question, qual);
 }
 
-function actorAllows(question: Reading, row: FrozenRow, catalog: Catalog): boolean {
+function actorAllows(question: Reading, row: FrozenRow, catalog: Catalog, asked = ""): boolean {
   const actors = row.actors ?? [];
   if (!actors.length) return true;
   const performer = question.predicate?.voice === "passive" || question.predicate?.voice === "nominal" ? "" : question.subject?.head || "";
@@ -2560,7 +2566,7 @@ function actorAllows(question: Reading, row: FrozenRow, catalog: Catalog): boole
   }
   const unnamed = question.predicate?.voice === "passive" || question.predicate?.voice === "nominal" || question.predicate?.voice === "existential";
   const voting = question.voteKind || question.predicate?.lemma === catalog.voteHead || question.objects.some((object) => object.head === catalog.voteHead);
-  if (!performer) return !blocked && (unnamed || performers === 0 || Boolean(voting) || question.modality === "permission");
+  if (!performer) return !blocked && (unnamed || row.act_id === asked || performers === 0 || Boolean(voting) || question.modality === "permission");
   if (blocked && !matched) return false;
   if (matched || performers === 0) return true;
   const acted = (row.decides?.reading?.objects ?? []).some((object) => near(object.head, performer));
