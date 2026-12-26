@@ -1807,7 +1807,9 @@ function coveredObjects(term: TermEntry, reading: Reading, catalog: Catalog): bo
       }
       return true;
     }
-    return Boolean(term.forum && bare && term.forum === bare && placedNow(reading, term.forum, catalog));
+    if (!(term.forum && bare && term.forum === bare && placedNow(reading, term.forum, catalog))) return false;
+    const unnamed = contentModifiers(object).filter((modifier) => !heads.some((head) => near(head, modifier)));
+    return unnamed.every((modifier) => catalog.committeeWholeModifiers.has(modifier) || catalog.placementWords.has(modifier));
   });
 }
 
@@ -2156,9 +2158,76 @@ function rowGoverns(row: FrozenRow, asked: string, readings: Reading[], catalog:
   return readings.some((reading) => eligible(row.act_id, asked, catalog, reading, tokens) && decidesReading(reading, row, decided, catalog, asked));
 }
 
+function provisionNumber(label: string): { family: string; n: number } | null {
+  let index = 0;
+  while (index < label.length) {
+    const code = label.charCodeAt(index);
+    if (code >= 48 && code <= 57) break;
+    index += 1;
+  }
+  if (index >= label.length) return null;
+  let end = index;
+  while (end < label.length) {
+    const code = label.charCodeAt(end);
+    if (code < 48 || code > 57) break;
+    end += 1;
+  }
+  return { family: label.slice(0, index), n: Number(label.slice(index, end)) };
+}
+
+function directRole(role: string | undefined): boolean {
+  return Boolean(role && role.length === 6 && role.charCodeAt(0) === 100);
+}
+
+function limitingHeadMissing(reading: Reading, row: FrozenRow, decided: FrozenReading, catalog: Catalog): boolean {
+  if (decided.predicate?.polarity !== "negative") return false;
+  const here = provisionNumber(row.label);
+  if (!here) return false;
+  const have = readingHeads(reading);
+  const spoken = splitWords((reading as Reading).text || "").filter((word) => word.length > 2);
+  const named = (head: string) => have.some((got) => near(got, head)) || spoken.some((got) => near(got, head));
+  const own = new Set<string>();
+  if (decided.subject?.head) own.add(decided.subject.head);
+  for (const actor of row.actors ?? []) if (actor.reading?.subject?.head) own.add(actor.reading.subject.head);
+  const neighbours = new Set<string>();
+  for (const rows of catalog.rowsByAct.values()) {
+    for (const item of rows) {
+      if (item.act_id === row.act_id) continue;
+      const there = provisionNumber(item.label);
+      if (!there || there.family !== here.family || Math.abs(there.n - here.n) > 1) continue;
+      const head = item.decides?.reading?.subject?.head || "";
+      if (head.length > 2) neighbours.add(head);
+    }
+  }
+  const actActors = new Set<string>();
+  const spread = new Map<string, Set<string>>();
+  for (const [act, rows] of catalog.rowsByAct) {
+    for (const item of rows) {
+      for (const actor of item.actors ?? []) {
+        const head = actor.reading?.subject?.head || "";
+        if (!head) continue;
+        const acts = spread.get(head) ?? new Set<string>();
+        acts.add(act);
+        spread.set(head, acts);
+        if (act === row.act_id) actActors.add(head);
+      }
+    }
+  }
+  const limiting = (head: string) => neighbours.has(head) && spread.has(head) && (spread.get(head)?.size ?? 0) <= 3 && !own.has(head) && !actActors.has(head) && !catalog.forumByHead.has(head) && !catalog.committeeWholeModifiers.has(head);
+  for (const object of decided.objects ?? []) {
+    const role = (object as NounPhrase & { role?: string }).role;
+    if (!object.head || directRole(role)) continue;
+    if (limiting(object.head) && !named(object.head)) return true;
+  }
+  const subject = row.setting?.reading?.subject?.head || "";
+  if (subject && limiting(subject) && !named(subject)) return true;
+  return false;
+}
+
 function decidesReading(reading: Reading, row: FrozenRow, decided: FrozenReading, catalog: Catalog, asked: string): boolean {
   if (inCourseWithheld(reading, row, catalog)) return false;
   if (specialHeadMissing(reading, decided, catalog, asked, row.act_id)) return false;
+  if (limitingHeadMissing(reading, row, decided, catalog)) return false;
   if (!pointsAgree(reading, decided, row.deontic || "", row, catalog, asked)) return false;
   if (conflicts(reading, row.setting ?? null, row.act_id, catalog)) return false;
   if (conductClosed(reading, row, catalog)) return false;
