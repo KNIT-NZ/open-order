@@ -17,7 +17,7 @@ import { withholdForUnverifiedGoverningAuthority } from "@/lib/ai/governing-auth
 import { mergeRecallAdmissions, recallSelectionFromEnv } from "@/lib/ai/recall-selectors";
 import { askedActPresent, authorityRecoveryEnabled, plannerActRecord, selectedUnitStays, unitGovernsAskedAct, type PlannerActRecord } from "@/lib/ai/authority-recovery";
 import { governingCitations, provisionsFor } from "@/lib/ai/act-identity";
-import { carryRetrievalSlate, explainRuleKeepsUnit, retrievalSlateEnabled, RETRIEVAL_SLATE_BOUND } from "@/lib/ai/retrieval-slate";
+import { carryRetrievalSlate, handSlateAuthorities, questionNamesHeading, retrievalSlateEnabled, slateKeepsUnit, unitStoresAskedAct, RETRIEVAL_SLATE_BOUND } from "@/lib/ai/retrieval-slate";
 import { part3BodySatisfiesBottomLine, part3BottomLinePresence } from "@/lib/ai/three-part-bottom-line";
 import { loadHybridCorpusIndex } from "@/lib/ai/hybrid-retrieval-db";
 import { createHybridAdmissionGuards } from "@/lib/ai/hybrid-retrieval-guards";
@@ -53,6 +53,7 @@ import {
   relationsFromPlanner,
   reasonFromProviderKind,
   resolveServedModel,
+  actAttestation,
   mayClauseLacksAct,
   quoteAttestsActAndObject,
   selectOverlookedCandidates,
@@ -1691,10 +1692,13 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           }
           // The discovery slate is the dossier, at most 32. At most RETRIEVAL_SLATE_BOUND
           // units the selector did not admit are carried, grantee-scope marks first.
-          // The rest of the slate is not copied into the pack.
-          let retrievalSlateIds = new Set<string>();
+          // The rest of the slate is not copied into the pack. The dossier itself is
+          // not what the keep below treats as confirmed.
+          let carriedSlateIds = new Set<string>();
+          let slatePreference: string[] = [];
           if (retrievalSlate) {
             const slate = buildV40Dossier({ question, searches, legacySelected: v40AuthoritySet });
+            slatePreference = slate.map((unit) => unit.sectionId);
             const byId = new Map<string, (typeof v40AuthoritySet)[number]>();
             for (const search of searches) {
               for (const result of search.results) {
@@ -1728,11 +1732,17 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               slate,
               granteeScope,
             });
-            if (carried.length > 0) v40AuthoritySet = [...v40AuthoritySet, ...carried];
-            retrievalSlateIds = new Set([
-              ...slate.map((unit) => unit.sectionId),
-              ...carried.map((unit) => unit.sectionId),
-            ]);
+            // Cite-target still judges a carried unit when the pack before the carry was empty.
+            // A non-conferring unit on an actor-power question is withheld.
+            const actorAct = parseActorPowerQuestion(question);
+            const judged = actorAct
+              ? carried.filter((unit) => classifyCiteTarget(unit, actorAct).class === "conferring")
+              : carried;
+            if (judged.length > 0) v40AuthoritySet = [...v40AuthoritySet, ...judged];
+            carriedSlateIds = new Set(judged.map((unit) => unit.sectionId));
+            for (const unit of judged) {
+              if (!slatePreference.includes(unit.sectionId)) slatePreference.push(unit.sectionId);
+            }
           }
           // L1: a route fail-closed also clears the withdrawn proposal from the monitor.
           const citeTargetWithhold = (stop: NonNullable<CiteTargetMonitor["stop"]>) => {
@@ -1753,23 +1763,23 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             || plannerOnlyAct
             || (retrievalSlate && plan.intent === "explain_rule" && adjudicationRoute.reason === "no_legacy_pack" && v40AuthoritySet.length > 0);
           if (fullActCheck || procedurePlannerOnlyAct) {
-            const slateCitations = retrievalSlate && authorityRecovery && offlinePlannerAct
-              ? governingCitations(offlinePlannerAct, question).length
-              : 0;
             const attestsAct = (authority: (typeof v40AuthoritySet)[number]) => {
               if (authorityRecovery && offlinePlannerAct) {
                 const stays = selectedUnitStays(authority, offlinePlannerAct, question);
-                if (!retrievalSlate || !retrievalSlateIds.has(authority.sectionId)) return stays;
-                return explainRuleKeepsUnit({
-                  slate: true,
-                  citationCount: slateCitations,
-                  storedStays: stays,
-                  textAttests: quoteAttestsActAndObject(
+                if (!retrievalSlate) return stays;
+                const actIdentified = [offlinePlannerAct.action, offlinePlannerAct.verb, offlinePlannerAct.object]
+                  .some((value) => String(value ?? "").trim().length > 0);
+                return slateKeepsUnit({
+                  baselineStays: stays,
+                  actIdentified,
+                  attestation: actAttestation(
                     authority.sectionContent ?? "",
                     offlinePlannerAct.action ?? "",
                     offlinePlannerAct.verb ?? "",
                     offlinePlannerAct.object ?? "",
                   ),
+                  headingNamed: questionNamesHeading(question, authority.heading),
+                  actStored: unitStoresAskedAct(authority, question),
                 });
               }
               return quoteAttestsActAndObject(
@@ -1948,7 +1958,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               before: preCiteTargetSet,
               ruled: citeTarget.authorities,
               candidates: retrievalSlate
-                ? [...codeAdmittedById.values(), ...forumKept.filter((unit) => retrievalSlateIds.has(unit.sectionId))]
+                ? [...codeAdmittedById.values(), ...forumKept.filter((unit) => carriedSlateIds.has(unit.sectionId))]
                 : [...codeAdmittedById.values()],
               after: forumKept,
               primaryId: citeTarget.primaryId,
@@ -2046,6 +2056,20 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               noteClaimRemovals([decisionPack.withhold]);
               forumKept.splice(0, forumKept.length);
             }
+          }
+          if (retrievalSlate && forumKept.length > 0) {
+            const plannerAct = offlinePlannerAct;
+            const storedForQuestion = (unit: { sectionId: string; sectionKey?: string; citationLabel: string; heading?: string | null }) => unitStoresAskedAct(unit, question)
+              || Boolean(authorityRecovery && plannerAct && unitGovernsAskedAct(unit, plannerAct, question));
+            const handed = handSlateAuthorities({
+              units: forumKept,
+              preference: slatePreference,
+              governs: (unit) => questionNamesHeading(question, unit.heading) || storedForQuestion(unit),
+              // A neighbour stays only when it is shown to govern or to qualify.
+              // Sharing the heading is not that showing.
+              qualifies: storedForQuestion,
+            });
+            forumKept.splice(0, forumKept.length, ...handed);
           }
           selected = { ...selected, finalAuthorities: forumKept };
           const finalAuthorities = forumKept;

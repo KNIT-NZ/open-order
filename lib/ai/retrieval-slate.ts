@@ -1,3 +1,11 @@
+import { askedTokens } from "@/lib/ai/ask";
+import { provisionsFor, verbLemma } from "@/lib/ai/act-identity";
+import inventoryData from "@/lib/ai/procedural-act-inventory.json";
+import { structuredAskedActs } from "@/lib/ai/structured-authority";
+import { CLOSED_CLASS } from "@/lib/closed-class.js";
+
+const ACT_TERMS = new Map((inventoryData as Array<{ act_id: string; terms: string[] }>).map((entry) => [entry.act_id, entry.terms]));
+
 /**
  * Default off. Active only when OPEN_ORDER_RETRIEVAL_SLATE is exactly "1".
  *
@@ -51,20 +59,164 @@ export function carryRetrievalSlate<T extends RetrievalSlateUnit>(input: {
   return carried;
 }
 
+/** Content words, with the act reader's inflection. Closed-class words are not content. */
+export function contentLemmas(text: string): string[] {
+  const out: string[] = [];
+  for (const raw of String(text ?? "").toLowerCase().replace(/['’]/g, "").split(/[^a-z]+/)) {
+    if (raw.length < 3 || CLOSED_CLASS.has(raw)) continue;
+    const lemma = verbLemma(raw);
+    if (lemma.length >= 3 && !CLOSED_CLASS.has(lemma)) out.push(lemma);
+  }
+  return out;
+}
+
 /**
- * Explain-rule keep when authority recovery is on.
- * A slate unit is not cleared only because governingCitations returned nothing.
- * When a citation was returned, the stored-act check still withholds a unit it
- * shows does not govern. When none was returned, the text check still withholds
- * a unit whose text does not attest the asked act.
+ * The question names this heading as its subject when every content word of the
+ * heading sits together in the question. A longer heading is named only when its
+ * own extra content words are there too.
  */
-export function explainRuleKeepsUnit(input: {
-  slate: boolean;
-  citationCount: number;
-  storedStays: boolean;
-  textAttests: boolean;
+export function questionNamesHeading(question: string, heading: string | null | undefined): boolean {
+  const need = contentLemmas(heading ?? "");
+  if (need.length === 0) return false;
+  const have = contentLemmas(question);
+  return have.some((_, index) => need.every((word, offset) => have[index + offset] === word));
+}
+
+type ClauseToken = { i: number; lemma: string; pos: string; dep: string; head: number };
+
+function clauseLemmas(tokens: ClauseToken[], verb: ClauseToken): string[] {
+  const ids = new Set<number>([verb.i]);
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const token of tokens) {
+      if (ids.has(token.i) || !ids.has(token.head)) continue;
+      if (token.dep !== "xcomp" && token.dep !== "dobj" && token.dep !== "obj" && token.dep !== "attr" && token.dep !== "acomp" && token.dep !== "compound" && token.dep !== "prt") continue;
+      ids.add(token.i);
+      grew = true;
+    }
+  }
+  const text = tokens.filter((token) => ids.has(token.i)).map((token) => token.lemma).join(" ");
+  return contentLemmas(text);
+}
+
+const tokenCache = new Map<string, ReturnType<typeof askedTokens>>();
+
+function tokensFor(question: string): ReturnType<typeof askedTokens> {
+  if (tokenCache.has(question)) return tokenCache.get(question) ?? null;
+  const tokens = askedTokens(question);
+  tokenCache.set(question, tokens);
+  return tokens;
+}
+
+function decidesText(value: string | readonly string[] | undefined): string {
+  if (Array.isArray(value)) return value.join(" ");
+  return String(value ?? "");
+}
+
+/**
+ * The dependency reader identified an act this unit stores, or a dependency
+ * clause of the question is the act written in the unit's stored decision.
+ * Terms the reader did not identify are not added.
+ */
+export function unitStoresAskedAct(unit: { sectionId?: string; sectionKey?: string; citationLabel?: string }, question: string): boolean {
+  const rows = provisionsFor(unit);
+  if (rows.length === 0) return false;
+  const have = new Set(contentLemmas(question));
+  const asked = structuredAskedActs(question).filter((id) => (ACT_TERMS.get(id) ?? []).some((term) => {
+    const need = contentLemmas(term);
+    return need.length > 0 && need.every((word) => have.has(word));
+  }));
+  if (asked.length > 0 && rows.some((row) => asked.includes(row.act_id))) return true;
+  const tokens = tokensFor(question);
+  if (!tokens) return false;
+  const clauses = tokens.filter((token) => token.pos === "VERB").map((token) => clauseLemmas(tokens, token)).filter((clause) => clause.length >= 3);
+  return rows.some((row) => {
+    const have = new Set(contentLemmas(decidesText(row.decides)));
+    return clauses.some((clause) => clause.every((word) => have.has(word)));
+  });
+}
+
+/**
+ * Keep for one pack unit when the slate selector is on.
+ * An empty planner act is not attestation. A unit stays when the 399c1299 check
+ * already keeps it, or when the question names its heading, or when the stored
+ * authority stores it for the act the dependency reader identified.
+ * Unconfirmed attestation does not keep a unit those signals do not confirm.
+ */
+export function slateKeepsUnit(input: {
+  baselineStays: boolean;
+  actIdentified: boolean;
+  attestation: "clean" | "unconfirmed";
+  headingNamed: boolean;
+  actStored: boolean;
 }): boolean {
-  if (!input.slate) return input.storedStays;
-  if (input.citationCount > 0) return input.storedStays;
-  return input.textAttests;
+  if (input.baselineStays) return true;
+  const confirmed = input.headingNamed || input.actStored;
+  if (!input.actIdentified || input.attestation !== "clean") return confirmed;
+  return confirmed;
+}
+
+export type SlateHandUnit = {
+  sectionId: string;
+  citationLabel: string;
+  heading?: string | null;
+  documentCorpus?: string;
+};
+
+function normalHeading(value: string | null | undefined): string {
+  return String(value ?? "").toLowerCase().replace(/\s+/g, " ").trim();
+}
+
+/** Standing Order, ruling item, or appendix clause/row, for adjacency. */
+export function provisionSeries(label: string): { series: string; n: number } | null {
+  const text = label.trim();
+  const standing = /^so\s+(\d+)/i.exec(text);
+  if (standing) return { series: "so", n: Number(standing[1]) };
+  const ruling = /^(\d+)\/(\d+)/.exec(text);
+  if (ruling) return { series: `sr-${ruling[1]}`, n: Number(ruling[2]) };
+  const clause = /^appendix\s+([a-z])\s+cl(?:ause)?\s+(\d+)/i.exec(text);
+  if (clause) return { series: `appendix-${clause[1].toLowerCase()}-cl`, n: Number(clause[2]) };
+  const row = /^appendix\s+([a-z])\s+(table|part)\s+(\d+)\s+row\s+(\d+)/i.exec(text);
+  if (row) return { series: `appendix-${row[1].toLowerCase()}-${row[2].toLowerCase()}-${row[3]}`, n: Number(row[4]) };
+  return null;
+}
+
+/** Adjacent numbers in one series, or a ruling and the order that shares its heading. */
+export function unitsAreNeighbours(left: SlateHandUnit, right: SlateHandUnit): boolean {
+  const a = provisionSeries(left.citationLabel);
+  const b = provisionSeries(right.citationLabel);
+  if (a && b && a.series === b.series && Math.abs(a.n - b.n) === 1) return true;
+  const heading = normalHeading(left.heading);
+  return heading.length >= 3 && heading === normalHeading(right.heading);
+}
+
+/**
+ * A neighbour of the governing unit is served only when it governs or qualifies
+ * that unit. A neighbour that only sits beside it is omitted, and is not listed first.
+ * With no governing or qualifying unit, the list is unchanged.
+ */
+export function handSlateAuthorities<T extends SlateHandUnit>(input: {
+  units: readonly T[];
+  preference: readonly string[];
+  governs: (unit: T) => boolean;
+  qualifies: (unit: T) => boolean;
+}): T[] {
+  if (input.units.length === 0) return [];
+  const byId = new Map(input.units.map((unit) => [unit.sectionId, unit]));
+  const preferred = input.preference.flatMap((id) => {
+    const unit = byId.get(id);
+    return unit ? [unit] : [];
+  });
+  const rank = (unit: T) => input.qualifies(unit) ? 0 : (/^so\s+\d/i.test(unit.citationLabel) || /^\d+\/\d+/.test(unit.citationLabel) ? 1 : 2);
+  const governing = [...preferred, ...input.units].filter((unit, index, all) => input.governs(unit) && all.findIndex((item) => item.sectionId === unit.sectionId) === index);
+  const primary = governing.sort((left, right) => rank(left) - rank(right))[0]
+    ?? preferred.find((unit) => input.qualifies(unit))
+    ?? input.units.find((unit) => input.qualifies(unit))
+    ?? null;
+  if (!primary) return [...input.units];
+  const beside = (unit: T) => unit.sectionId !== primary.sectionId && unitsAreNeighbours(unit, primary);
+  const kept = input.units.filter((unit) => !beside(unit) || input.qualifies(unit));
+  if (!kept.some((unit) => unit.sectionId === primary.sectionId)) return kept;
+  return [primary, ...kept.filter((unit) => unit.sectionId !== primary.sectionId)];
 }
