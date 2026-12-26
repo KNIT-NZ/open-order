@@ -39,6 +39,8 @@ export type Reading = {
   complements?: string[];
   manner?: string[];
   outside?: boolean;
+  /** Question text is not in the committed dependency file. A supplied extra tree for a committed question stays off. */
+  openForum?: boolean;
 };
 
 type Qualifying = {
@@ -818,15 +820,20 @@ function readDependencyFile(source: URL | string): Map<string, DepToken[]> {
   return new Map(file.questions.map((item) => [item.question, item.tokens]));
 }
 
-function loadDependencies(): Map<string, DepToken[]> {
+function committedDependencies(): Map<string, DepToken[]> {
   if (!dependencyCache) dependencyCache = readDependencyFile(new URL("question-dependencies.json", import.meta.url));
+  return dependencyCache;
+}
+
+function loadDependencies(): Map<string, DepToken[]> {
+  const committed = committedDependencies();
   const extraPath = process.env[QUESTION_DEPENDENCIES_EXTRA];
-  if (!extraPath || process.env.OPEN_ORDER_AUTHORITY_RECOVERY !== "1") return dependencyCache;
+  if (!extraPath || process.env.OPEN_ORDER_AUTHORITY_RECOVERY !== "1") return committed;
   if (extraPath !== extraDependencyPath) {
     extraDependencyPath = extraPath;
     extraDependencyCache = readDependencyFile(extraPath);
   }
-  const merged = new Map(dependencyCache);
+  const merged = new Map(committed);
   for (const [question, tokens] of extraDependencyCache ?? []) merged.set(question, tokens);
   return merged;
 }
@@ -1804,6 +1811,9 @@ function readQuestion(text: string): Reading[] {
   const stored = loadDependencies().get(text);
   const tokens = stored ?? questionTokens(text);
   const readings = tokens ? depReadings(tokens, catalog, !stored) : [];
+  if (!committedDependencies().has(text)) {
+    for (const reading of readings) reading.openForum = true;
+  }
   const parserMissed = !tokens && !loadDependencies().get(text) && process.env.OPEN_ORDER_AUTHORITY_RECOVERY === "1";
   if (!parserMissed) readingCache.set(text, readings);
   return readings;
@@ -2280,7 +2290,7 @@ function decidesReading(reading: Reading, row: FrozenRow, decided: FrozenReading
   if (specialHeadMissing(reading, decided, catalog, asked, row.act_id)) return false;
   if (limitingHeadMissing(reading, row, decided, catalog)) return false;
   if (!pointsAgree(reading, decided, row.deontic || "", row, catalog, asked)) return false;
-  if (conflicts(reading, row.setting ?? null, row.act_id, catalog)) return false;
+  if (conflicts(reading, row.setting ?? null, row.act_id, catalog, row)) return false;
   if (conductClosed(reading, row, catalog)) return false;
   const allowed = decided.forums?.length ? decided.forums : decided.forum ? [decided.forum] : [];
   if (allowed.length && reading.forum && !allowed.includes(reading.forum)) return false;
@@ -2386,7 +2396,34 @@ function circumstanceCovers(item: Circumstance, part: Reading | Circumstance, eq
   return item.relation === "unless" && fromContrast && missing.length <= 1;
 }
 
-function conflicts(question: Reading, setting: FrozenSetting, actId: string, catalog: Catalog): boolean {
+function rowForums(row: FrozenRow | null | undefined): string[] {
+  const decided = row?.decides?.reading;
+  const listed = (decided?.forums ?? []).filter((forum): forum is string => Boolean(forum));
+  if (listed.length) return listed;
+  const forums: string[] = [];
+  if (decided?.forum) forums.push(decided.forum);
+  const settingForum = row?.setting?.reading?.forum;
+  if (settingForum && !forums.includes(settingForum)) forums.push(settingForum);
+  return forums;
+}
+
+function placePhrase(scene: Circumstance): boolean {
+  if (scene.predicate || scene.voteKind) return false;
+  return Boolean(scene.forum) || scene.relation === "in" || scene.relation === "at" || scene.relation === "where";
+}
+
+function forumContradicts(scene: Circumstance, row: FrozenRow | null | undefined): boolean {
+  const stored = rowForums(row);
+  if (!scene.forum || stored.length === 0) return false;
+  return !stored.includes(scene.forum);
+}
+
+/** A forum or place phrase drops the act only when its stored forum differs from the row's. */
+function placeKeepsAct(question: Reading, scene: Circumstance, row: FrozenRow | null | undefined): boolean {
+  return Boolean(question.openForum) && placePhrase(scene) && !forumContradicts(scene, row);
+}
+
+function conflicts(question: Reading, setting: FrozenSetting, actId: string, catalog: Catalog, row: FrozenRow | null = null): boolean {
   if (!setting?.reading) return false;
   if (setting.reading.voteKind && setting.reading.voteKind !== catalog.genericVote && setting.reading.voteKind !== question.voteKind) {
     const asksVote = question.predicate?.lemma === catalog.voteHead || question.objects.some((object) => object.head === catalog.voteHead || object.modifiers.some((modifier) => modifier.lemma === catalog.voteHead));
@@ -2407,6 +2444,7 @@ function conflicts(question: Reading, setting: FrozenSetting, actId: string, cat
   const scenes = sceneParts(question);
   if (setting.restricts) {
     for (const scene of scenes) {
+      if (placeKeepsAct(question, scene, row)) continue;
       const heads = headsOfCircumstance(scene).filter((head) => head.length > 2);
       if (heads.length < 2) continue;
       const covered = (item: FrozenSetting) => heads.filter((head) => settingHeads(item).some((got) => near(got, head))).length;
@@ -2415,7 +2453,7 @@ function conflicts(question: Reading, setting: FrozenSetting, actId: string, cat
     }
   }
   for (const scene of scenes) {
-    if (scene.relation === "as") continue;
+    if (scene.relation === "as" || placeKeepsAct(question, scene, row)) continue;
     const heads = headsOfCircumstance(scene);
     if (!heads.length) continue;
     const overlapsThis = overlapsHeads(heads, settingHeads(setting));
