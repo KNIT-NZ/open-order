@@ -15,6 +15,17 @@ import { COPY_ANSWER_LABEL } from "../../lib/open-order/corrections-wording";
 import { AuthorityCiteLink, AuthorityCorpusChip, UnconfirmedCardMarker } from "./AuthorityCiteLink";
 import { renderLinkedAnswer } from "./LinkedAnswer";
 import {
+  CARD_DIAGNOSTICS_NOT_AUTHORITIES,
+  CARD_OUTSIDE_CORPUS,
+  CARD_WITHHELD_DIAGNOSTICS_TITLE,
+  CARD_WITHHELD_NEXT_STEP,
+  askedSourceOutsideHeldCorpus,
+  cardLayoutEnabled,
+  checkOutcome,
+  checkOutcomeSentence,
+  dropLoneListMarker,
+} from "../../lib/open-order/card-layout";
+import {
   SOURCES_ONLY_HEADING,
   SR_SOURCE_CAVEAT,
   TRACE_PANEL_HINT,
@@ -54,11 +65,13 @@ export function AssistantPanel({
   corpus,
   currentSearchQuery,
 }: AssistantPanelProps) {
+  const cardLayout = cardLayoutEnabled();
   const answerParts = splitLeadNotices(assistant.answerText);
+  const answerBody = cardLayout ? dropLoneListMarker(answerParts.body) : answerParts.body;
   // The answer body and its citations are shown only once the done event says the answer was served.
   // A withheld answer shows its lead notice and nothing else, so no citation reaches the reader.
   const aiAnswerNodes = assistant.answerGate === "served" && assistant.answerText.trim()
-    ? renderLinkedAnswer(answerParts.body, assistant.authorities)
+    ? renderLinkedAnswer(answerBody, assistant.authorities)
     : null;
   const withheldNoticeList = assistant.answerGate === "withheld" ? withheldNotices(assistant.answerText) : [];
   // Diagnostics that can carry the answer or candidate labels (the debug snapshot copy, the trace panel
@@ -78,6 +91,10 @@ export function AssistantPanel({
   // Progress is accumulated per request in the stream hook, not re-derived
   // from mutable stage labels during rendering.
   const displayedProgressValue = assistant.progressValue;
+  const resultShown = !assistant.isLoading && (assistant.answerGate === "served" || assistant.answerGate === "withheld");
+  const showProgress = (assistant.isLoading || assistant.stageLabel) && !assistant.error && !(cardLayout && resultShown);
+  const traceSummary = cardLayout && assistant.answerGate === "withheld" ? CARD_WITHHELD_DIAGNOSTICS_TITLE : TRACE_PANEL_SUMMARY;
+  const showRankedDiagnostics = cardLayout && showAnswerDiagnostics && assistant.diagnostics.retrievals.some((retrieval) => retrieval.topResults.length > 0);
 
   return (
     <div className={styles.panel}>
@@ -110,7 +127,7 @@ export function AssistantPanel({
             {assistant.isLoading ? WORKING_BUTTON_LABEL : "Ask Assistant"}
           </button>
 
-          {showAnswerDiagnostics ? (
+          {showAnswerDiagnostics && !cardLayout ? (
             <button
               type="button"
               className={styles.secondaryButton}
@@ -129,7 +146,7 @@ export function AssistantPanel({
         </div>
       </div>
 
-      {(assistant.isLoading || assistant.stageLabel) && !assistant.error ? (
+      {showProgress ? (
         <div className={styles.aiProgressCard} aria-live="polite">
           <div className={styles.aiProgressMeta}>
             <span className={styles.aiProgressLabel}>Processing</span>
@@ -179,7 +196,15 @@ export function AssistantPanel({
       {withheldNoticeList.length > 0 ? (
         <div className={styles.aiAnswerCard} data-answer-withheld="">
           <LeadNoticeBox notices={withheldNoticeList} />
-          {assistant.isLoading ? null : <AnswerStatusLine line={assistant.statusLine} withheld />}
+          {assistant.isLoading ? null : (
+            <AnswerStatusLine
+              line={assistant.statusLine}
+              withheld
+              explanation={cardLayout ? checkOutcomeSentence(checkOutcome(assistant.diagnostics.terminalValidation?.fallbackReason)) : undefined}
+            />
+          )}
+          {cardLayout ? <p>{CARD_WITHHELD_NEXT_STEP}</p> : null}
+          {cardLayout && askedSourceOutsideHeldCorpus(assistant.question) ? <p>{CARD_OUTSIDE_CORPUS}</p> : null}
         </div>
       ) : null}
 
@@ -251,7 +276,7 @@ export function AssistantPanel({
       {hasAiTrace ? (
         <details className={styles.aiTrace}>
           <summary className={styles.aiTraceSummary}>
-            <span>{TRACE_PANEL_SUMMARY}</span>
+            <span>{traceSummary}</span>
             <span className={styles.aiTraceHint}>
               {TRACE_PANEL_HINT}
             </span>
@@ -320,6 +345,8 @@ export function AssistantPanel({
                     ))}
                   </div>
                 ) : null}
+
+                {showRankedDiagnostics ? <p>{CARD_DIAGNOSTICS_NOT_AUTHORITIES}</p> : null}
 
                 <div className={styles.aiAuthoritiesList}>
                   {assistant.diagnostics.retrievals.map(
