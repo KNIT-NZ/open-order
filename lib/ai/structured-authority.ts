@@ -5,6 +5,7 @@
  * The module is reached only from the selector-on path.
  */
 import { readFileSync } from "node:fs";
+import { askedTokens } from "@/lib/ai/ask";
 import inventoryData from "@/lib/ai/procedural-act-inventory.json";
 
 export type Modifier = { lemma: string; kind: string; head?: string };
@@ -810,6 +811,7 @@ const QUESTION_DEPENDENCIES_EXTRA = "OPEN_ORDER_QUESTION_DEPENDENCIES_EXTRA";
 let dependencyCache: Map<string, DepToken[]> | null = null;
 let extraDependencyPath = "";
 let extraDependencyCache: Map<string, DepToken[]> | null = null;
+const parsedCache = new Map<string, DepToken[]>();
 
 function readDependencyFile(source: URL | string): Map<string, DepToken[]> {
   const file = JSON.parse(readFileSync(source, "utf8")) as { questions: { question: string; tokens: DepToken[] }[] };
@@ -827,6 +829,18 @@ function loadDependencies(): Map<string, DepToken[]> {
   const merged = new Map(dependencyCache);
   for (const [question, tokens] of extraDependencyCache ?? []) merged.set(question, tokens);
   return merged;
+}
+
+function questionTokens(text: string): DepToken[] | undefined {
+  const stored = loadDependencies().get(text);
+  if (stored) return stored;
+  if (process.env.OPEN_ORDER_AUTHORITY_RECOVERY !== "1") return undefined;
+  const cached = parsedCache.get(text);
+  if (cached) return cached;
+  const parsed = askedTokens(text);
+  if (!parsed) return undefined;
+  parsedCache.set(text, parsed);
+  return parsed;
 }
 
 function depLemma(tok: DepToken): string {
@@ -1752,7 +1766,7 @@ function readQuestion(text: string): Reading[] {
   const cached = readingCache.get(text);
   if (cached) return cached;
   const catalog = buildCatalog();
-  const tokens = loadDependencies().get(text);
+  const tokens = questionTokens(text);
   const readings = tokens ? depReadings(tokens, catalog) : [];
   readingCache.set(text, readings);
   return readings;
@@ -2113,7 +2127,7 @@ export function occurringSurface(): string[] {
 export function structuredAskedActs(question: string): string[] {
   const catalog = buildCatalog();
   const readings = readQuestion(question);
-  const tokens = loadDependencies().get(question) ?? [];
+  const tokens = questionTokens(question) ?? [];
   const ids = readings.flatMap((reading) => actsFromReading(reading, catalog, tokens));
   return [...new Set(ids)];
 }
@@ -2144,7 +2158,7 @@ export function structuredGoverning(question: string): string[] {
   const exact: string[] = [];
   const kinds: string[] = [];
   for (const [label, group] of grouped) {
-    const tokens = loadDependencies().get(question) ?? [];
+    const tokens = questionTokens(question) ?? [];
     const hit = group.filter((row) => ids.some((id) => rowGoverns(row, id, readings, catalog, tokens)));
     if (!hit.length) continue;
     (hit.some((row) => ids.includes(row.act_id)) ? exact : kinds).push(label);
@@ -2689,7 +2703,7 @@ export function structuredRowDecides(row: OperativeLike, asked: string, question
   const frozen = frozenRow(row);
   const decided = frozen?.decides?.reading;
   if (!frozen || !decided?.predicate) return false;
-  const tokens = loadDependencies().get(question) ?? [];
+  const tokens = questionTokens(question) ?? [];
   return readings.some((reading) => eligible(frozen.act_id, asked, catalog, reading, tokens) && decidesReading(reading, frozen, decided, catalog, asked));
 }
 
