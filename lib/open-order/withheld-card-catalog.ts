@@ -33,7 +33,58 @@ export const FRONT_CLAUSE_MARKERS = [
 ] as const;
 
 /** These coordinate a held source. A preposition inside one is not the source's complement. */
-export const COORDINATING_EXPRESSIONS = ["along with", "as well as"] as const;
+export const COORDINATING_EXPRESSIONS = [
+  "along with",
+  "as well as",
+  "together with",
+  "in addition to",
+  "besides",
+  "beside",
+  "except",
+  "except for",
+  "apart from",
+  "other than",
+  "including",
+  "plus",
+] as const;
+
+/** Do-support that opens a negated later ask after a completed fronted predicate. */
+export const DO_SUPPORT = ["do", "does", "did"] as const;
+
+/** A negation that opens the later ask once the fronted predicate is complete. */
+export const LATER_ASK_NEGATIONS = ["never"] as const;
+
+/** An inverted negated later ask: this negation is followed by its subject. */
+export const INVERTED_LATER_NEGATIONS = ["cannot"] as const;
+
+/** The infinitival link inside a fronted predicate. */
+export const INFINITIVE_LINK = "to";
+
+/** Words inside a fronted predicate's auxiliary chain. */
+export const FRONT_CHAIN_LINKS = ["to", "yet", "ever", "still", "also", "always"] as const;
+
+/** Personal pronouns that open the later ask after a completed fronted predicate. */
+export const LATER_ASK_SUBJECTS = ["i", "we", "you", "he", "she", "they"] as const;
+
+/** The attribution lead. A negation immediately before it belongs to the later ask. */
+export const ATTRIBUTION_LEAD = "according";
+
+/**
+ * These stand before a demonstrative "that". They do not head the noun phrase,
+ * so that "that" stays inside it.
+ */
+export const DEMONSTRATIVE_PRECEDERS = [
+  "same",
+  "whole",
+  "just",
+  "very",
+  "exactly",
+  "precisely",
+  "merely",
+  "simply",
+  "read",
+  "given",
+] as const;
 
 /** Unnumbered names of the held sources. A numbered citation is read by the citation grammar. */
 export const UNNUMBERED_HELD_SOURCES = [

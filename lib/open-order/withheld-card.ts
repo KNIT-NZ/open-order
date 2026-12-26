@@ -2,15 +2,23 @@
 // New sentences here are collected in docs/offline-card-wording.md and are not approved for live serving.
 // This route decision does not change selection, retrieval, or a served answer, and it does not store the question.
 import { assessCitations, type GrammarMention } from "@/lib/citations/grammar";
-import { ARTICLES, AUXILIARIES, CLOSED_CLASS, CONJUNCTIONS, MODALS, PREPOSITIONS, RELATIVES } from "@/lib/closed-class.js";
+import { ARTICLES, AUXILIARIES, CLOSED_CLASS, CONJUNCTIONS, MODALS, PREPOSITIONS, PRONOUNS, RELATIVES } from "@/lib/closed-class.js";
 import { COVERAGE_STATEMENT_LINES } from "@/lib/open-order/corrections-wording";
 import {
+  ATTRIBUTION_LEAD,
   CONTENT_NOUNS,
   COORDINATING_CONJUNCTIONS,
   COORDINATING_EXPRESSIONS,
+  DEMONSTRATIVE_PRECEDERS,
+  DO_SUPPORT,
   DEMONSTRATIVE_RELATIVE,
   EXCLUSION_MARKERS,
+  FRONT_CHAIN_LINKS,
+  INFINITIVE_LINK,
+  INVERTED_LATER_NEGATIONS,
+  LATER_ASK_NEGATIONS,
   FRONT_CLAUSE_MARKERS,
+  LATER_ASK_SUBJECTS,
   HOUSE_WORD,
   MENTION_ACTS,
   NEGATION_WORDS,
@@ -253,24 +261,121 @@ function hasNegation(text: string): boolean {
   return tokensOf(text).some((token) => isNegationToken(token.word));
 }
 
+function isPredicateAuxiliary(word: string): boolean {
+  return isAuxiliary(word) || isModal(word);
+}
+
+function isOpenClass(word: string): boolean {
+  return !CLOSED_CLASS.has(fold(word)) && !isNegationToken(word);
+}
+
+function isLaterAskSubject(word: string): boolean {
+  return LATER_ASK_SUBJECTS.some((subject) => subject === fold(word));
+}
+
+function isChainLink(word: string): boolean {
+  return FRONT_CHAIN_LINKS.some((link) => link === fold(word));
+}
+
+function isDoSupport(word: string): boolean {
+  const token = fold(word);
+  return DO_SUPPORT.some((support) => support === token) || DO_SUPPORT.some((support) => token === `${support}n't`);
+}
+
+/** After a completed fronted predicate, this token opens the later ask. */
+function opensLaterAsk(tokens: Token[], index: number, following = ""): boolean {
+  if (index >= tokens.length) return false;
+  const word = tokens[index].word;
+  const token = fold(word);
+  const next = index + 1 < tokens.length ? tokens[index + 1].word : following;
+  if (isLaterAskSubject(word)) {
+    return isPredicateAuxiliary(next) || isNegationToken(next) || isDoSupport(next);
+  }
+  if (isDoSupport(word) && (isNegationToken(word) || isNegationToken(next))) return true;
+  if (LATER_ASK_NEGATIONS.some((negation) => negation === token)) return true;
+  if (INVERTED_LATER_NEGATIONS.some((negation) => negation === token) && isLaterAskSubject(next)) return true;
+  if (isNegationToken(word) && fold(next) === ATTRIBUTION_LEAD) return true;
+  return false;
+}
+
 /**
- * The fronted clause ends at its own predicate: auxiliary or negation, then one word.
- * A negation after that predicate belongs to the later ask.
+ * The fronted clause ends at the end of its own predicate.
+ * The predicate is an auxiliary or modal chain and its lexical head, a negation before that head,
+ * or a bare lexical head. A negation inside that predicate stays in the clause.
+ * A negation that opens the later ask is left after the cut.
  */
-function frontClauseCut(clause: string): number | null {
+function frontClauseCut(clause: string, following = ""): number | null {
   const tokens = tokensOf(clause);
   if (tokens.length < 2) return null;
   let index = 1;
-  while (index < tokens.length && !isAuxiliary(tokens[index].word) && !isNegationToken(tokens[index].word)) index += 1;
+  // Subject: prenominal closed-class words, then the subject head.
+  while (index < tokens.length && !isPredicateAuxiliary(tokens[index].word) && !isNegationToken(tokens[index].word) && !isOpenClass(tokens[index].word) && !PRONOUNS.includes(fold(tokens[index].word))) index += 1;
   if (index >= tokens.length) return null;
-  if (isAuxiliary(tokens[index].word)) {
+  if (!isPredicateAuxiliary(tokens[index].word) && !isNegationToken(tokens[index].word)) {
     index += 1;
-    if (index < tokens.length && isNegationToken(tokens[index].word)) index += 1;
-  } else {
-    index += 1;
+    // A compound subject continues while another open-class word follows and a finite predicate is still ahead.
+    while (
+      index + 1 < tokens.length
+      && isOpenClass(tokens[index].word)
+      && isOpenClass(tokens[index + 1].word)
+      && !/(?:s|ed)$/i.test(fold(tokens[index].word))
+      && /(?:s|ed)$/i.test(fold(tokens[index + 1].word))
+    ) index += 1;
   }
   if (index >= tokens.length) return null;
-  return tokens[index].end;
+
+  let headed = false;
+  if (isPredicateAuxiliary(tokens[index].word) || isNegationToken(tokens[index].word)) {
+    // Auxiliary, modal and negation chain of this fronted predicate.
+    while (index < tokens.length) {
+      const word = tokens[index].word;
+      if (isPredicateAuxiliary(word) || isNegationToken(word) || isChainLink(word)) {
+        index += 1;
+        continue;
+      }
+      const next = index + 1 < tokens.length ? tokens[index + 1].word : "";
+      const after = index + 2 < tokens.length ? tokens[index + 2].word : "";
+      if (isOpenClass(word) && fold(next) === INFINITIVE_LINK && (isPredicateAuxiliary(after) || isNegationToken(after))) {
+        index += 1;
+        continue;
+      }
+      break;
+    }
+    if (index >= tokens.length) return tokens[tokens.length - 1].end;
+    if (opensLaterAsk(tokens, index, following)) return tokens[index].start;
+    index += 1;
+    headed = true;
+  } else if (isOpenClass(tokens[index].word)) {
+    index += 1;
+    headed = true;
+  } else {
+    return null;
+  }
+  if (!headed) return null;
+
+  // Post-head material that still belongs to this fronted predicate.
+  while (index < tokens.length) {
+    if (opensLaterAsk(tokens, index, following)) break;
+    const word = tokens[index].word;
+    const next = index + 1 < tokens.length ? tokens[index + 1].word : "";
+    if (isNegationToken(word) && isOpenClass(next) && !opensLaterAsk(tokens, index + 1)) {
+      index += 2;
+      continue;
+    }
+    if (isCoordinating(word) && (isNegationToken(next) || isOpenClass(next))) {
+      index += 1;
+      if (index < tokens.length && isNegationToken(tokens[index].word)) index += 1;
+      if (index < tokens.length && isOpenClass(tokens[index].word)) index += 1;
+      continue;
+    }
+    if (isOpenClass(word)) {
+      index += 1;
+      continue;
+    }
+    break;
+  }
+  if (index === 0) return null;
+  return index >= tokens.length ? tokens[tokens.length - 1].end : tokens[index].start;
 }
 
 /**
@@ -286,7 +391,8 @@ function negationGoverns(text: string, askIndex: number): boolean {
     before = before.replace(new RegExp(String.raw`\b(?:${sub})\b[^,]*,\s*`, "gi"), " ");
     const front = FRONT_CLAUSE_MARKERS.map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
     const trailing = before.match(new RegExp(String.raw`\b(?:${front})\b[^,]*$`, "i"));
-    const cut = trailing ? frontClauseCut(trailing[0]) : null;
+    const following = tokensOf(text.slice(askIndex))[0]?.word ?? "";
+    const cut = trailing ? frontClauseCut(trailing[0], following) : null;
     if (trailing?.index !== undefined && cut !== null) {
       const remainder = trailing[0].slice(cut);
       const rootAsk = /^(?:what\s+(?:does|do|did|is|are)|according\s+to)\b/i.test(text.slice(askIndex));
@@ -322,7 +428,10 @@ function readNounPhrase(text: string, from: number, limit: number): NounPhrase |
   while (index < tokens.length) {
     if (text.slice(tokens[last].end, tokens[index].start).includes(",")) break;
     const word = tokens[index].word;
-    const thatFollowsNoun = fold(word) === DEMONSTRATIVE_RELATIVE && !CLOSED_CLASS.has(fold(tokens[last].word));
+    const previous = fold(tokens[last].word);
+    const previousIsNominal = !DEMONSTRATIVE_PRECEDERS.some((preceder) => preceder === previous)
+      && (PRONOUNS.includes(previous) || !CLOSED_CLASS.has(previous));
+    const thatFollowsNoun = fold(word) === DEMONSTRATIVE_RELATIVE && previousIsNominal;
     if (isPreposition(word) || isConjunction(word, text, tokens[index].end) || thatFollowsNoun || (isRelative(word) && fold(word) !== DEMONSTRATIVE_RELATIVE) || isContentVerb(word) || isRoleWord(word) || isModal(word)) break;
     last = index;
     index += 1;

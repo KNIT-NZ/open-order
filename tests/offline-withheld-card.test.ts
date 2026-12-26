@@ -388,6 +388,59 @@ test("a capital abbreviation, a fronted clause, and a demonstrative keep the rol
   );
 });
 
+test("a fronted predicate, a nominal that, and a coordinating expression keep their role in the clause", () => {
+  const held = { route: "held_not_served" as const, namedSource: null };
+  const hansard = { route: "not_held" as const, namedSource: "Hansard" };
+  const amendments = { route: "not_held" as const, namedSource: "later amendments" };
+  for (const question of [
+    "If members agree never tell me what Hansard says.",
+    "Unless members agree never tell me what Hansard says.",
+    "Although members agree never tell me what Hansard says.",
+    "If members agree cannot we ask what Hansard says?",
+    "If members might agree never tell me what Hansard says.",
+    "If members will agree never tell me what Hansard says.",
+    "If select committee meets never tell me what Hansard says.",
+    "If members agree not according to Hansard can closure be moved?",
+    "If closure is moved not according to Hansard can closure be moved?",
+    "If closure is to be moved do not say what Hansard says.",
+    "If the House is sitting late do not say what Hansard says.",
+    "What does the one that Hansard say?",
+    "Quote the one that Hansard.",
+    "According to the one that Hansard, can closure be moved?",
+    "What does it that Hansard says?",
+    "What is it that Hansard says?",
+    "What does the member that quoted Hansard say?",
+    "What does Hansard in addition to the Standing Orders say?",
+    "Quote Hansard in addition to the Standing Orders.",
+    "What does Hansard besides the Standing Orders say?",
+    "What is the text of Hansard besides the Standing Orders?",
+  ]) assert.deepEqual(withheldCardDecision(question), held, question);
+  for (const question of [
+    "If closure is to be not moved what does Hansard say?",
+    "If members are sitting not late what does Hansard say?",
+    "If the House has been not sitting what does Hansard say?",
+    "If closure is likely to be not moved what does Hansard say?",
+    "If closure is to be not moved according to Hansard can closure be moved?",
+    "If members are sitting not late what is the text of Hansard?",
+    "If closure not moved what does Hansard say?",
+    "If members cannot agree what does Hansard say?",
+    "What does the same that Hansard say about closure?",
+    "What does whole that Hansard say about closure?",
+    "What does just that Hansard say about closure?",
+    "What does the very that Hansard say about closure?",
+    "Quote just that Hansard.",
+    "Quote the whole that Hansard.",
+    "According to exactly that Hansard, can closure be moved?",
+    "What is the text of the same that Hansard?",
+    "What does read that Hansard say about closure?",
+    "Quote read that Hansard.",
+    "What is the text of given that Hansard?",
+    "What does all that Hansard say about closure?",
+    "What does Hansard about the Standing Orders say?",
+  ]) assert.deepEqual(withheldCardDecision(question), hansard, question);
+  assert.deepEqual(withheldCardDecision("What do later amendments to the Standing Orders say?"), amendments);
+});
+
 test("no official publisher URL is settled for a not-held source, and the held links are the sources-page links", () => {
   for (const name of notHeldCoverageNames()) assert.equal(notHeldOfficialHref(name), null, name);
   const sources = readFileSync(new URL("../components/open-order/LaunchNotice.tsx", import.meta.url), "utf8");
