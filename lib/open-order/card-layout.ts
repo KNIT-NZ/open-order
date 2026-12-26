@@ -56,6 +56,8 @@ const OUTSIDE_HELD_CORPUS = [
 
 const LIST_MARKER = /(?<=^|[\s:])\((\d+)\)(?=\s)/g;
 const LIST_ITEM = /^(?:\(\d+\)|\([A-Za-z]\)|\d+[.)]|[A-Za-z][.)]|[-*+•])\s+\S/;
+const PAREN_ROMAN = /^\(([ivxlcdm]{2,})\)\s+\S/i;
+const ROMAN_NUMERAL = /^(?:m{0,4})(?:cm|cd|d?c{0,3})(?:xc|xl|l?x{0,3})(?:ix|iv|v?i{0,3})$/i;
 const UNFINISHED_FALLBACK = /unavailable|timeout|deadline|abort|interrupted|rate_limited|upstream/;
 
 export type CheckOutcome = "did_not_run" | "did_not_finish" | "did_not_pass";
@@ -90,10 +92,13 @@ export function askedSourceOutsideHeldCorpus(question: string): boolean {
 }
 
 function isListItem(line: string): boolean {
-  return LIST_ITEM.test(line.trim());
+  const trimmed = line.trim();
+  if (LIST_ITEM.test(trimmed)) return true;
+  const roman = PAREN_ROMAN.exec(trimmed);
+  return roman !== null && ROMAN_NUMERAL.test(roman[1] ?? "");
 }
 
-/** Numbered markers, lettered markers, bullets, and other list items, including one written after a heading on the same line. */
+/** Numbered markers, lettered markers, parenthesised roman markers, bullets, and other list items, including one written after a heading on the same line. */
 function listItemCount(text: string): number {
   let count = 0;
   for (const raw of text.split("\n")) {
@@ -111,7 +116,7 @@ function listItemCount(text: string): number {
 
 /**
  * Drop a lone "(1)" list marker when the body has one item.
- * Numbered items, lettered items such as "(a)", and bullets count.
+ * Numbered items, lettered items such as "(a)", parenthesised roman items such as "(ii)", and bullets count.
  * More than one item keeps every marker. A provision number such as "SO 89(1)" is not a list item.
  */
 export function dropLoneListMarker(text: string): string {

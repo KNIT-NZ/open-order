@@ -120,6 +120,14 @@ test("a lone list marker is dropped and markers stay when the body has more than
     });
     assert.equal(withLetter.includes("(1)"), true);
     assert.equal(withLetter.includes("(a)"), true);
+    const withRoman = await panel({
+      answerGate: "served",
+      answerText: `${ONE_ITEM}\n(ii) The Chair may rule.`,
+      authorities: [SO_990],
+      statusLine: SUPPORTED,
+    });
+    assert.equal(withRoman.includes("(1)"), true);
+    assert.equal(withRoman.includes("(ii)"), true);
     const provision = await panel({
       answerGate: "served",
       answerText: "Bottom line:\n(1) The rule is SO 89(1). [SO 990]",
