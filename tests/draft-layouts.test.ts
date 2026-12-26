@@ -466,6 +466,99 @@ test("a later prune of uncited prose keeps the blank lines between other section
   });
 });
 
+const REWORDED = `The sitting resumes afterwards when the Speaker so decides. [SO 1]`;
+
+test("a replacement that removes the following heading and rewords that section keeps the options line before the new content", async () => {
+  const draft = answerDraft([
+    ["Bottom line:", [SENTENCE]],
+    ["Your options:", ["- Ask the Speaker. [SO 1]"]],
+    ["What this means:", [MEANING]],
+  ]);
+  const extra = `A further cited sentence. [SO 1]`;
+  await withSelector("1", async () => {
+    const reworded = String((await askRoute({
+      draft,
+      question: "May the House suspend the sitting?",
+      incident: true,
+      adjudicator: "throw",
+      applyAnswerCheck: async (input) => {
+        const lines = input.answer.split("\n");
+        const at = lines.findIndex((line) => line.trim() === "What this means:");
+        if (at >= 0) lines.splice(at, 1);
+        return { status: EDITED_STATUS, text: [extra, lines.join("\n").replace(MEANING, REWORDED)].join("\n") };
+      },
+    })).done.answerText);
+    assert.equal(reworded.split(OUTAGE_OPTIONS_LINE).length, 2);
+    assert.equal(reworded.includes(REWORDED), true);
+    assert.equal(reworded.includes(MEANING), false);
+    assert.equal(reworded.includes("What this means"), false);
+    assert.equal(reworded.indexOf(extra) < reworded.indexOf(OUTAGE_OPTIONS_LINE), true);
+    assert.equal(reworded.indexOf(SENTENCE) < reworded.indexOf(OUTAGE_OPTIONS_LINE), true);
+    assert.equal(reworded.indexOf(OUTAGE_OPTIONS_LINE) < reworded.indexOf(REWORDED), true);
+    assert.equal(reworded.includes(OUTAGE_NOTICE_SECTION), true);
+    assert.equal(reworded.includes(OUTAGE_DRAFT_MARKER), true);
+  });
+});
+
+test("a later prune keeps the blank between the opening quote and What this means when the options line was last", async () => {
+  const draft = answerDraft([
+    ["Bottom line:", [SENTENCE]],
+    ["What this means:", [SENTENCE]],
+    ["Your options:", ["- Ask the Speaker. [SO 1]"]],
+  ]);
+  await withSelector("1", async () => {
+    const pruned = String((await askRoute({
+      draft,
+      question: "May the House suspend the sitting?",
+      incident: true,
+      adjudicator: "throw",
+      applyAnswerCheck: async (input) => ({
+        status: EDITED_STATUS,
+        text: input.answer.replace(
+          `${SENTENCE}\n\nWhat this means:`,
+          `${SENTENCE}\nAn unchecked sentence sits between the sections.\nWhat this means:`,
+        ),
+      }),
+    })).done.answerText);
+    const last = pruned.split("\n").filter((line) => line.trim()).at(-1);
+    assert.equal(last, OUTAGE_OPTIONS_LINE);
+    assert.equal(blanksBeforeHeading(pruned, "What this means:"), 1);
+    assert.equal(pruned.includes(QUOTE), true);
+    assert.equal(pruned.indexOf(QUOTE) < pruned.indexOf("What this means:"), true);
+    assert.equal(pruned.includes("between the sections"), false);
+    assert.equal(pruned.includes(OUTAGE_NOTICE_SECTION), true);
+    assert.equal(pruned.includes(OUTAGE_DRAFT_MARKER), true);
+  });
+});
+
+test("a later prune of uncited prose between two sections leaves one blank line", async () => {
+  const draft = answerDraft([
+    ["Bottom line:", [SENTENCE]],
+    ["What this means:", [SENTENCE]],
+    ["Your options:", ["- Ask the Speaker. [SO 1]"]],
+  ]);
+  await withSelector("1", async () => {
+    const pruned = String((await askRoute({
+      draft,
+      question: "May the House suspend the sitting?",
+      incident: true,
+      adjudicator: "throw",
+      applyAnswerCheck: async (input) => ({
+        status: EDITED_STATUS,
+        text: input.answer.replace(
+          `${SENTENCE}\n\nWhat this means:`,
+          `${SENTENCE}\n\nAn unchecked sentence sits between the sections.\n\nWhat this means:`,
+        ),
+      }),
+    })).done.answerText);
+    assert.equal(blanksBeforeHeading(pruned, "What this means:"), 1);
+    assert.equal(pruned.includes("between the sections"), false);
+    assert.equal(pruned.includes(OUTAGE_OPTIONS_LINE), true);
+    assert.equal(pruned.includes(OUTAGE_NOTICE_SECTION), true);
+    assert.equal(pruned.includes(OUTAGE_DRAFT_MARKER), true);
+  });
+});
+
 test("uncited prose added after the check is removed only when the selector is on", async () => {
   const draft = answerDraft([["Bottom line:", [SENTENCE]]]);
   const edited = [

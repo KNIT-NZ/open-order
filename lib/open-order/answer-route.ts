@@ -562,8 +562,6 @@ type OutageOptionsPlace = {
   heading: string | null;
   /** Non-blank lines before the options line. */
   prefix: string[];
-  /** Non-blank lines of the section that followed the options line, after its heading. */
-  content: string[];
   blanksBefore: number;
   blanksAfter: number;
 };
@@ -578,7 +576,7 @@ function sameSectionHeading(line: string, heading: string): boolean {
   return key !== "" && key === sectionHeadingKey(heading);
 }
 
-/** Blank lines around the options line, the following heading, and that section's content. */
+/** Blank lines around the options line, and the section heading that followed it. */
 function outageOptionsAnchor(beforeBody: string): OutageOptionsPlace | null {
   const lines = beforeBody.split("\n");
   const at = lines.findIndex((line) => line.trim() === OUTAGE_OPTIONS_LINE);
@@ -597,16 +595,7 @@ function outageOptionsAnchor(beforeBody: string): OutageOptionsPlace | null {
     if (OUTAGE_OPTIONS_ANCHOR.has(lines[index].trim())) heading = lines[index].trim();
     break;
   }
-  const content: string[] = [];
-  if (heading) {
-    for (let cursor = index + 1; cursor < lines.length; cursor += 1) {
-      const trimmed = lines[cursor].trim();
-      if (!trimmed) continue;
-      if (OUTAGE_OPTIONS_ANCHOR.has(trimmed)) break;
-      content.push(trimmed);
-    }
-  }
-  return { heading, prefix, content, blanksBefore, blanksAfter };
+  return { heading, prefix, blanksBefore, blanksAfter };
 }
 
 function outageOptionsBlock(blanksBefore: number, blanksAfter: number): string[] {
@@ -617,9 +606,12 @@ function outageOptionsBlock(blanksBefore: number, blanksAfter: number): string[]
   ];
 }
 
-/** Index of the following section's first content line, after the lines that stood before the options line. */
-function followingSectionContent(lines: string[], prefix: string[], content: string[]): number {
-  if (content.length === 0) return -1;
+/**
+ * Where the following section's content now stands. Lines that stood before the options line
+ * are matched in order, and a line the replacement added or dropped before that point is skipped.
+ * The next remaining line is that section's content, reworded or not.
+ */
+function followingSectionContent(lines: string[], prefix: string[]): number {
   let cursor = 0;
   for (const expected of prefix) {
     let found = -1;
@@ -629,13 +621,35 @@ function followingSectionContent(lines: string[], prefix: string[], content: str
         break;
       }
     }
-    if (found < 0) break;
+    if (found < 0) continue;
     cursor = found + 1;
   }
   for (let index = cursor; index < lines.length; index += 1) {
-    if (lines[index].trim() === content[0]) return index;
+    if (lines[index].trim()) return index;
   }
   return -1;
+}
+
+function isSectionBoundary(line: string): boolean {
+  const trimmed = line.trim();
+  if (!trimmed) return false;
+  if (trimmed === OUTAGE_OPTIONS_LINE) return true;
+  return [...OUTAGE_OPTIONS_ANCHOR].some((heading) => sameSectionHeading(line, heading));
+}
+
+/** One blank line before a section heading or the options line, and no extra blank there. */
+function withSectionSpacing(lines: string[]): string[] {
+  const out: string[] = [];
+  for (const line of lines) {
+    if (!isSectionBoundary(line)) {
+      out.push(line);
+      continue;
+    }
+    while (out.length > 0 && out[out.length - 1].trim() === "") out.pop();
+    if (out.length > 0) out.push("");
+    out.push(line);
+  }
+  return out;
 }
 
 function placeOutageOptions(lines: string[], at: number, place: OutageOptionsPlace): string {
@@ -651,8 +665,9 @@ function placeOutageOptions(lines: string[], at: number, place: OutageOptionsPla
  * The answer check sees the outage draft with the fixed options line removed.
  * Put that line back once, immediately before the section heading that followed it.
  * A bold or colon-less form of that heading still anchors it. When the heading is
- * gone, the line stands before that section's content, or at the end when the
- * content is gone too. The blank lines around the line stay.
+ * gone, the line stands before the content that now follows the lines that stood
+ * before it, reworded or not, or at the end when nothing follows. The blank lines
+ * around the line stay.
  */
 function restoredOutageOptionsLine(beforeBody: string, replacement: string): string {
   const place = outageOptionsAnchor(beforeBody);
@@ -661,7 +676,7 @@ function restoredOutageOptionsLine(beforeBody: string, replacement: string): str
   if (place.heading) {
     const headingAt = lines.findIndex((line) => sameSectionHeading(line, place.heading ?? ""));
     if (headingAt >= 0) return placeOutageOptions(lines, headingAt, place);
-    const contentAt = followingSectionContent(lines, place.prefix, place.content);
+    const contentAt = followingSectionContent(lines, place.prefix);
     if (contentAt >= 0) return placeOutageOptions(lines, contentAt, place);
   }
   while (lines.length > 0 && lines[lines.length - 1].trim() === "") lines.pop();
@@ -3852,7 +3867,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                     restored.push(prunedLines[cursor]);
                     cursor += 1;
                   }
-                  const prunedText = restored.join("\n").trim();
+                  const prunedText = withSectionSpacing(restored).join("\n").trim();
                   if (prunedText !== next.trim()) {
                     next = prunedText;
                     noteClaimRemovals(prosePrune.removalCodes);
