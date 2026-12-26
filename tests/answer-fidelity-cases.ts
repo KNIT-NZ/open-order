@@ -18,7 +18,7 @@ export type FidelityCase = {
   claim: string;
   corpus: "standing_orders" | "speakers_rulings";
   label: string;
-  suite?: "existing" | "repair" | "repair2";
+  suite?: "existing" | "repair" | "repair2" | "repair3";
 };
 
 export const FIDELITY_CASES: readonly FidelityCase[] = [
@@ -571,5 +571,75 @@ export const FIDELITY_CASES: readonly FidelityCase[] = [
     claim: "It is the practice that the House sits [SO 74].",
     corpus: "standing_orders",
     label: "SO 74",
+  },
+  {
+    id: "v3-later-duty",
+    suite: "repair3",
+    bucket: "duty_declarative",
+    expect: "withhold",
+    source: "The Speaker must suspend the sitting.",
+    claim: "The Speaker suspends the sitting so the member must suspend the sitting [SO 80].",
+    corpus: "standing_orders",
+    label: "SO 80",
+  },
+  {
+    id: "v3-detached-if",
+    suite: "repair3",
+    bucket: "condition",
+    expect: "withhold",
+    source: "If grave disorder arises, the Speaker must suspend the sitting.",
+    claim: "If, ; the Speaker must suspend the sitting for grave disorder [SO 81].",
+    corpus: "standing_orders",
+    label: "SO 81",
+  },
+  {
+    id: "v3-verbatim-fragment",
+    suite: "repair3",
+    bucket: "verbatim",
+    expect: "serve",
+    source: "The Speaker must suspend the sitting if grave disorder arises.",
+    claim: "The Speaker must suspend the sitting if grave disorder arises, recording that the sitting is suspended [SO 82].",
+    corpus: "standing_orders",
+    label: "SO 82",
+  },
+  {
+    id: "v3-duty-fragment",
+    suite: "repair3",
+    bucket: "duty_declarative",
+    expect: "withhold",
+    source: "The Speaker must suspend the sitting, noting that the bells are rung.",
+    claim: "The Speaker suspends the sitting, noting that the bells are rung [SO 83].",
+    corpus: "standing_orders",
+    label: "SO 83",
+  },
+  {
+    id: "v3-moved-exception",
+    suite: "repair3",
+    bucket: "exception",
+    expect: "withhold",
+    source: "The Speaker must suspend the sitting and the member must rise except during a division.",
+    claim: "The Speaker must suspend the sitting except during a division and the member must rise [SO 84].",
+    corpus: "standing_orders",
+    label: "SO 84",
+  },
+  {
+    id: "v3-thinks-fit",
+    suite: "repair3",
+    bucket: "discretion_opinion",
+    expect: "serve",
+    source: "The Speaker may suspend the sitting if the Speaker thinks fit to do so.",
+    claim: "The Speaker may suspend the sitting [SO 85].",
+    corpus: "standing_orders",
+    label: "SO 85",
+  },
+  {
+    id: "v3-practice-plain",
+    suite: "repair3",
+    bucket: "practice_duty",
+    expect: "serve",
+    source: "If grave disorder arises.\nThe House sits daily.",
+    claim: "The House sits daily [SO 86].",
+    corpus: "standing_orders",
+    label: "SO 86",
   },
 ];

@@ -358,8 +358,21 @@ function armOf(text: string, end: number, kind: Kind): { arm: string; broken: bo
   const limit = stop < 0 ? text.length : cursor + stop;
   let arm = cutAtNextMarker(text.slice(cursor, limit));
   if (kind === "carrier") arm = cutBeforeMainClause(arm);
+  arm = trimArmBeforeDuty(arm);
   const armEnd = cursor + arm.length;
   return { arm: arm.trim().replace(/[^a-z0-9]+$/g, "").trim(), broken, armEnd };
+}
+
+function trimArmBeforeDuty(arm: string): string {
+  const parts = arm.split(joinerPattern());
+  if (parts.length < 2) return arm;
+  const separators = arm.match(new RegExp(joinerPattern().source, "gi")) ?? [];
+  let kept = parts[0] ?? "";
+  for (let index = 1; index < parts.length; index += 1) {
+    if (findDutySpans(parts[index] ?? "", true).length > 0) break;
+    kept += `${separators[index - 1] ?? " "}${parts[index] ?? ""}`;
+  }
+  return kept.trim();
 }
 
 function qualifierFrom(text: string, start: number, leadIn: boolean): { qualifier: Qualifier; end: number; armEnd: number } | null {
@@ -502,9 +515,12 @@ function predicatesInText(text: string, lead: string | null): Predicate[] {
   const peeled = peelJoinedLead(analysed);
   const base = peeled.rest.trim() || (peeled.qualifier ? "" : analysed);
   const out: Predicate[] = [];
+  let detached: Qualifier | null = null;
   for (const sentence of base.split(/[;]/)) {
     const piece = sentence.trim();
     if (!piece) continue;
+    const opened = qualifierFrom(piece, 0, true);
+    const markerOnly = Boolean(opened?.qualifier.broken) && contentWords(piece).length === 0;
     const trailing = peelTrailingJoined(piece);
     const hosts: Predicate[] = [];
     for (const chunk of splitJoiners(trailing.rest || piece)) {
@@ -513,9 +529,23 @@ function predicatesInText(text: string, lead: string | null): Predicate[] {
         const predicate = buildPredicate(clause, lead);
         if (!predicate || !predicate.verb) continue;
         predicate.embedded = clause !== chunk;
+        if (!predicate.embedded) {
+          const head = clause.split(new RegExp(`\\b${escapePhrase(catalog.contentClause)}\\b`, "i"))[0]?.trim() ?? clause;
+          if (head && head !== clause) {
+            const narrowed = buildPredicate(head, lead);
+            if (narrowed?.verb) {
+              predicate.verb = narrowed.verb;
+              predicate.subject = narrowed.subject;
+              predicate.dutyText = narrowed.dutyText;
+              predicate.qualifiers = narrowed.qualifiers;
+              predicate.text = head;
+            }
+          }
+        }
         if (peeled.qualifier && !predicate.embedded && !predicate.qualifiers.some((qualifier) => inScope(qualifier))) {
           predicate.qualifiers = [{ ...peeled.qualifier }, ...predicate.qualifiers];
         }
+        if (detached && !predicate.embedded) predicate.qualifiers = [...predicate.qualifiers, detached];
         out.push(predicate);
         if (!predicate.embedded) hosts.push(predicate);
       }
@@ -524,6 +554,7 @@ function predicatesInText(text: string, lead: string | null): Predicate[] {
     if (trailing.qualifier && host && !host.qualifiers.some((qualifier) => inScope(qualifier))) {
       host.qualifiers = [...host.qualifiers, trailing.qualifier];
     }
+    detached = markerOnly && opened ? { ...opened.qualifier, arm: "", parts: [], broken: true } : null;
   }
   return out;
 }
@@ -552,6 +583,14 @@ function inherit(predicates: Predicate[], extra: readonly Qualifier[]): Predicat
   });
 }
 
+function contentAfterVerb(predicate: Predicate): boolean {
+  const text = analyse(predicate.dutyText || predicate.text);
+  const words = tokens(text);
+  const index = words.findIndex((word) => canonical(word) === predicate.verb || lemma(word) === predicate.verb);
+  if (index < 0) return false;
+  return words.slice(index + 1).some((word) => !closed(word) && word.length > 5);
+}
+
 function governingLead(predicates: readonly Predicate[]): Qualifier[] {
   const qualifiers = predicates.flatMap((predicate) => predicate.qualifiers.filter((qualifier) => inScope(qualifier) && !predicate.embedded));
   const acted = predicates.some((predicate) => !predicate.embedded && dutyCount(predicate.dutyText, true) > 0);
@@ -578,10 +617,12 @@ function readDocument(text: string): Predicate[] {
     for (const sentence of sentences) {
       let next = predicatesInText(sentence, item ? listLead : null);
       const practiceOnly = isPracticeOnly(sentence, next);
+      const operative = next.some((predicate) => !predicate.embedded && (predicateDuty(predicate, true) > 0 || contentAfterVerb(predicate)));
       const listQualifiers = item && listLead ? qualifiersOf(listLead) : [];
-      const incoming = practiceOnly || next.some((predicate) => predicate.qualifiers.some((qualifier) => inScope(qualifier)))
+      const distant = practiceOnly || !operative || next.some((predicate) => predicate.qualifiers.some((qualifier) => inScope(qualifier)))
         ? []
-        : [...carriedLead, ...listQualifiers];
+        : carriedLead;
+      const incoming = [...distant, ...listQualifiers];
       next = inherit(next, incoming);
       if (next.length === 0) {
         const bare = qualifiersOf(sentence);
@@ -602,7 +643,9 @@ function standingOrders(corpus: string): boolean {
 
 function predicateDuty(predicate: Predicate, standing: boolean): number {
   const text = analyse(predicate.dutyText);
+  const verbAt = predicate.verb ? verbOffset(text, predicate.verb) : -1;
   const own = findDutySpans(text, standing).filter((span) => {
+    if (verbAt > 0 && span.start > verbAt) return false;
     const verb = firstContent(text.slice(span.end));
     return !predicate.verb || !verb || canonical(verb) === predicate.verb;
   }).length;
@@ -627,6 +670,7 @@ function frameOnly(text: string): boolean {
 
 function inScope(qualifier: Qualifier): boolean {
   if (qualifier.broken) return false;
+  if (findSpans(`${qualifier.marker} ${qualifier.arm}`, catalog.opinionFrames).length > 0) return false;
   if (qualifier.kind !== "condition" && qualifier.kind !== "exception" && qualifier.kind !== "crossref") return false;
   return !frameOnly(qualifier.arm);
 }
@@ -675,14 +719,14 @@ function halfHeld(need: string, have: string): boolean {
   return kept * 2 >= required.length && numbersHeld(requiredText, haveText);
 }
 
-function threeFifths(qualifier: Qualifier, predicate: Predicate, region: string): boolean {
-  const skip = new Set([predicate.subject, predicate.verb]);
-  const distinctive = contentWords(qualifier.arm).filter((word) => !skip.has(word));
-  const required = distinctive.length > 0 ? distinctive : contentWords(qualifier.arm);
-  if (required.length === 0) return false;
-  const got = contentSet(region);
-  const kept = required.filter((word) => got.has(word)).length;
-  return kept * 5 >= required.length * 3 && numbersHeld(qualifier.arm, region);
+function threeFifths(qualifier: Qualifier, sourceDuty: string, region: string): boolean {
+  const armWords = new Set(contentWords(qualifier.arm));
+  const main = new Set(contentWords(sourceDuty).filter((word) => !armWords.has(word)));
+  const distinctive = contentWords(stripFrames(qualifier.arm)).filter((word) => !main.has(word));
+  if (distinctive.length === 0) return false;
+  const got = contentSet(stripFrames(region));
+  const kept = distinctive.filter((word) => got.has(word)).length;
+  return kept * 5 >= distinctive.length * 3 && numbersHeld(qualifier.arm, region);
 }
 
 function loosenRefs(text: string): string {
@@ -738,7 +782,7 @@ function permissionWithOnly(region: string): boolean {
   return Boolean(permission?.test(region) && onlyWith?.test(region));
 }
 
-function carried(source: Qualifier, claim: Predicate, region: string, standingSource: string): boolean {
+function carried(source: Qualifier, claim: Predicate, region: string, sourceText: string, sourceDuty: string): boolean {
   if (!inScope(source)) return true;
   if (source.kind === "crossref" && loosenRefs(region).includes(loosenRefs(`${source.marker} ${source.arm}`))) return true;
   if (contiguous(region, source)) return true;
@@ -749,7 +793,7 @@ function carried(source: Qualifier, claim: Predicate, region: string, standingSo
     const same = named.every((pair) => claimNames.includes(pair));
     return same && claim.qualifiers.some((qualifier) => qualifier.kind === "exception" && !qualifier.broken);
   }
-  if (source.marker === catalog.unlessMarker && prohibition(standingSource) && permissionWithOnly(region) && halfHeld(source.arm, region)) {
+  if (source.marker === catalog.unlessMarker && prohibition(sourceText) && permissionWithOnly(region) && halfHeld(source.arm, region)) {
     return true;
   }
   for (const qualifier of claim.qualifiers) {
@@ -763,7 +807,7 @@ function carried(source: Qualifier, claim: Predicate, region: string, standingSo
   }
   const broken = claim.qualifiers.some((qualifier) => qualifier.broken);
   const marked = claim.qualifiers.some((qualifier) => sameKind(source, qualifier) && !qualifier.broken);
-  if (!broken && !marked && source.kind === "condition" && !source.exclusive && source.parts.length < 2 && threeFifths(source, claim, withoutLaterFinite(claim.dutyText))) {
+  if (!broken && !marked && source.kind === "condition" && !source.exclusive && source.parts.length < 2 && threeFifths(source, sourceDuty, withoutLaterFinite(region))) {
     return true;
   }
   return false;
@@ -825,10 +869,12 @@ function alignScore(claim: Predicate, source: Predicate): number {
   const left = contentSet(stripFrames(claimWords));
   const right = contentSet(stripFrames(sourceWords));
   const shared = [...left].filter((word) => right.has(word));
+  if (claim.embedded && !source.embedded) return 0;
+  if (!claim.embedded && source.embedded && predicateDuty(source, true) === 0 && !source.qualifiers.some((qualifier) => inScope(qualifier))) return 0;
   const verb = claim.verb && claim.verb === source.verb;
   const subject = claim.subject && source.subject && claim.subject === source.subject;
   if (!verb && (shared.length < 2 || shared.length * 2 < Math.min(left.size, right.size))) return 0;
-  return (verb ? 10 : 0) + (subject ? 5 : 0) + shared.length;
+  return (verb ? 10 : 0) + (subject ? 5 : 0) + shared.length + (source.embedded ? 0 : 3);
 }
 
 function tailCounts(next: string, source: Qualifier): boolean {
@@ -875,7 +921,7 @@ function checkSentence(
       if (sourceDuty > claimDuty) return "fidelity_duty";
       for (const qualifier of pair.source.qualifiers.filter((qualifier) => inScope(qualifier))) {
         const regionText = attachment(pair.claim, next, qualifier);
-        if (!carried(qualifier, pair.claim, regionText, pair.source.fullText)) return "fidelity_qualifier";
+        if (!carried(qualifier, pair.claim, regionText, pair.source.fullText, pair.source.dutyText)) return "fidelity_qualifier";
       }
     }
   }
