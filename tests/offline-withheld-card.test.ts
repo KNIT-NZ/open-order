@@ -154,6 +154,46 @@ test("a not-held source is not_held only when the question asks for its content 
   assert.deepEqual(withheldCardDecision("What does the Cabinet Manual say about collective responsibility?"), content("the Cabinet Manual"));
 });
 
+test("a content ask is the subject head, an unnegated attribution, or a request for that source", () => {
+  const held = { route: "held_not_served" as const, namedSource: null };
+  const hansard = { route: "not_held" as const, namedSource: "Hansard" };
+  const manual = { route: "not_held" as const, namedSource: "the Cabinet Manual" };
+  for (const question of [
+    "What is the rule under Hansard?",
+    "What is closure in Hansard?",
+    "What is the position per the Cabinet Manual?",
+    "What does a member under Hansard say?",
+    "Does the Speaker under Hansard allow closure?",
+    "What is the standing order under Hansard?",
+    "What are the SOs under Hansard?",
+    "What does quoting Hansard mean for a member?",
+    "What is the rule on quoting Hansard?",
+    "What does citing Hansard require of a member?",
+    "Do not tell me what Hansard says. Can closure be moved?",
+    "Don't tell me what Hansard says. Can closure be moved?",
+    "What is the purpose of Hansard?",
+    "What is Hansard's function?",
+    "What is Hansard used for?",
+    "What is the status of Hansard?",
+    "What are Speakers' rulings after 2023 used for?",
+    "What do Speakers' rulings after 2023 and SO 84 say about closure?",
+    "What does McGee's book say about closure?",
+    "What does McGee say about closure? Parliamentary Practice in New Zealand is long.",
+    "Explain Hansard.",
+    "Show me the Cabinet Manual.",
+    "Describe sessional orders.",
+    "Tell me about Hansard.",
+    "Explain what Hansard says about closure.",
+  ]) assert.deepEqual(withheldCardDecision(question), held, question);
+  assert.deepEqual(withheldCardDecision("According to Hansard, can closure be moved?"), hansard);
+  assert.deepEqual(withheldCardDecision("According to the Cabinet Manual, what is collective responsibility?"), manual);
+  assert.deepEqual(withheldCardDecision("Can closure be moved according to Hansard?"), hansard);
+  assert.deepEqual(withheldCardDecision("Tell me what Hansard says about closure."), hansard);
+  assert.deepEqual(withheldCardDecision("Can you quote what Hansard says about closure?"), hansard);
+  assert.deepEqual(withheldCardDecision("Quote Hansard on the closure motion."), hansard);
+  assert.deepEqual(withheldCardDecision("What is the text of Hansard?"), hansard);
+});
+
 test("no official publisher URL is settled for a not-held source, and the held links are the sources-page links", () => {
   for (const name of notHeldCoverageNames()) assert.equal(notHeldOfficialHref(name), null, name);
   const sources = readFileSync(new URL("../components/open-order/LaunchNotice.tsx", import.meta.url), "utf8");
