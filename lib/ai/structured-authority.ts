@@ -2208,30 +2208,81 @@ function noteUnlisted(tokens: DepToken[], root: DepToken, circumstances: Circums
   carryQuestionOccurrences(tokens, root, circumstances, lemma, catalog);
 }
 
-function readingOwner(tokens: DepToken[], tok: DepToken): number {
+const SHARED_OCCURRENCE = -1;
+
+function lexicalPredicateOf(tokens: DepToken[], tok: DepToken): DepToken {
+  if (tok.pos === "AUX" && (tok.dep === "ROOT" || tok.head === tok.i)) {
+    const verbs = depKids(tokens, tok.i).filter((child) => child.pos === "VERB" && (child.dep === "conj" || child.dep === "xcomp" || child.dep === "ccomp" || child.dep === "attr" || child.dep === "acomp"));
+    if (verbs.length === 1) return verbs[0];
+  }
+  return tok;
+}
+
+function occurrenceOwner(tokens: DepToken[], tok: DepToken): number {
   let current: DepToken | undefined = tok;
   const seen = new Set<number>();
   while (current && !seen.has(current.i)) {
     seen.add(current.i);
-    if (current.dep === "conj" && (current.pos === "VERB" || current.pos === "AUX" || current.pos === "NOUN")) {
+    if (current.i !== tok.i && (current.dep === "nsubj" || current.dep === "nsubjpass")) return SHARED_OCCURRENCE;
+    if (current.pos === "VERB") {
+      const host = tokens[current.head];
+      const nested = current.dep === "pcomp" || (host && host.dep === "prep");
+      if (!nested) return current.i;
+    }
+    if (current.dep === "conj" && (current.pos === "AUX" || current.pos === "NOUN")) {
       const host = tokens[current.head];
       if (host && host.dep !== "prep" && host.dep !== "pobj" && host.dep !== "pcomp") return current.i;
     }
-    if (current.dep === "ROOT" || current.head === current.i) return current.i;
+    if (current.dep === "ROOT" || current.head === current.i) {
+      if (current.pos === "AUX") {
+        const lexical = lexicalPredicateOf(tokens, current);
+        if (lexical.i !== current.i) return SHARED_OCCURRENCE;
+      }
+      return current.i;
+    }
     current = tokens[current.head];
   }
-  return tok.i;
+  return SHARED_OCCURRENCE;
+}
+
+function reachesRoot(tokens: DepToken[], tok: DepToken): boolean {
+  let current: DepToken | undefined = tok;
+  const seen = new Set<number>();
+  while (current && !seen.has(current.i)) {
+    seen.add(current.i);
+    if (current.dep === "ROOT" || current.head === current.i) return true;
+    current = tokens[current.head];
+  }
+  return false;
+}
+
+function readingPredicate(tokens: DepToken[], root: DepToken): number {
+  const lexical = lexicalPredicateOf(tokens, root);
+  if (lexical.pos === "VERB") {
+    const host = tokens[lexical.head];
+    if (lexical.dep === "pcomp" || (host && host.dep === "prep")) return occurrenceOwner(tokens, lexical);
+  }
+  return lexical.i;
+}
+
+function ownedElsewhere(tokens: DepToken[], prep: DepToken, mine: number): boolean {
+  const owner = occurrenceOwner(tokens, prep);
+  if (owner === SHARED_OCCURRENCE) return false;
+  const owned = tokens[owner];
+  if (!owned || !reachesRoot(tokens, owned)) return false;
+  const reading = tokens[mine];
+  if (!reading || !reachesRoot(tokens, reading)) return false;
+  return owner !== mine;
 }
 
 function carryQuestionOccurrences(tokens: DepToken[], root: DepToken, circumstances: Circumstance[], lemma: string, catalog: Catalog): void {
   if (process.env.OPEN_ORDER_AUTHORITY_RECOVERY !== "1") return;
   const recorded = new Set<number>();
   for (const scene of circumstances) if (scene.occurrence !== undefined) recorded.add(scene.occurrence);
-  const mine = readingOwner(tokens, root);
+  const mine = readingPredicate(tokens, root);
   const carry = (prep: DepToken, object: DepToken) => {
     if (recorded.has(object.i)) return;
-    const owner = readingOwner(tokens, prep);
-    if (owner !== mine && tokens[owner]?.dep === "conj") return;
+    if (ownedElsewhere(tokens, prep, mine)) return;
     const phrase = depPhrase(tokens, object);
     if (depForum(phrase, catalog, true) || listedPlace(phrase.head, catalog)) return;
     const added: Circumstance = { relation: depLemma(prep), predicate: null, noun_phrases: [phrase], forum: null, voteKind: null, voteClosed: false, occurring: false, unlisted: true, occurrence: object.i };
@@ -2239,13 +2290,25 @@ function carryQuestionOccurrences(tokens: DepToken[], root: DepToken, circumstan
     circumstances.push(added);
     recorded.add(object.i);
   };
-  for (const prep of tokens) {
-    if (prep.dep !== "prep" || !placeAttachment(depLemma(prep))) continue;
+  const attachmentPreps = tokens.filter((tok) => {
+    if (!placeAttachment(depLemma(tok))) return false;
+    if (tok.dep === "prep") return true;
+    if (tok.dep !== "conj" || tok.pos !== "ADP") return false;
+    const host = tokens[tok.head];
+    return Boolean(host && placeAttachment(depLemma(host)) && (host.dep === "prep" || host.dep === "conj"));
+  });
+  for (const prep of attachmentPreps) {
     const object = depKids(tokens, prep.i).find((tok) => tok.dep === "pobj" || tok.dep === "pcomp");
     if (!object) continue;
     const gerund = object.pos === "VERB" || object.tag === "VBG";
     if (gerund) {
-      const inner = depKids(tokens, object.i).find((tok) => (tok.dep === "dobj" || tok.dep === "obj") && (tok.pos === "NOUN" || tok.pos === "PROPN"));
+      const nominal = (tok: DepToken | undefined) => Boolean(tok && (tok.pos === "NOUN" || tok.pos === "PROPN" || tok.pos === "NUM"));
+      const inner = depKids(tokens, object.i).find((tok) => {
+        if ((tok.dep === "dobj" || tok.dep === "obj" || tok.dep === "nsubjpass") && nominal(tok)) return true;
+        if (tok.dep !== "prep") return false;
+        const reached = depKids(tokens, tok.i).find((child) => child.dep === "pobj");
+        return nominal(reached);
+      });
       if (!inner) continue;
       let present = false;
       for (const scene of circumstances) {
@@ -2258,8 +2321,7 @@ function carryQuestionOccurrences(tokens: DepToken[], root: DepToken, circumstan
         scene.unlisted = true;
       }
       if (!present) {
-        const owner = readingOwner(tokens, prep);
-        if (owner !== mine && tokens[owner]?.dep === "conj") continue;
+        if (ownedElsewhere(tokens, prep, mine)) continue;
         const phrase = depPhrase(tokens, object);
         if (depForum(phrase, catalog, true) || listedPlace(phrase.head, catalog)) continue;
         const added: Circumstance = { relation: depLemma(prep), predicate: null, noun_phrases: [phrase], forum: null, voteKind: null, voteClosed: false, occurring: false, unlisted: true, occurrence: object.i };
@@ -2279,6 +2341,22 @@ function carryQuestionOccurrences(tokens: DepToken[], root: DepToken, circumstan
         queue.push(child);
         if ((child.pos === "NOUN" || child.pos === "PROPN") && sameLemma(depLemma(child), depLemma(object))) carry(prep, child);
       }
+    }
+    let end = object.i;
+    const stack = [object];
+    const seenEnd = new Set<number>();
+    while (stack.length) {
+      const item = stack.pop()!;
+      if (seenEnd.has(item.i)) continue;
+      seenEnd.add(item.i);
+      if (item.i > end) end = item.i;
+      for (const child of depKids(tokens, item.i)) stack.push(child);
+    }
+    const comma = tokens[end + 1];
+    const repeat = tokens[end + 2];
+    if (comma && comma.text === "," && repeat && (repeat.pos === "NOUN" || repeat.pos === "PROPN") && sameLemma(depLemma(repeat), depLemma(object))) {
+      const determined = depKids(tokens, repeat.i).some((child) => child.dep === "det");
+      if (!determined && (repeat.dep === "npadvmod" || repeat.dep === "conj" || repeat.dep === "appos" || repeat.dep === "dep")) carry(prep, repeat);
     }
   }
 }
