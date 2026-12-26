@@ -5,7 +5,7 @@
  * The module is reached only from the selector-on path.
  */
 import { readFileSync } from "node:fs";
-import { actorHead, sameLemma } from "@/lib/ai/agent";
+import { actorHead, limitingCondition, matchingOffice, officeWords, sameLemma } from "@/lib/ai/agent";
 import { askedTokens } from "@/lib/ai/ask";
 import inventoryData from "@/lib/ai/procedural-act-inventory.json";
 
@@ -41,6 +41,7 @@ export type Reading = {
   complements?: string[];
   manner?: string[];
   outside?: boolean;
+  agents?: string[];
 };
 
 type Qualifying = {
@@ -177,6 +178,7 @@ type ComplementLists = {
   duration: string[];
   open?: string[];
   possessor?: string[];
+  direct?: string[];
 };
 
 let complementLists: ComplementLists | null = null;
@@ -1664,6 +1666,32 @@ function depReading(tokens: DepToken[], root: DepToken, catalog: Catalog): Readi
   if (existential) voice = "existential";
   const interrogativeSubject = Boolean(subjectTok && subjectTok.pos === "PRON" && catalog.interrogativeSubjects.has(depLemma(subjectTok)));
   const subject = subjectTok && depLemma(subjectTok) !== "there" && !interrogativeSubject ? depPhrase(tokens, subjectTok) : null;
+  let agents: string[] | undefined;
+  if (process.env.OPEN_ORDER_AUTHORITY_RECOVERY === "1") {
+    let current: DepToken | undefined = predicate;
+    const seen = new Set<number>();
+    let found: DepToken | undefined;
+    while (current && !seen.has(current.i)) {
+      seen.add(current.i);
+      const child = depKids(tokens, current.i).find((tok) => (tok.dep === "nsubj" || tok.dep === "nsubjpass") && tok.pos !== "PRON");
+      if (child) {
+        found = child;
+        break;
+      }
+      if ((current.dep === "nsubj" || current.dep === "nsubjpass") && current.pos !== "PRON") {
+        found = current;
+        break;
+      }
+      const parent = tokens[current.head];
+      if (!parent || parent.i === current.i) break;
+      current = parent;
+    }
+    if (found) {
+      const phrase = depPhrase(tokens, found);
+      const performer = phrasePerformer(phrase.text, phrase.head, phrase.modifiers);
+      if (performer) agents = [performer];
+    }
+  }
   if (interrogativeSubject && voice === "active") voice = "existential";
   if (subject && subjectTok) {
     for (const clause of depKids(tokens, subjectTok.i)) {
@@ -1722,6 +1750,7 @@ function depReading(tokens: DepToken[], root: DepToken, catalog: Catalog): Readi
     complements,
     manner,
     outside: outsideHouse(tokens, catalog),
+    agents,
   };
 }
 
@@ -2276,8 +2305,7 @@ function limitingHeadMissing(reading: Reading, row: FrozenRow, decided: FrozenRe
 
 function decidesReading(reading: Reading, row: FrozenRow, decided: FrozenReading, catalog: Catalog, asked: string): boolean {
   if (inCourseWithheld(reading, row, catalog)) return false;
-  if (process.env.OPEN_ORDER_AUTHORITY_RECOVERY === "1" && (exclusiveSubjectBlocks(reading, decided, catalog) || narrowedBearer(reading, row, decided, catalog, asked))) return false;
-  if (specialHeadMissing(reading, decided, catalog, asked, row.act_id)) return false;
+  if (specialHeadMissing(reading, row, decided, catalog, asked)) return false;
   if (limitingHeadMissing(reading, row, decided, catalog)) return false;
   if (!pointsAgree(reading, decided, row.deontic || "", row, catalog, asked)) return false;
   if (conflicts(reading, row.setting ?? null, row.act_id, catalog)) return false;
@@ -2355,15 +2383,14 @@ function narrowerKind(item: Circumstance, decided: FrozenReading, catalog: Catal
   return heads.some((head) => head === catalog.voteHead || objects.has(head) || catalog.objectHeads.has(head));
 }
 
-function exclusiveAgent(item: Circumstance, decided: FrozenReading, catalog: Catalog, lists: ComplementLists): boolean {
-  if (!listed(item.relation, lists.agent)) return false;
-  const offices = contentHeads(item).filter((head) => catalog.actorHeads.has(head) || catalog.electionHeads.has(head));
+function exclusiveAgent(item: Circumstance, decided: FrozenReading, lists: ComplementLists): boolean {
+  if (!listed(item.relation, lists.direct)) return false;
+  const offices = contentHeads(item).filter((head) => actorHead(head));
   if (!offices.length) return false;
   const subject = decided.subject?.head || "";
+  if (!subject || offices.every((head) => sameLemma(head, subject))) return false;
   const classed = (item.noun_phrases ?? []).some((phrase) => (phrase.modifiers ?? []).some((modifier) => listed(modifier.kind, lists.classing)));
-  const own = Boolean(subject) && offices.every((head) => near(head, subject));
-  if (own && !classed) return false;
-  return true;
+  return classed || offices.some((head) => !sameLemma(head, subject));
 }
 
 function sameRule(item: Circumstance, lists: ComplementLists): boolean {
@@ -2395,7 +2422,7 @@ function exclusiveOffice(head: string, catalog: Catalog): boolean {
 
 function subordinateAgent(item: Circumstance, decided: FrozenReading): boolean {
   const lists = complementCatalog();
-  if (!listed(item.relation, lists.agent)) return false;
+  if (!listed(item.relation, lists.direct)) return false;
   const subject = decided.subject?.head || "";
   if (!subject || !actorHead(subject)) return false;
   const agents = contentHeads(item).filter((head) => actorHead(head));
@@ -2406,11 +2433,12 @@ function questionWords(reading: Reading): string[] {
   return [reading.predicate?.lemma || "", ...readingHeads(reading), ...reading.circumstances.flatMap((item) => [item.predicate?.lemma || "", ...contentHeads(item)])];
 }
 
-function verbOfInfinitive(item: Circumstance, catalog: Catalog): string {
-  const stored = item.predicate?.lemma || "";
-  if (stored && catalog.predicates.has(stored)) return stored;
-  const named = splitWords(item.text || "").find((word) => catalog.predicates.has(word));
-  return named || stored;
+function verbOfInfinitive(item: Circumstance): string {
+  const words = splitWords(item.text || "");
+  const at = words.indexOf("to");
+  const following = at >= 0 ? words[at + 1] || "" : "";
+  if (following && !LIGHT.has(following) && !DETERMINER.has(following)) return following;
+  return item.predicate?.lemma || "";
 }
 
 function termNames(word: string, catalog: Catalog, rowAct: string): boolean {
@@ -2424,50 +2452,55 @@ function predicativeResult(item: Circumstance): boolean {
 }
 
 function statedVerb(reading: Reading, verb: string): boolean {
-  return Boolean(verb) && questionWords(reading).some((word) => sameLemma(word, verb));
+  if (!verb) return false;
+  if (questionWords(reading).some((word) => sameLemma(word, verb))) return true;
+  return splitWords(reading.text || "").some((word) => sameLemma(word, verb));
 }
 
-function infinitiveLimits(item: Circumstance, reading: Reading, decided: FrozenReading, catalog: Catalog, lists: ComplementLists, rowAct: string): boolean {
+function actMentions(actId: string, word: string, catalog: Catalog): boolean {
+  return catalog.terms.some((term) => term.actId === actId && splitWords(term.termText).some((part) => sameLemma(part, word)));
+}
+
+function infinitiveLimits(item: Circumstance, reading: Reading, decided: FrozenReading, catalog: Catalog, lists: ComplementLists, rowAct: string, asked: string): boolean {
   if (item.predicate?.tense !== "infinitive") return false;
-  const verb = verbOfInfinitive(item, catalog);
+  const verb = verbOfInfinitive(item);
+  if (!verb || LIGHT.has(verb)) return false;
   if (predicativeResult(item) && !modifierLemmas(item, lists.narrowing).some((lemma) => !contentHeads(item).some((head) => sameLemma(head, lemma)))) return false;
-  const stored = item.predicate?.lemma || "";
-  if (stored && verb && !sameLemma(stored, verb) && !catalog.predicates.has(stored) && !LIGHT.has(stored) && isContentWord(stored, catalog)) return true;
-  if (narrowerKind(item, decided, catalog, lists)) return true;
   if (statedVerb(reading, verb)) return false;
-  if (!verb || LIGHT.has(verb) || sameLemma(verb, decided.predicate?.lemma || "")) return false;
-  return catalog.predicates.has(verb) || termNames(verb, catalog, rowAct);
+  if (narrowerKind(item, decided, catalog, lists)) return true;
+  const stored = item.predicate?.lemma || "";
+  if (stored && !sameLemma(stored, verb) && !catalog.predicates.has(stored) && !LIGHT.has(stored) && isContentWord(stored, catalog)) return true;
+  if (isKindOf(rowAct, asked, catalog.containing) && actMentions(rowAct, verb, catalog) && !actMentions(asked, verb, catalog)) return true;
+  if (sameLemma(verb, decided.predicate?.lemma || "")) return false;
+  if (catalog.predicates.has(verb)) return contentHeads(item).some((head) => !actorHead(head));
+  return termNames(verb, catalog, rowAct);
 }
 
-function ordinaryPurpose(item: Circumstance, reading: Reading, decided: FrozenReading, catalog: Catalog, lists: ComplementLists, rowAct: string): boolean {
+function ordinaryPurpose(item: Circumstance, reading: Reading, decided: FrozenReading, catalog: Catalog, lists: ComplementLists, rowAct: string, asked: string): boolean {
   const purpose = item.predicate?.tense === "infinitive" && listed(item.relation, lists.purpose);
   const result = Boolean(item.predicate) && listed(item.relation, lists.result);
   if (!purpose && !result) return false;
-  if (purpose && infinitiveLimits(item, reading, decided, catalog, lists, rowAct)) return false;
+  if (purpose && infinitiveLimits(item, reading, decided, catalog, lists, rowAct, asked)) return false;
   return true;
 }
 
-function ordinaryAgent(item: Circumstance, decided: FrozenReading, catalog: Catalog, lists: ComplementLists): boolean {
+function ordinaryAgent(item: Circumstance, decided: FrozenReading, catalog: Catalog, lists: ComplementLists, asked: string, rowAct: string): boolean {
   if (!listed(item.relation, lists.agent)) return false;
   const heads = contentHeads(item);
   if (!heads.length) return false;
-  if (heads.every((head) => ordinaryBody(head, catalog))) return true;
+  if (heads.every((head) => ordinaryBody(head, catalog))) return !isKindOf(asked, rowAct, catalog.containing);
   const subject = decided.subject?.head || "";
-  return Boolean(subject) && heads.every((head) => sameLemma(head, subject));
+  if (subject && heads.every((head) => sameLemma(head, subject))) return true;
+  return !subject && listed(item.relation, lists.direct) && heads.every((head) => actorHead(head));
 }
 
-function limitingMeans(item: Circumstance, catalog: Catalog, lists: ComplementLists): boolean {
-  if (!listed(item.relation, lists.means) && !listed(item.relation, lists.manner)) return false;
+function limitingMeans(item: Circumstance): boolean {
   if (item.predicate?.tense === "infinitive") return false;
-  const heads = contentHeads(item);
-  if (!heads.length || heads.some((head) => actorHead(head))) return false;
-  const predicate = item.predicate?.lemma || "";
-  if (predicate && heads.some((head) => sameLemma(head, predicate))) return true;
-  return heads.every((head) => !catalog.objectHeads.has(head) && !catalog.dayNouns.has(head) && !listed(head, lists.duration));
+  return contentHeads(item).some((head) => limitingCondition(head));
 }
 
-function ordinaryMeans(item: Circumstance, catalog: Catalog, lists: ComplementLists): boolean {
-  if (limitingMeans(item, catalog, lists)) return false;
+function ordinaryMeans(item: Circumstance, lists: ComplementLists): boolean {
+  if (limitingMeans(item)) return false;
   if (!listed(item.relation, lists.means) && !listed(item.relation, lists.manner)) return false;
   if (item.predicate?.tense === "infinitive") return false;
   const heads = contentHeads(item);
@@ -2475,14 +2508,29 @@ function ordinaryMeans(item: Circumstance, catalog: Catalog, lists: ComplementLi
   return heads.every((head) => !actorHead(head));
 }
 
-function ordinaryPlace(item: Circumstance, lists: ComplementLists): boolean {
-  if (item.predicate) return false;
+function phraseIsOffice(item: Circumstance): boolean {
+  return (item.noun_phrases ?? []).some((phrase) => matchingOffice(officeWords(phrase.text || "")));
+}
+
+function limitingOccasion(item: Circumstance, catalog: Catalog, lists: ComplementLists): boolean {
+  if (!listed(item.relation, lists.open) && !listed(item.relation, lists.locative)) return false;
+  const heads = contentHeads(item);
+  if (!heads.length || heads.every((head) => catalog.dayNouns.has(head) || listed(head, lists.duration))) return false;
+  const modifiers = (item.noun_phrases ?? []).flatMap((phrase) => phrase.modifiers ?? []);
+  const stage = modifiers.some((modifier) => modifier.kind === "numeral" || modifier.kind === "nominal" || listed(modifier.kind, lists.possessor));
+  if (listed(item.relation, lists.locative) && stage) return true;
+  const first = splitWords(item.text || "")[0] || "";
+  return listed(item.relation, lists.open) && item.relation !== "from" && DETERMINER.has(first) && modifiers.length === 0;
+}
+
+function ordinaryPlace(item: Circumstance, catalog: Catalog, lists: ComplementLists): boolean {
+  if (item.predicate || phraseIsOffice(item) || limitingOccasion(item, catalog, lists)) return false;
   const heads = contentHeads(item);
   if (!heads.length) return false;
   const possessed = (item.noun_phrases ?? []).some((phrase) => (phrase.modifiers ?? []).some((modifier) => listed(modifier.kind, lists.possessor)));
-  if (listed(item.relation, lists.locative)) return true;
+  if (listed(item.relation, lists.locative) && !possessed) return true;
   if (listed(item.relation, lists.open) && !possessed) return true;
-  if (!listed(item.relation, lists.place)) return false;
+  if (!listed(item.relation, lists.place) || listed(item.relation, lists.citation)) return false;
   return Boolean(item.forum);
 }
 
@@ -2491,7 +2539,8 @@ function ordinaryDestination(item: Circumstance, lists: ComplementLists): boolea
   const heads = contentHeads(item);
   if (!heads.length || heads.some((head) => actorHead(head))) return false;
   if (modifierLemmas(item, lists.narrowing).length) return false;
-  return true;
+  const possessed = (item.noun_phrases ?? []).some((phrase) => (phrase.modifiers ?? []).some((modifier) => listed(modifier.kind, lists.possessor)));
+  return !possessed;
 }
 
 function restatesAct(item: Circumstance, reading: Reading): boolean {
@@ -2501,20 +2550,22 @@ function restatesAct(item: Circumstance, reading: Reading): boolean {
   return sameLemma(predicate, asked);
 }
 
-function ordinaryComplement(item: Circumstance, decided: FrozenReading, reading: Reading, catalog: Catalog, rowAct: string): boolean {
+function ordinaryComplement(item: Circumstance, decided: FrozenReading, reading: Reading, catalog: Catalog, rowAct: string, asked: string): boolean {
   const lists = complementCatalog();
   if (subordinateAgent(item, decided)) return true;
+  if (alternativeAgent(item, decided, reading, lists)) return true;
   if (copularOffice(item, catalog, lists)) return false;
-  if (limitingMeans(item, catalog, lists)) return false;
+  if (limitingMeans(item)) return false;
+  if (limitingOccasion(item, catalog, lists)) return false;
   if (narrowerKind(item, decided, catalog, lists)) return false;
-  if (exclusiveAgent(item, decided, catalog, lists) && !headsAreBody(item, catalog)) return false;
+  if (exclusiveAgent(item, decided, lists) && !headsAreBody(item, catalog)) return false;
   if (identifyingCitation(item, lists)) return false;
   if (sameRule(item, lists)) return true;
   if (ordinaryTime(item, catalog, lists)) return true;
-  if (ordinaryPurpose(item, reading, decided, catalog, lists, rowAct)) return true;
-  if (ordinaryAgent(item, decided, catalog, lists)) return true;
-  if (ordinaryMeans(item, catalog, lists)) return true;
-  if (ordinaryPlace(item, lists)) return true;
+  if (ordinaryPurpose(item, reading, decided, catalog, lists, rowAct, asked)) return true;
+  if (ordinaryAgent(item, decided, catalog, lists, asked, rowAct)) return true;
+  if (ordinaryMeans(item, lists)) return true;
+  if (ordinaryPlace(item, catalog, lists)) return true;
   if (ordinaryDestination(item, lists)) return true;
   return restatesAct(item, reading);
 }
@@ -2533,68 +2584,142 @@ function timeShape(item: Circumstance, catalog: Catalog, lists: ComplementLists)
 
 function complementRole(item: Circumstance, catalog: Catalog, lists: ComplementLists): string {
   if (item.predicate?.tense === "infinitive") return "infinitive";
+  if (listed(item.relation, lists.citation)) return item.relation || "";
   if (timeShape(item, catalog, lists) && (timeCircumstance(item) || listed(item.relation, lists.time))) return "when";
   if (listed(item.relation, lists.place) || listed(item.relation, lists.locative) || listed(item.relation, lists.open)) return "where";
   return item.relation || "";
 }
 
-function officeModifierMissing(item: Circumstance, reading: Reading, decided: FrozenReading, catalog: Catalog, lists: ComplementLists): boolean {
-  if (subordinateAgent(item, decided)) return false;
-  const have = readingHeads(reading);
-  for (const phrase of item.noun_phrases ?? []) {
-    for (const modifier of phrase.modifiers ?? []) {
-      if (!listed(modifier.kind, lists.possessor) || !exclusiveOffice(modifier.lemma, catalog)) continue;
-      if (have.some((head) => sameLemma(head, modifier.lemma))) continue;
-      return true;
-    }
-  }
-  return false;
+function phrasePerformer(text: string, head: string, modifiers: Modifier[] = []): string {
+  const words = officeWords(`${text} ${modifiers.map((item) => item.lemma).join(" ")} ${head}`);
+  if (matchingOffice(words)) return words.join(" ");
+  return actorHead(head) ? head : "";
 }
 
-function performerHead(reading: Reading): string {
-  const voice = reading.predicate?.voice || "";
-  if (voice === "passive" || voice === "nominal" || voice === "existential") return "";
-  return reading.subject?.head || "";
+function questionPerformers(reading: Reading): string[] {
+  const found: string[] = [];
+  const subject = phrasePerformer(reading.subject?.text || "", reading.subject?.head || "", reading.subject?.modifiers);
+  if (subject) found.push(subject);
+  for (const agent of reading.agents ?? []) if (!found.some((got) => got === agent)) found.push(agent);
+  for (const item of reading.circumstances) {
+    if (item.relation !== "by") continue;
+    for (const phrase of item.noun_phrases ?? []) {
+      const performer = phrasePerformer(phrase.text || "", phrase.head, phrase.modifiers);
+      if (performer && !found.some((got) => got === performer)) found.push(performer);
+    }
+  }
+  return found;
+}
+
+function alternativeAgent(item: Circumstance, decided: FrozenReading, reading: Reading, lists: ComplementLists): boolean {
+  if (!listed(item.relation, lists.direct)) return false;
+  const offices = contentHeads(item).filter((head) => actorHead(head));
+  if (!offices.length) return false;
+  const named = questionPerformers(reading);
+  if (!named.length) return false;
+  const stored = [decided.subject?.head || ""];
+  for (const other of decided.circumstances ?? []) {
+    if (other === item || !listed(other.relation, lists.direct)) continue;
+    stored.push(...contentHeads(other));
+  }
+  return named.some((performer) => stored.some((head) => head && (sameLemma(head, performer) || officeWords(performer).some((word) => sameLemma(word, head)))));
+}
+
+function subjectIncludes(decided: FrozenReading, performer: string): boolean {
+  const words = officeWords(`${decided.subject?.text || ""} ${decided.subject?.head || ""}`);
+  return words.some((word) => sameLemma(word, performer)) || officeWords(performer).every((word) => words.some((got) => sameLemma(got, word)));
 }
 
 function exclusiveSubjectBlocks(reading: Reading, decided: FrozenReading, catalog: Catalog): boolean {
   const subject = decided.subject?.head || "";
   if (!subject || !exclusiveOffice(subject, catalog)) return false;
-  const performer = performerHead(reading);
-  return Boolean(performer) && actorHead(performer) && !sameLemma(performer, subject);
+  const performers = questionPerformers(reading);
+  return performers.some((performer) => !subjectIncludes(decided, performer));
+}
+
+function bearerWords(text: string, catalog: Catalog, broader: Set<string>): string[] {
+  return officeWords(text).filter((word) => isContentWord(word, catalog) && !broader.has(word) && !actorHead(word) && !ordinaryBody(word, catalog) && !catalog.outsideMarkers.has(word));
+}
+
+function sequenceFound(haystack: string[], needle: string[]): boolean {
+  for (let start = 0; start + needle.length <= haystack.length; start += 1) {
+    if (needle.every((word, index) => sameLemma(haystack[start + index] || "", word))) return true;
+  }
+  return false;
+}
+
+function distinctionWords(text: string, asked: string, catalog: Catalog): string[][] {
+  const broader = new Set(catalog.terms.filter((term) => term.actId === asked).flatMap((term) => officeWords(term.termText)));
+  const bearer = bearerWords(text, catalog, broader);
+  const found: string[][] = [];
+  for (const term of catalog.terms) {
+    if (term.actId === asked) continue;
+    const words = bearerWords(term.termText, catalog, broader);
+    for (let start = 0; start < words.length; start += 1) {
+      const window = words.slice(start, start + 2);
+      if (window.length < 2 || found.some((got) => got.join(" ") === window.join(" "))) continue;
+      if (sequenceFound(bearer, window)) found.push(window);
+    }
+  }
+  return found;
 }
 
 function narrowedBearer(reading: Reading, row: FrozenRow, decided: FrozenReading, catalog: Catalog, asked: string): boolean {
   const head = decided.subject?.head || row.actors?.[0]?.reading?.subject?.head || "";
   if (!head || actorHead(head)) return false;
-  const texts = [decided.subject?.text || "", ...(row.actors ?? []).map((actor) => actor.reading?.text || actor.reading?.subject?.text || "")];
-  const actWords = catalog.terms.filter((term) => term.actId === asked || term.actId === row.act_id).flatMap((term) => splitWords(term.termText));
-  const have = questionWords(reading);
-  const extra = splitWords(texts.join(" ")).filter((word) => isContentWord(word, catalog) && !catalog.outsideMarkers.has(word) && !actorHead(word) && !ordinaryBody(word, catalog) && !sameLemma(word, head) && !actWords.some((kept) => sameLemma(kept, word)) && !have.some((got) => sameLemma(got, word)));
-  return extra.length > 0;
+  const text = [decided.subject?.text || "", ...(row.actors ?? []).map((actor) => actor.reading?.text || "")].join(" ");
+  const distinctions = distinctionWords(text, asked, catalog);
+  if (!distinctions.length) return false;
+  const have = [...questionWords(reading), ...splitWords(reading.text || "")];
+  return distinctions.some((window) => window.some((word) => !have.some((got) => sameLemma(got, word))));
 }
 
-function specialHeadMissing(reading: Reading, decided: FrozenReading, catalog: Catalog, asked: string, rowAct: string): boolean {
+function differentPerformer(reading: Reading, decided: FrozenReading): boolean {
+  return questionPerformers(reading).some((performer) => !subjectIncludes(decided, performer) && !(decided.circumstances ?? []).some((item) => listed(item.relation, complementCatalog().direct) && contentHeads(item).some((head) => sameLemma(head, performer))));
+}
+
+function modifierOfficeMissing(reading: Reading, decided: FrozenReading, catalog: Catalog, lists: ComplementLists): boolean {
+  const have = [...readingHeads(reading), ...splitWords(reading.text || "")];
+  for (const item of decided.circumstances ?? []) {
+    if (subordinateAgent(item, decided)) continue;
+    for (const phrase of item.noun_phrases ?? []) {
+      for (const modifier of phrase.modifiers ?? []) {
+        if (!listed(modifier.kind, lists.possessor) || !exclusiveOffice(modifier.lemma, catalog)) continue;
+        if (have.some((head) => sameLemma(head, modifier.lemma))) continue;
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function specialHeadMissing(reading: Reading, row: FrozenRow, decided: FrozenReading, catalog: Catalog, asked: string): boolean {
   const have = readingHeads(reading);
   const pointWords = reading.point.type.split(" ");
   const asksWhen = reading.point.type === "when" || (pointWords.length === 2 && pointWords[0] === "how" && catalogHas(catalogCache?.timeFuture ?? new Set(), pointWords[1]));
   const recovery = process.env.OPEN_ORDER_AUTHORITY_RECOVERY === "1";
   const lists = recovery ? complementCatalog() : null;
+  const rowAct = row.act_id;
+  let excused = false;
   for (const item of decided.circumstances ?? []) {
     if (item.distinguishing === false) continue;
     if (asksWhen && timeCircumstance(item)) continue;
-    if (item.relation === "at") continue;
+    if (item.relation === "at" && !(lists && limitingOccasion(item, catalog, lists))) continue;
     if (SCENE.has(item.relation) || SUBSEQUENT.has(item.relation) || CONDITIONAL.has(item.relation) || SIMULTANEOUS.has(item.relation)) continue;
     const heads = contentHeads(item);
     if (item.relation === "on" && rowAct === asked && heads.length > 0 && heads.every((head) => catalog.dayNouns.has(head))) continue;
-    if (lists && officeModifierMissing(item, reading, decided, catalog, lists)) return true;
     if (lists && statedConflict(item, reading, catalog, lists)) return true;
     if (heads.some((head) => !have.some((got) => near(got, head)))) {
-      if (recovery && ordinaryComplement(item, decided, reading, catalog, rowAct)) continue;
+      if (recovery && ordinaryComplement(item, decided, reading, catalog, rowAct, asked)) {
+        excused = true;
+        continue;
+      }
       return true;
     }
   }
-  return false;
+  if (!excused || !lists) return false;
+  if (modifierOfficeMissing(reading, decided, catalog, lists) && differentPerformer(reading, decided)) return true;
+  return exclusiveSubjectBlocks(reading, decided, catalog) || narrowedBearer(reading, row, decided, catalog, asked);
 }
 
 function sceneParts(reading: Reading): Circumstance[] {

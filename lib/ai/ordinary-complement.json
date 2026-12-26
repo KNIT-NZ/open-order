@@ -19,5 +19,7 @@
   "possessor": ["of", "possessive"],
   "conflict": ["adjective", "nominal", "numeral"],
   "measure": ["numeral"],
-  "duration": ["day", "month", "time", "hour", "minute", "week"]
+  "duration": ["day", "month", "time", "hour", "minute", "week"],
+  "condition": ["law", "leave"],
+  "direct": ["by"]
 }

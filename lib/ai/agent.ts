@@ -1,8 +1,11 @@
 import actors from "@/lib/ai/procedural-actors.json";
+import complements from "@/lib/ai/ordinary-complement.json";
 
 type ActorList = { heads: string[]; phrases: string[][] };
+type ComplementList = { condition?: string[] };
 
 const list = actors as ActorList;
+const conditions = ((complements as ComplementList).condition ?? []);
 
 /** Equal lemma, or the same lemma with a plural or verbal inflection. Not a prefix match. */
 export function sameLemma(left: string, right: string): boolean {
@@ -35,5 +38,28 @@ export function actorPhrase(words: string[]): boolean {
 
 export function proceduralActor(words: string[]): boolean {
   if (words.length === 1) return actorHead(words[0] || "");
-  return actorPhrase(words) || words.some((word) => actorHead(word));
+  return matchingOffice(words);
+}
+
+/** Words of a stored or asked phrase, with a hyphenated office split, in surface order. */
+export function officeWords(text: string): string[] {
+  return text.toLowerCase().split(/[^a-z]+/).filter((word) => word.length > 2);
+}
+
+/** A compound office matches only in the stored phrase's order. */
+export function matchingOffice(words: string[]): boolean {
+  if (words.length < 2) return false;
+  return list.phrases.some((phrase) => {
+    if (phrase.length < 2) return false;
+    let index = 0;
+    for (const word of words) {
+      if (sameLemma(word, phrase[index] || "")) index += 1;
+      if (index === phrase.length) return true;
+    }
+    return false;
+  });
+}
+
+export function limitingCondition(lemma: string): boolean {
+  return conditions.some((word) => sameLemma(word, lemma));
 }
