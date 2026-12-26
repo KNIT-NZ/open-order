@@ -47,6 +47,7 @@ import {
   forumIdentityOutcome,
   granteeClauses,
   granteeHolder,
+  granteeSlateCovers,
   presidingOfficerAppealQuery,
   proceedingConsequenceQueries,
   recoverySuppressed,
@@ -1733,6 +1734,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               admittedIds: new Set(v40AuthoritySet.map((unit) => unit.sectionId)),
               slate,
               granteeScope,
+              confirmed: (unit) => questionNamesHeading(question, (unit as { heading?: string | null }).heading) || unitStoresAskedAct(unit, question),
             });
             // Cite-target still judges a carried unit when the pack before the carry was empty.
             // A confirmed unit is not dropped. A non-conferring unit that neither signal confirms is withheld.
@@ -1815,7 +1817,9 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               : null;
             const confirmedCarried = retrievalSlate && kept.some((unit) => carriedSlateIds.has(unit.sectionId)
               && (questionNamesHeading(question, unit.heading, actHeadings) || unitStoresAskedAct(unit, question)));
-            if (guardStop && !confirmedCarried) {
+            if (guardStop && confirmedCarried) {
+              v40AuthoritySet = kept.filter((unit) => questionNamesHeading(question, unit.heading, actHeadings) || unitStoresAskedAct(unit, question));
+            } else if (guardStop && !confirmedCarried) {
               v40AuthoritySet = [];
               citeTargetWithhold(guardStop);
             } else if (citeTarget?.applies && citeTarget.authorities.length > 0 && kept.length === 0
@@ -2000,7 +2004,14 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               : [];
             const stayed = new Set([...restored, ...recoveredGoverning].map((unit) => unit.sectionId));
             if (citeTargetTrace) citeTargetCountLateDrops(citeTargetTrace, late.dropped.filter((unit) => !stayed.has(unit.sectionId)));
-            const lateAuthorities = [...base, ...recoveredGoverning];
+            const lateIds = new Set([...base, ...recoveredGoverning].map((unit) => unit.sectionId));
+            const slateLate = retrievalSlate
+              ? forumKept.filter((unit) => !lateIds.has(unit.sectionId)
+                && carriedSlateIds.has(unit.sectionId)
+                && unitStoresAskedAct(unit, question)
+                && classifyCiteTarget(unit, citeTarget!.act!).reason !== "revoked")
+              : [];
+            const lateAuthorities = [...base, ...recoveredGoverning, ...slateLate];
             forumKept.splice(0, forumKept.length, ...lateAuthorities);
             if (lateAuthorities.length === 0) {
               if (late.stop) citeTargetWithhold(late.stop);
@@ -2025,9 +2036,17 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                     authority.sectionContent ?? "", plannerAct.action ?? "", plannerAct.verb ?? "", plannerAct.object ?? "",
                   )))
                 : (holders.includes("holder") ? forumKept.filter((_, index) => holders[index] !== "other-holder") : []);
-              if (kept.length === 0 && citeTarget?.applies) citeTargetWithhold("stop4_guard_withhold");
-              else if (kept.length < forumKept.length && !outcomeState.partial.includes("partial")) outcomeState.partial.push("partial");
-              forumKept.splice(0, forumKept.length, ...kept);
+              const slateHeld = retrievalSlate
+                ? forumKept.filter((authority, index) => !kept.some((unit) => unit.sectionId === authority.sectionId)
+                  && carriedSlateIds.has(authority.sectionId)
+                  && (holders[index] !== "other-holder"
+                    || granteeSlateCovers(String(authority.sectionContent ?? ""), question, String(authority.citationLabel ?? "")))
+                  && unitStoresAskedAct(authority, question))
+                : [];
+              const held = [...kept, ...slateHeld];
+              if (held.length === 0 && citeTarget?.applies) citeTargetWithhold("stop4_guard_withhold");
+              else if (held.length < forumKept.length && !outcomeState.partial.includes("partial")) outcomeState.partial.push("partial");
+              forumKept.splice(0, forumKept.length, ...held);
             }
           }
           // Actor check on the final list, every route and every question shape: when the question gives the act to
@@ -2103,11 +2122,19 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 actStored: storedForQuestion(unit),
               });
             });
+            const searchOrder: string[] = [];
+            for (const search of searches) {
+              for (const result of search.results) {
+                if (result.sectionId && !searchOrder.includes(result.sectionId)) searchOrder.push(result.sectionId);
+              }
+            }
             const handed = handSlateAuthorities({
               units: carriedOnly,
               preference: slatePreference,
               slate: discoverySlate,
               carried: carriedSlateIds,
+              searchOrder,
+              question,
               governs: (unit) => questionNamesHeading(question, unit.heading, headings) || storedForQuestion(unit),
               qualifies: storedForQuestion,
               stored: storedForQuestion,

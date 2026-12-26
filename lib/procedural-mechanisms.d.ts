@@ -119,6 +119,7 @@ export function granteeSelectClause<T>(clauses: T[], question: string): T | null
 export function granteeOfficeExclusion(source: string, question: string, label?: string): boolean;
 export function granteePositivePass(source: string, question: string, label?: string): boolean;
 export function granteeHolder(source: string, question: string, label?: string): "no-asked-actor" | "companion" | "holder" | "other-holder" | "none";
+export function granteeSlateCovers(source: string, question: string, label?: string): boolean;
 export function dutyVersusDiscretion(text: string): "duty" | "discretion" | "either" | "unspecified";
 export function exceptionNamesAuthorisingBody(clause: string): boolean;
 export function usableSourceAnchor(anchor: string | null | undefined): string | null;

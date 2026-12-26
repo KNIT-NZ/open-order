@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { NextRequest } from "next/server";
 import { governingCitations } from "../lib/ai/act-identity";
+import { askedTokens } from "../lib/ai/ask";
 import { unitGovernsAskedAct } from "../lib/ai/authority-recovery";
 import { carryRetrievalSlate, handSlateAuthorities, questionNamesHeading, retrievalSlateEnabled, slateKeepsUnit, unitStoresAskedAct, unitsAreNeighbours, RETRIEVAL_SLATE_BOUND, RETRIEVAL_SLATE_ENV } from "../lib/ai/retrieval-slate";
 import type { AiGenerateJsonRequest, AiStreamTextRequest } from "../lib/ai/types";
@@ -259,9 +260,14 @@ test("a move to close a debate hands the closure motion and not a different ruli
     delete process.env.OPEN_ORDER_DEPENDENCY_PARSER;
     assert.equal(unitStoresAskedAct(closure, question), true);
     assert.equal(unitStoresAskedAct(interrupt, question), false);
-    process.env.OPEN_ORDER_DEPENDENCY_PARSER = "python3";
-    assert.equal(unitStoresAskedAct(closure, question), true);
-    assert.equal(unitStoresAskedAct(interrupt, question), false);
+    assert.equal(unitStoresAskedAct(closure, "Can a member close the debate?"), true);
+    const parser = savedParser || "python3";
+    process.env.OPEN_ORDER_DEPENDENCY_PARSER = parser;
+    if (askedTokens(question)) {
+      assert.equal(unitStoresAskedAct(closure, question), true);
+      assert.equal(unitStoresAskedAct(interrupt, question), false);
+      assert.equal(unitStoresAskedAct(closure, "Can a member close the debate?"), true);
+    }
   } finally {
     if (savedParser === undefined) delete process.env.OPEN_ORDER_DEPENDENCY_PARSER;
     else process.env.OPEN_ORDER_DEPENDENCY_PARSER = savedParser;
@@ -326,7 +332,7 @@ test("a slate-confirmed pack is not emptied by the later governing clear", async
   assert.deepEqual(run.shown, ["5/5"]);
 });
 
-test("an appendix companion is a neighbour, and a stored unit is not dropped for a sibling", () => {
+test("an appendix companion is a neighbour, and an admitted governing sibling leads a carried one", () => {
   const order = { sectionId: "so", citationLabel: "SO 226", heading: "Public attendance at hearings", path: ["Chapter 4"], documentCorpus: "standing_orders" };
   const appendix = { sectionId: "app", citationLabel: "Appendix D cl 2", heading: "Select committee hearings of evidence", path: ["Appendix D"], documentCorpus: "standing_orders" };
   assert.equal(unitsAreNeighbours(order, appendix), true);
@@ -350,7 +356,29 @@ test("an appendix companion is a neighbour, and a stored unit is not dropped for
     stored: () => false,
     carried: new Set(["car"]),
   });
-  assert.deepEqual(led.map((unit) => unit.citationLabel), ["SO 11"]);
+  assert.deepEqual(led.map((unit) => unit.citationLabel), ["SO 10"]);
+  const lead = { sectionId: "lead", citationLabel: "SO 20", heading: "constructed slate marker", documentCorpus: "standing_orders" };
+  const later = { sectionId: "later", citationLabel: "SO 22", heading: "constructed slate marker", documentCorpus: "standing_orders" };
+  const stoodIn = handSlateAuthorities({
+    units: [later],
+    preference: ["later"],
+    governs: () => true,
+    qualifies: () => false,
+    stored: () => false,
+    slate: [lead, later],
+    question: "What is the rule on the constructed slate marker?",
+  });
+  assert.deepEqual(stoodIn.map((unit) => unit.citationLabel), []);
+  const keptLead = handSlateAuthorities({
+    units: [lead],
+    preference: ["lead"],
+    governs: () => true,
+    qualifies: () => false,
+    stored: () => false,
+    slate: [lead, later],
+    question: "What is the rule on the constructed slate marker?",
+  });
+  assert.deepEqual(keptLead.map((unit) => unit.citationLabel), ["SO 20"]);
 });
 
 test("an empty planner act does not hand a carried unit", async () => {

@@ -2,10 +2,25 @@ import { askedTokens } from "@/lib/ai/ask";
 import { provisionsFor, verbLemma } from "@/lib/ai/act-identity";
 import inventoryData from "@/lib/ai/procedural-act-inventory.json";
 import { inventoryTermRejected, recordedDependencyTokens } from "@/lib/ai/structured-authority";
-import { CLOSED_CLASS, PREPOSITIONS } from "@/lib/closed-class.js";
+import { ARTICLES, AUXILIARIES, CLOSED_CLASS, CONJUNCTIONS, DETERMINERS, MODALS, NEGATION, PREPOSITIONS, PRONOUNS, QUANTIFIERS, RELATIVES } from "@/lib/closed-class.js";
 
 const PREPOSITION = new Set<string>(PREPOSITIONS);
+const MODAL = new Set<string>(MODALS);
+const AUXILIARY = new Set<string>(AUXILIARIES);
+const DETERMINER = new Set<string>([...ARTICLES, ...DETERMINERS, ...QUANTIFIERS]);
+const PRONOUN = new Set<string>(PRONOUNS);
+const CONJUNCTION = new Set<string>(CONJUNCTIONS);
+const RELATIVE = new Set<string>(RELATIVES);
+const NEGATED = new Set<string>(NEGATION);
+const DO_SUPPORT = new Set(["do", "does", "did"]);
+const COPULA = new Set(["am", "are", "is", "was", "were", "be"]);
+const QUESTION_WORD = new Set(["what", "who", "which", "whom", "whose", "when", "where", "why", "how"]);
+const CLAUSE_OPENER = new Set(["if", "unless", "although", "though", "when", "whenever", "while", "because", "whether"]);
+const COMPLEMENT_LINK = new Set(["of", "on", "for"]);
+const LIMITING = new Set(["only", "except"]);
+const GRAMMAR_ADVERB = new Set(["already", "again", "now", "then", "still", "also", "further"]);
 import { foldPlural } from "@/lib/plural-fold.js";
+import { committeeNameTokens, isGenericCommitteePhrase, nameShapedCommitteeText } from "@/lib/committee-names.js";
 
 const ACT_TERMS = new Map((inventoryData as Array<{ act_id: string; terms: string[] }>).map((entry) => [entry.act_id, entry.terms]));
 
@@ -44,6 +59,8 @@ export function carryRetrievalSlate<T extends RetrievalSlateUnit>(input: {
   slate: readonly T[];
   granteeScope: readonly T[];
   bound?: number;
+  /** A unit the heading check or the stored-act check confirms is carried before an unconfirmed mark. */
+  confirmed?: (unit: T) => boolean;
 }): T[] {
   const bound = input.bound ?? RETRIEVAL_SLATE_BOUND;
   const carried: T[] = [];
@@ -57,6 +74,9 @@ export function carryRetrievalSlate<T extends RetrievalSlateUnit>(input: {
     seen.add(id);
     carried.push(unit);
   };
+  const confirmed = input.confirmed ?? (() => false);
+  for (const unit of input.granteeScope) if (confirmed(unit)) take(unit);
+  for (const unit of input.slate) if (confirmed(unit)) take(unit);
   for (const unit of input.granteeScope) take(unit);
   for (const unit of input.slate) take(unit);
   return carried;
@@ -103,8 +123,11 @@ function phraseLemmas(tokens: ClauseToken[], head: number): string[] {
 function frontedLimit(tokens: ClauseToken[]): number {
   const first = tokens[0];
   if (!first || first.dep !== "prep") return -1;
-  const comma = tokens.find((token) => token.pos === "PUNCT" && token.i > first.i);
-  return comma ? comma.i : -1;
+  const punct = tokens.find((token) => token.pos === "PUNCT" && token.i > first.i);
+  const opener = tokens.find((token) => token.i > first.i && (QUESTION_WORD.has(token.lemma.toLowerCase()) || MODAL.has(token.lemma.toLowerCase()) || AUXILIARY.has(token.lemma.toLowerCase())));
+  if (punct && (!opener || punct.i < opener.i)) return punct.i;
+  if (opener) return opener.i - 1;
+  return -1;
 }
 
 /** Object of the preposition that introduces the topic, or the verb's object when there is none. */
@@ -118,15 +141,67 @@ function topicObject(tokens: ClauseToken[]): ClauseToken | null {
   return tokens.find((token) => (token.dep === "dobj" || token.dep === "obj") && tokens.some((verb) => verb.i === token.head && verb.pos === "VERB")) ?? null;
 }
 
+function isContent(word: string): boolean {
+  return !GRAMMAR_ADVERB.has(word) && contentLemmas(word).length > 0;
+}
+
+function isPredicateMark(word: string): boolean {
+  return MODAL.has(word) || AUXILIARY.has(word);
+}
+
+/** Words of the question, with clause punctuation kept. */
+function questionWords(question: string): string[] {
+  return (String(question ?? "").toLowerCase().replace(/['’]/g, "").match(/[a-z]+|[,;:.?]/g) ?? []) as string[];
+}
+
+const PUNCT = new Set([",", ";", ":", ".", "?"]);
+
+/** Skip a circumstance that opens the sentence, with or without punctuation after it. */
+function afterFrontedCircumstance(words: readonly string[]): number {
+  if (!PREPOSITION.has(words[0] ?? "")) return 0;
+  for (let index = 1; index < words.length; index += 1) {
+    const word = words[index];
+    if (PUNCT.has(word)) return index + 1;
+    if (QUESTION_WORD.has(word) || isPredicateMark(word)) return index;
+  }
+  return 0;
+}
+
+/** The noun phrase that begins at index. It ends at a later clause or a new predicate. */
+function nounPhraseAt(words: readonly string[], index: number): string[] {
+  const taken: string[] = [];
+  let cursor = index;
+  let sawHead = false;
+  while (cursor < words.length) {
+    const word = words[cursor];
+    if (PUNCT.has(word) || QUESTION_WORD.has(word) || CLAUSE_OPENER.has(word) || isPredicateMark(word)) break;
+    if (sawHead && CONJUNCTION.has(word) && word !== "and" && word !== "or") break;
+    if (sawHead && PREPOSITION.has(word) && !COMPLEMENT_LINK.has(word)) {
+      let next = cursor + 1;
+      while (next < words.length && DETERMINER.has(words[next])) next += 1;
+      if (!isContent(words[next] ?? "")) break;
+    }
+    if (sawHead && isContent(word) && cursor > 0 && isContent(words[cursor - 1]) && (words[cursor].endsWith("ed") || words[cursor].endsWith("ing"))) break;
+    taken.push(word);
+    if (isContent(word)) sawHead = true;
+    cursor += 1;
+  }
+  return contentLemmas(taken.join(" "));
+}
+
 /** Topic phrase from the words, skipping a circumstance that opens the sentence. */
 function lexicalTopic(question: string): string[] | null {
-  const words = (String(question ?? "").toLowerCase().match(/[a-z]+|,/g) ?? []) as string[];
-  const comma = words.findIndex((word) => word === ",");
-  const start = comma > 0 && PREPOSITION.has(words[0] ?? "") ? comma + 1 : 0;
+  const words = questionWords(question);
+  const start = afterFrontedCircumstance(words);
   const clause = words.slice(start);
   const prepAt = clause.findIndex((word) => PREPOSITION.has(word));
-  if (prepAt < 0) return null;
-  const phrase = contentLemmas(clause.slice(prepAt + 1).join(" "));
+  if (prepAt >= 0) {
+    const phrase = nounPhraseAt(clause, prepAt + 1);
+    return phrase.length > 0 ? phrase : null;
+  }
+  const predicate = lexicalPredicate(clause);
+  if (!predicate) return null;
+  const phrase = nounPhraseAt(clause, predicate.objectAt);
   return phrase.length > 0 ? phrase : null;
 }
 
@@ -210,50 +285,213 @@ function lemmaOf(token: ClauseToken | undefined): string | undefined {
  * A verb with its own object, or a to-complement with that complement's object.
  * The outer verb paired with the complement's object is not a pair.
  */
-function verbObjectPairs(tokens: ClauseToken[]): Array<[string, string]> {
-  const pairs: Array<[string, string]> = [];
+type AskedPair = { verb: string; object: string; before: string[]; after: string[]; headingOnly?: boolean };
+
+function tokenModifiers(tokens: ClauseToken[], object: ClauseToken): { before: string[]; after: string[] } {
+  const before: string[] = [];
+  const after: string[] = [];
+  for (const token of tokens) {
+    if (token.head !== object.i) continue;
+    const lemma = lemmaOf(token);
+    if (!lemma) continue;
+    if (token.dep === "amod" || token.dep === "compound") {
+      if (token.i < object.i) before.push(lemma);
+      else after.push(lemma);
+    }
+    if (token.dep === "prep" && COMPLEMENT_LINK.has(token.lemma.toLowerCase())) {
+      const pobj = tokens.find((item) => item.head === token.i && (item.dep === "pobj" || item.dep === "pcomp"));
+      const pobjLemma = lemmaOf(pobj);
+      if (pobjLemma) after.push(pobjLemma);
+    }
+  }
+  return { before, after };
+}
+
+function verbObjectPairs(tokens: ClauseToken[]): AskedPair[] {
+  const pairs: AskedPair[] = [];
+  const add = (verb: ClauseToken, object: ClauseToken | undefined) => {
+    const verbText = lemmaOf(verb);
+    const directText = lemmaOf(object);
+    if (!verbText || !directText || !object) return;
+    const mods = tokenModifiers(tokens, object);
+    pairs.push({ verb: verbText, object: directText, before: mods.before, after: mods.after });
+  };
   for (const verb of tokens) {
     if (verb.pos !== "VERB") continue;
     const direct = tokens.find((token) => token.head === verb.i && (token.dep === "dobj" || token.dep === "obj" || token.dep === "attr"));
-    const verbText = lemmaOf(verb);
-    const directText = lemmaOf(direct);
-    if (verbText && directText) pairs.push([verbText, directText]);
+    add(verb, direct);
     const complement = tokens.find((token) => token.head === verb.i && token.dep === "xcomp" && token.pos === "VERB");
     const complementObject = complement
       ? tokens.find((token) => token.head === complement.i && (token.dep === "dobj" || token.dep === "obj" || token.dep === "attr"))
       : undefined;
-    const complementText = lemmaOf(complement);
-    const complementObjectText = lemmaOf(complementObject);
-    if (complementText && complementObjectText) pairs.push([complementText, complementObjectText]);
+    if (complement) add(complement, complementObject);
   }
   return pairs;
 }
 
-/** The same pairs from the words, when no dependency tree is available. */
-function lexicalPairs(question: string): Array<[string, string]> {
-  const words = String(question ?? "").toLowerCase().replace(/['’]/g, "").split(/[^a-z]+/).filter((word) => word.length > 0);
-  const pairs: Array<[string, string]> = [];
-  const contentAt = (index: number) => {
-    for (let cursor = index; cursor < words.length; cursor += 1) {
-      const lemma = contentLemmas(words[cursor])[0];
-      if (lemma) return { lemma, index: cursor };
+type LexicalPredicate = { verbAt: number; objectAt: number; verb: string; object: string | null };
+
+function splitClauses(words: readonly string[]): string[][] {
+  const clauses: string[][] = [];
+  let current: string[] = [];
+  for (const word of words) {
+    if (PUNCT.has(word)) {
+      if (current.length) clauses.push(current);
+      current = [];
+      continue;
     }
-    return null;
-  };
-  for (let index = 0; index < words.length; index += 1) {
-    if (words[index] !== "to") continue;
-    const complement = contentAt(index + 1);
-    const object = complement ? contentAt(complement.index + 1) : null;
-    if (complement && object) pairs.push([complement.lemma, object.lemma]);
+    if (CLAUSE_OPENER.has(word) && current.length) {
+      clauses.push(current);
+      current = [word];
+      continue;
+    }
+    current.push(word);
   }
-  for (let index = 0; index < words.length; index += 1) {
-    if (words[index + 1] === "to" || words[index - 1] === "to") continue;
-    const lemma = contentLemmas(words[index])[0];
-    if (!lemma || lemma === words[index]) continue;
-    const object = contentAt(index + 1);
-    if (object) pairs.push([lemma, object.lemma]);
+  if (current.length) clauses.push(current);
+  return clauses;
+}
+
+/** Consume a subject noun phrase and return the index after it. */
+function afterSubject(words: readonly string[], index: number): number {
+  let cursor = index;
+  let heads = 0;
+  while (cursor < words.length) {
+    const word = words[cursor];
+    if (DETERMINER.has(word) || NEGATED.has(word)) {
+      cursor += 1;
+      continue;
+    }
+    if (PRONOUN.has(word) && heads === 0) {
+      return cursor + 1;
+    }
+    if (isContent(word)) {
+      if (heads === 0) {
+        heads += 1;
+        cursor += 1;
+        continue;
+      }
+      // A compound noun continues the subject when another content word follows it
+      // and that following word is the predicate.
+      const next = words[cursor + 1];
+      const after = words[cursor + 2];
+      if (next && isContent(next) && !(after && DETERMINER.has(after) && isContent(next) && false)) {
+        const followingContent = words.slice(cursor + 1).find((item) => isContent(item));
+        if (followingContent && DETERMINER.has(words[cursor + 1] ?? "")) break;
+        if (isContent(next)) {
+          cursor += 1;
+          continue;
+        }
+      }
+      break;
+    }
+    if (heads > 0 && PREPOSITION.has(word)) {
+      cursor += 1;
+      while (cursor < words.length && (DETERMINER.has(words[cursor]) || PRONOUN.has(words[cursor]))) cursor += 1;
+      if (cursor < words.length && isContent(words[cursor])) cursor += 1;
+      // compound inside the prepositional phrase
+      while (cursor < words.length && isContent(words[cursor]) && cursor + 1 < words.length && isContent(words[cursor + 1])) cursor += 1;
+      continue;
+    }
+    if (heads > 0 && (word === "and" || word === "or")) {
+      cursor += 1;
+      continue;
+    }
+    if (heads > 0 && RELATIVE.has(word)) {
+      cursor += 1;
+      continue;
+    }
+    break;
+  }
+  return cursor;
+}
+
+/** The predicate of one clause, read from the words. */
+function lexicalPredicate(clause: readonly string[]): LexicalPredicate | null {
+  let index = 0;
+  while (index < clause.length && CLAUSE_OPENER.has(clause[index])) index += 1;
+  if (index >= clause.length) return null;
+  const first = clause[index];
+  if (QUESTION_WORD.has(first) && COPULA.has(clause[index + 1] ?? "")) return null;
+  let verbAt = -1;
+  if (isPredicateMark(first)) {
+    const next = clause[index + 1] ?? "";
+    if (DO_SUPPORT.has(first) && isContent(next) && DETERMINER.has(clause[index + 2] ?? "")) {
+      verbAt = index + 1;
+    } else {
+      const subjectEnd = afterSubject(clause, index + 1);
+      let cursor = subjectEnd;
+      while (cursor < clause.length && (isPredicateMark(clause[cursor]) || NEGATED.has(clause[cursor]) || GRAMMAR_ADVERB.has(clause[cursor]))) cursor += 1;
+      if (cursor < clause.length && isContent(clause[cursor])) verbAt = cursor;
+    }
+  } else if (QUESTION_WORD.has(first) || PRONOUN.has(first) || first === "someone" || first === "anyone" || first === "everyone" || first === "nobody") {
+    let cursor = index + 1;
+    while (cursor < clause.length && (isPredicateMark(clause[cursor]) || NEGATED.has(clause[cursor]) || GRAMMAR_ADVERB.has(clause[cursor]))) cursor += 1;
+    if (cursor < clause.length && isContent(clause[cursor])) verbAt = cursor;
+  } else {
+    const subjectEnd = afterSubject(clause, index);
+    let cursor = subjectEnd;
+    while (cursor < clause.length && (isPredicateMark(clause[cursor]) || NEGATED.has(clause[cursor]) || GRAMMAR_ADVERB.has(clause[cursor]))) cursor += 1;
+    if (cursor < clause.length && isContent(clause[cursor]) && cursor > index) verbAt = cursor;
+  }
+  if (verbAt < 0) return null;
+  const verb = contentLemmas(clause[verbAt])[0];
+  if (!verb) return null;
+  let objectAt = verbAt + 1;
+  while (objectAt < clause.length && (DETERMINER.has(clause[objectAt]) || NEGATED.has(clause[objectAt]))) objectAt += 1;
+  let object: string | null = null;
+  if (objectAt < clause.length && isContent(clause[objectAt])) object = contentLemmas(clause[objectAt])[0] ?? null;
+  return { verbAt, objectAt, verb, object };
+}
+
+/** The same pairs from the words, when no dependency tree is available. */
+function lexicalPairs(question: string): AskedPair[] {
+  const pairs: AskedPair[] = [];
+  for (const clause of splitClauses(questionWords(question))) {
+    const predicate = lexicalPredicate(clause);
+    if (!predicate) continue;
+    const verbAt = predicate.verbAt;
+    if (clause[verbAt + 1] === "to") {
+      let complementAt = verbAt + 2;
+      while (complementAt < clause.length && DETERMINER.has(clause[complementAt])) complementAt += 1;
+      if (complementAt < clause.length && isContent(clause[complementAt])) {
+        const complement = contentLemmas(clause[complementAt])[0];
+        let objectAt = complementAt + 1;
+        while (objectAt < clause.length && DETERMINER.has(clause[objectAt])) objectAt += 1;
+        if (complement && objectAt < clause.length && isContent(clause[objectAt])) {
+          const object = contentLemmas(clause[objectAt])[0];
+          if (object) pairs.push(lexicalPair(clause, complementAt, objectAt, complement, object));
+        }
+      }
+      continue;
+    }
+    if (predicate.object) pairs.push(lexicalPair(clause, verbAt, predicate.objectAt, predicate.verb, predicate.object));
+    else {
+      // An intransitive predicate is paired with the content of the circumstance around it.
+      const circumstance = contentLemmas(clause.join(" ")).filter((word) => word !== predicate.verb && !GRAMMAR_ADVERB.has(word));
+      for (const word of circumstance) {
+        if (clause.slice(verbAt + 1).some((item) => contentLemmas(item)[0] === word)) {
+          pairs.push({ verb: predicate.verb, object: word, before: [], after: [], headingOnly: true });
+        }
+      }
+    }
   }
   return pairs;
+}
+
+function lexicalPair(clause: readonly string[], verbAt: number, objectAt: number, verb: string, object: string): AskedPair {
+  const before = contentLemmas(clause.slice(verbAt + 1, objectAt).join(" "));
+  const after: string[] = [];
+  let cursor = objectAt + 1;
+  while (cursor < clause.length && isContent(clause[cursor])) {
+    after.push(...contentLemmas(clause[cursor]));
+    cursor += 1;
+  }
+  if (cursor < clause.length && COMPLEMENT_LINK.has(clause[cursor])) {
+    cursor += 1;
+    while (cursor < clause.length && DETERMINER.has(clause[cursor])) cursor += 1;
+    if (cursor < clause.length && isContent(clause[cursor])) after.push(...contentLemmas(clause[cursor]));
+  }
+  return { verb, object, before, after };
 }
 
 const tokenCache = new Map<string, ClauseToken[]>();
@@ -280,10 +518,105 @@ function termConfirms(question: string, rows: ReturnType<typeof provisionsFor>):
   }));
 }
 
-function decisionHasPair(rows: ReturnType<typeof provisionsFor>, pairs: Array<[string, string]>): boolean {
-  return rows.some((row) => {
-    const decision = new Set(contentLemmas(decidesText(row.decides)));
-    return pairs.some(([verb, object]) => decision.has(verb) && decision.has(object));
+function lemmaAt(words: readonly string[], index: number): string | undefined {
+  return contentLemmas(words[index] ?? "")[0];
+}
+
+/**
+ * The stored decision states this pair when the object is the verb's own object
+ * and the decision does not distinguish that object in a way the question does not.
+ */
+function decisionStatesPair(decision: string, pair: AskedPair, questionWordsSet: ReadonlySet<string>): boolean {
+  const words = questionWords(decision);
+  for (let verbAt = 0; verbAt < words.length; verbAt += 1) {
+    if (lemmaAt(words, verbAt) !== pair.verb) continue;
+    // A decision may state the object before the verb: "debate ... now close".
+    for (let back = verbAt - 1; back >= 0; back -= 1) {
+      if (PUNCT.has(words[back])) break;
+      if (lemmaAt(words, back) !== pair.object) continue;
+      const laterObject = words.slice(verbAt + 1).some((word, offset, rest) => {
+        if (PUNCT.has(word)) return false;
+        return isContent(word) && rest.slice(0, offset).every((item) => !PUNCT.has(item));
+      });
+      if (laterObject) break;
+      const between = words.slice(back + 1, verbAt);
+      const direct = between[0];
+      if (direct && isContent(direct) && !questionWordsSet.has(lemmaAt(words, back + 1) ?? "")) break;
+      const prior: string[] = [];
+      for (let cursor = back - 1; cursor >= 0 && isContent(words[cursor]); cursor -= 1) {
+        const lemma = lemmaAt(words, cursor);
+        if (lemma) prior.push(lemma);
+      }
+      if (prior.some((word) => !questionWordsSet.has(word))) break;
+      return true;
+    }
+    let objectAt = -1;
+    let blocked = false;
+    for (let cursor = verbAt + 1; cursor < words.length; cursor += 1) {
+      const word = words[cursor];
+      if (PUNCT.has(word)) break;
+      if (lemmaAt(words, cursor) === pair.object) {
+        objectAt = cursor;
+        break;
+      }
+      if (PREPOSITION.has(word) && word !== "to") {
+        // A prepositional restriction between the verb and a later object.
+        let inner = cursor + 1;
+        while (inner < words.length && DETERMINER.has(words[inner])) inner += 1;
+        const innerLemma = lemmaAt(words, inner);
+        if (innerLemma && innerLemma !== pair.object && !questionWordsSet.has(innerLemma)) {
+          blocked = true;
+          break;
+        }
+      }
+      if (isPredicateMark(word) && cursor > verbAt + 1 && !COPULA.has(word)) break;
+    }
+    if (blocked || objectAt < 0) continue;
+    const before = contentLemmas(words.slice(verbAt + 1, objectAt).join(" ")).filter((word) => word !== pair.object);
+    if (before.some((word) => !questionWordsSet.has(word))) continue;
+    const after: string[] = [];
+    let cursor = objectAt + 1;
+    while (cursor < words.length && isContent(words[cursor])) {
+      const lemma = lemmaAt(words, cursor);
+      if (lemma) after.push(lemma);
+      cursor += 1;
+    }
+    if (cursor < words.length && COMPLEMENT_LINK.has(words[cursor])) {
+      cursor += 1;
+      while (cursor < words.length && DETERMINER.has(words[cursor])) cursor += 1;
+      const lemma = lemmaAt(words, cursor);
+      if (lemma) after.push(lemma);
+    }
+    if (after.some((word) => !questionWordsSet.has(word))) continue;
+    if (pair.after.length > 0 && after.length > 0 && !pair.after.some((word) => after.includes(word))) continue;
+    return true;
+  }
+  return false;
+}
+
+function decisionHasPair(rows: ReturnType<typeof provisionsFor>, pairs: AskedPair[], question: string): boolean {
+  const questionWordsSet = new Set(contentLemmas(question));
+  return rows.some((row) => pairs.some((pair) => !pair.headingOnly && decisionStatesPair(decidesText(row.decides), pair, questionWordsSet)));
+}
+
+/** The heading itself states the asked verb and object. */
+function headingStatesPair(heading: string | null | undefined, pairs: AskedPair[], question: string): boolean {
+  if (!heading) return false;
+  const have = contentLemmas(heading);
+  const asked = new Set(contentLemmas(question));
+  return pairs.some((pair) => {
+    if (!have.includes(pair.verb) || !have.includes(pair.object)) return false;
+    const extras = have.filter((word) => !asked.has(word));
+    if (extras.length === 0) return true;
+    // One linking word inside the heading does not change the asked act.
+    const words = questionWords(heading);
+    const verbAt = words.findIndex((_, index) => lemmaAt(words, index) === pair.verb);
+    const objectAt = words.findIndex((_, index) => lemmaAt(words, index) === pair.object);
+    if (extras.length !== 1 || verbAt < 0 || objectAt < 0) return false;
+    const extraAt = words.findIndex((_, index) => lemmaAt(words, index) === extras[0]);
+    const lo = Math.min(verbAt, objectAt);
+    const hi = Math.max(verbAt, objectAt);
+    return extraAt > lo && extraAt < hi;
   });
 }
 
@@ -292,13 +625,26 @@ function decisionHasPair(rows: ReturnType<typeof provisionsFor>, pairs: Array<[s
  * in the term's order, or a stored decision contains the asked verb and object.
  * A to-complement is confirmed by the complement verb and its object.
  */
-export function unitStoresAskedAct(unit: { sectionId?: string; sectionKey?: string; citationLabel?: string }, question: string): boolean {
+/** The heading limits the unit to a named committee the question does not name. */
+function headingNamesOtherCommittee(heading: string | null | undefined, question: string): boolean {
+  if (!heading || !nameShapedCommitteeText(heading)) return false;
+  const tokens = committeeNameTokens(heading);
+  if (tokens.length === 0 || isGenericCommitteePhrase(tokens)) return false;
+  const named = tokens.flatMap((token) => contentLemmas(token));
+  if (named.length === 0) return false;
+  const asked = new Set(contentLemmas(question));
+  return named.some((token) => !asked.has(token));
+}
+
+export function unitStoresAskedAct(unit: { sectionId?: string; sectionKey?: string; citationLabel?: string; heading?: string | null }, question: string): boolean {
   const rows = provisionsFor(unit);
   if (rows.length === 0) return false;
-  if (termConfirms(question, rows)) return true;
+  if (headingNamesOtherCommittee(unit.heading, question)) return false;
   const tokens = tokensFor(question);
   const pairs = tokens ? verbObjectPairs(tokens) : lexicalPairs(question);
-  return decisionHasPair(rows, pairs);
+  if (termConfirms(question, rows)) return true;
+  if (decisionHasPair(rows, pairs, question)) return true;
+  return headingStatesPair(unit.heading, pairs, question);
 }
 
 /**
@@ -327,7 +673,58 @@ export type SlateHandUnit = {
   heading?: string | null;
   documentCorpus?: string;
   path?: readonly string[];
+  sectionKey?: string;
 };
+
+function isStandingOrder(unit: SlateHandUnit): boolean {
+  return /^so\s+\d/i.test(unit.citationLabel.trim());
+}
+
+function isAppendix(unit: SlateHandUnit): boolean {
+  return /^appendix\s/i.test(unit.citationLabel.trim());
+}
+
+function hasStoredAct(unit: SlateHandUnit): boolean {
+  return provisionsFor(unit).length > 0;
+}
+
+/** A stored decision that limits the act with "only" and a preposition the question does not use. */
+function limitsAskedAct(unit: SlateHandUnit, question: string): boolean {
+  if (questionWords(question).some((word) => LIMITING.has(word))) return false;
+  const asked = new Set(contentLemmas(question));
+  return provisionsFor(unit).some((row) => {
+    const words = questionWords(decidesText(row.decides));
+    return words.some((word, index) => {
+      if (!LIMITING.has(word) || !PREPOSITION.has(words[index + 1] ?? "")) return false;
+      const rest = contentLemmas(words.slice(index + 1).join(" "));
+      return rest.some((item) => !asked.has(item));
+    });
+  });
+}
+
+/** Content words in the heading that the question does not name. */
+function unnamedHeading(unit: SlateHandUnit, question: string): number {
+  const asked = new Set(contentLemmas(question));
+  return contentLemmas(unit.heading ?? "").filter((word) => !asked.has(word)).length;
+}
+
+/** A stored decision attaches a purpose the question does not name to the asked act. */
+function purposeLimitsAskedAct(unit: SlateHandUnit, question: string): boolean {
+  const asked = new Set(contentLemmas(question));
+  const tokens = tokensFor(question);
+  const pairs = tokens ? verbObjectPairs(tokens) : lexicalPairs(question);
+  const verbs = new Set(pairs.map((pair) => pair.verb));
+  if (verbs.size === 0) return false;
+  return provisionsFor(unit).some((row) => {
+    const words = questionWords(decidesText(row.decides));
+    return words.some((word, index) => {
+      if (word !== "to" || !isContent(words[index + 1] ?? "")) return false;
+      const purpose = lemmaAt(words, index + 1);
+      if (!purpose || asked.has(purpose)) return false;
+      return words.slice(0, index).some((_, at) => verbs.has(lemmaAt(words, at) ?? ""));
+    });
+  });
+}
 
 function normalHeading(value: string | null | undefined): string {
   return String(value ?? "").toLowerCase().replace(/\s+/g, " ").trim();
@@ -393,8 +790,11 @@ export function handSlateAuthorities<T extends SlateHandUnit>(input: {
   /** Discovery slate. A heading-only neighbour is omitted when one of these is stored-act confirmed. */
   slate?: readonly SlateHandUnit[];
   stored?: (unit: SlateHandUnit) => boolean;
-  /** Units carried past the selector. A heading-named carried unit leads an admitted heading-only sibling. */
+  /** Units carried past the selector. */
   carried?: ReadonlySet<string>;
+  /** Search-result order. Used only between same-heading siblings that both have a stored act row. */
+  searchOrder?: readonly string[];
+  question?: string;
 }): T[] {
   if (input.units.length === 0) return [];
   const byId = new Map(input.units.map((unit) => [unit.sectionId, unit]));
@@ -407,19 +807,73 @@ export function handSlateAuthorities<T extends SlateHandUnit>(input: {
   const stored = input.stored ?? ((unit: SlateHandUnit) => input.qualifies(unit as T));
   const carriedIds = input.carried ?? new Set<string>();
   const carriedHeading = (unit: T) => carriedIds.has(unit.sectionId) && input.governs(unit) && !stored(unit);
-  const storedPrimary = governing.filter((unit) => stored(unit)).sort((left, right) => rank(left) - rank(right))[0];
+  const slate = input.slate ?? [];
+  // A later same-heading sibling does not stand in for an earlier one that is not in the pack
+  // when this sibling is not shown to qualify.
+  const earlierSameHeading = (unit: T) => {
+    if (stored(unit) || input.qualifies(unit)) return false;
+    const heading = normalHeading(unit.heading);
+    if (heading.length < 3) return false;
+    const series = provisionSeries(unit.citationLabel);
+    if (!series) return false;
+    return slate.some((other) => {
+      if (other.sectionId === unit.sectionId) return false;
+      if (normalHeading(other.heading) !== heading) return false;
+      const otherSeries = provisionSeries(other.citationLabel);
+      return Boolean(otherSeries && otherSeries.series === series.series && otherSeries.n < series.n);
+    });
+  };
+  const search = input.searchOrder ?? [];
+  const searchRank = (unit: T) => {
+    const at = search.indexOf(unit.sectionId);
+    return at < 0 ? search.length + 1 : at;
+  };
+  const question = input.question ?? "";
+  const siblingLeads = (left: T, right: T) => {
+    if (isAppendix(left) !== isAppendix(right)) return isAppendix(left) ? 1 : -1;
+    const leftAdmittedOrder = isStandingOrder(left) && !carriedIds.has(left.sectionId);
+    const rightAdmittedOrder = isStandingOrder(right) && !carriedIds.has(right.sectionId);
+    if (leftAdmittedOrder !== rightAdmittedOrder) {
+      const other = leftAdmittedOrder ? right : left;
+      if (carriedIds.has(other.sectionId) && !isStandingOrder(other)) return leftAdmittedOrder ? -1 : 1;
+    }
+    if (hasStoredAct(left) !== hasStoredAct(right)) return hasStoredAct(left) ? -1 : 1;
+    if (search.length > 0 && searchRank(left) !== searchRank(right)) return searchRank(left) - searchRank(right);
+    const leftAdmitted = !carriedIds.has(left.sectionId);
+    const rightAdmitted = !carriedIds.has(right.sectionId);
+    if (leftAdmitted !== rightAdmitted) return leftAdmitted ? -1 : 1;
+    return rank(left) - rank(right);
+  };
+  const weakerStored = (unit: T) => {
+    if (!stored(unit) || !question) return false;
+    return input.units.some((other) => {
+      if (other.sectionId === unit.sectionId || !input.governs(other)) return false;
+      if (stored(other)
+        && !questionNamesHeading(question, unit.heading)
+        && purposeLimitsAskedAct(unit, question)
+        && !purposeLimitsAskedAct(other, question)) return true;
+      if (!unitsAreNeighbours(unit, other)) return false;
+      if (limitsAskedAct(unit, question) && !limitsAskedAct(other, question)) return true;
+      if (unnamedHeading(unit, question) > unnamedHeading(other, question)) return true;
+      if (isAppendix(unit) && isStandingOrder(other)) return true;
+      return false;
+    });
+  };
+  const storedPrimary = governing.filter((unit) => stored(unit) && !weakerStored(unit) && !earlierSameHeading(unit)).sort(siblingLeads)[0]
+    ?? governing.filter((unit) => stored(unit) && !earlierSameHeading(unit)).sort(siblingLeads)[0];
   const primary = storedPrimary
-    ?? governing.find((unit) => carriedHeading(unit))
-    ?? [...governing].sort((left, right) => rank(left) - rank(right))[0]
+    ?? [...governing].filter((unit) => !earlierSameHeading(unit)).sort(siblingLeads)[0]
     ?? preferred.find((unit) => input.qualifies(unit))
     ?? input.units.find((unit) => input.qualifies(unit))
     ?? null;
-  if (!primary) return [...input.units];
-  const slate = input.slate ?? [];
+  if (!primary) return [...input.units].filter((unit) => !earlierSameHeading(unit));
   const beside = (unit: T) => unit.sectionId !== primary.sectionId && unitsAreNeighbours(unit, primary);
   const strictPrimary = stored(primary) || carriedHeading(primary);
   const kept = input.units.filter((unit) => {
-    if (unit.sectionId === primary.sectionId || stored(unit)) return true;
+    if (earlierSameHeading(unit)) return false;
+    if (unit.sectionId === primary.sectionId) return true;
+    if (weakerStored(unit)) return false;
+    if (stored(unit)) return true;
     const headingOnlyNeighbour = slate.some((other) =>
       other.sectionId !== unit.sectionId && stored(other) && unitsAreNeighbours(unit, other));
     if (headingOnlyNeighbour) return false;
