@@ -219,6 +219,62 @@ test("the structure check keeps a faithful claim and withholds each named struct
   }
 });
 
+test("a leading or finite provided keeps the duties outside its own clause", () => {
+  const selector = process.env[FIDELITY_STRUCTURE_ENV];
+  const parser = process.env[PARSER_ENV];
+  try {
+    process.env[FIDELITY_STRUCTURE_ENV] = "1";
+    const lead = "Provided there is grave disorder, the Speaker must suspend the sitting.";
+    assert.equal(check("The Speaker must suspend the sitting", lead).ok, false);
+    assert.equal(check("Provided there is grave disorder, the Speaker must suspend the sitting", lead).ok, true);
+    const arises = "Provided grave disorder arises, the Speaker must suspend the sitting.";
+    assert.equal(check("The Speaker must suspend the sitting", arises).ok, false);
+    const agrees = "Provided the House agrees, the Clerk must act.";
+    assert.equal(check("The Clerk must act", agrees).ok, false);
+    const that = "Provided that the House agrees, the Clerk must act.";
+    assert.equal(check("The Clerk must act", that).ok, false);
+    assert.equal(check("Provided that the House agrees, the Clerk must act", that).ok, true);
+
+    const finite = "The Clerk provided the papers if members agree.";
+    assert.equal(check("The Clerk provided the papers", finite).ok, false);
+    assert.equal(check("The Clerk provided the papers if members agree", finite).ok, true);
+    const split = "The papers provided; yesterday the Clerk tabled them if members agree.";
+    assert.equal(check("The papers provided; yesterday the Clerk tabled them", split).ok, false);
+    const closed = "The papers — provided yesterday — provided the Speaker agrees, are confidential.";
+    assert.equal(check("The papers — provided yesterday — are confidential", closed).ok, false);
+    const parenthetical = "The papers (provided yesterday) provided the Speaker agrees are confidential.";
+    assert.equal(check("The papers (provided yesterday) are confidential", parenthetical).ok, false);
+    const inside = "The Clerk must table what was provided yesterday if members agree.";
+    assert.equal(check("The Clerk must table what was provided yesterday", inside).ok, false);
+
+    const everything = "Everything provided yesterday is confidential if members agree.";
+    assert.equal(check("Everything provided yesterday is confidential", everything).ok, false);
+    assert.equal(check("Everything provided yesterday is confidential if members agree", everything).ok, true);
+    const sealed = "The confidential provided yesterday is sealed if members agree.";
+    assert.equal(check("The confidential provided yesterday is sealed", sealed).ok, false);
+
+    const report = "The Clerk must act provided the Speaker agrees, and the Speaker must report.";
+    assert.equal(check("The Clerk must act provided the Speaker agrees, and the Speaker may report", report).codes[0], "fidelity_duty");
+    assert.equal(check("The Clerk must act provided the Speaker agrees, and the Speaker must report", report).ok, true);
+    const objection = "The Clerk must act provided the Speaker agrees if members object.";
+    assert.equal(check("The Clerk must act provided the Speaker agrees", objection).ok, false);
+    const prayers = "The Clerk must act provided the Speaker agrees except during prayers.";
+    assert.equal(check("The Clerk must act provided the Speaker agrees", prayers).ok, false);
+    const unless = "The Clerk must act provided the Speaker agrees unless members object.";
+    assert.equal(check("The Clerk must act provided the Speaker agrees", unless).ok, false);
+
+    const division = "The division continues if members request a vote and a division, and the Speaker must announce the division.";
+    assert.equal(check("The division continues if members request a vote, and the Speaker must announce the division", division).ok, false);
+    const objects = "The Clerk must act provided them and the papers.";
+    assert.equal(check("The Clerk must act provided them and the papers", objects).ok, true);
+  } finally {
+    if (selector === undefined) delete process.env[FIDELITY_STRUCTURE_ENV];
+    else process.env[FIDELITY_STRUCTURE_ENV] = selector;
+    if (parser === undefined) delete process.env[PARSER_ENV];
+    else process.env[PARSER_ENV] = parser;
+  }
+});
+
 test("an unready configured interpreter withholds the claim", () => {
   const selector = process.env[FIDELITY_STRUCTURE_ENV];
   const parser = process.env[PARSER_ENV];
