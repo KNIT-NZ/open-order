@@ -372,26 +372,21 @@ const supplied: Expectation[] = [
     token(6, "by", "by", "ADP", "IN", "agent", 4), token(7, "a", "a", "DET", "DT", "det", 8),
     token(8, "member", "member", "NOUN", "NN", "pobj", 6),
   ] },
-  { question: "May the sitting be adjourned with the leave of the House?", label: "28/8", governs: false, tokens: [
-    token(0, "May", "may", "AUX", "MD", "aux", 4), token(1, "the", "the", "DET", "DT", "det", 2),
-    token(2, "sitting", "sitting", "NOUN", "NN", "nsubjpass", 4), token(3, "be", "be", "AUX", "VB", "auxpass", 4),
-    token(4, "adjourned", "adjourn", "VERB", "VBN", "ROOT", 4), token(5, "with", "with", "ADP", "IN", "prep", 4),
-    token(6, "the", "the", "DET", "DT", "det", 7), token(7, "leave", "leave", "NOUN", "NN", "pobj", 5),
-    token(8, "of", "of", "ADP", "IN", "prep", 7), token(9, "the", "the", "DET", "DT", "det", 10),
-    token(10, "House", "house", "PROPN", "NNP", "pobj", 8),
+  { question: "May the Estimates be examined?", label: "SO 346", governs: true, tokens: [
+    token(0, "May", "may", "AUX", "MD", "aux", 4, "VerbForm=Fin"), token(1, "the", "the", "DET", "DT", "det", 2, "Definite=Def|PronType=Art"),
+    token(2, "Estimates", "estimate", "NOUN", "NNS", "nsubjpass", 4, "Number=Plur"), token(3, "be", "be", "AUX", "VB", "auxpass", 4, "VerbForm=Inf"),
+    token(4, "examined", "examine", "VERB", "VBN", "ROOT", 4, "Aspect=Perf|Tense=Past|VerbForm=Part"), token(5, "?", "?", "PUNCT", ".", "punct", 4, "PunctType=Peri"),
   ] },
-  { question: "May the sitting be adjourned to the end?", label: "SO 48", governs: false, tokens: [
-    token(0, "May", "may", "AUX", "MD", "aux", 4), token(1, "the", "the", "DET", "DT", "det", 2),
-    token(2, "sitting", "sitting", "NOUN", "NN", "nsubjpass", 4), token(3, "be", "be", "AUX", "VB", "auxpass", 4),
-    token(4, "adjourned", "adjourn", "VERB", "VBN", "ROOT", 4), token(5, "to", "to", "ADP", "IN", "prep", 4),
-    token(6, "the", "the", "DET", "DT", "det", 7), token(7, "end", "end", "NOUN", "NN", "pobj", 5),
+  { question: "May an annual review be conducted?", label: "SO 353A", governs: true, tokens: [
+    token(0, "May", "may", "AUX", "MD", "dep", 5, "VerbForm=Fin"), token(1, "an", "an", "DET", "DT", "det", 3, "Definite=Ind|PronType=Art"),
+    token(2, "annual", "annual", "ADJ", "JJ", "amod", 3, "Degree=Pos"), token(3, "review", "review", "NOUN", "NN", "nsubjpass", 5, "Number=Sing"),
+    token(4, "be", "be", "AUX", "VB", "auxpass", 5, "VerbForm=Inf"), token(5, "conducted", "conduct", "VERB", "VBN", "ROOT", 5, "Aspect=Perf|Tense=Past|VerbForm=Part"),
+    token(6, "?", "?", "PUNCT", ".", "punct", 5, "PunctType=Peri"),
   ] },
-  { question: "May a bill be read upon the third reading?", label: "SO 336", governs: false, tokens: [
-    token(0, "May", "may", "AUX", "MD", "aux", 4), token(1, "a", "a", "DET", "DT", "det", 2),
-    token(2, "bill", "bill", "NOUN", "NN", "nsubjpass", 4), token(3, "be", "be", "AUX", "VB", "auxpass", 4),
-    token(4, "read", "read", "VERB", "VBN", "ROOT", 4), token(5, "upon", "upon", "ADP", "IN", "prep", 4),
-    token(6, "the", "the", "DET", "DT", "det", 8), token(7, "third", "third", "ADJ", "JJ", "amod", 8),
-    token(8, "reading", "reading", "NOUN", "NN", "pobj", 5),
+  { question: "May a certificate be presented?", label: "SO 335", governs: false, tokens: [
+    token(0, "May", "may", "AUX", "MD", "dep", 4, "VerbForm=Fin"), token(1, "a", "a", "DET", "DT", "det", 2, "Definite=Ind|PronType=Art"),
+    token(2, "certificate", "certificate", "NOUN", "NN", "nsubjpass", 4, "Number=Sing"), token(3, "be", "be", "AUX", "VB", "auxpass", 4, "VerbForm=Inf"),
+    token(4, "presented", "present", "VERB", "VBN", "ROOT", 4, "Aspect=Perf|Tense=Past|VerbForm=Part"), token(5, "?", "?", "PUNCT", ".", "punct", 4, "PunctType=Peri"),
   ] },
   { question: "May a member move a motion to change a Vote?", label: "SO 347", governs: true, tokens: [
     token(0, "May", "may", "AUX", "MD", "aux", 3), token(1, "a", "a", "DET", "DT", "det", 2),

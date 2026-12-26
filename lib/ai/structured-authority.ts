@@ -1068,7 +1068,7 @@ function depPredicate(tokens: DepToken[], root: DepToken, catalog: Catalog): Dep
     const existential = depKids(tokens, root.i).some((tok) => tok.dep === "expl" || depLemma(tok) === "there");
     if (attribute && fromAttribute && !existential) return { ...attribute, lemma: fromAttribute, pos: "VERB" };
     const subject = depKids(tokens, root.i).find((tok) => tok.dep === "nsubj" || tok.dep === "nsubjpass");
-    const clause = subject ? depKids(tokens, subject.i).find((tok) => tok.dep === "relcl" && catalog.predicates.has(depLemma(tok))) : undefined;
+    const clause = subject ? depKids(tokens, subject.i).find((tok) => (tok.dep === "relcl" || tok.dep === "acl") && catalog.predicates.has(depLemma(tok)) && !OBLIGATION_WRAP.has(depLemma(tok)) && !PERMISSION_WRAP.has(depLemma(tok))) : undefined;
     if (clause) return clause;
     const named = subject ? deverbal(depLemma(subject), catalog.predicates) : null;
     if (named) return { ...root, lemma: named, pos: "VERB" };
@@ -1378,9 +1378,15 @@ function phraseAttachment(lemma: string): boolean {
   return Boolean(catalogCache?.phrasePrepositions.has(lemma)) || (nestedPlaces && (lemma === "at" || lemma === "where"));
 }
 
-function depSubject(tokens: DepToken[], predicate: DepToken, root: DepToken, normalize = false): DepToken | undefined {
+function depSubject(tokens: DepToken[], predicate: DepToken, root: DepToken, normalize = false, catalog?: Catalog): DepToken | undefined {
   const ability = tokens[predicate.head];
-  if (predicate.dep === "xcomp" && ability && PERMISSION_WRAP.has(depLemma(ability)) && !(normalize && permissionFrame(ability))) return undefined;
+  if (predicate.dep === "xcomp" && ability && PERMISSION_WRAP.has(depLemma(ability)) && !(normalize && permissionFrame(ability))) {
+    const hosts = [ability, tokens[ability.head], root];
+    const bearer = hosts.find((host) => host && depKids(tokens, host.i).some((tok) => tok.dep === "nsubj" || tok.dep === "nsubjpass"));
+    const person = bearer ? depKids(tokens, bearer.i).find((tok) => tok.dep === "nsubj" || tok.dep === "nsubjpass") : undefined;
+    if (normalize && catalog && person && storedOffice(orderedParts(tokens, person))) return person;
+    return undefined;
+  }
   if (predicate.dep === "oprd") {
     const host = tokens[predicate.head];
     const person = host ? tokens[host.head] : undefined;
@@ -2072,7 +2078,7 @@ function noteUnlisted(tokens: DepToken[], circumstances: Circumstance[], subject
 function depReading(tokens: DepToken[], root: DepToken, catalog: Catalog, normalize = false): Reading {
   const resolveBare = normalize;
   const predicate = depPredicate(tokens, root, catalog);
-  let subjectTok = depSubject(tokens, predicate, root, normalize);
+  let subjectTok = depSubject(tokens, predicate, root, normalize, catalog);
   if (!subjectTok && predicate.pos === "NOUN" && depKids(tokens, predicate.i).some((tok) => tok.dep === "aux" && depLemma(tok) === "be")) subjectTok = predicate;
   const subjectVerb = subjectTok ? deverbal(depLemma(subjectTok), catalog.predicates) : null;
   const passive = depKids(tokens, predicate.i).some((tok) => tok.dep === "nsubjpass" || tok.dep === "auxpass");
@@ -2934,14 +2940,19 @@ function insideRelative(text: string, surface: string): boolean {
   return seen;
 }
 
+function modalWord(word: string): boolean {
+  return PERMISSION.has(word) || OBLIGATION.has(word) || FUTURE.has(word);
+}
+
 function contentThat(text: string): boolean {
   const body = folded(text);
   if (!body.startsWith("that ")) return false;
   if (body.includes(" which ") || body.includes(" who ") || body.includes(" whom ")) return false;
   const words = body.slice(5).split(" ").filter((word) => word);
+  if (!words.length || RELATIVE_AUX.has(words[0] || "")) return false;
   const beAt = words.indexOf("be");
-  if (beAt <= 0) return false;
-  return !words.slice(0, beAt).some((word) => RELATIVE_AUX.has(word));
+  if (beAt > 0 && words.slice(0, beAt).some((word) => modalWord(word))) return false;
+  return true;
 }
 
 function inflectedPredicate(form: string, catalog: Catalog): string {
@@ -3168,7 +3179,7 @@ function classSubjectAllows(reading: Reading, row: FrozenRow): boolean {
   if (!decided || !ordinaryPlural(decided)) return false;
   const performer = reading.subject?.head || "";
   const stored = decided.subject?.head || "";
-  if (!performer || !stored || sameLemma(performer, stored)) return false;
+  if (!performer || !stored || !actorHead(stored) || sameLemma(performer, stored)) return false;
   return proceduralActorHeads.some((head) => sameLemma(head, performer));
 }
 
@@ -3336,7 +3347,7 @@ function infinitiveLimits(item: Circumstance, reading: Reading, decided: FrozenR
   if (stored && !sameLemma(stored, verb) && !catalog.predicates.has(stored) && !LIGHT.has(stored) && isContentWord(stored, catalog)) return true;
   if (isKindOf(rowAct, asked, catalog.containing) && actMentions(rowAct, verb, catalog) && !actMentions(asked, verb, catalog)) return true;
   if (sameLemma(verb, decided.predicate?.lemma || "")) return false;
-  if (catalog.predicates.has(verb)) return contentHeads(item).some((head) => !actorHead(head));
+  if (catalog.predicates.has(verb)) return Boolean(item.forum) || contentHeads(item).some((head) => !actorHead(head));
   return termNames(verb, catalog, rowAct);
 }
 
@@ -3366,8 +3377,9 @@ function limitingMeans(item: Circumstance): boolean {
 function continuedName(head: string, decided: FrozenReading | undefined): boolean {
   const body = (decided?.text || "").toLowerCase();
   const at = body.indexOf(head);
-  if (at < 0) return false;
-  return body.startsWith(" and ", at + head.length);
+  if (at < 0 || !body.startsWith(" and ", at + head.length)) return false;
+  const next = body.slice(at + head.length + 5).split(" ").find((word) => word) || "";
+  return Boolean(next) && !next.endsWith("ed") && !next.endsWith("ing");
 }
 
 function ordinaryMeans(item: Circumstance, lists: ComplementLists, decided: FrozenReading | undefined): boolean {
@@ -3616,6 +3628,7 @@ function specialHeadMissing(reading: Reading, row: FrozenRow, decided: FrozenRea
         excused = true;
         continue;
       }
+      if (rowAct === asked && heads.length > 0 && heads.every((head) => continuedName(head, decided))) continue;
       return true;
     }
   }
@@ -3754,10 +3767,10 @@ function placeKeepsAct(question: Reading, scene: Circumstance, row: FrozenRow | 
 
 function conflicts(question: Reading, setting: FrozenSetting, actId: string, catalog: Catalog, row: FrozenRow | null = null): boolean {
   if (question.openForum) {
-    const extra = question.circumstances.filter((scene) => scene.unlisted);
-    const heads = extra.flatMap((scene) => scene.noun_phrases.map((phrase) => phrase.head)).filter((head) => head);
-    const body = `${row?.decides?.reading?.text || ""} ${(row?.decides?.reading?.circumstances ?? []).flatMap((scene) => (scene.noun_phrases ?? []).map((phrase) => phrase.head)).join(" ")} ${catalog.terms.filter((term) => term.actId === row?.act_id).map((term) => term.termText).join(" ")}`.toLowerCase();
-    const wholeWord = (head: string) => {
+    const headsOf = (items: { noun_phrases?: { head: string }[] }[] | undefined) => (items ?? []).flatMap((item) => (item.noun_phrases ?? []).map((phrase) => phrase.head));
+    const own = new Set([...headsOf(catalog.terms.filter((term) => term.actId === actId).flatMap((term) => term.circumstances)), ...headsOf(row?.decides?.reading?.circumstances)]);
+    const body = (row?.decides?.reading?.text || "").toLowerCase();
+    const stated = (head: string) => {
       let cursor = 0;
       while (cursor < body.length) {
         const at = body.indexOf(head, cursor);
@@ -3770,7 +3783,11 @@ function conflicts(question: Reading, setting: FrozenSetting, actId: string, cat
       }
       return false;
     };
-    if (extra.length && (!heads.length || heads.some((head) => !wholeWord(head)))) return true;
+    const extra = question.circumstances.filter((scene) => scene.unlisted);
+    if (extra.some((scene) => {
+      const heads = scene.noun_phrases.map((phrase) => phrase.head).filter((head) => head);
+      return !heads.length || heads.some((head) => !own.has(head) && !stated(head));
+    })) return true;
   }
   if (!setting?.reading) return false;
   if (setting.reading.voteKind && setting.reading.voteKind !== catalog.genericVote && setting.reading.voteKind !== question.voteKind) {

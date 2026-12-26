@@ -81,6 +81,9 @@ const HOUSE_PAPER = "Synthetic house paper adjourn the House?";
 const EXERCISE_PROXY = "Synthetic does exercise a proxy?";
 const RELATIVE_SITTING = "Synthetic does participate a sitting?";
 const RELATIVE_REFER = "Synthetic does refer a bill for consideration in detail?";
+const RELATIVE_DEPOSIT = "May a copy of a bill be deposited?";
+const MACE_BY = "Is the Mace laid by the Controller and Auditor-General?";
+const MACE_PERMITTED = "Is the Controller and Auditor-General permitted to lay the Mace?";
 
 function compoundBefore(lemma: string, pos = "NOUN", leading: { lemma: string; dep: string }[] = []): Token[] {
   const noun = 1 + leading.length;
@@ -335,6 +338,46 @@ const questions = [
     token(7, "detail", "detail", "NOUN", "NN", "pobj", 6, "Number=Sing"),
     token(8, "?", "?", "PUNCT", ".", "punct", 1, "PunctType=Peri"),
   ] },
+  { question: RELATIVE_DEPOSIT, tokens: [
+    token(0, "May", "may", "AUX", "MD", "dep", 7, "VerbForm=Fin"),
+    token(1, "a", "a", "DET", "DT", "det", 2, "Definite=Ind|PronType=Art"),
+    token(2, "copy", "copy", "NOUN", "NN", "nsubjpass", 7, "Number=Sing"),
+    token(3, "of", "of", "ADP", "IN", "prep", 2),
+    token(4, "a", "a", "DET", "DT", "det", 5, "Definite=Ind|PronType=Art"),
+    token(5, "bill", "bill", "NOUN", "NN", "pobj", 3, "Number=Sing"),
+    token(6, "be", "be", "AUX", "VB", "auxpass", 7, "VerbForm=Inf"),
+    token(7, "deposited", "deposit", "VERB", "VBN", "ROOT", 7, "Aspect=Perf|Tense=Past|VerbForm=Part"),
+    token(8, "?", "?", "PUNCT", ".", "punct", 7, "PunctType=Peri"),
+  ] },
+  { question: MACE_BY, tokens: [
+    token(0, "Is", "be", "AUX", "VBZ", "ROOT", 0, "Mood=Ind|Number=Sing|Person=3|Tense=Pres|VerbForm=Fin"),
+    token(1, "the", "the", "DET", "DT", "det", 2, "Definite=Def|PronType=Art"),
+    token(2, "Mace", "Mace", "PROPN", "NNP", "nsubj", 0, "Number=Sing"),
+    token(3, "laid", "lay", "VERB", "VBN", "acl", 2, "Aspect=Perf|Tense=Past|VerbForm=Part"),
+    token(4, "by", "by", "ADP", "IN", "agent", 3),
+    token(5, "the", "the", "DET", "DT", "det", 6, "Definite=Def|PronType=Art"),
+    token(6, "Controller", "Controller", "PROPN", "NNP", "pobj", 4, "Number=Sing"),
+    token(7, "and", "and", "CCONJ", "CC", "cc", 6, "ConjType=Cmp"),
+    token(8, "Auditor", "Auditor", "PROPN", "NNP", "compound", 10, "Number=Sing"),
+    token(9, "-", "-", "PUNCT", "HYPH", "punct", 10, "PunctType=Dash"),
+    token(10, "General", "General", "PROPN", "NNP", "conj", 6, "Number=Sing"),
+    token(11, "?", "?", "PUNCT", ".", "punct", 0, "PunctType=Peri"),
+  ] },
+  { question: MACE_PERMITTED, tokens: [
+    token(0, "Is", "be", "AUX", "VBZ", "ROOT", 0, "Mood=Ind|Number=Sing|Person=3|Tense=Pres|VerbForm=Fin"),
+    token(1, "the", "the", "DET", "DT", "det", 2, "Definite=Def|PronType=Art"),
+    token(2, "Controller", "Controller", "PROPN", "NNP", "nsubj", 0, "Number=Sing"),
+    token(3, "and", "and", "CCONJ", "CC", "cc", 2, "ConjType=Cmp"),
+    token(4, "Auditor", "Auditor", "PROPN", "NNP", "compound", 6, "Number=Sing"),
+    token(5, "-", "-", "PUNCT", "HYPH", "punct", 6, "PunctType=Dash"),
+    token(6, "General", "General", "PROPN", "NNP", "conj", 2, "Number=Sing"),
+    token(7, "permitted", "permit", "VERB", "VBD", "acomp", 0, "Tense=Past|VerbForm=Fin"),
+    token(8, "to", "to", "PART", "TO", "aux", 9),
+    token(9, "lay", "lay", "VERB", "VB", "xcomp", 7, "VerbForm=Inf"),
+    token(10, "the", "the", "DET", "DT", "det", 11, "Definite=Def|PronType=Art"),
+    token(11, "Mace", "Mace", "PROPN", "NNP", "dobj", 9, "Number=Sing"),
+    token(12, "?", "?", "PUNCT", ".", "punct", 0, "PunctType=Peri"),
+  ] },
   { question: CONTENT_ORDER, tokens: [
     token(0, "Does", "do", "AUX", "VBZ", "aux", 1, "VerbForm=Fin"),
     token(1, "order", "order", "VERB", "VB", "ROOT", 1, "VerbForm=Inf"),
@@ -458,10 +501,18 @@ test("an active reading with no performer keeps the asked act, and a named misma
       assert.equal(read(EXERCISE_PROXY).units.includes("SO 152"), false, label);
       const participated = read(RELATIVE_SITTING);
       assert.ok(participated.acts.includes("pa-354"), label);
-      assert.equal(participated.units.includes("SO 38A"), false, label);
+      assert.ok(participated.units.includes("SO 38A"), label);
       const referred = read(RELATIVE_REFER);
       assert.ok(referred.acts.includes("pa-516"), label);
-      assert.equal(referred.units.includes("SO 318A"), false, label);
+      assert.ok(referred.units.includes("SO 318A"), label);
+      const deposited = read(RELATIVE_DEPOSIT);
+      assert.ok(deposited.acts.includes("pa-608"), label);
+      assert.equal(deposited.units.includes("Appendix C cl 7"), false, label);
+      for (const question of [MACE_BY, MACE_PERMITTED]) {
+        const laid = read(question);
+        assert.ok(laid.acts.includes("pa-90"), label);
+        assert.equal(laid.units.includes("SO 8"), false, label);
+      }
     }
     process.env[PARSER_ENV] = "false";
     delete process.env[EXTRA_ENV];
