@@ -1,0 +1,6 @@
+{
+  "subsequent": ["after", "once", "following", "before", "until", "upon", "since", "pending", "till"],
+  "surface": ["following", "pending"],
+  "permission": ["allow", "permit", "able"],
+  "event": ["when", "if", "whether"]
+}
