@@ -1,5 +1,6 @@
 import actors from "./procedural-actors.json";
 import duty from "./responsibility.json";
+import links from "./office-links.json";
 
 export type ProceduralActorCatalog = {
   heads: readonly string[];
@@ -14,3 +15,4 @@ export type DutyCatalog = {
 
 export const proceduralActorCatalog = actors as ProceduralActorCatalog;
 export const dutyCatalog = duty as DutyCatalog;
+export const officeLinks = links as readonly (readonly string[])[];

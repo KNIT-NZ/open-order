@@ -207,6 +207,85 @@ test("role normalization is read from an extra tree and does not need the parser
       { i: 10, text: "proxy", lemma: "proxy", pos: "NOUN", tag: "NN", dep: "pobj", head: 8, morph: "Number=Sing" },
       { i: 11, text: "?", lemma: "?", pos: "PUNCT", tag: ".", dep: "punct", head: 4, morph: "PunctType=Peri" },
     ];
+    const inQuestion: Token[] = [
+      ...adjournedByMember.slice(0, 5),
+      { i: 5, text: "in", lemma: "in", pos: "ADP", tag: "IN", dep: "prep", head: 4, morph: "" },
+      { i: 6, text: "a", lemma: "a", pos: "DET", tag: "DT", dep: "det", head: 7, morph: "Definite=Ind|PronType=Art" },
+      { i: 7, text: "question", lemma: "question", pos: "NOUN", tag: "NN", dep: "pobj", head: 5, morph: "Number=Sing" },
+      { i: 8, text: "by", lemma: "by", pos: "ADP", tag: "IN", dep: "agent", head: 7, morph: "" },
+      { i: 9, text: "a", lemma: "a", pos: "DET", tag: "DT", dep: "det", head: 10, morph: "Definite=Ind|PronType=Art" },
+      { i: 10, text: "member", lemma: "member", pos: "NOUN", tag: "NN", dep: "pobj", head: 8, morph: "Number=Sing" },
+      { i: 11, text: "?", lemma: "?", pos: "PUNCT", tag: ".", dep: "punct", head: 4, morph: "PunctType=Peri" },
+    ];
+    const afterMotionBy: Token[] = [
+      ...adjournedByMember.slice(0, 5),
+      { i: 5, text: "after", lemma: "after", pos: "ADP", tag: "IN", dep: "prep", head: 4, morph: "" },
+      { i: 6, text: "a", lemma: "a", pos: "DET", tag: "DT", dep: "det", head: 7, morph: "Definite=Ind|PronType=Art" },
+      { i: 7, text: "motion", lemma: "motion", pos: "NOUN", tag: "NN", dep: "pobj", head: 5, morph: "Number=Sing" },
+      { i: 8, text: "by", lemma: "by", pos: "ADP", tag: "IN", dep: "agent", head: 7, morph: "" },
+      { i: 9, text: "a", lemma: "a", pos: "DET", tag: "DT", dep: "det", head: 10, morph: "Definite=Ind|PronType=Art" },
+      { i: 10, text: "member", lemma: "member", pos: "NOUN", tag: "NN", dep: "pobj", head: 8, morph: "Number=Sing" },
+      { i: 11, text: "?", lemma: "?", pos: "PUNCT", tag: ".", dep: "punct", head: 4, morph: "PunctType=Peri" },
+    ];
+    const forAmendments: Token[] = [
+      ...adjournedByMember.slice(0, 5),
+      { i: 5, text: "for", lemma: "for", pos: "ADP", tag: "IN", dep: "prep", head: 4, morph: "" },
+      { i: 6, text: "amendments", lemma: "amendment", pos: "NOUN", tag: "NNS", dep: "pobj", head: 5, morph: "Number=Plur" },
+      { i: 7, text: "by", lemma: "by", pos: "ADP", tag: "IN", dep: "agent", head: 6, morph: "" },
+      { i: 8, text: "a", lemma: "a", pos: "DET", tag: "DT", dep: "det", head: 9, morph: "Definite=Ind|PronType=Art" },
+      { i: 9, text: "member", lemma: "member", pos: "NOUN", tag: "NN", dep: "pobj", head: 7, morph: "Number=Sing" },
+      { i: 10, text: "?", lemma: "?", pos: "PUNCT", tag: ".", dep: "punct", head: 4, morph: "PunctType=Peri" },
+    ];
+    const byLeave: Token[] = [
+      ...adjournedByMember.slice(0, 5),
+      { i: 5, text: "by", lemma: "by", pos: "ADP", tag: "IN", dep: "prep", head: 4, morph: "" },
+      { i: 6, text: "leave", lemma: "leave", pos: "NOUN", tag: "NN", dep: "pobj", head: 5, morph: "Number=Sing" },
+      { i: 7, text: "by", lemma: "by", pos: "ADP", tag: "IN", dep: "agent", head: 6, morph: "" },
+      { i: 8, text: "the", lemma: "the", pos: "DET", tag: "DT", dep: "det", head: 9, morph: "Definite=Def|PronType=Art" },
+      { i: 9, text: "Speaker", lemma: "speaker", pos: "PROPN", tag: "NNP", dep: "pobj", head: 7, morph: "Number=Sing" },
+      { i: 10, text: "?", lemma: "?", pos: "PUNCT", tag: ".", dep: "punct", head: 4, morph: "PunctType=Peri" },
+    ];
+    const attorneyPaper: Token[] = [
+      ...adjournedByMember.slice(0, 6),
+      { i: 6, text: "the", lemma: "the", pos: "DET", tag: "DT", dep: "det", head: 9, morph: "Definite=Def|PronType=Art" },
+      { i: 7, text: "Attorney", lemma: "attorney", pos: "PROPN", tag: "NNP", dep: "compound", head: 8, morph: "Number=Sing" },
+      { i: 8, text: "General", lemma: "general", pos: "PROPN", tag: "NNP", dep: "poss", head: 9, morph: "Number=Sing" },
+      { i: 9, text: "paper", lemma: "paper", pos: "NOUN", tag: "NN", dep: "pobj", head: 5, morph: "Number=Sing" },
+      { i: 10, text: "?", lemma: "?", pos: "PUNCT", tag: ".", dep: "punct", head: 4, morph: "PunctType=Peri" },
+    ];
+    const attorneyAnd: Token[] = [
+      ...adjournedByMember.slice(0, 6),
+      { i: 6, text: "the", lemma: "the", pos: "DET", tag: "DT", dep: "det", head: 7, morph: "Definite=Def|PronType=Art" },
+      { i: 7, text: "attorney", lemma: "attorney", pos: "NOUN", tag: "NN", dep: "pobj", head: 5, morph: "Number=Sing" },
+      { i: 8, text: "and", lemma: "and", pos: "CCONJ", tag: "CC", dep: "cc", head: 10, morph: "" },
+      { i: 9, text: "the", lemma: "the", pos: "DET", tag: "DT", dep: "det", head: 10, morph: "Definite=Def|PronType=Art" },
+      { i: 10, text: "general", lemma: "general", pos: "NOUN", tag: "NN", dep: "conj", head: 7, morph: "Number=Sing" },
+      { i: 11, text: "?", lemma: "?", pos: "PUNCT", tag: ".", dep: "punct", head: 4, morph: "PunctType=Peri" },
+    ];
+    const rootBy: Token[] = [
+      { i: 0, text: "Is", lemma: "be", pos: "AUX", tag: "VBZ", dep: "ROOT", head: 0, morph: "Mood=Ind|Number=Sing|Person=3|Tense=Pres|VerbForm=Fin" },
+      { i: 1, text: "the", lemma: "the", pos: "DET", tag: "DT", dep: "det", head: 2, morph: "Definite=Def|PronType=Art" },
+      { i: 2, text: "sitting", lemma: "sitting", pos: "NOUN", tag: "NN", dep: "nsubj", head: 0, morph: "Number=Sing" },
+      { i: 3, text: "to", lemma: "to", pos: "PART", tag: "TO", dep: "aux", head: 5, morph: "" },
+      { i: 4, text: "be", lemma: "be", pos: "AUX", tag: "VB", dep: "auxpass", head: 5, morph: "VerbForm=Inf" },
+      { i: 5, text: "adjourned", lemma: "adjourn", pos: "VERB", tag: "VBN", dep: "xcomp", head: 0, morph: "Aspect=Perf|Tense=Past|VerbForm=Part" },
+      { i: 6, text: "by", lemma: "by", pos: "ADP", tag: "IN", dep: "agent", head: 0, morph: "" },
+      { i: 7, text: "a", lemma: "a", pos: "DET", tag: "DT", dep: "det", head: 8, morph: "Definite=Ind|PronType=Art" },
+      { i: 8, text: "member", lemma: "member", pos: "NOUN", tag: "NN", dep: "pobj", head: 6, morph: "Number=Sing" },
+      { i: 9, text: "?", lemma: "?", pos: "PUNCT", tag: ".", dep: "punct", head: 0, morph: "PunctType=Peri" },
+    ];
+    const activeNested: Token[] = [
+      { i: 0, text: "May", lemma: "may", pos: "AUX", tag: "MD", dep: "aux", head: 2, morph: "VerbForm=Fin" },
+      { i: 1, text: "a", lemma: "a", pos: "DET", tag: "DT", dep: "det", head: 2, morph: "Definite=Ind|PronType=Art" },
+      { i: 2, text: "member", lemma: "member", pos: "NOUN", tag: "NN", dep: "nsubj", head: 3, morph: "Number=Sing" },
+      { i: 3, text: "authenticate", lemma: "authenticate", pos: "VERB", tag: "VB", dep: "ROOT", head: 3, morph: "VerbForm=Inf" },
+      { i: 4, text: "a", lemma: "a", pos: "DET", tag: "DT", dep: "det", head: 5, morph: "Definite=Ind|PronType=Art" },
+      { i: 5, text: "statement", lemma: "statement", pos: "NOUN", tag: "NN", dep: "dobj", head: 3, morph: "Number=Sing" },
+      { i: 6, text: "in", lemma: "in", pos: "ADP", tag: "IN", dep: "prep", head: 3, morph: "" },
+      { i: 7, text: "a", lemma: "a", pos: "DET", tag: "DT", dep: "det", head: 8, morph: "Definite=Ind|PronType=Art" },
+      { i: 8, text: "question", lemma: "question", pos: "NOUN", tag: "NN", dep: "pobj", head: 6, morph: "Number=Sing" },
+      { i: 9, text: "?", lemma: "?", pos: "PUNCT", tag: ".", dep: "punct", head: 3, morph: "PunctType=Peri" },
+    ];
     const dir = mkdtempSync(join(tmpdir(), "role-extra-"));
     const path = join(dir, "extra.json");
     writeFileSync(path, JSON.stringify({
@@ -224,6 +303,16 @@ test("role normalization is read from an extra tree and does not need the parser
         { question: "May the sitting be adjourned by the agent?", tokens: bare("agent") },
         { question: "May the call be given by a member?", tokens: callGiven },
         { question: "May a statement be authenticated in a question by a member?", tokens: nested },
+        { question: "May the sitting be adjourned in a question by a member?", tokens: inQuestion },
+        { question: "May a statement be authenticated in a question by a proxy?", tokens: nested.map((token) => token.lemma === "member" ? { ...token, text: "proxy", lemma: "proxy" } : token) },
+        { question: "May a member authenticate a statement in a question?", tokens: activeNested },
+        { question: "May the sitting be adjourned after a motion by a member?", tokens: afterMotionBy },
+        { question: "May the sitting be adjourned for amendments by a member?", tokens: forAmendments },
+        { question: "May the sitting be adjourned by leave by the Speaker?", tokens: byLeave },
+        { question: "May the sitting be adjourned by the Attorney-General's paper?", tokens: attorneyPaper },
+        { question: "May the sitting be adjourned by the attorney and the general?", tokens: attorneyAnd },
+        { question: "Is the sitting to be adjourned by a member?", tokens: rootBy },
+        { question: "Is the sitting to be adjourned by a proxy?", tokens: rootBy.map((token) => token.lemma === "member" ? { ...token, text: "proxy", lemma: "proxy" } : token) },
         { question: "May the sitting be adjourned after a motion is moved by a member?", tokens: afterMotion },
         { question: "May the sitting be adjourned by Agencies and Officers of Parliament Committee?", tokens: agencies },
         { question: "May the sitting be adjourned by the Controller and Auditor-General?", tokens: controller },
@@ -261,9 +350,18 @@ test("role normalization is read from an extra tree and does not need the parser
     assert.deepEqual(recovery("May the sitting be adjourned by the agent?"), unnamed);
     assert.deepEqual(recovery("May the call be given by a member?").acts, ["pa-34"]);
     assert.equal(recovery("May the call be given by a member?").units.includes("31/3"), false);
+    assert.deepEqual(recovery("May the sitting be adjourned in a question by a member?"), performed);
     const nestedMember = recovery("May a statement be authenticated in a question by a member?");
-    assert.notEqual(nestedMember.acts.length, 0);
+    assert.deepEqual(nestedMember.acts, recovery("May a member authenticate a statement in a question?").acts);
     assert.equal(nestedMember.units.includes("SO 49"), false);
+    assert.deepEqual(recovery("May the sitting be adjourned after a motion by a member?"), unnamed);
+    assert.deepEqual(recovery("May the sitting be adjourned for amendments by a member?"), performed);
+    assert.deepEqual(recovery("May the sitting be adjourned by leave by the Speaker?"), performed);
+    assert.deepEqual(recovery("May the sitting be adjourned by the Attorney-General's paper?"), unnamed);
+    assert.deepEqual(recovery("May the sitting be adjourned by the attorney and the general?"), unnamed);
+    const rootMember = recovery("Is the sitting to be adjourned by a member?");
+    assert.equal(rootMember.units.includes("SO 49"), false);
+    assert.notDeepEqual(rootMember, recovery("Is the sitting to be adjourned by a proxy?"));
     assert.notDeepEqual(recovery("May the sitting be adjourned after a motion is moved by a member?"), performed);
     assert.deepEqual(recovery("May the sitting be adjourned by Agencies and Officers of Parliament Committee?"), performed);
     assert.deepEqual(recovery("May the sitting be adjourned by the Controller and Auditor-General?"), performed);

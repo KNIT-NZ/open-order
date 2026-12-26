@@ -5,7 +5,7 @@
  * The module is reached only from the selector-on path.
  */
 import { readFileSync } from "node:fs";
-import { dutyCatalog, proceduralActorCatalog } from "@/lib/ai/agent";
+import { dutyCatalog, officeLinks, proceduralActorCatalog } from "@/lib/ai/agent";
 import { askedTokens } from "@/lib/ai/ask";
 import inventoryData from "@/lib/ai/procedural-act-inventory.json";
 
@@ -421,6 +421,7 @@ type Catalog = {
   actorHeads: Set<string>;
   proceduralActors: Set<string>;
   proceduralPhrases: string[][];
+  officeLinks: string[][];
   objectHeads: Set<string>;
   voteKindByAct: Map<string, string>;
   rowsByKey: Map<string, FrozenRow>;
@@ -668,8 +669,9 @@ function buildCatalog(): Catalog {
   }
   const proceduralActors = new Set<string>(proceduralActorCatalog.heads);
   const proceduralPhrases = proceduralActorCatalog.phrases.map((phrase) => [...phrase]);
+  const officeLinkList = officeLinks.map((item) => [...item]);
   catalogCache = {
-    predicates, terms, containing, forumByHead, voteByHead, actorHeads, proceduralActors, proceduralPhrases, objectHeads, voteKindByAct,
+    predicates, terms, containing, forumByHead, voteByHead, actorHeads, proceduralActors, proceduralPhrases, officeLinks: officeLinkList, objectHeads, voteKindByAct,
     rowsByKey, rowsById, keyIndex: file.key_index, restricting, otherProceeding, resultHeads,
     genericVote, voteHead, nounLemmas, rowsByAct, actsByKind, wholeForum: null, lexicon, bells, houseNames,
     timePast, timeFuture, closedState, notOccurring, occurringState, perfectOccurring,
@@ -1148,53 +1150,83 @@ function officePart(stored: string, part: string): boolean {
   return false;
 }
 
-function tokenParts(token: DepToken, tokens: DepToken[]): string[] {
-  const nodes: DepToken[] = [];
+
+function headBelongs(person: DepToken, phrase: readonly string[]): boolean {
+  return depLemma(person).split("-").some((part) => phrase.some((word) => officePart(word, part.toLowerCase())));
+}
+
+function officePieces(token: DepToken, tokens: DepToken[], allowed: ReadonlySet<string>): { word: string; index: number }[] {
+  const nodes: { node: DepToken }[] = [];
   const seen = new Set<number>();
-  const gather = (node: DepToken) => {
+  const gather = (node: DepToken, link: string) => {
     if (seen.has(node.i)) return;
+    if (link !== "" && link !== "compound" && !allowed.has(link)) return;
     seen.add(node.i);
-    nodes.push(node);
+    nodes.push({ node });
     for (const child of depKids(tokens, node.i)) {
-      if (child.dep === "compound" || child.dep === "amod" || child.dep === "poss" || child.dep === "conj") gather(child);
-      if (child.dep === "prep" && depLemma(child) === "of") {
+      if (child.dep === "compound" || child.dep === "amod") gather(child, "compound");
+      else if (child.dep === "poss") gather(child, "poss");
+      else if (child.dep === "conj") gather(child, "conj");
+      else if (child.dep === "prep" && depLemma(child) === "of") {
         const object = depKids(tokens, child.i).find((tok) => tok.dep === "pobj");
-        if (object) gather(object);
+        if (object) gather(object, "of");
       }
     }
   };
-  gather(token);
-  const words: string[] = [];
-  for (const node of nodes.sort((left, right) => left.i - right.i)) {
-    for (const part of depLemma(node).split("-")) {
+  gather(token, "");
+  const parts: { word: string; index: number }[] = [];
+  for (const item of nodes.sort((left, right) => left.node.i - right.node.i)) {
+    for (const part of depLemma(item.node).split("-")) {
       const word = part.toLowerCase();
-      if (word) words.push(word);
+      if (word) parts.push({ word, index: item.node.i });
     }
   }
-  return words;
+  return parts;
 }
 
-function phraseInOrder(parts: string[], phrase: readonly string[]): boolean {
-  let index = 0;
+function matchPhrase(parts: { word: string; index: number }[], phrase: readonly string[]): { from: number; to: number } | null {
+  let cursor = 0;
+  let from = -1;
+  let to = -1;
   for (const word of phrase) {
     let found = false;
-    while (index < parts.length) {
-      const part = parts[index] ?? "";
-      index += 1;
-      if (officePart(word, part)) {
+    while (cursor < parts.length) {
+      const part = parts[cursor];
+      cursor += 1;
+      if (!part) continue;
+      if (officePart(word, part.word)) {
+        if (from < 0) from = part.index;
+        to = part.index;
         found = true;
         break;
       }
     }
-    if (!found) return false;
+    if (!found) return null;
+  }
+  return { from, to };
+}
+
+function spanClear(tokens: DepToken[], phrase: readonly string[], from: number, to: number, catalog: Catalog): boolean {
+  for (const tok of tokens) {
+    if (tok.i <= from || tok.i >= to) continue;
+    for (const part of depLemma(tok).split("-")) {
+      const word = part.toLowerCase();
+      if (!word || word.length < 3) continue;
+      if (DETERMINER.has(word) || catalog.termFunctionWords.has(word)) continue;
+      if (phrase.some((stored) => officePart(stored, word))) continue;
+      return false;
+    }
   }
   return true;
 }
 
 function actorSubject(person: DepToken, tokens: DepToken[], catalog: Catalog): NounPhrase | null {
-  const parts = tokenParts(person, tokens);
-  const phrase = catalog.proceduralPhrases.find((words) => phraseInOrder(parts, words));
-  if (phrase) {
+  for (let index = 0; index < catalog.proceduralPhrases.length; index += 1) {
+    const phrase = catalog.proceduralPhrases[index] ?? [];
+    if (!headBelongs(person, phrase)) continue;
+    const allowed = new Set(catalog.officeLinks[index] ?? []);
+    const span = matchPhrase(officePieces(person, tokens, allowed), phrase);
+    if (!span || !spanClear(tokens, phrase, span.from, span.to, catalog)) continue;
     const head = phrase[phrase.length - 1] ?? "";
     return { text: person.text, head, modifiers: phrase.slice(0, -1).map((lemma) => ({ lemma, kind: "nominal" })) };
   }
@@ -1209,16 +1241,38 @@ function byMarker(child: DepToken): boolean {
 
 function byPhrases(tokens: DepToken[], head: DepToken): { marker: DepToken; person: DepToken }[] {
   const found: { marker: DepToken; person: DepToken }[] = [];
+  const seen = new Set<number>();
   const take = (marker: DepToken) => {
+    if (seen.has(marker.i)) return;
     const person = depKids(tokens, marker.i).find((tok) => tok.dep === "pobj");
-    if (person) found.push({ marker, person });
+    if (!person) return;
+    seen.add(marker.i);
+    found.push({ marker, person });
   };
   for (const child of depKids(tokens, head.i)) if (byMarker(child)) take(child);
   for (const prep of depKids(tokens, head.i)) {
-    if (prep.dep !== "prep" || depLemma(prep) === "by") continue;
+    if (prep.dep !== "prep" && prep.dep !== "agent") continue;
+    if (SUBSEQUENT.has(depLemma(prep)) || CONDITIONAL.has(depLemma(prep))) continue;
     const object = depKids(tokens, prep.i).find((tok) => tok.dep === "pobj");
     if (!object) continue;
     for (const child of depKids(tokens, object.i)) if (byMarker(child)) take(child);
+  }
+  return found;
+}
+
+function askedByPhrases(tokens: DepToken[], predicate: DepToken, root: DepToken): { marker: DepToken; person: DepToken }[] {
+  const heads: DepToken[] = [predicate];
+  const parent = tokens[predicate.head];
+  if (parent && parent.i !== predicate.i && (predicate.dep === "xcomp" || predicate.dep === "oprd" || predicate.dep === "acl")) heads.push(parent);
+  if (!heads.some((item) => item.i === root.i)) heads.push(root);
+  const found: { marker: DepToken; person: DepToken }[] = [];
+  const seen = new Set<number>();
+  for (const head of heads) {
+    for (const item of byPhrases(tokens, head)) {
+      if (seen.has(item.marker.i)) continue;
+      seen.add(item.marker.i);
+      found.push(item);
+    }
   }
   return found;
 }
@@ -1788,7 +1842,7 @@ function depReading(tokens: DepToken[], root: DepToken, catalog: Catalog, normal
   const pointType = how && soon && depLemma(soon) !== "how" ? `${depLemma(how)} ${depLemma(soon)}` : point ? depLemma(point) : how ? "manner" : "whether";
   const host = passiveHost(tokens, predicate);
   const askedPassive = passive || Boolean(host);
-  const candidates = normalize && askedPassive ? [...byPhrases(tokens, predicate), ...(host ? byPhrases(tokens, host) : [])] : [];
+  const candidates = normalize && askedPassive ? askedByPhrases(tokens, predicate, root) : [];
   const chosen = candidates.find((item) => actorSubject(item.person, tokens, catalog));
   const recognized = chosen ? actorSubject(chosen.person, tokens, catalog) : null;
   const patient = depKids(tokens, predicate.i).find((tok) => tok.dep === "nsubjpass")
@@ -2784,12 +2838,12 @@ function termDistinction(rowAct: string, catalog: Catalog, strict = false): stri
   return [...new Set(catalog.terms.filter((term) => term.actId === rowAct).flatMap((term) => termContent(term, catalog)).filter((word) => !shorter.some((kept) => same(word, kept))))];
 }
 
-function termTextNamed(rowAct: string, catalog: Catalog, tokens: DepToken[]): boolean {
-  const distinction = termDistinction(rowAct, catalog);
+function termTextNamed(rowAct: string, catalog: Catalog, tokens: DepToken[], strict = false): boolean {
+  const distinction = termDistinction(rowAct, catalog, strict);
   if (!distinction) return true;
   if (!distinction.length) return true;
   const { outsideSubject } = clauseWords(tokens, catalog);
-  return distinction.some((word) => wordPresent(word, outsideSubject));
+  return distinction.some((word) => outsideSubject.some((got) => strict ? actorForm(word, got) : wordNear(word, got)));
 }
 
 function distinctionBeyondPerformer(rowAct: string, catalog: Catalog, tokens: DepToken[], performer: string, strict = false): boolean {
@@ -2814,6 +2868,7 @@ function eligible(rowAct: string, asked: string, catalog: Catalog, reading: Read
     const strict = Boolean(reading.opened);
     const performer = reading.subject?.head || "";
     if (strict) {
+      if (!termTextNamed(rowAct, catalog, tokens, true) && !(timedPoint && onlyTimeDistinction(rowAct, catalog))) return false;
       const distinction = termDistinction(rowAct, catalog, true);
       if (distinction?.length && !distinctionBeyondPerformer(rowAct, catalog, tokens, performer, true) && !(timedPoint && onlyTimeDistinction(rowAct, catalog))) return false;
     } else if (!termTextNamed(rowAct, catalog, tokens) && !(timedPoint && onlyTimeDistinction(rowAct, catalog))) return false;
