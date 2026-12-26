@@ -8,6 +8,7 @@ import { structuredAskedActs, structuredGoverning } from "../lib/ai/structured-a
 
 const PARSER_ENV = "OPEN_ORDER_DEPENDENCY_PARSER";
 const committed = "May a member accept a closure motion?";
+const adjournActive = "May a member adjourn the sitting?";
 const adjournedBy = "May the sitting be adjourned by a member?";
 const moved = "Can a closure motion be moved?";
 const permitted = "Is a member permitted to accept a closure motion?";
@@ -70,7 +71,7 @@ test("role normalization is read from an extra tree and does not need the parser
     const path = join(dir, "extra.json");
     writeFileSync(path, JSON.stringify({
       questions: [
-        { question: committed, tokens: [] },
+        { question: adjournActive, tokens: adjournedByMember },
         { question: adjournedBy, tokens: adjournedByMember },
         { question: "May the sitting be adjourned by a prep?", tokens: prepBy },
         { question: "May the sitting be adjourned by a zebra?", tokens: unknownAgent },
@@ -85,9 +86,10 @@ test("role normalization is read from an extra tree and does not need the parser
     const accept = recovery(committed);
     assert.deepEqual(accept.acts, ["pa-258"]);
     assert.deepEqual(accept.units, ["68/1"]);
-    assert.deepEqual(recovery(adjournedBy), recovery("May a member adjourn the sitting?"));
-    assert.notDeepEqual(recovery("May the sitting be adjourned by a prep?"), recovery("May a member adjourn the sitting?"));
-    assert.notDeepEqual(recovery("May the sitting be adjourned by a zebra?"), recovery("May a member adjourn the sitting?"));
+    assert.deepEqual(recovery(adjournActive), { acts: ["pa-01"], units: ["SO 49"] });
+    assert.deepEqual(recovery(adjournedBy), { acts: ["pa-01"], units: [] });
+    assert.notDeepEqual(recovery("May the sitting be adjourned by a prep?"), recovery(adjournedBy));
+    assert.notDeepEqual(recovery("May the sitting be adjourned by a zebra?"), recovery(adjournedBy));
     assert.deepEqual(recovery(moved), recovery("May a member move a closure motion?"));
     assert.deepEqual(recovery(permitted), accept);
     assert.deepEqual(recovery(allowed), accept);

@@ -827,9 +827,7 @@ function loadDependencies(): Map<string, DepToken[]> {
     extraDependencyCache = readDependencyFile(extraPath);
   }
   const merged = new Map(dependencyCache);
-  for (const [question, tokens] of extraDependencyCache ?? []) {
-    if (!dependencyCache.has(question)) merged.set(question, tokens);
-  }
+  for (const [question, tokens] of extraDependencyCache ?? []) merged.set(question, tokens);
   return merged;
 }
 
