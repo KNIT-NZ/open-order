@@ -17,6 +17,15 @@ export const CARD_DIAGNOSTICS_NOT_AUTHORITIES = "Diagnostics, not authorities.";
 /** A withheld card has no answer, so the diagnostics title reuses the existing hint. */
 export const CARD_WITHHELD_DIAGNOSTICS_TITLE = TRACE_PANEL_HINT;
 
+const CHECKS_DID_NOT_RUN = new Set([
+  "",
+  "none",
+  "no_authority_selected",
+  "planning_unavailable",
+  "sources_insufficient",
+  "empty_draft",
+]);
+
 const CHECKS_DID_NOT_FINISH = new Set([
   "drafting_unavailable",
   "validation_unavailable",
@@ -46,6 +55,8 @@ const OUTSIDE_HELD_CORPUS = [
 ];
 
 const LIST_MARKER = /(?<=^|[\s:])\((\d+)\)(?=\s)/g;
+const LIST_ITEM = /^(?:\(\d+\)|\d+[.)]|[-*+•])\s+\S/;
+const UNFINISHED_FALLBACK = /unavailable|timeout|deadline|abort|interrupted|rate_limited|upstream/;
 
 export type CheckOutcome = "did_not_run" | "did_not_finish" | "did_not_pass";
 
@@ -53,12 +64,18 @@ export function cardLayoutEnabled(env: NodeJS.ProcessEnv = process.env): boolean
   return env[CARD_LAYOUT_ENV] === "1";
 }
 
-/** Which of the three withheld check outcomes the fallback code names. A missing code did not run. */
+/**
+ * Which of the three withheld check outcomes the fallback code names.
+ * A missing code, or a stop before a check, did not run.
+ * An unknown code is not reported as "did not run": an unfinished check did not finish,
+ * and any other named fallback is a check that finished and did not pass.
+ */
 export function checkOutcome(fallbackCode: string | null | undefined): CheckOutcome {
   const code = String(fallbackCode ?? "").trim();
-  if (CHECKS_DID_NOT_FINISH.has(code)) return "did_not_finish";
+  if (CHECKS_DID_NOT_RUN.has(code)) return "did_not_run";
+  if (CHECKS_DID_NOT_FINISH.has(code) || UNFINISHED_FALLBACK.test(code)) return "did_not_finish";
   if (CHECKS_DID_NOT_PASS.has(code)) return "did_not_pass";
-  return "did_not_run";
+  return "did_not_pass";
 }
 
 export function checkOutcomeSentence(outcome: CheckOutcome): string {
@@ -72,12 +89,33 @@ export function askedSourceOutsideHeldCorpus(question: string): boolean {
   return OUTSIDE_HELD_CORPUS.some((pattern) => pattern.test(question));
 }
 
+function isListItem(line: string): boolean {
+  return LIST_ITEM.test(line.trim());
+}
+
+/** Numbered markers, bullets, and other list items, including one written after a heading on the same line. */
+function listItemCount(text: string): number {
+  let count = 0;
+  for (const raw of text.split("\n")) {
+    const line = raw.trim();
+    if (!line) continue;
+    if (isListItem(line)) {
+      count += 1;
+      continue;
+    }
+    const inline = /^[^:]{1,80}:\s+(\S.*)$/.exec(line);
+    if (inline && isListItem(inline[1] ?? "")) count += 1;
+  }
+  return count;
+}
+
 /**
  * Drop a lone "(1)" list marker when the body has one item.
- * A body with more than one numbered item keeps every marker.
+ * Bullets and other list items count. More than one item keeps every marker.
  * A provision number such as "SO 89(1)" is not a list marker.
  */
 export function dropLoneListMarker(text: string): string {
+  if (listItemCount(text) !== 1) return text;
   const numbers = new Set<string>();
   for (const match of text.matchAll(LIST_MARKER)) numbers.add(match[1] ?? "");
   if (numbers.size !== 1 || !numbers.has("1")) return text;

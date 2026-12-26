@@ -554,6 +554,17 @@
   gap: 10px;
 }
 
+.aiDiagnosticList {
+  display: grid;
+  gap: 8px;
+}
+
+.aiDiagnosticRow {
+  color: var(--oo-text-soft);
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+
 .aiAuthorityCard {
   display: grid;
   grid-template-columns: auto 1fr auto;

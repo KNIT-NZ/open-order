@@ -56,6 +56,38 @@ test("the debug snapshot control is hidden on the ordinary card when the selecto
   });
 });
 
+test("the browser render uses the server card-layout decision and does not read the selector", async () => {
+  const previous = process.env[CARD_LAYOUT_ENV];
+  process.env[CARD_LAYOUT_ENV] = "1";
+  const serverDecision = (await import("../lib/open-order/card-layout")).cardLayoutEnabled();
+  assert.equal(serverDecision, true);
+  process.env[CARD_LAYOUT_ENV] = "true";
+  assert.equal((await import("../lib/open-order/card-layout")).cardLayoutEnabled(), false);
+  delete process.env[CARD_LAYOUT_ENV];
+  try {
+    const html = await panel({
+      cardLayout: serverDecision,
+      answerGate: "served",
+      answerText: ONE_ITEM,
+      authorities: [SO_990],
+      statusLine: SUPPORTED,
+      hasDebugSnapshot: true,
+      debugSnapshot: "synthetic snapshot",
+    });
+    assert.equal(html.includes("Copy debug snapshot"), false);
+    const serverPage = await import("../app/page");
+    assert.equal(serverPage.default.constructor.name, "AsyncFunction");
+    const clientPage = await import("node:fs").then((fs) => fs.readFileSync(new URL("../components/open-order/OpenOrderPage.tsx", import.meta.url), "utf8"));
+    const panelSource = await import("node:fs").then((fs) => fs.readFileSync(new URL("../components/open-order/AssistantPanel.tsx", import.meta.url), "utf8"));
+    assert.equal(clientPage.includes("OPEN_ORDER_CARD_LAYOUT"), false);
+    assert.equal(panelSource.includes("cardLayoutEnabled"), false);
+    assert.equal(panelSource.includes("OPEN_ORDER_CARD_LAYOUT"), false);
+  } finally {
+    if (previous === undefined) delete process.env[CARD_LAYOUT_ENV];
+    else process.env[CARD_LAYOUT_ENV] = previous;
+  }
+});
+
 test("a lone list marker is dropped and markers stay when the body has more than one item", async () => {
   await withCard("1", async () => {
     const one = await panel({ answerGate: "served", answerText: ONE_ITEM, authorities: [SO_990], statusLine: SUPPORTED });
@@ -64,6 +96,22 @@ test("a lone list marker is dropped and markers stay when the body has more than
     const two = await panel({ answerGate: "served", answerText: TWO_ITEMS, authorities: [SO_990], statusLine: SUPPORTED });
     assert.equal(two.includes("(1)"), true);
     assert.equal(two.includes("(2)"), true);
+    const withBullet = await panel({
+      answerGate: "served",
+      answerText: `${ONE_ITEM}\n- The Chair may rule.`,
+      authorities: [SO_990],
+      statusLine: SUPPORTED,
+    });
+    assert.equal(withBullet.includes("(1)"), true);
+    assert.equal(withBullet.includes("The Chair may rule."), true);
+    const withOther = await panel({
+      answerGate: "served",
+      answerText: `${ONE_ITEM}\n2. The Chair may rule.`,
+      authorities: [SO_990],
+      statusLine: SUPPORTED,
+    });
+    assert.equal(withOther.includes("(1)"), true);
+    assert.equal(withOther.includes("2."), true);
   });
 });
 
@@ -116,6 +164,9 @@ test("ranked retrieval diagnostics stay in the closed section and are labelled a
     const details = html.slice(detailsAt, html.indexOf("</details>", detailsAt));
     const authorities = html.slice(html.indexOf("Authorities used"), detailsAt);
     assert.equal(details.includes("Diagnostics, not authorities."), true);
+    assert.equal(details.includes("aiAuthorityCard"), false);
+    assert.equal(details.includes("aiAuthorityCitation"), false);
+    assert.equal(details.includes("aiDiagnosticRow"), true);
     assert.equal(details.includes("SO 998"), true);
     assert.equal(details.includes("rank 0.91"), true);
     assert.equal(authorities.includes("SO 998"), false);
@@ -144,9 +195,40 @@ test("a withheld card names the check outcome, a next step, and does not say an 
       assert.equal(html.includes(WITHHELD_NOT_VERIFIED_EXPLANATION), false, code);
       assert.equal(html.includes(OUTAGE_OPTIONS_LINE.slice(OUTAGE_OPTIONS_LINE.indexOf("Check the official Standing Orders"))), true, code);
       assert.equal(html.includes(TRACE_PANEL_SUMMARY), false, code);
-      assert.equal(html.includes(TRACE_PANEL_HINT), true, code);
+      assert.equal(html.split(TRACE_PANEL_HINT).length - 1, 1, code);
       assert.equal(html.includes("The asked-for source is outside what Open Order holds."), false, code);
     }
+  });
+});
+
+test("an unknown fallback is not reported as checks that did not run", async () => {
+  await withCard("1", async () => {
+    const unfinished = await panel({
+      cardLayout: true,
+      answerGate: "withheld",
+      answerText: WITHHELD_TEXT,
+      statusLine: NOT_VERIFIED,
+      diagnostics: { ...DIAGNOSTICS_WITH_TRACE, terminalValidation: validation("deadline_exceeded"), retrievals: [] },
+    });
+    assert.equal(unfinished.includes("Checks did not finish."), true);
+    assert.equal(unfinished.includes("Checks did not run."), false);
+    const rejected = await panel({
+      cardLayout: true,
+      answerGate: "withheld",
+      answerText: WITHHELD_TEXT,
+      statusLine: NOT_VERIFIED,
+      diagnostics: { ...DIAGNOSTICS_WITH_TRACE, terminalValidation: validation("support_rejected"), retrievals: [] },
+    });
+    assert.equal(rejected.includes("Checks did not pass."), true);
+    assert.equal(rejected.includes("Checks did not run."), false);
+    const before = await panel({
+      cardLayout: true,
+      answerGate: "withheld",
+      answerText: WITHHELD_TEXT,
+      statusLine: NOT_VERIFIED,
+      diagnostics: { ...DIAGNOSTICS_WITH_TRACE, terminalValidation: validation("planning_unavailable"), retrievals: [] },
+    });
+    assert.equal(before.includes("Checks did not run."), true);
   });
 });
 

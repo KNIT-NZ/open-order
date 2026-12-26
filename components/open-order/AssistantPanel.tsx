@@ -20,7 +20,6 @@ import {
   CARD_WITHHELD_DIAGNOSTICS_TITLE,
   CARD_WITHHELD_NEXT_STEP,
   askedSourceOutsideHeldCorpus,
-  cardLayoutEnabled,
   checkOutcome,
   checkOutcomeSentence,
   dropLoneListMarker,
@@ -42,6 +41,8 @@ type AssistantPanelProps = {
   assistant: UseOpenOrderAssistantReturn;
   corpus: string;
   currentSearchQuery: string;
+  /** The server's card-layout decision. The client does not read the selector itself. */
+  cardLayout?: boolean;
 };
 
 function LeadNoticeBox({ notices }: { notices: string[] }) {
@@ -64,8 +65,8 @@ export function AssistantPanel({
   assistant,
   corpus,
   currentSearchQuery,
+  cardLayout = false,
 }: AssistantPanelProps) {
-  const cardLayout = cardLayoutEnabled();
   const answerParts = splitLeadNotices(assistant.answerText);
   const answerBody = cardLayout ? dropLoneListMarker(answerParts.body) : answerParts.body;
   // The answer body and its citations are shown only once the done event says the answer was served.
@@ -93,7 +94,8 @@ export function AssistantPanel({
   const displayedProgressValue = assistant.progressValue;
   const resultShown = !assistant.isLoading && (assistant.answerGate === "served" || assistant.answerGate === "withheld");
   const showProgress = (assistant.isLoading || assistant.stageLabel) && !assistant.error && !(cardLayout && resultShown);
-  const traceSummary = cardLayout && assistant.answerGate === "withheld" ? CARD_WITHHELD_DIAGNOSTICS_TITLE : TRACE_PANEL_SUMMARY;
+  const withheldDiagnostics = cardLayout && assistant.answerGate === "withheld";
+  const traceSummary = withheldDiagnostics ? CARD_WITHHELD_DIAGNOSTICS_TITLE : TRACE_PANEL_SUMMARY;
   const showRankedDiagnostics = cardLayout && showAnswerDiagnostics && assistant.diagnostics.retrievals.some((retrieval) => retrieval.topResults.length > 0);
 
   return (
@@ -277,9 +279,11 @@ export function AssistantPanel({
         <details className={styles.aiTrace}>
           <summary className={styles.aiTraceSummary}>
             <span>{traceSummary}</span>
-            <span className={styles.aiTraceHint}>
-              {TRACE_PANEL_HINT}
-            </span>
+            {withheldDiagnostics ? null : (
+              <span className={styles.aiTraceHint}>
+                {TRACE_PANEL_HINT}
+              </span>
+            )}
           </summary>
 
           <div className={styles.aiTraceBody}>
@@ -348,9 +352,28 @@ export function AssistantPanel({
 
                 {showRankedDiagnostics ? <p>{CARD_DIAGNOSTICS_NOT_AUTHORITIES}</p> : null}
 
-                <div className={styles.aiAuthoritiesList}>
+                <div className={cardLayout ? styles.aiDiagnosticList : styles.aiAuthoritiesList}>
                   {assistant.diagnostics.retrievals.map(
-                    (retrieval, retrievalIndex) => (
+                    (retrieval, retrievalIndex) => {
+                      const row = retrieval.matchedRow || retrieval.resultCount > 0 ? "matched a row" : "no row";
+                      const count = `${retrieval.resultCount} result${retrieval.resultCount === 1 ? "" : "s"} · corpus ${
+                        retrieval.corpus ? corpusLabel(retrieval.corpus) : "Auto"
+                      }`;
+                      const ranks = showAnswerDiagnostics && retrieval.topResults.length > 0
+                        ? retrieval.topResults
+                          .map((result) => [result.citationLabel, result.heading ?? null, `rank ${result.rank.toFixed(2)}`].filter(Boolean).join(" · "))
+                          .join(" | ")
+                        : "";
+                      if (cardLayout) {
+                        return (
+                          <div key={`retrieval-${retrievalIndex}`} className={styles.aiDiagnosticRow}>
+                            <div>{`Query ${retrievalIndex + 1} ${row}`}</div>
+                            <div>{count}</div>
+                            {ranks ? <div>{ranks}</div> : null}
+                          </div>
+                        );
+                      }
+                      return (
                       <div
                         key={`retrieval-${retrievalIndex}`}
                         className={styles.aiAuthorityCard}
@@ -361,39 +384,26 @@ export function AssistantPanel({
                               Query {retrievalIndex + 1}
                             </span>
                             <span className={styles.aiAuthorityHeading}>
-                              {retrieval.matchedRow || retrieval.resultCount > 0 ? "matched a row" : "no row"}
+                              {row}
                             </span>
                           </div>
 
                           <div className={styles.aiAuthorityPath}>
-                            {retrieval.resultCount} result
-                            {retrieval.resultCount === 1 ? "" : "s"} · corpus{" "}
-                            {retrieval.corpus
-                              ? corpusLabel(retrieval.corpus)
-                              : "Auto"}
+                            {count}
                           </div>
 
-                          {showAnswerDiagnostics && retrieval.topResults.length > 0 ? (
+                          {ranks ? (
                             <div
                               className={styles.aiAuthorityPath}
                               style={{ marginTop: 8 }}
                             >
-                              {retrieval.topResults
-                                .map((result) => {
-                                  const pieces = [
-                                    result.citationLabel,
-                                    result.heading ?? null,
-                                    `rank ${result.rank.toFixed(2)}`,
-                                  ].filter(Boolean);
-
-                                  return pieces.join(" · ");
-                                })
-                                .join(" | ")}
+                              {ranks}
                             </div>
                           ) : null}
                         </div>
                       </div>
-                    ),
+                      );
+                    },
                   )}
                 </div>
               </div>

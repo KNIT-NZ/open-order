@@ -83,9 +83,16 @@ export function assistant(over: Partial<UseOpenOrderAssistantReturn>): UseOpenOr
   } as UseOpenOrderAssistantReturn;
 }
 
-export async function panel(over: Partial<UseOpenOrderAssistantReturn>): Promise<string> {
+export async function panel(over: Partial<UseOpenOrderAssistantReturn> & { cardLayout?: boolean }): Promise<string> {
+  const { cardLayout, ...rest } = over;
   const { AssistantPanel } = await import("../components/open-order/AssistantPanel");
-  return renderToStaticMarkup(createElement(AssistantPanel, { assistant: assistant(over), corpus: "", currentSearchQuery: "" }));
+  const decided = cardLayout ?? process.env.OPEN_ORDER_CARD_LAYOUT === "1";
+  return renderToStaticMarkup(createElement(AssistantPanel, {
+    assistant: assistant(rest),
+    corpus: "",
+    currentSearchQuery: "",
+    cardLayout: decided,
+  }));
 }
 
 /** Trace panel state with retrieval candidates that carry labels, as the diagnostics event sends them. */
