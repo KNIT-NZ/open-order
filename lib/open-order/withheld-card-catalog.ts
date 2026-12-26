@@ -9,6 +9,9 @@ export const QUOTE_ACTS = ["quote", "cite"] as const;
 /** Mentioning is a passing mention. The source is the object of that act. */
 export const MENTION_ACTS = ["mention"] as const;
 
+/** A bare imperative of one of these, after a negation, opens the later ask. */
+export const ASK_INTRODUCING_VERBS = ["tell", "ask"] as const;
+
 /** Relatives that end a withheld-card noun phrase. Closed-class relatives stay unchanged. */
 export const NOUN_PHRASE_RELATIVES = ["that", "which"] as const;
 
@@ -64,7 +67,10 @@ export const INFINITIVE_LINK = "to";
 export const FRONT_CHAIN_LINKS = ["to", "yet", "ever", "still", "also", "always"] as const;
 
 /** Personal pronouns that open the later ask after a completed fronted predicate. */
-export const LATER_ASK_SUBJECTS = ["i", "we", "you", "he", "she", "they"] as const;
+export const LATER_ASK_SUBJECTS = ["i", "we", "you", "he", "she", "they", "it"] as const;
+
+/** A preposition that makes the following held source the subject matter of the not-held source. */
+export const TOPIC_ATTACHMENTS = ["about", "on", "of", "to"] as const;
 
 /** The attribution lead. A negation immediately before it belongs to the later ask. */
 export const ATTRIBUTION_LEAD = "according";

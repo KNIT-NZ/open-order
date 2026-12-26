@@ -5,6 +5,7 @@ import { assessCitations, type GrammarMention } from "@/lib/citations/grammar";
 import { ARTICLES, AUXILIARIES, CLOSED_CLASS, CONJUNCTIONS, MODALS, PREPOSITIONS, PRONOUNS, RELATIVES } from "@/lib/closed-class.js";
 import { COVERAGE_STATEMENT_LINES } from "@/lib/open-order/corrections-wording";
 import {
+  ASK_INTRODUCING_VERBS,
   ATTRIBUTION_LEAD,
   CONTENT_NOUNS,
   COORDINATING_CONJUNCTIONS,
@@ -25,6 +26,7 @@ import {
   NOUN_PHRASE_RELATIVES,
   QUOTE_ACTS,
   ROLE_PROPERTIES,
+  TOPIC_ATTACHMENTS,
   UNNUMBERED_HELD_SOURCES,
   UNWIDENED_REQUESTS,
 } from "@/lib/open-order/withheld-card-catalog";
@@ -156,14 +158,30 @@ function isPreposition(word: string): boolean {
   return PREPOSITIONS.includes(fold(word));
 }
 
-/** A capital SO, SOs, SR or SRs is the held abbreviation, not the conjunction. */
-function isHeldAbbreviation(word: string): boolean {
-  return UNNUMBERED_HELD_SOURCES.some((name) => name === word);
+function bareAbbreviation(word: string): string {
+  return word.replace(/'s$/i, "");
+}
+
+/** A short held-source name, including a possessive, in the catalog's own spelling or in a source position. */
+function matchesHeldAbbreviation(word: string, text: string, end: number): boolean {
+  const bare = bareAbbreviation(word);
+  const folded = fold(bare);
+  const abbreviated = UNNUMBERED_HELD_SOURCES.some((name) => !name.includes(" ") && fold(name) === folded);
+  if (!abbreviated) return false;
+  if (UNNUMBERED_HELD_SOURCES.some((name) => name === bare)) return true;
+  return abbreviationInSourcePosition(text, end - word.length);
+}
+
+function abbreviationInSourcePosition(text: string, start: number): boolean {
+  const before = text.slice(0, start);
+  const article = ARTICLES.map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+  const coordinator = COORDINATING_CONJUNCTIONS.map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+  return new RegExp(String.raw`(?:\b(?:${article})|\b(?:${coordinator})(?:\s+(?:${article}))?)\s+$`, "i").test(before);
 }
 
 function isConjunction(word: string, text = "", at = 0): boolean {
   if (!CONJUNCTIONS.includes(fold(word))) return false;
-  if (isHeldAbbreviation(word)) return false;
+  if (matchesHeldAbbreviation(word, text, at)) return false;
   // "SO 84" is a citation, not the conjunction "so".
   if (fold(word) === "so" && /\s+\d/.test(text.slice(at, at + 6))) return false;
   return true;
@@ -273,6 +291,14 @@ function isLaterAskSubject(word: string): boolean {
   return LATER_ASK_SUBJECTS.some((subject) => subject === fold(word));
 }
 
+function isAskIntroducer(word: string): boolean {
+  return isReportingAct(word) || isContentVerb(word) || inflected(word, ASK_INTRODUCING_VERBS);
+}
+
+function isTopicAttachment(word: string): boolean {
+  return TOPIC_ATTACHMENTS.some((topic) => topic === fold(word));
+}
+
 function isChainLink(word: string): boolean {
   return FRONT_CHAIN_LINKS.some((link) => link === fold(word));
 }
@@ -282,20 +308,41 @@ function isDoSupport(word: string): boolean {
   return DO_SUPPORT.some((support) => support === token) || DO_SUPPORT.some((support) => token === `${support}n't`);
 }
 
+function tokenAfter(tokens: Token[], index: number, following: string): string {
+  return index + 1 < tokens.length ? tokens[index + 1].word : following;
+}
+
 /** After a completed fronted predicate, this token opens the later ask. */
 function opensLaterAsk(tokens: Token[], index: number, following = ""): boolean {
   if (index >= tokens.length) return false;
   const word = tokens[index].word;
   const token = fold(word);
-  const next = index + 1 < tokens.length ? tokens[index + 1].word : following;
+  const next = tokenAfter(tokens, index, following);
+  const after = index + 2 < tokens.length ? tokens[index + 2].word : "";
   if (isLaterAskSubject(word)) {
-    return isPredicateAuxiliary(next) || isNegationToken(next) || isDoSupport(next);
+    if (isPredicateAuxiliary(next) || isDoSupport(next)) return true;
+    if (LATER_ASK_NEGATIONS.some((negation) => negation === fold(next))) return true;
+    if (INVERTED_LATER_NEGATIONS.some((negation) => negation === fold(next))) return true;
+    if (isNegationToken(next) && isAskIntroducer(after)) return true;
+    return false;
   }
   if (isDoSupport(word) && (isNegationToken(word) || isNegationToken(next))) return true;
   if (LATER_ASK_NEGATIONS.some((negation) => negation === token)) return true;
-  if (INVERTED_LATER_NEGATIONS.some((negation) => negation === token) && isLaterAskSubject(next)) return true;
-  if (isNegationToken(word) && fold(next) === ATTRIBUTION_LEAD) return true;
+  if (isNegationToken(word) && (isAskIntroducer(next) || fold(next) === ATTRIBUTION_LEAD)) return true;
+  const inverted = INVERTED_LATER_NEGATIONS.some((negation) => negation === token) || /n't/i.test(word);
+  if (inverted && (isLaterAskSubject(next) || (isOpenClass(next) && !isAskIntroducer(next)))) return true;
+  if (isPredicateAuxiliary(word) && isLaterAskSubject(next)) return true;
   return false;
+}
+
+function consumeDeterminedPhrase(tokens: Token[], index: number, following: string): number {
+  let cursor = index + 1;
+  while (cursor < tokens.length && !opensLaterAsk(tokens, cursor, following)) {
+    const word = tokens[cursor].word;
+    if (!isDeterminer(word) && !isOpenClass(word)) break;
+    cursor += 1;
+  }
+  return cursor;
 }
 
 /**
@@ -353,22 +400,43 @@ function frontClauseCut(clause: string, following = ""): number | null {
   }
   if (!headed) return null;
 
-  // Post-head material that still belongs to this fronted predicate.
+  // Complements and modifier negations that still belong to this fronted predicate.
   while (index < tokens.length) {
     if (opensLaterAsk(tokens, index, following)) break;
     const word = tokens[index].word;
-    const next = index + 1 < tokens.length ? tokens[index + 1].word : "";
-    if (isNegationToken(word) && isOpenClass(next) && !opensLaterAsk(tokens, index + 1)) {
+    const next = tokenAfter(tokens, index, following);
+    if (isNegationToken(word) && isOpenClass(next) && !isAskIntroducer(next)) {
       index += 2;
       continue;
     }
-    if (isCoordinating(word) && (isNegationToken(next) || isOpenClass(next))) {
-      index += 1;
-      if (index < tokens.length && isNegationToken(tokens[index].word)) index += 1;
-      if (index < tokens.length && isOpenClass(tokens[index].word)) index += 1;
+    if (isDeterminer(word)) {
+      const nextIndex = consumeDeterminedPhrase(tokens, index, following);
+      if (nextIndex === index) break;
+      index = nextIndex;
       continue;
     }
-    if (isOpenClass(word)) {
+    if (PRONOUNS.includes(fold(word))) {
+      index += 1;
+      continue;
+    }
+    if (isPreposition(word)) {
+      index += 1;
+      if (index < tokens.length && opensLaterAsk(tokens, index, following)) break;
+      if (index < tokens.length && isDeterminer(tokens[index].word)) {
+        index = consumeDeterminedPhrase(tokens, index, following);
+        continue;
+      }
+      if (index < tokens.length && (isOpenClass(tokens[index].word) || PRONOUNS.includes(fold(tokens[index].word)))) index += 1;
+      continue;
+    }
+    if (isCoordinating(word)) {
+      if (index + 1 < tokens.length && opensLaterAsk(tokens, index + 1, following)) break;
+      index += 1;
+      if (index < tokens.length && isDeterminer(tokens[index].word)) index = consumeDeterminedPhrase(tokens, index, following);
+      else if (index < tokens.length && isOpenClass(tokens[index].word) && !isAskIntroducer(tokens[index].word)) index += 1;
+      continue;
+    }
+    if (isOpenClass(word) && !isAskIntroducer(word)) {
       index += 1;
       continue;
     }
@@ -428,10 +496,7 @@ function readNounPhrase(text: string, from: number, limit: number): NounPhrase |
   while (index < tokens.length) {
     if (text.slice(tokens[last].end, tokens[index].start).includes(",")) break;
     const word = tokens[index].word;
-    const previous = fold(tokens[last].word);
-    const previousIsNominal = !DEMONSTRATIVE_PRECEDERS.some((preceder) => preceder === previous)
-      && (PRONOUNS.includes(previous) || !CLOSED_CLASS.has(previous));
-    const thatFollowsNoun = fold(word) === DEMONSTRATIVE_RELATIVE && previousIsNominal;
+    const thatFollowsNoun = fold(word) === DEMONSTRATIVE_RELATIVE && nominalHead(text, tokens[last]);
     if (isPreposition(word) || isConjunction(word, text, tokens[index].end) || thatFollowsNoun || (isRelative(word) && fold(word) !== DEMONSTRATIVE_RELATIVE) || isContentVerb(word) || isRoleWord(word) || isModal(word)) break;
     last = index;
     index += 1;
@@ -457,12 +522,25 @@ function unnumberedHeldSpans(text: string): Span[] {
   const spans: Span[] = [];
   for (const name of UNNUMBERED_HELD_SOURCES) {
     const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const flags = name.includes(" ") ? "gi" : "g";
-    for (const match of text.matchAll(new RegExp(String.raw`\b${escaped}\b`, flags))) {
+    const abbreviated = !name.includes(" ");
+    for (const match of text.matchAll(new RegExp(String.raw`\b${escaped}\b`, "gi"))) {
+      if (abbreviated && match[0] !== name && !abbreviationInSourcePosition(text, match.index)) continue;
       spans.push({ start: match.index, end: match.index + match[0].length });
     }
   }
   return spans;
+}
+
+/** An open-class word heads a noun phrase when a determiner or subject place introduces it. A pronoun does too. */
+function nominalHead(text: string, token: Token): boolean {
+  const word = fold(token.word);
+  if (DEMONSTRATIVE_PRECEDERS.some((preceder) => preceder === word)) return false;
+  if (PRONOUNS.includes(word)) return true;
+  if (CLOSED_CLASS.has(word) || isNegationToken(word)) return false;
+  const earlier = tokensOf(text).filter((item) => item.end <= token.start).pop();
+  if (earlier && isDeterminer(earlier.word)) return true;
+  const before = text.slice(0, token.start);
+  return before.trim() === "" || /[.?!]\s*$/.test(before);
 }
 
 function overlaps(span: Span, start: number, end: number): boolean {
@@ -478,15 +556,21 @@ function betweenWords(text: string, from: number, to: number): string[] {
   return tokensOf(text.slice(from, to)).map((token) => token.word);
 }
 
-/** A prepositional complement of the mention is not a coordinated held source. */
+function immediateTopicComplement(words: string[]): boolean {
+  const linkAt = words.findIndex((word) => isPreposition(word));
+  if (linkAt < 0 || !isTopicAttachment(words[linkAt])) return false;
+  if (words.slice(0, linkAt).some((word) => !isDeterminer(word))) return false;
+  return words.slice(linkAt + 1).every((word) => isDeterminer(word));
+}
+
+/** The held source is the immediate complement of a topic attachment on the mention. */
 function prepositionalComplement(text: string, mention: Span, held: Span): boolean {
-  const from = mention.end <= held.start ? mention.end : held.end;
-  const to = mention.end <= held.start ? held.start : mention.start;
-  const words = betweenWords(text, from, to);
+  if (held.start < mention.start) return false;
+  const words = betweenWords(text, mention.end, held.start);
   if (words.length === 0 || words.some((word) => isCoordinating(word))) return false;
-  const slice = text.slice(from, to);
+  const slice = text.slice(mention.end, held.start);
   if (COORDINATING_EXPRESSIONS.some((expression) => new RegExp(String.raw`\b${expression.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\b`, "i").test(slice))) return false;
-  return words.some((word) => isPreposition(word));
+  return immediateTopicComplement(words);
 }
 
 /** A numbered citation or an unnumbered held-source name coordinated with the mention. */
