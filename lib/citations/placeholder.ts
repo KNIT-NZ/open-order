@@ -130,17 +130,49 @@ function sentenceSpans(line: string): Array<{ start: number; end: number }> {
   return spans;
 }
 
-const QUOTE_PAIR: Record<string, string> = { "\"": "\"", "'": "'", "“": "”", "‘": "’" };
+/** Opening and closing quotation marks. A straight apostrophe inside a word is neither. */
+function quoteRoles(line: string): Array<"open" | "close" | ""> {
+  const roles: Array<"open" | "close" | ""> = Array.from({ length: line.length }, () => "");
+  let doubleOpen = false;
+  let singleOpen = false;
+  for (let index = 0; index < line.length; index += 1) {
+    const mark = line[index];
+    const previous = line[index - 1] ?? "";
+    const next = line[index + 1] ?? "";
+    if (mark === "“" || mark === "‘") {
+      roles[index] = "open";
+      continue;
+    }
+    if (mark === "”" || mark === "’") {
+      roles[index] = "close";
+      continue;
+    }
+    if (mark === "\"") {
+      roles[index] = doubleOpen ? "close" : "open";
+      doubleOpen = !doubleOpen;
+      continue;
+    }
+    if (mark !== "'") continue;
+    if (/[A-Za-z]/.test(previous) && (/[A-Za-z]/.test(next) || next === "'")) continue;
+    if (singleOpen) {
+      roles[index] = "close";
+      singleOpen = false;
+    } else if (!/[A-Za-z]/.test(previous)) {
+      roles[index] = "open";
+      singleOpen = true;
+    }
+  }
+  return roles;
+}
 
-/** Quotes that had the removed placeholder between them, and only those. */
+/** Quotes that enclose the removed placeholder: the left mark opens and the right mark closes. */
 function quotesAroundPlaceholder(line: string, start: number, end: number): { start: number; end: number } | null {
   let left = start;
   let right = end;
   while (left > 0 && (line[left - 1] === " " || line[left - 1] === "\t")) left -= 1;
   while (right < line.length && (line[right] === " " || line[right] === "\t")) right += 1;
-  const open = line[left - 1];
-  const close = line[right];
-  if (!open || !close || !QUOTE_PAIR[open] || QUOTE_PAIR[open] !== close) return null;
+  const roles = quoteRoles(line);
+  if (roles[left - 1] !== "open" || roles[right] !== "close") return null;
   return { start: left - 1, end: right + 1 };
 }
 

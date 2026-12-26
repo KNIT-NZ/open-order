@@ -498,6 +498,128 @@ test("empty quotes stay unless the removed placeholder stood between them", () =
   );
 });
 
+test("a residue field ends before the citation that follows it", () => {
+  const sentence = "The Speaker may suspend the sitting in an emergency.";
+  assert.equal(
+    stripServedDraftLabels(`${sentence} SWEEP SO 50: LIMBS none [SO 50]`),
+    `${sentence} [SO 50]`,
+  );
+  assert.equal(stripServedDraftLabels("ACTOR the Speaker ACTION suspend [SO 50]"), "[SO 50]");
+  assert.equal(
+    stripServedDraftLabels(`ACTOR ${sentence} ACTION OBJECT PROCEEDING [SO 50]`),
+    `${sentence} [SO 50]`,
+  );
+  assert.equal(
+    stripServedDraftLabels(`SWEEP SO 50: LIMBS a | BEARING b | ACTS ${sentence} [SO 50]`),
+    `${sentence} [SO 50]`,
+  );
+});
+
+test("checked prose after a pipe that follows a residue field stays", () => {
+  const sentence = "The Speaker may suspend the sitting in an emergency. [SO 50]";
+  assert.equal(
+    stripServedDraftLabels(`SCOPE SR 1: same act | condition the ruling attaches: none | ${sentence}`),
+    sentence,
+  );
+  assert.equal(
+    stripServedDraftLabels(`SWEEP SO 50: LIMBS the clock is 10 a.m. | ${sentence}`),
+    sentence,
+  );
+  assert.equal(
+    stripServedDraftLabels(`ACTOR the Speaker | ACTION suspend | ${sentence}`),
+    sentence,
+  );
+  assert.equal(
+    stripServedDraftLabels("ACTION The Speaker may suspend | the sitting in an emergency"),
+    "The Speaker may suspend | the sitting in an emergency",
+  );
+});
+
+test("a SCOPE verdict is only same act or different act, and a citation after it stays", () => {
+  const sentence = "The Speaker may suspend the sitting in an emergency.";
+  assert.equal(stripServedDraftLabels(`${sentence} SCOPE SR 1: same act SO 50`), `${sentence} SO 50`);
+  assert.equal(
+    stripServedDraftLabels(`${sentence} SCOPE SR 1: same act Standing Order 50`),
+    `${sentence} Standing Order 50`,
+  );
+  assert.equal(stripServedDraftLabels(`${sentence} SCOPE SR 1: same act (SO 50)`), `${sentence} (SO 50)`);
+  assert.equal(stripServedDraftLabels(`${sentence} SCOPE SR 1: different act SR 4/8`), `${sentence} SR 4/8`);
+  assert.equal(
+    stripServedDraftLabels(`${sentence} **SCOPE SR 1**: same act [SO 50]`),
+    `${sentence} [SO 50]`,
+  );
+  assert.equal(
+    stripServedDraftLabels(`${sentence} SCOPE SR 1: condition the ruling attaches: none [SO 50]`),
+    `${sentence} [SO 50]`,
+  );
+  assert.equal(
+    stripServedDraftLabels(`${sentence} SCOPE SR 1: same act The House may sit. [SO 50]`),
+    `${sentence} The House may sit. [SO 50]`,
+  );
+});
+
+test("checklist ACTS limb labels are act records and ordinary prose after ACTS stays", () => {
+  for (const limb of ["1=(1)", "whole", "(1)(a)", "50(1)", "[SO 50(1)]", "(1)"]) {
+    const line = `SWEEP SO 50: ACTS ${limb} ACTOR the Speaker ACTION suspend OBJECT the sitting PROCEEDING debate same act [SO 50]`;
+    const served = stripServedDraftLabels(line);
+    assert.equal(served.includes("the Speaker"), false, limb);
+    assert.equal(served.includes("same act"), false, limb);
+    assert.equal(served.includes(limb), false, limb);
+  }
+  assert.equal(stripServedDraftLabels("ACTS The House ACTION is recorded."), "The House ACTION is recorded.");
+});
+
+test("straight quotes stay unless they enclose the removed placeholder", () => {
+  const bracket = "[citation not verified]";
+  const paired = `He said "yes" ${bracket} "no" and sat. [SO 50]`;
+  const pairedAt = paired.indexOf(bracket);
+  assert.equal(
+    stripServedDraftLabels(paired, [{ start: pairedAt, end: pairedAt + bracket.length }]),
+    `He said "yes" "no" and sat. [SO 50]`,
+  );
+  const single = `He said 'yes' ${bracket} 'no' and sat. [SO 50]`;
+  const singleAt = single.indexOf(bracket);
+  assert.equal(
+    stripServedDraftLabels(single, [{ start: singleAt, end: singleAt + bracket.length }]),
+    `He said 'yes' 'no' and sat. [SO 50]`,
+  );
+  const enclosed = `The House said "${bracket}" and sat. [SO 1]`;
+  const enclosedAt = enclosed.indexOf(bracket);
+  assert.equal(
+    stripServedDraftLabels(enclosed, [{ start: enclosedAt, end: enclosedAt + bracket.length }]),
+    "The House said and sat. [SO 1]",
+  );
+});
+
+test("a SCOPE source label runs through its colon on the route, and an act record is not served", async () => {
+  const leaked = await served(answerDraft([
+    ["Bottom line:", [`${QUOTE} SCOPE Appendix a procedure 3: source ACTOR the Speaker | ACTION suspend [SO 1]`]],
+  ]));
+  assert.equal(leaked.includes(QUOTE), true);
+  assert.equal(leaked.includes("[SO 1]"), true);
+  assert.equal(leaked.includes("procedure 3"), false);
+  assert.equal(leaked.includes("ACTOR"), false);
+  assert.equal(leaked.includes("a provision"), false);
+  const record = await served(answerDraft([
+    ["Bottom line:", [SENTENCE]],
+    ["What this means:", ["SWEEP SO 50: ACTS (1) ACTOR the Speaker ACTION suspend OBJECT the sitting PROCEEDING debate same act [SO 1]"]],
+  ]));
+  assert.equal(record.includes(QUOTE), true);
+  assert.equal(record.includes("PROCEEDING debate"), false);
+  assert.equal(record.includes("same act"), false);
+  assert.equal(record.includes("(1) ACTOR"), false);
+  await withSelector("1", async () => {
+    const text = await served(answerDraft([
+      ["Bottom line:", [SENTENCE]],
+      ["What this means:", [`${QUOTE} **SWEEP SO 50**: BEARING the clock applies. | ${QUOTE} [SO 1]`]],
+    ]));
+    assert.equal(text.includes(QUOTE), true);
+    assert.equal(text.includes("[SO 1]"), true);
+    assert.equal(text.includes("BEARING"), false);
+    assert.equal(text.includes("|"), false);
+  });
+});
+
 test("a bare cited condition line is served without its label when the three-part selector is on", async () => {
   await withSelector("1", async () => {
     const text = await served(`CONDITION 1: ${SENTENCE}`);
