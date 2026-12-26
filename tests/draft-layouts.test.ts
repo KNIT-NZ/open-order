@@ -62,9 +62,30 @@ test("claim extraction reads each route layout when layouts are on, and only a B
     assert.equal(laid.some((claim) => claim.text.includes("violet lantern")), false, name);
   }
   const bare = "A note outside the answer sections. [SO 1]";
-  assert.equal(extractAnswerClaims(bare, { layouts: true }).length, 0);
+  assert.equal(extractAnswerClaims(bare).length, 0);
+  assert.equal(extractAnswerClaims(bare, { layouts: true }).some((claim) => claim.text.includes("[SO 1]")), true);
   assert.equal(partHeadingAt("Part 3 of the Standing Orders explains the sitting. [SO 1]"), null);
-  assert.equal(prepareLayoutDraft(BARE_PART_PROSE()).layout, "unrecognised");
+  assert.equal(prepareLayoutDraft(BARE_PART_PROSE()).layout, "answer");
+  assert.equal(prepareLayoutDraft("The sitting ends at the time the Speaker names.").layout, "unrecognised");
+});
+
+test("answer headings and an inline bottom line are read as claims", () => {
+  const samples = [
+    `Answer:\n${SENTENCE}`,
+    `Section 3, ANSWER.\n${SENTENCE}`,
+    `Part 3 (Answer)\n${SENTENCE}`,
+    `3. ANSWER\n${SENTENCE}`,
+    `Bottom line: ${SENTENCE}`,
+    `**Bottom line:** ${SENTENCE}`,
+    `**Bottom line: ${SENTENCE}**`,
+    SENTENCE,
+  ];
+  for (const sample of samples) {
+    const claims = extractAnswerClaims(sample, { layouts: true });
+    assert.equal(claims.some((claim) => claim.text.includes(QUOTE)), true, sample);
+    assert.equal(extractAnswerClaims(sample).length, 0, sample);
+  }
+  assert.equal(extractAnswerClaims(`Bottom line:\n${SENTENCE}`).some((claim) => claim.text.includes(QUOTE)), true);
 });
 
 function BARE_PART_PROSE(): string {
@@ -117,6 +138,66 @@ test("a broad part draft and a marked heading are checked only when the three-pa
     assert.equal(String(marked.done.answerText).includes("Bottom line:"), true);
     assert.equal(String(marked.done.answerText).includes(QUOTE), true);
     assert.equal(String(marked.done.answerText).includes("**Bottom line:**"), false);
+  });
+});
+
+test("uncited prose added after the check is removed only when the selector is on", async () => {
+  const draft = answerDraft([["Bottom line:", [SENTENCE]]]);
+  const edited = [
+    "An unchecked sentence sits before the heading.",
+    "Bottom line:",
+    SENTENCE,
+    "An unchecked sentence sits under the section.",
+  ].join("\n");
+  const ask = () => askRoute({
+    draft,
+    question: "May the House suspend the sitting?",
+    applyAnswerCheck: async () => ({ status: EDITED_STATUS, text: edited }),
+  });
+  await withSelector(undefined, async () => {
+    const off = await ask();
+    const served = String(off.done.answerText);
+    assert.equal(served.includes("before the heading"), true);
+    assert.equal(served.includes("under the section"), true);
+  });
+  await withSelector("1", async () => {
+    const on = await ask();
+    const served = String(on.done.answerText);
+    assert.equal(served.includes(QUOTE), true);
+    assert.equal(served.includes("before the heading"), false);
+    assert.equal(served.includes("under the section"), false);
+    assert.equal(on.done.answerState === "not_answered", false);
+  });
+  const part3 = [
+    "Part 1, CONDITIONS.",
+    "CONDITION 1: a violet lantern vote | matching sources: [SO 1]",
+    "",
+    "Part 3, ANSWER.",
+    SENTENCE,
+  ].join("\n");
+  await withSelector("1", async () => {
+    const on = await askRoute({
+      draft: part3,
+      question: "May the House suspend the sitting?",
+      applyAnswerCheck: async () => ({ status: EDITED_STATUS, text: `${SENTENCE}\nAn unchecked sentence sits in the part 3 body.` }),
+    });
+    const served = String(on.done.answerText);
+    assert.equal(served.includes(QUOTE), true);
+    assert.equal(served.includes("part 3 body"), false);
+    assert.equal(served.includes("Bottom line:"), false);
+  });
+});
+
+test("a draft with no cited sentence stops at the unrecognised layout when the selector is on", async () => {
+  const draft = "The sitting ends at the time the Speaker names.";
+  await withSelector(undefined, async () => {
+    const off = await askRoute({ draft, question: "May the House suspend the sitting?" });
+    assert.equal(off.done.fallbackCode, "prune_emptied_draft");
+  });
+  await withSelector("1", async () => {
+    const on = await askRoute({ draft, question: "May the House suspend the sitting?" });
+    assert.equal(on.done.fallbackCode, "unrecognised_layout");
+    assert.equal(on.validatorCalls, 0);
   });
 });
 

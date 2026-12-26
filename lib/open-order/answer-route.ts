@@ -2257,6 +2257,19 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               }
             }
             if (threePartOn) finalAnswer = canonicalizeMarkedHeadings(finalAnswer);
+            let layoutRecognised = strictThree || part3Answer;
+            if (threePartOn) {
+              const prepared = prepareLayoutDraft(finalAnswer);
+              if (prepared.layout !== "unrecognised") {
+                layoutRecognised = true;
+                finalAnswer = prepared.text;
+                if (prepared.part3 && prepared.text.trim()) part3Answer = true;
+                if (part3Probes.length === 0 && prepared.layout === "answer") {
+                  const probes = sentenceProbes(prepared.text);
+                  if (probes.length > 0) part3Probes = probes;
+                }
+              }
+            }
             const bottomLinePresent = (text: string) =>
               answerSectionHasContent(text, "Bottom line:") || part3BodySatisfiesBottomLine(text, part3Probes);
             const readClaims = (text: string) => extractAnswerClaims(
@@ -2305,6 +2318,35 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 fallbackReason,
               });
 
+              return;
+            }
+
+            if (threePartOn && !layoutRecognised) {
+              outcomeState.fallbackCode = "unrecognised_layout";
+              outcomeState.abstained = true;
+              const fallbackReason = "The AI draft contained no substantive grounded claims after deterministic validation.";
+              const fallbackAnswer = groundedFallback({
+                question,
+                planIntent: plan.intent,
+                authorities: finalAuthorities,
+                effectiveCorpus,
+                fallbackReason,
+              });
+              send("stage", {
+                key: "validating",
+                label: "No grounded claims remained; returning fallback",
+              });
+              send("answer_delta", { text: fallbackAnswer });
+              send(markOperationalTerminal("done"), {
+                ok: true,
+                degraded: releaseDegraded(),
+                question,
+                corpus: effectiveCorpus,
+                latencyMs: Date.now() - started,
+                answerText: fallbackAnswer,
+                authorities: listedAuthorities(authorityPayload),
+                fallbackReason,
+              });
               return;
             }
 
@@ -2622,7 +2664,9 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             let answerClaims = readClaims(finalAnswer);
 
             if (answerClaims.length === 0) {
-              outcomeState.fallbackCode = "no_grounded_claims";
+              outcomeState.fallbackCode = threePartOn && prepareLayoutDraft(finalAnswer).layout === "unrecognised"
+                ? "unrecognised_layout"
+                : "no_grounded_claims";
               outcomeState.abstained = true;
               const fallbackReason =
                 "The AI draft contained no substantive grounded claims after deterministic validation.";
@@ -3643,6 +3687,19 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               let next = body;
               let settled = false;
               for (let pass = 0; pass < 3 && !withheld; pass += 1) {
+                const prepared = prepareLayoutDraft(next);
+                if (prepared.layout !== "unrecognised" && prepared.text.trim() !== next.trim()) next = prepared.text;
+                const pruned = pruneValidatedAnswerContent({ answerText: next, authorities: pruneAuthorities });
+                if (pruned.removedLines.length > 0) {
+                  const prunedText = removeEmptyAnswerSections(normalizeAnswerFormatting(pruned.prunedText));
+                  if (prunedText.trim() !== next.trim()) {
+                    next = prunedText;
+                    noteClaimRemovals(pruned.removalCodes);
+                    outcomeState.pruned = true;
+                    noteCheckedWithholding();
+                    continue;
+                  }
+                }
                 const claims = readBody(next);
                 const key = claims.map((claim) => claimSentence(claim.text)).join("\n");
                 if (claims.length === 0) {

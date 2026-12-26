@@ -14,8 +14,14 @@ export type PreparedDraft = {
   text: string;
   /** Cited sentences are claims even without a Bottom line heading. */
   part3: boolean;
-  /** ordinary covers repair and reconstruction, which use the same headings. */
-  layout: "ordinary" | "three_part" | "outage" | "unrecognised";
+  /**
+   * ordinary covers repair and reconstruction.
+   * answer is a bare cited sentence or one of the answer headings.
+   * cited is any other text that still has a citation, so the checks run,
+   * without standing in for a Bottom line.
+   * unrecognised has no cited sentence to check.
+   */
+  layout: "ordinary" | "three_part" | "outage" | "answer" | "cited" | "unrecognised";
 };
 
 const STRUCTURAL = new Set([
@@ -138,11 +144,85 @@ export function sentenceProbes(body: string): string[] {
   return probes;
 }
 
+const INLINE_HEADING = /^(bottom line|what this means|your options|risks or constraints|best authorities to inspect or cite)$/i;
+
+function plainHeading(words: string): string | null {
+  const found = MARKED_HEADINGS.find(([name]) => name === words.toLowerCase().replace(/\s+/g, " ").trim());
+  return found ? found[1] : null;
+}
+
+/** "Bottom line: sentence" and "**Bottom line:** sentence" become a heading line plus the sentence. */
+function splitInlineHeadings(text: string): string {
+  const out: string[] = [];
+  for (const line of text.split("\n")) {
+    const trimmed = line.trim();
+    const wrapped = /^\*\*([^*]+):\s*(.+)\*\*$/.exec(trimmed);
+    const wrappedHeading = wrapped ? plainHeading(wrapped[1] ?? "") : null;
+    if (wrapped && wrappedHeading && (wrapped[2] ?? "").trim()) {
+      out.push(wrappedHeading, (wrapped[2] ?? "").trim());
+      continue;
+    }
+    const inline = /^(?:\*\*|__)?\s*([^:*]+?)\s*:\s*(?:\*\*|__)?\s*(.+)$/.exec(trimmed);
+    const inlineHeading = inline ? plainHeading(inline[1] ?? "") : null;
+    if (inline && inlineHeading && (inline[2] ?? "").trim() && INLINE_HEADING.test((inline[1] ?? "").trim())) {
+      out.push(inlineHeading, (inline[2] ?? "").replace(/^(?:\*\*|__)\s*/, "").replace(/\s*(?:\*\*|__)$/, "").trim());
+      continue;
+    }
+    out.push(line);
+  }
+  return out.join("\n");
+}
+
+/** Answer headings that are not the strict Part 3 line. The body after the heading is the answer. */
+function answerHeading(line: string): { inline: string } | null {
+  const trimmed = line.trim();
+  const patterns = [
+    /^answer\s*:\s*(.*)$/i,
+    /^section\s+3\s*,\s*answer\.?\s*(.*)$/i,
+    /^part\s+3\s*\(\s*answer\s*\)\.?\s*(.*)$/i,
+    /^3\.\s*answer\.?\s*(.*)$/i,
+  ];
+  for (const pattern of patterns) {
+    const match = pattern.exec(trimmed);
+    if (match) return { inline: (match[1] ?? "").trim() };
+  }
+  return null;
+}
+
+function liftAnswerHeading(text: string): string | null {
+  const lines = text.split("\n");
+  if (!lines.some((line) => answerHeading(line))) return null;
+  const body: string[] = [];
+  let started = false;
+  for (const line of lines) {
+    const mark = answerHeading(line);
+    if (mark) {
+      started = true;
+      if (mark.inline) body.push(mark.inline);
+      continue;
+    }
+    if (started) body.push(line);
+  }
+  return body.join("\n").trim();
+}
+
+function hasCitation(text: string): boolean {
+  return /\[[^\]\n]+\]/.test(text);
+}
+
+/** Cited lines and no section heading. "What this means:" plus a sentence is not this. */
+function isBareCited(text: string): boolean {
+  const lines = text.split("\n").map((line) => line.trim()).filter(Boolean);
+  if (lines.length === 0 || lines.some((line) => STRUCTURAL.has(line) || answerHeading(line) !== null || partHeadingAt(line) !== null)) return false;
+  return lines.some((line) => hasCitation(line));
+}
+
 /**
  * The text claim extraction should read.
  * A part draft contributes Part 3 only. A demoted outage draft keeps its body
- * sentences. A marked heading is read as the plain heading. Anything else is
- * unchanged, so a cited sentence with no answer heading is still not a claim.
+ * sentences. A marked heading, an inline heading, and the other answer headings
+ * are read as the answer. A cited sentence with no heading is still a claim.
+ * Text with no cited sentence stays unrecognised.
  */
 export function prepareLayoutDraft(answerText: string): PreparedDraft {
   const text = String(answerText ?? "").replace(/\r\n/g, "\n");
@@ -153,7 +233,13 @@ export function prepareLayoutDraft(answerText: string): PreparedDraft {
   if (isDemotedOutage(text)) {
     return { text: canonicalizeMarkedHeadings(stripOutageChrome(text)), part3: true, layout: "outage" };
   }
-  const marked = canonicalizeMarkedHeadings(text);
-  const ordinary = marked.split("\n").some((line) => line.trim() === "Bottom line:");
-  return { text: marked, part3: false, layout: ordinary ? "ordinary" : "unrecognised" };
+  const marked = canonicalizeMarkedHeadings(splitInlineHeadings(text));
+  if (marked.split("\n").some((line) => line.trim() === "Bottom line:")) {
+    return { text: marked, part3: false, layout: "ordinary" };
+  }
+  const answer = liftAnswerHeading(marked);
+  if (answer !== null) return { text: answer, part3: true, layout: "answer" };
+  if (isBareCited(marked)) return { text: marked, part3: true, layout: "answer" };
+  if (hasCitation(marked)) return { text: marked, part3: true, layout: "cited" };
+  return { text: marked, part3: false, layout: "unrecognised" };
 }

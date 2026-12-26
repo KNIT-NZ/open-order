@@ -247,9 +247,10 @@ test("Bottom line presence follows the selector for a three-part draft and still
 
     const bare = await askDraft(SENTENCE);
     assert.equal(bare.recovery, 0);
-    assert.equal(bare.validator, 0);
-    assert.equal(bare.result.done.fallbackCode, "no_grounded_claims");
-    assertWithheldPayload(bare.result, [FALLBACK_NOTICE]);
+    assert.equal(bare.validator > 0, true);
+    assert.equal(bare.result.done.answerState === "not_answered", false);
+    assert.equal(String(bare.result.done.answerText).includes(QUOTE), true);
+    assert.equal(String(bare.result.done.answerText).includes("Bottom line:"), false);
 
     const empty = await askDraft(threePart(`${SWEEP_LINE}\n${SCOPE_LINE}`));
     assert.equal(empty.recovery, 0);

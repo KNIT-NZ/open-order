@@ -15,14 +15,17 @@ import { fileURLToPath } from "node:url";
 import { AUTHORITY_RECOVERY_ENV, plannerActRecord, unitGovernsAskedAct } from "../lib/ai/authority-recovery";
 import { PLANNER_RETRY_ENV } from "../lib/ai/provider-resilience";
 import { THREE_PART_BOTTOM_LINE_ENV } from "../lib/ai/three-part-bottom-line";
+import { OUTAGE_DRAFT_MARKER, splitLeadNotices } from "../lib/open-order/status-line";
 import type { ProceduralSearchResult } from "../lib/procedural-search";
 import { QUOTE, answerDraft, askRoute } from "../tests/answer-route-harness";
 
 const PLANNER = plannerActRecord({ action: "suspend the sitting", verb: "suspend", object: "sitting" });
 const HOUSE = "May the House suspend the sitting?";
 const SPEAKER = "May the Speaker suspend the sitting in an emergency?";
-const SENTENCE = `${QUOTE} [SO 1]`;
-const STORED_SENTENCE = `${QUOTE} [SO 50]`;
+const STORED_BODY = `${QUOTE} The Speaker may suspend the sitting in an emergency.`;
+const SENTENCE = `${QUOTE} [SO 50]`;
+const REBUILT = `The Speaker may suspend the sitting in an emergency. [SO 50]`;
+const UNSTORED_SENTENCE = `${QUOTE} [SO 1]`;
 
 type Draw = {
   id: string;
@@ -30,39 +33,56 @@ type Draw = {
   question: string;
   label: string;
   sectionKey: string;
+  /** This fixture's label has no stored governing identity and is counted apart. */
+  unstored?: boolean;
   outage?: boolean;
+  part3?: boolean;
 };
 
+const STORED = { question: SPEAKER, label: "SO 50", sectionKey: "so-50" };
+
 const DRAWS: readonly Draw[] = [
-  { id: "ordinary", question: HOUSE, label: "SO 1", sectionKey: "s1", draft: answerDraft([["Bottom line:", [SENTENCE]], ["What this means:", [SENTENCE]]]) },
+  { id: "ordinary", ...STORED, draft: answerDraft([["Bottom line:", [SENTENCE]], ["What this means:", [SENTENCE]]]) },
   {
     id: "three_part",
-    question: HOUSE,
-    label: "SO 1",
-    sectionKey: "s1",
+    ...STORED,
+    part3: true,
     draft: [
       "Part 1, CONDITIONS.",
-      "CONDITION 1: a violet lantern vote | matching sources: [SO 1]",
+      "CONDITION 1: a violet lantern vote | matching sources: [SO 50]",
       "",
       "Part 2, PLACEMENT.",
-      "PLACEMENT question_conditions: a violet lantern vote | source_conditions: the Speaker decides [SO 1]",
+      "PLACEMENT question_conditions: a violet lantern vote | source_conditions: the Speaker decides [SO 50]",
       "",
       "Part 3, ANSWER.",
       SENTENCE,
     ].join("\n"),
   },
-  { id: "three_part_broad", question: HOUSE, label: "SO 1", sectionKey: "s1", draft: ["Part 1", "CONDITION 1: a violet lantern vote", "", "Part 3", SENTENCE].join("\n") },
-  { id: "marked_heading", question: HOUSE, label: "SO 1", sectionKey: "s1", draft: ["**Bottom line:**", SENTENCE].join("\n") },
-  { id: "repair", question: HOUSE, label: "SO 1", sectionKey: "s1", draft: ["Bottom line:", SENTENCE, "", "What this means:", SENTENCE].join("\n") },
-  { id: "reconstruction", question: HOUSE, label: "SO 1", sectionKey: "s1", draft: ["Bottom line:", SENTENCE, "", "What this means:", SENTENCE].join("\n") },
-  { id: "outage", question: HOUSE, label: "SO 1", sectionKey: "s1", outage: true, draft: answerDraft([["Bottom line:", [SENTENCE]], ["What this means:", [SENTENCE]]]) },
-  { id: "stored_governing", question: SPEAKER, label: "SO 50", sectionKey: "so-50", draft: answerDraft([["Bottom line:", [STORED_SENTENCE]]]) },
+  { id: "three_part_broad", ...STORED, part3: true, draft: ["Part 1", "CONDITION 1: a violet lantern vote", "", "Part 3", SENTENCE].join("\n") },
+  { id: "marked_heading", ...STORED, draft: ["**Bottom line:**", SENTENCE].join("\n") },
+  { id: "repair", ...STORED, draft: ["Bottom line:", SENTENCE, "", "What this means:", SENTENCE].join("\n") },
+  {
+    id: "reconstruction",
+    ...STORED,
+    draft: ["Bottom line:", REBUILT, "", "What this means:", SENTENCE].join("\n"),
+  },
+  { id: "outage", ...STORED, outage: true, draft: answerDraft([["Bottom line:", [SENTENCE]], ["What this means:", [SENTENCE]]]) },
+  {
+    id: "unstored",
+    unstored: true,
+    question: HOUSE,
+    label: "SO 1",
+    sectionKey: "s1",
+    draft: answerDraft([["Bottom line:", [UNSTORED_SENTENCE]]]),
+  },
 ];
 
 export type OfflineArmName = "off" | "three_part" | "authority_recovery";
 
 export type OfflineArmCounts = {
   arm: OfflineArmName;
+  servedBottomLine: number;
+  servedPart3: number;
   servedDraws: number;
   governingServedUnits: number;
   nongoverningServedUnits: number;
@@ -72,11 +92,14 @@ export type OfflineArmCounts = {
   unitsLost: number;
   providerCalls: number;
   stopStages: Record<string, number>;
+  unstoredServed: number;
+  unstoredStop: string | null;
 };
 
 type DrawResult = {
   id: string;
-  served: boolean;
+  unstored: boolean;
+  form: "bottom_line" | "part3" | null;
   labels: string[];
   governs: boolean[];
   stopStage: string | null;
@@ -85,12 +108,12 @@ type DrawResult = {
 
 const SELECTORS = [PLANNER_RETRY_ENV, THREE_PART_BOTTOM_LINE_ENV, AUTHORITY_RECOVERY_ENV];
 
-function unit(label: string, sectionKey: string): ProceduralSearchResult {
+function unit(label: string, sectionKey: string, sectionContent: string): ProceduralSearchResult {
   return {
     sectionId: sectionKey, sectionKey, citationLabel: label, heading: "Suspension",
     path: ["Debate"], pathText: "Debate", documentSlug: "standing-orders", documentTitle: "Standing Orders",
     documentCorpus: "standing_orders", sourceUrl: null, sourceAnchor: null, rank: 1, sectionRank: 1,
-    pathRank: 0, bodyRank: 0, chunkRank: null, clusterSupportCount: 1, sectionContent: QUOTE,
+    pathRank: 0, bodyRank: 0, chunkRank: null, clusterSupportCount: 1, sectionContent,
     matchSignals: {
       exactSectionKeyMatch: false, exactCitationMatch: false, exactHeadingMatch: false,
       headingPhraseMatch: false, bodyPhraseMatch: false, pathPhraseMatch: false,
@@ -136,8 +159,18 @@ async function withEnv(values: Record<string, string | undefined>, run: () => Pr
   }
 }
 
+function answerForm(answer: string, draw: Draw, routeServed: boolean): "bottom_line" | "part3" | null {
+  if (/no answer is given/i.test(answer)) return null;
+  if (!routeServed) return null;
+  const body = splitLeadNotices(answer).body.trim();
+  if (/^bottom line\b/i.test(body)) return "bottom_line";
+  if (draw.part3 === true && body.length > 0 && !/^bottom line\b/i.test(body)) return "part3";
+  return null;
+}
+
 async function runDraw(draw: Draw): Promise<DrawResult> {
-  const pack = [unit(draw.label, draw.sectionKey)];
+  const content = draw.unstored ? QUOTE : STORED_BODY;
+  const pack = [unit(draw.label, draw.sectionKey, content)];
   const result = await askRoute({
     draft: draw.draft,
     question: draw.question,
@@ -147,12 +180,19 @@ async function runDraw(draw: Draw): Promise<DrawResult> {
     applyAnswerCheck: async (input) => ({ status: "clean", text: input.answer }),
   });
   const answer = String(result.done.answerText ?? "");
-  const served = result.done.abstained === false && result.done.answerState !== "not_answered";
-  const labels = served ? servedLabels(result.done, answer) : [];
+  const routeServed = result.done.abstained === false && result.done.answerState !== "not_answered" && !/no answer is given/i.test(answer);
+  const form = answerForm(answer, draw, routeServed);
+  const labels = form ? servedLabels(result.done, answer) : [];
   const governs = labels.map((label) => pack.some((item) => item.citationLabel === label && unitGovernsAskedAct(item, PLANNER, draw.question)));
   const citedGoverning = pack.some((item) => unitGovernsAskedAct(item, PLANNER, draw.question) && draw.draft.includes(`[${item.citationLabel}]`));
-  const stop = served ? null : String(result.done.fallbackCode ?? "withheld");
-  return { id: draw.id, served, labels, governs, stopStage: stop, falseWithholding: !served && citedGoverning };
+  let stop: string | null = null;
+  if (!form) {
+    if (/no answer is given/i.test(answer)) stop = "no_answer_given";
+    else if (answer.includes(OUTAGE_DRAFT_MARKER)) stop = "unchecked_draft";
+    else stop = String(result.done.fallbackCode ?? "withheld");
+  }
+  const withheldAnswer = !form && stop !== "unchecked_draft";
+  return { id: draw.id, unstored: draw.unstored === true, form, labels, governs, stopStage: stop, falseWithholding: withheldAnswer && citedGoverning && !draw.unstored };
 }
 
 export async function runOfflineArm(arm: OfflineArmName, baseline?: Map<string, string[]>): Promise<{ counts: OfflineArmCounts; labels: Map<string, string[]> }> {
@@ -177,8 +217,19 @@ export async function runOfflineArm(arm: OfflineArmName, baseline?: Map<string, 
   let falseAuthority = 0;
   let unitsGained = 0;
   let unitsLost = 0;
+  let servedBottomLine = 0;
+  let servedPart3 = 0;
+  let unstoredServed = 0;
+  let unstoredStop: string | null = null;
   for (const result of results) {
     labels.set(result.id, result.labels);
+    if (result.unstored) {
+      unstoredServed = result.form ? 1 : 0;
+      unstoredStop = result.stopStage;
+      continue;
+    }
+    if (result.form === "bottom_line") servedBottomLine += 1;
+    if (result.form === "part3") servedPart3 += 1;
     if (result.stopStage) stopStages[result.stopStage] = (stopStages[result.stopStage] ?? 0) + 1;
     for (const governs of result.governs) {
       if (governs) governingServedUnits += 1;
@@ -198,7 +249,9 @@ export async function runOfflineArm(arm: OfflineArmName, baseline?: Map<string, 
     labels,
     counts: {
       arm,
-      servedDraws: results.filter((result) => result.served).length,
+      servedBottomLine,
+      servedPart3,
+      servedDraws: servedBottomLine + servedPart3,
       governingServedUnits,
       nongoverningServedUnits,
       falseAuthority,
@@ -207,6 +260,8 @@ export async function runOfflineArm(arm: OfflineArmName, baseline?: Map<string, 
       unitsLost,
       providerCalls,
       stopStages,
+      unstoredServed,
+      unstoredStop,
     },
   };
 }
@@ -222,7 +277,11 @@ export function renderOfflineServingReport(arms: readonly OfflineArmCounts[]): s
   const lines: string[] = [];
   for (const arm of arms) {
     lines.push(`arm ${arm.arm}`);
+    lines.push(`served_bottom_line ${arm.servedBottomLine}`);
+    lines.push(`served_part3 ${arm.servedPart3}`);
     lines.push(`served_draws ${arm.servedDraws}`);
+    lines.push(`unstored_served ${arm.unstoredServed}`);
+    if (arm.unstoredStop) lines.push(`unstored_stop ${arm.unstoredStop}`);
     lines.push(`governing_served_units ${arm.governingServedUnits}`);
     lines.push(`nongoverning_served_units ${arm.nongoverningServedUnits}`);
     lines.push(`false_authority ${arm.falseAuthority}`);
