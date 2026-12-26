@@ -644,10 +644,17 @@ function boldCheckedProse(line: string, index: number): boolean {
   const inner = line.slice(index + 2, close).trim();
   if (!/^[A-Z]/.test(inner) || !/[.!?]/.test(inner)) return false;
   const after = skipSpaces(line, close + 2);
-  return after >= line.length || citationBoundary(line, after) > after;
+  if (after >= line.length || citationBoundary(line, after) > after) return true;
+  const mark = line[after] ?? "";
+  return mark === "|" || mark === "," || mark === ";" || subparagraphEndsField(line, after);
 }
 
 type MarkFrame = { kind: "quote" | "bold"; close: string };
+
+/** An open marker is live only when a matching closer follows it on this line. */
+function frameClosesLater(line: string, index: number, frame: MarkFrame): boolean {
+  return line.indexOf(frame.close, index) >= 0;
+}
 
 /** Pair quotation marks and bold markers. A closer matches only the open frame. */
 function takeMark(line: string, index: number, frames: MarkFrame[]): { next: number; closed: boolean; opened: boolean } | null {
@@ -805,6 +812,15 @@ type RichSegment = Segment & {
   follows: number;
 };
 
+/** A slot word after a sentence mark opens a field when the rest of the line still carries scaffold. */
+function laterSlotField(line: string, index: number): boolean {
+  const word = SLOT_WORD.exec(line.slice(index));
+  if (!word) return false;
+  const rest = line.slice(index + word[0].length);
+  if (/\|/.test(rest)) return true;
+  return /(?:^|\s)(?:LIMBS|BEARING|ACTS|ACTOR|ACTION|OBJECT|PROCEEDING)\b/.test(rest);
+}
+
 /** Remove internal labels that open a scaffold field. A table row is left unchanged. */
 function stripScaffoldLine(line: string): Tracked {
   const identity = (): Tracked => ({ text: line, origin: [...line].map((_, cursor) => cursor) });
@@ -829,6 +845,7 @@ function stripScaffoldLine(line: string): Tracked {
   let afterVerdict = false;
   let scaffoldTail = false;
   let citationClosed = false;
+  let boldFieldEnded = false;
   let citationGuard = -1;
   let boldWrapped = false;
   let removedEmpty = false;
@@ -977,7 +994,7 @@ function stripScaffoldLine(line: string): Tracked {
         afterVerdict = false;
       }
     }
-    if (!inSlot && !readingVerdict && !ordinaryActs && hasLeftBoundary(line, index) && slotOpens(line, index)) {
+    if (!inSlot && !readingVerdict && !ordinaryActs && hasLeftBoundary(line, index) && slotOpens(line, index) && (scaffold || laterSlotField(line, index))) {
       let previous = index - 1;
       while (previous >= 0 && (line[previous] === " " || line[previous] === "\t")) previous -= 1;
       if (sentenceMark(line, previous)) {
@@ -1026,6 +1043,7 @@ function stripScaffoldLine(line: string): Tracked {
       || segments.some((item) => item.role === "slot" && !item.actRecord && item.slotKind !== "ACTS" && !(sweepLine && (item.slotKind === "LIMBS" || item.slotKind === "BEARING")));
     if ((readsField(role) || readingVerdict) && citationEndsField(line, index, residueField)) {
       const cited = citationBoundary(line, index);
+      if (residueField && boldCheckedProse(line, index)) boldFieldEnded = true;
       flush();
       releaseField();
       if (cited > index) {
@@ -1049,7 +1067,8 @@ function stripScaffoldLine(line: string): Tracked {
         || readingVerdict
         || anotherFilledSlot
       );
-      if (opens || !/\S/.test(checked) || residuePipe || citationClosed) {
+      if (opens || !/\S/.test(checked) || residuePipe || citationClosed || boldFieldEnded) {
+        boldFieldEnded = false;
         flush();
         index += width;
         field = opens || residuePipe || limbLength(line, after) > 0;
@@ -1069,15 +1088,19 @@ function stripScaffoldLine(line: string): Tracked {
         }
         index = paired.next;
         if (paired.closed && markFrames.length === 0) {
+          const width = line.startsWith("**", index - 2) ? 2 : 1;
+          const inside = index - width - 1;
+          const endsSentence = inside >= 0 && sentenceMark(line, inside);
           const next = skipSpaces(line, index);
-          if (next >= line.length || (/^[A-Z]/.test(line[next] ?? "") && !slotOpens(line, next))) {
+          if (endsSentence && (next >= line.length || (/^[A-Z]/.test(line[next] ?? "") && !slotOpens(line, next)))) {
             flush();
             releaseField();
           }
         }
         continue;
       }
-      if (markFrames.length === 0 && sentenceMark(line, index)) {
+      const liveFrames = markFrames.filter((frame) => frameClosesLater(line, index, frame));
+      if (liveFrames.length === 0 && sentenceMark(line, index)) {
         const after = skipSpaces(line, index + 1);
         const fresh = after < line.length && takeMark(line, after, [])?.opened === true;
         if (after >= line.length || fresh || (/^[A-Z]/.test(line[after] ?? "") && !slotOpens(line, after))) {
@@ -1147,101 +1170,483 @@ function stripScaffoldLine(line: string): Tracked {
   return tidied;
 }
 
-type CarriedPipe = { start: number; end: number };
-let scaffoldCarry: { text: string; pipes: CarriedPipe[] } | null = null;
+export type ScaffoldSpan = { start: number; end: number; remove: boolean };
 
-function separatorPipes(text: string): CarriedPipe[] {
-  const pipes: CarriedPipe[] = [];
+/** One request's ordered scaffold spans, taken from the original answer before any removal. */
+export type ScaffoldCarry = { text: string; spans: ScaffoldSpan[] };
+
+function scaffoldSpans(text: string): ScaffoldSpan[] {
+  const spans: ScaffoldSpan[] = [];
+  const push = (start: number, end: number, remove: boolean) => {
+    if (end <= start) return;
+    const last = spans[spans.length - 1];
+    if (last && last.remove === remove && last.end === start) last.end = end;
+    else spans.push({ start, end, remove });
+  };
   let offset = 0;
-  for (const line of text.split("\n")) {
+  const lines = text.split("\n");
+  lines.forEach((line, lineIndex) => {
     const tracked = stripScaffoldLine(line);
-    const kept = new Set(tracked.origin);
+    const kept = new Set(tracked.origin.filter((origin) => origin >= 0));
+    const decided = tracked.text !== line;
     for (let index = 0; index < line.length; index += 1) {
-      if (line[index] !== "|" || kept.has(index)) continue;
-      let end = index + 1;
-      while (line[end] === "|" && !kept.has(end)) end += 1;
-      pipes.push({ start: offset + index, end: offset + end });
-      index = end - 1;
+      push(offset + index, offset + index + 1, decided && !kept.has(index));
     }
+    if (lineIndex < lines.length - 1) push(offset + line.length, offset + line.length + 1, false);
     offset += line.length + 1;
-  }
-  return pipes;
+  });
+  return spans;
 }
 
-/** The span list for the original answer, kept so a later shortened line still knows which pipes ended a residue field. */
-export function snapshotScaffoldText(text: string): void {
+/** Build the span list for this request's original answer. The caller keeps it. */
+export function snapshotScaffoldText(text: string): ScaffoldCarry {
   const source = String(text ?? "").replace(/\r\n/g, "\n");
-  scaffoldCarry = { text: source, pipes: separatorPipes(source) };
+  return { text: source, spans: scaffoldSpans(source) };
 }
 
-function alignToShortened(before: string, after: string): number[] {
-  const map = new Array<number>(before.length).fill(-1);
-  let from = 0;
-  let to = 0;
-  while (from < before.length && to < after.length) {
-    if (before[from] === after[to]) {
-      map[from] = to;
-      from += 1;
-      to += 1;
-      continue;
+function removalMask(carry: ScaffoldCarry): Uint8Array {
+  const mask = new Uint8Array(carry.text.length);
+  for (const span of carry.spans) {
+    if (!span.remove) continue;
+    for (let index = span.start; index < span.end && index < mask.length; index += 1) mask[index] = 1;
+  }
+  return mask;
+}
+
+/**
+ * Align the shortened text to the original. A kept original character is preferred
+ * over a removed one, and a contiguous run is preferred over a jump.
+ * Returns, for each shortened index, the original index or -1.
+ */
+function alignShortened(before: string, after: string, removed: Uint8Array): Int32Array {
+  const n = before.length;
+  const m = after.length;
+  const map = new Int32Array(m).fill(-1);
+  if (n === 0 || m === 0) return map;
+  if (before === after) {
+    for (let index = 0; index < m; index += 1) map[index] = index;
+    return map;
+  }
+  if (n * m > 6_000_000) return greedyAlign(before, after, removed);
+  const width = m + 1;
+  const score = new Float64Array((n + 1) * width);
+  const move = new Uint8Array((n + 1) * width);
+  // 1 diagonal, 2 up (skip before), 3 left (skip after)
+  for (let i = 1; i <= n; i += 1) {
+    move[i * width] = 2;
+    const b = before.charCodeAt(i - 1);
+    const kept = removed[i - 1] === 0;
+    for (let j = 1; j <= m; j += 1) {
+      const cell = i * width + j;
+      let best = score[(i - 1) * width + j];
+      let how = 2;
+      const left = score[i * width + (j - 1)];
+      if (left > best) {
+        best = left;
+        how = 3;
+      }
+      if (b === after.charCodeAt(j - 1)) {
+        const prev = (i - 1) * width + (j - 1);
+        const contiguous = move[prev] === 1 ? 1.5 : 0;
+        const diag = score[prev] + (kept ? 3 : 1) + contiguous;
+        if (diag >= best) {
+          best = diag;
+          how = 1;
+        }
+      }
+      score[cell] = best;
+      move[cell] = how;
     }
-    const probe = after.slice(to, to + 16);
-    const found = probe.length >= 8 ? before.indexOf(probe, from) : -1;
-    if (found > from) {
-      from = found;
-      continue;
-    }
-    to += 1;
+  }
+  let i = n;
+  let j = m;
+  while (i > 0 && j > 0) {
+    const how = move[i * width + j];
+    if (how === 1) {
+      map[j - 1] = i - 1;
+      i -= 1;
+      j -= 1;
+    } else if (how === 2) i -= 1;
+    else j -= 1;
   }
   return map;
 }
 
-function dropCarriedPipes(text: string, spans: PlaceholderSpan[]): { text: string; spans: PlaceholderSpan[] } {
-  const carry = scaffoldCarry;
-  if (!carry || carry.pipes.length === 0 || !text.includes("Bottom line:") || text.length < carry.text.length * 0.35) {
-    return { text, spans: spans.map((span) => ({ ...span })) };
-  }
-  const map = alignToShortened(carry.text, text);
-  const cuts: CarriedPipe[] = [];
-  for (const pipe of carry.pipes) {
-    let runStart = -1;
-    let runEnd = -1;
-    let sourceStart = -1;
-    const flush = () => {
-      const carriedSlice = carry.text.slice(sourceStart, sourceStart + (runEnd - runStart));
-      if (runStart >= 0 && /^\|+$/.test(carriedSlice) && text.slice(runStart, runEnd) === carriedSlice) {
-        cuts.push({ start: runStart, end: runEnd });
-      }
-      runStart = -1;
-    };
-    for (let index = pipe.start; index < pipe.end && index < map.length; index += 1) {
-      const at = map[index] ?? -1;
-      if (at < 0) {
-        flush();
-        continue;
-      }
-      if (runStart >= 0 && at === runEnd) runEnd = at + 1;
-      else {
-        flush();
-        runStart = at;
-        runEnd = at + 1;
-        sourceStart = index;
+function greedyAlign(before: string, after: string, removed: Uint8Array): Int32Array {
+  const map = new Int32Array(after.length).fill(-1);
+  let from = 0;
+  for (let to = 0; to < after.length; to += 1) {
+    let chosen = -1;
+    let fallback = -1;
+    const limit = Math.min(before.length, from + 400);
+    for (let cursor = from; cursor < limit; cursor += 1) {
+      if (before[cursor] !== after[to]) continue;
+      if (fallback < 0) fallback = cursor;
+      if (removed[cursor] === 0) {
+        chosen = cursor;
+        break;
       }
     }
-    flush();
+    if (chosen < 0) chosen = fallback;
+    if (chosen < 0) continue;
+    map[to] = chosen;
+    from = chosen + 1;
   }
-  let next = text;
-  let shifted = spans.map((span) => ({ ...span }));
-  for (const cut of cuts.sort((left, right) => right.start - left.start)) {
-    const width = cut.end - cut.start;
-    next = `${next.slice(0, cut.start)}${next.slice(cut.end)}`;
-    shifted = shifted.flatMap((span) => {
-      if (span.end <= cut.start) return [span];
-      if (span.start >= cut.end) return [{ start: span.start - width, end: span.end - width }];
-      return [];
+  return map;
+}
+
+function dropCarriedSpans(text: string, spans: PlaceholderSpan[], carry: ScaffoldCarry | null | undefined): {
+  text: string;
+  spans: PlaceholderSpan[];
+  covered: boolean[];
+} {
+  const lines = text.split("\n");
+  const uncovered = lines.map(() => false);
+  if (!carry || carry.text.length === 0) {
+    return { text, spans: spans.map((span) => ({ ...span })), covered: uncovered };
+  }
+  const removed = removalMask(carry);
+  if (!removed.some((bit) => bit === 1)) {
+    return { text, spans: spans.map((span) => ({ ...span })), covered: uncovered };
+  }
+  const map = alignShortened(carry.text, text, removed);
+  const derived = derivedFromCarry(carry.text, text, map, removed);
+  const drop = new Uint8Array(text.length);
+  const lineCoveredAt = new Uint8Array(text.length);
+  const anchor = new Uint8Array(text.length);
+  {
+    let cursor = 0;
+    while (cursor < text.length) {
+      const origin = map[cursor] ?? -1;
+      if (origin < 0 || text[cursor] === "\n" || carry.text[origin] !== text[cursor] || removed[origin] === 1) {
+        cursor += 1;
+        continue;
+      }
+      let end = cursor + 1;
+      while (
+        end < text.length
+        && text[end] !== "\n"
+        && map[end] === origin + (end - cursor)
+        && carry.text[map[end]!] === text[end]
+        && removed[map[end]!] === 0
+      ) end += 1;
+      const length = end - cursor;
+      const substantial = /[A-Za-z0-9]/.test(text.slice(cursor, end));
+      if (length >= 3 && substantial) {
+        for (let at = cursor; at < end; at += 1) anchor[at] = 1;
+      }
+      cursor = end;
+    }
+  }
+  const originalLineStart = (origin: number) => {
+    let start = origin;
+    while (start > 0 && carry.text[start - 1] !== "\n") start -= 1;
+    return start;
+  };
+  const originalLineEnd = (origin: number) => {
+    let end = origin;
+    while (end < carry.text.length && carry.text[end] !== "\n") end += 1;
+    return end;
+  };
+  const allRemoved = (from: number, to: number) => {
+    if (to <= from) return false;
+    for (let at = from; at < to; at += 1) if (removed[at] !== 1) return false;
+    return true;
+  };
+  const rewrittenPlaceholder = (slice: string) => {
+    const rest = slice
+      .split(PLACEHOLDER_BRACKET).join(" ")
+      .replace(/\[ph[a-j0-9]+\]/g, " ")
+      .replace(/\b(?:This|That|These|Those|Its|The|An|A|this|that|these|those|its|the|an|a)\s+provision(?:'s|’s)?\b/g, " ")
+      .replace(/\(\d+[A-Za-z]?\)|\([a-z]{1,2}\)|\([ivxlcdm]+\)/g, " ");
+    return !/[A-Za-z0-9]/.test(rest);
+  };
+  type CarryUnit = { start: number; end: number; kind: "placeholder" | "bracket" | "word" | "other" };
+  const unitsOf = (left: number, right: number): CarryUnit[] => {
+    const units: CarryUnit[] = [];
+    const slice = text.slice(left, right);
+    const placeholder = /(?:(?:This|That|These|Those|Its|The|An|A|this|that|these|those|its|the|an|a)\s+provision(?:'s|’s)?(?:\s*(?:\[citation not verified\]|\[ph[a-j0-9]+\]))?|\(\s*(?:This|That|These|Those|Its|The|An|A|this|that|these|those|its|the|an|a)\s+provision(?:'s|’s)?(?:\s*(?:\[citation not verified\]|\[ph[a-j0-9]+\]))?\s*\)|\[citation not verified\]|\[ph[a-j0-9]+\])(?:\(\d+[A-Za-z]?\)|\([a-z]{1,2}\)|\([ivxlcdm]+\))*/y;
+    let at = 0;
+    while (at < slice.length) {
+      placeholder.lastIndex = at;
+      const hit = placeholder.exec(slice);
+      if (hit && hit[0].length > 0) {
+        units.push({ start: left + at, end: left + at + hit[0].length, kind: "placeholder" });
+        at += hit[0].length;
+        continue;
+      }
+      const ch = slice[at]!;
+      if (ch === "[") {
+        const close = slice.indexOf("]", at + 1);
+        if (close > at) {
+          units.push({ start: left + at, end: left + close + 1, kind: "bracket" });
+          at = close + 1;
+          continue;
+        }
+      }
+      if (/[A-Za-z0-9]/.test(ch)) {
+        let end = at + 1;
+        while (end < slice.length && /[A-Za-z0-9'’/.-]/.test(slice[end]!)) end += 1;
+        while (end > at + 1 && /[./-]/.test(slice[end - 1]!)) end -= 1;
+        units.push({ start: left + at, end: left + end, kind: "word" });
+        at = end;
+        continue;
+      }
+      units.push({ start: left + at, end: left + at + 1, kind: "other" });
+      at += 1;
+    }
+    return units;
+  };
+  const hitsOf = (unit: CarryUnit) => {
+    let removedHits = 0;
+    let keptHits = 0;
+    for (let at = unit.start; at < unit.end; at += 1) {
+      const origin = map[at] ?? -1;
+      if (origin < 0 || carry.text[origin] !== text[at]) continue;
+      if (removed[origin] === 1) removedHits += 1;
+      else keptHits += 1;
+    }
+    return { removedHits, keptHits };
+  };
+  const keptCitationIn = (from: number, to: number) => {
+    let kept = "";
+    for (let at = from; at < to; at += 1) kept += removed[at] === 1 ? " " : carry.text[at];
+    return /(?:\b(?:SO|SR|Standing Order|Speaker'?s? ruling)\b|\[[^\]]+\]|\d)/i.test(kept);
+  };
+  const keptOriginalSentences = carry.text.split("\n").map((line, lineIndex, lines) => {
+    let offset = 0;
+    for (let i = 0; i < lineIndex; i += 1) offset += lines[i]!.length + 1;
+    let kept = "";
+    for (let i = 0; i < line.length; i += 1) if (removed[offset + i] !== 1) kept += line[i];
+    return kept.replace(/\s+/g, " ").trim();
+  }).filter((line) => line.length > 0);
+  const insertedProse = (slice: string) => {
+    const words = slice.match(/[A-Za-z][A-Za-z'’-]*/g) ?? [];
+    if (words.length < 3) return false;
+    if (!/[.!?]/.test(slice)) return false;
+    if (/\b(?:SCOPE|SWEEP|LIMBS|BEARING|ACTS|ACTOR|ACTION|OBJECT|PROCEEDING)\b/.test(slice)) return false;
+    const normal = slice.replace(/\s+/g, " ").trim();
+    return keptOriginalSentences.some((kept) => kept.includes(normal.replace(/[.!?]+$/, "")));
+  };
+  const dropUnit = (unit: CarryUnit) => {
+    for (let at = unit.start; at < unit.end; at += 1) drop[at] = 1;
+  };
+  const applySegment = (left: number, right: number, from: number, to: number) => {
+    if (right <= left || to < from) return;
+    let originalHasRemoval = false;
+    for (let at = from; at < to; at += 1) if (removed[at] === 1) originalHasRemoval = true;
+    if (!originalHasRemoval) return;
+    const served = text.slice(left, right);
+    const original = carry.text.slice(from, to);
+    if (served === original) {
+      for (let at = 0; at < served.length; at += 1) if (removed[from + at] === 1) drop[left + at] = 1;
+      return;
+    }
+    const fullyRemoved = allRemoved(from, to);
+    const keptCitation = keptCitationIn(from, to);
+    const units = unitsOf(left, right);
+    const decision: Array<"drop" | "keep" | "open"> = units.map(() => "open");
+    // An unmapped sentence that repeats kept original prose stays.
+    let run = 0;
+    while (run < units.length) {
+      const hits = hitsOf(units[run]!);
+      if (hits.removedHits > 0 || hits.keptHits > 0) {
+        run += 1;
+        continue;
+      }
+      let end = run + 1;
+      while (end < units.length) {
+        const next = hitsOf(units[end]!);
+        if (next.removedHits > 0 || next.keptHits > 0) break;
+        end += 1;
+      }
+      const slice = text.slice(units[run]!.start, units[end - 1]!.end);
+      if (insertedProse(slice)) {
+        for (let i = run; i < end; i += 1) decision[i] = "keep";
+      }
+      run = end;
+    }
+    units.forEach((unit, index) => {
+      if (decision[index] !== "open") return;
+      const hits = hitsOf(unit);
+      if (unit.kind === "placeholder") {
+        if (fullyRemoved) decision[index] = "drop";
+        else if (keptCitation) decision[index] = "keep";
+        else decision[index] = hits.keptHits > 0 ? "keep" : "drop";
+        return;
+      }
+      if (unit.kind === "bracket") {
+        if (fullyRemoved) decision[index] = "drop";
+        else if (hits.keptHits > 0) decision[index] = "keep";
+        else if (hits.removedHits > 0) decision[index] = "drop";
+        else decision[index] = keptCitation ? "keep" : "drop";
+        return;
+      }
+      if (unit.kind === "word") {
+        if (hits.keptHits > 0 && hits.keptHits >= hits.removedHits) decision[index] = "keep";
+        else if (hits.removedHits > 0) decision[index] = "drop";
+        else if (fullyRemoved) decision[index] = "drop";
+        else decision[index] = "open";
+        return;
+      }
+      if (hits.removedHits > 0 && hits.keptHits === 0) decision[index] = "drop";
+      else if (hits.keptHits > 0) decision[index] = "keep";
+      else if (fullyRemoved) decision[index] = "drop";
     });
+    // Unmapped words in a mixed interval follow the removed scaffold beside them.
+    units.forEach((unit, index) => {
+      if (decision[index] !== "open" || unit.kind !== "word") return;
+      const label = /^(?:SCOPE|SWEEP|LIMBS|BEARING|ACTS|ACTOR|ACTION|OBJECT|PROCEEDING)$/.test(text.slice(unit.start, unit.end));
+      if (label) {
+        decision[index] = "drop";
+        return;
+      }
+      let prev = index - 1;
+      while (prev >= 0 && units[prev]!.kind === "other") prev -= 1;
+      let next = index + 1;
+      while (next < units.length && units[next]!.kind === "other") next += 1;
+      const prevDrop = prev >= 0 && decision[prev] === "drop";
+      const nextDrop = next < units.length && decision[next] === "drop";
+      decision[index] = prevDrop && nextDrop ? "drop" : "keep";
+    });
+    units.forEach((unit, index) => {
+      if (decision[index] === "drop") dropUnit(unit);
+      else if (decision[index] === "open" && unit.kind === "other") {
+        const prevDrop = index > 0 && decision[index - 1] === "drop";
+        const nextDrop = index + 1 < units.length && decision[index + 1] === "drop";
+        if (prevDrop || nextDrop) {
+          const ch = text[unit.start] ?? "";
+          if (ch === "|" || /\s/.test(ch) || ch === ":") dropUnit(unit);
+        }
+      }
+    });
+  };
+  let lineStart = 0;
+  while (lineStart <= text.length) {
+    let lineEnd = lineStart;
+    while (lineEnd < text.length && text[lineEnd] !== "\n") lineEnd += 1;
+    const anchors: number[] = [];
+    for (let at = lineStart; at < lineEnd; at += 1) if (anchor[at] === 1) anchors.push(at);
+    if (anchors.length > 0) {
+      const first = anchors[0]!;
+      const last = anchors[anchors.length - 1]!;
+      const firstOrigin = map[first]!;
+      const lastOrigin = map[last]!;
+      const covered = lineHasRemoval(removed, carry.text, firstOrigin) && (derived || lineDerivedFromCarry(carry.text, text, map, removed, lineStart, lineEnd, firstOrigin));
+      if (covered) {
+        for (let at = lineStart; at < lineEnd; at += 1) lineCoveredAt[at] = 1;
+        applySegment(lineStart, first, originalLineStart(firstOrigin), firstOrigin);
+        applySegment(last + 1, lineEnd, lastOrigin + 1, originalLineEnd(lastOrigin));
+        for (let k = 0; k + 1 < anchors.length; k += 1) {
+          const left = anchors[k]!;
+          const right = anchors[k + 1]!;
+          if (right === left + 1 && map[right] === map[left]! + 1) continue;
+          const from = map[left]! + 1;
+          const to = map[right]!;
+          if (to < from) continue;
+          applySegment(left + 1, right, from, to);
+        }
+      }
+    } else {
+      // No kept anchor. If the aligned characters of this line all fall in one removed original line, drop the line.
+      let removedHits = 0;
+      let keptHits = 0;
+      for (let at = lineStart; at < lineEnd; at += 1) {
+        const origin = map[at] ?? -1;
+        if (origin < 0 || carry.text[origin] !== text[at]) continue;
+        if (removed[origin] === 1) removedHits += 1;
+        else keptHits += 1;
+      }
+      let letters = 0;
+      for (let at = lineStart; at < lineEnd; at += 1) if (/[A-Za-z0-9]/.test(text[at] ?? "")) letters += 1;
+      const lineText = text.slice(lineStart, lineEnd);
+      if (derived && removedHits > 0 && keptHits === 0 && (removedHits >= letters * 0.8 || rewrittenPlaceholder(lineText))) {
+        for (let at = lineStart; at < lineEnd; at += 1) {
+          drop[at] = 1;
+          lineCoveredAt[at] = 1;
+        }
+      }
+    }
+    if (lineEnd >= text.length) break;
+    lineStart = lineEnd + 1;
   }
-  return { text: next, spans: shifted };
+  const keptChars: string[] = [];
+  const oldToNew = new Int32Array(text.length + 1);
+  const covered: boolean[] = [];
+  let lineCovered = false;
+  for (let index = 0; index < text.length; index += 1) {
+    oldToNew[index] = keptChars.length;
+    const ch = text[index] ?? "";
+    if (ch === "\n") {
+      covered.push(lineCovered);
+      lineCovered = false;
+      keptChars.push(ch);
+      continue;
+    }
+    if (lineCoveredAt[index] === 1) lineCovered = true;
+    if (drop[index] === 1) continue;
+    keptChars.push(ch);
+  }
+  oldToNew[text.length] = keptChars.length;
+  covered.push(lineCovered);
+  const shifted = spans.flatMap((span) => {
+    const start = oldToNew[Math.max(0, Math.min(span.start, text.length))] ?? 0;
+    const end = oldToNew[Math.max(0, Math.min(span.end, text.length))] ?? 0;
+    if (end <= start) return [];
+    return [{ start, end }];
+  });
+  return { text: keptChars.join(""), spans: shifted, covered };
+}
+
+/** The served text still carries most of the original answer's kept characters. */
+function derivedFromCarry(before: string, after: string, map: Int32Array, removed: Uint8Array): boolean {
+  let kept = 0;
+  let matched = 0;
+  const seen = new Uint8Array(before.length);
+  for (let index = 0; index < before.length; index += 1) {
+    if (removed[index] === 0 && /[A-Za-z0-9]/.test(before[index] ?? "")) kept += 1;
+  }
+  for (let index = 0; index < after.length; index += 1) {
+    const origin = map[index] ?? -1;
+    if (origin < 0 || seen[origin] === 1) continue;
+    if (removed[origin] === 0 && before[origin] === after[index] && /[A-Za-z0-9]/.test(before[origin] ?? "")) {
+      seen[origin] = 1;
+      matched += 1;
+    }
+  }
+  return kept === 0 || matched >= kept * 0.6;
+}
+
+/** A served line still comes from one original line when its aligned characters sit on that line and some of them were removed there. */
+function lineDerivedFromCarry(before: string, after: string, map: Int32Array, removed: Uint8Array, lineStart: number, lineEnd: number, anchorOrigin: number): boolean {
+  let start = anchorOrigin;
+  while (start > 0 && before[start - 1] !== "\n") start -= 1;
+  let end = anchorOrigin;
+  while (end < before.length && before[end] !== "\n") end += 1;
+  let removedHits = 0;
+  let outside = 0;
+  for (let at = lineStart; at < lineEnd; at += 1) {
+    const origin = map[at] ?? -1;
+    if (origin < 0 || before[origin] !== after[at]) continue;
+    if (origin < start || origin >= end) outside += 1;
+    else if (removed[origin] === 1) removedHits += 1;
+  }
+  return removedHits > 0 && outside === 0;
+}
+
+function lineHasRemoval(removed: Uint8Array, text: string, origin: number): boolean {
+  let start = origin;
+  while (start > 0 && text[start - 1] !== "\n") start -= 1;
+  let end = origin;
+  while (end < text.length && text[end] !== "\n") end += 1;
+  for (let index = start; index < end; index += 1) if (removed[index] === 1) return true;
+  return false;
+}
+
+function tidyCoveredLine(line: string): Tracked {
+  const state: Tracked = { text: line, origin: [...line].map((_, cursor) => cursor) };
+  if (isMarkdownTableRow(line)) return state;
+  return tidyTracked(state);
 }
 
 /**
@@ -1250,9 +1655,9 @@ function dropCarriedPipes(text: string, spans: PlaceholderSpan[]): { text: strin
  * and citations stay. A line with none of these labels, and no recorded placeholder,
  * is returned unchanged.
  */
-export function stripServedDraftLabels(text: string, placeholderSpans: readonly PlaceholderSpan[] = []): string {
+export function stripServedDraftLabels(text: string, placeholderSpans: readonly PlaceholderSpan[] = [], carry: ScaffoldCarry | null = null): string {
   const original = String(text ?? "").replace(/\r\n/g, "\n");
-  const prepared = dropCarriedPipes(original, [...placeholderSpans]);
+  const prepared = dropCarriedSpans(original, [...placeholderSpans], carry);
   const source = prepared.text;
   const carriedSpans = prepared.spans;
   const lines = source.split("\n");
@@ -1261,8 +1666,9 @@ export function stripServedDraftLabels(text: string, placeholderSpans: readonly 
   let sourceAt = 0;
   let outputAt = 0;
   let changed = source !== original;
-  for (const line of lines) {
-    const stripped = stripScaffoldLine(line);
+  for (let lineIndex = 0; lineIndex < lines.length; lineIndex += 1) {
+    const line = lines[lineIndex] ?? "";
+    const stripped = prepared.covered[lineIndex] ? tidyCoveredLine(line) : stripScaffoldLine(line);
     if (stripped.text !== line) changed = true;
     for (const span of carriedSpans) {
       if (span.start < sourceAt || span.end > sourceAt + line.length) continue;

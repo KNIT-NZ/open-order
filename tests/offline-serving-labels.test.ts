@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { THREE_PART_BOTTOM_LINE_ENV } from "../lib/ai/three-part-bottom-line";
 import { runAnswerRoute } from "../lib/open-order/answer-route";
-import { stripServedDraftLabels } from "../lib/p807cq/q04-prompt";
-import { QUOTE, answerDraft, askRoute, eventPayloads, type AskInput } from "./answer-route-harness";
+import { snapshotScaffoldText, stripServedDraftLabels } from "../lib/p807cq/q04-prompt";
+import { QUOTE, answerDraft, askRoute, authority, eventPayloads, type AskInput } from "./answer-route-harness";
 
 const SENTENCE = `${QUOTE} [SO 1]`;
 const CONDITION = "CONDITION 1: a violet lantern vote on the motion | matching sources: [SO 1]";
@@ -1150,4 +1150,137 @@ test("a quoted recorded placeholder directly after a provision belongs to the so
     stripServedDraftLabels(`SCOPE a provision"[citation not verified]": ${sentence}`),
     sentence,
   );
+});
+
+test("a slot word after a sentence mark stays when the line has no scaffold", () => {
+  assert.equal(
+    stripServedDraftLabels("The House may sit. OBJECT of the motion [SO 50]"),
+    "The House may sit. OBJECT of the motion [SO 50]",
+  );
+  assert.equal(
+    stripServedDraftLabels("May the House sit? OBJECT of the motion [SO 50]"),
+    "May the House sit? OBJECT of the motion [SO 50]",
+  );
+});
+
+test("a bold checked sentence followed by a separator stays", () => {
+  const field = "SWEEP SO 50: LIMBS the clock is 10 a.m. ";
+  assert.equal(stripServedDraftLabels(`${field}**The House may sit.** | [SO 50]`), "**The House may sit.** [SO 50]");
+  assert.equal(stripServedDraftLabels(`${field}**The House may sit.**, [SO 50]`), "**The House may sit.**, [SO 50]");
+  assert.equal(stripServedDraftLabels(`${field}**The House may sit.**; [SO 50]`), "**The House may sit.**; [SO 50]");
+  assert.equal(
+    stripServedDraftLabels("ACTION The Speaker may suspend **The House may sit.** | in an emergency."),
+    "The Speaker may suspend **The House may sit.** | in an emergency.",
+  );
+});
+
+test("a verdict marker pair inside the verdict stays with the verdict and an unclosed marker does not hold the next sentence", () => {
+  assert.equal(
+    stripServedDraftLabels('SCOPE SR 1: same act because both "suspend" The sitting. The House may sit. [SO 50]'),
+    "The House may sit. [SO 50]",
+  );
+  assert.equal(
+    stripServedDraftLabels('SCOPE SR 1: same act because "both suspend the sitting. The House may sit. [SO 50]'),
+    "The House may sit. [SO 50]",
+  );
+  assert.equal(
+    stripServedDraftLabels("SCOPE SR 1: same act because **both suspend the sitting. The House may sit. [SO 50]"),
+    "The House may sit. [SO 50]",
+  );
+});
+
+test("checked prose after a residue pipe stays", () => {
+  const speaker = "The Speaker may suspend the sitting in an emergency.";
+  assert.equal(
+    stripServedDraftLabels(`${speaker} SWEEP SO 50: BEARING applies | The House may sit. [SO 50]`),
+    `${speaker} The House may sit. [SO 50]`,
+  );
+});
+
+test("the carried span list removes a later residue slot from a shortened line", () => {
+  const original = "SWEEP SO 50: LIMBS the clock is 10 a.m. SO 50. BEARING applies [SO 50]";
+  const carry = snapshotScaffoldText(original);
+  assert.equal(stripServedDraftLabels("SO 50. BEARING applies [SO 50]", [], carry), "[SO 50]");
+  const tail = "SWEEP SO 50: LIMBS the clock is 10 a.m. | The Speaker may suspend the sitting in an emergency. BEARING applies [SO 50]";
+  assert.equal(stripServedDraftLabels("BEARING applies [SO 50]", [], snapshotScaffoldText(tail)), "[SO 50]");
+});
+
+test("the carried span list removes a label after a list marker and a rewritten source label", () => {
+  const speaker = "The Speaker may suspend the sitting in an emergency.";
+  const listed = `- SCOPE SR 1: ${speaker} [SO 50]`;
+  assert.equal(stripServedDraftLabels(listed, [], snapshotScaffoldText(listed)), `- ${speaker} [SO 50]`);
+  const bracket = `${speaker} SCOPE [Speaker ruling 1/2]: same act [SO 50]`;
+  assert.equal(
+    stripServedDraftLabels(`${speaker} SCOPE [SR 1/2]: same act [SO 50]`, [], snapshotScaffoldText(bracket)),
+    `${speaker} [SO 50]`,
+  );
+  const rewritten = "SCOPE SO 99(1)(a): source ACTOR the Speaker | ACTION suspend [SO 50]";
+  assert.equal(
+    stripServedDraftLabels("SCOPE a provision [citation not verified]: source ACTOR the Speaker | ACTION suspend [SO 50]", [], snapshotScaffoldText(rewritten)),
+    "[SO 50]",
+  );
+  const kept = `${speaker} SWEEP SO 50: LIMBS none SO 99 [SO 50]`;
+  assert.equal(
+    stripServedDraftLabels(`${speaker} a provision [SO 50]`, [], snapshotScaffoldText(kept)),
+    `${speaker} a provision [SO 50]`,
+  );
+});
+
+test("one request's carried spans do not change another request", () => {
+  const kept = "ACTION The Speaker may suspend under SO 50 | the deputy [SO 50]";
+  const residue = "SWEEP SO 50: LIMBS the clock is 10 a.m. SO 50 | The House may sit. [SO 50]";
+  const keptCarry = snapshotScaffoldText(kept);
+  const residueCarry = snapshotScaffoldText(residue);
+  assert.equal(stripServedDraftLabels("SO 50 | The House may sit. [SO 50]", [], residueCarry), "SO 50 The House may sit. [SO 50]");
+  assert.equal(
+    stripServedDraftLabels("The Speaker may suspend under SO 50 | the deputy [SO 50]", [], keptCarry),
+    "The Speaker may suspend under SO 50 | the deputy [SO 50]",
+  );
+  assert.equal(
+    stripServedDraftLabels("The Speaker may suspend under SO 50 | the deputy [SO 50]"),
+    "The Speaker may suspend under SO 50 | the deputy [SO 50]",
+  );
+});
+
+test("the draft route drops a later residue slot after a citation", async () => {
+  const text = await served(answerDraft([
+    ["Bottom line:", [`${QUOTE} [SO 1]`]],
+    ["What this means:", ["SWEEP SO 1: LIMBS the clock is 10 a.m. SO 1. BEARING applies [SO 1]"]],
+  ]));
+  assert.equal(text.includes("BEARING"), false);
+  assert.equal(text.includes("applies"), false);
+  assert.equal(text.includes("SO 1."), false);
+  assert.equal(text.includes("[SO 1]"), true);
+});
+
+test("the draft route keeps checked prose after a residue pipe", async () => {
+  const speaker = "The Speaker may suspend the sitting in an emergency.";
+  const result = await askRoute({
+    draft: answerDraft([
+      ["Bottom line:", [`${QUOTE} [SO 50]`]],
+      ["What this means:", [`${speaker} SWEEP SO 50: BEARING applies | The House may sit. [SO 50]`]],
+    ]),
+    question: "May the Speaker suspend the sitting in an emergency?",
+    authorities: [{ ...authority("SO 50", "so-50"), sectionContent: `${QUOTE} ${speaker}` }],
+    applyAnswerCheck: async (x: any) => ({ status: "clean", text: x.answer }),
+  } as AskInput);
+  const text = String(result.done.answerText);
+  assert.equal(text.includes(`${speaker} The House may sit. [SO 50]`), true);
+  assert.equal(text.includes("|"), false);
+});
+
+test("the draft route removes a source label after a list marker", async () => {
+  const speaker = "The Speaker may suspend the sitting in an emergency.";
+  const result = await askRoute({
+    draft: answerDraft([
+      ["Bottom line:", [`${QUOTE} [SO 50]`]],
+      ["What this means:", [`- SCOPE SR 1: ${speaker} [SO 50]`]],
+    ]),
+    question: "May the Speaker suspend the sitting in an emergency?",
+    authorities: [{ ...authority("SO 50", "so-50"), sectionContent: `${QUOTE} ${speaker}` }],
+    applyAnswerCheck: async (x: any) => ({ status: "clean", text: x.answer }),
+  } as AskInput);
+  const text = String(result.done.answerText);
+  assert.equal(text.includes(`- ${speaker} [SO 50]`), true);
+  assert.equal(text.includes("SCOPE"), false);
 });

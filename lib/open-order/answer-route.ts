@@ -109,7 +109,7 @@ import { browserCiteTargetMonitor, isServedAnswer, withheldAnswerText, withheldD
 import { loadEditionFacts, type EditionFacts } from "@/lib/edition-facts";
 import { producerView, servedTextVerified, type ProducerView, type VerifierInput, type VerifierResult } from "@/lib/ai/claim-support-verifier";
 import { applyP807cq, answerCheckUnavailableReport, p807NeedsRegen, p807Unavailable, textAfterP807, type P807Result } from "@/lib/p807cq/apply";
-import { buildP807Exchange, extractPart3Answer, hasThreePartHeading, isThreePartDraft, snapshotScaffoldText, stripPartScratchpad, stripServedDraftLabels } from "@/lib/p807cq/q04-prompt";
+import { buildP807Exchange, extractPart3Answer, hasThreePartHeading, isThreePartDraft, snapshotScaffoldText, stripPartScratchpad, stripServedDraftLabels, type ScaffoldCarry } from "@/lib/p807cq/q04-prompt";
 import { claimSupportRouteLines, verifierUnits } from "@/lib/open-order/claim-support-input";
 import { searchProceduralAuthorities } from "@/lib/procedural-search";
 import { createRequestSearch, mapOrdered } from "@/lib/request-search.js";
@@ -1018,11 +1018,12 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
       let send = (_event: string, _data?: unknown) => { void _event; void _data; };
       // Spans of the route-inserted placeholder, in the text they were recorded against.
       const servedPlaceholders: { anchor: string; spans: PlaceholderSpan[] } = { anchor: "", spans: [] };
+      const servedScaffold: { carry: ScaffoldCarry | null } = { carry: null };
       const servedAnswerText = (text: string) => {
         const spans = servedPlaceholders.anchor
           ? realignPlaceholderSpans(servedPlaceholders.anchor, text, servedPlaceholders.spans)
           : servedPlaceholders.spans;
-        const served = stripServedDraftLabels(text, spans);
+        const served = stripServedDraftLabels(text, spans, servedScaffold.carry);
         if (servedPlaceholders.spans.length > 0) {
           servedPlaceholders.spans = [];
           servedPlaceholders.anchor = "";
@@ -2516,7 +2517,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             noteClaimRemovals(initialPrune.removalCodes);
             // B-match (L-14): drop only the sentences whose counts fail when the rest of the line still serves.
             // The scaffold span list is taken from this text, before that removal, and mapped onto the shortened line.
-            snapshotScaffoldText(finalAnswer);
+            servedScaffold.carry = snapshotScaffoldText(finalAnswer);
             const countSentencePrune = pruneUnverifiedCountSentences({ answerText: finalAnswer, authorities: finalAuthorities });
             if (countSentencePrune.removedSentences.length > 0) {
               finalAnswer = removeEmptyAnswerSections(normalizeAnswerFormatting(countSentencePrune.prunedText));
