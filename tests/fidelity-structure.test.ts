@@ -1,10 +1,6 @@
 // Synthetic provisions only. Evaluation case identifiers are not stored here.
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { renameSync } from "node:fs";
-import path from "node:path";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
 import { checkFidelityStructure, FIDELITY_STRUCTURE_ENV } from "../lib/ai/fidelity-structure";
 
 const PARSER_ENV = "OPEN_ORDER_DEPENDENCY_PARSER";
@@ -35,12 +31,11 @@ test("the selector is off unless it is exactly 1, and off does not start the par
   }
 });
 
-test("an unready configured interpreter still withholds when, where, and other than", () => {
+test("a when, where, or other-than source is withheld when the condition is dropped", () => {
   const selector = process.env[FIDELITY_STRUCTURE_ENV];
   const parser = process.env[PARSER_ENV];
   try {
     process.env[FIDELITY_STRUCTURE_ENV] = "1";
-    process.env[PARSER_ENV] = "false";
     const when = "When several bills are committed together, the Government takes them in the order it chooses.";
     assert.equal(check("The Government takes them in the order it chooses", when).ok, false);
     assert.equal(check(when.slice(0, -1), when).ok, true);
@@ -131,6 +126,48 @@ test("the structure check keeps a faithful claim and withholds each named struct
     assert.equal(check("The Speaker must suspend the sitting except during a division and a prayer", nested).ok, false);
     assert.equal(check("The Speaker must suspend the sitting except during a division, a prayer and a count", nested).ok, true);
 
+    const participleIf = "The information provided is confidential if members agree.";
+    assert.equal(check("The information provided is confidential if members agree", participleIf).ok, true);
+    assert.equal(check("The information is confidential if members agree", participleIf).ok, true);
+    assert.equal(check("The information provided is confidential", participleIf).ok, false);
+    const papers = "The papers, provided by the Clerk, are confidential if members agree.";
+    assert.equal(check("The papers, provided by the Clerk, are confidential if members agree", papers).ok, true);
+    assert.equal(check("The papers are confidential if members agree", papers).ok, true);
+    assert.equal(check("The Clerk provided the papers", "The Clerk provided the papers.").ok, true);
+    assert.equal(check("The report was provided yesterday", "The report was provided yesterday.").ok, true);
+
+    const members = "The committee may sit provided there are three members present.";
+    assert.equal(check("The committee may sit", members).ok, false);
+    assert.equal(check("The committee may sit provided there are three members present", members).ok, true);
+    const unrest = "The Speaker must suspend the sitting provided grave disorder and unrest arise.";
+    assert.equal(check("The Speaker must suspend the sitting provided grave disorder arises", unrest).ok, false);
+    assert.equal(check("The Speaker must suspend the sitting provided grave disorder and unrest arise", unrest).ok, true);
+    const dashed = "The Speaker must suspend the sitting — provided grave disorder arises.";
+    assert.equal(check("The Speaker must suspend the sitting", dashed).ok, false);
+    assert.equal(check("The Speaker must suspend the sitting — provided grave disorder arises", dashed).ok, true);
+    const rung = "The Speaker must suspend the sitting — provided the bells are rung.";
+    assert.equal(check("The Speaker must suspend the sitting", rung).ok, false);
+    assert.equal(check("The Speaker must suspend the sitting — provided the bells are rung", rung).ok, true);
+    const present = "The Speaker must suspend the sitting — provided members are present.";
+    assert.equal(check("The Speaker must suspend the sitting", present).ok, false);
+    assert.equal(check("The Speaker must suspend the sitting — provided members are present", present).ok, true);
+
+    const both = "The Speaker must suspend the sitting provided the Speaker adjourns and suspends the sitting.";
+    assert.equal(check("The Speaker must suspend the sitting provided the Speaker adjourns", both).ok, false);
+    assert.equal(check("The Speaker must suspend the sitting provided the Speaker adjourns and suspends the sitting", both).ok, true);
+    const infinitive = "The Speaker must suspend the sitting if the House votes to adjourn and to suspend.";
+    assert.equal(check("The Speaker must suspend the sitting if the House votes to adjourn", infinitive).ok, false);
+    assert.equal(check("The Speaker must suspend the sitting if the House votes to adjourn or to suspend", "The Speaker must suspend the sitting if the House votes to adjourn or to suspend.").ok, true);
+    assert.equal(check("The Speaker must suspend the sitting if the House votes to adjourn", "The Speaker must suspend the sitting if the House votes to adjourn or to suspend.").ok, false);
+    const gerund = "The Speaker must suspend the sitting if a member keeps interrupting debate and obstructing proceedings.";
+    assert.equal(check("The Speaker must suspend the sitting if a member keeps interrupting debate", gerund).ok, false);
+    const manner = "The Speaker must suspend the sitting if a member speaks badly and offensively.";
+    assert.equal(check("The Speaker must suspend the sitting if a member speaks badly", manner).ok, false);
+    assert.equal(check("The Speaker must suspend the sitting if a member speaks loudly", "The Speaker must suspend the sitting if a member speaks loudly and rudely.").ok, false);
+    const prayers = "The Speaker must suspend the sitting except during a division and after prayers.";
+    assert.equal(check("The Speaker must suspend the sitting except during a division", prayers).ok, false);
+    assert.equal(check("The Speaker must suspend the sitting except during a division and after prayers", prayers).ok, true);
+
     const whenever = "The Speaker is responsible for ruling whenever any question arises as to the interpretation of a Standing Order.";
     assert.equal(check(whenever.slice(0, -1), whenever).ok, true);
     const where = "If the Government intends for the treaty to be implemented through a bill, the committee must draw this to the attention of the House.";
@@ -143,36 +180,19 @@ test("the structure check keeps a faithful claim and withholds each named struct
   }
 });
 
-test("a parse withholds the claim when no interpreter can parse", () => {
+test("an unready configured interpreter withholds the claim", () => {
   const selector = process.env[FIDELITY_STRUCTURE_ENV];
   const parser = process.env[PARSER_ENV];
-  const pythonPath = process.env.PYTHONPATH;
-  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-  const trees = ["cpython-3.13", "spacy-3.8.21"].map((name) => ({
-    from: path.join(root, "vendor", name),
-    aside: path.join(root, "vendor", `${name}.aside`),
-  }));
-  const moved: { from: string; aside: string }[] = [];
   try {
     process.env[FIDELITY_STRUCTURE_ENV] = "1";
     process.env[PARSER_ENV] = "false";
-    delete process.env.PYTHONPATH;
-    for (const tree of trees) {
-      renameSync(tree.from, tree.aside);
-      moved.push(tree);
-    }
     const dropped = check("The Speaker must suspend the sitting", "The Speaker must suspend the sitting if grave disorder arises.");
     assert.equal(dropped.ok, false);
     assert.deepEqual(dropped.codes, ["fidelity_unparsed"]);
     const plain = check("The bells ring at noon", "The bells ring at noon.");
     assert.equal(plain.ok, false);
     assert.deepEqual(plain.codes, ["fidelity_unparsed"]);
-    const system = spawnSync("python3", ["-c", "import spacy"], { encoding: "utf8", env: { ...process.env, PYTHONPATH: "" } });
-    assert.notEqual(system.status, 0);
   } finally {
-    for (const tree of moved.reverse()) renameSync(tree.aside, tree.from);
-    if (pythonPath === undefined) delete process.env.PYTHONPATH;
-    else process.env.PYTHONPATH = pythonPath;
     if (selector === undefined) delete process.env[FIDELITY_STRUCTURE_ENV];
     else process.env[FIDELITY_STRUCTURE_ENV] = selector;
     if (parser === undefined) delete process.env[PARSER_ENV];

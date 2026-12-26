@@ -302,8 +302,8 @@ def part_ids(tokens, node, sibling_ids):
 
 
 def conjunct_nodes(tokens, head):
-    # Direct conjuncts stay separate. A nested noun or adjective is its own part,
-    # so that joined nominal is not kept by the other words of the part it hangs from.
+    # Every conjunct inside the qualifier is its own part, including a nested
+    # infinitive, gerund, adverb or prepositional phrase.
     nodes = [head]
     seen = {head.i}
 
@@ -311,8 +311,7 @@ def conjunct_nodes(tokens, head):
         for child in kids(tokens, index):
             if child.i in seen:
                 continue
-            nested = index != head.i
-            if child.dep == "conj" and (not nested or child.pos in ("NOUN", "PROPN", "ADJ")):
+            if child.dep == "conj":
                 seen.add(child.i)
                 nodes.append(child)
             walk(child.i)
@@ -415,9 +414,9 @@ def qualifiers_of(tokens, verb):
                 for t in subtree(tokens, child.i):
                     covered.add(t.i)
         elif child.lemma == "provide" and child.dep in ("prep", "advcl", "acl"):
-            # "provided that" is a marker whose complement is the condition clause.
-            # Without that complement, a following clause is read below.
-            clause = next((item for item in kids(tokens, child.i) if item.dep in ("pcomp", "ccomp", "advcl")), None)
+            # "provided that" keeps the complement. A bare "provided" is decided
+            # from the words immediately after it, once the predicates are known.
+            clause = next((item for item in kids(tokens, child.i) if item.dep in ("pcomp", "ccomp", "advcl") and any(k.dep == "mark" and k.lemma == "that" for k in kids(tokens, child.i))), None)
             if clause:
                 add_qual(out, tokens, clause, "condition")
                 for token in subtree(tokens, child.i):
@@ -446,8 +445,8 @@ def qualifiers_of(tokens, verb):
                     add_qual(out, tokens, rel, kind)
                     for token in subtree(tokens, rel.i):
                         covered.add(token.i)
-        elif child.dep == "conj" and child.pos == "AUX":
-            # A copular continuation ("provided ... are in the Chamber") keeps the circumstance on this verb.
+        elif child.dep == "conj" and child.pos == "AUX" and not any(item.lemma == "provide" and item.i < child.i for item in tokens):
+            # A copular continuation keeps its circumstance, except where bare "provided" already names the clause.
             add_qual(out, tokens, child, "condition")
     for t in local_subtree(tokens, verb):
         if t.i in covered:
@@ -473,46 +472,6 @@ def qualifiers_of(tokens, verb):
             cleaned = [([word for word in part[0] if word != "subject"], part[1], part[2] if len(part) > 2 else "") for part in ps]
             if not opinion_only([word for part in cleaned for word in part[0]]):
                 out.append({"kind": "exception", "parts": cleaned, "carry": "attached", "at": t.i})
-        if t.lemma == "provide" and t.i != verb.i:
-            # Bare "provided" is a condition when a finite clause follows it, including
-            # a comma-joined clause and an existential ("provided there is"). The label
-            # conj or acl does not decide that. A participle ("information provided")
-            # has its subject before it, and "provided for" has no following clause.
-            if any(child.dep == "prep" and child.lemma == "for" for child in kids(tokens, t.i)) and not any(child.dep in ("pcomp", "ccomp", "advcl") for child in kids(tokens, t.i)):
-                continue
-            clause = None
-            nearest = None
-            for item in tokens:
-                if item.i <= t.i:
-                    continue
-                if item.text == ".":
-                    break
-                if item.pos not in ("VERB", "AUX") or item.i == verb.i:
-                    continue
-                if nearest is None:
-                    nearest = item
-                subject = next((k for k in kids(tokens, item.i) if k.dep in ("nsubj", "nsubjpass", "expl")), None)
-                if subject and subject.i > t.i:
-                    clause = item
-                    break
-            # A participle sits on a noun that precedes it. A following clause does not.
-            if clause is None and nearest is not None and not (t.head < t.i and t.dep in ("acl", "amod", "relcl")):
-                clause = nearest
-            if clause:
-                lemmas = []
-                texts = []
-                for item in tokens:
-                    if item.text == "." and item.i > t.i:
-                        break
-                    if t.i < item.i <= clause.i or item.head == clause.i:
-                        if item.dep in ("mark", "punct", "cc"):
-                            continue
-                        lemmas.append(item.lemma)
-                        texts.append(item.text)
-                if content_lemmas(lemmas) and not opinion_only(lemmas):
-                    out.append({"kind": "condition", "parts": [(lemmas, " ".join(texts), clause.pos)], "carry": "attached", "exclusive": False, "at": t.i})
-                    covered.add(t.i)
-                    continue
         if t.lemma == "other" and any(k.lemma == "than" for k in kids(tokens, t.i)):
             add_qual(out, tokens, t, "exception")
         if t.lemma == "apart" and any(k.lemma == "from" for k in kids(tokens, t.i)):
@@ -617,6 +576,158 @@ def condition_from_root(tokens, root, matrix):
     return {"kind": "condition", "parts": parts, "carry": "attached", "exclusive": exclusive}
 
 
+def next_content(tokens, index):
+    for token in tokens:
+        if token.i <= index or token.pos == "PUNCT" or token.dep == "punct":
+            continue
+        return token
+    return None
+
+
+def clause_after_provided(tokens, marker):
+    """The predicate of the clause that begins immediately after bare "provided".
+
+    A participle or the finite verb of providing has no such clause. A later clause
+    with its own subject is not absorbed.
+    """
+    nxt = next_content(tokens, marker.i)
+    if nxt is None:
+        return None
+    if nxt.dep == "mark" or nxt.lemma == "that":
+        nxt = next_content(tokens, nxt.i)
+        if nxt is None:
+            return None
+    if nxt.pos == "ADP" or nxt.dep in ("prep", "agent", "dative"):
+        return None
+    if nxt.pos in ("VERB", "AUX"):
+        subject = next((k for k in kids(tokens, nxt.i) if k.dep in ("nsubj", "nsubjpass", "expl")), None)
+        if subject is None or subject.i < marker.i:
+            return None
+        return nxt
+    if nxt.lemma == "there" or nxt.dep == "expl":
+        return next((token for token in tokens if token.i > nxt.i and token.lemma == "be" and token.pos in ("VERB", "AUX")), None)
+    subject = None
+    for token in tokens:
+        if token.i <= marker.i or token.pos == "PUNCT":
+            continue
+        if token.text == ".":
+            break
+        if token.pos in ("NOUN", "PROPN", "PRON") and token.lemma != "there":
+            subject = token
+            break
+    if subject is None:
+        return None
+    head = tokens[subject.head] if 0 <= subject.head < len(tokens) else None
+    if head and head.i > subject.i and head.pos in ("VERB", "AUX") and head.i != marker.i:
+        return head
+    if head and head.i > subject.i and head.pos == "NOUN" and head.dep in ("conj", "ccomp", "ROOT", "xcomp") and head.i != marker.i:
+        return head
+    for token in tokens:
+        if token.i <= subject.i:
+            continue
+        if token.text == ".":
+            break
+        if token.pos in ("VERB", "AUX") and token.i != marker.i:
+            return token
+    for token in tokens:
+        if token.i <= subject.i:
+            continue
+        if token.text == ".":
+            break
+        if token.pos == "NOUN" and token.dep in ("conj", "ccomp", "ROOT") and token.i != marker.i:
+            return token
+    return None
+
+
+def provided_condition(tokens, marker):
+    predicate = clause_after_provided(tokens, marker)
+    if predicate is None:
+        return None
+    ids = set()
+
+    def take(index):
+        for token in subtree(tokens, index):
+            if token.i > marker.i:
+                ids.add(token.i)
+
+    take(predicate.i)
+    for token in tokens:
+        if token.text == "." and marker.i < token.i:
+            break
+        if token.i <= predicate.i or token.dep != "conj":
+            continue
+        if any(item.dep == "cc" and predicate.i < item.i < token.i for item in tokens):
+            take(token.i)
+    if not ids:
+        return None
+    last = max(ids)
+    for token in tokens:
+        if marker.i < token.i <= last and token.dep != "punct" and token.text != ".":
+            ids.add(token.i)
+    nodes = [predicate]
+    seen = {predicate.i}
+    if predicate.dep == "conj":
+        head = tokens[predicate.head] if 0 <= predicate.head < len(tokens) else None
+        if head and head.i > marker.i and head.i not in seen:
+            seen.add(head.i)
+            nodes.insert(0, head)
+    for token in tokens:
+        if token.i in ids and token.dep == "conj" and token.i not in seen:
+            seen.add(token.i)
+            nodes.append(token)
+    sibling = {node.i for node in nodes}
+    owned = set()
+    for node in nodes:
+        if node.i == predicate.i:
+            continue
+        owned.update(token.i for token in tokens if token.i in part_ids(tokens, node, sibling))
+    parts = []
+    for node in nodes:
+        lemmas = []
+        texts = []
+        for token in tokens:
+            if token.i not in ids or token.dep in ("mark", "punct", "cc"):
+                continue
+            in_part = token.i in part_ids(tokens, node, sibling)
+            if node.i == predicate.i and token.i not in owned:
+                in_part = True
+            if not in_part:
+                continue
+            lemmas.append(token.lemma)
+            texts.append(token.text)
+        if content_lemmas(lemmas) and not opinion_only(lemmas):
+            parts.append((lemmas, " ".join(texts), node.pos))
+    if not parts:
+        return None
+    return {"kind": "condition", "parts": parts, "carry": "attached", "exclusive": False, "at": marker.i}
+
+
+def attach_provided(tokens, preds):
+    for marker in tokens:
+        if marker.lemma != "provide":
+            continue
+        qualifier = provided_condition(tokens, marker)
+        if not qualifier:
+            continue
+        hosts = []
+        seen = set()
+        cursor = marker.head
+        while 0 <= cursor < len(tokens) and cursor not in seen and cursor != marker.i:
+            seen.add(cursor)
+            if any(pred["verb"].i == cursor for pred in preds):
+                hosts.append(cursor)
+                break
+            cursor = tokens[cursor].head
+        if not hosts and marker.dep in ("ROOT", "conj"):
+            hosts = [pred["verb"].i for pred in preds if pred["verb"].i < marker.i and pred["verb"].lemma != "provide"]
+        for pred in preds:
+            if pred["verb"].i not in hosts:
+                continue
+            if any(item["kind"] == "condition" and item["parts"] == qualifier["parts"] for item in pred["quals"]):
+                continue
+            pred["quals"].append(qualifier)
+
+
 def analyse(text):
     tokens = parse(text)
     root, mark = root_mark(tokens)
@@ -653,6 +764,7 @@ def analyse(text):
             "tokens": tokens,
             "verb": verb,
         })
+    attach_provided(tokens, preds)
     return preds
 
 
@@ -710,7 +822,11 @@ def carry_attached(source_q, claim_pred):
         return False
     have_lemmas = [word for qualifier in same for part in qualifier["parts"] for word in part[0]]
     have_text = " ".join(part[1] for qualifier in same for part in qualifier["parts"])
-    have_content = set(content_lemmas(have_lemmas))
+    # A conjunct's words count when the claim still says them. The matrix verb
+    # token alone does not stand in for a conjunct that repeats that verb.
+    verb = claim_pred["verb"]
+    outside = [token.lemma for token in claim_pred["tokens"] if token.i != verb.i and token.pos != "PUNCT"]
+    have_content = set(content_lemmas(have_lemmas)) | set(content_lemmas(outside))
 
     def word_held(word):
         if word in have_content:

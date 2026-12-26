@@ -66,17 +66,19 @@ function interpreterHasPin(command: string): boolean {
 let selectedInterpreter: string | null = null;
 let selectedKey = "";
 
-/** The ready configured interpreter, otherwise the existing bundled lookup. */
+/** A configured interpreter is used as given. An unready one does not fall through. */
 export function parserCommand(): string {
   const configured = process.env.OPEN_ORDER_DEPENDENCY_PARSER;
-  const bundled = bundledPython();
-  const key = `${configured ?? ""}\n${bundled ?? ""}`;
-  if (selectedInterpreter && selectedKey === key) return selectedInterpreter;
-  selectedKey = key;
-  if (configured && interpreterHasPin(configured)) {
+  if (configured) {
+    if (selectedInterpreter === configured && selectedKey === configured) return configured;
+    selectedKey = configured;
     selectedInterpreter = configured;
     return configured;
   }
+  const bundled = bundledPython();
+  const key = `\n${bundled ?? ""}`;
+  if (selectedInterpreter && selectedKey === key) return selectedInterpreter;
+  selectedKey = key;
   // This branch uses vendor/cpython-3.13 and vendor/spacy-3.8.21 when those trees are present.
   // When they are absent, an unavailable parse withholds the claim.
   selectedInterpreter = interpreterHasPin("python3") ? "python3" : (bundled ?? "python3");
