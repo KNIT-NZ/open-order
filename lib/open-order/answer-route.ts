@@ -558,16 +558,38 @@ const OUTAGE_OPTIONS_ANCHOR = new Set([
   "Qualification:",
 ]);
 
-/** Blank lines immediately before and after the options line, and the section heading after it. */
-function outageOptionsAnchor(beforeBody: string): { heading: string | null; blanksBefore: number; blanksAfter: number } | null {
+type OutageOptionsPlace = {
+  heading: string | null;
+  /** Non-blank lines before the options line. */
+  prefix: string[];
+  /** Non-blank lines of the section that followed the options line, after its heading. */
+  content: string[];
+  blanksBefore: number;
+  blanksAfter: number;
+};
+
+/** The heading after marked-heading canonicalisation, compared without a trailing colon. */
+function sectionHeadingKey(line: string): string {
+  return canonicalizeMarkedHeadings(line).trim().replace(/\s*:\s*$/, "").replace(/\s+/g, " ").toLowerCase();
+}
+
+function sameSectionHeading(line: string, heading: string): boolean {
+  const key = sectionHeadingKey(line);
+  return key !== "" && key === sectionHeadingKey(heading);
+}
+
+/** Blank lines around the options line, the following heading, and that section's content. */
+function outageOptionsAnchor(beforeBody: string): OutageOptionsPlace | null {
   const lines = beforeBody.split("\n");
   const at = lines.findIndex((line) => line.trim() === OUTAGE_OPTIONS_LINE);
   if (at < 0) return null;
+  const prefix = lines.slice(0, at).map((line) => line.trim()).filter(Boolean);
   let blanksBefore = 0;
   for (let index = at - 1; index >= 0 && lines[index].trim() === ""; index -= 1) blanksBefore += 1;
   let blanksAfter = 0;
   let heading: string | null = null;
-  for (let index = at + 1; index < lines.length; index += 1) {
+  let index = at + 1;
+  for (; index < lines.length; index += 1) {
     if (lines[index].trim() === "") {
       blanksAfter += 1;
       continue;
@@ -575,7 +597,16 @@ function outageOptionsAnchor(beforeBody: string): { heading: string | null; blan
     if (OUTAGE_OPTIONS_ANCHOR.has(lines[index].trim())) heading = lines[index].trim();
     break;
   }
-  return { heading, blanksBefore, blanksAfter };
+  const content: string[] = [];
+  if (heading) {
+    for (let cursor = index + 1; cursor < lines.length; cursor += 1) {
+      const trimmed = lines[cursor].trim();
+      if (!trimmed) continue;
+      if (OUTAGE_OPTIONS_ANCHOR.has(trimmed)) break;
+      content.push(trimmed);
+    }
+  }
+  return { heading, prefix, content, blanksBefore, blanksAfter };
 }
 
 function outageOptionsBlock(blanksBefore: number, blanksAfter: number): string[] {
@@ -586,29 +617,55 @@ function outageOptionsBlock(blanksBefore: number, blanksAfter: number): string[]
   ];
 }
 
+/** Index of the following section's first content line, after the lines that stood before the options line. */
+function followingSectionContent(lines: string[], prefix: string[], content: string[]): number {
+  if (content.length === 0) return -1;
+  let cursor = 0;
+  for (const expected of prefix) {
+    let found = -1;
+    for (let index = cursor; index < lines.length; index += 1) {
+      if (lines[index].trim() === expected) {
+        found = index;
+        break;
+      }
+    }
+    if (found < 0) break;
+    cursor = found + 1;
+  }
+  for (let index = cursor; index < lines.length; index += 1) {
+    if (lines[index].trim() === content[0]) return index;
+  }
+  return -1;
+}
+
+function placeOutageOptions(lines: string[], at: number, place: OutageOptionsPlace): string {
+  let start = at;
+  while (start > 0 && lines[start - 1].trim() === "") start -= 1;
+  // A block at the start of the body would add a blank the notice join also adds.
+  const placed = outageOptionsBlock(start === 0 ? 0 : place.blanksBefore, place.blanksAfter);
+  lines.splice(start, at - start, ...placed);
+  return lines.join("\n");
+}
+
 /**
  * The answer check sees the outage draft with the fixed options line removed.
- * Put that line back once, immediately before the section heading that followed it,
- * or at the end when it was last, with the same surrounding blank lines.
+ * Put that line back once, immediately before the section heading that followed it.
+ * A bold or colon-less form of that heading still anchors it. When the heading is
+ * gone, the line stands before that section's content, or at the end when the
+ * content is gone too. The blank lines around the line stay.
  */
 function restoredOutageOptionsLine(beforeBody: string, replacement: string): string {
   const place = outageOptionsAnchor(beforeBody);
   if (!place) return replacement;
   const lines = replacement.split("\n").filter((line) => line.trim() !== OUTAGE_OPTIONS_LINE);
-  const block = outageOptionsBlock(place.blanksBefore, place.blanksAfter);
   if (place.heading) {
-    const headingAt = lines.findIndex((line) => line.trim() === place.heading);
-    if (headingAt >= 0) {
-      let start = headingAt;
-      while (start > 0 && lines[start - 1].trim() === "") start -= 1;
-      // A block at the start of the body would add a blank the notice join also adds.
-      const placed = start === 0 ? outageOptionsBlock(0, place.blanksAfter) : block;
-      lines.splice(start, headingAt - start, ...placed);
-      return lines.join("\n");
-    }
+    const headingAt = lines.findIndex((line) => sameSectionHeading(line, place.heading ?? ""));
+    if (headingAt >= 0) return placeOutageOptions(lines, headingAt, place);
+    const contentAt = followingSectionContent(lines, place.prefix, place.content);
+    if (contentAt >= 0) return placeOutageOptions(lines, contentAt, place);
   }
   while (lines.length > 0 && lines[lines.length - 1].trim() === "") lines.pop();
-  lines.push(...block);
+  lines.push(...outageOptionsBlock(place.blanksBefore, place.blanksAfter));
   return lines.join("\n");
 }
 
@@ -3773,20 +3830,15 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                   const restored: string[] = [];
                   const prunedLines = prunedBody.split("\n");
                   const sourceLines = next.split("\n");
-                  const optionsAt = sourceLines.findIndex((line) => line.trim() === OUTAGE_OPTIONS_LINE);
-                  const optionBlank = new Set<number>();
-                  if (optionsAt >= 0) {
-                    for (let index = optionsAt - 1; index >= 0 && sourceLines[index].trim() === ""; index -= 1) optionBlank.add(index);
-                    for (let index = optionsAt + 1; index < sourceLines.length && sourceLines[index].trim() === ""; index += 1) optionBlank.add(index);
-                  }
                   let cursor = 0;
-                  sourceLines.forEach((line, index) => {
+                  sourceLines.forEach((line) => {
                     if (routeOutageLine(line)) {
                       restored.push(line);
                       return;
                     }
+                    // Blank lines between sections stay, including those around the options line.
                     if (!line.trim()) {
-                      if (optionBlank.has(index)) restored.push(line);
+                      restored.push(line);
                       return;
                     }
                     while (cursor < prunedLines.length && !prunedLines[cursor].trim()) cursor += 1;

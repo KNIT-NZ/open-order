@@ -350,6 +350,122 @@ test("an options line that was last stays last when the replacement appends a se
   });
 });
 
+const MEANING = `The sitting resumes when the Speaker so decides. [SO 1]`;
+
+function blanksBeforeHeading(text: string, heading: string): number {
+  const lines = text.split("\n");
+  const at = lines.findIndex((line) => line.trim() === heading);
+  if (at < 0) return -1;
+  let blanks = 0;
+  for (let index = at - 1; index >= 0 && lines[index].trim() === ""; index -= 1) blanks += 1;
+  return blanks;
+}
+
+test("a replacement that returns the following heading in bold keeps the options line before it", async () => {
+  const draft = anchoredOutageDraft();
+  await withSelector("1", async () => {
+    const keptShape = await keptOutageShape(draft);
+    const bold = String((await askRoute({
+      draft,
+      question: "May the House suspend the sitting?",
+      incident: true,
+      adjudicator: "throw",
+      applyAnswerCheck: async (input) => ({
+        status: EDITED_STATUS,
+        text: input.answer.replace(/^What this means:$/m, "**What this means:**"),
+      }),
+    })).done.answerText);
+    assert.deepEqual(optionsShape(bold), keptShape);
+    assert.equal(bold.includes("**What this means:**"), false);
+    assert.equal(bold.includes(OUTAGE_NOTICE_SECTION), true);
+    assert.equal(bold.includes(OUTAGE_DRAFT_MARKER), true);
+  });
+});
+
+test("a replacement that returns the following heading without its colon keeps the options line before it", async () => {
+  const draft = anchoredOutageDraft();
+  await withSelector("1", async () => {
+    const keptShape = await keptOutageShape(draft);
+    const bare = String((await askRoute({
+      draft,
+      question: "May the House suspend the sitting?",
+      incident: true,
+      adjudicator: "throw",
+      applyAnswerCheck: async (input) => ({
+        status: EDITED_STATUS,
+        text: input.answer.replace(/^What this means:$/m, "What this means"),
+      }),
+    })).done.answerText);
+    const shape = optionsShape(bare);
+    assert.equal(shape.copies, 1);
+    assert.equal(shape.blanksBefore, keptShape.blanksBefore);
+    assert.equal(shape.blanksAfter, keptShape.blanksAfter);
+    assert.equal(shape.heading, "What this means");
+    assert.equal(bare.includes(OUTAGE_NOTICE_SECTION), true);
+    assert.equal(bare.includes(OUTAGE_DRAFT_MARKER), true);
+  });
+});
+
+test("a replacement that removes the following heading keeps the options line before that section", async () => {
+  const draft = answerDraft([
+    ["Bottom line:", [SENTENCE]],
+    ["Your options:", ["- Ask the Speaker. [SO 1]"]],
+    ["What this means:", [MEANING]],
+  ]);
+  await withSelector("1", async () => {
+    const removed = String((await askRoute({
+      draft,
+      question: "May the House suspend the sitting?",
+      incident: true,
+      adjudicator: "throw",
+      applyAnswerCheck: async (input) => {
+        const lines = input.answer.split("\n");
+        const at = lines.findIndex((line) => line.trim() === "What this means:");
+        if (at >= 0) lines.splice(at, 1);
+        return { status: EDITED_STATUS, text: lines.join("\n") };
+      },
+    })).done.answerText);
+    const shape = optionsShape(removed);
+    assert.equal(shape.copies, 1);
+    assert.equal(shape.heading, MEANING);
+    assert.equal(removed.includes("What this means"), false);
+    assert.equal(removed.indexOf(SENTENCE) < removed.indexOf(OUTAGE_OPTIONS_LINE), true);
+    assert.equal(removed.indexOf(OUTAGE_OPTIONS_LINE) < removed.indexOf(MEANING), true);
+    assert.equal(removed.includes(OUTAGE_NOTICE_SECTION), true);
+    assert.equal(removed.includes(OUTAGE_DRAFT_MARKER), true);
+  });
+});
+
+test("a later prune of uncited prose keeps the blank lines between other sections", async () => {
+  const draft = answerDraft([
+    ["Bottom line:", [SENTENCE]],
+    ["What this means:", [SENTENCE]],
+    ["Risks or constraints:", [SENTENCE]],
+    ["Your options:", ["- Ask the Speaker. [SO 1]"]],
+  ]);
+  const ask = (replace: boolean) => askRoute({
+    draft,
+    question: "May the House suspend the sitting?",
+    incident: true,
+    adjudicator: "throw",
+    applyAnswerCheck: async (input) => replace
+      ? { status: EDITED_STATUS, text: `An unchecked sentence sits before the sections.\n${input.answer}` }
+      : { status: "clean", text: input.answer },
+  });
+  await withSelector("1", async () => {
+    const kept = String((await ask(false)).done.answerText);
+    const pruned = String((await ask(true)).done.answerText);
+    assert.equal(blanksBeforeHeading(kept, "What this means:") > 0, true);
+    assert.equal(blanksBeforeHeading(kept, "Risks or constraints:") > 0, true);
+    assert.equal(blanksBeforeHeading(pruned, "What this means:"), blanksBeforeHeading(kept, "What this means:"));
+    assert.equal(blanksBeforeHeading(pruned, "Risks or constraints:"), blanksBeforeHeading(kept, "Risks or constraints:"));
+    assert.deepEqual(optionsShape(pruned), optionsShape(kept));
+    assert.equal(pruned.includes("before the sections"), false);
+    assert.equal(pruned.includes(OUTAGE_NOTICE_SECTION), true);
+    assert.equal(pruned.includes(OUTAGE_DRAFT_MARKER), true);
+  });
+});
+
 test("uncited prose added after the check is removed only when the selector is on", async () => {
   const draft = answerDraft([["Bottom line:", [SENTENCE]]]);
   const edited = [
