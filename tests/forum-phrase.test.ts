@@ -42,6 +42,35 @@ const speak = [
   token(8, "?", "?", "PUNCT", ".", "punct", 3, "PunctType=Peri"),
 ];
 
+function onNoun(tokens: Token[], hostLemma: string, noun: string, lemma: string, pos: string): Token[] {
+  const kept = tokens.filter((item) => item.lemma !== "?");
+  const host = [...kept].reverse().find((item) => item.lemma === hostLemma) ?? kept[0];
+  const root = kept.find((item) => item.dep === "ROOT") ?? kept[0];
+  let i = Math.max(...kept.map((item) => item.i)) + 1;
+  const prep = i;
+  const next = [token(i, "in", "in", "ADP", "IN", "prep", host.i)];
+  i += 1;
+  next.push(token(i, "the", "the", "DET", "DT", "det", i + 1, "Definite=Def|PronType=Art"));
+  i += 1;
+  next.push(token(i, noun, lemma, pos, pos === "PROPN" ? "NNP" : "NN", "pobj", prep, "Number=Sing"));
+  i += 1;
+  next.push(token(i, "?", "?", "PUNCT", ".", "punct", root.i, "PunctType=Peri"));
+  return [...kept, ...next];
+}
+
+function plainIn(tokens: Token[], lemma: string): Token[] {
+  const kept = tokens.filter((item) => item.lemma !== "?");
+  const root = kept.find((item) => item.dep === "ROOT") ?? kept[0];
+  let i = Math.max(...kept.map((item) => item.i)) + 1;
+  const prep = i;
+  const next = [
+    token(i, "in", "in", "ADP", "IN", "prep", root.i),
+    token(i + 1, lemma, lemma, "NOUN", "NN", "pobj", prep, "Number=Sing"),
+    token(i + 2, "?", "?", "PUNCT", ".", "punct", root.i, "PunctType=Peri"),
+  ];
+  return [...kept, ...next];
+}
+
 function withPlace(tokens: Token[], noun: string, lemma: string, pos: string): Token[] {
   const kept = tokens.filter((item) => item.lemma !== "?");
   let i = Math.max(...kept.map((item) => item.i)) + 1;
@@ -67,6 +96,10 @@ const SPEAK_HOUSE = "May a member speak once to a question in the House?";
 const SPEAK_COMMITTEE = "May a member speak once to a question in committee?";
 const COMMITTED = "May a member debate the question on a motion?";
 const UNSUPPLIED = "May a member debate the question on a motion tomorrow night?";
+const DEBATE_OBJECT_HOUSE = "May a member debate the question in the House on a motion?";
+const SPEAK_OBJECT_COMMITTEE = "May a member speak once to a question in committee?";
+const SPEAK_OBJECT_CHAMBER = "May a member speak once to a question in the Chamber?";
+const DEBATE_DETAIL = "May a member debate the question on a motion in detail?";
 
 const questions = [
   { question: DEBATE, tokens: debate },
@@ -76,6 +109,10 @@ const questions = [
   { question: SPEAK_HOUSE, tokens: withPlace(speak, "House", "house", "PROPN") },
   { question: SPEAK_COMMITTEE, tokens: withPlace(speak, "committee", "committee", "NOUN") },
   { question: COMMITTED, tokens: withPlace(debate, "House", "house", "PROPN") },
+  { question: DEBATE_OBJECT_HOUSE, tokens: onNoun(debate, "question", "House", "house", "PROPN") },
+  { question: SPEAK_OBJECT_COMMITTEE, tokens: onNoun(speak, "question", "committee", "committee", "NOUN") },
+  { question: SPEAK_OBJECT_CHAMBER, tokens: onNoun(speak, "question", "Chamber", "chamber", "PROPN") },
+  { question: DEBATE_DETAIL, tokens: plainIn(debate, "detail") },
 ];
 
 function parserReady(command: string): boolean {
@@ -117,6 +154,15 @@ test("a forum phrase keeps the act unless its stored forum contradicts", () => {
       const overridden = read(COMMITTED);
       assert.deepEqual(overridden.acts, ["pa-125"], mode ?? "parser");
       assert.deepEqual(overridden.units, [], mode ?? "parser");
+
+      assert.deepEqual(read(DEBATE_OBJECT_HOUSE), plain, mode ?? "parser");
+      const nested = read(SPEAK_OBJECT_COMMITTEE);
+      assert.deepEqual(nested.acts, ["pa-05"], mode ?? "parser");
+      assert.deepEqual(nested.units, [], mode ?? "parser");
+      assert.deepEqual(read(SPEAK_OBJECT_CHAMBER), spoken, mode ?? "parser");
+      const limiting = read(DEBATE_DETAIL);
+      assert.deepEqual(limiting.acts, ["pa-125"], mode ?? "parser");
+      assert.deepEqual(limiting.units, [], mode ?? "parser");
     }
     process.env[PARSER_ENV] = "false";
     delete process.env[EXTRA_ENV];
