@@ -12,7 +12,7 @@ import inventoryData from "@/lib/ai/procedural-act-inventory.json";
 const STORED_PLACES = new Set<string>(storedPlaces);
 
 export type Modifier = { lemma: string; kind: string; head?: string; modifiers?: Modifier[]; parts?: string[] };
-export type NounPhrase = { text: string; head: string; modifiers: Modifier[] };
+export type NounPhrase = { text: string; head: string; modifiers: Modifier[]; parts?: string[] };
 export type Predicate = { lemma: string; voice: string; polarity: string; tense: string; wrapper?: string; nominal?: string };
 export type Circumstance = {
   relation: string;
@@ -26,6 +26,7 @@ export type Circumstance = {
   distinguishing?: boolean;
   required?: boolean;
   modality?: string;
+  unlisted?: boolean;
 };
 export type Reading = {
   text: string;
@@ -42,6 +43,7 @@ export type Reading = {
   complements?: string[];
   manner?: string[];
   outside?: boolean;
+  governingForum?: string | null;
   /** Question text is not in the committed dependency file. A supplied extra tree for a committed question stays off. */
   openForum?: boolean;
 };
@@ -901,15 +903,7 @@ function depPhrase(tokens: DepToken[], head: DepToken): NounPhrase {
         const nested = depPhrase(tokens, object);
         const attachment = { lemma: nested.head, kind: depLemma(child), modifiers: nested.modifiers, parts: nested.parts };
         modifiers.push(attachment);
-        for (const modifier of nested.modifiers) if (!modifiers.includes(modifier)) modifiers.push(modifier);
-      }
-    }
-    if (nestedPlaces && (child.dep === "relcl" || child.dep === "acl")) {
-      const where = depKids(tokens, child.i).find((tok) => depLemma(tok) === "where");
-      const subject = depKids(tokens, child.i).find((tok) => tok.dep === "nsubj" || tok.dep === "nsubjpass");
-      if (where && subject) {
-        const nested = depPhrase(tokens, subject);
-        modifiers.push({ lemma: nested.head, kind: "where", modifiers: nested.modifiers, parts: nested.parts });
+        if (nestedPlaces) for (const modifier of nested.modifiers) if (!modifiers.includes(modifier)) modifiers.push(modifier);
       }
     }
   }
@@ -1703,6 +1697,60 @@ function attachmentForum(modifier: Modifier, catalog: Catalog, resolveBare: bool
   return null;
 }
 
+function listedPlace(lemma: string, catalog: Catalog): boolean {
+  const folded = foldedName(lemma);
+  const named = Boolean(folded) && catalog.houseOwnNames.some((name) => foldedName(name).split(" ").includes(folded));
+  return STORED_PLACES.has(lemma) || catalog.forumByHead.has(lemma) || named || Boolean(bareForum(lemma, catalog));
+}
+
+function forumInside(tokens: DepToken[], clause: DepToken, catalog: Catalog): string | null {
+  for (const child of depKids(tokens, clause.i)) {
+    if (child.dep !== "prep" || !placeAttachment(depLemma(child))) continue;
+    const object = depKids(tokens, child.i).find((tok) => tok.dep === "pobj" || tok.dep === "pcomp");
+    if (!object) continue;
+    const forum = depForum(depPhrase(tokens, object), catalog, true);
+    if (forum) return forum;
+  }
+  const subject = depKids(tokens, clause.i).find((tok) => tok.dep === "nsubj" || tok.dep === "nsubjpass");
+  if (!subject) return null;
+  return depForum(depPhrase(tokens, subject), catalog, true);
+}
+
+function limitingModifier(modifier: Modifier, catalog: Catalog): boolean {
+  if (!placeAttachment(modifier.kind)) return (modifier.modifiers ?? []).some((child) => limitingModifier(child, catalog));
+  if (attachmentForum(modifier, catalog, true, true)) return false;
+  if (listedPlace(modifier.lemma, catalog)) return false;
+  return true;
+}
+
+function noteUnlisted(tokens: DepToken[], circumstances: Circumstance[], subject: NounPhrase | null, objects: NounPhrase[], catalog: Catalog): void {
+  for (const clause of tokens) {
+    if (clause.dep !== "relcl" && clause.dep !== "acl" && clause.dep !== "advcl") continue;
+    if (!depKids(tokens, clause.i).some((tok) => depLemma(tok) === "where")) continue;
+    const forum = forumInside(tokens, clause, catalog);
+    circumstances.push({
+      relation: "where",
+      predicate: null,
+      noun_phrases: [],
+      forum,
+      voteKind: null,
+      voteClosed: false,
+      occurring: false,
+      unlisted: !forum,
+    });
+  }
+  for (const scene of circumstances) {
+    if (scene.unlisted || !placeAttachment(scene.relation) || scene.forum) continue;
+    if (scene.noun_phrases.some((phrase) => listedPlace(phrase.head, catalog) || phrase.modifiers.some((modifier) => Boolean(attachmentForum(modifier, catalog, true, true))))) continue;
+    if (scene.predicate) continue;
+    scene.unlisted = true;
+  }
+  const hosts = [subject, ...objects, ...circumstances.flatMap((scene) => scene.noun_phrases)].filter((phrase): phrase is NounPhrase => Boolean(phrase));
+  if (hosts.some((phrase) => phrase.modifiers.some((modifier) => limitingModifier(modifier, catalog)))) {
+    circumstances.push({ relation: "in", predicate: null, noun_phrases: [], forum: null, voteKind: null, voteClosed: false, occurring: false, unlisted: true });
+  }
+}
+
 function depReading(tokens: DepToken[], root: DepToken, catalog: Catalog, resolveBare = false): Reading {
   const predicate = depPredicate(tokens, root, catalog);
   let subjectTok = depSubject(tokens, predicate, root);
@@ -1747,15 +1795,17 @@ function depReading(tokens: DepToken[], root: DepToken, catalog: Catalog, resolv
   const forumPhrase = (phrase: NounPhrase): string | null => catalog.actorHeads.has(phrase.head) ? null : nestedForum(phrase);
   const pastForum = new Set(circumstances.filter((item) => item.predicate?.tense === "past" && item.forum).map((item) => item.forum));
   const subjectForum = resolveBare && subject ? subject.modifiers.reduce<string | null>((found, modifier) => found || attachmentForum(modifier, catalog, resolveBare, true), null) : null;
-  const attachedForum = circumstances.flatMap((item) => item.noun_phrases).reduce<string | null>((found, phrase) => {
+  const attachedForum = resolveBare ? circumstances.flatMap((item) => item.noun_phrases).reduce<string | null>((found, phrase) => {
     if (found) return found;
     for (const modifier of phrase.modifiers) {
       const forum = attachmentForum(modifier, catalog, resolveBare, true);
       if (forum) return forum;
     }
     return null;
-  }, null);
-  const forum = circumstances.filter((item) => item.predicate?.tense !== "past" && item.predicate?.polarity !== "negative" && !pastForum.has(item.forum) && !catalog.outsideMarkers.has(item.relation) && item.relation !== "before" && item.relation !== "until" && (!CONDITIONAL.has(item.relation) || (item.predicate != null && near(item.predicate.lemma, lemma))) && !(item.relation === "when" && item.predicate && !near(item.predicate.lemma, lemma) && item.predicate.lemma !== "be")).map((item) => item.forum).find((item) => item) || objects.map((object) => forumPhrase(object)).find((item) => item) || attachedForum || subjectForum || null;
+  }, null) : null;
+  if (resolveBare) noteUnlisted(tokens, circumstances, subject, objects, catalog);
+  const forum = circumstances.filter((item) => item.relation !== "where" && item.predicate?.tense !== "past" && item.predicate?.polarity !== "negative" && !pastForum.has(item.forum) && !catalog.outsideMarkers.has(item.relation) && item.relation !== "before" && item.relation !== "until" && (!CONDITIONAL.has(item.relation) || (item.predicate != null && near(item.predicate.lemma, lemma))) && !(item.relation === "when" && item.predicate && !near(item.predicate.lemma, lemma) && item.predicate.lemma !== "be")).map((item) => item.forum).find((item) => item) || objects.map((object) => forumPhrase(object)).find((item) => item) || subjectForum || null;
+  const governingForum = circumstances.find((item) => item.relation === "where" && item.forum)?.forum || attachedForum || null;
   const voteKind = objects.map((object) => (object.head === catalog.voteHead ? voteOfPhrase(object, catalog) : null)).find((item) => item) || circumstances.find((item) => item.voteKind && !SUBSEQUENT.has(item.relation))?.voteKind || null;
   const own = depKids(tokens, predicate.i).filter((tok) => tok.dep === "aux" || tok.dep === "auxpass" || tok.dep === "neg");
   const ownLemmas = own.map((tok) => depLemma(tok));
@@ -1787,6 +1837,7 @@ function depReading(tokens: DepToken[], root: DepToken, catalog: Catalog, resolv
     voteKind,
     voteClosed: circumstances.some((item) => item.voteClosed),
     occurring: circumstances.some((item) => item.occurring),
+    governingForum,
     complements,
     manner,
     outside: outsideHouse(tokens, catalog),
@@ -1961,7 +2012,7 @@ function circumstanceNames(term: TermEntry, reading: Reading): boolean {
 
 function askingHeads(reading: Reading, includeConcessive: boolean): string[] {
   const concessive = new Set(["although", "though", "despite"]);
-  const circumstances = reading.circumstances.filter((item) => includeConcessive || !concessive.has(item.relation));
+  const circumstances = reading.circumstances.filter((item) => (includeConcessive || !concessive.has(item.relation)) && item.relation !== "where");
   return [
     ...phraseHeads(reading.subject || undefined),
     ...reading.objects.flatMap((object) => phraseHeads(object)),
@@ -1976,7 +2027,7 @@ function askingHeads(reading: Reading, includeConcessive: boolean): string[] {
 }
 
 function circumstancesNamed(term: TermEntry, reading: Reading, catalog: Catalog): boolean {
-  const heads = askingHeads(reading, false);
+  const heads = [...askingHeads(reading, false), ...reading.circumstances.filter((item) => item.relation === "where").flatMap((item) => item.noun_phrases.flatMap((phrase) => phraseHeads(phrase)))];
   return term.circumstances.every((need) => {
     const phrases = need.noun_phrases ?? [];
     if (!phrases.length) return true;
@@ -2370,9 +2421,10 @@ function decidesReading(reading: Reading, row: FrozenRow, decided: FrozenReading
   if (conflicts(reading, row.setting ?? null, row.act_id, catalog, row)) return false;
   if (conductClosed(reading, row, catalog)) return false;
   const allowed = decided.forums?.length ? decided.forums : decided.forum ? [decided.forum] : [];
-  if (allowed.length && reading.forum && !allowed.includes(reading.forum)) return false;
+  const askedForum = reading.governingForum || reading.forum;
+  if (allowed.length && askedForum && !allowed.includes(askedForum)) return false;
   const rowForum = catalog.terms.find((term) => term.actId === row.act_id && term.forum)?.forum;
-  if (rowForum && reading.forum && rowForum !== reading.forum) return false;
+  if (rowForum && askedForum && rowForum !== askedForum) return false;
   if (reading.openForum && modifierContradicts(reading, row, catalog)) return false;
   if (recipientDiffers(reading, row, catalog)) return false;
   return actorAllows(reading, row, catalog);
@@ -2530,6 +2582,7 @@ function placeKeepsAct(question: Reading, scene: Circumstance, row: FrozenRow | 
 }
 
 function conflicts(question: Reading, setting: FrozenSetting, actId: string, catalog: Catalog, row: FrozenRow | null = null): boolean {
+  if (question.openForum && question.circumstances.some((scene) => scene.unlisted)) return true;
   if (!setting?.reading) return false;
   if (setting.reading.voteKind && setting.reading.voteKind !== catalog.genericVote && setting.reading.voteKind !== question.voteKind) {
     const asksVote = question.predicate?.lemma === catalog.voteHead || question.objects.some((object) => object.head === catalog.voteHead || object.modifiers.some((modifier) => modifier.lemma === catalog.voteHead));
@@ -2545,7 +2598,8 @@ function conflicts(question: Reading, setting: FrozenSetting, actId: string, cat
     if (scene?.inCourse === false) return true;
     if (scene?.predicate && !scene.occurring && !scene.voteClosed) return true;
   }
-  if (setting.reading.forum && question.forum && setting.reading.forum !== question.forum) return true;
+  const questionForum = question.governingForum || question.forum;
+  if (setting.reading.forum && questionForum && setting.reading.forum !== questionForum) return true;
   if (setting.restricts && !placed(question, setting)) return true;
   const scenes = sceneParts(question);
   if (setting.restricts) {
