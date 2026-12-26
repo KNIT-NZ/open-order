@@ -65,7 +65,7 @@
   "predicateJoiners": ["and", "but"],
   "backReference": ["this", "that", "these", "those", "it"],
   "standingOrdersCorpora": ["standing_orders"],
-  "opinionFrames": ["in the opinion of", "opinion"],
+  "opinionFrames": ["thinks fit", "in the opinion of", "considers", "opinion"],
   "discretionFrames": ["at discretion", "discretion"],
   "practiceFrames": ["the practice", "practice"]
 }
