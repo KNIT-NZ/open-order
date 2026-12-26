@@ -18,7 +18,7 @@ export type FidelityCase = {
   claim: string;
   corpus: "standing_orders" | "speakers_rulings";
   label: string;
-  suite?: "existing" | "repair" | "repair2" | "repair3" | "repair4";
+  suite?: "existing" | "repair" | "repair2" | "repair3" | "repair4" | "repair5";
 };
 
 export const FIDELITY_CASES: readonly FidelityCase[] = [
@@ -661,5 +661,35 @@ export const FIDELITY_CASES: readonly FidelityCase[] = [
     claim: "The information is not required to be declared by the member [SO 92(a)].",
     corpus: "standing_orders",
     label: "SO 92",
+  },
+  {
+    id: "v5-colon-item",
+    suite: "repair5",
+    bucket: "condition",
+    expect: "withhold",
+    source: "(1) When a petition is referred to a Minister for response,—\n(a) the petition is discharged:\n(b) the Minister must respond within 60 days:",
+    claim: "The Minister must respond within 60 days [SO 96].",
+    corpus: "standing_orders",
+    label: "SO 96",
+  },
+  {
+    id: "v5-both-alternatives",
+    suite: "repair5",
+    bucket: "condition",
+    expect: "withhold",
+    source: "(1) If the House does not agree to the motion, or if no such motion is moved,—\n(a) a nomination does not require written notice.",
+    claim: "Where the House does not agree to the motion, a nomination does not require written notice [SO 97(a)].",
+    corpus: "standing_orders",
+    label: "SO 97",
+  },
+  {
+    id: "v5-opinion-rest",
+    suite: "repair5",
+    bucket: "condition",
+    expect: "withhold",
+    source: "A personal vote may be held if a member requests one and the Speaker considers that the result is close.",
+    claim: "A personal vote may be held if, ; a member requests one and the Speaker considers that the result is close [SO 99].",
+    corpus: "standing_orders",
+    label: "SO 99",
   },
 ];
