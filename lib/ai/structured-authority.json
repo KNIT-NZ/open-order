@@ -201716,7 +201716,10 @@
       "during",
       "before",
       "after",
-      "once"
+      "once",
+      "as",
+      "given",
+      "case"
     ],
     "placement_words": [
       "during",
@@ -201725,6 +201728,23 @@
       "committee",
       "whole",
       "house"
+    ],
+    "occurrence_shells": [
+      "happen",
+      "happens"
+    ],
+    "interrogative_subjects": [
+      "who",
+      "whom",
+      "what",
+      "which"
+    ],
+    "phrase_prepositions": [
+      "of",
+      "for",
+      "in",
+      "on",
+      "without"
     ]
   }
 }
