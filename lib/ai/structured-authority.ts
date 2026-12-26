@@ -827,7 +827,9 @@ function loadDependencies(): Map<string, DepToken[]> {
     extraDependencyCache = readDependencyFile(extraPath);
   }
   const merged = new Map(dependencyCache);
-  for (const [question, tokens] of extraDependencyCache ?? []) merged.set(question, tokens);
+  for (const [question, tokens] of extraDependencyCache ?? []) {
+    if (!dependencyCache.has(question)) merged.set(question, tokens);
+  }
   return merged;
 }
 
@@ -1125,15 +1127,15 @@ function permissionFrame(tok: DepToken | undefined): boolean {
   return lemma === "allow" || lemma === "permit" || lemma === "able";
 }
 
-function byAgent(tokens: DepToken[], predicate: DepToken, root: DepToken): DepToken | undefined {
+function byAgent(tokens: DepToken[], predicate: DepToken, root: DepToken, catalog: Catalog): DepToken | undefined {
   const host = tokens[predicate.head];
   const bearer = host && (predicate.dep === "oprd" || predicate.dep === "xcomp" || predicate.dep === "acl") ? host : predicate;
   const heads = bearer.i === root.i ? [bearer] : [bearer, root];
   for (const item of heads) {
     for (const child of depKids(tokens, item.i)) {
-      if (child.dep !== "agent" && !(child.dep === "prep" && depLemma(child) === "by")) continue;
+      if (child.dep !== "agent") continue;
       const person = depKids(tokens, child.i).find((tok) => tok.dep === "pobj");
-      if (person) return person;
+      if (person && [...catalog.actorHeads].some((actor) => near(actor, depLemma(person)))) return person;
     }
   }
   return undefined;
@@ -1694,7 +1696,7 @@ function depReading(tokens: DepToken[], root: DepToken, catalog: Catalog, normal
   const soon = modified && modified.i !== predicate.i ? modified : howHost && howHost.i !== predicate.i ? howHost : undefined;
   const point = pointKids.find((tok) => tok.dep === "advmod" && (depLemma(tok) === "where" || depLemma(tok) === "when" || depLemma(tok) === "who"));
   const pointType = how && soon && depLemma(soon) !== "how" ? `${depLemma(how)} ${depLemma(soon)}` : point ? depLemma(point) : how ? "manner" : "whether";
-  const agent = normalize && passive && voice === "passive" ? byAgent(tokens, predicate, root) : undefined;
+  const agent = normalize && passive && voice === "passive" ? byAgent(tokens, predicate, root, catalog) : undefined;
   const patient = passive ? depKids(tokens, predicate.i).find((tok) => tok.dep === "nsubjpass") || depKids(tokens, root.i).find((tok) => tok.dep === "nsubjpass") : undefined;
   let roleSubject = subject;
   let roleObjects = objects;
@@ -1801,10 +1803,10 @@ function readQuestion(text: string): Reading[] {
   const cached = readingCache.get(text);
   if (cached) return cached;
   const catalog = buildCatalog();
-  const stored = loadDependencies().get(text);
-  const tokens = stored ?? questionTokens(text);
-  const readings = tokens ? depReadings(tokens, catalog, !stored) : [];
-  const parserMissed = !tokens && !loadDependencies().get(text) && process.env.OPEN_ORDER_AUTHORITY_RECOVERY === "1";
+  const tokens = questionTokens(text);
+  const committed = dependencyCache?.has(text) ?? false;
+  const readings = tokens ? depReadings(tokens, catalog, !committed) : [];
+  const parserMissed = !tokens && !committed && process.env.OPEN_ORDER_AUTHORITY_RECOVERY === "1";
   if (!parserMissed) readingCache.set(text, readings);
   return readings;
 }
