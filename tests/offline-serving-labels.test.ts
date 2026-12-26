@@ -163,6 +163,65 @@ test("the serve backstop checks the text after internal labels are removed", asy
   assert.equal(done.includes("ACTOR"), false);
   assert.equal(done.includes(QUOTE), true);
   assert.equal(done, seen);
+  assert.equal(result.serverAnswerText, done);
+});
+
+test("SCOPE and SWEEP open a scaffold field after a list marker and after a sentence", () => {
+  assert.equal(
+    stripServedDraftLabels("- SCOPE SR 1: The House may suspend the sitting when the Speaker so decides. [SO 1]"),
+    "- The House may suspend the sitting when the Speaker so decides. [SO 1]",
+  );
+  assert.equal(
+    stripServedDraftLabels("(1) SWEEP SO 1: The House may suspend the sitting when the Speaker so decides. [SO 1]"),
+    "(1) The House may suspend the sitting when the Speaker so decides. [SO 1]",
+  );
+  assert.equal(
+    stripServedDraftLabels("The answer stands. SCOPE SR 1: LIMBS none"),
+    "The answer stands.",
+  );
+  assert.equal(stripServedDraftLabels("The SCOPE of the sitting stays with the House. [SO 1]").includes("SCOPE"), true);
+});
+
+test("slot labels stay when they are words inside a checked sentence", () => {
+  const text = stripServedDraftLabels([
+    "The OBJECT of this rule is the sitting. [SO 1]",
+    "Any ACTION taken is recorded. [SO 1]",
+    "The House ACTS on the motion. [SO 1]",
+  ].join("\n"));
+  assert.equal(text.includes("The OBJECT of this rule"), true);
+  assert.equal(text.includes("Any ACTION taken"), true);
+  assert.equal(text.includes("The House ACTS on the motion."), true);
+  assert.equal(stripServedDraftLabels(`LIMBS ${SENTENCE}`).includes("LIMBS"), false);
+});
+
+test("CONDITION 1 stays inside a checked sentence and is removed when it opens a field", () => {
+  assert.equal(
+    stripServedDraftLabels("Under CONDITION 1 the Speaker may suspend the sitting. [SO 1]"),
+    "Under CONDITION 1 the Speaker may suspend the sitting. [SO 1]",
+  );
+  assert.equal(stripServedDraftLabels(`CONDITION 1 ${SENTENCE}`).includes("CONDITION"), false);
+});
+
+test("a markdown table row keeps its separators and cells", () => {
+  const row = "| SCOPE | LIMBS | one | two |";
+  assert.equal(stripServedDraftLabels(row), row);
+});
+
+test("scaffold separators are removed on a scaffold line and a content pipe stays", () => {
+  const text = stripServedDraftLabels(`SCOPE SR 1: ACTOR the Speaker || ${SENTENCE}`);
+  assert.equal(text.includes("||"), false);
+  assert.equal(text.includes("SCOPE"), false);
+  assert.equal(text.includes("ACTOR"), false);
+  assert.equal(text.includes(QUOTE), true);
+  assert.equal(stripServedDraftLabels("CONDITION 1: one | two | matching sources: [SO 1]").includes("one | two"), true);
+});
+
+test("an uncited sweep line with only an empty scaffold value is dropped", () => {
+  assert.equal(stripServedDraftLabels("SWEEP SO 50: LIMBS none"), "");
+  assert.equal(
+    stripServedDraftLabels("SWEEP The House may suspend the sitting when the Speaker so decides."),
+    "The House may suspend the sitting when the Speaker so decides.",
+  );
 });
 
 test("a bare cited condition line is served without its label when the three-part selector is on", async () => {

@@ -4144,7 +4144,8 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           send = (event, data) => {
             if (event === "done" || event === "error") {
               markOperationalTerminal(event);
-              const answerText = (data as { answerText?: unknown } | undefined)?.answerText;
+              const rawObserved = (data as { answerText?: unknown } | undefined)?.answerText;
+              const answerText = event === "done" && typeof rawObserved === "string" ? stripServedDraftLabels(rawObserved) : rawObserved;
               deps.observeTerminal?.({
                 event,
                 answerText: typeof answerText === "string" ? answerText : null,

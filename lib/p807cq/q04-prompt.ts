@@ -168,38 +168,184 @@ export function stripPartScratchpad(text: string): string {
     .trim();
 }
 
-const SLOT = "LIMBS|BEARING|ACTS|ACTOR|ACTION|OBJECT|PROCEEDING";
-const HAS_INTERNAL_LABEL = new RegExp(
-  `CONDITION\\s+\\d+|PLACEMENT\\s+question_conditions\\s*:|QUESTION-ACT|(?:^|\\|)\\s*\\*{0,2}\\s*(?:SCOPE|SWEEP)\\b|\\b(?:${SLOT})\\b|source_conditions\\s*:`,
-);
-const HAS_FIELD_NAME = /matching sources\s*:/i;
+const SLOT_WORD = /^(?:LIMBS|BEARING|ACTS|ACTOR|ACTION|OBJECT|PROCEEDING)\b/;
+const SOURCE_LABEL = /^(?:SO|SR|Speaker ruling|Appendix)\s+[0-9A-Za-z]+(?:\/[0-9A-Za-z]+)?/;
+const LIST_MARKER = /^(?:-(?!\*)|\*(?!\*)|[(]\d+[)]|\d+\.)[ \t]+/;
+
+function skipSpaces(line: string, index: number): number {
+  let cursor = index;
+  while (cursor < line.length && (line[cursor] === " " || line[cursor] === "\t")) cursor += 1;
+  return cursor;
+}
+
+/** A line whose first non-space character is a pipe is a markdown table row. */
+function isMarkdownTableRow(line: string): boolean {
+  return /^\s*\|/.test(line);
+}
+
+function hasCheckedSentence(value: string): boolean {
+  return /[.!?]/.test(value) || value.split(/\s+/).filter(Boolean).length >= 8;
+}
 
 /**
- * Remove internal draft labels from served answer text. Checked prose and
- * bracket citations on the same line stay. A line that is only a label is removed.
- * Lines with none of these labels are returned unchanged.
+ * Remove one scaffold label at a field position. SCOPE and SWEEP may carry a
+ * source label and a colon, and a SCOPE line may then say "source".
+ * Returns the index after the label, or -1 when the token is not a label.
+ */
+function consumeScaffoldLabel(line: string, index: number, midLineScope: boolean): number {
+  let cursor = index;
+  const bold = line.startsWith("**", cursor);
+  if (bold) cursor += 2;
+  const slice = line.slice(cursor);
+  let end = cursor;
+  let kind: "scope" | "question-act" | "slot" | "other" | null = null;
+  if (/^CONDITION\s+\d+\b/.test(slice)) {
+    const matched = /^CONDITION\s+\d+\s*:?/.exec(slice);
+    if (!matched) return -1;
+    if (midLineScope) return -1;
+    if (!matched[0].includes(":") && midLineScope) return -1;
+    end = cursor + matched[0].length;
+    kind = "other";
+  } else if (/^PLACEMENT\s+question_conditions\s*:/.test(slice)) {
+    if (midLineScope) return -1;
+    end = cursor + /^PLACEMENT\s+question_conditions\s*:/.exec(slice)![0].length;
+    kind = "other";
+  } else if (/^QUESTION-ACT\b/.test(slice)) {
+    if (midLineScope) return -1;
+    end = cursor + "QUESTION-ACT".length;
+    kind = "question-act";
+  } else if (/^(?:SCOPE|SWEEP)\b/.test(slice)) {
+    end = cursor + /^(?:SCOPE|SWEEP)\b/.exec(slice)![0].length;
+    kind = "scope";
+  } else if (SLOT_WORD.test(slice)) {
+    if (midLineScope) return -1;
+    end = cursor + SLOT_WORD.exec(slice)![0].length;
+    kind = "slot";
+  } else if (/^matching sources\s*:/i.test(slice) || /^source_conditions\s*:/i.test(slice)) {
+    if (midLineScope) return -1;
+    const matched = /^(?:matching sources|source_conditions)\s*:/i.exec(slice);
+    if (!matched) return -1;
+    end = cursor + matched[0].length;
+    kind = "other";
+  } else {
+    return -1;
+  }
+  if (kind === "scope") {
+    let probe = skipSpaces(line, end);
+    const source = SOURCE_LABEL.exec(line.slice(probe));
+    if (source) {
+      probe += source[0].length;
+      probe = skipSpaces(line, probe);
+      if (line[probe] === ":") probe += 1;
+      else if (midLineScope) return -1;
+      end = probe;
+      probe = skipSpaces(line, end);
+      if (/^source\b/.test(line.slice(probe))) end = probe + "source".length;
+    } else if (midLineScope) {
+      return -1;
+    } else if (line[end] === ":") {
+      end += 1;
+    }
+  }
+  if (bold && line.startsWith("**", skipSpaces(line, end))) end = skipSpaces(line, end) + 2;
+  if (kind === "slot") {
+    const probe = skipSpaces(line, end);
+    if (/^none\b/i.test(line.slice(probe))) end = probe + "none".length;
+  }
+  return end;
+}
+
+/** Remove internal labels that open a scaffold field. A table row is left unchanged. */
+function stripScaffoldLine(line: string): string {
+  if (isMarkdownTableRow(line)) return line;
+  let index = 0;
+  let kept = "";
+  let scaffold = false;
+  let field = true;
+  const indent = line.length - line.trimStart().length;
+  const marker = LIST_MARKER.exec(line.slice(indent));
+  if (marker) {
+    kept += line.slice(0, indent + marker[0].length);
+    index = indent + marker[0].length;
+    field = true;
+  }
+  while (index < line.length) {
+    if (field) {
+      const at = skipSpaces(line, index);
+      const next = consumeScaffoldLabel(line, at, false);
+      if (next > at) {
+        scaffold = true;
+        const opener = line.slice(at, next);
+        index = next;
+        field = /QUESTION-ACT|(?:SCOPE|SWEEP)\b/.test(opener);
+        continue;
+      }
+      field = false;
+    }
+    if (/^(?:SCOPE|SWEEP)\b/.test(line.slice(index))) {
+      const next = consumeScaffoldLabel(line, index, true);
+      if (next > index) {
+        scaffold = true;
+        index = next;
+        field = true;
+        continue;
+      }
+    }
+    if (/^CONDITION\s+\d+\s*:/.test(line.slice(index))) {
+      const next = consumeScaffoldLabel(line, index, false);
+      if (next > index) {
+        scaffold = true;
+        index = next;
+        field = false;
+        continue;
+      }
+    }
+    if (/^(?:matching sources|source_conditions)\s*:/i.test(line.slice(index)) || /^PLACEMENT\s+question_conditions\s*:/.test(line.slice(index)) || /^QUESTION-ACT\b/.test(line.slice(index))) {
+      const next = consumeScaffoldLabel(line, index, false);
+      if (next > index) {
+        scaffold = true;
+        const opener = line.slice(index, next);
+        index = next;
+        field = /QUESTION-ACT/.test(opener);
+        continue;
+      }
+    }
+    if (scaffold && (line.startsWith("||", index) || line[index] === "|")) {
+      const width = line.startsWith("||", index) ? 2 : 1;
+      const after = skipSpaces(line, index + width);
+      const opensField = width === 2 || consumeScaffoldLabel(line, after, false) > after;
+      if (opensField) {
+        index = index + width;
+        field = true;
+        continue;
+      }
+    }
+    kept += line[index];
+    index += 1;
+    field = false;
+  }
+  if (!scaffold) return line;
+  const cleaned = kept
+    .replace(/\*\*\s*\*\*/g, " ")
+    .replace(/^\s*:\s*/, "")
+    .replace(/[ \t]{2,}/g, " ")
+    .trim();
+  const cited = /\[[^\]]+\]/.test(line);
+  if (!cited && !hasCheckedSentence(cleaned)) return "";
+  return cleaned;
+}
+
+/**
+ * Remove internal draft labels from served answer text. A token is a label
+ * only when it opens a scaffold field. Checked prose and bracket citations stay.
+ * A line with none of these labels is returned unchanged.
  */
 export function stripServedDraftLabels(text: string): string {
   const source = String(text ?? "").replace(/\r\n/g, "\n");
   let changed = false;
   const lines = source.split("\n").map((line) => {
-    if (!line.trim() || (!HAS_INTERNAL_LABEL.test(line) && !HAS_FIELD_NAME.test(line))) return line;
-    changed = true;
-    const next = line
-      .replace(new RegExp(`(?:\\*\\*)?\\s*CONDITION\\s+\\d+\\s*:?\\s*(?:\\*\\*)?`, "g"), " ")
-      .replace(/(?:\*\*)?\s*PLACEMENT\s+question_conditions\s*:\s*(?:\*\*)?/g, " ")
-      .replace(/\bQUESTION-ACT\b/g, " ")
-      .replace(/(?:^|\|)\s*(?:\*\*)?(?:SCOPE|SWEEP)\b:?\s*(?:\*\*)?/g, " ")
-      .replace(new RegExp(`\\s*\\|\\s*(?:${SLOT})\\b`, "g"), " ")
-      .replace(new RegExp(`\\b(?:${SLOT})\\b`, "g"), " ")
-      .replace(/\s*\|\s*matching sources\s*:/gi, " ")
-      .replace(/\s*\|\s*source_conditions\s*:/gi, " ")
-      .replace(/\bmatching sources\s*:/gi, " ")
-      .replace(/\bsource_conditions\s*:/gi, " ")
-      .replace(/\*\*\s*\*\*/g, " ")
-      .replace(/^\s*:\s*/, "")
-      .replace(/[ \t]{2,}/g, " ")
-      .trim();
+    const next = stripScaffoldLine(line);
+    if (next !== line) changed = true;
     return next;
   });
   if (!changed) return text;
