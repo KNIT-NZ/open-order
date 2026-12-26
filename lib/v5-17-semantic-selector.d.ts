@@ -65,6 +65,11 @@ export type V517SelectionResult = {
     silentIneligible: Array<{ sectionId: string; citationLabel: string; documentCorpus: string; reason: string }>;
     servedAs: Array<{ citationLabel: string; role: "qualified" | "limit"; carry: string[] }>;
   };
+  /**
+   * Grantee-scope and exclusion-first marks. Present when recordSilentIneligible
+   * was set. Ids, labels and codes only.
+   */
+  silentIneligible?: Array<{ sectionId: string; citationLabel: string; documentCorpus: string; reason: string }>;
 };
 
 export function deriveObligations(question: string, plannerRelations: string[] | undefined, parts?: string[]): Array<{ relations: string[] }>;
@@ -83,6 +88,8 @@ export function selectV517AuthorityPack(input: {
     materialFacts?: string[];
     subQuestions?: string[];
   };
+  /** When true, return grantee-scope marks even if the smoke switch is off. */
+  recordSilentIneligible?: boolean;
 }): Promise<V517SelectionResult>;
 
 export const selectorTextFunctionsForTest: Readonly<{

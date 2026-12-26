@@ -17,6 +17,7 @@ import { withholdForUnverifiedGoverningAuthority } from "@/lib/ai/governing-auth
 import { mergeRecallAdmissions, recallSelectionFromEnv } from "@/lib/ai/recall-selectors";
 import { askedActPresent, authorityRecoveryEnabled, plannerActRecord, selectedUnitStays, unitGovernsAskedAct, type PlannerActRecord } from "@/lib/ai/authority-recovery";
 import { governingCitations, provisionsFor } from "@/lib/ai/act-identity";
+import { carryRetrievalSlate, explainRuleKeepsUnit, retrievalSlateEnabled, RETRIEVAL_SLATE_BOUND } from "@/lib/ai/retrieval-slate";
 import { part3BodySatisfiesBottomLine, part3BottomLinePresence } from "@/lib/ai/three-part-bottom-line";
 import { loadHybridCorpusIndex } from "@/lib/ai/hybrid-retrieval-db";
 import { createHybridAdmissionGuards } from "@/lib/ai/hybrid-retrieval-guards";
@@ -1228,12 +1229,14 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           // and diagnostics, but it no longer determines the answer authority set.
           send("stage", { key: "selecting", label: "Qualifying procedural evidence" });
           const plannerRelations = relationsFromPlanner({ intent: plan.intent, situation: retrievalSituation });
+          const retrievalSlate = retrievalSlateEnabled();
           const v517BaseSelection = await selectAuthorities({
             searches,
             question,
             searchProceduralAuthorities: searchAuthorities,
             plannerRelations,
             situation: retrievalSituation,
+            ...(retrievalSlate ? { recordSilentIneligible: true } : {}),
           });
           let v517Selection = v517BaseSelection;
           // The loader and verifier stay idle unless this flag is exactly "1", or a test injects the runner.
@@ -1686,6 +1689,51 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             const restored = preCiteTargetSet.filter((unit) => !keptIds.has(unit.sectionId) && recoverableUnit(unit));
             if (restored.length > 0) v40AuthoritySet = [...v40AuthoritySet, ...restored];
           }
+          // The discovery slate is the dossier, at most 32. At most RETRIEVAL_SLATE_BOUND
+          // units the selector did not admit are carried, grantee-scope marks first.
+          // The rest of the slate is not copied into the pack.
+          let retrievalSlateIds = new Set<string>();
+          if (retrievalSlate) {
+            const slate = buildV40Dossier({ question, searches, legacySelected: v40AuthoritySet });
+            const byId = new Map<string, (typeof v40AuthoritySet)[number]>();
+            for (const search of searches) {
+              for (const result of search.results) {
+                if (result.sectionId && !byId.has(result.sectionId)) byId.set(result.sectionId, result);
+              }
+            }
+            const marks = v517Selection.silentIneligible ?? [];
+            const unresolved = marks.filter((item) => item.reason === "grantee-scope" && item.sectionId && !byId.has(item.sectionId));
+            for (const item of unresolved.slice(0, RETRIEVAL_SLATE_BOUND)) {
+              let found: { results: typeof searches[number]["results"] };
+              try {
+                found = await searchAuthorities({ q: item.citationLabel, corpus: item.documentCorpus, limit: 4, offset: 0 });
+              } catch {
+                continue;
+              }
+              const compact = item.citationLabel.toLowerCase().replace(/\s+/g, "");
+              for (const result of found.results) {
+                const same = result.sectionId === item.sectionId
+                  || result.citationLabel.toLowerCase().replace(/\s+/g, "") === compact;
+                if (same && result.sectionId && !byId.has(result.sectionId)) byId.set(result.sectionId, result);
+              }
+            }
+            const granteeScope = marks
+              .filter((item) => item.reason === "grantee-scope")
+              .flatMap((item) => {
+                const unit = byId.get(item.sectionId);
+                return unit ? [unit] : [];
+              });
+            const carried = carryRetrievalSlate({
+              admittedIds: new Set(v40AuthoritySet.map((unit) => unit.sectionId)),
+              slate,
+              granteeScope,
+            });
+            if (carried.length > 0) v40AuthoritySet = [...v40AuthoritySet, ...carried];
+            retrievalSlateIds = new Set([
+              ...slate.map((unit) => unit.sectionId),
+              ...carried.map((unit) => unit.sectionId),
+            ]);
+          }
           // L1: a route fail-closed also clears the withdrawn proposal from the monitor.
           const citeTargetWithhold = (stop: NonNullable<CiteTargetMonitor["stop"]>) => {
             if (citeTargetTrace) citeTargetFailClosed(citeTargetTrace, stop);
@@ -1700,11 +1748,29 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           // On the procedure route nothing judges the act either. When only the planner reads it, a unit that grants
           // a power (a positive may-clause) serves only if its text attests that act; other units are left as they were.
           const procedurePlannerOnlyAct = plannerReadsAct && adjudicationRoute.reason === "planner_procedure";
-          const fullActCheck = adjudicationRoute.reason === "planner_explain_rule" || (v40IncidentGate && plan.intent === "explain_rule") || plannerOnlyAct;
+          const fullActCheck = adjudicationRoute.reason === "planner_explain_rule"
+            || (v40IncidentGate && plan.intent === "explain_rule")
+            || plannerOnlyAct
+            || (retrievalSlate && plan.intent === "explain_rule" && adjudicationRoute.reason === "no_legacy_pack" && v40AuthoritySet.length > 0);
           if (fullActCheck || procedurePlannerOnlyAct) {
+            const slateCitations = retrievalSlate && authorityRecovery && offlinePlannerAct
+              ? governingCitations(offlinePlannerAct, question).length
+              : 0;
             const attestsAct = (authority: (typeof v40AuthoritySet)[number]) => {
               if (authorityRecovery && offlinePlannerAct) {
-                return selectedUnitStays(authority, offlinePlannerAct, question);
+                const stays = selectedUnitStays(authority, offlinePlannerAct, question);
+                if (!retrievalSlate || !retrievalSlateIds.has(authority.sectionId)) return stays;
+                return explainRuleKeepsUnit({
+                  slate: true,
+                  citationCount: slateCitations,
+                  storedStays: stays,
+                  textAttests: quoteAttestsActAndObject(
+                    authority.sectionContent ?? "",
+                    offlinePlannerAct.action ?? "",
+                    offlinePlannerAct.verb ?? "",
+                    offlinePlannerAct.object ?? "",
+                  ),
+                });
               }
               return quoteAttestsActAndObject(
                 authority.sectionContent ?? "", plan.situation?.action, plan.situation?.verb, plan.situation?.object,
@@ -1881,7 +1947,9 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               act: citeTarget.act,
               before: preCiteTargetSet,
               ruled: citeTarget.authorities,
-              candidates: [...codeAdmittedById.values()],
+              candidates: retrievalSlate
+                ? [...codeAdmittedById.values(), ...forumKept.filter((unit) => retrievalSlateIds.has(unit.sectionId))]
+                : [...codeAdmittedById.values()],
               after: forumKept,
               primaryId: citeTarget.primaryId,
             });

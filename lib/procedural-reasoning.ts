@@ -1660,6 +1660,8 @@ export async function selectV517ProductionAuthorities(input: {
     materialFacts?: string[];
     subQuestions?: string[];
   };
+  /** When true, the selector returns grantee-scope marks with the smoke switch off. */
+  recordSilentIneligible?: boolean;
 }): Promise<V517SelectionResult> {
   return selectV517AuthorityPack({
     question: input.question,
@@ -1668,6 +1670,7 @@ export async function selectV517ProductionAuthorities(input: {
     maxAuthorities: input.maxAuthorities,
     plannerRelations: input.plannerRelations,
     situation: input.situation,
+    ...(input.recordSilentIneligible === true ? { recordSilentIneligible: true } : {}),
   });
 }
 
