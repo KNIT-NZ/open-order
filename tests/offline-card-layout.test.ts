@@ -112,7 +112,41 @@ test("a lone list marker is dropped and markers stay when the body has more than
     });
     assert.equal(withOther.includes("(1)"), true);
     assert.equal(withOther.includes("2."), true);
+    const withLetter = await panel({
+      answerGate: "served",
+      answerText: `${ONE_ITEM}\n(a) The Chair may rule.`,
+      authorities: [SO_990],
+      statusLine: SUPPORTED,
+    });
+    assert.equal(withLetter.includes("(1)"), true);
+    assert.equal(withLetter.includes("(a)"), true);
+    const provision = await panel({
+      answerGate: "served",
+      answerText: "Bottom line:\n(1) The rule is SO 89(1). [SO 990]",
+      authorities: [SO_990],
+      statusLine: SUPPORTED,
+    });
+    assert.equal(provision.includes("(1) The rule"), false);
+    assert.equal(provision.includes("SO 89(1)"), true);
   });
+});
+
+test("the root page awaits connection only when the card selector is exactly 1", async () => {
+  const previous = process.env[CARD_LAYOUT_ENV];
+  const { default: Page } = await import("../app/page");
+  try {
+    for (const value of [undefined, "", "true", "0"] as const) {
+      if (value === undefined) delete process.env[CARD_LAYOUT_ENV];
+      else process.env[CARD_LAYOUT_ENV] = value;
+      const element = await Page();
+      assert.equal(element.props.cardLayout, false, String(value));
+    }
+    process.env[CARD_LAYOUT_ENV] = "1";
+    await assert.rejects(() => Page());
+  } finally {
+    if (previous === undefined) delete process.env[CARD_LAYOUT_ENV];
+    else process.env[CARD_LAYOUT_ENV] = previous;
+  }
 });
 
 test("the finished progress card is removed once the result is shown", async () => {

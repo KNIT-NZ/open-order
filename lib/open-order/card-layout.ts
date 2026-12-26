@@ -55,7 +55,7 @@ const OUTSIDE_HELD_CORPUS = [
 ];
 
 const LIST_MARKER = /(?<=^|[\s:])\((\d+)\)(?=\s)/g;
-const LIST_ITEM = /^(?:\(\d+\)|\d+[.)]|[-*+•])\s+\S/;
+const LIST_ITEM = /^(?:\(\d+\)|\([A-Za-z]\)|\d+[.)]|[A-Za-z][.)]|[-*+•])\s+\S/;
 const UNFINISHED_FALLBACK = /unavailable|timeout|deadline|abort|interrupted|rate_limited|upstream/;
 
 export type CheckOutcome = "did_not_run" | "did_not_finish" | "did_not_pass";
@@ -93,7 +93,7 @@ function isListItem(line: string): boolean {
   return LIST_ITEM.test(line.trim());
 }
 
-/** Numbered markers, bullets, and other list items, including one written after a heading on the same line. */
+/** Numbered markers, lettered markers, bullets, and other list items, including one written after a heading on the same line. */
 function listItemCount(text: string): number {
   let count = 0;
   for (const raw of text.split("\n")) {
@@ -111,8 +111,8 @@ function listItemCount(text: string): number {
 
 /**
  * Drop a lone "(1)" list marker when the body has one item.
- * Bullets and other list items count. More than one item keeps every marker.
- * A provision number such as "SO 89(1)" is not a list marker.
+ * Numbered items, lettered items such as "(a)", and bullets count.
+ * More than one item keeps every marker. A provision number such as "SO 89(1)" is not a list item.
  */
 export function dropLoneListMarker(text: string): string {
   if (listItemCount(text) !== 1) return text;
