@@ -1,1 +1,1 @@
-../../cp312/srsly-2.5.6.dist-info/top_level.txt
+srsly

@@ -1,1 +1,1 @@
-../../../../cp312/spacy/cli/project/run.py
+from weasel.cli.run import *

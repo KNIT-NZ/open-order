@@ -1,1 +1,6 @@
-../../cp312/spacy_legacy-3.0.12.dist-info/WHEEL
+Wheel-Version: 1.0
+Generator: bdist_wheel (0.38.4)
+Root-Is-Purelib: true
+Tag: py2-none-any
+Tag: py3-none-any
+

@@ -1,1 +1,2 @@
-../../cp312/urllib3/py.typed
+# Instruct type checkers to look for inline type annotations in this package.
+# See PEP 561.

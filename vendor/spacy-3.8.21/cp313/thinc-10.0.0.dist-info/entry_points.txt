@@ -1,1 +1,2 @@
-../../cp312/thinc-10.0.0.dist-info/entry_points.txt
+[pytest_randomly.random_seeder]
+thinc = thinc.api:fix_random_seed

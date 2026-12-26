@@ -1,1 +1,1 @@
-../../../../cp312/spacy/cli/project/dvc.py
+from weasel.cli.dvc import *

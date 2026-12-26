@@ -1,1 +1,6 @@
-../../../../cp312/numpy/f2py/_backends/__init__.py
+def f2py_build_generator(name):
+    if name == "meson":
+        from ._meson import MesonBackend
+        return MesonBackend
+    else:
+        raise ValueError(f"Unknown backend: {name}")

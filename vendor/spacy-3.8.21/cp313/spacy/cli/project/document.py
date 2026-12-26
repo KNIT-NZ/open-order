@@ -1,1 +1,1 @@
-../../../../cp312/spacy/cli/project/document.py
+from weasel.cli.document import *

@@ -1,1 +1,6 @@
-../../../cp312/srsly/ruamel_yaml/__init__.py
+__with_libyaml__ = False
+
+from .main import *  # NOQA
+
+version_info = (0, 16, 7)
+__version__ = "0.16.7"

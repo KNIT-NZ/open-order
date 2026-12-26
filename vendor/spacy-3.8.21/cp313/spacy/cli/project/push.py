@@ -1,1 +1,1 @@
-../../../../cp312/spacy/cli/project/push.py
+from weasel.cli.push import *

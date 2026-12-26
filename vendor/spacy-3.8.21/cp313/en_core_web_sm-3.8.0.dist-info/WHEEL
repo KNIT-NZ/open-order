@@ -1,1 +1,5 @@
-../../cp312/en_core_web_sm-3.8.0.dist-info/WHEEL
+Wheel-Version: 1.0
+Generator: setuptools (75.1.0)
+Root-Is-Purelib: true
+Tag: py3-none-any
+

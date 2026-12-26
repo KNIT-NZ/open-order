@@ -1,1 +1,4 @@
-../../cp312/httpx2-2.18.2.dist-info/WHEEL
+Wheel-Version: 1.0
+Generator: hatchling 1.33.0
+Root-Is-Purelib: true
+Tag: py3-none-any

@@ -1,1 +1,3 @@
-../../cp312/typer/__main__.py
+from .cli import main
+
+main()

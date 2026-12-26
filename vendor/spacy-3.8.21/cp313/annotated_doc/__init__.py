@@ -1,1 +1,3 @@
-../../cp312/annotated_doc/__init__.py
+from .main import Doc as Doc
+
+__version__ = "0.0.7"

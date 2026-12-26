@@ -1,1 +1,1 @@
-../../cp312/idna/package_data.py
+__version__ = "3.22"

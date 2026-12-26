@@ -1,1 +1,2 @@
-../../cp312/weasel-1.1.0.dist-info/entry_points.txt
+[console_scripts]
+weasel = weasel.cli:app

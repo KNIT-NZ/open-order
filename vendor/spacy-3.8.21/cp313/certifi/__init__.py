@@ -1,1 +1,4 @@
-../../cp312/certifi/__init__.py
+from .core import contents, where
+
+__all__ = ["contents", "where"]
+__version__ = "2026.11.20"

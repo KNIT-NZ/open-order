@@ -1,1 +1,3 @@
-../../../../cp312/spacy/lang/eu/punctuation.py
+from ..punctuation import TOKENIZER_SUFFIXES
+
+_suffixes = TOKENIZER_SUFFIXES

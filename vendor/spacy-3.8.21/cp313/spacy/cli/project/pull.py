@@ -1,1 +1,1 @@
-../../../../cp312/spacy/cli/project/pull.py
+from weasel.cli.pull import *

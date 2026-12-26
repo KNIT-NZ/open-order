@@ -1,1 +1,3 @@
-../../cp312/spacy/git_info.py
+# THIS FILE IS GENERATED FROM SPACY SETUP.PY
+#
+GIT_VERSION = "cb8edd4"

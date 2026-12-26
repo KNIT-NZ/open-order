@@ -1,1 +1,2 @@
-../../../cp312/numpy/strings/__init__.py
+from numpy._core.strings import *
+from numpy._core.strings import __all__, __doc__

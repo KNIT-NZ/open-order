@@ -1,1 +1,2 @@
-../../../cp312/numpy/rec/__init__.py
+from numpy._core.records import *
+from numpy._core.records import __all__, __doc__

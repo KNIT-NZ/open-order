@@ -1,1 +1,14 @@
-../../../../cp312/spacy/lang/af/__init__.py
+from ...language import BaseDefaults, Language
+from .stop_words import STOP_WORDS
+
+
+class AfrikaansDefaults(BaseDefaults):
+    stop_words = STOP_WORDS
+
+
+class Afrikaans(Language):
+    lang = "af"
+    Defaults = AfrikaansDefaults
+
+
+__all__ = ["Afrikaans"]

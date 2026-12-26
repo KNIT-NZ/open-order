@@ -1,1 +1,1 @@
-../../../cp312/pydantic/experimental/__init__.py
+"""The "experimental" module of pydantic contains potential new features that are subject to change."""

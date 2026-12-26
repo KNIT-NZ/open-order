@@ -1,1 +1,19 @@
-../../../../cp312/spacy/lang/hsb/stop_words.py
+STOP_WORDS = set(
+    """
+a abo ale ani
+
+dokelž
+
+hdyž
+
+jeli jelizo
+
+kaž
+
+pak potom
+
+tež tohodla
+
+zo zoby
+""".split()
+)

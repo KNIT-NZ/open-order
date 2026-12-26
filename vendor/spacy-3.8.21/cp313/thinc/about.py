@@ -1,1 +1,2 @@
-../../cp312/thinc/about.py
+__version__ = "10.0.0"
+__release__ = True

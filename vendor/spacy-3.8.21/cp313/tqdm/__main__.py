@@ -1,1 +1,3 @@
-../../cp312/tqdm/__main__.py
+from .cli import main
+
+main()

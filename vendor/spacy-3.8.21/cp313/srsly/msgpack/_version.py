@@ -1,1 +1,1 @@
-../../../cp312/srsly/msgpack/_version.py
+version = (1, 1, 0)

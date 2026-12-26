@@ -1,1 +1,1 @@
-../../../../cp312/spacy/cli/project/clone.py
+from weasel.cli.clone import *

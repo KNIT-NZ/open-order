@@ -1,1 +1,3 @@
-../../../cp312/shellingham/posix/_core.py
+import collections
+
+Process = collections.namedtuple("Process", "args pid ppid")

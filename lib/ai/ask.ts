@@ -1,3 +1,6 @@
+import { spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
+import path from "node:path";
 import { Worker } from "node:worker_threads";
 import { fileURLToPath } from "node:url";
 
@@ -110,8 +113,49 @@ type ParserSession = {
 
 let session: ParserSession | null = null;
 
+const PIN_PROBE = [
+  "import importlib.metadata as metadata",
+  "try:",
+  "    ok = metadata.version('spacy') == '3.8.21' and metadata.version('en-core-web-sm') == '3.8.0'",
+  "except metadata.PackageNotFoundError:",
+  "    ok = False",
+  "raise SystemExit(0 if ok else 1)",
+].join("\n");
+
+function parserEnv(): NodeJS.ProcessEnv {
+  return { ...process.env, PYTHONDONTWRITEBYTECODE: "1", PYTHONUNBUFFERED: "1", PYTHONNOUSERSITE: "1" };
+}
+
 function helperPath(): string {
   return fileURLToPath(new URL("dependency_parser.py", import.meta.url));
+}
+
+function bundledPython(): string | null {
+  let dir = path.dirname(fileURLToPath(import.meta.url));
+  while (true) {
+    const candidate = path.join(dir, "vendor", "cpython-3.13", "bin", "python3.13");
+    if (existsSync(/* turbopackIgnore: true */ candidate)) return candidate;
+    const parent = path.dirname(dir);
+    if (parent === dir) return null;
+    dir = parent;
+  }
+}
+
+function interpreterHasPin(command: string): boolean {
+  const probe = spawnSync(/* turbopackIgnore: true */ command, ["-c", PIN_PROBE], {
+    encoding: "utf8",
+    timeout: TIMEOUT_MS,
+    env: parserEnv(),
+  });
+  return probe.status === 0;
+}
+
+/** The configured interpreter, or the bundled 3.13 when python3 cannot load the pin. */
+export function parserCommand(): string {
+  const configured = process.env.OPEN_ORDER_DEPENDENCY_PARSER;
+  if (configured) return configured;
+  if (interpreterHasPin("python3")) return "python3";
+  return bundledPython() ?? "python3";
 }
 
 function valid(token: Token): boolean {
@@ -146,7 +190,7 @@ function ensureSession(command: string): ParserSession | null {
         shared,
         command,
         script: helperPath(),
-        env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1", PYTHONUNBUFFERED: "1" },
+        env: parserEnv(),
       },
     });
     worker.unref();
@@ -165,7 +209,7 @@ function ensureSession(command: string): ParserSession | null {
 
 /** Tokens for one question. Null when the parser cannot run or the record is not valid. */
 export function askedTokens(question: string): Token[] | null {
-  const command = process.env.OPEN_ORDER_DEPENDENCY_PARSER || "python3";
+  const command = parserCommand();
   const current = ensureSession(command);
   if (!current) return null;
   const request = Buffer.from(`${JSON.stringify({ question })}\n`);

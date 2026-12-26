@@ -2,12 +2,14 @@
 
 Parser: spaCy 3.8.21 with en_core_web_sm 3.8.0.
 Each token record is i, text, lemma, pos, tag, dep, head, morph.
-Pinned packages for CPython 3.12 and 3.13 live under vendor/spacy-3.8.21.
+The cp313 packages live under vendor/spacy-3.8.21.
 An interpreter that already has those pins keeps its own packages.
 """
 import importlib.metadata
 import json
 import os
+import platform
+import re
 import sys
 
 sys.dont_write_bytecode = True
@@ -28,13 +30,24 @@ def vendor_root():
         current = parent
 
 
+EXTENSION_TAG = re.compile(r"cpython-(\d+)-([A-Za-z0-9_]+)-")
+
+
 def extensions_match(path):
-    needle = f"cpython-{sys.version_info.major}{sys.version_info.minor}-"
+    expected_version = f"{sys.version_info.major}{sys.version_info.minor}"
+    machine = platform.machine().lower()
+    expected_arch = "x86_64" if machine in {"x86_64", "amd64"} else machine
+    tagged = []
     for dirpath, _, names in os.walk(path):
         for name in names:
-            if name.endswith(".so") and needle in name:
-                return True
-    return False
+            if not name.endswith(".so") or "libscipy_openblas64_" in name:
+                continue
+            match = EXTENSION_TAG.search(name)
+            if match:
+                tagged.append((match.group(1), match.group(2).lower()))
+    if not tagged:
+        return False
+    return all(version == expected_version and arch == expected_arch for version, arch in tagged)
 
 
 def matching_vendor():

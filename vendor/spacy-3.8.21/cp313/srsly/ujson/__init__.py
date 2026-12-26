@@ -1,1 +1,1 @@
-../../../cp312/srsly/ujson/__init__.py
+from .ujson import decode, encode, dump, dumps, load, loads  # noqa: F401

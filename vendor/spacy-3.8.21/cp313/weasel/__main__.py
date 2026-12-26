@@ -1,1 +1,3 @@
-../../cp312/weasel/__main__.py
+from .cli.main import COMMAND, app
+
+app(prog_name=COMMAND)

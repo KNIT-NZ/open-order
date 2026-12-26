@@ -1,1 +1,1 @@
-../../../../cp312/spacy/cli/project/assets.py
+from weasel.cli.assets import *

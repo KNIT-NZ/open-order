@@ -1,1 +1,2 @@
-../../cp312/weasel/about.py
+__projects__ = "https://github.com/explosion/projects"
+__projects_branch__ = "v3"

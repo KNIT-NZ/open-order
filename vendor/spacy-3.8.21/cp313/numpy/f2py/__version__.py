@@ -1,1 +1,1 @@
-../../../cp312/numpy/f2py/__version__.py
+from numpy.version import version  # noqa: F401

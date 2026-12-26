@@ -1,1 +1,1 @@
-../../../../cp312/spacy/cli/project/remote_storage.py
+from weasel.cli.remote_storage import *

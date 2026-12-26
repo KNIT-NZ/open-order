@@ -1,1 +1,1 @@
-../../../cp312/numpy/lib/npyio.py
+from ._npyio_impl import DataSource, NpzFile, __doc__  # noqa: F401

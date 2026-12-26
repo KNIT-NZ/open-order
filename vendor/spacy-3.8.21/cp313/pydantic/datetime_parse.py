@@ -1,1 +1,5 @@
-../../cp312/pydantic/datetime_parse.py
+"""The `datetime_parse` module is a backport module from V1."""
+
+from ._migration import getattr_migration
+
+__getattr__ = getattr_migration(__name__)

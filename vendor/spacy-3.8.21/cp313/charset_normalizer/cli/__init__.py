@@ -1,1 +1,8 @@
-../../../cp312/charset_normalizer/cli/__init__.py
+from __future__ import annotations
+
+from .__main__ import cli_detect, query_yes_no
+
+__all__ = (
+    "cli_detect",
+    "query_yes_no",
+)

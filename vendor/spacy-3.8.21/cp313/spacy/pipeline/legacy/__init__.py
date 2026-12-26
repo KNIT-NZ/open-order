@@ -1,1 +1,3 @@
-../../../../cp312/spacy/pipeline/legacy/__init__.py
+from .entity_linker import EntityLinker_v1
+
+__all__ = ["EntityLinker_v1"]
