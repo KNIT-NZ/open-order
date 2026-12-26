@@ -105,8 +105,8 @@ export function renderPlaceholderBrackets(text: string, token: string, spans: re
 function abbreviationPeriod(line: string, index: number): boolean {
   if (line[index] !== ".") return false;
   const before = line.slice(0, index);
-  if (/(?:^|\s)[ei]$/i.test(before) && /^\.(?:g|e)\./i.test(line.slice(index))) return true;
-  if (/(?:^|\s)[ei]\.[ge]$/i.test(before)) return true;
+  if (/(?:^|[\s(\["“‘'])[ei]$/i.test(before) && /^\.(?:g|e)\./i.test(line.slice(index))) return true;
+  if (/(?:^|[\s(\["“‘'])[ei]\.[ge]$/i.test(before)) return true;
   const token = (before.split(/\s+/).pop() ?? "").toLowerCase().replace(/\./g, "");
   return ABBREVIATIONS.has(token);
 }
@@ -130,10 +130,23 @@ function sentenceSpans(line: string): Array<{ start: number; end: number }> {
   return spans;
 }
 
+const QUOTE_PAIR: Record<string, string> = { "\"": "\"", "'": "'", "“": "”", "‘": "’" };
+
+/** Quotes that had the removed placeholder between them, and only those. */
+function quotesAroundPlaceholder(line: string, start: number, end: number): { start: number; end: number } | null {
+  let left = start;
+  let right = end;
+  while (left > 0 && (line[left - 1] === " " || line[left - 1] === "\t")) left -= 1;
+  while (right < line.length && (line[right] === " " || line[right] === "\t")) right += 1;
+  const open = line[left - 1];
+  const close = line[right];
+  if (!open || !close || !QUOTE_PAIR[open] || QUOTE_PAIR[open] !== close) return null;
+  return { start: left - 1, end: right + 1 };
+}
+
 function tidyPlaceholderLine(value: string): string {
   return value
     .replace(/\[\s*\]/g, "")
-    .replace(/[""“”]{2}|[''‘’]{2}/g, "")
     .replace(/[ \t]+\)/g, ")")
     .replace(/[ \t]{2,}/g, " ")
     .replace(/[ \t]+([.,;:!?])/g, "$1")
@@ -176,10 +189,14 @@ export function removeRecordedPlaceholderBrackets(
       let next = sentence;
       const removals = citations
         .filter(placeholderCitation)
-        .map((match) => ({ index: match.index ?? 0, length: match[0].length }))
-        .sort((left, right) => right.index - left.index);
+        .map((match) => {
+          const index = match.index ?? 0;
+          const wrapped = quotesAroundPlaceholder(sentence, index, index + match[0].length);
+          return wrapped ?? { start: index, end: index + match[0].length };
+        })
+        .sort((left, right) => right.start - left.start);
       for (const removal of removals) {
-        next = `${next.slice(0, removal.index)}${next.slice(removal.index + removal.length)}`;
+        next = `${next.slice(0, removal.start)}${next.slice(removal.end)}`;
         lineChanged = true;
       }
       kept += next;

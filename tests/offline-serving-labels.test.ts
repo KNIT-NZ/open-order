@@ -422,6 +422,82 @@ test("a later strip does not realign a cleared placeholder span onto answer-chec
   assert.equal(done.includes("a provision [citation not verified]"), false);
 });
 
+test("a bold SCOPE or SWEEP line is recognised at the line start and inline", () => {
+  assert.equal(stripServedDraftLabels(`**SCOPE SR 1**: ${SENTENCE}`), SENTENCE);
+  assert.equal(
+    stripServedDraftLabels(`The answer stands. **SWEEP SO 50**: LIMBS none | ${HOUSE} [SO 1]`),
+    `The answer stands. ${HOUSE} [SO 1]`,
+  );
+  assert.equal(stripServedDraftLabels(`The answer stands. **SWEEP SO 50**: LIMBS none | ${HOUSE} [SO 1]`).includes("|"), false);
+});
+
+test("a pipe inside one filled slot stays, and empty slot labels are not counted", () => {
+  assert.equal(
+    stripServedDraftLabels("ACTION The Speaker may suspend | the sitting in an emergency"),
+    "The Speaker may suspend | the sitting in an emergency",
+  );
+  assert.equal(
+    stripServedDraftLabels("QUESTION-ACT ACTOR ACTION OBJECT PROCEEDING The Speaker may suspend the sitting in an emergency. [SO 50]"),
+    "The Speaker may suspend the sitting in an emergency. [SO 50]",
+  );
+  assert.equal(stripServedDraftLabels("ACTOR the Speaker ACTION suspend"), "");
+  assert.equal(stripServedDraftLabels("QUESTION-ACT ACTOR the Speaker ACTION suspend OBJECT the sitting PROCEEDING debate"), "");
+  assert.equal(
+    stripServedDraftLabels(`The Speaker may suspend the sitting in an emergency. SCOPE SR 1: ACTION taken by the Speaker stands. [SO 50]`),
+    "The Speaker may suspend the sitting in an emergency. taken by the Speaker stands. [SO 50]",
+  );
+});
+
+test("a SWEEP ACTS act record is residue and ordinary prose after ACTS stays", () => {
+  assert.equal(stripServedDraftLabels("SWEEP SO 50: ACTS same act [SO 50]").includes("same act"), false);
+  assert.equal(
+    stripServedDraftLabels("SWEEP SO 50: ACTS 1 ACTOR the Speaker ACTION suspend OBJECT the sitting PROCEEDING debate same act"),
+    "",
+  );
+  assert.equal(stripServedDraftLabels("ACTS The House ACTION is recorded."), "The House ACTION is recorded.");
+  assert.equal(stripServedDraftLabels("SWEEP SO 50: ACTS The House ACTION is recorded."), "The House ACTION is recorded.");
+});
+
+test("a citation after an inline SCOPE verdict stays with the preceding prose", () => {
+  assert.equal(
+    stripServedDraftLabels("The Speaker may suspend the sitting in an emergency. SCOPE SR 1: same act [SO 50]"),
+    "The Speaker may suspend the sitting in an emergency. [SO 50]",
+  );
+});
+
+test("an abbreviation after an opening parenthesis is not a sentence cut", () => {
+  const bracket = "[citation not verified]";
+  const line = `The Speaker may suspend the sitting (e.g. in an emergency) ${bracket}. The House may sit. [SO 1]`;
+  const at = line.indexOf(bracket);
+  const served = stripServedDraftLabels(line, [{ start: at, end: at + bracket.length }]);
+  assert.equal(served, "The House may sit. [SO 1]");
+  assert.equal(served.includes("(e."), false);
+  const quoted = `The Speaker may suspend the sitting ("i.e. at once") ${bracket}. The House may sit. [SO 1]`;
+  const quotedAt = quoted.indexOf(bracket);
+  assert.equal(
+    stripServedDraftLabels(quoted, [{ start: quotedAt, end: quotedAt + bracket.length }]),
+    "The House may sit. [SO 1]",
+  );
+});
+
+test("empty quotes stay unless the removed placeholder stood between them", () => {
+  const spoken = "The House said 'the Speakers'' and sat";
+  assert.equal(stripServedDraftLabels(spoken), spoken);
+  const bracket = "[citation not verified]";
+  const beside = `${spoken} ${bracket}. [SO 1]`;
+  const at = beside.indexOf(bracket);
+  assert.equal(
+    stripServedDraftLabels(beside, [{ start: at, end: at + bracket.length }]),
+    `${spoken}. [SO 1]`,
+  );
+  const wrapped = `The House said "${bracket}" and sat. [SO 1]`;
+  const wrappedAt = wrapped.indexOf(bracket);
+  assert.equal(
+    stripServedDraftLabels(wrapped, [{ start: wrappedAt, end: wrappedAt + bracket.length }]),
+    "The House said and sat. [SO 1]",
+  );
+});
+
 test("a bare cited condition line is served without its label when the three-part selector is on", async () => {
   await withSelector("1", async () => {
     const text = await served(`CONDITION 1: ${SENTENCE}`);
