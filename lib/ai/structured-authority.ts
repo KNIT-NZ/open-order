@@ -32,6 +32,8 @@ export type Circumstance = {
   required?: boolean;
   modality?: string;
   unlisted?: boolean;
+  /** Acts for which this occurrence is object-location, manner, or the act's own circumstance. */
+  cleared?: string[];
 };
 export type Reading = {
   text: string;
@@ -176,6 +178,7 @@ type ComplementLists = {
   means: string[];
   manner: string[];
   manner_heads?: string[];
+  idiom?: { relation: string; head: string }[];
   place: string[];
   locative: string[];
   destination: string[];
@@ -2046,55 +2049,79 @@ function phraseHead(scene: Circumstance): string {
   return (scene.noun_phrases ?? []).map((phrase) => phrase.head).find((head) => head) || "";
 }
 
-function hasDeterminer(tokens: DepToken[], relation: string, head: string): boolean {
-  return tokens.some((tok) => tok.dep === "prep" && depLemma(tok) === relation && depKids(tokens, tok.i).some((child) => {
-    if ((child.dep !== "pobj" && child.dep !== "pcomp") || !sameLemma(depLemma(child), head)) return false;
-    return depKids(tokens, child.i).some((item) => item.dep === "det");
-  }));
-}
-
 function actTerms(lemma: string, catalog: Catalog): TermEntry[] {
   return catalog.terms.filter((term) => sameLemma(term.predicate, lemma));
 }
 
-function particleAttachment(actId: string, relation: string, head: string): boolean {
+function takeOccurrence(tokens: DepToken[], relation: string, head: string, used: Set<number>): DepToken | undefined {
+  for (const prep of tokens) {
+    if (prep.dep !== "prep" || used.has(prep.i) || depLemma(prep) !== relation) continue;
+    const child = depKids(tokens, prep.i).find((item) => (item.dep === "pobj" || item.dep === "pcomp") && !used.has(item.i) && sameLemma(depLemma(item), head));
+    if (!child) continue;
+    used.add(prep.i);
+    used.add(child.i);
+    return child;
+  }
+  return undefined;
+}
+
+function ownDeterminer(tokens: DepToken[], noun: DepToken | undefined): boolean {
+  return Boolean(noun && depKids(tokens, noun.i).some((item) => item.dep === "det"));
+}
+
+function listedIdiom(relation: string, head: string): boolean {
+  return (complementCatalog().idiom ?? []).some((item) => item.relation === relation && sameLemma(item.head, head));
+}
+
+function storesHead(term: TermEntry, relation: string, head: string): boolean {
+  return (term.circumstances ?? []).some((item) => {
+    if (item.forum || item.relation !== relation) return false;
+    if (item.predicate?.tense === "gerund") {
+      const recorded = item.predicate as { surface?: string };
+      return sameLemma(recorded.surface || "", head) || sameLemma(item.text || "", head);
+    }
+    return (item.noun_phrases ?? []).some((phrase) => sameLemma(phrase.head, head) && !(phrase.modifiers ?? []).some((modifier) => modifier.kind === "adjective" || modifier.kind === "nominal" || modifier.kind === "numeral"));
+  });
+}
+
+function particleCircumstance(term: TermEntry, relation: string, head: string): boolean {
+  if (term.objects.some((object) => directRole((object as { role?: string }).role) && !sameLemma(object.head, head))) return false;
   for (const row of loadAuthority().stored) {
-    if (row.act_id !== actId) continue;
+    if (row.act_id !== term.actId) continue;
     const reading = row.decides?.reading;
-    const object = (reading?.objects ?? []).some((item) => sameLemma(item.head, head));
-    if (!object) continue;
-    const attached = (reading?.circumstances ?? []).some((item) => item.relation === relation && (item.noun_phrases ?? []).some((phrase) => sameLemma(phrase.head, head)));
-    if (!attached) return true;
+    if (!(reading?.objects ?? []).some((item) => sameLemma(item.head, head))) continue;
+    if ((reading?.circumstances ?? []).some((item) => item.relation === relation)) continue;
+    return true;
   }
   return false;
 }
 
-function ownCircumstance(lemma: string, relation: string, head: string, catalog: Catalog): boolean {
-  return actTerms(lemma, catalog).some((term) => {
-    const matched = (term.circumstances ?? []).some((item) => {
-      if (item.forum || item.relation !== relation) return false;
-      if (item.predicate?.tense === "gerund") {
-        const recorded = item.predicate as { surface?: string };
-        return sameLemma(recorded.surface || "", head) || sameLemma(item.text || "", head);
-      }
-      return (item.noun_phrases ?? []).some((phrase) => sameLemma(phrase.head, head) && !(phrase.modifiers ?? []).some((modifier) => modifier.kind === "adjective" || modifier.kind === "nominal" || modifier.kind === "numeral"));
-    });
-    return matched && !particleAttachment(term.actId, relation, head);
-  });
-}
-
-function classifiedPhrase(tokens: DepToken[], scene: Circumstance, lemma: string, catalog: Catalog): boolean {
-  if (process.env.OPEN_ORDER_AUTHORITY_RECOVERY !== "1") return false;
+function actClearance(tokens: DepToken[], scene: Circumstance, noun: DepToken | undefined, lemma: string, catalog: Catalog): string[] {
+  if (process.env.OPEN_ORDER_AUTHORITY_RECOVERY !== "1") return [];
   const head = phraseHead(scene);
   const relation = scene.relation;
-  if (!head || !relation || !lemma) return false;
-  const mannerHeads = complementCatalog().manner_heads ?? [];
-  if (relation === "in" && hasDeterminer(tokens, relation, head) && actTerms(lemma, catalog).some((term) => term.objects.some((object) => sameLemma(object.head, head)))) return true;
-  if (relation === "in" && ((head.endsWith("ing") && Boolean(deverbal(head, catalog.predicates))) || mannerHeads.some((item) => sameLemma(item, head)))) return true;
-  return ownCircumstance(lemma, relation, head, catalog);
+  if (!head || !relation || !lemma) return [];
+  const cleared = new Set<string>();
+  const idiom = listedIdiom(relation, head);
+  const determined = ownDeterminer(tokens, noun);
+  const gerund = relation === "in" && Boolean(noun && (noun.pos === "VERB" || noun.tag === "VBG"));
+  const manner = relation === "in" && (complementCatalog().manner_heads ?? []).some((item) => sameLemma(item, head));
+  for (const term of actTerms(lemma, catalog)) {
+    if (relation === "in" && !idiom && determined && term.objects.some((object) => sameLemma(object.head, head))) cleared.add(term.actId);
+    if (gerund) cleared.add(term.actId);
+    if (manner && storesHead(term, relation, head)) cleared.add(term.actId);
+    if (storesHead(term, relation, head) && !particleCircumstance(term, relation, head)) cleared.add(term.actId);
+  }
+  return [...cleared];
+}
+
+function stampClearance(scene: Circumstance, tokens: DepToken[], noun: DepToken | undefined, lemma: string, catalog: Catalog): void {
+  const cleared = actClearance(tokens, scene, noun, lemma, catalog);
+  if (cleared.length) scene.cleared = cleared;
 }
 
 function noteUnlisted(tokens: DepToken[], circumstances: Circumstance[], subject: NounPhrase | null, objects: NounPhrase[], lemma: string, catalog: Catalog): void {
+  const used = new Set<number>();
   const attached = new Set(["relcl", "acl", "advcl", "xcomp", "ccomp", "conj"]);
   for (const clause of tokens) {
     if (!attached.has(clause.dep)) continue;
@@ -2129,14 +2156,17 @@ function noteUnlisted(tokens: DepToken[], circumstances: Circumstance[], subject
       const phrase = depPhrase(tokens, object);
       if (depForum(phrase, catalog, true) || listedPlace(phrase.head, catalog)) continue;
       const added = { relation: depLemma(prep), predicate: null, noun_phrases: [phrase], forum: null, voteKind: null, voteClosed: false, occurring: false, unlisted: true };
-      if (!classifiedPhrase(tokens, added, lemma, catalog)) circumstances.push(added);
+      used.add(prep.i);
+      used.add(object.i);
+      stampClearance(added, tokens, object, lemma, catalog);
+      circumstances.push(added);
     }
   }
   for (const scene of circumstances) {
     if (scene.unlisted || !placeAttachment(scene.relation) || scene.forum) continue;
     if (scene.noun_phrases.some((phrase) => listedPlace(phrase.head, catalog) || phrase.modifiers.some((modifier) => Boolean(attachmentForum(modifier, catalog, true, true))))) continue;
     if (scene.predicate) continue;
-    if (classifiedPhrase(tokens, scene, lemma, catalog)) continue;
+    stampClearance(scene, tokens, takeOccurrence(tokens, scene.relation, phraseHead(scene), used), lemma, catalog);
     scene.unlisted = true;
   }
   const hosts = [subject, ...objects, ...circumstances.flatMap((scene) => scene.noun_phrases)].filter((phrase): phrase is NounPhrase => Boolean(phrase));
@@ -2144,7 +2174,8 @@ function noteUnlisted(tokens: DepToken[], circumstances: Circumstance[], subject
     for (const modifier of phrase.modifiers) {
       if (!limitingModifier(modifier, catalog)) continue;
       const added = { relation: modifier.kind || "in", predicate: null, noun_phrases: [{ text: modifier.lemma, head: modifier.lemma, modifiers: modifier.modifiers ?? [] }], forum: null, voteKind: null, voteClosed: false, occurring: false, unlisted: true };
-      if (!classifiedPhrase(tokens, added, lemma, catalog)) circumstances.push(added);
+      stampClearance(added, tokens, takeOccurrence(tokens, added.relation, phraseHead(added), used), lemma, catalog);
+      circumstances.push(added);
     }
   }
 }
@@ -3917,16 +3948,20 @@ function decisionPhrase(reading: FrozenReading | undefined, scene: Circumstance)
   const relation = scene.relation;
   if (!reading || !head || !relation) return false;
   return (reading.circumstances ?? []).some((item) => {
-    if (item.relation !== relation) return false;
+    if (item.forum || item.relation !== relation) return false;
     const own = (item.noun_phrases ?? [])[0]?.head || "";
     return sameLemma(own, head);
   });
 }
 
+function phraseCleared(scene: Circumstance, actId: string): boolean {
+  return Boolean(scene.cleared?.includes(actId));
+}
+
 function conflicts(question: Reading, setting: FrozenSetting, actId: string, catalog: Catalog, row: FrozenRow | null = null): boolean {
   if (question.openForum) {
     if (process.env.OPEN_ORDER_AUTHORITY_RECOVERY === "1") {
-      if (question.circumstances.some((scene) => scene.unlisted && !decisionPhrase(row?.setting?.reading, scene))) return true;
+      if (question.circumstances.some((scene) => scene.unlisted && !phraseCleared(scene, actId) && !decisionPhrase(row?.setting?.reading, scene))) return true;
     }
     const body = (row?.decides?.reading?.text || "").toLowerCase();
     const stated = (head: string) => {
@@ -3942,7 +3977,7 @@ function conflicts(question: Reading, setting: FrozenSetting, actId: string, cat
       }
       return false;
     };
-    const extra = question.circumstances.filter((scene) => scene.unlisted);
+    const extra = question.circumstances.filter((scene) => scene.unlisted && !phraseCleared(scene, actId));
     if (extra.some((scene) => {
       const heads = scene.noun_phrases.map((phrase) => phrase.head).filter((head) => head);
       return !heads.length || heads.some((head) => !stated(head));

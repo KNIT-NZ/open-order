@@ -3,6 +3,7 @@
   "means": ["by", "with", "through", "via"],
   "manner": ["with"],
   "manner_heads": ["detail"],
+  "idiom": [{ "relation": "in", "head": "question" }],
   "place": ["from", "on", "in", "under", "upon", "at"],
   "locative": ["upon", "at"],
   "destination": ["to", "into", "onto"],
