@@ -162,8 +162,7 @@ let authority: AuthorityFile | null = null;
 const readingCache = new Map<string, Reading[]>();
 const compoundNamed = new WeakSet<Reading>();
 let nestedPlaces = false;
-let extraRowsFile = "";
-let extraRows: FrozenRow[] = [];
+let suppliedRows: FrozenRow[] = [];
 
 
 function loadAuthority(): AuthorityFile {
@@ -173,14 +172,12 @@ function loadAuthority(): AuthorityFile {
   return authority;
 }
 
+export function useExtraStoredRows(rows: readonly FrozenRow[]): void {
+  suppliedRows = [...rows];
+}
+
 function extraStoredRows(): FrozenRow[] {
-  if (process.env.OPEN_ORDER_AUTHORITY_RECOVERY !== "1" || !process.env.NODE_TEST_CONTEXT) return [];
-  const file = process.env.OPEN_ORDER_STORED_ROWS_EXTRA || "";
-  if (file !== extraRowsFile) {
-    extraRowsFile = file;
-    extraRows = file ? JSON.parse(readFileSync(file, "utf8")) as FrozenRow[] : [];
-  }
-  return extraRows;
+  return suppliedRows;
 }
 
 type ComplementLists = {
@@ -2944,6 +2941,7 @@ function contentClause(text: string): boolean {
 }
 
 let clausesReady = false;
+const knownClause = new Map<string, string>();
 
 function storedRelation(decision: string, span: string): string | null {
   if (!clausesReady) {
@@ -2961,7 +2959,9 @@ function storedRelation(decision: string, span: string): string | null {
 function clauseCounts(decision: string, span: string): boolean {
   if (process.env.OPEN_ORDER_AUTHORITY_RECOVERY !== "1") return contentClause(span);
   const relation = storedRelation(decision, span);
-  if (relation === null) return true;
+  const key = `${decision}\0${span}`;
+  if (relation === null) return knownClause.get(key) === "ccomp";
+  knownClause.set(key, relation);
   return relation === "ccomp";
 }
 
@@ -3847,10 +3847,46 @@ function placeKeepsAct(question: Reading, scene: Circumstance, row: FrozenRow | 
   return placePhrase(scene, catalog);
 }
 
+function mannerComplement(scene: Circumstance, actId: string, catalog: Catalog): boolean {
+  const lists = complementCatalog();
+  if (listed(scene.relation, lists.manner)) return true;
+  const head = (scene.noun_phrases ?? []).map((phrase) => phrase.head).find((item) => item) || "";
+  if (!head) return false;
+  return catalog.terms.some((term) => term.actId === actId && (term.circumstances ?? []).some((item) => {
+    if (item.forum || item.relation !== scene.relation) return false;
+    if (item.predicate?.tense === "gerund") {
+      const recorded = item.predicate as { surface?: string };
+      return sameLemma(recorded.surface || "", head) || sameLemma(item.text || "", head);
+    }
+    return (item.noun_phrases ?? []).some((phrase) => sameLemma(phrase.head, head));
+  }));
+}
+
+function decisionPhrase(reading: FrozenReading | undefined, scene: Circumstance): boolean {
+  const head = (scene.noun_phrases ?? []).map((phrase) => phrase.head).find((item) => item) || "";
+  const relation = scene.relation;
+  if (!reading || !head || !relation) return false;
+  const narrowing = new Set(["nominal", "numeral", "adjective"]);
+  let found = false;
+  const visit = (node: unknown) => {
+    if (!node || typeof node !== "object" || found) return;
+    const record = node as { relation?: string; preposition?: string; head?: string; modifiers?: { kind?: string }[] };
+    const narrowed = (record.modifiers ?? []).some((item) => narrowing.has(item.kind || ""));
+    const samePrep = record.preposition === relation || record.relation === relation;
+    if (samePrep && record.head && sameLemma(record.head, head) && !narrowed) found = true;
+    for (const value of Object.values(node as Record<string, unknown>)) {
+      if (Array.isArray(value)) value.forEach(visit);
+      else visit(value);
+    }
+  };
+  visit(reading);
+  return found;
+}
+
 function conflicts(question: Reading, setting: FrozenSetting, actId: string, catalog: Catalog, row: FrozenRow | null = null): boolean {
   if (question.openForum) {
     if (process.env.OPEN_ORDER_AUTHORITY_RECOVERY === "1") {
-      if (question.circumstances.some((scene) => scene.unlisted)) return true;
+      if (question.circumstances.some((scene) => scene.unlisted && !mannerComplement(scene, actId, catalog) && !decisionPhrase(row?.setting?.reading, scene))) return true;
     }
     const body = (row?.decides?.reading?.text || "").toLowerCase();
     const stated = (head: string) => {

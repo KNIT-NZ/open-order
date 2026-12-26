@@ -5,6 +5,7 @@ import test from "node:test";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { structuredGoverning } from "../lib/ai/structured-authority";
+import { applyExtraStoredRows } from "./extra-stored-rows";
 
 const RECOVERY_ENV = "OPEN_ORDER_AUTHORITY_RECOVERY";
 const EXTRA_ENV = "OPEN_ORDER_QUESTION_DEPENDENCIES_EXTRA";
@@ -159,6 +160,7 @@ test("the remaining reader defects stay closed", () => {
     process.env[PARSER_ENV] = "false";
     process.env[EXTRA_ENV] = questionsPath;
     process.env[ROWS_ENV] = rowsPath;
+    applyExtraStoredRows();
     const units = (question: string) => structuredGoverning(question);
     for (const question of [MACE_BY, MACE_PERMITTED]) {
       const laid = units(question);

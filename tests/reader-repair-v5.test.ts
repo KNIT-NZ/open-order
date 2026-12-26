@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { clauseRelation } from "../lib/ai/clause-relation";
 import { structuredGoverning, structuredSubjectHead } from "../lib/ai/structured-authority";
+import { applyExtraStoredRows } from "./extra-stored-rows";
 
 const RECOVERY_ENV = "OPEN_ORDER_AUTHORITY_RECOVERY";
 const EXTRA_ENV = "OPEN_ORDER_QUESTION_DEPENDENCIES_EXTRA";
@@ -75,6 +76,7 @@ test("the repair limits rows, parses, clauses, subjects, forums and the conjunct
     process.env[PARSER_ENV] = "false";
     process.env[EXTRA_ENV] = questionsPath;
     process.env[ROWS_ENV] = rowsPath;
+    applyExtraStoredRows();
     const units = (question: string) => structuredGoverning(question);
     assert.ok(units(CHAIR).includes("Extra chair"));
     assert.equal(units(IN_QUESTION).includes("SO 127"), false);

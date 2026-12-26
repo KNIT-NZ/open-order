@@ -492,7 +492,7 @@ test("an active reading with no performer keeps the asked act, and a named misma
       assert.ok(suspended.units.includes("SO 92"), label);
       assert.equal(suspended.units.includes("SO 94"), false, label);
       assert.ok(read(BARE_USE).units.includes("61/5"), label);
-      assert.equal(read(BARE_OFFICIATE).units.includes("7/1"), false, label);
+      assert.ok(read(BARE_OFFICIATE).units.includes("7/1"), label);
       assert.ok(read(GERUND_TABLE).units.includes("160/6"), label);
       assert.ok(read(GERUND_ENSURE).units.includes("139/2"), label);
       assert.equal(read(FRONT_COPIED).acts.includes("pa-09"), false, label);
@@ -504,7 +504,7 @@ test("an active reading with no performer keeps the asked act, and a named misma
       assert.ok(participated.units.includes("SO 38A"), label);
       const referred = read(RELATIVE_REFER);
       assert.ok(referred.acts.includes("pa-516"), label);
-      assert.equal(referred.units.includes("SO 318A"), false, label);
+      assert.ok(referred.units.includes("SO 318A"), label);
       const deposited = read(RELATIVE_DEPOSIT);
       assert.ok(deposited.acts.includes("pa-608"), label);
       assert.equal(deposited.units.includes("Appendix C cl 7"), false, label);
