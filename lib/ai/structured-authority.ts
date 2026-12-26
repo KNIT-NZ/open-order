@@ -5,6 +5,7 @@
  * The module is reached only from the selector-on path.
  */
 import { readFileSync } from "node:fs";
+import { proceduralActorList } from "@/lib/ai/agent";
 import { askedTokens } from "@/lib/ai/ask";
 import inventoryData from "@/lib/ai/procedural-act-inventory.json";
 
@@ -491,8 +492,6 @@ function buildCatalog(): Catalog {
   const forumByHead = new Map<string, Pattern[]>();
   const voteByHead = new Map<string, Pattern[]>();
   const actorHeads = new Set<string>();
-  const performs = new Map<string, number>();
-  const actedOn = new Map<string, number>();
   const objectHeads = new Set<string>();
   const voteKindByAct = new Map<string, string>();
   const otherProceeding = new Set<string>();
@@ -566,13 +565,6 @@ function buildCatalog(): Catalog {
     rowsByKey.set(rowKey(row.act_id, textOf(row.decides?.reading), textOf(row.setting?.reading)), row);
     const actor = row.actors?.[0]?.reading?.subject?.head;
     if (actor) actorHeads.add(actor);
-    for (const storedActor of row.actors ?? []) {
-      const head = storedActor.reading?.subject?.head;
-      const role = storedActor.role || storedActor.reading?.role;
-      if (!head || !role) continue;
-      const counts = role === "performs" ? performs : role === "acted_on" ? actedOn : null;
-      if (counts) counts.set(head, (counts.get(head) ?? 0) + 1);
-    }
     if (row.setting?.restricts) {
       const list = restricting.get(row.act_id) ?? [];
       list.push(row.setting);
@@ -672,8 +664,7 @@ function buildCatalog(): Catalog {
       }
     }
   }
-  const proceduralActors = new Set<string>();
-  for (const [head, count] of performs) if (count > (actedOn.get(head) ?? 0)) proceduralActors.add(head);
+  const proceduralActors = new Set<string>(proceduralActorList);
   catalogCache = {
     predicates, terms, containing, forumByHead, voteByHead, actorHeads, proceduralActors, objectHeads, voteKindByAct,
     rowsByKey, rowsById, keyIndex: file.key_index, restricting, otherProceeding, resultHeads,
