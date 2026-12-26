@@ -346,8 +346,11 @@ function armOf(text: string, end: number, kind: Kind): { arm: string; broken: bo
     if (/^;/.test(text.slice(after).trim())) return { arm: "", broken: true, armEnd: after };
     const close = text.slice(after).indexOf(",");
     const inner = close >= 0 ? text.slice(after, after + close) : "";
-    if (close >= 0 && parenthetical(inner)) {
-      cursor = after + close + 1;
+    if (close >= 0 && (parenthetical(inner) || findSpans(inner, catalog.opinionFrames).length > 0)) {
+      const next = after + close + 1;
+      const rest = text.slice(next).replace(/^[\s\u2014\u2013-]+/, "").trim();
+      if (!rest) return { arm: inner.trim(), broken: false, armEnd: next };
+      cursor = next;
       while (text[cursor] === " ") cursor += 1;
     } else {
       broken = true;
@@ -529,19 +532,6 @@ function predicatesInText(text: string, lead: string | null): Predicate[] {
         const predicate = buildPredicate(clause, lead);
         if (!predicate || !predicate.verb) continue;
         predicate.embedded = clause !== chunk;
-        if (!predicate.embedded) {
-          const head = clause.split(new RegExp(`\\b${escapePhrase(catalog.contentClause)}\\b`, "i"))[0]?.trim() ?? clause;
-          if (head && head !== clause) {
-            const narrowed = buildPredicate(head, lead);
-            if (narrowed?.verb) {
-              predicate.verb = narrowed.verb;
-              predicate.subject = narrowed.subject;
-              predicate.dutyText = narrowed.dutyText;
-              predicate.qualifiers = narrowed.qualifiers;
-              predicate.text = head;
-            }
-          }
-        }
         if (peeled.qualifier && !predicate.embedded && !predicate.qualifiers.some((qualifier) => inScope(qualifier))) {
           predicate.qualifiers = [{ ...peeled.qualifier }, ...predicate.qualifiers];
         }
@@ -559,13 +549,15 @@ function predicatesInText(text: string, lead: string | null): Predicate[] {
   return out;
 }
 
-function qualifiersOf(text: string): Qualifier[] {
-  const analysed = analyse(text);
+function qualifiersOf(text: string, keepOpinionLead = false): Qualifier[] {
+  const body = text.replace(/^\([0-9a-z]+\)\s*/i, "");
+  const analysed = analyse(body);
   const peeled = peelJoinedLead(analysed);
   const front = qualifierFrom(analysed, 0, true);
-  const found = predicatesInText(text, null).flatMap((predicate) => predicate.qualifiers.filter((qualifier) => inScope(qualifier)));
-  const extra = [peeled.qualifier, front?.qualifier].filter((qualifier): qualifier is Qualifier => Boolean(qualifier && inScope(qualifier)));
-  const all = [...extra, ...found];
+  const found = predicatesInText(body, null).flatMap((predicate) => predicate.qualifiers);
+  const extra = [peeled.qualifier, front?.qualifier].filter((qualifier): qualifier is Qualifier => Boolean(qualifier));
+  const keep = (qualifier: Qualifier) => inScope(qualifier) || (keepOpinionLead && !qualifier.broken && (qualifier.kind === "condition" || qualifier.kind === "exception") && findSpans(`${qualifier.marker} ${qualifier.arm}`, catalog.opinionFrames).length > 0);
+  const all = [...extra, ...found].filter(keep);
   const seen = new Set<string>();
   return all.filter((qualifier) => {
     const key = `${qualifier.marker}:${qualifier.arm}`;
@@ -601,24 +593,30 @@ function governingLead(predicates: readonly Predicate[]): Qualifier[] {
 function readDocument(text: string): Predicate[] {
   const lines = String(text ?? "").split("\n").map((line) => line.trim()).filter(Boolean);
   const predicates: Predicate[] = [];
-  let listLead: string | null = null;
+  const leadStack: { line: string; depth: number }[] = [];
   let carriedLead: Qualifier[] = [];
+  const activeLead = () => leadStack[leadStack.length - 1]?.line ?? null;
   for (const line of lines) {
     const item = line.match(/^\([0-9a-z]+\)\s*(.*)$/i);
-    const leadLine = /[:\u2014\u2013-]\s*$/.test(line) && !item;
-    if (leadLine) {
-      listLead = line;
-      carriedLead = qualifiersOf(line);
-      predicates.push(...predicatesInText(line, null));
+    const endsLead = /[,:;\u2014\u2013-]\s*$/.test(line);
+    const leadLine = endsLead && !item;
+    const depth = itemDepth(lineLabel(line));
+    if (leadLine || (item && endsLead)) {
+      while (leadStack.length > 0 && leadStack[leadStack.length - 1].depth >= depth) leadStack.pop();
+      leadStack.push({ line, depth: item ? depth : -1 });
+      carriedLead = qualifiersOf(line, true);
+      predicates.push(...predicatesInText(item ? item[1] : line, null));
       continue;
     }
+    while (leadStack.length > 0 && leadStack[leadStack.length - 1].depth >= (item ? depth : 0)) leadStack.pop();
+    const listLead = activeLead();
     const body = item ? item[1] : line;
     const sentences = body.split(/(?<=[.?!])\s+/).map((sentence) => sentence.trim()).filter(Boolean);
     for (const sentence of sentences) {
       let next = predicatesInText(sentence, item ? listLead : null);
       const practiceOnly = isPracticeOnly(sentence, next);
       const operative = next.some((predicate) => !predicate.embedded && (predicateDuty(predicate, true) > 0 || contentAfterVerb(predicate)));
-      const listQualifiers = item && listLead ? qualifiersOf(listLead) : [];
+      const listQualifiers = item && listLead ? qualifiersOf(listLead, true) : [];
       const distant = practiceOnly || !operative || next.some((predicate) => predicate.qualifiers.some((qualifier) => inScope(qualifier)))
         ? []
         : carriedLead;
@@ -632,7 +630,7 @@ function readDocument(text: string): Predicate[] {
       carriedLead = item || practiceOnly ? carriedLead : governingLead(next);
       predicates.push(...next);
     }
-    if (!item && !leadLine) listLead = null;
+    if (!item && !leadLine) leadStack.splice(0, leadStack.length);
   }
   return predicates;
 }
@@ -670,9 +668,10 @@ function frameOnly(text: string): boolean {
 
 function inScope(qualifier: Qualifier): boolean {
   if (qualifier.broken) return false;
-  if (findSpans(`${qualifier.marker} ${qualifier.arm}`, catalog.opinionFrames).length > 0) return false;
   if (qualifier.kind !== "condition" && qualifier.kind !== "exception" && qualifier.kind !== "crossref") return false;
-  return !frameOnly(qualifier.arm);
+  if (frameOnly(qualifier.arm)) return qualifier.leadIn;
+  if (findSpans(`${qualifier.marker} ${qualifier.arm}`, catalog.opinionFrames).length > 0) return qualifier.leadIn;
+  return true;
 }
 
 function hasScope(predicates: readonly Predicate[], standing: boolean): { duty: boolean; qualifier: boolean } {
@@ -784,6 +783,7 @@ function permissionWithOnly(region: string): boolean {
 
 function carried(source: Qualifier, claim: Predicate, region: string, sourceText: string, sourceDuty: string): boolean {
   if (!inScope(source)) return true;
+  if (frameOnly(source.arm)) return claim.qualifiers.some((qualifier) => sameKind(source, qualifier) && !qualifier.broken);
   if (source.kind === "crossref" && loosenRefs(region).includes(loosenRefs(`${source.marker} ${source.arm}`))) return true;
   if (contiguous(region, source)) return true;
   if (source.kind === "crossref") {
@@ -840,30 +840,72 @@ function skipped(sentence: string, skipLines: ReadonlySet<string>): boolean {
   return false;
 }
 
+function itemDepth(label: string): number {
+  if (/^[0-9]+$/.test(label)) return 0;
+  if (/^(?:i{1,3}|iv|vi{0,3}|ix|x)$/.test(label)) return 2;
+  return 1;
+}
+
+function pinLabels(token: string): string[] {
+  return [...token.matchAll(/\(([0-9a-z]+)\)/gi)].map((match) => match[1].toLowerCase());
+}
+
+function lineLabel(line: string): string {
+  return line.trim().match(/^\(([0-9a-z]+)\)/i)?.[1]?.toLowerCase() ?? "";
+}
+
+function locatePin(lines: readonly string[], labels: readonly string[]): number {
+  if (labels.length === 0) return -1;
+  const last = labels[labels.length - 1];
+  for (let index = 0; index < lines.length; index += 1) {
+    if (lineLabel(lines[index] ?? "") !== last) continue;
+    let cursor = index;
+    let found = true;
+    for (let parent = labels.length - 2; parent >= 0; parent -= 1) {
+      let at = -1;
+      for (let previous = cursor - 1; previous >= 0; previous -= 1) {
+        if (lineLabel(lines[previous] ?? "") === labels[parent]) {
+          at = previous;
+          break;
+        }
+      }
+      if (at < 0) {
+        found = false;
+        break;
+      }
+      cursor = at;
+    }
+    if (found) return index;
+  }
+  return -1;
+}
+
 function citedRegion(unit: FidelityAuthority, token: string): string {
   const content = String(unit.sectionContent ?? "");
   const pinned = /\([^)]+\)/.test(token);
   const sub = citedSubitemText(content, token);
   const lines = content.split("\n");
-  const pin = token.match(/(\([0-9a-z]+\))\s*$/i)?.[1]?.toLowerCase() ?? "";
-  const byLine = pin ? lines.findIndex((line) => line.trim().toLowerCase().startsWith(pin)) : -1;
-  const pinnedText = byLine >= 0 ? lines[byLine].trim() : "";
+  const labels = pinLabels(token);
+  const index = locatePin(lines, labels);
+  const pinnedText = index >= 0 ? lines[index]?.trim() ?? "" : "";
   if (!sub && !pinnedText) return pinned ? "" : content;
-  const first = pinnedText || (sub ? sub.split("\n").map((line) => line.trim()).find(Boolean) : "") || "";
-  const index = lines.findIndex((line) => line.trim() === first);
   const body = pinnedText || sub || "";
-  if (index > 0 && /^\(/.test(first)) {
+  const pinDepth = itemDepth(labels[labels.length - 1] ?? "");
+  if (index > 0 && pinnedText) {
     for (let at = index - 1; at >= 0; at -= 1) {
       const line = lines[at]?.trim() ?? "";
-      if (!line || /^\([0-9a-z]+\)/i.test(line)) continue;
-      if (/[,:;\u2014\u2013-]\s*$/.test(line)) return `${line}\n${body}`;
-      break;
+      if (!line) continue;
+      const label = lineLabel(line);
+      const lead = /[,:;\u2014\u2013-]\s*$/.test(line);
+      if (lead && (!label || itemDepth(label) < pinDepth)) return `${line}\n${body}`;
+      if (label && itemDepth(label) >= pinDepth) continue;
+      if (!label) break;
     }
   }
   return body;
 }
 
-function alignScore(claim: Predicate, source: Predicate): number {
+function alignScore(claim: Predicate, source: Predicate, standing: boolean): number {
   const claimWords = `${claim.dutyText} ${claim.qualifiers.map((qualifier) => qualifier.arm).join(" ")}`;
   const sourceWords = `${source.dutyText} ${source.qualifiers.map((qualifier) => qualifier.arm).join(" ")}`;
   const left = contentSet(stripFrames(claimWords));
@@ -874,7 +916,8 @@ function alignScore(claim: Predicate, source: Predicate): number {
   const verb = claim.verb && claim.verb === source.verb;
   const subject = claim.subject && source.subject && claim.subject === source.subject;
   if (!verb && (shared.length < 2 || shared.length * 2 < Math.min(left.size, right.size))) return 0;
-  return (verb ? 10 : 0) + (subject ? 5 : 0) + shared.length + (source.embedded ? 0 : 3);
+  const dutyGap = verb && predicateDuty(source, standing) > predicateDuty(claim, standing) ? 3 : 0;
+  return (verb ? 10 : 0) + (subject ? 5 : 0) + shared.length + (source.embedded ? 0 : 3) + dutyGap;
 }
 
 function tailCounts(next: string, source: Qualifier): boolean {
@@ -905,7 +948,7 @@ function checkSentence(
     const aligned = claimPredicates.flatMap((claim) => {
       let best: { source: Predicate; score: number } | null = null;
       for (const source of sourcePredicates) {
-        const score = alignScore(claim, source);
+        const score = alignScore(claim, source, standing);
         if (!best || score > best.score) best = { source, score };
       }
       return best && best.score > 0 ? [{ claim, source: best.source }] : [];

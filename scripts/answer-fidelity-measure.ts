@@ -78,7 +78,7 @@ function emptyTally(): Tally {
   };
 }
 
-async function measure(layout: "bottom" | "three", suite: "existing" | "repair" | "repair2" | "repair3"): Promise<Tally> {
+async function measure(layout: "bottom" | "three", suite: "existing" | "repair" | "repair2" | "repair3" | "repair4"): Promise<Tally> {
   const tally = emptyTally();
   for (const item of FIDELITY_CASES.filter((row) => (row.suite ?? "existing") === suite)) {
     delete process.env[ANSWER_FIDELITY_ENV];
@@ -137,7 +137,7 @@ async function main(): Promise<void> {
     three: process.env[THREE_PART_BOTTOM_LINE_ENV],
   };
   try {
-    for (const suite of ["existing", "repair", "repair2", "repair3"] as const) {
+    for (const suite of ["existing", "repair", "repair2", "repair3", "repair4"] as const) {
       delete process.env[PLANNER_RETRY_ENV];
       delete process.env[THREE_PART_BOTTOM_LINE_ENV];
       const bottom = await measure("bottom", suite);

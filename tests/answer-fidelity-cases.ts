@@ -18,7 +18,7 @@ export type FidelityCase = {
   claim: string;
   corpus: "standing_orders" | "speakers_rulings";
   label: string;
-  suite?: "existing" | "repair" | "repair2" | "repair3";
+  suite?: "existing" | "repair" | "repair2" | "repair3" | "repair4";
 };
 
 export const FIDELITY_CASES: readonly FidelityCase[] = [
@@ -641,5 +641,25 @@ export const FIDELITY_CASES: readonly FidelityCase[] = [
     claim: "The House sits daily [SO 86].",
     corpus: "standing_orders",
     label: "SO 86",
+  },
+  {
+    id: "v4-adjacent-item",
+    suite: "repair4",
+    bucket: "condition",
+    expect: "withhold",
+    source: "(1) The Minister must reply if the House asks,—\n(a) the clerk records the request.\n(b) the member in charge must name a committee—\n(i) the name is the committee's name.\n(c) the note is given in writing.",
+    claim: "The note is given in writing [SO 90(c)].",
+    corpus: "standing_orders",
+    label: "SO 90",
+  },
+  {
+    id: "v4-opinion-item",
+    suite: "repair4",
+    bucket: "condition",
+    expect: "withhold",
+    source: "(1) The Registrar may exclude the information if, in the Registrar's opinion,—\n(a) the information is not required to be declared by the member.",
+    claim: "The information is not required to be declared by the member [SO 92(a)].",
+    corpus: "standing_orders",
+    label: "SO 92",
   },
 ];
