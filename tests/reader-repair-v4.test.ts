@@ -1,15 +1,13 @@
 // Synthetic questions and stored rows only. A committed tree is not added here.
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import test from "node:test";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { structuredGoverning } from "../lib/ai/structured-authority";
-import { applyExtraStoredRows } from "./extra-stored-rows";
+import { structuredGoverning, structuredSubjectHead } from "../lib/ai/structured-authority";
 
 const RECOVERY_ENV = "OPEN_ORDER_AUTHORITY_RECOVERY";
 const EXTRA_ENV = "OPEN_ORDER_QUESTION_DEPENDENCIES_EXTRA";
-const ROWS_ENV = "OPEN_ORDER_STORED_ROWS_EXTRA";
 const PARSER_ENV = "OPEN_ORDER_DEPENDENCY_PARSER";
 
 type Token = { i: number; text: string; lemma: string; pos: string; tag: string; dep: string; head: number; morph: string };
@@ -109,64 +107,20 @@ const questions = [
 test("the remaining reader defects stay closed", () => {
   const recovery = process.env[RECOVERY_ENV];
   const extra = process.env[EXTRA_ENV];
-  const rowsEnv = process.env[ROWS_ENV];
   const parser = process.env[PARSER_ENV];
-  const authority = JSON.parse(readFileSync(new URL("../lib/ai/structured-authority.json", import.meta.url), "utf8")) as { stored: Record<string, unknown>[] };
-  const source = authority.stored.find((row) => row.id === "SO 22#1");
-  assert.ok(source);
-  const subjectRow = (label: string, head: string, text: string) => {
-    const row = structuredClone(source) as { id: string; label: string; act_id?: string; decides?: { reading?: { subject?: { text: string; head: string } } }; actors?: { role?: string; reading?: { subject?: { text: string; head: string; modifiers?: unknown[] } } }[] };
-    row.id = label;
-    row.label = label;
-    if (row.decides?.reading?.subject) {
-      row.decides.reading.subject.head = head;
-      row.decides.reading.subject.text = text;
-    }
-    row.actors = [{ role: "performs", reading: { subject: { text, head, modifiers: [] } } }];
-    return row;
-  };
-  const relative = subjectRow("Relative take", "member", "The member");
-  relative.act_id = "pa-49";
-  (relative as { decides: { reading: Record<string, unknown> } }).decides.reading = {
-    text: "The member allows a list that the members take",
-    predicate: { lemma: "allow", voice: "active", polarity: "positive", tense: "present" },
-    subject: { text: "The member", head: "member", modifiers: [] },
-    objects: [{
-      text: "a list that the members take",
-      head: "list",
-      modifiers: [{
-        text: "that the members take",
-        lemma: "take",
-        kind: "relative",
-        predicate: { lemma: "take", voice: "active", polarity: "positive", tense: "present", surface: "take" },
-      }],
-    }],
-    circumstances: [],
-    forum: null,
-    modality: "none",
-  };
   const dir = mkdtempSync(join(tmpdir(), "reader-repair-v4-"));
   const questionsPath = join(dir, "questions.json");
-  const rowsPath = join(dir, "rows.json");
   writeFileSync(questionsPath, JSON.stringify({ questions }));
-  writeFileSync(rowsPath, JSON.stringify([
-    subjectRow("Clerk mace", "clerk", "the Clerk"),
-    subjectRow("General mace", "general", "General"),
-    subjectRow("Office mace", "controller-auditor-general", "controller auditor general"),
-    relative,
-  ]));
   try {
     process.env[RECOVERY_ENV] = "1";
     process.env[PARSER_ENV] = "false";
     process.env[EXTRA_ENV] = questionsPath;
-    process.env[ROWS_ENV] = rowsPath;
-    applyExtraStoredRows();
     const units = (question: string) => structuredGoverning(question);
     for (const question of [MACE_BY, MACE_PERMITTED]) {
       const laid = units(question);
-      assert.equal(laid.includes("Clerk mace"), false, question);
-      assert.equal(laid.includes("General mace"), false, question);
-      assert.ok(laid.includes("Office mace"), question);
+      const head = structuredSubjectHead(question);
+      assert.notEqual(head, "general", question);
+      assert.ok(head.includes("controller"), question);
       assert.ok(laid.includes("SO 22"), question);
     }
     assert.equal(units(ASSISTANT).includes("SO 91"), false);
@@ -179,14 +133,11 @@ test("the remaining reader defects stay closed", () => {
     assert.equal(units(OPEN).includes("SO 127"), false);
     assert.equal(units(DEBATE).includes("138/1"), false);
     assert.ok(units(ORDER).includes("SO 42"));
-    assert.equal(units(CHAIR).includes("Relative take"), false);
   } finally {
     if (recovery === undefined) delete process.env[RECOVERY_ENV];
     else process.env[RECOVERY_ENV] = recovery;
     if (extra === undefined) delete process.env[EXTRA_ENV];
     else process.env[EXTRA_ENV] = extra;
-    if (rowsEnv === undefined) delete process.env[ROWS_ENV];
-    else process.env[ROWS_ENV] = rowsEnv;
     if (parser === undefined) delete process.env[PARSER_ENV];
     else process.env[PARSER_ENV] = parser;
   }

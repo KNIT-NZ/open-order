@@ -13266,7 +13266,8 @@
                         "polarity": "positive",
                         "tense": "past",
                         "surface": "have been given"
-                      }
+                      },
+                      "clause": "relcl"
                     }
                   ]
                 }
@@ -13914,7 +13915,8 @@
                             "polarity": "positive",
                             "tense": "past",
                             "surface": "has been misquoted"
-                          }
+                          },
+                          "clause": "relcl"
                         }
                       ]
                     }
@@ -15933,7 +15935,8 @@
                     "polarity": "positive",
                     "tense": "past",
                     "surface": "be agreed"
-                  }
+                  },
+                  "clause": "ccomp"
                 }
               ],
               "role": "direct"
@@ -24127,7 +24130,8 @@
                         "polarity": "positive",
                         "tense": "past",
                         "surface": "are named"
-                      }
+                      },
+                      "clause": "relcl"
                     }
                   ],
                   "role": "prepositional",
@@ -35661,7 +35665,8 @@
                     "polarity": "positive",
                     "tense": "past",
                     "surface": "made"
-                  }
+                  },
+                  "clause": "relcl"
                 }
               ],
               "role": "prepositional",
@@ -36925,7 +36930,8 @@
                         "polarity": "positive",
                         "tense": "past",
                         "surface": "was considering"
-                      }
+                      },
+                      "clause": "relcl"
                     }
                   ],
                   "role": "prepositional",
@@ -39798,7 +39804,8 @@
                         "polarity": "positive",
                         "tense": "past",
                         "surface": "has been raised"
-                      }
+                      },
+                      "clause": "relcl"
                     }
                   ]
                 }
@@ -41114,7 +41121,8 @@
                         "polarity": "positive",
                         "tense": "infinitive",
                         "surface": "warrant"
-                      }
+                      },
+                      "clause": "relcl"
                     }
                   ]
                 }
@@ -44365,7 +44373,8 @@
                             "polarity": "positive",
                             "tense": "past",
                             "surface": "is held"
-                          }
+                          },
+                          "clause": "relcl"
                         }
                       ]
                     }
@@ -44592,7 +44601,8 @@
                   "polarity": "positive",
                   "tense": "present",
                   "surface": "appears"
-                }
+                },
+                "clause": "relcl"
               }
             ],
             "role": "subject"
@@ -58609,7 +58619,8 @@
                     "tense": "present",
                     "surface": "is necessary to ensure",
                     "wrapper": "necessary"
-                  }
+                  },
+                  "clause": "relcl"
                 }
               ],
               "role": "direct"
@@ -59804,7 +59815,8 @@
                         "polarity": "positive",
                         "tense": "past",
                         "surface": "took"
-                      }
+                      },
+                      "clause": "relcl"
                     }
                   ],
                   "role": "noun"
@@ -65869,7 +65881,8 @@
                         "polarity": "positive",
                         "tense": "past",
                         "surface": "had been referred"
-                      }
+                      },
+                      "clause": "relcl"
                     }
                   ],
                   "role": "prepositional",
@@ -68200,7 +68213,8 @@
                         "polarity": "positive",
                         "tense": "past",
                         "surface": "would cause"
-                      }
+                      },
+                      "clause": "relcl"
                     }
                   ],
                   "role": "noun"
@@ -68987,7 +69001,8 @@
                         "polarity": "positive",
                         "tense": "present",
                         "surface": "may be set"
-                      }
+                      },
+                      "clause": "relcl"
                     }
                   ],
                   "role": "complement",
@@ -70142,7 +70157,8 @@
                             "polarity": "positive",
                             "tense": "past",
                             "surface": "may be embodied"
-                          }
+                          },
+                          "clause": "relcl"
                         }
                       ]
                     }
@@ -72516,7 +72532,8 @@
                     "polarity": "positive",
                     "tense": "past",
                     "surface": "was ruled"
-                  }
+                  },
+                  "clause": "relcl"
                 }
               ],
               "role": "additional"
@@ -80773,7 +80790,8 @@
                         "tense": "past",
                         "surface": "is to be considered",
                         "wrapper": "be to"
-                      }
+                      },
+                      "clause": "relcl"
                     }
                   ]
                 }
@@ -82834,7 +82852,8 @@
                             "polarity": "positive",
                             "tense": "present",
                             "surface": "is"
-                          }
+                          },
+                          "clause": "relcl"
                         }
                       ]
                     }
@@ -85648,7 +85667,8 @@
                     "polarity": "positive",
                     "tense": "present",
                     "surface": "are"
-                  }
+                  },
+                  "clause": "relcl"
                 }
               ],
               "role": "complement",
@@ -89995,7 +90015,8 @@
                         "polarity": "positive",
                         "tense": "infinitive",
                         "surface": "warrant"
-                      }
+                      },
+                      "clause": "relcl"
                     }
                   ]
                 }
@@ -95460,7 +95481,8 @@
                         "polarity": "positive",
                         "tense": "present",
                         "surface": "is"
-                      }
+                      },
+                      "clause": "ccomp"
                     }
                   ],
                   "role": "prepositional",
@@ -102452,7 +102474,8 @@
                     "polarity": "positive",
                     "tense": "past",
                     "surface": "be ordered"
-                  }
+                  },
+                  "clause": "ccomp"
                 }
               ],
               "role": "prepositional",
@@ -102765,7 +102788,8 @@
                     "polarity": "positive",
                     "tense": "infinitive",
                     "surface": "interrupt"
-                  }
+                  },
+                  "clause": "relcl"
                 }
               ],
               "role": "direct"
@@ -110675,7 +110699,8 @@
                     "polarity": "positive",
                     "tense": "past",
                     "surface": "be agreed"
-                  }
+                  },
+                  "clause": "ccomp"
                 }
               ],
               "role": "direct"
@@ -114908,7 +114933,8 @@
                         "polarity": "positive",
                         "tense": "present",
                         "surface": "are"
-                      }
+                      },
+                      "clause": "relcl"
                     }
                   ]
                 }
@@ -116557,7 +116583,8 @@
                     "polarity": "positive",
                     "tense": "present",
                     "surface": "is"
-                  }
+                  },
+                  "clause": "relcl"
                 }
               ],
               "role": "complement",
@@ -126712,7 +126739,8 @@
                     "polarity": "positive",
                     "tense": "present",
                     "surface": "may seriously damage"
-                  }
+                  },
+                  "clause": "relcl"
                 }
               ],
               "role": "complement",
@@ -127267,7 +127295,8 @@
                         "polarity": "positive",
                         "tense": "present",
                         "surface": "contains"
-                      }
+                      },
+                      "clause": "relcl"
                     }
                   ],
                   "role": "prepositional",
@@ -130423,7 +130452,8 @@
                         "polarity": "positive",
                         "tense": "past",
                         "surface": "are addressed"
-                      }
+                      },
+                      "clause": "relcl"
                     }
                   ]
                 }
@@ -130961,7 +130991,8 @@
                     "polarity": "positive",
                     "tense": "present",
                     "surface": "states"
-                  }
+                  },
+                  "clause": "relcl"
                 }
               ],
               "role": "direct"
@@ -139138,7 +139169,8 @@
                   "polarity": "positive",
                   "tense": "present",
                   "surface": "is"
-                }
+                },
+                "clause": "relcl"
               }
             ],
             "role": "subject"
@@ -140758,7 +140790,8 @@
                             "polarity": "positive",
                             "tense": "present",
                             "surface": "authenticates"
-                          }
+                          },
+                          "clause": "relcl"
                         }
                       ]
                     }
@@ -148270,7 +148303,8 @@
                     "polarity": "positive",
                     "tense": "present",
                     "surface": "complies"
-                  }
+                  },
+                  "clause": "relcl"
                 }
               ],
               "role": "direct"
@@ -149838,7 +149872,8 @@
                     "polarity": "positive",
                     "tense": "present",
                     "surface": "is"
-                  }
+                  },
+                  "clause": "relcl"
                 }
               ],
               "role": "complement",
@@ -150636,7 +150671,8 @@
                             "polarity": "positive",
                             "tense": "present",
                             "surface": "is"
-                          }
+                          },
+                          "clause": "relcl"
                         }
                       ]
                     }
@@ -151014,7 +151050,8 @@
                   "polarity": "positive",
                   "tense": "present",
                   "surface": "seeks"
-                }
+                },
+                "clause": "relcl"
               }
             ],
             "role": "subject"
@@ -152285,7 +152322,8 @@
                         "polarity": "positive",
                         "tense": "past",
                         "surface": "has been referred"
-                      }
+                      },
+                      "clause": "relcl"
                     }
                   ],
                   "role": "prepositional",
@@ -157867,7 +157905,8 @@
                     "polarity": "positive",
                     "tense": "present",
                     "surface": "has"
-                  }
+                  },
+                  "clause": "relcl"
                 }
               ],
               "role": "complement",
@@ -159456,7 +159495,8 @@
                         "polarity": "positive",
                         "tense": "present",
                         "surface": "is"
-                      }
+                      },
+                      "clause": "relcl"
                     }
                   ]
                 }
@@ -160641,7 +160681,8 @@
                         "polarity": "negative",
                         "tense": "infinitive",
                         "surface": "does not impede"
-                      }
+                      },
+                      "clause": "relcl"
                     }
                   ],
                   "role": "prepositional",
@@ -163417,7 +163458,8 @@
                     "polarity": "positive",
                     "tense": "present",
                     "surface": "is"
-                  }
+                  },
+                  "clause": "relcl"
                 }
               ],
               "role": "additional"

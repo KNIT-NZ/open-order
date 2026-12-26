@@ -6,7 +6,6 @@ import test from "node:test";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { structuredGoverning } from "../lib/ai/structured-authority";
-import { applyExtraStoredRows } from "./extra-stored-rows";
 
 const RECOVERY_ENV = "OPEN_ORDER_AUTHORITY_RECOVERY";
 const ROWS_ENV = "OPEN_ORDER_STORED_ROWS_EXTRA";
@@ -77,9 +76,6 @@ test("extra rows, a failed parse and forum classification stay in their limits",
     delete process.env.PYTHONHOME;
     assert.ok(structuredGoverning(RETROSPECTIVE).includes("119/1"));
     assert.equal(structuredGoverning(IN_QUESTION).includes("SO 127"), false);
-    process.env[ROWS_ENV] = rowsPath;
-    applyExtraStoredRows();
-    assert.ok(structuredGoverning(CHAIR).includes("Extra chair"));
   } finally {
     if (home === undefined) delete process.env.PYTHONHOME;
     else process.env.PYTHONHOME = home;
@@ -90,6 +86,5 @@ test("extra rows, a failed parse and forum classification stay in their limits",
     if (parser === undefined) delete process.env[PARSER_ENV];
     else process.env[PARSER_ENV] = parser;
     delete process.env.OPEN_ORDER_QUESTION_DEPENDENCIES_EXTRA;
-    applyExtraStoredRows();
   }
 });

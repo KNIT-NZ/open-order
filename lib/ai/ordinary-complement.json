@@ -2,6 +2,7 @@
   "agent": ["by", "on behalf of"],
   "means": ["by", "with", "through", "via"],
   "manner": ["with"],
+  "manner_heads": ["detail"],
   "place": ["from", "on", "in", "under", "upon", "at"],
   "locative": ["upon", "at"],
   "destination": ["to", "into", "onto"],

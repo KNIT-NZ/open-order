@@ -162,7 +162,6 @@ let authority: AuthorityFile | null = null;
 const readingCache = new Map<string, Reading[]>();
 const compoundNamed = new WeakSet<Reading>();
 let nestedPlaces = false;
-let suppliedRows: FrozenRow[] = [];
 
 
 function loadAuthority(): AuthorityFile {
@@ -172,18 +171,11 @@ function loadAuthority(): AuthorityFile {
   return authority;
 }
 
-export function useExtraStoredRows(rows: readonly FrozenRow[]): void {
-  suppliedRows = [...rows];
-}
-
-function extraStoredRows(): FrozenRow[] {
-  return suppliedRows;
-}
-
 type ComplementLists = {
   agent: string[];
   means: string[];
   manner: string[];
+  manner_heads?: string[];
   place: string[];
   locative: string[];
   destination: string[];
@@ -2050,7 +2042,59 @@ function placeInside(tokens: DepToken[], clause: DepToken, catalog: Catalog): bo
   return Boolean(subject && listedPlace(depLemma(subject), catalog));
 }
 
-function noteUnlisted(tokens: DepToken[], circumstances: Circumstance[], subject: NounPhrase | null, objects: NounPhrase[], catalog: Catalog): void {
+function phraseHead(scene: Circumstance): string {
+  return (scene.noun_phrases ?? []).map((phrase) => phrase.head).find((head) => head) || "";
+}
+
+function hasDeterminer(tokens: DepToken[], relation: string, head: string): boolean {
+  return tokens.some((tok) => tok.dep === "prep" && depLemma(tok) === relation && depKids(tokens, tok.i).some((child) => {
+    if ((child.dep !== "pobj" && child.dep !== "pcomp") || !sameLemma(depLemma(child), head)) return false;
+    return depKids(tokens, child.i).some((item) => item.dep === "det");
+  }));
+}
+
+function actTerms(lemma: string, catalog: Catalog): TermEntry[] {
+  return catalog.terms.filter((term) => sameLemma(term.predicate, lemma));
+}
+
+function particleAttachment(actId: string, relation: string, head: string): boolean {
+  for (const row of loadAuthority().stored) {
+    if (row.act_id !== actId) continue;
+    const reading = row.decides?.reading;
+    const object = (reading?.objects ?? []).some((item) => sameLemma(item.head, head));
+    if (!object) continue;
+    const attached = (reading?.circumstances ?? []).some((item) => item.relation === relation && (item.noun_phrases ?? []).some((phrase) => sameLemma(phrase.head, head)));
+    if (!attached) return true;
+  }
+  return false;
+}
+
+function ownCircumstance(lemma: string, relation: string, head: string, catalog: Catalog): boolean {
+  return actTerms(lemma, catalog).some((term) => {
+    const matched = (term.circumstances ?? []).some((item) => {
+      if (item.forum || item.relation !== relation) return false;
+      if (item.predicate?.tense === "gerund") {
+        const recorded = item.predicate as { surface?: string };
+        return sameLemma(recorded.surface || "", head) || sameLemma(item.text || "", head);
+      }
+      return (item.noun_phrases ?? []).some((phrase) => sameLemma(phrase.head, head) && !(phrase.modifiers ?? []).some((modifier) => modifier.kind === "adjective" || modifier.kind === "nominal" || modifier.kind === "numeral"));
+    });
+    return matched && !particleAttachment(term.actId, relation, head);
+  });
+}
+
+function classifiedPhrase(tokens: DepToken[], scene: Circumstance, lemma: string, catalog: Catalog): boolean {
+  if (process.env.OPEN_ORDER_AUTHORITY_RECOVERY !== "1") return false;
+  const head = phraseHead(scene);
+  const relation = scene.relation;
+  if (!head || !relation || !lemma) return false;
+  const mannerHeads = complementCatalog().manner_heads ?? [];
+  if (relation === "in" && hasDeterminer(tokens, relation, head) && actTerms(lemma, catalog).some((term) => term.objects.some((object) => sameLemma(object.head, head)))) return true;
+  if (relation === "in" && ((head.endsWith("ing") && Boolean(deverbal(head, catalog.predicates))) || mannerHeads.some((item) => sameLemma(item, head)))) return true;
+  return ownCircumstance(lemma, relation, head, catalog);
+}
+
+function noteUnlisted(tokens: DepToken[], circumstances: Circumstance[], subject: NounPhrase | null, objects: NounPhrase[], lemma: string, catalog: Catalog): void {
   const attached = new Set(["relcl", "acl", "advcl", "xcomp", "ccomp", "conj"]);
   for (const clause of tokens) {
     if (!attached.has(clause.dep)) continue;
@@ -2084,20 +2128,23 @@ function noteUnlisted(tokens: DepToken[], circumstances: Circumstance[], subject
       if (!object) continue;
       const phrase = depPhrase(tokens, object);
       if (depForum(phrase, catalog, true) || listedPlace(phrase.head, catalog)) continue;
-      circumstances.push({ relation: depLemma(prep), predicate: null, noun_phrases: [phrase], forum: null, voteKind: null, voteClosed: false, occurring: false, unlisted: true });
+      const added = { relation: depLemma(prep), predicate: null, noun_phrases: [phrase], forum: null, voteKind: null, voteClosed: false, occurring: false, unlisted: true };
+      if (!classifiedPhrase(tokens, added, lemma, catalog)) circumstances.push(added);
     }
   }
   for (const scene of circumstances) {
     if (scene.unlisted || !placeAttachment(scene.relation) || scene.forum) continue;
     if (scene.noun_phrases.some((phrase) => listedPlace(phrase.head, catalog) || phrase.modifiers.some((modifier) => Boolean(attachmentForum(modifier, catalog, true, true))))) continue;
     if (scene.predicate) continue;
+    if (classifiedPhrase(tokens, scene, lemma, catalog)) continue;
     scene.unlisted = true;
   }
   const hosts = [subject, ...objects, ...circumstances.flatMap((scene) => scene.noun_phrases)].filter((phrase): phrase is NounPhrase => Boolean(phrase));
   for (const phrase of hosts) {
     for (const modifier of phrase.modifiers) {
       if (!limitingModifier(modifier, catalog)) continue;
-      circumstances.push({ relation: modifier.kind || "in", predicate: null, noun_phrases: [{ text: modifier.lemma, head: modifier.lemma, modifiers: modifier.modifiers ?? [] }], forum: null, voteKind: null, voteClosed: false, occurring: false, unlisted: true });
+      const added = { relation: modifier.kind || "in", predicate: null, noun_phrases: [{ text: modifier.lemma, head: modifier.lemma, modifiers: modifier.modifiers ?? [] }], forum: null, voteKind: null, voteClosed: false, occurring: false, unlisted: true };
+      if (!classifiedPhrase(tokens, added, lemma, catalog)) circumstances.push(added);
     }
   }
 }
@@ -2194,7 +2241,7 @@ function depReading(tokens: DepToken[], root: DepToken, catalog: Catalog, normal
     }
     return null;
   }, null) : null;
-  if (resolveBare) noteUnlisted(tokens, circumstances, subject, objects, catalog);
+  if (resolveBare) noteUnlisted(tokens, circumstances, subject, objects, lemma, catalog);
   const forum = circumstances.filter((item) => item.relation !== "where" && item.predicate?.tense !== "past" && item.predicate?.polarity !== "negative" && !pastForum.has(item.forum) && !catalog.outsideMarkers.has(item.relation) && item.relation !== "before" && item.relation !== "until" && (!CONDITIONAL.has(item.relation) || (item.predicate != null && near(item.predicate.lemma, lemma))) && !(item.relation === "when" && item.predicate && !near(item.predicate.lemma, lemma) && item.predicate.lemma !== "be")).map((item) => item.forum).find((item) => item) || objects.map((object) => forumPhrase(object)).find((item) => item) || subjectForum || null;
   const addedForum = circumstances.find((item) => item.relation === "where" && item.forum)?.forum || attachedForum || null;
   const voteKind = objects.map((object) => (object.head === catalog.voteHead ? voteOfPhrase(object, catalog) : null)).find((item) => item) || circumstances.find((item) => item.voteKind && !SUBSEQUENT.has(item.relation))?.voteKind || null;
@@ -2793,7 +2840,7 @@ export function structuredGoverning(question: string): string[] {
   }
   const grouped = new Map<string, FrozenRow[]>();
   for (const act of acts) {
-    for (const row of [...(catalog.rowsByAct.get(act) ?? []), ...extraStoredRows().filter((item) => item.act_id === act)]) {
+    for (const row of catalog.rowsByAct.get(act) ?? []) {
       const list = grouped.get(row.label) ?? [];
       list.push(row);
       grouped.set(row.label, list);
@@ -2956,11 +3003,29 @@ function storedRelation(decision: string, span: string): string | null {
   return clauseRelation(decision, span);
 }
 
+function recordedClause(decision: string, span: string): string {
+  const wanted = span.toLowerCase();
+  for (const row of loadAuthority().stored) {
+    const text = row.decides?.reading?.text || "";
+    if (text !== decision) continue;
+    let found = "";
+    const walk = (node: unknown) => {
+      if (!node || typeof node !== "object" || found) return;
+      const record = node as { text?: string; clause?: string };
+      if ((record.text || "").toLowerCase() === wanted && record.clause) found = record.clause;
+      for (const value of Object.values(node as Record<string, unknown>)) walk(value);
+    };
+    walk(row.decides?.reading);
+    if (found) return found;
+  }
+  return knownClause.get(`${decision}\0${span}`) || "";
+}
+
 function clauseCounts(decision: string, span: string): boolean {
   if (process.env.OPEN_ORDER_AUTHORITY_RECOVERY !== "1") return contentClause(span);
   const relation = storedRelation(decision, span);
   const key = `${decision}\0${span}`;
-  if (relation === null) return knownClause.get(key) === "ccomp";
+  if (relation === null) return recordedClause(decision, span) === "ccomp";
   knownClause.set(key, relation);
   return relation === "ccomp";
 }
@@ -3847,46 +3912,21 @@ function placeKeepsAct(question: Reading, scene: Circumstance, row: FrozenRow | 
   return placePhrase(scene, catalog);
 }
 
-function mannerComplement(scene: Circumstance, actId: string, catalog: Catalog): boolean {
-  const lists = complementCatalog();
-  if (listed(scene.relation, lists.manner)) return true;
-  const head = (scene.noun_phrases ?? []).map((phrase) => phrase.head).find((item) => item) || "";
-  if (!head) return false;
-  return catalog.terms.some((term) => term.actId === actId && (term.circumstances ?? []).some((item) => {
-    if (item.forum || item.relation !== scene.relation) return false;
-    if (item.predicate?.tense === "gerund") {
-      const recorded = item.predicate as { surface?: string };
-      return sameLemma(recorded.surface || "", head) || sameLemma(item.text || "", head);
-    }
-    return (item.noun_phrases ?? []).some((phrase) => sameLemma(phrase.head, head));
-  }));
-}
-
 function decisionPhrase(reading: FrozenReading | undefined, scene: Circumstance): boolean {
-  const head = (scene.noun_phrases ?? []).map((phrase) => phrase.head).find((item) => item) || "";
+  const head = phraseHead(scene);
   const relation = scene.relation;
   if (!reading || !head || !relation) return false;
-  const narrowing = new Set(["nominal", "numeral", "adjective"]);
-  let found = false;
-  const visit = (node: unknown) => {
-    if (!node || typeof node !== "object" || found) return;
-    const record = node as { relation?: string; preposition?: string; head?: string; modifiers?: { kind?: string }[] };
-    const narrowed = (record.modifiers ?? []).some((item) => narrowing.has(item.kind || ""));
-    const samePrep = record.preposition === relation || record.relation === relation;
-    if (samePrep && record.head && sameLemma(record.head, head) && !narrowed) found = true;
-    for (const value of Object.values(node as Record<string, unknown>)) {
-      if (Array.isArray(value)) value.forEach(visit);
-      else visit(value);
-    }
-  };
-  visit(reading);
-  return found;
+  return (reading.circumstances ?? []).some((item) => {
+    if (item.relation !== relation) return false;
+    const own = (item.noun_phrases ?? [])[0]?.head || "";
+    return sameLemma(own, head);
+  });
 }
 
 function conflicts(question: Reading, setting: FrozenSetting, actId: string, catalog: Catalog, row: FrozenRow | null = null): boolean {
   if (question.openForum) {
     if (process.env.OPEN_ORDER_AUTHORITY_RECOVERY === "1") {
-      if (question.circumstances.some((scene) => scene.unlisted && !mannerComplement(scene, actId, catalog) && !decisionPhrase(row?.setting?.reading, scene))) return true;
+      if (question.circumstances.some((scene) => scene.unlisted && !decisionPhrase(row?.setting?.reading, scene))) return true;
     }
     const body = (row?.decides?.reading?.text || "").toLowerCase();
     const stated = (head: string) => {
