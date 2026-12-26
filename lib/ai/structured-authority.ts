@@ -1119,9 +1119,29 @@ function buriedAct(tokens: DepToken[], root: DepToken, catalog: Catalog): DepTok
   return null;
 }
 
-function depSubject(tokens: DepToken[], predicate: DepToken, root: DepToken): DepToken | undefined {
+function permissionFrame(tok: DepToken | undefined): boolean {
+  if (!tok) return false;
+  const lemma = depLemma(tok);
+  return lemma === "allow" || lemma === "permit" || lemma === "able";
+}
+
+function byAgent(tokens: DepToken[], predicate: DepToken, root: DepToken): DepToken | undefined {
+  const host = tokens[predicate.head];
+  const bearer = host && (predicate.dep === "oprd" || predicate.dep === "xcomp" || predicate.dep === "acl") ? host : predicate;
+  const heads = bearer.i === root.i ? [bearer] : [bearer, root];
+  for (const item of heads) {
+    for (const child of depKids(tokens, item.i)) {
+      if (child.dep !== "agent" && !(child.dep === "prep" && depLemma(child) === "by")) continue;
+      const person = depKids(tokens, child.i).find((tok) => tok.dep === "pobj");
+      if (person) return person;
+    }
+  }
+  return undefined;
+}
+
+function depSubject(tokens: DepToken[], predicate: DepToken, root: DepToken, normalize = false): DepToken | undefined {
   const ability = tokens[predicate.head];
-  if (predicate.dep === "xcomp" && ability && PERMISSION_WRAP.has(depLemma(ability))) return undefined;
+  if (predicate.dep === "xcomp" && ability && PERMISSION_WRAP.has(depLemma(ability)) && !(normalize && permissionFrame(ability))) return undefined;
   if (predicate.dep === "oprd") {
     const host = tokens[predicate.head];
     const person = host ? tokens[host.head] : undefined;
@@ -1609,9 +1629,9 @@ function depCircumstances(tokens: DepToken[], predicate: DepToken, root: DepToke
   return out;
 }
 
-function depReading(tokens: DepToken[], root: DepToken, catalog: Catalog): Reading {
+function depReading(tokens: DepToken[], root: DepToken, catalog: Catalog, normalize = false): Reading {
   const predicate = depPredicate(tokens, root, catalog);
-  let subjectTok = depSubject(tokens, predicate, root);
+  let subjectTok = depSubject(tokens, predicate, root, normalize);
   if (!subjectTok && predicate.pos === "NOUN" && depKids(tokens, predicate.i).some((tok) => tok.dep === "aux" && depLemma(tok) === "be")) subjectTok = predicate;
   const subjectVerb = subjectTok ? deverbal(depLemma(subjectTok), catalog.predicates) : null;
   const passive = depKids(tokens, predicate.i).some((tok) => tok.dep === "nsubjpass" || tok.dep === "auxpass");
@@ -1633,8 +1653,10 @@ function depReading(tokens: DepToken[], root: DepToken, catalog: Catalog): Readi
   if (subject && subjectTok) {
     for (const clause of depKids(tokens, subjectTok.i)) {
       if (clause.dep !== "relcl" && clause.dep !== "acl") continue;
+      if (normalize && permissionFrame(clause) && depKids(tokens, clause.i).some((tok) => tok.dep === "xcomp")) continue;
       subject.modifiers.push({ lemma: depLemma(clause), kind: "nominal" });
     }
+    if (normalize) subject.modifiers = subject.modifiers.filter((modifier) => !depKids(tokens, subjectTok.i).some((tok) => permissionFrame(tok) && depLemma(tok) === modifier.lemma && depKids(tokens, tok.i).some((child) => child.dep === "xcomp")));
   }
   const objects = depObjects(tokens, { ...predicate, lemma }, root, subjectTok, catalog);
   const circumstances = depCircumstances(tokens, predicate, root, catalog);
@@ -1672,11 +1694,24 @@ function depReading(tokens: DepToken[], root: DepToken, catalog: Catalog): Readi
   const soon = modified && modified.i !== predicate.i ? modified : howHost && howHost.i !== predicate.i ? howHost : undefined;
   const point = pointKids.find((tok) => tok.dep === "advmod" && (depLemma(tok) === "where" || depLemma(tok) === "when" || depLemma(tok) === "who"));
   const pointType = how && soon && depLemma(soon) !== "how" ? `${depLemma(how)} ${depLemma(soon)}` : point ? depLemma(point) : how ? "manner" : "whether";
+  const agent = normalize && passive && voice === "passive" ? byAgent(tokens, predicate, root) : undefined;
+  const patient = passive ? depKids(tokens, predicate.i).find((tok) => tok.dep === "nsubjpass") || depKids(tokens, root.i).find((tok) => tok.dep === "nsubjpass") : undefined;
+  let roleSubject = subject;
+  let roleObjects = objects;
+  let roleVoice = voice;
+  if (normalize && passive && voice === "passive") {
+    if (agent) {
+      roleSubject = depPhrase(tokens, agent);
+      roleVoice = "active";
+      roleObjects = objects.filter((object) => !near(object.head, depLemma(agent)));
+    } else if (patient && subjectTok && subjectTok.i === patient.i) roleSubject = null;
+    if (patient && !roleObjects.some((object) => near(object.head, depLemma(patient)))) roleObjects = [...roleObjects, depPhrase(tokens, patient)];
+  }
   return {
     text: tokens.map((tok) => tok.text).join(" "),
-    predicate: { lemma, voice, polarity: negative ? "negative" : "positive", tense },
-    subject,
-    objects,
+    predicate: { lemma, voice: roleVoice, polarity: negative ? "negative" : "positive", tense },
+    subject: roleSubject,
+    objects: roleObjects,
     circumstances,
     forum,
     point: { type: pointType, matter: "general" },
@@ -1748,7 +1783,7 @@ function outsideHouse(tokens: DepToken[], catalog: Catalog): boolean {
   });
 }
 
-function depReadings(tokens: DepToken[], catalog: Catalog): Reading[] {
+function depReadings(tokens: DepToken[], catalog: Catalog, normalize = false): Reading[] {
   const root = tokens.find((tok) => tok.dep === "ROOT") ?? tokens.find((tok) => tok.head === tok.i) ?? tokens[0];
   if (!root) return [];
   const regions = regionOf(tokens, catalog);
@@ -1759,15 +1794,16 @@ function depReadings(tokens: DepToken[], catalog: Catalog): Reading[] {
     return placedVoteNoun(tokens, host, catalog) && opensAsking(tokens, host, tok, catalog);
   });
   const roots = [root, ...coordinated, ...asking];
-  return roots.map((item) => depReading(tokens, item, catalog)).filter((reading) => reading.predicate || reading.subject || reading.objects.length || reading.circumstances.length);
+  return roots.map((item) => depReading(tokens, item, catalog, normalize)).filter((reading) => reading.predicate || reading.subject || reading.objects.length || reading.circumstances.length);
 }
 
 function readQuestion(text: string): Reading[] {
   const cached = readingCache.get(text);
   if (cached) return cached;
   const catalog = buildCatalog();
-  const tokens = questionTokens(text);
-  const readings = tokens ? depReadings(tokens, catalog) : [];
+  const stored = loadDependencies().get(text);
+  const tokens = stored ?? questionTokens(text);
+  const readings = tokens ? depReadings(tokens, catalog, !stored) : [];
   const parserMissed = !tokens && !loadDependencies().get(text) && process.env.OPEN_ORDER_AUTHORITY_RECOVERY === "1";
   if (!parserMissed) readingCache.set(text, readings);
   return readings;
