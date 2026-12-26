@@ -417,6 +417,7 @@ type Catalog = {
   forumByHead: Map<string, Pattern[]>;
   voteByHead: Map<string, Pattern[]>;
   actorHeads: Set<string>;
+  proceduralActors: Set<string>;
   objectHeads: Set<string>;
   voteKindByAct: Map<string, string>;
   rowsByKey: Map<string, FrozenRow>;
@@ -490,6 +491,8 @@ function buildCatalog(): Catalog {
   const forumByHead = new Map<string, Pattern[]>();
   const voteByHead = new Map<string, Pattern[]>();
   const actorHeads = new Set<string>();
+  const performs = new Map<string, number>();
+  const actedOn = new Map<string, number>();
   const objectHeads = new Set<string>();
   const voteKindByAct = new Map<string, string>();
   const otherProceeding = new Set<string>();
@@ -563,6 +566,13 @@ function buildCatalog(): Catalog {
     rowsByKey.set(rowKey(row.act_id, textOf(row.decides?.reading), textOf(row.setting?.reading)), row);
     const actor = row.actors?.[0]?.reading?.subject?.head;
     if (actor) actorHeads.add(actor);
+    for (const storedActor of row.actors ?? []) {
+      const head = storedActor.reading?.subject?.head;
+      const role = storedActor.role || storedActor.reading?.role;
+      if (!head || !role) continue;
+      const counts = role === "performs" ? performs : role === "acted_on" ? actedOn : null;
+      if (counts) counts.set(head, (counts.get(head) ?? 0) + 1);
+    }
     if (row.setting?.restricts) {
       const list = restricting.get(row.act_id) ?? [];
       list.push(row.setting);
@@ -662,8 +672,10 @@ function buildCatalog(): Catalog {
       }
     }
   }
+  const proceduralActors = new Set<string>();
+  for (const [head, count] of performs) if (count > (actedOn.get(head) ?? 0)) proceduralActors.add(head);
   catalogCache = {
-    predicates, terms, containing, forumByHead, voteByHead, actorHeads, objectHeads, voteKindByAct,
+    predicates, terms, containing, forumByHead, voteByHead, actorHeads, proceduralActors, objectHeads, voteKindByAct,
     rowsByKey, rowsById, keyIndex: file.key_index, restricting, otherProceeding, resultHeads,
     genericVote, voteHead, nounLemmas, rowsByAct, actsByKind, wholeForum: null, lexicon, bells, houseNames,
     timePast, timeFuture, closedState, notOccurring, occurringState, perfectOccurring,
@@ -1125,6 +1137,16 @@ function permissionFrame(tok: DepToken | undefined): boolean {
   return lemma === "allow" || lemma === "permit" || lemma === "able";
 }
 
+function actorForm(left: string, right: string): boolean {
+  if (!left || !right) return false;
+  if (left === right) return true;
+  if (`${left}ing` === right || `${right}ing` === left) return true;
+  if (`${left}ed` === right || `${right}ed` === left) return true;
+  if (left.endsWith("e") && `${left.slice(0, -1)}ed` === right) return true;
+  if (right.endsWith("e") && `${right.slice(0, -1)}ed` === left) return true;
+  return false;
+}
+
 function byAgent(tokens: DepToken[], predicate: DepToken, root: DepToken, catalog: Catalog): DepToken | undefined {
   const host = tokens[predicate.head];
   const bearer = host && (predicate.dep === "oprd" || predicate.dep === "xcomp" || predicate.dep === "acl") ? host : predicate;
@@ -1133,7 +1155,7 @@ function byAgent(tokens: DepToken[], predicate: DepToken, root: DepToken, catalo
     for (const child of depKids(tokens, item.i)) {
       if (child.dep !== "agent") continue;
       const person = depKids(tokens, child.i).find((tok) => tok.dep === "pobj");
-      if (person && [...catalog.actorHeads].some((actor) => near(actor, depLemma(person)))) return person;
+      if (person && [...catalog.proceduralActors].some((actor) => actorForm(actor, depLemma(person)))) return person;
     }
   }
   return undefined;
@@ -1700,11 +1722,11 @@ function depReading(tokens: DepToken[], root: DepToken, catalog: Catalog, normal
   let roleObjects = objects;
   let roleVoice = voice;
   if (normalize && passive && voice === "passive") {
+    roleVoice = "active";
     if (agent) {
       roleSubject = depPhrase(tokens, agent);
-      roleVoice = "active";
-      roleObjects = objects.filter((object) => !near(object.head, depLemma(agent)));
-    } else if (patient && subjectTok && subjectTok.i === patient.i) roleSubject = null;
+      roleObjects = objects.filter((object) => object.head !== depLemma(agent));
+    } else roleSubject = null;
     if (patient && !roleObjects.some((object) => near(object.head, depLemma(patient)))) roleObjects = [...roleObjects, depPhrase(tokens, patient)];
   }
   return {
