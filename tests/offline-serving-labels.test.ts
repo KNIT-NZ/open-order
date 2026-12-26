@@ -957,3 +957,112 @@ test("a bare cited condition line is served without its label when the three-par
     assert.equal(text.includes("matching sources:"), false);
   });
 });
+
+test("a sentence-ending mark after a citation ends the residue field", () => {
+  const sentence = "The Speaker may suspend the sitting in an emergency.";
+  const following = "The House may sit.";
+  for (const mark of [".", "!", "?"]) {
+    const servedLine = stripServedDraftLabels(`${sentence} SWEEP SO 50: LIMBS the clock is 10 a.m. [SO 50]${mark} ${following}`);
+    assert.equal(servedLine.includes(`[SO 50]${mark}`), true, mark);
+    assert.equal(servedLine.includes(following), true, mark);
+    assert.equal(servedLine.includes("10 a.m."), false, mark);
+  }
+});
+
+test("none ends at a bare subparagraph and at a parenthesised citation", () => {
+  assert.equal(stripServedDraftLabels("SWEEP SO 50: LIMBS none (1)(a)"), "(1)(a)");
+  assert.equal(stripServedDraftLabels("SWEEP SO 50: LIMBS none (SO 50(1))"), "(SO 50(1))");
+  assert.equal(stripServedDraftLabels("SWEEP SO 50: LIMBS none (1)(a) [SO 50]"), "(1)(a) [SO 50]");
+});
+
+test("a pipe inside the one kept slot stays and a pipe after a residue citation is removed", async () => {
+  assert.equal(
+    stripServedDraftLabels("ACTION The Speaker may suspend | the sitting in an emergency"),
+    "The Speaker may suspend | the sitting in an emergency",
+  );
+  assert.equal(
+    stripServedDraftLabels("ACTION The Speaker may suspend the sitting under SO 50 | in an emergency"),
+    "The Speaker may suspend the sitting under SO 50 | in an emergency",
+  );
+  const direct = stripServedDraftLabels("SWEEP SO 50: LIMBS the clock is 10 a.m. SO 50 | The House may sit.");
+  assert.equal(direct.includes("SO 50"), true);
+  assert.equal(direct.includes("The House may sit."), true);
+  assert.equal(direct.includes("|"), false);
+  for (const citation of ["SO 50", "Standing Order 50"]) {
+    const routed = await served(answerDraft([
+      ["Bottom line:", [`${QUOTE} SWEEP SO 1: LIMBS the member rises. ${citation} | The House may sit. [SO 1]`]],
+    ]));
+    assert.equal(routed.includes(QUOTE), true, citation);
+    assert.equal(routed.includes("The House may sit."), true, citation);
+    assert.equal(routed.includes("[SO 1]"), true, citation);
+    assert.equal(routed.includes("|"), false, citation);
+    assert.equal(routed.includes("member rises"), false, citation);
+  }
+});
+
+test("a parenthesised citation runs through its balanced close", () => {
+  assert.equal(
+    stripServedDraftLabels("The Speaker may suspend the sitting in an emergency. SWEEP SO 50: LIMBS none (SO 50(1))"),
+    "The Speaker may suspend the sitting in an emergency. (SO 50(1))",
+  );
+  assert.equal(stripServedDraftLabels("SWEEP SO 50: LIMBS the clock is 10 a.m. (SO 50(1)) [SO 50]").includes("(SO 50(1))"), true);
+});
+
+test("a capital parenthesis is not a subparagraph", () => {
+  for (const mark of ["(A)", "(IV)", "(SO)"]) {
+    const servedLine = stripServedDraftLabels(`SWEEP SO 50: LIMBS the clock is 10 a.m. ${mark} [SO 50]`);
+    assert.equal(servedLine.includes(mark), false, mark);
+    assert.equal(servedLine.includes("[SO 50]"), true, mark);
+  }
+  assert.equal(
+    stripServedDraftLabels("SWEEP SO 50: LIMBS the clock is 10 a.m. (1)(a) [SO 50]"),
+    "(1)(a) [SO 50]",
+  );
+});
+
+test("bold around a citation and bold checked prose stay", () => {
+  assert.equal(
+    stripServedDraftLabels("SWEEP SO 50: LIMBS the clock is 10 a.m. **[SO 50]** The House may sit."),
+    "**[SO 50]** The House may sit.",
+  );
+  assert.equal(
+    stripServedDraftLabels("SWEEP SO 50: LIMBS the clock is 10 a.m. **The House may sit.** [SO 50]"),
+    "**The House may sit.** [SO 50]",
+  );
+});
+
+test("a verdict continuation ends when a quotation mark or bold marker follows the stop", () => {
+  assert.equal(
+    stripServedDraftLabels("SCOPE SR 1: same act because both suspend the sitting.\" The House may sit. [SO 50]"),
+    "\" The House may sit. [SO 50]",
+  );
+  assert.equal(
+    stripServedDraftLabels("SCOPE SR 1: same act because both suspend the sitting.** The House may sit. [SO 50]"),
+    "** The House may sit. [SO 50]",
+  );
+  assert.equal(
+    stripServedDraftLabels("SCOPE SR 1: same act because both suspend the sitting. The House may sit. [SO 50]"),
+    "The House may sit. [SO 50]",
+  );
+});
+
+test("a closing bold marker is removed when punctuation follows it", () => {
+  for (const mark of [".", ",", ":", "!", "?"]) {
+    const servedLine = stripServedDraftLabels(`**SCOPE SR 1: same act**${mark} [SO 50]`);
+    assert.equal(servedLine.includes("**"), false, mark);
+    assert.equal(servedLine.includes("[SO 50]"), true, mark);
+  }
+  assert.equal(stripServedDraftLabels("**SWEEP SO 50: LIMBS none**. [SO 50]").includes("**"), false);
+});
+
+test("a quoted recorded placeholder directly after a provision belongs to the source label", () => {
+  const sentence = "The Speaker may suspend the sitting in an emergency. [SO 50]";
+  assert.equal(
+    stripServedDraftLabels(`SCOPE a provision "[citation not verified]": ${sentence}`),
+    sentence,
+  );
+  assert.equal(
+    stripServedDraftLabels(`SCOPE a provision"[citation not verified]": ${sentence}`),
+    sentence,
+  );
+});

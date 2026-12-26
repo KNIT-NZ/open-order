@@ -178,11 +178,31 @@ const LEGACY_SOURCE = /^(?:SO|SR|Speaker ruling|Appendix)\s+[0-9A-Za-z]+(?:\/[0-
 type ScaffoldHit = { end: number; continuesField: boolean; inSlot: boolean; inner: boolean };
 
 const PROVISION_WORD = new RegExp(PROVISION_LABEL.source.replace(/\\s\+$/, ""));
-const PIN_RUN = /^(?:\(\d+[A-Za-z]?\)|\([a-z]{1,2}\)|\([ivxlcdm]+\))+/i;
+const PIN_GROUP = /^(?:\(\d+[A-Za-z]?\)|\([a-z]{1,2}\)|\([ivxlcdm]+\))/;
 const QUOTE_PAIR: Record<string, string> = { "\"": "\"", "'": "'", "“": "”", "‘": "’" };
 
+/** A subparagraph is the citation grammar's pin form. A capital letter, capital roman or capital abbreviation is not one. */
 function pinLength(fragment: string): number {
-  return PIN_RUN.exec(fragment)?.[0].length ?? 0;
+  let end = 0;
+  while (end < fragment.length) {
+    const group = PIN_GROUP.exec(fragment.slice(end));
+    if (!group) break;
+    end += group[0].length;
+  }
+  return end;
+}
+
+function balancedClose(slice: string): number {
+  if (slice[0] !== "(") return -1;
+  let depth = 0;
+  for (let index = 0; index < slice.length; index += 1) {
+    if (slice[index] === "(") depth += 1;
+    else if (slice[index] === ")") {
+      depth -= 1;
+      if (depth === 0) return index;
+    }
+  }
+  return -1;
 }
 
 function quotedPlaceholderEnd(fragment: string): number {
@@ -240,6 +260,8 @@ function citationEnd(fragment: string): number {
     const inner = citationEnd(fragment.slice(afterWord));
     if (inner > 0) end = Math.max(end, afterWord + inner);
     else {
+      const quoted = placeholderEnd(fragment.slice(afterWord));
+      if (quoted > 0) end = Math.max(end, afterWord + quoted);
       const pins = pinLength(fragment.slice(word[0].length));
       const holderAt = skipSpaces(fragment, word[0].length + pins);
       const holder = placeholderEnd(fragment.slice(holderAt));
@@ -567,30 +589,65 @@ function subparagraphEndsField(line: string, index: number): boolean {
   return citationBoundary(line, after) > after;
 }
 
-/** The residue value "none" is finished when a citation, a cited subparagraph, or the record end follows it. */
+/** The residue value "none" ends at a citation, a bare subparagraph, or the record end. */
 function residueFollows(line: string, index: number): boolean {
   const at = skipSpaces(line, index);
   if (at >= line.length || line[at] === "|" || line.startsWith("**", at)) return true;
-  if (citationBoundary(line, at) > at || subparagraphEndsField(line, at)) return true;
+  if (citationBoundary(line, at) > at || pinLength(line.slice(at)) > 0) return true;
   if (/[.,;:!?]/.test(line[at] ?? "")) return true;
   return opensLabel(line, at);
 }
 
-/** A citation ends the field only when nothing of that same field continues after it. */
-function citationEndsField(line: string, index: number): boolean {
+/** A pipe ends a residue field. A pipe inside the one kept slot does not, unless a scaffold field follows it. */
+function pipeSeparates(line: string, index: number, residue: boolean): boolean {
+  if (line[index] !== "|") return false;
+  const after = skipSpaces(line, index + (line.startsWith("||", index) ? 2 : 1));
+  if (tailHasScaffold(line, after)) return true;
+  const label = consumeScaffoldLabel(line, after, false);
+  if (label && (!SLOT_WORD.test(line.slice(after)) || slotOpens(line, after))) return true;
+  return residue;
+}
+
+/** A citation ends the field when the span that follows it is not more of that same value. */
+function citationEndsField(line: string, index: number, residue: boolean): boolean {
+  if (boldCheckedProse(line, index)) return true;
   const end = citationBoundary(line, index);
   if (end < 0) return false;
   const cursor = skipBoundaryMarks(line, end);
-  if (cursor >= line.length || line[cursor] === "|") return true;
+  if (/[.!?]/.test(line[cursor] ?? "")) return true;
+  if (cursor >= line.length) return true;
+  if (pipeSeparates(line, cursor, residue)) return true;
   if (citationBoundary(line, cursor) > cursor || subparagraphEndsField(line, cursor)) return true;
   if (/^[A-Z]/.test(line[cursor] ?? "") && !slotOpens(line, cursor) && !/^(?:same|different) act\b/.test(line.slice(cursor))) return true;
   return false;
 }
 
+/** Bold around a whole checked sentence, not bold around a word inside the value. */
+function boldCheckedProse(line: string, index: number): boolean {
+  if (!hasLeftBoundary(line, index) || !line.startsWith("**", index)) return false;
+  const close = line.indexOf("**", index + 2);
+  if (close < 0) return false;
+  const innerAt = skipSpaces(line, index + 2);
+  if (citationBoundary(line, innerAt) > innerAt) return false;
+  const inner = line.slice(index + 2, close).trim();
+  return /^[A-Z]/.test(inner) && /[.!?]/.test(inner);
+}
+
 /** A sentence-ending mark closes a verdict continuation. The mark belongs to the verdict. */
 function clauseEnd(line: string, index: number): boolean {
   if (!/[.!?]/.test(line[index] ?? "") || abbreviationPeriod(line, index)) return false;
-  const after = skipSpaces(line, index + 1);
+  let after = skipSpaces(line, index + 1);
+  while (after < line.length) {
+    if (line.startsWith("**", after)) {
+      after = skipSpaces(line, after + 2);
+      continue;
+    }
+    if (/["'“”‘’]/.test(line[after] ?? "")) {
+      after = skipSpaces(line, after + 1);
+      continue;
+    }
+    break;
+  }
   if (after >= line.length) return true;
   if (citationBoundary(line, after) > after) return true;
   return /^[A-Z]/.test(line[after] ?? "");
@@ -600,7 +657,9 @@ function clauseEnd(line: string, index: number): boolean {
 function closingBold(line: string, index: number): boolean {
   if (!line.startsWith("**", index)) return false;
   const next = line[index + 2] ?? "";
-  return next === "" || /\s/.test(next) || next === "|" || next === "[" || citationBoundary(line, index + 2) > index + 2;
+  if (next === "" || /\s/.test(next) || next === "|" || next === "[") return true;
+  if (/[,;:.!?)\-—–"'“”‘’]/.test(next)) return true;
+  return citationBoundary(line, index + 2) > index + 2;
 }
 
 /** Lowercase words on the same clause continue a verdict until a pipe or a new field. */
@@ -637,8 +696,13 @@ function citationBoundary(line: string, index: number): number {
   const direct = citationEnd(slice);
   if (direct > 0) return index + direct;
   if (slice.startsWith("(")) {
-    const close = slice.indexOf(")");
+    const close = balancedClose(slice);
     if (close > 1 && citationEnd(slice.slice(1, close)) === close - 1) return index + close + 1;
+  }
+  if (slice.startsWith("**")) {
+    const inner = skipSpaces(line, index + 2);
+    const cited = citationBoundary(line, inner);
+    if (cited > inner && line.startsWith("**", skipSpaces(line, cited))) return skipSpaces(line, cited) + 2;
   }
   return -1;
 }
@@ -899,11 +963,18 @@ function stripScaffoldLine(line: string): Tracked {
       flush();
       releaseField();
     }
-    if ((readsField(role) || readingVerdict) && citationEndsField(line, index)) {
+    const residueField = readingVerdict
+      || segmentAct
+      || (sweepLine && (slotKind === "LIMBS" || slotKind === "BEARING"))
+      || segments.some((item) => item.role === "slot" && !item.actRecord && item.slotKind !== "ACTS" && !(sweepLine && (item.slotKind === "LIMBS" || item.slotKind === "BEARING")));
+    if ((readsField(role) || readingVerdict) && citationEndsField(line, index, residueField)) {
+      const cited = citationBoundary(line, index);
       flush();
       releaseField();
-      citationClosed = true;
-      citationGuard = citationBoundary(line, index);
+      if (cited > index) {
+        citationClosed = true;
+        citationGuard = cited;
+      }
     }
     if (scaffold && (line.startsWith("||", index) || line[index] === "|")) {
       const width = line.startsWith("||", index) ? 2 : 1;
