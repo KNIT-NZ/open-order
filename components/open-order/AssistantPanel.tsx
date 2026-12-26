@@ -1,6 +1,7 @@
 // components/open-order/AssistantPanel.tsx
 "use client";
 
+import { useRef } from "react";
 import styles from "./openOrder.module.css";
 import { emissionLabel } from "../../lib/citations/emission-label";
 import {
@@ -25,6 +26,26 @@ import {
   dropLoneListMarker,
 } from "../../lib/open-order/card-layout";
 import {
+  ANSWER_DEADLINE_MESSAGE,
+  HELD_NOT_SERVED_CASE_LINE,
+  HELD_NOT_SERVED_NEXT_STEP,
+  LABEL_ASK_AGAIN,
+  LABEL_ASK_STANDING_ORDERS_INSTEAD,
+  LABEL_OFFICIAL_SPEAKERS_RULINGS,
+  LABEL_OFFICIAL_STANDING_ORDERS,
+  LABEL_SEARCH_OPEN_ORDER,
+  LABEL_WHAT_OPEN_ORDER_HOLDS,
+  NOT_HELD_NEXT_STEP,
+  SOURCES_PAGE_OFFICIAL_HREFS,
+  UNFINISHED_NEXT_STEP,
+  heldOfficialHrefs,
+  notHeldCaseLine,
+  notHeldOfficialHref,
+  notHeldOfficialLabel,
+  returnToQuestionBox,
+  withheldCardDecision,
+} from "../../lib/open-order/withheld-card";
+import {
   SOURCES_ONLY_HEADING,
   SR_SOURCE_CAVEAT,
   TRACE_PANEL_HINT,
@@ -43,6 +64,10 @@ type AssistantPanelProps = {
   currentSearchQuery: string;
   /** The server's card-layout decision. The client does not read the selector itself. */
   cardLayout?: boolean;
+  /** The server's withheld-card decision. The client does not read the selector itself. */
+  withheldCard?: boolean;
+  /** Opens Open Order's own search. The question is not rewritten and no provision is preselected. */
+  onOpenSearch?: (question: string) => void;
 };
 
 function LeadNoticeBox({ notices }: { notices: string[] }) {
@@ -66,7 +91,10 @@ export function AssistantPanel({
   corpus,
   currentSearchQuery,
   cardLayout = false,
+  withheldCard = false,
+  onOpenSearch,
 }: AssistantPanelProps) {
+  const questionRef = useRef<HTMLTextAreaElement>(null);
   const answerParts = splitLeadNotices(assistant.answerText);
   const answerBody = cardLayout ? dropLoneListMarker(answerParts.body) : answerParts.body;
   // The answer body and its citations are shown only once the done event says the answer was served.
@@ -94,7 +122,13 @@ export function AssistantPanel({
   const displayedProgressValue = assistant.progressValue;
   const resultShown = !assistant.isLoading && (assistant.answerGate === "served" || assistant.answerGate === "withheld");
   const showProgress = (assistant.isLoading || assistant.stageLabel) && !assistant.error && !(cardLayout && resultShown);
-  const withheldDiagnostics = cardLayout && assistant.answerGate === "withheld";
+  const layoutWithheld = cardLayout && !withheldCard && assistant.answerGate === "withheld";
+  const withheldDiagnostics = layoutWithheld;
+  const withheldCase = withheldCard && assistant.answerGate === "withheld" ? withheldCardDecision(assistant.question) : null;
+  const unfinished = withheldCard && assistant.error === ANSWER_DEADLINE_MESSAGE;
+  const officialLinks = heldOfficialHrefs(SOURCES_PAGE_OFFICIAL_HREFS);
+  const returnToQuestion = () => returnToQuestionBox(questionRef.current);
+  const openSearch = () => onOpenSearch?.(assistant.question);
   const traceSummary = withheldDiagnostics ? CARD_WITHHELD_DIAGNOSTICS_TITLE : TRACE_PANEL_SUMMARY;
   const showRankedDiagnostics = cardLayout && showAnswerDiagnostics && assistant.diagnostics.retrievals.some((retrieval) => retrieval.topResults.length > 0);
 
@@ -111,6 +145,7 @@ export function AssistantPanel({
 
       <div className={styles.aiControls}>
         <textarea
+          ref={questionRef}
           className={styles.aiTextarea}
           value={assistant.question}
           onChange={(event) => assistant.setQuestion(event.target.value)}
@@ -171,7 +206,18 @@ export function AssistantPanel({
       ) : null}
 
       {assistant.error ? (
-        <div className={styles.error}>{assistant.error}</div>
+        <div className={styles.error}>
+          {assistant.error}
+          {unfinished ? (
+            <>
+              <p>{UNFINISHED_NEXT_STEP}</p>
+              <div className={styles.aiActions}>
+                <button type="button" className={styles.linkActionButton} onClick={openSearch}>{LABEL_SEARCH_OPEN_ORDER}</button>
+                <button type="button" className={styles.linkActionButton} onClick={returnToQuestion}>{LABEL_ASK_AGAIN}</button>
+              </div>
+            </>
+          ) : null}
+        </div>
       ) : null}
 
       {aiAnswerNodes ? (
@@ -196,17 +242,41 @@ export function AssistantPanel({
       ) : null}
 
       {withheldNoticeList.length > 0 ? (
-        <div className={styles.aiAnswerCard} data-answer-withheld="">
+        <div className={styles.aiAnswerCard} data-answer-withheld="" data-withheld-route={withheldCase?.route}>
           <LeadNoticeBox notices={withheldNoticeList} />
+          {withheldCase ? (
+            <>
+              <p>{withheldCase.route === "not_held" && withheldCase.namedSource ? notHeldCaseLine(withheldCase.namedSource) : HELD_NOT_SERVED_CASE_LINE}</p>
+              <p>{withheldCase.route === "not_held" ? NOT_HELD_NEXT_STEP : HELD_NOT_SERVED_NEXT_STEP}</p>
+              <div className={styles.aiActions}>
+                {withheldCase.route === "not_held" && withheldCase.namedSource ? (
+                  <>
+                    {notHeldOfficialHref(withheldCase.namedSource) ? (
+                      <a className={styles.linkAction} href={notHeldOfficialHref(withheldCase.namedSource) ?? undefined}>{notHeldOfficialLabel(withheldCase.namedSource)}</a>
+                    ) : null}
+                    <a className={styles.linkAction} href="/sources">{LABEL_WHAT_OPEN_ORDER_HOLDS}</a>
+                    <button type="button" className={styles.linkActionButton} onClick={returnToQuestion}>{LABEL_ASK_STANDING_ORDERS_INSTEAD}</button>
+                  </>
+                ) : (
+                  <>
+                    <button type="button" className={styles.linkActionButton} onClick={openSearch}>{LABEL_SEARCH_OPEN_ORDER}</button>
+                    {officialLinks.standingOrders ? <a className={styles.linkAction} href={officialLinks.standingOrders}>{LABEL_OFFICIAL_STANDING_ORDERS}</a> : null}
+                    {officialLinks.speakersRulings ? <a className={styles.linkAction} href={officialLinks.speakersRulings}>{LABEL_OFFICIAL_SPEAKERS_RULINGS}</a> : null}
+                    <button type="button" className={styles.linkActionButton} onClick={returnToQuestion}>{LABEL_ASK_AGAIN}</button>
+                  </>
+                )}
+              </div>
+            </>
+          ) : null}
           {assistant.isLoading ? null : (
             <AnswerStatusLine
               line={assistant.statusLine}
               withheld
-              explanation={cardLayout ? checkOutcomeSentence(checkOutcome(assistant.diagnostics.terminalValidation?.fallbackReason)) : undefined}
+              explanation={layoutWithheld ? checkOutcomeSentence(checkOutcome(assistant.diagnostics.terminalValidation?.fallbackReason)) : undefined}
             />
           )}
-          {cardLayout ? <p>{CARD_WITHHELD_NEXT_STEP}</p> : null}
-          {cardLayout && askedSourceOutsideHeldCorpus(assistant.question) ? <p>{CARD_OUTSIDE_CORPUS}</p> : null}
+          {layoutWithheld ? <p>{CARD_WITHHELD_NEXT_STEP}</p> : null}
+          {layoutWithheld && askedSourceOutsideHeldCorpus(assistant.question) ? <p>{CARD_OUTSIDE_CORPUS}</p> : null}
         </div>
       ) : null}
 

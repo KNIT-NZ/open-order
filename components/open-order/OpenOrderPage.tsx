@@ -13,8 +13,9 @@ import { useOpenOrderAssistant } from "../../hooks/useOpenOrderAssistant";
 import { useOpenOrderSearch } from "../../hooks/useOpenOrderSearch";
 import { useOpenOrderTheme } from "../../hooks/useOpenOrderTheme";
 import { citationNavigationFromHref } from "../../lib/open-order/citation-navigation";
+import { openOrderSearchRequest } from "../../lib/open-order/withheld-card";
 
-export default function OpenOrderPage({ cardLayout }: { cardLayout: boolean }) {
+export default function OpenOrderPage({ cardLayout, withheldCard = false }: { cardLayout: boolean; withheldCard?: boolean }) {
   const { theme, toggleTheme } = useOpenOrderTheme();
   const search = useOpenOrderSearch();
   const assistant = useOpenOrderAssistant();
@@ -63,6 +64,17 @@ export default function OpenOrderPage({ cardLayout }: { cardLayout: boolean }) {
     );
   }
 
+  // The reader's question is search text for this request only. It is not written into the address bar.
+  function openSearch(text: string) {
+    const request = openOrderSearchRequest(text);
+    search.setQuery(request.query);
+    search.setCorpus(request.corpus);
+    if (request.query) {
+      void search.runSearch(request.query, request.corpus, 0, "replace", request.focus);
+    }
+    document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Search query"]')?.focus();
+  }
+
   return (
     <main className={styles.shell} onClickCapture={handleCitationClick}>
       <section className={styles.hero}>
@@ -75,6 +87,8 @@ export default function OpenOrderPage({ cardLayout }: { cardLayout: boolean }) {
               corpus={search.corpus}
               currentSearchQuery={search.query}
               cardLayout={cardLayout}
+              withheldCard={withheldCard}
+              onOpenSearch={openSearch}
             />
           </section>
 

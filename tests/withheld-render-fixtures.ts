@@ -83,8 +83,12 @@ export function assistant(over: Partial<UseOpenOrderAssistantReturn>): UseOpenOr
   } as UseOpenOrderAssistantReturn;
 }
 
-export async function panel(over: Partial<UseOpenOrderAssistantReturn> & { cardLayout?: boolean }): Promise<string> {
-  const { cardLayout, ...rest } = over;
+export async function panel(over: Partial<UseOpenOrderAssistantReturn> & {
+  cardLayout?: boolean;
+  withheldCard?: boolean;
+  onOpenSearch?: (question: string) => void;
+}): Promise<string> {
+  const { cardLayout, withheldCard = false, onOpenSearch, ...rest } = over;
   const { AssistantPanel } = await import("../components/open-order/AssistantPanel");
   const decided = cardLayout ?? process.env.OPEN_ORDER_CARD_LAYOUT === "1";
   return renderToStaticMarkup(createElement(AssistantPanel, {
@@ -92,6 +96,8 @@ export async function panel(over: Partial<UseOpenOrderAssistantReturn> & { cardL
     corpus: "",
     currentSearchQuery: "",
     cardLayout: decided,
+    withheldCard,
+    onOpenSearch,
   }));
 }
 

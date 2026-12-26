@@ -1,0 +1,326 @@
+// Offline withheld card. Synthetic questions only. The selector is off unless a test sets it.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { COVERAGE_STATEMENT_LINES } from "../lib/open-order/corrections-wording";
+import { ANSWER_ERROR_MESSAGE, OUTAGE_OPTIONS_LINE, TRACE_PANEL_SUMMARY, WITHHELD_CARD_NOTICE, WITHHELD_NOT_VERIFIED_EXPLANATION } from "../lib/open-order/status-line";
+import {
+  ANSWER_DEADLINE_MESSAGE,
+  HELD_NOT_SERVED_CASE_LINE,
+  HELD_NOT_SERVED_NEXT_STEP,
+  LABEL_ASK_AGAIN,
+  LABEL_ASK_STANDING_ORDERS_INSTEAD,
+  LABEL_OFFICIAL_SPEAKERS_RULINGS,
+  LABEL_OFFICIAL_STANDING_ORDERS,
+  LABEL_SEARCH_OPEN_ORDER,
+  LABEL_WHAT_OPEN_ORDER_HOLDS,
+  NOT_HELD_NEXT_STEP,
+  OFFICIAL_SPEAKERS_RULINGS_HREF,
+  OFFICIAL_STANDING_ORDERS_HREF,
+  UNFINISHED_NEXT_STEP,
+  WITHHELD_CARD_ENV,
+  heldOfficialHrefs,
+  notHeldCaseLine,
+  notHeldCoverageNames,
+  notHeldOfficialHref,
+  openOrderSearchRequest,
+  returnToQuestionBox,
+  withheldCardDecision,
+  withheldCardEnabled,
+} from "../lib/open-order/withheld-card";
+import type { AiTerminalValidation } from "../lib/open-order/types";
+import {
+  DIAGNOSTICS_WITH_TRACE,
+  NOT_VERIFIED,
+  SO_990,
+  SUPPORTED,
+  WITHHELD_TEXT,
+  panel,
+} from "./withheld-render-fixtures";
+
+const ONE_ITEM = "Bottom line:\n(1) Any member may raise a point of order. [SO 990]";
+const NOT_HELD_QUESTION = "What does the Cabinet Manual say about a point of order?";
+const HELD_QUESTION = "May the House suspend the sitting?";
+const UNSURE_QUESTION = "Is the Cabinet Manual relevant?";
+const MIXED_QUESTION = "What does Standing Order 84 say about the Cabinet Manual?";
+const PLAIN_MIXED_QUESTION = "What does the Cabinet Manual say about Standing Order 84?";
+
+function validation(fallbackReason: string): AiTerminalValidation {
+  return {
+    degraded: true,
+    fallbackReason,
+    rewriteNote: null,
+    pruneNote: null,
+    claimValidationNote: null,
+    invalidCitations: [],
+  };
+}
+
+const decode = (html: string) => html.replace(/&#x27;/g, "'").replace(/&amp;/g, "&");
+
+function withheld(question: string, extra: { cardLayout?: boolean; fallback?: string } = {}) {
+  return panel({
+    withheldCard: true,
+    cardLayout: extra.cardLayout ?? false,
+    answerGate: "withheld",
+    answerText: WITHHELD_TEXT,
+    statusLine: NOT_VERIFIED,
+    question,
+    authorities: [SO_990],
+    diagnostics: {
+      ...DIAGNOSTICS_WITH_TRACE,
+      terminalValidation: validation(extra.fallback ?? "validation_rejected"),
+      retrievals: DIAGNOSTICS_WITH_TRACE.retrievals,
+    },
+    plan: { intent: "admissibility", preferredCorpus: null, searchQueries: ["synthetic suspension"], notes: "synthetic" },
+    hasDebugSnapshot: true,
+    debugSnapshot: "synthetic snapshot [SO 990] [SO 998]",
+  });
+}
+
+test("the withheld-card selector is active only when the value is exactly 1", () => {
+  assert.equal(WITHHELD_CARD_ENV, "OPEN_ORDER_WITHHELD_CARD");
+  const env = (value?: string): NodeJS.ProcessEnv => ({ NODE_ENV: "test", ...(value === undefined ? {} : { [WITHHELD_CARD_ENV]: value }) });
+  assert.equal(withheldCardEnabled(env()), false);
+  for (const value of ["", "0", "true", "TRUE", " 1", "1 ", "yes"]) {
+    assert.equal(withheldCardEnabled(env(value)), false, value);
+  }
+  assert.equal(withheldCardEnabled(env("1")), true);
+});
+
+test("the route decision defaults to held_not_served and names a not-held source only when the question asks about it", () => {
+  const names = notHeldCoverageNames();
+  assert.deepEqual(names, [
+    "sessional orders",
+    "later amendments",
+    "leave or Business Committee decisions",
+    "select committee practice material",
+    "McGee's Parliamentary Practice in New Zealand",
+    "the Cabinet Manual",
+    "Hansard",
+    "legislation",
+    "any Speaker's ruling made after 2023",
+  ]);
+  for (const name of names) assert.equal(COVERAGE_STATEMENT_LINES[1].includes(name), true, name);
+  assert.deepEqual(withheldCardDecision(""), { route: "held_not_served", namedSource: null });
+  assert.deepEqual(withheldCardDecision(HELD_QUESTION), { route: "held_not_served", namedSource: null });
+  assert.deepEqual(withheldCardDecision(UNSURE_QUESTION), { route: "held_not_served", namedSource: null });
+  assert.deepEqual(withheldCardDecision("What about Hansard?"), { route: "held_not_served", namedSource: null });
+  assert.deepEqual(withheldCardDecision(MIXED_QUESTION), { route: "held_not_served", namedSource: null });
+  assert.deepEqual(withheldCardDecision("May the House grant leave to suspend a standing order?"), { route: "held_not_served", namedSource: null });
+  assert.deepEqual(withheldCardDecision("What does Mr McGee say about the closure?"), { route: "held_not_served", namedSource: null });
+  assert.deepEqual(withheldCardDecision("What does Speakers' Rulings 2023 say about naming?"), { route: "held_not_served", namedSource: null });
+  assert.deepEqual(withheldCardDecision("The Cabinet Manual mentions ministers. May a member speak twice under the Standing Orders?"), { route: "held_not_served", namedSource: null });
+  assert.deepEqual(withheldCardDecision(NOT_HELD_QUESTION), { route: "not_held", namedSource: "the Cabinet Manual" });
+  assert.deepEqual(withheldCardDecision(PLAIN_MIXED_QUESTION), { route: "not_held", namedSource: "the Cabinet Manual" });
+  assert.deepEqual(withheldCardDecision("What do the sessional orders say about Friday sittings?"), { route: "not_held", namedSource: "sessional orders" });
+  assert.deepEqual(withheldCardDecision("What does Hansard record about that ruling?"), { route: "not_held", namedSource: "Hansard" });
+  assert.deepEqual(withheldCardDecision("What does McGee's Parliamentary Practice in New Zealand say about the closure?"), { route: "not_held", namedSource: "McGee's Parliamentary Practice in New Zealand" });
+  assert.deepEqual(withheldCardDecision("Does the Public Finance Act 1989 require an appropriation?"), { route: "not_held", namedSource: "legislation" });
+  assert.deepEqual(withheldCardDecision("What did the Business Committee decide about the order of business?"), { route: "not_held", namedSource: "leave or Business Committee decisions" });
+  assert.deepEqual(withheldCardDecision("What are the later amendments to the sitting rules?"), { route: "not_held", namedSource: "later amendments" });
+  assert.deepEqual(withheldCardDecision("What does select committee practice say about hearing evidence?"), { route: "not_held", namedSource: "select committee practice material" });
+  assert.deepEqual(withheldCardDecision("What did the Speaker rule in 2024 about naming a member?"), { route: "not_held", namedSource: "any Speaker's ruling made after 2023" });
+  assert.deepEqual(withheldCardDecision("Under a sessional order, may the House sit on Friday?"), { route: "not_held", namedSource: "sessional orders" });
+  assert.deepEqual(withheldCardDecision("Under the Standing Orders and a sessional order, may the House sit?"), { route: "held_not_served", namedSource: null });
+  assert.deepEqual(withheldCardDecision("What does Standing Order 84 say, including later amendments?"), { route: "held_not_served", namedSource: null });
+  assert.deepEqual(withheldCardDecision("What does the Cabinet Manual say, and what do the Standing Orders say?"), { route: "not_held", namedSource: "the Cabinet Manual" });
+  assert.equal(NOT_HELD_NEXT_STEP, COVERAGE_STATEMENT_LINES[4]);
+  assert.equal(notHeldCaseLine("the Cabinet Manual"), "Open Order does not hold the Cabinet Manual.");
+  assert.equal(/no held provision|does not govern|no provision governs/i.test(HELD_NOT_SERVED_CASE_LINE), false);
+  assert.equal(/no held provision|does not govern|no provision governs/i.test(HELD_NOT_SERVED_NEXT_STEP), false);
+});
+
+test("no official publisher URL is settled for a not-held source, and the held links are the sources-page links", () => {
+  for (const name of notHeldCoverageNames()) assert.equal(notHeldOfficialHref(name), null, name);
+  const sources = readFileSync(new URL("../components/open-order/LaunchNotice.tsx", import.meta.url), "utf8");
+  const hrefs = [...sources.matchAll(/href="(https:\/\/www3\.parliament\.nz[^"]*)"/g)].map((match) => match[1]);
+  assert.equal(hrefs.includes(OFFICIAL_STANDING_ORDERS_HREF), true);
+  assert.equal(hrefs.includes(OFFICIAL_SPEAKERS_RULINGS_HREF), true);
+  assert.deepEqual(heldOfficialHrefs(hrefs), {
+    standingOrders: OFFICIAL_STANDING_ORDERS_HREF,
+    speakersRulings: OFFICIAL_SPEAKERS_RULINGS_HREF,
+  });
+  assert.deepEqual(heldOfficialHrefs([OFFICIAL_STANDING_ORDERS_HREF]), {
+    standingOrders: OFFICIAL_STANDING_ORDERS_HREF,
+    speakersRulings: null,
+  });
+});
+
+test("search opens on the reader's question without a provision, and returning to the question does not replace it", () => {
+  assert.deepEqual(openOrderSearchRequest("  May the House sit later?  "), {
+    query: "May the House sit later?",
+    corpus: "",
+    focus: null,
+  });
+  let focused = false;
+  returnToQuestionBox({ focus: () => { focused = true; } });
+  assert.equal(focused, true);
+  returnToQuestionBox(null);
+});
+
+test("a not-held card keeps the approved lines, names the source, and shows no retrieved unit", async () => {
+  const html = decode(await withheld(NOT_HELD_QUESTION, { fallback: "validation_rejected", cardLayout: true }));
+  assert.equal(html.includes(WITHHELD_CARD_NOTICE), true);
+  assert.equal(html.includes("Open Order does not hold the Cabinet Manual."), true);
+  assert.equal(html.includes(NOT_HELD_NEXT_STEP), true);
+  assert.equal(html.includes(WITHHELD_NOT_VERIFIED_EXPLANATION), true);
+  assert.equal(html.includes(">Status: not verified</strong>"), true);
+  assert.equal(html.includes("Standing Orders 2026, in force 2 Oct 2026 · as at 29 Nov 2026 · does not cover later amendments or sessional orders"), true);
+  assert.equal(html.includes("Checks did not pass."), false);
+  assert.equal(html.includes("The asked-for source is outside what Open Order holds."), false);
+  assert.equal(html.includes("Open the official"), false);
+  assert.equal(html.includes(OFFICIAL_STANDING_ORDERS_HREF), false);
+  assert.equal(html.includes('href="/sources"'), true);
+  assert.equal(html.includes(LABEL_WHAT_OPEN_ORDER_HOLDS), true);
+  assert.equal(html.includes(LABEL_ASK_STANDING_ORDERS_INSTEAD), true);
+  assert.equal(html.includes(HELD_NOT_SERVED_CASE_LINE), false);
+  assert.equal(html.includes("SO 990"), false);
+  assert.equal(html.includes("SO 998"), false);
+  assert.equal(html.includes("SO 999"), false);
+  assert.equal(html.includes("Synthetic candidate"), false);
+  assert.equal(html.includes("Best authorities"), false);
+  assert.equal(html.includes("Copy debug snapshot"), false);
+  assert.equal(html.includes('open=""') || html.includes("<details open"), false);
+  assert.equal(html.includes('data-withheld-route="not_held"'), true);
+  const noticeAt = html.indexOf(WITHHELD_CARD_NOTICE);
+  const caseAt = html.indexOf("Open Order does not hold the Cabinet Manual.");
+  const nextAt = html.indexOf(NOT_HELD_NEXT_STEP);
+  const statusAt = html.indexOf("Status: not verified");
+  const editionAt = html.indexOf("does not cover later amendments or sessional orders");
+  const detailsAt = html.indexOf("<details");
+  assert.ok(noticeAt >= 0 && noticeAt < caseAt && caseAt < nextAt && nextAt < statusAt && statusAt < editionAt && editionAt < detailsAt);
+  assert.equal(html.includes(`value="${NOT_HELD_QUESTION}"`) || html.includes(`>${NOT_HELD_QUESTION}</textarea>`), true);
+});
+
+test("the default card is held_not_served, and an unsure question stays on that default", async () => {
+  for (const question of [HELD_QUESTION, UNSURE_QUESTION, MIXED_QUESTION]) {
+    const html = decode(await withheld(question));
+    assert.equal(html.includes('data-withheld-route="held_not_served"'), true, question);
+    assert.equal(html.includes(HELD_NOT_SERVED_CASE_LINE), true, question);
+    assert.equal(html.includes(HELD_NOT_SERVED_NEXT_STEP), true, question);
+    assert.equal(html.includes(WITHHELD_CARD_NOTICE), true, question);
+    assert.equal(html.includes(WITHHELD_NOT_VERIFIED_EXPLANATION), true, question);
+    assert.equal(html.includes("Open Order does not hold"), false, question);
+    assert.equal(/no held provision|does not govern|no provision governs/i.test(html), false, question);
+    assert.equal(html.includes(LABEL_SEARCH_OPEN_ORDER), true, question);
+    assert.equal(html.includes(LABEL_ASK_AGAIN), true, question);
+    assert.equal(html.includes(`href="${OFFICIAL_STANDING_ORDERS_HREF}"`), true, question);
+    assert.equal(html.includes(`href="${OFFICIAL_SPEAKERS_RULINGS_HREF}"`), true, question);
+    assert.equal(html.includes(LABEL_OFFICIAL_STANDING_ORDERS), true, question);
+    assert.equal(html.includes(LABEL_OFFICIAL_SPEAKERS_RULINGS), true, question);
+    assert.equal(html.includes("SO 998"), false, question);
+    assert.equal(html.includes("SO 990"), false, question);
+    assert.equal(html.includes('open=""') || html.includes("<details open"), false, question);
+  }
+});
+
+test("a served answer is unchanged when the withheld-card selector is on", async () => {
+  const html = await panel({
+    withheldCard: true,
+    answerGate: "served",
+    answerText: ONE_ITEM,
+    authorities: [SO_990],
+    statusLine: SUPPORTED,
+    question: NOT_HELD_QUESTION,
+    hasDebugSnapshot: true,
+    debugSnapshot: "synthetic snapshot",
+  });
+  assert.equal(html.includes("Any member may raise a point of order."), true);
+  assert.equal(html.includes("SO 990"), true);
+  assert.equal(html.includes("Copy debug snapshot"), true);
+  assert.equal(html.includes(HELD_NOT_SERVED_CASE_LINE), false);
+  assert.equal(html.includes("Open Order does not hold"), false);
+  assert.equal(html.includes('data-withheld-route'), false);
+});
+
+test("an unfinished card keeps its deadline sentence and is not either withheld case", async () => {
+  const html = decode(await panel({
+    withheldCard: true,
+    answerGate: "pending",
+    error: ANSWER_DEADLINE_MESSAGE,
+    question: HELD_QUESTION,
+    statusLine: null,
+  }));
+  assert.equal(html.includes(ANSWER_DEADLINE_MESSAGE), true);
+  assert.equal(html.indexOf(ANSWER_DEADLINE_MESSAGE) < html.indexOf(UNFINISHED_NEXT_STEP), true);
+  assert.equal(html.includes(LABEL_SEARCH_OPEN_ORDER), true);
+  assert.equal(html.includes(LABEL_ASK_AGAIN), true);
+  assert.equal(html.includes(HELD_NOT_SERVED_CASE_LINE), false);
+  assert.equal(html.includes("Open Order does not hold"), false);
+  assert.equal(html.includes('data-withheld-route'), false);
+  assert.equal(html.includes(WITHHELD_CARD_NOTICE), false);
+  assert.equal(html.includes(OFFICIAL_STANDING_ORDERS_HREF), false);
+  const other = await panel({
+    withheldCard: true,
+    answerGate: "pending",
+    error: ANSWER_ERROR_MESSAGE,
+    question: HELD_QUESTION,
+  });
+  const off = await panel({
+    withheldCard: false,
+    answerGate: "pending",
+    error: ANSWER_ERROR_MESSAGE,
+    question: HELD_QUESTION,
+  });
+  assert.equal(other, off);
+  assert.equal(other.includes(UNFINISHED_NEXT_STEP), false);
+});
+
+test("with the selector off the withheld card stays on the existing lines", async () => {
+  const html = await panel({
+    withheldCard: false,
+    answerGate: "withheld",
+    answerText: WITHHELD_TEXT,
+    statusLine: NOT_VERIFIED,
+    question: NOT_HELD_QUESTION,
+    authorities: [SO_990],
+    diagnostics: DIAGNOSTICS_WITH_TRACE,
+    hasDebugSnapshot: true,
+    debugSnapshot: "synthetic snapshot",
+  });
+  assert.equal(html.includes(WITHHELD_CARD_NOTICE), true);
+  assert.equal(html.includes(WITHHELD_NOT_VERIFIED_EXPLANATION), true);
+  assert.equal(html.includes(HELD_NOT_SERVED_CASE_LINE), false);
+  assert.equal(html.includes(HELD_NOT_SERVED_NEXT_STEP), false);
+  assert.equal(html.includes("Open Order does not hold"), false);
+  assert.equal(html.includes(LABEL_SEARCH_OPEN_ORDER), false);
+  assert.equal(html.includes(LABEL_WHAT_OPEN_ORDER_HOLDS), false);
+  assert.equal(html.includes('data-withheld-route'), false);
+  assert.equal(html.includes(TRACE_PANEL_SUMMARY), true);
+  assert.equal(html.includes(OUTAGE_OPTIONS_LINE.slice(OUTAGE_OPTIONS_LINE.indexOf("Check the official Standing Orders"))), false);
+});
+
+test("the root page passes the withheld-card decision and awaits connection only when a selector is exactly 1", async () => {
+  const previousCard = process.env.OPEN_ORDER_CARD_LAYOUT;
+  const previous = process.env[WITHHELD_CARD_ENV];
+  const { default: Page } = await import("../app/page");
+  try {
+    delete process.env.OPEN_ORDER_CARD_LAYOUT;
+    for (const value of [undefined, "", "true", "0"] as const) {
+      if (value === undefined) delete process.env[WITHHELD_CARD_ENV];
+      else process.env[WITHHELD_CARD_ENV] = value;
+      const element = await Page();
+      assert.equal(element.props.withheldCard, false, String(value));
+      assert.equal(element.props.cardLayout, false, String(value));
+    }
+    process.env[WITHHELD_CARD_ENV] = "1";
+    await assert.rejects(() => Page());
+  } finally {
+    if (previousCard === undefined) delete process.env.OPEN_ORDER_CARD_LAYOUT;
+    else process.env.OPEN_ORDER_CARD_LAYOUT = previousCard;
+    if (previous === undefined) delete process.env[WITHHELD_CARD_ENV];
+    else process.env[WITHHELD_CARD_ENV] = previous;
+  }
+});
+
+test("the browser page does not read the withheld-card selector, and the answer route does not use it", () => {
+  const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+  assert.equal(read("components/open-order/OpenOrderPage.tsx").includes(WITHHELD_CARD_ENV), false);
+  assert.equal(read("components/open-order/AssistantPanel.tsx").includes(WITHHELD_CARD_ENV), false);
+  assert.equal(read("components/open-order/AssistantPanel.tsx").includes("withheldCardEnabled"), false);
+  assert.equal(read("lib/open-order/answer-route.ts").includes(WITHHELD_CARD_ENV), false);
+  assert.equal(read("lib/open-order/answer-route.ts").includes("withheldCardDecision"), false);
+  const stream = read("lib/open-order/answer-stream.js");
+  assert.equal(stream.includes(ANSWER_DEADLINE_MESSAGE), true);
+});
