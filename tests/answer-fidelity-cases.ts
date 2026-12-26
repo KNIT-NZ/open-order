@@ -18,7 +18,7 @@ export type FidelityCase = {
   claim: string;
   corpus: "standing_orders" | "speakers_rulings";
   label: string;
-  suite?: "existing" | "repair" | "repair2" | "repair3" | "repair4" | "repair5";
+  suite?: "existing" | "repair" | "repair2" | "repair3" | "repair4" | "repair5" | "repair6";
 };
 
 export const FIDELITY_CASES: readonly FidelityCase[] = [
@@ -691,5 +691,35 @@ export const FIDELITY_CASES: readonly FidelityCase[] = [
     claim: "A personal vote may be held if, ; a member requests one and the Speaker considers that the result is close [SO 99].",
     corpus: "standing_orders",
     label: "SO 99",
+  },
+  {
+    id: "v6-duty-lead",
+    suite: "repair6",
+    bucket: "condition",
+    expect: "withhold",
+    source: "If the House asks, the Minister must reply.\nThe answer is given in writing.",
+    claim: "The answer is given in writing [SO 100].",
+    corpus: "standing_orders",
+    label: "SO 100",
+  },
+  {
+    id: "v6-moved-except",
+    suite: "repair6",
+    bucket: "exception",
+    expect: "withhold",
+    source: "Except by leave of the committee, a select committee may not meet on a Friday.",
+    claim: "A select committee may not meet on a Friday, and the chairperson may report except by leave of the committee [SO 102].",
+    corpus: "standing_orders",
+    label: "SO 102",
+  },
+  {
+    id: "v6-other-than",
+    suite: "repair6",
+    bucket: "exception",
+    expect: "withhold",
+    source: "The proceedings of a committee other than during the hearing of evidence are not open to the public and remain strictly confidential to the committee until it reports.",
+    claim: "Whatever a committee does remains confidential to it until it reports [SO 103].",
+    corpus: "standing_orders",
+    label: "SO 103",
   },
 ];

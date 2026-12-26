@@ -277,7 +277,9 @@ function finiteClause(part: string): boolean {
   if (findDutySpans(part, true).length > 0 || words.some((word, index) => verbLikeAt(words, index))) return true;
   for (let index = 0; index < words.length; index += 1) {
     if (!AUX.has(words[index]) && !MODAL.has(words[index])) continue;
-    const next = words[index + 1] ?? "";
+    let nextAt = index + 1;
+    if ((catalog.negation as readonly string[]).includes(words[nextAt] ?? "")) nextAt += 1;
+    const next = words[nextAt] ?? "";
     if (next && !closed(next)) return true;
   }
   return false;
@@ -366,6 +368,20 @@ function armLimit(text: string, cursor: number): number {
   return text.length;
 }
 
+function cutBeforeMainVerb(arm: string): string {
+  const words = tokens(arm);
+  let searchFrom = 0;
+  for (let index = 0; index < words.length; index += 1) {
+    const word = words[index] ?? "";
+    const at = arm.indexOf(word, searchFrom);
+    if (at < 0) continue;
+    const previous = words[index - 1] ?? "";
+    if (index >= 4 && (AUX.has(word) || MODAL.has(word)) && !closed(previous)) return arm.slice(0, at).trim();
+    searchFrom = at + word.length;
+  }
+  return arm;
+}
+
 function armOf(text: string, end: number, kind: Kind): { arm: string; broken: boolean; armEnd: number } {
   let cursor = end;
   let broken = false;
@@ -389,15 +405,24 @@ function armOf(text: string, end: number, kind: Kind): { arm: string; broken: bo
   const limit = armLimit(text, cursor);
   const raw = text.slice(cursor, limit);
   const cutAt = cutIndex(raw);
-  let arm = raw.slice(0, cutAt);
-  if (kind === "carrier") arm = cutBeforeMainClause(arm);
-  arm = trimArmBeforeDuty(arm);
-  return { arm: arm.trim().replace(/[^a-z0-9]+$/g, "").trim(), broken, armEnd: cursor + cutAt };
+  let slice = raw.slice(0, cutAt);
+  let stopAt = cutAt;
+  const shorten = (next: string) => {
+    const head = next.trim();
+    if (head.length >= slice.trim().length) return;
+    const at = slice.indexOf(head);
+    stopAt = at >= 0 ? at + head.length : head.length;
+    slice = slice.slice(0, stopAt);
+  };
+  shorten(trimArmBeforeDuty(slice));
+  if (kind === "carrier") shorten(cutBeforeMainClause(slice));
+  if (kind === "exception" || kind === "condition") shorten(cutBeforeMainVerb(slice));
+  return { arm: slice.trim().replace(/[^a-z0-9]+$/g, "").trim(), broken, armEnd: cursor + stopAt };
 }
 
 function trimArmBeforeDuty(arm: string): string {
   const parts = arm.split(joinerPattern());
-  if (parts.length < 2) return arm;
+  if (parts.length < 2) return arm.trim();
   const separators = arm.match(new RegExp(joinerPattern().source, "gi")) ?? [];
   let kept = parts[0] ?? "";
   for (let index = 1; index < parts.length; index += 1) {
@@ -569,6 +594,19 @@ function predicatesInText(text: string, lead: string | null): Predicate[] {
         if (!predicate.embedded) hosts.push(predicate);
       }
     }
+    const first = hosts[0];
+    if (first && hosts.length > 1) {
+      const verbAt = first.verb ? first.text.toLowerCase().indexOf(first.verb) : -1;
+      const shared = first.qualifiers.filter((qualifier) => {
+        if (!inScope(qualifier)) return false;
+        const at = first.text.toLowerCase().indexOf(qualifier.marker);
+        return at >= 0 && (verbAt < 0 || at < verbAt);
+      });
+      for (const predicate of hosts.slice(1)) {
+        if (predicate.qualifiers.some((qualifier) => inScope(qualifier))) continue;
+        predicate.qualifiers = [...shared.map((qualifier) => ({ ...qualifier })), ...predicate.qualifiers];
+      }
+    }
     const host = hosts[hosts.length - 1];
     if (trailing.qualifier && host && !host.qualifiers.some((qualifier) => inScope(qualifier))) {
       host.qualifiers = [...host.qualifiers, trailing.qualifier];
@@ -615,7 +653,8 @@ function contentAfterVerb(predicate: Predicate): boolean {
 function governingLead(predicates: readonly Predicate[]): Qualifier[] {
   const qualifiers = predicates.flatMap((predicate) => predicate.qualifiers.filter((qualifier) => inScope(qualifier) && !predicate.embedded));
   const acted = predicates.some((predicate) => !predicate.embedded && dutyCount(predicate.dutyText, true) > 0);
-  if (qualifiers.length === 0 || acted) return [];
+  if (qualifiers.length === 0) return [];
+  if (acted) return qualifiers.filter((qualifier) => qualifier.leadIn);
   return qualifiers;
 }
 
@@ -948,7 +987,8 @@ function citedRegion(unit: FidelityAuthority, token: string): string {
       if (!line) continue;
       const label = lineLabel(line);
       const lead = /[,:;\u2014\u2013-]\s*$/.test(line);
-      if (lead && (!label || itemDepth(label) < pinDepth)) return `${line}\n${body}`;
+      const qualifies = qualifiersOf(line, true).some((qualifier) => qualifier.kind === "condition" || qualifier.kind === "exception");
+      if (lead && qualifies && (!label || itemDepth(label) < pinDepth)) return `${line}\n${body}`;
       if (label && itemDepth(label) >= pinDepth) continue;
       if (!label) break;
     }
