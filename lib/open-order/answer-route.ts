@@ -108,6 +108,7 @@ import { AI_UNAVAILABLE_NOTICE, buildStatusLine, splitLeadNotices } from "@/lib/
 import { browserCiteTargetMonitor, isServedAnswer, withheldAnswerText, withheldDiagnostics, withheldDonePayload, withheldTrace } from "@/lib/open-order/withheld-payload";
 import { loadEditionFacts, type EditionFacts } from "@/lib/edition-facts";
 import { producerView, servedTextVerified, type ProducerView, type VerifierInput, type VerifierResult } from "@/lib/ai/claim-support-verifier";
+import { answerFidelityEnabled, checkAnswerFidelity, type FidelityAuthority } from "@/lib/ai/answer-fidelity";
 import { applyP807cq, answerCheckUnavailableReport, p807NeedsRegen, p807Unavailable, textAfterP807, type P807Result } from "@/lib/p807cq/apply";
 import { buildP807Exchange, extractPart3Answer, hasThreePartHeading, isThreePartDraft, stripPartScratchpad } from "@/lib/p807cq/q04-prompt";
 import { claimSupportRouteLines, verifierUnits } from "@/lib/open-order/claim-support-input";
@@ -645,6 +646,10 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
       const claimSupportVerifier = deps.claimSupportVerifier;
       // The final pack, kept for the occasion-scope backstop on the served answer. Withhold only.
       let scopeCheckPack: Array<{ citationLabel?: string | null; sectionContent?: string | null }> = [];
+      // Answer-fidelity pack and the last text it checked. The selector is off unless it is exactly "1".
+      let fidelityAuthorities: FidelityAuthority[] = [];
+      let fidelitySkipLines: ReadonlySet<string> = new Set();
+      let fidelityCheckedText: string | null = null;
       // One pack per unit for a citation label two final-pack units share with different bodies. Withhold only.
       let labelVariantPacks: Array<Array<{ citationLabel?: string | null; sectionContent?: string | null }>> = [];
       // Set when the final pack is decision rules only, for a majority or permission question.
@@ -3433,6 +3438,60 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               }
               verifiedServeText = finalAnswer;
             }
+            // Answer fidelity on the exact text about to be served. Withhold-only, and only when the selector is exactly "1".
+            if (answerFidelityEnabled()) {
+              fidelityAuthorities = finalAuthorities.map((authority) => ({
+                citationLabel: authority.citationLabel,
+                sectionContent: authority.sectionContent,
+                documentCorpus: authority.documentCorpus,
+              }));
+              fidelitySkipLines = claimSupportRouteLines({
+                actLabels: [...actLabels],
+                forumLabels: [...forumLabels],
+                evidenceGaps: evidenceGaps.map((gap) => gap.description),
+                authorities: finalAuthorities,
+              });
+              const fidelity = checkAnswerFidelity({
+                answerText: finalAnswer,
+                authorities: fidelityAuthorities,
+                skipLines: fidelitySkipLines,
+              });
+              fidelityCheckedText = finalAnswer;
+              if (!fidelity.ok) {
+                noteClaimRemovals(fidelity.codes);
+                outcomeState.fallbackCode = "validation_rejected";
+                outcomeState.abstained = true;
+                const fallbackReason = "The AI draft could not retain a valid set of grounded claims after semantic entailment validation.";
+                const fallbackAnswer = groundedFallback({
+                  question,
+                  planIntent: plan.intent,
+                  authorities: finalAuthorities,
+                  effectiveCorpus,
+                  fallbackReason,
+                });
+                send("stage", {
+                  key: "validating",
+                  label: "Claim check rejected the draft; returning fallback",
+                });
+                send("answer_delta", { text: fallbackAnswer });
+                send(markOperationalTerminal("done"), {
+                  ok: true,
+                  degraded: releaseDegraded(),
+                  question,
+                  corpus: effectiveCorpus,
+                  latencyMs: Date.now() - started,
+                  answerText: fallbackAnswer,
+                  authorities: listedAuthorities(authorityPayload),
+                  fallbackReason,
+                  claimValidationNote: clientCheckNote([
+                    "v29_semantic_fallback",
+                    `bottom_line_after=${bottomLinePresent(finalAnswer)}`,
+                    `rejected_claims=${boundedCount(fidelity.failedClaims, COUNT_DIGITS)}`,
+                  ]),
+                });
+                return;
+              }
+            }
             // Same withhold checks as the done-event backstop, recording only the first
             // code. Used when a residual draft is replaced by the abstain sentence, so
             // the sentence stays visible and the code is still reported.
@@ -3583,7 +3642,50 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             }
             // The claim-support check already ran on the pre-guard text. It does not
             // get a second rejection of the guard's edit, so this is the text it may serve.
+            // Answer fidelity does. The guard, the prohibition prune and the leave lead can edit the text.
             finalAnswer = shapeProhibitionLeaveLead(finalAnswer, question, scopeCheckPack);
+            if (answerFidelityEnabled() && finalAnswer !== fidelityCheckedText) {
+              const fidelity = checkAnswerFidelity({
+                answerText: finalAnswer,
+                authorities: fidelityAuthorities,
+                skipLines: fidelitySkipLines,
+              });
+              fidelityCheckedText = finalAnswer;
+              if (!fidelity.ok) {
+                noteClaimRemovals(fidelity.codes);
+                outcomeState.fallbackCode = "validation_rejected";
+                outcomeState.abstained = true;
+                const fallbackReason = "The AI draft could not retain a valid set of grounded claims after semantic entailment validation.";
+                const fallbackAnswer = groundedFallback({
+                  question,
+                  planIntent: plan.intent,
+                  authorities: finalAuthorities,
+                  effectiveCorpus,
+                  fallbackReason,
+                });
+                send("stage", {
+                  key: "validating",
+                  label: "Claim check rejected the draft; returning fallback",
+                });
+                send("answer_delta", { text: fallbackAnswer });
+                send(markOperationalTerminal("done"), {
+                  ok: true,
+                  degraded: releaseDegraded(),
+                  question,
+                  corpus: effectiveCorpus,
+                  latencyMs: Date.now() - started,
+                  answerText: fallbackAnswer,
+                  authorities: listedAuthorities(authorityPayload),
+                  fallbackReason,
+                  claimValidationNote: clientCheckNote([
+                    "v29_semantic_fallback",
+                    `bottom_line_after=${bottomLinePresent(finalAnswer)}`,
+                    `rejected_claims=${boundedCount(fidelity.failedClaims, COUNT_DIGITS)}`,
+                  ]),
+                });
+                return;
+              }
+            }
             verifiedServeText = finalAnswer;
             send("answer_delta", { text: finalAnswer });
 
@@ -3734,6 +3836,20 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 outcomeState.abstained = true;
                 outcomeState.fallbackCode = "validation_rejected";
                 noteClaimRemovals(["verify_unverified_serve"]);
+              }
+              // Answer fidelity again when a later edit changed the text about to be served.
+              if (answerFidelityEnabled() && answerServed() && answerText !== fidelityCheckedText) {
+                const fidelity = checkAnswerFidelity({
+                  answerText,
+                  authorities: fidelityAuthorities,
+                  skipLines: fidelitySkipLines,
+                });
+                fidelityCheckedText = answerText;
+                if (!fidelity.ok) {
+                  outcomeState.abstained = true;
+                  outcomeState.fallbackCode = "validation_rejected";
+                  noteClaimRemovals(fidelity.codes);
+                }
               }
               // Decision rule ground: a bottom line resting on decision rules serves only as a plain No, with every basis
               // it states found whole in the rule it cites, every denied value modified and not a basis that rule
