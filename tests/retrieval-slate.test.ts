@@ -92,6 +92,21 @@ test("the question names a heading only when every content word of that heading 
     "slate marker",
     ["constructed slate marker"],
   ), false);
+  assert.equal(questionNamesHeading("What is the rule on amendments?", "Amendments"), true);
+  assert.equal(questionNamesHeading("On Monday, what is the rule on amendments?", "Amendments"), true);
+  assert.equal(questionNamesHeading("On Monday, what is the rule on amendments?", "Monday"), false);
+  assert.equal(questionNamesHeading("What is the rule on amendments to a motion?", "Amendments"), false);
+  assert.equal(questionNamesHeading("What is the rule on a joint meeting?", "Joint meetings"), true);
+  assert.equal(questionNamesHeading(
+    "What is the rule on the constructed slate marker?",
+    "slate marker",
+    [{ heading: "marker of the constructed slate", kept: false }],
+  ), true);
+  assert.equal(questionNamesHeading(
+    "What is the rule on the constructed slate marker?",
+    "slate marker",
+    ["marker of the constructed slate"],
+  ), false);
 });
 
 test("a neighbour that only sits beside the governing unit is omitted and is not listed first", () => {
@@ -238,7 +253,32 @@ test("a move to close a debate hands the closure motion and not a different ruli
     verb: "", object: "", action: "", cite: ["SO 137", "66/5"],
   });
   assert.deepEqual(run.shown, ["SO 137"]);
-  assert.equal(process.env.OPEN_ORDER_DEPENDENCY_PARSER, undefined);
+  const interrupt = { sectionId: "so-134", sectionKey: "so-134", citationLabel: "SO 134" };
+  const savedParser = process.env.OPEN_ORDER_DEPENDENCY_PARSER;
+  try {
+    delete process.env.OPEN_ORDER_DEPENDENCY_PARSER;
+    assert.equal(unitStoresAskedAct(closure, question), true);
+    assert.equal(unitStoresAskedAct(interrupt, question), false);
+    process.env.OPEN_ORDER_DEPENDENCY_PARSER = "python3";
+    assert.equal(unitStoresAskedAct(closure, question), true);
+    assert.equal(unitStoresAskedAct(interrupt, question), false);
+  } finally {
+    if (savedParser === undefined) delete process.env.OPEN_ORDER_DEPENDENCY_PARSER;
+    else process.env.OPEN_ORDER_DEPENDENCY_PARSER = savedParser;
+  }
+});
+
+test("a stored inventory term confirms without the parser", () => {
+  const saved = process.env.OPEN_ORDER_DEPENDENCY_PARSER;
+  process.env.OPEN_ORDER_DEPENDENCY_PARSER = "false";
+  try {
+    const question = "May a member move a closure motion?";
+    assert.equal(unitStoresAskedAct({ sectionKey: "so-137", citationLabel: "SO 137" }, question), true);
+    assert.equal(unitStoresAskedAct({ sectionKey: "66/5", citationLabel: "66/5" }, question), false);
+  } finally {
+    if (saved === undefined) delete process.env.OPEN_ORDER_DEPENDENCY_PARSER;
+    else process.env.OPEN_ORDER_DEPENDENCY_PARSER = saved;
+  }
 });
 
 test("the keep runs when authority recovery is off", async () => {
@@ -300,6 +340,17 @@ test("an appendix companion is a neighbour, and a stored unit is not dropped for
     slate: [order],
   });
   assert.deepEqual(handed.map((unit) => unit.citationLabel), ["SO 227"]);
+  const admitted = { sectionId: "adm", citationLabel: "SO 10", heading: "slate marker", documentCorpus: "standing_orders" };
+  const carried = { sectionId: "car", citationLabel: "SO 11", heading: "constructed slate marker", documentCorpus: "standing_orders" };
+  const led = handSlateAuthorities({
+    units: [admitted, carried],
+    preference: ["adm", "car"],
+    governs: () => true,
+    qualifies: () => false,
+    stored: () => false,
+    carried: new Set(["car"]),
+  });
+  assert.deepEqual(led.map((unit) => unit.citationLabel), ["SO 11"]);
 });
 
 test("an empty planner act does not hand a carried unit", async () => {
@@ -318,6 +369,16 @@ test("unconfirmed act attestation does not hand a carried unit", async () => {
     ...NOTE, cite: ["SO 8821"],
   });
   assert.deepEqual(run.shown, []);
+});
+
+test("a cite-target guard stop does not empty a confirmed carried pack", async () => {
+  const admitted = row("sec-admitted", "SO 8847", "The record is closed.");
+  const carried = { ...row("sec-carried", "SO 8849", "A member may note the marker."), heading: "marker" };
+  const run = await runRoute({
+    slate: "1", question: "May a member note the marker?", pack: [admitted], retrieved: [admitted, carried],
+    verb: "note", object: "marker", action: "note the marker", cite: ["SO 8849"],
+  });
+  assert.deepEqual(run.shown, ["SO 8849"]);
 });
 
 test("a carried non-conferring unit on an actor-power question is withheld", async () => {

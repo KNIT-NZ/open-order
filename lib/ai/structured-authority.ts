@@ -2133,6 +2133,27 @@ export function structuredAskedActs(question: string): string[] {
   return [...new Set(ids)];
 }
 
+/** Recorded dependency tree for this question, when the committed file has one. */
+export function recordedDependencyTokens(question: string): DepToken[] | null {
+  return loadDependencies().get(question) ?? null;
+}
+
+/**
+ * True when this inventory term is one scoreTerm rejects for the question.
+ * No reading means the scorer did not reject it.
+ */
+export function inventoryTermRejected(question: string, actId: string, termText: string): boolean {
+  const catalog = buildCatalog();
+  const tokens = loadDependencies().get(question) ?? askedTokens(question) ?? [];
+  if (tokens.length === 0) return false;
+  const readings = depReadings(tokens, catalog);
+  if (readings.length === 0) return false;
+  const needle = termText.trim().toLowerCase();
+  const terms = catalog.terms.filter((term) => term.actId === actId && term.termText.trim().toLowerCase() === needle);
+  if (terms.length === 0) return false;
+  return readings.every((reading) => terms.every((term) => scoreTerm(term, reading, catalog) == null));
+}
+
 export function structuredGoverning(question: string): string[] {
   const catalog = buildCatalog();
   const ids = structuredAskedActs(question);
