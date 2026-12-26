@@ -1158,9 +1158,27 @@ function depSubject(tokens: DepToken[], predicate: DepToken, root: DepToken): De
     || leadingCompound(tokens, root);
 }
 
+let proceduralActorList: Set<string> | null = null;
+
+function proceduralActors(): Set<string> {
+  if (proceduralActorList) return proceduralActorList;
+  const heads = new Set<string>();
+  for (const row of loadAuthority().stored) {
+    for (const actor of row.actors ?? []) {
+      const role = actor.role || actor.reading?.role;
+      if (role !== "performs") continue;
+      const head = actor.reading?.subject?.head;
+      if (head) heads.add(head);
+    }
+  }
+  proceduralActorList = heads;
+  return heads;
+}
+
 function leadingCompound(tokens: DepToken[], root: DepToken): DepToken | undefined {
   if (root.pos !== "VERB" && root.pos !== "AUX") return undefined;
-  return depKids(tokens, root.i).find((tok) => tok.dep === "compound" && tok.i < root.i && (tok.pos === "NOUN" || tok.pos === "PROPN"));
+  const actors = proceduralActors();
+  return depKids(tokens, root.i).find((tok) => tok.dep === "compound" && tok.i < root.i && (tok.pos === "NOUN" || tok.pos === "PROPN") && actors.has(depLemma(tok)));
 }
 
 function depObjects(tokens: DepToken[], predicate: DepToken, root: DepToken, subject: DepToken | undefined, catalog: Catalog): NounPhrase[] {
@@ -2173,10 +2191,48 @@ export function structuredGoverning(question: string): string[] {
   return [...exact, ...kinds];
 }
 
+function askedPredicates(asked: string, catalog: Catalog): string[] {
+  return catalog.terms.filter((term) => term.actId === asked && term.predicate).map((term) => term.predicate);
+}
+
+function readingExpresses(reading: Reading, asked: string, catalog: Catalog): boolean {
+  const own = reading.predicate?.lemma || "";
+  if (!own) return false;
+  const predicates = askedPredicates(asked, catalog);
+  if (LIGHT.has(own) && !predicates.some((predicate) => predicate === own)) return false;
+  return predicates.some((predicate) => near(own, predicate));
+}
+
+function decisionGovernsAsked(row: FrozenRow, asked: string, catalog: Catalog): boolean {
+  const own = row.decides?.reading?.predicate?.lemma || "";
+  if (!own) return false;
+  return askedPredicates(asked, catalog).some((predicate) => predicate === own || near(predicate, own));
+}
+
+function rowFromReadings(row: FrozenRow, decided: FrozenReading, asked: string, readings: Reading[], catalog: Catalog, tokens: DepToken[]): boolean {
+  let passed = false;
+  let byAllowance = false;
+  let rejected = false;
+  for (const reading of readings) {
+    if (!eligible(row.act_id, asked, catalog, reading, tokens)) continue;
+    if (decidesReading(reading, row, decided, catalog, asked, false)) {
+      passed = true;
+      continue;
+    }
+    if (decidesReading(reading, row, decided, catalog, asked, true)) {
+      byAllowance = true;
+      continue;
+    }
+    rejected = true;
+  }
+  if (passed) return true;
+  return byAllowance && !rejected;
+}
+
 function rowGoverns(row: FrozenRow, asked: string, readings: Reading[], catalog: Catalog, tokens: DepToken[]): boolean {
   const decided = row.decides?.reading;
   if (!decided?.predicate) return false;
-  return readings.some((reading) => eligible(row.act_id, asked, catalog, reading, tokens) && decidesReading(reading, row, decided, catalog, asked));
+  return rowFromReadings(row, decided, asked, readings, catalog, tokens);
 }
 
 function provisionNumber(label: string): { family: string; n: number } | null {
@@ -2245,7 +2301,7 @@ function limitingHeadMissing(reading: Reading, row: FrozenRow, decided: FrozenRe
   return false;
 }
 
-function decidesReading(reading: Reading, row: FrozenRow, decided: FrozenReading, catalog: Catalog, asked: string): boolean {
+function decidesReading(reading: Reading, row: FrozenRow, decided: FrozenReading, catalog: Catalog, asked: string, allowUnnamed = true): boolean {
   if (inCourseWithheld(reading, row, catalog)) return false;
   if (specialHeadMissing(reading, decided, catalog, asked, row.act_id)) return false;
   if (limitingHeadMissing(reading, row, decided, catalog)) return false;
@@ -2257,7 +2313,7 @@ function decidesReading(reading: Reading, row: FrozenRow, decided: FrozenReading
   const rowForum = catalog.terms.find((term) => term.actId === row.act_id && term.forum)?.forum;
   if (rowForum && reading.forum && rowForum !== reading.forum) return false;
   if (recipientDiffers(reading, row, catalog)) return false;
-  return actorAllows(reading, row, catalog, asked);
+  return actorAllows(reading, row, catalog, asked, allowUnnamed);
 }
 
 function recipientDiffers(reading: Reading, row: FrozenRow, catalog: Catalog): boolean {
@@ -2538,7 +2594,7 @@ function qualificationStated(question: Reading, qual: Qualifying): boolean {
   return conditionStated(question, qual) || clauseStates(question, qual);
 }
 
-function actorAllows(question: Reading, row: FrozenRow, catalog: Catalog, asked = ""): boolean {
+function actorAllows(question: Reading, row: FrozenRow, catalog: Catalog, asked = "", allowUnnamed = true): boolean {
   const actors = row.actors ?? [];
   if (!actors.length) return true;
   const performer = question.predicate?.voice === "passive" || question.predicate?.voice === "nominal" ? "" : question.subject?.head || "";
@@ -2566,7 +2622,8 @@ function actorAllows(question: Reading, row: FrozenRow, catalog: Catalog, asked 
   }
   const unnamed = question.predicate?.voice === "passive" || question.predicate?.voice === "nominal" || question.predicate?.voice === "existential";
   const voting = question.voteKind || question.predicate?.lemma === catalog.voteHead || question.objects.some((object) => object.head === catalog.voteHead);
-  if (!performer) return !blocked && (unnamed || row.act_id === asked || performers === 0 || Boolean(voting) || question.modality === "permission");
+  const expressed = allowUnnamed && row.act_id === asked && readingExpresses(question, asked, catalog) && decisionGovernsAsked(row, asked, catalog);
+  if (!performer) return !blocked && (unnamed || expressed || performers === 0 || Boolean(voting) || question.modality === "permission");
   if (blocked && !matched) return false;
   if (matched || performers === 0) return true;
   const acted = (row.decides?.reading?.objects ?? []).some((object) => near(object.head, performer));
@@ -2711,7 +2768,7 @@ export function structuredRowDecides(row: OperativeLike, asked: string, question
   const decided = frozen?.decides?.reading;
   if (!frozen || !decided?.predicate) return false;
   const tokens = questionTokens(question) ?? [];
-  return readings.some((reading) => eligible(frozen.act_id, asked, catalog, reading, tokens) && decidesReading(reading, frozen, decided, catalog, asked));
+  return rowFromReadings(frozen, decided, asked, readings, catalog, tokens);
 }
 
 export function structuredLabels(question: string): { exact: string[]; kinds: string[] } {

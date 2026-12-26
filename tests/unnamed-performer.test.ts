@@ -38,6 +38,45 @@ const COMPOUND_NAMED = "Synthetic compound Speaker adjourn the House?";
 const COMPOUND_OTHER = "Synthetic compound minister adjourn the House?";
 const COMMITTED = "Does the Speaker adjourn the House?";
 const UNSUPPLIED = "Synthetic does adjourn the House tomorrow night?";
+const LIGHT = "Synthetic does one be when adjourn the House?";
+const TWO = "Synthetic does the minister adjourn the House and adjourn the House?";
+const COMPOUND_TODAY = "Synthetic compound today adjourn the House?";
+const COMPOUND_CHAMBER = "Synthetic compound chamber adjourn the House?";
+const COMPOUND_SITTING = "Synthetic compound sitting adjourn the House?";
+
+function compoundBefore(lemma: string, pos = "NOUN"): Token[] {
+  return [
+    token(0, "Does", "do", "AUX", "VBZ", "aux", 2, "Mood=Ind|Number=Sing|Person=3|Tense=Pres|VerbForm=Fin"),
+    token(1, lemma, lemma, pos, pos === "PROPN" ? "NNP" : "NN", "compound", 2, "Number=Sing"),
+    token(2, "adjourn", "adjourn", "VERB", "VB", "ROOT", 2, "VerbForm=Inf"),
+    token(3, "the", "the", "DET", "DT", "det", 4, "Definite=Def|PronType=Art"),
+    token(4, "House", "House", "PROPN", "NNP", "dobj", 2, "Number=Sing"),
+    token(5, "?", "?", "PUNCT", ".", "punct", 2, "PunctType=Peri"),
+  ];
+}
+
+const light = [
+  token(0, "Does", "do", "AUX", "VBZ", "aux", 1, "Mood=Ind|VerbForm=Fin"),
+  token(1, "be", "be", "AUX", "VB", "ROOT", 1, "VerbForm=Fin"),
+  token(2, "when", "when", "SCONJ", "WRB", "mark", 3),
+  token(3, "adjourn", "adjourn", "VERB", "VB", "advcl", 1, "VerbForm=Inf"),
+  token(4, "the", "the", "DET", "DT", "det", 5, "Definite=Def|PronType=Art"),
+  token(5, "House", "House", "PROPN", "NNP", "dobj", 3, "Number=Sing"),
+  token(6, "?", "?", "PUNCT", ".", "punct", 1, "PunctType=Peri"),
+];
+
+const two = [
+  token(0, "Does", "do", "AUX", "VBZ", "aux", 2, "Mood=Ind|VerbForm=Fin"),
+  token(1, "minister", "minister", "NOUN", "NN", "nsubj", 2, "Number=Sing"),
+  token(2, "adjourn", "adjourn", "VERB", "VB", "ROOT", 2, "VerbForm=Inf"),
+  token(3, "the", "the", "DET", "DT", "det", 4, "Definite=Def|PronType=Art"),
+  token(4, "House", "House", "PROPN", "NNP", "dobj", 2, "Number=Sing"),
+  token(5, "and", "and", "CCONJ", "CC", "cc", 6),
+  token(6, "adjourn", "adjourn", "VERB", "VB", "conj", 2, "VerbForm=Inf"),
+  token(7, "the", "the", "DET", "DT", "det", 8, "Definite=Def|PronType=Art"),
+  token(8, "House", "House", "PROPN", "NNP", "dobj", 6, "Number=Sing"),
+  token(9, "?", "?", "PUNCT", ".", "punct", 2, "PunctType=Peri"),
+];
 
 const questions = [
   { question: NAMED, tokens: speaker },
@@ -46,6 +85,11 @@ const questions = [
   { question: COMPOUND_NAMED, tokens: speaker.map((item) => item.i === 2 ? { ...item, dep: "compound" } : item) },
   { question: COMPOUND_OTHER, tokens: renamed("compound", "minister") },
   { question: COMMITTED, tokens: renamed("nsubj", "minister") },
+  { question: LIGHT, tokens: light },
+  { question: TWO, tokens: two },
+  { question: COMPOUND_TODAY, tokens: compoundBefore("today") },
+  { question: COMPOUND_CHAMBER, tokens: compoundBefore("chamber") },
+  { question: COMPOUND_SITTING, tokens: compoundBefore("sitting") },
 ];
 
 function parserReady(command: string): boolean {
@@ -80,6 +124,17 @@ test("an active reading with no performer keeps the asked act, and a named misma
       const unnamed = read(UNNAMED);
       assert.deepEqual(unnamed.acts, ["pa-01"], label);
       assert.deepEqual(unnamed.units, ["SO 49"], label);
+      assert.equal(unnamed.units.includes("15/5"), false, label);
+
+      const lightReading = read(LIGHT);
+      assert.deepEqual(lightReading.acts, ["pa-01"], label);
+      assert.deepEqual(lightReading.units, [], label);
+
+      assert.deepEqual(read(TWO).acts, ["pa-01"], label);
+      assert.deepEqual(read(TWO).units, [], label);
+      assert.deepEqual(read(COMPOUND_TODAY), unnamed, label);
+      assert.deepEqual(read(COMPOUND_CHAMBER), unnamed, label);
+      assert.deepEqual(read(COMPOUND_SITTING), unnamed, label);
 
       assert.deepEqual(read(OTHER).units, [], label);
       assert.deepEqual(read(COMPOUND_OTHER).units, [], label);
