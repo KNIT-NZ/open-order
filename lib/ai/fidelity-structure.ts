@@ -1,0 +1,131 @@
+/**
+ * Withhold-only fidelity check. Active only when OPEN_ORDER_FIDELITY_STRUCTURE is exactly "1".
+ * The decision reads the dependency structure from lib/ai/dependency_parser.py.
+ * Selector-off does not start the parser. A failed parse does not withhold and does not edit text.
+ */
+import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
+import { readSync, writeSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
+export const FIDELITY_STRUCTURE_ENV = "OPEN_ORDER_FIDELITY_STRUCTURE";
+
+export type FidelityStructureAuthority = {
+  citationLabel?: string | null;
+  sectionContent?: string | null;
+  documentCorpus?: string | null;
+};
+
+export type FidelityStructureResult = {
+  ok: boolean;
+  claims: number;
+  codes: string[];
+};
+
+const KEPT: FidelityStructureResult = { ok: true, claims: 0, codes: [] };
+
+export function fidelityStructureEnabled(): boolean {
+  return process.env[FIDELITY_STRUCTURE_ENV] === "1";
+}
+
+type Worker = { child: ChildProcessWithoutNullStreams; buffer: string };
+
+let worker: Worker | null = null;
+
+function scriptPath(): string {
+  return fileURLToPath(new URL("fidelity_structure.py", import.meta.url));
+}
+
+function command(): string {
+  return process.env.OPEN_ORDER_DEPENDENCY_PARSER || "python3";
+}
+
+function startWorker(): Worker | null {
+  try {
+    const child = spawn(command(), ["-u", scriptPath()], {
+      stdio: ["pipe", "pipe", "pipe"],
+      env: process.env,
+    });
+    const stdout = child.stdout as ChildProcessWithoutNullStreams["stdout"] & { _handle?: { fd?: number; setBlocking?: (blocking: boolean) => void } };
+    const stdin = child.stdin as ChildProcessWithoutNullStreams["stdin"] & { _handle?: { setBlocking?: (blocking: boolean) => void } };
+    stdout._handle?.setBlocking?.(true);
+    stdin._handle?.setBlocking?.(true);
+    child.stderr?.resume();
+    child.unref();
+    for (const stream of [child.stderr, child.stdout, child.stdin]) {
+      (stream as { unref?: () => void } | null)?.unref?.();
+    }
+    child.on("exit", () => {
+      if (worker?.child === child) worker = null;
+    });
+    return { child, buffer: "" };
+  } catch {
+    return null;
+  }
+}
+
+function ensure(): Worker | null {
+  if (worker && worker.child.exitCode === null && !worker.child.killed) return worker;
+  worker = startWorker();
+  return worker;
+}
+
+function outputFd(current: Worker): number | null {
+  const stdout = current.child.stdout as ChildProcessWithoutNullStreams["stdout"] & { _handle?: { fd?: number } };
+  return typeof stdout._handle?.fd === "number" ? stdout._handle.fd : null;
+}
+
+function readResult(current: Worker): FidelityStructureResult | null {
+  const fd = outputFd(current);
+  if (fd === null) return null;
+  const buf = Buffer.alloc(65536);
+  while (!current.buffer.includes("\n")) {
+    let n = 0;
+    try {
+      n = readSync(fd, buf, 0, buf.length, null);
+    } catch (error) {
+      const code = (error as { code?: string }).code;
+      if (code === "EAGAIN") continue;
+      return null;
+    }
+    if (n <= 0) return null;
+    current.buffer += buf.subarray(0, n).toString("utf8");
+  }
+  const end = current.buffer.indexOf("\n");
+  const line = current.buffer.slice(0, end);
+  current.buffer = current.buffer.slice(end + 1);
+  const parsed = JSON.parse(line) as { ok?: unknown; claims?: unknown; codes?: unknown };
+  if (parsed.ok !== true && parsed.ok !== false) return null;
+  const codes = Array.isArray(parsed.codes) ? parsed.codes.filter((code): code is string => typeof code === "string") : [];
+  const claims = typeof parsed.claims === "number" && Number.isFinite(parsed.claims) ? parsed.claims : 0;
+  return { ok: parsed.ok, claims, codes };
+}
+
+function ask(answerText: string, authorities: readonly FidelityStructureAuthority[]): FidelityStructureResult {
+  const current = ensure();
+  if (!current) return { ...KEPT };
+  try {
+    const input = current.child.stdin as ChildProcessWithoutNullStreams["stdin"] & { _handle?: { fd?: number } };
+    if (typeof input._handle?.fd !== "number") return { ...KEPT };
+    writeSync(input._handle.fd, `${JSON.stringify({
+      answer: answerText,
+      authorities: authorities.map((authority) => ({
+        citationLabel: authority.citationLabel ?? "",
+        sectionContent: authority.sectionContent ?? "",
+        documentCorpus: authority.documentCorpus ?? "",
+      })),
+    })}\n`);
+    return readResult(current) ?? { ...KEPT };
+  } catch {
+    worker = null;
+    return { ...KEPT };
+  }
+}
+
+/** Kept when the selector is off, the parse cannot run, or the claim kept the structure. */
+export function checkFidelityStructure(input: {
+  answerText: string;
+  authorities: readonly FidelityStructureAuthority[];
+}): FidelityStructureResult {
+  if (!fidelityStructureEnabled()) return { ...KEPT };
+  return ask(input.answerText, input.authorities);
+}

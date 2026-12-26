@@ -108,6 +108,7 @@ import { AI_UNAVAILABLE_NOTICE, buildStatusLine, splitLeadNotices } from "@/lib/
 import { browserCiteTargetMonitor, isServedAnswer, withheldAnswerText, withheldDiagnostics, withheldDonePayload, withheldTrace } from "@/lib/open-order/withheld-payload";
 import { loadEditionFacts, type EditionFacts } from "@/lib/edition-facts";
 import { producerView, servedTextVerified, type ProducerView, type VerifierInput, type VerifierResult } from "@/lib/ai/claim-support-verifier";
+import { checkFidelityStructure, fidelityStructureEnabled } from "@/lib/ai/fidelity-structure";
 import { applyP807cq, answerCheckUnavailableReport, p807NeedsRegen, p807Unavailable, textAfterP807, type P807Result } from "@/lib/p807cq/apply";
 import { buildP807Exchange, extractPart3Answer, hasThreePartHeading, isThreePartDraft, stripPartScratchpad } from "@/lib/p807cq/q04-prompt";
 import { claimSupportRouteLines, verifierUnits } from "@/lib/open-order/claim-support-input";
@@ -3811,6 +3812,23 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 outcomeState.abstained = true;
                 outcomeState.fallbackCode = "validation_rejected";
                 noteClaimRemovals([LABEL_AMBIGUOUS_CODE]);
+              }
+              // Structure fidelity is withhold-only and only when the selector is exactly "1".
+              // It does not edit a text the route is still going to serve, and a parse failure stays a serve.
+              if (fidelityStructureEnabled() && answerServed()) {
+                const structure = checkFidelityStructure({
+                  answerText,
+                  authorities: scopeCheckPack.map((authority) => ({
+                    citationLabel: authority.citationLabel,
+                    sectionContent: authority.sectionContent,
+                    documentCorpus: (authority as { documentCorpus?: string | null }).documentCorpus,
+                  })),
+                });
+                if (!structure.ok) {
+                  outcomeState.abstained = true;
+                  outcomeState.fallbackCode = "validation_rejected";
+                  noteClaimRemovals(structure.codes);
+                }
               }
               if (!answerServed()) {
                 // No authorities event: a browser still running an earlier client renders any entry it is sent.
