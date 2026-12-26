@@ -18,7 +18,7 @@ export type FidelityCase = {
   claim: string;
   corpus: "standing_orders" | "speakers_rulings";
   label: string;
-  suite?: "existing" | "repair" | "repair2" | "repair3" | "repair4" | "repair5" | "repair6" | "repair7" | "repair8" | "repair9" | "repair10" | "repair11" | "repair12";
+  suite?: "existing" | "repair" | "repair2" | "repair3" | "repair4" | "repair5" | "repair6" | "repair7" | "repair8" | "repair9" | "repair10" | "repair11" | "repair12" | "repair13";
 };
 
 export const FIDELITY_CASES: readonly FidelityCase[] = [
@@ -1171,5 +1171,85 @@ export const FIDELITY_CASES: readonly FidelityCase[] = [
     claim: "The Speaker must suspend the sitting, the tool having been used [SO 194].",
     corpus: "standing_orders",
     label: "SO 194",
+  },
+  {
+    id: "v13-bare-relative",
+    suite: "repair13",
+    bucket: "duty_declarative",
+    expect: "withhold",
+    source: "The member who sits must vote.",
+    claim: "The member who sits votes or the Clerk must wait [SO 210].",
+    corpus: "standing_orders",
+    label: "SO 210",
+  },
+  {
+    id: "v13-bullet-after",
+    suite: "repair13",
+    bucket: "paraphrase",
+    expect: "withhold",
+    source: "(1) The Speaker must decide:\n(a) the notice.\n- a footnote.",
+    claim: "A footnote stands [SO 211].",
+    corpus: "standing_orders",
+    label: "SO 211",
+  },
+  {
+    id: "v13-semicolon",
+    suite: "repair13",
+    bucket: "condition",
+    expect: "withhold",
+    source: "The Speaker must suspend the sitting if the division ends.",
+    claim: "The Speaker must suspend the sitting, after the division; members leave [SO 196].",
+    corpus: "standing_orders",
+    label: "SO 196",
+  },
+  {
+    id: "v13-already",
+    suite: "repair13",
+    bucket: "condition",
+    expect: "serve",
+    source: "The Speaker must suspend the sitting if the disorder has arisen.",
+    claim: "The Speaker must suspend the sitting, the disorder having already arisen [SO 213].",
+    corpus: "standing_orders",
+    label: "SO 213",
+  },
+  {
+    id: "v13-pronoun",
+    suite: "repair13",
+    bucket: "condition",
+    expect: "serve",
+    source: "The Speaker must suspend it if grave disorder arises.",
+    claim: "The Speaker must suspend it, grave disorder arising [SO 214].",
+    corpus: "standing_orders",
+    label: "SO 214",
+  },
+  {
+    id: "v13-need",
+    suite: "repair13",
+    bucket: "condition",
+    expect: "withhold",
+    source: "The Speaker must suspend the sitting if grave disorder arises.",
+    claim: "The Speaker must suspend the sitting, grave disorder having need [SO 215].",
+    corpus: "standing_orders",
+    label: "SO 215",
+  },
+  {
+    id: "v13-listed",
+    suite: "repair13",
+    bucket: "paraphrase",
+    expect: "serve",
+    source: "(1) The Speaker must decide:\n(a) the notice.",
+    claim: "The notice is listed [SO 216(a)].",
+    corpus: "standing_orders",
+    label: "SO 216",
+  },
+  {
+    id: "v13-permission",
+    suite: "repair13",
+    bucket: "duty_declarative",
+    expect: "withhold",
+    source: "The Speaker may ask the member to vote.",
+    claim: "The member votes [SO 217].",
+    corpus: "standing_orders",
+    label: "SO 217",
   },
 ];

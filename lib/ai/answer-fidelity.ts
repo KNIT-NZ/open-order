@@ -8,7 +8,7 @@
 import catalog from "@/lib/ai/answer-fidelity-catalog.json";
 import { lemma, normaliseQuoteStrict } from "@/lib/ai/claim-support-verifier";
 import { citedSubitemText } from "@/lib/ai/claim-appeal";
-import { ADVERBS, AUXILIARIES, CLOSED_CLASS, DETERMINERS, MODALS, NUMERALS, PREPOSITIONS, RELATIVES } from "@/lib/closed-class.js";
+import { ADVERBS, ARTICLES, AUXILIARIES, CLOSED_CLASS, DEMONSTRATIVES, DETERMINERS, MODALS, NUMERALS, PREPOSITIONS, PRONOUNS, QUANTIFIERS, RELATIVES } from "@/lib/closed-class.js";
 import { citationTokenMatchesLabel, citationTokensInBrackets } from "@/lib/procedural-mechanisms.js";
 import { isStructuralHeading } from "@/lib/procedural-reasoning";
 
@@ -50,6 +50,7 @@ type Predicate = {
   leadText: string | null;
   dutyText: string;
   fullText: string;
+  sentenceText?: string;
   /** False when the predicate was read out of a content clause, not the main clause. */
   embedded: boolean;
 };
@@ -178,7 +179,20 @@ function commaSegment(text: string, index: number): { start: number; end: number
 function openerBefore(text: string, index: number): boolean {
   const segment = commaSegment(text, index);
   const head = text.slice(segment.start, index);
-  return findSpans(head, catalog.subordinateOpeners).length > 0;
+  const openers = findSpans(head, catalog.subordinateOpeners);
+  if (openers.length === 0) return false;
+  const words = tokens(text);
+  const offsets = wordOffsets(text, words);
+  const relative = relativeIndices(words);
+  return openers.some((opener) => {
+    const at = segment.start + opener.start;
+    const token = offsets.findIndex((offset, i) => offset <= at && at < offset + (words[i] ?? "").length);
+    if (token < 0 || !relative.has(token)) return true;
+    let end = token;
+    while (relative.has(end + 1)) end += 1;
+    const endAt = (offsets[end] ?? 0) + (words[end] ?? "").length;
+    return index < endAt;
+  });
 }
 
 function dutyMarkerCounts(text: string, span: Span): boolean {
@@ -218,6 +232,199 @@ function lastContent(text: string): string {
   return list[list.length - 1] ?? "";
 }
 
+const DET = new Set<string>([...ARTICLES, ...DETERMINERS, ...DEMONSTRATIVES, ...QUANTIFIERS]);
+const PRONOUN = new Set<string>(PRONOUNS);
+const REL_OPEN = new Set<string>([...RELATIVES, ...DETERMINERS.filter((word) => word.startsWith("wh") && word.length === 5 && !word.endsWith("e")), catalog.contentClause]);
+
+function aspectAdverb(word: string): boolean {
+  return ADVERB.has(word) || (catalog.aspectAdverbs as readonly string[]).includes(word);
+}
+
+function irregularPast(word: string): boolean {
+  return (catalog.irregularPasts as readonly string[]).includes(word);
+}
+
+function finiteVerb(words: readonly string[], index: number): boolean {
+  const word = words[index] ?? "";
+  if (!word || closed(word)) return false;
+  return verbLikeAt(words, index) || irregularPast(word);
+}
+
+/** Indices that belong to a relative clause, including its opener. */
+function relativeIndices(words: readonly string[]): Set<number> {
+  const inside = new Set<number>();
+  let index = 1;
+  while (index < words.length) {
+    const word = words[index] ?? "";
+    const before = words[index - 1] ?? "";
+    const nominalBefore = !closed(before) || PRONOUN.has(before);
+    if (!REL_OPEN.has(word) || !nominalBefore) {
+      index += 1;
+      continue;
+    }
+    const contentOpener = word === catalog.contentClause || word === "which";
+    const afterOpener = words[index + 1] ?? "";
+    const pluralHead = before.endsWith("s") && !before.endsWith("ss") && !!afterOpener && !closed(afterOpener);
+    if (contentOpener && !pluralHead && (finiteVerb(words, index - 1) || MODAL.has(before) || AUX.has(before))) {
+      index += 1;
+      continue;
+    }
+    inside.add(index);
+    let at = index + 1;
+    const objectRelative = (catalog.objectRelatives as readonly string[]).includes(word) || (contentOpener && (DET.has(words[at] ?? "") || PRONOUN.has(words[at] ?? "")));
+    if (objectRelative) {
+      while (at < words.length && DET.has(words[at] ?? "")) {
+        inside.add(at);
+        at += 1;
+      }
+      if (at < words.length && (!closed(words[at] ?? "") || PRONOUN.has(words[at] ?? ""))) {
+        inside.add(at);
+        at += 1;
+      }
+    }
+    while (at < words.length && (MODAL.has(words[at] ?? "") || AUX.has(words[at] ?? "") || aspectAdverb(words[at] ?? ""))) {
+      inside.add(at);
+      at += 1;
+    }
+    if (at >= words.length || closed(words[at] ?? "")) {
+      index = at;
+      continue;
+    }
+    inside.add(at);
+    at += 1;
+    let objectTaken = false;
+    while (at < words.length) {
+      const next = words[at] ?? "";
+      if (MODAL.has(next) || AUX.has(next)) break;
+      if (next === catalog.conjunction || next === catalog.disjunction) {
+        const coord = words[at + 1] ?? "";
+        if (coord && !closed(coord) && finiteVerb(words, at + 1) && !objectTaken) {
+          inside.add(at);
+          inside.add(at + 1);
+          at += 2;
+          continue;
+        }
+        break;
+      }
+      if (PREPOSITION.has(next)) {
+        inside.add(at);
+        at += 1;
+        while (at < words.length && DET.has(words[at] ?? "")) {
+          inside.add(at);
+          at += 1;
+        }
+        if (at < words.length && !closed(words[at] ?? "")) {
+          inside.add(at);
+          at += 1;
+          if (at < words.length && (NUMERAL.has(words[at] ?? "") || /^\d+$/.test(words[at] ?? ""))) {
+            inside.add(at);
+            at += 1;
+          }
+        }
+        objectTaken = true;
+        continue;
+      }
+      if (DET.has(next)) {
+        if (objectTaken) break;
+        while (at < words.length && DET.has(words[at] ?? "")) {
+          inside.add(at);
+          at += 1;
+        }
+        if (at < words.length && !closed(words[at] ?? "")) {
+          inside.add(at);
+          at += 1;
+        }
+        objectTaken = true;
+        continue;
+      }
+      if (closed(next)) {
+        if (aspectAdverb(next)) {
+          inside.add(at);
+          at += 1;
+          continue;
+        }
+        break;
+      }
+      if (objectTaken) break;
+      if (finiteVerb(words, at)) break;
+      const after = words[at + 1] ?? "";
+      if (!after) {
+        inside.add(at);
+        at += 1;
+        objectTaken = true;
+        continue;
+      }
+      if (DET.has(after) || MODAL.has(after) || AUX.has(after)) break;
+      if (!closed(after) && (finiteVerb(words, at + 1) || !closed(words[at + 2] ?? "x"))) {
+        inside.add(at);
+        at += 1;
+        objectTaken = true;
+        continue;
+      }
+      if (!closed(after)) {
+        inside.add(at);
+        at += 1;
+        objectTaken = true;
+        continue;
+      }
+      break;
+    }
+    index = at;
+  }
+  return inside;
+}
+
+function eventReading(arm: string): { verb: string; subject: string } {
+  const words = tokens(analyse(arm));
+  let index = 0;
+  while (index < words.length && DET.has(words[index] ?? "")) index += 1;
+  const subjectWords: string[] = [];
+  let subjectHead = "";
+  if (index < words.length) {
+    subjectHead = words[index] ?? "";
+    subjectWords.push(subjectHead);
+    index += 1;
+  }
+  while (index < words.length) {
+    const word = words[index] ?? "";
+    if (MODAL.has(word) || AUX.has(word)) break;
+    if (PREPOSITION.has(word)) {
+      index += 1;
+      while (index < words.length && DET.has(words[index] ?? "")) index += 1;
+      if (index < words.length && !closed(words[index] ?? "")) index += 1;
+      continue;
+    }
+    if (DET.has(word) || aspectAdverb(word)) {
+      index += 1;
+      continue;
+    }
+    if (closed(word)) break;
+    const later = words[index + 1] ?? "";
+    const pluralNoun = word.endsWith("s") && !word.endsWith("ss");
+    const laterBare = !!later && !closed(later) && !finiteVerb(words, index + 1) && !aspectAdverb(later);
+    const laterPredicate = !!later && (MODAL.has(later) || AUX.has(later) || finiteVerb(words, index + 1) || laterBare);
+    const headPlural = subjectHead.endsWith("s") && !subjectHead.endsWith("ss");
+    if (headPlural) break;
+    if (!finiteVerb(words, index) && !closed(subjectHead) && laterPredicate && !pluralNoun && later && !closed(later)) {
+      subjectWords.push(word);
+      subjectHead = word;
+      index += 1;
+      continue;
+    }
+    if (pluralNoun && laterBare) {
+      subjectWords.push(word);
+      subjectHead = word;
+      index += 1;
+      continue;
+    }
+    break;
+  }
+  while (index < words.length && (MODAL.has(words[index] ?? "") || AUX.has(words[index] ?? "") || aspectAdverb(words[index] ?? ""))) index += 1;
+  const verb = words[index] ?? "";
+  const subject = [...subjectWords].reverse().find((item) => !closed(item) || PRONOUN.has(item)) ?? "";
+  return { verb: verb && !closed(verb) ? canonical(verb) : "", subject: subject ? canonical(subject) : "" };
+}
+
 function eventWord(arm: string): string {
   const words = tokens(analyse(arm));
   for (let index = 0; index < words.length; index += 1) {
@@ -226,28 +433,52 @@ function eventWord(arm: string): string {
   return canonical(lastContent(arm));
 }
 
+function hostSubject(words: readonly string[], relative: Set<number>, offsets: readonly number[], before: number): string {
+  for (let index = words.length - 1; index >= 0; index -= 1) {
+    if ((offsets[index] ?? 0) >= before) continue;
+    if (relative.has(index)) continue;
+    const word = words[index] ?? "";
+    if (!closed(word)) return word;
+  }
+  return "";
+}
+
 function locateVerb(core: string, lead: string | null): { verb: string; subject: string } {
-  const spans = findDutySpans(core, true);
+  const coreWords = tokens(core);
+  const relative = relativeIndices(coreWords);
+  const offsets = wordOffsets(core, coreWords);
+  const inRelativeAt = (at: number) => {
+    for (const index of relative) {
+      const start = offsets[index] ?? -1;
+      const end = start + (coreWords[index] ?? "").length;
+      if (at >= start && at < end) return true;
+    }
+    return false;
+  };
+  const spans = findDutySpans(core, true).filter((span) => !inRelativeAt(span.start));
   if (spans.length > 0) {
     const span = spans[0];
     const verb = firstContent(core.slice(span.end));
-    const subject = lastContent(core.slice(0, span.start)) || (lead ? lastContent(analyse(lead)) : "");
+    const subject = hostSubject(coreWords, relative, offsets, span.start) || (lead ? lastContent(analyse(lead)) : "");
     return { verb: canonical(verb), subject: canonical(subject) };
   }
   const words = tokens(core);
   for (let index = 0; index < words.length; index += 1) {
+    if (relative.has(index)) continue;
     if (!MODAL.has(words[index]) && !AUX.has(words[index])) continue;
     const at = core.indexOf(words[index]);
     if (at >= 0 && masked(core, at, at + words[index].length)) continue;
     const verb = firstContent(words.slice(index + 1).join(" "));
     if (!verb) continue;
-    const subject = lastContent(words.slice(0, index).join(" ")) || (lead ? lastContent(analyse(lead)) : "");
+    const subject = hostSubject(words, relative, offsets, at) || (lead ? lastContent(analyse(lead)) : "");
     return { verb: canonical(verb), subject: canonical(subject) };
   }
   for (let index = 0; index < words.length; index += 1) {
-    if (!verbLikeAt(words, index)) continue;
+    if (relative.has(index)) continue;
+    const hostBare = relative.has(index - 1) && !closed(words[index] ?? "") && !!words[index + 1];
+    if (!verbLikeAt(words, index) && !hostBare) continue;
     if (!words.slice(0, index).some((word) => !closed(word))) continue;
-    const subject = [...words.slice(0, index)].reverse().find((word) => !closed(word)) ?? "";
+    const subject = [...words.slice(0, index)].map((word, at) => relative.has(at) ? "" : word).reverse().find((word) => word && !closed(word)) ?? "";
     return { verb: canonical(words[index]), subject: canonical(subject) };
   }
   const leadSubject = lead ? lastContent(analyse(lead)) : "";
@@ -563,6 +794,21 @@ const RELATIVE = new Set<string>([...RELATIVES, ...DETERMINERS.filter((word) => 
 
 function ownPredicate(part: string): boolean {
   const words = tokens(part);
+  const relative = relativeIndices(words);
+  if (relative.size > 0) {
+    const host = words.map((word, index) => relative.has(index) ? "" : word);
+    for (let index = 0; index < host.length; index += 1) {
+      const word = host[index] ?? "";
+      if (!word) continue;
+      if (MODAL.has(word) || AUX.has(word)) return true;
+      const afterRelative = relative.has(index - 1) && finiteVerb(words, index);
+      if (!afterRelative && !finiteVerb(words, index)) continue;
+      if (closed(word)) continue;
+      if (!words.slice(0, index).some((item, at) => !relative.has(at) && !closed(item))) continue;
+      if (!words[index + 1] && !afterRelative) continue;
+      return true;
+    }
+  }
   if (findDutySpans(part, true).length > 0) return true;
   let inPrep = false;
   let complement = false;
@@ -673,6 +919,7 @@ function predicatesInText(text: string, lead: string | null): Predicate[] {
   for (const sentence of base.split(/[;]/)) {
     const piece = sentence.trim();
     if (!piece) continue;
+    const outStart = out.length;
     const opened = qualifierFrom(piece, 0, true);
     const markerOnly = Boolean(opened?.qualifier.broken) && contentWords(piece).length === 0;
     const trailing = peelTrailingJoined(piece);
@@ -722,6 +969,7 @@ function predicatesInText(text: string, lead: string | null): Predicate[] {
       host.qualifiers = [...host.qualifiers, trailing.qualifier];
     }
     detached = markerOnly && opened ? { ...opened.qualifier, arm: "", parts: [], broken: true } : null;
+    for (let at = outStart; at < out.length; at += 1) out[at].sentenceText = `${lead ?? ""} ${base}`.trim();
   }
   return out;
 }
@@ -1033,7 +1281,7 @@ function participleSpans(duty: string, verb: string): string[] {
   }
   let objectHead = -1;
   for (let index = objectEnd; index > verbWord; index -= 1) {
-    if (!closed(words[index] ?? "")) {
+    if (!closed(words[index] ?? "") || PRONOUN.has(words[index] ?? "")) {
       objectHead = index;
       break;
     }
@@ -1044,11 +1292,11 @@ function participleSpans(duty: string, verb: string): string[] {
   for (let index = Math.max(verbWord, objectHead) + 1; index < words.length; index += 1) {
     const word = words[index] ?? "";
     let looked = index + 1;
-    while (looked < words.length && (AUX.has(words[looked] ?? "") || ADVERB.has(words[looked] ?? ""))) looked += 1;
+    while (looked < words.length && (AUX.has(words[looked] ?? "") || aspectAdverb(words[looked] ?? ""))) looked += 1;
     const afterPerfect = words[looked] ?? "";
     const perfectAuxiliaries = catalog.perfectAuxiliaries as readonly string[];
     const perfectAux = perfectAuxiliaries.includes(word);
-    const shortEd = afterPerfect.length >= 4 && afterPerfect.endsWith("ed");
+    const shortEd = afterPerfect.length >= 4 && afterPerfect.endsWith("ed") && !(catalog.edNouns as readonly string[]).includes(afterPerfect);
     const participleAfter = !!afterPerfect && !closed(afterPerfect) && (
       shortEd
       || (catalog.irregularParticiples as readonly string[]).includes(afterPerfect)
@@ -1198,7 +1446,7 @@ function carried(source: Qualifier, claim: Predicate, region: string, sourceText
       continue;
     }
     if (qualifier.kind === "carrier" && source.kind === "condition" && source.arm.trim()) {
-      const full = analyse(claim.fullText || claim.text);
+      const full = analyse(claim.sentenceText || claim.fullText || claim.text);
       const clause = `${qualifier.marker} ${qualifier.arm}`.replace(/\s+/g, " ").trim();
       const at = full.indexOf(clause);
       const before = at >= 0 ? full.slice(0, at) : "";
@@ -1208,9 +1456,12 @@ function carried(source: Qualifier, claim: Predicate, region: string, sourceText
       if (opensSegment && later) {
         const segment = (later[1] ?? "").trim();
         const marked = claim.qualifiers.some((other) => other !== qualifier && !other.broken && segment.startsWith(other.marker));
-        const carrierEvent = eventWord(qualifier.arm);
-        const sourceEvent = eventWord(source.arm);
-        const sameEvent = !!carrierEvent && !!sourceEvent && carrierEvent === sourceEvent;
+        const carrierReading = eventReading(qualifier.arm);
+        const sourceReading = eventReading(source.arm);
+        const carrierEvent = carrierReading.verb;
+        const sourceEvent = sourceReading.verb;
+        const sameSubject = !carrierReading.subject || !sourceReading.subject || carrierReading.subject === sourceReading.subject;
+        const sameEvent = !!carrierEvent && !!sourceEvent && carrierEvent === sourceEvent && sameSubject;
         if (segment && !marked && !sameEvent) continue;
       }
     }
@@ -1292,7 +1543,9 @@ function locatePin(lines: readonly string[], labels: readonly string[]): number 
   return -1;
 }
 
-const ITEM_LINE = /^(?:\([0-9a-z]+\)|[-*\u2013\u2014]\s+|[0-9]+[.)]|[a-z][.)])\s*(.*)$/i;
+const ITEM_LINE = /^(?:(?:\([0-9a-z]+\)|[0-9]+[.)]|[a-z][.)])\s+|[-*\u2013\u2014]\s+)(.*)$/i;
+const BULLET_LINE = /^[-*\u2013\u2014]\s+/;
+const PAREN_ITEM = /^\([0-9a-z]+\)\s+/i;
 
 function citedRegion(unit: FidelityAuthority, token: string): string {
   const content = String(unit.sectionContent ?? "");
@@ -1327,6 +1580,7 @@ function citedRegion(unit: FidelityAuthority, token: string): string {
       const line = lines[at]?.trim() ?? "";
       if (!line) continue;
       if (!ITEM_LINE.test(line)) break;
+      if (BULLET_LINE.test(line) && following.some((item) => PAREN_ITEM.test(item) && !PAREN_ITEM.test(body))) break;
       following.push(line);
     }
     if (following.length > 0) return [body, ...following].join("\n");
@@ -1375,10 +1629,15 @@ function dutyVerb(text: string): string {
 
 function listedItems(region: string): string[] {
   const items: string[] = [];
+  let parenthesised = false;
+  const regionLines = String(region ?? "").split("\n").map((raw) => raw.trim()).filter(Boolean);
+  const opening = regionLines[0] ?? "";
   for (const raw of String(region ?? "").split("\n")) {
     const line = raw.trim();
     const item = line.match(ITEM_LINE);
     if (!item) continue;
+    if (PAREN_ITEM.test(line) && line !== opening) parenthesised = true;
+    if (parenthesised && BULLET_LINE.test(line)) continue;
     if (/:\s*$/.test(line)) continue;
     items.push(analyse(item[1] ?? ""));
   }
@@ -1388,6 +1647,13 @@ function listedItems(region: string): string[] {
 function presentational(word: string): boolean {
   const listed = catalog.presentationalPredicates as readonly string[];
   return listed.some((item) => canonical(item) === word);
+}
+
+function passiveRestatement(claimWords: readonly string[], extraAt: number, extra: string): boolean {
+  if (extraAt <= 0) return false;
+  const restated = (catalog.passiveRestatement as readonly string[]).some((item) => canonical(item) === extra);
+  const copula = (catalog.copulas as readonly string[]).includes(claimWords[extraAt - 1] ?? "");
+  return restated && copula;
 }
 
 function claimStatesItem(sentence: string, region: string): boolean {
@@ -1408,7 +1674,7 @@ function claimStatesItem(sentence: string, region: string): boolean {
     const extraAt = claimWords.findIndex((word) => canonical(word) === extra[0] && !closed(word));
     if (extraAt < 0) return false;
     const after = claimWords.slice(extraAt + 1).filter((word) => !closed(word));
-    return after.length === 0 && presentational(extra[0] ?? "");
+    return after.length === 0 && (presentational(extra[0] ?? "") || passiveRestatement(claimWords, extraAt, extra[0] ?? ""));
   });
 }
 
@@ -1437,7 +1703,7 @@ function claimAddsOutsideItem(sentence: string, region: string): boolean {
     const claimWords = tokens(claim);
     const extraAt = claimWords.findIndex((word) => canonical(word) === extra[0] && !closed(word));
     const after = claimWords.slice(extraAt + 1).filter((word) => !closed(word));
-    return after.length > 0 || !presentational(extra[0] ?? "");
+    return after.length > 0 || !(presentational(extra[0] ?? "") || passiveRestatement(claimWords, extraAt, extra[0] ?? ""));
   });
 }
 
@@ -1450,6 +1716,24 @@ function droppedParentDuty(sentence: string, sources: readonly Predicate[], stan
     if (!verb || !claimWords.has(verb) || claimDuty >= dutyCount(source.text, standing)) return false;
     return !sources.some((item) => item !== source && tokens(analyse(item.text)).some((word) => canonical(word) === verb));
   });
+}
+
+function droppedPermission(source: Predicate, claim: Predicate): boolean {
+  if (!claim.verb || !source.verb) return false;
+  const sourceWords = tokens(analyse(source.dutyText || source.text));
+  const claimWords = tokens(analyse(claim.dutyText || claim.text));
+  const permissions = catalog.permissionWords as readonly string[];
+  if (claimWords.some((word) => permissions.includes(word) || MODAL.has(word))) return false;
+  const sourceVerbAt = sourceWords.findIndex((word) => canonical(word) === source.verb || lemma(word) === source.verb);
+  if (sourceVerbAt < 0) return false;
+  const permitted = sourceWords.slice(0, sourceVerbAt).some((word) => permissions.includes(word));
+  if (!permitted) return false;
+  for (let index = sourceVerbAt + 1; index < sourceWords.length - 1; index += 1) {
+    if (sourceWords[index] !== catalog.infinitiveMarker) continue;
+    const complement = sourceWords[index + 1] ?? "";
+    if (complement && canonical(complement) === claim.verb) return true;
+  }
+  return false;
 }
 
 function checkSentence(
@@ -1480,6 +1764,7 @@ function checkSentence(
     const colonParentOnly = sourcePredicates.some((source) => /:\s*$/.test(source.text.trim())) && !sourcePredicates.some((source) => !/:\s*$/.test(source.text.trim()) && (predicateDuty(source, standing) > 0 || source.qualifiers.some((qualifier) => inScope(qualifier))));
     if (colonParentOnly && aligned.length > 0 && claimAddsOutsideItem(sentence, region)) return "fidelity_unaligned";
     for (const pair of aligned) {
+      if (droppedPermission(pair.source, pair.claim)) return "fidelity_duty";
       const sourceDuty = predicateDuty(pair.source, standing);
       const claimDuty = predicateDuty(pair.claim, standing);
       const colonParent = /:\s*$/.test(pair.source.text.trim());
@@ -1537,3 +1822,4 @@ export function checkAnswerFidelity(input: {
   if (failedClaims === 0) return { ok: true, claims };
   return { ok: false, claims, failedClaims, codes };
 }
+
