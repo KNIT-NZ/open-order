@@ -547,32 +547,69 @@ function isPlannerFormatFailure(error: unknown): boolean {
   return upstream instanceof AiProviderError && upstream.kind === "parse";
 }
 
+const OUTAGE_OPTIONS_ANCHOR = new Set([
+  "Bottom line:",
+  "What this means:",
+  "Your options:",
+  "Risks or constraints:",
+  "Best authorities to inspect or cite:",
+  "Possibly relevant, not confirmed to apply:",
+  "Evidence gap:",
+  "Qualification:",
+]);
+
+/** Blank lines immediately before and after the options line, and the section heading after it. */
+function outageOptionsAnchor(beforeBody: string): { heading: string | null; blanksBefore: number; blanksAfter: number } | null {
+  const lines = beforeBody.split("\n");
+  const at = lines.findIndex((line) => line.trim() === OUTAGE_OPTIONS_LINE);
+  if (at < 0) return null;
+  let blanksBefore = 0;
+  for (let index = at - 1; index >= 0 && lines[index].trim() === ""; index -= 1) blanksBefore += 1;
+  let blanksAfter = 0;
+  let heading: string | null = null;
+  for (let index = at + 1; index < lines.length; index += 1) {
+    if (lines[index].trim() === "") {
+      blanksAfter += 1;
+      continue;
+    }
+    if (OUTAGE_OPTIONS_ANCHOR.has(lines[index].trim())) heading = lines[index].trim();
+    break;
+  }
+  return { heading, blanksBefore, blanksAfter };
+}
+
+function outageOptionsBlock(blanksBefore: number, blanksAfter: number): string[] {
+  return [
+    ...Array.from({ length: blanksBefore }, () => ""),
+    OUTAGE_OPTIONS_LINE,
+    ...Array.from({ length: blanksAfter }, () => ""),
+  ];
+}
+
 /**
  * The answer check sees the outage draft with the fixed options line removed.
- * Put that line back once, after the same number of non-route lines that stood before it.
+ * Put that line back once, immediately before the section heading that followed it,
+ * or at the end when it was last, with the same surrounding blank lines.
  */
-function restoredOutageOptionsLine(beforeBody: string, replacement: string, routeLines: ReadonlySet<string>): string {
-  const lines = replacement.split("\n");
-  let seen = false;
-  const once = lines.filter((line) => {
-    if (line.trim() !== OUTAGE_OPTIONS_LINE) return true;
-    if (seen) return false;
-    seen = true;
-    return true;
-  });
-  if (seen) return once.join("\n");
-  let at = 0;
-  let found = false;
-  for (const line of beforeBody.split("\n")) {
-    if (line.trim() === OUTAGE_OPTIONS_LINE) {
-      found = true;
-      break;
+function restoredOutageOptionsLine(beforeBody: string, replacement: string): string {
+  const place = outageOptionsAnchor(beforeBody);
+  if (!place) return replacement;
+  const lines = replacement.split("\n").filter((line) => line.trim() !== OUTAGE_OPTIONS_LINE);
+  const block = outageOptionsBlock(place.blanksBefore, place.blanksAfter);
+  if (place.heading) {
+    const headingAt = lines.findIndex((line) => line.trim() === place.heading);
+    if (headingAt >= 0) {
+      let start = headingAt;
+      while (start > 0 && lines[start - 1].trim() === "") start -= 1;
+      // A block at the start of the body would add a blank the notice join also adds.
+      const placed = start === 0 ? outageOptionsBlock(0, place.blanksAfter) : block;
+      lines.splice(start, headingAt - start, ...placed);
+      return lines.join("\n");
     }
-    if (!routeLines.has(line.trim())) at += 1;
   }
-  if (!found) return replacement;
-  once.splice(Math.min(at, once.length), 0, OUTAGE_OPTIONS_LINE);
-  return once.join("\n");
+  while (lines.length > 0 && lines[lines.length - 1].trim() === "") lines.pop();
+  lines.push(...block);
+  return lines.join("\n");
 }
 
 export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps = {}) {
@@ -3663,10 +3700,10 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             const unchanged = regensUsed === 0 && guarded.status === "clean" && guarded.text.trim() === originalSubstantive.trim();
             if (!unchanged) {
               // The check is given the outage draft without the fixed options line. A replacement
-              // would otherwise come back without it. Put that line back once, at the same count
-              // of non-route lines it had before the check. The notice and marker stay in front.
+              // would otherwise come back without it. Put that line back once, immediately before
+              // the section heading that followed it, or at the end when it was last.
               if (threePartOn && outcomeState.adjudicationOutage && guarded.status !== "residual") {
-                guardedText = restoredOutageOptionsLine(lead.body, guardedText, routeLines);
+                guardedText = restoredOutageOptionsLine(lead.body, guardedText);
               }
               const keptNotices = regensUsed === 0 ? lead.notices : [];
               finalAnswer = keptNotices.length > 0 ? `${keptNotices.join("\n\n")}\n\n${guardedText}` : guardedText;
@@ -3735,24 +3772,35 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                   const prunedBody = removeEmptyAnswerSections(normalizeAnswerFormatting(prosePrune.prunedText));
                   const restored: string[] = [];
                   const prunedLines = prunedBody.split("\n");
+                  const sourceLines = next.split("\n");
+                  const optionsAt = sourceLines.findIndex((line) => line.trim() === OUTAGE_OPTIONS_LINE);
+                  const optionBlank = new Set<number>();
+                  if (optionsAt >= 0) {
+                    for (let index = optionsAt - 1; index >= 0 && sourceLines[index].trim() === ""; index -= 1) optionBlank.add(index);
+                    for (let index = optionsAt + 1; index < sourceLines.length && sourceLines[index].trim() === ""; index += 1) optionBlank.add(index);
+                  }
                   let cursor = 0;
-                  for (const line of next.split("\n")) {
+                  sourceLines.forEach((line, index) => {
                     if (routeOutageLine(line)) {
                       restored.push(line);
-                      continue;
+                      return;
                     }
-                    if (!line.trim()) continue;
+                    if (!line.trim()) {
+                      if (optionBlank.has(index)) restored.push(line);
+                      return;
+                    }
                     while (cursor < prunedLines.length && !prunedLines[cursor].trim()) cursor += 1;
-                    if (cursor < prunedLines.length) {
+                    const prunedTrim = prunedLines[cursor]?.trim() ?? "";
+                    if (prunedTrim === line.trim() || (line.trim() !== "" && prunedTrim.startsWith(line.trim()))) {
                       restored.push(prunedLines[cursor]);
                       cursor += 1;
                     }
-                  }
+                  });
                   while (cursor < prunedLines.length) {
                     restored.push(prunedLines[cursor]);
                     cursor += 1;
                   }
-                  const prunedText = restored.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+                  const prunedText = restored.join("\n").trim();
                   if (prunedText !== next.trim()) {
                     next = prunedText;
                     noteClaimRemovals(prosePrune.removalCodes);

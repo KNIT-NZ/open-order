@@ -210,6 +210,146 @@ test("a replaced outage draft keeps the options line in the same place when the 
   assert.equal(off.includes(OUTAGE_OPTIONS_LINE), false);
 });
 
+function optionsShape(text: string): { copies: number; blanksBefore: number; blanksAfter: number; heading: string | null } {
+  const lines = text.split("\n");
+  const copies = lines.filter((line) => line.trim() === OUTAGE_OPTIONS_LINE).length;
+  const at = lines.findIndex((line) => line.trim() === OUTAGE_OPTIONS_LINE);
+  if (at < 0) return { copies, blanksBefore: 0, blanksAfter: 0, heading: null };
+  let blanksBefore = 0;
+  for (let index = at - 1; index >= 0 && lines[index].trim() === ""; index -= 1) blanksBefore += 1;
+  let blanksAfter = 0;
+  let heading: string | null = null;
+  for (let index = at + 1; index < lines.length; index += 1) {
+    if (lines[index].trim() === "") {
+      blanksAfter += 1;
+      continue;
+    }
+    heading = lines[index].trim();
+    break;
+  }
+  return { copies, blanksBefore, blanksAfter, heading };
+}
+
+function anchoredOutageDraft(): string {
+  return answerDraft([
+    ["Bottom line:", [SENTENCE]],
+    ["Your options:", ["- Ask the Speaker. [SO 1]"]],
+    ["What this means:", [SENTENCE]],
+  ]);
+}
+
+async function keptOutageShape(draft: string): Promise<{ copies: number; blanksBefore: number; blanksAfter: number; heading: string | null }> {
+  const kept = String((await askRoute({
+    draft,
+    question: "May the House suspend the sitting?",
+    incident: true,
+    adjudicator: "throw",
+    applyAnswerCheck: async (input) => ({ status: "clean", text: input.answer }),
+  })).done.answerText);
+  const shape = optionsShape(kept);
+  assert.equal(shape.heading, "What this means:");
+  assert.equal(shape.copies, 1);
+  assert.equal(shape.blanksBefore > 0, true);
+  assert.equal(shape.blanksAfter > 0, true);
+  return shape;
+}
+
+test("a replacement that prepends a cited sentence keeps the options line before its section", async () => {
+  const draft = anchoredOutageDraft();
+  const extra = `A further cited sentence. [SO 1]`;
+  await withSelector("1", async () => {
+    const keptShape = await keptOutageShape(draft);
+    const prepended = String((await askRoute({
+      draft,
+      question: "May the House suspend the sitting?",
+      incident: true,
+      adjudicator: "throw",
+      applyAnswerCheck: async (input) => ({
+        status: EDITED_STATUS,
+        text: ["An unchecked sentence sits before the options line.", extra, input.answer].join("\n"),
+      }),
+    })).done.answerText);
+    assert.deepEqual(optionsShape(prepended), keptShape);
+    assert.equal(prepended.includes(extra), true);
+    assert.equal(prepended.includes("before the options line"), false);
+    assert.equal(prepended.indexOf(extra) < prepended.indexOf(OUTAGE_OPTIONS_LINE), true);
+    assert.equal(prepended.includes(OUTAGE_NOTICE_SECTION), true);
+    assert.equal(prepended.includes(OUTAGE_DRAFT_MARKER), true);
+  });
+});
+
+test("a replacement that drops a leading line keeps the options line before its section", async () => {
+  const draft = anchoredOutageDraft();
+  await withSelector("1", async () => {
+    const keptShape = await keptOutageShape(draft);
+    const dropped = String((await askRoute({
+      draft,
+      question: "May the House suspend the sitting?",
+      incident: true,
+      adjudicator: "throw",
+      applyAnswerCheck: async (input) => {
+        const lines = input.answer.split("\n");
+        const first = lines.findIndex((line) => line.trim());
+        if (first >= 0) lines.splice(first, 1);
+        return { status: EDITED_STATUS, text: lines.join("\n") };
+      },
+    })).done.answerText);
+    assert.deepEqual(optionsShape(dropped), keptShape);
+    assert.equal(dropped.includes(OUTAGE_NOTICE_SECTION), true);
+    assert.equal(dropped.includes(OUTAGE_DRAFT_MARKER), true);
+  });
+});
+
+test("a replacement that already contains the options line keeps one copy at its section", async () => {
+  const draft = anchoredOutageDraft();
+  await withSelector("1", async () => {
+    const keptShape = await keptOutageShape(draft);
+    const misplaced = String((await askRoute({
+      draft,
+      question: "May the House suspend the sitting?",
+      incident: true,
+      adjudicator: "throw",
+      applyAnswerCheck: async (input) => ({ status: EDITED_STATUS, text: `${OUTAGE_OPTIONS_LINE}\n${input.answer}` }),
+    })).done.answerText);
+    assert.deepEqual(optionsShape(misplaced), keptShape);
+    assert.equal(misplaced.includes(OUTAGE_NOTICE_SECTION), true);
+    assert.equal(misplaced.includes(OUTAGE_DRAFT_MARKER), true);
+  });
+});
+
+test("an options line that was last stays last when the replacement appends a sentence", async () => {
+  const draft = answerDraft([
+    ["Bottom line:", [SENTENCE]],
+    ["What this means:", [SENTENCE]],
+    ["Your options:", ["- Ask the Speaker. [SO 1]"]],
+  ]);
+  const extra = `A further cited sentence. [SO 1]`;
+  const ask = (replace: boolean) => askRoute({
+    draft,
+    question: "May the House suspend the sitting?",
+    incident: true,
+    adjudicator: "throw",
+    applyAnswerCheck: async (input) => replace
+      ? { status: EDITED_STATUS, text: `${input.answer}\n${extra}` }
+      : { status: "clean", text: input.answer },
+  });
+  await withSelector("1", async () => {
+    const kept = String((await ask(false)).done.answerText);
+    const replaced = String((await ask(true)).done.answerText);
+    const keptShape = optionsShape(kept);
+    const replacedShape = optionsShape(replaced);
+    assert.equal(keptShape.heading, null);
+    assert.equal(keptShape.copies, 1);
+    assert.deepEqual(replacedShape, keptShape);
+    assert.equal(replaced.includes(extra), true);
+    assert.equal(replaced.indexOf(extra) < replaced.indexOf(OUTAGE_OPTIONS_LINE), true);
+    const last = replaced.split("\n").filter((line) => line.trim()).at(-1);
+    assert.equal(last, OUTAGE_OPTIONS_LINE);
+    assert.equal(replaced.includes(OUTAGE_NOTICE_SECTION), true);
+    assert.equal(replaced.includes(OUTAGE_DRAFT_MARKER), true);
+  });
+});
+
 test("uncited prose added after the check is removed only when the selector is on", async () => {
   const draft = answerDraft([["Bottom line:", [SENTENCE]]]);
   const edited = [
