@@ -547,6 +547,34 @@ function isPlannerFormatFailure(error: unknown): boolean {
   return upstream instanceof AiProviderError && upstream.kind === "parse";
 }
 
+/**
+ * The answer check sees the outage draft with the fixed options line removed.
+ * Put that line back once, after the same number of non-route lines that stood before it.
+ */
+function restoredOutageOptionsLine(beforeBody: string, replacement: string, routeLines: ReadonlySet<string>): string {
+  const lines = replacement.split("\n");
+  let seen = false;
+  const once = lines.filter((line) => {
+    if (line.trim() !== OUTAGE_OPTIONS_LINE) return true;
+    if (seen) return false;
+    seen = true;
+    return true;
+  });
+  if (seen) return once.join("\n");
+  let at = 0;
+  let found = false;
+  for (const line of beforeBody.split("\n")) {
+    if (line.trim() === OUTAGE_OPTIONS_LINE) {
+      found = true;
+      break;
+    }
+    if (!routeLines.has(line.trim())) at += 1;
+  }
+  if (!found) return replacement;
+  once.splice(Math.min(at, once.length), 0, OUTAGE_OPTIONS_LINE);
+  return once.join("\n");
+}
+
 export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps = {}) {
   const generate = deps.generateJson ?? generateJson;
   const streamAnswer = deps.streamText ?? streamText;
@@ -3631,9 +3659,15 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               notePriorWithhold(beforeGuard);
               outcomeState.settlement = "not_answered";
             }
-            const guardedText = textAfterP807(guarded);
+            let guardedText = textAfterP807(guarded);
             const unchanged = regensUsed === 0 && guarded.status === "clean" && guarded.text.trim() === originalSubstantive.trim();
             if (!unchanged) {
+              // The check is given the outage draft without the fixed options line. A replacement
+              // would otherwise come back without it. Put that line back once, at the same count
+              // of non-route lines it had before the check. The notice and marker stay in front.
+              if (threePartOn && outcomeState.adjudicationOutage && guarded.status !== "residual") {
+                guardedText = restoredOutageOptionsLine(lead.body, guardedText, routeLines);
+              }
               const keptNotices = regensUsed === 0 ? lead.notices : [];
               finalAnswer = keptNotices.length > 0 ? `${keptNotices.join("\n\n")}\n\n${guardedText}` : guardedText;
             }

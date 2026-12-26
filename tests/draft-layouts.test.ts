@@ -179,6 +179,37 @@ test("the outage options line stays where the route put it when the selector is 
   });
 });
 
+test("a replaced outage draft keeps the options line in the same place when the selector is on", async () => {
+  const draft = answerDraft([
+    ["Bottom line:", [SENTENCE]],
+    ["Your options:", ["- Ask the Speaker. [SO 1]"]],
+    ["What this means:", [SENTENCE]],
+  ]);
+  const ask = (replace: boolean) => askRoute({
+    draft,
+    question: "May the House suspend the sitting?",
+    incident: true,
+    adjudicator: "throw",
+    applyAnswerCheck: async (input) => replace
+      ? { status: EDITED_STATUS, text: input.answer.replace(QUOTE, `${QUOTE} today`) }
+      : { status: "clean", text: input.answer },
+  });
+  const lineAt = (text: string, needle: string) => text.split("\n").findIndex((line) => line.trim() === needle);
+  await withSelector("1", async () => {
+    const kept = String((await ask(false)).done.answerText);
+    const replaced = String((await ask(true)).done.answerText);
+    assert.equal(kept.split(OUTAGE_OPTIONS_LINE).length, 2);
+    assert.equal(replaced.split(OUTAGE_OPTIONS_LINE).length, 2);
+    assert.equal(replaced.includes(OUTAGE_NOTICE_SECTION), true);
+    assert.equal(replaced.includes(OUTAGE_DRAFT_MARKER), true);
+    assert.equal(replaced.includes("Ask the Speaker"), false);
+    assert.equal(lineAt(replaced, OUTAGE_OPTIONS_LINE), lineAt(kept, OUTAGE_OPTIONS_LINE));
+    assert.equal(lineAt(replaced, OUTAGE_OPTIONS_LINE) > lineAt(replaced, OUTAGE_DRAFT_MARKER), true);
+  });
+  const off = String((await ask(true)).done.answerText);
+  assert.equal(off.includes(OUTAGE_OPTIONS_LINE), false);
+});
+
 test("uncited prose added after the check is removed only when the selector is on", async () => {
   const draft = answerDraft([["Bottom line:", [SENTENCE]]]);
   const edited = [
