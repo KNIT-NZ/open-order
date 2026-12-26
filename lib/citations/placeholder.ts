@@ -104,7 +104,10 @@ export function renderPlaceholderBrackets(text: string, token: string, spans: re
 
 function abbreviationPeriod(line: string, index: number): boolean {
   if (line[index] !== ".") return false;
-  const token = (line.slice(0, index).split(/\s+/).pop() ?? "").toLowerCase().replace(/\./g, "");
+  const before = line.slice(0, index);
+  if (/(?:^|\s)[ei]$/i.test(before) && /^\.(?:g|e)\./i.test(line.slice(index))) return true;
+  if (/(?:^|\s)[ei]\.[ge]$/i.test(before)) return true;
+  const token = (before.split(/\s+/).pop() ?? "").toLowerCase().replace(/\./g, "");
   return ABBREVIATIONS.has(token);
 }
 
@@ -130,6 +133,8 @@ function sentenceSpans(line: string): Array<{ start: number; end: number }> {
 function tidyPlaceholderLine(value: string): string {
   return value
     .replace(/\[\s*\]/g, "")
+    .replace(/[""“”]{2}|[''‘’]{2}/g, "")
+    .replace(/[ \t]+\)/g, ")")
     .replace(/[ \t]{2,}/g, " ")
     .replace(/[ \t]+([.,;:!?])/g, "$1")
     .trim();
@@ -141,7 +146,11 @@ function tidyPlaceholderLine(value: string): string {
  * whose every citation was one of those brackets is dropped. A sentence that still
  * has another citation keeps that citation.
  */
-export function removeRecordedPlaceholderBrackets(text: string, spans: readonly PlaceholderSpan[]): string {
+export function removeRecordedPlaceholderBrackets(
+  text: string,
+  spans: readonly PlaceholderSpan[],
+  hasCheckedCitation: (sentence: string) => boolean = () => false,
+): string {
   const cuts = spans.filter((span) => span.start >= 0 && span.end <= text.length && text.slice(span.start, span.end) === PLACEHOLDER_BRACKET);
   if (cuts.length === 0) return text;
   const covered = (start: number, end: number) => cuts.some((span) => span.start === start && span.end === end);
@@ -160,7 +169,7 @@ export function removeRecordedPlaceholderBrackets(text: string, spans: readonly 
         return covered(start, start + match[0].length);
       };
       const substantive = /[A-Za-z]/.test(sentence.replace(/\[[^\]]+\]/g, ""));
-      if (substantive && citations.length > 0 && citations.every(placeholderCitation)) {
+      if (substantive && citations.length > 0 && citations.every(placeholderCitation) && !hasCheckedCitation(sentence)) {
         lineChanged = true;
         continue;
       }

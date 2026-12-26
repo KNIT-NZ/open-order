@@ -268,8 +268,10 @@ function consumeScaffoldLabel(line: string, index: number, midLineScope: boolean
     const isScope = /^SCOPE\b/.test(slice);
     const probe = skipSpaces(line, end);
     const sourceEnd = citationEnd(line.slice(probe));
+    const closingBold = (at: number) => (bold && line.startsWith("**", at) ? at + 2 : at);
     if (sourceEnd > 0) {
-      let after = skipSpaces(line, probe + sourceEnd);
+      let after = closingBold(skipSpaces(line, probe + sourceEnd));
+      after = skipSpaces(line, after);
       if (line[after] !== ":") {
         if (midLineScope) return null;
       } else {
@@ -285,8 +287,10 @@ function consumeScaffoldLabel(line: string, index: number, midLineScope: boolean
       }
     } else if (midLineScope) {
       return null;
-    } else if (line[end] === ":") {
-      end += 1;
+    } else {
+      let after = closingBold(skipSpaces(line, end));
+      after = skipSpaces(line, after);
+      if (line[after] === ":") end = after + 1;
     }
   }
   if (bold && line.startsWith("**", skipSpaces(line, end))) end = skipSpaces(line, end) + 2;
@@ -299,7 +303,7 @@ function consumeScaffoldLabel(line: string, index: number, midLineScope: boolean
       const afterNone = probe + none[0].length;
       const boundary = skipSpaces(line, afterNone);
       const next = line[boundary] ?? "";
-      const bounded = boundary >= line.length || next === "|" || /[.,;:!?]/.test(next) || opensLabel(line, boundary);
+      const bounded = boundary >= line.length || next === "|" || next === "[" || /[.,;:!?]/.test(next) || opensLabel(line, boundary);
       if (bounded) end = afterNone;
       else {
         inSlot = false;
@@ -312,34 +316,151 @@ function consumeScaffoldLabel(line: string, index: number, midLineScope: boolean
   return { end, continuesField, inSlot, inner: slotWord === "ACTS" };
 }
 
-function tidyScaffold(value: string): string {
-  return value
-    .replace(/\*\*\s*\*\*/g, " ")
-    .replace(/\[\s*\]/g, "")
-    .replace(/^\s*:\s*/, "")
-    .replace(/[ \t]{2,}/g, " ")
-    .replace(/[ \t]+([.,;:!?])/g, "$1")
-    .replace(/(?:^|\s)\|\|(?:\s|$)/g, " ")
-    .replace(/^\s*\|\s*/, "")
-    .replace(/\s*\|\s*$/, "")
-    .replace(/[ \t]{2,}/g, " ")
-    .trim();
+type Tracked = { text: string; origin: number[] };
+type Segment = Tracked & { slot: boolean };
+
+const SECTION_HEADINGS = new Set([
+  "Bottom line:",
+  "What this means:",
+  "Your options:",
+  "Risks or constraints:",
+  "Best authorities to inspect or cite:",
+]);
+
+function replaceTracked(state: Tracked, pattern: RegExp, replacement: string): Tracked {
+  const expression = new RegExp(pattern.source, pattern.flags.includes("g") ? pattern.flags : `${pattern.flags}g`);
+  const text: string[] = [];
+  const origin: number[] = [];
+  let last = 0;
+  for (const match of state.text.matchAll(expression)) {
+    const from = match.index ?? 0;
+    if (from < last) continue;
+    for (let cursor = last; cursor < from; cursor += 1) {
+      text.push(state.text[cursor]);
+      origin.push(state.origin[cursor] ?? -1);
+    }
+    for (let cursor = 0; cursor < replacement.length; cursor += 1) {
+      text.push(replacement[cursor]);
+      origin.push(state.origin[from] ?? -1);
+    }
+    last = from + match[0].length;
+  }
+  for (let cursor = last; cursor < state.text.length; cursor += 1) {
+    text.push(state.text[cursor]);
+    origin.push(state.origin[cursor] ?? -1);
+  }
+  return { text: text.join(""), origin };
+}
+
+function tidyTracked(state: Tracked): Tracked {
+  let next = state;
+  next = replaceTracked(next, /\*\*\s*\*\*/g, " ");
+  next = replaceTracked(next, /\[\s*\]/g, "");
+  next = replaceTracked(next, /^\s*:\s*/, "");
+  next = replaceTracked(next, /[ \t]{2,}/g, " ");
+  next = replaceTracked(next, /[ \t]+(?=[.,;:!?])/g, "");
+  next = replaceTracked(next, /(?:^|\s)\|\|(?:\s|$)/g, " ");
+  next = replaceTracked(next, /^\s*\|\s*/, "");
+  next = replaceTracked(next, /\s*\|\s*$/, "");
+  next = replaceTracked(next, /[ \t]{2,}/g, " ");
+  let start = 0;
+  let end = next.text.length;
+  while (start < end && (next.text[start] === " " || next.text[start] === "\t")) start += 1;
+  while (end > start && (next.text[end - 1] === " " || next.text[end - 1] === "\t")) end -= 1;
+  return { text: next.text.slice(start, end), origin: next.origin.slice(start, end) };
+}
+
+function loneListMarker(value: string): boolean {
+  return /^(?:[-*]|\(\d+\)|\d+\.)$/.test(value.trim());
+}
+
+/** A SCOPE verdict or the condition field that follows it. The value is residue. */
+function consumeVerdict(line: string, index: number): ScaffoldHit | null {
+  const slice = line.slice(index);
+  const verdict = /^(?:different|same) act\b/.exec(slice);
+  const matchField = /^(?:ACTOR|ACTION) match\b/.exec(slice);
+  const condition = /^condition the ruling attaches\s*:/i.exec(slice);
+  const matched = verdict ?? matchField ?? condition;
+  if (!matched) return null;
+  const end = index + matched[0].length;
+  const probe = skipSpaces(line, end);
+  const next = line[probe] ?? "";
+  const hasValue = probe < line.length && next !== "|";
+  return { end, continuesField: false, inSlot: hasValue, inner: false };
+}
+
+function sentenceHasCheckedCitation(sentence: string): boolean {
+  const assessment = assessCitations(sentence, []);
+  const placeholder = (start: number, end: number) => {
+    const slice = sentence.slice(start, end).replace(/\s+/g, " ").trim().toLowerCase();
+    return slice === "citation not verified" || slice === "[citation not verified]";
+  };
+  for (const bracket of assessment.brackets) {
+    if (bracket.class === "not_citation" || placeholder(bracket.start, bracket.end)) continue;
+    return true;
+  }
+  for (const mention of assessment.mentions) {
+    if (mention.kind === "editorial" || mention.status === "not_citation" || placeholder(mention.start, mention.end)) continue;
+    return true;
+  }
+  return false;
+}
+
+function dropEmptyHeadings(text: string): string {
+  const lines = text.split("\n");
+  const drop = new Set<number>();
+  for (let index = 0; index < lines.length; index += 1) {
+    if (!SECTION_HEADINGS.has(lines[index]?.trim() ?? "")) continue;
+    let next = index + 1;
+    while (next < lines.length && lines[next]?.trim() === "") next += 1;
+    if (next < lines.length && !SECTION_HEADINGS.has(lines[next]?.trim() ?? "")) continue;
+    for (let cursor = index; cursor < next; cursor += 1) drop.add(cursor);
+  }
+  if (drop.size === 0) return text;
+  return lines.filter((_, index) => !drop.has(index)).join("\n");
+}
+
+function locateSpan(origin: readonly number[], start: number, end: number): { start: number; end: number } | null {
+  const need = end - start;
+  if (need <= 0) return null;
+  for (let index = 0; index + need <= origin.length; index += 1) {
+    if (origin[index] !== start) continue;
+    let matches = true;
+    for (let cursor = 1; cursor < need; cursor += 1) {
+      if (origin[index + cursor] !== start + cursor) {
+        matches = false;
+        break;
+      }
+    }
+    if (matches) return { start: index, end: index + need };
+  }
+  return null;
 }
 
 /** Remove internal labels that open a scaffold field. A table row is left unchanged. */
-function stripScaffoldLine(line: string): string {
-  if (isMarkdownTableRow(line)) return line;
+function stripScaffoldLine(line: string): Tracked {
+  const identity = (): Tracked => ({ text: line, origin: [...line].map((_, index) => index) });
+  if (isMarkdownTableRow(line)) return identity();
   let index = 0;
   let lead = "";
   let checked = "";
-  const segments: Array<{ text: string; slot: boolean }> = [];
+  let checkedOrigin: number[] = [];
+  const segments: Segment[] = [];
   let scaffold = false;
   let field = true;
   let inSlot = false;
-  let innerSlots = false;
+  let scopeLine = false;
+  let sweepLine = false;
+  let sweepStructure = false;
+  let actsOpen = false;
+  let innerOpen = false;
+  let slotFields = 0;
+  let sawVerdict = false;
   const flush = () => {
-    if (checked) segments.push({ text: checked, slot: inSlot });
+    if (!checked) return;
+    segments.push({ text: checked, origin: checkedOrigin, slot: inSlot });
     checked = "";
+    checkedOrigin = [];
   };
   const indent = line.length - line.trimStart().length;
   const marker = LIST_MARKER.exec(line.slice(indent));
@@ -354,22 +475,41 @@ function stripScaffoldLine(line: string): string {
     index = hit.end;
     field = hit.continuesField;
     inSlot = hit.inSlot;
-    if (hit.inner) innerSlots = true;
+  };
+  const noteLabel = (at: number) => {
+    const word = /^(?:SCOPE|SWEEP|LIMBS|BEARING|ACTS|ACTOR|ACTION|OBJECT|PROCEEDING)\b/.exec(line.slice(at));
+    if (!word) return;
+    if (word[0] === "SCOPE") scopeLine = true;
+    if (word[0] === "SWEEP") sweepLine = true;
+    if (/^(?:LIMBS|BEARING|ACTS|ACTOR|ACTION|OBJECT|PROCEEDING)$/.test(word[0])) slotFields += 1;
+    if (sweepLine && /^(?:LIMBS|BEARING|ACTS)$/.test(word[0])) sweepStructure = true;
+    if (word[0] === "ACTS") actsOpen = true;
+    else if (actsOpen && INNER_SLOT.test(word[0])) innerOpen = true;
   };
   while (index < line.length) {
     if (field) {
       const at = skipSpaces(line, index);
       const hit = consumeScaffoldLabel(line, at, false);
       if (hit) {
+        noteLabel(at);
         apply(hit);
         continue;
+      }
+      if (scopeLine) {
+        const verdict = consumeVerdict(line, at);
+        if (verdict) {
+          sawVerdict = true;
+          apply(verdict);
+          continue;
+        }
       }
       index = at;
       field = false;
     }
-    if (innerSlots && hasLeftBoundary(line, index) && INNER_SLOT.test(line.slice(index))) {
+    if (innerOpen && hasLeftBoundary(line, index) && INNER_SLOT.test(line.slice(index))) {
       const hit = consumeScaffoldLabel(line, index, false);
       if (hit) {
+        noteLabel(index);
         apply(hit);
         continue;
       }
@@ -377,6 +517,7 @@ function stripScaffoldLine(line: string): string {
     if (hasLeftBoundary(line, index) && /^(?:SCOPE|SWEEP)\b/.test(line.slice(index))) {
       const hit = consumeScaffoldLabel(line, index, true);
       if (hit) {
+        noteLabel(index);
         apply(hit);
         continue;
       }
@@ -398,7 +539,9 @@ function stripScaffoldLine(line: string): string {
     if (scaffold && (line.startsWith("||", index) || line[index] === "|")) {
       const width = line.startsWith("||", index) ? 2 : 1;
       const after = skipSpaces(line, index + width);
-      const opens = width === 2 || consumeScaffoldLabel(line, after, false) !== null;
+      const opens = width === 2
+        || consumeScaffoldLabel(line, after, false) !== null
+        || (scopeLine && consumeVerdict(line, after) !== null);
       if (opens || inSlot || (segments.every((segment) => segment.slot) && checked.trim() === "")) {
         flush();
         index += width;
@@ -408,36 +551,63 @@ function stripScaffoldLine(line: string): string {
       }
     }
     checked += line[index];
+    checkedOrigin.push(index);
     index += 1;
     field = false;
   }
   flush();
-  if (!scaffold) return line;
-  const kept = segments
-    .filter((segment) => !segment.slot || /[.!?]/.test(segment.text))
-    .map((segment) => segment.text)
-    .join("");
-  const body = tidyScaffold(`${lead}${kept}`);
-  const prose = body.replace(/\[[^\]]*\]/g, "").replace(/\|/g, " ");
-  if (!/[A-Za-z0-9]/.test(prose)) return "";
-  return body;
+  if (!scaffold) return identity();
+  const hasChecked = segments.some((segment) => !segment.slot && /[A-Za-z0-9]/.test(segment.text));
+  const keepLoneSlot = slotFields === 1 && !sweepStructure && !sawVerdict && !hasChecked;
+  const chosen = segments.filter((segment) => {
+    if (!segment.slot) return true;
+    if (sweepStructure || sawVerdict || slotFields >= 2) return false;
+    return keepLoneSlot;
+  });
+  if (lead) {
+    chosen.unshift({ text: lead, origin: [...lead].map((_, cursor) => cursor), slot: false });
+  }
+  const combined = chosen.reduce<Tracked>((left, segment) => ({
+    text: `${left.text}${segment.text}`,
+    origin: [...left.origin, ...segment.origin],
+  }), { text: "", origin: [] });
+  const tidied = tidyTracked(combined);
+  const prose = tidied.text.replace(/\[[^\]]*\]/g, "").replace(/\|/g, " ");
+  if (!/[A-Za-z0-9]/.test(prose) || loneListMarker(tidied.text.replace(/\[[^\]]*\]/g, ""))) {
+    return { text: "", origin: [] };
+  }
+  return tidied;
 }
 
 /**
- * Remove internal draft labels from served answer text. A token is a label
- * only when it opens a scaffold field. Checked prose and bracket citations stay.
- * Recorded placeholder brackets are removed when spans are supplied. A line with
- * none of these labels, and no recorded placeholder, is returned unchanged.
+ * Remove internal draft labels from served answer text, then recorded placeholder
+ * brackets. A token is a label only when it opens a scaffold field. Checked prose
+ * and citations stay. A line with none of these labels, and no recorded placeholder,
+ * is returned unchanged.
  */
 export function stripServedDraftLabels(text: string, placeholderSpans: readonly PlaceholderSpan[] = []): string {
   const source = String(text ?? "").replace(/\r\n/g, "\n");
-  const withoutPlaceholders = removeRecordedPlaceholderBrackets(source, placeholderSpans);
-  let changed = withoutPlaceholders !== source;
-  const lines = withoutPlaceholders.split("\n").map((line) => {
-    const next = stripScaffoldLine(line);
-    if (next !== line) changed = true;
-    return next;
-  });
+  const lines = source.split("\n");
+  const pieces: string[] = [];
+  const mapped: PlaceholderSpan[] = [];
+  let sourceAt = 0;
+  let outputAt = 0;
+  let changed = false;
+  for (const line of lines) {
+    const stripped = stripScaffoldLine(line);
+    if (stripped.text !== line) changed = true;
+    for (const span of placeholderSpans) {
+      if (span.start < sourceAt || span.end > sourceAt + line.length) continue;
+      const local = locateSpan(stripped.origin, span.start - sourceAt, span.end - sourceAt);
+      if (local) mapped.push({ start: outputAt + local.start, end: outputAt + local.end });
+    }
+    pieces.push(stripped.text);
+    outputAt += stripped.text.length + 1;
+    sourceAt += line.length + 1;
+  }
+  const labelled = pieces.join("\n");
+  const withoutPlaceholders = removeRecordedPlaceholderBrackets(labelled, mapped, sentenceHasCheckedCitation);
+  if (withoutPlaceholders !== labelled) changed = true;
   if (!changed) return text;
-  return lines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  return dropEmptyHeadings(withoutPlaceholders).replace(/\n{3,}/g, "\n\n").trim();
 }

@@ -1018,12 +1018,17 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
       let send = (_event: string, _data?: unknown) => { void _event; void _data; };
       // Spans of the route-inserted placeholder, in the text they were recorded against.
       const servedPlaceholders: { anchor: string; spans: PlaceholderSpan[] } = { anchor: "", spans: [] };
-      const servedAnswerText = (text: string) => stripServedDraftLabels(
-        text,
-        servedPlaceholders.anchor
+      const servedAnswerText = (text: string) => {
+        const spans = servedPlaceholders.anchor
           ? realignPlaceholderSpans(servedPlaceholders.anchor, text, servedPlaceholders.spans)
-          : servedPlaceholders.spans,
-      );
+          : servedPlaceholders.spans;
+        const served = stripServedDraftLabels(text, spans);
+        if (servedPlaceholders.spans.length > 0) {
+          servedPlaceholders.spans = [];
+          servedPlaceholders.anchor = "";
+        }
+        return served;
+      };
       // Set once the plan exists. Memory only: observeTerminal reads it, the stream does not.
       let offlinePlannerAct: PlannerActRecord | null = null;
       let citationList = (_answerText: string): Array<{ citationLabel?: string; unconfirmed?: boolean }> => [];

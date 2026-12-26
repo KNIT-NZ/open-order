@@ -244,10 +244,8 @@ test("an uncited scaffold line is dropped only when the remainder is slot residu
   const once = stripServedDraftLabels("ACTS ACTOR the House ACTION suspend OBJECT the sitting PROCEEDING debate");
   assert.equal(once, "");
   assert.equal(stripServedDraftLabels(once), once);
-  const kept = stripServedDraftLabels(`ACTS ACTOR the House ACTION ${HOUSE}`);
-  assert.equal(kept.includes("ACTOR"), false);
-  assert.equal(kept.includes("ACTION"), false);
-  assert.equal(kept.includes(HOUSE), true);
+  const kept = stripServedDraftLabels(`ACTION ${HOUSE}`);
+  assert.equal(kept, HOUSE);
   assert.equal(stripServedDraftLabels(kept), kept);
 });
 
@@ -323,6 +321,105 @@ test("the served delta, the done answer and the observer omit a recorded placeho
   }
   assert.equal(done, seen);
   assert.equal(result.serverAnswerText, done);
+});
+
+test("a rewritten source label is stripped while its placeholder is still in the text", () => {
+  const bracket = "[citation not verified]";
+  const line = `SCOPE a provision ${bracket}: ${SENTENCE}`;
+  const at = line.indexOf(bracket);
+  assert.equal(stripServedDraftLabels(line, [{ start: at, end: at + bracket.length }]), SENTENCE);
+  const sweep = `SWEEP a provision ${bracket}: ${SENTENCE}`;
+  const sweepAt = sweep.indexOf(bracket);
+  assert.equal(stripServedDraftLabels(sweep, [{ start: sweepAt, end: sweepAt + bracket.length }]), SENTENCE);
+});
+
+test("scaffold residue follows the scaffold fields and a single slot keeps its prose", () => {
+  assert.equal(
+    stripServedDraftLabels("ACTION The Speaker may suspend the sitting in an emergency"),
+    "The Speaker may suspend the sitting in an emergency",
+  );
+  assert.equal(stripServedDraftLabels("SCOPE SR 1: different act | condition the ruling attaches: none"), "");
+  assert.equal(stripServedDraftLabels("SWEEP SO 50: LIMBS the clock is 10 a.m. | BEARING applies."), "");
+  assert.equal(stripServedDraftLabels("(1) SCOPE SR 1: LIMBS none"), "");
+  assert.equal(stripServedDraftLabels("CONDITION 1: one | two | matching sources: [SO 1]").includes("one | two"), true);
+  assert.equal(stripServedDraftLabels(`SCOPE SR 1: | ${HOUSE}`).includes("|"), false);
+});
+
+test("a bold scope label whose colon follows the closing bold is removed", () => {
+  assert.equal(stripServedDraftLabels(`**SCOPE SR 1**: ${SENTENCE}`), SENTENCE);
+  assert.equal(stripServedDraftLabels(`**SWEEP SO 50**: ${SENTENCE}`), SENTENCE);
+});
+
+test("an uppercase slot word inside checked prose after ACTS stays", () => {
+  assert.equal(
+    stripServedDraftLabels("ACTS The House ACTION is recorded."),
+    "The House ACTION is recorded.",
+  );
+});
+
+test("a placeholder sentence keeps a grammar citation and does not split e.g. or i.e.", () => {
+  const bracket = "[citation not verified]";
+  const cited = `The House may sit under SO 1 ${bracket}.`;
+  const citedAt = cited.indexOf(bracket);
+  assert.equal(
+    stripServedDraftLabels(cited, [{ start: citedAt, end: citedAt + bracket.length }]),
+    "The House may sit under SO 1.",
+  );
+  const example = `See e.g. the sitting rule ${bracket}. The Speaker decides the same sitting. [SO 1]`;
+  const exampleAt = example.indexOf(bracket);
+  assert.equal(
+    stripServedDraftLabels(example, [{ start: exampleAt, end: exampleAt + bracket.length }]),
+    "The Speaker decides the same sitting. [SO 1]",
+  );
+  const that = `See i.e. the sitting rule ${bracket}. The Speaker decides the same sitting. [SO 1]`;
+  const thatAt = that.indexOf(bracket);
+  assert.equal(
+    stripServedDraftLabels(that, [{ start: thatAt, end: thatAt + bracket.length }]),
+    "The Speaker decides the same sitting. [SO 1]",
+  );
+});
+
+test("removing a recorded placeholder leaves no space before a parenthesis, no empty quotes, and no empty heading", () => {
+  const bracket = "[citation not verified]";
+  const paren = `The House may sit (see ${bracket}). [SO 1]`;
+  const parenAt = paren.indexOf(bracket);
+  assert.equal(
+    stripServedDraftLabels(paren, [{ start: parenAt, end: parenAt + bracket.length }]),
+    "The House may sit (see). [SO 1]",
+  );
+  const quoted = `The House said "${bracket}" and sat. [SO 1]`;
+  const quotedAt = quoted.indexOf(bracket);
+  assert.equal(
+    stripServedDraftLabels(quoted, [{ start: quotedAt, end: quotedAt + bracket.length }]),
+    "The House said and sat. [SO 1]",
+  );
+  const headed = `Bottom line:\nThe House may sit ${bracket}.\n\nWhat this means:\n${HOUSE} [SO 1]`;
+  const headedAt = headed.indexOf(bracket);
+  const served = stripServedDraftLabels(headed, [{ start: headedAt, end: headedAt + bracket.length }]);
+  assert.equal(served.includes("Bottom line:"), false);
+  assert.equal(served.includes("What this means:"), true);
+  assert.equal(served.includes(`${HOUSE} [SO 1]`), true);
+});
+
+test("a later strip does not realign a cleared placeholder span onto answer-check prose", async () => {
+  const route: AskInput["route"] = (request, deps) => runAnswerRoute(request, {
+    ...deps,
+    applyAnswerCheck: async ({ answer }) => ({
+      status: "clean" as const,
+      text: `${answer}\nThe check added [citation not verified] beside the sitting. [SO 1]`,
+    }),
+    claimSupportVerifier: () => ({ ok: true, claims: 1 }),
+  });
+  const result = await askRoute({
+    draft: answerDraft([["Bottom line:", [`Under SO 99 ${HOUSE} [SO 1]`]]]),
+    question: "May the House suspend the sitting?",
+    route,
+  });
+  const done = String(result.done.answerText);
+  assert.equal(result.done.abstained, false);
+  assert.equal(done.includes("The check added [citation not verified] beside the sitting."), true);
+  assert.equal(done.includes("[SO 1]"), true);
+  assert.equal(done.includes("a provision [citation not verified]"), false);
 });
 
 test("a bare cited condition line is served without its label when the three-part selector is on", async () => {
