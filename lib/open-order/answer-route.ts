@@ -109,7 +109,7 @@ import { browserCiteTargetMonitor, isServedAnswer, withheldAnswerText, withheldD
 import { loadEditionFacts, type EditionFacts } from "@/lib/edition-facts";
 import { producerView, servedTextVerified, type ProducerView, type VerifierInput, type VerifierResult } from "@/lib/ai/claim-support-verifier";
 import { applyP807cq, answerCheckUnavailableReport, p807NeedsRegen, p807Unavailable, textAfterP807, type P807Result } from "@/lib/p807cq/apply";
-import { buildP807Exchange, extractPart3Answer, hasThreePartHeading, isThreePartDraft, stripPartScratchpad } from "@/lib/p807cq/q04-prompt";
+import { buildP807Exchange, extractPart3Answer, hasThreePartHeading, isThreePartDraft, stripPartScratchpad, stripServedDraftLabels } from "@/lib/p807cq/q04-prompt";
 import { claimSupportRouteLines, verifierUnits } from "@/lib/open-order/claim-support-input";
 import { searchProceduralAuthorities } from "@/lib/procedural-search";
 import { createRequestSearch, mapOrdered } from "@/lib/request-search.js";
@@ -4129,7 +4129,13 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           const release = (served: boolean) => {
             releaseDiagnostics(served);
             for (const item of held ?? []) {
-              if (served || item.event !== "answer_delta") rawSend(item.event, item.data);
+              if (!served && item.event === "answer_delta") continue;
+              if (served && item.event === "answer_delta" && item.data && typeof item.data === "object" && typeof (item.data as { text?: unknown }).text === "string") {
+                const record = item.data as { text: string };
+                rawSend(item.event, { ...record, text: stripServedDraftLabels(record.text) });
+                continue;
+              }
+              rawSend(item.event, item.data);
             }
             held = null;
           };
@@ -4258,7 +4264,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               release(true);
               const authorities = citationList(answerText);
               rawSend("authorities", decorate("authorities", { authorities }));
-              rawSend(event, decorate(event, { ...data, authorities }));
+              rawSend(event, decorate(event, { ...data, answerText: stripServedDraftLabels(answerText), authorities }));
               return;
             }
             if (event === "done" || event === "error") release(false);

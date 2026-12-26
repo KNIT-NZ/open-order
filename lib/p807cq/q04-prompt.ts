@@ -167,3 +167,36 @@ export function stripPartScratchpad(text: string): string {
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }
+
+const INTERNAL_LABEL = /(?:CONDITION\s+\d+\s*:|PLACEMENT\s+question_conditions\s*:|QUESTION-ACT|\bSCOPE\b|\bSWEEP\b|matching sources\s*:|source_conditions\s*:)/;
+const LEADING_LABEL = /^(?:CONDITION\s+\d+\s*:|PLACEMENT\s+question_conditions\s*:|QUESTION-ACT|SCOPE|SWEEP)\b\s*/;
+const INLINE_LABEL = /\b(?:CONDITION\s+\d+\s*:|PLACEMENT\s+question_conditions\s*:|QUESTION-ACT)\s*/g;
+const FIELD_NAME = /\b(?:matching sources|source_conditions)\s*:\s*/g;
+const ONLY_SCAFFOLD = /^(?:SWEEP|SCOPE|QUESTION-ACT)\b/;
+
+/**
+ * Remove internal draft labels from served answer text. Checked prose and
+ * bracket citations on the same line stay. A line that is only a label is removed.
+ * Lines with none of these labels are returned unchanged.
+ */
+export function stripServedDraftLabels(text: string): string {
+  const source = String(text ?? "").replace(/\r\n/g, "\n");
+  let changed = false;
+  const lines = source.split("\n").map((line) => {
+    const trimmed = line.trim();
+    if (!trimmed || !INTERNAL_LABEL.test(trimmed)) return line;
+    changed = true;
+    if (ONLY_SCAFFOLD.test(trimmed) && !/\[[^\]]+\]/.test(trimmed)) return "";
+    const next = trimmed
+      .replace(LEADING_LABEL, "")
+      .replace(INLINE_LABEL, "")
+      .replace(/\b(?:SCOPE|SWEEP)\b/g, "")
+      .replace(FIELD_NAME, "")
+      .replace(/\s*\|\s*/g, " ")
+      .replace(/[ \t]{2,}/g, " ")
+      .trim();
+    return next;
+  });
+  if (!changed) return text;
+  return lines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+}
