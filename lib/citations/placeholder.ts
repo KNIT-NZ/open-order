@@ -71,6 +71,118 @@ export function renderInsertedPlaceholders(text: string, token: string): string 
   return text.split(`[${token}]`).join(PLACEHOLDER_BRACKET);
 }
 
+/** The route's token brackets become the visible placeholder, and recorded spans move with them. */
+export function renderPlaceholderBrackets(text: string, token: string, spans: readonly PlaceholderSpan[]): { text: string; spans: PlaceholderSpan[] } {
+  const from = token ? `[${token}]` : "";
+  if (!from || !text.includes(from)) return { text, spans: spans.map((span) => ({ ...span })) };
+  const to = PLACEHOLDER_BRACKET;
+  const delta = to.length - from.length;
+  const replacements: Array<{ start: number; end: number }> = [];
+  for (let search = 0; search <= text.length;) {
+    const at = text.indexOf(from, search);
+    if (at < 0) break;
+    replacements.push({ start: at, end: at + from.length });
+    search = at + from.length;
+  }
+  const mapped = spans.flatMap((span) => {
+    let shift = 0;
+    for (const replacement of replacements) {
+      if (replacement.end <= span.start) {
+        shift += delta;
+        continue;
+      }
+      if (replacement.start === span.start && replacement.end === span.end) {
+        return [{ start: span.start + shift, end: span.start + shift + to.length }];
+      }
+      if (replacement.start < span.end && replacement.end > span.start) return [];
+      break;
+    }
+    return [{ start: span.start + shift, end: span.end + shift }];
+  });
+  return { text: text.split(from).join(to), spans: mapped };
+}
+
+function abbreviationPeriod(line: string, index: number): boolean {
+  if (line[index] !== ".") return false;
+  const token = (line.slice(0, index).split(/\s+/).pop() ?? "").toLowerCase().replace(/\./g, "");
+  return ABBREVIATIONS.has(token);
+}
+
+/** A sentence plus the citation brackets that follow its terminator. */
+function sentenceSpans(line: string): Array<{ start: number; end: number }> {
+  const spans: Array<{ start: number; end: number }> = [];
+  let start = 0;
+  for (let index = 0; index < line.length; index += 1) {
+    if (!/[.!?]/.test(line[index]) || abbreviationPeriod(line, index)) continue;
+    let end = index + 1;
+    while (end < line.length) {
+      const citation = /^\s*\[[^\]]+\]/.exec(line.slice(end));
+      if (!citation) break;
+      end += citation[0].length;
+    }
+    spans.push({ start, end });
+    start = end;
+  }
+  if (start < line.length) spans.push({ start, end: line.length });
+  return spans;
+}
+
+function tidyPlaceholderLine(value: string): string {
+  return value
+    .replace(/\[\s*\]/g, "")
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/[ \t]+([.,;:!?])/g, "$1")
+    .trim();
+}
+
+/**
+ * Remove placeholder brackets the route recorded. A span that is not that bracket
+ * is left alone, so the same words in checked prose stay. A substantive sentence
+ * whose every citation was one of those brackets is dropped. A sentence that still
+ * has another citation keeps that citation.
+ */
+export function removeRecordedPlaceholderBrackets(text: string, spans: readonly PlaceholderSpan[]): string {
+  const cuts = spans.filter((span) => span.start >= 0 && span.end <= text.length && text.slice(span.start, span.end) === PLACEHOLDER_BRACKET);
+  if (cuts.length === 0) return text;
+  const covered = (start: number, end: number) => cuts.some((span) => span.start === start && span.end === end);
+  let offset = 0;
+  let changed = false;
+  const lines = text.split("\n").map((line) => {
+    const lineStart = offset;
+    offset += line.length + 1;
+    let kept = "";
+    let lineChanged = false;
+    for (const part of sentenceSpans(line)) {
+      const sentence = line.slice(part.start, part.end);
+      const citations = [...sentence.matchAll(/\[[^\]]+\]/g)];
+      const placeholderCitation = (match: RegExpMatchArray) => {
+        const start = lineStart + part.start + (match.index ?? 0);
+        return covered(start, start + match[0].length);
+      };
+      const substantive = /[A-Za-z]/.test(sentence.replace(/\[[^\]]+\]/g, ""));
+      if (substantive && citations.length > 0 && citations.every(placeholderCitation)) {
+        lineChanged = true;
+        continue;
+      }
+      let next = sentence;
+      const removals = citations
+        .filter(placeholderCitation)
+        .map((match) => ({ index: match.index ?? 0, length: match[0].length }))
+        .sort((left, right) => right.index - left.index);
+      for (const removal of removals) {
+        next = `${next.slice(0, removal.index)}${next.slice(removal.index + removal.length)}`;
+        lineChanged = true;
+      }
+      kept += next;
+    }
+    if (!lineChanged) return line;
+    changed = true;
+    return tidyPlaceholderLine(kept);
+  });
+  if (!changed) return text;
+  return lines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+
 export function provisionPlaceholder(before: string, after: string, citation = PLACEHOLDER_CITATION): { text: string; consumeBefore: number; consumeAfter: number } {
   const tail = before.slice(-80);
   const determiner = /(?:^|[^A-Za-z])((?:This|That|These|Those|Its|The|An|A|this|that|these|those|its|the|an|a))\s+$/u.exec(tail);

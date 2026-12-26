@@ -1,3 +1,5 @@
+import { assessCitations } from "@/lib/citations/grammar";
+import { removeRecordedPlaceholderBrackets, type PlaceholderSpan } from "@/lib/citations/placeholder";
 import { Q04_INSTRUCTION_LINES } from "@/lib/p807cq/q04-instructions";
 import { frozenSourceHeader, type P807SourceAuthority } from "@/lib/p807cq/source-body";
 import { deriveScopeVerdicts, type ScopeVerdict } from "@/lib/p807cq/scope-verdicts";
@@ -169,8 +171,12 @@ export function stripPartScratchpad(text: string): string {
 }
 
 const SLOT_WORD = /^(?:LIMBS|BEARING|ACTS|ACTOR|ACTION|OBJECT|PROCEEDING)\b/;
-const SOURCE_LABEL = /^(?:SO|SR|Speaker ruling|Appendix)\s+[0-9A-Za-z]+(?:\/[0-9A-Za-z]+)?/;
+const INNER_SLOT = /^(?:ACTOR|ACTION|OBJECT|PROCEEDING)\b/;
 const LIST_MARKER = /^(?:-(?!\*)|\*(?!\*)|[(]\d+[)]|\d+\.)[ \t]+/;
+const PROVISION_LABEL = /^(?:This|That|These|Those|Its|The|An|A|this|that|these|those|its|the|an|a) provision(?:'s|’s)?\s+/;
+const LEGACY_SOURCE = /^(?:SO|SR|Speaker ruling|Appendix)\s+[0-9A-Za-z]+(?:\/[0-9A-Za-z]+)?/;
+
+type ScaffoldHit = { end: number; continuesField: boolean; inSlot: boolean; inner: boolean };
 
 function skipSpaces(line: string, index: number): number {
   let cursor = index;
@@ -178,172 +184,256 @@ function skipSpaces(line: string, index: number): number {
   return cursor;
 }
 
+function hasLeftBoundary(line: string, index: number): boolean {
+  return index <= 0 || !/[A-Za-z0-9]/.test(line[index - 1] ?? "");
+}
+
 /** A line whose first non-space character is a pipe is a markdown table row. */
 function isMarkdownTableRow(line: string): boolean {
   return /^\s*\|/.test(line);
 }
 
-function hasCheckedSentence(value: string): boolean {
-  return /[.!?]/.test(value) || value.split(/\s+/).filter(Boolean).length >= 8;
+/** End of a citation span that starts at the beginning of the fragment, or -1. */
+function citationEnd(fragment: string): number {
+  if (!fragment) return -1;
+  const assessment = assessCitations(fragment, []);
+  let end = -1;
+  for (const bracket of assessment.brackets) {
+    if (bracket.start === 0 && bracket.end > end) end = bracket.end;
+  }
+  for (const mention of assessment.mentions) {
+    if (mention.start === 0 && mention.kind !== "editorial" && mention.end > end) end = mention.end;
+  }
+  const wrapped = PROVISION_LABEL.exec(fragment);
+  if (wrapped) {
+    const inner = citationEnd(fragment.slice(wrapped[0].length));
+    if (inner > 0) end = Math.max(end, wrapped[0].length + inner);
+  }
+  const legacy = LEGACY_SOURCE.exec(fragment);
+  if (legacy && legacy[0].length > end) end = legacy[0].length;
+  return end;
+}
+
+function opensLabel(line: string, index: number): boolean {
+  if (!hasLeftBoundary(line, index)) return false;
+  const slice = line.slice(index);
+  return /^(?:CONDITION\s+\d+|PLACEMENT\b|QUESTION-ACT\b|SCOPE\b|SWEEP\b|LIMBS\b|BEARING\b|ACTS\b|ACTOR\b|ACTION\b|OBJECT\b|PROCEEDING\b|matching sources\b|source_conditions\b)/i.test(slice);
 }
 
 /**
- * Remove one scaffold label at a field position. SCOPE and SWEEP may carry a
- * source label and a colon, and a SCOPE line may then say "source".
- * Returns the index after the label, or -1 when the token is not a label.
+ * Remove one scaffold label at a field position. A SCOPE or SWEEP source label
+ * is whatever the citation grammar reads there, and only when a colon follows.
+ * The word "source" after a SCOPE label is removed only when a slot label follows.
+ * Returns null when the token is not a label.
  */
-function consumeScaffoldLabel(line: string, index: number, midLineScope: boolean): number {
+function consumeScaffoldLabel(line: string, index: number, midLineScope: boolean): ScaffoldHit | null {
   let cursor = index;
   const bold = line.startsWith("**", cursor);
   if (bold) cursor += 2;
   const slice = line.slice(cursor);
   let end = cursor;
   let kind: "scope" | "question-act" | "slot" | "other" | null = null;
+  let slotWord = "";
   if (/^CONDITION\s+\d+\b/.test(slice)) {
     const matched = /^CONDITION\s+\d+\s*:?/.exec(slice);
-    if (!matched) return -1;
-    if (midLineScope) return -1;
-    if (!matched[0].includes(":") && midLineScope) return -1;
+    if (!matched || midLineScope) return null;
     end = cursor + matched[0].length;
     kind = "other";
   } else if (/^PLACEMENT\s+question_conditions\s*:/.test(slice)) {
-    if (midLineScope) return -1;
+    if (midLineScope) return null;
     end = cursor + /^PLACEMENT\s+question_conditions\s*:/.exec(slice)![0].length;
     kind = "other";
   } else if (/^QUESTION-ACT\b/.test(slice)) {
-    if (midLineScope) return -1;
+    if (midLineScope) return null;
     end = cursor + "QUESTION-ACT".length;
     kind = "question-act";
   } else if (/^(?:SCOPE|SWEEP)\b/.test(slice)) {
     end = cursor + /^(?:SCOPE|SWEEP)\b/.exec(slice)![0].length;
     kind = "scope";
   } else if (SLOT_WORD.test(slice)) {
-    if (midLineScope) return -1;
-    end = cursor + SLOT_WORD.exec(slice)![0].length;
+    if (midLineScope) return null;
+    slotWord = SLOT_WORD.exec(slice)![0];
+    end = cursor + slotWord.length;
     kind = "slot";
   } else if (/^matching sources\s*:/i.test(slice) || /^source_conditions\s*:/i.test(slice)) {
-    if (midLineScope) return -1;
+    if (midLineScope) return null;
     const matched = /^(?:matching sources|source_conditions)\s*:/i.exec(slice);
-    if (!matched) return -1;
+    if (!matched) return null;
     end = cursor + matched[0].length;
     kind = "other";
   } else {
-    return -1;
+    return null;
   }
   if (kind === "scope") {
-    let probe = skipSpaces(line, end);
-    const source = SOURCE_LABEL.exec(line.slice(probe));
-    if (source) {
-      probe += source[0].length;
-      probe = skipSpaces(line, probe);
-      if (line[probe] === ":") probe += 1;
-      else if (midLineScope) return -1;
-      end = probe;
-      probe = skipSpaces(line, end);
-      if (/^source\b/.test(line.slice(probe))) end = probe + "source".length;
+    const isScope = /^SCOPE\b/.test(slice);
+    const probe = skipSpaces(line, end);
+    const sourceEnd = citationEnd(line.slice(probe));
+    if (sourceEnd > 0) {
+      let after = skipSpaces(line, probe + sourceEnd);
+      if (line[after] !== ":") {
+        if (midLineScope) return null;
+      } else {
+        after += 1;
+        end = after;
+        if (isScope) {
+          const wordAt = skipSpaces(line, end);
+          if (/^source\b/.test(line.slice(wordAt))) {
+            const afterWord = skipSpaces(line, wordAt + "source".length);
+            if (SLOT_WORD.test(line.slice(afterWord))) end = wordAt + "source".length;
+          }
+        }
+      }
     } else if (midLineScope) {
-      return -1;
+      return null;
     } else if (line[end] === ":") {
       end += 1;
     }
   }
   if (bold && line.startsWith("**", skipSpaces(line, end))) end = skipSpaces(line, end) + 2;
+  let inSlot = false;
+  let continuesField = kind === "question-act" || kind === "scope" || kind === "slot";
   if (kind === "slot") {
     const probe = skipSpaces(line, end);
-    if (/^none\b/i.test(line.slice(probe))) end = probe + "none".length;
+    const none = /^none\b/i.exec(line.slice(probe));
+    if (none) {
+      const afterNone = probe + none[0].length;
+      const boundary = skipSpaces(line, afterNone);
+      const next = line[boundary] ?? "";
+      const bounded = boundary >= line.length || next === "|" || /[.,;:!?]/.test(next) || opensLabel(line, boundary);
+      if (bounded) end = afterNone;
+      else {
+        inSlot = false;
+        continuesField = false;
+      }
+    } else if (slotWord !== "ACTS") {
+      inSlot = true;
+    }
   }
-  return end;
+  return { end, continuesField, inSlot, inner: slotWord === "ACTS" };
+}
+
+function tidyScaffold(value: string): string {
+  return value
+    .replace(/\*\*\s*\*\*/g, " ")
+    .replace(/\[\s*\]/g, "")
+    .replace(/^\s*:\s*/, "")
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/[ \t]+([.,;:!?])/g, "$1")
+    .replace(/(?:^|\s)\|\|(?:\s|$)/g, " ")
+    .replace(/^\s*\|\s*/, "")
+    .replace(/\s*\|\s*$/, "")
+    .replace(/[ \t]{2,}/g, " ")
+    .trim();
 }
 
 /** Remove internal labels that open a scaffold field. A table row is left unchanged. */
 function stripScaffoldLine(line: string): string {
   if (isMarkdownTableRow(line)) return line;
   let index = 0;
-  let kept = "";
+  let lead = "";
+  let checked = "";
+  const segments: Array<{ text: string; slot: boolean }> = [];
   let scaffold = false;
   let field = true;
+  let inSlot = false;
+  let innerSlots = false;
+  const flush = () => {
+    if (checked) segments.push({ text: checked, slot: inSlot });
+    checked = "";
+  };
   const indent = line.length - line.trimStart().length;
   const marker = LIST_MARKER.exec(line.slice(indent));
   if (marker) {
-    kept += line.slice(0, indent + marker[0].length);
+    lead = line.slice(0, indent + marker[0].length);
     index = indent + marker[0].length;
     field = true;
   }
+  const apply = (hit: ScaffoldHit) => {
+    flush();
+    scaffold = true;
+    index = hit.end;
+    field = hit.continuesField;
+    inSlot = hit.inSlot;
+    if (hit.inner) innerSlots = true;
+  };
   while (index < line.length) {
     if (field) {
       const at = skipSpaces(line, index);
-      const next = consumeScaffoldLabel(line, at, false);
-      if (next > at) {
-        scaffold = true;
-        const opener = line.slice(at, next);
-        index = next;
-        field = /QUESTION-ACT|(?:SCOPE|SWEEP)\b/.test(opener);
+      const hit = consumeScaffoldLabel(line, at, false);
+      if (hit) {
+        apply(hit);
         continue;
       }
+      index = at;
       field = false;
     }
-    if (/^(?:SCOPE|SWEEP)\b/.test(line.slice(index))) {
-      const next = consumeScaffoldLabel(line, index, true);
-      if (next > index) {
-        scaffold = true;
-        index = next;
-        field = true;
+    if (innerSlots && hasLeftBoundary(line, index) && INNER_SLOT.test(line.slice(index))) {
+      const hit = consumeScaffoldLabel(line, index, false);
+      if (hit) {
+        apply(hit);
+        continue;
+      }
+    }
+    if (hasLeftBoundary(line, index) && /^(?:SCOPE|SWEEP)\b/.test(line.slice(index))) {
+      const hit = consumeScaffoldLabel(line, index, true);
+      if (hit) {
+        apply(hit);
         continue;
       }
     }
     if (/^CONDITION\s+\d+\s*:/.test(line.slice(index))) {
-      const next = consumeScaffoldLabel(line, index, false);
-      if (next > index) {
-        scaffold = true;
-        index = next;
-        field = false;
+      const hit = consumeScaffoldLabel(line, index, false);
+      if (hit) {
+        apply({ ...hit, continuesField: false, inSlot: false });
         continue;
       }
     }
     if (/^(?:matching sources|source_conditions)\s*:/i.test(line.slice(index)) || /^PLACEMENT\s+question_conditions\s*:/.test(line.slice(index)) || /^QUESTION-ACT\b/.test(line.slice(index))) {
-      const next = consumeScaffoldLabel(line, index, false);
-      if (next > index) {
-        scaffold = true;
-        const opener = line.slice(index, next);
-        index = next;
-        field = /QUESTION-ACT/.test(opener);
+      const hit = consumeScaffoldLabel(line, index, false);
+      if (hit) {
+        apply(hit);
         continue;
       }
     }
     if (scaffold && (line.startsWith("||", index) || line[index] === "|")) {
       const width = line.startsWith("||", index) ? 2 : 1;
       const after = skipSpaces(line, index + width);
-      const opensField = width === 2 || consumeScaffoldLabel(line, after, false) > after;
-      if (opensField) {
-        index = index + width;
-        field = true;
+      const opens = width === 2 || consumeScaffoldLabel(line, after, false) !== null;
+      if (opens || inSlot || (segments.every((segment) => segment.slot) && checked.trim() === "")) {
+        flush();
+        index += width;
+        if (opens) field = true;
+        inSlot = false;
         continue;
       }
     }
-    kept += line[index];
+    checked += line[index];
     index += 1;
     field = false;
   }
+  flush();
   if (!scaffold) return line;
-  const cleaned = kept
-    .replace(/\*\*\s*\*\*/g, " ")
-    .replace(/^\s*:\s*/, "")
-    .replace(/[ \t]{2,}/g, " ")
-    .trim();
-  const cited = /\[[^\]]+\]/.test(line);
-  if (!cited && !hasCheckedSentence(cleaned)) return "";
-  return cleaned;
+  const kept = segments
+    .filter((segment) => !segment.slot || /[.!?]/.test(segment.text))
+    .map((segment) => segment.text)
+    .join("");
+  const body = tidyScaffold(`${lead}${kept}`);
+  const prose = body.replace(/\[[^\]]*\]/g, "").replace(/\|/g, " ");
+  if (!/[A-Za-z0-9]/.test(prose)) return "";
+  return body;
 }
 
 /**
  * Remove internal draft labels from served answer text. A token is a label
  * only when it opens a scaffold field. Checked prose and bracket citations stay.
- * A line with none of these labels is returned unchanged.
+ * Recorded placeholder brackets are removed when spans are supplied. A line with
+ * none of these labels, and no recorded placeholder, is returned unchanged.
  */
-export function stripServedDraftLabels(text: string): string {
+export function stripServedDraftLabels(text: string, placeholderSpans: readonly PlaceholderSpan[] = []): string {
   const source = String(text ?? "").replace(/\r\n/g, "\n");
-  let changed = false;
-  const lines = source.split("\n").map((line) => {
+  const withoutPlaceholders = removeRecordedPlaceholderBrackets(source, placeholderSpans);
+  let changed = withoutPlaceholders !== source;
+  const lines = withoutPlaceholders.split("\n").map((line) => {
     const next = stripScaffoldLine(line);
     if (next !== line) changed = true;
     return next;

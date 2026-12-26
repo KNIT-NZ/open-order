@@ -117,7 +117,7 @@ import { canonicalCitationBrackets } from "@/lib/citations/canonical-brackets";
 import { stripNonIdentifierBracketLabels } from "@/lib/citations/bracket-labels";
 import { ACT_QUALIFICATION, FORUM_QUALIFICATION, applyStructuredHedge, assessCitations, isNumberRangeBracket, rewriteByGrammar } from "@/lib/citations/grammar";
 import { broadBottomLineProbes, canonicalizeMarkedHeadings, isDemotedOutage, liftAnswerPart3, prepareLayoutDraft, sentenceProbes } from "@/lib/ai/draft-layouts";
-import { applyPlaceholderOnlyCap, mintPlaceholderToken, neutraliseForgedMarkers, realignPlaceholderSpans, renderInsertedPlaceholders, type PlaceholderSpan } from "@/lib/citations/placeholder";
+import { applyPlaceholderOnlyCap, mintPlaceholderToken, neutraliseForgedMarkers, realignPlaceholderSpans, removeRecordedPlaceholderBrackets, renderPlaceholderBrackets, type PlaceholderSpan } from "@/lib/citations/placeholder";
 import {
   answerSectionHasContent,
   mentionRewriteEdit,
@@ -1016,6 +1016,14 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
       };
 
       let send = (_event: string, _data?: unknown) => { void _event; void _data; };
+      // Spans of the route-inserted placeholder, in the text they were recorded against.
+      const servedPlaceholders: { anchor: string; spans: PlaceholderSpan[] } = { anchor: "", spans: [] };
+      const servedAnswerText = (text: string) => stripServedDraftLabels(
+        text,
+        servedPlaceholders.anchor
+          ? realignPlaceholderSpans(servedPlaceholders.anchor, text, servedPlaceholders.spans)
+          : servedPlaceholders.spans,
+      );
       // Set once the plan exists. Memory only: observeTerminal reads it, the stream does not.
       let offlinePlannerAct: PlannerActRecord | null = null;
       let citationList = (_answerText: string): Array<{ citationLabel?: string; unconfirmed?: boolean }> => [];
@@ -2797,7 +2805,11 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               }
             }
 
-            finalAnswer = renderInsertedPlaceholders(finalAnswer, placeholderToken);
+            const renderedPlaceholders = renderPlaceholderBrackets(finalAnswer, placeholderToken, routePlaceholderSpans);
+            finalAnswer = renderedPlaceholders.text;
+            routePlaceholderSpans = renderedPlaceholders.spans;
+            servedPlaceholders.anchor = finalAnswer;
+            servedPlaceholders.spans = routePlaceholderSpans;
             let answerClaims = readClaims(finalAnswer);
 
             if (answerClaims.length === 0) {
@@ -2937,7 +2949,8 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                   normalizeAnswerFormatting(repairedPrune.prunedText),
                 );
                 const repairedRewrite = rewriteDraft(repairedAnswer);
-                repairedAnswer = renderInsertedPlaceholders(repairedRewrite.text, placeholderToken);
+                const repairedRendered = renderPlaceholderBrackets(repairedRewrite.text, placeholderToken, repairedRewrite.placeholderSpans);
+                repairedAnswer = removeRecordedPlaceholderBrackets(repairedRendered.text, repairedRendered.spans);
                 noteClaimRemovals(repairedPrune.removalCodes);
                 const repairedClaims = readClaims(repairedAnswer);
                 const repairedCitations = citeCheck(repairedAnswer);
@@ -3023,6 +3036,8 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                     }
                     noteCheckedWithholding();
                     finalAnswer = repairedAnswer;
+                    servedPlaceholders.anchor = finalAnswer;
+                    servedPlaceholders.spans = [];
                     if (outcomeState.adjudicationOutage) outageOptionLeads = outageOptionLeadText(canonicalOutageDraftHeadings(proposedRepair));
                     answerClaims = repairedClaims;
                     claimValidation = reviewedRepair;
@@ -3303,7 +3318,8 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                   authorities: authorityPayload,
                 })).split(`[${placeholderToken}]`).join("[citation not verified]"));
                 const recoveredRewrite = singleLine ? rewriteDraft(recoveredSource) : { text: recoveredSource, removed: 0, placeholderSpans: [] as PlaceholderSpan[] };
-                const line = renderInsertedPlaceholders(recoveredRewrite.text, placeholderToken).trim();
+                const recoveredRendered = renderPlaceholderBrackets(recoveredRewrite.text, placeholderToken, recoveredRewrite.placeholderSpans);
+                const line = removeRecordedPlaceholderBrackets(recoveredRendered.text, recoveredRendered.spans).trim();
                 if (singleLine && line.length >= 20 && !line.includes("\n") &&
                     /\[[^\]]+\]/.test(line)) {
                   const candidate = normalizeAnswerFormatting(`Bottom line:\n${line}\n\n${finalAnswer}`);
@@ -3608,7 +3624,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             }
             // Claim-support check on the exact text about to be served, after every text change. Withhold-only.
             // Internal draft labels are already off this text, so the check and the later backstop see what is served.
-            finalAnswer = stripServedDraftLabels(finalAnswer);
+            finalAnswer = servedAnswerText(finalAnswer);
             if (claimSupportVerifier) {
               const verdict = claimSupportVerifier({
                 question,
@@ -4017,6 +4033,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 return;
               }
             }
+            finalAnswer = servedAnswerText(finalAnswer);
             verifiedServeText = finalAnswer;
             send("answer_delta", { text: finalAnswer });
 
@@ -4134,7 +4151,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               if (!served && item.event === "answer_delta") continue;
               if (served && item.event === "answer_delta" && item.data && typeof item.data === "object" && typeof (item.data as { text?: unknown }).text === "string") {
                 const record = item.data as { text: string };
-                rawSend(item.event, { ...record, text: stripServedDraftLabels(record.text) });
+                rawSend(item.event, { ...record, text: servedAnswerText(record.text) });
                 continue;
               }
               rawSend(item.event, item.data);
@@ -4145,7 +4162,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             if (event === "done" || event === "error") {
               markOperationalTerminal(event);
               const rawObserved = (data as { answerText?: unknown } | undefined)?.answerText;
-              const answerText = event === "done" && typeof rawObserved === "string" ? stripServedDraftLabels(rawObserved) : rawObserved;
+              const answerText = event === "done" && typeof rawObserved === "string" ? servedAnswerText(rawObserved) : rawObserved;
               deps.observeTerminal?.({
                 event,
                 answerText: typeof answerText === "string" ? answerText : null,
@@ -4169,8 +4186,8 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             if (event === "done" && data && typeof data === "object") {
               const record = data as { answerText?: unknown };
               const rawAnswer = typeof record.answerText === "string" ? record.answerText : "";
-              const answerText = stripServedDraftLabels(rawAnswer);
-              const verifiedAnswer = typeof verifiedServeText === "string" ? stripServedDraftLabels(verifiedServeText) : verifiedServeText;
+              const answerText = servedAnswerText(rawAnswer);
+              const verifiedAnswer = typeof verifiedServeText === "string" ? servedAnswerText(verifiedServeText) : verifiedServeText;
               // Backstop: with the claim-support check on, a served text must be the text it passed.
               if (claimSupportVerifier && answerServed() && !servedTextVerified(verifiedAnswer, answerText)) {
                 outcomeState.abstained = true;
