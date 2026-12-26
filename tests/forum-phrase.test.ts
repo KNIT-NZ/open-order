@@ -97,7 +97,7 @@ const SPEAK_COMMITTEE = "May a member speak once to a question in committee?";
 const COMMITTED = "May a member debate the question on a motion?";
 const UNSUPPLIED = "May a member debate the question on a motion tomorrow night?";
 const DEBATE_OBJECT_HOUSE = "May a member debate the question in the House on a motion?";
-const SPEAK_OBJECT_COMMITTEE = "May a member speak once to a question in committee?";
+const SPEAK_OBJECT_COMMITTEE = "May a member speak once to the question in committee?";
 const SPEAK_OBJECT_CHAMBER = "May a member speak once to a question in the Chamber?";
 const DEBATE_DETAIL = "May a member debate the question on a motion in detail?";
 const DEBATE_GALLERY = "May a member debate the question on a motion in the gallery?";
@@ -117,6 +117,12 @@ const ATTEND_WHARE = "May a member attend a select committee in Whare?";
 const SPEAK_AT = "May a member speak once to a question at committee?";
 const SPEAK_WHERE = "May a member speak once to a question where committee?";
 const SPEAK_OF = "May a member speak once to a question of committee?";
+const SPEAK_WHERE_CLAUSE = "May a member speak once to a question where the committee sits?";
+const REFER_OFFICER = "May a member refer the report of an Officer of Parliament?";
+const DEBATE_MOTION_SELECT = "May a member debate the question on a motion in a select committee?";
+const SELECT_ORDER = "May a member amend a select standing order in a select committee?";
+const ATTEND_NEW_ZEALAND = "May a member attend a select committee in New Zealand?";
+const WITNESS = "Can a member put questions to a witness at a select committee hearing?";
 const SPEAK_SUBJECT_COMPOUND = "May a committee member speak once to a question?";
 const SPEAK_SUBJECT_OF = "May a member of the committee speak once to a question?";
 const PERSONAL = "May a member cast a personal vote in the House?";
@@ -214,6 +220,91 @@ function orders(inCommittee: boolean): Token[] {
   return tokens;
 }
 
+function whereClause(): Token[] {
+  return [
+    token(0, "May", "may", "AUX", "MD", "aux", 3, "VerbForm=Fin"),
+    token(1, "a", "a", "DET", "DT", "det", 2, "Definite=Ind|PronType=Art"),
+    token(2, "member", "member", "NOUN", "NN", "nsubj", 3, "Number=Sing"),
+    token(3, "speak", "speak", "VERB", "VB", "ROOT", 3, "VerbForm=Inf"),
+    token(4, "once", "once", "ADV", "RB", "advmod", 3, "NumType=Mult"),
+    token(5, "to", "to", "ADP", "IN", "prep", 3),
+    token(6, "a", "a", "DET", "DT", "det", 7, "Definite=Ind|PronType=Art"),
+    token(7, "question", "question", "NOUN", "NN", "pobj", 5, "Number=Sing"),
+    token(8, "where", "where", "ADV", "WRB", "advmod", 11),
+    token(9, "the", "the", "DET", "DT", "det", 10, "Definite=Def|PronType=Art"),
+    token(10, "committee", "committee", "NOUN", "NN", "nsubj", 11, "Number=Sing"),
+    token(11, "sits", "sit", "VERB", "VBZ", "relcl", 7, "VerbForm=Fin"),
+    token(12, "?", "?", "PUNCT", ".", "punct", 3, "PunctType=Peri"),
+  ];
+}
+
+function referOfficer(): Token[] {
+  return [
+    token(0, "May", "may", "AUX", "MD", "aux", 3, "VerbForm=Fin"),
+    token(1, "a", "a", "DET", "DT", "det", 2, "Definite=Ind|PronType=Art"),
+    token(2, "member", "member", "NOUN", "NN", "nsubj", 3, "Number=Sing"),
+    token(3, "refer", "refer", "VERB", "VB", "ROOT", 3, "VerbForm=Inf"),
+    token(4, "the", "the", "DET", "DT", "det", 5, "Definite=Def|PronType=Art"),
+    token(5, "report", "report", "NOUN", "NN", "dobj", 3, "Number=Sing"),
+    token(6, "of", "of", "ADP", "IN", "prep", 5),
+    token(7, "an", "an", "DET", "DT", "det", 8, "Definite=Ind|PronType=Art"),
+    token(8, "Officer", "officer", "NOUN", "NN", "pobj", 6, "Number=Sing"),
+    token(9, "of", "of", "ADP", "IN", "prep", 8),
+    token(10, "Parliament", "parliament", "PROPN", "NNP", "pobj", 9, "Number=Sing"),
+    token(11, "?", "?", "PUNCT", ".", "punct", 3, "PunctType=Peri"),
+  ];
+}
+
+function motionSelect(): Token[] {
+  return [
+    token(0, "May", "may", "AUX", "MD", "aux", 3, "VerbForm=Fin"),
+    token(1, "a", "a", "DET", "DT", "det", 2, "Definite=Ind|PronType=Art"),
+    token(2, "member", "member", "NOUN", "NN", "nsubj", 3, "Number=Sing"),
+    token(3, "debate", "debate", "VERB", "VB", "ROOT", 3, "VerbForm=Inf"),
+    token(4, "the", "the", "DET", "DT", "det", 5, "Definite=Def|PronType=Art"),
+    token(5, "question", "question", "NOUN", "NN", "dobj", 3, "Number=Sing"),
+    token(6, "on", "on", "ADP", "IN", "prep", 5),
+    token(7, "a", "a", "DET", "DT", "det", 8, "Definite=Ind|PronType=Art"),
+    token(8, "motion", "motion", "NOUN", "NN", "pobj", 6, "Number=Sing"),
+    token(9, "in", "in", "ADP", "IN", "prep", 8),
+    token(10, "a", "a", "DET", "DT", "det", 12, "Definite=Ind|PronType=Art"),
+    token(11, "select", "select", "ADJ", "JJ", "amod", 12, "Degree=Pos"),
+    token(12, "committee", "committee", "NOUN", "NN", "pobj", 9, "Number=Sing"),
+    token(13, "?", "?", "PUNCT", ".", "punct", 3, "PunctType=Peri"),
+  ];
+}
+
+function selectOrder(): Token[] {
+  return [
+    token(0, "May", "may", "AUX", "MD", "aux", 3, "VerbForm=Fin"),
+    token(1, "a", "a", "DET", "DT", "det", 2, "Definite=Ind|PronType=Art"),
+    token(2, "member", "member", "NOUN", "NN", "nsubj", 3, "Number=Sing"),
+    token(3, "amend", "amend", "VERB", "VB", "ROOT", 3, "VerbForm=Inf"),
+    token(4, "a", "a", "DET", "DT", "det", 7, "Definite=Ind|PronType=Art"),
+    token(5, "select", "select", "ADJ", "JJ", "amod", 7, "Degree=Pos"),
+    token(6, "standing", "standing", "ADJ", "JJ", "amod", 7, "Degree=Pos"),
+    token(7, "order", "order", "NOUN", "NN", "dobj", 3, "Number=Sing"),
+    token(8, "in", "in", "ADP", "IN", "prep", 7),
+    token(9, "a", "a", "DET", "DT", "det", 11, "Definite=Ind|PronType=Art"),
+    token(10, "select", "select", "ADJ", "JJ", "amod", 11, "Degree=Pos"),
+    token(11, "committee", "committee", "NOUN", "NN", "pobj", 8, "Number=Sing"),
+    token(12, "?", "?", "PUNCT", ".", "punct", 3, "PunctType=Peri"),
+  ];
+}
+
+function newZealand(base: Token[]): Token[] {
+  const kept = base.filter((item) => item.lemma !== "?");
+  const root = kept.find((item) => item.dep === "ROOT") ?? kept[0];
+  const prep = Math.max(...kept.map((item) => item.i)) + 1;
+  return [
+    ...kept,
+    token(prep, "in", "in", "ADP", "IN", "prep", root.i),
+    token(prep + 1, "New", "new", "PROPN", "NNP", "compound", prep + 2, "Number=Sing"),
+    token(prep + 2, "Zealand", "zealand", "PROPN", "NNP", "pobj", prep, "Number=Sing"),
+    token(prep + 3, "?", "?", "PUNCT", ".", "punct", root.i, "PunctType=Peri"),
+  ];
+}
+
 const questions = [
   { question: DEBATE, tokens: debate },
   { question: DEBATE_HOUSE, tokens: withPlace(debate, "House", "house", "PROPN") },
@@ -248,6 +339,11 @@ const questions = [
   { question: PERSONAL, tokens: personalVote() },
   { question: ARRANGE, tokens: orders(false) },
   { question: ARRANGE_IN, tokens: orders(true) },
+  { question: SPEAK_WHERE_CLAUSE, tokens: whereClause() },
+  { question: REFER_OFFICER, tokens: referOfficer() },
+  { question: DEBATE_MOTION_SELECT, tokens: motionSelect() },
+  { question: SELECT_ORDER, tokens: selectOrder() },
+  { question: ATTEND_NEW_ZEALAND, tokens: newZealand(attend) },
   { question: SUSPEND_WHOLE, tokens: onNoun(suspend, "proceeding", "committee", "committee", "NOUN") },
   { question: SUSPEND_SELECT, tokens: onNounSelect(suspend, "proceeding") },
 ];
@@ -320,13 +416,19 @@ test("a forum phrase keeps the act unless its stored forum contradicts", () => {
       assert.deepEqual(read(ATTEND_WHARE), attended, mode ?? "parser");
       assert.deepEqual(read(SPEAK_AT).units, [], mode ?? "parser");
       assert.deepEqual(read(SPEAK_WHERE).units, [], mode ?? "parser");
-      assert.deepEqual(read(SPEAK_OF).units, [], mode ?? "parser");
+      assert.deepEqual(read(SPEAK_OF), spoken, mode ?? "parser");
       assert.deepEqual(read(SPEAK_SUBJECT_COMPOUND), spoken, mode ?? "parser");
       assert.deepEqual(read(SPEAK_SUBJECT_OF), spoken, mode ?? "parser");
       assert.equal(read(PERSONAL).units.includes("SO 148"), false, mode ?? "parser");
       const arranged = read(ARRANGE);
       assert.ok(arranged.units.includes("SO 70"), mode ?? "parser");
       assert.deepEqual(read(ARRANGE_IN), arranged, mode ?? "parser");
+      assert.deepEqual(read(SPEAK_WHERE_CLAUSE).units, [], mode ?? "parser");
+      assert.ok(read(REFER_OFFICER).units.includes("SO 404"), mode ?? "parser");
+      assert.deepEqual(read(DEBATE_MOTION_SELECT), plain, mode ?? "parser");
+      assert.equal(read(SELECT_ORDER).units.includes("SO 6"), false, mode ?? "parser");
+      assert.equal(read(ATTEND_NEW_ZEALAND).units.includes("SO 214"), false, mode ?? "parser");
+      assert.equal(read(WITNESS).units.includes("185/2"), false, mode ?? "parser");
       const whole = read(SUSPEND_WHOLE);
       assert.deepEqual(whole.acts, ["pa-705"], mode ?? "parser");
       assert.ok(whole.units.includes("SO 178"), mode ?? "parser");
