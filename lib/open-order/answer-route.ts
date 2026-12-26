@@ -17,7 +17,7 @@ import { withholdForUnverifiedGoverningAuthority } from "@/lib/ai/governing-auth
 import { mergeRecallAdmissions, recallSelectionFromEnv } from "@/lib/ai/recall-selectors";
 import { askedActPresent, authorityRecoveryEnabled, plannerActRecord, selectedUnitStays, unitGovernsAskedAct, type PlannerActRecord } from "@/lib/ai/authority-recovery";
 import { governingCitations, provisionsFor } from "@/lib/ai/act-identity";
-import { part3BodySatisfiesBottomLine, part3BottomLinePresence } from "@/lib/ai/three-part-bottom-line";
+import { part3BodySatisfiesBottomLine, part3BottomLinePresence, threePartBottomLineEnabled } from "@/lib/ai/three-part-bottom-line";
 import { loadHybridCorpusIndex } from "@/lib/ai/hybrid-retrieval-db";
 import { createHybridAdmissionGuards } from "@/lib/ai/hybrid-retrieval-guards";
 import { createGroqQuestionBudget } from "@/lib/ai/groq";
@@ -115,7 +115,8 @@ import { searchProceduralAuthorities } from "@/lib/procedural-search";
 import { createRequestSearch, mapOrdered } from "@/lib/request-search.js";
 import { canonicalCitationBrackets } from "@/lib/citations/canonical-brackets";
 import { stripNonIdentifierBracketLabels } from "@/lib/citations/bracket-labels";
-import { applyStructuredHedge, assessCitations, isNumberRangeBracket, rewriteByGrammar } from "@/lib/citations/grammar";
+import { ACT_QUALIFICATION, FORUM_QUALIFICATION, applyStructuredHedge, assessCitations, isNumberRangeBracket, rewriteByGrammar } from "@/lib/citations/grammar";
+import { broadBottomLineProbes, canonicalizeMarkedHeadings, isDemotedOutage, liftAnswerPart3, prepareLayoutDraft, sentenceProbes } from "@/lib/ai/draft-layouts";
 import { applyPlaceholderOnlyCap, mintPlaceholderToken, neutraliseForgedMarkers, realignPlaceholderSpans, renderInsertedPlaceholders, type PlaceholderSpan } from "@/lib/citations/placeholder";
 import {
   answerSectionHasContent,
@@ -2235,15 +2236,33 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             let part3Answer = false;
             // Read before Part 3 is lifted out. With the selector off this is empty,
             // so every later presence check stays on the Bottom line heading.
-            const part3Probes = part3BottomLinePresence(finalAnswer);
-            if (isThreePartDraft(finalAnswer) || hasThreePartHeading(finalAnswer)) {
+            // A part heading the strict reader misses still supplies probes when the
+            // three-part selector is on, and only then.
+            const threePartOn = threePartBottomLineEnabled();
+            const strictThree = isThreePartDraft(finalAnswer) || hasThreePartHeading(finalAnswer);
+            let part3Probes = part3BottomLinePresence(finalAnswer);
+            if (part3Probes.length === 0 && threePartOn) {
+              const broadProbes = broadBottomLineProbes(finalAnswer);
+              if (broadProbes.length > 0) part3Probes = broadProbes;
+            }
+            if (strictThree) {
               const body = stripPartScratchpad(extractPart3Answer(finalAnswer) ?? "");
               finalAnswer = body;
               part3Answer = body.trim().length > 0;
+            } else if (threePartOn) {
+              const lifted = liftAnswerPart3(finalAnswer);
+              if (lifted !== null) {
+                finalAnswer = lifted;
+                part3Answer = lifted.trim().length > 0;
+              }
             }
+            if (threePartOn) finalAnswer = canonicalizeMarkedHeadings(finalAnswer);
             const bottomLinePresent = (text: string) =>
               answerSectionHasContent(text, "Bottom line:") || part3BodySatisfiesBottomLine(text, part3Probes);
-            const readClaims = (text: string) => extractAnswerClaims(text, part3Answer ? { part3: true } : undefined);
+            const readClaims = (text: string) => extractAnswerClaims(
+              text,
+              threePartOn ? { part3: part3Answer, layouts: true } : (part3Answer ? { part3: true } : undefined),
+            );
             const draftedSettlement = parseSettlement(finalAnswer);
             finalAnswer = draftedSettlement.text;
             outcomeState.settlement = draftedSettlement.settlement;
@@ -2718,6 +2737,18 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                     authorities: authorityPayload,
                   }),
                 )).split(`[${placeholderToken}]`).join("[citation not verified]"));
+                if (threePartOn) {
+                  const liftedRepair = liftAnswerPart3(repairedAnswer);
+                  if (liftedRepair !== null) {
+                    repairedAnswer = liftedRepair;
+                    if (liftedRepair.trim() && !answerSectionHasContent(liftedRepair, "Bottom line:")) {
+                      part3Answer = true;
+                      const probes = sentenceProbes(liftedRepair);
+                      if (probes.length > 0) part3Probes = probes;
+                    }
+                  }
+                  repairedAnswer = canonicalizeMarkedHeadings(repairedAnswer);
+                }
                 const repairedPrune = pruneValidatedAnswerContent({
                   answerText: repairedAnswer, authorities: pruneAuthorities,
                 });
@@ -2749,13 +2780,14 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                   repairedQuoteVetoes.length > 0 && "unsupported_claim",
                   // B-match: a count veto refuses with the same existing reason, written once.
                   repairedCountVetoes.length > 0 && repairedQuoteVetoes.length === 0 && "unsupported_claim",
-                  !answerSectionHasContent(repairedAnswer, "Bottom line:") && "missing_bottom_line",
+                  !(answerSectionHasContent(repairedAnswer, "Bottom line:") || (threePartOn && repairedClaims.length > 0)) && "missing_bottom_line",
                 ].filter(Boolean);
                 v401RepairDiagnostic = preliminaryRefusals.length ? `refused:${preliminaryRefusals.join(",")}` : "recheck_review_pending";
+                const repairHasAnswer = answerSectionHasContent(repairedAnswer, "Bottom line:") || (threePartOn && repairedClaims.length > 0);
                 if (repairedClaims.length > 0 && repairedCitations.ok &&
                     repairedMentions.ok && qualificationVetoes.length === 0 &&
                     repairedQuoteVetoes.length === 0 && repairedCountVetoes.length === 0 &&
-                    answerSectionHasContent(repairedAnswer, "Bottom line:")) {
+                    repairHasAnswer) {
                   repairPhase = "recheck_validation";
                   const repairedReview = await runClaimValidationWithRetry({
                     phase: "claim_validation",
@@ -3270,6 +3302,15 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               return;
             }
 
+            const validatedAnswer = finalAnswer;
+            const claimSentence = (value: string) => value
+              .replaceAll(` ${ACT_QUALIFICATION}`, "")
+              .replaceAll(` ${FORUM_QUALIFICATION}`, "")
+              .replace(/\s+/g, " ")
+              .trim();
+            const claimKey = (value: string) => readClaims(value).map((claim) => claimSentence(claim.text)).join("\n");
+            const validatedClaimKey = claimKey(validatedAnswer);
+
             if (evidenceGaps.length > 0) {
               finalAnswer = appendEvidenceGapSection(
                 finalAnswer,
@@ -3311,7 +3352,11 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             });
             // Fail-closed rule: fail closed on the text about to be sent. A claim whose counts fail is removed and the
             // hedge is placed again; if the Bottom line goes or a failing claim remains, the existing fallback runs.
-            const countGate = finalCountGate({ answerText: finalAnswer, authorities: finalAuthorities });
+            const countGate = finalCountGate({
+              answerText: finalAnswer,
+              authorities: finalAuthorities,
+              ...(threePartOn ? { claimOptions: { part3: part3Answer } } : {}),
+            });
             if (countGate.removedClaimIds.length > 0) {
               finalAnswer = removeEmptyAnswerSections(normalizeAnswerFormatting(countGate.text));
               noteClaimRemovals(countGate.removedClaimIds.map(() => "unverified_count"));
@@ -3584,6 +3629,159 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             // The claim-support check already ran on the pre-guard text. It does not
             // get a second rejection of the guard's edit, so this is the text it may serve.
             finalAnswer = shapeProhibitionLeaveLead(finalAnswer, question, scopeCheckPack);
+            if (threePartOn && finalAnswer !== validatedAnswer) {
+              const lead = splitLeadNotices(finalAnswer);
+              let body = lead.body;
+              const liftedBody = liftAnswerPart3(body);
+              if (liftedBody !== null) body = liftedBody;
+              body = canonicalizeMarkedHeadings(body);
+              const bodyPart3 = part3Answer || liftedBody !== null || isDemotedOutage(finalAnswer) || prepareLayoutDraft(body).part3;
+              const readBody = (value: string) => extractAnswerClaims(value, bodyPart3 ? { part3: true } : undefined);
+              const lostBottomLine = "The AI draft lost its grounded Bottom line during semantic entailment validation.";
+              const lostClaims = "The AI draft could not retain a valid set of grounded claims after semantic entailment validation.";
+              let withheld: { code: string; reason: string } | null = null;
+              let next = body;
+              let settled = false;
+              for (let pass = 0; pass < 3 && !withheld; pass += 1) {
+                const claims = readBody(next);
+                const key = claims.map((claim) => claimSentence(claim.text)).join("\n");
+                if (claims.length === 0) {
+                  withheld = {
+                    code: validatedClaimKey ? "bottom_line_lost" : "no_grounded_claims",
+                    reason: validatedClaimKey ? lostBottomLine : "The AI draft contained no substantive grounded claims after deterministic validation.",
+                  };
+                  break;
+                }
+                const quoteIds = unverifiedQuotedClaimIds({ claims, authorities: finalAuthorities });
+                if (quoteIds.length > 0) {
+                  next = pruneUnsupportedAnswerClaims({ answerText: next, claims, unsupportedClaimIds: quoteIds }).prunedText;
+                  noteClaimRemovals(quoteIds.map(() => "unverified_quote"));
+                  outcomeState.pruned = true;
+                  noteCheckedWithholding();
+                  continue;
+                }
+                const citationsOk = citeCheck(next).ok;
+                const mentionsOk = checkMentions(next).ok;
+                if (!citationsOk || !mentionsOk) {
+                  const rewritten = rewriteDraft(next);
+                  if (rewritten.text !== next) {
+                    next = rewritten.text;
+                    if (rewritten.removed > 0) noteCheckedWithholding();
+                    continue;
+                  }
+                  withheld = {
+                    code: citationsOk ? "ungrounded_mentions" : "invalid_citations",
+                    reason: citationsOk
+                      ? "The AI draft mentioned or cited authorities that could not be grounded."
+                      : "The AI draft cited authorities that were not retrieved.",
+                  };
+                  break;
+                }
+                if (key !== validatedClaimKey) {
+                  try {
+                    const reviewed = await runClaimValidationWithRetry({
+                      phase: "claim_validation",
+                      answerValidation: true,
+                      requestStartedAt: started,
+                      deadlineAt: budgetDeadlineAt,
+                      now: deps.retryClock?.now,
+                      sleep: deps.retryClock?.sleep,
+                      signal: activeSignal,
+                      invoke: () => callJson<unknown>({
+                        task: "answer.validate",
+                        systemInstruction: ANSWER_CLAIM_VALIDATOR_SYSTEM_PROMPT,
+                        prompt: buildAnswerClaimValidationPrompt({
+                          claims,
+                          authorities: finalAuthorities,
+                          question,
+                          answerText: next,
+                        }),
+                        temperature: 0,
+                        validate: (value) => { claimValidationSchema.parse(value); },
+                        retryOwned: true,
+                      }),
+                      onRetry: () => send("stage", {
+                        key: "validating",
+                        label: "Retrying the claim check after a transient AI-service error",
+                      }),
+                    });
+                    const decisions = claimValidationSchema.parse(reviewed.value);
+                    const unsupported = claims.filter((claim) => {
+                      const verdict = decisions.claims.find((item) => item.id === claim.id);
+                      return !verdict || verdict.supported !== true
+                        || (typeof verdict.unsupportedSpan === "string" && verdict.unsupportedSpan.trim().length > 0);
+                    }).map((claim) => claim.id);
+                    if (unsupported.length > 0) {
+                      next = pruneUnsupportedAnswerClaims({ answerText: next, claims, unsupportedClaimIds: unsupported }).prunedText;
+                      noteClaimRemovals(unsupported.map(() => "unsupported_by_passage"));
+                      outcomeState.pruned = true;
+                      noteCheckedWithholding();
+                      continue;
+                    }
+                  } catch (error) {
+                    const failure = failureDiagnostic(error, "post_validation", 1, Date.now() - started);
+                    withheld = { code: "validation_unavailable", reason: publicFailureReason(failure) };
+                    break;
+                  }
+                }
+                const recounted = finalCountGate({
+                  answerText: next,
+                  authorities: finalAuthorities,
+                  claimOptions: { part3: bodyPart3 },
+                });
+                if (recounted.removedClaimIds.length > 0) {
+                  next = recounted.text;
+                  noteClaimRemovals(recounted.removedClaimIds.map(() => "unverified_count"));
+                  outcomeState.pruned = true;
+                  noteCheckedWithholding();
+                  continue;
+                }
+                const bottomGone = !bottomLinePresent(next) && !isDemotedOutage(finalAnswer);
+                if (recounted.failing || !next.trim()) {
+                  withheld = { code: bottomGone ? "bottom_line_lost" : "validation_rejected", reason: bottomGone ? lostBottomLine : lostClaims };
+                  break;
+                }
+                if (next.trim() !== lead.body.trim()) {
+                  finalAnswer = lead.notices.length > 0 ? `${lead.notices.join("\n\n")}\n\n${next.trim()}` : next.trim();
+                }
+                settled = true;
+                break;
+              }
+              if (!settled && !withheld) {
+                withheld = { code: "validation_rejected", reason: lostClaims };
+              }
+              if (withheld) {
+                outcomeState.fallbackCode = withheld.code;
+                outcomeState.abstained = true;
+                const fallbackAnswer = groundedFallback({
+                  question,
+                  planIntent: plan.intent,
+                  authorities: finalAuthorities,
+                  effectiveCorpus,
+                  fallbackReason: withheld.reason,
+                });
+                send("stage", {
+                  key: "validating",
+                  label: "Claim check rejected the draft; returning fallback",
+                });
+                send("answer_delta", { text: fallbackAnswer });
+                send(markOperationalTerminal("done"), {
+                  ok: true,
+                  degraded: releaseDegraded(),
+                  question,
+                  corpus: effectiveCorpus,
+                  latencyMs: Date.now() - started,
+                  answerText: fallbackAnswer,
+                  authorities: listedAuthorities(authorityPayload),
+                  fallbackReason: withheld.reason,
+                  claimValidationNote: clientCheckNote([
+                    "v29_semantic_fallback",
+                    `bottom_line_after=${bottomLinePresent(finalAnswer)}`,
+                  ]),
+                });
+                return;
+              }
+            }
             verifiedServeText = finalAnswer;
             send("answer_delta", { text: finalAnswer });
 

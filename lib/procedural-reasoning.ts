@@ -17,6 +17,7 @@ import {
 import { applyStructuredHedge, assessCitations, countClaimFailure, emissionLabel, isCountOnlyBracket, isNumberRangeBracket, type CountCheckAuthority, type GrammarAuthority } from "@/lib/citations/grammar";
 import { PLACEHOLDER_BRACKET, provisionPlaceholder, type PlaceholderSpan } from "@/lib/citations/placeholder";
 import { hasDoubtMarker } from "@/lib/citations/bracket-labels";
+import { prepareLayoutDraft } from "@/lib/ai/draft-layouts";
 
 export type QueryProvenance =
   | "planner"
@@ -3262,7 +3263,11 @@ export type AnswerClaim = {
   citations: string[];
 };
 
-export function extractAnswerClaims(answerText: string, options?: { part3?: boolean }): AnswerClaim[] {
+export function extractAnswerClaims(answerText: string, options?: { part3?: boolean; layouts?: boolean }): AnswerClaim[] {
+  if (options?.layouts === true) {
+    const prepared = prepareLayoutDraft(answerText);
+    return extractAnswerClaims(prepared.text, { part3: prepared.part3 || options.part3 === true });
+  }
   const lines = normalizeAnswerFormatting(answerText).split("\n");
   // A cited sentence with no Bottom line is not an answer. Leave it for the
   // existing no-grounded-claims withhold. Once a Bottom line exists, that
@@ -3706,13 +3711,16 @@ export function pruneUnverifiedCountSentences(input: {
 export function finalCountGate(input: {
   answerText: string;
   authorities: CountCheckAuthority[];
+  /** When set, count claims are read the same way as the route's claim check. */
+  claimOptions?: { part3?: boolean; layouts?: boolean };
 }): { text: string; removedClaimIds: string[]; failing: boolean } {
-  const claims = extractAnswerClaims(input.answerText);
+  const read = (value: string) => extractAnswerClaims(value, input.claimOptions);
+  const claims = read(input.answerText);
   const removedClaimIds = unverifiedCountClaimIds({ claims, authorities: input.authorities });
   const text = removedClaimIds.length > 0
     ? pruneUnsupportedAnswerClaims({ answerText: input.answerText, claims, unsupportedClaimIds: removedClaimIds }).prunedText
     : input.answerText;
-  const failing = unverifiedCountClaimIds({ claims: extractAnswerClaims(text), authorities: input.authorities }).length > 0
+  const failing = unverifiedCountClaimIds({ claims: read(text), authorities: input.authorities }).length > 0
     || checkedLinesWithFailingCounts(text, input.authorities) > 0;
   return { text, removedClaimIds, failing };
 }

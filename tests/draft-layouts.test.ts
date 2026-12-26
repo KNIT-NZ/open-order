@@ -1,0 +1,165 @@
+// Claim extraction for every draft shape the answer route emits.
+// Synthetic sentences only. No provider, database or network call.
+import assert from "node:assert/strict";
+import test from "node:test";
+import { extractAnswerClaims } from "../lib/procedural-reasoning";
+import {
+  ROUTE_DRAFT_LAYOUTS,
+  canonicalizeMarkedHeadings,
+  liftAnswerPart3,
+  partHeadingAt,
+  prepareLayoutDraft,
+} from "../lib/ai/draft-layouts";
+import { OUTAGE_DRAFT_MARKER, OUTAGE_NOTICE_SECTION, OUTAGE_OPTIONS_LINE } from "../lib/open-order/status-line";
+import { EDITED_STATUS, QUOTE, answerDraft, askRoute } from "./answer-route-harness";
+import { THREE_PART_BOTTOM_LINE_ENV } from "../lib/ai/three-part-bottom-line";
+
+const SENTENCE = `${QUOTE} [SO 1]`;
+const BAD_QUOTE = `The House may suspend the sitting "on a violet Tuesday". [SO 1]`;
+
+const ORDINARY = answerDraft([["Bottom line:", [SENTENCE]], ["What this means:", [SENTENCE]]]);
+const REPAIR = ["Bottom line:", SENTENCE, "", "What this means:", SENTENCE].join("\n");
+const RECONSTRUCTION = [`Bottom line:`, SENTENCE, "", "What this means:", SENTENCE].join("\n");
+const THREE_PART = [
+  "Part 1, CONDITIONS.",
+  "CONDITION 1: a violet lantern vote on the motion | matching sources: [SO 1]",
+  "",
+  "Part 2, PLACEMENT.",
+  "PLACEMENT question_conditions: a violet lantern vote | source_conditions: the Speaker decides [SO 1]",
+  "",
+  "Part 3, ANSWER.",
+  SENTENCE,
+].join("\n");
+const BROAD_PART = [
+  "Part 1",
+  "CONDITION 1: a violet lantern vote on the motion",
+  "",
+  "Part 3",
+  SENTENCE,
+].join("\n");
+const MARKED = ["**Bottom line:**", SENTENCE, "", "## What this means", SENTENCE].join("\n");
+const OUTAGE = [OUTAGE_NOTICE_SECTION, "", OUTAGE_DRAFT_MARKER, "", SENTENCE, "", OUTAGE_OPTIONS_LINE].join("\n");
+
+test("the route layouts are ordinary, three-part, repair, reconstruction and outage", () => {
+  assert.deepEqual([...ROUTE_DRAFT_LAYOUTS], ["ordinary", "three_part", "repair", "reconstruction", "outage"]);
+});
+
+test("claim extraction reads each route layout when layouts are on, and only a Bottom line without them", () => {
+  const samples: Array<[string, string, boolean]> = [
+    ["ordinary", ORDINARY, true],
+    ["repair", REPAIR, true],
+    ["reconstruction", RECONSTRUCTION, true],
+    ["three_part", THREE_PART, false],
+    ["three_part_broad", BROAD_PART, false],
+    ["marked_heading", MARKED, false],
+    ["outage", OUTAGE, false],
+  ];
+  for (const [name, text, recognisedWithoutLayouts] of samples) {
+    const plain = extractAnswerClaims(text);
+    const laid = extractAnswerClaims(text, { layouts: true });
+    assert.equal(plain.length > 0, recognisedWithoutLayouts, name);
+    assert.equal(laid.some((claim) => claim.text.includes(QUOTE)), true, name);
+    assert.equal(laid.some((claim) => claim.text.includes("violet lantern")), false, name);
+  }
+  const bare = "A note outside the answer sections. [SO 1]";
+  assert.equal(extractAnswerClaims(bare, { layouts: true }).length, 0);
+  assert.equal(partHeadingAt("Part 3 of the Standing Orders explains the sitting. [SO 1]"), null);
+  assert.equal(prepareLayoutDraft(BARE_PART_PROSE()).layout, "unrecognised");
+});
+
+function BARE_PART_PROSE(): string {
+  return "Part 3 of the Standing Orders explains the sitting. [SO 1]";
+}
+
+test("a marked heading becomes the plain heading and a broad Part 3 keeps only its body", () => {
+  assert.equal(canonicalizeMarkedHeadings(MARKED).split("\n")[0], "Bottom line:");
+  const lifted = liftAnswerPart3(BROAD_PART);
+  assert.equal(lifted?.includes(SENTENCE), true);
+  assert.equal(lifted?.includes("violet lantern"), false);
+  assert.equal(lifted?.includes("Part 3"), false);
+  assert.equal(prepareLayoutDraft(THREE_PART).layout, "three_part");
+  assert.equal(prepareLayoutDraft(OUTAGE).layout, "outage");
+  assert.equal(prepareLayoutDraft(REPAIR).layout, "ordinary");
+  assert.equal(prepareLayoutDraft(RECONSTRUCTION).layout, "ordinary");
+});
+
+async function withSelector(value: string | undefined, run: () => Promise<void>): Promise<void> {
+  const previous = process.env[THREE_PART_BOTTOM_LINE_ENV];
+  if (value === undefined) delete process.env[THREE_PART_BOTTOM_LINE_ENV];
+  else process.env[THREE_PART_BOTTOM_LINE_ENV] = value;
+  try {
+    await run();
+  } finally {
+    if (previous === undefined) delete process.env[THREE_PART_BOTTOM_LINE_ENV];
+    else process.env[THREE_PART_BOTTOM_LINE_ENV] = previous;
+  }
+}
+
+test("a broad part draft and a marked heading are checked only when the three-part selector is on", async () => {
+  await withSelector(undefined, async () => {
+    const broad = await askRoute({ draft: BROAD_PART, question: "May the House suspend the sitting?" });
+    assert.equal(broad.done.fallbackCode, "no_grounded_claims");
+    assert.equal(broad.validatorCalls, 0);
+    const marked = await askRoute({ draft: MARKED, question: "May the House suspend the sitting?" });
+    assert.equal(marked.done.fallbackCode, "no_grounded_claims");
+    assert.equal(marked.validatorCalls, 0);
+  });
+  await withSelector("1", async () => {
+    const broad = await askRoute({ draft: BROAD_PART, question: "May the House suspend the sitting?" });
+    assert.equal(broad.validatorCalls > 0, true);
+    assert.equal(broad.done.answerState === "not_answered", false);
+    const served = String(broad.done.answerText);
+    assert.equal(served.includes(QUOTE), true);
+    assert.equal(served.includes("violet lantern"), false);
+    assert.equal(served.includes("Part 1"), false);
+    const marked = await askRoute({ draft: MARKED, question: "May the House suspend the sitting?" });
+    assert.equal(marked.validatorCalls > 0, true);
+    assert.equal(String(marked.done.answerText).includes("Bottom line:"), true);
+    assert.equal(String(marked.done.answerText).includes(QUOTE), true);
+    assert.equal(String(marked.done.answerText).includes("**Bottom line:**"), false);
+  });
+});
+
+test("a quote introduced after the claim check is checked again only when the selector is on", async () => {
+  const draft = answerDraft([["Bottom line:", [SENTENCE]]]);
+  const edited = async () => askRoute({
+    draft,
+    question: "May the House suspend the sitting?",
+    applyAnswerCheck: async () => ({ status: EDITED_STATUS, text: `Bottom line:\n${BAD_QUOTE}` }),
+  });
+  await withSelector(undefined, async () => {
+    const off = await edited();
+    assert.equal(off.validatorCalls, 1);
+    assert.equal(String(off.done.answerText).includes("violet Tuesday"), true);
+  });
+  await withSelector("1", async () => {
+    const on = await edited();
+    assert.equal(String(on.done.answerText).includes("violet Tuesday"), false);
+    assert.equal(String(on.serverAnswerText).includes("violet Tuesday"), false);
+    assert.equal(on.done.fallbackCode === "bottom_line_lost" || on.done.fallbackCode === "validation_rejected", true);
+  });
+});
+
+test("wording changed after the claim check is validated again when the selector is on", async () => {
+  const draft = answerDraft([["Bottom line:", [SENTENCE]]]);
+  const edited = "The House may suspend the sitting when the Speaker so decides, and the sitting then resumes. [SO 1]";
+  await withSelector("1", async () => {
+    const result = await askRoute({
+      draft,
+      question: "May the House suspend the sitting?",
+      applyAnswerCheck: async () => ({ status: EDITED_STATUS, text: `Bottom line:\n${edited}` }),
+    });
+    assert.equal(result.validatorCalls >= 2, true);
+    assert.equal(String(result.done.answerText).includes("the sitting then resumes"), true);
+    assert.equal(result.done.answerState === "not_answered", false);
+  });
+  await withSelector(undefined, async () => {
+    const result = await askRoute({
+      draft,
+      question: "May the House suspend the sitting?",
+      applyAnswerCheck: async () => ({ status: EDITED_STATUS, text: `Bottom line:\n${edited}` }),
+    });
+    assert.equal(result.validatorCalls, 1);
+    assert.equal(String(result.done.answerText).includes("the sitting then resumes"), true);
+  });
+});
