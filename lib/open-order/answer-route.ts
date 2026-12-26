@@ -91,10 +91,27 @@ import {
   buildV401IncidentRepairPrompt,
 } from "@/lib/ai/prompts";
 import { findOmittedSourceQualifications } from "@/lib/ai/qualification-guard";
+import { withoutCondition, type SteppedOver } from "@/lib/ai/cite-target";
+
+/** Offline qualified-condition trial selector. Off unless exactly "1". Read once per request by runAnswerRoute. */
+const QUALIFIED_CONDITION_ENV = "OPEN_ORDER_QUALIFIED_CONDITION";
+function qualifiedConditionFromEnv(env: { readonly [key: string]: string | undefined } = process.env): boolean {
+  return env[QUALIFIED_CONDITION_ENV] === "1";
+}
+/**
+ * Offline-only candidate wording. The qualified answer is the source sentence itself, copied verbatim,
+ * so the condition is stated in the source's own words. No new sentence is composed.
+ */
+function qualifiedCandidateText(grant: SteppedOver, label: string): string {
+  const sentence = grant.sentence.replace(/[.;]\s*$/, "");
+  return "Bottom line:\n" + sentence + " [" + label + "].";
+}
+import { validateAnswerCitations } from "@/lib/procedural-reasoning";
 import { pruneUnattributedClaimSentences } from "@/lib/ai/claim-provision-attribution";
 import {
-  applyCiteTargetRule, citeTargetCountLateDrops, citeTargetFailClosed, citeTargetGuardStop, citeTargetLatePass, classifyCiteTarget, parseActorPowerQuestion,
+  applyCiteTargetRule, citeTargetCountLateDrops, citeTargetFailClosed, citeTargetGuardStop, citeTargetLatePass, classifyCiteTarget, parseActorPowerQuestion, steppedOverOf,
   type CiteTargetMonitor,
+  type ActorPowerAct,
 } from "@/lib/ai/cite-target";
 import {
   adjudicationRouting, admitJudgedOverlooked, applyCodeAdmission, buildV40Dossier, recoveryWithinBudget, validateV40Proposal,
@@ -255,6 +272,8 @@ type AnswerRouteDeps = {
   claimSupportVerifier?: (input: VerifierInput) => VerifierResult;
   /** Test seam for the post-generation check. The real check runs when absent. */
   applyAnswerCheck?: typeof applyP807cq;
+  /** Test seam for the qualified-condition selector: the env object this request reads. process.env when absent. */
+  qualifiedConditionEnv?: { readonly [key: string]: string | undefined };
   /** Test seam for the stage retry wrapper: clock and backoff wait. The wait is passed the caller signal. */
   retryClock?: { now?: () => number; sleep?: (ms: number, signal?: AbortSignal) => Promise<void> };
   /**
@@ -547,6 +566,8 @@ function isPlannerFormatFailure(error: unknown): boolean {
 }
 
 export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps = {}) {
+  // Qualified condition: this request's own snapshot of the selector. Nothing is shared between requests.
+  const qualifiedCondition = qualifiedConditionFromEnv(deps.qualifiedConditionEnv);
   const generate = deps.generateJson ?? generateJson;
   const streamAnswer = deps.streamText ?? streamText;
   // Request-scoped: identical searches within this request share one call.
@@ -694,6 +715,8 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
       };
       // Cite-target monitors for actor-power questions: counts, codes and unit labels only.
       let citeTargetTrace: CiteTargetMonitor | null = null;
+      // Offline qualified-condition trial: set only when the cite-target rule recovered a stepped-over grant.
+      let qualifiedRecovery: { unit: { sectionId: string; citationLabel: string; heading?: string | null; sectionContent?: string | null }; grant: SteppedOver; act: ActorPowerAct } | null = null;
       // Actor check: the internal code and the count of units dropped for giving the asked act to another actor.
       let actorAttributionTrace: { code: string; dropped: number } | null = null;
       // `other` is a failed attempt that was not a 429, a 5xx, or a timeout.
@@ -1666,8 +1689,14 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 served: v40AuthoritySet,
                 candidates: [...codeAdmittedById.values()],
                 allowSwapIn: outcomeState.adjudicationOutage !== true,
+                qualifiedCondition,
               });
           if (citeTarget?.monitor) citeTargetTrace = citeTarget.monitor;
+          if (qualifiedCondition && citeTarget?.qualified === true && citeTarget.act && citeTarget.primaryId) {
+            const primary = citeTarget.authorities.find((unit) => unit.sectionId === citeTarget.primaryId);
+            const grant = primary ? steppedOverOf(primary, citeTarget.act, qualifiedCondition) : null;
+            if (primary && grant) qualifiedRecovery = { unit: primary, grant, act: citeTarget.act };
+          }
           if (citeTarget?.applies) {
             v40AuthoritySet = citeTarget.authorities;
             if (citeTarget.label === "partial" && !outcomeState.partial.includes("partial")) outcomeState.partial.push("partial");
@@ -1679,7 +1708,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             if (!authorityRecovery || !offlinePlannerAct) return false;
             if (!unitGovernsAskedAct(unit, offlinePlannerAct, question)) return false;
             if (!citeTarget?.act) return true;
-            return classifyCiteTarget(unit, citeTarget.act).reason !== "revoked";
+            return classifyCiteTarget(unit, citeTarget.act, qualifiedCondition && citeTarget.qualified === true).reason !== "revoked";
           };
           if (authorityRecovery && citeTarget?.applies) {
             const keptIds = new Set(v40AuthoritySet.map((unit) => unit.sectionId));
@@ -1884,6 +1913,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               candidates: [...codeAdmittedById.values()],
               after: forumKept,
               primaryId: citeTarget.primaryId,
+              ...(qualifiedCondition && citeTarget.qualified === true ? { qualified: true } : {}),
             });
             const selectedBeforeCite = new Set(preCiteTargetSet.map((unit) => unit.sectionId));
             const restored = authorityRecovery
@@ -1960,7 +1990,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           // would withhold is served only as a plain No, which claims no power. The served pack, its labels and its
           // trace are left as they were, so the qualification-only partial is served as before on any other answer.
           if (forumKept.length > 0 && (outcomeState.adjudicationRecovery || qualificationOnlyPack) && !citeTarget) {
-            const rechecked = applyCiteTargetRule({ question, served: forumKept, candidates: forumKept, allowSwapIn: false });
+            const rechecked = applyCiteTargetRule({ question, served: forumKept, candidates: forumKept, allowSwapIn: false, qualifiedCondition });
             skippedRuleNoConferring = rechecked.applies && rechecked.authorities.length === 0;
           }
           // Decision rule ground, on every route mode. For a question about a decision, when no unit confers the asked
@@ -3728,7 +3758,43 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             }
             if (event === "done" && data && typeof data === "object") {
               const record = data as { answerText?: unknown };
-              const answerText = typeof record.answerText === "string" ? record.answerText : "";
+              let answerText = typeof record.answerText === "string" ? record.answerText : "";
+              // Offline qualified-condition trial: a serve that exists only through the stepped-over reading is rendered as the
+              // source sentence itself, condition included, and the existing holder, cite and qualification checks
+              // run again on that text. Offline-only candidate wording.
+              if (qualifiedCondition && qualifiedRecovery && answerServed()) {
+                const { unit, grant } = qualifiedRecovery;
+                const body = String(unit.sectionContent ?? "");
+                const holder = granteeHolder(withoutCondition(grant), question, String(unit.citationLabel ?? ""));
+                const candidate = qualifiedCandidateText(grant, unit.citationLabel);
+                const pack = [{ citationLabel: unit.citationLabel, sectionContent: body }];
+                const cited = citationList(candidate);
+                const ok = holder === "holder"
+                  && body.includes(grant.condition)
+                  && candidate.includes(grant.condition)
+                  && cited.length === 1
+                  && cited[0]?.citationLabel === unit.citationLabel
+                  && validateAnswerCitations({ answerText: candidate, authorities: pack }).ok
+                  && findOmittedSourceQualifications({ claims: [{ id: "qualified-1", text: candidate, citations: [unit.citationLabel] }], authorities: pack }).length === 0
+                  && !limiterDropped(candidate, pack)
+                  && !conditionalItemDropped(candidate, pack)
+                  && !checkOccasionScope(candidate, pack).ungrounded
+                  && !exclusionUnstated(candidate, pack)
+                  && !bottomLineGrantsProhibitedAct(candidate, pack, (text) => granteeClauses(text)
+                    .map((clause) => ({ verb: clause.verb + " " + clause.verbStem, negative: clause.negative, modal: clause.modal })))
+                  && !answerGrantsProhibitedAct(candidate, pack);
+                if (ok) {
+                  answerText = candidate;
+                  record.answerText = candidate;
+                  verifiedServeText = candidate;
+                  if (held) held = held.filter((item) => item.event !== "answer_delta");
+                  if (held) held.push({ event: "answer_delta", data: decorate("answer_delta", { text: candidate }) });
+                } else {
+                  outcomeState.abstained = true;
+                  outcomeState.fallbackCode = "validation_rejected";
+                  noteClaimRemovals(["qualified_condition_recheck"]);
+                }
+              }
               // Backstop: with the claim-support check on, a served text must be the text it passed.
               if (claimSupportVerifier && answerServed() && !servedTextVerified(verifiedServeText, answerText)) {
                 outcomeState.abstained = true;

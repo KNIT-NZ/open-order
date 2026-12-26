@@ -105,9 +105,151 @@ export type CiteTargetResult<T extends CiteTargetUnit> = {
   primaryId: string | null;
   demotedIds: string[];
   monitor: CiteTargetMonitor | null;
+  /** Offline qualified-condition trial: true only when the serve came from the stepped-over reading. Absent otherwise. */
+  qualified?: true;
 };
 
 import objectEquivalentsFixture from "./fixtures/cite-target-object-equivalents.json";
+/**
+ * Offline qualified-condition trial detector, kept in this module so the cite-target import pin holds.
+ */
+
+/** The named limiting phrases that identify the stepped-over shape. The matcher below is built from this list. */
+const LIMITING_OPENER_CATALOG: readonly string[] = [
+  "after consulting",
+  "by leave",
+  "with the leave of",
+  "on advice",
+  "with the consent of",
+  "subject to",
+];
+/** The qualifier must open with one catalog phrase; any run of white space separates its words. */
+const LIMITING_OPENER = new RegExp("^" + "(?:" + LIMITING_OPENER_CATALOG.map((phrase) => phrase.split(" ").join("\\s+")).join("|") + ")" + "\\b", "i");
+
+/** A negator, a prohibition or an exception inside the stepped-over text. */
+const NEGATING = /\b(?:not|no|nor|never|none|neither|without|unless|except|excluding|other\s+than|save|cannot|prohibit\w*|forbid\w*|barred)\b|n['\u2019]t\b/i;
+
+/**
+ * Structure that narrows which act or which holder the clause governs: a relative clause, a further
+ * condition, a restriction, a second modal, a bracket or a list.
+ */
+const NARROWING = /\b(?:who|whom|whose|which|that|if|when|whenever|where|wherever|while|whilst|provided|only|solely|merely|in\s+the\s+case\s+of|as\s+to|in\s+respect\s+of|may|can|must|shall|will|should|or|and)\b|[()\[\];:\u2014\u2013]/i;
+
+/** A digit or a citation token: the read never crosses a citation. */
+const CITATION = /\d|\b(?:so|sr|cl|standing\s+orders?|clauses?|paragraphs?|sub-?paragraphs?|appendix|schedule|sections?|rulings?)\b/i;
+
+const ACTOR = "(?:members?|sponsors?|movers?|chair(?:person)?s?|speakers?|ministers?|officers?|clerks?|bod(?:y|ies)|committees?|panels?|boards?|house|assembly|chamber|government|leaders?|whips?|part(?:y|ies)|conveners?|presidents?|secretar(?:y|ies))";
+const SUBJECT_START = new RegExp("^(?:the|a|an|each|every|any|" + ACTOR + ")\\b", "i");
+const OFFICE = new RegExp("\\b(?:(?:deputy|assistant|temporary|acting|prime|vice|under|associate|junior|presiding)\\s+)?" + ACTOR + "\\b", "gi");
+const SUBJECT_UNSAFE = /\b(?:and|or|nor|either|neither|no|not|who|which|that|if|when|where|it|this|these|those|they|he|she)\b|[()\[\];:\u2014\u2013]/i;
+
+const MODAL_AFTER = /^\s*(may|can|is\s+entitled\s+to|are\s+entitled\s+to|is\s+able\s+to|are\s+able\s+to)\b\s*/i;
+
+export type SteppedOver = {
+  /** The holder piece on the far side of the qualifier, verbatim. */
+  subject: string;
+  /** The stepped-over qualifier, copied verbatim from the source unit. */
+  condition: string;
+  /** The modal that follows the qualifier, verbatim. */
+  modal: string;
+  /** The whole source sentence that holds the grant, verbatim, without its paragraph marker. */
+  sentence: string;
+  /** The text after the modal in that sentence, verbatim. */
+  after: string;
+};
+
+export type SteppedOverRefusal =
+  | "no_shape"
+  | "not_named_qualifier"
+  | "negated"
+  | "narrowing"
+  | "citation"
+  | "unsafe_subject"
+  | "passive"
+  | "negated_modal"
+  | "other_grant";
+
+/** Splits a unit body into sentences, keeping each sentence's raw text. Paragraph markers are dropped from the copy. */
+function rawSentences(body: string): string[] {
+  const out: string[] = [];
+  for (const line of String(body ?? "").replace(/\r/g, "").split(String.fromCharCode(10))) {
+    const trimmed = line.trim().replace(/^\(\w{1,4}\)\s+/, "");
+    if (!trimmed) continue;
+    for (const part of trimmed.split(/(?<=[.;])\s+(?=[A-Z(\u201c\u0022])/)) {
+      const sentence = part.trim();
+      if (sentence) out.push(sentence);
+    }
+  }
+  return out;
+}
+
+/**
+ * Reads the stepped-over shape in one sentence. Returns the reading, or the reason it is refused.
+ * Only the first modal of the sentence is read: a later modal belongs to another grant.
+ */
+export function readSteppedOver(sentence: string): SteppedOver | SteppedOverRefusal {
+  const modalMatch = /\b(?:may|can|must|shall|is\s+entitled\s+to|are\s+entitled\s+to|is\s+able\s+to|are\s+able\s+to)\b/i.exec(sentence);
+  if (!modalMatch) return "no_shape";
+  const at = modalMatch.index;
+  const before = sentence.slice(0, at);
+  // The qualifier is bounded by a comma on both sides and sits directly before the modal.
+  const shape = /^(.*?)([^,]*),\s*([^,]+),\s*$/.exec(before);
+  if (!shape) return "no_shape";
+  const lead = shape[1];
+  const subject = shape[2].trim();
+  const condition = shape[3].trim();
+  if (!LIMITING_OPENER.test(condition)) return "not_named_qualifier";
+  const modalText = sentence.slice(at);
+  const modal = MODAL_AFTER.exec(modalText);
+  if (!modal) return "negated_modal";
+  const after = modalText.slice(modal[0].length);
+  if (/^(?:not|never)\b/i.test(after)) return "negated_modal";
+  if (/^be\s+[a-z]/i.test(after)) return "passive";
+  if (NEGATING.test(condition)) return "negated";
+  if (CITATION.test(condition) || CITATION.test(subject)) return "citation";
+  if (NARROWING.test(condition)) return "narrowing";
+  if (!subject || !SUBJECT_START.test(subject) || SUBJECT_UNSAFE.test(subject)) return "unsafe_subject";
+  const offices = subject.match(OFFICE) ?? [];
+  if (offices.length !== 1) return "unsafe_subject";
+  // A lead-in before the subject may be a fronted condition of this same grant. It may not hold a grant of
+  // its own, and it may not be a "Subject to" companion opening.
+  if (lead.trim() !== "") {
+    if (/^\s*subject\s+to\b/i.test(lead)) return "other_grant";
+    if (/\b(?:may|can|must|shall)\b/i.test(lead)) return "other_grant";
+    if (!/,\s*$/.test(lead)) return "other_grant";
+  }
+  // A second modal later in the sentence is another grant: the read stays on this one only.
+  return { subject, condition, modal: modal[1], sentence, after };
+}
+
+/** Every safe stepped-over grant in a unit body. */
+export function steppedOverGrants(body: string): SteppedOver[] {
+  const out: SteppedOver[] = [];
+  for (const sentence of rawSentences(body)) {
+    const read = readSteppedOver(sentence);
+    if (typeof read !== "string") out.push(read);
+  }
+  return out;
+}
+
+/** The same sentence with the stepped-over qualifier taken out. Used only to re-run the holder check; never served. */
+export function withoutCondition(grant: SteppedOver): string {
+  const at = grant.sentence.indexOf(grant.condition);
+  if (at < 0) return grant.sentence;
+  const head = grant.sentence.slice(0, at).replace(/,\s*$/, " ");
+  const tail = grant.sentence.slice(at + grant.condition.length).replace(/^\s*,\s*/, " ");
+  return `${head}${tail}`.replace(/\s+/g, " ").trim();
+}
+
+
+
+/**
+ * Offline qualified-condition trial. When true, a grant whose subject sits before one comma-bounded limiting qualifier is
+ * read with that subject. Set only inside applyCiteTargetRule after the baseline reading withheld, and only
+ * with OPEN_ORDER_QUALIFIED_CONDITION=1. Later checks of the same request pass the option explicitly.
+ */
+/** Qualified condition: the reading mode of one call. true reads the far-side holder; false is the baseline reading. */
+type ReadingMode = boolean;
 
 const ACTOR_NOUN = "(?:member|members|sponsor|sponsors|mover|chair|chairperson|speaker|deputy|minister|ministers|officer|officers|clerk|body|bodies|committee|committees|panel|panels|board|boards|house|assembly|chamber|government|leader|whip|party|parties|convener|president|secretary)";
 const WHO_FORM = new RegExp(
@@ -235,10 +377,11 @@ function paragraphsOf(unit: CiteTargetUnit): { paragraphs: Paragraph[]; clean: b
   return { paragraphs: paragraphs.map(({ label, text }) => ({ label, text })), clean: true };
 }
 
-type Clause = { verbStem: string; phrase: string; sentence: string; grantee: string; passive: boolean };
+type Clause = { verbStem: string; phrase: string; sentence: string; grantee: string; passive: boolean; steppedOver?: SteppedOver };
 
-function grantClauses(text: string): Clause[] {
+function grantClauses(text: string, mode: ReadingMode): Clause[] {
   const clauses: Clause[] = [];
+  const stepped = mode ? steppedOverGrants(text) : [];
   for (const sentence of normalise(text).split(/(?<=[.;:])\s+/)) {
     let lastGrantee = "";
     for (const match of sentence.matchAll(MODAL)) {
@@ -248,7 +391,17 @@ function grantClauses(text: string): Clause[] {
       rest = rest.replace(/^,[^,]{0,120},\s*/, "");
       rest = rest.replace(/^(?:(?:also|only|then|nevertheless)\s+)+/, "");
       const pieces = before.split(/,/);
-      const subject = (pieces[pieces.length - 1] ?? "").trim().replace(/^(?:only|but|then)\s+/, "");
+      let subject = (pieces[pieces.length - 1] ?? "").trim().replace(/^(?:only|but|then)\s+/, "");
+      // Qualified condition: the baseline reads an empty subject here; the stepped-over reading takes the far-side holder.
+      let steppedOver: SteppedOver | undefined;
+      if (stepped.length > 0 && subject === "" && pieces.length >= 3) {
+        const qualifier = (pieces[pieces.length - 2] ?? "").trim();
+        const grant = stepped.find((item) => normalise(item.condition) === qualifier && normalise(item.sentence).includes(before));
+        if (grant) {
+          subject = normalise(grant.subject);
+          steppedOver = grant;
+        }
+      }
       // A passive grant: the act may be done, by a named actor when a by-phrase follows.
       const passive = /^be\s+([a-z-]+)\b(.*)$/.exec(rest);
       if (passive && PARTICIPLE.test(passive[1])) {
@@ -274,7 +427,7 @@ function grantClauses(text: string): Clause[] {
       const tail = rest.slice(verb.length);
       const stopAt = tail.search(/\s(?:and|or)\s+(?:may|can)\b/);
       const phrase = stopAt >= 0 ? tail.slice(0, stopAt) : tail;
-      clauses.push({ verbStem: citeTargetStem(verb), phrase, sentence, grantee, passive: false });
+      clauses.push(steppedOver ? { verbStem: citeTargetStem(verb), phrase, sentence, grantee, passive: false, steppedOver } : { verbStem: citeTargetStem(verb), phrase, sentence, grantee, passive: false });
     }
   }
   return clauses;
@@ -322,7 +475,7 @@ type ParagraphReading = {
   carriesAct: boolean;
 };
 
-function readParagraph(paragraph: Paragraph, act: ActorPowerAct, revoked: boolean): ParagraphReading {
+function readParagraph(paragraph: Paragraph, act: ActorPowerAct, revoked: boolean, mode: ReadingMode): ParagraphReading {
   const paragraphStems = new Set(contentStems(paragraph.text));
   const carriesAct = paragraphStems.has(act.verbStem) && overlap(paragraphStems, act.objectStems) > 0;
   const base = { label: paragraph.label, text: paragraph.text, cover: 0, sentenceCover: 0, extras: 0, granteeMatch: false, clause: null, carriesAct };
@@ -331,7 +484,7 @@ function readParagraph(paragraph: Paragraph, act: ActorPowerAct, revoked: boolea
   let differentAct = false;
   let verbOnly = false;
   let passiveNoActor = false;
-  for (const clause of grantClauses(paragraph.text)) {
+  for (const clause of grantClauses(paragraph.text, mode)) {
     const clauseStems = new Set(contentStems(clause.phrase));
     const cover = overlap(clauseStems, act.objectStems);
     const sentenceCover = overlap(new Set(contentStems(clause.sentence)), act.objectStems);
@@ -372,10 +525,10 @@ function isRevoked(unit: CiteTargetUnit): boolean {
   return [unit.heading, unit.sectionContent, unit.citationLabel].some((part) => REVOKED.test(normalise(String(part ?? ""))));
 }
 
-function readUnit(unit: CiteTargetUnit, act: ActorPowerAct): { classification: CiteTargetClassification; readings: ParagraphReading[] } {
+function readUnit(unit: CiteTargetUnit, act: ActorPowerAct, mode: ReadingMode): { classification: CiteTargetClassification; readings: ParagraphReading[] } {
   const revoked = isRevoked(unit);
   const split = paragraphsOf(unit);
-  const readings = split.paragraphs.map((paragraph) => readParagraph(paragraph, act, revoked));
+  const readings = split.paragraphs.map((paragraph) => readParagraph(paragraph, act, revoked, mode));
   if (readings.length === 0) {
     // A pinpoint into a unit that does not split cleanly is never CONFERRING (C10-R (iii)).
     readings.push({
@@ -406,8 +559,17 @@ function readUnit(unit: CiteTargetUnit, act: ActorPowerAct): { classification: C
 }
 
 /** Classifies one unit by its own body text for the asked act (paragraph by paragraph). */
-export function classifyCiteTarget(unit: CiteTargetUnit, act: ActorPowerAct): CiteTargetClassification {
-  return readUnit(unit, act).classification;
+export function classifyCiteTarget(unit: CiteTargetUnit, act: ActorPowerAct, qualified = false): CiteTargetClassification {
+  return readUnit(unit, act, qualified === true).classification;
+}
+
+/** Qualified condition: the stepped-over grant a unit's chosen clause was read through, or null. Off unless qualified is true. */
+export function steppedOverOf(unit: CiteTargetUnit, act: ActorPowerAct, qualified = false): SteppedOver | null {
+  if (qualified !== true) return null;
+  const { classification, readings } = readUnit(unit, act, true);
+  if (classification.class !== "conferring" || !classification.granteeMatch) return null;
+  const chosen = readings.find((reading) => reading.label === classification.paragraph);
+  return chosen?.clause?.steppedOver ?? null;
 }
 
 /**
@@ -420,13 +582,15 @@ export function citeTargetStop(input: {
   candidates: readonly CiteTargetUnit[];
   after: readonly CiteTargetUnit[];
   primaryId?: string | null;
+  qualified?: boolean;
 }): CiteTargetStop | null {
+  const mode: ReadingMode = input.qualified === true;
   if (input.before.length === 0 && input.after.length > 0) return "stop7_non_serve";
   if (input.after.length === 0) return null;
   const candidateIds = new Set(input.candidates.map((unit) => unit.sectionId));
   const primary = input.after.find((unit) => unit.sectionId === input.primaryId) ?? input.after[0];
   if (!candidateIds.has(primary.sectionId)) return "stop3_outside_candidates";
-  const primaryClass = classifyCiteTarget(primary, input.act);
+  const primaryClass = classifyCiteTarget(primary, input.act, mode);
   if (primaryClass.reason === "revoked") return "stop6_revoked";
   if (primaryClass.reason === "verb_without_object") return "stop2_verb_without_object";
   if (primaryClass.class === "different_aspect") return "stop1_different_aspect";
@@ -434,7 +598,7 @@ export function citeTargetStop(input: {
   for (const unit of input.after) {
     if (unit.sectionId === primary.sectionId) continue;
     if (!candidateIds.has(unit.sectionId)) return "coserve_outside_candidates";
-    const unitClass = classifyCiteTarget(unit, input.act);
+    const unitClass = classifyCiteTarget(unit, input.act, mode);
     if (unitClass.reason === "revoked") return "stop6_revoked";
     if (unitClass.class === "different_aspect") return "stop1_different_aspect";
     if (unitClass.class !== "conferring") return "coserve_not_conferring";
@@ -464,8 +628,8 @@ function countMon5(monitor: CiteTargetMonitor, reason: CiteTargetMon5Reason, lab
  * word) in an OTHER paragraph: dropping it drops a qualification. A DIFFERENT-ASPECT or revoked
  * paragraph is demoted, not a qualification.
  */
-function carriesQualification(unit: CiteTargetUnit, act: ActorPowerAct): boolean {
-  return readUnit(unit, act).readings.some((reading) => reading.class === "other" && reading.reason !== "revoked" && reading.carriesAct);
+function carriesQualification(unit: CiteTargetUnit, act: ActorPowerAct, mode: ReadingMode): boolean {
+  return readUnit(unit, act, mode).readings.some((reading) => reading.class === "other" && reading.reason !== "revoked" && reading.carriesAct);
 }
 
 /**
@@ -493,7 +657,29 @@ export function applyCiteTargetRule<T extends CiteTargetUnit>(input: {
   served: readonly T[];
   candidates: readonly T[];
   allowSwapIn?: boolean;
+  /** Offline qualified-condition trial: the caller's request-scoped selector. Off when absent. */
+  qualifiedCondition?: boolean;
 }): CiteTargetResult<T> {
+  const baseline = applyCiteTargetRuleOnce(input, false);
+  // Qualified condition: only a baseline withhold is tried again with the stepped-over reading. A baseline serve is returned as is.
+  if (input.qualifiedCondition !== true || !baseline.applies || baseline.authorities.length > 0 || !baseline.act) return baseline;
+  const act = baseline.act;
+  if (act.namedActorStem === null) return baseline;
+  const recovered = applyCiteTargetRuleOnce(input, true);
+  if (recovered.authorities.length === 0 || !recovered.primaryId) return baseline;
+  const primary = recovered.authorities.find((unit) => unit.sectionId === recovered.primaryId);
+  if (!primary || !steppedOverOf(primary, act, true)) return baseline;
+  // Every recovered unit must be the far-side holder of the asked act; nothing else is carried in.
+  if (recovered.authorities.some((unit) => !steppedOverOf(unit, act, true))) return baseline;
+  return { ...recovered, label: "qualified", qualified: true };
+}
+
+function applyCiteTargetRuleOnce<T extends CiteTargetUnit>(input: {
+  question: string;
+  served: readonly T[];
+  candidates: readonly T[];
+  allowSwapIn?: boolean;
+}, mode: ReadingMode): CiteTargetResult<T> {
   const act = parseActorPowerQuestion(input.question);
   const served = [...input.served];
   if (!act) {
@@ -511,7 +697,7 @@ export function applyCiteTargetRule<T extends CiteTargetUnit>(input: {
     if (!pool.some((item) => item.sectionId === unit.sectionId)) pool.push(unit);
   }
   const candidateIds = new Set(input.candidates.map((unit) => unit.sectionId));
-  const read = new Map(pool.map((unit) => [unit.sectionId, readUnit(unit, act)]));
+  const read = new Map(pool.map((unit) => [unit.sectionId, readUnit(unit, act, mode)]));
   const classOf = (unit: T) => (read.get(unit.sectionId) as ReturnType<typeof readUnit>).classification;
   const demoted = pool.filter((unit) => classOf(unit).class === "different_aspect");
   for (const unit of demoted) monitor.demoted[unit.citationLabel] = (monitor.demoted[unit.citationLabel] ?? 0) + 1;
@@ -547,7 +733,7 @@ export function applyCiteTargetRule<T extends CiteTargetUnit>(input: {
   const authorities = servedIds.has(primary.sectionId)
     ? served.filter((unit) => keep.has(unit.sectionId))
     : [primary, ...coServed];
-  const stop = citeTargetStop({ act, before: served, candidates: input.candidates, after: authorities, primaryId: primary.sectionId });
+  const stop = citeTargetStop({ act, before: served, candidates: input.candidates, after: authorities, primaryId: primary.sectionId, qualified: mode });
   if (stop) return withhold(stop);
 
   // Qualifications. Carried ones travel in a served unit; any other one labels the answer partial.
@@ -585,7 +771,7 @@ export function applyCiteTargetRule<T extends CiteTargetUnit>(input: {
   for (const unit of served) {
     if (servedNow.has(unit.sectionId)) continue;
     countMon5(monitor, "trimmed_to_conferring", unit.citationLabel);
-    if (baseLabel(unit.citationLabel) !== primaryBase && carriesQualification(unit, act)) raise("dropped_qualification", false);
+    if (baseLabel(unit.citationLabel) !== primaryBase && carriesQualification(unit, act, mode)) raise("dropped_qualification", false);
   }
   for (const flag of flags.keys()) monitor.flags[flag] = 1;
   const label: CiteTargetLabel = flags.size === 0 ? "full" : [...flags.values()].every(Boolean) ? "qualified" : "partial";
@@ -626,17 +812,19 @@ export function citeTargetLatePass<T extends CiteTargetUnit>(input: {
   candidates: readonly T[];
   after: readonly T[];
   primaryId: string | null;
+  qualified?: boolean;
 }): { authorities: T[]; dropped: T[]; partial: boolean; stop: CiteTargetStop | null } {
+  const mode: ReadingMode = input.qualified === true;
   const ruledIds = new Set(input.ruled.map((unit) => unit.sectionId));
   const dropped: T[] = [];
   const kept: T[] = [];
   for (const unit of input.after) {
-    if (!ruledIds.has(unit.sectionId) && classifyCiteTarget(unit, input.act).class !== "conferring") dropped.push(unit);
+    if (!ruledIds.has(unit.sectionId) && classifyCiteTarget(unit, input.act, mode).class !== "conferring") dropped.push(unit);
     else kept.push(unit);
   }
-  const partial = dropped.some((unit) => carriesQualification(unit, input.act));
+  const partial = dropped.some((unit) => carriesQualification(unit, input.act, mode));
   if (kept.length === 0) return { authorities: [], dropped, partial, stop: null };
-  const stop = citeTargetStop({ act: input.act, before: input.before, candidates: input.candidates, after: kept, primaryId: input.primaryId });
+  const stop = citeTargetStop({ act: input.act, before: input.before, candidates: input.candidates, after: kept, primaryId: input.primaryId, qualified: mode });
   return stop ? { authorities: [], dropped, partial, stop } : { authorities: kept, dropped, partial, stop: null };
 }
 
