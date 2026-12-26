@@ -24,5 +24,9 @@
   "duration": ["day", "month", "time", "hour", "minute", "week"],
   "condition": ["law", "leave"],
   "limit": ["end"],
-  "direct": ["by"]
+  "direct": ["by"],
+  "gerund_adjunct": ["during", "after", "before", "until", "without", "within"],
+  "gerund_adjunct_when_head": ["with"],
+  "gerund_adjunct_heads": ["leave"],
+  "gerund_selected": [{"verb": "look", "relation": "after"}, {"verb": "go", "relation": "after"}, {"verb": "take", "relation": "after"}, {"verb": "seek", "relation": "after"}, {"verb": "ask", "relation": "after"}, {"verb": "run", "relation": "after"}, {"verb": "name", "relation": "after"}, {"verb": "enquire", "relation": "after"}, {"verb": "inquire", "relation": "after"}, {"verb": "chase", "relation": "after"}, {"verb": "appear", "relation": "before"}, {"verb": "come", "relation": "before"}, {"verb": "bring", "relation": "before"}, {"verb": "do", "relation": "without"}, {"verb": "go", "relation": "without"}, {"verb": "fall", "relation": "within"}]
 }

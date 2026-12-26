@@ -201,6 +201,10 @@ type ComplementLists = {
   possessor?: string[];
   direct?: string[];
   limit?: string[];
+  gerund_adjunct?: string[];
+  gerund_adjunct_when_head?: string[];
+  gerund_adjunct_heads?: string[];
+  gerund_selected?: { verb: string; relation: string }[];
 };
 
 let complementLists: ComplementLists | null = null;
@@ -2180,6 +2184,7 @@ function noteUnlisted(tokens: DepToken[], root: DepToken, circumstances: Circums
       if (!object) continue;
       const phrase = depPhrase(tokens, object);
       if (depForum(phrase, catalog, true) || listedPlace(phrase.head, catalog)) continue;
+      if (clause.dep === "conj" && process.env.OPEN_ORDER_AUTHORITY_RECOVERY === "1" && ownedElsewhere(tokens, prep, readingPredicate(tokens, root))) continue;
       const added = { relation: depLemma(prep), predicate: null, noun_phrases: [phrase], forum: null, voteKind: null, voteClosed: false, occurring: false, unlisted: true, occurrence: object.i };
       used.add(prep.i);
       used.add(object.i);
@@ -2303,11 +2308,26 @@ function carryQuestionOccurrences(tokens: DepToken[], root: DepToken, circumstan
     const gerund = object.pos === "VERB" || object.tag === "VBG";
     if (gerund) {
       const nominal = (tok: DepToken | undefined) => Boolean(tok && (tok.pos === "NOUN" || tok.pos === "PROPN" || tok.pos === "NUM"));
+      const host = tokens[prep.head];
+      const adjunctPrep = (innerPrep: DepToken, reached: DepToken): boolean => {
+        const relation = depLemma(innerPrep);
+        const lists = complementCatalog();
+        const selected = (lists.gerund_selected ?? []).some((item) => item.relation === relation && sameLemma(item.verb, depLemma(object)));
+        if (!selected && (lists.gerund_adjunct ?? []).includes(relation)) return true;
+        if (!selected && (lists.gerund_adjunct_when_head ?? []).includes(relation) && (lists.gerund_adjunct_heads ?? []).some((head) => sameLemma(head, depLemma(reached)))) return true;
+        if (!host) return false;
+        return depKids(tokens, host.i).some((sibling) => {
+          if (sibling.i === prep.i || sibling.dep !== "prep" || depLemma(sibling) !== relation) return false;
+          const held = depKids(tokens, sibling.i).find((child) => child.dep === "pobj");
+          return Boolean(held && sameLemma(depLemma(held), depLemma(reached)));
+        });
+      };
       const inner = depKids(tokens, object.i).find((tok) => {
         if ((tok.dep === "dobj" || tok.dep === "obj" || tok.dep === "nsubjpass") && nominal(tok)) return true;
         if (tok.dep !== "prep") return false;
         const reached = depKids(tokens, tok.i).find((child) => child.dep === "pobj");
-        return nominal(reached);
+        if (!reached || !(nominal(reached) || reached.pos === "PRON")) return false;
+        return !adjunctPrep(tok, reached);
       });
       if (!inner) continue;
       let present = false;
