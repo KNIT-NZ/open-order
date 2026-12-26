@@ -1883,7 +1883,7 @@ function frontedAside(reading: Reading): boolean {
 function coveredObjects(term: TermEntry, reading: Reading, catalog: Catalog): boolean {
   const heads = askingHeads(reading, false);
   if (reading.predicate?.voice === "passive" || reading.predicate?.voice === "nominal") heads.push(...phraseHeads(reading.subject || undefined));
-  const aside = frontedAside(reading) ? phraseHeads(reading.subject || undefined).filter((head) => !reading.objects.some((object) => near(object.head, head) || contentModifiers(object).some((modifier) => near(modifier, head)))) : [];
+  const aside = frontedAside(reading) ? phraseHeads(reading.subject || undefined) : [];
   const usable = aside.length ? heads.filter((head) => !aside.some((skip) => near(head, skip))) : heads;
   const bare = catalog.wholeForum;
   return term.objects.every((object) => {
@@ -2363,6 +2363,16 @@ function withoutIncidental(reading: LooseReading, quotes: string[]): string {
   return text;
 }
 
+const RELATIVE_AUX = new Set(["is", "are", "was", "were", "be", "been", "being", "has", "have", "had"]);
+
+function followingWord(text: string, at: number): string {
+  let cursor = at;
+  while (cursor < text.length && text[cursor] === " ") cursor += 1;
+  let end = cursor;
+  while (end < text.length && text[end] !== " ") end += 1;
+  return text.slice(cursor, end);
+}
+
 function blankRelatives(text: string): string {
   const marks = [" which ", " who ", " whom ", " whose "];
   let out = text.toLowerCase();
@@ -2376,6 +2386,11 @@ function blankRelatives(text: string): string {
         at = found;
         length = mark.length;
       }
+    }
+    const that = out.indexOf(" that ", cursor);
+    if (that >= 0 && RELATIVE_AUX.has(followingWord(out, that + 6)) && (at < 0 || that < at)) {
+      at = that;
+      length = 6;
     }
     if (at < 0) break;
     let end = out.length;
@@ -2412,7 +2427,7 @@ function contentThat(text: string): boolean {
   if (!body.startsWith("that ")) return false;
   if (body.includes(" which ") || body.includes(" who ") || body.includes(" whom ")) return false;
   const first = body.slice(5).split(" ")[0] || "";
-  return first !== "is" && first !== "are" && first !== "was" && first !== "were" && first !== "be" && first !== "been" && first !== "being" && first !== "has" && first !== "have" && first !== "had";
+  return !RELATIVE_AUX.has(first);
 }
 
 function inflectedPredicate(form: string, catalog: Catalog): string {
@@ -2428,8 +2443,9 @@ function inflectedPredicate(form: string, catalog: Catalog): string {
 function followingPredicates(text: string, catalog: Catalog): string[] {
   const found: string[] = [];
   for (const form of splitWords(text)) {
-    const predicate = inflectedPredicate(form, catalog);
-    if (predicate) found.push(predicate);
+    const inflected = inflectedPredicate(form, catalog);
+    if (inflected) found.push(inflected);
+    else if (catalog.predicates.has(form)) found.push(form);
   }
   return found;
 }

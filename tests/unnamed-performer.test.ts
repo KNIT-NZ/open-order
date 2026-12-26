@@ -71,6 +71,12 @@ const TWO_ACTORS = "Synthetic compound member and minister adjourn the House?";
 const BILL_MEMBER = "Synthetic member bill amend a motion?";
 const AMENDMENT_NOMINAL = "Synthetic amendment amend a motion?";
 const SUSPEND_MEMBER = "Synthetic does one suspend the member from the service of the House?";
+const BARE_USE = "Synthetic does use a visual aid?";
+const BARE_OFFICIATE = "Synthetic does officiate in a debate?";
+const GERUND_TABLE = "Synthetic does table a document?";
+const GERUND_ENSURE = "Synthetic does ensure a financial veto complies?";
+const FRONT_COPIED = "Synthetic amendment is amended a motion?";
+const CONTENT_ORDER = "Synthetic does order strangers to withdraw?";
 
 function compoundBefore(lemma: string, pos = "NOUN", leading: { lemma: string; dep: string }[] = []): Token[] {
   const noun = 1 + leading.length;
@@ -251,6 +257,54 @@ const questions = [
     token(9, "House", "House", "PROPN", "NNP", "pobj", 7, "Number=Sing"),
     token(10, "?", "?", "PUNCT", ".", "punct", 1, "PunctType=Peri"),
   ] },
+  { question: BARE_USE, tokens: [
+    token(0, "Does", "do", "AUX", "VBZ", "aux", 1, "VerbForm=Fin"),
+    token(1, "use", "use", "VERB", "VB", "ROOT", 1, "VerbForm=Inf"),
+    token(2, "a", "a", "DET", "DT", "det", 4, "Definite=Ind|PronType=Art"),
+    token(3, "visual", "visual", "ADJ", "JJ", "amod", 4, "Degree=Pos"),
+    token(4, "aid", "aid", "NOUN", "NN", "dobj", 1, "Number=Sing"),
+    token(5, "?", "?", "PUNCT", ".", "punct", 1, "PunctType=Peri"),
+  ] },
+  { question: BARE_OFFICIATE, tokens: [
+    token(0, "Does", "do", "AUX", "VBZ", "aux", 1, "VerbForm=Fin"),
+    token(1, "officiate", "officiate", "VERB", "VB", "ROOT", 1, "VerbForm=Inf"),
+    token(2, "in", "in", "ADP", "IN", "prep", 1),
+    token(3, "a", "a", "DET", "DT", "det", 4, "Definite=Ind|PronType=Art"),
+    token(4, "debate", "debate", "NOUN", "NN", "pobj", 2, "Number=Sing"),
+    token(5, "?", "?", "PUNCT", ".", "punct", 1, "PunctType=Peri"),
+  ] },
+  { question: GERUND_TABLE, tokens: [
+    token(0, "Does", "do", "AUX", "VBZ", "aux", 1, "VerbForm=Fin"),
+    token(1, "table", "table", "VERB", "VB", "ROOT", 1, "VerbForm=Inf"),
+    token(2, "a", "a", "DET", "DT", "det", 3, "Definite=Ind|PronType=Art"),
+    token(3, "document", "document", "NOUN", "NN", "dobj", 1, "Number=Sing"),
+    token(4, "?", "?", "PUNCT", ".", "punct", 1, "PunctType=Peri"),
+  ] },
+  { question: GERUND_ENSURE, tokens: [
+    token(0, "Does", "do", "AUX", "VBZ", "aux", 1, "VerbForm=Fin"),
+    token(1, "ensure", "ensure", "VERB", "VB", "ROOT", 1, "VerbForm=Inf"),
+    token(2, "a", "a", "DET", "DT", "det", 4, "Definite=Ind|PronType=Art"),
+    token(3, "financial", "financial", "ADJ", "JJ", "amod", 4, "Degree=Pos"),
+    token(4, "veto", "veto", "NOUN", "NN", "dobj", 1, "Number=Sing"),
+    token(5, "complies", "comply", "VERB", "VBZ", "ccomp", 1, "VerbForm=Fin"),
+    token(6, "?", "?", "PUNCT", ".", "punct", 1, "PunctType=Peri"),
+  ] },
+  { question: FRONT_COPIED, tokens: [
+    token(0, "Amendment", "amendment", "NOUN", "NN", "nsubjpass", 2, "Number=Sing"),
+    token(1, "is", "be", "AUX", "VBZ", "auxpass", 2, "VerbForm=Fin"),
+    token(2, "amended", "amend", "VERB", "VBN", "ROOT", 2, "VerbForm=Part"),
+    token(3, "a", "a", "DET", "DT", "det", 4, "Definite=Ind|PronType=Art"),
+    token(4, "motion", "motion", "NOUN", "NN", "dobj", 2, "Number=Sing"),
+    token(5, "?", "?", "PUNCT", ".", "punct", 2, "PunctType=Peri"),
+  ] },
+  { question: CONTENT_ORDER, tokens: [
+    token(0, "Does", "do", "AUX", "VBZ", "aux", 1, "VerbForm=Fin"),
+    token(1, "order", "order", "VERB", "VB", "ROOT", 1, "VerbForm=Inf"),
+    token(2, "strangers", "stranger", "NOUN", "NNS", "dobj", 1, "Number=Plur"),
+    token(3, "to", "to", "PART", "TO", "aux", 4),
+    token(4, "withdraw", "withdraw", "VERB", "VB", "xcomp", 1, "VerbForm=Inf"),
+    token(5, "?", "?", "PUNCT", ".", "punct", 1, "PunctType=Peri"),
+  ] },
   { question: SHELL, tokens: [
     token(0, "Does", "do", "AUX", "VBZ", "aux", 1, "VerbForm=Fin"),
     token(1, "move", "move", "VERB", "VB", "ROOT", 1, "VerbForm=Inf"),
@@ -329,6 +383,7 @@ test("an active reading with no performer keeps the asked act, and a named misma
       const answered = read(GIVE_ANSWER);
       assert.ok(answered.acts.includes("pa-182"), label);
       assert.ok(answered.units.includes("199/4"), label);
+      assert.equal(answered.units.includes("SO 100"), false, label);
       assert.ok(read(REPORT).units.includes("80/2"), label);
       assert.ok(read(ACKNOWLEDGE).units.includes("SO 86"), label);
       const answeredFor = read(ANSWER_FOR);
@@ -353,6 +408,12 @@ test("an active reading with no performer keeps the asked act, and a named misma
       assert.ok(suspended.acts.includes("pa-386"), label);
       assert.ok(suspended.units.includes("SO 92"), label);
       assert.equal(suspended.units.includes("SO 94"), false, label);
+      assert.ok(read(BARE_USE).units.includes("61/5"), label);
+      assert.ok(read(BARE_OFFICIATE).units.includes("7/1"), label);
+      assert.ok(read(GERUND_TABLE).units.includes("160/6"), label);
+      assert.ok(read(GERUND_ENSURE).units.includes("139/2"), label);
+      assert.equal(read(FRONT_COPIED).acts.includes("pa-09"), false, label);
+      assert.ok(read(CONTENT_ORDER).units.includes("SO 42"), label);
     }
     process.env[PARSER_ENV] = "false";
     delete process.env[EXTRA_ENV];
