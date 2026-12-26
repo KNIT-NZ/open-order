@@ -168,6 +168,45 @@ test("the structure check keeps a faithful claim and withholds each named struct
     assert.equal(check("The Speaker must suspend the sitting except during a division", prayers).ok, false);
     assert.equal(check("The Speaker must suspend the sitting except during a division and after prayers", prayers).ok, true);
 
+    const yesterday = "The information provided yesterday is confidential if members agree.";
+    assert.equal(check("The information provided yesterday is confidential if members agree", yesterday).ok, true);
+    assert.equal(check("The information is confidential if members agree", yesterday).ok, true);
+    assert.equal(check("The information provided yesterday is confidential", yesterday).ok, false);
+    const quiet = "The papers, provided quietly, are confidential if members agree.";
+    assert.equal(check("The papers are confidential if members agree", quiet).ok, true);
+
+    const rises = "The House rises provided the Speaker adjourns and suspends the sitting.";
+    assert.equal(check("The House rises", rises).ok, false);
+    assert.equal(check("The House rises provided the Speaker adjourns and suspends the sitting", rises).ok, true);
+    const acts = "The Clerk must act provided the Speaker adjourns and suspends the sitting.";
+    assert.equal(check("The Clerk must act", acts).ok, false);
+    assert.equal(check("The Clerk provided the papers", "The Clerk provided the papers.").ok, true);
+
+    const inverted = "The Speaker must suspend the sitting, provided arises grave disorder.";
+    assert.equal(check("The Speaker must suspend the sitting", inverted).ok, false);
+    assert.equal(check("The Speaker must suspend the sitting, provided arises grave disorder", inverted).ok, true);
+    const being = "The Speaker must suspend the sitting, provided being necessary.";
+    assert.equal(check("The Speaker must suspend the sitting", being).ok, false);
+    assert.equal(check("The Speaker must suspend the sitting, provided being necessary", being).ok, true);
+
+    const decides = "The Clerk must act provided the Speaker decides to adjourn and to suspend.";
+    assert.equal(check("The Clerk must act provided the Speaker decides to adjourn", decides).ok, false);
+    assert.equal(check("The Clerk must act provided the Speaker decides to adjourn and to suspend", decides).ok, true);
+    const behaves = "The member must withdraw provided the member behaves badly and offensively.";
+    assert.equal(check("The member must withdraw provided the member behaves badly", behaves).ok, false);
+
+    const division = "The division continues if members request a vote and a division.";
+    assert.equal(check("The division continues if members request a vote", division).ok, false);
+    const report = "The Speaker must table the papers if members request a report and the papers.";
+    assert.equal(check("The Speaker must table the papers if members request a report", report).ok, false);
+    const disorderly = "A disorderly member must withdraw if the member is offensive and disorderly.";
+    assert.equal(check("A disorderly member must withdraw if the member is offensive", disorderly).ok, false);
+    const committee = "The committee sits except during prayers and a committee.";
+    assert.equal(check("The committee sits except during prayers", committee).ok, false);
+    const pronouns = "The Clerk must act if the Speaker asks them and us.";
+    assert.equal(check("The Clerk must act if the Speaker asks them", pronouns).ok, false);
+    assert.equal(check("The Clerk must act if the Speaker asks them and us", pronouns).ok, true);
+
     const whenever = "The Speaker is responsible for ruling whenever any question arises as to the interpretation of a Standing Order.";
     assert.equal(check(whenever.slice(0, -1), whenever).ok, true);
     const where = "If the Government intends for the treaty to be implemented through a bill, the committee must draw this to the attention of the House.";
