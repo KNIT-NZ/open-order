@@ -14,7 +14,9 @@
   "demonstrative": ["this", "these"],
   "narrowing": ["adjective", "nominal"],
   "classing": ["adjective", "nominal", "relative"],
-  "copula": ["be", "act", "serve"],
+  "copula": ["be", "act"],
+  "open": ["on", "from"],
+  "possessor": ["of", "possessive"],
   "conflict": ["adjective", "nominal", "numeral"],
   "measure": ["numeral"],
   "duration": ["day", "month", "time", "hour", "minute", "week"]

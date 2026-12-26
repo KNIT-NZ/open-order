@@ -14,7 +14,7 @@ import { structuredAskedActs } from "../lib/ai/structured-authority";
 const PARSER_ENV = "OPEN_ORDER_DEPENDENCY_PARSER";
 
 type Tok = { i: number; text: string; lemma: string; pos: string; tag: string; dep: string; head: number; morph: string };
-type Expectation = { question: string; label: string; governs: boolean; tokens: Tok[] };
+type Expectation = { question: string; label: string; governs: boolean; tokens: Tok[]; treeOnly?: boolean };
 
 const noPlanner = { action: null, verb: null, object: null };
 const token = (i: number, text: string, lemma: string, pos: string, tag: string, dep: string, head: number, morph = ""): Tok =>
@@ -200,11 +200,11 @@ const register: Tok[] = [
 const supplied: Expectation[] = [
   { question: "Is the Mace laid?", label: "SO 22", governs: true, tokens: laid },
   { question: "The Mace is laid upon the dais.", label: "SO 22", governs: false, tokens: dais },
-  { question: "Must a debate be completed?", label: "SO 349", governs: true, tokens: debate },
+  { question: "Must a debate be completed?", label: "SO 349", governs: false, tokens: debate },
   { question: "Does the Speaker direct the ayes?", label: "SO 148", governs: true, tokens: ayes },
-  { question: "May a transcript of evidence be tabled?", label: "102/1", governs: true, tokens: transcript },
+  { question: "May a transcript of evidence be tabled?", label: "102/1", governs: false, tokens: transcript },
   { question: "Does the Speaker convene a Business Committee?", label: "SO 77", governs: false, tokens: committee },
-  { question: "Do the bells ring?", label: "SO 149", governs: false, tokens: bells },
+  { question: "Do the bells ring?", label: "SO 149", governs: true, tokens: bells },
   { question: "May a bill be introduced?", label: "SO 292", governs: false, tokens: introduced },
   { question: "Must an amendment be delivered in writing?", label: "SO 125", governs: false, tokens: amendment },
   { question: "Must the mover deliver an amendment in writing?", label: "SO 125", governs: true, tokens: mover },
@@ -213,6 +213,127 @@ const supplied: Expectation[] = [
   { question: "If two members are nominated for election as Speaker, is the election decided?", label: "SO 19", governs: false, tokens: election },
   { question: "If two members are nominated for election as Speaker, is the election decided by a personal vote?", label: "SO 19", governs: true, tokens: personal },
   { question: "Must the register of pecuniary interests be maintained?", label: "Appendix B cl 14", governs: true, tokens: register },
+  { question: "May a Standing Order be suspended?", label: "SO 4", governs: true, tokens: [
+    token(0, "May", "may", "AUX", "MD", "aux", 4), token(1, "a", "a", "DET", "DT", "det", 3),
+    token(2, "Standing", "standing", "ADJ", "JJ", "amod", 3), token(3, "Order", "order", "NOUN", "NN", "nsubjpass", 4),
+    token(4, "suspended", "suspend", "VERB", "VBN", "ROOT", 4, "VerbForm=Part"), token(5, "be", "be", "AUX", "VB", "auxpass", 4),
+  ] },
+  { question: "Must a determination be circulated?", label: "SO 81", governs: true, tokens: [
+    token(0, "Must", "must", "AUX", "MD", "aux", 4), token(1, "a", "a", "DET", "DT", "det", 2),
+    token(2, "determination", "determination", "NOUN", "NN", "nsubjpass", 4), token(3, "be", "be", "AUX", "VB", "auxpass", 4),
+    token(4, "circulated", "circulate", "VERB", "VBN", "ROOT", 4, "VerbForm=Part"),
+  ] },
+  { question: "May a member speak again?", label: "SO 111", governs: false, tokens: [
+    token(0, "May", "may", "AUX", "MD", "aux", 3), token(1, "a", "a", "DET", "DT", "det", 2),
+    token(2, "member", "member", "NOUN", "NN", "nsubj", 3), token(3, "speak", "speak", "VERB", "VB", "ROOT", 3),
+    token(4, "again", "again", "ADV", "RB", "advmod", 3),
+  ] },
+  { question: "May a member speak again to explain a material part?", label: "SO 111", governs: true, tokens: [
+    token(0, "May", "may", "AUX", "MD", "aux", 3), token(1, "a", "a", "DET", "DT", "det", 2),
+    token(2, "member", "member", "NOUN", "NN", "nsubj", 3), token(3, "speak", "speak", "VERB", "VB", "ROOT", 3),
+    token(4, "again", "again", "ADV", "RB", "advmod", 3), token(5, "to", "to", "ADP", "IN", "prep", 3),
+    token(6, "explain", "explain", "VERB", "VB", "pcomp", 5), token(7, "a", "a", "DET", "DT", "det", 9),
+    token(8, "material", "material", "ADJ", "JJ", "amod", 9), token(9, "part", "part", "NOUN", "NN", "dobj", 6),
+  ] },
+  { question: "May a motion be moved?", label: "SO 347", governs: false, tokens: [
+    token(0, "May", "may", "AUX", "MD", "aux", 3), token(1, "a", "a", "DET", "DT", "det", 2),
+    token(2, "motion", "motion", "NOUN", "NN", "nsubjpass", 3), token(3, "moved", "move", "VERB", "VBN", "ROOT", 3, "VerbForm=Part"),
+    token(4, "be", "be", "AUX", "VB", "auxpass", 3),
+  ] },
+  { question: "May a motion be moved to change a Vote?", label: "SO 347", governs: true, treeOnly: true, tokens: [
+    token(0, "May", "may", "AUX", "MD", "aux", 3), token(1, "a", "a", "DET", "DT", "det", 2),
+    token(2, "motion", "motion", "NOUN", "NN", "nsubjpass", 3), token(3, "moved", "move", "VERB", "VBN", "ROOT", 3, "VerbForm=Part"),
+    token(4, "be", "be", "AUX", "VB", "auxpass", 3), token(5, "to", "to", "ADP", "IN", "prep", 3),
+    token(6, "change", "change", "VERB", "VB", "pcomp", 5), token(7, "a", "a", "DET", "DT", "det", 8),
+    token(8, "Vote", "vote", "NOUN", "NN", "dobj", 6),
+  ] },
+  { question: "May an urgent debate be allowed?", label: "217/4", governs: false, tokens: [
+    token(0, "May", "may", "AUX", "MD", "aux", 4), token(1, "an", "a", "DET", "DT", "det", 3),
+    token(2, "urgent", "urgent", "ADJ", "JJ", "amod", 3), token(3, "debate", "debate", "NOUN", "NN", "nsubjpass", 4),
+    token(4, "allowed", "allow", "VERB", "VBN", "ROOT", 4, "VerbForm=Part"), token(5, "be", "be", "AUX", "VB", "auxpass", 4),
+  ] },
+  { question: "Is the Hansard report edited?", label: "5/4", governs: true, tokens: [
+    token(0, "Is", "be", "AUX", "VBZ", "auxpass", 4), token(1, "the", "the", "DET", "DT", "det", 3),
+    token(2, "Hansard", "hansard", "PROPN", "NNP", "compound", 3), token(3, "report", "report", "NOUN", "NN", "nsubjpass", 4),
+    token(4, "edited", "edit", "VERB", "VBN", "ROOT", 4, "VerbForm=Part"),
+  ] },
+  { question: "May a member use a visual aid?", label: "SO 113", governs: true, tokens: [
+    token(0, "May", "may", "AUX", "MD", "aux", 3), token(1, "a", "a", "DET", "DT", "det", 2),
+    token(2, "member", "member", "NOUN", "NN", "nsubj", 3), token(3, "use", "use", "VERB", "VB", "ROOT", 3),
+    token(4, "a", "a", "DET", "DT", "det", 6), token(5, "visual", "visual", "ADJ", "JJ", "amod", 6),
+    token(6, "aid", "aid", "NOUN", "NN", "dobj", 3),
+  ] },
+  { question: "Must a member reply to a written question?", label: "209/5", governs: true, treeOnly: true, tokens: [
+    token(0, "Must", "must", "AUX", "MD", "aux", 3), token(1, "a", "a", "DET", "DT", "det", 2),
+    token(2, "member", "member", "NOUN", "NN", "nsubj", 3), token(3, "reply", "reply", "VERB", "VB", "ROOT", 3),
+    token(4, "to", "to", "ADP", "IN", "prep", 3), token(5, "a", "a", "DET", "DT", "det", 7),
+    token(6, "written", "written", "ADJ", "JJ", "amod", 7), token(7, "question", "question", "NOUN", "NN", "pobj", 4),
+  ] },
+  { question: "Must a member reply to a written question before Friday?", label: "209/5", governs: false, treeOnly: true, tokens: [
+    token(0, "Must", "must", "AUX", "MD", "aux", 3), token(1, "a", "a", "DET", "DT", "det", 2),
+    token(2, "member", "member", "NOUN", "NN", "nsubj", 3), token(3, "reply", "reply", "VERB", "VB", "ROOT", 3),
+    token(4, "to", "to", "ADP", "IN", "prep", 3), token(5, "a", "a", "DET", "DT", "det", 7),
+    token(6, "written", "written", "ADJ", "JJ", "amod", 7), token(7, "question", "question", "NOUN", "NN", "pobj", 4),
+    token(8, "before", "before", "ADP", "IN", "prep", 3), token(9, "Friday", "friday", "NOUN", "NN", "pobj", 8),
+  ] },
+  { question: "Does a member record the members present?", label: "SO 38", governs: false, tokens: [
+    token(0, "Does", "do", "AUX", "VBZ", "aux", 3), token(1, "a", "a", "DET", "DT", "det", 2),
+    token(2, "member", "member", "NOUN", "NN", "nsubj", 3), token(3, "record", "record", "VERB", "VB", "ROOT", 3),
+    token(4, "the", "the", "DET", "DT", "det", 5), token(5, "members", "member", "NOUN", "NNS", "dobj", 3),
+    token(6, "present", "present", "ADJ", "JJ", "amod", 5),
+  ] },
+  { question: "Does the Clerk record the members present?", label: "SO 38", governs: true, tokens: [
+    token(0, "Does", "do", "AUX", "VBZ", "aux", 3), token(1, "the", "the", "DET", "DT", "det", 2),
+    token(2, "Clerk", "clerk", "PROPN", "NNP", "nsubj", 3), token(3, "record", "record", "VERB", "VB", "ROOT", 3),
+    token(4, "the", "the", "DET", "DT", "det", 5), token(5, "members", "member", "NOUN", "NNS", "dobj", 3),
+    token(6, "present", "present", "ADJ", "JJ", "amod", 5),
+  ] },
+  { question: "Does the Speaker present a bill for the Royal assent?", label: "SO 323", governs: false, tokens: [
+    token(0, "Does", "do", "AUX", "VBZ", "aux", 3), token(1, "the", "the", "DET", "DT", "det", 2),
+    token(2, "Speaker", "speaker", "PROPN", "NNP", "nsubj", 3), token(3, "present", "present", "VERB", "VB", "ROOT", 3),
+    token(4, "a", "a", "DET", "DT", "det", 5), token(5, "bill", "bill", "NOUN", "NN", "dobj", 3),
+    token(6, "for", "for", "ADP", "IN", "prep", 5), token(7, "the", "the", "DET", "DT", "det", 9),
+    token(8, "Royal", "royal", "ADJ", "JJ", "amod", 9), token(9, "assent", "assent", "NOUN", "NN", "pobj", 6),
+  ] },
+  { question: "May a member nominate a member for election as Speaker?", label: "SO 17", governs: true, treeOnly: true, tokens: [
+    token(0, "May", "may", "AUX", "MD", "aux", 3), token(1, "a", "a", "DET", "DT", "det", 2),
+    token(2, "member", "member", "NOUN", "NN", "nsubj", 3), token(3, "nominate", "nominate", "VERB", "VB", "ROOT", 3),
+    token(4, "a", "a", "DET", "DT", "det", 5), token(5, "member", "member", "NOUN", "NN", "dobj", 3),
+    token(6, "election", "election", "NOUN", "NN", "dobj", 3), token(7, "Speaker", "speaker", "NOUN", "NN", "dobj", 3),
+  ] },
+  { question: "Has a bill been passed?", label: "SO 322", governs: true, tokens: [
+    token(0, "Has", "have", "AUX", "VBZ", "aux", 4), token(1, "a", "a", "DET", "DT", "det", 2),
+    token(2, "bill", "bill", "NOUN", "NN", "nsubjpass", 4), token(3, "been", "be", "AUX", "VBN", "auxpass", 4),
+    token(4, "passed", "pass", "VERB", "VBN", "ROOT", 4, "VerbForm=Part"),
+  ] },
+  { question: "Does the committee report a bill to the House?", label: "80/2", governs: true, tokens: [
+    token(0, "Does", "do", "AUX", "VBZ", "aux", 3), token(1, "the", "the", "DET", "DT", "det", 2),
+    token(2, "committee", "committee", "NOUN", "NN", "nsubj", 3), token(3, "report", "report", "VERB", "VB", "ROOT", 3),
+    token(4, "a", "a", "DET", "DT", "det", 5), token(5, "bill", "bill", "NOUN", "NN", "dobj", 3),
+    token(6, "to", "to", "ADP", "IN", "prep", 3), token(7, "the", "the", "DET", "DT", "det", 8),
+    token(8, "House", "house", "PROPN", "NNP", "pobj", 6),
+  ] },
+  { question: "Is the Mace laid in the lobby?", label: "SO 22", governs: false, treeOnly: true, tokens: [
+    token(0, "Is", "be", "AUX", "VBZ", "auxpass", 3), token(1, "the", "the", "DET", "DT", "det", 2),
+    token(2, "Mace", "mace", "PROPN", "NNP", "nsubjpass", 3), token(3, "laid", "lay", "VERB", "VBN", "ROOT", 3, "VerbForm=Part"),
+    token(4, "in", "in", "ADP", "IN", "prep", 3), token(5, "the", "the", "DET", "DT", "det", 6),
+    token(6, "lobby", "lobby", "NOUN", "NN", "pobj", 4),
+  ] },
+  { question: "Will a document be made available on request?", label: "164/2", governs: true, tokens: [
+    token(0, "Will", "will", "AUX", "MD", "aux", 4), token(1, "a", "a", "DET", "DT", "det", 2),
+    token(2, "document", "document", "NOUN", "NN", "nsubjpass", 4), token(3, "be", "be", "AUX", "VB", "auxpass", 4),
+    token(4, "made", "make", "VERB", "VBN", "ROOT", 4, "VerbForm=Part"), token(5, "available", "available", "ADJ", "JJ", "oprd", 4),
+    token(6, "on", "on", "ADP", "IN", "prep", 4), token(7, "request", "request", "NOUN", "NN", "pobj", 6),
+  ] },
+  { question: "Is the report published?", label: "SO 253", governs: false, treeOnly: true, tokens: [
+    token(0, "Is", "be", "AUX", "VBZ", "auxpass", 3), token(1, "the", "the", "DET", "DT", "det", 2),
+    token(2, "report", "report", "NOUN", "NN", "nsubjpass", 3), token(3, "published", "publish", "VERB", "VBN", "ROOT", 3, "VerbForm=Part"),
+  ] },
+  { question: "Is a notice of motion referred?", label: "SO 330", governs: false, tokens: [
+    token(0, "Is", "be", "AUX", "VBZ", "auxpass", 5), token(1, "a", "a", "DET", "DT", "det", 2),
+    token(2, "notice", "notice", "NOUN", "NN", "nsubjpass", 5), token(3, "of", "of", "ADP", "IN", "prep", 2),
+    token(4, "motion", "motion", "NOUN", "NN", "pobj", 3), token(5, "referred", "refer", "VERB", "VBN", "ROOT", 5, "VerbForm=Part"),
+  ] },
 ];
 
 function parserReady(command: string): boolean {
@@ -237,7 +358,7 @@ test("an ordinary complement does not withhold the stored unit, and a limiting c
 
     if (ready) {
       for (const row of supplied) {
-        if (row.question.endsWith("personal vote?")) continue;
+        if (row.treeOnly || row.question.endsWith("personal vote?")) continue;
         assert.equal(governs(row.label, row.question), row.governs, row.question);
       }
     } else {
