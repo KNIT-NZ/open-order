@@ -8,7 +8,7 @@
 import catalog from "@/lib/ai/answer-fidelity-catalog.json";
 import { lemma, normaliseQuoteStrict } from "@/lib/ai/claim-support-verifier";
 import { citedSubitemText } from "@/lib/ai/claim-appeal";
-import { AUXILIARIES, CLOSED_CLASS, DETERMINERS, MODALS, NUMERALS, PREPOSITIONS, RELATIVES } from "@/lib/closed-class.js";
+import { ADVERBS, AUXILIARIES, CLOSED_CLASS, DETERMINERS, MODALS, NUMERALS, PREPOSITIONS, RELATIVES } from "@/lib/closed-class.js";
 import { citationTokenMatchesLabel, citationTokensInBrackets } from "@/lib/procedural-mechanisms.js";
 import { isStructuralHeading } from "@/lib/procedural-reasoning";
 
@@ -60,6 +60,7 @@ const NUMERAL = new Set<string>(NUMERALS);
 const MODAL = new Set<string>(MODALS);
 const AUX = new Set<string>(AUXILIARIES);
 const PREPOSITION = new Set<string>(PREPOSITIONS);
+const ADVERB = new Set<string>(ADVERBS);
 
 function phrases(list: readonly string[]): string[] {
   return [...list].sort((left, right) => right.length - left.length);
@@ -215,6 +216,14 @@ function firstContent(text: string): string {
 function lastContent(text: string): string {
   const list = tokens(text).filter((word) => !closed(word));
   return list[list.length - 1] ?? "";
+}
+
+function eventWord(arm: string): string {
+  const words = tokens(analyse(arm));
+  for (let index = 0; index < words.length; index += 1) {
+    if (verbLikeAt(words, index)) return canonical(words[index] ?? "");
+  }
+  return canonical(lastContent(arm));
 }
 
 function locateVerb(core: string, lead: string | null): { verb: string; subject: string } {
@@ -558,19 +567,17 @@ function ownPredicate(part: string): boolean {
   let inPrep = false;
   let complement = false;
   let inRelative = false;
+  let relativeVerb = false;
   for (let index = 0; index < words.length; index += 1) {
     const word = words[index] ?? "";
     if (RELATIVE.has(word)) {
       inRelative = true;
+      relativeVerb = false;
       continue;
     }
     if (PREPOSITION.has(word)) {
       inPrep = true;
       complement = false;
-      continue;
-    }
-    if (MODAL.has(word) || AUX.has(word)) {
-      if (!inRelative && !inPrep) return true;
       continue;
     }
     if (inPrep) {
@@ -581,7 +588,20 @@ function ownPredicate(part: string): boolean {
       }
       inPrep = false;
     }
-    if (inRelative) continue;
+    if (inRelative) {
+      const previous = words[index - 1] ?? "";
+      if (!relativeVerb) {
+        if (MODAL.has(word) || AUX.has(word) || verbLikeAt(words, index)) relativeVerb = true;
+        continue;
+      }
+      if ((AUX.has(previous) || MODAL.has(previous)) && (verbLikeAt(words, index) || AUX.has(word) || MODAL.has(word))) continue;
+      if (!verbLikeAt(words, index) && !MODAL.has(word) && !AUX.has(word)) continue;
+      inRelative = false;
+    }
+    if (MODAL.has(word) || AUX.has(word)) {
+      if (!inPrep) return true;
+      continue;
+    }
     if (!verbLikeAt(words, index)) continue;
     if (!words.slice(0, index).some((item) => !closed(item))) continue;
     const next = words[index + 1] ?? "";
@@ -1023,11 +1043,14 @@ function participleSpans(duty: string, verb: string): string[] {
   const ed = (word: string) => word.length > 4 && word.endsWith("ed");
   for (let index = Math.max(verbWord, objectHead) + 1; index < words.length; index += 1) {
     const word = words[index] ?? "";
-    const afterPerfect = words[index + 1] ?? "";
+    let looked = index + 1;
+    while (looked < words.length && (AUX.has(words[looked] ?? "") || ADVERB.has(words[looked] ?? ""))) looked += 1;
+    const afterPerfect = words[looked] ?? "";
     const perfectAuxiliaries = catalog.perfectAuxiliaries as readonly string[];
     const perfectAux = perfectAuxiliaries.includes(word);
+    const shortEd = afterPerfect.length >= 4 && afterPerfect.endsWith("ed");
     const participleAfter = !!afterPerfect && !closed(afterPerfect) && (
-      ed(afterPerfect)
+      shortEd
       || (catalog.irregularParticiples as readonly string[]).includes(afterPerfect)
       || (word === catalog.progressiveAuxiliary && ing(afterPerfect))
     );
@@ -1181,13 +1204,13 @@ function carried(source: Qualifier, claim: Predicate, region: string, sourceText
       const before = at >= 0 ? full.slice(0, at) : "";
       const after = at >= 0 ? full.slice(at + clause.length) : "";
       const opensSegment = /,\s*$/.test(before);
-      const later = after.match(/^\s*,\s*([^,;]+)/);
+      const later = after.match(/^\s*[,;]\s*([^,;]+)/);
       if (opensSegment && later) {
         const segment = (later[1] ?? "").trim();
         const marked = claim.qualifiers.some((other) => other !== qualifier && !other.broken && segment.startsWith(other.marker));
-        const carrierEvent = lastContent(qualifier.arm);
-        const sourceEvent = lastContent(source.arm);
-        const sameEvent = !!carrierEvent && !!sourceEvent && canonical(carrierEvent) === canonical(sourceEvent);
+        const carrierEvent = eventWord(qualifier.arm);
+        const sourceEvent = eventWord(source.arm);
+        const sameEvent = !!carrierEvent && !!sourceEvent && carrierEvent === sourceEvent;
         if (segment && !marked && !sameEvent) continue;
       }
     }
@@ -1269,7 +1292,7 @@ function locatePin(lines: readonly string[], labels: readonly string[]): number 
   return -1;
 }
 
-const ITEM_LINE = /^(?:\([0-9a-z]+\)|[-*\u2013\u2014]|[0-9]+[.)]|[a-z][.)])\s*(.*)$/i;
+const ITEM_LINE = /^(?:\([0-9a-z]+\)|[-*\u2013\u2014]\s+|[0-9]+[.)]|[a-z][.)])\s*(.*)$/i;
 
 function citedRegion(unit: FidelityAuthority, token: string): string {
   const content = String(unit.sectionContent ?? "");

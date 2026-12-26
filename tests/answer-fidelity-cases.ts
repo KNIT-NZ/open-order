@@ -18,7 +18,7 @@ export type FidelityCase = {
   claim: string;
   corpus: "standing_orders" | "speakers_rulings";
   label: string;
-  suite?: "existing" | "repair" | "repair2" | "repair3" | "repair4" | "repair5" | "repair6" | "repair7" | "repair8" | "repair9" | "repair10" | "repair11";
+  suite?: "existing" | "repair" | "repair2" | "repair3" | "repair4" | "repair5" | "repair6" | "repair7" | "repair8" | "repair9" | "repair10" | "repair11" | "repair12";
 };
 
 export const FIDELITY_CASES: readonly FidelityCase[] = [
@@ -1101,5 +1101,75 @@ export const FIDELITY_CASES: readonly FidelityCase[] = [
     claim: "The record of the sitting must keep the vote [SO 190].",
     corpus: "standing_orders",
     label: "SO 190",
+  },
+  {
+    id: "v12-after-relative",
+    suite: "repair12",
+    bucket: "duty_declarative",
+    expect: "withhold",
+    source: "The bill that the member gives must be read.",
+    claim: "The bill that the member gives is read or the Clerk must wait [SO 201].",
+    corpus: "standing_orders",
+    label: "SO 201",
+  },
+  {
+    id: "v12-tight-mark",
+    suite: "repair12",
+    bucket: "paraphrase",
+    expect: "withhold",
+    source: "(1) The Speaker must decide:\n-the notice.",
+    claim: "The notice stands [SO 197].",
+    corpus: "standing_orders",
+    label: "SO 197",
+  },
+  {
+    id: "v12-footnote",
+    suite: "repair12",
+    bucket: "paraphrase",
+    expect: "withhold",
+    source: "(1) The Speaker must decide:\n*1 the notice.",
+    claim: "The notice stands [SO 198].",
+    corpus: "standing_orders",
+    label: "SO 198",
+  },
+  {
+    id: "v12-lists",
+    suite: "repair12",
+    bucket: "paraphrase",
+    expect: "withhold",
+    source: "(1) The Speaker must decide:\n(a) the notice.",
+    claim: "The notice lists [SO 206(a)].",
+    corpus: "standing_orders",
+    label: "SO 206",
+  },
+  {
+    id: "v12-same-event",
+    suite: "repair12",
+    bucket: "condition",
+    expect: "serve",
+    source: "The Speaker must suspend the sitting if the division ends today.",
+    claim: "The Speaker must suspend the sitting, after the division ends, members leave [SO 195].",
+    corpus: "standing_orders",
+    label: "SO 195",
+  },
+  {
+    id: "v12-having-used",
+    suite: "repair12",
+    bucket: "condition",
+    expect: "serve",
+    source: "The Speaker must suspend the sitting if the tool is used.",
+    claim: "The Speaker must suspend the sitting, the tool having used [SO 193].",
+    corpus: "standing_orders",
+    label: "SO 193",
+  },
+  {
+    id: "v12-having-been",
+    suite: "repair12",
+    bucket: "condition",
+    expect: "serve",
+    source: "The Speaker must suspend the sitting if the tool is used.",
+    claim: "The Speaker must suspend the sitting, the tool having been used [SO 194].",
+    corpus: "standing_orders",
+    label: "SO 194",
   },
 ];
