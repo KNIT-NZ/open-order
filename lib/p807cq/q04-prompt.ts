@@ -608,13 +608,25 @@ function pipeSeparates(line: string, index: number, residue: boolean): boolean {
   return residue;
 }
 
-/** A citation ends the field when the span that follows it is not more of that same value. */
+/** A sentence-ending mark that is not an abbreviation. */
+function sentenceMark(line: string, index: number): boolean {
+  return /[.!?]/.test(line[index] ?? "") && !abbreviationPeriod(line, index);
+}
+
+/**
+ * A citation ends a residue field. A sentence-ending mark does not end a kept slot,
+ * and it does not hide the next slot label.
+ */
 function citationEndsField(line: string, index: number, residue: boolean): boolean {
   if (boldCheckedProse(line, index)) return true;
   const end = citationBoundary(line, index);
   if (end < 0) return false;
   const cursor = skipBoundaryMarks(line, end);
-  if (/[.!?]/.test(line[cursor] ?? "")) return true;
+  if (sentenceMark(line, cursor)) {
+    const next = skipSpaces(line, cursor + 1);
+    if (slotOpens(line, next)) return false;
+    return residue;
+  }
   if (cursor >= line.length) return true;
   if (pipeSeparates(line, cursor, residue)) return true;
   if (citationBoundary(line, cursor) > cursor || subparagraphEndsField(line, cursor)) return true;
@@ -622,7 +634,7 @@ function citationEndsField(line: string, index: number, residue: boolean): boole
   return false;
 }
 
-/** Bold around a whole checked sentence, not bold around a word inside the value. */
+/** A bold sentence ends a residue field only when a citation, or the end of the field, follows it. */
 function boldCheckedProse(line: string, index: number): boolean {
   if (!hasLeftBoundary(line, index) || !line.startsWith("**", index)) return false;
   const close = line.indexOf("**", index + 2);
@@ -630,7 +642,38 @@ function boldCheckedProse(line: string, index: number): boolean {
   const innerAt = skipSpaces(line, index + 2);
   if (citationBoundary(line, innerAt) > innerAt) return false;
   const inner = line.slice(index + 2, close).trim();
-  return /^[A-Z]/.test(inner) && /[.!?]/.test(inner);
+  if (!/^[A-Z]/.test(inner) || !/[.!?]/.test(inner)) return false;
+  const after = skipSpaces(line, close + 2);
+  return after >= line.length || citationBoundary(line, after) > after;
+}
+
+type MarkFrame = { kind: "quote" | "bold"; close: string };
+
+/** Pair quotation marks and bold markers. A closer matches only the open frame. */
+function takeMark(line: string, index: number, frames: MarkFrame[]): { next: number; closed: boolean; opened: boolean } | null {
+  if (line.startsWith("**", index)) {
+    const top = frames[frames.length - 1];
+    if (top?.kind === "bold") {
+      frames.pop();
+      return { next: index + 2, closed: true, opened: false };
+    }
+    frames.push({ kind: "bold", close: "**" });
+    return { next: index + 2, closed: false, opened: true };
+  }
+  const mark = line[index] ?? "";
+  const previous = line[index - 1] ?? "";
+  const next = line[index + 1] ?? "";
+  if ((mark === "'" || mark === "’") && /[A-Za-z]/.test(previous) && (/[A-Za-z]/.test(next) || next === "'" || next === "’")) return null;
+  const closeFor: Record<string, string> = { "\"": "\"", "'": "'", "“": "”", "‘": "’" };
+  const top = frames[frames.length - 1];
+  if (top?.kind === "quote" && (mark === top.close || (top.close === "\"" && mark === "\""))) {
+    frames.pop();
+    return { next: index + 1, closed: true, opened: false };
+  }
+  const close = closeFor[mark];
+  if (!close || mark === "”" || mark === "’") return null;
+  frames.push({ kind: "quote", close });
+  return { next: index + 1, closed: false, opened: true };
 }
 
 /** A sentence-ending mark closes a verdict continuation. The mark belongs to the verdict. */
@@ -789,6 +832,7 @@ function stripScaffoldLine(line: string): Tracked {
   let citationGuard = -1;
   let boldWrapped = false;
   let removedEmpty = false;
+  let markFrames: MarkFrame[] = [];
   const flush = () => {
     const filled = /\S/.test(checked);
     if (filled) {
@@ -892,6 +936,7 @@ function stripScaffoldLine(line: string): Tracked {
     ordinaryActs = false;
     afterVerdict = hit.continuesField && !hit.inSlot;
     if (!hit.inSlot) removedEmpty = true;
+    markFrames = [];
   };
   const scopeHead = (at: number) => /^(?:\*\*)?(?:SCOPE|SWEEP)\b/.test(line.slice(at));
   while (index < line.length) {
@@ -924,11 +969,23 @@ function stripScaffoldLine(line: string): Tracked {
         inSlot = true;
         field = false;
         afterVerdict = false;
+        markFrames = [];
         index = at;
       } else {
         index = at;
         field = false;
         afterVerdict = false;
+      }
+    }
+    if (!inSlot && !readingVerdict && !ordinaryActs && hasLeftBoundary(line, index) && slotOpens(line, index)) {
+      let previous = index - 1;
+      while (previous >= 0 && (line[previous] === " " || line[previous] === "\t")) previous -= 1;
+      if (sentenceMark(line, previous)) {
+        const hit = consumeScaffoldLabel(line, index, false);
+        if (hit) {
+          apply(hit, index);
+          continue;
+        }
       }
     }
     if ((inSlot || scaffoldTail) && !ordinaryActs && hasLeftBoundary(line, index) && slotOpens(line, index)) {
@@ -983,7 +1040,7 @@ function stripScaffoldLine(line: string): Tracked {
         || (consumeScaffoldLabel(line, after, false) !== null && (!SLOT_WORD.test(line.slice(after)) || slotOpens(line, after)))
         || ((scopeLine || actRecordMode) && consumeVerdict(line, after) !== null)
         || limbLength(line, after) > 0;
-      const anotherFilledSlot = segments.some((item) => item.role === "slot" && !item.actRecord && item.slotKind !== "ACTS");
+      const anotherFilledSlot = segments.some((item) => item.role === "slot" && !item.actRecord && item.slotKind !== "ACTS" && !(sweepLine && (item.slotKind === "LIMBS" || item.slotKind === "BEARING")));
       const residuePipe = readsField(role) && /\S/.test(checked) && (
         opens
         || tailHasScaffold(line, after)
@@ -1003,11 +1060,33 @@ function stripScaffoldLine(line: string): Tracked {
       }
     }
     const mark = line[index] ?? "";
-    if (readingVerdict && clauseEnd(line, index)) {
-      flush();
-      releaseField();
-      index += 1;
-      continue;
+    if (readingVerdict) {
+      const paired = takeMark(line, index, markFrames);
+      if (paired) {
+        for (let cursor = index; cursor < paired.next; cursor += 1) {
+          checked += line[cursor] ?? "";
+          checkedOrigin.push(cursor);
+        }
+        index = paired.next;
+        if (paired.closed && markFrames.length === 0) {
+          const next = skipSpaces(line, index);
+          if (next >= line.length || (/^[A-Z]/.test(line[next] ?? "") && !slotOpens(line, next))) {
+            flush();
+            releaseField();
+          }
+        }
+        continue;
+      }
+      if (markFrames.length === 0 && sentenceMark(line, index)) {
+        const after = skipSpaces(line, index + 1);
+        const fresh = after < line.length && takeMark(line, after, [])?.opened === true;
+        if (after >= line.length || fresh || (/^[A-Z]/.test(line[after] ?? "") && !slotOpens(line, after))) {
+          flush();
+          releaseField();
+          index += 1;
+          continue;
+        }
+      }
     }
     if (boldWrapped && !inSlot && !readingVerdict && closingBold(line, index)) {
       index += 2;
@@ -1068,6 +1147,103 @@ function stripScaffoldLine(line: string): Tracked {
   return tidied;
 }
 
+type CarriedPipe = { start: number; end: number };
+let scaffoldCarry: { text: string; pipes: CarriedPipe[] } | null = null;
+
+function separatorPipes(text: string): CarriedPipe[] {
+  const pipes: CarriedPipe[] = [];
+  let offset = 0;
+  for (const line of text.split("\n")) {
+    const tracked = stripScaffoldLine(line);
+    const kept = new Set(tracked.origin);
+    for (let index = 0; index < line.length; index += 1) {
+      if (line[index] !== "|" || kept.has(index)) continue;
+      let end = index + 1;
+      while (line[end] === "|" && !kept.has(end)) end += 1;
+      pipes.push({ start: offset + index, end: offset + end });
+      index = end - 1;
+    }
+    offset += line.length + 1;
+  }
+  return pipes;
+}
+
+/** The span list for the original answer, kept so a later shortened line still knows which pipes ended a residue field. */
+export function snapshotScaffoldText(text: string): void {
+  const source = String(text ?? "").replace(/\r\n/g, "\n");
+  scaffoldCarry = { text: source, pipes: separatorPipes(source) };
+}
+
+function alignToShortened(before: string, after: string): number[] {
+  const map = new Array<number>(before.length).fill(-1);
+  let from = 0;
+  let to = 0;
+  while (from < before.length && to < after.length) {
+    if (before[from] === after[to]) {
+      map[from] = to;
+      from += 1;
+      to += 1;
+      continue;
+    }
+    const probe = after.slice(to, to + 16);
+    const found = probe.length >= 8 ? before.indexOf(probe, from) : -1;
+    if (found > from) {
+      from = found;
+      continue;
+    }
+    to += 1;
+  }
+  return map;
+}
+
+function dropCarriedPipes(text: string, spans: PlaceholderSpan[]): { text: string; spans: PlaceholderSpan[] } {
+  const carry = scaffoldCarry;
+  if (!carry || carry.pipes.length === 0 || !text.includes("Bottom line:") || text.length < carry.text.length * 0.35) {
+    return { text, spans: spans.map((span) => ({ ...span })) };
+  }
+  const map = alignToShortened(carry.text, text);
+  const cuts: CarriedPipe[] = [];
+  for (const pipe of carry.pipes) {
+    let runStart = -1;
+    let runEnd = -1;
+    let sourceStart = -1;
+    const flush = () => {
+      const carriedSlice = carry.text.slice(sourceStart, sourceStart + (runEnd - runStart));
+      if (runStart >= 0 && /^\|+$/.test(carriedSlice) && text.slice(runStart, runEnd) === carriedSlice) {
+        cuts.push({ start: runStart, end: runEnd });
+      }
+      runStart = -1;
+    };
+    for (let index = pipe.start; index < pipe.end && index < map.length; index += 1) {
+      const at = map[index] ?? -1;
+      if (at < 0) {
+        flush();
+        continue;
+      }
+      if (runStart >= 0 && at === runEnd) runEnd = at + 1;
+      else {
+        flush();
+        runStart = at;
+        runEnd = at + 1;
+        sourceStart = index;
+      }
+    }
+    flush();
+  }
+  let next = text;
+  let shifted = spans.map((span) => ({ ...span }));
+  for (const cut of cuts.sort((left, right) => right.start - left.start)) {
+    const width = cut.end - cut.start;
+    next = `${next.slice(0, cut.start)}${next.slice(cut.end)}`;
+    shifted = shifted.flatMap((span) => {
+      if (span.end <= cut.start) return [span];
+      if (span.start >= cut.end) return [{ start: span.start - width, end: span.end - width }];
+      return [];
+    });
+  }
+  return { text: next, spans: shifted };
+}
+
 /**
  * Remove internal draft labels from served answer text, then recorded placeholder
  * brackets. A token is a label only when it opens a scaffold field. Checked prose
@@ -1075,17 +1251,20 @@ function stripScaffoldLine(line: string): Tracked {
  * is returned unchanged.
  */
 export function stripServedDraftLabels(text: string, placeholderSpans: readonly PlaceholderSpan[] = []): string {
-  const source = String(text ?? "").replace(/\r\n/g, "\n");
+  const original = String(text ?? "").replace(/\r\n/g, "\n");
+  const prepared = dropCarriedPipes(original, [...placeholderSpans]);
+  const source = prepared.text;
+  const carriedSpans = prepared.spans;
   const lines = source.split("\n");
   const pieces: string[] = [];
   const mapped: PlaceholderSpan[] = [];
   let sourceAt = 0;
   let outputAt = 0;
-  let changed = false;
+  let changed = source !== original;
   for (const line of lines) {
     const stripped = stripScaffoldLine(line);
     if (stripped.text !== line) changed = true;
-    for (const span of placeholderSpans) {
+    for (const span of carriedSpans) {
       if (span.start < sourceAt || span.end > sourceAt + line.length) continue;
       const local = locateSpan(stripped.origin, span.start - sourceAt, span.end - sourceAt);
       if (local) mapped.push({ start: outputAt + local.start, end: outputAt + local.end });

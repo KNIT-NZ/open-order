@@ -1055,6 +1055,91 @@ test("a closing bold marker is removed when punctuation follows it", () => {
   assert.equal(stripServedDraftLabels("**SWEEP SO 50: LIMBS none**. [SO 50]").includes("**"), false);
 });
 
+test("a sentence mark after a citation does not hide the next slot", async () => {
+  assert.equal(stripServedDraftLabels("ACTOR the Speaker under SO 50. ACTION suspend [SO 50]"), "[SO 50]");
+  assert.equal(
+    stripServedDraftLabels("SWEEP SO 50: LIMBS the clock is 10 a.m. SO 50. BEARING applies [SO 50]"),
+    "[SO 50]",
+  );
+  for (const mark of ["!", "?"]) {
+    assert.equal(stripServedDraftLabels(`ACTOR the Speaker under SO 50${mark} ACTION suspend [SO 50]`), "[SO 50]", mark);
+  }
+  assert.equal(stripServedDraftLabels("ACTOR the Speaker under [SO 50]. ACTION suspend [SO 50]"), "[SO 50]");
+  assert.equal(stripServedDraftLabels("ACTOR the Speaker under (SO 50). OBJECT the sitting [SO 50]"), "[SO 50]");
+  const kept = "The Speaker may suspend the sitting in an emergency.";
+  assert.equal(
+    stripServedDraftLabels(`${kept} SWEEP SO 50: LIMBS the clock is 10 a.m. [SO 50]. ${kept}`),
+    `${kept} [SO 50]. ${kept}`,
+  );
+  const routed = await served(answerDraft([
+    ["Bottom line:", [`${QUOTE} ACTOR the Speaker under Appendix a. ACTION suspend [SO 1]`]],
+  ]));
+  assert.equal(routed.includes(QUOTE), true);
+  assert.equal(routed.includes("[SO 1]"), true);
+  assert.equal(routed.includes("ACTION"), false);
+});
+
+test("a pipe inside the one kept slot stays after a sentence mark and after an earlier residue field", () => {
+  assert.equal(
+    stripServedDraftLabels("ACTION The Speaker may suspend under SO 50. | the sitting in an emergency."),
+    "The Speaker may suspend under SO 50. | the sitting in an emergency.",
+  );
+  assert.equal(
+    stripServedDraftLabels("SWEEP SO 50: LIMBS the clock is 10 a.m. ACTOR the Speaker under SO 50 | the deputy [SO 50]"),
+    "the Speaker under SO 50 | the deputy [SO 50]",
+  );
+  assert.equal(
+    stripServedDraftLabels("SWEEP SO 50: LIMBS the clock is 10 a.m. SO 50 | The House may sit. [SO 50]").includes("|"),
+    false,
+  );
+});
+
+test("a bold pair inside a residue value stays in that value when the value continues", () => {
+  assert.equal(stripServedDraftLabels("SWEEP SO 50: LIMBS the clock is **Noon.** today [SO 50]"), "[SO 50]");
+  assert.equal(
+    stripServedDraftLabels("ACTOR the Speaker **The House may sit.** ACTION suspend [SO 50]"),
+    "[SO 50]",
+  );
+  assert.equal(
+    stripServedDraftLabels("SWEEP SO 50: LIMBS the clock is 10 a.m. **The House may sit.** [SO 50]"),
+    "**The House may sit.** [SO 50]",
+  );
+});
+
+test("a paired marker after a verdict belongs to the verdict only when the pair opened inside it", () => {
+  assert.equal(
+    stripServedDraftLabels("SCOPE SR 1: same act because \"both suspend the sitting.\" The House may sit. [SO 50]"),
+    "The House may sit. [SO 50]",
+  );
+  assert.equal(
+    stripServedDraftLabels("SCOPE SR 1: same act because both suspend the sitting. \"the House may sit.\" [SO 50]"),
+    "\"the House may sit.\" [SO 50]",
+  );
+  assert.equal(
+    stripServedDraftLabels("SCOPE SR 1: same act because **both suspend the sitting.** The House may sit. [SO 50]"),
+    "The House may sit. [SO 50]",
+  );
+  assert.equal(
+    stripServedDraftLabels("SCOPE SR 1: same act because both suspend the sitting. **the House may sit.** [SO 50]"),
+    "**the House may sit.** [SO 50]",
+  );
+  assert.equal(
+    stripServedDraftLabels("SCOPE SR 1: same act because both suspend the sitting. \"The House may sit.\" [SO 50]"),
+    "\"The House may sit.\" [SO 50]",
+  );
+});
+
+test("the draft route drops a pipe after a residue citation when the value ends in an abbreviation period", async () => {
+  const text = await served(answerDraft([
+    ["Bottom line:", [`${QUOTE} SWEEP SO 50: LIMBS the clock is 10 a.m. SO 50 | The House may sit. [SO 1]`]],
+    ["What this means:", ["SWEEP SO 50: LIMBS the clock is 10 a.m. Standing Order 50 | The House may sit. [SO 1]"]],
+  ]));
+  assert.equal(text.includes("The House may sit."), true);
+  assert.equal(text.includes("[SO 1]"), true);
+  assert.equal(text.includes("|"), false);
+  assert.equal(text.includes("10 a.m."), false);
+});
+
 test("a quoted recorded placeholder directly after a provision belongs to the source label", () => {
   const sentence = "The Speaker may suspend the sitting in an emergency. [SO 50]";
   assert.equal(
