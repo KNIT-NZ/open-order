@@ -141,6 +141,44 @@ test("a broad part draft and a marked heading are checked only when the three-pa
   });
 });
 
+test("an uncited answer heading stops at the unrecognised layout when the selector is on", async () => {
+  for (const draft of ["Answer:\nThe sitting ends at the time the Speaker names.", "Section 3, ANSWER.\nThe sitting ends.", "3. ANSWER\nThe sitting ends."]) {
+    assert.equal(prepareLayoutDraft(draft).layout, "unrecognised", draft);
+    await withSelector("1", async () => {
+      const result = await askRoute({ draft, question: "May the House suspend the sitting?" });
+      assert.equal(result.done.fallbackCode, "unrecognised_layout", draft);
+      assert.equal(result.validatorCalls, 0, draft);
+    });
+  }
+});
+
+test("the outage options line stays where the route put it when the selector is on", async () => {
+  const draft = answerDraft([
+    ["Bottom line:", [SENTENCE]],
+    ["Your options:", ["- Ask the Speaker. [SO 1]"]],
+    ["What this means:", [SENTENCE]],
+  ]);
+  const ask = () => askRoute({
+    draft,
+    question: "May the House suspend the sitting?",
+    incident: true,
+    adjudicator: "throw",
+  });
+  const off = await ask();
+  await withSelector("1", async () => {
+    const on = await ask();
+    const served = String(on.done.answerText);
+    assert.equal(served.includes(OUTAGE_OPTIONS_LINE), true);
+    assert.equal(served.includes(OUTAGE_NOTICE_SECTION), true);
+    assert.equal(served.includes(OUTAGE_DRAFT_MARKER), true);
+    assert.equal(served.includes("Ask the Speaker"), false);
+    const offText = String(off.done.answerText);
+    const at = (text: string) => text.indexOf(OUTAGE_OPTIONS_LINE);
+    assert.equal(at(served) > served.indexOf(OUTAGE_DRAFT_MARKER), true);
+    assert.equal(at(served) < served.indexOf("What this means:"), at(offText) < offText.indexOf("What this means:"));
+  });
+});
+
 test("uncited prose added after the check is removed only when the selector is on", async () => {
   const draft = answerDraft([["Bottom line:", [SENTENCE]]]);
   const edited = [

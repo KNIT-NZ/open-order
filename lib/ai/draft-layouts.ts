@@ -238,7 +238,10 @@ export function prepareLayoutDraft(answerText: string): PreparedDraft {
     return { text: marked, part3: false, layout: "ordinary" };
   }
   const answer = liftAnswerHeading(marked);
-  if (answer !== null) return { text: answer, part3: true, layout: "answer" };
+  if (answer !== null) {
+    if (!hasCitation(answer)) return { text: marked, part3: false, layout: "unrecognised" };
+    return { text: answer, part3: true, layout: "answer" };
+  }
   if (isBareCited(marked)) return { text: marked, part3: true, layout: "answer" };
   if (hasCitation(marked)) return { text: marked, part3: true, layout: "cited" };
   return { text: marked, part3: false, layout: "unrecognised" };

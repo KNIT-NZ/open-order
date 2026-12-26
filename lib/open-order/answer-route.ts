@@ -104,7 +104,7 @@ import {
   type V402Disposition, type V40Situation,
 } from "@/lib/ai/scenario-adjudication";
 import { corroborateClaimAppeal, rejectedBottomLineClaims } from "@/lib/ai/claim-appeal";
-import { AI_UNAVAILABLE_NOTICE, buildStatusLine, splitLeadNotices } from "@/lib/open-order/status-line";
+import { AI_UNAVAILABLE_NOTICE, OUTAGE_DRAFT_MARKER, OUTAGE_NOTICE_SECTION, OUTAGE_OPTIONS_LINE, buildStatusLine, splitLeadNotices } from "@/lib/open-order/status-line";
 import { browserCiteTargetMonitor, isServedAnswer, withheldAnswerText, withheldDiagnostics, withheldDonePayload, withheldTrace } from "@/lib/open-order/withheld-payload";
 import { loadEditionFacts, type EditionFacts } from "@/lib/edition-facts";
 import { producerView, servedTextVerified, type ProducerView, type VerifierInput, type VerifierResult } from "@/lib/ai/claim-support-verifier";
@@ -3688,13 +3688,40 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               let settled = false;
               for (let pass = 0; pass < 3 && !withheld; pass += 1) {
                 const prepared = prepareLayoutDraft(next);
-                if (prepared.layout !== "unrecognised" && prepared.text.trim() !== next.trim()) next = prepared.text;
+                if (prepared.layout !== "unrecognised" && prepared.layout !== "outage" && prepared.text.trim() !== next.trim()) next = prepared.text;
                 const pruned = pruneValidatedAnswerContent({ answerText: next, authorities: pruneAuthorities });
-                if (pruned.removedLines.length > 0) {
-                  const prunedText = removeEmptyAnswerSections(normalizeAnswerFormatting(pruned.prunedText));
-                  if (prunedText.trim() !== next.trim()) {
+                const routeOutageLine = (line: string) => {
+                  const trimmed = line.trim();
+                  return trimmed === OUTAGE_OPTIONS_LINE || trimmed === OUTAGE_NOTICE_SECTION || trimmed === OUTAGE_DRAFT_MARKER;
+                };
+                const removedProse = pruned.removedLines.filter((line) => !routeOutageLine(line));
+                if (removedProse.length > 0) {
+                  const withoutOwned = next.split("\n").filter((line) => !routeOutageLine(line)).join("\n");
+                  const prosePrune = pruneValidatedAnswerContent({ answerText: withoutOwned, authorities: pruneAuthorities });
+                  const prunedBody = removeEmptyAnswerSections(normalizeAnswerFormatting(prosePrune.prunedText));
+                  const restored: string[] = [];
+                  const prunedLines = prunedBody.split("\n");
+                  let cursor = 0;
+                  for (const line of next.split("\n")) {
+                    if (routeOutageLine(line)) {
+                      restored.push(line);
+                      continue;
+                    }
+                    if (!line.trim()) continue;
+                    while (cursor < prunedLines.length && !prunedLines[cursor].trim()) cursor += 1;
+                    if (cursor < prunedLines.length) {
+                      restored.push(prunedLines[cursor]);
+                      cursor += 1;
+                    }
+                  }
+                  while (cursor < prunedLines.length) {
+                    restored.push(prunedLines[cursor]);
+                    cursor += 1;
+                  }
+                  const prunedText = restored.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+                  if (prunedText !== next.trim()) {
                     next = prunedText;
-                    noteClaimRemovals(pruned.removalCodes);
+                    noteClaimRemovals(prosePrune.removalCodes);
                     outcomeState.pruned = true;
                     noteCheckedWithholding();
                     continue;
