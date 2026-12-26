@@ -5,6 +5,7 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { askedTokens } from "../lib/ai/ask";
 import { structuredAskedActs, structuredGoverning } from "../lib/ai/structured-authority";
 
@@ -31,8 +32,20 @@ function configuredParser(): string {
 }
 
 function parserReady(command: string): boolean {
-  const probe = spawnSync(command, ["-c", "import spacy\nnlp = spacy.load('en_core_web_sm')\nok = spacy.__version__ == '3.8.21' and nlp.meta.get('version') == '3.8.0'\nraise SystemExit(0 if ok else 1)"], { encoding: "utf8" });
-  return probe.status === 0;
+  const script = fileURLToPath(new URL("../lib/ai/dependency_parser.py", import.meta.url));
+  const probe = spawnSync(command, [script], {
+    input: JSON.stringify({ question: "Ready?" }),
+    encoding: "utf8",
+    timeout: 30000,
+    env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1", PYTHONNOUSERSITE: "1" },
+  });
+  if (probe.status !== 0) return false;
+  try {
+    const parsed = JSON.parse(probe.stdout) as { tokens?: unknown[] };
+    return Array.isArray(parsed.tokens) && parsed.tokens.length > 0;
+  } catch {
+    return false;
+  }
 }
 
 test("a question with no stored tree follows the configured parser and a missed parse does not stick", () => {

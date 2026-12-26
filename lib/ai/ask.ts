@@ -26,11 +26,12 @@ export function askedTokens(question: string): Token[] | null {
   const command = process.env.OPEN_ORDER_DEPENDENCY_PARSER || "python3";
   let result;
   try {
-    result = spawnSync(command, [helperPath()], {
+    result = spawnSync(/* turbopackIgnore: true */ command, [helperPath()], {
       input: JSON.stringify({ question }),
       encoding: "utf8",
       timeout: TIMEOUT_MS,
       maxBuffer: 1024 * 1024,
+      env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1", PYTHONNOUSERSITE: "1" },
     });
   } catch {
     return null;

@@ -2,9 +2,30 @@
 
 Parser: spaCy 3.8.21 with en_core_web_sm 3.8.0.
 Each token record is i, text, lemma, pos, tag, dep, head, morph.
+The pinned packages sit in vendor/spacy-3.8.21, next to this file's project.
 """
 import json
+import os
 import sys
+
+sys.dont_write_bytecode = True
+
+
+def pinned_packages():
+    current = os.path.dirname(os.path.abspath(__file__))
+    while True:
+        candidate = os.path.join(current, "vendor", "spacy-3.8.21")
+        if os.path.isdir(os.path.join(candidate, "spacy")) and os.path.isdir(os.path.join(candidate, "en_core_web_sm")):
+            return candidate
+        parent = os.path.dirname(current)
+        if parent == current:
+            return None
+        current = parent
+
+
+packages = pinned_packages()
+if packages:
+    sys.path.insert(0, packages)
 
 import spacy
 
