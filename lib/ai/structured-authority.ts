@@ -7,6 +7,7 @@
 import { readFileSync } from "node:fs";
 import { dutyCatalog, eventMarkers, limitingCondition, matchingOffice, officeLinks, officeWords, permissionMarkers, proceduralActorCatalog, sameLemma, storedPlaces, subsequentMarkers, surfaceMarkers } from "@/lib/ai/agent";
 import { askedTokens } from "@/lib/ai/ask";
+import { clauseRelation, prepareClauseRelations } from "@/lib/ai/clause-relation";
 import { incidentalModifierKinds, incidentalRelations, inflectionOf, nominalVerb, proceduralActorHeads, proceduralActorPhrases } from "@/lib/ai/agent";
 import inventoryData from "@/lib/ai/procedural-act-inventory.json";
 
@@ -159,7 +160,10 @@ const KIND_POSSESSIVE = "possessive";
 
 let authority: AuthorityFile | null = null;
 const readingCache = new Map<string, Reading[]>();
+const compoundNamed = new WeakSet<Reading>();
 let nestedPlaces = false;
+let extraRowsFile = "";
+let extraRows: FrozenRow[] = [];
 
 
 function loadAuthority(): AuthorityFile {
@@ -167,6 +171,16 @@ function loadAuthority(): AuthorityFile {
   const url = new URL("structured-authority.json", import.meta.url);
   authority = JSON.parse(readFileSync(url, "utf8")) as AuthorityFile;
   return authority;
+}
+
+function extraStoredRows(): FrozenRow[] {
+  if (process.env.OPEN_ORDER_AUTHORITY_RECOVERY !== "1") return [];
+  const file = process.env.OPEN_ORDER_STORED_ROWS_EXTRA || "";
+  if (file !== extraRowsFile) {
+    extraRowsFile = file;
+    extraRows = file ? JSON.parse(readFileSync(file, "utf8")) as FrozenRow[] : [];
+  }
+  return extraRows;
 }
 
 type ComplementLists = {
@@ -1287,7 +1301,7 @@ function spanClear(tokens: DepToken[], phrase: readonly string[], from: number, 
     for (const part of depLemma(tok).split("-")) {
       const word = part.toLowerCase();
       if (!word || word.length < 3) continue;
-      if (DETERMINER.has(word) || catalog.termFunctionWords.has(word)) continue;
+      if (word === "and" || DETERMINER.has(word) || catalog.termFunctionWords.has(word)) continue;
       if (phrase.some((stored) => officePart(stored, word))) continue;
       return false;
     }
@@ -1302,8 +1316,10 @@ function actorSubject(person: DepToken, tokens: DepToken[], catalog: Catalog): N
     const allowed = new Set(catalog.officeLinks[index] ?? []);
     const span = matchPhrase(officePieces(person, tokens, allowed), phrase);
     if (!span || !spanClear(tokens, phrase, span.from, span.to, catalog)) continue;
-    const head = phrase[phrase.length - 1] ?? "";
-    return { text: person.text, head, modifiers: phrase.slice(0, -1).map((lemma) => ({ lemma, kind: "nominal" })) };
+    const last = phrase[phrase.length - 1] ?? "";
+    const joined = process.env.OPEN_ORDER_AUTHORITY_RECOVERY === "1" && phrase.length > 2 && last === "general";
+    const head = joined ? phrase.join("-") : last;
+    return { text: joined ? phrase.join(" ") : person.text, head, modifiers: phrase.slice(0, -1).map((lemma) => ({ lemma, kind: "nominal" })) };
   }
   const head = depLemma(person).split("-").map((part) => part.toLowerCase()).find((part) => [...catalog.proceduralActors].some((actor) => actorForm(actor, part)));
   if (!head) return null;
@@ -1414,6 +1430,9 @@ function depSubject(tokens: DepToken[], predicate: DepToken, root: DepToken, nor
     const prep = carried ? depKids(tokens, carried.i).find((tok) => tok.dep === "prep") : undefined;
     const person = prep ? depKids(tokens, prep.i).find((tok) => tok.dep === "pobj" && tok.pos !== "PRON") : undefined;
     if (person) return person;
+  }
+  if (process.env.OPEN_ORDER_AUTHORITY_RECOVERY === "1" && predicate.dep === "ccomp" && (depLemma(root) === "be" || root.pos === "AUX")) {
+    return depKids(tokens, root.i).find((tok) => tok.dep === "nsubj" || tok.dep === "nsubjpass");
   }
   if (OBLIGATION.has(depLemma(root)) && predicate.dep === "ccomp") {
     const person = depKids(tokens, root.i).find((tok) => tok.dep === "dobj" || tok.dep === "nsubj");
@@ -2111,6 +2130,7 @@ function depReading(tokens: DepToken[], root: DepToken, catalog: Catalog, normal
   const interrogativeSubject = Boolean(subjectTok && subjectTok.pos === "PRON" && catalog.interrogativeSubjects.has(depLemma(subjectTok)));
   const subject = subjectTok && depLemma(subjectTok) !== "there" && !interrogativeSubject ? depPhrase(tokens, subjectTok) : null;
   let agents: string[] | undefined;
+  let compoundAgent = false;
   if (process.env.OPEN_ORDER_AUTHORITY_RECOVERY === "1") {
     let current: DepToken | undefined = predicate;
     const seen = new Set<number>();
@@ -2130,9 +2150,17 @@ function depReading(tokens: DepToken[], root: DepToken, catalog: Catalog, normal
       if (!parent || parent.i === current.i) break;
       current = parent;
     }
+    if (!found) {
+      const compound = leadingCompound(tokens, predicate);
+      const object = compound ? depKids(tokens, predicate.i).find((tok) => (tok.dep === "dobj" || tok.dep === "obj") && depLemma(tok) === depLemma(compound)) : undefined;
+      if (compound && object) {
+        found = compound;
+        compoundAgent = true;
+      }
+    }
     if (found) {
       const phrase = depPhrase(tokens, found);
-      const performer = phrasePerformer(phrase.text, phrase.head, phrase.modifiers);
+      const performer = phrasePerformer(phrase.text, phrase.head, phrase.modifiers, phrase.parts);
       if (performer) agents = [performer];
     }
   }
@@ -2222,7 +2250,12 @@ function depReading(tokens: DepToken[], root: DepToken, catalog: Catalog, normal
     }
     if (patient && !roleObjects.some((object) => near(object.head, depLemma(patient)))) roleObjects = [...roleObjects, depPhrase(tokens, patient)];
   }
-  return {
+  if (process.env.OPEN_ORDER_AUTHORITY_RECOVERY === "1") {
+    const office = askedByPhrases(tokens, predicate, root).map((item) => actorSubject(item.person, tokens, catalog)).find((phrase) => phrase && phrase.modifiers.length > 1)
+      || (subjectTok ? actorSubject(subjectTok, tokens, catalog) : null);
+    if (office && office.modifiers.length > 1) roleSubject = office;
+  }
+  const reading: Reading = {
     text: tokens.map((tok) => tok.text).join(" "),
     predicate: { lemma, voice: roleVoice, polarity: negative ? "negative" : "positive", tense },
     subject: roleSubject,
@@ -2240,6 +2273,8 @@ function depReading(tokens: DepToken[], root: DepToken, catalog: Catalog, normal
     outside: outsideHouse(tokens, catalog),
     agents,
   };
+  if (compoundAgent) compoundNamed.add(reading);
+  return reading;
 }
 
 function outsideHouse(tokens: DepToken[], catalog: Catalog): boolean {
@@ -2758,7 +2793,7 @@ export function structuredGoverning(question: string): string[] {
   }
   const grouped = new Map<string, FrozenRow[]>();
   for (const act of acts) {
-    for (const row of catalog.rowsByAct.get(act) ?? []) {
+    for (const row of [...(catalog.rowsByAct.get(act) ?? []), ...extraStoredRows().filter((item) => item.act_id === act)]) {
       const list = grouped.get(row.label) ?? [];
       list.push(row);
       grouped.set(row.label, list);
@@ -2883,7 +2918,7 @@ function withoutIncidental(reading: LooseReading, quotes: string[]): string {
   let text = blankRelatives(reading.text || "", reading);
   const walk = (phrase: LoosePhrase | undefined) => {
     if (!phrase) return;
-    if (phrase.kind && INCIDENTAL_KIND.has(phrase.kind) && !insideQuote(phrase.text || "", quotes)) text = blankSpan(text, phrase.text || "");
+    if (phrase.kind && INCIDENTAL_KIND.has(phrase.kind) && !insideQuote(phrase.text || "", quotes) && !clauseCounts(reading.text || "", phrase.text || "")) text = blankSpan(text, phrase.text || "");
     for (const child of phrase.modifiers ?? []) walk(child);
   };
   walk(reading.subject || undefined);
@@ -2903,6 +2938,26 @@ function contentClause(text: string): boolean {
   if (!words.length || RELATIVE_AUX.has(words[0] || "")) return false;
   if ((PERMISSION.has(words[0] || "") || OBLIGATION.has(words[0] || "") || FUTURE.has(words[0] || "")) && words.includes("be")) return false;
   return true;
+}
+
+let clausesReady = false;
+
+function storedRelation(decision: string, span: string): string {
+  if (!clausesReady) {
+    clausesReady = true;
+    const texts: string[] = [];
+    for (const row of loadAuthority().stored) {
+      const text = row.decides?.reading?.text || "";
+      if (text && relativeTexts(row.decides?.reading).length) texts.push(text);
+    }
+    prepareClauseRelations(texts);
+  }
+  return clauseRelation(decision, span);
+}
+
+function clauseCounts(decision: string, span: string): boolean {
+  if (process.env.OPEN_ORDER_AUTHORITY_RECOVERY !== "1") return contentClause(span);
+  return storedRelation(decision, span) === "ccomp";
 }
 
 function followingWord(text: string, at: number): string {
@@ -2928,7 +2983,7 @@ function relativeTexts(reading: unknown): string[] {
 function blankRelatives(text: string, reading?: unknown): string {
   const marks = [" which ", " who ", " whom ", " whose "];
   let out = text.toLowerCase();
-  for (const span of reading ? relativeTexts(reading) : []) if (!contentClause(span)) out = blankSpan(out, span);
+  for (const span of reading ? relativeTexts(reading) : []) if (!clauseCounts(text, span)) out = blankSpan(out, span);
   let cursor = 0;
   while (cursor < out.length) {
     let at = -1;
@@ -3019,7 +3074,7 @@ function carriedPredicates(reading: LooseReading, catalog: Catalog): string[] {
   const walk = (phrase: LoosePhrase | undefined) => {
     if (!phrase) return;
     const quoted = insideQuote(phrase.text || "", quotes);
-    const keptComplement = phrase.kind && INCIDENTAL_KIND.has(phrase.kind) && contentClause(phrase.text || "");
+    const keptComplement = phrase.kind && INCIDENTAL_KIND.has(phrase.kind) && clauseCounts(text, phrase.text || "");
     const incidental = Boolean(phrase.kind && INCIDENTAL_KIND.has(phrase.kind) && !quoted && !keptComplement);
     if (!incidental) keep(phrase.predicate?.lemma, phrase.predicate?.surface || phrase.lemma);
     if (!incidental) for (const child of phrase.modifiers ?? []) walk(child);
@@ -3353,6 +3408,7 @@ function infinitiveLimits(item: Circumstance, reading: Reading, decided: FrozenR
   if (isKindOf(rowAct, asked, catalog.containing) && actMentions(rowAct, verb, catalog) && !actMentions(asked, verb, catalog)) return true;
   if (sameLemma(verb, decided.predicate?.lemma || "")) return false;
   if (catalog.predicates.has(verb)) {
+    if (process.env.OPEN_ORDER_AUTHORITY_RECOVERY === "1") return true;
     const placed = Boolean(item.forum) || (item.noun_phrases ?? []).some((phrase) => Boolean((phrase as { preposition?: string }).preposition));
     if (placed) return true;
     return contentHeads(item).some((head) => !actorHead(head));
@@ -3494,24 +3550,26 @@ function complementRole(item: Circumstance, catalog: Catalog, lists: ComplementL
   return item.relation || "";
 }
 
-function phrasePerformer(text: string, head: string, modifiers: Modifier[] = []): string {
+function phrasePerformer(text: string, head: string, modifiers: Modifier[] = [], parts: string[] = []): string {
   const surface = officeWords(text);
   const extra = officeWords(modifiers.map((item) => item.lemma).join(" "));
   const covered = extra.every((word) => surface.includes(word));
   const words = covered && surface.length ? surface : officeWords(`${modifiers.map((item) => item.lemma).join(" ")} ${text || head}`);
   if (matchingOffice(words)) return words.join(" ");
+  const grounded = new Set(parts);
+  if (process.env.OPEN_ORDER_AUTHORITY_RECOVERY === "1" && actorHead(head) && words.length > 1 && modifiers.some((item) => item.kind === "nominal" && !actorHead(item.lemma) && grounded.has(item.lemma))) return words.join(" ");
   return actorHead(head) ? head : "";
 }
 
 function questionPerformers(reading: Reading): string[] {
   const found: string[] = [];
-  const subject = phrasePerformer(reading.subject?.text || "", reading.subject?.head || "", reading.subject?.modifiers);
+  const subject = phrasePerformer(reading.subject?.text || "", reading.subject?.head || "", reading.subject?.modifiers, reading.subject?.parts);
   if (subject) found.push(subject);
   for (const agent of reading.agents ?? []) if (!found.some((got) => got === agent)) found.push(agent);
   for (const item of reading.circumstances) {
     if (item.relation !== "by" && item.relation !== "agent") continue;
     for (const phrase of item.noun_phrases ?? []) {
-      const performer = phrasePerformer(phrase.text || "", phrase.head, phrase.modifiers);
+      const performer = phrasePerformer(phrase.text || "", phrase.head, phrase.modifiers, phrase.parts);
       if (performer && !found.some((got) => got === performer)) found.push(performer);
     }
   }
@@ -3643,7 +3701,15 @@ function specialHeadMissing(reading: Reading, row: FrozenRow, decided: FrozenRea
       return true;
     }
   }
-  if (questionPerformers(reading).some((performer) => matchingOffice(officeWords(performer))) && exclusiveSubjectBlocks(reading, decided, catalog, row)) return true;
+  const performers = questionPerformers(reading);
+  const storedHead = decided.subject?.head || "";
+  const bareTitle = recovery && performers.some((performer) => {
+    const words = officeWords(performer);
+    if (words.length < 2 || matchingOffice(words)) return false;
+    return sameLemma(storedHead, words[words.length - 1] || "") && !subjectIncludes(decided, performer);
+  });
+  const repeated = recovery && compoundNamed.has(reading);
+  if ((performers.some((performer) => matchingOffice(officeWords(performer))) || bareTitle || repeated) && exclusiveSubjectBlocks(reading, decided, catalog, row)) return true;
   if (!excused || !lists) return false;
   if (modifierOfficeMissing(reading, decided, catalog, lists) && differentPerformer(reading, decided)) return true;
   return exclusiveSubjectBlocks(reading, decided, catalog, row) || narrowedBearer(reading, row, decided, catalog, asked);
@@ -3778,6 +3844,14 @@ function placeKeepsAct(question: Reading, scene: Circumstance, row: FrozenRow | 
 
 function conflicts(question: Reading, setting: FrozenSetting, actId: string, catalog: Catalog, row: FrozenRow | null = null): boolean {
   if (question.openForum) {
+    if (process.env.OPEN_ORDER_AUTHORITY_RECOVERY === "1") {
+      const outsideTerm = (head: string) => Boolean(head) && !actMentions(actId, head, catalog);
+      if (question.circumstances.some((scene) => {
+        if (!scene.unlisted) return false;
+        const heads = scene.noun_phrases.map((phrase) => phrase.head).filter((head) => head);
+        return !heads.length || heads.some((head) => outsideTerm(head));
+      })) return true;
+    }
     const body = (row?.decides?.reading?.text || "").toLowerCase();
     const stated = (head: string) => {
       let cursor = 0;
