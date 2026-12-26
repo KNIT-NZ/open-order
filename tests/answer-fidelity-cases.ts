@@ -18,7 +18,7 @@ export type FidelityCase = {
   claim: string;
   corpus: "standing_orders" | "speakers_rulings";
   label: string;
-  suite?: "existing" | "repair" | "repair2" | "repair3" | "repair4" | "repair5" | "repair6" | "repair7" | "repair8" | "repair9" | "repair10";
+  suite?: "existing" | "repair" | "repair2" | "repair3" | "repair4" | "repair5" | "repair6" | "repair7" | "repair8" | "repair9" | "repair10" | "repair11";
 };
 
 export const FIDELITY_CASES: readonly FidelityCase[] = [
@@ -1021,5 +1021,85 @@ export const FIDELITY_CASES: readonly FidelityCase[] = [
     claim: "The notice records the vote [SO 174(a)].",
     corpus: "standing_orders",
     label: "SO 174",
+  },
+  {
+    id: "v11-chair-or",
+    suite: "repair11",
+    bucket: "duty_declarative",
+    expect: "withhold",
+    source: "The Speaker must suspend the sitting.",
+    claim: "The Speaker in the chair suspends the sitting or members must leave [SO 180].",
+    corpus: "standing_orders",
+    label: "SO 180",
+  },
+  {
+    id: "v11-relative-or",
+    suite: "repair11",
+    bucket: "duty_declarative",
+    expect: "withhold",
+    source: "Written notice of the bill that is printed or an instruction must be delivered to the Clerk.",
+    claim: "Written notice of the bill that is printed or an instruction is delivered to the Clerk [SO 181].",
+    corpus: "standing_orders",
+    label: "SO 181",
+  },
+  {
+    id: "v11-having-noun",
+    suite: "repair11",
+    bucket: "condition",
+    expect: "withhold",
+    source: "The Speaker must suspend the sitting if grave disorder arises in the House.",
+    claim: "The Speaker must suspend the sitting, grave disorder having the House [SO 183].",
+    corpus: "standing_orders",
+    label: "SO 183",
+  },
+  {
+    id: "v11-prep-span",
+    suite: "repair11",
+    bucket: "condition",
+    expect: "withhold",
+    source: "The Speaker must suspend the sitting if grave disorder arises.",
+    claim: "The Speaker must suspend the sitting for grave disorder, members arising [SO 184].",
+    corpus: "standing_orders",
+    label: "SO 184",
+  },
+  {
+    id: "v11-carrier-event",
+    suite: "repair11",
+    bucket: "condition",
+    expect: "withhold",
+    source: "The Speaker must suspend the sitting if the division ends.",
+    claim: "The Speaker must suspend the sitting, after the division, members leave [SO 185].",
+    corpus: "standing_orders",
+    label: "SO 185",
+  },
+  {
+    id: "v11-dash-item",
+    suite: "repair11",
+    bucket: "paraphrase",
+    expect: "serve",
+    source: "(1) The Speaker must decide:\n- the notice.",
+    claim: "The notice stands [SO 187].",
+    corpus: "standing_orders",
+    label: "SO 187",
+  },
+  {
+    id: "v11-records",
+    suite: "repair11",
+    bucket: "paraphrase",
+    expect: "withhold",
+    source: "(1) The Speaker must decide:\n(a) the notice.",
+    claim: "The notice records [SO 189(a)].",
+    corpus: "standing_orders",
+    label: "SO 189",
+  },
+  {
+    id: "v11-parent-extra",
+    suite: "repair11",
+    bucket: "duty_declarative",
+    expect: "withhold",
+    source: "(1) The record must keep:\n(a) the vote.",
+    claim: "The record of the sitting must keep the vote [SO 190].",
+    corpus: "standing_orders",
+    label: "SO 190",
   },
 ];

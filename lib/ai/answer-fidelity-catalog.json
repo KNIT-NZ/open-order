@@ -70,5 +70,9 @@
   "standingOrdersCorpora": ["standing_orders"],
   "opinionFrames": ["thinks fit", "in the opinion of", "considers", "opinion"],
   "discretionFrames": ["at discretion", "discretion"],
-  "practiceFrames": ["the practice", "practice"]
+  "practiceFrames": ["the practice", "practice"],
+  "perfectAuxiliaries": ["having", "being"],
+  "progressiveAuxiliary": "being",
+  "irregularParticiples": ["arisen", "begun", "left", "been", "done", "gone", "given", "taken", "seen", "known", "shown", "written", "held", "made", "said", "sent", "spent", "kept", "met", "put", "set", "read", "run", "come", "become", "broken", "chosen", "driven", "fallen", "forgotten", "frozen", "hidden", "lain", "led", "lost", "paid", "risen", "sat", "sold", "sought", "spoken", "stood", "struck", "sworn", "taught", "told", "thought", "thrown", "understood", "won", "worn", "withdrawn", "brought", "built", "caught", "dealt", "felt", "found", "heard", "meant", "shot", "shut", "slept", "spread", "stuck", "woken"],
+  "presentationalPredicates": ["stand", "stands", "list", "listed", "lists"]
 }
