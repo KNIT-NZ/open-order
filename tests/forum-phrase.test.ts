@@ -42,13 +42,13 @@ const speak = [
   token(8, "?", "?", "PUNCT", ".", "punct", 3, "PunctType=Peri"),
 ];
 
-function onNoun(tokens: Token[], hostLemma: string, noun: string, lemma: string, pos: string): Token[] {
+function onNoun(tokens: Token[], hostLemma: string, noun: string, lemma: string, pos: string, relation = "in"): Token[] {
   const kept = tokens.filter((item) => item.lemma !== "?");
   const host = [...kept].reverse().find((item) => item.lemma === hostLemma) ?? kept[0];
   const root = kept.find((item) => item.dep === "ROOT") ?? kept[0];
   let i = Math.max(...kept.map((item) => item.i)) + 1;
   const prep = i;
-  const next = [token(i, "in", "in", "ADP", "IN", "prep", host.i)];
+  const next = [token(i, relation, relation, "ADP", "IN", "prep", host.i)];
   i += 1;
   next.push(token(i, "the", "the", "DET", "DT", "det", i + 1, "Definite=Def|PronType=Art"));
   i += 1;
@@ -109,6 +109,19 @@ const SPEAK_PARLIAMENT = "May a member speak once to a question in Parliament?";
 const ATTEND = "May a member attend a select committee this week?";
 const ATTEND_NEXT = "May a member attend a select committee in the next?";
 const ATTEND_PARLIAMENT = "May a member attend a select committee in Parliament?";
+const ATTEND_AOTEAROA = "May a member attend a select committee in Aotearoa?";
+const ATTEND_ZEALAND = "May a member attend a select committee in Zealand?";
+const ATTEND_NEW = "May a member attend a select committee in New?";
+const ATTEND_REPRESENTATIVES = "May a member attend a select committee in Representatives?";
+const ATTEND_WHARE = "May a member attend a select committee in Whare?";
+const SPEAK_AT = "May a member speak once to a question at committee?";
+const SPEAK_WHERE = "May a member speak once to a question where committee?";
+const SPEAK_OF = "May a member speak once to a question of committee?";
+const SPEAK_SUBJECT_COMPOUND = "May a committee member speak once to a question?";
+const SPEAK_SUBJECT_OF = "May a member of the committee speak once to a question?";
+const PERSONAL = "May a member cast a personal vote in the House?";
+const ARRANGE = "May a member arrange private and local orders of the day?";
+const ARRANGE_IN = "May a member arrange private and local orders of the day in committee?";
 const SUSPEND_WHOLE = "May the presiding officer suspend the proceedings in committee today?";
 const SUSPEND_SELECT = "May the presiding officer suspend the proceedings in a select committee today?";
 const BUSINESS = "May the chairperson suspend the proceedings of the Business Committee?";
@@ -163,6 +176,44 @@ const suspend = [
   token(6, "proceedings", "proceeding", "NOUN", "NNS", "dobj", 4, "Number=Plur"),
 ];
 
+function personalVote(): Token[] {
+  return [
+    token(0, "May", "may", "AUX", "MD", "aux", 3, "VerbForm=Fin"),
+    token(1, "a", "a", "DET", "DT", "det", 2, "Definite=Ind|PronType=Art"),
+    token(2, "member", "member", "NOUN", "NN", "nsubj", 3, "Number=Sing"),
+    token(3, "cast", "cast", "VERB", "VB", "ROOT", 3, "VerbForm=Inf"),
+    token(4, "a", "a", "DET", "DT", "det", 6, "Definite=Ind|PronType=Art"),
+    token(5, "personal", "personal", "ADJ", "JJ", "amod", 6, "Degree=Pos"),
+    token(6, "vote", "vote", "NOUN", "NN", "dobj", 3, "Number=Sing"),
+    token(7, "in", "in", "ADP", "IN", "prep", 6),
+    token(8, "the", "the", "DET", "DT", "det", 9, "Definite=Def|PronType=Art"),
+    token(9, "House", "house", "PROPN", "NNP", "pobj", 7, "Number=Sing"),
+    token(10, "?", "?", "PUNCT", ".", "punct", 3, "PunctType=Peri"),
+  ];
+}
+
+function orders(inCommittee: boolean): Token[] {
+  const tokens = [
+    token(0, "May", "may", "AUX", "MD", "aux", 1, "VerbForm=Fin"),
+    token(1, "arrange", "arrange", "VERB", "VB", "ROOT", 1, "VerbForm=Inf"),
+    token(2, "private", "private", "ADJ", "JJ", "amod", 5, "Degree=Pos"),
+    token(3, "and", "and", "CCONJ", "CC", "cc", 4),
+    token(4, "local", "local", "ADJ", "JJ", "amod", 5, "Degree=Pos"),
+    token(5, "orders", "order", "NOUN", "NNS", "dobj", 1, "Number=Plur"),
+    token(6, "of", "of", "ADP", "IN", "prep", 5),
+    token(7, "the", "the", "DET", "DT", "det", 8, "Definite=Def|PronType=Art"),
+    token(8, "day", "day", "NOUN", "NN", "pobj", 6, "Number=Sing"),
+  ];
+  if (inCommittee) {
+    tokens.push(token(9, "in", "in", "ADP", "IN", "prep", 5));
+    tokens.push(token(10, "committee", "committee", "NOUN", "NN", "pobj", 9, "Number=Sing"));
+    tokens.push(token(11, "?", "?", "PUNCT", ".", "punct", 1, "PunctType=Peri"));
+  } else {
+    tokens.push(token(9, "?", "?", "PUNCT", ".", "punct", 1, "PunctType=Peri"));
+  }
+  return tokens;
+}
+
 const questions = [
   { question: DEBATE, tokens: debate },
   { question: DEBATE_HOUSE, tokens: withPlace(debate, "House", "house", "PROPN") },
@@ -184,6 +235,19 @@ const questions = [
   { question: ATTEND, tokens: [...attend, token(7, "?", "?", "PUNCT", ".", "punct", 3, "PunctType=Peri")] },
   { question: ATTEND_NEXT, tokens: withPlace(attend, "next", "next", "NOUN") },
   { question: ATTEND_PARLIAMENT, tokens: withPlace(attend, "Parliament", "Parliament", "PROPN") },
+  { question: ATTEND_AOTEAROA, tokens: withPlace(attend, "Aotearoa", "Aotearoa", "PROPN") },
+  { question: ATTEND_ZEALAND, tokens: withPlace(attend, "Zealand", "Zealand", "PROPN") },
+  { question: ATTEND_NEW, tokens: withPlace(attend, "New", "New", "PROPN") },
+  { question: ATTEND_REPRESENTATIVES, tokens: withPlace(attend, "Representatives", "representatives", "PROPN") },
+  { question: ATTEND_WHARE, tokens: withPlace(attend, "Whare", "whare", "PROPN") },
+  { question: SPEAK_AT, tokens: onNoun(speak, "question", "committee", "committee", "NOUN", "at") },
+  { question: SPEAK_WHERE, tokens: onNoun(speak, "question", "committee", "committee", "NOUN", "where") },
+  { question: SPEAK_OF, tokens: onNoun(speak, "question", "committee", "committee", "NOUN", "of") },
+  { question: SPEAK_SUBJECT_COMPOUND, tokens: compoundOn(speak, "member", "committee") },
+  { question: SPEAK_SUBJECT_OF, tokens: onNoun(speak, "member", "committee", "committee", "NOUN", "of") },
+  { question: PERSONAL, tokens: personalVote() },
+  { question: ARRANGE, tokens: orders(false) },
+  { question: ARRANGE_IN, tokens: orders(true) },
   { question: SUSPEND_WHOLE, tokens: onNoun(suspend, "proceeding", "committee", "committee", "NOUN") },
   { question: SUSPEND_SELECT, tokens: onNounSelect(suspend, "proceeding") },
 ];
@@ -249,6 +313,20 @@ test("a forum phrase keeps the act unless its stored forum contradicts", () => {
       assert.ok(attended.units.includes("SO 214"), mode ?? "parser");
       assert.deepEqual(read(ATTEND_NEXT), attended, mode ?? "parser");
       assert.equal(read(ATTEND_PARLIAMENT).units.includes("SO 214"), false, mode ?? "parser");
+      assert.equal(read(ATTEND_AOTEAROA).units.includes("SO 214"), false, mode ?? "parser");
+      assert.deepEqual(read(ATTEND_ZEALAND), attended, mode ?? "parser");
+      assert.deepEqual(read(ATTEND_NEW), attended, mode ?? "parser");
+      assert.deepEqual(read(ATTEND_REPRESENTATIVES), attended, mode ?? "parser");
+      assert.deepEqual(read(ATTEND_WHARE), attended, mode ?? "parser");
+      assert.deepEqual(read(SPEAK_AT).units, [], mode ?? "parser");
+      assert.deepEqual(read(SPEAK_WHERE).units, [], mode ?? "parser");
+      assert.deepEqual(read(SPEAK_OF).units, [], mode ?? "parser");
+      assert.deepEqual(read(SPEAK_SUBJECT_COMPOUND), spoken, mode ?? "parser");
+      assert.deepEqual(read(SPEAK_SUBJECT_OF), spoken, mode ?? "parser");
+      assert.equal(read(PERSONAL).units.includes("SO 148"), false, mode ?? "parser");
+      const arranged = read(ARRANGE);
+      assert.ok(arranged.units.includes("SO 70"), mode ?? "parser");
+      assert.deepEqual(read(ARRANGE_IN), arranged, mode ?? "parser");
       const whole = read(SUSPEND_WHOLE);
       assert.deepEqual(whole.acts, ["pa-705"], mode ?? "parser");
       assert.ok(whole.units.includes("SO 178"), mode ?? "parser");

@@ -11,7 +11,7 @@ import inventoryData from "@/lib/ai/procedural-act-inventory.json";
 
 const STORED_PLACES = new Set<string>(storedPlaces);
 
-export type Modifier = { lemma: string; kind: string; head?: string };
+export type Modifier = { lemma: string; kind: string; head?: string; modifiers?: Modifier[] };
 export type NounPhrase = { text: string; head: string; modifiers: Modifier[] };
 export type Predicate = { lemma: string; voice: string; polarity: string; tense: string; wrapper?: string; nominal?: string };
 export type Circumstance = {
@@ -439,6 +439,7 @@ type Catalog = {
   lexicon: Set<string>;
   bells: Set<string>;
   houseNames: Set<string>;
+  houseOwnNames: string[];
   timePast: Set<string>;
   timeFuture: Set<string>;
   closedState: Set<string>;
@@ -593,6 +594,7 @@ function buildCatalog(): Catalog {
   }
   for (const noun of file.catalog?.vote_result_nouns ?? []) resultHeads.add(noun);
   const bells = new Set(file.catalog?.vote_bells ?? []);
+  const houseOwnNames = file.catalog?.house_own_names ?? [];
   const houseNames = new Set<string>();
   for (const name of file.catalog?.house_own_names ?? []) {
     let part = "";
@@ -670,7 +672,7 @@ function buildCatalog(): Catalog {
   catalogCache = {
     predicates, terms, containing, forumByHead, voteByHead, actorHeads, objectHeads, voteKindByAct,
     rowsByKey, rowsById, keyIndex: file.key_index, restricting, otherProceeding, resultHeads,
-    genericVote, voteHead, nounLemmas, rowsByAct, actsByKind, wholeForum: null, lexicon, bells, houseNames,
+    genericVote, voteHead, nounLemmas, rowsByAct, actsByKind, wholeForum: null, lexicon, bells, houseNames, houseOwnNames,
     timePast, timeFuture, closedState, notOccurring, occurringState, perfectOccurring,
     committeeWholeModifiers, houseElectionModifiers, outsideMarkers, possessorPast, interrogativeOpeners, timeRelations, dayNouns, termFunctionWords, subordinateMarkers, placementWords, occurrenceShells, interrogativeSubjects, phrasePrepositions,
     electionHeads, electionActors, ownModifiers,
@@ -892,11 +894,11 @@ function depPhrase(tokens: DepToken[], head: DepToken): NounPhrase {
         pushModifier(modifiers, "possessive", surface);
       }
     }
-    if (child.dep === "prep" && catalogCache?.phrasePrepositions.has(depLemma(child))) {
+    if (child.dep === "prep" && phraseAttachment(depLemma(child))) {
       const object = depKids(tokens, child.i).find((tok) => tok.dep === "pobj" || tok.dep === "pcomp");
       if (object) {
         const nested = depPhrase(tokens, object);
-        pushModifier(modifiers, depLemma(child), nested.head);
+        modifiers.push({ lemma: nested.head, kind: depLemma(child), modifiers: nested.modifiers });
         for (const modifier of nested.modifiers) pushModifier(modifiers, modifier.kind, modifier.lemma);
       }
     }
@@ -1129,29 +1131,13 @@ function buriedAct(tokens: DepToken[], root: DepToken, catalog: Catalog): DepTok
   return null;
 }
 
-function permissionFrame(tok: DepToken | undefined): boolean {
-  if (!tok) return false;
-  const lemma = depLemma(tok);
-  return lemma === "allow" || lemma === "permit" || lemma === "able";
+function phraseAttachment(lemma: string): boolean {
+  return Boolean(catalogCache?.phrasePrepositions.has(lemma)) || lemma === "at" || lemma === "where";
 }
 
-function byAgent(tokens: DepToken[], predicate: DepToken, root: DepToken): DepToken | undefined {
-  const host = tokens[predicate.head];
-  const bearer = host && (predicate.dep === "oprd" || predicate.dep === "xcomp" || predicate.dep === "acl") ? host : predicate;
-  const heads = bearer.i === root.i ? [bearer] : [bearer, root];
-  for (const item of heads) {
-    for (const child of depKids(tokens, item.i)) {
-      if (child.dep !== "agent" && !(child.dep === "prep" && depLemma(child) === "by")) continue;
-      const person = depKids(tokens, child.i).find((tok) => tok.dep === "pobj");
-      if (person) return person;
-    }
-  }
-  return undefined;
-}
-
-function depSubject(tokens: DepToken[], predicate: DepToken, root: DepToken, normalize = false): DepToken | undefined {
+function depSubject(tokens: DepToken[], predicate: DepToken, root: DepToken): DepToken | undefined {
   const ability = tokens[predicate.head];
-  if (predicate.dep === "xcomp" && ability && PERMISSION_WRAP.has(depLemma(ability)) && !(normalize && permissionFrame(ability))) return undefined;
+  if (predicate.dep === "xcomp" && ability && PERMISSION_WRAP.has(depLemma(ability))) return undefined;
   if (predicate.dep === "oprd") {
     const host = tokens[predicate.head];
     const person = host ? tokens[host.head] : undefined;
@@ -1264,10 +1250,28 @@ function namedHouse(catalog: Catalog): string | null {
   return null;
 }
 
+function foldedName(name: string): string {
+  let out = "";
+  const keep = (character: string) => {
+    const code = character.charCodeAt(0);
+    return (code >= 97 && code <= 122) || "āēīōū".includes(character);
+  };
+  for (const character of name.toLowerCase()) {
+    if (keep(character)) out += character;
+    else if (out && !out.endsWith(" ")) out += " ";
+  }
+  return out.trim();
+}
+
+function wholeHouseName(head: string, catalog: Catalog): boolean {
+  const folded = foldedName(head);
+  return Boolean(folded) && catalog.houseOwnNames.some((name) => foldedName(name) === folded);
+}
+
 function depForum(phrase: NounPhrase, catalog: Catalog, resolveBare = false): string | null {
   if (phrase.modifiers.some((modifier) => modifier.kind === "possessive")) phrase = { ...phrase, modifiers: phrase.modifiers.filter((modifier) => modifier.kind !== "possessive") };
   const pool = (catalog.forumByHead.get(phrase.head) ?? []).filter((pattern) => pattern.forum);
-  if (!pool.length) return resolveBare && !phrase.modifiers.length && catalog.houseNames.has(phrase.head) ? namedHouse(catalog) : null;
+  if (!pool.length) return resolveBare && !phrase.modifiers.length && wholeHouseName(phrase.head, catalog) ? namedHouse(catalog) : null;
   const whole = catalog.wholeForum;
   if (whole && pool.some((pattern) => pattern.forum === whole) && contentModifiers(phrase).some((modifier) => !catalog.committeeWholeModifiers.has(modifier))) {
     return pool.find((pattern) => pattern.forum && pattern.forum !== whole)?.forum ?? "other";
@@ -1296,7 +1300,7 @@ function depForum(phrase: NounPhrase, catalog: Catalog, resolveBare = false): st
         const count = bare.filter((pattern) => pattern.forum === forum).length;
         if (count > 1 || phrase.head === forum) return forum;
       }
-      if (catalog.houseNames.has(phrase.head)) {
+      if (wholeHouseName(phrase.head, catalog)) {
         const named = namedHouse(catalog);
         if (named) return named;
       }
@@ -1658,9 +1662,16 @@ function depCircumstances(tokens: DepToken[], predicate: DepToken, root: DepToke
   return out;
 }
 
-function depReading(tokens: DepToken[], root: DepToken, catalog: Catalog, normalize = false, resolveBare = false): Reading {
+function attachmentForum(modifier: Modifier, catalog: Catalog, resolveBare: boolean, placesOnly = false): string | null {
+  const place = modifier.kind === "in" || modifier.kind === "at" || modifier.kind === "where";
+  const recorded = place || modifier.kind === "of" || modifier.kind === "for" || modifier.kind === "on" || modifier.kind === "without";
+  if (placesOnly ? !place : !recorded) return null;
+  return depForum({ text: modifier.lemma, head: modifier.lemma, modifiers: modifier.modifiers ?? [] }, catalog, resolveBare);
+}
+
+function depReading(tokens: DepToken[], root: DepToken, catalog: Catalog, resolveBare = false): Reading {
   const predicate = depPredicate(tokens, root, catalog);
-  let subjectTok = depSubject(tokens, predicate, root, normalize);
+  let subjectTok = depSubject(tokens, predicate, root);
   if (!subjectTok && predicate.pos === "NOUN" && depKids(tokens, predicate.i).some((tok) => tok.dep === "aux" && depLemma(tok) === "be")) subjectTok = predicate;
   const subjectVerb = subjectTok ? deverbal(depLemma(subjectTok), catalog.predicates) : null;
   const passive = depKids(tokens, predicate.i).some((tok) => tok.dep === "nsubjpass" || tok.dep === "auxpass");
@@ -1682,10 +1693,8 @@ function depReading(tokens: DepToken[], root: DepToken, catalog: Catalog, normal
   if (subject && subjectTok) {
     for (const clause of depKids(tokens, subjectTok.i)) {
       if (clause.dep !== "relcl" && clause.dep !== "acl") continue;
-      if (normalize && permissionFrame(clause) && depKids(tokens, clause.i).some((tok) => tok.dep === "xcomp")) continue;
       subject.modifiers.push({ lemma: depLemma(clause), kind: "nominal" });
     }
-    if (normalize) subject.modifiers = subject.modifiers.filter((modifier) => !depKids(tokens, subjectTok.i).some((tok) => permissionFrame(tok) && depLemma(tok) === modifier.lemma && depKids(tokens, tok.i).some((child) => child.dep === "xcomp")));
   }
   const objects = depObjects(tokens, { ...predicate, lemma }, root, subjectTok, catalog);
   const circumstances = depCircumstances(tokens, predicate, root, catalog, resolveBare);
@@ -1696,14 +1705,14 @@ function depReading(tokens: DepToken[], root: DepToken, catalog: Catalog, normal
     const direct = depForum(phrase, catalog, resolveBare);
     if (direct) return direct;
     for (const modifier of phrase.modifiers) {
-      const forum = depForum({ text: modifier.lemma, head: modifier.lemma, modifiers: phrase.modifiers.filter((item) => item !== modifier) }, catalog, resolveBare);
+      const forum = attachmentForum(modifier, catalog, resolveBare);
       if (forum) return forum;
     }
     return null;
   };
   const forumPhrase = (phrase: NounPhrase): string | null => catalog.actorHeads.has(phrase.head) ? null : nestedForum(phrase);
   const pastForum = new Set(circumstances.filter((item) => item.predicate?.tense === "past" && item.forum).map((item) => item.forum));
-  const subjectForum = resolveBare && subject ? nestedForum(subject) : null;
+  const subjectForum = resolveBare && subject ? subject.modifiers.reduce<string | null>((found, modifier) => found || attachmentForum(modifier, catalog, resolveBare, true), null) : null;
   const forum = circumstances.filter((item) => item.predicate?.tense !== "past" && item.predicate?.polarity !== "negative" && !pastForum.has(item.forum) && !catalog.outsideMarkers.has(item.relation) && item.relation !== "before" && item.relation !== "until" && (!CONDITIONAL.has(item.relation) || (item.predicate != null && near(item.predicate.lemma, lemma))) && !(item.relation === "when" && item.predicate && !near(item.predicate.lemma, lemma) && item.predicate.lemma !== "be")).map((item) => item.forum).find((item) => item) || objects.map((object) => forumPhrase(object)).find((item) => item) || subjectForum || null;
   const voteKind = objects.map((object) => (object.head === catalog.voteHead ? voteOfPhrase(object, catalog) : null)).find((item) => item) || circumstances.find((item) => item.voteKind && !SUBSEQUENT.has(item.relation))?.voteKind || null;
   const own = depKids(tokens, predicate.i).filter((tok) => tok.dep === "aux" || tok.dep === "auxpass" || tok.dep === "neg");
@@ -1724,24 +1733,11 @@ function depReading(tokens: DepToken[], root: DepToken, catalog: Catalog, normal
   const soon = modified && modified.i !== predicate.i ? modified : howHost && howHost.i !== predicate.i ? howHost : undefined;
   const point = pointKids.find((tok) => tok.dep === "advmod" && (depLemma(tok) === "where" || depLemma(tok) === "when" || depLemma(tok) === "who"));
   const pointType = how && soon && depLemma(soon) !== "how" ? `${depLemma(how)} ${depLemma(soon)}` : point ? depLemma(point) : how ? "manner" : "whether";
-  const agent = normalize && passive && voice === "passive" ? byAgent(tokens, predicate, root) : undefined;
-  const patient = passive ? depKids(tokens, predicate.i).find((tok) => tok.dep === "nsubjpass") || depKids(tokens, root.i).find((tok) => tok.dep === "nsubjpass") : undefined;
-  let roleSubject = subject;
-  let roleObjects = objects;
-  let roleVoice = voice;
-  if (normalize && passive && voice === "passive") {
-    if (agent) {
-      roleSubject = depPhrase(tokens, agent);
-      roleVoice = "active";
-      roleObjects = objects.filter((object) => !near(object.head, depLemma(agent)));
-    } else if (patient && subjectTok && subjectTok.i === patient.i) roleSubject = null;
-    if (patient && !roleObjects.some((object) => near(object.head, depLemma(patient)))) roleObjects = [...roleObjects, depPhrase(tokens, patient)];
-  }
   return {
     text: tokens.map((tok) => tok.text).join(" "),
-    predicate: { lemma, voice: roleVoice, polarity: negative ? "negative" : "positive", tense },
-    subject: roleSubject,
-    objects: roleObjects,
+    predicate: { lemma, voice, polarity: negative ? "negative" : "positive", tense },
+    subject,
+    objects,
     circumstances,
     forum,
     point: { type: pointType, matter: "general" },
@@ -1813,7 +1809,7 @@ function outsideHouse(tokens: DepToken[], catalog: Catalog): boolean {
   });
 }
 
-function depReadings(tokens: DepToken[], catalog: Catalog, normalize = false, resolveBare = false): Reading[] {
+function depReadings(tokens: DepToken[], catalog: Catalog, resolveBare = false): Reading[] {
   const root = tokens.find((tok) => tok.dep === "ROOT") ?? tokens.find((tok) => tok.head === tok.i) ?? tokens[0];
   if (!root) return [];
   const regions = regionOf(tokens, catalog);
@@ -1824,7 +1820,7 @@ function depReadings(tokens: DepToken[], catalog: Catalog, normalize = false, re
     return placedVoteNoun(tokens, host, catalog) && opensAsking(tokens, host, tok, catalog);
   });
   const roots = [root, ...coordinated, ...asking];
-  return roots.map((item) => depReading(tokens, item, catalog, normalize, resolveBare)).filter((reading) => reading.predicate || reading.subject || reading.objects.length || reading.circumstances.length);
+  return roots.map((item) => depReading(tokens, item, catalog, resolveBare)).filter((reading) => reading.predicate || reading.subject || reading.objects.length || reading.circumstances.length);
 }
 
 function readQuestion(text: string): Reading[] {
@@ -1834,7 +1830,7 @@ function readQuestion(text: string): Reading[] {
   const committed = committedDependencies().has(text);
   const stored = loadDependencies().get(text);
   const tokens = stored ?? questionTokens(text);
-  const readings = tokens ? depReadings(tokens, catalog, !stored, !committed) : [];
+  const readings = tokens ? depReadings(tokens, catalog, !committed) : [];
   if (!committed) {
     for (const reading of readings) reading.openForum = true;
   }
@@ -1872,13 +1868,10 @@ function coveredObjects(term: TermEntry, reading: Reading, catalog: Catalog): bo
       const excused = new Set<string>();
       if (reading.openForum && asked) {
         for (const modifier of asked.modifiers) {
-          if (!placeAttachment(modifier.kind)) continue;
-          const forum = forumOfAttachment(asked, modifier, catalog);
+          const forum = attachmentForum(modifier, catalog, true, true);
           if (!forum || (term.forum && forum !== term.forum)) continue;
           excused.add(modifier.lemma);
-          for (const sibling of asked.modifiers) {
-            if (sibling !== modifier && !catalog.phrasePrepositions.has(sibling.kind)) excused.add(sibling.lemma);
-          }
+          for (const own of modifier.modifiers ?? []) excused.add(own.lemma);
         }
       }
       if (extras.some((modifier) => {
@@ -2438,11 +2431,6 @@ function placeAttachment(kind: string): boolean {
   return kind === "in" || kind === "at" || kind === "where";
 }
 
-function forumOfAttachment(phrase: NounPhrase, modifier: Modifier, catalog: Catalog): string | null {
-  if (!placeAttachment(modifier.kind)) return null;
-  return depForum({ text: modifier.lemma, head: modifier.lemma, modifiers: phrase.modifiers.filter((item) => item !== modifier) }, catalog, true);
-}
-
 function modifierContradicts(reading: Reading, row: FrozenRow, catalog: Catalog): boolean {
   const stored = rowForums(row);
   if (!stored.length) return false;
@@ -2452,8 +2440,9 @@ function modifierContradicts(reading: Reading, row: FrozenRow, catalog: Catalog)
     ...reading.circumstances.flatMap((item) => item.noun_phrases),
   ].filter((phrase): phrase is NounPhrase => Boolean(phrase));
   for (const phrase of phrases) {
+    const placesOnly = phrase === reading.subject;
     for (const modifier of phrase.modifiers) {
-      const forum = forumOfAttachment(phrase, modifier, catalog);
+      const forum = attachmentForum(modifier, catalog, true, placesOnly);
       if (forum && !stored.includes(forum)) return true;
     }
   }
@@ -2477,7 +2466,7 @@ function bareForum(head: string, catalog: Catalog): string | null {
 
 function placePhrase(scene: Circumstance, catalog: Catalog): boolean {
   if (scene.predicate || scene.voteKind) return false;
-  if (scene.relation !== "in" && scene.relation !== "at" && scene.relation !== "where" && !scene.forum) return false;
+  if (!placeAttachment(scene.relation)) return false;
   if (scene.forum) return true;
   return scene.noun_phrases.some((phrase) => STORED_PLACES.has(phrase.head) || Boolean(bareForum(phrase.head, catalog)));
 }
