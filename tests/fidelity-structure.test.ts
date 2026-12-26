@@ -31,15 +31,19 @@ test("the selector is off unless it is exactly 1, and off does not start the par
   }
 });
 
-test("an unavailable parse withholds a structured source and keeps a source with no structure", () => {
+test("an unready configured interpreter still withholds when, where, and other than", () => {
   const selector = process.env[FIDELITY_STRUCTURE_ENV];
   const parser = process.env[PARSER_ENV];
   try {
     process.env[FIDELITY_STRUCTURE_ENV] = "1";
     process.env[PARSER_ENV] = "false";
-    const dropped = check("The Speaker must suspend the sitting", "The Speaker must suspend the sitting if grave disorder arises.");
-    assert.equal(dropped.ok, false);
-    assert.deepEqual(dropped.codes, ["fidelity_unparsed"]);
+    const when = "When several bills are committed together, the Government takes them in the order it chooses.";
+    assert.equal(check("The Government takes them in the order it chooses", when).ok, false);
+    assert.equal(check(when.slice(0, -1), when).ok, true);
+    const where = "The committee sits where the Speaker allows the sitting.";
+    assert.equal(check("The committee sits", where).ok, false);
+    const other = "The proceedings other than during a hearing are not open.";
+    assert.equal(check("The proceedings are not open", other).ok, false);
     const plain = check("The bells ring at noon", "The bells ring at noon.");
     assert.equal(plain.ok, true);
   } finally {
@@ -96,6 +100,21 @@ test("the structure check keeps a faithful claim and withholds each named struct
     const lead = "If an instruction relates only to the time for report,—\n\n(a) the member must, on moving the motion, inform the House.";
     assert.equal(check("The member must, on moving the motion, inform the House", lead, "SO 9").ok, false);
     assert.equal(check("If an instruction relates only to the time for report, the member must, on moving the motion, inform the House", lead, "SO 9").ok, true);
+
+    const bare = "The Speaker must suspend the sitting provided grave disorder arises.";
+    assert.equal(check("The Speaker must suspend the sitting", bare).ok, false);
+    assert.equal(check("The Speaker must suspend the sitting provided grave disorder arises", bare).ok, true);
+    const participle = "The information provided is confidential.";
+    assert.equal(check("The information is confidential", participle).ok, true);
+
+    const nonfinite = "The Speaker must suspend the sitting if grave disorder and unrest arise.";
+    assert.equal(check("The Speaker must suspend the sitting if grave disorder arises", nonfinite).ok, false);
+    assert.equal(check("The Speaker must suspend the sitting if grave disorder and unrest arise", nonfinite).ok, true);
+
+    const movedSource = "The Speaker must suspend the sitting and the member must rise except during a division.";
+    const moved = "The Speaker must suspend the sitting except during a division and the member must rise.";
+    assert.equal(check(moved, movedSource).ok, false);
+    assert.equal(check(movedSource.slice(0, -1), movedSource).ok, true);
 
     const whenever = "The Speaker is responsible for ruling whenever any question arises as to the interpretation of a Standing Order.";
     assert.equal(check(whenever.slice(0, -1), whenever).ok, true);

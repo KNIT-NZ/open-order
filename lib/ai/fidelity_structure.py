@@ -267,6 +267,12 @@ def duty_of(tokens, verb):
         return "no_duty"
     if has("will"):
         return "prohibition" if neg else "future"
+    if (verb.lemma == "be" or verb.pos == "AUX") and not (has("must") or has("shall") or has("should") or has("may") or has("can") or has("will")):
+        complement = next((child for child in kids(tokens, verb.i) if child.lemma == "responsible" and child.dep in ("acomp", "attr")), None)
+        if complement:
+            link = next((child for child in kids(tokens, complement.i) if child.dep == "prep" and child.lemma == "for" and any(item.pos == "VERB" for item in kids(tokens, child.i))), None)
+            if link:
+                return "prohibition" if neg else "obligation"
     head = tokens[verb.head] if 0 <= verb.head < len(tokens) else verb
     if verb.dep == "xcomp" and head.lemma in ("require", "need"):
         head_neg = any(k.dep == "neg" for k in kids(tokens, head.i))
@@ -316,7 +322,7 @@ def parts_of(tokens, head):
             texts.append(token.text)
         if not content_lemmas(lemmas):
             continue
-        parts.append((lemmas, " ".join(texts)))
+        parts.append((lemmas, " ".join(texts), node.pos))
     return parts
 
 
@@ -333,7 +339,7 @@ def add_qual(out, tokens, head, kind):
     if opinion_only(lemmas):
         return
     exclusive = any(token.dep == "advmod" and token.lemma == "only" for token in subtree(tokens, head.i))
-    out.append({"kind": kind, "parts": ps, "carry": "attached", "exclusive": exclusive})
+    out.append({"kind": kind, "parts": ps, "carry": "attached", "exclusive": exclusive, "at": head.i})
 
 
 def local_subtree(tokens, verb):
@@ -445,9 +451,40 @@ def qualifiers_of(tokens, verb):
                 covered.add(t.i)
         if t.lemma == "subject" and any(k.lemma == "to" and k.dep == "prep" for k in kids(tokens, t.i)):
             ps = parts_of(tokens, t)
-            cleaned = [([w for w in lemmas if w != "subject"], text) for lemmas, text in ps]
-            if not opinion_only([w for p in cleaned for w in p[0]]):
-                out.append({"kind": "exception", "parts": cleaned, "carry": "attached"})
+            cleaned = [([word for word in part[0] if word != "subject"], part[1], part[2] if len(part) > 2 else "") for part in ps]
+            if not opinion_only([word for part in cleaned for word in part[0]]):
+                out.append({"kind": "exception", "parts": cleaned, "carry": "attached", "at": t.i})
+        if t.lemma == "provide" and t.i != verb.i:
+            # Bare "provided" introduces the finite clause that follows it. A participle
+            # after its noun ("information provided") and "provided for" do not.
+            if t.head < t.i and t.dep in ("acl", "amod", "relcl", "conj"):
+                continue
+            if any(child.dep == "prep" and child.lemma == "for" for child in kids(tokens, t.i)) and not any(child.dep in ("pcomp", "ccomp", "advcl") for child in kids(tokens, t.i)):
+                continue
+            clause = None
+            for item in tokens:
+                if item.i <= t.i:
+                    continue
+                if item.text == ".":
+                    break
+                if item.pos == "VERB" and item.i != verb.i:
+                    clause = item
+                    break
+            if clause:
+                lemmas = []
+                texts = []
+                for item in tokens:
+                    if item.text == "." and item.i > t.i:
+                        break
+                    if t.i < item.i <= clause.i or item.head == clause.i:
+                        if item.dep in ("mark", "punct", "cc"):
+                            continue
+                        lemmas.append(item.lemma)
+                        texts.append(item.text)
+                if content_lemmas(lemmas) and not opinion_only(lemmas):
+                    out.append({"kind": "condition", "parts": [(lemmas, " ".join(texts), clause.pos)], "carry": "attached", "exclusive": False, "at": t.i})
+                    covered.add(t.i)
+                    continue
         if t.lemma == "other" and any(k.lemma == "than" for k in kids(tokens, t.i)):
             add_qual(out, tokens, t, "exception")
         if t.lemma == "apart" and any(k.lemma == "from" for k in kids(tokens, t.i)):
@@ -548,7 +585,7 @@ def condition_from_root(tokens, root, matrix):
             lemmas.append(token.lemma)
             texts.append(token.text)
         if content_lemmas(lemmas):
-            parts.append((lemmas, " ".join(texts)))
+            parts.append((lemmas, " ".join(texts), node.pos))
     if not parts or opinion_only([word for part in parts for word in part[0]]):
         return None
     exclusive = any(token.dep == "advmod" and token.lemma == "only" and token.i not in skip for token in subtree(tokens, root.i))
@@ -591,7 +628,16 @@ def analyse(text):
             "tokens": tokens,
             "verb": verb,
         })
-    # An exception on an earlier coordinated verb also qualifies the later verb.
+    return preds
+
+
+def carry_earlier_exception(preds):
+    """An exception on an earlier coordinated verb also qualifies the later verb.
+
+    An exception placed between the two verbs qualifies the earlier verb only.
+    Copying it onto the later verb would accept a claim that moved a later source
+    exception onto an earlier verb.
+    """
     by_index = {pred["verb"].i: pred for pred in preds}
     for pred in preds:
         if pred["verb"].dep != "conj":
@@ -602,10 +648,12 @@ def analyse(text):
         for qualifier in earlier["quals"]:
             if qualifier["kind"] != "exception":
                 continue
+            at = qualifier.get("at")
+            if at is not None and earlier["verb"].i < at < pred["verb"].i:
+                continue
             if any(item["kind"] == "exception" and item["parts"] == qualifier["parts"] for item in pred["quals"]):
                 continue
             pred["quals"].append(qualifier)
-    return preds
 
 
 def duty_dropped(source, claim):
@@ -635,9 +683,23 @@ def carry_attached(source_q, claim_pred):
     # "only if" is not kept by a bare "if", and the marker has to be on the claim's own qualifier.
     if source_q.get("exclusive") and not any(qualifier.get("exclusive") for qualifier in same):
         return False
-    have_lemmas = [w for q in same for p in q["parts"] for w in p[0]]
-    have_text = " ".join(p[1] for q in same for p in q["parts"])
-    for lemmas, text in source_q["parts"]:
+    have_lemmas = [word for qualifier in same for part in qualifier["parts"] for word in part[0]]
+    have_text = " ".join(part[1] for qualifier in same for part in qualifier["parts"])
+    have_content = set(content_lemmas(have_lemmas))
+
+    def word_held(word):
+        if word in have_content:
+            return True
+        return any(len(word) >= 5 and len(other) >= 5 and (other.startswith(word) or word.startswith(other)) for other in have_content)
+
+    for part in source_q["parts"]:
+        lemmas, text = part[0], part[1]
+        head_pos = part[2] if len(part) > 2 else "VERB"
+        # A non-finite joined part is kept only when its own words are kept.
+        if len(source_q["parts"]) >= 2 and head_pos not in ("VERB", "AUX"):
+            if any(not word_held(word) for word in content_lemmas(lemmas)):
+                return False
+            continue
         if not held(lemmas, have_lemmas, text, have_text):
             return False
     return True
@@ -649,13 +711,13 @@ def carry_any(source_q, claim_preds):
     for pred in claim_preds:
         have_lemmas.extend(pred["args"])
         for q in pred["quals"]:
-            for lemmas, text in q["parts"]:
-                have_lemmas.extend(lemmas)
-                have_text_parts.append(text)
+            for part in q["parts"]:
+                have_lemmas.extend(part[0])
+                have_text_parts.append(part[1])
         have_text_parts.append(pred["text"])
     have_text = " ".join(have_text_parts)
-    for lemmas, text in source_q["parts"]:
-        if not held(lemmas, have_lemmas, text, have_text):
+    for part in source_q["parts"]:
+        if not held(part[0], have_lemmas, part[1], have_text):
             return False
     return True
 
@@ -663,8 +725,8 @@ def carry_any(source_q, claim_preds):
 def predicate_words(pred):
     words = list(pred["args"])
     for qualifier in pred["quals"]:
-        for lemmas, _text in qualifier["parts"]:
-            words.extend(lemmas)
+        for part in qualifier["parts"]:
+            words.extend(part[0])
     return set(content_lemmas(words))
 
 
@@ -696,6 +758,7 @@ def check_counted(answer, content, label):
     sent_preds = []
     for sent in sources:
         preds = analyse(sent)
+        carry_earlier_exception(preds)
         sent_preds.append(preds)
         source_preds.append(preds)
     # A preceding sentence that is only a condition qualifies the next sentence.
@@ -734,7 +797,9 @@ def check_counted(answer, content, label):
                     pred["quals"].append(q)
     claim_preds = []
     for sent in claim_sents:
-        claim_preds.extend(analyse(sent))
+        preds = analyse(sent)
+        carry_earlier_exception(preds)
+        claim_preds.extend(preds)
     def source_scope():
         duties = [pred["duty"] for preds in source_preds for pred in preds]
         quals = [qual for preds in source_preds for pred in preds for qual in pred["quals"]]

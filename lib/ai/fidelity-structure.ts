@@ -1,7 +1,7 @@
 /**
  * Withhold-only fidelity check. Active only when OPEN_ORDER_FIDELITY_STRUCTURE is exactly "1".
  * The decision reads the dependency structure from lib/ai/dependency_parser.py.
- * Selector-off does not start the parser. An unavailable parse withholds a structured source.
+ * Selector-off does not start the parser. An unavailable parse withholds the claim.
  */
 import { spawn, spawnSync, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { existsSync, readSync, writeSync } from "node:fs";
@@ -63,11 +63,13 @@ function interpreterHasPin(command: string): boolean {
 
 let selectedInterpreter: string | null = null;
 
-/** The configured interpreter, or the bundled 3.13 when python3 cannot load the pin. */
+/** The ready configured interpreter, otherwise the existing bundled lookup. */
 export function parserCommand(): string {
   const configured = process.env.OPEN_ORDER_DEPENDENCY_PARSER;
-  if (configured) return configured;
+  if (configured && interpreterHasPin(configured)) return configured;
   if (selectedInterpreter) return selectedInterpreter;
+  // This branch uses vendor/cpython-3.13 and vendor/spacy-3.8.21 when those trees are present.
+  // When they are absent, an unavailable parse withholds the claim.
   selectedInterpreter = interpreterHasPin("python3") ? "python3" : (bundledPython() ?? "python3");
   return selectedInterpreter;
 }
@@ -76,14 +78,7 @@ function command(): string {
   return parserCommand();
 }
 
-const MARK = /\b(?:if|unless|except|provided|whenever|must|shall|should|may|will)\b/i;
-
-function sourceStructured(authorities: readonly FidelityStructureAuthority[]): boolean {
-  return authorities.some((authority) => MARK.test(String(authority.sectionContent ?? "")));
-}
-
-function unavailable(authorities: readonly FidelityStructureAuthority[]): FidelityStructureResult {
-  if (!sourceStructured(authorities)) return { ...KEPT };
+function unavailable(): FidelityStructureResult {
   return { ok: false, claims: 0, codes: ["fidelity_unparsed"] };
 }
 
@@ -150,10 +145,10 @@ function readResult(current: Worker): FidelityStructureResult | null {
 
 function ask(answerText: string, authorities: readonly FidelityStructureAuthority[]): FidelityStructureResult {
   const current = ensure();
-  if (!current) return unavailable(authorities);
+  if (!current) return unavailable();
   try {
     const input = current.child.stdin as ChildProcessWithoutNullStreams["stdin"] & { _handle?: { fd?: number } };
-    if (typeof input._handle?.fd !== "number") return unavailable(authorities);
+    if (typeof input._handle?.fd !== "number") return unavailable();
     writeSync(input._handle.fd, `${JSON.stringify({
       answer: answerText,
       authorities: authorities.map((authority) => ({
@@ -162,10 +157,10 @@ function ask(answerText: string, authorities: readonly FidelityStructureAuthorit
         documentCorpus: authority.documentCorpus ?? "",
       })),
     })}\n`);
-    return readResult(current) ?? unavailable(authorities);
+    return readResult(current) ?? unavailable();
   } catch {
     worker = null;
-    return unavailable(authorities);
+    return unavailable();
   }
 }
 
