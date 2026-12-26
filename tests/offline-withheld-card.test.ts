@@ -194,6 +194,71 @@ test("a content ask is the subject head, an unnegated attribution, or a request 
   assert.deepEqual(withheldCardDecision("What is the text of Hansard?"), hansard);
 });
 
+test("each frame accepts a mention only when the ask itself is for that source", () => {
+  const held = { route: "held_not_served" as const, namedSource: null };
+  const hansard = { route: "not_held" as const, namedSource: "Hansard" };
+  const manual = { route: "not_held" as const, namedSource: "the Cabinet Manual" };
+  const book = { route: "not_held" as const, namedSource: "McGee's Parliamentary Practice in New Zealand" };
+  for (const question of [
+    "What does the member that quoted Hansard say?",
+    "What does the debate that Hansard records say?",
+    "What does the speech which Hansard records say?",
+    "Does the member that cites Hansard allow closure?",
+    "What does a member quoting Hansard mean?",
+    "What does a member citing Hansard require?",
+    "Can a member quote what the Speaker ruled in 2025?",
+    "Does a member mention Hansard?",
+    "What does a member mention Hansard for?",
+    "What does a member when Hansard records closure say?",
+    "What does a member if Hansard says closure allow?",
+    "What does a member because Hansard says allow?",
+    "What happens if a member quotes Hansard?",
+    "What do the Standing Orders and Hansard say about closure?",
+    "What do the Speakers' Rulings and the Cabinet Manual say about closure?",
+    "What do the Standing Orders or Hansard say about closure?",
+    "What do the Standing Orders and Speakers' rulings after 2023 say about closure?",
+    "According to Hansard and SO 84, can closure be moved?",
+    "According to Hansard and SR 66/5, can closure be moved?",
+    "According to Hansard and the Standing Orders, can closure be moved?",
+    "According to Speakers' rulings after 2023 and SO 84, can closure be moved?",
+    "Quote Hansard and SO 84 on closure.",
+    "What is the text of Hansard and SO 84?",
+    "What is the content of Hansard and SR 66/5?",
+    "What is the text of Speakers' rulings after 2023 and SO 84?",
+    "According to Hansard role, can closure be moved?",
+    "According to Hansard used for closure, can it be moved?",
+    "Quote Hansard used for closure.",
+    "Quote the Hansard purpose.",
+    "What is the text of Hansard used for?",
+    "What is the text of the Hansard status?",
+    "What is Hansard and its purpose?",
+    "Can closure be moved? Do not tell me what Hansard says.",
+    "I don't want to know what Hansard says. Can closure be moved?",
+    "This isn't about what Hansard says. Can closure be moved?",
+    "I am never asking what Hansard says. Can closure be moved?",
+    "It isn't according to Hansard, but can closure be moved?",
+    "Never according to Hansard, can closure be moved?",
+    "I don't want to know what the Speaker ruled in 2025. Can closure be moved?",
+    "Apart from what Hansard says, can closure be moved?",
+    "Regardless of what Hansard says, can closure be moved?",
+    "Ignoring what Hansard says, can closure be moved?",
+    "What does the House Act on when urgency is moved?",
+    "What Does The House Do About The Act?",
+    "What does the House Act upon?",
+    "I read McGee's Parliamentary Practice. What does McGee say about closure?",
+    "McGee's Parliamentary Practice is long. According to McGee, can closure be moved?",
+  ]) assert.deepEqual(withheldCardDecision(question), held, question);
+  assert.deepEqual(withheldCardDecision("If closure is not moved, what does Hansard say?"), hansard);
+  assert.deepEqual(withheldCardDecision("When a member is not present, what does the Cabinet Manual say?"), manual);
+  assert.deepEqual(withheldCardDecision("Without doubt, if urgency is not taken, according to Hansard can closure be moved?"), hansard);
+  assert.deepEqual(withheldCardDecision("What does Parliamentary Practice in New Zealand say about closure?"), book);
+  assert.deepEqual(withheldCardDecision("According to Parliamentary Practice in New Zealand, can closure be moved?"), book);
+  assert.deepEqual(withheldCardDecision("Quote Parliamentary Practice in New Zealand on closure."), book);
+  assert.deepEqual(withheldCardDecision("What is the text of Parliamentary Practice in New Zealand?"), book);
+  assert.deepEqual(withheldCardDecision("What is the Cabinet Manual's position on collective responsibility?"), manual);
+  assert.deepEqual(withheldCardDecision("What is Hansard's account of the closure vote?"), hansard);
+});
+
 test("no official publisher URL is settled for a not-held source, and the held links are the sources-page links", () => {
   for (const name of notHeldCoverageNames()) assert.equal(notHeldOfficialHref(name), null, name);
   const sources = readFileSync(new URL("../components/open-order/LaunchNotice.tsx", import.meta.url), "utf8");

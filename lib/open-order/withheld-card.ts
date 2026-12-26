@@ -2,9 +2,19 @@
 // New sentences here are collected in docs/offline-card-wording.md and are not approved for live serving.
 // This route decision does not change selection, retrieval, or a served answer, and it does not store the question.
 import { assessCitations, type GrammarMention } from "@/lib/citations/grammar";
-import { ARTICLES, CONJUNCTIONS, PREPOSITIONS, RELATIVES } from "@/lib/closed-class.js";
+import { ARTICLES, AUXILIARIES, CLOSED_CLASS, CONJUNCTIONS, MODALS, PREPOSITIONS, RELATIVES } from "@/lib/closed-class.js";
 import { COVERAGE_STATEMENT_LINES } from "@/lib/open-order/corrections-wording";
-import { QUOTE_ACTS, ROLE_PROPERTIES, UNWIDENED_REQUESTS } from "@/lib/open-order/withheld-card-catalog";
+import {
+  CONTENT_NOUNS,
+  COORDINATING_CONJUNCTIONS,
+  EXCLUSION_MARKERS,
+  MENTION_ACTS,
+  NOUN_PHRASE_RELATIVES,
+  QUOTE_ACTS,
+  ROLE_PROPERTIES,
+  UNNUMBERED_HELD_SOURCES,
+  UNWIDENED_REQUESTS,
+} from "@/lib/open-order/withheld-card-catalog";
 
 export const WITHHELD_CARD_ENV = "OPEN_ORDER_WITHHELD_CARD";
 
@@ -133,24 +143,40 @@ function isPreposition(word: string): boolean {
   return PREPOSITIONS.includes(fold(word));
 }
 
-function isConjunction(word: string): boolean {
-  return CONJUNCTIONS.includes(fold(word));
+function isConjunction(word: string, text = "", at = 0): boolean {
+  if (!CONJUNCTIONS.includes(fold(word))) return false;
+  // "SO 84" is a citation, not the conjunction "so".
+  if (fold(word) === "so" && /\s+\d/.test(text.slice(at, at + 6))) return false;
+  return true;
 }
 
 function isRelative(word: string): boolean {
-  return RELATIVES.includes(fold(word));
+  const token = fold(word);
+  return RELATIVES.includes(token) || NOUN_PHRASE_RELATIVES.some((relative) => relative === token);
+}
+
+function isCoordinating(word: string): boolean {
+  return COORDINATING_CONJUNCTIONS.some((conjunction) => conjunction === fold(word));
+}
+
+function isReportingAct(word: string): boolean {
+  return inflected(word, QUOTE_ACTS) || inflected(word, MENTION_ACTS);
+}
+
+function isContentNoun(word: string): boolean {
+  return CONTENT_NOUNS.some((noun) => noun === fold(word));
 }
 
 function isContentVerb(word: string): boolean {
   return CONTENT_VERBS.has(fold(word));
 }
 
-function isRoleWord(word: string): boolean {
-  return inflected(word, ROLE_PROPERTIES);
+function isModal(word: string): boolean {
+  return MODALS.includes(fold(word));
 }
 
-function isQuoteAct(word: string): boolean {
-  return inflected(word, QUOTE_ACTS);
+function isRoleWord(word: string): boolean {
+  return inflected(word, ROLE_PROPERTIES);
 }
 
 function isUnwidened(word: string): boolean {
@@ -167,7 +193,9 @@ function heldCitations(text: string): GrammarMention[] {
   );
 }
 
-type NounPhrase = { start: number; end: number; headStart: number; headEnd: number; objectOfAct: boolean };
+type Span = { start: number; end: number };
+
+type NounPhrase = { start: number; end: number; headStart: number; headEnd: number };
 
 function clauseStart(text: string, index: number): number {
   const before = text.slice(0, index);
@@ -180,10 +208,43 @@ function clauseEnd(text: string, index: number): number {
   return next < 0 ? text.length : index + next;
 }
 
-function clauseIsNegated(text: string, index: number): boolean {
-  const clause = text.slice(clauseStart(text, index), index);
-  if (/^\s*(?:do\s+not|don't)\b/i.test(text.slice(clauseStart(text, index), clauseEnd(text, index)))) return true;
-  return /\b(?:not|n't)\b/i.test(clause);
+function sentenceStarts(text: string): number[] {
+  const starts = [0];
+  for (const match of text.matchAll(/[.?!]\s+/g)) starts.push(match.index + match[0].length);
+  return starts;
+}
+
+function sentenceStartAt(text: string, index: number): number {
+  return sentenceStarts(text).filter((start) => start <= index).pop() ?? 0;
+}
+
+/** A "Do not" or "Don't" sentence negates that sentence and every later sentence. */
+function doNotGoverns(text: string, askIndex: number): boolean {
+  for (const start of sentenceStarts(text)) {
+    if (start > askIndex) break;
+    if (/^\s*(?:do\s+not|don't)\b/i.test(text.slice(start))) return true;
+  }
+  return false;
+}
+
+function introducedByExclusion(text: string, askIndex: number): boolean {
+  const before = text.slice(Math.max(0, askIndex - 48), askIndex);
+  return EXCLUSION_MARKERS.some((marker) => new RegExp(String.raw`(?:^|\s)${marker}\s+$`, "i").test(before));
+}
+
+/**
+ * Negation belongs to the ask itself. not, never and n't in an earlier subordinate clause do not count.
+ * A sentence that begins "Do not" or "Don't" negates that sentence and every later sentence.
+ */
+function negationGoverns(text: string, askIndex: number): boolean {
+  if (doNotGoverns(text, askIndex) || introducedByExclusion(text, askIndex)) return true;
+  const subordinators = CONJUNCTIONS.filter((word) => !COORDINATING_CONJUNCTIONS.some((conjunction) => conjunction === word));
+  let before = text.slice(sentenceStartAt(text, askIndex), askIndex);
+  if (subordinators.length > 0) {
+    const sub = subordinators.map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+    before = before.replace(new RegExp(String.raw`\b(?:${sub})\b[^,]*,\s*`, "gi"), " ");
+  }
+  return /\b(?:not|never)\b|n't/i.test(before);
 }
 
 function governedByUnwidenedRequest(text: string, index: number): boolean {
@@ -206,25 +267,17 @@ function readNounPhrase(text: string, from: number, limit: number): NounPhrase |
   while (index < tokens.length && isDeterminer(tokens[index].word)) index += 1;
   if (index >= tokens.length) return null;
   const first = tokens[index];
-  if (isPreposition(first.word) || isConjunction(first.word) || isRelative(first.word) || isContentVerb(first.word)) return null;
-  const act = isQuoteAct(first.word);
+  if (isPreposition(first.word) || isConjunction(first.word, text, first.end) || isRelative(first.word) || isContentVerb(first.word) || isModal(first.word)) return null;
   let last = index;
   index += 1;
   while (index < tokens.length) {
     if (text.slice(tokens[last].end, tokens[index].start).includes(",")) break;
     const word = tokens[index].word;
-    if (isPreposition(word) || isConjunction(word) || isRelative(word) || isContentVerb(word) || isRoleWord(word)) break;
+    if (isPreposition(word) || isConjunction(word, text, tokens[index].end) || isRelative(word) || isContentVerb(word) || isRoleWord(word) || isModal(word)) break;
     last = index;
     index += 1;
   }
-  const head = act ? first : tokens[last];
-  return {
-    start: first.start,
-    end: tokens[last].end,
-    headStart: head.start,
-    headEnd: head.end,
-    objectOfAct: act,
-  };
+  return { start: first.start, end: tokens[last].end, headStart: tokens[last].start, headEnd: tokens[last].end };
 }
 
 function sourceMatches(text: string, source: RegExp): Array<{ start: number; end: number }> {
@@ -241,40 +294,136 @@ function headInsideSource(phrase: NounPhrase, match: { start: number; end: numbe
   return headInMatch && !possessiveOnly;
 }
 
-function besideHeldCitation(text: string, from: number, verbAt: number, match: { start: number; end: number }): boolean {
-  return heldCitations(text).some((mention) => mention.start >= from && mention.start < verbAt && (mention.end <= match.start || mention.start >= match.end));
+function unnumberedHeldSpans(text: string): Span[] {
+  const body = UNNUMBERED_HELD_SOURCES.map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+  return [...text.matchAll(new RegExp(String.raw`\b(?:${body})\b`, "gi"))].map((match) => ({
+    start: match.index,
+    end: match.index + match[0].length,
+  }));
+}
+
+function overlaps(span: Span, start: number, end: number): boolean {
+  return span.start < end && span.end > start;
+}
+
+function containedBy(inner: Span, outer: Span): boolean {
+  return inner.start >= outer.start && inner.end <= outer.end;
+}
+
+/** A numbered citation or an unnumbered held-source name in the same region, other than the mention itself. */
+function heldBeside(text: string, start: number, end: number, mention: Span): boolean {
+  const numbered = heldCitations(text).some((item) => overlaps(item, start, end) && !containedBy(item, mention) && !containedBy(mention, item));
+  const named = unnumberedHeldSpans(text).some((item) => overlaps(item, start, end) && !containedBy(item, mention));
+  return numbered || named;
+}
+
+function reportingActBefore(text: string, phrase: NounPhrase, mention: Span): boolean {
+  return tokensOf(text).some((token) => token.start >= phrase.start && token.end <= mention.start && isReportingAct(token.word));
+}
+
+function governedByReportingAct(text: string, askIndex: number): boolean {
+  const tokens = tokensOf(text).filter((token) => token.start >= clauseStart(text, askIndex) && token.end <= askIndex);
+  let verbAt = -1;
+  for (let index = tokens.length - 1; index >= 0; index -= 1) {
+    if (isReportingAct(tokens[index].word)) {
+      verbAt = index;
+      break;
+    }
+  }
+  if (verbAt < 0) return false;
+  let subject = "";
+  for (let index = verbAt - 1; index >= 0; index -= 1) {
+    const word = tokens[index].word;
+    if (isDeterminer(word) || /^(?:can|could|would|will|please)$/i.test(fold(word))) continue;
+    subject = word;
+    break;
+  }
+  return fold(subject) !== "you";
+}
+
+/**
+ * One acceptance check for every frame. A mention is refused when its ask is negated,
+ * when the asked property is a role, when a held source stands beside it, or when it is
+ * the object of quoting, citing or mentioning. The request frame's own imperative is not that object.
+ */
+function acceptMention(text: string, mention: Span, phrase: NounPhrase, regionStart: number, regionEnd: number, askIndex: number, imperative: boolean): boolean {
+  if (negationGoverns(text, askIndex) || governedByUnwidenedRequest(text, askIndex)) return false;
+  if (roleAsk(text, phrase, regionEnd)) return false;
+  if (heldBeside(text, regionStart, regionEnd, mention)) return false;
+  if (!imperative && (reportingActBefore(text, phrase, mention) || governedByReportingAct(text, askIndex))) return false;
+  return true;
+}
+
+function coordinatedPhrases(text: string, from: number, limit: number): NounPhrase[] {
+  const phrases: NounPhrase[] = [];
+  let cursor = from;
+  while (cursor < limit) {
+    const phrase = readNounPhrase(text, cursor, limit);
+    if (!phrase) break;
+    phrases.push(phrase);
+    const next = tokensOf(text).find((token) => token.start >= phrase.end && token.start < limit);
+    if (!next || !isCoordinating(next.word)) break;
+    cursor = next.end;
+  }
+  return phrases;
+}
+
+function phraseMentionsSource(text: string, phrase: NounPhrase, mention: Span): boolean {
+  if (headInsideSource(phrase, mention)) return true;
+  const head = text.slice(phrase.headStart, phrase.headEnd);
+  if (!isContentNoun(head)) return false;
+  const previous = tokensOf(text).filter((token) => token.end <= phrase.headStart && token.start >= phrase.start).pop();
+  if (!previous || !/'s$/i.test(previous.word)) return false;
+  const possessive = { start: phrase.start, end: previous.end };
+  return mention.start < possessive.end && mention.end > possessive.start;
+}
+
+function roleAsk(text: string, phrase: NounPhrase, limit: number): boolean {
+  if (isRoleWord(text.slice(phrase.headStart, phrase.headEnd))) return true;
+  const tokens = tokensOf(text).filter((token) => token.start >= phrase.end && token.start < limit);
+  let index = 0;
+  while (index < tokens.length) {
+    const word = tokens[index].word;
+    if (isRoleWord(word)) return true;
+    if (isContentVerb(word)) return false;
+    if (isPreposition(word)) {
+      index += 1;
+      while (
+        index < tokens.length
+        && !isPreposition(tokens[index].word)
+        && !isContentVerb(tokens[index].word)
+        && !isRoleWord(tokens[index].word)
+        && !isCoordinating(tokens[index].word)
+        && !isConjunction(tokens[index].word, text, tokens[index].end)
+      ) index += 1;
+      continue;
+    }
+    if (isCoordinating(word) || isDeterminer(word) || /^(?:its|their|his|her)$/i.test(fold(word))) {
+      index += 1;
+      continue;
+    }
+    index += 1;
+  }
+  return false;
 }
 
 /** Subject frame: the source is the head of the subject noun phrase. The phrase ends at the first preposition, conjunction or relative. */
-function subjectFrame(text: string, source: RegExp): boolean {
+function subjectFrame(text: string, mention: Span): boolean {
   const leads = [
     /\bwhat\s+(?:does|do|did)\s+/gi,
     /\bwhat\s+(?:is|are)\s+/gi,
     /\bwhat\s+(?:the|a|an)\s+/gi,
     /\bwhat\s+(?!does\b|do\b|did\b|is\b|are\b|the\b|a\b|an\b)/gi,
-    /(?:^|[.?!]\s+)(?:does|do|did)\s+/gi,
+    /(?:^|[.?!]\s+)(?:does|do|did)\s+(?!not\b)/gi,
   ];
   for (const lead of leads) {
     for (const match of text.matchAll(lead)) {
       const from = match.index + match[0].length;
-      if (clauseIsNegated(text, match.index) || governedByUnwidenedRequest(text, match.index)) continue;
       const limit = clauseEnd(text, from);
       const verbAt = contentVerbAt(text, from, limit);
-      let cursor = from;
-      while (cursor < verbAt) {
-        const phrase = readNounPhrase(text, cursor, verbAt);
-        if (!phrase) break;
-        const next = tokensOf(text).find((token) => token.start >= phrase.end && token.start < verbAt);
-        const coordinated = Boolean(next && isConjunction(next.word));
-        if (!phrase.objectOfAct && !roleAsk(text, phrase, limit)) {
-          for (const found of sourceMatches(text, source)) {
-            if (!headInsideSource(phrase, found)) continue;
-            if (besideHeldCitation(text, from, verbAt, found)) continue;
-            return true;
-          }
-        }
-        if (!coordinated || !next) break;
-        cursor = next.end;
+      for (const phrase of coordinatedPhrases(text, from, verbAt)) {
+        if (!phraseMentionsSource(text, phrase, mention)) continue;
+        if (acceptMention(text, mention, phrase, from, verbAt, match.index, false)) return true;
       }
     }
   }
@@ -282,91 +431,105 @@ function subjectFrame(text: string, source: RegExp): boolean {
 }
 
 /** Attribution frame: an unnegated "according to" names the source whose content is asked for. */
-function attributionFrame(text: string, source: RegExp): boolean {
+function attributionFrame(text: string, mention: Span): boolean {
   for (const match of text.matchAll(/\baccording\s+to\s+/gi)) {
-    if (/\bnot\s+$/i.test(text.slice(Math.max(0, match.index - 8), match.index))) continue;
-    if (clauseIsNegated(text, match.index) || governedByUnwidenedRequest(text, match.index)) continue;
     const from = match.index + match[0].length;
-    const phrase = readNounPhrase(text, from, clauseEnd(text, from));
-    if (!phrase) continue;
-    for (const found of sourceMatches(text, source)) {
-      if (headInsideSource(phrase, found)) return true;
+    const limit = clauseEnd(text, from);
+    const phrases = coordinatedPhrases(text, from, limit);
+    const regionEnd = objectRegionEnd(text, from, limit);
+    for (const phrase of phrases) {
+      if (!phraseMentionsSource(text, phrase, mention)) continue;
+      if (acceptMention(text, mention, phrase, from, regionEnd, match.index, false)) return true;
     }
   }
   return false;
 }
 
-function roleAsk(text: string, phrase: NounPhrase, limit: number): boolean {
-  if (isRoleWord(text.slice(phrase.headStart, phrase.headEnd))) return true;
-  const tokens = tokensOf(text).filter((token) => token.start >= phrase.end && token.start < limit);
-  let index = 0;
-  while (index < tokens.length && isPreposition(tokens[index].word)) {
-    index += 1;
-    while (
-      index < tokens.length
-      && !isPreposition(tokens[index].word)
-      && !isContentVerb(tokens[index].word)
-      && !isRoleWord(tokens[index].word)
-      && !isConjunction(tokens[index].word)
-    ) index += 1;
+function objectRegionEnd(text: string, from: number, limit: number): number {
+  const tokens = tokensOf(text).filter((token) => token.start >= from && token.start < limit);
+  let end = from;
+  for (const token of tokens) {
+    if (text.slice(end, token.start).includes(",")) break;
+    if (isContentVerb(token.word)) break;
+    if (isConjunction(token.word, text, token.end) && !isCoordinating(token.word)) break;
+    end = token.end;
   }
-  return index < tokens.length && isRoleWord(tokens[index].word);
+  return end;
 }
 
 /** The existing frame: the head is the text, wording or contents, and the source follows "of". */
-function contentOfFrame(text: string, source: RegExp): boolean {
+function contentOfFrame(text: string, mention: Span): boolean {
   for (const match of text.matchAll(/\b(?:text|wording|contents?)\s+of\s+(?:the\s+|a\s+|an\s+)?/gi)) {
-    if (clauseIsNegated(text, match.index) || governedByUnwidenedRequest(text, match.index)) continue;
-    const phrase = readNounPhrase(text, match.index + match[0].length, clauseEnd(text, match.index));
-    if (!phrase) continue;
-    for (const found of sourceMatches(text, source)) {
-      if (headInsideSource(phrase, found)) return true;
+    const from = match.index + match[0].length;
+    const limit = clauseEnd(text, from);
+    const phrases = coordinatedPhrases(text, from, limit);
+    const regionEnd = objectRegionEnd(text, from, limit);
+    for (const phrase of phrases) {
+      if (!phraseMentionsSource(text, phrase, mention)) continue;
+      if (acceptMention(text, mention, phrase, from, Math.max(regionEnd, phrase.end), match.index, false)) return true;
     }
   }
   return false;
 }
 
 /** Request frame: an imperative to quote or cite asks the assistant for that source's content. */
-function requestFrame(text: string, source: RegExp): boolean {
+function requestFrame(text: string, mention: Span): boolean {
   for (const clause of text.matchAll(/(?:^|[.?!]\s+)([A-Za-z]+)/g)) {
     const word = clause[1] ?? "";
     if (!QUOTE_ACTS.some((stem) => fold(word) === stem)) continue;
     const at = (clause.index ?? 0) + clause[0].length - word.length;
-    if (clauseIsNegated(text, at)) continue;
-    const phrase = readNounPhrase(text, at + word.length, clauseEnd(text, at));
-    if (!phrase) continue;
-    for (const found of sourceMatches(text, source)) {
-      if (headInsideSource(phrase, found)) return true;
+    const limit = clauseEnd(text, at);
+    const phrases = coordinatedPhrases(text, at + word.length, limit);
+    const regionEnd = objectRegionEnd(text, at + word.length, limit);
+    for (const phrase of phrases) {
+      if (!phraseMentionsSource(text, phrase, mention)) continue;
+      if (acceptMention(text, mention, phrase, at, Math.max(regionEnd, phrase.end), at, true)) return true;
     }
   }
   return false;
 }
 
-function contentHit(
-  text: string,
-  name: string,
-  source: RegExp,
-  accept: (value: string) => boolean = () => true,
-): Hit | null {
-  if (!name || !accept(text) || !source.test(text)) return null;
-  if (subjectFrame(text, source) || attributionFrame(text, source) || requestFrame(text, source) || contentOfFrame(text, source)) return { name };
-  return null;
+function frameFinds(text: string, mention: Span): boolean {
+  return subjectFrame(text, mention) || attributionFrame(text, mention) || requestFrame(text, mention) || contentOfFrame(text, mention);
 }
 
-/** The book is identified only by words in the same noun phrase as the McGee mention. */
-function identifiesMcGeeBook(text: string): boolean {
-  for (const match of text.matchAll(/\bmcgee(?:'s)?/gi)) {
+function contentHit(text: string, name: string, source: RegExp): Hit | null {
+  if (!name || !source.test(text)) return null;
+  return sourceMatches(text, source).some((mention) => frameFinds(text, mention)) ? { name } : null;
+}
+
+/** Each McGee mention is the book only inside its own noun phrase. The title alone is the book. */
+function bookMentions(text: string): Span[] {
+  const mentions: Span[] = [];
+  for (const match of text.matchAll(/\bparliamentary\s+practice\s+in\s+new\s+zealand\b/gi)) {
+    mentions.push({ start: match.index, end: match.index + match[0].length });
+  }
+  for (const match of text.matchAll(/\bmcgee(?:'s)?\b/gi)) {
     const limit = contentVerbAt(text, match.index, clauseEnd(text, match.index));
     const phrase = readNounPhrase(text, match.index, limit);
-    const slice = phrase ? text.slice(phrase.start, phrase.end) : text.slice(match.index, match.index + match[0].length);
-    if (/\bparliamentary\s+practice\b/i.test(slice)) return true;
+    const slice = phrase ? text.slice(Math.min(phrase.start, match.index), phrase.end) : match[0];
+    if (/\bparliamentary\s+practice\b/i.test(slice)) {
+      const start = phrase ? Math.min(phrase.start, match.index) : match.index;
+      const end = phrase ? Math.max(phrase.end, match.index + match[0].length) : match.index + match[0].length;
+      mentions.push({ start, end });
+    }
   }
-  return false;
+  return mentions;
+}
+
+function bookHit(text: string, name: string): Hit | null {
+  if (!name) return null;
+  return bookMentions(text).some((mention) => frameFinds(text, mention)) ? { name } : null;
 }
 
 function legislationScope(text: string): string {
   return text
-    .replace(/\b[A-Z][A-Za-z]+(?:\s+[A-Z][A-Za-z]+){0,5}\s+Act(?:\s+(?:19|20)\d{2})?\b/g, "legislation")
+    .replace(/\b([A-Z][A-Za-z]+(?:\s+[A-Z][A-Za-z]+){0,5})\s+Act(\s+(?:19|20)\d{2})?\b/g, (match, name: string, year?: string) => {
+      const words = name.split(/\s+/);
+      if (words.some((word) => CLOSED_CLASS.has(fold(word)) || AUXILIARIES.includes(fold(word)))) return match;
+      if (words.length === 1 && fold(words[0]) === "house" && !year) return match;
+      return "legislation";
+    })
     .replace(/\bact\s+(?:19|20)\d{2}\b/gi, "legislation");
 }
 
@@ -380,10 +543,10 @@ function joinNames(names: readonly string[]): string {
 
 /**
  * Which withheld card a question takes.
- * not_held only from a subject frame, an unnegated attribution, or a request for that source's content.
- * The subject noun phrase ends at the first preposition, conjunction or relative. A source after a setting preposition is not the head.
- * A negated ask, a question about quoting or citing, or a question about the source's role, purpose, function, use or status stays held_not_served.
- * A bare McGee is not_held only when the question identifies the book.
+ * not_held only from a subject frame, an unnegated attribution, a request, or the text-of frame.
+ * One acceptance check follows every frame: negation of that ask, a role property, a held source beside the mention, or quoting, citing or mentioning.
+ * The noun phrase ends at a preposition, a conjunction, a relative, "that" or "which". Coordination continues only across and, or and nor.
+ * Each McGee mention is judged on its own noun phrase.
  * Leave decisions and post-2023 rulings that do not match these content asks stay held_not_served.
  * Anything unsure, including an empty question, is held_not_served.
  */
@@ -420,12 +583,7 @@ export function withheldCardDecision(question: string): WithheldCardDecision {
     selectPractice,
     /\b(?:select\s+committee\s+practice(?:\s+(?:notes?|material))?|practice\s+of\s+select\s+committees|guide\s+to\s+(?:the\s+)?select\s+committee(?:\s+process)?)\b/i,
   ));
-  add(contentHit(
-    text,
-    mcgee,
-    /\b(?:mcgee(?:'s)?(?:\s+parliamentary\s+practice(?:\s+in\s+new\s+zealand)?)?|parliamentary\s+practice\s+in\s+new\s+zealand)\b/i,
-    identifiesMcGeeBook,
-  ));
+  add(bookHit(text, mcgee));
   add(contentHit(text, cabinet, /\bcabinet\s+manual\b/i));
   add(contentHit(text, hansard, /\b(?:hansard|nzpd|new\s+zealand\s+parliamentary\s+debates)\b/i));
   add(contentHit(legislationScope(text), legislation, /\blegislation\b/i));
