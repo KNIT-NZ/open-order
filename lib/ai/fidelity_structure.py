@@ -595,7 +595,7 @@ def nonfinite(token):
     return any(form in morph for form in ("VerbForm=Inf", "VerbForm=Part", "VerbForm=Ger"))
 
 
-CLOSERS = {",", ";", ":", "—", "–", "--", ")", "]", "}"}
+CLOSERS = {",", ";", ":", "—", "–", "--", "-", ")", "]", "}"}
 
 
 def finite_provided(tokens, marker):
@@ -645,7 +645,7 @@ def participle_closed(tokens, marker):
 def object_only(tokens, marker):
     """An object of "provided" and its conjuncts are not a condition clause."""
     obj = next((k for k in kids(tokens, marker.i) if k.i > marker.i and k.dep in ("dobj", "pobj")), None)
-    if obj is None or obj.pos != "PRON":
+    if obj is None or obj.pos not in ("PRON", "NOUN", "PROPN"):
         return False
     first = next_content(tokens, marker.i)
     if first is None or first.i != obj.i and first.head != obj.i:
@@ -670,7 +670,8 @@ def clause_after_provided(tokens, marker):
     if finite_provided(tokens, marker) or participle_closed(tokens, marker) or object_only(tokens, marker):
         return None
     after = next((token for token in tokens if token.i > marker.i), None)
-    if after is not None and after.text in CLOSERS:
+    # A colon immediately after "provided" closes that word. The clause follows it.
+    if after is not None and after.text in CLOSERS and after.text != ":":
         return None
     nxt = next_content(tokens, marker.i)
     if nxt is None:
@@ -753,11 +754,34 @@ def marker_outside(tokens, marker, mark):
     return False
 
 
-def later_duty(tokens, marker, token):
-    """A later coordinated predicate with its own subject is a separate duty."""
-    if token.pos not in ("VERB", "AUX") or token.dep != "conj":
+def coordinated_with(tokens, predicate, token):
+    """A conjunct whose head chain stays inside this predicate."""
+    if token.dep != "conj" or predicate is None:
+        return False
+    seen = set()
+    cursor = token.head
+    while 0 <= cursor < len(tokens) and cursor not in seen:
+        seen.add(cursor)
+        if cursor == predicate.i:
+            return True
+        if tokens[cursor].dep != "conj":
+            return False
+        cursor = tokens[cursor].head
+    return False
+
+
+def later_duty(tokens, marker, token, predicate=None):
+    """A later predicate with its own subject is a separate duty.
+
+    A coordinated predicate of the provided-clause itself stays inside that clause.
+    """
+    if token.pos not in ("VERB", "AUX") or token.i <= marker.i:
+        return False
+    if token.text.lower() == "provided" or token.dep in ("aux", "auxpass"):
         return False
     if not own_subject(tokens, token):
+        return False
+    if coordinated_with(tokens, predicate, token):
         return False
     return True
 
@@ -795,16 +819,16 @@ def provided_span(tokens, marker):
         if opened and kind_of(token.lemma) and token.dep in ("mark", "prep", "advmod") and token.text.lower() != "provided":
             stop = token.i
             break
-        if later_duty(tokens, marker, token) and predicate is not None and token.i > predicate.i:
+        if later_duty(tokens, marker, token, predicate) and predicate is not None and token.i > predicate.i:
             stop = min(stop, clause_start(tokens, token))
             break
         if leading and opened and token.head == token.i and token.pos in ("VERB", "AUX"):
             stop = min(stop, clause_start(tokens, token))
             break
-        if leading and opened and token.i == marker.head and token.pos in ("VERB", "AUX"):
+        if opened and token.i == marker.head and token.pos in ("VERB", "AUX") and token.i != predicate.i:
             stop = min(stop, clause_start(tokens, token))
             break
-        if leading and opened and token.text in CLOSERS:
+        if opened and token.text in {";", ":"} or (leading and opened and token.text in CLOSERS):
             rest = [item for item in tokens if item.i > token.i and item.pos in ("VERB", "AUX") and item.text.lower() != "provided"]
             if rest:
                 stop = token.i
@@ -906,7 +930,6 @@ def following_qualifiers(tokens, marker, span):
             continue
         head = token if token.dep == "prep" else (tokens[token.head] if 0 <= token.head < len(tokens) else token)
         add_qual(out, tokens, head, kind)
-        break
     return out
 
 
@@ -1111,7 +1134,9 @@ def carry_attached(source_q, claim_pred):
         for token in claim_tokens:
             if token.i <= start:
                 continue
-            if token.pos in ("VERB", "AUX") and token.dep == "conj" and own_subject(claim_tokens, token):
+            if token.pos in ("VERB", "AUX") and own_subject(claim_tokens, token) and token.dep not in ("aux", "auxpass"):
+                if token.dep == "conj" and any(item.i == token.head and item.i == start for item in claim_tokens):
+                    continue
                 limit = min(limit, clause_start(claim_tokens, token))
                 break
         for token in claim_pred["tokens"]:

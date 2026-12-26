@@ -275,6 +275,49 @@ test("a leading or finite provided keeps the duties outside its own clause", () 
   }
 });
 
+test("a leading provided-clause ends before the following duty", () => {
+  const selector = process.env[FIDELITY_STRUCTURE_ENV];
+  const parser = process.env[PARSER_ENV];
+  try {
+    process.env[FIDELITY_STRUCTURE_ENV] = "1";
+    const bare = "Provided the House agrees the Clerk must act.";
+    assert.equal(check("The Clerk must act", bare).ok, false);
+    assert.equal(check("Provided the House agrees the Clerk must act", bare).ok, true);
+    const comma = "Provided the House agrees, the Clerk must act.";
+    assert.equal(check("Provided the House agrees the Clerk must act", comma).ok, true);
+
+    const colon = "Provided: the House agrees, the Clerk must act.";
+    assert.equal(check("The Clerk must act", colon).ok, false);
+    assert.equal(check("Provided: the House agrees, the Clerk must act", colon).ok, true);
+    const hyphen = "The papers - provided yesterday - provided the Speaker agrees, are confidential.";
+    assert.equal(check("The papers are confidential", hyphen).ok, false);
+    assert.equal(check(hyphen.slice(0, -1), hyphen).ok, true);
+
+    const semicolon = "Provided the House agrees; the Clerk must act.";
+    assert.equal(check("The Clerk must act", semicolon).ok, false);
+    const colonDuty = "Provided the House agrees: the Clerk must act.";
+    assert.equal(check("The Clerk must act", colonDuty).ok, false);
+    const joined = "Provided the House agrees and the members consent, the Clerk must act.";
+    assert.equal(check("Provided the House agrees, the Clerk must act", joined).ok, false);
+    assert.equal(check(joined.slice(0, -1), joined).ok, true);
+    const objection = "The Clerk must act provided the Speaker agrees if members object.";
+    assert.equal(check("The Clerk must act provided the Speaker agrees", objection).ok, false);
+    const prayers = "The Clerk must act provided the Speaker agrees except during prayers.";
+    assert.equal(check("The Clerk must act provided the Speaker agrees", prayers).ok, false);
+
+    const division = "The division continues if members request a vote and a division, and the Speaker must announce the division.";
+    assert.equal(check("The division continues if members request a vote, and the Speaker must announce the division", division).ok, false);
+    const papers = "The Clerk must act provided the papers and the reports.";
+    assert.equal(check("The Clerk must act provided the papers and the reports", papers).ok, true);
+    assert.equal(check("The Clerk must act provided the papers", papers).ok, true);
+  } finally {
+    if (selector === undefined) delete process.env[FIDELITY_STRUCTURE_ENV];
+    else process.env[FIDELITY_STRUCTURE_ENV] = selector;
+    if (parser === undefined) delete process.env[PARSER_ENV];
+    else process.env[PARSER_ENV] = parser;
+  }
+});
+
 test("an unready configured interpreter withholds the claim", () => {
   const selector = process.env[FIDELITY_STRUCTURE_ENV];
   const parser = process.env[PARSER_ENV];
