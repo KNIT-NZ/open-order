@@ -68,6 +68,32 @@ test("role normalization is read from an extra tree and does not need the parser
     const prepBy = adjournedByMember.map((token) => token.dep === "agent" ? { ...token, dep: "prep" } : token);
     const unknownAgent = adjournedByMember.map((token) => token.lemma === "member" ? { ...token, text: "proxy", lemma: "proxy" } : token);
     const prefixAgent = adjournedByMember.map((token) => token.lemma === "member" ? { ...token, text: "membez", lemma: "membez" } : token);
+    const counsel = adjournedByMember.map((token) => token.lemma === "member" ? { ...token, text: "counsel", lemma: "counsel" } : token);
+    const attorney: Token[] = [
+      { i: 0, text: "May", lemma: "may", pos: "AUX", tag: "MD", dep: "aux", head: 4, morph: "VerbForm=Fin" },
+      { i: 1, text: "the", lemma: "the", pos: "DET", tag: "DT", dep: "det", head: 2, morph: "Definite=Def|PronType=Art" },
+      { i: 2, text: "sitting", lemma: "sitting", pos: "NOUN", tag: "NN", dep: "nsubjpass", head: 4, morph: "Number=Sing" },
+      { i: 3, text: "be", lemma: "be", pos: "AUX", tag: "VB", dep: "auxpass", head: 4, morph: "VerbForm=Inf" },
+      { i: 4, text: "adjourned", lemma: "adjourn", pos: "VERB", tag: "VBN", dep: "ROOT", head: 4, morph: "Aspect=Perf|Tense=Past|VerbForm=Part" },
+      { i: 5, text: "by", lemma: "by", pos: "ADP", tag: "IN", dep: "agent", head: 4, morph: "" },
+      { i: 6, text: "the", lemma: "the", pos: "DET", tag: "DT", dep: "det", head: 9, morph: "Definite=Def|PronType=Art" },
+      { i: 7, text: "Attorney", lemma: "Attorney", pos: "PROPN", tag: "NNP", dep: "compound", head: 9, morph: "Number=Sing" },
+      { i: 8, text: "-", lemma: "-", pos: "PUNCT", tag: "HYPH", dep: "punct", head: 9, morph: "" },
+      { i: 9, text: "General", lemma: "General", pos: "PROPN", tag: "NNP", dep: "pobj", head: 5, morph: "Number=Sing" },
+      { i: 10, text: "?", lemma: "?", pos: "PUNCT", tag: ".", dep: "punct", head: 4, morph: "PunctType=Peri" },
+    ];
+    const bare = (lemma: string) => adjournedByMember.map((token) => token.lemma === "member" ? { ...token, text: lemma, lemma } : token);
+    const callGiven: Token[] = [
+      { i: 0, text: "May", lemma: "may", pos: "AUX", tag: "MD", dep: "aux", head: 4, morph: "VerbForm=Fin" },
+      { i: 1, text: "the", lemma: "the", pos: "DET", tag: "DT", dep: "det", head: 2, morph: "Definite=Def|PronType=Art" },
+      { i: 2, text: "call", lemma: "call", pos: "NOUN", tag: "NN", dep: "nsubjpass", head: 4, morph: "Number=Sing" },
+      { i: 3, text: "be", lemma: "be", pos: "AUX", tag: "VB", dep: "auxpass", head: 4, morph: "VerbForm=Inf" },
+      { i: 4, text: "given", lemma: "give", pos: "VERB", tag: "VBN", dep: "ROOT", head: 4, morph: "Aspect=Perf|Tense=Past|VerbForm=Part" },
+      { i: 5, text: "by", lemma: "by", pos: "ADP", tag: "IN", dep: "agent", head: 4, morph: "" },
+      { i: 6, text: "a", lemma: "a", pos: "DET", tag: "DT", dep: "det", head: 7, morph: "Definite=Ind|PronType=Art" },
+      { i: 7, text: "member", lemma: "member", pos: "NOUN", tag: "NN", dep: "pobj", head: 5, morph: "Number=Sing" },
+      { i: 8, text: "?", lemma: "?", pos: "PUNCT", tag: ".", dep: "punct", head: 4, morph: "PunctType=Peri" },
+    ];
     const dir = mkdtempSync(join(tmpdir(), "role-extra-"));
     const path = join(dir, "extra.json");
     writeFileSync(path, JSON.stringify({
@@ -77,6 +103,13 @@ test("role normalization is read from an extra tree and does not need the parser
         { question: "May the sitting be adjourned by a prep?", tokens: prepBy },
         { question: "May the sitting be adjourned by a proxy?", tokens: unknownAgent },
         { question: "May the sitting be adjourned by a membez?", tokens: prefixAgent },
+        { question: "May the sitting be adjourned by counsel?", tokens: counsel },
+        { question: "May the sitting be adjourned by the Attorney-General?", tokens: attorney },
+        { question: "May the sitting be adjourned by the General?", tokens: bare("general") },
+        { question: "May the sitting be adjourned by the authority?", tokens: bare("authority") },
+        { question: "May the sitting be adjourned by the office?", tokens: bare("office") },
+        { question: "May the sitting be adjourned by the agent?", tokens: bare("agent") },
+        { question: "May the call be given by a member?", tokens: callGiven },
         { question: moved, tokens: closureMoved },
         { question: permitted, tokens: permission("permitted", "permit", "VERB", "VBN", "acl") },
         { question: allowed, tokens: permission("allowed", "allow", "VERB", "VBN", "acl") },
@@ -89,11 +122,20 @@ test("role normalization is read from an extra tree and does not need the parser
     assert.deepEqual(accept.acts, ["pa-258"]);
     assert.deepEqual(accept.units, ["68/1"]);
     assert.deepEqual(recovery(adjournActive), { acts: ["pa-01"], units: ["SO 49"] });
-    assert.deepEqual(recovery(adjournedBy), { acts: ["pa-01"], units: [] });
+    const performed = recovery(adjournedBy);
+    assert.deepEqual(performed, { acts: ["pa-01"], units: [] });
+    assert.deepEqual(recovery("May the sitting be adjourned by a prep?"), performed);
+    assert.deepEqual(recovery("May the sitting be adjourned by counsel?"), performed);
+    assert.deepEqual(recovery("May the sitting be adjourned by the Attorney-General?"), performed);
     const unnamed = recovery("May the sitting be adjourned by a proxy?");
-    assert.notDeepEqual(unnamed, recovery(adjournedBy));
-    assert.deepEqual(recovery("May the sitting be adjourned by a prep?"), unnamed);
+    assert.notDeepEqual(unnamed, performed);
     assert.deepEqual(recovery("May the sitting be adjourned by a membez?"), unnamed);
+    assert.deepEqual(recovery("May the sitting be adjourned by the General?"), unnamed);
+    assert.deepEqual(recovery("May the sitting be adjourned by the authority?"), unnamed);
+    assert.deepEqual(recovery("May the sitting be adjourned by the office?"), unnamed);
+    assert.deepEqual(recovery("May the sitting be adjourned by the agent?"), unnamed);
+    assert.deepEqual(recovery("May the call be given by a member?").acts, ["pa-34"]);
+    assert.equal(recovery("May the call be given by a member?").units.includes("31/3"), false);
     assert.deepEqual(recovery(moved), recovery("May a member move a closure motion?"));
     assert.deepEqual(recovery(permitted), accept);
     assert.deepEqual(recovery(allowed), accept);
