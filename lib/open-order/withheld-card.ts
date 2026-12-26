@@ -11,6 +11,12 @@ import {
   COORDINATING_CONJUNCTIONS,
   COORDINATING_EXPRESSIONS,
   DEMONSTRATIVE_PRECEDERS,
+  DEMONSTRATIVE_OBJECT_VERBS,
+  NOUN_DETERMINERS,
+  QUESTION_LEADS,
+  SO_NON_SOURCE_FOLLOWERS,
+  AMBIGUOUS_HELD_ABBREVIATION,
+  BARE_DEMONSTRATIVE_ADVERBS,
   DO_SUPPORT,
   DEMONSTRATIVE_RELATIVE,
   EXCLUSION_MARKERS,
@@ -172,11 +178,31 @@ function matchesHeldAbbreviation(word: string, text: string, end: number): boole
   return abbreviationInSourcePosition(text, end - word.length);
 }
 
+function isNounDeterminer(word: string): boolean {
+  return NOUN_DETERMINERS.some((determiner) => determiner === fold(word));
+}
+
 function abbreviationInSourcePosition(text: string, start: number): boolean {
+  const ownToken = tokensOf(text.slice(start))[0];
+  if (ownToken && fold(ownToken.word) === AMBIGUOUS_HELD_ABBREVIATION) {
+    const follower = tokensOf(text.slice(start + ownToken.end))[0];
+    if (follower && SO_NON_SOURCE_FOLLOWERS.some((word) => word === fold(follower.word))) return false;
+  }
   const before = text.slice(0, start);
-  const article = ARTICLES.map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
-  const coordinator = COORDINATING_CONJUNCTIONS.map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
-  return new RegExp(String.raw`(?:\b(?:${article})|\b(?:${coordinator})(?:\s+(?:${article}))?)\s+$`, "i").test(before);
+  const earlier = tokensOf(before);
+  const previous = earlier[earlier.length - 1];
+  if (previous && !/[.?!]\s*$/.test(before.slice(previous.end))) {
+    const lead = fold(previous.word);
+    if (isNounDeterminer(lead) || isPreposition(lead) || isCoordinating(lead) || isReportingAct(lead)) return true;
+    if (COORDINATING_EXPRESSIONS.some((expression) => new RegExp(String.raw`\b${expression.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\s+$`, "i").test(before))) return true;
+  }
+  const after = text.slice(start);
+  const own = tokensOf(after)[0];
+  if (!own) return false;
+  const following = tokensOf(after.slice(own.end));
+  const next = following[0];
+  if (next && isCoordinating(next.word) && following.length > 1) return true;
+  return false;
 }
 
 function isConjunction(word: string, text = "", at = 0): boolean {
@@ -339,7 +365,7 @@ function consumeDeterminedPhrase(tokens: Token[], index: number, following: stri
   let cursor = index + 1;
   while (cursor < tokens.length && !opensLaterAsk(tokens, cursor, following)) {
     const word = tokens[cursor].word;
-    if (!isDeterminer(word) && !isOpenClass(word)) break;
+    if (!isDeterminer(word) && !isNounDeterminer(word) && !isOpenClass(word)) break;
     cursor += 1;
   }
   return cursor;
@@ -409,7 +435,7 @@ function frontClauseCut(clause: string, following = ""): number | null {
       index += 2;
       continue;
     }
-    if (isDeterminer(word)) {
+    if (isDeterminer(word) || isNounDeterminer(word)) {
       const nextIndex = consumeDeterminedPhrase(tokens, index, following);
       if (nextIndex === index) break;
       index = nextIndex;
@@ -422,7 +448,7 @@ function frontClauseCut(clause: string, following = ""): number | null {
     if (isPreposition(word)) {
       index += 1;
       if (index < tokens.length && opensLaterAsk(tokens, index, following)) break;
-      if (index < tokens.length && isDeterminer(tokens[index].word)) {
+      if (index < tokens.length && (isDeterminer(tokens[index].word) || isNounDeterminer(tokens[index].word))) {
         index = consumeDeterminedPhrase(tokens, index, following);
         continue;
       }
@@ -432,7 +458,7 @@ function frontClauseCut(clause: string, following = ""): number | null {
     if (isCoordinating(word)) {
       if (index + 1 < tokens.length && opensLaterAsk(tokens, index + 1, following)) break;
       index += 1;
-      if (index < tokens.length && isDeterminer(tokens[index].word)) index = consumeDeterminedPhrase(tokens, index, following);
+      if (index < tokens.length && (isDeterminer(tokens[index].word) || isNounDeterminer(tokens[index].word))) index = consumeDeterminedPhrase(tokens, index, following);
       else if (index < tokens.length && isOpenClass(tokens[index].word) && !isAskIntroducer(tokens[index].word)) index += 1;
       continue;
     }
@@ -537,10 +563,15 @@ function nominalHead(text: string, token: Token): boolean {
   if (DEMONSTRATIVE_PRECEDERS.some((preceder) => preceder === word)) return false;
   if (PRONOUNS.includes(word)) return true;
   if (CLOSED_CLASS.has(word) || isNegationToken(word)) return false;
+  if (inflected(word, DEMONSTRATIVE_OBJECT_VERBS) || isReportingAct(word)) return false;
   const earlier = tokensOf(text).filter((item) => item.end <= token.start).pop();
-  if (earlier && isDeterminer(earlier.word)) return true;
+  if (earlier && (isNounDeterminer(earlier.word) || isDeterminer(earlier.word))) return true;
+  if (BARE_DEMONSTRATIVE_ADVERBS.some((adverb) => adverb === word)) return false;
   const before = text.slice(0, token.start);
-  return before.trim() === "" || /[.?!]\s*$/.test(before);
+  if (before.trim() === "" || /[.?!]\s*$/.test(before)) return true;
+  if (!earlier) return false;
+  const lead = earlier.word;
+  return isPreposition(lead) || isCoordinating(lead) || isReportingAct(lead) || isPredicateAuxiliary(lead) || DO_SUPPORT.some((support) => support === fold(lead)) || isRelative(lead) || QUESTION_LEADS.some((question) => question === fold(lead));
 }
 
 function overlaps(span: Span, start: number, end: number): boolean {

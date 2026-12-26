@@ -126,3 +126,28 @@ export const DEMONSTRATIVE_RELATIVE = "that";
  * An embedded content ask under one of them stays held_not_served.
  */
 export const UNWIDENED_REQUESTS = ["explain", "show", "describe"] as const;
+
+/** Verbs that take a demonstrative "that" as their object. They do not head the noun phrase. */
+export const DEMONSTRATIVE_OBJECT_VERBS = ["consult", "use", "follow", "apply", "invoke", "see", "find"] as const;
+
+/** Determiners that introduce a noun phrase inside the withheld-card reader. */
+export const NOUN_DETERMINERS = [
+  "a", "an", "the",
+  "this", "that", "these", "those",
+  "my", "your", "his", "her", "its", "our", "their",
+  "another", "other", "such",
+  "all", "any", "both", "each", "either", "every", "few", "many", "more", "most",
+  "much", "neither", "no", "several", "some",
+] as const;
+
+/** A question lead that introduces a bare subject noun. */
+export const QUESTION_LEADS = ["what", "which"] as const;
+
+/** After lowercase "so", these show that "so" is an intensifier or a conjunction, not a held source. */
+export const SO_NON_SOURCE_FOLLOWERS = ["much", "many", "few", "little", "far", "long", "soon", "often", "as", "that"] as const;
+
+/** The lowercase held-source abbreviation that is also a conjunction and an intensifier. */
+export const AMBIGUOUS_HELD_ABBREVIATION = "so";
+
+/** Bare adverbs before a demonstrative "that". A determiner before one of them still introduces a noun phrase. */
+export const BARE_DEMONSTRATIVE_ADVERBS = ["solely", "purely", "strictly"] as const;
