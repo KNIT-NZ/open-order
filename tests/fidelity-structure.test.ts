@@ -1,6 +1,10 @@
 // Synthetic provisions only. Evaluation case identifiers are not stored here.
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { renameSync } from "node:fs";
+import path from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import { checkFidelityStructure, FIDELITY_STRUCTURE_ENV } from "../lib/ai/fidelity-structure";
 
 const PARSER_ENV = "OPEN_ORDER_DEPENDENCY_PARSER";
@@ -58,9 +62,9 @@ test("the structure check keeps a faithful claim and withholds each named struct
   const selector = process.env[FIDELITY_STRUCTURE_ENV];
   const parser = process.env[PARSER_ENV];
   try {
-    delete process.env[PARSER_ENV];
     process.env[FIDELITY_STRUCTURE_ENV] = "1";
-    // A missing parser fail-closes a structured source, so a kept faithful claim shows the default parser ran.
+    // A ready OPEN_ORDER_DEPENDENCY_PARSER is the interpreter these checks use.
+    // When it is unset, the bundled lookup runs. A kept faithful claim shows that a parser ran.
 
     const condition = "The Speaker must suspend the sitting if grave disorder arises in the House.";
     assert.equal(check("The Speaker must suspend the sitting", condition).ok, false);
@@ -116,11 +120,59 @@ test("the structure check keeps a faithful claim and withholds each named struct
     assert.equal(check(moved, movedSource).ok, false);
     assert.equal(check(movedSource.slice(0, -1), movedSource).ok, true);
 
+    const commaProvided = "The Speaker must suspend the sitting, provided grave disorder arises.";
+    assert.equal(check("The Speaker must suspend the sitting", commaProvided).ok, false);
+    assert.equal(check("The Speaker must suspend the sitting, provided grave disorder arises", commaProvided).ok, true);
+    const existential = "The Speaker must suspend the sitting provided there is grave disorder.";
+    assert.equal(check("The Speaker must suspend the sitting", existential).ok, false);
+    assert.equal(check("The Speaker must suspend the sitting provided there is grave disorder", existential).ok, true);
+
+    const nested = "The Speaker must suspend the sitting except during a division, a prayer and a count.";
+    assert.equal(check("The Speaker must suspend the sitting except during a division and a prayer", nested).ok, false);
+    assert.equal(check("The Speaker must suspend the sitting except during a division, a prayer and a count", nested).ok, true);
+
     const whenever = "The Speaker is responsible for ruling whenever any question arises as to the interpretation of a Standing Order.";
     assert.equal(check(whenever.slice(0, -1), whenever).ok, true);
     const where = "If the Government intends for the treaty to be implemented through a bill, the committee must draw this to the attention of the House.";
     assert.equal(check("The committee must draw this to the attention of the House in cases where the Government plans to implement the treaty by a bill", where).ok, true);
   } finally {
+    if (selector === undefined) delete process.env[FIDELITY_STRUCTURE_ENV];
+    else process.env[FIDELITY_STRUCTURE_ENV] = selector;
+    if (parser === undefined) delete process.env[PARSER_ENV];
+    else process.env[PARSER_ENV] = parser;
+  }
+});
+
+test("a parse withholds the claim when no interpreter can parse", () => {
+  const selector = process.env[FIDELITY_STRUCTURE_ENV];
+  const parser = process.env[PARSER_ENV];
+  const pythonPath = process.env.PYTHONPATH;
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  const trees = ["cpython-3.13", "spacy-3.8.21"].map((name) => ({
+    from: path.join(root, "vendor", name),
+    aside: path.join(root, "vendor", `${name}.aside`),
+  }));
+  const moved: { from: string; aside: string }[] = [];
+  try {
+    process.env[FIDELITY_STRUCTURE_ENV] = "1";
+    process.env[PARSER_ENV] = "false";
+    delete process.env.PYTHONPATH;
+    for (const tree of trees) {
+      renameSync(tree.from, tree.aside);
+      moved.push(tree);
+    }
+    const dropped = check("The Speaker must suspend the sitting", "The Speaker must suspend the sitting if grave disorder arises.");
+    assert.equal(dropped.ok, false);
+    assert.deepEqual(dropped.codes, ["fidelity_unparsed"]);
+    const plain = check("The bells ring at noon", "The bells ring at noon.");
+    assert.equal(plain.ok, false);
+    assert.deepEqual(plain.codes, ["fidelity_unparsed"]);
+    const system = spawnSync("python3", ["-c", "import spacy"], { encoding: "utf8", env: { ...process.env, PYTHONPATH: "" } });
+    assert.notEqual(system.status, 0);
+  } finally {
+    for (const tree of moved.reverse()) renameSync(tree.aside, tree.from);
+    if (pythonPath === undefined) delete process.env.PYTHONPATH;
+    else process.env.PYTHONPATH = pythonPath;
     if (selector === undefined) delete process.env[FIDELITY_STRUCTURE_ENV];
     else process.env[FIDELITY_STRUCTURE_ENV] = selector;
     if (parser === undefined) delete process.env[PARSER_ENV];

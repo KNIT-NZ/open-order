@@ -301,13 +301,30 @@ def part_ids(tokens, node, sibling_ids):
     return ids
 
 
+def conjunct_nodes(tokens, head):
+    # Direct conjuncts stay separate. A nested noun or adjective is its own part,
+    # so that joined nominal is not kept by the other words of the part it hangs from.
+    nodes = [head]
+    seen = {head.i}
+
+    def walk(index):
+        for child in kids(tokens, index):
+            if child.i in seen:
+                continue
+            nested = index != head.i
+            if child.dep == "conj" and (not nested or child.pos in ("NOUN", "PROPN", "ADJ")):
+                seen.add(child.i)
+                nodes.append(child)
+            walk(child.i)
+
+    walk(head.i)
+    return nodes
+
+
 def parts_of(tokens, head):
     # Each conjunct of the qualifier is its own part. A conjunct's subtree is not
     # also the head's subtree, or the later part is emptied.
-    nodes = [head]
-    for child in kids(tokens, head.i):
-        if child.dep == "conj":
-            nodes.append(child)
+    nodes = conjunct_nodes(tokens, head)
     sibling_ids = {node.i for node in nodes}
     parts = []
     for node in nodes:
@@ -399,10 +416,12 @@ def qualifiers_of(tokens, verb):
                     covered.add(t.i)
         elif child.lemma == "provide" and child.dep in ("prep", "advcl", "acl"):
             # "provided that" is a marker whose complement is the condition clause.
+            # Without that complement, a following clause is read below.
             clause = next((item for item in kids(tokens, child.i) if item.dep in ("pcomp", "ccomp", "advcl")), None)
-            add_qual(out, tokens, clause or child, "condition")
-            for token in subtree(tokens, child.i):
-                covered.add(token.i)
+            if clause:
+                add_qual(out, tokens, clause, "condition")
+                for token in subtree(tokens, child.i):
+                    covered.add(token.i)
         elif child.dep == "advmod":
             # A finite clause hanging from a degree modifier ("as … as") is a condition.
             for item in kids(tokens, child.i):
@@ -455,21 +474,30 @@ def qualifiers_of(tokens, verb):
             if not opinion_only([word for part in cleaned for word in part[0]]):
                 out.append({"kind": "exception", "parts": cleaned, "carry": "attached", "at": t.i})
         if t.lemma == "provide" and t.i != verb.i:
-            # Bare "provided" introduces the finite clause that follows it. A participle
-            # after its noun ("information provided") and "provided for" do not.
-            if t.head < t.i and t.dep in ("acl", "amod", "relcl", "conj"):
-                continue
+            # Bare "provided" is a condition when a finite clause follows it, including
+            # a comma-joined clause and an existential ("provided there is"). The label
+            # conj or acl does not decide that. A participle ("information provided")
+            # has its subject before it, and "provided for" has no following clause.
             if any(child.dep == "prep" and child.lemma == "for" for child in kids(tokens, t.i)) and not any(child.dep in ("pcomp", "ccomp", "advcl") for child in kids(tokens, t.i)):
                 continue
             clause = None
+            nearest = None
             for item in tokens:
                 if item.i <= t.i:
                     continue
                 if item.text == ".":
                     break
-                if item.pos == "VERB" and item.i != verb.i:
+                if item.pos not in ("VERB", "AUX") or item.i == verb.i:
+                    continue
+                if nearest is None:
+                    nearest = item
+                subject = next((k for k in kids(tokens, item.i) if k.dep in ("nsubj", "nsubjpass", "expl")), None)
+                if subject and subject.i > t.i:
                     clause = item
                     break
+            # A participle sits on a noun that precedes it. A following clause does not.
+            if clause is None and nearest is not None and not (t.head < t.i and t.dep in ("acl", "amod", "relcl")):
+                clause = nearest
             if clause:
                 lemmas = []
                 texts = []
@@ -566,10 +594,7 @@ def condition_from_root(tokens, root, matrix):
     for verb in matrix:
         for token in subtree(tokens, verb.i):
             skip.add(token.i)
-    nodes = [root]
-    for child in kids(tokens, root.i):
-        if child.dep == "conj" and child.i not in skip:
-            nodes.append(child)
+    nodes = [node for node in conjunct_nodes(tokens, root) if node.i not in skip]
     sibling = {node.i for node in nodes}
     parts = []
     for node in nodes:

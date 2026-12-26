@@ -28,7 +28,7 @@ export function fidelityStructureEnabled(): boolean {
   return process.env[FIDELITY_STRUCTURE_ENV] === "1";
 }
 
-type Worker = { child: ChildProcessWithoutNullStreams; buffer: string };
+type Worker = { child: ChildProcessWithoutNullStreams; buffer: string; command: string };
 
 let worker: Worker | null = null;
 
@@ -39,8 +39,10 @@ function scriptPath(): string {
 const PIN_PROBE = [
   "import importlib.metadata as metadata",
   "try:",
-  "    ok = metadata.version('spacy') == '3.8.21' and metadata.version('en-core-web-sm') == '3.8.0'",
-  "except metadata.PackageNotFoundError:",
+  "    import spacy",
+  "    import en_core_web_sm",
+  "    ok = spacy.__version__ == '3.8.21' and metadata.version('en-core-web-sm') == '3.8.0'",
+  "except Exception:",
   "    ok = False",
   "raise SystemExit(0 if ok else 1)",
 ].join("\n");
@@ -62,15 +64,22 @@ function interpreterHasPin(command: string): boolean {
 }
 
 let selectedInterpreter: string | null = null;
+let selectedKey = "";
 
 /** The ready configured interpreter, otherwise the existing bundled lookup. */
 export function parserCommand(): string {
   const configured = process.env.OPEN_ORDER_DEPENDENCY_PARSER;
-  if (configured && interpreterHasPin(configured)) return configured;
-  if (selectedInterpreter) return selectedInterpreter;
+  const bundled = bundledPython();
+  const key = `${configured ?? ""}\n${bundled ?? ""}`;
+  if (selectedInterpreter && selectedKey === key) return selectedInterpreter;
+  selectedKey = key;
+  if (configured && interpreterHasPin(configured)) {
+    selectedInterpreter = configured;
+    return configured;
+  }
   // This branch uses vendor/cpython-3.13 and vendor/spacy-3.8.21 when those trees are present.
   // When they are absent, an unavailable parse withholds the claim.
-  selectedInterpreter = interpreterHasPin("python3") ? "python3" : (bundledPython() ?? "python3");
+  selectedInterpreter = interpreterHasPin("python3") ? "python3" : (bundled ?? "python3");
   return selectedInterpreter;
 }
 
@@ -100,15 +109,21 @@ function startWorker(): Worker | null {
     child.on("exit", () => {
       if (worker?.child === child) worker = null;
     });
-    return { child, buffer: "" };
+    return { child, buffer: "", command: "" };
   } catch {
     return null;
   }
 }
 
 function ensure(): Worker | null {
-  if (worker && worker.child.exitCode === null && !worker.child.killed) return worker;
+  const wanted = command();
+  if (worker && worker.command === wanted && worker.child.exitCode === null && !worker.child.killed) return worker;
+  if (worker) {
+    worker.child.kill();
+    worker = null;
+  }
   worker = startWorker();
+  if (worker) worker.command = wanted;
   return worker;
 }
 
