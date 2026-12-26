@@ -5,7 +5,7 @@ import test from "node:test";
 import { NextRequest } from "next/server";
 import { governingCitations } from "../lib/ai/act-identity";
 import { unitGovernsAskedAct } from "../lib/ai/authority-recovery";
-import { carryRetrievalSlate, handSlateAuthorities, questionNamesHeading, retrievalSlateEnabled, slateKeepsUnit, unitStoresAskedAct, RETRIEVAL_SLATE_BOUND, RETRIEVAL_SLATE_ENV } from "../lib/ai/retrieval-slate";
+import { carryRetrievalSlate, handSlateAuthorities, questionNamesHeading, retrievalSlateEnabled, slateKeepsUnit, unitStoresAskedAct, unitsAreNeighbours, RETRIEVAL_SLATE_BOUND, RETRIEVAL_SLATE_ENV } from "../lib/ai/retrieval-slate";
 import type { AiGenerateJsonRequest, AiStreamTextRequest } from "../lib/ai/types";
 import type { ProceduralSearchResponse, ProceduralSearchResult } from "../lib/procedural-search";
 import { answerDraft, authority, EF_OK } from "./answer-route-harness";
@@ -84,6 +84,14 @@ test("the question names a heading only when every content word of that heading 
   assert.equal(questionNamesHeading("What is the rule on closure motion?", "Acceptance of closure motion"), false);
   assert.equal(questionNamesHeading("What is the rule on closure motion?", "Effect of carrying closure motion"), false);
   assert.equal(questionNamesHeading("What is the rule on closure motions?", "Closure motion"), true);
+  assert.equal(questionNamesHeading("What is the rule on closure of a motion?", "Closure motion"), true);
+  assert.equal(questionNamesHeading("What is the rule on the constructed slate marker?", "marker"), false);
+  assert.equal(questionNamesHeading("What is the rule on the constructed slate marker?", "constructed slate marker"), true);
+  assert.equal(questionNamesHeading(
+    "What is the rule on the constructed slate marker?",
+    "slate marker",
+    ["constructed slate marker"],
+  ), false);
 });
 
 test("a neighbour that only sits beside the governing unit is omitted and is not listed first", () => {
@@ -117,9 +125,12 @@ async function runRoute(input: {
   object: string;
   action: string;
   cite: string[];
+  recovery?: "1" | "off";
+  intent?: string;
 }) {
   const saved = [process.env[RETRIEVAL_SLATE_ENV], process.env.OPEN_ORDER_AUTHORITY_RECOVERY];
-  process.env.OPEN_ORDER_AUTHORITY_RECOVERY = "1";
+  if (input.recovery === "off") delete process.env.OPEN_ORDER_AUTHORITY_RECOVERY;
+  else process.env.OPEN_ORDER_AUTHORITY_RECOVERY = "1";
   if (input.slate === "1") process.env[RETRIEVAL_SLATE_ENV] = "1";
   else delete process.env[RETRIEVAL_SLATE_ENV];
   try {
@@ -133,7 +144,7 @@ async function runRoute(input: {
       const sys = request.systemInstruction;
       if (sys.includes("ONLY planning targeted retrieval")) {
         return ok({
-          intent: "explain_rule", preferredCorpus: null, searchQueries: ["constructed rule"], salientTerms: ["rule"],
+          intent: input.intent ?? "explain_rule", preferredCorpus: null, searchQueries: ["constructed rule"], salientTerms: ["rule"],
           notes: "constructed",
           situation: {
             kind: "procedure", actor: "", setting: "", action: input.action, affectedPerson: "",
@@ -227,6 +238,68 @@ test("a move to close a debate hands the closure motion and not a different ruli
     verb: "", object: "", action: "", cite: ["SO 137", "66/5"],
   });
   assert.deepEqual(run.shown, ["SO 137"]);
+  assert.equal(process.env.OPEN_ORDER_DEPENDENCY_PARSER, undefined);
+});
+
+test("the keep runs when authority recovery is off", async () => {
+  const named = { ...row("sec-named", "SO 8840", ATTEST), heading: "constructed slate marker" };
+  const other = { ...row("sec-other", "SO 8844", ATTEST), heading: "adjourn the sitting" };
+  const run = await runRoute({
+    slate: "1", recovery: "off", question: MARKER, pack: [], retrieved: [other, named],
+    verb: "", object: "", action: "", cite: ["SO 8840", "SO 8844"],
+  });
+  assert.deepEqual(run.shown, ["SO 8840"]);
+});
+
+test("a confirmed carried unit is not dropped by the early cite-target filter", async () => {
+  const named = {
+    ...row("so-137", "SO 137", "After a question has been proposed, any member may ask that the debate now finish."),
+    heading: "Closure motion",
+  };
+  const run = await runRoute({
+    slate: "1", question: "May a member move a closure motion?", pack: [], retrieved: [named],
+    verb: "move", object: "closure motion", action: "move a closure motion", cite: ["SO 137"],
+  });
+  assert.deepEqual(run.shown, ["SO 137"]);
+});
+
+test("the keep runs on a route that skips the act check", async () => {
+  const named = { ...row("sec-named", "SO 8846", ATTEST), heading: "constructed slate marker" };
+  const other = { ...row("sec-other", "SO 8848", ATTEST), heading: "adjourn the sitting" };
+  const run = await runRoute({
+    slate: "1", intent: "admissibility", question: MARKER, pack: [], retrieved: [other, named],
+    verb: "", object: "", action: "", cite: ["SO 8846", "SO 8848"],
+  });
+  assert.deepEqual(run.shown, ["SO 8846"]);
+});
+
+test("a slate-confirmed pack is not emptied by the later governing clear", async () => {
+  const ruling = {
+    ...row("sr-keep", "5/5", "Members may note the marker. See SO 99."),
+    heading: "constructed slate marker",
+    documentCorpus: "speakers_rulings" as const,
+  };
+  const run = await runRoute({
+    slate: "1", question: MARKER, pack: [ruling], retrieved: [ruling],
+    verb: "", object: "", action: "", cite: ["5/5"],
+  });
+  assert.deepEqual(run.shown, ["5/5"]);
+});
+
+test("an appendix companion is a neighbour, and a stored unit is not dropped for a sibling", () => {
+  const order = { sectionId: "so", citationLabel: "SO 226", heading: "Public attendance at hearings", path: ["Chapter 4"], documentCorpus: "standing_orders" };
+  const appendix = { sectionId: "app", citationLabel: "Appendix D cl 2", heading: "Select committee hearings of evidence", path: ["Appendix D"], documentCorpus: "standing_orders" };
+  assert.equal(unitsAreNeighbours(order, appendix), true);
+  const sibling = { sectionId: "sib", citationLabel: "SO 227", heading: "Public attendance at hearings", path: ["Chapter 4"], documentCorpus: "standing_orders" };
+  const handed = handSlateAuthorities({
+    units: [sibling, order],
+    preference: ["so", "sib"],
+    governs: () => true,
+    qualifies: (unit) => unit.sectionId === "sib",
+    stored: (unit) => unit.sectionId === "sib",
+    slate: [order],
+  });
+  assert.deepEqual(handed.map((unit) => unit.citationLabel), ["SO 227"]);
 });
 
 test("an empty planner act does not hand a carried unit", async () => {
@@ -269,7 +342,9 @@ test("a neighbouring provision that only sits beside the governing unit is not s
 test("a bounded slate passes the selector and includes a grantee-scope unit", async () => {
   const units = [0, 1, 2, 3].map((index) => row(`sec-${index}`, `SO 881${index}`, ATTEST));
   units[0].heading = "slate marker";
-  units[3].heading = "constructed slate marker";
+  units[0].path = ["Chapter one"];
+  units[3].heading = "constructed marker";
+  units[3].path = ["Chapter two"];
   const grantee = units[3];
   const run = await runRoute({
     slate: "1", question: MARKER, pack: [], retrieved: units,

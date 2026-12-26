@@ -1696,8 +1696,10 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           // not what the keep below treats as confirmed.
           let carriedSlateIds = new Set<string>();
           let slatePreference: string[] = [];
+          let discoverySlate: Array<{ sectionId: string; citationLabel: string; heading?: string | null; documentCorpus?: string; path?: string[]; sectionKey?: string }> = [];
           if (retrievalSlate) {
             const slate = buildV40Dossier({ question, searches, legacySelected: v40AuthoritySet });
+            discoverySlate = slate;
             slatePreference = slate.map((unit) => unit.sectionId);
             const byId = new Map<string, (typeof v40AuthoritySet)[number]>();
             for (const search of searches) {
@@ -1733,10 +1735,13 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               granteeScope,
             });
             // Cite-target still judges a carried unit when the pack before the carry was empty.
-            // A non-conferring unit on an actor-power question is withheld.
+            // A confirmed unit is not dropped. A non-conferring unit that neither signal confirms is withheld.
+            const headings = [...discoverySlate, ...carried].map((unit) => unit.heading);
             const actorAct = parseActorPowerQuestion(question);
+            const confirmedCarry = (unit: (typeof carried)[number]) =>
+              questionNamesHeading(question, unit.heading, headings) || unitStoresAskedAct(unit, question);
             const judged = actorAct
-              ? carried.filter((unit) => classifyCiteTarget(unit, actorAct).class === "conferring")
+              ? carried.filter((unit) => classifyCiteTarget(unit, actorAct).class === "conferring" || confirmedCarry(unit))
               : carried;
             if (judged.length > 0) v40AuthoritySet = [...v40AuthoritySet, ...judged];
             carriedSlateIds = new Set(judged.map((unit) => unit.sectionId));
@@ -1778,7 +1783,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                     offlinePlannerAct.verb ?? "",
                     offlinePlannerAct.object ?? "",
                   ),
-                  headingNamed: questionNamesHeading(question, authority.heading),
+                  headingNamed: questionNamesHeading(question, authority.heading, [...discoverySlate, ...v40AuthoritySet].map((unit) => unit.heading)),
                   actStored: unitStoresAskedAct(authority, question),
                 });
               }
@@ -1925,7 +1930,10 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           }
           // A related pack is not drafted when nothing nominated or recovered a governing witness.
           // Clearing the pack here uses the existing no-authority fallback and never restores a unit.
-          if (withholdForUnverifiedGoverningAuthority({
+          const slateHeadings = [...discoverySlate, ...selected.finalAuthorities].map((unit) => unit.heading);
+          const slateConfirmed = retrievalSlate && selected.finalAuthorities.some((unit) =>
+            questionNamesHeading(question, unit.heading, slateHeadings) || unitStoresAskedAct(unit, question));
+          if (!slateConfirmed && withholdForUnverifiedGoverningAuthority({
             nominationCount: adjudicationTrace.nominationCount,
             evidenceRecovery: outcomeState.evidenceRecovery === true,
             actAttestationUnconfirmed: outcomeState.uncertainty.some((item) => item.facet === "act_attestation_unconfirmed"),
@@ -2059,15 +2067,29 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           }
           if (retrievalSlate && forumKept.length > 0) {
             const plannerAct = offlinePlannerAct;
-            const storedForQuestion = (unit: { sectionId: string; sectionKey?: string; citationLabel: string; heading?: string | null }) => unitStoresAskedAct(unit, question)
+            const headings = [...discoverySlate, ...forumKept].map((unit) => unit.heading);
+            const actIdentified = Boolean(plannerAct && [plannerAct.action, plannerAct.verb, plannerAct.object]
+              .some((value) => String(value ?? "").trim().length > 0));
+            const storedForQuestion = (unit: { sectionId: string; sectionKey?: string; citationLabel: string; heading?: string | null }) =>
+              unitStoresAskedAct(unit, question)
               || Boolean(authorityRecovery && plannerAct && unitGovernsAskedAct(unit, plannerAct, question));
+            const carriedOnly = forumKept.filter((unit) => {
+              if (!carriedSlateIds.has(unit.sectionId)) return true;
+              return slateKeepsUnit({
+                baselineStays: Boolean(authorityRecovery && plannerAct && selectedUnitStays(unit, plannerAct, question)),
+                actIdentified,
+                attestation: actAttestation(unit.sectionContent ?? "", plannerAct?.action ?? "", plannerAct?.verb ?? "", plannerAct?.object ?? ""),
+                headingNamed: questionNamesHeading(question, unit.heading, headings),
+                actStored: storedForQuestion(unit),
+              });
+            });
             const handed = handSlateAuthorities({
-              units: forumKept,
+              units: carriedOnly,
               preference: slatePreference,
-              governs: (unit) => questionNamesHeading(question, unit.heading) || storedForQuestion(unit),
-              // A neighbour stays only when it is shown to govern or to qualify.
-              // Sharing the heading is not that showing.
+              slate: discoverySlate,
+              governs: (unit) => questionNamesHeading(question, unit.heading, headings) || storedForQuestion(unit),
               qualifies: storedForQuestion,
+              stored: storedForQuestion,
             });
             forumKept.splice(0, forumKept.length, ...handed);
           }

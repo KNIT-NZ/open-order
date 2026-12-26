@@ -70,34 +70,94 @@ export function contentLemmas(text: string): string[] {
   return out;
 }
 
-/**
- * The question names this heading as its subject when every content word of the
- * heading sits together in the question. A longer heading is named only when its
- * own extra content words are there too.
- */
-export function questionNamesHeading(question: string, heading: string | null | undefined): boolean {
-  const need = contentLemmas(heading ?? "");
-  if (need.length === 0) return false;
-  const have = contentLemmas(question);
-  return have.some((_, index) => need.every((word, offset) => have[index + offset] === word));
+/** Heading words appear in this order. They need not be contiguous. */
+function wordsInOrder(have: readonly string[], need: readonly string[]): boolean {
+  let cursor = 0;
+  for (const word of have) {
+    if (word === need[cursor]) cursor += 1;
+    if (cursor === need.length) return true;
+  }
+  return need.length === 0 ? false : cursor === need.length;
 }
 
-type ClauseToken = { i: number; lemma: string; pos: string; dep: string; head: number };
-
-function clauseLemmas(tokens: ClauseToken[], verb: ClauseToken): string[] {
-  const ids = new Set<number>([verb.i]);
+function phraseLemmas(tokens: ClauseToken[], head: number): string[] {
+  const ids = new Set<number>([head]);
   let grew = true;
   while (grew) {
     grew = false;
     for (const token of tokens) {
       if (ids.has(token.i) || !ids.has(token.head)) continue;
-      if (token.dep !== "xcomp" && token.dep !== "dobj" && token.dep !== "obj" && token.dep !== "attr" && token.dep !== "acomp" && token.dep !== "compound" && token.dep !== "prt") continue;
-      ids.add(token.i);
-      grew = true;
+      if (token.dep === "compound" || token.dep === "amod" || token.dep === "prep" || token.dep === "pobj" || token.dep === "pcomp") {
+        ids.add(token.i);
+        grew = true;
+      }
     }
   }
-  const text = tokens.filter((token) => ids.has(token.i)).map((token) => token.lemma).join(" ");
-  return contentLemmas(text);
+  return contentLemmas(tokens.filter((token) => ids.has(token.i)).map((token) => token.lemma).join(" "));
+}
+
+/** The noun phrase the question asks about, from the default parser. */
+function askedNounLemmas(question: string): string[] | null {
+  const tokens = tokensFor(question);
+  if (!tokens) return null;
+  const on = tokens.find((token) => token.lemma === "on" && token.dep === "prep");
+  const topic = on ? tokens.find((token) => token.head === on.i && (token.dep === "pobj" || token.dep === "pcomp")) : undefined;
+  const object = topic ?? tokens.find((token) => (token.dep === "dobj" || token.dep === "obj") && tokens.some((verb) => verb.i === token.head && verb.pos === "VERB"));
+  if (!object) return null;
+  return phraseLemmas(tokens, object.i);
+}
+
+function headingWordsNamed(question: string, heading: string): boolean {
+  const need = contentLemmas(heading);
+  if (need.length === 0) return false;
+  if (!wordsInOrder(contentLemmas(question), need)) return false;
+  if (need.length === 1) {
+    const phrase = askedNounLemmas(question);
+    return Boolean(phrase && phrase.length === 1 && phrase[0] === need[0]);
+  }
+  return true;
+}
+
+/**
+ * The question names a heading when every content word is present in the
+ * heading's order. A one-word heading is named only when it is the whole asked
+ * noun phrase. A shorter heading inside a longer named heading is not named.
+ */
+export function questionNamesHeading(
+  question: string,
+  heading: string | null | undefined,
+  others: readonly (string | null | undefined)[] = [],
+): boolean {
+  const text = heading ?? "";
+  if (!headingWordsNamed(question, text)) return false;
+  const need = contentLemmas(text);
+  for (const other of others) {
+    const longer = contentLemmas(other ?? "");
+    if (longer.length <= need.length) continue;
+    if (!wordsInOrder(longer, need)) continue;
+    if (headingWordsNamed(question, other ?? "")) return false;
+  }
+  return true;
+}
+
+type ClauseToken = { i: number; lemma: string; pos: string; dep: string; head: number };
+
+/** Verb lemma and the object of that verb. Two content lemmas are enough. */
+function verbObjectPairs(tokens: ClauseToken[]): Array<[string, string]> {
+  const pairs: Array<[string, string]> = [];
+  for (const verb of tokens) {
+    if (verb.pos !== "VERB") continue;
+    const direct = tokens.find((token) => token.head === verb.i && (token.dep === "dobj" || token.dep === "obj" || token.dep === "attr"));
+    const complement = tokens.find((token) => token.head === verb.i && token.dep === "xcomp" && token.pos === "VERB");
+    const complementObject = complement
+      ? tokens.find((token) => token.head === complement.i && (token.dep === "dobj" || token.dep === "obj" || token.dep === "attr"))
+      : undefined;
+    const object = direct ?? complementObject;
+    const verbLemmaText = contentLemmas(verb.lemma)[0];
+    const objectLemma = object ? contentLemmas(object.lemma)[0] : undefined;
+    if (verbLemmaText && objectLemma) pairs.push([verbLemmaText, objectLemma]);
+  }
+  return pairs;
 }
 
 const tokenCache = new Map<string, ReturnType<typeof askedTokens>>();
@@ -115,9 +175,9 @@ function decidesText(value: string | readonly string[] | undefined): string {
 }
 
 /**
- * The dependency reader identified an act this unit stores, or a dependency
- * clause of the question is the act written in the unit's stored decision.
- * Terms the reader did not identify are not added.
+ * The unit stores the asked act when a stored decision contains a verb of the
+ * question and that verb's object, or a stored inventory term of the unit has
+ * every content word in the question. The term must be one the reader identified.
  */
 export function unitStoresAskedAct(unit: { sectionId?: string; sectionKey?: string; citationLabel?: string }, question: string): boolean {
   const rows = provisionsFor(unit);
@@ -130,10 +190,10 @@ export function unitStoresAskedAct(unit: { sectionId?: string; sectionKey?: stri
   if (asked.length > 0 && rows.some((row) => asked.includes(row.act_id))) return true;
   const tokens = tokensFor(question);
   if (!tokens) return false;
-  const clauses = tokens.filter((token) => token.pos === "VERB").map((token) => clauseLemmas(tokens, token)).filter((clause) => clause.length >= 3);
+  const pairs = verbObjectPairs(tokens);
   return rows.some((row) => {
-    const have = new Set(contentLemmas(decidesText(row.decides)));
-    return clauses.some((clause) => clause.every((word) => have.has(word)));
+    const decision = new Set(contentLemmas(decidesText(row.decides)));
+    return pairs.some(([verb, object]) => decision.has(verb) && decision.has(object));
   });
 }
 
@@ -162,6 +222,7 @@ export type SlateHandUnit = {
   citationLabel: string;
   heading?: string | null;
   documentCorpus?: string;
+  path?: readonly string[];
 };
 
 function normalHeading(value: string | null | undefined): string {
@@ -182,13 +243,37 @@ export function provisionSeries(label: string): { series: string; n: number } | 
   return null;
 }
 
-/** Adjacent numbers in one series, or a ruling and the order that shares its heading. */
+function sharedHeadingWord(left: SlateHandUnit, right: SlateHandUnit): boolean {
+  const words = new Set(contentLemmas(left.heading ?? ""));
+  return contentLemmas(right.heading ?? "").some((word) => words.has(word));
+}
+
+function sameChapter(left: SlateHandUnit, right: SlateHandUnit): boolean {
+  const a = left.path?.[0]?.toLowerCase() ?? "";
+  const b = right.path?.[0]?.toLowerCase() ?? "";
+  return a.length > 0 && a === b;
+}
+
+function appendixAccompaniesOrder(left: SlateHandUnit, right: SlateHandUnit): boolean {
+  const appendix = /^appendix\s/i;
+  const order = /^so\s+\d/i;
+  const pair = (appendix.test(left.citationLabel) && order.test(right.citationLabel))
+    || (appendix.test(right.citationLabel) && order.test(left.citationLabel));
+  return pair && sharedHeadingWord(left, right);
+}
+
+/**
+ * Adjacent in one series, the same heading, a shared heading word in one chapter,
+ * or an appendix provision that accompanies a Standing Order.
+ */
 export function unitsAreNeighbours(left: SlateHandUnit, right: SlateHandUnit): boolean {
   const a = provisionSeries(left.citationLabel);
   const b = provisionSeries(right.citationLabel);
   if (a && b && a.series === b.series && Math.abs(a.n - b.n) === 1) return true;
   const heading = normalHeading(left.heading);
-  return heading.length >= 3 && heading === normalHeading(right.heading);
+  if (heading.length >= 3 && heading === normalHeading(right.heading)) return true;
+  if (sameChapter(left, right) && sharedHeadingWord(left, right)) return true;
+  return appendixAccompaniesOrder(left, right);
 }
 
 /**
@@ -201,6 +286,9 @@ export function handSlateAuthorities<T extends SlateHandUnit>(input: {
   preference: readonly string[];
   governs: (unit: T) => boolean;
   qualifies: (unit: T) => boolean;
+  /** Discovery slate. A heading-only neighbour is omitted when one of these is stored-act confirmed. */
+  slate?: readonly SlateHandUnit[];
+  stored?: (unit: SlateHandUnit) => boolean;
 }): T[] {
   if (input.units.length === 0) return [];
   const byId = new Map(input.units.map((unit) => [unit.sectionId, unit]));
@@ -215,8 +303,16 @@ export function handSlateAuthorities<T extends SlateHandUnit>(input: {
     ?? input.units.find((unit) => input.qualifies(unit))
     ?? null;
   if (!primary) return [...input.units];
+  const stored = input.stored ?? ((unit: SlateHandUnit) => input.qualifies(unit as T));
+  const slate = input.slate ?? [];
   const beside = (unit: T) => unit.sectionId !== primary.sectionId && unitsAreNeighbours(unit, primary);
-  const kept = input.units.filter((unit) => !beside(unit) || input.qualifies(unit));
+  const kept = input.units.filter((unit) => {
+    if (stored(unit)) return true;
+    const headingOnlyNeighbour = slate.some((other) =>
+      other.sectionId !== unit.sectionId && stored(other) && unitsAreNeighbours(unit, other));
+    if (headingOnlyNeighbour) return false;
+    return !beside(unit) || input.qualifies(unit);
+  });
   if (!kept.some((unit) => unit.sectionId === primary.sectionId)) return kept;
   return [primary, ...kept.filter((unit) => unit.sectionId !== primary.sectionId)];
 }
