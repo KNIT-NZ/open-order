@@ -6,7 +6,11 @@
  */
 import { readFileSync } from "node:fs";
 import { askedTokens } from "@/lib/ai/ask";
+import { incidentalModifierKinds, incidentalRelations, inflectionOf, proceduralActorHeads, proceduralActorPhrases } from "@/lib/ai/agent";
 import inventoryData from "@/lib/ai/procedural-act-inventory.json";
+
+const INCIDENTAL_KIND = new Set<string>(incidentalModifierKinds);
+const INCIDENTAL_RELATION = new Set<string>(incidentalRelations);
 
 export type Modifier = { lemma: string; kind: string; head?: string };
 export type NounPhrase = { text: string; head: string; modifiers: Modifier[] };
@@ -39,6 +43,7 @@ export type Reading = {
   complements?: string[];
   manner?: string[];
   outside?: boolean;
+  carried?: boolean;
 };
 
 type Qualifying = {
@@ -1158,27 +1163,34 @@ function depSubject(tokens: DepToken[], predicate: DepToken, root: DepToken): De
     || leadingCompound(tokens, root);
 }
 
-let proceduralActorList: Set<string> | null = null;
-
-function proceduralActors(): Set<string> {
-  if (proceduralActorList) return proceduralActorList;
-  const heads = new Set<string>();
-  for (const row of loadAuthority().stored) {
-    for (const actor of row.actors ?? []) {
-      const role = actor.role || actor.reading?.role;
-      if (role !== "performs") continue;
-      const head = actor.reading?.subject?.head;
-      if (head) heads.add(head);
+function wordParts(word: string): string[] {
+  const parts: string[] = [];
+  let part = "";
+  for (const character of word.toLowerCase()) {
+    if (character === "-") {
+      if (part) parts.push(part);
+      part = "";
+      continue;
     }
+    part += character;
   }
-  proceduralActorList = heads;
-  return heads;
+  if (part) parts.push(part);
+  return parts;
+}
+
+function proceduralActor(words: string[]): boolean {
+  const parts = words.flatMap((word) => wordParts(word));
+  if (parts.some((part) => proceduralActorHeads.some((head) => part === head || wordNear(part, head)))) return true;
+  return proceduralActorPhrases.some((phrase) => phrase.length > 1 && phrase.every((part) => parts.some((word) => word === part || wordNear(word, part))));
 }
 
 function leadingCompound(tokens: DepToken[], root: DepToken): DepToken | undefined {
   if (root.pos !== "VERB" && root.pos !== "AUX") return undefined;
-  const actors = proceduralActors();
-  return depKids(tokens, root.i).find((tok) => tok.dep === "compound" && tok.i < root.i && (tok.pos === "NOUN" || tok.pos === "PROPN") && actors.has(depLemma(tok)));
+  return depKids(tokens, root.i).find((tok) => {
+    if (tok.dep !== "compound" || tok.i >= root.i || (tok.pos !== "NOUN" && tok.pos !== "PROPN")) return false;
+    const attached = depKids(tokens, tok.i).filter((child) => child.dep === "compound" || child.dep === "amod").map((child) => depLemma(child));
+    return proceduralActor([depLemma(tok), ...attached]);
+  });
 }
 
 function depObjects(tokens: DepToken[], predicate: DepToken, root: DepToken, subject: DepToken | undefined, catalog: Catalog): NounPhrase[] {
@@ -1814,12 +1826,38 @@ function readingHeads(reading: Reading | FrozenReading): string[] {
   return heads.filter((head) => head.length > 2);
 }
 
+let performerHeads: Set<string> | null = null;
+
+function storedPerformer(head: string): boolean {
+  if (!performerHeads) {
+    const heads = new Set<string>();
+    for (const row of loadAuthority().stored) {
+      for (const actor of row.actors ?? []) {
+        const role = actor.role || actor.reading?.role;
+        if (role !== "performs") continue;
+        const name = actor.reading?.subject?.head;
+        if (name) heads.add(name);
+      }
+    }
+    performerHeads = heads;
+  }
+  return [...performerHeads].some((item) => item === head || wordNear(item, head));
+}
+
+function frontedAside(reading: Reading): boolean {
+  if (reading.carried || !reading.subject?.head || !reading.objects.length || reading.predicate?.voice !== "active") return false;
+  if (proceduralActor([reading.subject.head, ...contentModifiers(reading.subject)])) return false;
+  return storedPerformer(reading.subject.head);
+}
+
 function coveredObjects(term: TermEntry, reading: Reading, catalog: Catalog): boolean {
   const heads = askingHeads(reading, false);
   if (reading.predicate?.voice === "passive" || reading.predicate?.voice === "nominal") heads.push(...phraseHeads(reading.subject || undefined));
+  const aside = frontedAside(reading) ? phraseHeads(reading.subject || undefined).filter((head) => !reading.objects.some((object) => near(object.head, head) || contentModifiers(object).some((modifier) => near(modifier, head)))) : [];
+  const usable = aside.length ? heads.filter((head) => !aside.some((skip) => near(head, skip))) : heads;
   const bare = catalog.wholeForum;
   return term.objects.every((object) => {
-    if (!heads.some((head) => near(head, object.head))) return false;
+    if (!usable.some((head) => near(head, object.head))) return false;
     if (subset(contentModifiers(object), heads)) {
       const asked = reading.objects.find((item) => near(item.head, object.head));
       const extras = asked ? contentModifiers(asked).filter((modifier) => !contentModifiers(object).some((kept) => near(kept, modifier)) && !catalog.committeeWholeModifiers.has(modifier)) : [];
@@ -2055,6 +2093,7 @@ function actsFromReading(reading: Reading, catalog: Catalog, tokens: DepToken[] 
         objects: inner.noun_phrases.slice(1),
         forum: inner.forum || reading.forum,
         circumstances: [inner],
+        carried: true,
       };
       return actsFromReading(nested, catalog, tokens);
     }
@@ -2203,16 +2242,179 @@ function readingExpresses(reading: Reading, asked: string, catalog: Catalog): bo
   return predicates.some((predicate) => near(own, predicate));
 }
 
+type LoosePhrase = {
+  head?: string;
+  text?: string;
+  kind?: string;
+  lemma?: string;
+  predicate?: { lemma?: string };
+  modifiers?: LoosePhrase[];
+  noun_phrases?: LoosePhrase[];
+};
+
+type LooseReading = {
+  text?: string;
+  predicate?: { lemma?: string };
+  subject?: LoosePhrase | null;
+  objects?: LoosePhrase[];
+  circumstances?: { relation?: string; text?: string; predicate?: { lemma?: string } }[];
+  coordinated?: { lemma?: string; predicate?: { lemma?: string } }[];
+};
+
+function samePredicate(left: string, right: string): boolean {
+  if (!left || !right) return false;
+  if (left === right || near(left, right)) return true;
+  const cited = inflectionOf(left);
+  if (cited && (cited === right || near(cited, right))) return true;
+  const back = inflectionOf(right);
+  return Boolean(back && (back === left || near(back, left)));
+}
+
+function quoteInteriors(text: string): string[] {
+  const found: string[] = [];
+  let cursor = 0;
+  while (cursor < text.length) {
+    const curly = text.indexOf("“", cursor);
+    const straight = text.indexOf("\"", cursor);
+    let start = -1;
+    let mark = "";
+    if (curly >= 0 && (straight < 0 || curly < straight)) {
+      start = curly + 1;
+      mark = "”";
+    } else if (straight >= 0) {
+      start = straight + 1;
+      mark = "\"";
+    } else break;
+    const end = text.indexOf(mark, start);
+    if (end < 0) break;
+    found.push(text.slice(start, end).toLowerCase());
+    cursor = end + mark.length;
+  }
+  return found;
+}
+
+function folded(text: string): string {
+  let out = "";
+  for (const character of text.toLowerCase()) {
+    if (character.toLowerCase() !== character.toUpperCase()) out += character;
+    else if (out && !out.endsWith(" ")) out += " ";
+  }
+  return out.trim();
+}
+
+function insideQuote(text: string, quotes: string[]): boolean {
+  const body = folded(text);
+  return Boolean(body) && quotes.some((quote) => folded(quote).includes(body));
+}
+
+function looseReading(reading: FrozenReading | undefined): LooseReading {
+  return (reading ?? {}) as LooseReading;
+}
+
+function blankSpan(text: string, span: string): string {
+  const lower = span.toLowerCase();
+  const at = text.indexOf(lower);
+  if (at < 0) return text;
+  return text.slice(0, at) + " ".repeat(lower.length) + text.slice(at + lower.length);
+}
+
+function withoutIncidental(reading: LooseReading, quotes: string[]): string {
+  let text = (reading.text || "").toLowerCase();
+  const walk = (phrase: LoosePhrase | undefined) => {
+    if (!phrase) return;
+    if (phrase.kind && INCIDENTAL_KIND.has(phrase.kind) && !insideQuote(phrase.text || "", quotes)) text = blankSpan(text, phrase.text || "");
+    for (const child of phrase.modifiers ?? []) walk(child);
+  };
+  walk(reading.subject || undefined);
+  for (const object of reading.objects ?? []) walk(object);
+  for (const item of reading.circumstances ?? []) {
+    if (INCIDENTAL_RELATION.has(item.relation || "")) text = blankSpan(text, item.text || "");
+  }
+  return text;
+}
+
+function followingPredicates(text: string, catalog: Catalog): string[] {
+  const words = splitWords(text);
+  const found: string[] = [];
+  for (let index = 0; index < words.length - 1; index += 1) {
+    if (words[index] !== "and" && words[index] !== "to") continue;
+    const form = words[index + 1] || "";
+    const cited = inflectionOf(form);
+    if (cited && catalog.predicates.has(cited)) {
+      found.push(cited);
+      continue;
+    }
+    if (catalog.predicates.has(form)) {
+      found.push(form);
+      continue;
+    }
+    for (const predicate of catalog.predicates) {
+      if (near(form, predicate) || wordNear(form, predicate)) {
+        found.push(predicate);
+        break;
+      }
+    }
+  }
+  return found;
+}
+
+function carriedPredicates(reading: LooseReading, catalog: Catalog): string[] {
+  const quotes = quoteInteriors(reading.text || "");
+  const found: string[] = [];
+  const walk = (phrase: LoosePhrase | undefined) => {
+    if (!phrase) return;
+    const quoted = insideQuote(phrase.text || "", quotes);
+    const incidental = Boolean(phrase.kind && INCIDENTAL_KIND.has(phrase.kind) && !quoted);
+    if (!incidental && phrase.predicate?.lemma) found.push(phrase.predicate.lemma);
+    if (!incidental) for (const child of phrase.modifiers ?? []) walk(child);
+    if (!incidental) for (const noun of phrase.noun_phrases ?? []) if (noun.predicate?.lemma) found.push(noun.predicate.lemma);
+  };
+  if (reading.subject) for (const modifier of reading.subject.modifiers ?? []) walk(modifier);
+  for (const object of reading.objects ?? []) {
+    if (object.predicate?.lemma) found.push(object.predicate.lemma);
+    for (const modifier of object.modifiers ?? []) walk(modifier);
+  }
+  for (const item of reading.circumstances ?? []) {
+    if (INCIDENTAL_RELATION.has(item.relation || "")) continue;
+    if (item.predicate?.lemma) found.push(item.predicate.lemma);
+  }
+  for (const item of reading.coordinated ?? []) {
+    const lemma = item.predicate?.lemma || item.lemma;
+    if (lemma) found.push(lemma);
+  }
+  found.push(...followingPredicates(withoutIncidental(reading, quotes), catalog));
+  return found;
+}
+
+function nominalCarrier(reading: FrozenReading | undefined, predicates: string[]): boolean {
+  const known = new Set(predicates);
+  const heads = [reading?.subject?.head, ...(reading?.objects ?? []).map((object) => object.head)].filter((head): head is string => Boolean(head));
+  return heads.some((head) => {
+    const verb = deverbal(head, known);
+    return Boolean(verb && predicates.some((predicate) => predicate === verb || near(predicate, verb)));
+  });
+}
+
+function predicateIsTermObject(own: string, asked: string, catalog: Catalog): boolean {
+  return catalog.terms.some((term) => term.actId === asked && term.objects.some((object) => object.head === own || near(object.head, own)));
+}
+
 function decisionGovernsAsked(row: FrozenRow, asked: string, catalog: Catalog): boolean {
-  const own = row.decides?.reading?.predicate?.lemma || "";
+  const decided = row.decides?.reading;
+  const own = decided?.predicate?.lemma || "";
   if (!own) return false;
-  return askedPredicates(asked, catalog).some((predicate) => predicate === own || near(predicate, own));
+  const predicates = askedPredicates(asked, catalog);
+  const matches = (lemma: string) => predicates.some((predicate) => samePredicate(lemma, predicate));
+  if (matches(own)) return true;
+  if (nominalCarrier(decided, predicates)) return true;
+  if (!LIGHT.has(own) && predicateIsTermObject(own, asked, catalog)) return true;
+  return carriedPredicates(looseReading(decided), catalog).some((lemma) => lemma !== own && matches(lemma));
 }
 
 function rowFromReadings(row: FrozenRow, decided: FrozenReading, asked: string, readings: Reading[], catalog: Catalog, tokens: DepToken[]): boolean {
   let passed = false;
   let byAllowance = false;
-  let rejected = false;
+  let vetoed = false;
   for (const reading of readings) {
     if (!eligible(row.act_id, asked, catalog, reading, tokens)) continue;
     if (decidesReading(reading, row, decided, catalog, asked, false)) {
@@ -2223,10 +2425,10 @@ function rowFromReadings(row: FrozenRow, decided: FrozenReading, asked: string, 
       byAllowance = true;
       continue;
     }
-    rejected = true;
+    if (readingVetoes(reading, row, decided, catalog, asked)) vetoed = true;
   }
   if (passed) return true;
-  return byAllowance && !rejected;
+  return byAllowance && !vetoed;
 }
 
 function rowGoverns(row: FrozenRow, asked: string, readings: Reading[], catalog: Catalog, tokens: DepToken[]): boolean {
@@ -2301,18 +2503,33 @@ function limitingHeadMissing(reading: Reading, row: FrozenRow, decided: FrozenRe
   return false;
 }
 
-function decidesReading(reading: Reading, row: FrozenRow, decided: FrozenReading, catalog: Catalog, asked: string, allowUnnamed = true): boolean {
-  if (inCourseWithheld(reading, row, catalog)) return false;
-  if (specialHeadMissing(reading, decided, catalog, asked, row.act_id)) return false;
-  if (limitingHeadMissing(reading, row, decided, catalog)) return false;
-  if (!pointsAgree(reading, decided, row.deontic || "", row, catalog, asked)) return false;
-  if (conflicts(reading, row.setting ?? null, row.act_id, catalog)) return false;
-  if (conductClosed(reading, row, catalog)) return false;
+function readingBlocked(reading: Reading, row: FrozenRow, decided: FrozenReading, catalog: Catalog, asked: string): boolean {
+  if (inCourseWithheld(reading, row, catalog)) return true;
+  if (specialHeadMissing(reading, decided, catalog, asked, row.act_id)) return true;
+  if (limitingHeadMissing(reading, row, decided, catalog)) return true;
+  if (!pointsAgree(reading, decided, row.deontic || "", row, catalog, asked)) return true;
+  if (conflicts(reading, row.setting ?? null, row.act_id, catalog)) return true;
+  if (conductClosed(reading, row, catalog)) return true;
   const allowed = decided.forums?.length ? decided.forums : decided.forum ? [decided.forum] : [];
-  if (allowed.length && reading.forum && !allowed.includes(reading.forum)) return false;
+  if (allowed.length && reading.forum && !allowed.includes(reading.forum)) return true;
   const rowForum = catalog.terms.find((term) => term.actId === row.act_id && term.forum)?.forum;
-  if (rowForum && reading.forum && rowForum !== reading.forum) return false;
-  if (recipientDiffers(reading, row, catalog)) return false;
+  if (rowForum && reading.forum && rowForum !== reading.forum) return true;
+  return recipientDiffers(reading, row, catalog);
+}
+
+function namedPerformer(reading: Reading): string {
+  return reading.predicate?.voice === "passive" || reading.predicate?.voice === "nominal" ? "" : reading.subject?.head || "";
+}
+
+function readingVetoes(reading: Reading, row: FrozenRow, decided: FrozenReading, catalog: Catalog, asked: string): boolean {
+  if (readingBlocked(reading, row, decided, catalog, asked)) return true;
+  const performer = namedPerformer(reading);
+  if (performer && !actorAllows(reading, row, catalog, asked, true)) return true;
+  return false;
+}
+
+function decidesReading(reading: Reading, row: FrozenRow, decided: FrozenReading, catalog: Catalog, asked: string, allowUnnamed = true): boolean {
+  if (readingBlocked(reading, row, decided, catalog, asked)) return false;
   return actorAllows(reading, row, catalog, asked, allowUnnamed);
 }
 

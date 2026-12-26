@@ -43,6 +43,22 @@ const TWO = "Synthetic does the minister adjourn the House and adjourn the House
 const COMPOUND_TODAY = "Synthetic compound today adjourn the House?";
 const COMPOUND_CHAMBER = "Synthetic compound chamber adjourn the House?";
 const COMPOUND_SITTING = "Synthetic compound sitting adjourn the House?";
+const COMPOUND_ORDER = "Synthetic compound order adjourn the House?";
+const COMPOUND_GENERAL = "Synthetic compound general adjourn the House?";
+const COMPOUND_OFFICE = "Synthetic compound attorney general adjourn the House?";
+const COMPOUND_HYPHEN = "Synthetic compound attorney-general adjourn the House?";
+const AMEND = "Synthetic may amend a motion?";
+const FRONT_BILL = "Synthetic fronted bill amend a motion?";
+const FRONT_AMENDMENT = "Synthetic fronted amendment amend a motion?";
+const FRONT_PROXY = "Synthetic fronted proxy amend a motion?";
+const FRONT_BILL_SUBJECT = "Synthetic subject bill amend a motion?";
+const INTERRUPT = "Synthetic does one interrupt a debate?";
+const GIVE_ANSWER = "Synthetic does one give an answer?";
+const REPORT = "Synthetic does one report a bill to the House?";
+const ACKNOWLEDGE = "Synthetic must one acknowledge the Chair?";
+const ANSWER_FOR = "Synthetic does one answer for a decision of the House?";
+const ADOPT = "Synthetic does one adopt a select committee report?";
+const SHELL = "Synthetic does one move a motion and adjourn the House?";
 
 function compoundBefore(lemma: string, pos = "NOUN"): Token[] {
   return [
@@ -78,6 +94,39 @@ const two = [
   token(9, "?", "?", "PUNCT", ".", "punct", 2, "PunctType=Peri"),
 ];
 
+function amendMotion(front: string | null, dep = "compound"): Token[] {
+  const root = front ? 2 : 1;
+  const tokens = [token(0, "May", "may", "AUX", "MD", "aux", root, "VerbForm=Fin")];
+  if (front) tokens.push(token(1, front, front, "NOUN", "NN", dep, root, "Number=Sing"));
+  tokens.push(token(root, "amend", "amend", "VERB", "VB", "ROOT", root, "VerbForm=Inf"));
+  tokens.push(token(root + 1, "a", "a", "DET", "DT", "det", root + 2, "Definite=Ind|PronType=Art"));
+  tokens.push(token(root + 2, "motion", "motion", "NOUN", "NN", "dobj", root, "Number=Sing"));
+  tokens.push(token(root + 3, "?", "?", "PUNCT", ".", "punct", root, "PunctType=Peri"));
+  return tokens;
+}
+
+function office(hyphen: boolean): Token[] {
+  if (hyphen) {
+    return [
+      token(0, "Does", "do", "AUX", "VBZ", "aux", 2, "VerbForm=Fin"),
+      token(1, "attorney-general", "attorney-general", "NOUN", "NN", "compound", 2, "Number=Sing"),
+      token(2, "adjourn", "adjourn", "VERB", "VB", "ROOT", 2, "VerbForm=Inf"),
+      token(3, "the", "the", "DET", "DT", "det", 4, "Definite=Def|PronType=Art"),
+      token(4, "House", "House", "PROPN", "NNP", "dobj", 2, "Number=Sing"),
+      token(5, "?", "?", "PUNCT", ".", "punct", 2, "PunctType=Peri"),
+    ];
+  }
+  return [
+    token(0, "Does", "do", "AUX", "VBZ", "aux", 3, "VerbForm=Fin"),
+    token(1, "attorney", "attorney", "NOUN", "NN", "compound", 2, "Number=Sing"),
+    token(2, "general", "general", "NOUN", "NN", "compound", 3, "Number=Sing"),
+    token(3, "adjourn", "adjourn", "VERB", "VB", "ROOT", 3, "VerbForm=Inf"),
+    token(4, "the", "the", "DET", "DT", "det", 5, "Definite=Def|PronType=Art"),
+    token(5, "House", "House", "PROPN", "NNP", "dobj", 3, "Number=Sing"),
+    token(6, "?", "?", "PUNCT", ".", "punct", 3, "PunctType=Peri"),
+  ];
+}
+
 const questions = [
   { question: NAMED, tokens: speaker },
   { question: UNNAMED, tokens: speaker.filter((item) => item.i !== 1 && item.i !== 2) },
@@ -90,6 +139,77 @@ const questions = [
   { question: COMPOUND_TODAY, tokens: compoundBefore("today") },
   { question: COMPOUND_CHAMBER, tokens: compoundBefore("chamber") },
   { question: COMPOUND_SITTING, tokens: compoundBefore("sitting") },
+  { question: COMPOUND_ORDER, tokens: compoundBefore("order") },
+  { question: COMPOUND_GENERAL, tokens: compoundBefore("general") },
+  { question: COMPOUND_OFFICE, tokens: office(false) },
+  { question: COMPOUND_HYPHEN, tokens: office(true) },
+  { question: AMEND, tokens: amendMotion(null) },
+  { question: FRONT_BILL, tokens: amendMotion("bill") },
+  { question: FRONT_AMENDMENT, tokens: amendMotion("amendment") },
+  { question: FRONT_PROXY, tokens: amendMotion("proxy") },
+  { question: FRONT_BILL_SUBJECT, tokens: amendMotion("bill", "nsubj") },
+  { question: INTERRUPT, tokens: [
+    token(0, "Does", "do", "AUX", "VBZ", "aux", 1, "VerbForm=Fin"),
+    token(1, "interrupt", "interrupt", "VERB", "VB", "ROOT", 1, "VerbForm=Inf"),
+    token(2, "a", "a", "DET", "DT", "det", 3, "Definite=Ind|PronType=Art"),
+    token(3, "debate", "debate", "NOUN", "NN", "dobj", 1, "Number=Sing"),
+    token(4, "?", "?", "PUNCT", ".", "punct", 1, "PunctType=Peri"),
+  ] },
+  { question: GIVE_ANSWER, tokens: [
+    token(0, "Does", "do", "AUX", "VBZ", "aux", 1, "VerbForm=Fin"),
+    token(1, "give", "give", "VERB", "VB", "ROOT", 1, "VerbForm=Inf"),
+    token(2, "an", "an", "DET", "DT", "det", 3, "Definite=Ind|PronType=Art"),
+    token(3, "answer", "answer", "NOUN", "NN", "dobj", 1, "Number=Sing"),
+    token(4, "?", "?", "PUNCT", ".", "punct", 1, "PunctType=Peri"),
+  ] },
+  { question: REPORT, tokens: [
+    token(0, "Does", "do", "AUX", "VBZ", "aux", 1, "VerbForm=Fin"),
+    token(1, "report", "report", "VERB", "VB", "ROOT", 1, "VerbForm=Inf"),
+    token(2, "a", "a", "DET", "DT", "det", 3, "Definite=Ind|PronType=Art"),
+    token(3, "bill", "bill", "NOUN", "NN", "dobj", 1, "Number=Sing"),
+    token(4, "to", "to", "ADP", "IN", "prep", 1),
+    token(5, "the", "the", "DET", "DT", "det", 6, "Definite=Def|PronType=Art"),
+    token(6, "House", "House", "PROPN", "NNP", "pobj", 4, "Number=Sing"),
+    token(7, "?", "?", "PUNCT", ".", "punct", 1, "PunctType=Peri"),
+  ] },
+  { question: ACKNOWLEDGE, tokens: [
+    token(0, "Must", "must", "AUX", "MD", "aux", 1, "VerbForm=Fin"),
+    token(1, "acknowledge", "acknowledge", "VERB", "VB", "ROOT", 1, "VerbForm=Inf"),
+    token(2, "the", "the", "DET", "DT", "det", 3, "Definite=Def|PronType=Art"),
+    token(3, "Chair", "Chair", "PROPN", "NNP", "dobj", 1, "Number=Sing"),
+    token(4, "?", "?", "PUNCT", ".", "punct", 1, "PunctType=Peri"),
+  ] },
+  { question: ANSWER_FOR, tokens: [
+    token(0, "may", "may", "AUX", "MD", "dep", 1, "VerbForm=Fin"),
+    token(1, "answer", "answer", "VERB", "VB", "ROOT", 1, "VerbForm=Inf"),
+    token(2, "for", "for", "ADP", "IN", "prep", 1),
+    token(3, "a", "a", "DET", "DT", "det", 4, "Definite=Ind|PronType=Art"),
+    token(4, "decision", "decision", "NOUN", "NN", "pobj", 2, "Number=Sing"),
+    token(5, "of", "of", "ADP", "IN", "prep", 4),
+    token(6, "the", "the", "DET", "DT", "det", 7, "Definite=Def|PronType=Art"),
+    token(7, "House", "House", "PROPN", "NNP", "pobj", 5, "Number=Sing"),
+    token(8, "?", "?", "PUNCT", ".", "punct", 1, "PunctType=Peri"),
+  ] },
+  { question: ADOPT, tokens: [
+    token(0, "Does", "do", "AUX", "VBZ", "aux", 1, "VerbForm=Fin"),
+    token(1, "adopt", "adopt", "VERB", "VB", "ROOT", 1, "VerbForm=Inf"),
+    token(2, "a", "a", "DET", "DT", "det", 5, "Definite=Ind|PronType=Art"),
+    token(3, "select", "select", "ADJ", "JJ", "amod", 4, "Degree=Pos"),
+    token(4, "committee", "committee", "NOUN", "NN", "compound", 5, "Number=Sing"),
+    token(5, "report", "report", "NOUN", "NN", "dobj", 1, "Number=Sing"),
+    token(6, "?", "?", "PUNCT", ".", "punct", 1, "PunctType=Peri"),
+  ] },
+  { question: SHELL, tokens: [
+    token(0, "Does", "do", "AUX", "VBZ", "aux", 1, "VerbForm=Fin"),
+    token(1, "move", "move", "VERB", "VB", "ROOT", 1, "VerbForm=Inf"),
+    token(2, "a", "a", "DET", "DT", "det", 3, "Definite=Ind|PronType=Art"),
+    token(3, "motion", "motion", "NOUN", "NN", "dobj", 1, "Number=Sing"),
+    token(4, "and", "and", "CCONJ", "CC", "cc", 5),
+    token(5, "adjourn", "adjourn", "VERB", "VB", "conj", 1, "VerbForm=Inf"),
+    token(6, "the", "the", "DET", "DT", "det", 7, "Definite=Def|PronType=Art"),
+    token(7, "House", "House", "PROPN", "NNP", "dobj", 5, "Number=Sing"),
+    token(8, "?", "?", "PUNCT", ".", "punct", 1, "PunctType=Peri"),
+  ] },
 ];
 
 function parserReady(command: string): boolean {
@@ -139,6 +259,33 @@ test("an active reading with no performer keeps the asked act, and a named misma
       assert.deepEqual(read(OTHER).units, [], label);
       assert.deepEqual(read(COMPOUND_OTHER).units, [], label);
       assert.deepEqual(read(COMMITTED), { acts: ["pa-01"], units: [] }, label);
+
+      assert.deepEqual(read(COMPOUND_ORDER), unnamed, label);
+      assert.deepEqual(read(COMPOUND_GENERAL), unnamed, label);
+      assert.deepEqual(read(COMPOUND_OFFICE), { acts: ["pa-01"], units: [] }, label);
+      assert.deepEqual(read(COMPOUND_HYPHEN), { acts: ["pa-01"], units: [] }, label);
+
+      const amended = read(AMEND);
+      assert.deepEqual(read(FRONT_BILL), amended, label);
+      assert.deepEqual(read(FRONT_AMENDMENT), amended, label);
+      assert.deepEqual(read(FRONT_PROXY), amended, label);
+      assert.deepEqual(read(FRONT_BILL_SUBJECT), amended, label);
+
+      const interrupted = read(INTERRUPT);
+      assert.ok(interrupted.acts.includes("pa-45"), label);
+      assert.ok(interrupted.units.includes("SO 134"), label);
+      const answered = read(GIVE_ANSWER);
+      assert.ok(answered.acts.includes("pa-182"), label);
+      assert.ok(answered.units.includes("199/4"), label);
+      assert.ok(read(REPORT).units.includes("80/2"), label);
+      assert.ok(read(ACKNOWLEDGE).units.includes("SO 86"), label);
+      const answeredFor = read(ANSWER_FOR);
+      assert.ok(answeredFor.acts.includes("pa-310"), label);
+      assert.equal(answeredFor.units.includes("206/2"), false, label);
+      const adopted = read(ADOPT);
+      assert.ok(adopted.acts.includes("pa-471"), label);
+      assert.equal(adopted.units.includes("SO 251"), false, label);
+      assert.ok(read(SHELL).units.includes("SO 49"), label);
     }
     process.env[PARSER_ENV] = "false";
     delete process.env[EXTRA_ENV];
