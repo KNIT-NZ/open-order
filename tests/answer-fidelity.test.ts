@@ -25,6 +25,18 @@ test("the selector is active only when it is exactly 1", () => {
   assert.equal(answerFidelityEnabled({ NODE_ENV: "test", [ANSWER_FIDELITY_ENV]: "1" }), true);
 });
 
+test("each repair keeps a cited claim faithful to duty, condition and exception", () => {
+  const repairs = FIDELITY_CASES.filter((item) => item.suite === "repair");
+  assert.equal(repairs.length >= 9, true);
+  for (const item of repairs) {
+    const result = checkAnswerFidelity({
+      answerText: draftOf(item.claim),
+      authorities: packFor(item.source, item.label, item.corpus),
+    });
+    assert.equal(result.ok, item.expect === "serve", `${item.id} ${result.ok ? "serve" : "withhold"}`);
+  }
+});
+
 test("synthetic claims keep or drop duty, condition and exception as catalogued", () => {
   for (const item of FIDELITY_CASES) {
     const result = checkAnswerFidelity({

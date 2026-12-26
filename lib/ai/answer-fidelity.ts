@@ -50,6 +50,8 @@ type Predicate = {
   leadText: string | null;
   dutyText: string;
   fullText: string;
+  /** False when the predicate was read out of a content clause, not the main clause. */
+  embedded: boolean;
 };
 
 type Span = { start: number; end: number; text: string };
@@ -78,12 +80,12 @@ function canonical(word: string): string {
 }
 
 function analyse(raw: string): string {
-  return dropParentheticals(normaliseQuoteStrict(raw)
+  return normaliseQuoteStrict(raw)
     .replace(/\[[^\]]*\]/g, " ")
     .replace(/['’]/g, "")
     .replace(/\s+/g, " ")
     .trim()
-    .toLowerCase()).replace(/\s+/g, " ").trim();
+    .toLowerCase();
 }
 
 function tokens(text: string): string[] {
@@ -109,14 +111,6 @@ function numbersOf(text: string): string[] {
 function wordAt(text: string, index: number, direction: -1 | 1): string {
   if (direction > 0) return text.slice(index).match(/^\s*([a-z0-9]+)/)?.[1] ?? "";
   return text.slice(0, index).match(/([a-z0-9]+)\s*$/)?.[1] ?? "";
-}
-
-function dropParentheticals(text: string): string {
-  return text.replace(/,\s*([^,]+),/g, (full, inner: string) => {
-    const words = tokens(inner);
-    if (words.some((word, index) => verbLikeAt(words, index))) return full;
-    return " ";
-  });
 }
 
 function findSpans(text: string, list: readonly string[]): Span[] {
@@ -278,11 +272,49 @@ function exclusive(marker: string): boolean {
   return (catalog.exclusiveMarkers as readonly string[]).includes(marker.replace(/\s+/g, " "));
 }
 
-function splitParts(arm: string, leadIn: boolean): string[] {
-  if (!leadIn) return [arm];
+function finiteClause(part: string): boolean {
+  const words = tokens(part);
+  if (findDutySpans(part, true).length > 0 || words.some((word, index) => verbLikeAt(words, index))) return true;
+  for (let index = 0; index < words.length; index += 1) {
+    if (!AUX.has(words[index]) && !MODAL.has(words[index])) continue;
+    const next = words[index + 1] ?? "";
+    if (next && !closed(next)) return true;
+  }
+  return false;
+}
+
+function splitParts(arm: string): string[] {
   const pattern = new RegExp(`\\s+(?:${escapePhrase(catalog.disjunction)}|${escapePhrase(catalog.conjunction)})\\s+`, "i");
   const pieces = arm.split(pattern).map((part) => part.trim()).filter((part) => contentWords(part).length > 0);
-  return pieces.length >= 2 ? pieces : [arm];
+  if (pieces.length >= 2 && pieces.every(finiteClause)) return pieces;
+  return [arm];
+}
+
+function parenthetical(text: string): boolean {
+  const words = tokens(text);
+  return words.length > 0 && findDutySpans(text, true).length === 0 && !words.some((word, index) => verbLikeAt(words, index));
+}
+
+function cutAtNextMarker(arm: string): string {
+  for (let index = 1; index < arm.length; index += 1) {
+    if (/[a-z0-9]/.test(arm[index - 1] ?? "")) continue;
+    if (takeMatch(arm, index)) return arm.slice(0, index).trim();
+  }
+  return arm.trim();
+}
+
+function cutBeforeMainClause(arm: string): string {
+  const duty = findDutySpans(arm, true)[0];
+  if (!duty) return arm;
+  const head = arm.slice(0, duty.start).trimEnd();
+  const words = head.split(/\s+/).filter(Boolean);
+  let end = words.length;
+  if (end > 0 && !closed(words[end - 1].replace(/[^a-z0-9]/g, ""))) {
+    end -= 1;
+    while (end > 0 && closed(words[end - 1].replace(/[^a-z0-9]/g, ""))) end -= 1;
+  }
+  const kept = words.slice(0, end).join(" ").trim();
+  return kept.length > 0 ? kept : head.trim();
 }
 
 function takeMatch(text: string, start: number): { marker: string; end: number } | null {
@@ -293,8 +325,8 @@ function takeMatch(text: string, start: number): { marker: string; end: number }
     if (!match) continue;
     if (marker === catalog.ingCarrier.word) {
       const rest = slice.slice(match[0].length);
-      const next = rest.match(/^\s+([a-z0-9]+)/);
-      if (!next || !next[1].endsWith(catalog.ingCarrier.suffix)) continue;
+      const window = rest.split(/[,;]/)[0] ?? "";
+      if (!new RegExp(`\\b[a-z0-9]*${catalog.ingCarrier.suffix}\\b`).test(window)) continue;
       return { marker, end: start + match[0].length };
     }
     return { marker, end: start + match[0].length };
@@ -302,32 +334,46 @@ function takeMatch(text: string, start: number): { marker: string; end: number }
   return null;
 }
 
-function armOf(text: string, end: number): { arm: string; broken: boolean } {
-  const rest = text.slice(end);
-  if (/^\s*,/.test(rest)) {
-    const after = rest.replace(/^\s*,\s*/, "");
-    const stop = after.search(/[,;]/);
-    return { arm: (stop < 0 ? after : after.slice(0, stop)).trim(), broken: true };
+function armOf(text: string, end: number, kind: Kind): { arm: string; broken: boolean; armEnd: number } {
+  let cursor = end;
+  let broken = false;
+  const comma = text.slice(cursor).match(/^\s*,\s*/);
+  if (comma) {
+    const after = cursor + comma[0].length;
+    const close = text.slice(after).indexOf(",");
+    const inner = close >= 0 ? text.slice(after, after + close) : "";
+    if (close >= 0 && parenthetical(inner)) {
+      cursor = after + close + 1;
+      while (text[cursor] === " ") cursor += 1;
+    } else {
+      broken = true;
+      cursor = after;
+    }
   }
-  const stop = rest.search(/[,;]/);
-  return { arm: (stop < 0 ? rest : rest.slice(0, stop)).trim(), broken: false };
+  const stop = text.slice(cursor).search(/[,;]/);
+  const limit = stop < 0 ? text.length : cursor + stop;
+  let arm = cutAtNextMarker(text.slice(cursor, limit));
+  if (kind === "carrier") arm = cutBeforeMainClause(arm);
+  const armEnd = cursor + arm.length;
+  return { arm: arm.trim(), broken, armEnd };
 }
 
-function qualifierFrom(text: string, start: number, leadIn: boolean): { qualifier: Qualifier; end: number } | null {
+function qualifierFrom(text: string, start: number, leadIn: boolean): { qualifier: Qualifier; end: number; armEnd: number } | null {
   const taken = takeMatch(text, start);
   if (!taken) return null;
   const kind = markerKind(taken.marker);
   if (!kind) return null;
-  const arm = armOf(text, taken.end);
+  const arm = armOf(text, taken.end, kind);
   const marker = taken.marker.replace(/\s+/g, " ");
   return {
     end: taken.end,
+    armEnd: arm.armEnd,
     qualifier: {
       kind,
       marker,
       arm: arm.arm,
       leadIn,
-      parts: splitParts(arm.arm, leadIn),
+      parts: splitParts(arm.arm),
       exclusive: exclusive(marker),
       broken: arm.broken,
     },
@@ -335,14 +381,17 @@ function qualifierFrom(text: string, start: number, leadIn: boolean): { qualifie
 }
 
 function frontedQualifier(chunk: string): { qualifier: Qualifier; core: string } | null {
-  const comma = chunk.indexOf(",");
-  if (comma < 0) return null;
-  const head = chunk.slice(0, comma).trim();
-  const match = head.match(/^[a-z0-9]+/);
-  if (!match) return null;
-  const built = qualifierFrom(head, 0, true);
+  const built = qualifierFrom(chunk, 0, true);
   if (!built) return null;
-  return { qualifier: built.qualifier, core: chunk.slice(comma + 1).trim() };
+  const comma = chunk.indexOf(",");
+  if (built.qualifier.broken) {
+    const core = comma >= 0 ? chunk.slice(comma + 1).trim() : chunk.slice(built.end).trim();
+    return core ? { qualifier: built.qualifier, core } : null;
+  }
+  if (comma < 0 && built.qualifier.parts.length < 2) return null;
+  const core = chunk.slice(built.armEnd).replace(/^[\s,;]+/, "");
+  if (!core || core === chunk) return null;
+  return { qualifier: built.qualifier, core };
 }
 
 function trailingQualifiers(core: string, verbAt: number): Qualifier[] {
@@ -413,7 +462,16 @@ function buildPredicate(chunk: string, lead: string | null): Predicate | null {
     leadText: lead,
     dutyText,
     fullText: `${lead ?? ""} ${chunk}`.trim(),
+    embedded: false,
   };
+}
+
+function peelJoinedLead(text: string): { qualifier: Qualifier | null; rest: string } {
+  if (!/^[a-z]/.test(text)) return { qualifier: null, rest: text };
+  const built = qualifierFrom(text, 0, true);
+  if (!built || built.qualifier.parts.length < 2 || built.qualifier.broken) return { qualifier: null, rest: text };
+  const rest = text.slice(built.armEnd).replace(/^[\s,;]+/, "");
+  return { qualifier: { ...built.qualifier, leadIn: true }, rest };
 }
 
 function splitJoiners(text: string): string[] {
@@ -441,31 +499,77 @@ function expandContent(text: string): string[] {
 function predicatesInText(text: string, lead: string | null): Predicate[] {
   const analysed = analyse(text);
   if (!analysed) return [];
+  const peeled = peelJoinedLead(analysed);
+  const base = peeled.rest.trim() || (peeled.qualifier ? "" : analysed);
   const out: Predicate[] = [];
-  for (const sentence of analysed.split(/[;]/)) {
-    for (const chunk of splitJoiners(sentence.trim())) {
-      for (const clause of expandContent(chunk)) {
+  for (const sentence of base.split(/[;]/)) {
+    const piece = sentence.trim();
+    if (!piece) continue;
+    for (const chunk of splitJoiners(piece)) {
+      const clauses = expandContent(chunk);
+      for (const clause of clauses) {
         const predicate = buildPredicate(clause, lead);
-        if (predicate && predicate.verb) out.push(predicate);
+        if (!predicate || !predicate.verb) continue;
+        predicate.embedded = clause !== chunk;
+        if (peeled.qualifier && !predicate.embedded && !predicate.qualifiers.some((qualifier) => inScope(qualifier))) {
+          predicate.qualifiers = [{ ...peeled.qualifier }, ...predicate.qualifiers];
+        }
+        out.push(predicate);
       }
     }
   }
   return out;
 }
 
+function qualifiersOf(text: string): Qualifier[] {
+  const peeled = peelJoinedLead(analyse(text));
+  const found = predicatesInText(text, null).flatMap((predicate) => predicate.qualifiers.filter((qualifier) => inScope(qualifier)));
+  if (peeled.qualifier && inScope(peeled.qualifier) && !found.some((qualifier) => qualifier.marker === peeled.qualifier?.marker && qualifier.arm === peeled.qualifier.arm)) {
+    return [peeled.qualifier, ...found];
+  }
+  return found;
+}
+
+function inherit(predicates: Predicate[], extra: readonly Qualifier[]): Predicate[] {
+  if (extra.length === 0) return predicates;
+  return predicates.map((predicate) => {
+    if (predicate.qualifiers.some((qualifier) => inScope(qualifier))) return predicate;
+    return { ...predicate, qualifiers: [...extra.map((qualifier) => ({ ...qualifier, leadIn: true })), ...predicate.qualifiers] };
+  });
+}
+
+function governingLead(predicates: readonly Predicate[]): Qualifier[] {
+  const qualifiers = predicates.flatMap((predicate) => predicate.qualifiers.filter((qualifier) => inScope(qualifier) && !predicate.embedded));
+  const acted = predicates.some((predicate) => !predicate.embedded && dutyCount(predicate.dutyText, true) > 0);
+  if (qualifiers.length === 0 || acted) return [];
+  return qualifiers;
+}
+
 function readDocument(text: string): Predicate[] {
   const lines = String(text ?? "").split("\n").map((line) => line.trim()).filter(Boolean);
   const predicates: Predicate[] = [];
-  let lead: string | null = null;
+  let listLead: string | null = null;
+  let carriedLead: Qualifier[] = [];
   for (const line of lines) {
     const item = line.match(/^\([0-9a-z]+\)\s*(.*)$/i);
-    if (item) {
-      predicates.push(...predicatesInText(item[1], lead));
+    const leadLine = /[:\u2014\u2013-]\s*$/.test(line) && !item;
+    if (leadLine) {
+      listLead = line;
+      carriedLead = qualifiersOf(line);
+      predicates.push(...predicatesInText(line, null));
       continue;
     }
-    if (/[:\u2014\u2013-]\s*$/.test(line)) lead = line;
-    else lead = null;
-    predicates.push(...predicatesInText(line, null));
+    const body = item ? item[1] : line;
+    const sentences = body.split(/(?<=[.?!])\s+/).map((sentence) => sentence.trim()).filter(Boolean);
+    for (const sentence of sentences) {
+      let next = predicatesInText(sentence, item ? listLead : null);
+      const listQualifiers = item && listLead ? qualifiersOf(listLead) : [];
+      const incoming = next.some((predicate) => predicate.qualifiers.some((qualifier) => inScope(qualifier))) ? [] : [...carriedLead, ...listQualifiers];
+      next = inherit(next, incoming);
+      carriedLead = item ? carriedLead : governingLead(next);
+      predicates.push(...next);
+    }
+    if (!item && !leadLine) listLead = null;
   }
   return predicates;
 }
@@ -480,15 +584,35 @@ function predicateDuty(predicate: Predicate, standing: boolean): number {
   return dutyCount(predicate.leadText, standing);
 }
 
+function frameOnly(text: string): boolean {
+  const frames = findSpans(text, [...catalog.opinionFrames, ...catalog.discretionFrames]);
+  if (frames.length === 0) return false;
+  let rest = text;
+  for (const span of [...frames].sort((left, right) => right.start - left.start)) {
+    rest = `${rest.slice(0, span.start)} ${rest.slice(span.end)}`;
+  }
+  return contentWords(rest).length === 0;
+}
+
 function inScope(qualifier: Qualifier): boolean {
-  return qualifier.kind === "condition" || qualifier.kind === "exception" || qualifier.kind === "crossref";
+  if (qualifier.broken) return false;
+  if (qualifier.kind !== "condition" && qualifier.kind !== "exception" && qualifier.kind !== "crossref") return false;
+  return !frameOnly(qualifier.arm);
 }
 
 function hasScope(predicates: readonly Predicate[], standing: boolean): { duty: boolean; qualifier: boolean } {
+  const main = predicates.filter((predicate) => !predicate.embedded);
   return {
-    duty: predicates.some((predicate) => predicateDuty(predicate, standing) > 0),
-    qualifier: predicates.some((predicate) => predicate.qualifiers.some(inScope)),
+    duty: main.some((predicate) => predicateDuty(predicate, standing) > 0),
+    qualifier: main.some((predicate) => predicate.qualifiers.some((qualifier) => inScope(qualifier))),
   };
+}
+
+function withoutLaterFinite(text: string): string {
+  const pattern = new RegExp(`\\s+(?:${escapePhrase(catalog.disjunction)}|${escapePhrase(catalog.conjunction)})\\s+`, "i");
+  const pieces = text.split(pattern);
+  if (pieces.length < 2 || !pieces.slice(1).some(finiteClause)) return text;
+  return pieces[0] ?? text;
 }
 
 function numbersHeld(need: string, have: string): boolean {
@@ -568,12 +692,13 @@ function permissionWithOnly(region: string): boolean {
 }
 
 function carried(source: Qualifier, claim: Predicate, region: string, standingSource: string): boolean {
+  if (!inScope(source)) return true;
   if (contiguous(region, source)) return true;
-  if (source.leadIn && groupCarried(source, region) && exclusiveHeld(source, region)) return true;
   if (source.kind === "crossref") {
     const named = unitPairs(source.arm);
+    if (named.length === 0) return false;
     const claimNames = unitPairs(region);
-    const same = named.length > 0 && named.every((pair) => claimNames.includes(pair));
+    const same = named.every((pair) => claimNames.includes(pair));
     return same && claim.qualifiers.some((qualifier) => qualifier.kind === "exception" && !qualifier.broken);
   }
   if (source.marker === catalog.unlessMarker && prohibition(standingSource) && permissionWithOnly(region) && halfHeld(source.arm, region)) {
@@ -581,16 +706,16 @@ function carried(source: Qualifier, claim: Predicate, region: string, standingSo
   }
   for (const qualifier of claim.qualifiers) {
     if (!sameKind(source, qualifier) || !exclusiveAgrees(source, qualifier)) continue;
-    const local = `${qualifier.marker} ${qualifier.arm} ${region}`;
+    const clause = `${qualifier.marker} ${qualifier.arm}`;
     if (source.parts.length >= 2) {
-      if (groupCarried(source, local)) return true;
+      if (groupCarried(source, clause) && exclusiveHeld(source, clause)) return true;
       continue;
     }
-    if (halfHeld(source.arm, qualifier.arm) || halfHeld(source.arm, local)) return true;
+    if (halfHeld(source.arm, qualifier.arm)) return true;
   }
   const broken = claim.qualifiers.some((qualifier) => qualifier.broken);
   const marked = claim.qualifiers.some((qualifier) => sameKind(source, qualifier) && !qualifier.broken);
-  if (!broken && !marked && source.kind === "condition" && !source.exclusive && source.parts.length < 2 && threeFifths(source, claim, region)) {
+  if (!broken && !marked && source.kind === "condition" && !source.exclusive && source.parts.length < 2 && threeFifths(source, claim, withoutLaterFinite(claim.dutyText))) {
     return true;
   }
   return false;
@@ -625,8 +750,9 @@ function skipped(sentence: string, skipLines: ReadonlySet<string>): boolean {
 
 function citedRegion(unit: FidelityAuthority, token: string): string {
   const content = String(unit.sectionContent ?? "");
+  const pinned = /\([^)]+\)/.test(token);
   const sub = citedSubitemText(content, token);
-  if (!sub) return content;
+  if (!sub) return pinned ? "" : content;
   const first = sub.split("\n").map((line) => line.trim()).find(Boolean) ?? "";
   const lines = content.split("\n");
   const index = lines.findIndex((line) => line.trim() === first);
@@ -638,9 +764,13 @@ function citedRegion(unit: FidelityAuthority, token: string): string {
 }
 
 function aligns(claim: Predicate, source: Predicate): boolean {
-  if (!claim.verb || claim.verb !== source.verb) return false;
-  if (claim.subject && source.subject) return claim.subject === source.subject;
-  return true;
+  if (claim.subject && source.subject && claim.subject !== source.subject) return false;
+  if (claim.verb && claim.verb === source.verb) return true;
+  const left = contentSet(claim.dutyText || claim.text);
+  const right = contentSet(source.dutyText || source.text);
+  const shared = [...left].filter((word) => right.has(word));
+  if (shared.length < 2) return false;
+  return shared.length * 2 >= Math.min(left.size, right.size);
 }
 
 function tailCounts(next: string, source: Qualifier): boolean {
@@ -675,7 +805,8 @@ function checkSentence(
       return matches.map((source) => ({ claim, source }));
     });
     if (aligned.length === 0) {
-      if (scope.duty || scope.qualifier) return "fidelity_unaligned";
+      const practice = findSpans(analyse(region), catalog.practiceFrames).length > 0;
+      if (!(practice && !scope.qualifier && !scope.duty) && (scope.duty || scope.qualifier)) return "fidelity_unaligned";
       continue;
     }
     for (const pair of aligned) {

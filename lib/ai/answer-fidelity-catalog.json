@@ -21,6 +21,7 @@
   "subordinateOpeners": [
     "in the event that",
     "provided that",
+    "provided",
     "except when",
     "except where",
     "although",
@@ -44,6 +45,7 @@
     "in the event that",
     "provided that",
     "whenever",
+    "provided",
     "if"
   ],
   "clauseConditionMarkers": ["when", "where"],
@@ -62,5 +64,8 @@
   "conjunction": "and",
   "predicateJoiners": ["and", "but"],
   "backReference": ["this", "that", "these", "those", "it"],
-  "standingOrdersCorpora": ["standing_orders"]
+  "standingOrdersCorpora": ["standing_orders"],
+  "opinionFrames": ["in the opinion of", "opinion"],
+  "discretionFrames": ["at discretion", "discretion"],
+  "practiceFrames": ["the practice", "practice"]
 }

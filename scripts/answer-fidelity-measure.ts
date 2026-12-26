@@ -78,9 +78,9 @@ function emptyTally(): Tally {
   };
 }
 
-async function measure(layout: "bottom" | "three"): Promise<Tally> {
+async function measure(layout: "bottom" | "three", suite: "existing" | "repair"): Promise<Tally> {
   const tally = emptyTally();
-  for (const item of FIDELITY_CASES) {
+  for (const item of FIDELITY_CASES.filter((row) => (row.suite ?? "existing") === suite)) {
     delete process.env[ANSWER_FIDELITY_ENV];
     const off = await runCase(item, layout);
     process.env[ANSWER_FIDELITY_ENV] = "1";
@@ -137,16 +137,18 @@ async function main(): Promise<void> {
     three: process.env[THREE_PART_BOTTOM_LINE_ENV],
   };
   try {
-    delete process.env[PLANNER_RETRY_ENV];
-    delete process.env[THREE_PART_BOTTOM_LINE_ENV];
-    const bottom = await measure("bottom");
-    process.stdout.write(`layout=bottom selectors=off ${line(bottom)}\n`);
-    process.env[PLANNER_RETRY_ENV] = "1";
-    process.env[THREE_PART_BOTTOM_LINE_ENV] = "1";
-    const withSelectors = await measure("bottom");
-    process.stdout.write(`layout=bottom selectors=planner_retry,three_part ${line(withSelectors)}\n`);
-    const three = await measure("three");
-    process.stdout.write(`layout=three_part selectors=planner_retry,three_part ${line(three)}\n`);
+    for (const suite of ["existing", "repair"] as const) {
+      delete process.env[PLANNER_RETRY_ENV];
+      delete process.env[THREE_PART_BOTTOM_LINE_ENV];
+      const bottom = await measure("bottom", suite);
+      process.stdout.write(`suite=${suite} layout=bottom selectors=off ${line(bottom)}\n`);
+      process.env[PLANNER_RETRY_ENV] = "1";
+      process.env[THREE_PART_BOTTOM_LINE_ENV] = "1";
+      const withSelectors = await measure("bottom", suite);
+      process.stdout.write(`suite=${suite} layout=bottom selectors=planner_retry,three_part ${line(withSelectors)}\n`);
+      const three = await measure("three", suite);
+      process.stdout.write(`suite=${suite} layout=three_part selectors=planner_retry,three_part ${line(three)}\n`);
+    }
   } finally {
     if (saved.fidelity === undefined) delete process.env[ANSWER_FIDELITY_ENV];
     else process.env[ANSWER_FIDELITY_ENV] = saved.fidelity;
