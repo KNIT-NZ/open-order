@@ -770,6 +770,184 @@ test("a SCOPE or SWEEP colon ends a source label only when scaffold material fol
   );
 });
 
+test("the residue value none is removed when any citation follows it", async () => {
+  const sentence = "The Speaker may suspend the sitting in an emergency.";
+  for (const citation of ["SO 50", "SO 50(1)(a)", "Standing Order 50", "SR 1/2"]) {
+    assert.equal(
+      stripServedDraftLabels(`${sentence} SWEEP SO 50: LIMBS none ${citation}`),
+      `${sentence} ${citation}`,
+      citation,
+    );
+    assert.equal(
+      stripServedDraftLabels(`${sentence} SWEEP SO 50: BEARING none ${citation}`),
+      `${sentence} ${citation}`,
+      citation,
+    );
+  }
+  const quoted = "SWEEP SO 50: LIMBS none \"[citation not verified]\" [SO 50]";
+  assert.equal(stripServedDraftLabels(quoted).includes("none"), false);
+  assert.equal(stripServedDraftLabels(quoted).includes("[SO 50]"), true);
+  assert.equal(stripServedDraftLabels("SWEEP SO 50: LIMBS none [SO 50]"), "[SO 50]");
+  const rewritten = `${sentence} SWEEP SO 50: LIMBS none a provision [citation not verified] [SO 50]`;
+  const direct = stripServedDraftLabels(rewritten);
+  assert.equal(direct.includes("none"), false);
+  assert.equal(direct.includes("[SO 50]"), true);
+  const routed = await served(answerDraft([
+    ["Bottom line:", [`${QUOTE} SWEEP SO 1: LIMBS none Appendix a [SO 1]`]],
+  ]));
+  assert.equal(routed.includes(QUOTE), true);
+  assert.equal(routed.includes("[SO 1]"), true);
+  assert.equal(routed.includes("none"), false);
+});
+
+test("a bare subparagraph after a filled residue field is kept", async () => {
+  const sentence = "The Speaker may suspend the sitting in an emergency.";
+  assert.equal(
+    stripServedDraftLabels(`${sentence} SWEEP SO 50: LIMBS the clock is 10 a.m. (1)(a) [SO 50]`),
+    `${sentence} (1)(a) [SO 50]`,
+  );
+  assert.equal(
+    stripServedDraftLabels(`${sentence} SWEEP SO 50: BEARING the clock is 10 a.m. (1)(a) [SO 50]`),
+    `${sentence} (1)(a) [SO 50]`,
+  );
+  assert.equal(
+    stripServedDraftLabels("ACTOR the Speaker ACTION suspend the sitting (1)(a) [SO 50]"),
+    "(1)(a) [SO 50]",
+  );
+  assert.equal(
+    stripServedDraftLabels(`${sentence} SCOPE SR 1: condition the ruling attaches: the ruling stands (1)(a) [SO 50]`),
+    `${sentence} (1)(a) [SO 50]`,
+  );
+  assert.equal(stripServedDraftLabels("SWEEP SO 50: LIMBS none (1)(a) [SO 50]"), "(1)(a) [SO 50]");
+  assert.equal(
+    stripServedDraftLabels(`${sentence} SWEEP SO 50: LIMBS the clock is 10 a.m. (1)(a)`),
+    sentence,
+  );
+  const routed = await served(answerDraft([
+    ["Bottom line:", [`${QUOTE} SWEEP SO 1: LIMBS the member rises. (1)(a) [SO 1]`]],
+  ]));
+  assert.equal(routed.includes(QUOTE), true);
+  assert.equal(routed.includes("(1)(a)"), true);
+  assert.equal(routed.includes("[SO 1]"), true);
+  assert.equal(routed.includes("member rises"), false);
+});
+
+test("the pipe after a citation that ended a residue field is removed for every citation form", async () => {
+  const kept = "The Speaker may suspend the sitting in an emergency.";
+  for (const citation of ["SO 50", "(SO 50)", "Standing Order 50", "[SO 50]"]) {
+    const servedLine = stripServedDraftLabels(`SWEEP SO 50: LIMBS the clock is 10 a.m. ${citation} | ${kept}`);
+    assert.equal(servedLine.includes(citation), true, citation);
+    assert.equal(servedLine.includes(kept), true, citation);
+    assert.equal(servedLine.includes("|"), false, citation);
+    assert.equal(servedLine.includes("10 a.m."), false, citation);
+  }
+  assert.equal(
+    stripServedDraftLabels("ACTION The Speaker may suspend | the sitting in an emergency"),
+    "The Speaker may suspend | the sitting in an emergency",
+  );
+  const routed = await served(answerDraft([
+    ["Bottom line:", [`${QUOTE} SWEEP SO 1: LIMBS the member rises. Standing Order 50 | The House may sit. [SO 1]`]],
+  ]));
+  assert.equal(routed.includes(QUOTE), true);
+  assert.equal(routed.includes("The House may sit."), true);
+  assert.equal(routed.includes("[SO 1]"), true);
+  assert.equal(routed.includes("|"), false);
+  assert.equal(routed.includes("member rises"), false);
+});
+
+test("punctuation after a citation does not put that citation back inside the residue field", async () => {
+  const sentence = "The Speaker may suspend the sitting in an emergency.";
+  const marks = [",", ";", ":", " — ", " \"", " **", " ("];
+  for (const mark of marks) {
+    const servedLine = stripServedDraftLabels(`${sentence} SWEEP SO 50: LIMBS the clock is 10 a.m. [SO 50]${mark}${sentence}`);
+    assert.equal(servedLine.includes(`[SO 50]${mark.trimEnd()}`), true, mark);
+    assert.equal(servedLine.includes(sentence), true, mark);
+    assert.equal(servedLine.includes("10 a.m."), false, mark);
+  }
+  assert.equal(
+    stripServedDraftLabels("ACTOR the Speaker under SO 50 of the House ACTION suspend [SO 50]"),
+    "[SO 50]",
+  );
+  const routed = await served(answerDraft([
+    ["Bottom line:", [`${QUOTE} SWEEP SO 1: LIMBS the member rises. [SO 1], The House may sit.`]],
+  ]));
+  assert.equal(routed.includes(QUOTE), true);
+  assert.equal(routed.includes("[SO 1], The House may sit."), true);
+  assert.equal(routed.includes("member rises"), false);
+});
+
+test("a verdict continuation stops at the end of its clause", async () => {
+  assert.equal(
+    stripServedDraftLabels("SCOPE SR 1: same act because both suspend the sitting. The House may sit. [SO 50]"),
+    "The House may sit. [SO 50]",
+  );
+  assert.equal(
+    stripServedDraftLabels("SCOPE SR 1: condition the ruling attaches: none because both suspend the sitting. The House may sit. [SO 50]"),
+    "The House may sit. [SO 50]",
+  );
+  assert.equal(
+    stripServedDraftLabels("SCOPE SR 1: same act because both suspend the sitting | condition the ruling attaches: none").includes("because both suspend the sitting"),
+    false,
+  );
+  assert.equal(
+    stripServedDraftLabels("SCOPE SR 1: same act The House may sit. [SO 50]"),
+    "The House may sit. [SO 50]",
+  );
+  assert.equal(stripServedDraftLabels("The sitting ends. SCOPE SR 1: same act. [SO 50]").includes(".."), false);
+  const routed = await served(answerDraft([
+    ["Bottom line:", [`${QUOTE} SCOPE SR 1: same act because both suspend the sitting. The House may sit. [SO 1]`]],
+  ]));
+  assert.equal(routed.includes(QUOTE), true);
+  assert.equal(routed.includes("The House may sit."), true);
+  assert.equal(routed.includes("[SO 1]"), true);
+  assert.equal(routed.includes("because both suspend the sitting"), false);
+});
+
+test("bold markers that wrap a removed SCOPE or SWEEP line are removed with it", async () => {
+  assert.equal(stripServedDraftLabels("**SCOPE SR 1: same act** [SO 50]"), "[SO 50]");
+  assert.equal(stripServedDraftLabels("**SCOPE SR 1: same act**").includes("**"), false);
+  assert.equal(stripServedDraftLabels("**SWEEP SO 50: LIMBS none** [SO 50]"), "[SO 50]");
+  const prose = "**The House may sit.** [SO 50]";
+  assert.equal(stripServedDraftLabels(prose), prose);
+  const wide = "**SCOPE of the debate is wide**: The Speaker may suspend the sitting in an emergency. [SO 50]";
+  assert.equal(stripServedDraftLabels(wide), wide);
+  const routed = await served(answerDraft([
+    ["Bottom line:", [`${QUOTE} **SCOPE SR 1: same act** [SO 1]`]],
+  ]));
+  assert.equal(routed.includes(QUOTE), true);
+  assert.equal(routed.includes("[SO 1]"), true);
+  assert.equal(routed.includes("**"), false);
+});
+
+test("a rewritten subparagraph source label is removed on the direct strip", async () => {
+  const sentence = "The Speaker may suspend the sitting in an emergency. [SO 50]";
+  for (const label of [
+    "SCOPE SO 99(1)(a) [citation not verified]:",
+    "SWEEP a provision(a) [citation not verified]:",
+    "SCOPE a provision [citation not verified](1):",
+  ]) {
+    assert.equal(stripServedDraftLabels(`${label} ${sentence}`), sentence, label);
+  }
+  assert.equal(
+    stripServedDraftLabels("SCOPE a provision [citation not verified](1): ACTOR the Speaker ACTION suspend").includes("a provision"),
+    false,
+  );
+  const wide = "SCOPE of the debate is wide: The Speaker may suspend the sitting in an emergency. [SO 50]";
+  assert.equal(stripServedDraftLabels(wide), wide);
+  assert.equal(
+    stripServedDraftLabels("SCOPE Appendix a procedure 3: source ACTOR the Speaker | ACTION suspend [SO 50]"),
+    "[SO 50]",
+  );
+  const routed = await served(answerDraft([
+    ["Bottom line:", [`${QUOTE} SCOPE SO 99(1)(a): The Speaker may suspend the sitting in an emergency. [SO 1]`]],
+  ]));
+  assert.equal(routed.includes(QUOTE), true);
+  assert.equal(routed.includes("The Speaker may suspend the sitting in an emergency."), true);
+  assert.equal(routed.includes("[SO 1]"), true);
+  assert.equal(routed.includes("SO 99"), false);
+  assert.equal(routed.includes("a provision"), false);
+});
+
 test("a bare cited condition line is served without its label when the three-part selector is on", async () => {
   await withSelector("1", async () => {
     const text = await served(`CONDITION 1: ${SENTENCE}`);

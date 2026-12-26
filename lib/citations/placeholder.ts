@@ -102,7 +102,7 @@ export function renderPlaceholderBrackets(text: string, token: string, spans: re
   return { text: text.split(from).join(to), spans: mapped };
 }
 
-function abbreviationPeriod(line: string, index: number): boolean {
+export function abbreviationPeriod(line: string, index: number): boolean {
   if (line[index] !== ".") return false;
   const before = line.slice(0, index);
   if (/(?:^|[\s(\["“‘'])[ei]$/i.test(before) && /^\.(?:g|e)\./i.test(line.slice(index))) return true;
