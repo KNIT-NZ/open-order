@@ -13,6 +13,7 @@ export type NounPhrase = { text: string; head: string; modifiers: Modifier[] };
 export type Predicate = { lemma: string; voice: string; polarity: string; tense: string; wrapper?: string; nominal?: string };
 export type Circumstance = {
   relation: string;
+  text?: string;
   predicate: Predicate | null;
   noun_phrases: NounPhrase[];
   forum: string | null;
@@ -151,6 +152,37 @@ function loadAuthority(): AuthorityFile {
   const url = new URL("structured-authority.json", import.meta.url);
   authority = JSON.parse(readFileSync(url, "utf8")) as AuthorityFile;
   return authority;
+}
+
+type ComplementLists = {
+  agent: string[];
+  means: string[];
+  manner: string[];
+  place: string[];
+  locative: string[];
+  destination: string[];
+  time: string[];
+  purpose: string[];
+  result: string[];
+  citation: string[];
+  instrument: string[];
+  part: string[];
+  demonstrative: string[];
+  narrowing: string[];
+  classing: string[];
+  copula: string[];
+  conflict: string[];
+  measure: string[];
+  duration: string[];
+};
+
+let complementLists: ComplementLists | null = null;
+
+function complementCatalog(): ComplementLists {
+  if (complementLists) return complementLists;
+  const url = new URL("ordinary-complement.json", import.meta.url);
+  complementLists = JSON.parse(readFileSync(url, "utf8")) as ComplementLists;
+  return complementLists;
 }
 
 
@@ -2264,18 +2296,167 @@ function recipientDiffers(reading: Reading, row: FrozenRow, catalog: Catalog): b
   return recipients.some((head) => !asked.some((got) => near(got, head)));
 }
 
+function contentHeads(item: Circumstance): string[] {
+  return (item.noun_phrases ?? []).map((phrase) => phrase.head).filter((head) => head.length > 2);
+}
+
+function listed(value: string, names: string[] | undefined): boolean {
+  return Boolean(value && names?.includes(value));
+}
+
+function modifierLemmas(item: Circumstance, kinds: string[] | undefined): string[] {
+  const found: string[] = [];
+  for (const phrase of item.noun_phrases ?? []) {
+    for (const modifier of phrase.modifiers ?? []) {
+      if (!listed(modifier.kind, kinds) || modifier.lemma.length < 3) continue;
+      found.push(modifier.lemma);
+    }
+  }
+  return found;
+}
+
+function circumstanceAgrees(stored: Circumstance, asked: Circumstance, kinds: string[] | undefined): boolean {
+  const storedHeads = contentHeads(stored);
+  const askedHeads = contentHeads(asked);
+  const headsOk = !storedHeads.length || !askedHeads.length || overlapsHeads(storedHeads, askedHeads);
+  const storedMods = modifierLemmas(stored, kinds);
+  const askedMods = modifierLemmas(asked, kinds);
+  const modsOk = !storedMods.length || !askedMods.length || overlapsHeads(storedMods, askedMods);
+  return headsOk && modsOk;
+}
+
+function statedConflict(item: Circumstance, reading: Reading, lists: ComplementLists): boolean {
+  const same = reading.circumstances.filter((other) => other.relation === item.relation);
+  if (!same.length) return false;
+  return same.every((other) => !circumstanceAgrees(item, other, lists.conflict));
+}
+
+function copularOffice(item: Circumstance, catalog: Catalog, lists: ComplementLists): boolean {
+  const lemma = item.predicate?.lemma || "";
+  if (!listed(lemma, lists.copula)) return false;
+  return contentHeads(item).some((head) => catalog.actorHeads.has(head) || catalog.electionHeads.has(head));
+}
+
+function narrowerKind(item: Circumstance, decided: FrozenReading, catalog: Catalog, lists: ComplementLists): boolean {
+  if (!modifierLemmas(item, lists.narrowing).length) return false;
+  const heads = contentHeads(item);
+  const objects = new Set((decided.objects ?? []).map((object) => object.head));
+  if (item.predicate?.tense === "infinitive" && listed(item.relation, lists.purpose)) {
+    return heads.some((head) => objects.has(head) || head === catalog.voteHead);
+  }
+  return heads.some((head) => head === catalog.voteHead || objects.has(head) || catalog.objectHeads.has(head));
+}
+
+function exclusiveAgent(item: Circumstance, decided: FrozenReading, catalog: Catalog, lists: ComplementLists): boolean {
+  if (!listed(item.relation, lists.agent)) return false;
+  const offices = contentHeads(item).filter((head) => catalog.actorHeads.has(head) || catalog.electionHeads.has(head));
+  if (!offices.length) return false;
+  const subject = decided.subject?.head || "";
+  const classed = (item.noun_phrases ?? []).some((phrase) => (phrase.modifiers ?? []).some((modifier) => listed(modifier.kind, lists.classing)));
+  const own = Boolean(subject) && offices.every((head) => near(head, subject));
+  if (own && !classed) return false;
+  return true;
+}
+
+function sameRule(item: Circumstance, lists: ComplementLists): boolean {
+  if (!listed(item.relation, lists.citation)) return false;
+  const heads = contentHeads(item);
+  if (!heads.length || !heads.every((head) => listed(head, lists.instrument))) return false;
+  const words = splitWords(item.text || "");
+  return (lists.demonstrative ?? []).some((word) => words.includes(word));
+}
+
+function identifyingCitation(item: Circumstance, lists: ComplementLists): boolean {
+  if (!listed(item.relation, lists.citation)) return false;
+  const heads = contentHeads(item);
+  if (!heads.some((head) => listed(head, lists.instrument) || listed(head, lists.part))) return false;
+  return !sameRule(item, lists);
+}
+
+function ordinaryTime(item: Circumstance, catalog: Catalog, lists: ComplementLists): boolean {
+  if (timeCircumstance(item)) return true;
+  if (!listed(item.relation, lists.time)) return false;
+  const heads = contentHeads(item);
+  if (heads.length > 0 && heads.every((head) => catalog.dayNouns.has(head) || listed(head, lists.duration))) return true;
+  return (item.noun_phrases ?? []).some((phrase) => (phrase.modifiers ?? []).some((modifier) => listed(modifier.kind, lists.measure)));
+}
+
+function ordinaryPurpose(item: Circumstance, lists: ComplementLists): boolean {
+  if (item.predicate?.tense === "infinitive" && listed(item.relation, lists.purpose)) return true;
+  return Boolean(item.predicate) && listed(item.relation, lists.result);
+}
+
+function ordinaryAgent(item: Circumstance, decided: FrozenReading, lists: ComplementLists): boolean {
+  if (!listed(item.relation, lists.agent)) return false;
+  const subject = decided.subject?.head || "";
+  const heads = contentHeads(item);
+  return Boolean(subject) && heads.length > 0 && heads.every((head) => near(head, subject));
+}
+
+function ordinaryMeans(item: Circumstance, catalog: Catalog, lists: ComplementLists): boolean {
+  if (!listed(item.relation, lists.means) && !listed(item.relation, lists.manner)) return false;
+  if (item.predicate?.tense === "infinitive") return false;
+  const heads = contentHeads(item);
+  if (!heads.length) return false;
+  return heads.every((head) => !catalog.actorHeads.has(head) && !catalog.electionHeads.has(head));
+}
+
+function ordinaryPlace(item: Circumstance, lists: ComplementLists): boolean {
+  if (item.predicate) return false;
+  const heads = contentHeads(item);
+  if (!heads.length) return false;
+  if (listed(item.relation, lists.locative)) return true;
+  if (listed(item.relation, lists.citation)) return heads.every((head) => !listed(head, lists.instrument) && !listed(head, lists.part));
+  if (!listed(item.relation, lists.place)) return false;
+  return Boolean(item.forum);
+}
+
+function ordinaryDestination(item: Circumstance, lists: ComplementLists): boolean {
+  if (item.predicate || !listed(item.relation, lists.destination)) return false;
+  return contentHeads(item).length > 0;
+}
+
+function restatesAct(item: Circumstance, reading: Reading): boolean {
+  const predicate = item.predicate?.lemma || "";
+  const asked = reading.predicate?.lemma || "";
+  if (!predicate || !asked || predicate === "be" || asked === "be") return false;
+  return near(predicate, asked);
+}
+
+function ordinaryComplement(item: Circumstance, decided: FrozenReading, reading: Reading, catalog: Catalog): boolean {
+  const lists = complementCatalog();
+  if (copularOffice(item, catalog, lists)) return false;
+  if (narrowerKind(item, decided, catalog, lists)) return false;
+  if (exclusiveAgent(item, decided, catalog, lists)) return false;
+  if (identifyingCitation(item, lists)) return false;
+  if (sameRule(item, lists)) return true;
+  if (ordinaryTime(item, catalog, lists)) return true;
+  if (ordinaryPurpose(item, lists)) return true;
+  if (ordinaryAgent(item, decided, lists)) return true;
+  if (ordinaryMeans(item, catalog, lists)) return true;
+  if (ordinaryPlace(item, lists)) return true;
+  if (ordinaryDestination(item, lists)) return true;
+  return restatesAct(item, reading);
+}
+
 function specialHeadMissing(reading: Reading, decided: FrozenReading, catalog: Catalog, asked: string, rowAct: string): boolean {
   const have = readingHeads(reading);
   const pointWords = reading.point.type.split(" ");
   const asksWhen = reading.point.type === "when" || (pointWords.length === 2 && pointWords[0] === "how" && catalogHas(catalogCache?.timeFuture ?? new Set(), pointWords[1]));
+  const recovery = process.env.OPEN_ORDER_AUTHORITY_RECOVERY === "1";
+  const lists = recovery ? complementCatalog() : null;
   for (const item of decided.circumstances ?? []) {
     if (item.distinguishing === false) continue;
     if (asksWhen && timeCircumstance(item)) continue;
     if (item.relation === "at") continue;
     if (SCENE.has(item.relation) || SUBSEQUENT.has(item.relation) || CONDITIONAL.has(item.relation) || SIMULTANEOUS.has(item.relation)) continue;
-    const heads = (item.noun_phrases ?? []).map((phrase) => phrase.head).filter((head) => head.length > 2);
+    const heads = contentHeads(item);
     if (item.relation === "on" && rowAct === asked && heads.length > 0 && heads.every((head) => catalog.dayNouns.has(head))) continue;
-    if (heads.some((head) => !have.some((got) => near(got, head)))) return true;
+    if (lists && statedConflict(item, reading, lists)) return true;
+    if (heads.some((head) => !have.some((got) => near(got, head)))) {
+      if (recovery && ordinaryComplement(item, decided, reading, catalog)) continue;
+      return true;
+    }
   }
   return false;
 }

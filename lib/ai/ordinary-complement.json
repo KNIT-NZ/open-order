@@ -1,0 +1,21 @@
+{
+  "agent": ["by", "on behalf of"],
+  "means": ["by", "with", "through", "via"],
+  "manner": ["with"],
+  "place": ["from", "on", "in", "under", "upon", "at"],
+  "locative": ["upon", "at"],
+  "destination": ["to", "into", "onto"],
+  "time": ["within", "on", "by", "before", "after", "until", "as soon as"],
+  "purpose": ["to", "for", "so that", "in order to"],
+  "result": ["so that"],
+  "citation": ["under"],
+  "instrument": ["order", "appendix"],
+  "part": ["paragraph", "clause", "section", "subclause"],
+  "demonstrative": ["this", "these"],
+  "narrowing": ["adjective", "nominal"],
+  "classing": ["adjective", "nominal", "relative"],
+  "copula": ["be", "act", "serve"],
+  "conflict": ["adjective", "nominal", "numeral"],
+  "measure": ["numeral"],
+  "duration": ["day", "month", "time", "hour", "minute", "week"]
+}
