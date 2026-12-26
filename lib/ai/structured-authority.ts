@@ -174,7 +174,7 @@ function loadAuthority(): AuthorityFile {
 }
 
 function extraStoredRows(): FrozenRow[] {
-  if (process.env.OPEN_ORDER_AUTHORITY_RECOVERY !== "1") return [];
+  if (process.env.OPEN_ORDER_AUTHORITY_RECOVERY !== "1" || !process.env.NODE_TEST_CONTEXT) return [];
   const file = process.env.OPEN_ORDER_STORED_ROWS_EXTRA || "";
   if (file !== extraRowsFile) {
     extraRowsFile = file;
@@ -1301,7 +1301,7 @@ function spanClear(tokens: DepToken[], phrase: readonly string[], from: number, 
     for (const part of depLemma(tok).split("-")) {
       const word = part.toLowerCase();
       if (!word || word.length < 3) continue;
-      if (word === "and" || DETERMINER.has(word) || catalog.termFunctionWords.has(word)) continue;
+      if ((process.env.OPEN_ORDER_AUTHORITY_RECOVERY === "1" && word === "and") || DETERMINER.has(word) || catalog.termFunctionWords.has(word)) continue;
       if (phrase.some((stored) => officePart(stored, word))) continue;
       return false;
     }
@@ -1430,9 +1430,6 @@ function depSubject(tokens: DepToken[], predicate: DepToken, root: DepToken, nor
     const prep = carried ? depKids(tokens, carried.i).find((tok) => tok.dep === "prep") : undefined;
     const person = prep ? depKids(tokens, prep.i).find((tok) => tok.dep === "pobj" && tok.pos !== "PRON") : undefined;
     if (person) return person;
-  }
-  if (process.env.OPEN_ORDER_AUTHORITY_RECOVERY === "1" && predicate.dep === "ccomp" && (depLemma(root) === "be" || root.pos === "AUX")) {
-    return depKids(tokens, root.i).find((tok) => tok.dep === "nsubj" || tok.dep === "nsubjpass");
   }
   if (OBLIGATION.has(depLemma(root)) && predicate.dep === "ccomp") {
     const person = depKids(tokens, root.i).find((tok) => tok.dep === "dobj" || tok.dep === "nsubj");
@@ -2776,6 +2773,12 @@ export function structuredAskedActs(question: string): string[] {
   return [...new Set(ids)];
 }
 
+export function structuredSubjectHead(question: string): string {
+  const readings = readQuestion(question);
+  const asked = readings.find((reading) => reading.predicate?.lemma);
+  return asked?.subject?.head || readings[0]?.subject?.head || "";
+}
+
 export function structuredGoverning(question: string): string[] {
   const catalog = buildCatalog();
   const ids = structuredAskedActs(question);
@@ -2942,7 +2945,7 @@ function contentClause(text: string): boolean {
 
 let clausesReady = false;
 
-function storedRelation(decision: string, span: string): string {
+function storedRelation(decision: string, span: string): string | null {
   if (!clausesReady) {
     clausesReady = true;
     const texts: string[] = [];
@@ -2957,7 +2960,9 @@ function storedRelation(decision: string, span: string): string {
 
 function clauseCounts(decision: string, span: string): boolean {
   if (process.env.OPEN_ORDER_AUTHORITY_RECOVERY !== "1") return contentClause(span);
-  return storedRelation(decision, span) === "ccomp";
+  const relation = storedRelation(decision, span);
+  if (relation === null) return true;
+  return relation === "ccomp";
 }
 
 function followingWord(text: string, at: number): string {
@@ -3845,12 +3850,7 @@ function placeKeepsAct(question: Reading, scene: Circumstance, row: FrozenRow | 
 function conflicts(question: Reading, setting: FrozenSetting, actId: string, catalog: Catalog, row: FrozenRow | null = null): boolean {
   if (question.openForum) {
     if (process.env.OPEN_ORDER_AUTHORITY_RECOVERY === "1") {
-      const outsideTerm = (head: string) => Boolean(head) && !actMentions(actId, head, catalog);
-      if (question.circumstances.some((scene) => {
-        if (!scene.unlisted) return false;
-        const heads = scene.noun_phrases.map((phrase) => phrase.head).filter((head) => head);
-        return !heads.length || heads.some((head) => outsideTerm(head));
-      })) return true;
+      if (question.circumstances.some((scene) => scene.unlisted)) return true;
     }
     const body = (row?.decides?.reading?.text || "").toLowerCase();
     const stated = (head: string) => {
