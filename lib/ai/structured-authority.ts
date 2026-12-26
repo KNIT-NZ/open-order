@@ -2144,7 +2144,7 @@ function stampClearance(scene: Circumstance, tokens: DepToken[], noun: DepToken 
   if (cleared.length) scene.cleared = cleared;
 }
 
-function noteUnlisted(tokens: DepToken[], circumstances: Circumstance[], subject: NounPhrase | null, objects: NounPhrase[], lemma: string, catalog: Catalog): void {
+function noteUnlisted(tokens: DepToken[], root: DepToken, circumstances: Circumstance[], subject: NounPhrase | null, objects: NounPhrase[], lemma: string, catalog: Catalog): void {
   const used = new Set<number>();
   const attached = new Set(["relcl", "acl", "advcl", "xcomp", "ccomp", "conj"]);
   for (const clause of tokens) {
@@ -2203,6 +2203,82 @@ function noteUnlisted(tokens: DepToken[], circumstances: Circumstance[], subject
       const added = { relation: modifier.kind || "in", predicate: null, noun_phrases: [{ text: modifier.lemma, head: modifier.lemma, modifiers: modifier.modifiers ?? [] }], forum: null, voteKind: null, voteClosed: false, occurring: false, unlisted: true, occurrence: modifier.occurrence };
       stampClearance(added, tokens, takeOccurrence(tokens, added.relation, phraseHead(added), used, added.occurrence), lemma, catalog);
       circumstances.push(added);
+    }
+  }
+  carryQuestionOccurrences(tokens, root, circumstances, lemma, catalog);
+}
+
+function readingOwner(tokens: DepToken[], tok: DepToken): number {
+  let current: DepToken | undefined = tok;
+  const seen = new Set<number>();
+  while (current && !seen.has(current.i)) {
+    seen.add(current.i);
+    if (current.dep === "conj" && (current.pos === "VERB" || current.pos === "AUX" || current.pos === "NOUN")) {
+      const host = tokens[current.head];
+      if (host && host.dep !== "prep" && host.dep !== "pobj" && host.dep !== "pcomp") return current.i;
+    }
+    if (current.dep === "ROOT" || current.head === current.i) return current.i;
+    current = tokens[current.head];
+  }
+  return tok.i;
+}
+
+function carryQuestionOccurrences(tokens: DepToken[], root: DepToken, circumstances: Circumstance[], lemma: string, catalog: Catalog): void {
+  if (process.env.OPEN_ORDER_AUTHORITY_RECOVERY !== "1") return;
+  const recorded = new Set<number>();
+  for (const scene of circumstances) if (scene.occurrence !== undefined) recorded.add(scene.occurrence);
+  const mine = readingOwner(tokens, root);
+  const carry = (prep: DepToken, object: DepToken) => {
+    if (recorded.has(object.i)) return;
+    const owner = readingOwner(tokens, prep);
+    if (owner !== mine && tokens[owner]?.dep === "conj") return;
+    const phrase = depPhrase(tokens, object);
+    if (depForum(phrase, catalog, true) || listedPlace(phrase.head, catalog)) return;
+    const added: Circumstance = { relation: depLemma(prep), predicate: null, noun_phrases: [phrase], forum: null, voteKind: null, voteClosed: false, occurring: false, unlisted: true, occurrence: object.i };
+    stampClearance(added, tokens, object, lemma, catalog);
+    circumstances.push(added);
+    recorded.add(object.i);
+  };
+  for (const prep of tokens) {
+    if (prep.dep !== "prep" || !placeAttachment(depLemma(prep))) continue;
+    const object = depKids(tokens, prep.i).find((tok) => tok.dep === "pobj" || tok.dep === "pcomp");
+    if (!object) continue;
+    const gerund = object.pos === "VERB" || object.tag === "VBG";
+    if (gerund) {
+      const inner = depKids(tokens, object.i).find((tok) => (tok.dep === "dobj" || tok.dep === "obj") && (tok.pos === "NOUN" || tok.pos === "PROPN"));
+      if (!inner) continue;
+      let present = false;
+      for (const scene of circumstances) {
+        if (scene.occurrence !== object.i) continue;
+        present = true;
+        if (scene.unlisted || scene.forum) continue;
+        const gerundScene: Circumstance = { ...scene, noun_phrases: [depPhrase(tokens, object)] };
+        scene.cleared = actClearance(tokens, gerundScene, object, lemma, catalog);
+        if (!scene.cleared.length) delete scene.cleared;
+        scene.unlisted = true;
+      }
+      if (!present) {
+        const owner = readingOwner(tokens, prep);
+        if (owner !== mine && tokens[owner]?.dep === "conj") continue;
+        const phrase = depPhrase(tokens, object);
+        if (depForum(phrase, catalog, true) || listedPlace(phrase.head, catalog)) continue;
+        const added: Circumstance = { relation: depLemma(prep), predicate: null, noun_phrases: [phrase], forum: null, voteKind: null, voteClosed: false, occurring: false, unlisted: true, occurrence: object.i };
+        stampClearance(added, tokens, object, lemma, catalog);
+        circumstances.push(added);
+        recorded.add(object.i);
+      }
+      continue;
+    }
+    const covered = circumstances.some((scene) => scene.occurrence === undefined && scene.relation === depLemma(prep) && sameLemma(phraseHead(scene), depLemma(object)));
+    if (!covered) carry(prep, object);
+    const queue = [object];
+    while (queue.length) {
+      const noun = queue.shift()!;
+      for (const child of depKids(tokens, noun.i)) {
+        if (child.dep !== "conj") continue;
+        queue.push(child);
+        if ((child.pos === "NOUN" || child.pos === "PROPN") && sameLemma(depLemma(child), depLemma(object))) carry(prep, child);
+      }
     }
   }
 }
@@ -2299,7 +2375,7 @@ function depReading(tokens: DepToken[], root: DepToken, catalog: Catalog, normal
     }
     return null;
   }, null) : null;
-  if (resolveBare) noteUnlisted(tokens, circumstances, subject, objects, lemma, catalog);
+  if (resolveBare) noteUnlisted(tokens, root, circumstances, subject, objects, lemma, catalog);
   const forum = circumstances.filter((item) => item.relation !== "where" && item.predicate?.tense !== "past" && item.predicate?.polarity !== "negative" && !pastForum.has(item.forum) && !catalog.outsideMarkers.has(item.relation) && item.relation !== "before" && item.relation !== "until" && (!CONDITIONAL.has(item.relation) || (item.predicate != null && near(item.predicate.lemma, lemma))) && !(item.relation === "when" && item.predicate && !near(item.predicate.lemma, lemma) && item.predicate.lemma !== "be")).map((item) => item.forum).find((item) => item) || objects.map((object) => forumPhrase(object)).find((item) => item) || subjectForum || null;
   const addedForum = circumstances.find((item) => item.relation === "where" && item.forum)?.forum || attachedForum || null;
   const voteKind = objects.map((object) => (object.head === catalog.voteHead ? voteOfPhrase(object, catalog) : null)).find((item) => item) || circumstances.find((item) => item.voteKind && !SUBSEQUENT.has(item.relation))?.voteKind || null;
