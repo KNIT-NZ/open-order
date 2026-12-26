@@ -18,6 +18,7 @@
   "standingOrdersDuty": ["ought to", "should", "will"],
   "notDutySpans": ["the will of"],
   "negation": ["never", "not", "no"],
+  "absenceWords": ["required", "need"],
   "subordinateOpeners": [
     "in the event that",
     "provided that",
@@ -49,7 +50,7 @@
     "if"
   ],
   "clauseConditionMarkers": ["when", "where"],
-  "exceptionMarkers": ["other than", "except when", "except where", "except", "unless"],
+  "exceptionMarkers": ["other than", "apart from", "except when", "except where", "except", "unless"],
   "exclusiveMarkers": ["only if", "only when", "only where"],
   "carriers": ["in the case of", "following", "after", "before", "upon", "though", "although"],
   "ingCarrier": { "word": "on", "suffix": "ing" },

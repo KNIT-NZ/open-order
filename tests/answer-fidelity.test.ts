@@ -26,7 +26,7 @@ test("the selector is active only when it is exactly 1", () => {
 });
 
 test("each repair keeps a cited claim faithful to duty, condition and exception", () => {
-  const repairs = FIDELITY_CASES.filter((item) => item.suite === "repair" || item.suite === "repair2" || item.suite === "repair3" || item.suite === "repair4" || item.suite === "repair5" || item.suite === "repair6");
+  const repairs = FIDELITY_CASES.filter((item) => item.suite === "repair" || item.suite === "repair2" || item.suite === "repair3" || item.suite === "repair4" || item.suite === "repair5" || item.suite === "repair6" || item.suite === "repair7");
   assert.equal(repairs.length >= 9, true);
   for (const item of repairs) {
     const result = checkAnswerFidelity({
@@ -64,6 +64,7 @@ test("marker phrases stay in the catalog", () => {
     ...catalog.standingOrdersDuty,
     ...catalog.conditionMarkers,
     ...catalog.exceptionMarkers,
+    ...catalog.absenceWords,
     ...catalog.carriers,
     catalog.crossReferenceMarker,
     catalog.unlessMarker,

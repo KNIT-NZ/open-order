@@ -18,7 +18,7 @@ export type FidelityCase = {
   claim: string;
   corpus: "standing_orders" | "speakers_rulings";
   label: string;
-  suite?: "existing" | "repair" | "repair2" | "repair3" | "repair4" | "repair5" | "repair6";
+  suite?: "existing" | "repair" | "repair2" | "repair3" | "repair4" | "repair5" | "repair6" | "repair7";
 };
 
 export const FIDELITY_CASES: readonly FidelityCase[] = [
@@ -721,5 +721,35 @@ export const FIDELITY_CASES: readonly FidelityCase[] = [
     claim: "Whatever a committee does remains confidential to it until it reports [SO 103].",
     corpus: "standing_orders",
     label: "SO 103",
+  },
+  {
+    id: "v7-higher-duty",
+    suite: "repair7",
+    bucket: "duty_declarative",
+    expect: "withhold",
+    source: "(1) Every return must contain the following information:\n(2) Information about property does not need to be contained in a return where the member is a tenant.",
+    claim: "Information about property must not be contained in a return where the member is a tenant [SO 104(2)].",
+    corpus: "standing_orders",
+    label: "SO 104",
+  },
+  {
+    id: "v7-higher-kept",
+    suite: "repair7",
+    bucket: "paraphrase",
+    expect: "serve",
+    source: "(1) Every return must contain the following information:\n(2) Information about property does not need to be contained in a return where the member is a tenant.",
+    claim: "Information about property does not need to be contained in a return where the member is a tenant [SO 105(2)].",
+    corpus: "standing_orders",
+    label: "SO 105",
+  },
+  {
+    id: "v7-duty-word",
+    suite: "repair7",
+    bucket: "condition",
+    expect: "withhold",
+    source: "(1) If a bill is reprinted,\n(a) the member must provide printed copies of the bill to the Clerk.",
+    claim: "The member must provide printed copies of the reprinted bill to the Clerk [SO 106(a)].",
+    corpus: "standing_orders",
+    label: "SO 106",
   },
 ];

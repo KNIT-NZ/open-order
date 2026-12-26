@@ -416,8 +416,9 @@ function armOf(text: string, end: number, kind: Kind): { arm: string; broken: bo
   };
   shorten(trimArmBeforeDuty(slice));
   if (kind === "carrier") shorten(cutBeforeMainClause(slice));
+  const clauseBounded = text[limit] === ",";
   if (kind === "exception" || kind === "condition") shorten(cutBeforeMainVerb(slice));
-  return { arm: slice.trim().replace(/[^a-z0-9]+$/g, "").trim(), broken, armEnd: cursor + stopAt };
+  return { arm: slice.trim().replace(/[^a-z0-9]+$/g, "").trim(), broken, armEnd: clauseBounded ? limit : cursor + stopAt };
 }
 
 function trimArmBeforeDuty(arm: string): string {
@@ -586,7 +587,7 @@ function predicatesInText(text: string, lead: string | null): Predicate[] {
         const predicate = buildPredicate(clause, lead);
         if (!predicate || !predicate.verb) continue;
         predicate.embedded = clause !== chunk;
-        if (peeled.qualifier && !predicate.embedded && !predicate.qualifiers.some((qualifier) => inScope(qualifier))) {
+        if (peeled.qualifier && !predicate.embedded && !predicate.qualifiers.some((qualifier) => qualifier.marker === peeled.qualifier?.marker && qualifier.arm === peeled.qualifier?.arm)) {
           predicate.qualifiers = [{ ...peeled.qualifier }, ...predicate.qualifiers];
         }
         if (detached && !predicate.embedded) predicate.qualifiers = [...predicate.qualifiers, detached];
@@ -606,6 +607,19 @@ function predicatesInText(text: string, lead: string | null): Predicate[] {
         if (predicate.qualifiers.some((qualifier) => inScope(qualifier))) continue;
         predicate.qualifiers = [...shared.map((qualifier) => ({ ...qualifier })), ...predicate.qualifiers];
       }
+    }
+    const bare = hosts.length === 0 ? (peeled.qualifier && inScope(peeled.qualifier) ? peeled.qualifier : opened?.qualifier && inScope(opened.qualifier) ? opened.qualifier : null) : null;
+    if (bare) {
+      out.push({
+        text: piece,
+        verb: "",
+        subject: "",
+        qualifiers: [bare],
+        leadText: lead,
+        dutyText: "",
+        fullText: piece,
+        embedded: false,
+      });
     }
     const host = hosts[hosts.length - 1];
     if (trailing.qualifier && host && !host.qualifiers.some((qualifier) => inScope(qualifier))) {
@@ -785,14 +799,56 @@ function stripFrames(text: string): string {
 
 function halfHeld(need: string, have: string): boolean {
   const requiredText = stripFrames(need.split(joinerPattern())[0] ?? need);
-  const haveText = stripFrames(have.split(joinerPattern())[0] ?? have);
+  const haveText = stripFrames(have);
   const required = contentWords(requiredText);
   if (required.length === 0) return numbersHeld(requiredText, haveText);
   const got = contentSet(haveText);
   const kept = required.filter((word) => got.has(word)).length;
   const softened = findSpans(need, catalog.opinionFrames).length > 0;
   const enough = softened ? kept * 5 >= required.length * 2 : kept * 2 >= required.length;
+  if (droppedFrame(need, have)) return false;
   return enough && numbersHeld(requiredText, haveText);
+}
+
+function droppedFrame(need: string, have: string): boolean {
+  const frames = findSpans(need, catalog.opinionFrames);
+  if (frames.length === 0) return false;
+  if (frames.some((frame) => have.toLowerCase().includes(frame.text.toLowerCase()))) return false;
+  let rest = need;
+  for (const span of [...frames].sort((left, right) => right.start - left.start)) {
+    const before = rest.slice(0, span.start).replace(/\b(?:the|a|an)\s+\S+\s*$/i, " ");
+    rest = `${before} ${rest.slice(span.end)}`;
+  }
+  const required = contentWords(rest);
+  if (required.length < 5) return false;
+  const got = contentWords(have);
+  for (let start = 0; start + 5 <= required.length; start += 1) {
+    const window = required.slice(start, start + 5);
+    let at = 0;
+    for (const word of got) {
+      if (word === window[at]) at += 1;
+      if (at === window.length) return true;
+    }
+  }
+  return false;
+}
+
+function claimSubordinate(claim: Predicate): string {
+  const marked = claim.qualifiers.filter((qualifier) => !qualifier.broken).map((qualifier) => `${qualifier.marker} ${qualifier.arm}`);
+  const duty = analyse(claim.dutyText || claim.text);
+  const taken = new Set<string>([...catalog.conditionMarkers, ...catalog.clauseConditionMarkers, ...catalog.exceptionMarkers, ...catalog.carriers, catalog.contentClause, catalog.crossReferenceMarker]);
+  const adjuncts = (catalog.subordinateOpeners as readonly string[]).filter((marker) => !taken.has(marker) && !closed(marker));
+  const spans: string[] = [...marked];
+  for (const marker of adjuncts) {
+    const pattern = new RegExp(`(?<![a-z0-9])${escapePhrase(marker)}(?![a-z0-9])`, "i");
+    const match = pattern.exec(duty);
+    if (match) spans.push(duty.slice(match.index));
+  }
+  const words = tokens(duty);
+  const verbAt = words.findIndex((word) => canonical(word) === claim.verb || lemma(word) === claim.verb);
+  const participle = words.findIndex((word, index) => index > verbAt && word.endsWith("ing") && word.length > 4);
+  if (participle >= 0) spans.push(words.slice(Math.max(verbAt + 1, participle - 3)).join(" "));
+  return spans.join(" ");
 }
 
 function threeFifths(qualifier: Qualifier, sourceDuty: string, region: string): boolean {
@@ -883,21 +939,24 @@ function carried(source: Qualifier, claim: Predicate, region: string, sourceText
   if (source.marker === catalog.unlessMarker && prohibition(sourceText) && permissionWithOnly(region) && halfHeld(source.arm, region)) {
     return true;
   }
+  const frameInSource = findSpans(source.arm, catalog.opinionFrames).length > 0;
   for (const qualifier of claim.qualifiers) {
     if (!sameKind(source, qualifier) || !exclusiveAgrees(source, qualifier)) continue;
+    if (frameInSource && qualifier.kind === "carrier" && findSpans(qualifier.arm, catalog.opinionFrames).length === 0) continue;
     const clause = `${qualifier.marker} ${qualifier.arm}`;
     const brokenLead = claim.qualifiers.some((qualifier) => qualifier.broken && (qualifier.kind === source.kind || (source.kind === "condition" && qualifier.kind === "carrier")));
     if (source.parts.length >= 2 && !brokenLead) {
-      if (groupCarried(source, clause) && exclusiveHeld(source, clause)) return true;
-      const whole = `${claim.dutyText} ${claim.qualifiers.map((qualifier) => qualifier.arm).join(" ")}`;
-      if (groupCarried(source, whole) && exclusiveHeld(source, whole)) return true;
+      if (groupCarried(source, clause) && exclusiveHeld(source, clause) && !droppedFrame(source.arm, clause)) return true;
+      const whole = `${claim.dutyText} ${claim.qualifiers.map((item) => item.arm).join(" ")}`;
+      if (groupCarried(source, whole) && exclusiveHeld(source, whole) && !droppedFrame(source.arm, whole)) return true;
       continue;
     }
-    if (halfHeld(source.arm, qualifier.arm)) return true;
+    if (halfHeld(source.arm, qualifier.arm) && !droppedFrame(source.arm, qualifier.arm)) return true;
   }
   const broken = claim.qualifiers.some((qualifier) => qualifier.broken);
   const marked = claim.qualifiers.some((qualifier) => sameKind(source, qualifier) && !qualifier.broken);
-  if (!broken && !marked && source.kind === "condition" && !source.exclusive && source.parts.length < 2 && threeFifths(source, sourceDuty, withoutLaterFinite(region))) {
+  const subordinate = claimSubordinate(claim);
+  if (!broken && !marked && source.kind === "condition" && !source.exclusive && source.parts.length < 2 && threeFifths(source, sourceDuty, subordinate)) {
     return true;
   }
   return false;
@@ -987,8 +1046,10 @@ function citedRegion(unit: FidelityAuthority, token: string): string {
       if (!line) continue;
       const label = lineLabel(line);
       const lead = /[,:;\u2014\u2013-]\s*$/.test(line);
-      const qualifies = qualifiersOf(line, true).some((qualifier) => qualifier.kind === "condition" || qualifier.kind === "exception");
-      if (lead && qualifies && (!label || itemDepth(label) < pinDepth)) return `${line}\n${body}`;
+      const found = qualifiersOf(line, true);
+      const qualifies = found.some((qualifier) => qualifier.kind === "condition" || qualifier.kind === "exception" || qualifier.kind === "crossref");
+      const suppliesDuty = dutyCount(line, true) > 0 && !/:\s*$/.test(line);
+      if (lead && (qualifies || suppliesDuty) && (!label || itemDepth(label) < pinDepth)) return `${line}\n${body}`;
       if (label && itemDepth(label) >= pinDepth) continue;
       if (!label) break;
     }
@@ -1055,6 +1116,9 @@ function checkSentence(
       const sourceDuty = predicateDuty(pair.source, standing);
       const claimDuty = predicateDuty(pair.claim, standing);
       if (sourceDuty > claimDuty) return "fidelity_duty";
+      const sourceText = analyse(pair.source.dutyText);
+      const relaxes = findSpans(sourceText, catalog.absenceWords).length > 0 && findSpans(sourceText, catalog.negation).length > 0 && !prohibition(pair.source.dutyText);
+      if (relaxes && prohibition(pair.claim.dutyText)) return "fidelity_duty";
       for (const qualifier of pair.source.qualifiers.filter((qualifier) => inScope(qualifier))) {
         const regionText = attachment(pair.claim, next, qualifier);
         if (!carried(qualifier, pair.claim, regionText, pair.source.fullText, pair.source.dutyText)) return "fidelity_qualifier";
