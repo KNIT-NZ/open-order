@@ -1768,7 +1768,8 @@ function readQuestion(text: string): Reading[] {
   const catalog = buildCatalog();
   const tokens = questionTokens(text);
   const readings = tokens ? depReadings(tokens, catalog) : [];
-  readingCache.set(text, readings);
+  const parserMissed = !tokens && !loadDependencies().get(text) && process.env.OPEN_ORDER_AUTHORITY_RECOVERY === "1";
+  if (!parserMissed) readingCache.set(text, readings);
   return readings;
 }
 
