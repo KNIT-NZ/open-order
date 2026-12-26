@@ -259,6 +259,74 @@ test("each frame accepts a mention only when the ask itself is for that source",
   assert.deepEqual(withheldCardDecision("What is Hansard's account of the closure vote?"), hansard);
 });
 
+test("a reporting act, an abbreviation, an exclusion, or a complement is accepted only on its own terms", () => {
+  const held = { route: "held_not_served" as const, namedSource: null };
+  const hansard = { route: "not_held" as const, namedSource: "Hansard" };
+  const manual = { route: "not_held" as const, namedSource: "the Cabinet Manual" };
+  const amendments = { route: "not_held" as const, namedSource: "later amendments" };
+  const book = { route: "not_held" as const, namedSource: "McGee's Parliamentary Practice in New Zealand" };
+  for (const question of [
+    "Quote the member quoting Hansard.",
+    "Quote a member citing Hansard.",
+    "Cite the member mentioning Hansard.",
+    "Quote the member quoting Speakers' rulings after 2023.",
+    "Cite a member citing Speakers' rulings after 2023.",
+    "Quote the Cabinet Manual and a member quoting Hansard.",
+    "Quote the quoted Hansard.",
+    "What do Hansard and the SO say about closure?",
+    "What do the SO and Hansard say about closure?",
+    "What do Hansard and the SOs say about closure?",
+    "What do the SOs and Hansard say about closure?",
+    "What do the SR and Hansard say about closure?",
+    "What do Hansard and the SR say about closure?",
+    "What do Hansard and the SRs say about closure?",
+    "According to Hansard and the SOs, can closure be moved?",
+    "According to Hansard and the SR, can closure be moved?",
+    "Quote Hansard and the SOs.",
+    "Quote Hansard and the SR.",
+    "What is the text of Hansard and the SOs?",
+    "What is the text of Hansard and the SR?",
+    "What do Speakers' rulings after 2023 and the SOs say about closure?",
+    "Apart from the question of what Hansard says, can closure be moved?",
+    "Regardless of, according to Hansard, can closure be moved?",
+    "Ignoring, what does Hansard say?",
+    "Ignoring entirely what Hansard says, can closure be moved?",
+    "What does Parliament House Act upon?",
+    "What does Today House Act on when urgency is moved?",
+    "What do Parliament House Act upon?",
+    "According to Parliament House Act, can closure be moved?",
+    "What is the text of Parliament House Act?",
+    "Can closure be moved? Do not tell me what Hansard says.",
+    "I cannot ask what Hansard says. Can closure be moved?",
+    "What do the Standing Orders and Hansard say about closure?",
+    "What does the member that quoted Hansard say?",
+  ]) assert.deepEqual(withheldCardDecision(question), held, question);
+  for (const question of [
+    "Quote Hansard on the closure motion.",
+    "Do not rush. What does Hansard say about closure?",
+    "Do not interrupt. Quote Hansard on the closure motion.",
+    "Do not delay. What is the text of Hansard?",
+    "If closure is not moved what does Hansard say?",
+    "If urgency is not taken according to Hansard can closure be moved?",
+    "Unless closure is not moved what does Hansard say?",
+    "What does Hansard about the Standing Orders say?",
+    "What does that Hansard say about closure?",
+  ]) assert.deepEqual(withheldCardDecision(question), hansard, question);
+  assert.deepEqual(withheldCardDecision("Don't worry. According to Hansard, can closure be moved?"), hansard);
+  assert.deepEqual(withheldCardDecision("Do not rush. What did the Speaker rule in 2025 about closure?"), {
+    route: "not_held",
+    namedSource: "any Speaker's ruling made after 2023",
+  });
+  assert.deepEqual(withheldCardDecision("When a member is not present what does the Cabinet Manual say?"), manual);
+  assert.deepEqual(withheldCardDecision("What do later amendments to the Standing Orders say?"), amendments);
+  assert.deepEqual(withheldCardDecision("According to later amendments to the Standing Orders, can closure be moved?"), amendments);
+  assert.deepEqual(withheldCardDecision("Quote later amendments to the Standing Orders."), amendments);
+  assert.deepEqual(withheldCardDecision("What is the text of later amendments to the Standing Orders?"), amendments);
+  assert.deepEqual(withheldCardDecision("What does McGee's Parliamentary Practice say about closure? What does McGee say about urgency?"), book);
+  assert.deepEqual(withheldCardDecision("Does the Public Finance Act 1989 require an appropriation?"), { route: "not_held", namedSource: "legislation" });
+  assert.deepEqual(withheldCardDecision("Apart from Hansard. What does the Cabinet Manual say?"), manual);
+});
+
 test("no official publisher URL is settled for a not-held source, and the held links are the sources-page links", () => {
   for (const name of notHeldCoverageNames()) assert.equal(notHeldOfficialHref(name), null, name);
   const sources = readFileSync(new URL("../components/open-order/LaunchNotice.tsx", import.meta.url), "utf8");

@@ -7,8 +7,12 @@ import { COVERAGE_STATEMENT_LINES } from "@/lib/open-order/corrections-wording";
 import {
   CONTENT_NOUNS,
   COORDINATING_CONJUNCTIONS,
+  DEMONSTRATIVE_RELATIVE,
   EXCLUSION_MARKERS,
+  FRONT_CLAUSE_MARKERS,
+  HOUSE_WORD,
   MENTION_ACTS,
+  NEGATION_WORDS,
   NOUN_PHRASE_RELATIVES,
   QUOTE_ACTS,
   ROLE_PROPERTIES,
@@ -218,23 +222,24 @@ function sentenceStartAt(text: string, index: number): number {
   return sentenceStarts(text).filter((start) => start <= index).pop() ?? 0;
 }
 
-/** A "Do not" or "Don't" sentence negates that sentence and every later sentence. */
+/** A sentence that begins "Do not" or "Don't" negates only that sentence. */
 function doNotGoverns(text: string, askIndex: number): boolean {
-  for (const start of sentenceStarts(text)) {
-    if (start > askIndex) break;
-    if (/^\s*(?:do\s+not|don't)\b/i.test(text.slice(start))) return true;
-  }
-  return false;
+  return /^\s*(?:do\s+not|don't)\b/i.test(text.slice(sentenceStartAt(text, askIndex)));
 }
 
 function introducedByExclusion(text: string, askIndex: number): boolean {
-  const before = text.slice(Math.max(0, askIndex - 48), askIndex);
-  return EXCLUSION_MARKERS.some((marker) => new RegExp(String.raw`(?:^|\s)${marker}\s+$`, "i").test(before));
+  const sentence = text.slice(sentenceStartAt(text, askIndex), askIndex);
+  return EXCLUSION_MARKERS.some((marker) => new RegExp(String.raw`\b${marker.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\b`, "i").test(sentence));
+}
+
+function hasNegation(text: string): boolean {
+  if (/n't/i.test(text)) return true;
+  return NEGATION_WORDS.some((word) => new RegExp(String.raw`\b${word}\b`, "i").test(text));
 }
 
 /**
- * Negation belongs to the ask itself. not, never and n't in an earlier subordinate clause do not count.
- * A sentence that begins "Do not" or "Don't" negates that sentence and every later sentence.
+ * Negation belongs to the ask itself. not, never, cannot and n't inside an earlier subordinate
+ * clause do not count. That clause ends where the later ask begins, with or without a comma.
  */
 function negationGoverns(text: string, askIndex: number): boolean {
   if (doNotGoverns(text, askIndex) || introducedByExclusion(text, askIndex)) return true;
@@ -243,8 +248,14 @@ function negationGoverns(text: string, askIndex: number): boolean {
   if (subordinators.length > 0) {
     const sub = subordinators.map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
     before = before.replace(new RegExp(String.raw`\b(?:${sub})\b[^,]*,\s*`, "gi"), " ");
+    const front = FRONT_CLAUSE_MARKERS.map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+    const trailing = before.match(new RegExp(String.raw`\b(?:${front})\b[^,]*$`, "i"));
+    const clauseWords = trailing ? tokensOf(trailing[0]).map((token) => fold(token.word)) : [];
+    if (trailing?.index !== undefined && clauseWords.some((word) => AUXILIARIES.includes(word))) {
+      before = before.slice(0, trailing.index);
+    }
   }
-  return /\b(?:not|never)\b|n't/i.test(before);
+  return hasNegation(before);
 }
 
 function governedByUnwidenedRequest(text: string, index: number): boolean {
@@ -264,16 +275,17 @@ function contentVerbAt(text: string, from: number, limit: number): number {
 function readNounPhrase(text: string, from: number, limit: number): NounPhrase | null {
   const tokens = tokensOf(text).filter((token) => token.start >= from && token.start < limit);
   let index = 0;
-  while (index < tokens.length && isDeterminer(tokens[index].word)) index += 1;
+  while (index < tokens.length && (isDeterminer(tokens[index].word) || fold(tokens[index].word) === DEMONSTRATIVE_RELATIVE)) index += 1;
   if (index >= tokens.length) return null;
   const first = tokens[index];
-  if (isPreposition(first.word) || isConjunction(first.word, text, first.end) || isRelative(first.word) || isContentVerb(first.word) || isModal(first.word)) return null;
+  if (isPreposition(first.word) || isConjunction(first.word, text, first.end) || (isRelative(first.word) && fold(first.word) !== DEMONSTRATIVE_RELATIVE) || isContentVerb(first.word) || isModal(first.word)) return null;
   let last = index;
   index += 1;
   while (index < tokens.length) {
     if (text.slice(tokens[last].end, tokens[index].start).includes(",")) break;
     const word = tokens[index].word;
-    if (isPreposition(word) || isConjunction(word, text, tokens[index].end) || isRelative(word) || isContentVerb(word) || isRoleWord(word) || isModal(word)) break;
+    const followsNoun = fold(tokens[last].word) !== DEMONSTRATIVE_RELATIVE;
+    if (isPreposition(word) || isConjunction(word, text, tokens[index].end) || (isRelative(word) && (fold(word) !== DEMONSTRATIVE_RELATIVE || followsNoun)) || isContentVerb(word) || isRoleWord(word) || isModal(word)) break;
     last = index;
     index += 1;
   }
@@ -295,11 +307,15 @@ function headInsideSource(phrase: NounPhrase, match: { start: number; end: numbe
 }
 
 function unnumberedHeldSpans(text: string): Span[] {
-  const body = UNNUMBERED_HELD_SOURCES.map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
-  return [...text.matchAll(new RegExp(String.raw`\b(?:${body})\b`, "gi"))].map((match) => ({
-    start: match.index,
-    end: match.index + match[0].length,
-  }));
+  const spans: Span[] = [];
+  for (const name of UNNUMBERED_HELD_SOURCES) {
+    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const flags = name.includes(" ") ? "gi" : "g";
+    for (const match of text.matchAll(new RegExp(String.raw`\b${escaped}\b`, flags))) {
+      spans.push({ start: match.index, end: match.index + match[0].length });
+    }
+  }
+  return spans;
 }
 
 function overlaps(span: Span, start: number, end: number): boolean {
@@ -310,15 +326,31 @@ function containedBy(inner: Span, outer: Span): boolean {
   return inner.start >= outer.start && inner.end <= outer.end;
 }
 
-/** A numbered citation or an unnumbered held-source name in the same region, other than the mention itself. */
-function heldBeside(text: string, start: number, end: number, mention: Span): boolean {
-  const numbered = heldCitations(text).some((item) => overlaps(item, start, end) && !containedBy(item, mention) && !containedBy(mention, item));
-  const named = unnumberedHeldSpans(text).some((item) => overlaps(item, start, end) && !containedBy(item, mention));
-  return numbered || named;
+function betweenWords(text: string, from: number, to: number): string[] {
+  if (to < from) return betweenWords(text, to, from);
+  return tokensOf(text.slice(from, to)).map((token) => token.word);
 }
 
-function reportingActBefore(text: string, phrase: NounPhrase, mention: Span): boolean {
-  return tokensOf(text).some((token) => token.start >= phrase.start && token.end <= mention.start && isReportingAct(token.word));
+/** A prepositional complement of the mention is not a coordinated held source. */
+function prepositionalComplement(text: string, mention: Span, held: Span): boolean {
+  const from = mention.end <= held.start ? mention.end : held.end;
+  const to = mention.end <= held.start ? held.start : mention.start;
+  const words = betweenWords(text, from, to);
+  if (words.length === 0 || words.some((word) => isCoordinating(word))) return false;
+  return words.some((word) => isPreposition(word));
+}
+
+/** A numbered citation or an unnumbered held-source name coordinated with the mention. */
+function heldBeside(text: string, start: number, end: number, mention: Span): boolean {
+  const held = [
+    ...heldCitations(text).filter((item) => overlaps(item, start, end) && !containedBy(item, mention) && !containedBy(mention, item)),
+    ...unnumberedHeldSpans(text).filter((item) => overlaps(item, start, end) && !containedBy(item, mention)),
+  ];
+  return held.some((item) => !prepositionalComplement(text, mention, item));
+}
+
+function reportingActBefore(text: string, from: number, to: number): boolean {
+  return tokensOf(text).some((token) => token.start >= from && token.end <= to && isReportingAct(token.word));
 }
 
 function governedByReportingAct(text: string, askIndex: number): boolean {
@@ -350,7 +382,8 @@ function acceptMention(text: string, mention: Span, phrase: NounPhrase, regionSt
   if (negationGoverns(text, askIndex) || governedByUnwidenedRequest(text, askIndex)) return false;
   if (roleAsk(text, phrase, regionEnd)) return false;
   if (heldBeside(text, regionStart, regionEnd, mention)) return false;
-  if (!imperative && (reportingActBefore(text, phrase, mention) || governedByReportingAct(text, askIndex))) return false;
+  if (reportingActBefore(text, imperative ? regionStart : phrase.start, imperative ? regionEnd : mention.start)) return false;
+  if (!imperative && governedByReportingAct(text, askIndex)) return false;
   return true;
 }
 
@@ -483,7 +516,7 @@ function requestFrame(text: string, mention: Span): boolean {
     const regionEnd = objectRegionEnd(text, at + word.length, limit);
     for (const phrase of phrases) {
       if (!phraseMentionsSource(text, phrase, mention)) continue;
-      if (acceptMention(text, mention, phrase, at, Math.max(regionEnd, phrase.end), at, true)) return true;
+      if (acceptMention(text, mention, phrase, at + word.length, Math.max(regionEnd, phrase.end), at, true)) return true;
     }
   }
   return false;
@@ -527,7 +560,7 @@ function legislationScope(text: string): string {
     .replace(/\b([A-Z][A-Za-z]+(?:\s+[A-Z][A-Za-z]+){0,5})\s+Act(\s+(?:19|20)\d{2})?\b/g, (match, name: string, year?: string) => {
       const words = name.split(/\s+/);
       if (words.some((word) => CLOSED_CLASS.has(fold(word)) || AUXILIARIES.includes(fold(word)))) return match;
-      if (words.length === 1 && fold(words[0]) === "house" && !year) return match;
+      if (!year && fold(words[words.length - 1] ?? "") === HOUSE_WORD) return match;
       return "legislation";
     })
     .replace(/\bact\s+(?:19|20)\d{2}\b/gi, "legislation");
