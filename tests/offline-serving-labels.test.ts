@@ -620,6 +620,156 @@ test("a SCOPE source label runs through its colon on the route, and an act recor
   });
 });
 
+test("a citation inside a residue value is removed with that value", async () => {
+  assert.equal(
+    stripServedDraftLabels("ACTOR the Speaker under SO 50 of the House ACTION suspend [SO 50]"),
+    "[SO 50]",
+  );
+  assert.equal(
+    stripServedDraftLabels("SWEEP SO 50: LIMBS the clock under SO 50 is 10 a.m. [SO 50]"),
+    "[SO 50]",
+  );
+  assert.equal(
+    stripServedDraftLabels("SWEEP SO 50: ACTS 1 ACTOR the Speaker under SO 50 of the House ACTION suspend same act [SO 50]"),
+    "[SO 50]",
+  );
+  assert.equal(
+    stripServedDraftLabels("SCOPE SR 1: condition the ruling attaches: the ruling under SO 50 of the House [SO 50]"),
+    "[SO 50]",
+  );
+  assert.equal(stripServedDraftLabels("SWEEP SO 50: LIMBS none [SO 50]"), "[SO 50]");
+  assert.equal(stripServedDraftLabels("SWEEP SO 50: LIMBS none (1)(a) [SO 50]"), "(1)(a) [SO 50]");
+  const afterPipe = stripServedDraftLabels(
+    "The Speaker may suspend the sitting in an emergency. SWEEP SO 50: LIMBS none [SO 50] | The clerk records the minute.",
+  );
+  assert.equal(afterPipe.includes("[SO 50]"), true);
+  assert.equal(afterPipe.includes("The clerk records the minute."), true);
+  assert.equal(afterPipe.includes("|"), false);
+  const bracket = "[citation not verified]";
+  const rewritten = `ACTOR the Speaker under a provision ${bracket} of the House ACTION suspend [SO 50]`;
+  const at = rewritten.indexOf(bracket);
+  const direct = stripServedDraftLabels(rewritten, [{ start: at, end: at + bracket.length }]);
+  assert.equal(direct.includes("of the House"), false);
+  assert.equal(direct.includes("ACTION suspend"), false);
+  assert.equal(direct.includes("a provision"), false);
+  assert.equal(direct.includes("[SO 50]"), true);
+  const routed = await served(answerDraft([
+    ["Bottom line:", [`${QUOTE} SWEEP SO 1: LIMBS the clock under Appendix a of the House [SO 1]`]],
+  ]));
+  assert.equal(routed.includes(QUOTE), true);
+  assert.equal(routed.includes("[SO 1]"), true);
+  assert.equal(routed.includes("of the House"), false);
+  assert.equal(routed.includes("ACTION suspend"), false);
+  assert.equal(routed.includes("a provision"), false);
+  const condition = await served(answerDraft([
+    ["Bottom line:", [`${QUOTE} SCOPE SR 1: condition the ruling attaches: the ruling under Appendix a of the House [SO 1]`]],
+  ]));
+  assert.equal(condition.includes(QUOTE), true);
+  assert.equal(condition.includes("[SO 1]"), true);
+  assert.equal(condition.includes("of the House"), false);
+  assert.equal(condition.includes("a provision"), false);
+  assert.equal(condition.includes("condition the ruling attaches"), false);
+});
+
+test("the tail after a pipe is parsed as scaffold", () => {
+  const later = stripServedDraftLabels(
+    "SWEEP SO 50: ACTS 1 ACTOR the Speaker ACTION suspend same act | 2 ACTOR the Clerk ACTION record different act [SO 50]",
+  );
+  assert.equal(later.includes("the Clerk"), false);
+  assert.equal(later.includes("different act"), false);
+  assert.equal(later.includes("[SO 50]"), true);
+  const tail = stripServedDraftLabels(
+    "SWEEP SO 50: LIMBS the clock is 10 a.m. | The Speaker may suspend the sitting in an emergency. BEARING applies [SO 50]",
+  );
+  assert.equal(tail.includes("The Speaker may suspend the sitting in an emergency."), true);
+  assert.equal(tail.includes("[SO 50]"), true);
+  assert.equal(tail.includes("BEARING"), false);
+  assert.equal(
+    stripServedDraftLabels("ACTION The Speaker may suspend | the sitting in an emergency"),
+    "The Speaker may suspend | the sitting in an emergency",
+  );
+});
+
+test("a slot after the SCOPE verdict is still a slot", () => {
+  assert.equal(
+    stripServedDraftLabels("SCOPE SR 1: same act ACTOR the Speaker ACTION suspend [SO 50]"),
+    "[SO 50]",
+  );
+  const one = stripServedDraftLabels("SCOPE SR 1: same act ACTOR the Speaker [SO 50]");
+  assert.equal(one.includes("ACTOR"), false);
+  assert.equal(one.includes("[SO 50]"), true);
+  const continued = stripServedDraftLabels(
+    "SCOPE SR 1: same act because both suspend the sitting | condition the ruling attaches: none",
+  );
+  assert.equal(continued.includes("because both suspend the sitting"), false);
+  assert.equal(
+    stripServedDraftLabels("SCOPE SR 1: same act The House may sit. [SO 50]"),
+    "The House may sit. [SO 50]",
+  );
+  assert.equal(stripServedDraftLabels("SCOPE SR 1: same act. [SO 50]"), "[SO 50]");
+  assert.equal(stripServedDraftLabels("The sitting ends. SCOPE SR 1: same act. [SO 50]").includes(".."), false);
+});
+
+test("ACTS limb labels use the checklist forms", () => {
+  for (const limb of ["1=whole", "1=(1)(a)", "(1A)", "(1)(a)(i)"]) {
+    const servedLine = stripServedDraftLabels(`ACTS ${limb} ACTOR the Speaker ACTION suspend`);
+    assert.equal(servedLine.includes("the Speaker"), false, limb);
+    assert.equal(servedLine.includes(limb), false, limb);
+  }
+  assert.equal(
+    stripServedDraftLabels("ACTS whole ACTION is recorded. [SO 50]"),
+    "whole ACTION is recorded. [SO 50]",
+  );
+  assert.equal(
+    stripServedDraftLabels("ACTS [the House] ACTION is recorded. [SO 50]"),
+    "[the House] ACTION is recorded. [SO 50]",
+  );
+  assert.equal(stripServedDraftLabels("ACTS The House ACTION is recorded."), "The House ACTION is recorded.");
+});
+
+test("enclosing quotes must touch the placeholder and match", () => {
+  const bracket = "[citation not verified]";
+  const spaced = `He said "yes ${bracket} "no" and sat. [SO 50]`;
+  const spacedAt = spaced.indexOf(bracket);
+  const spacedOut = stripServedDraftLabels(spaced, [{ start: spacedAt, end: spacedAt + bracket.length }]);
+  assert.equal(spacedOut.includes(`"no"`), true);
+  const touched = `He said "yes and "${bracket}" sat. [SO 50]`;
+  const touchedAt = touched.indexOf(bracket);
+  assert.equal(
+    stripServedDraftLabels(touched, [{ start: touchedAt, end: touchedAt + bracket.length }]),
+    `He said "yes and sat. [SO 50]`,
+  );
+  const possessive = `The House said ‘${bracket}’s ruling stands. [SO 50]`;
+  const possessiveAt = possessive.indexOf(bracket);
+  const possessiveOut = stripServedDraftLabels(possessive, [{ start: possessiveAt, end: possessiveAt + bracket.length }]);
+  assert.equal(possessiveOut.includes("‘"), true);
+  assert.equal(possessiveOut.includes("’s"), true);
+  const mismatched = `He said "${bracket}' and sat. [SO 50]`;
+  const mismatchedAt = mismatched.indexOf(bracket);
+  const mismatchedOut = stripServedDraftLabels(mismatched, [{ start: mismatchedAt, end: mismatchedAt + bracket.length }]);
+  assert.equal(mismatchedOut.includes(`"'`), true);
+  const kept = `He said "yes" ${bracket} "no" and sat. [SO 50]`;
+  const keptAt = kept.indexOf(bracket);
+  assert.equal(
+    stripServedDraftLabels(kept, [{ start: keptAt, end: keptAt + bracket.length }]),
+    `He said "yes" "no" and sat. [SO 50]`,
+  );
+});
+
+test("a SCOPE or SWEEP colon ends a source label only when scaffold material follows it", () => {
+  const wide = "SCOPE of the debate is wide: The Speaker may suspend the sitting in an emergency. [SO 50]";
+  assert.equal(stripServedDraftLabels(wide), wide);
+  assert.equal(stripServedDraftLabels("SCOPE applies from 10:00 a.m. [SO 50]").includes("10:00 a.m."), true);
+  const inline = "The answer stands. SWEEP of the point is made: The House may sit. [SO 50]";
+  assert.equal(stripServedDraftLabels(inline), inline);
+  const bold = "**SCOPE of the debate is wide**: The Speaker may suspend the sitting in an emergency. [SO 50]";
+  assert.equal(stripServedDraftLabels(bold), bold);
+  assert.equal(
+    stripServedDraftLabels("SCOPE Appendix a procedure 3: source ACTOR the Speaker | ACTION suspend [SO 50]"),
+    "[SO 50]",
+  );
+});
+
 test("a bare cited condition line is served without its label when the three-part selector is on", async () => {
   await withSelector("1", async () => {
     const text = await served(`CONDITION 1: ${SENTENCE}`);

@@ -278,7 +278,7 @@ function consumeScaffoldLabel(line: string, index: number, midLineScope: boolean
           if (SLOT_WORD.test(line.slice(afterWord))) end = wordAt + "source".length;
         }
       }
-    } else if (midLineScope) {
+    } else if (proseColonBlocksHead(line, probe) || midLineScope) {
       return null;
     }
   }
@@ -292,7 +292,7 @@ function consumeScaffoldLabel(line: string, index: number, midLineScope: boolean
       const afterNone = probe + none[0].length;
       const boundary = skipSpaces(line, afterNone);
       const next = line[boundary] ?? "";
-      const bounded = boundary >= line.length || next === "|" || next === "[" || /[.,;:!?]/.test(next) || opensLabel(line, boundary);
+      const bounded = boundary >= line.length || next === "|" || next === "[" || next === "(" || /[.,;:!?]/.test(next) || opensLabel(line, boundary);
       if (bounded) end = afterNone;
       else {
         inSlot = false;
@@ -363,15 +363,81 @@ function loneListMarker(value: string): boolean {
   return /^(?:[-*]|\(\d+\)|\d+\.)$/.test(value.trim());
 }
 
-/** The first colon on this stretch, unless a slot, verdict or condition label comes first. */
+const FINITE_AUXILIARY = /^(?:am|is|are|was|were|be|been|being|has|have|had|do|does|did|can|could|may|might|must|shall|should|will|would)\b/i;
+
+/** A slot word opens a scaffold slot unless a finite auxiliary takes it as its subject. */
+function slotOpens(line: string, index: number): boolean {
+  if (!hasLeftBoundary(line, index) || !SLOT_WORD.test(line.slice(index))) return false;
+  const word = SLOT_WORD.exec(line.slice(index))![0];
+  const after = line.slice(skipSpaces(line, index + word.length));
+  return !FINITE_AUXILIARY.test(after);
+}
+
+function isTimeColon(line: string, index: number): boolean {
+  return /[0-9]/.test(line[index - 1] ?? "") && /[0-9]/.test(line[index + 1] ?? "");
+}
+
+function restAfterColon(line: string, colon: number): string {
+  let cursor = colon + 1;
+  if (line.startsWith("**", cursor)) cursor += 2;
+  return line.slice(skipSpaces(line, cursor));
+}
+
+/** Scaffold after a source-label colon: a slot, "source" plus a slot, or a verdict. */
+function scaffoldFollowsColon(line: string, colon: number): boolean {
+  const rest = restAfterColon(line, colon);
+  if (/^source\s+(?:LIMBS|BEARING|ACTS|ACTOR|ACTION|OBJECT|PROCEEDING)\b/.test(rest)) return true;
+  if (SLOT_WORD.test(rest)) return true;
+  if (/^(?:same|different) act\b/.test(rest)) return true;
+  if (/^condition the ruling attaches\b/i.test(rest)) return true;
+  return false;
+}
+
+/** The citation or legacy source sits immediately before this colon. */
+function sourceAnchorsColon(line: string, from: number, colon: number): boolean {
+  const span = citationEnd(line.slice(from));
+  if (span <= 0) return false;
+  let after = skipSpaces(line, from + span);
+  if (line.startsWith("**", after)) after += 2;
+  return skipSpaces(line, after) === colon;
+}
+
+/** The colon that belongs to the SCOPE or SWEEP word itself, not a later colon in the line. */
+function headColon(line: string, from: number): number {
+  let at = from;
+  const head = /^(?:\*\*)?(?:SCOPE|SWEEP)\b/.exec(line.slice(from));
+  if (head) {
+    at = skipSpaces(line, from + head[0].length);
+    if (line.startsWith("**", at)) at = skipSpaces(line, at + 2);
+  }
+  if (line[at] !== ":" || isTimeColon(line, at)) return -1;
+  return at;
+}
+
+/**
+ * A colon ends a SCOPE or SWEEP source label when it belongs to the head, when scaffold
+ * material follows it, or when a real source label sits immediately before it.
+ * A colon between digits is a time.
+ */
 function sourceColon(line: string, from: number): number {
+  const attached = headColon(line, from);
+  if (attached >= 0) return attached;
   for (let cursor = from; cursor < line.length; cursor += 1) {
-    if (line[cursor] === ":") return cursor;
-    if (!hasLeftBoundary(line, cursor)) continue;
-    const rest = line.slice(cursor);
-    if (SLOT_WORD.test(rest) || /^(?:same|different) act\b/.test(rest) || /^condition the ruling attaches\b/i.test(rest)) return -1;
+    if (line[cursor] !== ":") continue;
+    if (isTimeColon(line, cursor)) continue;
+    if (scaffoldFollowsColon(line, cursor) || sourceAnchorsColon(line, from, cursor)) return cursor;
   }
   return -1;
+}
+
+/** A later colon followed by ordinary prose, so SCOPE or SWEEP does not open a scaffold head. */
+function proseColonBlocksHead(line: string, from: number): boolean {
+  const attached = headColon(line, from);
+  for (let cursor = from; cursor < line.length; cursor += 1) {
+    if (line[cursor] !== ":" || cursor === attached || isTimeColon(line, cursor)) continue;
+    return !(scaffoldFollowsColon(line, cursor) || sourceAnchorsColon(line, from, cursor));
+  }
+  return false;
 }
 
 /** A SCOPE verdict is only "same act" or "different act". A condition ends at its own value. */
@@ -383,39 +449,85 @@ function consumeVerdict(line: string, index: number): ScaffoldHit | null {
   const matched = verdict ?? matchField ?? condition;
   if (!matched) return null;
   let end = index + matched[0].length;
-  if (verdict) return { end, continuesField: false, inSlot: false, inner: false };
+  if (verdict) {
+    if (line[end] === ".") end += 1;
+    return { end, continuesField: true, inSlot: false, inner: false };
+  }
   const probe = skipSpaces(line, end);
   const none = condition ? /^none\b/i.exec(line.slice(probe)) : null;
-  if (none) end = probe + none[0].length;
-  const next = line[skipSpaces(line, end)] ?? "";
-  const hasValue = !none && probe < line.length && next !== "|" && next !== "[";
+  if (none) return { end: probe + none[0].length, continuesField: true, inSlot: false, inner: false };
+  const next = line[probe] ?? "";
+  const hasValue = probe < line.length && next !== "|" && next !== "[";
   return { end, continuesField: false, inSlot: hasValue, inner: false };
 }
 
-const SLOT_AHEAD = String.raw`(?=(?:LIMBS|BEARING|ACTS|ACTOR|ACTION|OBJECT|PROCEEDING)\b)`;
-const LIMB_BEFORE_SLOT = new RegExp(String.raw`^\s*(?:` +
-  String.raw`\d+=\([^)]*\)|` +
+const PIN = String.raw`\(\d+[A-Za-z]?\)(?:\([A-Za-z0-9]+\))*`;
+const LIMB_BODY = new RegExp(String.raw`^(?:` +
+  String.raw`\d+=(?:whole|${PIN})|` +
   String.raw`whole|` +
-  String.raw`\(\d+\)(?:\([A-Za-z0-9]+\))?|` +
-  String.raw`\[[^\]]+\]|` +
+  String.raw`${PIN}|` +
+  String.raw`\[SO\s+\d+(?:\(\d+\))?(?:\([A-Za-z0-9]+\))*\]|` +
   String.raw`\d+(?:\(\d+\))?|` +
   String.raw`(?:SO|SR|Appendix|Speaker ruling)\s+[0-9A-Za-z]+(?:\/[0-9A-Za-z]+)?(?:\([^)]*\))*` +
-  String.raw`)\s+${SLOT_AHEAD}`);
+  String.raw`)\s+`);
+
+/** Length of a checklist limb label, including the space before the slot it introduces. */
+function limbLength(line: string, index: number): number {
+  const match = LIMB_BODY.exec(line.slice(index));
+  if (!match) return 0;
+  const after = index + match[0].length;
+  if (!slotOpens(line, after)) return 0;
+  return match[0].length;
+}
 
 /** An ACTS value is a scaffold act record, or ordinary prose. */
 function actsValueKind(line: string, index: number): "record" | "prose" {
-  const slice = line.slice(skipSpaces(line, index));
+  const at = skipSpaces(line, index);
+  const slice = line.slice(at);
   if (!slice) return "prose";
   if (/^(?:same|different) act\b/.test(slice)) return "record";
-  if (SLOT_WORD.test(slice)) return "record";
-  if (LIMB_BEFORE_SLOT.test(slice)) return "record";
+  if (slotOpens(line, at)) return "record";
+  if (limbLength(line, at) > 0) return "record";
   return "prose";
 }
 
 function skipLimbLabel(line: string, index: number): number {
-  const match = LIMB_BEFORE_SLOT.exec(line.slice(index));
-  if (!match) return index;
-  return index + match[0].length;
+  const at = skipSpaces(line, index);
+  const length = limbLength(line, at);
+  return length > 0 ? at + length : index;
+}
+
+/** A citation ends the field only when nothing of that same field continues after it. */
+function citationEndsField(line: string, index: number): boolean {
+  const end = citationBoundary(line, index);
+  if (end < 0) return false;
+  let cursor = skipSpaces(line, end);
+  if (line[cursor] === "." || line[cursor] === "!" || line[cursor] === "?") cursor = skipSpaces(line, cursor + 1);
+  if (cursor >= line.length || line[cursor] === "|") return true;
+  if (citationBoundary(line, cursor) > cursor) return true;
+  if (/^[A-Z]/.test(line[cursor] ?? "") && !slotOpens(line, cursor) && !/^(?:same|different) act\b/.test(line.slice(cursor))) return true;
+  return false;
+}
+
+/** Lowercase words on the same clause continue a verdict until a pipe or a new field. */
+function verdictContinuation(line: string, index: number): boolean {
+  const slice = line.slice(index);
+  if (!slice || slice[0] === "|" || slice[0] === "[") return false;
+  if (slotOpens(line, index) || /^(?:same|different) act\b/.test(slice)) return false;
+  if (/^condition the ruling attaches\b/i.test(slice)) return false;
+  if (citationBoundary(line, index) > index) return false;
+  return /^[a-z]/.test(slice);
+}
+
+function tailHasScaffold(line: string, index: number): boolean {
+  for (let cursor = index; cursor < line.length; cursor += 1) {
+    if (!hasLeftBoundary(line, cursor)) continue;
+    if (slotOpens(line, cursor)) return true;
+    if (limbLength(line, cursor) > 0) return true;
+    const rest = line.slice(cursor);
+    if (/^(?:same|different) act\b/.test(rest) || /^condition the ruling attaches\b/i.test(rest)) return true;
+  }
+  return false;
 }
 
 /** A citation that follows a field, in the forms the citation grammar reads. */
@@ -511,6 +623,11 @@ function stripScaffoldLine(line: string): Tracked {
   let segmentAct = false;
   let readingVerdict = false;
   let follows = -1;
+  let afterVerdict = false;
+  let scaffoldTail = false;
+  let citationClosed = false;
+  let insideClosedCitation = false;
+  let removedEmpty = false;
   const flush = () => {
     const filled = /\S/.test(checked);
     if (filled) {
@@ -575,6 +692,20 @@ function stripScaffoldLine(line: string): Tracked {
       return;
     }
     if (/^(?:LIMBS|BEARING|ACTOR|ACTION|OBJECT|PROCEEDING)$/.test(name)) {
+      afterVerdict = false;
+      if (!inSlot) {
+        removedEmpty = true;
+        const next = skipSpaces(line, index);
+        if (citationBoundary(line, next) > next) {
+          role = "slot";
+          slotKind = name;
+          field = false;
+        } else {
+          role = "prose";
+          field = true;
+        }
+        return;
+      }
       role = "slot";
       slotKind = name;
       segmentAct = actRecordMode;
@@ -590,13 +721,15 @@ function stripScaffoldLine(line: string): Tracked {
     flush();
     scaffold = true;
     index = hit.end;
-    field = false;
+    field = hit.continuesField;
     inSlot = hit.inSlot;
     readingVerdict = hit.inSlot;
     role = hit.inSlot ? "verdict" : "prose";
     slotKind = "";
     segmentAct = actRecordMode;
     ordinaryActs = false;
+    afterVerdict = hit.continuesField && !hit.inSlot;
+    if (!hit.inSlot) removedEmpty = true;
   };
   const scopeHead = (at: number) => /^(?:\*\*)?(?:SCOPE|SWEEP)\b/.test(line.slice(at));
   while (index < line.length) {
@@ -614,10 +747,29 @@ function stripScaffoldLine(line: string): Tracked {
           continue;
         }
       }
-      index = at;
-      field = false;
+      const limb = limbLength(line, at);
+      if (limb > 0 && (scaffoldTail || sweepLine || actRecordMode)) {
+        actRecordMode = true;
+        scaffold = true;
+        segmentAct = true;
+        index = at + limb;
+        field = true;
+        continue;
+      }
+      if (afterVerdict && verdictContinuation(line, at)) {
+        readingVerdict = true;
+        role = "verdict";
+        inSlot = true;
+        field = false;
+        afterVerdict = false;
+        index = at;
+      } else {
+        index = at;
+        field = false;
+        afterVerdict = false;
+      }
     }
-    if (inSlot && !ordinaryActs && hasLeftBoundary(line, index) && SLOT_WORD.test(line.slice(index))) {
+    if ((inSlot || scaffoldTail) && !ordinaryActs && hasLeftBoundary(line, index) && slotOpens(line, index)) {
       const hit = consumeScaffoldLabel(line, index, false);
       if (hit) {
         apply(hit, index);
@@ -645,33 +797,42 @@ function stripScaffoldLine(line: string): Tracked {
         continue;
       }
     }
-    if ((readsField(role) || readingVerdict) && citationBoundary(line, index) > index) {
+    if ((readsField(role) || readingVerdict) && citationEndsField(line, index)) {
       flush();
       releaseField();
+      citationClosed = true;
     }
     if (scaffold && (line.startsWith("||", index) || line[index] === "|")) {
       const width = line.startsWith("||", index) ? 2 : 1;
       const after = skipSpaces(line, index + width);
       const opens = width === 2
-        || consumeScaffoldLabel(line, after, false) !== null
-        || ((scopeLine || actRecordMode) && consumeVerdict(line, after) !== null);
-      if (opens || !/\S/.test(checked)) {
+        || (consumeScaffoldLabel(line, after, false) !== null && (!SLOT_WORD.test(line.slice(after)) || slotOpens(line, after)))
+        || ((scopeLine || actRecordMode) && consumeVerdict(line, after) !== null)
+        || limbLength(line, after) > 0;
+      const anotherFilledSlot = segments.some((item) => item.role === "slot" && !item.actRecord && item.slotKind !== "ACTS");
+      const residuePipe = readsField(role) && /\S/.test(checked) && (
+        opens
+        || tailHasScaffold(line, after)
+        || (sweepLine && (slotKind === "LIMBS" || slotKind === "BEARING"))
+        || segmentAct
+        || readingVerdict
+        || anotherFilledSlot
+      );
+      if (opens || !/\S/.test(checked) || residuePipe || citationClosed) {
         flush();
         index += width;
-        field = opens;
+        field = opens || residuePipe || limbLength(line, after) > 0;
+        if (residuePipe || opens || citationClosed) scaffoldTail = true;
+        citationClosed = false;
         releaseField();
         continue;
       }
-      if (readsField(role)) {
-        flush();
-        follows = segments.length - 1;
-        role = "tail";
-        inSlot = false;
-        readingVerdict = false;
-        ordinaryActs = false;
-      }
     }
-    checked += line[index];
+    const mark = line[index] ?? "";
+    if (citationClosed && mark === "[") insideClosedCitation = true;
+    else if (citationClosed && insideClosedCitation && mark === "]") insideClosedCitation = false;
+    else if (citationClosed && !insideClosedCitation && /[A-Za-z0-9]/.test(mark)) citationClosed = false;
+    checked += mark;
     checkedOrigin.push(index);
     index += 1;
     field = false;
@@ -714,7 +875,7 @@ function stripScaffoldLine(line: string): Tracked {
   }), { text: "", origin: [] });
   const tidied = tidyTracked(combined);
   const prose = tidied.text.replace(/\[[^\]]*\]/g, "").replace(/\|/g, " ");
-  const removedField = segments.some((segment) => (segment.role === "slot" || segment.role === "verdict" || segment.actRecord) && !keepSlot(segment));
+  const removedField = removedEmpty || segments.some((segment) => (segment.role === "slot" || segment.role === "verdict" || segment.actRecord) && !keepSlot(segment));
   if ((!removedField && !/[A-Za-z0-9]/.test(prose)) || loneListMarker(tidied.text.replace(/\[[^\]]*\]/g, ""))) {
     return { text: "", origin: [] };
   }

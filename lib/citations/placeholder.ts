@@ -130,50 +130,21 @@ function sentenceSpans(line: string): Array<{ start: number; end: number }> {
   return spans;
 }
 
-/** Opening and closing quotation marks. A straight apostrophe inside a word is neither. */
-function quoteRoles(line: string): Array<"open" | "close" | ""> {
-  const roles: Array<"open" | "close" | ""> = Array.from({ length: line.length }, () => "");
-  let doubleOpen = false;
-  let singleOpen = false;
-  for (let index = 0; index < line.length; index += 1) {
-    const mark = line[index];
-    const previous = line[index - 1] ?? "";
-    const next = line[index + 1] ?? "";
-    if (mark === "“" || mark === "‘") {
-      roles[index] = "open";
-      continue;
-    }
-    if (mark === "”" || mark === "’") {
-      roles[index] = "close";
-      continue;
-    }
-    if (mark === "\"") {
-      roles[index] = doubleOpen ? "close" : "open";
-      doubleOpen = !doubleOpen;
-      continue;
-    }
-    if (mark !== "'") continue;
-    if (/[A-Za-z]/.test(previous) && (/[A-Za-z]/.test(next) || next === "'")) continue;
-    if (singleOpen) {
-      roles[index] = "close";
-      singleOpen = false;
-    } else if (!/[A-Za-z]/.test(previous)) {
-      roles[index] = "open";
-      singleOpen = true;
-    }
-  }
-  return roles;
-}
+const MATCHING_QUOTE: Record<string, string> = { "\"": "\"", "'": "'", "“": "”", "‘": "’" };
 
-/** Quotes that enclose the removed placeholder: the left mark opens and the right mark closes. */
+/**
+ * Quotes enclose the placeholder only when both marks touch it and they are the same kind.
+ * A possessive apostrophe is not a closing quote.
+ */
 function quotesAroundPlaceholder(line: string, start: number, end: number): { start: number; end: number } | null {
-  let left = start;
-  let right = end;
-  while (left > 0 && (line[left - 1] === " " || line[left - 1] === "\t")) left -= 1;
-  while (right < line.length && (line[right] === " " || line[right] === "\t")) right += 1;
-  const roles = quoteRoles(line);
-  if (roles[left - 1] !== "open" || roles[right] !== "close") return null;
-  return { start: left - 1, end: right + 1 };
+  const left = line[start - 1];
+  const right = line[end];
+  if (!left || !right || MATCHING_QUOTE[left] !== right) return null;
+  const before = line[start - 2] ?? "";
+  const after = line[end + 1] ?? "";
+  if ((left === "'" || left === "’") && /[A-Za-z]/.test(before)) return null;
+  if ((right === "'" || right === "’") && /[A-Za-z]/.test(after)) return null;
+  return { start: start - 1, end: end + 1 };
 }
 
 function tidyPlaceholderLine(value: string): string {
