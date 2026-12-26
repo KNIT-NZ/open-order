@@ -1,0 +1,1 @@
+../../cp312/charset_normalizer/__main__.py

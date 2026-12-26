@@ -1,0 +1,1 @@
+../../../../cp312/spacy/lang/hr/lemma_lookup_license.txt

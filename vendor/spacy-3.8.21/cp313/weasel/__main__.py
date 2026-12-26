@@ -1,0 +1,1 @@
+../../cp312/weasel/__main__.py

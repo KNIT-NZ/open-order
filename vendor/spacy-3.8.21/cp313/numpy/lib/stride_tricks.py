@@ -1,0 +1,1 @@
+../../../cp312/numpy/lib/stride_tricks.py

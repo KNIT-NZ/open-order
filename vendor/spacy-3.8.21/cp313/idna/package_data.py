@@ -1,0 +1,1 @@
+../../cp312/idna/package_data.py

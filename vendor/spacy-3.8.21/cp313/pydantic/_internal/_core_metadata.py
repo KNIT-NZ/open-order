@@ -1,0 +1,1 @@
+../../../cp312/pydantic/_internal/_core_metadata.py

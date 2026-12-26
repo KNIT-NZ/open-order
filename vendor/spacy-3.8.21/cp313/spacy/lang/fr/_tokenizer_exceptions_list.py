@@ -1,0 +1,1 @@
+../../../../cp312/spacy/lang/fr/_tokenizer_exceptions_list.py

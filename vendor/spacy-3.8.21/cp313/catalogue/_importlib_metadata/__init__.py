@@ -1,0 +1,1 @@
+../../../cp312/catalogue/_importlib_metadata/__init__.py

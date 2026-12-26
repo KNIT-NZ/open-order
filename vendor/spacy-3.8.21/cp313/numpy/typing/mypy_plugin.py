@@ -1,0 +1,1 @@
+../../../cp312/numpy/typing/mypy_plugin.py

@@ -1,0 +1,1 @@
+../../../../cp312/spacy/lang/bg/__init__.py

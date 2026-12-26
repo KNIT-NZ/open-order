@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -31,21 +31,27 @@ function configuredParser(): string {
   return process.env[PARSER_ENV] || "python3";
 }
 
-function parserReady(command: string): boolean {
+const VERSION_PROBE = [
+  "import importlib.util, sys",
+  "spec = importlib.util.spec_from_file_location('dependency_parser', sys.argv[1])",
+  "mod = importlib.util.module_from_spec(spec)",
+  "spec.loader.exec_module(mod)",
+  "nlp = mod.load_parser()",
+  "ok = mod.spacy.__version__ == '3.8.21' and nlp.meta.get('version') == '3.8.0'",
+  "raise SystemExit(0 if ok else 1)",
+].join("\n");
+
+function parserAvailability(command: string): "ready" | "absent" | "rejected" {
   const script = fileURLToPath(new URL("../lib/ai/dependency_parser.py", import.meta.url));
-  const probe = spawnSync(command, [script], {
-    input: JSON.stringify({ question: "Ready?" }),
+  const presence = spawnSync(command, ["-c", "import sys; raise SystemExit(0)"], { encoding: "utf8", timeout: 30000 });
+  if (presence.error && (presence.error as NodeJS.ErrnoException).code === "ENOENT") return "absent";
+  if (presence.error || presence.status !== 0) return "rejected";
+  const probe = spawnSync(command, ["-c", VERSION_PROBE, script], {
     encoding: "utf8",
     timeout: 30000,
-    env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1", PYTHONNOUSERSITE: "1" },
+    env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1", PYTHONUNBUFFERED: "1" },
   });
-  if (probe.status !== 0) return false;
-  try {
-    const parsed = JSON.parse(probe.stdout) as { tokens?: unknown[] };
-    return Array.isArray(parsed.tokens) && parsed.tokens.length > 0;
-  } catch {
-    return false;
-  }
+  return probe.status === 0 ? "ready" : "rejected";
 }
 
 test("a question with no stored tree follows the configured parser and a missed parse does not stick", () => {
@@ -55,7 +61,9 @@ test("a question with no stored tree follows the configured parser and a missed 
   try {
     process.env.OPEN_ORDER_AUTHORITY_RECOVERY = "1";
     delete process.env.OPEN_ORDER_QUESTION_DEPENDENCIES_EXTRA;
-    const ready = parserReady(configuredParser());
+    const availability = parserAvailability(configuredParser());
+    if (availability === "rejected") assert.fail("pinned spaCy 3.8.21 and en_core_web_sm 3.8.0 did not load");
+    const ready = availability === "ready";
 
     if (ready) {
       const tokens = askedTokens(live);
@@ -104,5 +112,73 @@ test("a question with no stored tree follows the configured parser and a missed 
     else process.env[PARSER_ENV] = parser;
     if (extra === undefined) delete process.env.OPEN_ORDER_QUESTION_DEPENDENCIES_EXTRA;
     else process.env.OPEN_ORDER_QUESTION_DEPENDENCIES_EXTRA = extra;
+  }
+});
+
+test("one parser process serves a later question and a failed parser is released", async () => {
+  const parser = process.env[PARSER_ENV];
+  const recovery = process.env.OPEN_ORDER_AUTHORITY_RECOVERY;
+  const availability = parserAvailability(configuredParser());
+  if (availability === "absent") return;
+  if (availability === "rejected") assert.fail("pinned spaCy 3.8.21 and en_core_web_sm 3.8.0 did not load");
+  const dir = mkdtempSync(join(tmpdir(), "parser-process-"));
+  const starts = join(dir, "starts");
+  const wrapper = join(dir, "parser");
+  writeFileSync(wrapper, `#!/bin/sh\necho 1 >> '${starts}'\nexec python3 "$@"\n`);
+  chmodSync(wrapper, 0o755);
+  try {
+    process.env.OPEN_ORDER_AUTHORITY_RECOVERY = "1";
+    process.env[PARSER_ENV] = wrapper;
+    const [first, second] = await Promise.all([
+      Promise.resolve().then(() => askedTokens(live)),
+      Promise.resolve().then(() => askedTokens(blocked)),
+    ]);
+    assert.equal(first?.some((token) => token.text === "today"), true);
+    assert.equal(second?.some((token) => token.text === "tomorrow"), true);
+    assert.equal(readFileSync(starts, "utf8").trim().split("\n").length, 1);
+    assert.deepEqual(structuredAskedActs(blocked), ["pa-258"]);
+    assert.deepEqual(structuredGoverning(blocked), ["68/1"]);
+    process.env[PARSER_ENV] = "false";
+    const missed = "May a member accept a closure motion this evening?";
+    assert.equal(askedTokens(missed), null);
+    assert.deepEqual(structuredAskedActs(missed), []);
+    process.env[PARSER_ENV] = wrapper;
+    assert.deepEqual(structuredAskedActs(missed), ["pa-258"]);
+    assert.deepEqual(structuredGoverning(missed), ["68/1"]);
+    assert.equal(readFileSync(starts, "utf8").trim().split("\n").length, 2);
+  } finally {
+    if (parser === undefined) delete process.env[PARSER_ENV];
+    else process.env[PARSER_ENV] = parser;
+    if (recovery === undefined) delete process.env.OPEN_ORDER_AUTHORITY_RECOVERY;
+    else process.env.OPEN_ORDER_AUTHORITY_RECOVERY = recovery;
+  }
+});
+
+test("an interpreter that already has the pinned packages is not shadowed", () => {
+  const availability = parserAvailability("python3");
+  if (availability === "absent") return;
+  if (availability === "rejected") assert.fail("pinned spaCy 3.8.21 and en_core_web_sm 3.8.0 did not load");
+  const parser = process.env[PARSER_ENV];
+  const pythonPath = process.env.PYTHONPATH;
+  const dir = mkdtempSync(join(tmpdir(), "pinned-spacy-"));
+  mkdirSync(join(dir, "spacy-3.8.21.dist-info"));
+  mkdirSync(join(dir, "en_core_web_sm-3.8.0.dist-info"));
+  mkdirSync(join(dir, "spacy"));
+  writeFileSync(join(dir, "spacy-3.8.21.dist-info", "METADATA"), "Metadata-Version: 2.1\nName: spacy\nVersion: 3.8.21\n");
+  writeFileSync(join(dir, "en_core_web_sm-3.8.0.dist-info", "METADATA"), "Metadata-Version: 2.1\nName: en-core-web-sm\nVersion: 3.8.0\n");
+  writeFileSync(join(dir, "spacy", "__init__.py"), "raise RuntimeError('interpreter pin')\n");
+  const shadowed = "May a member accept a closure motion this evening?";
+  try {
+    delete process.env[PARSER_ENV];
+    process.env.PYTHONPATH = dir;
+    assert.equal(askedTokens(shadowed), null);
+    delete process.env.PYTHONPATH;
+    const tokens = askedTokens(shadowed);
+    assert.equal(tokens?.some((token) => token.text === "evening"), true);
+  } finally {
+    if (pythonPath === undefined) delete process.env.PYTHONPATH;
+    else process.env.PYTHONPATH = pythonPath;
+    if (parser === undefined) delete process.env[PARSER_ENV];
+    else process.env[PARSER_ENV] = parser;
   }
 });

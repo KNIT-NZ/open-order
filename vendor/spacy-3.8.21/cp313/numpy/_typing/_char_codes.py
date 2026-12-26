@@ -1,0 +1,1 @@
+../../../cp312/numpy/_typing/_char_codes.py

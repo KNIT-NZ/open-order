@@ -1,0 +1,1 @@
+../../../cp312/numpy/_core/fromnumeric.py

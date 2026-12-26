@@ -1,0 +1,1 @@
+../../../cp312/numpy/lib/_index_tricks_impl.py

@@ -1,0 +1,1 @@
+../../../../cp312/spacy/lang/el/get_pos_from_wiktionary.py

@@ -1,0 +1,1 @@
+../../../../cp312/spacy/lang/ca/syntax_iterators.py

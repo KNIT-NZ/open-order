@@ -1,0 +1,1 @@
+../../../cp312/thinc/shims/torchscript.py

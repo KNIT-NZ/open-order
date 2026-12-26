@@ -1,0 +1,1 @@
+../../../cp312/numpy/testing/print_coercion_tables.py

@@ -1,0 +1,1 @@
+../../cp312/numpy/_array_api_info.py

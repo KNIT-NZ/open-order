@@ -1,0 +1,1 @@
+../../../../../../cp312/numpy-2.5.5.dist-info/licenses/numpy/fft/pocketfft/LICENSE.md

@@ -1,0 +1,1 @@
+../../cp312/requests/adapters.py

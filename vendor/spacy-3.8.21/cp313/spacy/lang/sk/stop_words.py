@@ -1,0 +1,1 @@
+../../../../cp312/spacy/lang/sk/stop_words.py

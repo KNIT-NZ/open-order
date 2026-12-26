@@ -1,0 +1,1 @@
+../../../../../../../../cp312/numpy-2.5.5.dist-info/licenses/numpy/_core/src/npysort/x86-simd-sort/LICENSE.md

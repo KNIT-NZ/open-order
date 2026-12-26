@@ -1,0 +1,1 @@
+../../../cp312/numpy/_pyinstaller/hook-numpy.py

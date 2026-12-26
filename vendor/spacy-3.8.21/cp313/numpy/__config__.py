@@ -1,0 +1,1 @@
+../../cp312/numpy/__config__.py

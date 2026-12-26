@@ -1457,15 +1457,14 @@ function depCircumstances(tokens: DepToken[], predicate: DepToken, root: DepToke
   const out: Circumstance[] = [];
   const host = tokens[predicate.head];
   const prep = host ? tokens[host.head] : undefined;
-  if (placedVoteNoun(tokens, host, catalog) && (predicate.dep === "acl" || predicate.dep === "relcl") && opensAsking(tokens, host, predicate, catalog)) {
+  if (prep && placedVoteNoun(tokens, host, catalog) && (predicate.dep === "acl" || predicate.dep === "relcl") && opensAsking(tokens, host, predicate, catalog)) {
     const placed = placedVote(tokens, host, catalog, true);
     const phrase = depPhrase(tokens, host);
-    const anchor = prep as DepToken;
     out.push({
-      relation: depLemma(anchor),
+      relation: depLemma(prep),
       predicate: null,
       noun_phrases: [phrase],
-      forum: depLemma(anchor) === "to" || depLemma(anchor) === "from" || depLemma(anchor) === "by" ? null : depForum(phrase, catalog),
+      forum: depLemma(prep) === "to" || depLemma(prep) === "from" || depLemma(prep) === "by" ? null : depForum(phrase, catalog),
       voteKind: placed.voteKind,
       voteClosed: placed.voteClosed,
       occurring: placed.occurring,

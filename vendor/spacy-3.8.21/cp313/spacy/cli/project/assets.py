@@ -1,0 +1,1 @@
+../../../../cp312/spacy/cli/project/assets.py

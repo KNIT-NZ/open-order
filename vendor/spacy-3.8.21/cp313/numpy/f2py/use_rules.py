@@ -1,0 +1,1 @@
+../../../cp312/numpy/f2py/use_rules.py

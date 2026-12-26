@@ -1,0 +1,1 @@
+../../../../cp312/spacy/lang/ko/tag_map.py

@@ -1,0 +1,1 @@
+../../../../cp312/urllib3/contrib/emscripten/emscripten_fetch_worker.js

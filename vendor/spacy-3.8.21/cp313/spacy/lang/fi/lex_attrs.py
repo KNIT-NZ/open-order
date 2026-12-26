@@ -1,0 +1,1 @@
+../../../../cp312/spacy/lang/fi/lex_attrs.py

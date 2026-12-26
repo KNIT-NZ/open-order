@@ -1,0 +1,1 @@
+../../../cp312/numpy/_core/_ufunc_config.py

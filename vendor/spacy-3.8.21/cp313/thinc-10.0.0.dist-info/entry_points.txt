@@ -1,0 +1,1 @@
+../../cp312/thinc-10.0.0.dist-info/entry_points.txt

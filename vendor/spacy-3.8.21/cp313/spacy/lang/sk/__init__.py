@@ -1,0 +1,1 @@
+../../../../cp312/spacy/lang/sk/__init__.py

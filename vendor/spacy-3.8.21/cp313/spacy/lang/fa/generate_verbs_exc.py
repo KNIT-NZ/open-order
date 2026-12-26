@@ -1,0 +1,1 @@
+../../../../cp312/spacy/lang/fa/generate_verbs_exc.py
