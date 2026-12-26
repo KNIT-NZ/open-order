@@ -1,0 +1,5 @@
+{
+  "authentication": "authenticate",
+  "circulation": "circulate",
+  "review": "review"
+}

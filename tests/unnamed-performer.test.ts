@@ -59,16 +59,36 @@ const ACKNOWLEDGE = "Synthetic must one acknowledge the Chair?";
 const ANSWER_FOR = "Synthetic does one answer for a decision of the House?";
 const ADOPT = "Synthetic does one adopt a select committee report?";
 const SHELL = "Synthetic does one move a motion and adjourn the House?";
+const BARE_OFFICE = "Synthetic compound office adjourn the House?";
+const OFFICER = "Synthetic compound officer adjourn the House?";
+const MEMBER_PAPER = "Synthetic compound member paper adjourn the House?";
+const REVERSED_OFFICE = "Synthetic compound general attorney adjourn the House?";
+const CONTROLLER = "Synthetic compound controller and auditor general adjourn the House?";
+const CLERK_OFFICE = "Synthetic compound clerk office adjourn the House?";
+const PROMOTER_AGENT = "Synthetic compound promoter agent adjourn the House?";
+const AGENCIES = "Synthetic compound agencies and officers of parliament committee adjourn the House?";
+const TWO_ACTORS = "Synthetic compound member and minister adjourn the House?";
+const BILL_MEMBER = "Synthetic member bill amend a motion?";
+const AMENDMENT_NOMINAL = "Synthetic amendment amend a motion?";
+const SUSPEND_MEMBER = "Synthetic does one suspend the member from the service of the House?";
 
-function compoundBefore(lemma: string, pos = "NOUN"): Token[] {
-  return [
-    token(0, "Does", "do", "AUX", "VBZ", "aux", 2, "Mood=Ind|Number=Sing|Person=3|Tense=Pres|VerbForm=Fin"),
-    token(1, lemma, lemma, pos, pos === "PROPN" ? "NNP" : "NN", "compound", 2, "Number=Sing"),
-    token(2, "adjourn", "adjourn", "VERB", "VB", "ROOT", 2, "VerbForm=Inf"),
-    token(3, "the", "the", "DET", "DT", "det", 4, "Definite=Def|PronType=Art"),
-    token(4, "House", "House", "PROPN", "NNP", "dobj", 2, "Number=Sing"),
-    token(5, "?", "?", "PUNCT", ".", "punct", 2, "PunctType=Peri"),
-  ];
+function compoundBefore(lemma: string, pos = "NOUN", leading: { lemma: string; dep: string }[] = []): Token[] {
+  const noun = 1 + leading.length;
+  const root = noun + 1;
+  const tokens = [token(0, "Does", "do", "AUX", "VBZ", "aux", root, "VerbForm=Fin")];
+  leading.forEach((part, index) => {
+    const own = index + 1;
+    const head = part.dep === "pobj" ? own - 1 : part.dep === "conj" ? own + 1 : noun;
+    const posName = part.dep === "prep" ? "ADP" : "NOUN";
+    const tag = part.dep === "prep" ? "IN" : "NN";
+    tokens.push(token(own, part.lemma, part.lemma, posName, tag, part.dep, head, "Number=Sing"));
+  });
+  tokens.push(token(noun, lemma, lemma, pos, pos === "PROPN" ? "NNP" : "NN", "compound", root, "Number=Sing"));
+  tokens.push(token(root, "adjourn", "adjourn", "VERB", "VB", "ROOT", root, "VerbForm=Inf"));
+  tokens.push(token(root + 1, "the", "the", "DET", "DT", "det", root + 2, "Definite=Def|PronType=Art"));
+  tokens.push(token(root + 2, "House", "House", "PROPN", "NNP", "dobj", root, "Number=Sing"));
+  tokens.push(token(root + 3, "?", "?", "PUNCT", ".", "punct", root, "PunctType=Peri"));
+  return tokens;
 }
 
 const light = [
@@ -199,6 +219,38 @@ const questions = [
     token(5, "report", "report", "NOUN", "NN", "dobj", 1, "Number=Sing"),
     token(6, "?", "?", "PUNCT", ".", "punct", 1, "PunctType=Peri"),
   ] },
+  { question: BARE_OFFICE, tokens: compoundBefore("office") },
+  { question: OFFICER, tokens: compoundBefore("officer") },
+  { question: MEMBER_PAPER, tokens: compoundBefore("paper", "NOUN", [{ lemma: "member", dep: "compound" }]) },
+  { question: REVERSED_OFFICE, tokens: compoundBefore("attorney", "NOUN", [{ lemma: "general", dep: "compound" }]) },
+  { question: CONTROLLER, tokens: compoundBefore("general", "NOUN", [{ lemma: "controller", dep: "conj" }, { lemma: "auditor", dep: "compound" }]) },
+  { question: CLERK_OFFICE, tokens: compoundBefore("office", "NOUN", [{ lemma: "clerk", dep: "poss" }]) },
+  { question: PROMOTER_AGENT, tokens: compoundBefore("agent", "NOUN", [{ lemma: "promoter", dep: "poss" }]) },
+  { question: AGENCIES, tokens: compoundBefore("committee", "NOUN", [{ lemma: "agency", dep: "conj" }, { lemma: "officer", dep: "compound" }, { lemma: "of", dep: "prep" }, { lemma: "parliament", dep: "pobj" }]) },
+  { question: TWO_ACTORS, tokens: compoundBefore("minister", "NOUN", [{ lemma: "member", dep: "conj" }]) },
+  { question: BILL_MEMBER, tokens: [
+    token(0, "Does", "do", "AUX", "VBZ", "aux", 3, "VerbForm=Fin"),
+    token(1, "member", "member", "NOUN", "NN", "compound", 2, "Number=Sing"),
+    token(2, "bill", "bill", "NOUN", "NN", "nsubj", 3, "Number=Sing"),
+    token(3, "amend", "amend", "VERB", "VB", "ROOT", 3, "VerbForm=Inf"),
+    token(4, "a", "a", "DET", "DT", "det", 5, "Definite=Ind|PronType=Art"),
+    token(5, "motion", "motion", "NOUN", "NN", "dobj", 3, "Number=Sing"),
+    token(6, "?", "?", "PUNCT", ".", "punct", 3, "PunctType=Peri"),
+  ] },
+  { question: AMENDMENT_NOMINAL, tokens: amendMotion("amendment", "nsubj") },
+  { question: SUSPEND_MEMBER, tokens: [
+    token(0, "Does", "do", "AUX", "VBZ", "aux", 1, "VerbForm=Fin"),
+    token(1, "suspend", "suspend", "VERB", "VB", "ROOT", 1, "VerbForm=Inf"),
+    token(2, "the", "the", "DET", "DT", "det", 3, "Definite=Def|PronType=Art"),
+    token(3, "member", "member", "NOUN", "NN", "dobj", 1, "Number=Sing"),
+    token(4, "from", "from", "ADP", "IN", "prep", 1),
+    token(5, "the", "the", "DET", "DT", "det", 6, "Definite=Def|PronType=Art"),
+    token(6, "service", "service", "NOUN", "NN", "pobj", 4, "Number=Sing"),
+    token(7, "of", "of", "ADP", "IN", "prep", 6),
+    token(8, "the", "the", "DET", "DT", "det", 9, "Definite=Def|PronType=Art"),
+    token(9, "House", "House", "PROPN", "NNP", "pobj", 7, "Number=Sing"),
+    token(10, "?", "?", "PUNCT", ".", "punct", 1, "PunctType=Peri"),
+  ] },
   { question: SHELL, tokens: [
     token(0, "Does", "do", "AUX", "VBZ", "aux", 1, "VerbForm=Fin"),
     token(1, "move", "move", "VERB", "VB", "ROOT", 1, "VerbForm=Inf"),
@@ -286,6 +338,21 @@ test("an active reading with no performer keeps the asked act, and a named misma
       assert.ok(adopted.acts.includes("pa-471"), label);
       assert.equal(adopted.units.includes("SO 251"), false, label);
       assert.ok(read(SHELL).units.includes("SO 49"), label);
+      assert.deepEqual(read(BARE_OFFICE), unnamed, label);
+      assert.deepEqual(read(OFFICER).units, [], label);
+      assert.deepEqual(read(MEMBER_PAPER), unnamed, label);
+      assert.deepEqual(read(REVERSED_OFFICE), unnamed, label);
+      assert.deepEqual(read(CONTROLLER).units, [], label);
+      assert.deepEqual(read(CLERK_OFFICE).units, [], label);
+      assert.deepEqual(read(PROMOTER_AGENT).units, [], label);
+      assert.deepEqual(read(AGENCIES).units, [], label);
+      assert.deepEqual(read(TWO_ACTORS).units, [], label);
+      assert.equal(read(BILL_MEMBER).acts.includes("pa-09"), false, label);
+      assert.equal(read(AMENDMENT_NOMINAL).acts.includes("pa-09"), false, label);
+      const suspended = read(SUSPEND_MEMBER);
+      assert.ok(suspended.acts.includes("pa-386"), label);
+      assert.ok(suspended.units.includes("SO 92"), label);
+      assert.equal(suspended.units.includes("SO 94"), false, label);
     }
     process.env[PARSER_ENV] = "false";
     delete process.env[EXTRA_ENV];

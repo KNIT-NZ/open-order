@@ -6,14 +6,14 @@
  */
 import { readFileSync } from "node:fs";
 import { askedTokens } from "@/lib/ai/ask";
-import { incidentalModifierKinds, incidentalRelations, inflectionOf, proceduralActorHeads, proceduralActorPhrases } from "@/lib/ai/agent";
+import { incidentalModifierKinds, incidentalRelations, inflectionOf, nominalVerb, proceduralActorHeads, proceduralActorPhrases } from "@/lib/ai/agent";
 import inventoryData from "@/lib/ai/procedural-act-inventory.json";
 
 const INCIDENTAL_KIND = new Set<string>(incidentalModifierKinds);
 const INCIDENTAL_RELATION = new Set<string>(incidentalRelations);
 
 export type Modifier = { lemma: string; kind: string; head?: string };
-export type NounPhrase = { text: string; head: string; modifiers: Modifier[] };
+export type NounPhrase = { text: string; head: string; modifiers: Modifier[]; parts?: string[] };
 export type Predicate = { lemma: string; voice: string; polarity: string; tense: string; wrapper?: string; nominal?: string };
 export type Circumstance = {
   relation: string;
@@ -896,7 +896,7 @@ function depPhrase(tokens: DepToken[], head: DepToken): NounPhrase {
       }
     }
   }
-  return { text: head.text, head: depLemma(head), modifiers };
+  return { text: head.text, head: depLemma(head), modifiers, parts: orderedParts(tokens, head) };
 }
 
 function wraps(tok: DepToken): boolean {
@@ -1178,18 +1178,47 @@ function wordParts(word: string): string[] {
   return parts;
 }
 
-function proceduralActor(words: string[]): boolean {
-  const parts = words.flatMap((word) => wordParts(word));
-  if (parts.some((part) => proceduralActorHeads.some((head) => part === head || wordNear(part, head)))) return true;
-  return proceduralActorPhrases.some((phrase) => phrase.length > 1 && phrase.every((part) => parts.some((word) => word === part || wordNear(word, part))));
+function actorInflection(left: string, right: string): boolean {
+  if (!left || !right) return false;
+  if (left === right) return true;
+  return reducedWord(left) === right || reducedWord(right) === left || reducedWord(left) === reducedWord(right);
+}
+
+function orderedParts(tokens: DepToken[], head: DepToken): string[] {
+  const seen = new Set<number>();
+  const take = (tok: DepToken | undefined) => {
+    if (!tok || seen.has(tok.i)) return;
+    seen.add(tok.i);
+    for (const child of depKids(tokens, tok.i)) {
+      if (child.dep === "compound" || child.dep === "amod" || child.dep === "poss" || child.dep === "conj") take(child);
+      if (child.dep === "prep" && depLemma(child) === "of") take(depKids(tokens, child.i).find((item) => item.dep === "pobj" || item.dep === "pcomp"));
+    }
+  };
+  take(head);
+  return tokens.filter((tok) => seen.has(tok.i)).sort((left, right) => left.i - right.i).flatMap((tok) => wordParts(depLemma(tok)));
+}
+
+function actorHead(word: string): boolean {
+  const parts = wordParts(word);
+  if (parts.length > 1) return proceduralActorPhrases.some((phrase) => phrase.length === parts.length && phrase.every((part, index) => actorInflection(part, parts[index] || "")));
+  return proceduralActorHeads.some((head) => actorInflection(head, word));
+}
+
+function storedOffice(parts: string[]): boolean {
+  return proceduralActorPhrases.some((phrase) => phrase.length > 1 && phrase.length === parts.length && phrase.every((part, index) => actorInflection(part, parts[index] || "")));
+}
+
+function proceduralActorPhrase(head: string, parts: string[]): boolean {
+  const sequence = parts.length ? parts : wordParts(head);
+  if (storedOffice(sequence)) return true;
+  return actorHead(head);
 }
 
 function leadingCompound(tokens: DepToken[], root: DepToken): DepToken | undefined {
   if (root.pos !== "VERB" && root.pos !== "AUX") return undefined;
   return depKids(tokens, root.i).find((tok) => {
     if (tok.dep !== "compound" || tok.i >= root.i || (tok.pos !== "NOUN" && tok.pos !== "PROPN")) return false;
-    const attached = depKids(tokens, tok.i).filter((child) => child.dep === "compound" || child.dep === "amod").map((child) => depLemma(child));
-    return proceduralActor([depLemma(tok), ...attached]);
+    return proceduralActorPhrase(depLemma(tok), orderedParts(tokens, tok));
   });
 }
 
@@ -1845,8 +1874,9 @@ function storedPerformer(head: string): boolean {
 }
 
 function frontedAside(reading: Reading): boolean {
-  if (reading.carried || !reading.subject?.head || !reading.objects.length || reading.predicate?.voice !== "active") return false;
-  if (proceduralActor([reading.subject.head, ...contentModifiers(reading.subject)])) return false;
+  if (reading.carried || !reading.subject?.head || !reading.objects.length) return false;
+  const parts = reading.subject.parts ?? wordParts(reading.subject.head);
+  if (proceduralActorPhrase(reading.subject.head, parts)) return false;
   return storedPerformer(reading.subject.head);
 }
 
@@ -2247,7 +2277,7 @@ type LoosePhrase = {
   text?: string;
   kind?: string;
   lemma?: string;
-  predicate?: { lemma?: string };
+  predicate?: { lemma?: string; surface?: string };
   modifiers?: LoosePhrase[];
   noun_phrases?: LoosePhrase[];
 };
@@ -2257,8 +2287,8 @@ type LooseReading = {
   predicate?: { lemma?: string };
   subject?: LoosePhrase | null;
   objects?: LoosePhrase[];
-  circumstances?: { relation?: string; text?: string; predicate?: { lemma?: string } }[];
-  coordinated?: { lemma?: string; predicate?: { lemma?: string } }[];
+  circumstances?: { relation?: string; text?: string; predicate?: { lemma?: string; surface?: string } }[];
+  coordinated?: { lemma?: string; predicate?: { lemma?: string; surface?: string } }[];
 };
 
 function samePredicate(left: string, right: string): boolean {
@@ -2319,7 +2349,7 @@ function blankSpan(text: string, span: string): string {
 }
 
 function withoutIncidental(reading: LooseReading, quotes: string[]): string {
-  let text = (reading.text || "").toLowerCase();
+  let text = blankRelatives(reading.text || "");
   const walk = (phrase: LoosePhrase | undefined) => {
     if (!phrase) return;
     if (phrase.kind && INCIDENTAL_KIND.has(phrase.kind) && !insideQuote(phrase.text || "", quotes)) text = blankSpan(text, phrase.text || "");
@@ -2333,27 +2363,73 @@ function withoutIncidental(reading: LooseReading, quotes: string[]): string {
   return text;
 }
 
-function followingPredicates(text: string, catalog: Catalog): string[] {
-  const words = splitWords(text);
-  const found: string[] = [];
-  for (let index = 0; index < words.length - 1; index += 1) {
-    if (words[index] !== "and" && words[index] !== "to") continue;
-    const form = words[index + 1] || "";
-    const cited = inflectionOf(form);
-    if (cited && catalog.predicates.has(cited)) {
-      found.push(cited);
-      continue;
-    }
-    if (catalog.predicates.has(form)) {
-      found.push(form);
-      continue;
-    }
-    for (const predicate of catalog.predicates) {
-      if (near(form, predicate) || wordNear(form, predicate)) {
-        found.push(predicate);
-        break;
+function blankRelatives(text: string): string {
+  const marks = [" which ", " who ", " whom ", " whose "];
+  let out = text.toLowerCase();
+  let cursor = 0;
+  while (cursor < out.length) {
+    let at = -1;
+    let length = 0;
+    for (const mark of marks) {
+      const found = out.indexOf(mark, cursor);
+      if (found >= 0 && (at < 0 || found < at)) {
+        at = found;
+        length = mark.length;
       }
     }
+    if (at < 0) break;
+    let end = out.length;
+    for (const boundary of [",", ";", "\n", " that "]) {
+      const found = out.indexOf(boundary, at + length);
+      if (found >= 0 && found < end) end = found;
+    }
+    out = out.slice(0, at) + " ".repeat(end - at) + out.slice(end);
+    cursor = end;
+  }
+  return out;
+}
+
+function insideRelative(text: string, surface: string): boolean {
+  const words = surface.toLowerCase().split(" ").filter((word) => word);
+  const needle = words[words.length - 1] || "";
+  if (!needle) return false;
+  const original = text.toLowerCase();
+  const blank = blankRelatives(text);
+  let seen = false;
+  let cursor = 0;
+  while (cursor < original.length) {
+    const at = original.indexOf(needle, cursor);
+    if (at < 0) break;
+    seen = true;
+    if (blank.slice(at, at + needle.length).trim() !== "") return false;
+    cursor = at + needle.length;
+  }
+  return seen;
+}
+
+function contentThat(text: string): boolean {
+  const body = folded(text);
+  if (!body.startsWith("that ")) return false;
+  if (body.includes(" which ") || body.includes(" who ") || body.includes(" whom ")) return false;
+  const first = body.slice(5).split(" ")[0] || "";
+  return first !== "is" && first !== "are" && first !== "was" && first !== "were" && first !== "be" && first !== "been" && first !== "being" && first !== "has" && first !== "have" && first !== "had";
+}
+
+function inflectedPredicate(form: string, catalog: Catalog): string {
+  const cited = inflectionOf(form);
+  if (cited && catalog.predicates.has(cited)) return cited;
+  if (!(form.endsWith("ing") || form.endsWith("ed") || form.endsWith("en"))) return "";
+  for (const predicate of catalog.predicates) {
+    if (form !== predicate && samePredicate(form, predicate)) return predicate;
+  }
+  return "";
+}
+
+function followingPredicates(text: string, catalog: Catalog): string[] {
+  const found: string[] = [];
+  for (const form of splitWords(text)) {
+    const predicate = inflectedPredicate(form, catalog);
+    if (predicate) found.push(predicate);
   }
   return found;
 }
@@ -2361,26 +2437,32 @@ function followingPredicates(text: string, catalog: Catalog): string[] {
 function carriedPredicates(reading: LooseReading, catalog: Catalog): string[] {
   const quotes = quoteInteriors(reading.text || "");
   const found: string[] = [];
+  const text = reading.text || "";
+  const keep = (lemma?: string, surface?: string) => {
+    if (!lemma) return;
+    if (insideRelative(text, surface || lemma)) return;
+    found.push(lemma);
+  };
   const walk = (phrase: LoosePhrase | undefined) => {
     if (!phrase) return;
     const quoted = insideQuote(phrase.text || "", quotes);
-    const incidental = Boolean(phrase.kind && INCIDENTAL_KIND.has(phrase.kind) && !quoted);
-    if (!incidental && phrase.predicate?.lemma) found.push(phrase.predicate.lemma);
+    const thatContent = contentThat(phrase.text || "");
+    const incidental = Boolean(phrase.kind && INCIDENTAL_KIND.has(phrase.kind) && !quoted && !thatContent);
+    if (!incidental) keep(phrase.predicate?.lemma, phrase.predicate?.surface || phrase.lemma);
     if (!incidental) for (const child of phrase.modifiers ?? []) walk(child);
-    if (!incidental) for (const noun of phrase.noun_phrases ?? []) if (noun.predicate?.lemma) found.push(noun.predicate.lemma);
+    if (!incidental) for (const noun of phrase.noun_phrases ?? []) if (noun.predicate?.lemma) keep(noun.predicate.lemma);
   };
   if (reading.subject) for (const modifier of reading.subject.modifiers ?? []) walk(modifier);
   for (const object of reading.objects ?? []) {
-    if (object.predicate?.lemma) found.push(object.predicate.lemma);
+    keep(object.predicate?.lemma, object.predicate?.surface);
     for (const modifier of object.modifiers ?? []) walk(modifier);
   }
   for (const item of reading.circumstances ?? []) {
     if (INCIDENTAL_RELATION.has(item.relation || "")) continue;
-    if (item.predicate?.lemma) found.push(item.predicate.lemma);
+    keep(item.predicate?.lemma, item.predicate?.surface);
   }
   for (const item of reading.coordinated ?? []) {
-    const lemma = item.predicate?.lemma || item.lemma;
-    if (lemma) found.push(lemma);
+    keep(item.predicate?.lemma || item.lemma, item.predicate?.surface);
   }
   found.push(...followingPredicates(withoutIncidental(reading, quotes), catalog));
   return found;
@@ -2390,6 +2472,8 @@ function nominalCarrier(reading: FrozenReading | undefined, predicates: string[]
   const known = new Set(predicates);
   const heads = [reading?.subject?.head, ...(reading?.objects ?? []).map((object) => object.head)].filter((head): head is string => Boolean(head));
   return heads.some((head) => {
+    const listed = nominalVerb(head);
+    if (listed && predicates.some((predicate) => predicate === listed || samePredicate(predicate, listed))) return true;
     const verb = deverbal(head, known);
     return Boolean(verb && predicates.some((predicate) => predicate === verb || near(predicate, verb)));
   });
@@ -2522,10 +2606,11 @@ function namedPerformer(reading: Reading): string {
 }
 
 function readingVetoes(reading: Reading, row: FrozenRow, decided: FrozenReading, catalog: Catalog, asked: string): boolean {
-  if (readingBlocked(reading, row, decided, catalog, asked)) return true;
   const performer = namedPerformer(reading);
-  if (performer && !actorAllows(reading, row, catalog, asked, true)) return true;
-  return false;
+  const mismatch = Boolean(performer && !actorAllows(reading, row, catalog, asked, true));
+  if (!readingExpresses(reading, asked, catalog)) return conflicts(reading, row.setting ?? null, row.act_id, catalog) || mismatch;
+  if (readingBlocked(reading, row, decided, catalog, asked)) return true;
+  return mismatch;
 }
 
 function decidesReading(reading: Reading, row: FrozenRow, decided: FrozenReading, catalog: Catalog, asked: string, allowUnnamed = true): boolean {
