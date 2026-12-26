@@ -5,10 +5,9 @@
  * The module is reached only from the selector-on path.
  */
 import { readFileSync } from "node:fs";
-import { actorHead, dutyCatalog, eventMarkers, limitingCondition, matchingOffice, officeLinks, officeWords, permissionMarkers, proceduralActorCatalog, sameLemma, subsequentMarkers, surfaceMarkers } from "@/lib/ai/agent";
+import { dutyCatalog, eventMarkers, limitingCondition, matchingOffice, officeLinks, officeWords, permissionMarkers, proceduralActorCatalog, sameLemma, storedPlaces, subsequentMarkers, surfaceMarkers } from "@/lib/ai/agent";
 import { askedTokens } from "@/lib/ai/ask";
 import { incidentalModifierKinds, incidentalRelations, inflectionOf, nominalVerb, proceduralActorHeads, proceduralActorPhrases } from "@/lib/ai/agent";
-import { storedPlaces } from "@/lib/ai/forum-places";
 import inventoryData from "@/lib/ai/procedural-act-inventory.json";
 
 const INCIDENTAL_KIND = new Set<string>(incidentalModifierKinds);
@@ -1322,7 +1321,7 @@ function subordinateEvent(tokens: DepToken[], predicate: DepToken): boolean {
       const mark = clauseMark(tokens, current);
       if (eventMarkers.some((word) => word === mark)) return true;
     }
-    const parent = tokens[current.head];
+    const parent: DepToken | undefined = tokens[current.head];
     if (!parent || parent.i === current.i) break;
     current = parent;
   }
@@ -1415,7 +1414,7 @@ function depSubject(tokens: DepToken[], predicate: DepToken, root: DepToken, nor
   return depKids(tokens, predicate.i).find((tok) => tok.dep === "nsubj" || tok.dep === "nsubjpass")
     || depKids(tokens, root.i).find((tok) => tok.dep === "nsubj" || tok.dep === "nsubjpass")
     || (predicate.pos === "NOUN" ? depKids(tokens, predicate.i).find((tok) => tok.dep === "compound" && (tok.pos === "NOUN" || tok.pos === "PROPN")) : undefined)
-    || leadingCompound(tokens, root);
+    || (normalize ? leadingCompound(tokens, root) : undefined);
 }
 
 function wordParts(word: string): string[] {
@@ -1819,7 +1818,7 @@ function depCircumstances(tokens: DepToken[], predicate: DepToken, root: DepToke
   const out: Circumstance[] = [];
   const host = tokens[predicate.head];
   const prep = host ? tokens[host.head] : undefined;
-  if (placedVoteNoun(tokens, host, catalog) && (predicate.dep === "acl" || predicate.dep === "relcl") && opensAsking(tokens, host, predicate, catalog)) {
+  if (prep && host && placedVoteNoun(tokens, host, catalog) && (predicate.dep === "acl" || predicate.dep === "relcl") && opensAsking(tokens, host, predicate, catalog)) {
     const placed = placedVote(tokens, host, catalog, true);
     const phrase = depPhrase(tokens, host);
     out.push({
@@ -2107,7 +2106,7 @@ function depReading(tokens: DepToken[], root: DepToken, catalog: Catalog, normal
         found = current;
         break;
       }
-      const parent = tokens[current.head];
+      const parent: DepToken | undefined = tokens[current.head];
       if (!parent || parent.i === current.i) break;
       current = parent;
     }
@@ -2135,7 +2134,9 @@ function depReading(tokens: DepToken[], root: DepToken, catalog: Catalog, normal
     const direct = depForum(phrase, catalog, resolveBare);
     if (direct) return direct;
     for (const modifier of phrase.modifiers) {
-      const forum = attachmentForum(modifier, catalog, resolveBare);
+      const forum = resolveBare
+        ? attachmentForum(modifier, catalog, resolveBare)
+        : depForum({ text: modifier.lemma, head: modifier.lemma, modifiers: phrase.modifiers.filter((item) => item !== modifier) }, catalog, false);
       if (forum) return forum;
     }
     return null;
@@ -2307,8 +2308,7 @@ function readQuestion(text: string): Reading[] {
       reading.openForum = true;
     }
   }
-  const parserMissed = !tokens && !committed && process.env.OPEN_ORDER_AUTHORITY_RECOVERY === "1";
-  if (!parserMissed) readingCache.set(text, readings);
+  if (tokens || committed) readingCache.set(text, readings);
   return readings;
 }
 
@@ -2898,8 +2898,9 @@ function blankRelatives(text: string): string {
         length = mark.length;
       }
     }
-    const that = out.indexOf(" that ", cursor);
-    if (that >= 0 && !contentThat(out.slice(that + 1)) && (at < 0 || that < at)) {
+    let that = out.indexOf(" that ", cursor);
+    while (that >= 0 && contentThat(out.slice(that + 1))) that = out.indexOf(" that ", that + 6);
+    if (that >= 0 && (at < 0 || that < at)) {
       at = that;
       length = 6;
     }
@@ -2938,8 +2939,9 @@ function contentThat(text: string): boolean {
   if (!body.startsWith("that ")) return false;
   if (body.includes(" which ") || body.includes(" who ") || body.includes(" whom ")) return false;
   const words = body.slice(5).split(" ").filter((word) => word);
-  if (RELATIVE_AUX.has(words[0] || "")) return false;
-  return words.indexOf("be") > 0;
+  const beAt = words.indexOf("be");
+  if (beAt <= 0) return false;
+  return !words.slice(0, beAt).some((word) => RELATIVE_AUX.has(word));
 }
 
 function inflectedPredicate(form: string, catalog: Catalog): string {
@@ -2954,16 +2956,12 @@ function inflectedPredicate(form: string, catalog: Catalog): string {
 
 function storedNoun(reading: LooseReading): Set<string> {
   const nouns = new Set<string>();
-  const walk = (phrase: LoosePhrase | undefined) => {
-    if (!phrase) return;
-    if (phrase.head) nouns.add(phrase.head);
-    if (phrase.lemma) nouns.add(phrase.lemma);
-    for (const child of phrase.modifiers ?? []) walk(child);
-    for (const noun of phrase.noun_phrases ?? []) walk(noun);
+  const take = (phrase: LoosePhrase | undefined) => {
+    if (phrase?.head) nouns.add(phrase.head);
   };
-  walk(reading.subject || undefined);
-  for (const object of reading.objects ?? []) walk(object);
-  for (const item of reading.circumstances ?? []) for (const noun of item.noun_phrases ?? []) walk(noun);
+  take(reading.subject || undefined);
+  for (const object of reading.objects ?? []) take(object);
+  for (const item of reading.circumstances ?? []) for (const noun of item.noun_phrases ?? []) take(noun);
   return nouns;
 }
 
@@ -3141,7 +3139,7 @@ function readingBlocked(reading: Reading, row: FrozenRow, decided: FrozenReading
   if (inCourseWithheld(reading, row, catalog)) return true;
   if (specialHeadMissing(reading, row, decided, catalog, asked)) return true;
   if (limitingHeadMissing(reading, row, decided, catalog)) return true;
-  if (!pointsAgree(reading, decided, row.deontic || "", row, catalog, asked)) return true;
+  if (!pointsAgree(reading, decided, row.deontic || "", row, catalog, asked) && !classSubjectAllows(reading, row)) return true;
   if (conflicts(reading, row.setting ?? null, row.act_id, catalog, row)) return true;
   if (conductClosed(reading, row, catalog)) return true;
   const allowed = decided.forums?.length ? decided.forums : decided.forum ? [decided.forum] : [];
@@ -3165,9 +3163,19 @@ function readingVetoes(reading: Reading, row: FrozenRow, decided: FrozenReading,
   return mismatch;
 }
 
+function classSubjectAllows(reading: Reading, row: FrozenRow): boolean {
+  const decided = row.decides?.reading;
+  if (!decided || !ordinaryPlural(decided)) return false;
+  const performer = reading.subject?.head || "";
+  const stored = decided.subject?.head || "";
+  if (!performer || !stored || sameLemma(performer, stored)) return false;
+  return proceduralActorHeads.some((head) => sameLemma(head, performer));
+}
+
 function decidesReading(reading: Reading, row: FrozenRow, decided: FrozenReading, catalog: Catalog, asked: string, allowUnnamed = true): boolean {
   if (readingBlocked(reading, row, decided, catalog, asked)) return false;
-  return actorAllows(reading, row, catalog, asked, allowUnnamed);
+  if (actorAllows(reading, row, catalog, asked, allowUnnamed)) return true;
+  return classSubjectAllows(reading, row) && readingExpresses(reading, asked, catalog);
 }
 
 function recipientDiffers(reading: Reading, row: FrozenRow, catalog: Catalog): boolean {
@@ -3328,7 +3336,7 @@ function infinitiveLimits(item: Circumstance, reading: Reading, decided: FrozenR
   if (stored && !sameLemma(stored, verb) && !catalog.predicates.has(stored) && !LIGHT.has(stored) && isContentWord(stored, catalog)) return true;
   if (isKindOf(rowAct, asked, catalog.containing) && actMentions(rowAct, verb, catalog) && !actMentions(asked, verb, catalog)) return true;
   if (sameLemma(verb, decided.predicate?.lemma || "")) return false;
-  if (catalog.predicates.has(verb)) return true;
+  if (catalog.predicates.has(verb)) return contentHeads(item).some((head) => !actorHead(head));
   return termNames(verb, catalog, rowAct);
 }
 
@@ -3355,13 +3363,20 @@ function limitingMeans(item: Circumstance): boolean {
   return contentHeads(item).some((head) => limitingCondition(head));
 }
 
-function ordinaryMeans(item: Circumstance, lists: ComplementLists): boolean {
+function continuedName(head: string, decided: FrozenReading | undefined): boolean {
+  const body = (decided?.text || "").toLowerCase();
+  const at = body.indexOf(head);
+  if (at < 0) return false;
+  return body.startsWith(" and ", at + head.length);
+}
+
+function ordinaryMeans(item: Circumstance, lists: ComplementLists, decided: FrozenReading | undefined): boolean {
   if (limitingMeans(item)) return false;
   if (!listed(item.relation, lists.means) && !listed(item.relation, lists.manner)) return false;
   if (item.predicate?.tense === "infinitive") return false;
   const heads = contentHeads(item);
   if (!heads.length) return false;
-  if (heads.some((head) => officeLead(head))) return false;
+  if (heads.some((head) => officeLead(head) || continuedName(head, decided))) return false;
   if ((item.noun_phrases ?? []).some((phrase) => matchingOffice(officeWords(`${phrase.text || ""} ${phrase.head}`)))) return false;
   return heads.every((head) => !actorHead(head));
 }
@@ -3432,7 +3447,7 @@ function ordinaryComplement(item: Circumstance, decided: FrozenReading, reading:
   if (ordinaryTime(item, catalog, lists)) return true;
   if (ordinaryPurpose(item, reading, decided, catalog, lists, rowAct, asked)) return true;
   if (ordinaryAgent(item, decided, catalog, lists, asked, rowAct)) return true;
-  if (ordinaryMeans(item, lists)) return true;
+  if (ordinaryMeans(item, lists, decided)) return true;
   if (ordinaryPlace(item, catalog, lists)) return true;
   if (ordinaryDestination(item, lists)) return true;
   return restatesAct(item, reading);
@@ -3459,7 +3474,10 @@ function complementRole(item: Circumstance, catalog: Catalog, lists: ComplementL
 }
 
 function phrasePerformer(text: string, head: string, modifiers: Modifier[] = []): string {
-  const words = officeWords(`${text} ${modifiers.map((item) => item.lemma).join(" ")} ${head}`);
+  const surface = officeWords(text);
+  const extra = officeWords(modifiers.map((item) => item.lemma).join(" "));
+  const covered = extra.every((word) => surface.includes(word));
+  const words = covered && surface.length ? surface : officeWords(`${modifiers.map((item) => item.lemma).join(" ")} ${text || head}`);
   if (matchingOffice(words)) return words.join(" ");
   return actorHead(head) ? head : "";
 }
@@ -3601,6 +3619,7 @@ function specialHeadMissing(reading: Reading, row: FrozenRow, decided: FrozenRea
       return true;
     }
   }
+  if (questionPerformers(reading).some((performer) => matchingOffice(officeWords(performer))) && exclusiveSubjectBlocks(reading, decided, catalog, row)) return true;
   if (!excused || !lists) return false;
   if (modifierOfficeMissing(reading, decided, catalog, lists) && differentPerformer(reading, decided)) return true;
   return exclusiveSubjectBlocks(reading, decided, catalog, row) || narrowedBearer(reading, row, decided, catalog, asked);
@@ -3737,8 +3756,21 @@ function conflicts(question: Reading, setting: FrozenSetting, actId: string, cat
   if (question.openForum) {
     const extra = question.circumstances.filter((scene) => scene.unlisted);
     const heads = extra.flatMap((scene) => scene.noun_phrases.map((phrase) => phrase.head)).filter((head) => head);
-    const body = `${row?.decides?.reading?.text || ""} ${(row?.decides?.reading?.circumstances ?? []).flatMap((scene) => (scene.noun_phrases ?? []).map((phrase) => phrase.head)).join(" ")}`.toLowerCase();
-    if (extra.length && (!heads.length || heads.some((head) => !body.includes(head)))) return true;
+    const body = `${row?.decides?.reading?.text || ""} ${(row?.decides?.reading?.circumstances ?? []).flatMap((scene) => (scene.noun_phrases ?? []).map((phrase) => phrase.head)).join(" ")} ${catalog.terms.filter((term) => term.actId === row?.act_id).map((term) => term.termText).join(" ")}`.toLowerCase();
+    const wholeWord = (head: string) => {
+      let cursor = 0;
+      while (cursor < body.length) {
+        const at = body.indexOf(head, cursor);
+        if (at < 0) return false;
+        const before = at === 0 || body.charCodeAt(at - 1) < 97 || body.charCodeAt(at - 1) > 122;
+        const afterAt = at + head.length;
+        const after = afterAt >= body.length || body.charCodeAt(afterAt) < 97 || body.charCodeAt(afterAt) > 122;
+        if (before && after) return true;
+        cursor = afterAt;
+      }
+      return false;
+    };
+    if (extra.length && (!heads.length || heads.some((head) => !wholeWord(head)))) return true;
   }
   if (!setting?.reading) return false;
   if (setting.reading.voteKind && setting.reading.voteKind !== catalog.genericVote && setting.reading.voteKind !== question.voteKind) {

@@ -535,8 +535,10 @@ test("a forum phrase keeps the act unless its stored forum contradicts", () => {
     process.env[EXTRA_ENV] = path;
     const modes = parserReady(parser || "python3") ? [undefined, "false"] : ["false"];
     for (const mode of modes) {
-      if (mode === undefined) delete process.env[PARSER_ENV];
-      else process.env[PARSER_ENV] = mode;
+      if (mode === undefined) {
+        if (parser === undefined) delete process.env[PARSER_ENV];
+        else process.env[PARSER_ENV] = parser;
+      } else process.env[PARSER_ENV] = mode;
       const plain = read(DEBATE);
       assert.deepEqual(plain.acts, ["pa-125"], mode ?? "parser");
       assert.deepEqual(plain.units, ["SO 127"], mode ?? "parser");

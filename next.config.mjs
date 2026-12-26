@@ -3,7 +3,7 @@ const nextConfig = {
   reactStrictMode: true,
   // The answer route shells out to the vendored P807CQ tree. Trace it into the server bundle.
   outputFileTracingIncludes: {
-    "/api/ai/answer": ["./lib/p807cq/**/*", "./vendor/p807cq/**/*"],
+    "/api/ai/answer": ["./lib/p807cq/**/*", "./vendor/p807cq/**/*", "./lib/ai/dependency_parser.py", "./vendor/spacy-3.8.21/**/*", "./vendor/cpython-3.13/**/*"],
   },
 }
 

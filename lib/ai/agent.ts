@@ -5,6 +5,7 @@ import forms from "@/lib/ai/inflections.json";
 import links from "@/lib/ai/office-links.json";
 import markers from "@/lib/ai/role-markers.json";
 import nominals from "@/lib/ai/nominal-forms.json";
+import { storedPlaces as placeCatalog } from "@/lib/ai/forum-places";
 
 type ActorList = { heads: string[]; phrases: string[][] };
 type ComplementList = { condition?: string[] };
@@ -28,6 +29,7 @@ export type DutyCatalog = {
 export const proceduralActorCatalog = actors as ProceduralActorCatalog;
 export const dutyCatalog = duty as DutyCatalog;
 export const officeLinks = links as readonly (readonly string[])[];
+export const storedPlaces: readonly string[] = placeCatalog;
 export const proceduralActorHeads: readonly string[] = actors.heads;
 export const proceduralActorPhrases: readonly (readonly string[])[] = actors.phrases;
 export const subsequentMarkers: readonly string[] = markerList.subsequent ?? [];

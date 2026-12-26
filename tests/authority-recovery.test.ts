@@ -1838,7 +1838,7 @@ test("selector-on resolution and the recovery decision do not match raw text", (
   const catchesOccurrence = (body: string, where: string) => {
     for (const word of occurrence) if (new RegExp(`\\b${word}\\b`).test(body)) assert.equal(false, true, `${where} ${word}`);
   };
-  const knownFile = (body: string) => ["procedural-act-inventory.json", "structured-authority.json", "question-dependencies.json", "ordinary-complement.json", "role-markers.json", "inflections.json", "nominal-forms.json", "office-links.json", "responsibility.json", "procedural-actors.json"].some((name) => body === name || body.endsWith(`/${name}`));
+  const knownFile = (body: string) => ["procedural-act-inventory.json", "structured-authority.json", "question-dependencies.json", "ordinary-complement.json", "role-markers.json", "inflections.json", "nominal-forms.json", "office-links.json", "responsibility.json", "procedural-actors.json", "forum-places.json"].some((name) => body === name || body.endsWith(`/${name}`));
   if (structured.includes("fromCharCode") || structured.includes("fromCodePoint") || identity.includes("fromCodePoint")) assert.equal(false, true, "character codes");
   for (const body of literals(structured)) {
     if (knownFile(body)) continue;

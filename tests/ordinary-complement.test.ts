@@ -372,6 +372,27 @@ const supplied: Expectation[] = [
     token(6, "by", "by", "ADP", "IN", "agent", 4), token(7, "a", "a", "DET", "DT", "det", 8),
     token(8, "member", "member", "NOUN", "NN", "pobj", 6),
   ] },
+  { question: "May the sitting be adjourned with the leave of the House?", label: "28/8", governs: false, tokens: [
+    token(0, "May", "may", "AUX", "MD", "aux", 4), token(1, "the", "the", "DET", "DT", "det", 2),
+    token(2, "sitting", "sitting", "NOUN", "NN", "nsubjpass", 4), token(3, "be", "be", "AUX", "VB", "auxpass", 4),
+    token(4, "adjourned", "adjourn", "VERB", "VBN", "ROOT", 4), token(5, "with", "with", "ADP", "IN", "prep", 4),
+    token(6, "the", "the", "DET", "DT", "det", 7), token(7, "leave", "leave", "NOUN", "NN", "pobj", 5),
+    token(8, "of", "of", "ADP", "IN", "prep", 7), token(9, "the", "the", "DET", "DT", "det", 10),
+    token(10, "House", "house", "PROPN", "NNP", "pobj", 8),
+  ] },
+  { question: "May the sitting be adjourned to the end?", label: "SO 48", governs: false, tokens: [
+    token(0, "May", "may", "AUX", "MD", "aux", 4), token(1, "the", "the", "DET", "DT", "det", 2),
+    token(2, "sitting", "sitting", "NOUN", "NN", "nsubjpass", 4), token(3, "be", "be", "AUX", "VB", "auxpass", 4),
+    token(4, "adjourned", "adjourn", "VERB", "VBN", "ROOT", 4), token(5, "to", "to", "ADP", "IN", "prep", 4),
+    token(6, "the", "the", "DET", "DT", "det", 7), token(7, "end", "end", "NOUN", "NN", "pobj", 5),
+  ] },
+  { question: "May a bill be read upon the third reading?", label: "SO 336", governs: false, tokens: [
+    token(0, "May", "may", "AUX", "MD", "aux", 4), token(1, "a", "a", "DET", "DT", "det", 2),
+    token(2, "bill", "bill", "NOUN", "NN", "nsubjpass", 4), token(3, "be", "be", "AUX", "VB", "auxpass", 4),
+    token(4, "read", "read", "VERB", "VBN", "ROOT", 4), token(5, "upon", "upon", "ADP", "IN", "prep", 4),
+    token(6, "the", "the", "DET", "DT", "det", 8), token(7, "third", "third", "ADJ", "JJ", "amod", 8),
+    token(8, "reading", "reading", "NOUN", "NN", "pobj", 5),
+  ] },
   { question: "May a member move a motion to change a Vote?", label: "SO 347", governs: true, tokens: [
     token(0, "May", "may", "AUX", "MD", "aux", 3), token(1, "a", "a", "DET", "DT", "det", 2),
     token(2, "member", "member", "NOUN", "NN", "nsubj", 3), token(3, "move", "move", "VERB", "VB", "ROOT", 3),

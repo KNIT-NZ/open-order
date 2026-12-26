@@ -79,6 +79,8 @@ const FRONT_COPIED = "Synthetic amendment is amended a motion?";
 const CONTENT_ORDER = "Synthetic does order strangers to withdraw?";
 const HOUSE_PAPER = "Synthetic house paper adjourn the House?";
 const EXERCISE_PROXY = "Synthetic does exercise a proxy?";
+const RELATIVE_SITTING = "Synthetic does participate a sitting?";
+const RELATIVE_REFER = "Synthetic does refer a bill for consideration in detail?";
 
 function compoundBefore(lemma: string, pos = "NOUN", leading: { lemma: string; dep: string }[] = []): Token[] {
   const noun = 1 + leading.length;
@@ -315,6 +317,24 @@ const questions = [
     token(3, "proxy", "proxy", "NOUN", "NN", "dobj", 1, "Number=Sing"),
     token(4, "?", "?", "PUNCT", ".", "punct", 1, "PunctType=Peri"),
   ] },
+  { question: RELATIVE_SITTING, tokens: [
+    token(0, "Does", "do", "AUX", "VBZ", "aux", 1, "VerbForm=Fin"),
+    token(1, "participate", "participate", "VERB", "VB", "ROOT", 1, "VerbForm=Inf"),
+    token(2, "a", "a", "DET", "DT", "det", 3, "Definite=Ind|PronType=Art"),
+    token(3, "sitting", "sitting", "NOUN", "NN", "dobj", 1, "Number=Sing"),
+    token(4, "?", "?", "PUNCT", ".", "punct", 1, "PunctType=Peri"),
+  ] },
+  { question: RELATIVE_REFER, tokens: [
+    token(0, "Does", "do", "AUX", "VBZ", "aux", 1, "VerbForm=Fin"),
+    token(1, "refer", "refer", "VERB", "VB", "ROOT", 1, "VerbForm=Inf"),
+    token(2, "a", "a", "DET", "DT", "det", 3, "Definite=Ind|PronType=Art"),
+    token(3, "bill", "bill", "NOUN", "NN", "dobj", 1, "Number=Sing"),
+    token(4, "for", "for", "ADP", "IN", "prep", 1),
+    token(5, "consideration", "consideration", "NOUN", "NN", "pobj", 4, "Number=Sing"),
+    token(6, "in", "in", "ADP", "IN", "prep", 1),
+    token(7, "detail", "detail", "NOUN", "NN", "pobj", 6, "Number=Sing"),
+    token(8, "?", "?", "PUNCT", ".", "punct", 1, "PunctType=Peri"),
+  ] },
   { question: CONTENT_ORDER, tokens: [
     token(0, "Does", "do", "AUX", "VBZ", "aux", 1, "VerbForm=Fin"),
     token(1, "order", "order", "VERB", "VB", "ROOT", 1, "VerbForm=Inf"),
@@ -357,8 +377,10 @@ test("an active reading with no performer keeps the asked act, and a named misma
     process.env[EXTRA_ENV] = path;
     const modes = parserReady(parser || "python3") ? [undefined, "false"] : ["false"];
     for (const mode of modes) {
-      if (mode === undefined) delete process.env[PARSER_ENV];
-      else process.env[PARSER_ENV] = mode;
+      if (mode === undefined) {
+        if (parser === undefined) delete process.env[PARSER_ENV];
+        else process.env[PARSER_ENV] = parser;
+      } else process.env[PARSER_ENV] = mode;
       const label = mode ?? "parser";
       const named = read(NAMED);
       assert.deepEqual(named.acts, ["pa-01"], label);
@@ -434,6 +456,12 @@ test("an active reading with no performer keeps the asked act, and a named misma
       assert.ok(read(CONTENT_ORDER).units.includes("SO 42"), label);
       assert.ok(read(HOUSE_PAPER).acts.includes("pa-01"), label);
       assert.equal(read(EXERCISE_PROXY).units.includes("SO 152"), false, label);
+      const participated = read(RELATIVE_SITTING);
+      assert.ok(participated.acts.includes("pa-354"), label);
+      assert.equal(participated.units.includes("SO 38A"), false, label);
+      const referred = read(RELATIVE_REFER);
+      assert.ok(referred.acts.includes("pa-516"), label);
+      assert.equal(referred.units.includes("SO 318A"), false, label);
     }
     process.env[PARSER_ENV] = "false";
     delete process.env[EXTRA_ENV];
