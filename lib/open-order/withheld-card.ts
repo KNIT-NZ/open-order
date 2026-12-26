@@ -7,6 +7,7 @@ import { COVERAGE_STATEMENT_LINES } from "@/lib/open-order/corrections-wording";
 import {
   CONTENT_NOUNS,
   COORDINATING_CONJUNCTIONS,
+  COORDINATING_EXPRESSIONS,
   DEMONSTRATIVE_RELATIVE,
   EXCLUSION_MARKERS,
   FRONT_CLAUSE_MARKERS,
@@ -147,8 +148,14 @@ function isPreposition(word: string): boolean {
   return PREPOSITIONS.includes(fold(word));
 }
 
+/** A capital SO, SOs, SR or SRs is the held abbreviation, not the conjunction. */
+function isHeldAbbreviation(word: string): boolean {
+  return UNNUMBERED_HELD_SOURCES.some((name) => name === word);
+}
+
 function isConjunction(word: string, text = "", at = 0): boolean {
   if (!CONJUNCTIONS.includes(fold(word))) return false;
+  if (isHeldAbbreviation(word)) return false;
   // "SO 84" is a citation, not the conjunction "so".
   if (fold(word) === "so" && /\s+\d/.test(text.slice(at, at + 6))) return false;
   return true;
@@ -232,14 +239,43 @@ function introducedByExclusion(text: string, askIndex: number): boolean {
   return EXCLUSION_MARKERS.some((marker) => new RegExp(String.raw`\b${marker.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\b`, "i").test(sentence));
 }
 
+function isNegationToken(word: string): boolean {
+  if (/n't/i.test(word)) return true;
+  const token = fold(word);
+  return NEGATION_WORDS.some((negation) => negation === token);
+}
+
+function isAuxiliary(word: string): boolean {
+  return AUXILIARIES.includes(fold(word));
+}
+
 function hasNegation(text: string): boolean {
-  if (/n't/i.test(text)) return true;
-  return NEGATION_WORDS.some((word) => new RegExp(String.raw`\b${word}\b`, "i").test(text));
+  return tokensOf(text).some((token) => isNegationToken(token.word));
+}
+
+/**
+ * The fronted clause ends at its own predicate: auxiliary or negation, then one word.
+ * A negation after that predicate belongs to the later ask.
+ */
+function frontClauseCut(clause: string): number | null {
+  const tokens = tokensOf(clause);
+  if (tokens.length < 2) return null;
+  let index = 1;
+  while (index < tokens.length && !isAuxiliary(tokens[index].word) && !isNegationToken(tokens[index].word)) index += 1;
+  if (index >= tokens.length) return null;
+  if (isAuxiliary(tokens[index].word)) {
+    index += 1;
+    if (index < tokens.length && isNegationToken(tokens[index].word)) index += 1;
+  } else {
+    index += 1;
+  }
+  if (index >= tokens.length) return null;
+  return tokens[index].end;
 }
 
 /**
  * Negation belongs to the ask itself. not, never, cannot and n't inside an earlier subordinate
- * clause do not count. That clause ends where the later ask begins, with or without a comma.
+ * clause do not count. That clause ends at its own predicate. A negation between the clause and the ask is kept.
  */
 function negationGoverns(text: string, askIndex: number): boolean {
   if (doNotGoverns(text, askIndex) || introducedByExclusion(text, askIndex)) return true;
@@ -250,9 +286,11 @@ function negationGoverns(text: string, askIndex: number): boolean {
     before = before.replace(new RegExp(String.raw`\b(?:${sub})\b[^,]*,\s*`, "gi"), " ");
     const front = FRONT_CLAUSE_MARKERS.map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
     const trailing = before.match(new RegExp(String.raw`\b(?:${front})\b[^,]*$`, "i"));
-    const clauseWords = trailing ? tokensOf(trailing[0]).map((token) => fold(token.word)) : [];
-    if (trailing?.index !== undefined && clauseWords.some((word) => AUXILIARIES.includes(word))) {
-      before = before.slice(0, trailing.index);
+    const cut = trailing ? frontClauseCut(trailing[0]) : null;
+    if (trailing?.index !== undefined && cut !== null) {
+      const remainder = trailing[0].slice(cut);
+      const rootAsk = /^(?:what\s+(?:does|do|did|is|are)|according\s+to)\b/i.test(text.slice(askIndex));
+      if (remainder.trim() !== "" || rootAsk) before = `${before.slice(0, trailing.index)}${remainder}`;
     }
   }
   return hasNegation(before);
@@ -284,8 +322,8 @@ function readNounPhrase(text: string, from: number, limit: number): NounPhrase |
   while (index < tokens.length) {
     if (text.slice(tokens[last].end, tokens[index].start).includes(",")) break;
     const word = tokens[index].word;
-    const followsNoun = fold(tokens[last].word) !== DEMONSTRATIVE_RELATIVE;
-    if (isPreposition(word) || isConjunction(word, text, tokens[index].end) || (isRelative(word) && (fold(word) !== DEMONSTRATIVE_RELATIVE || followsNoun)) || isContentVerb(word) || isRoleWord(word) || isModal(word)) break;
+    const thatFollowsNoun = fold(word) === DEMONSTRATIVE_RELATIVE && !CLOSED_CLASS.has(fold(tokens[last].word));
+    if (isPreposition(word) || isConjunction(word, text, tokens[index].end) || thatFollowsNoun || (isRelative(word) && fold(word) !== DEMONSTRATIVE_RELATIVE) || isContentVerb(word) || isRoleWord(word) || isModal(word)) break;
     last = index;
     index += 1;
   }
@@ -337,6 +375,8 @@ function prepositionalComplement(text: string, mention: Span, held: Span): boole
   const to = mention.end <= held.start ? held.start : mention.start;
   const words = betweenWords(text, from, to);
   if (words.length === 0 || words.some((word) => isCoordinating(word))) return false;
+  const slice = text.slice(from, to);
+  if (COORDINATING_EXPRESSIONS.some((expression) => new RegExp(String.raw`\b${expression.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\b`, "i").test(slice))) return false;
   return words.some((word) => isPreposition(word));
 }
 
@@ -382,7 +422,7 @@ function acceptMention(text: string, mention: Span, phrase: NounPhrase, regionSt
   if (negationGoverns(text, askIndex) || governedByUnwidenedRequest(text, askIndex)) return false;
   if (roleAsk(text, phrase, regionEnd)) return false;
   if (heldBeside(text, regionStart, regionEnd, mention)) return false;
-  if (reportingActBefore(text, imperative ? regionStart : phrase.start, imperative ? regionEnd : mention.start)) return false;
+  if (reportingActBefore(text, imperative ? regionStart : phrase.start, mention.start)) return false;
   if (!imperative && governedByReportingAct(text, askIndex)) return false;
   return true;
 }

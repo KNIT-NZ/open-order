@@ -16,10 +16,24 @@ export const NOUN_PHRASE_RELATIVES = ["that", "which"] as const;
 export const COORDINATING_CONJUNCTIONS = ["and", "or", "nor"] as const;
 
 /**
- * These open an earlier subordinate clause that ends where the later ask begins.
- * A comma is not required. Other conjunctions keep the earlier clause boundary.
+ * These open an earlier subordinate clause. The clause ends at its own predicate,
+ * with or without a comma, and a later ask keeps the negation that follows it.
  */
-export const FRONT_CLAUSE_MARKERS = ["if", "unless", "when", "whenever"] as const;
+export const FRONT_CLAUSE_MARKERS = [
+  "if",
+  "unless",
+  "when",
+  "whenever",
+  "although",
+  "because",
+  "while",
+  "though",
+  "since",
+  "where",
+] as const;
+
+/** These coordinate a held source. A preposition inside one is not the source's complement. */
+export const COORDINATING_EXPRESSIONS = ["along with", "as well as"] as const;
 
 /** Unnumbered names of the held sources. A numbered citation is read by the citation grammar. */
 export const UNNUMBERED_HELD_SOURCES = [
