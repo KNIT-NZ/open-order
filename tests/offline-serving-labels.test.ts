@@ -2,7 +2,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { THREE_PART_BOTTOM_LINE_ENV } from "../lib/ai/three-part-bottom-line";
-import { QUOTE, answerDraft, askRoute } from "./answer-route-harness";
+import { runAnswerRoute } from "../lib/open-order/answer-route";
+import { stripServedDraftLabels } from "../lib/p807cq/q04-prompt";
+import { QUOTE, answerDraft, askRoute, eventPayloads, type AskInput } from "./answer-route-harness";
 
 const SENTENCE = `${QUOTE} [SO 1]`;
 const CONDITION = "CONDITION 1: a violet lantern vote on the motion | matching sources: [SO 1]";
@@ -55,6 +57,112 @@ test("an inline internal label is removed and the checked sentence and citation 
   assert.equal(text.includes("[SO 1]"), true);
   assert.equal(text.includes("CONDITION"), false);
   assert.equal(text.includes("matching sources:"), false);
+});
+
+test("slot labels are removed from cited lines in the streamed answer and the done answer", async () => {
+  const result = await askRoute({
+    draft: answerDraft([
+      ["Bottom line:", [`QUESTION-ACT ACTOR ${SENTENCE}`]],
+      ["What this means:", [
+        `LIMBS ${SENTENCE}`,
+        `BEARING ${SENTENCE}`,
+        `ACTS ${SENTENCE}`,
+      ]],
+    ]),
+    question: "May the House suspend the sitting?",
+  });
+  const done = String(result.done.answerText);
+  const deltas = eventPayloads(result.text, "answer_delta").map((payload) => String((payload as { text?: string }).text ?? ""));
+  for (const text of [done, ...deltas]) {
+    assert.equal(text.includes(QUOTE), true);
+    assert.equal(text.includes("[SO 1]"), true);
+    for (const label of ["QUESTION-ACT", "ACTOR", "ACTION", "OBJECT", "PROCEEDING", "LIMBS", "BEARING", "ACTS"]) {
+      assert.equal(text.includes(label), false, label);
+    }
+  }
+});
+
+test("an uncited sweep line keeps a checked sentence and drops a line that has none", async () => {
+  assert.equal(
+    stripServedDraftLabels("SWEEP The House may suspend the sitting when the Speaker so decides."),
+    "The House may suspend the sitting when the Speaker so decides.",
+  );
+  assert.equal(stripServedDraftLabels("SCOPE"), "");
+  assert.equal(stripServedDraftLabels("QUESTION-ACT"), "");
+  assert.equal(stripServedDraftLabels("SWEEP"), "");
+  const text = await served(answerDraft([
+    ["Bottom line:", [`SWEEP ${SENTENCE}`]],
+  ]));
+  assert.equal(text.includes(QUOTE), true);
+  assert.equal(text.includes("[SO 1]"), true);
+  assert.equal(text.includes("SWEEP"), false);
+});
+
+test("SCOPE and SWEEP inside a checked sentence stay", async () => {
+  const text = await served(answerDraft([
+    ["Bottom line:", [`The SCOPE of the sitting stays with the House. [SO 1]`]],
+    ["What this means:", [`The House may SWEEP nothing from that sentence. [SO 1]`]],
+  ]));
+  assert.equal(text.includes("The SCOPE of the sitting stays with the House."), true);
+  assert.equal(text.includes("The House may SWEEP nothing from that sentence."), true);
+  assert.equal(text.includes("[SO 1]"), true);
+});
+
+test("a pipe in checked content stays while a scaffold pipe is removed", async () => {
+  const text = await served(answerDraft([
+    ["Bottom line:", ["CONDITION 1: one | two | matching sources: [SO 1]"]],
+  ]));
+  assert.equal(text.includes("one | two"), true);
+  assert.equal(text.includes("[SO 1]"), true);
+  assert.equal(text.includes("matching sources:"), false);
+  assert.equal(text.includes("CONDITION"), false);
+});
+
+test("a bold condition label and a scoped colon leave no empty marker", async () => {
+  const text = await served(answerDraft([
+    ["Bottom line:", [`**CONDITION 1:** ${SENTENCE}`]],
+    ["What this means:", [`SCOPE: ${SENTENCE}`]],
+  ]));
+  assert.equal(text.includes(QUOTE), true);
+  assert.equal(text.includes("[SO 1]"), true);
+  assert.equal(text.includes("**"), false);
+  assert.equal(text.includes("CONDITION"), false);
+  assert.equal(text.includes("SCOPE"), false);
+  assert.equal(/\n:\s/.test(text), false);
+});
+
+test("a condition number without a colon and a capitalised field name are removed", async () => {
+  const text = await served(answerDraft([
+    ["Bottom line:", [`CONDITION 1 ${SENTENCE}`]],
+    ["What this means:", [`Matching sources: ${SENTENCE}`]],
+  ]));
+  assert.equal(text.includes(QUOTE), true);
+  assert.equal(text.includes("[SO 1]"), true);
+  assert.equal(text.includes("CONDITION 1"), false);
+  assert.equal(text.includes("Matching sources:"), false);
+});
+
+test("the serve backstop checks the text after internal labels are removed", async () => {
+  let seen = "";
+  const route: AskInput["route"] = (request, deps) => runAnswerRoute(request, {
+    ...deps,
+    claimSupportVerifier: (input) => {
+      seen = input.answerText;
+      return { ok: true, claims: 1 };
+    },
+  });
+  const result = await askRoute({
+    draft: answerDraft([["Bottom line:", [`QUESTION-ACT ACTOR ${SENTENCE}`]]]),
+    question: "May the House suspend the sitting?",
+    route,
+  });
+  const done = String(result.done.answerText);
+  assert.equal(result.done.abstained, false);
+  assert.equal(seen.includes("ACTOR"), false);
+  assert.equal(seen.includes("QUESTION-ACT"), false);
+  assert.equal(done.includes("ACTOR"), false);
+  assert.equal(done.includes(QUOTE), true);
+  assert.equal(done, seen);
 });
 
 test("a bare cited condition line is served without its label when the three-part selector is on", async () => {

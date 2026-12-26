@@ -168,11 +168,11 @@ export function stripPartScratchpad(text: string): string {
     .trim();
 }
 
-const INTERNAL_LABEL = /(?:CONDITION\s+\d+\s*:|PLACEMENT\s+question_conditions\s*:|QUESTION-ACT|\bSCOPE\b|\bSWEEP\b|matching sources\s*:|source_conditions\s*:)/;
-const LEADING_LABEL = /^(?:CONDITION\s+\d+\s*:|PLACEMENT\s+question_conditions\s*:|QUESTION-ACT|SCOPE|SWEEP)\b\s*/;
-const INLINE_LABEL = /\b(?:CONDITION\s+\d+\s*:|PLACEMENT\s+question_conditions\s*:|QUESTION-ACT)\s*/g;
-const FIELD_NAME = /\b(?:matching sources|source_conditions)\s*:\s*/g;
-const ONLY_SCAFFOLD = /^(?:SWEEP|SCOPE|QUESTION-ACT)\b/;
+const SLOT = "LIMBS|BEARING|ACTS|ACTOR|ACTION|OBJECT|PROCEEDING";
+const HAS_INTERNAL_LABEL = new RegExp(
+  `CONDITION\\s+\\d+|PLACEMENT\\s+question_conditions\\s*:|QUESTION-ACT|(?:^|\\|)\\s*\\*{0,2}\\s*(?:SCOPE|SWEEP)\\b|\\b(?:${SLOT})\\b|source_conditions\\s*:`,
+);
+const HAS_FIELD_NAME = /matching sources\s*:/i;
 
 /**
  * Remove internal draft labels from served answer text. Checked prose and
@@ -183,16 +183,21 @@ export function stripServedDraftLabels(text: string): string {
   const source = String(text ?? "").replace(/\r\n/g, "\n");
   let changed = false;
   const lines = source.split("\n").map((line) => {
-    const trimmed = line.trim();
-    if (!trimmed || !INTERNAL_LABEL.test(trimmed)) return line;
+    if (!line.trim() || (!HAS_INTERNAL_LABEL.test(line) && !HAS_FIELD_NAME.test(line))) return line;
     changed = true;
-    if (ONLY_SCAFFOLD.test(trimmed) && !/\[[^\]]+\]/.test(trimmed)) return "";
-    const next = trimmed
-      .replace(LEADING_LABEL, "")
-      .replace(INLINE_LABEL, "")
-      .replace(/\b(?:SCOPE|SWEEP)\b/g, "")
-      .replace(FIELD_NAME, "")
-      .replace(/\s*\|\s*/g, " ")
+    const next = line
+      .replace(new RegExp(`(?:\\*\\*)?\\s*CONDITION\\s+\\d+\\s*:?\\s*(?:\\*\\*)?`, "g"), " ")
+      .replace(/(?:\*\*)?\s*PLACEMENT\s+question_conditions\s*:\s*(?:\*\*)?/g, " ")
+      .replace(/\bQUESTION-ACT\b/g, " ")
+      .replace(/(?:^|\|)\s*(?:\*\*)?(?:SCOPE|SWEEP)\b:?\s*(?:\*\*)?/g, " ")
+      .replace(new RegExp(`\\s*\\|\\s*(?:${SLOT})\\b`, "g"), " ")
+      .replace(new RegExp(`\\b(?:${SLOT})\\b`, "g"), " ")
+      .replace(/\s*\|\s*matching sources\s*:/gi, " ")
+      .replace(/\s*\|\s*source_conditions\s*:/gi, " ")
+      .replace(/\bmatching sources\s*:/gi, " ")
+      .replace(/\bsource_conditions\s*:/gi, " ")
+      .replace(/\*\*\s*\*\*/g, " ")
+      .replace(/^\s*:\s*/, "")
       .replace(/[ \t]{2,}/g, " ")
       .trim();
     return next;

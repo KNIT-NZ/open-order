@@ -3607,6 +3607,8 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               });
             }
             // Claim-support check on the exact text about to be served, after every text change. Withhold-only.
+            // Internal draft labels are already off this text, so the check and the later backstop see what is served.
+            finalAnswer = stripServedDraftLabels(finalAnswer);
             if (claimSupportVerifier) {
               const verdict = claimSupportVerifier({
                 question,
@@ -4165,9 +4167,11 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             }
             if (event === "done" && data && typeof data === "object") {
               const record = data as { answerText?: unknown };
-              const answerText = typeof record.answerText === "string" ? record.answerText : "";
+              const rawAnswer = typeof record.answerText === "string" ? record.answerText : "";
+              const answerText = stripServedDraftLabels(rawAnswer);
+              const verifiedAnswer = typeof verifiedServeText === "string" ? stripServedDraftLabels(verifiedServeText) : verifiedServeText;
               // Backstop: with the claim-support check on, a served text must be the text it passed.
-              if (claimSupportVerifier && answerServed() && !servedTextVerified(verifiedServeText, answerText)) {
+              if (claimSupportVerifier && answerServed() && !servedTextVerified(verifiedAnswer, answerText)) {
                 outcomeState.abstained = true;
                 outcomeState.fallbackCode = "validation_rejected";
                 noteClaimRemovals(["verify_unverified_serve"]);
@@ -4264,7 +4268,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               release(true);
               const authorities = citationList(answerText);
               rawSend("authorities", decorate("authorities", { authorities }));
-              rawSend(event, decorate(event, { ...data, answerText: stripServedDraftLabels(answerText), authorities }));
+              rawSend(event, decorate(event, { ...data, answerText, authorities }));
               return;
             }
             if (event === "done" || event === "error") release(false);
