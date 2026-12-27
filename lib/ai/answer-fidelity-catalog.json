@@ -167,5 +167,6 @@
     "whom",
     "whomever"
   ],
-  "infinitiveMarker": "to"
+  "infinitiveMarker": "to",
+  "contractedModals": ["cannot", "cant", "couldnt", "wont", "wouldnt", "shouldnt", "mustnt", "maynt", "mightnt"]
 }

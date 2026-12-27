@@ -8,7 +8,7 @@
 import catalog from "@/lib/ai/answer-fidelity-catalog.json";
 import { lemma, normaliseQuoteStrict } from "@/lib/ai/claim-support-verifier";
 import { citedSubitemText } from "@/lib/ai/claim-appeal";
-import { ADVERBS, ARTICLES, AUXILIARIES, CLOSED_CLASS, DEMONSTRATIVES, DETERMINERS, MODALS, NUMERALS, PREPOSITIONS, PRONOUNS, QUANTIFIERS, RELATIVES } from "@/lib/closed-class.js";
+import { ADVERBS, ARTICLES, AUXILIARIES, CLOSED_CLASS, COMPLEMENT_PREPOSITIONS, DEMONSTRATIVES, DETERMINERS, MODALS, NUMERALS, PREPOSITIONS, PRONOUNS, QUANTIFIERS, RELATIVES } from "@/lib/closed-class.js";
 import { citationTokenMatchesLabel, citationTokensInBrackets } from "@/lib/procedural-mechanisms.js";
 import { isStructuralHeading } from "@/lib/procedural-reasoning";
 
@@ -234,6 +234,7 @@ function lastContent(text: string): string {
 
 const DET = new Set<string>([...ARTICLES, ...DETERMINERS, ...DEMONSTRATIVES, ...QUANTIFIERS]);
 const PRONOUN = new Set<string>(PRONOUNS);
+const COMPLEMENT = new Set<string>(COMPLEMENT_PREPOSITIONS);
 const REL_OPEN = new Set<string>([...RELATIVES, catalog.objectRelativeOpener, catalog.contentClause]);
 
 function aspectAdverb(word: string): boolean {
@@ -254,6 +255,21 @@ function finiteVerb(words: readonly string[], index: number): boolean {
 function relativeHostNoun(words: readonly string[], index: number): boolean {
   const before = words[index - 1] ?? "";
   return DET.has(before) || PREPOSITION.has(before);
+}
+
+const CLAUSE_JOINER = new Set<string>([...(catalog.clauseJoiners as readonly string[]).filter((item) => !item.includes(" ")), catalog.conjunction, catalog.disjunction]);
+
+/** A joiner followed by the subject of a new duty opens another clause. */
+function joinerOpensDuty(words: readonly string[], at: number): boolean {
+  if (!CLAUSE_JOINER.has(words[at] ?? "")) return false;
+  let next = at + 1;
+  while (next < words.length && DET.has(words[next] ?? "")) next += 1;
+  const subject = words[next] ?? "";
+  if (!subject || (closed(subject) && !PRONOUN.has(subject))) return false;
+  let duty = next + 1;
+  while (duty < words.length && !closed(words[duty] ?? "") && !finiteVerb(words, duty)) duty += 1;
+  const marker = words[duty] ?? "";
+  return MODAL.has(marker) || AUX.has(marker);
 }
 
 /** Indices that belong to a relative clause, including its opener. */
@@ -318,6 +334,7 @@ function relativeIndices(words: readonly string[]): Set<number> {
         }
         break;
       }
+      if (joinerOpensDuty(words, at)) break;
       if (PREPOSITION.has(next)) {
         inside.add(at);
         at += 1;
@@ -397,9 +414,13 @@ function eventReading(arm: string): { verb: string; subject: string } {
     const word = words[index] ?? "";
     if (MODAL.has(word) || AUX.has(word)) break;
     if (PREPOSITION.has(word)) {
+      const complement = COMPLEMENT.has(word);
       index += 1;
       while (index < words.length && DET.has(words[index] ?? "")) index += 1;
-      if (index < words.length && !closed(words[index] ?? "")) index += 1;
+      if (index < words.length && !closed(words[index] ?? "")) {
+        if (complement) subjectWords.push(words[index] ?? "");
+        index += 1;
+      }
       continue;
     }
     if (DET.has(word) || aspectAdverb(word)) {
@@ -441,14 +462,67 @@ function eventWord(arm: string): string {
   return canonical(lastContent(arm));
 }
 
-function hostSubject(words: readonly string[], relative: Set<number>, offsets: readonly number[], before: number): string {
-  for (let index = words.length - 1; index >= 0; index -= 1) {
-    if ((offsets[index] ?? 0) >= before) continue;
+/** The whole noun phrase that carries the predicate, including modifiers and a prepositional complement. */
+function carrierSubject(text: string, words: readonly string[], relative: Set<number>, end: number): string {
+  const offsets = wordOffsets(text, words);
+  const broken = (left: number, right: number) => {
+    const from = (offsets[left] ?? 0) + (words[left] ?? "").length;
+    const to = offsets[right] ?? from;
+    return /[,;:()]/.test(text.slice(from, to));
+  };
+  const modalLike = (word: string) => MODAL.has(word) || AUX.has(word) || (catalog.contractedModals as readonly string[]).includes(word);
+  let head = -1;
+  for (let index = end - 1; index >= 0; index -= 1) {
     if (relative.has(index)) continue;
     const word = words[index] ?? "";
-    if (!closed(word)) return word;
+    if (modalLike(word)) break;
+    if (!closed(word)) { head = index; break; }
+    if (index > 0 && broken(index - 1, index)) break;
   }
-  return "";
+  if (head < 0) return "";
+  const parts = [words[head] ?? ""];
+  let at = head - 1;
+  while (at >= 0) {
+    if (relative.has(at) || broken(at, at + 1)) break;
+    const word = words[at] ?? "";
+    if (modalLike(word)) break;
+    if (DET.has(word)) {
+      let back = at;
+      while (back >= 0 && DET.has(words[back] ?? "")) back -= 1;
+      if (back >= 0 && COMPLEMENT.has(words[back] ?? "") && !relative.has(back)) {
+        at = back;
+        continue;
+      }
+      break;
+    }
+    if (COMPLEMENT.has(word)) {
+      let back = at - 1;
+      while (back >= 0 && DET.has(words[back] ?? "")) back -= 1;
+      const owner = words[back] ?? "";
+      if (back < 0 || relative.has(back) || !owner || closed(owner) || modalLike(owner) || broken(back, at)) break;
+      parts.unshift(owner);
+      at = back - 1;
+      continue;
+    }
+    if (word === catalog.conjunction && at > 0 && !closed(words[at - 1] ?? "") && !relative.has(at - 1) && !broken(at - 1, at)) {
+      parts.unshift(words[at - 1] ?? "");
+      at -= 2;
+      continue;
+    }
+    if (closed(word)) break;
+    if (finiteVerb(words, at) && at > 0 && !DET.has(words[at - 1] ?? "")) break;
+    parts.unshift(word);
+    at -= 1;
+  }
+  return parts.map(canonical).join(" ");
+}
+
+function hostSubject(text: string, words: readonly string[], relative: Set<number>, offsets: readonly number[], before: number): string {
+  let end = words.length;
+  for (let index = 0; index < words.length; index += 1) {
+    if ((offsets[index] ?? 0) >= before) { end = index; break; }
+  }
+  return carrierSubject(text, words, relative, end);
 }
 
 function locateVerb(core: string, lead: string | null): { verb: string; subject: string } {
@@ -467,8 +541,8 @@ function locateVerb(core: string, lead: string | null): { verb: string; subject:
   if (spans.length > 0) {
     const span = spans[0];
     const verb = firstContent(core.slice(span.end));
-    const subject = hostSubject(coreWords, relative, offsets, span.start) || (lead ? lastContent(analyse(lead)) : "");
-    return { verb: canonical(verb), subject: canonical(subject) };
+    const subject = hostSubject(core, coreWords, relative, offsets, span.start) || (lead ? canonical(lastContent(analyse(lead))) : "");
+    return { verb: canonical(verb), subject };
   }
   const words = tokens(core);
   for (let index = 0; index < words.length; index += 1) {
@@ -478,18 +552,18 @@ function locateVerb(core: string, lead: string | null): { verb: string; subject:
     if (at >= 0 && masked(core, at, at + words[index].length)) continue;
     const verb = firstContent(words.slice(index + 1).join(" "));
     if (!verb) continue;
-    const subject = hostSubject(words, relative, offsets, at) || (lead ? lastContent(analyse(lead)) : "");
-    return { verb: canonical(verb), subject: canonical(subject) };
+    const subject = hostSubject(core, words, relative, offsets, at) || (lead ? canonical(lastContent(analyse(lead))) : "");
+    return { verb: canonical(verb), subject };
   }
   for (let index = 0; index < words.length; index += 1) {
     if (relative.has(index)) continue;
     const hostBare = relative.has(index - 1) && !closed(words[index] ?? "");
     if (!verbLikeAt(words, index) && !hostBare && !irregularPast(words[index] ?? "")) continue;
     if (!words.slice(0, index).some((word) => !closed(word))) continue;
-    const subject = [...words.slice(0, index)].map((word, at) => relative.has(at) ? "" : word).reverse().find((word) => word && !closed(word)) ?? "";
-    return { verb: canonical(words[index]), subject: canonical(subject) };
+    const subject = carrierSubject(core, words, relative, index);
+    return { verb: canonical(words[index]), subject };
   }
-  const leadSubject = lead ? lastContent(analyse(lead)) : "";
+  const leadSubject = lead ? canonical(lastContent(analyse(lead))) : "";
   const only = firstContent(core);
   if (only && leadSubject) return { verb: canonical(only), subject: canonical(leadSubject) };
   return { verb: "", subject: "" };
@@ -907,7 +981,7 @@ function splitJoiners(text: string): string[] {
         const narrow = joiner === catalog.disjunction || joiner === catalog.clauseJoiners[3];
         if (narrow && !ownPredicate(before) && !relativeEndsPart(before, after)) continue;
         if (narrow && nounPhraseAlternative(after)) continue;
-        if (!narrow && head && !closed(head) && !AUX.has(head) && !MODAL.has(head)) continue;
+        if (!narrow && head && !closed(head) && !AUX.has(head) && !MODAL.has(head) && !relativeEndsPart(before, after)) continue;
         const subject = firstContent(before);
         const nextSubject = firstContent(after);
         if (!narrow && subject && nextSubject && subject === nextSubject) continue;
@@ -1566,9 +1640,31 @@ function locatePin(lines: readonly string[], labels: readonly string[]): number 
 const ITEM_LINE = /^(?:(?:\([0-9a-z]+\)|[0-9]+[.)]|[a-z][.)])\s+|[-*\u2013\u2014]\s+)(.*)$/i;
 const BULLET_LINE = /^[-*\u2013\u2014]\s+/;
 const PAREN_ITEM = /^\([0-9a-z]+\)\s+/i;
-const NUMBERED_ITEM = /^(?:[0-9]+[.)]|[a-z][.)])\s+/i;
+const NUMBERED_ITEM = /^[0-9]+[.)]\s+/;
+const LETTERED_ITEM = /^[a-z][.)]\s+/i;
 function labelledItem(line: string): boolean {
-  return PAREN_ITEM.test(line) || NUMBERED_ITEM.test(line);
+  return PAREN_ITEM.test(line) || NUMBERED_ITEM.test(line) || LETTERED_ITEM.test(line);
+}
+
+/** A labelled line ends a bullet list unless that list already began, or the line opens a nested list. */
+function endsBulletList(line: string, bulletList: boolean): boolean {
+  if (!labelledItem(line)) return false;
+  if (/:\s*$/.test(line)) return false;
+  return !bulletList;
+}
+
+function bulletListEnded(lines: readonly string[]): boolean {
+  let bulletList = false;
+  let ended = false;
+  for (const line of lines) {
+    if (labelledItem(line)) {
+      if (/:\s*$/.test(line)) ended = false;
+      else if (endsBulletList(line, bulletList)) ended = true;
+      continue;
+    }
+    if (BULLET_LINE.test(line) && !ended) bulletList = true;
+  }
+  return ended;
 }
 
 function citedRegion(unit: FidelityAuthority, token: string): string {
@@ -1604,7 +1700,7 @@ function citedRegion(unit: FidelityAuthority, token: string): string {
       const line = lines[at]?.trim() ?? "";
       if (!line) continue;
       if (!ITEM_LINE.test(line)) break;
-      if (BULLET_LINE.test(line) && following.some((item) => labelledItem(item) && !labelledItem(body))) break;
+      if (BULLET_LINE.test(line) && !labelledItem(body) && bulletListEnded(following)) break;
       following.push(line);
     }
     if (following.length > 0) return [body, ...following].join("\n");
@@ -1654,14 +1750,19 @@ function dutyVerb(text: string): string {
 function listedItems(region: string): string[] {
   const items: string[] = [];
   let parenthesised = false;
+  let bulletList = false;
   const regionLines = String(region ?? "").split("\n").map((raw) => raw.trim()).filter(Boolean);
   const opening = regionLines[0] ?? "";
   for (const raw of String(region ?? "").split("\n")) {
     const line = raw.trim();
     const item = line.match(ITEM_LINE);
     if (!item) continue;
-    if (labelledItem(line) && line !== opening) parenthesised = true;
+    if (labelledItem(line) && line !== opening) {
+      if (/:\s*$/.test(line)) parenthesised = false;
+      else if (endsBulletList(line, bulletList)) parenthesised = true;
+    }
     if (parenthesised && BULLET_LINE.test(line)) continue;
+    if (BULLET_LINE.test(line)) bulletList = true;
     if (/:\s*$/.test(line)) continue;
     items.push(analyse(item[1] ?? ""));
   }
@@ -1760,6 +1861,42 @@ function droppedPermission(source: Predicate, claim: Predicate): boolean {
   return false;
 }
 
+/** The claim's carrier subject keeps the source head but changes the rest of that noun phrase. */
+function subjectChanged(source: Predicate, claim: Predicate, standing: boolean): boolean {
+  if (predicateDuty(source, standing) === 0) return false;
+  if (!source.verb || source.verb !== claim.verb) return false;
+  if (!source.subject || !claim.subject || source.subject === claim.subject) return false;
+  const left = source.subject.split(" ");
+  const right = claim.subject.split(" ");
+  if (left.length < 2 || right.length < 2) return false;
+  if (left[left.length - 1] !== right[right.length - 1]) return false;
+  const dropped = left.filter((word) => !right.includes(word));
+  const added = right.filter((word) => !left.includes(word));
+  if (dropped.length === 0 || added.length === 0) return false;
+  const claimWords = new Set(contentWords(analyse(claim.fullText || claim.text)));
+  return dropped.every((word) => !claimWords.has(word));
+}
+
+/** A bare finite source predicate is not restated as a permission. */
+function relaxedBare(source: Predicate, claim: Predicate): boolean {
+  if (!source.verb || source.verb !== claim.verb) return false;
+  const permissions = catalog.permissionWords as readonly string[];
+  const claimWords = tokens(analyse(claim.dutyText || claim.text));
+  const claimAt = claimWords.findIndex((word) => canonical(word) === claim.verb || lemma(word) === claim.verb);
+  if (claimAt <= 0) return false;
+  let before = claimAt - 1;
+  if ((catalog.negation as readonly string[]).includes(claimWords[before] ?? "")) before -= 1;
+  if (!permissions.includes(claimWords[before] ?? "")) return false;
+  const sourceWords = tokens(analyse(source.dutyText || source.text));
+  const sourceAt = sourceWords.findIndex((word) => canonical(word) === source.verb || lemma(word) === source.verb);
+  if (sourceAt <= 0) return false;
+  const verb = sourceWords[sourceAt] ?? "";
+  if (!verb.endsWith("s") || verb.endsWith("ss") || closed(verb)) return false;
+  const prior = sourceWords.slice(0, sourceAt);
+  if (prior.some((word) => permissions.includes(word) || MODAL.has(word) || AUX.has(word))) return false;
+  return true;
+}
+
 function checkSentence(
   sentence: string,
   next: string,
@@ -1789,6 +1926,8 @@ function checkSentence(
     if (colonParentOnly && aligned.length > 0 && claimAddsOutsideItem(sentence, region)) return "fidelity_unaligned";
     for (const pair of aligned) {
       if (droppedPermission(pair.source, pair.claim)) return "fidelity_duty";
+      if (relaxedBare(pair.source, pair.claim)) return "fidelity_duty";
+      if (subjectChanged(pair.source, pair.claim, standing)) return "fidelity_unaligned";
       const sourceDuty = predicateDuty(pair.source, standing);
       const claimDuty = predicateDuty(pair.claim, standing);
       const colonParent = /:\s*$/.test(pair.source.text.trim());
