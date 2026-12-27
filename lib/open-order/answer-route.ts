@@ -17,7 +17,7 @@ import { withholdForUnverifiedGoverningAuthority } from "@/lib/ai/governing-auth
 import { mergeRecallAdmissions, recallSelectionFromEnv } from "@/lib/ai/recall-selectors";
 import { askedActPresent, authorityRecoveryEnabled, plannerActRecord, selectedUnitStays, unitGovernsAskedAct, type PlannerActRecord } from "@/lib/ai/authority-recovery";
 import { governingCitations, provisionsFor } from "@/lib/ai/act-identity";
-import { carryRetrievalSlate, handSlateAuthorities, slateMissesSubjectQualifier, questionNamesHeading, retrievalSlateEnabled, slateKeepsUnit, unitStoresAskedAct, RETRIEVAL_SLATE_BOUND } from "@/lib/ai/retrieval-slate";
+import { carryRetrievalSlate, handSlateAuthorities, retainedAdmittedUnits, slateMissesSubjectQualifier, questionNamesHeading, retrievalSlateEnabled, slateKeepsUnit, unitStoresAskedAct, RETRIEVAL_SLATE_BOUND } from "@/lib/ai/retrieval-slate";
 import { part3BodySatisfiesBottomLine, part3BottomLinePresence } from "@/lib/ai/three-part-bottom-line";
 import { loadHybridCorpusIndex } from "@/lib/ai/hybrid-retrieval-db";
 import { createHybridAdmissionGuards } from "@/lib/ai/hybrid-retrieval-guards";
@@ -1824,8 +1824,26 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 authority.sectionContent ?? "", plan.situation?.action, plan.situation?.verb, plan.situation?.object,
               );
             };
+            const plannerActNow = offlinePlannerAct;
+            const plannerActIdentified = [plannerActNow?.action, plannerActNow?.verb, plannerActNow?.object]
+              .some((value) => String(value ?? "").trim().length > 0);
+            const retainedAdmitted = retrievalSlate && fullActCheck
+              ? retainedAdmittedUnits(
+                v40AuthoritySet,
+                carriedSlateIds,
+                question,
+                (unit) => questionNamesHeading(question, unit.heading, actHeadings, unit) || unitStoresAskedAct(unit, question),
+              )
+              : new Set<string>();
             const attests = fullActCheck
-              ? attestsAct
+              ? (authority: (typeof v40AuthoritySet)[number]) => attestsAct(authority)
+                || (retainedAdmitted.has(authority.sectionId)
+                  && (!plannerActIdentified || actAttestation(
+                    authority.sectionContent ?? "",
+                    plannerActNow?.action ?? "",
+                    plannerActNow?.verb ?? "",
+                    plannerActNow?.object ?? "",
+                  ) === "clean"))
               : (authority: (typeof v40AuthoritySet)[number]) => !mayClauseLacksAct(
                 authority.sectionContent, plan.situation?.action, plan.situation?.verb, plan.situation?.object,
               );
@@ -1839,7 +1857,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             const confirmedCarried = retrievalSlate && kept.some((unit) => carriedSlateIds.has(unit.sectionId)
               && (questionNamesHeading(question, unit.heading, actHeadings, unit) || unitStoresAskedAct(unit, question)));
             if (guardStop && confirmedCarried) {
-              v40AuthoritySet = kept.filter((unit) => questionNamesHeading(question, unit.heading, actHeadings, unit) || unitStoresAskedAct(unit, question));
+              v40AuthoritySet = kept.filter((unit) => retainedAdmitted.has(unit.sectionId) || questionNamesHeading(question, unit.heading, actHeadings, unit) || unitStoresAskedAct(unit, question));
             } else if (guardStop && !confirmedCarried) {
               v40AuthoritySet = [];
               citeTargetWithhold(guardStop);
@@ -2149,8 +2167,15 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 if (result.sectionId && !searchOrder.includes(result.sectionId)) searchOrder.push(result.sectionId);
               }
             }
+            const retainedHanded = retainedAdmittedUnits(
+              carriedOnly,
+              carriedSlateIds,
+              question,
+              (unit) => questionNamesHeading(question, unit.heading, headings, unit) || storedForQuestion(unit),
+            );
             const handed = handSlateAuthorities({
               units: carriedOnly,
+              retained: retainedHanded,
               preference: slatePreference,
               slate: discoverySlate,
               carried: carriedSlateIds,

@@ -1018,6 +1018,138 @@ function verblessDecisionPredicate(rows: ReturnType<typeof provisionsFor>, quest
   });
 }
 
+type ObjectCircumstance = {
+  predicate: string;
+  subject: string[];
+  objectHead: string;
+  outside: string[];
+  inside: string[];
+};
+
+/** A participial form that opens a reduced clause after a noun. */
+function participial(word: string): boolean {
+  return word.length > 4 && isContent(word) && (word.endsWith("ing") || word.endsWith("ed"));
+}
+
+/**
+ * The asking clause's own predicate, its subject and object, and a circumstance
+ * attached to that object. The circumstance is a participial or relative clause,
+ * or a marked circumstance, that follows the object noun phrase. A circumstance
+ * after an intransitive predicate is not attached to an object.
+ */
+function objectCircumstance(question: string): ObjectCircumstance | null {
+  const words = questionWords(question);
+  const start = afterFrontedCircumstance(words);
+  const clause = words.slice(start);
+  if (clause.length === 0) return null;
+  const first = clause[0];
+  if (!isPredicateMark(first) && !QUESTION_WORD.has(first)) return null;
+  const predicate = lexicalPredicate(clause);
+  if (!predicate || !predicate.object) return null;
+  if (COPULA.has(clause[predicate.verbAt] ?? "")) return null;
+  const objectAt = predicate.objectAt;
+  if (PREPOSITION.has(clause[objectAt] ?? "") || !isContent(clause[objectAt] ?? "")) return null;
+  let cursor = objectAt;
+  let headAt = objectAt;
+  let circumstanceAt = -1;
+  while (cursor < clause.length) {
+    const word = clause[cursor];
+    if (PUNCT.has(word)) break;
+    if (cursor > objectAt) {
+      if (RELATIVE.has(word) || CIRCUMSTANCE.has(word)) {
+        circumstanceAt = cursor;
+        break;
+      }
+      if (participial(word) && isContent(clause[cursor - 1] ?? "")) {
+        const next = clause[cursor + 1] ?? "";
+        if (isContent(next) || DETERMINER.has(next) || PREPOSITION.has(next)) {
+          circumstanceAt = cursor;
+          break;
+        }
+      }
+      if (PREPOSITION.has(word)) {
+        if (!COMPLEMENT_LINK.has(word)) break;
+        cursor += 1;
+        continue;
+      }
+      if (CONJUNCTION.has(word) && word !== "and" && word !== "or") break;
+      if (isPredicateMark(word) || QUESTION_WORD.has(word) || CLAUSE_OPENER.has(word)) break;
+    }
+    if (isContent(word)) headAt = cursor;
+    cursor += 1;
+  }
+  if (circumstanceAt < 0) return null;
+  let end = circumstanceAt;
+  while (end < clause.length && !PUNCT.has(clause[end])) end += 1;
+  const inside = contentLemmas(clause.slice(circumstanceAt, end).join(" "));
+  if (inside.length === 0) return null;
+  const outsideWords = [...words.slice(0, start), ...clause.slice(0, circumstanceAt), ...clause.slice(end)];
+  const outside = contentLemmas(outsideWords.join(" "));
+  const subject = contentLemmas(clause.slice(0, predicate.verbAt).filter((word) => !isPredicateMark(word) && !QUESTION_WORD.has(word)).join(" "));
+  const objectHead = lemmaAt(clause, headAt);
+  if (!objectHead) return null;
+  return { predicate: predicate.verb, subject, objectHead, outside, inside };
+}
+
+/**
+ * The carried unit's heading is named only inside a circumstance attached to
+ * the object of the asking clause. A heading that names the asked predicate
+ * itself, or any word outside that circumstance, is not circumstance-only.
+ */
+export function headingOnlyInObjectCircumstance(
+  question: string,
+  heading: string | null | undefined,
+  unit?: { sectionId?: string; sectionKey?: string; citationLabel?: string },
+): boolean {
+  const text = heading ?? "";
+  if (!questionNamesHeading(question, text, [], unit)) return false;
+  const frame = objectCircumstance(question);
+  if (!frame) return false;
+  const need = contentLemmas(text);
+  if (need.length === 0 || need.includes(frame.predicate)) return false;
+  if (need.some((word) => frame.outside.includes(word))) return false;
+  return need.every((word) => frame.inside.includes(word));
+}
+
+/**
+ * An already-admitted unit's text attests the asked act when it names the
+ * object of the asking clause and either that clause's predicate or its subject.
+ * The reading comes from the question's own clause. An empty text is not attestation.
+ */
+export function admittedUnitAttestsAskedAct(unit: { sectionContent?: string | null }, question: string): boolean {
+  const frame = objectCircumstance(question);
+  if (!frame) return false;
+  const text = contentLemmas(unit.sectionContent ?? "");
+  if (text.length === 0) return false;
+  const has = (word: string) => text.some((item) => sameStem(item, word));
+  if (!has(frame.objectHead)) return false;
+  if (has(frame.predicate)) return true;
+  return frame.subject.length > 0 && frame.subject.every(has);
+}
+
+/**
+ * Already-admitted units that stay when every slate-confirmed unit in the pack
+ * is a carried unit whose heading is named only by an object circumstance.
+ */
+export function retainedAdmittedUnits<T extends { sectionId: string; sectionKey?: string; citationLabel?: string; heading?: string | null; sectionContent?: string | null }>(
+  pack: readonly T[],
+  carried: ReadonlySet<string>,
+  question: string,
+  confirmed: (unit: T) => boolean,
+): Set<string> {
+  const out = new Set<string>();
+  const circumstanceOnly = (unit: T) => carried.has(unit.sectionId)
+    && headingOnlyInObjectCircumstance(question, unit.heading, unit)
+    && !unitStoresAskedAct(unit, question);
+  const confirming = pack.filter((unit) => confirmed(unit));
+  if (confirming.length === 0 || !confirming.every(circumstanceOnly)) return out;
+  for (const unit of pack) {
+    if (carried.has(unit.sectionId)) continue;
+    if (admittedUnitAttestsAskedAct(unit, question)) out.add(unit.sectionId);
+  }
+  return out;
+}
+
 /**
  * Keep for one pack unit when the slate selector is on.
  * An empty planner act is not attestation. A unit stays when the 399c1299 check
@@ -1172,6 +1304,8 @@ export function handSlateAuthorities<T extends SlateHandUnit>(input: {
   /** Search-result order. Used only between same-heading siblings that both have a stored act row. */
   searchOrder?: readonly string[];
   question?: string;
+  /** Already-admitted units kept against a carried unit named only by an object circumstance. */
+  retained?: ReadonlySet<string>;
 }): T[] {
   if (input.units.length === 0) return [];
   const byId = new Map(input.units.map((unit) => [unit.sectionId, unit]));
@@ -1224,16 +1358,25 @@ export function handSlateAuthorities<T extends SlateHandUnit>(input: {
   };
   const storedPrimary = governing.filter((unit) => stored(unit) && !weakerStored(unit)).sort(siblingLeads)[0]
     ?? governing.filter((unit) => stored(unit)).sort(siblingLeads)[0];
-  const primary = storedPrimary
+  let primary = storedPrimary
     ?? [...governing].sort(siblingLeads)[0]
     ?? preferred.find((unit) => input.qualifies(unit))
     ?? input.units.find((unit) => input.qualifies(unit))
     ?? null;
   if (!primary) return [...input.units];
+  const retained = input.retained ?? new Set<string>();
+  const circumstancePrimary = carriedIds.has(primary.sectionId)
+    && headingOnlyInObjectCircumstance(question, primary.heading, primary)
+    && !stored(primary);
+  const lead = circumstancePrimary ? input.units.find((unit) => retained.has(unit.sectionId)) : undefined;
+  const formerPrimary = lead ? primary : null;
+  if (lead) primary = lead;
   const beside = (unit: T) => unit.sectionId !== primary.sectionId && unitsAreNeighbours(unit, primary);
   const strictPrimary = stored(primary) || carriedHeading(primary);
   const kept = input.units.filter((unit) => {
     if (unit.sectionId === primary.sectionId) return true;
+    if (retained.has(unit.sectionId)) return true;
+    if (formerPrimary && unit.sectionId !== formerPrimary.sectionId && unitsAreNeighbours(unit, formerPrimary) && !input.qualifies(unit)) return false;
     if (weakerStored(unit)) return false;
     if (stored(unit)) return true;
     const headingOnlyNeighbour = slate.some((other) =>

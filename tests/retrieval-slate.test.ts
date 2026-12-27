@@ -6,7 +6,7 @@ import { NextRequest } from "next/server";
 import { governingCitations } from "../lib/ai/act-identity";
 import { askedTokens } from "../lib/ai/ask";
 import { unitGovernsAskedAct } from "../lib/ai/authority-recovery";
-import { carryRetrievalSlate, handSlateAuthorities, questionNamesHeading, retrievalSlateEnabled, slateKeepsUnit, slateMissesSubjectQualifier, unitStoresAskedAct, unitsAreNeighbours, RETRIEVAL_SLATE_BOUND, RETRIEVAL_SLATE_ENV } from "../lib/ai/retrieval-slate";
+import { admittedUnitAttestsAskedAct, carryRetrievalSlate, handSlateAuthorities, headingOnlyInObjectCircumstance, questionNamesHeading, retainedAdmittedUnits, retrievalSlateEnabled, slateKeepsUnit, slateMissesSubjectQualifier, unitStoresAskedAct, unitsAreNeighbours, RETRIEVAL_SLATE_BOUND, RETRIEVAL_SLATE_ENV } from "../lib/ai/retrieval-slate";
 import type { AiGenerateJsonRequest, AiStreamTextRequest } from "../lib/ai/types";
 import type { ProceduralSearchResponse, ProceduralSearchResult } from "../lib/procedural-search";
 import { answerDraft, authority, EF_OK } from "./answer-route-harness";
@@ -688,4 +688,98 @@ test("with recovery off, a stored-act unit is kept and an unconfirmed text match
     verb: "move", object: "closure motion", action: "move a closure motion", cite: ["SO 137", "SO 9115"],
   });
   assert.deepEqual(run.shown, ["SO 137"]);
+});
+
+test("a carried heading named only by an object circumstance does not displace an admitted text match", () => {
+  const question = "May visitors observe a committee examining petitions?";
+  const admitted = {
+    sectionId: "constructed-admitted",
+    citationLabel: "SO 9120",
+    heading: "Visitors at committee sittings",
+    sectionContent: "Visitors may remain while a committee sits, unless the sitting is closed.",
+  };
+  const circumstance = {
+    sectionId: "constructed-circumstance",
+    citationLabel: "9121/1",
+    heading: "Examining petitions",
+    sectionContent: "Remarks on petitions should be brief.",
+  };
+  const asked = {
+    sectionId: "constructed-asked",
+    citationLabel: "SO 9122",
+    heading: "Observe a committee",
+    sectionContent: "A committee may be observed.",
+  };
+  assert.equal(headingOnlyInObjectCircumstance(question, circumstance.heading, circumstance), true);
+  assert.equal(headingOnlyInObjectCircumstance(question, asked.heading, asked), false);
+  assert.equal(admittedUnitAttestsAskedAct(admitted, question), true);
+  assert.equal(admittedUnitAttestsAskedAct({ sectionContent: "" }, question), false);
+  assert.equal(admittedUnitAttestsAskedAct(circumstance, question), false);
+  const carried = new Set([circumstance.sectionId]);
+  const named = (unit: { heading?: string | null }) => questionNamesHeading(question, unit.heading);
+  assert.deepEqual([...retainedAdmittedUnits([admitted, circumstance], carried, question, named)], [admitted.sectionId]);
+  const topic = "What is the rule on examining petitions?";
+  assert.equal(headingOnlyInObjectCircumstance(topic, circumstance.heading, circumstance), false);
+  const askedQuestion = "May visitors observe a committee?";
+  assert.equal(headingOnlyInObjectCircumstance(askedQuestion, asked.heading, asked), false);
+  assert.equal(retainedAdmittedUnits([admitted, asked], new Set([asked.sectionId]), askedQuestion, (unit) => questionNamesHeading(askedQuestion, unit.heading)).size, 0);
+});
+
+test("an admitted unit kept against an object circumstance leads the handed pack", () => {
+  const question = "May visitors observe a committee examining petitions?";
+  const admitted = {
+    sectionId: "constructed-admitted",
+    citationLabel: "SO 9120",
+    heading: "Visitors at committee sittings",
+    sectionContent: "Visitors may remain while a committee sits, unless the sitting is closed.",
+  };
+  const circumstance = {
+    sectionId: "constructed-circumstance",
+    citationLabel: "9121/1",
+    heading: "Examining petitions",
+    sectionContent: "Remarks on petitions should be brief.",
+  };
+  const sibling = {
+    sectionId: "constructed-sibling",
+    citationLabel: "9121/2",
+    heading: "Examining petitions",
+    sectionContent: "Further remarks on petitions are limited.",
+  };
+  const units = [admitted, circumstance, sibling];
+  const carried = new Set([circumstance.sectionId, sibling.sectionId]);
+  const retained = retainedAdmittedUnits(units, carried, question, (unit) => questionNamesHeading(question, unit.heading));
+  const handed = handSlateAuthorities({
+    units,
+    preference: [circumstance.sectionId, sibling.sectionId, admitted.sectionId],
+    carried,
+    retained,
+    question,
+    governs: (unit) => questionNamesHeading(question, unit.heading),
+    qualifies: () => false,
+    stored: () => false,
+  });
+  assert.deepEqual(handed.map((unit) => unit.citationLabel), ["SO 9120", "9121/1"]);
+});
+
+test("with the slate on, an admitted text match stays beside a carried object-circumstance heading", async () => {
+  const question = "May the House note the marker recording minutes?";
+  const admitted = { ...row("constructed-admitted-route", "SO 9123", ATTEST), heading: "House business" };
+  const circumstance = { ...row("constructed-circumstance-route", "SO 9124", OTHER), heading: "Recording minutes" };
+  for (const recovery of ["1", "off"] as const) {
+    const run = await runRoute({
+      slate: "1", recovery, question, pack: [admitted], retrieved: [admitted, circumstance],
+      verb: "", object: "", action: "", cite: ["SO 9123", "SO 9124"],
+    });
+    assert.equal(run.shown.includes("SO 9123"), true, recovery);
+  }
+  const asked = "May the House note the marker?";
+  const named = { ...row("constructed-named-route", "SO 9125", OTHER), heading: "Note the marker" };
+  const loose = { ...row("constructed-loose-route", "SO 9126", ATTEST), heading: "House record" };
+  for (const recovery of ["1", "off"] as const) {
+    const run = await runRoute({
+      slate: "1", recovery, question: asked, pack: [loose], retrieved: [loose, named],
+      verb: "", object: "", action: "", cite: ["SO 9125", "SO 9126"],
+    });
+    assert.equal(run.shown.includes("SO 9126"), false, recovery);
+  }
 });
