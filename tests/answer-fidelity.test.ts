@@ -26,7 +26,7 @@ test("the selector is active only when it is exactly 1", () => {
 });
 
 test("each repair keeps a cited claim faithful to duty, condition and exception", () => {
-  const repairs = FIDELITY_CASES.filter((item) => item.suite === "repair" || item.suite === "repair2" || item.suite === "repair3" || item.suite === "repair4" || item.suite === "repair5" || item.suite === "repair6" || item.suite === "repair7" || item.suite === "repair8" || item.suite === "repair9" || item.suite === "repair10" || item.suite === "repair11" || item.suite === "repair12" || item.suite === "repair13");
+  const repairs = FIDELITY_CASES.filter((item) => item.suite === "repair" || item.suite === "repair2" || item.suite === "repair3" || item.suite === "repair4" || item.suite === "repair5" || item.suite === "repair6" || item.suite === "repair7" || item.suite === "repair8" || item.suite === "repair9" || item.suite === "repair10" || item.suite === "repair11" || item.suite === "repair12" || item.suite === "repair13" || item.suite === "repair14");
   assert.equal(repairs.length >= 9, true);
   for (const item of repairs) {
     const result = checkAnswerFidelity({
@@ -71,6 +71,7 @@ test("marker phrases stay in the catalog", () => {
     catalog.unlessMarker,
     catalog.onlyWith,
     catalog.onlyWord,
+    catalog.objectRelativeOpener,
   ];
   for (const marker of markers) {
     assert.equal(source.includes(`"${marker}"`), false, marker);
