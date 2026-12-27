@@ -2397,10 +2397,11 @@ function carryQuestionOccurrences(tokens: DepToken[], root: DepToken, circumstan
         const gerundLemma = depLemma(object);
         if (gerundSelects(gerundLemma, relation, catalog)) return false;
         if ((lists.gerund_adjunct ?? []).includes(relation)) return true;
-        if ((lists.gerund_temporal_event ?? []).includes(relation) && gerundTimeHead(reached, catalog, true)) return true;
+        if ((lists.gerund_temporal_event ?? []).includes(relation) && gerundTimeHead(reached, catalog, false)) return true;
+        if ((lists.gerund_temporal_event ?? []).includes(relation) && gerundTimeHead(reached, catalog, true) && gerundWithOpen(gerundLemma, catalog)) return true;
         if ((lists.gerund_temporal_event ?? []).includes(relation) && reached.pos === "PRON" && host && hostHasTime(tokens, host, catalog)) return true;
         if ((lists.gerund_temporal_span ?? []).includes(relation) && gerundTimeHead(reached, catalog, false)) return true;
-        if ((lists.gerund_absence ?? []).includes(relation) && listedIn(lists.gerund_absence_heads, depLemma(reached))) return true;
+        if ((lists.gerund_absence ?? []).includes(relation) && listedIn(lists.gerund_absence_heads, depLemma(reached)) && gerundWithOpen(gerundLemma, catalog)) return true;
         if ((lists.gerund_adjunct_when_head ?? []).includes(relation) && (lists.gerund_adjunct_heads ?? []).some((head) => sameLemma(head, depLemma(reached))) && gerundWithOpen(gerundLemma, catalog)) return true;
         if (!host || !gerundTimeHead(reached, catalog, false)) return false;
         return depKids(tokens, host.i).some((sibling) => {
