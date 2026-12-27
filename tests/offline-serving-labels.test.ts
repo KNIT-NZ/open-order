@@ -1284,3 +1284,131 @@ test("the draft route removes a source label after a list marker", async () => {
   assert.equal(text.includes(`- ${speaker} [SO 50]`), true);
   assert.equal(text.includes("SCOPE"), false);
 });
+
+test("a long answer is aligned with the carried spans as a short answer is", () => {
+  const speaker = "The Speaker may suspend the sitting in an emergency.";
+  const field = "SWEEP SO 50: LIMBS the clock is 10 a.m. ";
+  const filler = Array.from({ length: 40 }, () => `${speaker} [SO 50]`).join("\n");
+  const original = `${filler}\n${field}SO 50. BEARING applies [SO 50]\n${filler}`;
+  const short = original.split(field).join("");
+  assert.equal(original.length * short.length > 6_000_000, true);
+  const served = stripServedDraftLabels(short, [], snapshotScaffoldText(original));
+  assert.equal(served.split("\n")[40], "[SO 50]");
+
+  const residue = "SWEEP SO 50: LIMBS " + "the clock is 10 a.m. and the member rises. ".repeat(12);
+  const cited = `${filler}\n${residue}SO 50. BEARING applies [SO 50]\n${filler}`;
+  const citedShort = `${filler}\nSO 50. BEARING applies [SO 50]\n${filler}`;
+  assert.equal(stripServedDraftLabels(citedShort, [], snapshotScaffoldText(cited)).split("\n")[40], "[SO 50]");
+
+  const piped = `${filler}\n${residue}SO 50 | ${speaker} [SO 50]\n${filler}`;
+  const pipedShort = `${filler}\nSO 50 | ${speaker} [SO 50]\n${filler}`;
+  assert.equal(stripServedDraftLabels(pipedShort, [], snapshotScaffoldText(piped)).split("\n")[40], `SO 50 ${speaker} [SO 50]`);
+});
+
+test("a list marker before a SWEEP residue line keeps the checked sentence", async () => {
+  const speaker = "The Speaker may suspend the sitting in an emergency.";
+  for (const marker of ["- ", "* ", "1. ", "(1) "]) {
+    const line = `${marker}SWEEP SO 50: LIMBS the clock is 10 a.m. ${speaker} [SO 50]`;
+    assert.equal(stripServedDraftLabels(line), `${marker}${speaker} [SO 50]`, marker);
+    assert.equal(stripServedDraftLabels(`${speaker} [SO 50]`, [], snapshotScaffoldText(line)), `${speaker} [SO 50]`, marker);
+  }
+  const listed = `- SCOPE SR 1: ${speaker} [SO 50]`;
+  assert.equal(stripServedDraftLabels(listed, [], snapshotScaffoldText(listed)), `- ${speaker} [SO 50]`);
+  const result = await askRoute({
+    draft: answerDraft([
+      ["Bottom line:", [`${QUOTE} [SO 50]`]],
+      ["What this means:", [`- SWEEP SO 50: LIMBS the clock is 10 a.m. ${speaker} [SO 50]`]],
+    ]),
+    question: "May the Speaker suspend the sitting in an emergency?",
+    authorities: [{ ...authority("SO 50", "so-50"), sectionContent: `${QUOTE} ${speaker}` }],
+    applyAnswerCheck: async (x: any) => ({ status: "clean", text: x.answer }),
+  } as AskInput);
+  assert.equal(String(result.done.answerText).includes(`${speaker} [SO 50]`), true);
+});
+
+test("a covered line with an astral character removes the recorded placeholder", () => {
+  const speaker = "The Speaker may suspend the sitting in an emergency.";
+  const bracket = "[citation not verified]";
+  const astral = "\u{1F5F3}";
+  const original = `${astral} SWEEP SO 50: LIMBS the clock is 10 a.m. ${speaker} [SO 50] Under a provision ${bracket}`;
+  const short = `${astral} ${speaker} [SO 50] Under a provision ${bracket}`;
+  const at = short.indexOf(bracket);
+  const served = stripServedDraftLabels(short, [{ start: at, end: at + bracket.length }], snapshotScaffoldText(original));
+  assert.equal(served.includes(bracket), false);
+  assert.equal(served, `${astral} [SO 50] Under a provision`);
+});
+
+test("the carried spans are not mapped onto a replaced notice or a restructured bare layout", async () => {
+  const speaker = "The Speaker may suspend the sitting in an emergency.";
+  const house = "The House may sit.";
+  const residue = `SWEEP SO 50: LIMBS the clock is 10 a.m. SO 50 | ${house} [SO 50]`;
+  const pack = [{ ...authority("SO 50", "so-50"), sectionContent: `${QUOTE} ${speaker}` }];
+  const clean = async (x: any) => ({ status: "clean", text: x.answer });
+  const withheld = await askRoute({
+    draft: `${QUOTE} ${residue}`,
+    question: "May the Speaker suspend the sitting in an emergency?",
+    authorities: pack,
+    applyAnswerCheck: clean,
+  } as AskInput);
+  const notice = String(withheld.serverAnswerText ?? "");
+  assert.equal(notice.includes("Treat the authorities below as inspection points rather than as a synthesised answer"), true);
+  assert.equal(notice.includes("in the retrieved sources"), true);
+
+  const previousPlanner = process.env.OPEN_ORDER_PLANNER_RETRY;
+  process.env.OPEN_ORDER_PLANNER_RETRY = "1";
+  try {
+    await withSelector("1", async () => {
+      const bare = await askRoute({
+        draft: `${QUOTE} ${residue}`,
+        question: "May the Speaker suspend the sitting in an emergency?",
+        authorities: pack,
+        applyAnswerCheck: clean,
+      } as AskInput);
+      const text = String(bare.done.answerText);
+      assert.equal(text.includes(QUOTE), true);
+      assert.equal(text.includes("sittingwhen"), false);
+      assert.equal(text.includes("|"), false);
+      assert.equal(text.includes(`SO 50 ${house} [SO 50]`), true);
+
+      const slot = await askRoute({
+        draft: `${QUOTE} SWEEP SO 50: LIMBS the clock is 10 a.m. SO 50. BEARING applies [SO 50]`,
+        question: "May the Speaker suspend the sitting in an emergency?",
+        authorities: pack,
+        applyAnswerCheck: clean,
+      } as AskInput);
+      const slotText = String(slot.done.answerText);
+      assert.equal(slotText.includes(QUOTE), true);
+      assert.equal(slotText.includes("sittingwhen"), false);
+      assert.equal(slotText.includes("BEARING"), false);
+      assert.equal(slotText.includes("applies"), false);
+
+      const other = await askRoute({
+        draft: `${speaker} ${residue}`,
+        question: "May the Speaker suspend the sitting in an emergency?",
+        authorities: pack,
+        applyAnswerCheck: clean,
+      } as AskInput);
+      const otherText = String(other.done.answerText);
+      assert.equal(otherText.includes(speaker), true);
+      assert.equal(otherText.includes("|"), false);
+    });
+  } finally {
+    if (previousPlanner === undefined) delete process.env.OPEN_ORDER_PLANNER_RETRY;
+    else process.env.OPEN_ORDER_PLANNER_RETRY = previousPlanner;
+  }
+});
+
+test("SCOPE stays when it is ordinary prose after a field boundary", async () => {
+  const line = "CONDITION 1: one | SCOPE of this rule is limited. [SO 50]";
+  assert.equal(stripServedDraftLabels(line).includes("SCOPE of this rule is limited."), true);
+  const result = await askRoute({
+    draft: answerDraft([
+      ["Bottom line:", [`${QUOTE} [SO 50]`]],
+      ["What this means:", [line]],
+    ]),
+    question: "May the House suspend the sitting?",
+    authorities: [{ ...authority("SO 50", "so-50"), sectionContent: `${QUOTE} SCOPE of this rule is limited.` }],
+    applyAnswerCheck: async (x: any) => ({ status: "clean", text: x.answer }),
+  } as AskInput);
+  assert.equal(String(result.done.answerText).includes("SCOPE of this rule is limited."), true);
+});
