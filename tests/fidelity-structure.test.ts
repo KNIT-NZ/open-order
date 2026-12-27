@@ -387,6 +387,86 @@ test("a provided-clause keeps an embedded clause and leaves the later duty outsi
   }
 });
 
+test("a bare object, a closed colon and an embedded if-clause keep their own parts", () => {
+  const selector = process.env[FIDELITY_STRUCTURE_ENV];
+  const parser = process.env[PARSER_ENV];
+  try {
+    process.env[FIDELITY_STRUCTURE_ENV] = "1";
+    const notice = "The Clerk must act provided notice.";
+    assert.equal(check("The Clerk must act provided notice", notice).ok, true);
+    assert.equal(check("The Clerk must act provided approval", "The Clerk must act if approval.").ok, true);
+    assert.equal(check("The Clerk must act provided consent", "The Clerk must act provided consent.").ok, true);
+    assert.equal(check("The Clerk must act provided leave", "The Clerk must act provided leave.").ok, true);
+    assert.equal(check("The Clerk must act", notice).ok, true);
+    assert.equal(check("The Clerk must act", "The Clerk must act provided consent.").ok, true);
+    assert.equal(check("The Clerk may act provided notice", notice).ok, false);
+
+    for (const colon of [
+      "Yesterday provided: the Clerk tabled them if members agree.",
+      "Today provided: the Clerk tabled them if members agree.",
+      "There provided: the Clerk tabled them if members agree.",
+    ]) {
+      assert.equal(check(colon.replace(" if members agree.", ""), colon).ok, false);
+      assert.equal(check(colon.slice(0, -1), colon).ok, true);
+    }
+    const later = "Everything provided: yesterday the Clerk tabled it provided members agree.";
+    assert.equal(check("Everything provided: yesterday the Clerk tabled it", later).ok, false);
+    assert.equal(check(later.slice(0, -1), later).ok, true);
+    assert.equal(check("The Clerk must act", "Provided: the House agrees, the Clerk must act.").ok, false);
+    assert.equal(check("The Clerk must act", "The Clerk must act provided: the Speaker agrees.").ok, false);
+
+    const sealed = "The Clerk must act if the papers that members tabled are sealed.";
+    assert.equal(check("The Clerk must act provided the papers are sealed", sealed).ok, false);
+    assert.equal(check("Provided the papers are sealed, the Clerk must act.", sealed).ok, false);
+    assert.equal(check("Provided the papers are sealed the Clerk must act.", sealed).ok, false);
+    assert.equal(check("The Clerk must act if the papers are sealed", sealed).ok, false);
+    assert.equal(check(sealed.slice(0, -1), sealed).ok, true);
+    assert.equal(check("Provided the papers that members tabled are sealed the Clerk must act", sealed).ok, true);
+    const unless = "The Clerk must act unless the papers that members tabled are sealed.";
+    assert.equal(check("The Clerk must act unless the papers are sealed", unless).ok, false);
+    assert.equal(check(unless.slice(0, -1), unless).ok, true);
+    const who = "The Clerk must withdraw if a member who the Speaker names objects.";
+    assert.equal(check("Provided a member objects the Clerk must withdraw", who).ok, false);
+    assert.equal(check("The Clerk must withdraw", who).ok, false);
+    assert.equal(check("Provided a member who the Speaker names objects the Clerk must withdraw", who).ok, true);
+    const which = "The Clerk must act if the motion which the House passes is carried.";
+    assert.equal(check("The Clerk must act provided the motion is carried", which).ok, false);
+    assert.equal(check("The Clerk must act provided the motion which the House passes is carried", which).ok, true);
+    const knows = "The Clerk must act if the Speaker knows that members object.";
+    assert.equal(check("Provided the Speaker knows the Clerk must act", knows).ok, false);
+    assert.equal(check("The Clerk must act if the Speaker knows", knows).ok, false);
+    assert.equal(check("Provided the Speaker knows that members object the Clerk must act", knows).ok, true);
+    const when = "The Clerk must act if the House agrees when members object.";
+    assert.equal(check("Provided the House agrees the Clerk must act", when).ok, false);
+    assert.equal(check("The Clerk must act provided the House agrees", when).ok, false);
+    assert.equal(check("Provided the House agrees when members object the Clerk must act", when).ok, true);
+    assert.equal(check("Provided the House agrees the Clerk must act", "The Clerk must act if the House agrees because members object.").ok, false);
+    assert.equal(check("Provided the House agrees the Clerk must act", "The Clerk must act if the House agrees before members vote.").ok, false);
+    const outside = "If the papers that members tabled are sealed the Clerk must act.";
+    assert.equal(check("If the papers that members tabled are sealed the Clerk may act", outside).ok, false);
+    assert.equal(check(outside.slice(0, -1), outside).ok, true);
+
+    const carried = "Provided the motion which the House passes is carried the Clerk must act.";
+    assert.equal(check("The Clerk must act", carried).ok, false);
+    assert.equal(check("Provided the motion is carried the Clerk must act", carried).ok, false);
+    assert.equal(check(carried.slice(0, -1), carried).ok, true);
+    const agrees = "Provided the House agrees which members object the Clerk acts.";
+    assert.equal(check("The Clerk acts", agrees).ok, false);
+    assert.equal(check(agrees.slice(0, -1), agrees).ok, true);
+    const names = "Provided the Speaker names who attends the Clerk withdraws.";
+    assert.equal(check("The Clerk withdraws", names).ok, false);
+    assert.equal(check(names.slice(0, -1), names).ok, true);
+    const whom = "Provided the member whom the Speaker names objects the Clerk withdraws.";
+    assert.equal(check("The Clerk withdraws", whom).ok, false);
+    assert.equal(check(whom.slice(0, -1), whom).ok, true);
+  } finally {
+    if (selector === undefined) delete process.env[FIDELITY_STRUCTURE_ENV];
+    else process.env[FIDELITY_STRUCTURE_ENV] = selector;
+    if (parser === undefined) delete process.env[PARSER_ENV];
+    else process.env[PARSER_ENV] = parser;
+  }
+});
+
 test("an unready configured interpreter withholds the claim", () => {
   const selector = process.env[FIDELITY_STRUCTURE_ENV];
   const parser = process.env[PARSER_ENV];
