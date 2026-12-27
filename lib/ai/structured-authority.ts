@@ -205,6 +205,15 @@ type ComplementLists = {
   gerund_adjunct_when_head?: string[];
   gerund_adjunct_heads?: string[];
   gerund_selected?: { verb: string; relation: string }[];
+  gerund_temporal_event?: string[];
+  gerund_temporal_span?: string[];
+  gerund_absence?: string[];
+  gerund_time_heads?: string[];
+  gerund_event_heads?: string[];
+  gerund_absence_heads?: string[];
+  gerund_with_adjunct_verbs?: string[];
+  gerund_complement_roles?: string[];
+  gerund_place_attachments?: string[];
 };
 
 let complementLists: ComplementLists | null = null;
@@ -927,8 +936,10 @@ function depKids(tokens: DepToken[], head: number): DepToken[] {
   return tokens.filter((tok) => tok.head === head && tok.i !== head);
 }
 
-function depPhrase(tokens: DepToken[], head: DepToken): NounPhrase {
+function depPhrase(tokens: DepToken[], head: DepToken, path: ReadonlySet<number> = new Set()): NounPhrase {
   const modifiers: Modifier[] = [];
+  const walked = new Set(path);
+  walked.add(head.i);
   for (const child of depKids(tokens, head.i)) {
     if ((child.dep === "amod" || child.dep === "compound" || child.dep === "nummod" || child.dep === "nmod") && !PERMISSION_WRAP.has(depLemma(child)) && !PERMISSION.has(depLemma(child)) && !OBLIGATION.has(depLemma(child)) && !FUTURE.has(depLemma(child))) {
       const kind = child.dep === "nummod" ? "numeral" : child.dep === "amod" ? "adjective" : "nominal";
@@ -960,8 +971,10 @@ function depPhrase(tokens: DepToken[], head: DepToken): NounPhrase {
     }
     if (child.dep === "prep" && phraseAttachment(depLemma(child))) {
       const object = depKids(tokens, child.i).find((tok) => tok.dep === "pobj" || tok.dep === "pcomp");
-      if (object) {
-        const nested = depPhrase(tokens, object);
+      if (object && !walked.has(object.i) && !walked.has(child.i)) {
+        walked.add(child.i);
+        const nested = depPhrase(tokens, object, walked);
+        walked.delete(child.i);
         const attachment = { lemma: nested.head, kind: depLemma(child), modifiers: nested.modifiers, parts: nested.parts, occurrence: object.i };
         modifiers.push(attachment);
         if (nestedPlaces) {
@@ -2184,7 +2197,7 @@ function noteUnlisted(tokens: DepToken[], root: DepToken, circumstances: Circums
       if (!object) continue;
       const phrase = depPhrase(tokens, object);
       if (depForum(phrase, catalog, true) || listedPlace(phrase.head, catalog)) continue;
-      if (clause.dep === "conj" && process.env.OPEN_ORDER_AUTHORITY_RECOVERY === "1" && ownedElsewhere(tokens, prep, readingPredicate(tokens, root))) continue;
+      if (clause.dep === "conj" && process.env.OPEN_ORDER_AUTHORITY_RECOVERY === "1" && coordinatedVerbPredicate(tokens, clause) && ownedElsewhere(tokens, prep, readingPredicate(tokens, root)) && occurrenceAccounted(tokens, prep, object, phrase, lemma, catalog)) continue;
       const added = { relation: depLemma(prep), predicate: null, noun_phrases: [phrase], forum: null, voteKind: null, voteClosed: false, occurring: false, unlisted: true, occurrence: object.i };
       used.add(prep.i);
       used.add(object.i);
@@ -2280,6 +2293,75 @@ function ownedElsewhere(tokens: DepToken[], prep: DepToken, mine: number): boole
   return owner !== mine;
 }
 
+function coordinatedVerbPredicate(tokens: DepToken[], clause: DepToken): boolean {
+  if (clause.dep !== "conj" || clause.pos !== "VERB") return false;
+  const host = tokens[clause.head];
+  if (!host || host.i === clause.i) return false;
+  return lexicalPredicateOf(tokens, host).pos === "VERB";
+}
+
+function occurrenceAccounted(tokens: DepToken[], prep: DepToken, object: DepToken, phrase: NounPhrase, lemma: string, catalog: Catalog): boolean {
+  const owner = tokens[occurrenceOwner(tokens, prep)];
+  if (!owner || owner.pos !== "VERB") return false;
+  const scene: Circumstance = { relation: depLemma(prep), predicate: null, noun_phrases: [phrase], forum: null, voteKind: null, voteClosed: false, occurring: false, unlisted: true, occurrence: object.i };
+  const attachments = complementCatalog().gerund_place_attachments ?? [];
+  const relations = [scene.relation, ...attachments.filter((item) => item !== scene.relation)];
+  for (const relation of relations) {
+    const held: Circumstance = { ...scene, relation };
+    if (actClearance(tokens, held, object, depLemma(owner), catalog).length) return true;
+    if (actClearance(tokens, held, object, lemma, catalog).length) return true;
+  }
+  return false;
+}
+
+function listedIn(list: string[] | undefined, word: string): boolean {
+  return (list ?? []).some((item) => sameLemma(item, word));
+}
+
+function gerundSelects(gerund: string, relation: string, catalog: Catalog): boolean {
+  const lists = complementCatalog();
+  if ((lists.gerund_selected ?? []).some((item) => item.relation === relation && sameLemma(item.verb, gerund))) return true;
+  const roles = lists.gerund_complement_roles ?? [];
+  for (const term of actTerms(gerund, catalog)) {
+    const words: string[] = [];
+    let word = "";
+    for (const character of (term.termText || "").toLowerCase()) {
+      const space = character === " " || character === "\n" || character === "\t" || character === "\r";
+      if (space) {
+        if (word) words.push(word);
+        word = "";
+      } else word += character;
+    }
+    if (word) words.push(word);
+    let follows = false;
+    for (let i = 0; i + 1 < words.length; i++) if (sameLemma(words[i], gerund) && words[i + 1] === relation) follows = true;
+    if (!follows) continue;
+    if (term.objects.some((item) => roles.includes((item as { role?: string }).role || ""))) return true;
+  }
+  return false;
+}
+
+function gerundTimeHead(reached: DepToken, catalog: Catalog, events: boolean): boolean {
+  const lists = complementCatalog();
+  const head = depLemma(reached);
+  if (catalog.dayNouns.has(head) || listedIn(lists.duration, head) || listedIn(lists.gerund_time_heads, head)) return true;
+  return events && listedIn(lists.gerund_event_heads, head);
+}
+
+function hostHasTime(tokens: DepToken[], host: DepToken, catalog: Catalog): boolean {
+  return depKids(tokens, host.i).some((child) => {
+    if (child.dep !== "prep") return false;
+    const held = depKids(tokens, child.i).find((item) => item.dep === "pobj");
+    return Boolean(held && gerundTimeHead(held, catalog, false));
+  });
+}
+
+function gerundWithOpen(gerund: string, catalog: Catalog): boolean {
+  const lists = complementCatalog();
+  if (listedIn(lists.gerund_with_adjunct_verbs, gerund)) return true;
+  return actTerms(gerund, catalog).some((term) => term.objects.some((item) => directRole((item as { role?: string }).role)));
+}
+
 function carryQuestionOccurrences(tokens: DepToken[], root: DepToken, circumstances: Circumstance[], lemma: string, catalog: Catalog): void {
   if (process.env.OPEN_ORDER_AUTHORITY_RECOVERY !== "1") return;
   const recorded = new Set<number>();
@@ -2312,10 +2394,15 @@ function carryQuestionOccurrences(tokens: DepToken[], root: DepToken, circumstan
       const adjunctPrep = (innerPrep: DepToken, reached: DepToken): boolean => {
         const relation = depLemma(innerPrep);
         const lists = complementCatalog();
-        const selected = (lists.gerund_selected ?? []).some((item) => item.relation === relation && sameLemma(item.verb, depLemma(object)));
-        if (!selected && (lists.gerund_adjunct ?? []).includes(relation)) return true;
-        if (!selected && (lists.gerund_adjunct_when_head ?? []).includes(relation) && (lists.gerund_adjunct_heads ?? []).some((head) => sameLemma(head, depLemma(reached)))) return true;
-        if (!host) return false;
+        const gerundLemma = depLemma(object);
+        if (gerundSelects(gerundLemma, relation, catalog)) return false;
+        if ((lists.gerund_adjunct ?? []).includes(relation)) return true;
+        if ((lists.gerund_temporal_event ?? []).includes(relation) && gerundTimeHead(reached, catalog, true)) return true;
+        if ((lists.gerund_temporal_event ?? []).includes(relation) && reached.pos === "PRON" && host && hostHasTime(tokens, host, catalog)) return true;
+        if ((lists.gerund_temporal_span ?? []).includes(relation) && gerundTimeHead(reached, catalog, false)) return true;
+        if ((lists.gerund_absence ?? []).includes(relation) && listedIn(lists.gerund_absence_heads, depLemma(reached))) return true;
+        if ((lists.gerund_adjunct_when_head ?? []).includes(relation) && (lists.gerund_adjunct_heads ?? []).some((head) => sameLemma(head, depLemma(reached))) && gerundWithOpen(gerundLemma, catalog)) return true;
+        if (!host || !gerundTimeHead(reached, catalog, false)) return false;
         return depKids(tokens, host.i).some((sibling) => {
           if (sibling.i === prep.i || sibling.dep !== "prep" || depLemma(sibling) !== relation) return false;
           const held = depKids(tokens, sibling.i).find((child) => child.dep === "pobj");
