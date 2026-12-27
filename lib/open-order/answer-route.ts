@@ -1696,6 +1696,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           // The rest of the slate is not copied into the pack. The dossier itself is
           // not what the keep below treats as confirmed.
           let carriedSlateIds = new Set<string>();
+          let retainedEarlier = new Set<string>();
           let slatePreference: string[] = [];
           let discoverySlate: Array<{ sectionId: string; citationLabel: string; heading?: string | null; documentCorpus?: string; path?: string[]; sectionKey?: string }> = [];
           if (retrievalSlate) {
@@ -1730,10 +1731,9 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 const unit = byId.get(item.sectionId);
                 return unit ? [unit] : [];
               });
-            const carryPlanner = offlinePlannerAct;
+            // Attestation is the stored act the question asks. A recovery-only match does not attest.
             const carryAttests = (unit: { sectionId: string; citationLabel: string; heading?: string | null; sectionKey?: string }) =>
-              unitStoresAskedAct(unit, question)
-              || Boolean(authorityRecovery && carryPlanner && unitGovernsAskedAct(unit, carryPlanner, question) && !slateMissesSubjectQualifier(unit, question));
+              unitStoresAskedAct(unit, question);
             const carried = carryRetrievalSlate({
               admittedIds: new Set(v40AuthoritySet.map((unit) => unit.sectionId)),
               slate,
@@ -1845,11 +1845,12 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 (unit) => questionNamesHeading(question, unit.heading, actHeadings, unit) || unitStoresAskedAct(unit, question),
               )
               : new Set<string>();
+            // A retention established against a gate-meeting carried unit stays if that carried unit is later cleared.
+            retainedEarlier = new Set(retainedAdmitted);
             // The act-check filter does not drop a discovered unit that meets the gate.
             const gateAtAct = (authority: (typeof v40AuthoritySet)[number]) => retrievalSlate && slateMeetsGate({
               headingNamed: questionNamesHeading(question, authority.heading, actHeadings, authority),
-              actAttested: unitStoresAskedAct(authority, question)
-                || Boolean(authorityRecovery && plannerActNow && unitGovernsAskedAct(authority, plannerActNow, question) && !slateMissesSubjectQualifier(authority, question)),
+              actAttested: unitStoresAskedAct(authority, question),
             });
             const attests = fullActCheck
               ? (authority: (typeof v40AuthoritySet)[number]) => attestsAct(authority)
@@ -2160,8 +2161,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             const actIdentified = Boolean(plannerAct && [plannerAct.action, plannerAct.verb, plannerAct.object]
               .some((value) => String(value ?? "").trim().length > 0));
             const storedForQuestion = (unit: { sectionId: string; sectionKey?: string; citationLabel: string; heading?: string | null }) =>
-              unitStoresAskedAct(unit, question)
-              || Boolean(authorityRecovery && plannerAct && unitGovernsAskedAct(unit, plannerAct, question) && !slateMissesSubjectQualifier(unit, question));
+              unitStoresAskedAct(unit, question);
             const headings = forumKept.map((unit) => ({
               heading: unit.heading,
               kept: Boolean(authorityRecovery && plannerAct && selectedUnitStays(unit, plannerAct, question))
@@ -2189,6 +2189,9 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               question,
               (unit) => questionNamesHeading(question, unit.heading, headings, unit) || storedForQuestion(unit),
             );
+            for (const unit of carriedOnly) {
+              if (retainedEarlier.has(unit.sectionId) && !carriedSlateIds.has(unit.sectionId)) retainedHanded.add(unit.sectionId);
+            }
             const handed = handSlateAuthorities({
               units: carriedOnly,
               retained: retainedHanded,
@@ -2202,7 +2205,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               stored: storedForQuestion,
               gate: (unit) => gateAtHand(unit as (typeof v40AuthoritySet)[number]) || retainedHanded.has(unit.sectionId),
             });
-            // A legacy selector choice with no identified act is not handed unless it meets the gate.
+            // A legacy selector choice is handed only when it meets the gate or is retained.
             const actNamed = actIdentified || askedActPresent(plannerAct ?? plannerActRecord(null), question);
             const gated = handed.filter((unit) => carriedSlateIds.has(unit.sectionId)
               || legacyChoiceStays({

@@ -41,7 +41,7 @@ test("the selector is active only when the variable is exactly 1", () => {
   }
 });
 
-test("the carry is two units, grantee-scope first, and does not copy the slate", () => {
+test("the carry is two units in discovery order, and does not copy the slate", () => {
   const units = ["a", "b", "c", "d", "e"].map((id) => row(id, `SO ${id}`, ATTEST));
   const admitted = new Set(["a"]);
   const carried = carryRetrievalSlate({
@@ -50,7 +50,7 @@ test("the carry is two units, grantee-scope first, and does not copy the slate",
     granteeScope: [units[4]],
   });
   assert.equal(RETRIEVAL_SLATE_BOUND, 2);
-  assert.deepEqual(carried.map((unit) => unit.sectionId), ["e", "b"]);
+  assert.deepEqual(carried.map((unit) => unit.sectionId), ["b", "c"]);
   assert.equal(carried.some((unit) => admitted.has(unit.sectionId)), false);
   const emptyBody = { ...units[3], sectionContent: "  " };
   assert.deepEqual(carryRetrievalSlate({ admittedIds: new Set(), slate: [emptyBody], granteeScope: [] }), []);
@@ -812,7 +812,9 @@ test("the slate gate is the unit's own heading or attestation of the asked act",
   assert.equal(legacyChoiceStays({ actIdentified: false, meetsGate: false, retained: false }), false);
   assert.equal(legacyChoiceStays({ actIdentified: false, meetsGate: true, retained: false }), true);
   assert.equal(legacyChoiceStays({ actIdentified: false, meetsGate: false, retained: true }), true);
-  assert.equal(legacyChoiceStays({ actIdentified: true, meetsGate: false, retained: false }), true);
+  assert.equal(legacyChoiceStays({ actIdentified: true, meetsGate: false, retained: false }), false);
+  assert.equal(legacyChoiceStays({ actIdentified: true, meetsGate: true, retained: false }), true);
+  assert.equal(legacyChoiceStays({ actIdentified: true, meetsGate: false, retained: true }), true);
 });
 
 test("a conferring carried unit that does not meet the gate is not appended", async () => {
@@ -926,5 +928,315 @@ test("with the slate on, an admitted text match stays beside a that or which obj
       });
       assert.equal(run.shown.includes("SO 9460"), true, question + " " + recovery);
     }
+  }
+});
+
+test("a later grantee-scope unit does not go ahead of an earlier discovery-slate unit with the same evidence", () => {
+  const units = ["e1", "e2", "e3", "e4"].map((id, index) => row(id, "SO 960" + index, ATTEST));
+  const [early, later, marked, outside] = units;
+  const carried = carryRetrievalSlate({
+    admittedIds: new Set(),
+    slate: [early, later, marked],
+    granteeScope: [marked, outside],
+    confirmed: () => true,
+    attested: () => true,
+  });
+  assert.equal(RETRIEVAL_SLATE_BOUND, 2);
+  assert.deepEqual(carried.map((unit) => unit.sectionId), ["e1", "e2"]);
+  const stronger = carryRetrievalSlate({
+    admittedIds: new Set(),
+    slate: [early, later, marked],
+    granteeScope: [marked],
+    confirmed: () => true,
+    attested: (unit) => unit.sectionId === "e3",
+  });
+  assert.deepEqual(stronger.map((unit) => unit.sectionId), ["e3", "e1"]);
+  const granteeFirst = carryRetrievalSlate({
+    admittedIds: new Set(),
+    slate: [marked, early],
+    granteeScope: [marked],
+    confirmed: () => true,
+    attested: () => true,
+  });
+  assert.deepEqual(granteeFirst.map((unit) => unit.sectionId), ["e3", "e1"]);
+});
+
+test("an identified act does not keep a legacy choice that fails the gate", async () => {
+  assert.equal(legacyChoiceStays({ actIdentified: true, meetsGate: false, retained: false }), false);
+  const loose = { ...row("sec-legacy-act-loose", "SO 9610", ATTEST), heading: "House record" };
+  const named = { ...row("sec-legacy-act-named", "SO 9611", ATTEST), heading: "constructed slate marker" };
+  for (const recovery of ["1", "off"] as const) {
+    const dropped = await runRoute({
+      slate: "1", recovery, intent: "admissibility", question: MARKER, pack: [loose], retrieved: [loose],
+      verb: "note", object: "marker", action: "note the marker", cite: ["SO 9610"],
+    });
+    assert.equal(dropped.shown.includes("SO 9610"), false, recovery);
+    const kept = await runRoute({
+      slate: "1", recovery, intent: "admissibility", question: MARKER, pack: [named], retrieved: [named],
+      verb: "note", object: "marker", action: "note the marker", cite: ["SO 9611"],
+    });
+    assert.deepEqual(kept.shown, ["SO 9611"], recovery);
+  }
+});
+
+test("the hand keeps a legacy choice only when it meets the gate or is retained", () => {
+  const loose = { sectionId: "loose-hand", citationLabel: "SO 9620", heading: "House record", documentCorpus: "standing_orders" };
+  const gate = { sectionId: "gate-hand", citationLabel: "SO 9625", heading: "constructed slate marker", documentCorpus: "standing_orders" };
+  const retained = { sectionId: "kept-hand", citationLabel: "SO 9630", heading: "House business", documentCorpus: "standing_orders" };
+  const handed = handSlateAuthorities({
+    units: [gate, loose, retained],
+    preference: ["gate-hand", "loose-hand", "kept-hand"],
+    governs: (unit) => unit.sectionId === "gate-hand",
+    qualifies: () => false,
+    stored: () => false,
+    carried: new Set(["gate-hand"]),
+    retained: new Set(["kept-hand"]),
+    gate: (unit) => unit.sectionId === "gate-hand" || unit.sectionId === "kept-hand",
+  });
+  assert.deepEqual(handed.map((unit) => unit.citationLabel), ["SO 9625", "SO 9630"]);
+  const none = handSlateAuthorities({
+    units: [loose],
+    preference: ["loose-hand"],
+    governs: () => false,
+    qualifies: () => false,
+    stored: () => false,
+    carried: new Set(),
+    gate: () => false,
+  });
+  assert.deepEqual(none, []);
+});
+
+test("a decision that only mentions another act's pair does not attest", () => {
+  const saved = process.env.OPEN_ORDER_DEPENDENCY_PARSER;
+  process.env.OPEN_ORDER_DEPENDENCY_PARSER = "false";
+  try {
+    const question = "May a permitted person make an image of proceedings?";
+    const own = {
+      sectionId: "constructed-own-image",
+      citationLabel: "SO 9640",
+      heading: "House record",
+      operativeProvisions: [{ act_id: "pa-622", deontic: "may", decides: "may make images of proceedings" }],
+    };
+    const other = {
+      sectionId: "constructed-other-image",
+      citationLabel: "SO 9641",
+      heading: "House record",
+      operativeProvisions: [{ act_id: "pa-623", deontic: "may", decides: "may revoke permission to make images of proceedings" }],
+    };
+    const headingOnly = {
+      sectionId: "constructed-heading-image",
+      citationLabel: "SO 9642",
+      heading: "Make image",
+      operativeProvisions: [{ act_id: "pa-623", deontic: "may", decides: "permission may be revoked" }],
+    };
+    assert.equal(unitStoresAskedAct(own, question), true);
+    assert.equal(unitStoresAskedAct(other, question), false);
+    assert.equal(unitStoresAskedAct(headingOnly, question), false);
+  } finally {
+    if (saved === undefined) delete process.env.OPEN_ORDER_DEPENDENCY_PARSER;
+    else process.env.OPEN_ORDER_DEPENDENCY_PARSER = saved;
+  }
+});
+
+test("a comma-separated relative opened by that or which is an object circumstance", () => {
+  const admitted = {
+    sectionId: "constructed-comma-admitted",
+    citationLabel: "SO 9650",
+    heading: "House business",
+    sectionContent: ATTEST,
+  };
+  for (const question of ["May the House note the marker, that records minutes?", "May the House note the marker, which records minutes?"]) {
+    const circumstance = { sectionId: "constructed-comma-carried", citationLabel: "9651/1", heading: "Records minutes", sectionContent: OTHER };
+    assert.equal(headingOnlyInObjectCircumstance(question, circumstance.heading, circumstance), true, question);
+    assert.equal(admittedUnitAttestsAskedAct(admitted, question), true, question);
+    const retained = retainedAdmittedUnits([admitted, circumstance], new Set([circumstance.sectionId]), question, (unit) => questionNamesHeading(question, unit.heading));
+    assert.deepEqual([...retained], [admitted.sectionId], question);
+  }
+  const determiner = "May the House note the marker, that day?";
+  assert.equal(headingOnlyInObjectCircumstance(determiner, "Day", { sectionId: "cd", citationLabel: "SO 9652" }), false);
+  const complement = "May the House tell the Speaker, that the clerk records minutes?";
+  assert.equal(headingOnlyInObjectCircumstance(complement, "Clerk records minutes", { sectionId: "cc", citationLabel: "SO 9653" }), false);
+});
+
+test("a dependency tree that buries the stored predicate still records the stored act", async () => {
+  const fs = await import("node:fs");
+  const os = await import("node:os");
+  const path = await import("node:path");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "slate-parser-"));
+  const parser = path.join(dir, "parser.py");
+  const question = "May the member of a committee move a closure motion?";
+  const words = ["May", "the", "member", "of", "a", "committee", "move", "a", "closure", "motion", "?"];
+  const lemmas = ["may", "the", "member", "of", "a", "committee", "move", "a", "closure", "motion", "?"];
+  const tokens = words.map((text, i) => ({
+    i,
+    text,
+    lemma: lemmas[i],
+    pos: i === 0 ? "AUX" : i === 10 ? "PUNCT" : i === 1 || i === 4 || i === 7 ? "DET" : i === 3 ? "ADP" : "NOUN",
+    tag: i === 0 ? "MD" : "NN",
+    dep: i === 0 ? "ROOT" : i === 10 ? "punct" : i === 2 ? "nsubj" : i === 3 ? "prep" : "compound",
+    head: i === 0 ? 0 : i === 2 ? 0 : i === 3 ? 2 : i === 9 ? 3 : 9,
+    morph: "",
+  }));
+  fs.writeFileSync(parser, "#!/usr/bin/env python3\nimport sys\nsys.stdin.read()\nsys.stdout.write(" + JSON.stringify(JSON.stringify({ tokens })) + ")\n");
+  fs.chmodSync(parser, 0o755);
+  const saved = process.env.OPEN_ORDER_DEPENDENCY_PARSER;
+  try {
+    process.env.OPEN_ORDER_DEPENDENCY_PARSER = parser;
+    const parsed = askedTokens(question);
+    assert.ok(parsed);
+    assert.equal(parsed!.some((token) => token.pos === "VERB"), false);
+    const stored = {
+      sectionId: "constructed-buried",
+      citationLabel: "SO 9660",
+      heading: "House record",
+      operativeProvisions: [{ act_id: "pa-06", deontic: "may", decides: "may end the debate" }],
+    };
+    const unrelated = {
+      sectionId: "constructed-buried-other",
+      citationLabel: "SO 9661",
+      heading: "House record",
+      operativeProvisions: [{ act_id: "pa-40", deontic: "must", decides: "must use the required words" }],
+    };
+    assert.equal(unitStoresAskedAct(stored, question), true);
+    assert.equal(unitStoresAskedAct(unrelated, question), false);
+  } finally {
+    if (saved === undefined) delete process.env.OPEN_ORDER_DEPENDENCY_PARSER;
+    else process.env.OPEN_ORDER_DEPENDENCY_PARSER = saved;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a stored circumstance act still attests when another act is identified", async () => {
+  const fs = await import("node:fs");
+  const os = await import("node:os");
+  const path = await import("node:path");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "slate-circumstance-"));
+  const parser = path.join(dir, "parser.py");
+  const question = "Can visitors of the public attend a select committee while they are hearing evidence?";
+  const spec: Array<[string, string, string, string, number]> = [
+    ["Can", "can", "AUX", "aux", 5],
+    ["visitors", "visitor", "NOUN", "nsubj", 5],
+    ["of", "of", "ADP", "prep", 1],
+    ["the", "the", "DET", "det", 4],
+    ["public", "public", "NOUN", "pobj", 2],
+    ["attend", "attend", "VERB", "ROOT", 5],
+    ["a", "a", "DET", "det", 8],
+    ["select", "select", "ADJ", "amod", 8],
+    ["committee", "committee", "NOUN", "dobj", 5],
+    ["while", "while", "SCONJ", "mark", 12],
+    ["they", "they", "PRON", "nsubj", 12],
+    ["are", "be", "AUX", "aux", 12],
+    ["hearing", "hear", "VERB", "advcl", 5],
+    ["evidence", "evidence", "NOUN", "dobj", 12],
+    ["?", "?", "PUNCT", "punct", 5],
+  ];
+  const tokens = spec.map(([text, lemma, pos, dep, head], i) => ({ i, text, lemma, pos, tag: pos, dep, head, morph: "" }));
+  fs.writeFileSync(parser, "#!/usr/bin/env python3\nimport sys\nsys.stdin.read()\nsys.stdout.write(" + JSON.stringify(JSON.stringify({ tokens })) + ")\n");
+  fs.chmodSync(parser, 0o755);
+  const savedParser = process.env.OPEN_ORDER_DEPENDENCY_PARSER;
+  const savedRecovery = process.env.OPEN_ORDER_AUTHORITY_RECOVERY;
+  try {
+    process.env.OPEN_ORDER_DEPENDENCY_PARSER = parser;
+    process.env.OPEN_ORDER_AUTHORITY_RECOVERY = "1";
+    const qualified = {
+      sectionId: "constructed-qualified-circumstance",
+      citationLabel: "SO 9750",
+      heading: "Open sittings",
+      operativeProvisions: [{ act_id: "pa-453", deontic: "is", decides: "The proceedings of a committee during the hearing of evidence are open to the public" }],
+    };
+    const other = {
+      sectionId: "constructed-other-circumstance",
+      citationLabel: "SO 9751",
+      heading: "House record",
+      operativeProvisions: [{ act_id: "pa-04", deontic: "may", decides: "may be moved without notice only if more than half of all members of the House are present" }],
+    };
+    assert.equal(unitStoresAskedAct(qualified, question), true);
+    assert.equal(unitStoresAskedAct(other, question), false);
+  } finally {
+    if (savedParser === undefined) delete process.env.OPEN_ORDER_DEPENDENCY_PARSER;
+    else process.env.OPEN_ORDER_DEPENDENCY_PARSER = savedParser;
+    if (savedRecovery === undefined) delete process.env.OPEN_ORDER_AUTHORITY_RECOVERY;
+    else process.env.OPEN_ORDER_AUTHORITY_RECOVERY = savedRecovery;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a complement clause of the unit's own stored predicate attests when another act is identified", async () => {
+  const fs = await import("node:fs");
+  const os = await import("node:os");
+  const path = await import("node:path");
+  const { structuredAskedActs } = await import("../lib/ai/structured-authority");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "slate-complement-"));
+  const parser = path.join(dir, "parser.py");
+  const question = "If a member proposes to close the debate, can the Speaker refuse?";
+  const spec: Array<[string, string, string, string, string, number]> = [
+    ["If", "if", "SCONJ", "IN", "mark", 3],
+    ["a", "a", "DET", "DT", "det", 2],
+    ["member", "member", "NOUN", "NN", "nsubj", 3],
+    ["proposes", "propose", "VERB", "VBZ", "advcl", 12],
+    ["to", "to", "PART", "TO", "aux", 5],
+    ["close", "close", "VERB", "VB", "xcomp", 3],
+    ["the", "the", "DET", "DT", "det", 7],
+    ["debate", "debate", "NOUN", "NN", "dobj", 5],
+    [",", ",", "PUNCT", ",", "punct", 12],
+    ["can", "can", "AUX", "MD", "aux", 12],
+    ["the", "the", "DET", "DT", "det", 11],
+    ["Speaker", "Speaker", "PROPN", "NNP", "nsubj", 12],
+    ["refuse", "refuse", "VERB", "VB", "ROOT", 12],
+    ["?", "?", "PUNCT", ".", "punct", 12],
+  ];
+  const tokens = spec.map(([text, lemma, pos, tag, dep, head], i) => ({ i, text, lemma, pos, tag, dep, head, morph: "" }));
+  fs.writeFileSync(parser, "#!/usr/bin/env python3\nimport sys\nsys.stdin.read()\nsys.stdout.write(" + JSON.stringify(JSON.stringify({ tokens })) + ")\n");
+  fs.chmodSync(parser, 0o755);
+  const savedParser = process.env.OPEN_ORDER_DEPENDENCY_PARSER;
+  const savedRecovery = process.env.OPEN_ORDER_AUTHORITY_RECOVERY;
+  try {
+    process.env.OPEN_ORDER_DEPENDENCY_PARSER = parser;
+    process.env.OPEN_ORDER_AUTHORITY_RECOVERY = "1";
+    const identified = structuredAskedActs(question);
+    assert.ok(identified.length > 0);
+    assert.equal(identified.includes("pa-06"), false);
+    const complement = {
+      sectionId: "constructed-own-complement",
+      citationLabel: "SO 9760",
+      heading: "House business",
+      operativeProvisions: [{ act_id: "pa-06", deontic: "may", decides: "may move “That the debate now close”" }],
+    };
+    const ownPredicate = {
+      sectionId: "constructed-own-predicate",
+      citationLabel: "SO 9766",
+      heading: "House business",
+      operativeProvisions: [{ act_id: "pa-320", deontic: "may", decides: "may close the debate" }],
+    };
+    const later = {
+      sectionId: "constructed-later-mention",
+      citationLabel: "SO 9761",
+      heading: "House business",
+      operativeProvisions: [{ act_id: "pa-40", deontic: "must", decides: "must take the oath before the Speaker closes the debate" }],
+    };
+    const headingOnly = {
+      sectionId: "constructed-heading-complement",
+      citationLabel: "SO 9762",
+      heading: "Close the debate",
+      operativeProvisions: [{ act_id: "pa-40", deontic: "must", decides: "must take the oath" }],
+    };
+    const emptyTerms = {
+      sectionId: "constructed-empty-terms",
+      citationLabel: "SO 9765",
+      heading: "House business",
+      operativeProvisions: [{ act_id: "pa-constructed-none", deontic: "may", decides: "may close the debate" }],
+    };
+    assert.equal(identified.includes("pa-320"), false);
+    assert.equal(unitStoresAskedAct(complement, question), true);
+    assert.equal(unitStoresAskedAct(ownPredicate, question), true);
+    assert.equal(unitStoresAskedAct(later, question), false);
+    assert.equal(unitStoresAskedAct(headingOnly, question), false);
+    assert.equal(unitStoresAskedAct(emptyTerms, question), false);
+  } finally {
+    if (savedParser === undefined) delete process.env.OPEN_ORDER_DEPENDENCY_PARSER;
+    else process.env.OPEN_ORDER_DEPENDENCY_PARSER = savedParser;
+    if (savedRecovery === undefined) delete process.env.OPEN_ORDER_AUTHORITY_RECOVERY;
+    else process.env.OPEN_ORDER_AUTHORITY_RECOVERY = savedRecovery;
+    fs.rmSync(dir, { recursive: true, force: true });
   }
 });

@@ -7,6 +7,7 @@
 import { readFileSync } from "node:fs";
 import { askedTokens } from "@/lib/ai/ask";
 import inventoryData from "@/lib/ai/procedural-act-inventory.json";
+import { ARTICLES, AUXILIARIES, CONJUNCTIONS, DEMONSTRATIVES, DETERMINERS, MODALS, PREPOSITIONS, QUANTIFIERS } from "@/lib/closed-class.js";
 
 export type Modifier = { lemma: string; kind: string; head?: string };
 export type NounPhrase = { text: string; head: string; modifiers: Modifier[] };
@@ -2152,6 +2153,178 @@ export function inventoryTermRejected(question: string, actId: string, termText:
   const terms = catalog.terms.filter((term) => term.actId === actId && term.termText.trim().toLowerCase() === needle);
   if (terms.length === 0) return false;
   return readings.every((reading) => terms.every((term) => scoreTerm(term, reading, catalog) == null));
+}
+
+/**
+ * A dependency tree that does not mark the asking clause's lexical predicate as a verb
+ * cannot score the stored term. Rebuild that clause from the word order: the lexical
+ * predicate is the verb, the noun phrase before it is the subject, and the noun phrase
+ * after it is the object. Used only by the retrieval slate.
+ */
+function repairedAskingClause(tokens: DepToken[], verbAt: number): DepToken[] | null {
+  const verb = tokens.find((tok) => tok.i === verbAt);
+  if (!verb) return null;
+  const out = tokens.map((tok) => ({ ...tok }));
+  const byIndex = new Map(out.map((tok) => [tok.i, tok]));
+  const surface = (tok: DepToken) => (tok.text || tok.lemma || "").toLowerCase();
+  const punct = (tok: DepToken) => tok.pos === "PUNCT" || /^[,;:.?]$/.test(surface(tok));
+  const prep = (tok: DepToken) => tok.pos === "ADP" || PREP_WORDS.has(surface(tok));
+  const det = (tok: DepToken) => tok.pos === "DET" || DET_WORDS.has(surface(tok));
+  const aux = (tok: DepToken) => tok.pos === "AUX" || AUX_WORDS.has(surface(tok));
+  const nounish = (tok: DepToken) => !punct(tok) && !prep(tok) && !det(tok) && !aux(tok) && !CONJ_WORDS.has(surface(tok));
+  const root = byIndex.get(verbAt)!;
+  root.pos = "VERB";
+  root.dep = "ROOT";
+  root.head = root.i;
+  root.lemma = (verb.text || verb.lemma || "").toLowerCase();
+  const ordered = [...out].sort((a, b) => a.i - b.i);
+  const at = ordered.findIndex((tok) => tok.i === verbAt);
+  // The clause ends at the first punctuation after the verb.
+  let end = at + 1;
+  while (end < ordered.length && !punct(ordered[end])) end += 1;
+  const attachPhrase = (from: number, to: number, host: DepToken, role: string) => {
+    // Noun phrase in [from, to). The head is the last noun before the first preposition.
+    let cursor = from;
+    let head: DepToken | null = null;
+    const pending: DepToken[] = [];
+    while (cursor < to) {
+      const tok = ordered[cursor];
+      if (punct(tok)) break;
+      if (prep(tok)) break;
+      if (nounish(tok)) {
+        if (head) {
+          head.dep = head.pos === "ADJ" ? "amod" : "compound";
+          head.head = tok.i;
+        }
+        for (const item of pending) {
+          item.dep = det(item) ? "det" : "advmod";
+          item.head = tok.i;
+        }
+        pending.length = 0;
+        head = tok;
+        if (head.pos !== "ADJ" && head.pos !== "PROPN" && head.pos !== "PRON") head.pos = "NOUN";
+      } else {
+        pending.push(tok);
+      }
+      cursor += 1;
+    }
+    if (head) {
+      head.dep = role;
+      head.head = host.i;
+      for (const item of pending) {
+        item.head = head.i;
+        item.dep = det(item) ? "det" : "advmod";
+      }
+    } else {
+      for (const item of pending) {
+        item.head = host.i;
+        item.dep = aux(item) ? "aux" : "advmod";
+      }
+    }
+    // Prepositional complements inside this span.
+    let owner = head ?? host;
+    while (cursor < to) {
+      const tok = ordered[cursor];
+      if (punct(tok)) {
+        tok.head = root.i;
+        tok.dep = "punct";
+        cursor += 1;
+        continue;
+      }
+      if (prep(tok)) {
+        tok.pos = "ADP";
+        tok.dep = "prep";
+        tok.head = owner.i;
+        let inner = cursor + 1;
+        const mods: DepToken[] = [];
+        let pobj: DepToken | null = null;
+        while (inner < to && !punct(ordered[inner]) && !prep(ordered[inner])) {
+          const item = ordered[inner];
+          if (nounish(item)) {
+            if (pobj) {
+              pobj.dep = pobj.pos === "ADJ" ? "amod" : "compound";
+              pobj.head = item.i;
+            }
+            for (const mod of mods) {
+              mod.dep = det(mod) ? "det" : "advmod";
+              mod.head = item.i;
+            }
+            mods.length = 0;
+            pobj = item;
+            if (pobj.pos !== "ADJ" && pobj.pos !== "PROPN" && pobj.pos !== "PRON") pobj.pos = "NOUN";
+          } else mods.push(item);
+          inner += 1;
+        }
+        if (pobj) {
+          pobj.dep = "pobj";
+          pobj.head = tok.i;
+          for (const mod of mods) {
+            mod.dep = det(mod) ? "det" : "advmod";
+            mod.head = pobj.i;
+          }
+          owner = pobj;
+        } else {
+          for (const mod of mods) {
+            mod.head = tok.i;
+            mod.dep = "advmod";
+          }
+        }
+        cursor = inner;
+        continue;
+      }
+      tok.head = owner.i;
+      cursor += 1;
+    }
+    return head;
+  };
+  // Leading auxiliaries and modals.
+  let subjectFrom = 0;
+  while (subjectFrom < at && (aux(ordered[subjectFrom]) || punct(ordered[subjectFrom]))) {
+    const tok = ordered[subjectFrom];
+    tok.head = root.i;
+    tok.dep = punct(tok) ? "punct" : "aux";
+    subjectFrom += 1;
+  }
+  attachPhrase(subjectFrom, at, root, "nsubj");
+  // Object noun phrase, then prepositional phrases on the verb.
+  let objectEnd = at + 1;
+  while (objectEnd < end && !prep(ordered[objectEnd])) objectEnd += 1;
+  attachPhrase(at + 1, objectEnd, root, "dobj");
+  attachPhrase(objectEnd, end, root, "dobj");
+  for (let cursor = end; cursor < ordered.length; cursor += 1) {
+    const tok = ordered[cursor];
+    tok.head = root.i;
+    tok.dep = punct(tok) ? "punct" : tok.dep;
+  }
+  return out;
+}
+
+const PREP_WORDS = new Set<string>(PREPOSITIONS);
+const DET_WORDS = new Set<string>([...ARTICLES, ...DEMONSTRATIVES, ...DETERMINERS, ...QUANTIFIERS]);
+const AUX_WORDS = new Set<string>([...AUXILIARIES, ...MODALS]);
+const CONJ_WORDS = new Set<string>(CONJUNCTIONS);
+
+/**
+ * Score an inventory term on the asking clause rebuilt from its lexical predicate,
+ * when the dependency tree did not mark that predicate as a verb.
+ * Returns null when the tree already marks that predicate as a verb.
+ */
+export function inventoryTermOnRepairedClause(question: string, actId: string, termText: string, verbAt: number): boolean | null {
+  const tokens = loadDependencies().get(question) ?? askedTokens(question) ?? [];
+  if (tokens.length === 0) return null;
+  const verb = tokens.find((tok) => tok.i === verbAt);
+  if (!verb) return null;
+  const buried = verb.pos !== "VERB" || verb.dep === "compound" || verb.dep === "amod" || verb.dep === "pobj" || verb.dep === "nmod";
+  if (!buried) return null;
+  const repaired = repairedAskingClause(tokens, verbAt);
+  if (!repaired) return null;
+  const catalog = buildCatalog();
+  const readings = depReadings(repaired, catalog);
+  if (readings.length === 0) return false;
+  const needle = termText.trim().toLowerCase();
+  const terms = catalog.terms.filter((term) => term.actId === actId && term.termText.trim().toLowerCase() === needle);
+  if (terms.length === 0) return false;
+  return readings.some((reading) => terms.some((term) => scoreTerm(term, reading, catalog) != null));
 }
 
 export function structuredGoverning(question: string): string[] {
