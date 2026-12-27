@@ -212,6 +212,7 @@ type ComplementLists = {
   gerund_event_heads?: string[];
   gerund_absence_heads?: string[];
   gerund_with_adjunct_verbs?: string[];
+  gerund_open_adjunct?: { verb: string; relation: string }[];
   gerund_complement_roles?: string[];
   gerund_place_attachments?: string[];
 };
@@ -2362,6 +2363,13 @@ function gerundWithOpen(gerund: string, catalog: Catalog): boolean {
   return actTerms(gerund, catalog).some((term) => term.objects.some((item) => directRole((item as { role?: string }).role)));
 }
 
+function gerundLeavesOpen(gerund: string, relation: string, catalog: Catalog): boolean {
+  if (gerundWithOpen(gerund, catalog)) return true;
+  const lists = complementCatalog();
+  if ((lists.gerund_open_adjunct ?? []).some((item) => item.relation === relation && sameLemma(item.verb, gerund))) return true;
+  return actTerms(gerund, catalog).some((term) => (term.circumstances ?? []).some((item) => item.relation === relation));
+}
+
 function carryQuestionOccurrences(tokens: DepToken[], root: DepToken, circumstances: Circumstance[], lemma: string, catalog: Catalog): void {
   if (process.env.OPEN_ORDER_AUTHORITY_RECOVERY !== "1") return;
   const recorded = new Set<number>();
@@ -2395,13 +2403,13 @@ function carryQuestionOccurrences(tokens: DepToken[], root: DepToken, circumstan
         const relation = depLemma(innerPrep);
         const lists = complementCatalog();
         const gerundLemma = depLemma(object);
+        if ((lists.gerund_temporal_event ?? []).includes(relation) && gerundTimeHead(reached, catalog, false)) return true;
         if (gerundSelects(gerundLemma, relation, catalog)) return false;
         if ((lists.gerund_adjunct ?? []).includes(relation)) return true;
-        if ((lists.gerund_temporal_event ?? []).includes(relation) && gerundTimeHead(reached, catalog, false)) return true;
-        if ((lists.gerund_temporal_event ?? []).includes(relation) && gerundTimeHead(reached, catalog, true) && gerundWithOpen(gerundLemma, catalog)) return true;
+        if ((lists.gerund_temporal_event ?? []).includes(relation) && gerundTimeHead(reached, catalog, true) && gerundLeavesOpen(gerundLemma, relation, catalog)) return true;
         if ((lists.gerund_temporal_event ?? []).includes(relation) && reached.pos === "PRON" && host && hostHasTime(tokens, host, catalog)) return true;
         if ((lists.gerund_temporal_span ?? []).includes(relation) && gerundTimeHead(reached, catalog, false)) return true;
-        if ((lists.gerund_absence ?? []).includes(relation) && listedIn(lists.gerund_absence_heads, depLemma(reached)) && gerundWithOpen(gerundLemma, catalog)) return true;
+        if ((lists.gerund_absence ?? []).includes(relation) && listedIn(lists.gerund_absence_heads, depLemma(reached)) && gerundLeavesOpen(gerundLemma, relation, catalog)) return true;
         if ((lists.gerund_adjunct_when_head ?? []).includes(relation) && (lists.gerund_adjunct_heads ?? []).some((head) => sameLemma(head, depLemma(reached))) && gerundWithOpen(gerundLemma, catalog)) return true;
         if (!host || !gerundTimeHead(reached, catalog, false)) return false;
         return depKids(tokens, host.i).some((sibling) => {
