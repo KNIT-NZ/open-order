@@ -558,3 +558,46 @@ test("an exception clause keeps its embedded clause and a later qualifier stays 
     else process.env[PARSER_ENV] = parser;
   }
 });
+
+test("a coordinated alternative stays with the leading exception", () => {
+  const selector = process.env[FIDELITY_STRUCTURE_ENV];
+  const parser = process.env[PARSER_ENV];
+  try {
+    process.env[FIDELITY_STRUCTURE_ENV] = "1";
+    const lead = "Except where the House rises or except where the Speaker objects, the Clerk must act.";
+    assert.equal(check("Except where the House rises, the Clerk must act", lead).ok, false);
+    assert.equal(check("Unless the House rises, the Clerk must act", lead).ok, false);
+    assert.equal(check(lead.slice(0, -1), lead).ok, true);
+    const andLead = "Except where the House rises and except where the Speaker objects, the Clerk must act.";
+    assert.equal(check("Except where the House rises, the Clerk must act", andLead).ok, false);
+    assert.equal(check(andLead.slice(0, -1), andLead).ok, true);
+    const noComma = "Except where the House rises or except where the Speaker objects the Clerk must act.";
+    assert.equal(check("Except where the House rises the Clerk must act", noComma).ok, false);
+    assert.equal(check(noComma.slice(0, -1), noComma).ok, true);
+    const commaJoin = "Except where the House rises, or except where the Speaker objects, the Clerk must act.";
+    assert.equal(check("Except where the House rises, the Clerk must act", commaJoin).ok, false);
+    assert.equal(check(commaJoin.slice(0, -1), commaJoin).ok, true);
+    const unless = "Unless the House rises or unless the Speaker objects, the Clerk must act.";
+    assert.equal(check("Except where the House rises or except where the Speaker objects, the Clerk must act", unless).ok, true);
+    assert.equal(check("Except where the House rises or unless the Speaker objects, the Clerk must act", unless).ok, true);
+    assert.equal(check("Except where the House rises, the Clerk must act", unless).ok, false);
+    const unlessComma = "Unless the House rises, or unless the Speaker objects, the Clerk must act.";
+    assert.equal(check("Except where the House rises, or except where the Speaker objects, the Clerk must act", unlessComma).ok, true);
+    const unlessOpen = "Unless the House rises or unless the Speaker objects the Clerk must act.";
+    assert.equal(check("Except where the House rises or except where the Speaker objects the Clerk must act", unlessOpen).ok, true);
+    const verbal = "The Clerk must print and save the record.";
+    assert.equal(check(verbal.slice(0, -1), verbal).ok, true);
+    const verbalWhere = "The Clerk must keep and save where members agree.";
+    assert.equal(check(verbalWhere.slice(0, -1), verbalWhere).ok, true);
+
+    const twin = "The member must lodge copies of the motion with the Clerk.\n\nIf a motion is amended, the member must lodge copies of the amended motion with the Clerk.";
+    assert.equal(check("The member must lodge copies of the amended motion with the Clerk", twin).ok, false);
+    assert.equal(check("If applicable, the member must lodge copies of the amended motion with the Clerk", twin).ok, false);
+    assert.equal(check("If a motion is amended, the member must lodge copies of the amended motion with the Clerk", twin).ok, true);
+  } finally {
+    if (selector === undefined) delete process.env[FIDELITY_STRUCTURE_ENV];
+    else process.env[FIDELITY_STRUCTURE_ENV] = selector;
+    if (parser === undefined) delete process.env[PARSER_ENV];
+    else process.env[PARSER_ENV] = parser;
+  }
+});
