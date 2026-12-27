@@ -486,3 +486,75 @@ test("an unready configured interpreter withholds the claim", () => {
     else process.env[PARSER_ENV] = parser;
   }
 });
+
+test("an exception clause keeps its embedded clause and a later qualifier stays separate", () => {
+  const selector = process.env[FIDELITY_STRUCTURE_ENV];
+  const parser = process.env[PARSER_ENV];
+  try {
+    process.env[FIDELITY_STRUCTURE_ENV] = "1";
+    const who = "The Clerk must withdraw unless a member who the Speaker names objects.";
+    assert.equal(check("The Clerk must withdraw unless a member objects", who).ok, false);
+    assert.equal(check(who.slice(0, -1), who).ok, true);
+    assert.equal(check("The Clerk must withdraw unless a member who the Speaker has named objects", who).ok, true);
+    const whom = "The Clerk must withdraw unless a member whom the Speaker names objects.";
+    assert.equal(check("The Clerk must withdraw unless a member objects", whom).ok, false);
+    assert.equal(check(whom.slice(0, -1), whom).ok, true);
+    const negated = "The Clerk must act unless the papers that members tabled are not sealed.";
+    assert.equal(check("The Clerk must act unless the papers are not sealed", negated).ok, false);
+    assert.equal(check(negated.slice(0, -1), negated).ok, true);
+    const lead = "Unless a member who the Speaker names objects the Clerk must withdraw.";
+    assert.equal(check("Unless a member objects the Clerk must withdraw", lead).ok, false);
+    assert.equal(check(lead.slice(0, -1), lead).ok, true);
+    const leadComma = "Unless a member who the Speaker names objects, the Clerk must withdraw.";
+    assert.equal(check("Unless a member objects, the Clerk must withdraw", leadComma).ok, false);
+    assert.equal(check(leadComma.slice(0, -1), leadComma).ok, true);
+
+    for (const opener of ["except where", "except that", "except if", "save where", "save that", "save"]) {
+      const source = `The Clerk must act ${opener} the papers that members tabled are sealed.`;
+      assert.equal(check(`The Clerk must act ${opener} the papers are sealed`, source).ok, false);
+      assert.equal(check(source.slice(0, -1), source).ok, true);
+    }
+    const when = "The Clerk must act except when the House agrees when members object.";
+    assert.equal(check("The Clerk must act except when the House agrees", when).ok, false);
+    assert.equal(check(when.slice(0, -1), when).ok, true);
+    const leadExcept = "Except where the papers that members tabled are sealed the Clerk must act.";
+    assert.equal(check("Except where the papers are sealed the Clerk must act", leadExcept).ok, false);
+    assert.equal(check(leadExcept.slice(0, -1), leadExcept).ok, true);
+    const leadSave = "Save where the papers that members tabled are sealed the Clerk must act.";
+    assert.equal(check("Save where the papers are sealed the Clerk must act", leadSave).ok, false);
+    assert.equal(check(leadSave.slice(0, -1), leadSave).ok, true);
+
+    const prepExcept = "The Clerk must table every paper except the papers that members sealed.";
+    assert.equal(check(prepExcept.slice(0, -1), prepExcept).ok, true);
+    const prepSave = "The Clerk must table every paper save the papers that members sealed.";
+    assert.equal(check(prepSave.slice(0, -1), prepSave).ok, true);
+    const verbSave = "The Clerk must save the papers that members tabled.";
+    assert.equal(check(verbSave.slice(0, -1), verbSave).ok, true);
+    const verbSaveWhen = "The Clerk must save the record when members agree.";
+    assert.equal(check(verbSaveWhen.slice(0, -1), verbSaveWhen).ok, true);
+
+    const laterExcept = "The Clerk must act if the papers that members tabled are sealed unless the House rises.";
+    assert.equal(check("The Clerk must act if the papers that members tabled are sealed", laterExcept).ok, false);
+    assert.equal(check(laterExcept.slice(0, -1), laterExcept).ok, true);
+    const laterProvided = "The Clerk must act unless the papers that members tabled are sealed provided the House agrees.";
+    assert.equal(check("The Clerk must act unless the papers that members tabled are sealed", laterProvided).ok, false);
+    assert.equal(check(laterProvided.slice(0, -1), laterProvided).ok, true);
+    const second = "The Clerk must act unless the House rises unless the papers that members tabled are sealed.";
+    assert.equal(check("The Clerk must act unless the House rises unless the papers are sealed", second).ok, false);
+    assert.equal(check(second.slice(0, -1), second).ok, true);
+    const alternative = "If the House agrees or if the Speaker directs, the Clerk must act.";
+    assert.equal(check(alternative.slice(0, -1), alternative).ok, true);
+
+    const present = "The Speaker maintains order in the House.";
+    assert.equal(check("The Speaker may maintain order in the House", present).ok, false);
+    assert.equal(check(present.slice(0, -1), present).ok, true);
+    const later = "In moving the motion, the member informs the House of the circumstances.";
+    assert.equal(check("In moving the motion, the member may inform the House of the circumstances", later).ok, false);
+    assert.equal(check(later.slice(0, -1), later).ok, true);
+  } finally {
+    if (selector === undefined) delete process.env[FIDELITY_STRUCTURE_ENV];
+    else process.env[FIDELITY_STRUCTURE_ENV] = selector;
+    if (parser === undefined) delete process.env[PARSER_ENV];
+    else process.env[PARSER_ENV] = parser;
+  }
+});

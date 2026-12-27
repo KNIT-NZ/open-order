@@ -1424,6 +1424,8 @@ def analyse(text):
     attach_provided(tokens, preds)
     attach_if_object(tokens, preds)
     carry_from_provided(tokens, preds)
+    attach_exception_clauses(tokens, preds)
+    separate_later_qualifiers(tokens, preds)
     require_embedded(tokens, preds)
     require_if_embedded(tokens, preds)
     return preds
@@ -1624,8 +1626,12 @@ def embedded_in_if(tokens, marker, predicate, ids):
                     inner = item
             if inner is None:
                 continue
-        if duty_modal(tokens, inner) or nonfinite(inner):
+        if duty_modal(tokens, inner):
             continue
+        if nonfinite(inner):
+            # A past participle that is the relative's verb inside an exception clause is still that clause.
+            if not (marker.lemma in EXC_MARK and inner.i < predicate.i and inner.pos == "VERB" and "Tense=Past" in (getattr(inner, "morph", "") or "")):
+                continue
         stop = inner.i
         for item in subtree(tokens, inner.i):
             if item.i in ids and item.i != predicate.i and item.i > stop:
@@ -1671,11 +1677,453 @@ def embedded_in_if(tokens, marker, predicate, ids):
     return unique
 
 
-def embedded_clause_kind(marker):
+def content_after(tokens, index):
+    for token in tokens:
+        if token.i <= index or token.pos in ("PUNCT", "SPACE") or token.dep == "punct":
+            continue
+        return token
+    return None
+
+
+def content_before(tokens, index):
+    for token in reversed(tokens):
+        if token.i >= index or token.pos in ("PUNCT", "SPACE") or token.dep == "punct":
+            continue
+        return token
+    return None
+
+
+def predicate_like(token):
+    if token.dep in ("aux", "auxpass"):
+        return False
+    if token.pos in ("VERB", "AUX"):
+        return True
+    return token.pos in ("NOUN", "ADJ") and finite_form(token)
+
+
+def inflected_noun(token):
+    return token.pos == "NOUN" and token.text.lower() != token.lemma and token.text.lower().endswith("s")
+
+
+def clause_opener(token):
+    """A subordinating word that opens the clause after except or save."""
+    return token.lemma == "that" or (token.lemma in COND_MARK and token.text.lower() != "provided")
+
+
+def verbal_exception_word(tokens, marker):
+    """except or save used as the verb of a duty is not an exception marker."""
+    if marker.lemma not in EXC_MARK or marker.lemma == "unless":
+        return False
+    if marker.text.lower() != marker.lemma:
+        return True
+    if any(k.dep in ("aux", "auxpass") for k in kids(tokens, marker.i)):
+        return True
+    if any(k.dep in ("nsubj", "nsubjpass", "expl") and k.i < marker.i for k in kids(tokens, marker.i)):
+        return True
+    before = content_before(tokens, marker.i)
+    if before is not None and (before.lemma == "to" or before.dep == "cc" or before.pos == "CCONJ"):
+        return True
+    if marker.lemma == "save" and (marker.dep == "ROOT" or marker.head == marker.i):
+        earlier = any(token.i < marker.i and predicate_like(token) for token in tokens)
+        nxt = content_after(tokens, marker.i)
+        if not earlier and (nxt is None or not clause_opener(nxt)):
+            return True
+    return False
+
+
+def later_duty_at(tokens, token, predicate):
+    if token.pos not in ("VERB", "AUX") or token.dep in ("aux", "auxpass"):
+        return False
+    if predicate is not None and token.i <= predicate.i:
+        return False
+    if not duty_modal(tokens, token):
+        return False
+    return own_subject(tokens, token) or any(item.pos in ("NOUN", "PROPN", "PRON") and predicate is not None and predicate.i < item.i < token.i for item in tokens)
+
+
+def relative_introducer(tokens, token):
+    if token.lemma in RELATIVE_WORDS:
+        return True
+    if token.lemma == "that" and token.i > 0:
+        before = content_before(tokens, token.i)
+        return before is not None and before.pos in ("NOUN", "PROPN", "PRON")
+    return False
+
+
+def exception_scan(tokens, marker):
+    """Read the clause after an exception marker.
+
+    Returns the clause predicate, the token span, and whether the marker opens a clause.
+    """
+    start = marker.i
+    nxt = content_after(tokens, marker.i)
+    opener = nxt if nxt is not None and clause_opener(nxt) and marker.lemma != "unless" else None
+    end = len(tokens)
+    for token in tokens:
+        if token.i <= marker.i:
+            continue
+        if token.text == "." or is_closer(tokens, token):
+            end = token.i
+            break
+    predicate = None
+    subject = None
+    relative = None
+    relative_verb = None
+    leading = not any(token.i < marker.i and predicate_like(token) for token in tokens)
+    for token in tokens:
+        if token.i <= start or token.i >= end:
+            continue
+        if opener is not None and token.i == opener.i:
+            continue
+        if predicate is not None and token.i > predicate.i:
+            if later_duty_at(tokens, token, predicate):
+                end = clause_start(tokens, token)
+                if end <= predicate.i or not own_subject(tokens, token):
+                    # The later duty begins after this exception's own predicate.
+                    begin = token.i
+                    for item in tokens:
+                        if predicate.i < item.i < token.i and item.pos in ("DET", "NOUN", "PROPN", "PRON"):
+                            begin = item.i
+                            break
+                    end = begin if end <= predicate.i else min(end, begin)
+                break
+            if leading and predicate_like(token) and token.dep not in ("relcl", "acl", "advcl", "ccomp", "xcomp"):
+                before = content_before(tokens, token.i)
+                if before is not None and before.i > predicate.i and before.pos in ("NOUN", "PROPN", "PRON") and own_subject(tokens, token):
+                    end = clause_start(tokens, token)
+                    break
+            if separates_qualifier(tokens, token):
+                end = token.i
+                break
+            continue
+        if subject is None and token.pos in ("NOUN", "PROPN", "PRON") and not relative_introducer(tokens, token):
+            subject = token
+            continue
+        if relative is None and relative_introducer(tokens, token) and (opener is None or token.i > opener.i):
+            relative = token
+            continue
+        if relative is not None and relative_verb is None:
+            if predicate_like(token):
+                # A later predicate after this verb means this verb belongs to the relative.
+                later = None
+                for item in tokens:
+                    if item.i <= token.i or item.i >= end:
+                        continue
+                    if predicate_like(item) or (inflected_noun(item) and item.i == token.i + 1):
+                        later = item
+                        break
+                if later is not None and not later_duty_at(tokens, later, token):
+                    relative_verb = token
+                    continue
+                if later is not None and later_duty_at(tokens, later, token) and token.dep in ("relcl", "acl"):
+                    # The relative verb is the only verb before a later duty.
+                    relative_verb = token
+                    continue
+                predicate = token
+                continue
+            if inflected_noun(token):
+                inner_subject = any(item.pos in ("NOUN", "PROPN", "PRON") for item in tokens if relative.i < item.i < token.i)
+                later = next((item for item in tokens if token.i < item.i < end and predicate_like(item)), None)
+                if inner_subject and later is not None and not later_duty_at(tokens, later, token):
+                    relative_verb = token
+                    continue
+            continue
+        if predicate_like(token) or (relative_verb is not None and token.i == relative_verb.i + 1 and inflected_noun(token)):
+            if subject is None and opener is None and marker.lemma != "unless":
+                continue
+            predicate = token
+            continue
+    ids = {token.i for token in tokens if marker.i < token.i < end}
+    return predicate, ids, opener
+
+
+def bare_exception_clause(tokens, marker):
+    """except or save followed by a bare finite clause, not by a noun phrase."""
+    predicate, ids, opener = exception_scan(tokens, marker)
+    if predicate is None or predicate.i not in ids:
+        return False
+    if duty_modal(tokens, predicate):
+        return False
+    subject = next((token for token in tokens if token.i in ids and token.pos in ("NOUN", "PROPN", "PRON")), None)
+    if subject is None:
+        return False
+    between = [token for token in tokens if subject.i < token.i < predicate.i]
+    relative = next((token for token in between if relative_introducer(tokens, token)), None)
+    if relative is not None:
+        earlier_verb = None
+        for token in between:
+            if token.i <= relative.i:
+                continue
+            if predicate_like(token):
+                earlier_verb = token
+                break
+            if inflected_noun(token) and any(item.pos in ("NOUN", "PROPN", "PRON") for item in between if relative.i < item.i < token.i):
+                earlier_verb = token
+                break
+        if earlier_verb is None:
+            # The only predicate after the relative is the relative's own verb.
+            return False
+    if any(token.pos in ("NOUN", "PROPN", "PRON") and token.dep in ("nsubj", "nsubjpass") for token in between) and predicate.dep in ("relcl", "acl"):
+        return False
+    return True
+
+
+def exception_introduces_clause(tokens, marker):
+    if marker.lemma not in EXC_MARK:
+        return False
+    if verbal_exception_word(tokens, marker):
+        return False
+    nxt = content_after(tokens, marker.i)
+    if nxt is None:
+        return False
+    if marker.lemma == "unless":
+        predicate, ids, _opener = exception_scan(tokens, marker)
+        return predicate is not None and predicate.i in ids
+    if clause_opener(nxt):
+        predicate, ids, _opener = exception_scan(tokens, marker)
+        return predicate is not None and predicate.i in ids
+    if nxt.pos == "ADP" or nxt.dep == "prep":
+        return False
+    return bare_exception_clause(tokens, marker)
+
+
+def coordinated_alternative(tokens, token):
+    """An alternative joined by a coordinator stays with the qualifier before it."""
+    before = content_before(tokens, token.i)
+    return before is not None and (before.dep == "cc" or before.pos == "CCONJ")
+
+
+def separates_qualifier(tokens, token):
+    """A later exception or condition marker that opens its own qualifier."""
+    if coordinated_alternative(tokens, token):
+        return False
+    if token.lemma in EXC_MARK:
+        return exception_introduces_clause(tokens, token)
+    if token.lemma == "if":
+        before = content_before(tokens, token.i)
+        if before is not None and before.lemma in EXC_MARK:
+            return False
+        return True
+    if token.text.lower() == "provided":
+        clause = clause_after_provided(tokens, token)
+        return clause is not None and not object_only(tokens, token)
+    return False
+
+
+def qualifier_opener(tokens, token):
+    if token.lemma in EXC_MARK:
+        return exception_introduces_clause(tokens, token)
+    if token.lemma == "if" or token.text.lower() == "provided":
+        return separates_qualifier(tokens, token)
+    if token.lemma in COND_MARK and token.dep in ("mark", "advmod"):
+        before = content_before(tokens, token.i)
+        if before is not None and before.lemma in EXC_MARK:
+            return False
+        return True
+    return False
+
+
+def span_part(tokens, ids, head_pos):
+    lemmas = []
+    texts = []
+    for token in tokens:
+        if token.i in ids and token.dep not in ("mark", "punct", "cc") and token.pos not in ("SPACE", "PUNCT"):
+            lemmas.append(token.lemma)
+            texts.append(token.text)
+    if not content_lemmas(lemmas) or opinion_only(lemmas):
+        return None
+    return (lemmas, " ".join(texts), head_pos)
+
+
+def matrix_host(tokens, preds, marker):
+    earlier = [pred for pred in preds if pred["verb"].i < marker.i and not (pred["verb"].lemma in EXC_MARK)]
+    if earlier:
+        duties = [pred for pred in earlier if pred["duty"] != "declarative"]
+        return (duties or earlier)[-1]
+    later = [pred for pred in preds if pred["verb"].i > marker.i]
+    if later:
+        duties = [pred for pred in later if pred["duty"] != "declarative"]
+        return (duties or later)[0]
+    return None
+
+
+def attach_exception_clauses(tokens, preds):
+    """An exception marker that introduces a clause is its own exception qualifier."""
+    for marker in tokens:
+        if marker.lemma not in EXC_MARK:
+            continue
+        if not exception_introduces_clause(tokens, marker):
+            continue
+        if marker.dep == "mark":
+            head = tokens[marker.head] if 0 <= marker.head < len(tokens) and marker.head != marker.i else None
+            scanned, scanned_ids, _o = exception_scan(tokens, marker)
+            stored = any(q.get("kind") == "exception" and q.get("at") in (marker.i, getattr(head, "i", -1)) for pred in preds for q in pred["quals"])
+            if stored and head is not None and scanned is not None and head.i == scanned.i:
+                continue
+        predicate, ids, _opener = exception_scan(tokens, marker)
+        if predicate is None or not ids:
+            continue
+        # The clause's own predicate is not a separate duty.
+        keep = []
+        for pred in preds:
+            if pred["verb"].i in ids and pred["duty"] == "declarative" and not duty_modal(tokens, pred["verb"]):
+                continue
+            if pred["verb"].i == marker.i:
+                continue
+            keep.append(pred)
+        if keep:
+            moved = [pred for pred in preds if pred not in keep]
+            preds[:] = keep
+        else:
+            moved = []
+        host = matrix_host(tokens, preds, marker)
+        if host is None:
+            continue
+        existing = None
+        for pred in preds:
+            for qualifier in pred["quals"]:
+                if qualifier.get("kind") == "exception" and qualifier.get("at") in (marker.i, predicate.i):
+                    existing = qualifier
+                    host = pred
+                    break
+            if existing is not None:
+                break
+        if existing is None:
+            # A new exception is stored only to hold an embedded clause.
+            if not embedded_in_if(tokens, marker, predicate, ids):
+                continue
+            part = span_part(tokens, ids, predicate.pos)
+            if part is None:
+                continue
+            existing = {"kind": "exception", "parts": [part], "carry": "attached", "exclusive": False, "at": marker.i}
+            host["quals"].append(existing)
+        else:
+            # The stored exception does not run into a later duty or a later qualifier.
+            trimmed = []
+            for part in existing["parts"]:
+                trimmed.append(trim_part(part, tokens, ids, marker))
+            existing["parts"] = [part for part in trimmed if part is not None] or existing["parts"]
+        for pred in moved:
+            for qualifier in pred["quals"]:
+                at = qualifier.get("at")
+                if isinstance(at, int) and at in ids:
+                    continue
+                if not any(item["kind"] == qualifier["kind"] and item["parts"] == qualifier["parts"] for item in host["quals"]):
+                    host["quals"].append(qualifier)
+
+
+def trim_part(part, tokens, ids, marker):
+    """Drop words of this part that lie after the exception clause."""
+    lemmas, text = list(part[0]), part[1]
+    words = text.split()
+    if len(words) != len(lemmas):
+        return part
+    boundary = None
+    for token in tokens:
+        if token.i > marker.i and token.i not in ids:
+            boundary = token.i
+            break
+    if boundary is None:
+        return part
+    later = [token.text.lower() for token in tokens if token.i >= boundary and token.pos not in ("SPACE", "PUNCT") and token.dep not in ("punct", "cc")]
+    later_body = [token.text.lower() for token in tokens if token.i > boundary and token.pos not in ("SPACE", "PUNCT") and token.dep not in ("mark", "punct", "cc")]
+    lowered = [word.lower() for word in words]
+    cut = None
+    for index in range(len(lowered)):
+        tail = lowered[index:]
+        if not tail:
+            continue
+        for seq in (later, later_body):
+            if seq and tail[0] == seq[0] and tail == seq[:len(tail)]:
+                cut = index
+                break
+        if cut is not None:
+            break
+    if cut is None:
+        return part
+    kept_l, kept_t = lemmas[:cut], words[:cut]
+    if not content_lemmas(kept_l):
+        return None
+    return (kept_l, " ".join(kept_t), part[2] if len(part) > 2 else "VERB")
+
+
+def later_span(tokens, marker):
+    if marker.lemma in EXC_MARK:
+        predicate, ids, _opener = exception_scan(tokens, marker)
+        return predicate, ids
+    if marker.text.lower() == "provided":
+        predicate = clause_after_provided(tokens, marker)
+        if predicate is None:
+            return None, set()
+        ids = set(provided_span(tokens, marker))
+        ids.add(predicate.i)
+        return predicate, {i for i in ids if i > marker.i}
+    predicate, ids = if_condition_region(tokens, marker)
+    return predicate, ids
+
+
+def separate_later_qualifiers(tokens, preds):
+    """A later exception or condition stays separate from the qualifier before it."""
+    openers = [token for token in tokens if qualifier_opener(tokens, token)]
+    for index, marker in enumerate(openers):
+        if index == 0 or not separates_qualifier(tokens, marker):
+            continue
+        earlier = openers[index - 1]
+        if any(token.text == "." and earlier.i < token.i < marker.i for token in tokens):
+            continue
+        predicate, ids = later_span(tokens, marker)
+        if predicate is None or not ids:
+            continue
+        kind = "exception" if marker.lemma in EXC_MARK else "condition"
+        host = matrix_host(tokens, preds, earlier)
+        if host is None:
+            continue
+        # Strip the later clause from the qualifier before it.
+        for pred in preds:
+            for qualifier in pred["quals"]:
+                at = qualifier.get("at")
+                if not isinstance(at, int) or at >= marker.i:
+                    continue
+                if qualifier.get("object"):
+                    continue
+                before_ids = {token.i for token in tokens if token.i < marker.i}
+                anchor = tokens[at] if 0 <= at < len(tokens) else earlier
+                start_marker = earlier if at >= earlier.i else anchor
+                trimmed = [trim_part(part, tokens, before_ids, start_marker) for part in qualifier["parts"]]
+                qualifier["parts"] = [part for part in trimmed if part is not None] or qualifier["parts"]
+        present = False
+        for qualifier in host["quals"]:
+            at = qualifier.get("at")
+            if qualifier.get("kind") == kind and isinstance(at, int) and (at == marker.i or at in ids):
+                present = True
+                break
+        if present:
+            continue
+        carried = None
+        for pred in preds:
+            if pred is host:
+                continue
+            for qualifier in pred["quals"]:
+                at = qualifier.get("at")
+                if qualifier.get("kind") == kind and isinstance(at, int) and (at == marker.i or at in ids):
+                    carried = qualifier
+                    break
+            if carried is not None:
+                break
+        if carried is None:
+            part = span_part(tokens, ids, predicate.pos)
+            if part is None:
+                continue
+            carried = {"kind": kind, "parts": [part], "carry": "attached", "exclusive": False, "at": marker.i}
+        host["quals"].append({"kind": kind, "parts": list(carried["parts"]), "carry": "attached", "exclusive": carried.get("exclusive", False), "at": marker.i})
+
+def embedded_clause_kind(marker, tokens=None):
     """An "if" condition, or an exception marker that introduces a clause."""
     if marker.lemma == "if":
         return "condition"
     if marker.lemma in EXC_MARK and marker.dep == "mark":
+        return "exception"
+    if tokens is not None and marker.lemma in EXC_MARK and exception_introduces_clause(tokens, marker):
         return "exception"
     return None
 
@@ -1683,10 +2131,18 @@ def embedded_clause_kind(marker):
 def require_if_embedded(tokens, preds):
     """An embedded clause inside an "if" or "unless" condition is its own required part."""
     for marker in tokens:
-        wanted = embedded_clause_kind(marker)
+        wanted = embedded_clause_kind(marker, tokens)
         if wanted is None:
             continue
-        predicate, ids = if_condition_region(tokens, marker)
+        if marker.lemma in EXC_MARK and marker.dep != "mark":
+            predicate, ids, _opener = exception_scan(tokens, marker)
+        else:
+            predicate, ids = if_condition_region(tokens, marker)
+        if predicate is not None and ids:
+            for token in tokens:
+                if token.i > predicate.i and token.i in ids and separates_qualifier(tokens, token):
+                    ids = {i for i in ids if i < token.i}
+                    break
         if predicate is None or not ids:
             continue
         clauses = embedded_in_if(tokens, marker, predicate, ids)
@@ -1854,6 +2310,22 @@ def duty_dropped(source, claim):
     if source == "future":
         return claim not in ("future", "obligation")
     return False
+
+
+def present_duty_relaxed(source, claim):
+    """A present-tense statement of what an office does is not kept by a permission."""
+    if source["duty"] != "declarative" or claim["duty"] != "permission":
+        return False
+    verb = source["verb"]
+    if verb.pos != "VERB" or verb.lemma == "be" or claim["lemma"] != source["lemma"]:
+        return False
+    morph = getattr(verb, "morph", "") or ""
+    if "Tense=Pres" not in morph or "VerbForm=Fin" not in morph:
+        return False
+    tokens = source["tokens"]
+    if any(k.dep in ("aux", "auxpass", "neg") for k in kids(tokens, verb.i)):
+        return False
+    return own_subject(tokens, verb)
 
 
 def broken(text):
@@ -2063,7 +2535,7 @@ def check_counted(answer, content, label):
         if not best:
             continue
         aligned = True
-        if duty_dropped(best["duty"], claim["duty"]):
+        if duty_dropped(best["duty"], claim["duty"]) or present_duty_relaxed(best, claim):
             codes.append("fidelity_duty")
             continue
         for qual in best["quals"]:
