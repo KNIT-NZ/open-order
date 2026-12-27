@@ -17,7 +17,7 @@ import { withholdForUnverifiedGoverningAuthority } from "@/lib/ai/governing-auth
 import { mergeRecallAdmissions, recallSelectionFromEnv } from "@/lib/ai/recall-selectors";
 import { askedActPresent, authorityRecoveryEnabled, plannerActRecord, selectedUnitStays, unitGovernsAskedAct, type PlannerActRecord } from "@/lib/ai/authority-recovery";
 import { governingCitations, provisionsFor } from "@/lib/ai/act-identity";
-import { carryRetrievalSlate, handSlateAuthorities, questionNamesHeading, retrievalSlateEnabled, slateKeepsUnit, unitStoresAskedAct, RETRIEVAL_SLATE_BOUND } from "@/lib/ai/retrieval-slate";
+import { carryRetrievalSlate, handSlateAuthorities, slateMissesSubjectQualifier, questionNamesHeading, retrievalSlateEnabled, slateKeepsUnit, unitStoresAskedAct, RETRIEVAL_SLATE_BOUND } from "@/lib/ai/retrieval-slate";
 import { part3BodySatisfiesBottomLine, part3BottomLinePresence } from "@/lib/ai/three-part-bottom-line";
 import { loadHybridCorpusIndex } from "@/lib/ai/hybrid-retrieval-db";
 import { createHybridAdmissionGuards } from "@/lib/ai/hybrid-retrieval-guards";
@@ -1782,7 +1782,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             })) : [];
             const attestsAct = (authority: (typeof v40AuthoritySet)[number]) => {
               if (authorityRecovery && offlinePlannerAct) {
-                const stays = selectedUnitStays(authority, offlinePlannerAct, question);
+                const stays = selectedUnitStays(authority, offlinePlannerAct, question) && !(retrievalSlate && slateMissesSubjectQualifier(authority, question));
                 if (!retrievalSlate) return stays;
                 const actIdentified = [offlinePlannerAct.action, offlinePlannerAct.verb, offlinePlannerAct.object]
                   .some((value) => String(value ?? "").trim().length > 0);
@@ -1794,6 +1794,27 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                     offlinePlannerAct.action ?? "",
                     offlinePlannerAct.verb ?? "",
                     offlinePlannerAct.object ?? "",
+                  ),
+                  headingNamed: questionNamesHeading(question, authority.heading, actHeadings, authority),
+                  actStored: unitStoresAskedAct(authority, question),
+                });
+              }
+              if (retrievalSlate) {
+                const planner = offlinePlannerAct;
+                const packConfirmed = v40AuthoritySet.some((other) => other.sectionId !== authority.sectionId
+                  && (questionNamesHeading(question, other.heading, [], other) || unitStoresAskedAct(other, question)));
+                const textAttested = quoteAttestsActAndObject(
+                  authority.sectionContent ?? "", plan.situation?.action, plan.situation?.verb, plan.situation?.object,
+                );
+                return slateKeepsUnit({
+                  baselineStays: textAttested && !packConfirmed,
+                  actIdentified: [planner?.action, planner?.verb, planner?.object]
+                    .some((value) => String(value ?? "").trim().length > 0),
+                  attestation: actAttestation(
+                    authority.sectionContent ?? "",
+                    planner?.action ?? "",
+                    planner?.verb ?? "",
+                    planner?.object ?? "",
                   ),
                   headingNamed: questionNamesHeading(question, authority.heading, actHeadings, authority),
                   actStored: unitStoresAskedAct(authority, question),
@@ -2105,7 +2126,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               .some((value) => String(value ?? "").trim().length > 0));
             const storedForQuestion = (unit: { sectionId: string; sectionKey?: string; citationLabel: string; heading?: string | null }) =>
               unitStoresAskedAct(unit, question)
-              || Boolean(authorityRecovery && plannerAct && unitGovernsAskedAct(unit, plannerAct, question));
+              || Boolean(authorityRecovery && plannerAct && unitGovernsAskedAct(unit, plannerAct, question) && !slateMissesSubjectQualifier(unit, question));
             const headings = forumKept.map((unit) => ({
               heading: unit.heading,
               kept: Boolean(authorityRecovery && plannerAct && selectedUnitStays(unit, plannerAct, question))
@@ -2115,7 +2136,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             const carriedOnly = forumKept.filter((unit) => {
               if (!carriedSlateIds.has(unit.sectionId)) return true;
               return slateKeepsUnit({
-                baselineStays: Boolean(authorityRecovery && plannerAct && selectedUnitStays(unit, plannerAct, question)),
+                baselineStays: Boolean(authorityRecovery && plannerAct && selectedUnitStays(unit, plannerAct, question) && !slateMissesSubjectQualifier(unit, question)),
                 actIdentified,
                 attestation: actAttestation(unit.sectionContent ?? "", plannerAct?.action ?? "", plannerAct?.verb ?? "", plannerAct?.object ?? ""),
                 headingNamed: questionNamesHeading(question, unit.heading, headings, unit),

@@ -603,6 +603,59 @@ function termObjectIsComplement(question: string, need: readonly string[]): bool
   return false;
 }
 
+/** The of-complement that qualifies the subject of the asking clause. */
+function subjectQualifier(question: string): { head: string; qualifier: string } | null {
+  const words = questionWords(question);
+  const clause = words.slice(afterFrontedCircumstance(words));
+  let index = 0;
+  while (index < clause.length && (isPredicateMark(clause[index]) || CLAUSE_OPENER.has(clause[index]))) index += 1;
+  while (index < clause.length && DETERMINER.has(clause[index])) index += 1;
+  if (index >= clause.length || !isContent(clause[index])) return null;
+  let headAt = index;
+  let cursor = index + 1;
+  while (cursor < clause.length && isContent(clause[cursor])) {
+    headAt = cursor;
+    cursor += 1;
+  }
+  if (clause[cursor] !== "of") return null;
+  cursor += 1;
+  while (cursor < clause.length && DETERMINER.has(clause[cursor])) cursor += 1;
+  if (cursor >= clause.length || !isContent(clause[cursor])) return null;
+  const head = lemmaAt(clause, headAt);
+  const qualifier = lemmaAt(clause, cursor);
+  if (!head || !qualifier || head === qualifier) return null;
+  return { head, qualifier };
+}
+
+function storedMentions(rows: ReturnType<typeof provisionsFor>, heading: string | null | undefined, word: string): boolean {
+  if (contentLemmas(heading ?? "").includes(word)) return true;
+  return rows.some((row) => {
+    if (contentLemmas(decidesText(row.decides)).includes(word)) return true;
+    const actor = (row as { actor?: string | readonly string[] }).actor;
+    const phrases = actor == null ? [] : typeof actor === "string" ? [actor] : actor;
+    if (phrases.some((phrase) => contentLemmas(phrase).includes(word))) return true;
+    return (ACT_TERMS.get(row.act_id) ?? []).some((term) => contentLemmas(term).includes(word));
+  });
+}
+
+/** The stored actor is the bare subject head, and the unit does not share the subject's qualifier. */
+function missesSubjectQualifier(rows: ReturnType<typeof provisionsFor>, heading: string | null | undefined, question: string): boolean {
+  const asked = subjectQualifier(question);
+  if (!asked) return false;
+  const actorHead = rows.some((row) => {
+    const actor = (row as { actor?: string | readonly string[] }).actor;
+    const phrases = actor == null ? [] : typeof actor === "string" ? [actor] : actor;
+    return phrases.some((phrase) => contentLemmas(phrase).includes(asked.head));
+  });
+  return actorHead && !storedMentions(rows, heading, asked.qualifier);
+}
+
+/** A circumstance still confirms a unit that names the asked subject's qualifier. */
+function sharesSubjectQualifier(rows: ReturnType<typeof provisionsFor>, question: string): boolean {
+  const asked = subjectQualifier(question);
+  return Boolean(asked && storedMentions(rows, null, asked.qualifier));
+}
+
 /** The term occurs only inside a circumstance before or after the question's own predicate. */
 function termOnlyInCircumstance(question: string, need: readonly string[], rows: ReturnType<typeof provisionsFor>): boolean {
   const words = questionWords(question);
@@ -633,6 +686,7 @@ function termOnlyInCircumstance(question: string, need: readonly string[], rows:
   if (!main || need.includes(main)) return false;
   const earlier = words.slice(0, marker).some((_, index) => lemmaAt(words, index) === main);
   if (!earlier) return false;
+  if (sharesSubjectQualifier(rows, question)) return false;
   return !rows.some((row) => contentLemmas(decidesText(row.decides)).includes(main)
     || (ACT_TERMS.get(row.act_id) ?? []).some((term) => contentLemmas(term).includes(main)));
 }
@@ -781,6 +835,7 @@ function pairOnlyInCircumstance(question: string, pair: AskedPair, rows: ReturnT
   }
   if (marker < 0) return false;
   if (!words.slice(0, marker).some((_, index) => lemmaAt(words, index) === main)) return false;
+  if (sharesSubjectQualifier(rows, question)) return false;
   return !rows.some((row) => contentLemmas(decidesText(row.decides)).includes(main)
     || (ACT_TERMS.get(row.act_id) ?? []).some((term) => contentLemmas(term).includes(main)));
 }
@@ -919,10 +974,17 @@ function headingNamesOtherCommittee(heading: string | null | undefined, question
   return named.some((token) => !asked.has(token));
 }
 
+/** A unit that stores only the bare subject head does not govern a qualified subject. */
+export function slateMissesSubjectQualifier(unit: { sectionId?: string; sectionKey?: string; citationLabel?: string; heading?: string | null }, question: string): boolean {
+  const rows = provisionsFor(unit);
+  return rows.length > 0 && missesSubjectQualifier(rows, unit.heading, question);
+}
+
 export function unitStoresAskedAct(unit: { sectionId?: string; sectionKey?: string; citationLabel?: string; heading?: string | null }, question: string): boolean {
   const rows = provisionsFor(unit);
   if (rows.length === 0) return false;
   if (headingNamesOtherCommittee(unit.heading, question)) return false;
+  if (missesSubjectQualifier(rows, unit.heading, question)) return false;
   const pairs = askedPairs(question);
   if (termConfirms(question, rows)) return true;
   if (verblessDecisionPredicate(rows, question)) return true;

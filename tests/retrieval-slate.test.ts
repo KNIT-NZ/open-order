@@ -6,7 +6,7 @@ import { NextRequest } from "next/server";
 import { governingCitations } from "../lib/ai/act-identity";
 import { askedTokens } from "../lib/ai/ask";
 import { unitGovernsAskedAct } from "../lib/ai/authority-recovery";
-import { carryRetrievalSlate, handSlateAuthorities, questionNamesHeading, retrievalSlateEnabled, slateKeepsUnit, unitStoresAskedAct, unitsAreNeighbours, RETRIEVAL_SLATE_BOUND, RETRIEVAL_SLATE_ENV } from "../lib/ai/retrieval-slate";
+import { carryRetrievalSlate, handSlateAuthorities, questionNamesHeading, retrievalSlateEnabled, slateKeepsUnit, slateMissesSubjectQualifier, unitStoresAskedAct, unitsAreNeighbours, RETRIEVAL_SLATE_BOUND, RETRIEVAL_SLATE_ENV } from "../lib/ai/retrieval-slate";
 import type { AiGenerateJsonRequest, AiStreamTextRequest } from "../lib/ai/types";
 import type { ProceduralSearchResponse, ProceduralSearchResult } from "../lib/procedural-search";
 import { answerDraft, authority, EF_OK } from "./answer-route-harness";
@@ -643,4 +643,49 @@ test("a same-act unit whose decision does not state the term yields to one whose
     question: "May a Minister give an answer?",
   });
   assert.deepEqual(handed.map((unit) => unit.citationLabel), ["9109/1"]);
+});
+
+test("a qualified subject is not confirmed by a unit that stores only the bare subject", () => {
+  const saved = process.env.OPEN_ORDER_DEPENDENCY_PARSER;
+  process.env.OPEN_ORDER_DEPENDENCY_PARSER = "false";
+  try {
+    const question = "Can observers of the public attend a select committee while they are hearing evidence?";
+    const bare = {
+      sectionId: "constructed-bare",
+      citationLabel: "SO 9113",
+      heading: "Participation of other observers",
+      operativeProvisions: [{ act_id: "pa-443", deontic: "may", decides: "may attend any meeting of a select committee", actor: "any observer" }],
+    };
+    const qualified = {
+      sectionId: "constructed-qualified",
+      citationLabel: "SO 9114",
+      heading: "Open sittings",
+      operativeProvisions: [{ act_id: "pa-453", deontic: "is", decides: "The proceedings of a committee during the hearing of evidence are open to the public" }],
+    };
+    assert.equal(unitStoresAskedAct(bare, question), false);
+    assert.equal(unitStoresAskedAct(qualified, question), true);
+    assert.equal(slateMissesSubjectQualifier(bare, question), true);
+    assert.equal(slateMissesSubjectQualifier(qualified, question), false);
+  } finally {
+    if (saved === undefined) delete process.env.OPEN_ORDER_DEPENDENCY_PARSER;
+    else process.env.OPEN_ORDER_DEPENDENCY_PARSER = saved;
+  }
+});
+
+test("with recovery off, a stored-act unit is kept and an unconfirmed text match is not", async () => {
+  const question = "May a member move a closure motion?";
+  const stored = {
+    ...row("so-137", "SO 137", "After a question has been proposed, any member may ask that the debate now finish."),
+    heading: "Closure motion",
+  };
+  const loose = {
+    ...row("sec-loose", "SO 9115", "A member may move a closure motion only after the Speaker has called the House."),
+    heading: "Calling the House",
+    operativeProvisions: [{ act_id: "pa-300", deontic: "is", decides: "is not the role of the Chairperson", actor: "It" }],
+  };
+  const run = await runRoute({
+    slate: "1", recovery: "off", question, pack: [loose], retrieved: [loose, stored],
+    verb: "move", object: "closure motion", action: "move a closure motion", cite: ["SO 137", "SO 9115"],
+  });
+  assert.deepEqual(run.shown, ["SO 137"]);
 });
