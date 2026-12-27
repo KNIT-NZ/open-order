@@ -2,7 +2,7 @@ import { askedTokens } from "@/lib/ai/ask";
 import { provisionsFor, verbLemma } from "@/lib/ai/act-identity";
 import inventoryData from "@/lib/ai/procedural-act-inventory.json";
 import { inventoryTermRejected, recordedDependencyTokens, structuredAskedActs } from "@/lib/ai/structured-authority";
-import { ARTICLES, AUXILIARIES, CLOSED_CLASS, CONJUNCTIONS, DETERMINERS, MODALS, NEGATION, PREPOSITIONS, PRONOUNS, QUANTIFIERS, RELATIVES } from "@/lib/closed-class.js";
+import { ADVERBS, ARTICLES, AUXILIARIES, CLOSED_CLASS, CONJUNCTIONS, DEMONSTRATIVES, DETERMINERS, MODALS, NEGATION, PREPOSITIONS, PRONOUNS, QUANTIFIERS, RELATIVES } from "@/lib/closed-class.js";
 import { GRANTEE_SUBJECT_LEAD } from "@/lib/procedural-mechanisms";
 
 const PREPOSITION = new Set<string>(PREPOSITIONS);
@@ -21,6 +21,12 @@ const COMPLEMENT_LINK = new Set(["of", "on", "for"]);
 const LIMITING = new Set(["only", "except"]);
 const GRAMMAR_ADVERB = new Set(["already", "again", "now", "then", "still", "also", "further"]);
 const CIRCUMSTANCE = new Set(["before", "after", "while", "whilst", "until", "without", "once", "when", "whenever", "during"]);
+/** The distal singular demonstrative and the wh-determiner can also open a relative clause. */
+const AMBIGUOUS_RELATIVE = new Set<string>([
+  ...DEMONSTRATIVES.filter((word) => word !== DEMONSTRATIVES[0] && !word.endsWith("e")),
+  ...DETERMINERS.filter((word) => QUESTION_WORD.has(word) && !RELATIVE.has(word) && word.length === 5 && word.startsWith(RELATIVES[0].slice(0, 2))),
+]);
+const CLAUSE_ADVERB = new Set<string>([...ADVERBS, ...GRAMMAR_ADVERB]);
 import { foldPlural } from "@/lib/plural-fold.js";
 import { committeeNameTokens, isGenericCommitteePhrase, nameShapedCommitteeText } from "@/lib/committee-names.js";
 
@@ -63,6 +69,8 @@ export function carryRetrievalSlate<T extends RetrievalSlateUnit>(input: {
   bound?: number;
   /** A unit the heading check or the stored-act check confirms is carried before an unconfirmed mark. */
   confirmed?: (unit: T) => boolean;
+  /** A unit that attests the asked act is carried before a unit whose heading alone is named. */
+  attested?: (unit: T) => boolean;
 }): T[] {
   const bound = input.bound ?? RETRIEVAL_SLATE_BOUND;
   const carried: T[] = [];
@@ -77,6 +85,11 @@ export function carryRetrievalSlate<T extends RetrievalSlateUnit>(input: {
     carried.push(unit);
   };
   const confirmed = input.confirmed ?? (() => false);
+  const attested = input.attested ?? (() => false);
+  // A discovered unit that meets the gate is carried before any unit that meets neither.
+  // An unconfirmed grantee-scope mark does not take a slot ahead of such a unit.
+  for (const unit of input.granteeScope) if (confirmed(unit) && attested(unit)) take(unit);
+  for (const unit of input.slate) if (confirmed(unit) && attested(unit)) take(unit);
   for (const unit of input.granteeScope) if (confirmed(unit)) take(unit);
   for (const unit of input.slate) if (confirmed(unit)) take(unit);
   for (const unit of input.granteeScope) take(unit);
@@ -1037,6 +1050,116 @@ function participial(word: string): boolean {
  * or a marked circumstance, that follows the object noun phrase. A circumstance
  * after an intransitive predicate is not attached to an object.
  */
+/** A finite verb form read from the words: an auxiliary, a modal, or an inflected verb. */
+function inflectedVerb(word: string): boolean {
+  if (isPredicateMark(word) || COPULA.has(word)) return true;
+  if (!isContent(word)) return false;
+  if (word.endsWith("ed") && word.length > 3) return true;
+  return word.endsWith("s") && !word.endsWith("ss") && word.length > 2;
+}
+
+/** The dependency reading of an ambiguous opener after the object, when a tree is present. */
+function dependencyOpener(question: string, clause: readonly string[], openerAt: number, offset: number): "relative" | "other" | null {
+  const tokens = tokensFor(question);
+  if (!tokens || tokens.length === 0) return null;
+  // Align the clause words with the tree by their order.
+  const aligned: number[] = [];
+  let at = 0;
+  const words = questionWords(question);
+  for (const word of words) {
+    while (at < tokens.length) {
+      const token = tokens[at];
+      const lemma = String(token.lemma ?? "").toLowerCase();
+      at += 1;
+      if (lemma === word || (PUNCT.has(word) && token.pos === "PUNCT") || verbLemma(word) === verbLemma(lemma)) {
+        aligned.push(token.i);
+        break;
+      }
+    }
+  }
+  const index = aligned[offset + openerAt];
+  if (index === undefined) return null;
+  const opener = tokens.find((token) => token.i === index);
+  if (!opener) return null;
+  if (opener.dep === "det") return "other";
+  const head = tokens.find((token) => token.i === opener.head);
+  if (!head) return null;
+  // The clause's own verb is the opener's head.
+  if (head.dep === "relcl" || head.dep === "acl" || head.dep === "acl:relcl") return "relative";
+  if (head.dep === "ccomp" || head.dep === "xcomp" || head.dep === "advcl") return "other";
+  return null;
+}
+
+/**
+ * An ambiguous opener after the object noun phrase opens a relative clause when
+ * that clause modifies the object and has its own finite verb. A determiner or a
+ * complementizer is not a relative opener.
+ */
+function relativeAfterObject(question: string, clause: readonly string[], openerAt: number, headAt: number, offset: number): boolean {
+  if (!AMBIGUOUS_RELATIVE.has(clause[openerAt] ?? "")) return false;
+  if (openerAt <= headAt) return false;
+  if (!isContent(clause[openerAt - 1] ?? "")) return false;
+  const tree = dependencyOpener(question, clause, openerAt, offset);
+  if (tree === "other") return false;
+  let end = openerAt + 1;
+  while (end < clause.length && !PUNCT.has(clause[end])) end += 1;
+  const rest = clause.slice(openerAt + 1, end);
+  if (rest.length === 0) return false;
+  let cursor = 0;
+  while (cursor < rest.length && (CLAUSE_ADVERB.has(rest[cursor]) || NEGATED.has(rest[cursor]))) cursor += 1;
+  const next = rest[cursor] ?? "";
+  if (!next) return false;
+  const objectHead = clause[headAt] ?? "";
+  const pluralHead = objectHead.endsWith("s") && !objectHead.endsWith("ss");
+  // The opener is the subject of the relative clause.
+  if (inflectedVerb(next)) {
+    // A plural noun after the opener is a determiner's noun when nothing follows it as a verb's complement
+    // and the object head is singular? An inflected form directly after the opener is the clause's verb.
+    if (tree === "relative") return true;
+    return true;
+  }
+  if (isContent(next) && !DETERMINER.has(next)) {
+    // A bare verb after a plural object head, with its own complement after it.
+    const after = rest[cursor + 1] ?? "";
+    if (pluralHead && after && !PUNCT.has(after) && (isContent(after) || DETERMINER.has(after) || PREPOSITION.has(after) || PRONOUN.has(after))) {
+      return true;
+    }
+    if (tree === "relative") return true;
+    return false;
+  }
+  // The opener is the object of the relative clause, which has its own subject.
+  if (!(DETERMINER.has(next) || PRONOUN.has(next))) return tree === "relative";
+  let subject = cursor;
+  let sawSubject = false;
+  while (subject < rest.length) {
+    const word = rest[subject];
+    if (sawSubject && (inflectedVerb(word) || (isContent(word) && subject > cursor + 1 && !DETERMINER.has(rest[subject - 1] ?? "")))) break;
+    if (PRONOUN.has(word) && !DETERMINER.has(word)) {
+      sawSubject = true;
+      subject += 1;
+      break;
+    }
+    if (isContent(word)) {
+      if (sawSubject) break;
+      sawSubject = true;
+    }
+    subject += 1;
+  }
+  while (subject < rest.length && (CLAUSE_ADVERB.has(rest[subject]) || NEGATED.has(rest[subject]))) subject += 1;
+  const verb = rest[subject] ?? "";
+  if (!sawSubject || !verb) return false;
+  const finite = inflectedVerb(verb) || isContent(verb);
+  if (!finite) return false;
+  if (tree === "relative") return true;
+  // An object relative leaves a gap after its verb. A complement clause fills that place.
+  let tail = subject + 1;
+  while (tail < rest.length && (isPredicateMark(rest[tail]) || NEGATED.has(rest[tail]) || CLAUSE_ADVERB.has(rest[tail]))) tail += 1;
+  if (tail >= rest.length) return true;
+  const last = rest[rest.length - 1] ?? "";
+  if (PREPOSITION.has(last)) return true;
+  return false;
+}
+
 function objectCircumstance(question: string): ObjectCircumstance | null {
   const words = questionWords(question);
   const start = afterFrontedCircumstance(words);
@@ -1058,6 +1181,13 @@ function objectCircumstance(question: string): ObjectCircumstance | null {
     if (cursor > objectAt) {
       if (RELATIVE.has(word) || CIRCUMSTANCE.has(word)) {
         circumstanceAt = cursor;
+        break;
+      }
+      if (AMBIGUOUS_RELATIVE.has(word)) {
+        if (relativeAfterObject(question, clause, cursor, headAt, start)) {
+          circumstanceAt = cursor;
+          break;
+        }
         break;
       }
       if (participial(word) && isContent(clause[cursor - 1] ?? "")) {
@@ -1168,6 +1298,23 @@ export function slateKeepsUnit(input: {
   const confirmed = input.headingNamed || input.actStored;
   if (!input.actIdentified || input.attestation !== "clean") return confirmed;
   return confirmed;
+}
+
+/**
+ * The slate gate. The question names the unit's own heading, or the unit attests
+ * the asked act. An empty act is not attestation. A grantee-scope mark is not a bar.
+ */
+export function slateMeetsGate(input: { headingNamed: boolean; actAttested: boolean }): boolean {
+  return input.headingNamed || input.actAttested;
+}
+
+/**
+ * A legacy selector choice with no identified act is handed only when it meets the gate.
+ * An already-admitted unit retained against an object circumstance attests the asked act.
+ */
+export function legacyChoiceStays(input: { actIdentified: boolean; meetsGate: boolean; retained: boolean }): boolean {
+  if (input.actIdentified) return true;
+  return input.meetsGate || input.retained;
 }
 
 export type SlateHandUnit = {
@@ -1306,6 +1453,8 @@ export function handSlateAuthorities<T extends SlateHandUnit>(input: {
   question?: string;
   /** Already-admitted units kept against a carried unit named only by an object circumstance. */
   retained?: ReadonlySet<string>;
+  /** A discovered unit that meets the slate gate. */
+  gate?: (unit: T) => boolean;
 }): T[] {
   if (input.units.length === 0) return [];
   const byId = new Map(input.units.map((unit) => [unit.sectionId, unit]));
@@ -1386,5 +1535,14 @@ export function handSlateAuthorities<T extends SlateHandUnit>(input: {
     return !beside(unit) || input.qualifies(unit);
   });
   if (!kept.some((unit) => unit.sectionId === primary.sectionId)) return kept;
-  return [primary, ...kept.filter((unit) => unit.sectionId !== primary.sectionId)];
+  const gate = input.gate;
+  if (!gate) return [primary, ...kept.filter((unit) => unit.sectionId !== primary.sectionId)];
+  // A discovered unit that meets the gate is not dropped when no other gate-meeting unit remains.
+  // Neighbour omissions stay when a stronger gate-meeting unit is still handed.
+  const survives = kept.some((unit) => gate(unit));
+  if (survives) return [primary, ...kept.filter((unit) => unit.sectionId !== primary.sectionId)];
+  const restored = input.units.filter((unit) => gate(unit) && !kept.some((item) => item.sectionId === unit.sectionId));
+  const restoredLead = restored.find((unit) => stored(unit)) ?? restored[0];
+  if (!restoredLead) return [primary, ...kept.filter((unit) => unit.sectionId !== primary.sectionId)];
+  return [restoredLead, ...restored.filter((unit) => unit.sectionId !== restoredLead.sectionId), ...kept];
 }

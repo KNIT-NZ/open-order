@@ -6,7 +6,7 @@ import { NextRequest } from "next/server";
 import { governingCitations } from "../lib/ai/act-identity";
 import { askedTokens } from "../lib/ai/ask";
 import { unitGovernsAskedAct } from "../lib/ai/authority-recovery";
-import { admittedUnitAttestsAskedAct, carryRetrievalSlate, handSlateAuthorities, headingOnlyInObjectCircumstance, questionNamesHeading, retainedAdmittedUnits, retrievalSlateEnabled, slateKeepsUnit, slateMissesSubjectQualifier, unitStoresAskedAct, unitsAreNeighbours, RETRIEVAL_SLATE_BOUND, RETRIEVAL_SLATE_ENV } from "../lib/ai/retrieval-slate";
+import { admittedUnitAttestsAskedAct, carryRetrievalSlate, handSlateAuthorities, legacyChoiceStays, slateMeetsGate, headingOnlyInObjectCircumstance, questionNamesHeading, retainedAdmittedUnits, retrievalSlateEnabled, slateKeepsUnit, slateMissesSubjectQualifier, unitStoresAskedAct, unitsAreNeighbours, RETRIEVAL_SLATE_BOUND, RETRIEVAL_SLATE_ENV } from "../lib/ai/retrieval-slate";
 import type { AiGenerateJsonRequest, AiStreamTextRequest } from "../lib/ai/types";
 import type { ProceduralSearchResponse, ProceduralSearchResult } from "../lib/procedural-search";
 import { answerDraft, authority, EF_OK } from "./answer-route-harness";
@@ -781,5 +781,150 @@ test("with the slate on, an admitted text match stays beside a carried object-ci
       verb: "", object: "", action: "", cite: ["SO 9125", "SO 9126"],
     });
     assert.equal(run.shown.includes("SO 9126"), false, recovery);
+  }
+});
+
+test("a discovered unit that meets the gate is carried before an unconfirmed grantee-scope mark", () => {
+  const units = ["p", "q", "r", "s"].map((id, index) => row(id, "SO 940" + index, ATTEST));
+  const [first, second, gate, attested] = units;
+  const carried = carryRetrievalSlate({
+    admittedIds: new Set(),
+    slate: [first, second, gate, attested],
+    granteeScope: [first, second],
+    confirmed: (unit) => unit.sectionId === "r" || unit.sectionId === "s",
+    attested: (unit) => unit.sectionId === "s",
+  });
+  assert.equal(RETRIEVAL_SLATE_BOUND, 2);
+  assert.deepEqual(carried.map((unit) => unit.sectionId), ["s", "r"]);
+  const marked = carryRetrievalSlate({
+    admittedIds: new Set(),
+    slate: [first, second, gate],
+    granteeScope: [gate, first],
+    confirmed: (unit) => unit.sectionId === "r",
+  });
+  assert.deepEqual(marked.map((unit) => unit.sectionId), ["r", "p"]);
+});
+
+test("the slate gate is the unit's own heading or attestation of the asked act", () => {
+  assert.equal(slateMeetsGate({ headingNamed: true, actAttested: false }), true);
+  assert.equal(slateMeetsGate({ headingNamed: false, actAttested: true }), true);
+  assert.equal(slateMeetsGate({ headingNamed: false, actAttested: false }), false);
+  assert.equal(legacyChoiceStays({ actIdentified: false, meetsGate: false, retained: false }), false);
+  assert.equal(legacyChoiceStays({ actIdentified: false, meetsGate: true, retained: false }), true);
+  assert.equal(legacyChoiceStays({ actIdentified: false, meetsGate: false, retained: true }), true);
+  assert.equal(legacyChoiceStays({ actIdentified: true, meetsGate: false, retained: false }), true);
+});
+
+test("a conferring carried unit that does not meet the gate is not appended", async () => {
+  const conferring = { ...row("sec-confer", "SO 9410", "A member may note the constructed slate marker."), heading: "House record" };
+  const named = { ...row("sec-named-gate", "SO 9411", OTHER), heading: "constructed slate marker" };
+  for (const recovery of ["1", "off"] as const) {
+    const alone = await runRoute({
+      slate: "1", recovery, question: MARKER, pack: [], retrieved: [conferring],
+      verb: "", object: "", action: "", cite: ["SO 9410"],
+    });
+    assert.deepEqual(alone.shown, [], recovery);
+    const beside = await runRoute({
+      slate: "1", recovery, question: MARKER, pack: [], retrieved: [conferring, named],
+      silent: [{ sectionId: conferring.sectionId, citationLabel: conferring.citationLabel, documentCorpus: conferring.documentCorpus, reason: "grantee-scope" }],
+      verb: "", object: "", action: "", cite: ["SO 9410", "SO 9411"],
+    });
+    assert.equal(beside.shown.includes("SO 9410"), false, recovery);
+    assert.equal(beside.shown.includes("SO 9411"), true, recovery);
+  }
+});
+
+test("a grantee-scope unit that meets the gate is carried and handed", async () => {
+  const named = { ...row("sec-grantee-gate", "SO 9420", ATTEST), heading: "constructed slate marker" };
+  const other = { ...row("sec-grantee-other", "SO 9421", OTHER), heading: "House record" };
+  for (const recovery of ["1", "off"] as const) {
+    const run = await runRoute({
+      slate: "1", recovery, question: MARKER, pack: [], retrieved: [other, named],
+      silent: [
+        { sectionId: other.sectionId, citationLabel: other.citationLabel, documentCorpus: other.documentCorpus, reason: "grantee-scope" },
+        { sectionId: named.sectionId, citationLabel: named.citationLabel, documentCorpus: named.documentCorpus, reason: "grantee-scope" },
+      ],
+      verb: "", object: "", action: "", cite: ["SO 9420", "SO 9421"],
+    });
+    assert.deepEqual(run.shown, ["SO 9420"], recovery);
+  }
+});
+
+test("a legacy choice with no identified act is not handed unless it meets the gate", async () => {
+  const loose = { ...row("sec-legacy-loose", "SO 9430", ATTEST), heading: "House record" };
+  const named = { ...row("sec-legacy-named", "SO 9431", ATTEST), heading: "constructed slate marker" };
+  for (const recovery of ["1", "off"] as const) {
+    const dropped = await runRoute({
+      slate: "1", recovery, intent: "admissibility", question: MARKER, pack: [loose], retrieved: [loose],
+      verb: "", object: "", action: "", cite: ["SO 9430"],
+    });
+    assert.equal(dropped.shown.includes("SO 9430"), false, recovery);
+    const kept = await runRoute({
+      slate: "1", recovery, intent: "admissibility", question: MARKER, pack: [named], retrieved: [named],
+      verb: "", object: "", action: "", cite: ["SO 9431"],
+    });
+    assert.deepEqual(kept.shown, ["SO 9431"], recovery);
+  }
+});
+
+test("the hand does not drop a gate-meeting unit when no other gate-meeting unit remains", () => {
+  const loose = { sectionId: "loose", citationLabel: "SO 9440", heading: "House record", documentCorpus: "standing_orders" };
+  const gate = { sectionId: "gate", citationLabel: "SO 9441", heading: "constructed slate marker", documentCorpus: "standing_orders" };
+  const handed = handSlateAuthorities({
+    units: [loose, gate],
+    preference: ["loose", "gate"],
+    governs: (unit) => unit.sectionId === "loose",
+    qualifies: () => false,
+    stored: () => false,
+    carried: new Set(["gate"]),
+    gate: (unit) => unit.sectionId === "gate",
+  });
+  assert.equal(handed[0]?.citationLabel, "SO 9441");
+  const neighbour = { sectionId: "near", citationLabel: "SO 9442", heading: "constructed slate marker", documentCorpus: "standing_orders" };
+  const omitted = handSlateAuthorities({
+    units: [gate, neighbour],
+    preference: ["gate", "near"],
+    governs: () => true,
+    qualifies: () => false,
+    stored: () => false,
+    carried: new Set(["near"]),
+    gate: () => true,
+  });
+  assert.deepEqual(omitted.map((unit) => unit.citationLabel), ["SO 9441"]);
+});
+
+test("a relative clause opened by that or which after the object is an object circumstance", () => {
+  const admitted = {
+    sectionId: "constructed-rel-admitted",
+    citationLabel: "SO 9450",
+    heading: "House business",
+    sectionContent: ATTEST,
+  };
+  for (const question of ["May the House note the marker that records minutes?", "May the House note the marker which records minutes?"]) {
+    const circumstance = { sectionId: "constructed-rel-carried", citationLabel: "9451/1", heading: "Records minutes", sectionContent: OTHER };
+    assert.equal(headingOnlyInObjectCircumstance(question, circumstance.heading, circumstance), true, question);
+    assert.equal(admittedUnitAttestsAskedAct(admitted, question), true, question);
+    const retained = retainedAdmittedUnits([admitted, circumstance], new Set([circumstance.sectionId]), question, (unit) => questionNamesHeading(question, unit.heading));
+    assert.deepEqual([...retained], [admitted.sectionId], question);
+  }
+  const determiner = "May the House note the marker that day?";
+  assert.equal(headingOnlyInObjectCircumstance(determiner, "Day", { sectionId: "d", citationLabel: "SO 9452" }), false);
+  const complement = "May the House tell the Speaker that the clerk records minutes?";
+  assert.equal(headingOnlyInObjectCircumstance(complement, "Clerk records minutes", { sectionId: "c", citationLabel: "SO 9453" }), false);
+  const whichDeterminer = "May the House note which marker records minutes?";
+  assert.equal(headingOnlyInObjectCircumstance(whichDeterminer, "Records minutes", { sectionId: "w", citationLabel: "SO 9454" }), false);
+});
+
+test("with the slate on, an admitted text match stays beside a that or which object circumstance", async () => {
+  const admitted = { ...row("constructed-rel-route-admitted", "SO 9460", ATTEST), heading: "House business" };
+  const circumstance = { ...row("constructed-rel-route-carried", "SO 9461", OTHER), heading: "Records minutes" };
+  for (const question of ["May the House note the marker that records minutes?", "May the House note the marker which records minutes?"]) {
+    for (const recovery of ["1", "off"] as const) {
+      const run = await runRoute({
+        slate: "1", recovery, question, pack: [admitted], retrieved: [admitted, circumstance],
+        verb: "", object: "", action: "", cite: ["SO 9460", "SO 9461"],
+      });
+      assert.equal(run.shown.includes("SO 9460"), true, question + " " + recovery);
+    }
   }
 });

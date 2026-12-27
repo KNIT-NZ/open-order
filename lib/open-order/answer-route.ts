@@ -17,7 +17,7 @@ import { withholdForUnverifiedGoverningAuthority } from "@/lib/ai/governing-auth
 import { mergeRecallAdmissions, recallSelectionFromEnv } from "@/lib/ai/recall-selectors";
 import { askedActPresent, authorityRecoveryEnabled, plannerActRecord, selectedUnitStays, unitGovernsAskedAct, type PlannerActRecord } from "@/lib/ai/authority-recovery";
 import { governingCitations, provisionsFor } from "@/lib/ai/act-identity";
-import { carryRetrievalSlate, handSlateAuthorities, retainedAdmittedUnits, slateMissesSubjectQualifier, questionNamesHeading, retrievalSlateEnabled, slateKeepsUnit, unitStoresAskedAct, RETRIEVAL_SLATE_BOUND } from "@/lib/ai/retrieval-slate";
+import { carryRetrievalSlate, handSlateAuthorities, legacyChoiceStays, retainedAdmittedUnits, slateMeetsGate, slateMissesSubjectQualifier, questionNamesHeading, retrievalSlateEnabled, slateKeepsUnit, unitStoresAskedAct, RETRIEVAL_SLATE_BOUND } from "@/lib/ai/retrieval-slate";
 import { part3BodySatisfiesBottomLine, part3BottomLinePresence } from "@/lib/ai/three-part-bottom-line";
 import { loadHybridCorpusIndex } from "@/lib/ai/hybrid-retrieval-db";
 import { createHybridAdmissionGuards } from "@/lib/ai/hybrid-retrieval-guards";
@@ -1730,25 +1730,35 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 const unit = byId.get(item.sectionId);
                 return unit ? [unit] : [];
               });
+            const carryPlanner = offlinePlannerAct;
+            const carryAttests = (unit: { sectionId: string; citationLabel: string; heading?: string | null; sectionKey?: string }) =>
+              unitStoresAskedAct(unit, question)
+              || Boolean(authorityRecovery && carryPlanner && unitGovernsAskedAct(unit, carryPlanner, question) && !slateMissesSubjectQualifier(unit, question));
             const carried = carryRetrievalSlate({
               admittedIds: new Set(v40AuthoritySet.map((unit) => unit.sectionId)),
               slate,
               granteeScope,
-              confirmed: (unit) => questionNamesHeading(question, (unit as { heading?: string | null }).heading, [], unit) || unitStoresAskedAct(unit, question),
+              confirmed: (unit) => slateMeetsGate({
+                headingNamed: questionNamesHeading(question, (unit as { heading?: string | null }).heading, [], unit),
+                actAttested: carryAttests(unit as { sectionId: string; citationLabel: string; heading?: string | null; sectionKey?: string }),
+              }),
+              attested: (unit) => carryAttests(unit as { sectionId: string; citationLabel: string; heading?: string | null; sectionKey?: string }),
             });
-            // Cite-target still judges a carried unit when the pack before the carry was empty.
-            // A confirmed unit is not dropped. A non-conferring unit that neither signal confirms is withheld.
+            // The cite-target judge and the slate-lane append admit a carried unit only when it meets the gate.
+            // A conferring cite-target class alone does not admit a carried unit. A revoked unit stays out.
             const pool = [...v40AuthoritySet, ...carried];
             const headings = pool.map((unit) => ({
               heading: unit.heading,
-              kept: questionNamesHeading(question, unit.heading, [], unit) || unitStoresAskedAct(unit, question),
+              kept: questionNamesHeading(question, unit.heading, [], unit) || carryAttests(unit),
             }));
             const actorAct = parseActorPowerQuestion(question);
             const confirmedCarry = (unit: (typeof carried)[number]) =>
-              questionNamesHeading(question, unit.heading, headings, unit) || unitStoresAskedAct(unit, question);
-            const judged = actorAct
-              ? carried.filter((unit) => classifyCiteTarget(unit, actorAct).class === "conferring" || confirmedCarry(unit))
-              : carried;
+              slateMeetsGate({
+                headingNamed: questionNamesHeading(question, unit.heading, headings, unit),
+                actAttested: carryAttests(unit),
+              });
+            const judged = carried.filter((unit) => confirmedCarry(unit)
+              && (!actorAct || classifyCiteTarget(unit, actorAct).reason !== "revoked"));
             if (judged.length > 0) v40AuthoritySet = [...v40AuthoritySet, ...judged];
             carriedSlateIds = new Set(judged.map((unit) => unit.sectionId));
             for (const unit of judged) {
@@ -1835,8 +1845,15 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 (unit) => questionNamesHeading(question, unit.heading, actHeadings, unit) || unitStoresAskedAct(unit, question),
               )
               : new Set<string>();
+            // The act-check filter does not drop a discovered unit that meets the gate.
+            const gateAtAct = (authority: (typeof v40AuthoritySet)[number]) => retrievalSlate && slateMeetsGate({
+              headingNamed: questionNamesHeading(question, authority.heading, actHeadings, authority),
+              actAttested: unitStoresAskedAct(authority, question)
+                || Boolean(authorityRecovery && plannerActNow && unitGovernsAskedAct(authority, plannerActNow, question) && !slateMissesSubjectQualifier(authority, question)),
+            });
             const attests = fullActCheck
               ? (authority: (typeof v40AuthoritySet)[number]) => attestsAct(authority)
+                || gateAtAct(authority)
                 || (retainedAdmitted.has(authority.sectionId)
                   && (!plannerActIdentified || actAttestation(
                     authority.sectionContent ?? "",
@@ -1844,7 +1861,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                     plannerActNow?.verb ?? "",
                     plannerActNow?.object ?? "",
                   ) === "clean"))
-              : (authority: (typeof v40AuthoritySet)[number]) => !mayClauseLacksAct(
+              : (authority: (typeof v40AuthoritySet)[number]) => gateAtAct(authority) || !mayClauseLacksAct(
                 authority.sectionContent, plan.situation?.action, plan.situation?.verb, plan.situation?.object,
               );
             const kept = v40AuthoritySet.filter(attests);
@@ -2151,15 +2168,14 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 || questionNamesHeading(question, unit.heading, [], unit)
                 || storedForQuestion(unit),
             }));
+            const gateAtHand = (unit: (typeof v40AuthoritySet)[number]) => slateMeetsGate({
+              headingNamed: questionNamesHeading(question, unit.heading, headings, unit),
+              actAttested: storedForQuestion(unit),
+            });
             const carriedOnly = forumKept.filter((unit) => {
               if (!carriedSlateIds.has(unit.sectionId)) return true;
-              return slateKeepsUnit({
-                baselineStays: Boolean(authorityRecovery && plannerAct && selectedUnitStays(unit, plannerAct, question) && !slateMissesSubjectQualifier(unit, question)),
-                actIdentified,
-                attestation: actAttestation(unit.sectionContent ?? "", plannerAct?.action ?? "", plannerAct?.verb ?? "", plannerAct?.object ?? ""),
-                headingNamed: questionNamesHeading(question, unit.heading, headings, unit),
-                actStored: storedForQuestion(unit),
-              });
+              // A carried unit is handed only when it meets the gate.
+              return gateAtHand(unit);
             });
             const searchOrder: string[] = [];
             for (const search of searches) {
@@ -2184,8 +2200,17 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               governs: (unit) => questionNamesHeading(question, unit.heading, headings, unit) || storedForQuestion(unit),
               qualifies: storedForQuestion,
               stored: storedForQuestion,
+              gate: (unit) => gateAtHand(unit as (typeof v40AuthoritySet)[number]) || retainedHanded.has(unit.sectionId),
             });
-            forumKept.splice(0, forumKept.length, ...handed);
+            // A legacy selector choice with no identified act is not handed unless it meets the gate.
+            const actNamed = actIdentified || askedActPresent(plannerAct ?? plannerActRecord(null), question);
+            const gated = handed.filter((unit) => carriedSlateIds.has(unit.sectionId)
+              || legacyChoiceStays({
+                actIdentified: actNamed,
+                meetsGate: gateAtHand(unit),
+                retained: retainedHanded.has(unit.sectionId),
+              }));
+            forumKept.splice(0, forumKept.length, ...gated);
           }
           selected = { ...selected, finalAuthorities: forumKept };
           const finalAuthorities = forumKept;
