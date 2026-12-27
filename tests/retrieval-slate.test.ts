@@ -368,7 +368,7 @@ test("an appendix companion is a neighbour, and an admitted governing sibling le
     slate: [lead, later],
     question: "What is the rule on the constructed slate marker?",
   });
-  assert.deepEqual(stoodIn.map((unit) => unit.citationLabel), []);
+  assert.deepEqual(stoodIn.map((unit) => unit.citationLabel), ["SO 22"]);
   const keptLead = handSlateAuthorities({
     units: [lead],
     preference: ["lead"],
@@ -456,4 +456,191 @@ test("a unit the stored act shows does not govern is still withheld", async () =
     verb: "move", object: "motion", action: "move a motion", cite: ["SO 50"],
   });
   assert.deepEqual(run.shown, []);
+});
+
+test("a generic clause pair does not confirm a unit that does not share the object's modifier", () => {
+  const saved = process.env.OPEN_ORDER_DEPENDENCY_PARSER;
+  process.env.OPEN_ORDER_DEPENDENCY_PARSER = "false";
+  try {
+    const generic = {
+      sectionId: "constructed-generic",
+      citationLabel: "SO 9101",
+      heading: "Arrangement of the order paper",
+      operativeProvisions: [{ act_id: "pa-18", deontic: "may", decides: "a member may lodge the petition" }],
+    };
+    const shared = {
+      sectionId: "constructed-shared",
+      citationLabel: "SO 9102",
+      heading: "Petition without delay",
+      operativeProvisions: [{ act_id: "pa-18", deontic: "may", decides: "a member may lodge the petition without delay" }],
+    };
+    const question = "Can a member lodge a petition without delay?";
+    assert.equal(unitStoresAskedAct(generic, question), false);
+    assert.equal(unitStoresAskedAct(shared, question), true);
+    const plain = "Can a member lodge a petition?";
+    assert.equal(unitStoresAskedAct(generic, plain), true);
+  } finally {
+    if (saved === undefined) delete process.env.OPEN_ORDER_DEPENDENCY_PARSER;
+    else process.env.OPEN_ORDER_DEPENDENCY_PARSER = saved;
+  }
+});
+
+test("an inventory term inside a prepositional complement does not confirm the unit", () => {
+  const saved = process.env.OPEN_ORDER_DEPENDENCY_PARSER;
+  process.env.OPEN_ORDER_DEPENDENCY_PARSER = "false";
+  try {
+    const complement = {
+      sectionId: "constructed-complement",
+      citationLabel: "SO 9103",
+      heading: "Treatment of amendments",
+      operativeProvisions: [{ act_id: "pa-513", deontic: "may", decides: "an amendment may be referred to in debate" }],
+    };
+    const own = {
+      sectionId: "constructed-own",
+      citationLabel: "9103/1",
+      heading: "Advice received",
+      operativeProvisions: [{ act_id: "pa-292", deontic: "may", decides: "committees consider the advice they receive" }],
+    };
+    const question = "Can a committee consider the Clerk's advice on an amendment?";
+    assert.equal(unitStoresAskedAct(complement, question), false);
+    assert.equal(unitStoresAskedAct(own, question), true);
+  } finally {
+    if (saved === undefined) delete process.env.OPEN_ORDER_DEPENDENCY_PARSER;
+    else process.env.OPEN_ORDER_DEPENDENCY_PARSER = saved;
+  }
+});
+
+test("an inventory term only inside a circumstance does not confirm the unit", () => {
+  const saved = process.env.OPEN_ORDER_DEPENDENCY_PARSER;
+  process.env.OPEN_ORDER_DEPENDENCY_PARSER = "false";
+  try {
+    const circumstance = {
+      sectionId: "constructed-circumstance",
+      citationLabel: "SO 9104",
+      heading: "Swearing in",
+      operativeProvisions: [{ act_id: "pa-40", deontic: "must", decides: "must use the required words" }],
+    };
+    const question = "be listed as present before taking the oath";
+    assert.equal(unitStoresAskedAct(circumstance, question), false);
+    const asked = "May a member take the oath?";
+    assert.equal(unitStoresAskedAct(circumstance, asked), true);
+  } finally {
+    if (saved === undefined) delete process.env.OPEN_ORDER_DEPENDENCY_PARSER;
+    else process.env.OPEN_ORDER_DEPENDENCY_PARSER = saved;
+  }
+});
+
+test("a one-word heading yields when the question's own predicate is another act", () => {
+  const unit = {
+    sectionId: "constructed-oneword",
+    citationLabel: "SO 9105",
+    operativeProvisions: [{ act_id: "pa-154", deontic: "must", decides: "reports them to the House" }],
+  };
+  assert.equal(questionNamesHeading("Can a member circulate the report?", "Report", [], unit), false);
+  assert.equal(questionNamesHeading("What is the rule on amendments?", "Amendments", [], unit), true);
+  assert.equal(questionNamesHeading("On Monday what is the rule on amendments?", "Amendments", [], unit), true);
+  const stores = {
+    sectionId: "constructed-oneword-stores",
+    citationLabel: "SO 9106",
+    operativeProvisions: [{ act_id: "pa-154", deontic: "must", decides: "may circulate it to the House" }],
+  };
+  assert.equal(questionNamesHeading("Can a member circulate the report?", "Report", [], stores), true);
+});
+
+test("a same-act stored unit is not omitted for a longer heading", () => {
+  const kept = {
+    sectionId: "constructed-short",
+    citationLabel: "SO 9107",
+    heading: "Private evidence",
+    path: ["Chapter 9"],
+    operativeProvisions: [{ act_id: "pa-449", deontic: "may", decides: "evidence may be heard in private" }],
+  };
+  const longer = {
+    sectionId: "constructed-long",
+    citationLabel: "SO 9108",
+    heading: "Evidence containing allegations",
+    path: ["Chapter 9"],
+    operativeProvisions: [{ act_id: "pa-449", deontic: "may", decides: "the committee may hear in private evidence" }],
+  };
+  const handed = handSlateAuthorities({
+    units: [kept, longer],
+    preference: ["constructed-short", "constructed-long"],
+    governs: () => true,
+    qualifies: () => true,
+    stored: () => true,
+    question: "Can the committee hear evidence in private?",
+  });
+  assert.equal(handed.some((unit) => unit.citationLabel === "SO 9108"), true);
+});
+
+test("subject to is not a purpose that makes a stored unit weaker", () => {
+  const first = {
+    sectionId: "constructed-first",
+    citationLabel: "Appendix D cl 1",
+    heading: "Permission to make images",
+    operativeProvisions: [{ act_id: "pa-622", deontic: "may", decides: "may make images of the proceedings" }],
+  };
+  const second = {
+    sectionId: "constructed-second",
+    citationLabel: "Appendix D cl 3",
+    heading: "How images may be made",
+    operativeProvisions: [{ act_id: "pa-622", deontic: "must", decides: "must only make images, subject to direction from the chair" }],
+  };
+  const handed = handSlateAuthorities({
+    units: [first, second],
+    preference: ["constructed-first", "constructed-second"],
+    governs: () => true,
+    qualifies: () => true,
+    stored: () => true,
+    question: "Can a visitor make an image of proceedings?",
+  });
+  assert.equal(handed.some((unit) => unit.citationLabel === "Appendix D cl 3"), true);
+});
+
+test("a same-act unit whose stored actor is named by the question stays handed", () => {
+  const witness = {
+    sectionId: "constructed-witness",
+    citationLabel: "9111/1",
+    heading: "Obligation to answer",
+    operativeProvisions: [{ act_id: "pa-182", deontic: "cannot", decides: "cannot refuse to give an answer" }],
+  };
+  const silent = {
+    sectionId: "constructed-silent",
+    citationLabel: "9112/1",
+    heading: "Petitioners",
+    operativeProvisions: [{ act_id: "pa-182", deontic: "may_not", decides: "will not be permitted", actor: "petitioners" }],
+  };
+  const handed = handSlateAuthorities({
+    units: [witness, silent],
+    preference: ["constructed-witness", "constructed-silent"],
+    governs: () => true,
+    qualifies: () => true,
+    stored: () => true,
+    question: "May petitioners give an answer?",
+  });
+  assert.ok(handed.map((unit) => unit.citationLabel).includes("9112/1"));
+});
+
+test("a same-act unit whose decision does not state the term yields to one whose decision does", () => {
+  const witness = {
+    sectionId: "constructed-witness",
+    citationLabel: "9109/1",
+    heading: "Obligation to answer",
+    operativeProvisions: [{ act_id: "pa-182", deontic: "cannot", decides: "cannot refuse to give an answer" }],
+  };
+  const silent = {
+    sectionId: "constructed-silent",
+    citationLabel: "9110/1",
+    heading: "Accountability",
+    operativeProvisions: [{ act_id: "pa-182", deontic: "are", decides: "are obliged to account for their policies" }],
+  };
+  const handed = handSlateAuthorities({
+    units: [witness, silent],
+    preference: ["constructed-witness", "constructed-silent"],
+    governs: () => true,
+    qualifies: () => true,
+    stored: () => true,
+    question: "May a Minister give an answer?",
+  });
+  assert.deepEqual(handed.map((unit) => unit.citationLabel), ["9109/1"]);
 });

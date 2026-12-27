@@ -1734,18 +1734,18 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               admittedIds: new Set(v40AuthoritySet.map((unit) => unit.sectionId)),
               slate,
               granteeScope,
-              confirmed: (unit) => questionNamesHeading(question, (unit as { heading?: string | null }).heading) || unitStoresAskedAct(unit, question),
+              confirmed: (unit) => questionNamesHeading(question, (unit as { heading?: string | null }).heading, [], unit) || unitStoresAskedAct(unit, question),
             });
             // Cite-target still judges a carried unit when the pack before the carry was empty.
             // A confirmed unit is not dropped. A non-conferring unit that neither signal confirms is withheld.
             const pool = [...v40AuthoritySet, ...carried];
             const headings = pool.map((unit) => ({
               heading: unit.heading,
-              kept: questionNamesHeading(question, unit.heading) || unitStoresAskedAct(unit, question),
+              kept: questionNamesHeading(question, unit.heading, [], unit) || unitStoresAskedAct(unit, question),
             }));
             const actorAct = parseActorPowerQuestion(question);
             const confirmedCarry = (unit: (typeof carried)[number]) =>
-              questionNamesHeading(question, unit.heading, headings) || unitStoresAskedAct(unit, question);
+              questionNamesHeading(question, unit.heading, headings, unit) || unitStoresAskedAct(unit, question);
             const judged = actorAct
               ? carried.filter((unit) => classifyCiteTarget(unit, actorAct).class === "conferring" || confirmedCarry(unit))
               : carried;
@@ -1777,7 +1777,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             const actHeadings = retrievalSlate ? v40AuthoritySet.map((unit) => ({
               heading: unit.heading,
               kept: Boolean(authorityRecovery && offlinePlannerAct && selectedUnitStays(unit, offlinePlannerAct, question))
-                || questionNamesHeading(question, unit.heading)
+                || questionNamesHeading(question, unit.heading, [], unit)
                 || unitStoresAskedAct(unit, question),
             })) : [];
             const attestsAct = (authority: (typeof v40AuthoritySet)[number]) => {
@@ -1795,7 +1795,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                     offlinePlannerAct.verb ?? "",
                     offlinePlannerAct.object ?? "",
                   ),
-                  headingNamed: questionNamesHeading(question, authority.heading, actHeadings),
+                  headingNamed: questionNamesHeading(question, authority.heading, actHeadings, authority),
                   actStored: unitStoresAskedAct(authority, question),
                 });
               }
@@ -1816,9 +1816,9 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               ? citeTargetGuardStop({ before: preCiteTargetSet, guardedAfter: kept, keep: attests })
               : null;
             const confirmedCarried = retrievalSlate && kept.some((unit) => carriedSlateIds.has(unit.sectionId)
-              && (questionNamesHeading(question, unit.heading, actHeadings) || unitStoresAskedAct(unit, question)));
+              && (questionNamesHeading(question, unit.heading, actHeadings, unit) || unitStoresAskedAct(unit, question)));
             if (guardStop && confirmedCarried) {
-              v40AuthoritySet = kept.filter((unit) => questionNamesHeading(question, unit.heading, actHeadings) || unitStoresAskedAct(unit, question));
+              v40AuthoritySet = kept.filter((unit) => questionNamesHeading(question, unit.heading, actHeadings, unit) || unitStoresAskedAct(unit, question));
             } else if (guardStop && !confirmedCarried) {
               v40AuthoritySet = [];
               citeTargetWithhold(guardStop);
@@ -1948,10 +1948,10 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           // Clearing the pack here uses the existing no-authority fallback and never restores a unit.
           const slateHeadings = selected.finalAuthorities.map((unit) => ({
             heading: unit.heading,
-            kept: questionNamesHeading(question, unit.heading) || unitStoresAskedAct(unit, question),
+            kept: questionNamesHeading(question, unit.heading, [], unit) || unitStoresAskedAct(unit, question),
           }));
           const slateConfirmed = retrievalSlate && selected.finalAuthorities.some((unit) =>
-            questionNamesHeading(question, unit.heading, slateHeadings) || unitStoresAskedAct(unit, question));
+            questionNamesHeading(question, unit.heading, slateHeadings, unit) || unitStoresAskedAct(unit, question));
           if (!slateConfirmed && withholdForUnverifiedGoverningAuthority({
             nominationCount: adjudicationTrace.nominationCount,
             evidenceRecovery: outcomeState.evidenceRecovery === true,
@@ -2109,7 +2109,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             const headings = forumKept.map((unit) => ({
               heading: unit.heading,
               kept: Boolean(authorityRecovery && plannerAct && selectedUnitStays(unit, plannerAct, question))
-                || questionNamesHeading(question, unit.heading)
+                || questionNamesHeading(question, unit.heading, [], unit)
                 || storedForQuestion(unit),
             }));
             const carriedOnly = forumKept.filter((unit) => {
@@ -2118,7 +2118,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 baselineStays: Boolean(authorityRecovery && plannerAct && selectedUnitStays(unit, plannerAct, question)),
                 actIdentified,
                 attestation: actAttestation(unit.sectionContent ?? "", plannerAct?.action ?? "", plannerAct?.verb ?? "", plannerAct?.object ?? ""),
-                headingNamed: questionNamesHeading(question, unit.heading, headings),
+                headingNamed: questionNamesHeading(question, unit.heading, headings, unit),
                 actStored: storedForQuestion(unit),
               });
             });
@@ -2135,7 +2135,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               carried: carriedSlateIds,
               searchOrder,
               question,
-              governs: (unit) => questionNamesHeading(question, unit.heading, headings) || storedForQuestion(unit),
+              governs: (unit) => questionNamesHeading(question, unit.heading, headings, unit) || storedForQuestion(unit),
               qualifies: storedForQuestion,
               stored: storedForQuestion,
             });
