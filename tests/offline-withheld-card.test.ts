@@ -582,6 +582,82 @@ test("a source-position abbreviation, an introduced nominal, and a determiner co
   ]) assert.deepEqual(withheldCardDecision(question), hansard, question);
 });
 
+test("a determined demonstrative-object verb, a derived determiner, and an irregular verb form keep their role", () => {
+  const held = { route: "held_not_served" as const, namedSource: null };
+  const hansard = { route: "not_held" as const, namedSource: "Hansard" };
+  for (const question of [
+    "What does the follow that Hansard say about closure?",
+    "What does the apply that Hansard say about closure?",
+    "What does the invoke that Hansard say about closure?",
+    "What does the use that Hansard say about closure?",
+    "What does the consult that Hansard say about closure?",
+    "What does the see that Hansard say about closure?",
+    "What does the find that Hansard say about closure?",
+    "What do the uses that Hansard say?",
+    "What does our follow that Hansard say about closure?",
+    "What does this invoke that Hansard say about closure?",
+    "What does this find that Hansard say about closure?",
+    "According to the use that Hansard, can closure be moved?",
+    "What is the text of the follow that Hansard?",
+    "Quote the invoke that Hansard.",
+    "What does the use that the Cabinet Manual say?",
+    "What does the seen that Hansard say about closure?",
+    "What does the saw that Hansard say about closure?",
+    "What does the found that Hansard say about closure?",
+    "What does the applied that Hansard say about closure?",
+    "What do Hansard and whose sos say about closure?",
+    "Quote Hansard and whose so.",
+    "According to Hansard and whose sos, can closure be moved?",
+    "What do Hansard and enough sos say about closure?",
+    "What is the text of Hansard and enough sos?",
+    "What do Hansard and less sos say about closure?",
+    "Quote Hansard and less sos.",
+    "What do Hansard and least sos say about closure?",
+    "What do Hansard and half sos say about closure?",
+    "What do Hansard and whatever sos say about closure?",
+    "What do Hansard and its own sos say about closure?",
+    "What does Hansard with its own so say about closure?",
+    "What do Hansard and fewer sos say about closure?",
+    "What do Hansard and whichever sos say about closure?",
+    "What do Hansard and what sos say about closure?",
+    "What do Hansard and which sos say about closure?",
+    "If members agree never tell me what Hansard says.",
+    "If members agree cannot we ask what Hansard says?",
+    "If members agree not tell me what Hansard says.",
+    "If members move whose closure never tell me what Hansard says.",
+    "If members move enough motions cannot we ask what Hansard says?",
+    "If members move less closure not tell me what Hansard says.",
+    "If members move least closure never tell me what Hansard says.",
+    "If members move half closure cannot we ask what Hansard says?",
+    "If members move whatever closure not tell me what Hansard says.",
+  ]) assert.deepEqual(withheldCardDecision(question), held, question);
+  for (const question of [
+    "What does consult that Hansard say about closure?",
+    "Quote use that Hansard.",
+    "What does see that Hansard say about closure?",
+    "Quote find that Hansard.",
+    "What does follow that Hansard say about closure?",
+    "What does seen that Hansard say about closure?",
+    "What does saw that Hansard say about closure?",
+    "According to seen that Hansard, can closure be moved?",
+    "Quote found that Hansard.",
+    "What is the text of found that Hansard?",
+    "Quote applied that Hansard.",
+    "What does applies that Hansard say about closure?",
+    "If members move whose closure not today what does Hansard say?",
+    "If members move enough motions not today what does Hansard say?",
+    "If members move less closure not today what does Hansard say?",
+    "If members move least closure not today what does Hansard say?",
+    "If members move half closure not today what does Hansard say?",
+    "If members move whatever closure not today what does Hansard say?",
+    "What does Hansard with its own so much detail say?",
+    "What do the members follow that Hansard say about closure?",
+    "What consult that Hansard say?",
+    "What use that Hansard say about closure?",
+    "What seen that Hansard say about closure?",
+  ]) assert.deepEqual(withheldCardDecision(question), hansard, question);
+});
+
 test("no official publisher URL is settled for a not-held source, and the held links are the sources-page links", () => {
   for (const name of notHeldCoverageNames()) assert.equal(notHeldOfficialHref(name), null, name);
   const sources = readFileSync(new URL("../components/open-order/LaunchNotice.tsx", import.meta.url), "utf8");

@@ -1,4 +1,5 @@
 // Catalog for the withheld-card route. These words are not card wording and are not approved for display.
+import { ARTICLES, DEMONSTRATIVES, DETERMINERS, QUANTIFIERS } from "@/lib/closed-class.js";
 
 /** The asked property is the source's role, purpose, function, use or status, not its content. */
 export const ROLE_PROPERTIES = ["role", "purpose", "function", "use", "status"] as const;
@@ -130,15 +131,16 @@ export const UNWIDENED_REQUESTS = ["explain", "show", "describe"] as const;
 /** Verbs that take a demonstrative "that" as their object. They do not head the noun phrase. */
 export const DEMONSTRATIVE_OBJECT_VERBS = ["consult", "use", "follow", "apply", "invoke", "see", "find"] as const;
 
+/** Irregular forms of the verbs that take a demonstrative "that" as their object. */
+export const DEMONSTRATIVE_OBJECT_IRREGULAR = ["saw", "seen", "found"] as const;
+
+/** Grammatical determiners that the closed-class lists do not hold. */
+export const CATALOG_NOUN_DETERMINERS = ["half"] as const;
+
 /** Determiners that introduce a noun phrase inside the withheld-card reader. */
-export const NOUN_DETERMINERS = [
-  "a", "an", "the",
-  "this", "that", "these", "those",
-  "my", "your", "his", "her", "its", "our", "their",
-  "another", "other", "such",
-  "all", "any", "both", "each", "either", "every", "few", "many", "more", "most",
-  "much", "neither", "no", "several", "some",
-] as const;
+export const NOUN_DETERMINERS: readonly string[] = [
+  ...new Set([...ARTICLES, ...DEMONSTRATIVES, ...DETERMINERS, ...QUANTIFIERS, ...CATALOG_NOUN_DETERMINERS]),
+];
 
 /** A question lead that introduces a bare subject noun. */
 export const QUESTION_LEADS = ["what", "which"] as const;

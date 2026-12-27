@@ -12,6 +12,7 @@ import {
   COORDINATING_EXPRESSIONS,
   DEMONSTRATIVE_PRECEDERS,
   DEMONSTRATIVE_OBJECT_VERBS,
+  DEMONSTRATIVE_OBJECT_IRREGULAR,
   NOUN_DETERMINERS,
   QUESTION_LEADS,
   SO_NON_SOURCE_FOLLOWERS,
@@ -150,13 +151,16 @@ function inflected(word: string, stems: readonly string[]): boolean {
   const token = fold(word);
   return stems.some((stem) => {
     const stemWithoutE = stem.endsWith("e") ? stem.slice(0, -1) : stem;
+    const consonantY = /[^aeiou]y$/.test(stem);
+    const stemY = consonantY ? stem.slice(0, -1) : stem;
     return token === stem
       || token === `${stem}s`
       || token === `${stem}d`
       || token === `${stem}ed`
       || token === `${stem}ing`
       || token === `${stemWithoutE}ing`
-      || token === `${stemWithoutE}ed`;
+      || token === `${stemWithoutE}ed`
+      || (consonantY && (token === `${stemY}ies` || token === `${stemY}ied`));
   });
 }
 
@@ -182,6 +186,35 @@ function isNounDeterminer(word: string): boolean {
   return NOUN_DETERMINERS.some((determiner) => determiner === fold(word));
 }
 
+/** A demonstrative-object verb, in a regular or an irregular form. */
+function isDemonstrativeObjectVerb(word: string): boolean {
+  const token = fold(word);
+  return inflected(token, DEMONSTRATIVE_OBJECT_VERBS) || DEMONSTRATIVE_OBJECT_IRREGULAR.some((form) => form === token);
+}
+
+/** An open-class word that can stand between a determiner and the noun it introduces. */
+function isPrenominalModifier(word: string): boolean {
+  return isOpenClass(word) && !isContentVerb(word) && !isAskIntroducer(word) && !isNounDeterminer(word);
+}
+
+/** True when only whitespace separates two neighbouring tokens. */
+function onlySpace(text: string, from: number, to: number): boolean {
+  return /^\s*$/.test(text.slice(from, to));
+}
+
+/** A determiner introduces the token at index across one or more prenominal modifiers. */
+function determinedAcrossModifier(text: string, tokens: Token[], index: number): boolean {
+  let cursor = index - 1;
+  let modifiers = 0;
+  while (cursor >= 0 && isPrenominalModifier(tokens[cursor].word) && onlySpace(text, tokens[cursor].end, tokens[cursor + 1].start)) {
+    modifiers += 1;
+    cursor -= 1;
+  }
+  if (modifiers === 0 || cursor < 0) return false;
+  if (!onlySpace(text, tokens[cursor].end, tokens[cursor + 1].start)) return false;
+  return isNounDeterminer(tokens[cursor].word);
+}
+
 function abbreviationInSourcePosition(text: string, start: number): boolean {
   const ownToken = tokensOf(text.slice(start))[0];
   if (ownToken && fold(ownToken.word) === AMBIGUOUS_HELD_ABBREVIATION) {
@@ -194,6 +227,7 @@ function abbreviationInSourcePosition(text: string, start: number): boolean {
   if (previous && !/[.?!]\s*$/.test(before.slice(previous.end))) {
     const lead = fold(previous.word);
     if (isNounDeterminer(lead) || isPreposition(lead) || isCoordinating(lead) || isReportingAct(lead)) return true;
+    if (ownToken && determinedAcrossModifier(text, [...earlier, { ...ownToken, start, end: start + ownToken.end }], earlier.length)) return true;
     if (COORDINATING_EXPRESSIONS.some((expression) => new RegExp(String.raw`\b${expression.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\s+$`, "i").test(before))) return true;
   }
   const after = text.slice(start);
@@ -563,9 +597,13 @@ function nominalHead(text: string, token: Token): boolean {
   if (DEMONSTRATIVE_PRECEDERS.some((preceder) => preceder === word)) return false;
   if (PRONOUNS.includes(word)) return true;
   if (CLOSED_CLASS.has(word) || isNegationToken(word)) return false;
-  if (inflected(word, DEMONSTRATIVE_OBJECT_VERBS) || isReportingAct(word)) return false;
-  const earlier = tokensOf(text).filter((item) => item.end <= token.start).pop();
-  if (earlier && (isNounDeterminer(earlier.word) || isDeterminer(earlier.word))) return true;
+  if (isReportingAct(word)) return false;
+  const tokens = tokensOf(text);
+  const at = tokens.findIndex((item) => item.start === token.start);
+  const earlier = at > 0 ? tokens[at - 1] : undefined;
+  const questionLead = earlier !== undefined && QUESTION_LEADS.some((question) => question === fold(earlier.word));
+  if (earlier && (isNounDeterminer(earlier.word) || isDeterminer(earlier.word)) && !(questionLead && isDemonstrativeObjectVerb(word))) return true;
+  if (isDemonstrativeObjectVerb(word)) return false;
   if (BARE_DEMONSTRATIVE_ADVERBS.some((adverb) => adverb === word)) return false;
   const before = text.slice(0, token.start);
   if (before.trim() === "" || /[.?!]\s*$/.test(before)) return true;
