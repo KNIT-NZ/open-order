@@ -78,7 +78,7 @@ function emptyTally(): Tally {
   };
 }
 
-async function measure(layout: "bottom" | "three", suite: "existing" | "repair" | "repair2" | "repair3" | "repair4" | "repair5" | "repair6" | "repair7" | "repair8" | "repair9" | "repair10" | "repair11" | "repair12" | "repair13" | "repair14" | "repair15" | "repair16"): Promise<Tally> {
+async function measure(layout: "bottom" | "three", suite: "existing" | "repair" | "repair2" | "repair3" | "repair4" | "repair5" | "repair6" | "repair7" | "repair8" | "repair9" | "repair10" | "repair11" | "repair12" | "repair13" | "repair14" | "repair15" | "repair16" | "repair17"): Promise<Tally> {
   const tally = emptyTally();
   for (const item of FIDELITY_CASES.filter((row) => (row.suite ?? "existing") === suite)) {
     delete process.env[ANSWER_FIDELITY_ENV];
@@ -137,7 +137,7 @@ async function main(): Promise<void> {
     three: process.env[THREE_PART_BOTTOM_LINE_ENV],
   };
   try {
-    for (const suite of ["existing", "repair", "repair2", "repair3", "repair4", "repair5", "repair6", "repair7", "repair8", "repair9", "repair10", "repair11", "repair12", "repair13", "repair14", "repair15", "repair16"] as const) {
+    for (const suite of ["existing", "repair", "repair2", "repair3", "repair4", "repair5", "repair6", "repair7", "repair8", "repair9", "repair10", "repair11", "repair12", "repair13", "repair14", "repair15", "repair16", "repair17"] as const) {
       delete process.env[PLANNER_RETRY_ENV];
       delete process.env[THREE_PART_BOTTOM_LINE_ENV];
       const bottom = await measure("bottom", suite);

@@ -168,5 +168,8 @@
     "whomever"
   ],
   "infinitiveMarker": "to",
-  "contractedModals": ["cannot", "cant", "couldnt", "wont", "wouldnt", "shouldnt", "mustnt", "maynt", "mightnt"]
+  "contractedModals": ["cannot", "cant", "couldnt", "wont", "wouldnt", "shouldnt", "mustnt", "maynt", "mightnt"],
+  "contractedCopulas": ["isnt", "arent", "wasnt", "werent"],
+  "adversativeJoiners": ["but", "however", "yet"],
+  "concessiveMarkers": ["though", "although", "even if", "except", "unless"]
 }
