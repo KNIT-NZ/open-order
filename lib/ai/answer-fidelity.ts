@@ -462,6 +462,10 @@ function eventWord(arm: string): string {
   return canonical(lastContent(arm));
 }
 
+function contractedModal(word: string): boolean {
+  return (catalog.contractedModals as readonly string[]).includes(word);
+}
+
 /** The whole noun phrase that carries the predicate, including modifiers and a prepositional complement. */
 function carrierSubject(text: string, words: readonly string[], relative: Set<number>, end: number): string {
   const offsets = wordOffsets(text, words);
@@ -470,9 +474,13 @@ function carrierSubject(text: string, words: readonly string[], relative: Set<nu
     const to = offsets[right] ?? from;
     return /[,;:()]/.test(text.slice(from, to));
   };
-  const modalLike = (word: string) => MODAL.has(word) || AUX.has(word) || (catalog.contractedModals as readonly string[]).includes(word);
+  const modalLike = (word: string) => MODAL.has(word) || AUX.has(word) || contractedModal(word);
+  let start = end - 1;
+  let probe = start;
+  while (probe >= 0 && (relative.has(probe) || AUX.has(words[probe] ?? ""))) probe -= 1;
+  if (probe >= 0 && contractedModal(words[probe] ?? "")) start = probe - 1;
   let head = -1;
-  for (let index = end - 1; index >= 0; index -= 1) {
+  for (let index = start; index >= 0; index -= 1) {
     if (relative.has(index)) continue;
     const word = words[index] ?? "";
     if (modalLike(word)) break;
@@ -1747,26 +1755,64 @@ function dutyVerb(text: string): string {
   return canonical(firstContent(analysed.slice(span.end)));
 }
 
-function listedItems(region: string): string[] {
-  const items: string[] = [];
+type ListedItem = { text: string; presentational: boolean };
+
+function itemLabel(line: string): string {
+  const paren = lineLabel(line);
+  if (paren) return paren;
+  return line.trim().match(/^([0-9]+|[a-z])[.)]\s+/i)?.[1]?.toLowerCase() ?? "";
+}
+
+/** Lines of the region that a citation in the sentence pins as the listed item itself. */
+function pinnedItemLines(sentence: string, lines: readonly string[]): Set<number> {
+  const pinned = new Set<number>();
+  for (const token of citationTokensInBrackets(sentence)) {
+    const labels = pinLabels(token);
+    if (labels.length === 0) continue;
+    const at = locatePin(lines, labels);
+    if (at >= 0) {
+      pinned.add(at);
+      continue;
+    }
+    const last = labels[labels.length - 1] ?? "";
+    const matches = lines.map((line, index) => (itemLabel(line) === last ? index : -1)).filter((index) => index >= 0);
+    if (matches.length === 1) pinned.add(matches[0] ?? -1);
+  }
+  return pinned;
+}
+
+function listedItemRecords(region: string, sentence: string): ListedItem[] {
+  const items: ListedItem[] = [];
   let parenthesised = false;
   let bulletList = false;
+  let siblingInsideBullets = false;
+  let earlierNumbered = false;
+  let colonSibling = false;
   const regionLines = String(region ?? "").split("\n").map((raw) => raw.trim()).filter(Boolean);
   const opening = regionLines[0] ?? "";
-  for (const raw of String(region ?? "").split("\n")) {
-    const line = raw.trim();
+  const pinned = pinnedItemLines(sentence, regionLines);
+  for (let at = 0; at < regionLines.length; at += 1) {
+    const line = regionLines[at] ?? "";
     const item = line.match(ITEM_LINE);
     if (!item) continue;
     if (labelledItem(line) && line !== opening) {
       if (/:\s*$/.test(line)) parenthesised = false;
       else if (endsBulletList(line, bulletList)) parenthesised = true;
+      if (bulletList) siblingInsideBullets = true;
+      if (/:\s*$/.test(line) && earlierNumbered) colonSibling = true;
+      if (NUMBERED_ITEM.test(line)) earlierNumbered = true;
     }
     if (parenthesised && BULLET_LINE.test(line)) continue;
     if (BULLET_LINE.test(line)) bulletList = true;
     if (/:\s*$/.test(line)) continue;
-    items.push(analyse(item[1] ?? ""));
+    const detached = BULLET_LINE.test(line) && (siblingInsideBullets || colonSibling);
+    items.push({ text: analyse(item[1] ?? ""), presentational: !detached || pinned.has(at) });
   }
   return items;
+}
+
+function listedItems(region: string): string[] {
+  return listedItemRecords(region, "").map((item) => item.text);
 }
 
 function presentational(word: string): boolean {
@@ -1786,7 +1832,8 @@ function claimStatesItem(sentence: string, region: string): boolean {
   const claimWords = tokens(claim);
   const claimContent = contentWords(claim);
   if (claimContent.length === 0) return false;
-  return listedItems(region).some((item) => {
+  return listedItemRecords(region, sentence).some((record) => {
+    const item = record.text;
     const itemContent = contentWords(item);
     if (itemContent.length === 0) return false;
     const head = itemContent[0] ?? "";
@@ -1796,6 +1843,7 @@ function claimStatesItem(sentence: string, region: string): boolean {
     const extra = claimContent.filter((word) => !itemSet.has(word));
     if (extra.length === 0) return true;
     if (extra.length !== 1) return false;
+    if (!record.presentational) return false;
     const extraAt = claimWords.findIndex((word) => canonical(word) === extra[0] && !closed(word));
     if (extraAt < 0) return false;
     const after = claimWords.slice(extraAt + 1).filter((word) => !closed(word));
@@ -1806,7 +1854,8 @@ function claimStatesItem(sentence: string, region: string): boolean {
 function claimAddsOutsideItem(sentence: string, region: string): boolean {
   const claim = analyse(sentence);
   const claimContent = contentWords(claim);
-  const items = listedItems(region);
+  const records = listedItemRecords(region, sentence);
+  const items = records.map((record) => record.text);
   if (items.length === 0 || claimContent.length === 0) return false;
   const parent = String(region ?? "").split("\n").map((line) => line.trim()).find((line) => /:\s*$/.test(line));
   if (parent) {
@@ -1817,7 +1866,8 @@ function claimAddsOutsideItem(sentence: string, region: string): boolean {
       if (outside.length === 0) return false;
     }
   }
-  return items.every((item) => {
+  return records.every((record) => {
+    const item = record.text;
     const itemContent = contentWords(item);
     if (itemContent.length === 0) return true;
     const itemSet = new Set(itemContent);
@@ -1825,6 +1875,7 @@ function claimAddsOutsideItem(sentence: string, region: string): boolean {
     if (extra.length === 0) return false;
     if (claimContent[0] !== itemContent[0]) return true;
     if (extra.length !== 1) return true;
+    if (!record.presentational) return true;
     const claimWords = tokens(claim);
     const extraAt = claimWords.findIndex((word) => canonical(word) === extra[0] && !closed(word));
     const after = claimWords.slice(extraAt + 1).filter((word) => !closed(word));
@@ -1862,8 +1913,20 @@ function droppedPermission(source: Predicate, claim: Predicate): boolean {
 }
 
 /** The claim's carrier subject keeps the source head but changes the rest of that noun phrase. */
+/** A contracted modal before the source verb carries the duty of that predicate. */
+function contractedSourceDuty(source: Predicate): boolean {
+  const words = tokens(analyse(source.dutyText || source.text));
+  const relative = relativeIndices(words);
+  let verbAt = words.findIndex((word) => canonical(word) === source.verb || lemma(word) === source.verb);
+  if (verbAt < 0) verbAt = words.length;
+  for (let index = 0; index < verbAt; index += 1) {
+    if (!relative.has(index) && contractedModal(words[index] ?? "")) return true;
+  }
+  return false;
+}
+
 function subjectChanged(source: Predicate, claim: Predicate, standing: boolean): boolean {
-  if (predicateDuty(source, standing) === 0) return false;
+  if (predicateDuty(source, standing) === 0 && !contractedSourceDuty(source)) return false;
   if (!source.verb || source.verb !== claim.verb) return false;
   if (!source.subject || !claim.subject || source.subject === claim.subject) return false;
   const left = source.subject.split(" ");
