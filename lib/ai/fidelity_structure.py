@@ -1752,7 +1752,91 @@ def marker_opens_clause(tokens, marker):
             if token.dep in ("relcl", "acl"):
                 return False
             return True
+        if subject is not None and alternative_mistag(tokens, marker, subject, token, len(tokens)):
+            return True
     return False
+
+
+def opens_sentence(tokens, marker):
+    """Nothing but punctuation stands before this marker."""
+    for token in tokens:
+        if token.i >= marker.i:
+            break
+        if token.pos in ("PUNCT", "SPACE") or token.dep == "punct":
+            continue
+        return False
+    return True
+
+
+def bare_exception_marker(tokens, marker):
+    """except or save with no subordinating opener after it."""
+    if marker.lemma not in EXC_MARK or marker.lemma == "unless":
+        return False
+    if marker.text.lower() != marker.lemma:
+        return False
+    nxt = content_after(tokens, marker.i)
+    if nxt is None or clause_opener(nxt):
+        return False
+    if nxt.pos == "ADP" or nxt.dep == "prep":
+        return False
+    return True
+
+
+def leading_bare_exception(tokens, marker):
+    """A bare except or save that opens the sentence with a finite clause."""
+    if not opens_sentence(tokens, marker) or not bare_exception_marker(tokens, marker):
+        return False
+    return exception_introduces_clause(tokens, marker)
+
+
+def earlier_leading_bare(tokens, marker):
+    """The sentence opens with a leading bare exception before this marker."""
+    for token in tokens:
+        if token.i >= marker.i:
+            return None
+        if token.pos in ("PUNCT", "SPACE") or token.dep == "punct":
+            continue
+        if bare_exception_marker(tokens, token) and marker_opens_clause(tokens, token) and not verbal_exception_word(tokens, token):
+            return token
+        return None
+    return None
+
+
+def singular_subject(token):
+    morph = getattr(token, "morph", "") or ""
+    if "Number=Plur" in morph:
+        return False
+    return token.pos in ("NOUN", "PROPN", "PRON")
+
+
+def mistagged_finite(tokens, subject, token, end):
+    """A third-person verb the parser tagged as a noun after a singular subject."""
+    if subject is None or not singular_subject(subject):
+        return False
+    if not inflected_noun(token) or token.dep in ("compound", "amod"):
+        return False
+    if any(child.dep in ("det", "poss") and child.i > subject.i for child in kids(tokens, token.i)):
+        return False
+    for item in tokens:
+        if item.i <= token.i or item.i >= end:
+            continue
+        if item.text == "." or is_closer(tokens, item) or is_coordinator(item):
+            break
+        if predicate_like(item) or duty_modal(tokens, item):
+            return False
+    return True
+
+
+def alternative_mistag(tokens, marker, subject, token, end):
+    """The predicate of a coordinated bare alternative of a leading bare exception."""
+    if not bare_exception_marker(tokens, marker):
+        return False
+    before = content_before(tokens, marker.i)
+    if not is_coordinator(before):
+        return False
+    if earlier_leading_bare(tokens, marker) is None:
+        return False
+    return mistagged_finite(tokens, subject, token, end)
 
 
 def coordinated_clausal_exception(tokens, marker, coordinator):
@@ -1777,6 +1861,9 @@ def coordinated_clausal_exception(tokens, marker, coordinator):
             continue
         if duty_modal(tokens, token) and predicate_like(token):
             return False
+        if not seen_predicate and token.lemma not in EXC_MARK and earlier_mistag(tokens, earlier, token):
+            seen_predicate = True
+            continue
         if predicate_like(token) and token.dep not in ("relcl", "acl"):
             if seen_predicate and own_subject(tokens, token) and token.dep in ("ROOT", "conj", "parataxis"):
                 before = content_before(tokens, token.i)
@@ -1784,6 +1871,14 @@ def coordinated_clausal_exception(tokens, marker, coordinator):
                     return False
             seen_predicate = True
     return seen_predicate
+
+
+def earlier_mistag(tokens, earlier, token):
+    """The leading bare exception's own predicate was tagged as a noun."""
+    if not opens_sentence(tokens, earlier) or not bare_exception_marker(tokens, earlier):
+        return False
+    subject = next((item for item in tokens if earlier.i < item.i < token.i and item.pos in ("NOUN", "PROPN", "PRON")), None)
+    return mistagged_finite(tokens, subject, token, len(tokens))
 
 
 def joins_alternative(tokens, coordinator):
@@ -1945,6 +2040,9 @@ def exception_scan(tokens, marker):
                 continue
             predicate = token
             continue
+        if subject is not None and relative is None and alternative_mistag(tokens, marker, subject, token, end):
+            predicate = token
+            continue
     ids = {token.i for token in tokens if marker.i < token.i < end}
     return predicate, ids, opener
 
@@ -2101,8 +2199,9 @@ def attach_exception_clauses(tokens, preds):
             if existing is not None:
                 break
         if existing is None:
-            # A new exception is stored only to hold an embedded clause.
-            if not embedded_in_if(tokens, marker, predicate, ids):
+            # A new exception is stored to hold an embedded clause, or a leading bare
+            # except or save that opens a finite clause.
+            if not embedded_in_if(tokens, marker, predicate, ids) and not leading_bare_exception(tokens, marker):
                 continue
             part = span_part(tokens, ids, predicate.pos)
             if part is None:
@@ -2362,6 +2461,7 @@ def keep_coordinated_alternatives(tokens, preds):
             pred["quals"] = [item for item in pred["quals"] if item is not qualifier]
         host["quals"].append({
             "kind": "exception",
+            "chain": True,
             "parts": parts + kept_parts,
             "carry": "attached",
             "exclusive": exclusive,
@@ -2663,6 +2763,15 @@ def carry_attached(source_q, claim_pred):
             continue
         if not held(lemmas, have_lemmas, text, have_text):
             return False
+        if source_q.get("chain"):
+            # A word that belongs only to this alternative is not kept by a shared word.
+            others = set()
+            for other_index, other in enumerate(source_q["parts"]):
+                if other_index != index:
+                    others.update(content_lemmas(other[0]))
+            for word in content_lemmas(lemmas):
+                if word not in others and not word_held(word):
+                    return False
     return True
 
 
@@ -2711,7 +2820,7 @@ def stated_condition_predicate(source, qualifier):
     if not isinstance(at, int) or not (0 <= at < len(tokens)):
         return None
     token = tokens[at]
-    if predicate_like(token):
+    if predicate_like(token) and not (token.lemma in EXC_MARK and not verbal_exception_word(tokens, token)):
         return token
     for item in tokens:
         if item.i <= at:
@@ -2725,7 +2834,7 @@ def stated_condition_predicate(source, qualifier):
 
 def condition_subject(tokens, predicate):
     subject = next((k for k in kids(tokens, predicate.i) if k.dep in ("nsubj", "nsubjpass", "expl")), None)
-    if subject is not None:
+    if subject is not None and not (subject.lemma in EXC_MARK and not verbal_exception_word(tokens, subject)):
         return subject
     return next((item for item in reversed(tokens) if item.i < predicate.i and item.pos in ("NOUN", "PROPN", "PRON")), None)
 
@@ -2756,24 +2865,110 @@ def presupposed_by_modifier(claim, source, qualifier):
     return False
 
 
+def stated_exception(source, qualifier):
+    """An exception the source states as its own clause."""
+    if qualifier.get("kind") != "exception" or qualifier.get("object"):
+        return False
+    if qualifier.get("carry") != "attached":
+        return False
+    tokens = source["tokens"]
+    at = qualifier.get("at")
+    if not isinstance(at, int) or not (0 <= at < len(tokens)):
+        return False
+    predicate = stated_condition_predicate(source, qualifier)
+    if predicate is None or duty_modal(tokens, predicate):
+        return False
+    marker = None
+    for token in reversed(tokens):
+        if token.i > predicate.i:
+            continue
+        if token.text == "." or is_closer(tokens, token):
+            break
+        if token.lemma in EXC_MARK and not verbal_exception_word(tokens, token):
+            marker = token
+            break
+    if marker is None:
+        return False
+    return exception_introduces_clause(tokens, marker)
+
+
+def source_order(source_preds, target):
+    for index, preds in enumerate(source_preds):
+        for position, source in enumerate(preds):
+            if source is target:
+                return (index, position)
+    return None
+
+
 def conditioned_twin(claim, best, best_score, source_preds):
-    """A tied source duty whose stated condition the claim only presupposes."""
+    """A tied source duty whose stated condition or exception the claim only presupposes."""
     if best is None:
         return best
     if any(q.get("kind") == "condition" for q in best["quals"]):
         return best
+    unconditional = not any(q.get("kind") == "exception" for q in best["quals"])
+    best_at = source_order(source_preds, best)
     for preds in source_preds:
         for source in preds:
             if source is best or source["lemma"] != best["lemma"]:
                 continue
             if align_score(claim, source) != best_score:
                 continue
+            later = best_at is not None and source_order(source_preds, source) > best_at
             for qualifier in source["quals"]:
-                if qualifier.get("kind") != "condition" or qualifier.get("object"):
+                if qualifier.get("object"):
+                    continue
+                kind = qualifier.get("kind")
+                if kind == "exception":
+                    if not (unconditional and later and stated_exception(source, qualifier)):
+                        continue
+                elif kind != "condition":
                     continue
                 if presupposed_by_modifier(claim, source, qualifier):
                     return source
     return best
+
+
+def verbal_conjuncts(pred):
+    """Genuine verbal except or save coordinated with this duty verb."""
+    tokens = pred["tokens"]
+    verb = pred["verb"]
+    found = []
+    if pred["duty"] == "declarative" and not duty_modal(tokens, verb):
+        return found
+    for token in tokens:
+        if token.i <= verb.i or token.lemma not in EXC_MARK or token.lemma == "unless":
+            continue
+        if not verbal_exception_word(tokens, token):
+            continue
+        before = content_before(tokens, token.i)
+        if not is_coordinator(before):
+            continue
+        # The coordinator joins this verb to the duty verb, with no other clause between.
+        joined = token.head == verb.i or (token.dep == "conj" and tokens[token.head].i == verb.i)
+        if not joined:
+            between = [item for item in tokens if verb.i < item.i < token.i]
+            if any(item.text == "." or is_closer(tokens, item) for item in between):
+                continue
+            if any(predicate_like(item) and own_subject(tokens, item) for item in between):
+                continue
+            joined = True
+        if joined:
+            found.append(token)
+    return found
+
+
+def verbal_conjunct_dropped(source, claim):
+    """A coordinated verbal except or save of the source duty is missing from the claim."""
+    needed = verbal_conjuncts(source)
+    if not needed:
+        return False
+    tokens = claim["tokens"]
+    for token in needed:
+        kept = any(item.lemma == token.lemma and verbal_exception_word(tokens, item) for item in tokens)
+        if not kept:
+            return True
+    return False
 
 
 def check(answer, content, label):
@@ -2860,7 +3055,7 @@ def check_counted(answer, content, label):
             continue
         best = conditioned_twin(claim, best, best_score, source_preds)
         aligned = True
-        if duty_dropped(best["duty"], claim["duty"]) or present_duty_relaxed(best, claim):
+        if duty_dropped(best["duty"], claim["duty"]) or present_duty_relaxed(best, claim) or verbal_conjunct_dropped(best, claim):
             codes.append("fidelity_duty")
             continue
         for qual in best["quals"]:

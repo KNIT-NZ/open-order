@@ -601,3 +601,102 @@ test("a coordinated alternative stays with the leading exception", () => {
     else process.env[PARSER_ENV] = parser;
   }
 });
+
+test("a leading bare exception keeps its coordinated alternative", () => {
+  const selector = process.env[FIDELITY_STRUCTURE_ENV];
+  const parser = process.env[PARSER_ENV];
+  try {
+    process.env[FIDELITY_STRUCTURE_ENV] = "1";
+    const lead = "Except the House rises or except the Speaker objects, the Clerk must act.";
+    assert.equal(check("Except the House rises, the Clerk must act", lead).ok, false);
+    assert.equal(check(lead.slice(0, -1), lead).ok, true);
+    const andLead = "Except the House rises and except the Speaker objects, the Clerk must act.";
+    assert.equal(check("Except the House rises, the Clerk must act", andLead).ok, false);
+    assert.equal(check(andLead.slice(0, -1), andLead).ok, true);
+    const saveLead = "Save the House rises or save the Speaker objects, the Clerk must act.";
+    assert.equal(check("Save the House rises, the Clerk must act", saveLead).ok, false);
+    assert.equal(check(saveLead.slice(0, -1), saveLead).ok, true);
+    const commaLead = "Except the House rises, or except the Speaker objects, the Clerk must act.";
+    assert.equal(check("Except the House rises, the Clerk must act", commaLead).ok, false);
+    assert.equal(check(commaLead.slice(0, -1), commaLead).ok, true);
+    const saveComma = "Save the House rises, or save the Speaker objects, the Clerk must act.";
+    assert.equal(check("Save the House rises, the Clerk must act", saveComma).ok, false);
+    assert.equal(check(saveComma.slice(0, -1), saveComma).ok, true);
+    const three = "Except the House rises or except the Speaker objects or except the Clerk objects, the member must act.";
+    assert.equal(check("Except the House rises or except the Speaker objects, the member must act", three).ok, false);
+    assert.equal(check(three.slice(0, -1), three).ok, true);
+    const singleSave = "Save the House rises, the Clerk must act.";
+    assert.equal(check("The Clerk must act", singleSave).ok, false);
+    assert.equal(check(singleSave.slice(0, -1), singleSave).ok, true);
+    const unless = "Unless the House rises or unless the Speaker objects, the Clerk must act.";
+    assert.equal(check("Except the House rises or except the Speaker objects, the Clerk must act", unless).ok, true);
+    assert.equal(check("Save the House rises or save the Speaker objects, the Clerk must act", unless).ok, true);
+    assert.equal(check("Except the House rises, the Clerk must act", unless).ok, false);
+    for (const verbal of [
+      "The Clerk must print and save the record.",
+      "The Clerk must keep and save where members agree.",
+      "The Clerk must print or save the record.",
+      "The Clerk must list and except the sealed papers.",
+    ]) {
+      assert.equal(check(verbal.slice(0, -1), verbal).ok, true);
+    }
+  } finally {
+    if (selector === undefined) delete process.env[FIDELITY_STRUCTURE_ENV];
+    else process.env[FIDELITY_STRUCTURE_ENV] = selector;
+    if (parser === undefined) delete process.env[PARSER_ENV];
+    else process.env[PARSER_ENV] = parser;
+  }
+});
+
+test("an exception twin of an unconditional duty is checked against a definite modifier", () => {
+  const selector = process.env[FIDELITY_STRUCTURE_ENV];
+  const parser = process.env[PARSER_ENV];
+  try {
+    process.env[FIDELITY_STRUCTURE_ENV] = "1";
+    const twin = "The member must lodge copies of the motion with the Clerk.\n\nUnless a motion is amended, the member must lodge copies of the amended motion with the Clerk.";
+    assert.equal(check("The member must lodge copies of the amended motion with the Clerk", twin).ok, false);
+    assert.equal(check("If applicable, the member must lodge copies of the amended motion with the Clerk", twin).ok, false);
+    assert.equal(check("Unless a motion is amended, the member must lodge copies of the amended motion with the Clerk", twin).ok, true);
+    assert.equal(check("The member must lodge copies of the amended motion with the Clerk unless a motion is amended", twin).ok, true);
+    assert.equal(check("The member must lodge copies of the motion with the Clerk", twin).ok, true);
+    assert.equal(check("The member must lodge copies of an amended motion with the Clerk", twin).ok, true);
+    for (const marker of ["Except", "Save"]) {
+      const paper = `The Clerk must table the paper.\n\n${marker} a paper is sealed, the Clerk must table the sealed paper.`;
+      assert.equal(check("The Clerk must table the sealed paper", paper).ok, false);
+      assert.equal(check(`${marker} a paper is sealed, the Clerk must table the sealed paper`, paper).ok, true);
+      assert.equal(check("The Clerk must table the paper", paper).ok, true);
+      assert.equal(check("The Clerk must table a sealed paper", paper).ok, true);
+    }
+  } finally {
+    if (selector === undefined) delete process.env[FIDELITY_STRUCTURE_ENV];
+    else process.env[FIDELITY_STRUCTURE_ENV] = selector;
+    if (parser === undefined) delete process.env[PARSER_ENV];
+    else process.env[PARSER_ENV] = parser;
+  }
+});
+
+test("a coordinated verbal except or save of a duty is kept", () => {
+  const selector = process.env[FIDELITY_STRUCTURE_ENV];
+  const parser = process.env[PARSER_ENV];
+  try {
+    process.env[FIDELITY_STRUCTURE_ENV] = "1";
+    const save = "The Clerk must print and save the record.";
+    assert.equal(check("The Clerk must print the record", save).ok, false);
+    assert.equal(check(save.slice(0, -1), save).ok, true);
+    assert.equal(check("The Clerk must print the record and save it", save).ok, true);
+    const orSave = "The Clerk must print or save the record.";
+    assert.equal(check("The Clerk must print the record", orSave).ok, false);
+    assert.equal(check(orSave.slice(0, -1), orSave).ok, true);
+    const whereSave = "The Clerk must keep and save where members agree.";
+    assert.equal(check("The Clerk must keep where members agree", whereSave).ok, false);
+    assert.equal(check(whereSave.slice(0, -1), whereSave).ok, true);
+    const except = "The Clerk must list and except the sealed papers.";
+    assert.equal(check("The Clerk must list the sealed papers", except).ok, false);
+    assert.equal(check(except.slice(0, -1), except).ok, true);
+  } finally {
+    if (selector === undefined) delete process.env[FIDELITY_STRUCTURE_ENV];
+    else process.env[FIDELITY_STRUCTURE_ENV] = selector;
+    if (parser === undefined) delete process.env[PARSER_ENV];
+    else process.env[PARSER_ENV] = parser;
+  }
+});
