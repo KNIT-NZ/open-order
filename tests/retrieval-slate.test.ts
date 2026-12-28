@@ -1240,3 +1240,487 @@ test("a complement clause of the unit's own stored predicate attests when anothe
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("a heading split across separate phrases does not identify the asked unit", () => {
+  const question = "May the Registrar table the annual summary?";
+  assert.equal(questionNamesHeading(question, "Registrar table"), false);
+  assert.equal(questionNamesHeading("What is the rule on annual summary?", "Annual summary"), true);
+});
+
+test("a heading only inside an adjunct or circumstance does not identify the asked unit", () => {
+  assert.equal(questionNamesHeading("Before the annual summary, may the Registrar adjourn the sitting?", "Annual summary"), false);
+  assert.equal(questionNamesHeading("May the Registrar adjourn the sitting while the annual summary is read?", "Annual summary"), false);
+  assert.equal(questionNamesHeading("May the Registrar adjourn the sitting that follows the annual summary?", "Annual summary"), false);
+  assert.equal(questionNamesHeading("What is the rule on annual summary?", "Annual summary"), true);
+});
+
+test("a longer heading yields when the asking predicate is a different act the unit does not store", () => {
+  const other = {
+    sectionId: "constructed-longer-other",
+    citationLabel: "SO 9801",
+    operativeProvisions: [{ act_id: "pa-01", deontic: "may", decides: "may adjourn the sitting" }],
+  };
+  const own = {
+    sectionId: "constructed-longer-own",
+    citationLabel: "SO 9802",
+    operativeProvisions: [{ act_id: "pa-73", deontic: "may", decides: "may present a petition" }],
+  };
+  const question = "Can a member present the petition register?";
+  assert.equal(questionNamesHeading(question, "Petition register", [], other), false);
+  assert.equal(questionNamesHeading(question, "Petition register", [], own), true);
+});
+
+test("a stored term whose words are only in order across separate phrases does not attest", () => {
+  const saved = process.env.OPEN_ORDER_DEPENDENCY_PARSER;
+  process.env.OPEN_ORDER_DEPENDENCY_PARSER = "false";
+  try {
+    const unit = {
+      sectionId: "constructed-split-term",
+      citationLabel: "SO 9803",
+      heading: "House business",
+      operativeProvisions: [{ act_id: "pa-01", deontic: "may", decides: "may adjourn the sitting" }],
+    };
+    assert.equal(unitStoresAskedAct(unit, "May the Registrar adjourn, and then the sitting resume?"), false);
+    assert.equal(unitStoresAskedAct(unit, "May the Registrar adjourn the sitting?"), true);
+  } finally {
+    if (saved === undefined) delete process.env.OPEN_ORDER_DEPENDENCY_PARSER;
+    else process.env.OPEN_ORDER_DEPENDENCY_PARSER = saved;
+  }
+});
+
+test("a stored term does not attest when the unit's own stored predicate names a different act", () => {
+  const saved = process.env.OPEN_ORDER_DEPENDENCY_PARSER;
+  process.env.OPEN_ORDER_DEPENDENCY_PARSER = "false";
+  try {
+    const different = {
+      sectionId: "constructed-different-predicate",
+      citationLabel: "SO 9804",
+      heading: "House business",
+      operativeProvisions: [{ act_id: "pa-01", deontic: "may", decides: "may present a petition" }],
+    };
+    const same = {
+      sectionId: "constructed-same-predicate",
+      citationLabel: "SO 9805",
+      heading: "House business",
+      operativeProvisions: [{ act_id: "pa-01", deontic: "may", decides: "may adjourn the sitting" }],
+    };
+    const question = "May the Registrar adjourn the sitting?";
+    assert.equal(unitStoresAskedAct(different, question), false);
+    assert.equal(unitStoresAskedAct(same, question), true);
+  } finally {
+    if (saved === undefined) delete process.env.OPEN_ORDER_DEPENDENCY_PARSER;
+    else process.env.OPEN_ORDER_DEPENDENCY_PARSER = saved;
+  }
+});
+
+test("an empty inventory is not evidence of the stored act", () => {
+  const saved = process.env.OPEN_ORDER_DEPENDENCY_PARSER;
+  process.env.OPEN_ORDER_DEPENDENCY_PARSER = "false";
+  try {
+    const empty = {
+      sectionId: "constructed-empty-inventory",
+      citationLabel: "SO 9806",
+      heading: "House business",
+      operativeProvisions: [{ act_id: "pa-constructed-empty", deontic: "may", decides: "may adjourn the sitting" }],
+    };
+    const stored = {
+      sectionId: "constructed-filled-inventory",
+      citationLabel: "SO 9807",
+      heading: "House business",
+      operativeProvisions: [{ act_id: "pa-01", deontic: "may", decides: "may adjourn the sitting" }],
+    };
+    const question = "May the Registrar adjourn the sitting?";
+    assert.equal(unitStoresAskedAct(empty, question), false);
+    assert.equal(unitStoresAskedAct(stored, question), true);
+  } finally {
+    if (saved === undefined) delete process.env.OPEN_ORDER_DEPENDENCY_PARSER;
+    else process.env.OPEN_ORDER_DEPENDENCY_PARSER = saved;
+  }
+});
+
+test("a neighbouring stored mark that fails the stored-act reading does not omit a heading-identified unit", () => {
+  const saved = process.env.OPEN_ORDER_DEPENDENCY_PARSER;
+  process.env.OPEN_ORDER_DEPENDENCY_PARSER = "false";
+  try {
+    const question = "What is the rule on annual summary?";
+    const asked = {
+      sectionId: "constructed-asked-summary",
+      citationLabel: "SO 9810",
+      heading: "Annual summary",
+      sectionContent: "The annual summary is tabled each year.",
+    };
+    const neighbour = {
+      sectionId: "constructed-neighbour-mark",
+      citationLabel: "SO 9811",
+      heading: "House business",
+      sectionContent: "Other business of the House.",
+      operativeProvisions: [{ act_id: "pa-01", deontic: "may", decides: "may adjourn the sitting" }],
+    };
+    assert.equal(questionNamesHeading(question, asked.heading, [], asked), true);
+    assert.equal(unitStoresAskedAct(neighbour, question), false);
+    const handed = handSlateAuthorities({
+      units: [neighbour, asked],
+      preference: [neighbour.sectionId, asked.sectionId],
+      slate: [neighbour],
+      carried: new Set([asked.sectionId, neighbour.sectionId]),
+      question,
+      governs: () => true,
+      qualifies: () => false,
+      stored: (unit) => unit.sectionId === neighbour.sectionId,
+    });
+    assert.equal(handed.some((unit) => unit.sectionId === asked.sectionId), true);
+  } finally {
+    if (saved === undefined) delete process.env.OPEN_ORDER_DEPENDENCY_PARSER;
+    else process.env.OPEN_ORDER_DEPENDENCY_PARSER = saved;
+  }
+});
+
+const FRONTED = "Before the annual summary, may the Registrar adjourn the sitting?";
+const YIELDING = "Can a member present the petition register?";
+const SPLIT = "May the Registrar present the annual table?";
+
+function legacyUnit(id: string, label: string, heading: string) {
+  return { ...row(id, label, OTHER), heading };
+}
+
+function handUnit(id: string, label: string, heading: string, extra: Record<string, unknown> = {}) {
+  return { sectionId: id, citationLabel: label, heading, documentCorpus: "standing_orders", ...extra };
+}
+
+test("the act-check filter keeps a legacy choice whose heading words are named together", async () => {
+  const legacy = legacyUnit("sec-legacy-together", "SO 9901", "Annual summary");
+  assert.equal(questionNamesHeading(FRONTED, legacy.heading, [], legacy), false);
+  for (const recovery of ["1", "off"] as const) {
+    const run = await runRoute({
+      slate: "1", recovery, intent: "explain_rule", question: FRONTED, pack: [legacy], retrieved: [legacy],
+      verb: "adjourn", object: "sitting", action: "adjourn the sitting", cite: ["SO 9901"],
+    });
+    assert.deepEqual(run.shown, ["SO 9901"], recovery);
+  }
+});
+
+test("a legacy choice whose heading yields to the asking predicate is kept", async () => {
+  const legacy = {
+    ...legacyUnit("sec-legacy-yields", "SO 9911", "Annual summary"),
+    operativeProvisions: [{ act_id: "pa-73", deontic: "may", decides: "may present a petition" }],
+  };
+  assert.equal(questionNamesHeading(FRONTED, legacy.heading, [], legacy), false);
+  for (const recovery of ["1", "off"] as const) {
+    const run = await runRoute({
+      slate: "1", recovery, intent: "explain_rule", question: FRONTED, pack: [legacy], retrieved: [legacy],
+      verb: "adjourn", object: "sitting", action: "adjourn the sitting", cite: ["SO 9911"],
+    });
+    assert.deepEqual(run.shown, ["SO 9911"], recovery);
+  }
+});
+
+test("a legacy choice on a route that skips the act check is kept", async () => {
+  const legacy = legacyUnit("sec-legacy-skip", "SO 9921", "Annual summary");
+  for (const recovery of ["1", "off"] as const) {
+    const run = await runRoute({
+      slate: "1", recovery, intent: "admissibility", question: FRONTED, pack: [legacy], retrieved: [legacy],
+      verb: "adjourn", object: "sitting", action: "adjourn the sitting", cite: ["SO 9921"],
+    });
+    assert.deepEqual(run.shown, ["SO 9921"], recovery);
+  }
+});
+
+test("the no-primary open filter keeps a legacy choice whose heading words are named together", () => {
+  const legacy = handUnit("legacy-open", "SO 9931", "Annual summary");
+  const handed = handSlateAuthorities({
+    units: [legacy],
+    preference: [legacy.sectionId],
+    governs: () => false,
+    qualifies: () => false,
+    stored: () => false,
+    carried: new Set(),
+    question: FRONTED,
+    gate: () => false,
+    legacy: new Set([legacy.sectionId]),
+    legacyHeadings: [{ heading: legacy.heading, kept: false }],
+    v12Gate: () => false,
+  });
+  assert.deepEqual(handed.map((unit) => unit.citationLabel), ["SO 9931"]);
+  const yielding = handUnit("legacy-open-yields", "SO 9932", "Petition register", {
+    operativeProvisions: [{ act_id: "pa-01", deontic: "may", decides: "may adjourn the sitting" }],
+  });
+  const kept = handSlateAuthorities({
+    units: [yielding],
+    preference: [yielding.sectionId],
+    governs: () => false,
+    qualifies: () => false,
+    stored: () => false,
+    carried: new Set(),
+    question: YIELDING,
+    gate: () => false,
+    legacy: new Set([yielding.sectionId]),
+    legacyHeadings: [{ heading: yielding.heading, kept: false }],
+    v12Gate: () => false,
+  });
+  assert.deepEqual(kept.map((unit) => unit.citationLabel), ["SO 9932"]);
+});
+
+test("the later gate filter keeps a legacy choice whose heading words are named together", () => {
+  const legacy = handUnit("legacy-stays", "SO 9941", "Annual summary");
+  const handed = handSlateAuthorities({
+    units: [legacy],
+    preference: [legacy.sectionId],
+    governs: (unit) => unit.sectionId === legacy.sectionId,
+    qualifies: () => false,
+    stored: () => false,
+    carried: new Set(),
+    question: FRONTED,
+    gate: () => false,
+    legacy: new Set([legacy.sectionId]),
+    legacyHeadings: [{ heading: legacy.heading, kept: false }],
+    v12Gate: () => false,
+  });
+  assert.deepEqual(handed.map((unit) => unit.citationLabel), ["SO 9941"]);
+  const yielding = handUnit("legacy-stays-yields", "SO 9942", "Petition register", {
+    operativeProvisions: [{ act_id: "pa-01", deontic: "may", decides: "may adjourn the sitting" }],
+  });
+  const kept = handSlateAuthorities({
+    units: [yielding],
+    preference: [yielding.sectionId],
+    governs: (unit) => unit.sectionId === yielding.sectionId,
+    qualifies: () => false,
+    stored: () => false,
+    carried: new Set(),
+    question: YIELDING,
+    gate: () => false,
+    legacy: new Set([yielding.sectionId]),
+    legacyHeadings: [{ heading: yielding.heading, kept: false }],
+    v12Gate: () => false,
+  });
+  assert.deepEqual(kept.map((unit) => unit.citationLabel), ["SO 9942"]);
+});
+
+test("legacyChoiceStays keeps a legacy choice whose heading words are named together", async () => {
+  assert.equal(legacyChoiceStays({ actIdentified: true, meetsGate: false, retained: false, legacyKeep: true }), true);
+  assert.equal(legacyChoiceStays({ actIdentified: false, meetsGate: false, retained: false, legacyKeep: true }), true);
+  assert.equal(legacyChoiceStays({ actIdentified: true, meetsGate: false, retained: false, legacyKeep: false }), false);
+  const legacy = legacyUnit("sec-legacy-choice", "SO 9951", "Annual summary");
+  const yielding = {
+    ...legacyUnit("sec-legacy-choice-yields", "SO 9952", "Annual summary"),
+    operativeProvisions: [{ act_id: "pa-73", deontic: "may", decides: "may present a petition" }],
+  };
+  for (const unit of [legacy, yielding]) {
+    for (const recovery of ["1", "off"] as const) {
+      const run = await runRoute({
+        slate: "1", recovery, intent: "admissibility", question: FRONTED, pack: [unit], retrieved: [unit],
+        verb: "adjourn", object: "sitting", action: "adjourn the sitting", cite: [unit.citationLabel],
+      });
+      assert.deepEqual(run.shown, [unit.citationLabel], unit.citationLabel + " " + recovery);
+    }
+  }
+});
+
+test("a legacy choice whose heading words are split stays dropped", async () => {
+  const legacy = legacyUnit("sec-legacy-split", "SO 9961", "Registrar table");
+  for (const recovery of ["1", "off"] as const) {
+    const run = await runRoute({
+      slate: "1", recovery, intent: "explain_rule", question: SPLIT, pack: [legacy], retrieved: [legacy],
+      verb: "present", object: "table", action: "present the annual table", cite: ["SO 9961"],
+    });
+    assert.equal(run.shown.includes("SO 9961"), false, recovery);
+  }
+  const unit = handUnit("legacy-split", "SO 9962", "Registrar table");
+  for (const governs of [false, true]) {
+    const handed = handSlateAuthorities({
+      units: [unit],
+      preference: [unit.sectionId],
+      governs: () => governs,
+      qualifies: () => false,
+      stored: () => false,
+      carried: new Set(),
+      question: SPLIT,
+      gate: () => false,
+      legacy: new Set([unit.sectionId]),
+      legacyHeadings: [{ heading: unit.heading, kept: false }],
+      v12Gate: () => false,
+    });
+    assert.deepEqual(handed, []);
+  }
+});
+
+test("a carried unit whose heading words are named together is not kept", async () => {
+  const carried = legacyUnit("sec-carried-together", "SO 9971", "Annual summary");
+  assert.equal(questionNamesHeading(FRONTED, carried.heading, [], carried), false);
+  for (const recovery of ["1", "off"] as const) {
+    const run = await runRoute({
+      slate: "1", recovery, intent: "explain_rule", question: FRONTED, pack: [], retrieved: [carried],
+      verb: "adjourn", object: "sitting", action: "adjourn the sitting", cite: ["SO 9971"],
+    });
+    assert.equal(run.shown.includes("SO 9971"), false, recovery);
+  }
+  const unit = handUnit("carried-together", "SO 9972", "Annual summary");
+  for (const governs of [false, true]) {
+    const handed = handSlateAuthorities({
+      units: [unit],
+      preference: [unit.sectionId],
+      governs: () => governs,
+      qualifies: () => false,
+      stored: () => false,
+      carried: new Set([unit.sectionId]),
+      question: FRONTED,
+      gate: () => false,
+      legacy: new Set([unit.sectionId]),
+      legacyHeadings: [{ heading: unit.heading, kept: false }],
+      v12Gate: () => false,
+    });
+    assert.deepEqual(handed, []);
+  }
+});
+
+test("a legacy choice beside another unit that meets the v12 gate stays dropped", async () => {
+  const legacy = legacyUnit("sec-legacy-beside-gate", "SO 9981", "Annual summary");
+  const gate = { ...row("sec-beside-gate", "SO 9988", "The House may adjourn the sitting."), heading: "sitting" };
+  assert.equal(questionNamesHeading(FRONTED, gate.heading, [], gate), true);
+  for (const recovery of ["1", "off"] as const) {
+    const run = await runRoute({
+      slate: "1", recovery, intent: "explain_rule", question: FRONTED, pack: [legacy, gate], retrieved: [legacy, gate],
+      verb: "adjourn", object: "sitting", action: "adjourn the sitting", cite: ["SO 9981", "SO 9988"],
+    });
+    assert.equal(run.shown.includes("SO 9981"), false, recovery);
+    assert.equal(run.shown.includes("SO 9988"), true, recovery);
+  }
+  const unit = handUnit("legacy-beside", "SO 9982", "Annual summary");
+  const other = handUnit("other-gate", "SO 9989", "sitting");
+  for (const governs of [false, true]) {
+    const handed = handSlateAuthorities({
+      units: [unit, other],
+      preference: [other.sectionId, unit.sectionId],
+      governs: (item) => governs && item.sectionId === other.sectionId,
+      qualifies: () => false,
+      stored: () => false,
+      carried: new Set(),
+      question: FRONTED,
+      gate: (item) => item.sectionId === other.sectionId,
+      legacy: new Set([unit.sectionId, other.sectionId]),
+      legacyHeadings: [{ heading: unit.heading, kept: false }, { heading: other.heading, kept: true }],
+      v12Gate: (item) => item.sectionId === other.sectionId,
+    });
+    assert.deepEqual(handed.map((item) => item.citationLabel), ["SO 9989"]);
+  }
+  assert.equal(legacyChoiceStays({ meetsGate: false, retained: false, legacyKeep: false }), false);
+});
+
+test("the neighbour omissions still drop a legacy choice", () => {
+  const legacy = handUnit("legacy-neighbour", "SO 9991", "Annual summary");
+  const base = {
+    carried: new Set<string>(),
+    question: FRONTED,
+    gate: () => false,
+    legacy: new Set([legacy.sectionId]),
+    legacyHeadings: [{ heading: legacy.heading, kept: false }],
+    v12Gate: () => false,
+  };
+  // The final beside-and-not-qualifies clause.
+  const plain = handUnit("plain-primary", "SO 9990", "House business");
+  const finalBeside = handSlateAuthorities({
+    ...base,
+    units: [plain, legacy],
+    preference: [plain.sectionId, legacy.sectionId],
+    governs: (unit) => unit.sectionId === plain.sectionId,
+    qualifies: () => false,
+    stored: () => false,
+  });
+  assert.equal(finalBeside.some((unit) => unit.sectionId === legacy.sectionId), false);
+  // The beside-primary clause: a carried heading-identified primary is strict.
+  const strict = handUnit("strict-primary", "SO 9990", "House business");
+  const besidePrimary = handSlateAuthorities({
+    ...base,
+    carried: new Set([strict.sectionId]),
+    units: [strict, legacy],
+    preference: [strict.sectionId, legacy.sectionId],
+    governs: (unit) => unit.sectionId === strict.sectionId,
+    qualifies: () => false,
+    stored: () => false,
+  });
+  assert.equal(besidePrimary.some((unit) => unit.sectionId === legacy.sectionId), false);
+  // headingOnlyNeighbour: a stored mark on a neighbouring slate unit.
+  const far = handUnit("far-primary", "SO 9910", "House business");
+  const mark = handUnit("stored-mark", "SO 9992", "House record", {
+    operativeProvisions: [{ act_id: "pa-01", deontic: "may", decides: "may adjourn the sitting" }],
+  });
+  const headingOnly = handSlateAuthorities({
+    ...base,
+    units: [far, legacy],
+    preference: [far.sectionId, legacy.sectionId],
+    slate: [mark],
+    governs: (unit) => unit.sectionId === far.sectionId,
+    qualifies: () => false,
+    stored: (unit) => unit.sectionId === mark.sectionId,
+  });
+  assert.equal(headingOnly.some((unit) => unit.sectionId === legacy.sectionId), false);
+  // weakerStored: the legacy choice stores an act and is the weaker stored mark.
+  const storedLegacy = handUnit("legacy-weaker", "Appendix A cl 3", "Annual summary", {
+    operativeProvisions: [{ act_id: "pa-01", deontic: "may", decides: "may adjourn the sitting" }],
+  });
+  const stronger = handUnit("stronger-stored", "SO 9994", "House summary");
+  assert.equal(unitStoresAskedAct(storedLegacy, FRONTED), true);
+  const weaker = handSlateAuthorities({
+    ...base,
+    legacy: new Set([storedLegacy.sectionId]),
+    units: [stronger, storedLegacy],
+    preference: [stronger.sectionId, storedLegacy.sectionId],
+    governs: (unit) => unit.sectionId === stronger.sectionId,
+    qualifies: () => false,
+    stored: (unit) => unit.sectionId === storedLegacy.sectionId,
+  });
+  assert.equal(weaker.some((unit) => unit.sectionId === storedLegacy.sectionId), false);
+  // formerPrimary: a carried circumstance witness led, and a retained unit took its place.
+  const circumstance = "May visitors observe a committee examining petitions?";
+  const witness = handUnit("circumstance-witness", "SO 9995", "examining petitions");
+  const lead = handUnit("retained-lead", "SO 9920", "House business");
+  const besideFormer = handUnit("legacy-former", "SO 9996", "examining petitions");
+  const former = handSlateAuthorities({
+    ...base,
+    question: circumstance,
+    carried: new Set([witness.sectionId]),
+    retained: new Set([lead.sectionId]),
+    legacy: new Set([besideFormer.sectionId, lead.sectionId]),
+    units: [witness, lead, besideFormer],
+    preference: [witness.sectionId, lead.sectionId, besideFormer.sectionId],
+    governs: (unit) => unit.sectionId === witness.sectionId,
+    qualifies: () => false,
+    stored: () => false,
+    legacyHeadings: [],
+  });
+  assert.equal(former.some((unit) => unit.sectionId === besideFormer.sectionId), false);
+});
+
+test("a shorter legacy heading that a longer intended heading suppresses stays dropped", async () => {
+  const question = "Before the annual summary register, may the Registrar adjourn the sitting?";
+  const shorter = legacyUnit("sec-legacy-shorter", "SO 9891", "Annual summary");
+  const longer = { ...row("sec-legacy-longer", "SO 9898", "The House may note the marker before the record is closed."), heading: "Annual summary register" };
+  const unit = handUnit("legacy-shorter", "SO 9892", "Annual summary");
+  const longUnit = handUnit("legacy-longer", "SO 9899", "Annual summary register");
+  for (const governs of [false, true]) {
+    const handed = handSlateAuthorities({
+      units: [unit, longUnit],
+      preference: [unit.sectionId, longUnit.sectionId],
+      governs: (item) => governs && item.sectionId === unit.sectionId,
+      qualifies: () => false,
+      stored: () => false,
+      carried: new Set(),
+      question,
+      gate: () => false,
+      legacy: new Set([unit.sectionId]),
+      legacyHeadings: [{ heading: unit.heading, kept: false }, { heading: longUnit.heading, kept: true }],
+      v12Gate: () => false,
+    });
+    assert.equal(handed.some((item) => item.sectionId === unit.sectionId), false);
+  }
+  // On the route the longer heading is kept and is the intended one, so the shorter legacy heading stays dropped.
+  const asked = "What is the rule on annual summary register?";
+  assert.equal(questionNamesHeading(asked, longer.heading, [], longer), true);
+  for (const recovery of ["1", "off"] as const) {
+    const run = await runRoute({
+      slate: "1", recovery, intent: "explain_rule", question: asked, pack: [shorter, longer], retrieved: [shorter, longer],
+      verb: "note", object: "marker", action: "note the marker", cite: ["SO 9891", "SO 9898"],
+    });
+    assert.equal(run.shown.includes("SO 9891"), false, recovery);
+    assert.equal(run.shown.includes("SO 9898"), true, recovery);
+  }
+});
