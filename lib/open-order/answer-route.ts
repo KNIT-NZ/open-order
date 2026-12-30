@@ -13,6 +13,7 @@ import { deterministicSearchPlan, repairSearchPlanReply, searchPlanSchema, type 
 import { AiProviderError } from "@/lib/ai/errors";
 import { generateJson, streamText } from "@/lib/ai";
 import { buildCorpusIndex, runHybridRetrieval, type CorpusIndex, type HybridRetrievalReport } from "@/lib/ai/hybrid-retrieval";
+import { mergeRecallAdmissions, recallSelectionFromEnv } from "@/lib/ai/recall-selectors";
 import { loadHybridCorpusIndex } from "@/lib/ai/hybrid-retrieval-db";
 import { createHybridAdmissionGuards } from "@/lib/ai/hybrid-retrieval-guards";
 import { createGroqQuestionBudget } from "@/lib/ai/groq";
@@ -1223,8 +1224,10 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           });
           let v517Selection = v517BaseSelection;
           // The loader and verifier stay idle unless this flag is exactly "1", or a test injects the runner.
-          // An empty baseline is not refilled. Admitted hybrid units are not copied into the code-admitted pack.
-          if ((process.env.OPEN_ORDER_HYBRID_RETRIEVAL === "1" || deps.runHybridRetrieval) && v517BaseSelection.finalAuthorities.length > 0) {
+          // With every recall selector off, an empty baseline is not refilled and hybrid admissions stay out of the pack.
+          const recallSelection = recallSelectionFromEnv();
+          const hybridRequested = process.env.OPEN_ORDER_HYBRID_RETRIEVAL === "1" || Boolean(deps.runHybridRetrieval);
+          if (hybridRequested && (v517BaseSelection.finalAuthorities.length > 0 || recallSelection.b1)) {
             try {
               const loadIndex = deps.loadHybridCorpusIndex ?? loadHybridCorpusIndex;
               let index: CorpusIndex;
@@ -1265,8 +1268,12 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 }),
                 deadlineAt: budgetDeadlineAt,
                 now: deps.retryClock?.now,
+                selection: recallSelection,
               });
               hybridRetrievalReport = hybrid.report;
+              if (recallSelection.b1 && hybrid.newAdmissions.length > 0) {
+                v517Selection = mergeRecallAdmissions(v517BaseSelection, hybrid.newAdmissions);
+              }
             } catch {
               v517Selection = v517BaseSelection;
               hybridRetrievalReport = null;
@@ -1362,7 +1369,8 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           };
           let v40AuthoritySet = [...v517Selection.finalAuthorities];
           // A2: model output may reject, rank or phrase within the code-admitted set; it never adds or swaps a unit.
-          const codeAdmittedById = new Map(v517BaseSelection.finalAuthorities.map((authority) => [authority.sectionId, authority]));
+          // The set is the selector pack. Selector B1 is the only writer that copies hybrid admissions into it, and it defaults off.
+          const codeAdmittedById = new Map(v517Selection.finalAuthorities.map((authority) => [authority.sectionId, authority]));
           const codeAdmittedIds: ReadonlySet<string> = new Set(codeAdmittedById.keys());
           const withinCodeAdmitted = (list: Array<{ sectionId: string }>) =>
             list.flatMap((item) => {

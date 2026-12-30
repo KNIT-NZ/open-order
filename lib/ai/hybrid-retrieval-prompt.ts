@@ -30,6 +30,17 @@ Rules:
 7. governsDirectly is true only for a unit whose retrievalOrigin is seed and whose quotation states the rule that governs the question. A unit whose retrievalOrigin is explicit-edge, adjacency, or bm25-neighbour is context only. Do not present it as the cited governing authority, and set governsDirectly false. Otherwise governsDirectly is false and scopeMismatchReason states the mismatch. scopeMismatchReason is null when governsDirectly is true.
 8. Use only the question and the presented text. Do not add citations or facts that are not written there.`;
 
+const SEED_ONLY_RULE = "7. governsDirectly is true only for a unit whose retrievalOrigin is seed and whose quotation states the rule that governs the question. A unit whose retrievalOrigin is explicit-edge, adjacency, or bm25-neighbour is context only. Do not present it as the cited governing authority, and set governsDirectly false. Otherwise governsDirectly is false and scopeMismatchReason states the mismatch. scopeMismatchReason is null when governsDirectly is true.";
+
+const VERIFIED_NEIGHBOUR_RULE = "7. governsDirectly is true when the quotation states the rule that governs the question and retrievalOrigin is seed, explicit-edge, or bm25-neighbour. A unit whose retrievalOrigin is adjacency is context only. Do not present an adjacency unit as the cited governing authority, and set governsDirectly false for it. Otherwise governsDirectly is false and scopeMismatchReason states the mismatch. scopeMismatchReason is null when governsDirectly is true.";
+
+/** Selector B1 relaxes rule 7 for a verified explicit edge or BM25 neighbour. The default prompt is unchanged. */
+export function sourceVerifySystemPrompt(admitVerifiedNeighbours = false): string {
+  if (!admitVerifiedNeighbours) return SOURCE_VERIFY_SYSTEM_PROMPT;
+  if (!SOURCE_VERIFY_SYSTEM_PROMPT.includes(SEED_ONLY_RULE)) return SOURCE_VERIFY_SYSTEM_PROMPT;
+  return SOURCE_VERIFY_SYSTEM_PROMPT.replace(SEED_ONLY_RULE, VERIFIED_NEIGHBOUR_RULE);
+}
+
 export type SourceVerifyPromptCandidate = {
   id: string;
   citationLabel: string;
