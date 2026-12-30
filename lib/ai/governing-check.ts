@@ -1414,24 +1414,26 @@ function spanStem(text: string): string {
   return p924Normalize(clauseBody(text)).replace(/[;,]?\s+(?:or|and)$/i, "").replace(/[;,]+$/g, "").trim();
 }
 
-const PROVISION_HEAD = /^(?:rules|orders|clauses|provisions?|conditions?|powers?|procedures?|paragraphs?|subclauses?)$/i;
-const SINGULAR_OBJECT = /^(?:order|rule|clause)$/i;
+const PROVISION_HEAD = /^(?:rules|orders|clauses|provisions|conditions|powers|procedures|paragraphs|subclauses)$/i;
 const SUBJECT_POINTER = /^(?:following|below|hereunder|hereinafter|herein|foregoing|above)$/i;
 const SUBJECT_DET = /^(?:the|a|an|these|those|all|each|such)$/i;
-const SUBJECT_FILLER = /^(?:set|out|down|forth|shall|must|may|only|of|to)$/i;
+const SUBJECT_FILLER = /^(?:set|out|down|forth|shall|must|may|only|of|to|and|or)$/i;
+const SUBJECT_CLOSED = /^(?:until|before|after|when|where|while|if|unless|during|in|for|subject)$/i;
+const EMBEDDED_LIMIT = /^(?:until|before|after|when|where|while|if|unless)$/i;
+const LIMIT_BOUNDARY = /^(?:until|before|after|when|where|while|if|unless|only)$/i;
+const COPULA = /^(?:is|are|was|were|be|been|being|has|have|had)$/i;
 const FRONTED_LIMIT = /^(?:while|until|before|after|when|where|if|unless|during|in|for|despite|notwithstanding|subject\s+to)\b/i;
 
 /**
  * The sibling's own subject is the provisions that follow, and the sibling limits them.
- * A fronted limiter still belongs to that subject, with or without a comma.
- * An actor, or that actor's own object, does not.
+ * The subject is the whole span up to the predicate. A fronted limiter still belongs to that subject.
+ * A singular of a provision head is an independent object unless a pointer, each, or all marks it as those provisions.
  */
 function introducesFollowingProvisions(text: string): boolean {
   if (/\bappl(?:y|ies)\s+(?:only\s+)?to\b/i.test(text)) return false;
   if (/\bappl(?:y|ies)\s+(?:the\s+)?following\b/i.test(text)) return false;
   if (/\bfollowing\s+is\s+the\s+\S+'s\b/i.test(text)) return false;
-  const subject = provisionSubject(text);
-  return subject !== null && acceptProvisionSubject(subject);
+  return provisionSubject(text) !== null;
 }
 
 function provisionSubject(text: string): string | null {
@@ -1451,38 +1453,62 @@ function provisionSubject(text: string): string | null {
   return subjectFromWords(clean);
 }
 
+function wordBare(word: string): string {
+  return word.replace(/[^A-Za-z]/g, "");
+}
+
+function isSingularProvision(word: string): boolean {
+  return PROVISION_HEAD.test(`${word}s`) || PROVISION_HEAD.test(`${word}es`);
+}
+
+function isPredicate(word: string, next: string | undefined): boolean {
+  if (/'s$/i.test(word)) return false;
+  const bare = wordBare(word);
+  if (!bare) return false;
+  if (COPULA.test(bare)) return true;
+  if (SUBJECT_DET.test(bare) || SUBJECT_POINTER.test(bare) || SUBJECT_FILLER.test(bare) || SUBJECT_CLOSED.test(bare) || PROVISION_HEAD.test(bare)) return false;
+  if (/(?:ie)?s$/i.test(bare) && bare.length > 3) return true;
+  const nextBare = wordBare(next ?? "");
+  return !nextBare || LIMIT_BOUNDARY.test(nextBare);
+}
+
 function subjectFromWords(text: string): string | null {
   const words = text.split(/\s+/).filter(Boolean);
+  let embedded = false;
   for (let end = 1; end < words.length; end += 1) {
-    if (continuesSubject(words[end] ?? "")) continue;
+    const word = words[end] ?? "";
+    const bare = wordBare(word);
+    if (embedded) {
+      if (/ed$/i.test(bare)) embedded = false;
+      continue;
+    }
+    if (EMBEDDED_LIMIT.test(bare)) {
+      embedded = true;
+      continue;
+    }
+    if (!isPredicate(word, words[end + 1])) continue;
     const subject = words.slice(0, end).join(" ");
-    if (acceptProvisionSubject(subject)) return subject;
+    const rest = words.slice(end).join(" ");
+    if (acceptProvisionSubject(subject, rest)) return subject;
   }
   return null;
 }
 
-function continuesSubject(word: string): boolean {
-  const bare = word.replace(/[^A-Za-z']/g, "");
-  if (!bare || /'s$/i.test(bare)) return true;
-  if (GRANTEE_ACTOR_HEADS.has(granteeFold(bare)) || SINGULAR_OBJECT.test(bare)) return true;
-  return SUBJECT_DET.test(bare) || SUBJECT_POINTER.test(bare) || SUBJECT_FILLER.test(bare) || PROVISION_HEAD.test(bare)
-    || /^(?:until|before|after|when|where|while|if|unless|during|in|for|subject)$/i.test(bare);
-}
-
-function acceptProvisionSubject(subject: string): boolean {
+function acceptProvisionSubject(subject: string, rest: string): boolean {
   if (/'s\b/i.test(subject) || /\bof the\b/i.test(subject)) return false;
   if (/\b(?:below|following|hereunder|above)\s+(?:the|a|an|this|that|those|these)\b/i.test(subject)) return false;
-  return subjectIsFollowingProvisions(subject);
+  const asFollows = /^(?:is|are)\s+as\s+follows\b/i.test(rest);
+  return subjectIsFollowingProvisions(subject, asFollows);
 }
 
-function subjectIsFollowingProvisions(subject: string): boolean {
+function subjectIsFollowingProvisions(subject: string, asFollows: boolean): boolean {
   const qual = subject.search(/\b(?:until|before|after|when|where|while|if|unless)\b/i);
   const core = (qual > 0 ? subject.slice(0, qual) : subject).trim();
-  const words = core.split(/\s+/).map((word) => word.replace(/[^A-Za-z]/g, "")).filter(Boolean);
-  const content = words.filter((word) => !SUBJECT_DET.test(word) && !SUBJECT_POINTER.test(word) && !SUBJECT_FILLER.test(word));
+  const words = core.split(/\s+/).map((word) => wordBare(word)).filter(Boolean);
+  const content = words.filter((word) => !SUBJECT_DET.test(word) && !SUBJECT_POINTER.test(word) && !SUBJECT_FILLER.test(word) && !SUBJECT_CLOSED.test(word));
   if (content.length === 0) return words.some((word) => SUBJECT_POINTER.test(word) || /^(?:these|those|all|each)$/i.test(word));
-  const distributive = /\b(?:each|all)\b/i.test(subject);
-  return content.every((word) => PROVISION_HEAD.test(word) || (distributive && SINGULAR_OBJECT.test(word)));
+  const licensed = asFollows || /\b(?:each|all)\b/i.test(subject) || words.some((word) => SUBJECT_POINTER.test(word));
+  return content.every((word) => PROVISION_HEAD.test(word) || (licensed && isSingularProvision(word)));
 }
 
 function limitsThoseProvisions(body: string): boolean {
