@@ -56,6 +56,8 @@ export function isDifferentialCaseId(corpus: DifferentialCorpusName, id: string)
       return grid484Ids.has(id);
     case DIFFERENTIAL_CORPUS.grid8000:
       return indexedId(id, "g8k:", SCHEDULED_GRID_ROWS);
+    case DIFFERENTIAL_CORPUS.governingRole:
+      return /^role:(?:0|[1-9][0-9]{0,5})$/.test(id);
     default:
       return false;
   }

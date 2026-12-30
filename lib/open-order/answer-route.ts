@@ -13,6 +13,7 @@ import { deterministicSearchPlan, repairSearchPlanReply, searchPlanSchema, type 
 import { AiProviderError } from "@/lib/ai/errors";
 import { generateJson, streamText } from "@/lib/ai";
 import { buildCorpusIndex, runHybridRetrieval, type CorpusIndex, type HybridRetrievalReport } from "@/lib/ai/hybrid-retrieval";
+import { withholdForUnverifiedGoverningAuthority } from "@/lib/ai/governing-authority-guard";
 import { loadHybridCorpusIndex } from "@/lib/ai/hybrid-retrieval-db";
 import { createHybridAdmissionGuards } from "@/lib/ai/hybrid-retrieval-guards";
 import { createGroqQuestionBudget } from "@/lib/ai/groq";
@@ -1246,18 +1247,33 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 callModel: (request) => {
                   const timeoutSignal = AbortSignal.timeout(request.timeoutMs);
                   const signal = activeSignal ? abortSignalAny([activeSignal, timeoutSignal]) : timeoutSignal;
-                  return generate({
+                  const invoke = () => generate({
                     task: request.task,
                     systemInstruction: request.systemInstruction,
                     prompt: request.prompt,
                     temperature: request.temperature,
                     signal,
+                    retryOwned: true,
                     budgetDeadlineAt,
                     groqQuestionBudget,
                     onProviderRetry: noteRetry,
                     onProviderAttempt: (attempt) => recordAttempt(request.task, attempt),
                     onProviderAttemptStart: beginAttempt,
                   });
+                  if (request.task !== "source.verify") return invoke();
+                  return runClaimValidationWithRetry({
+                    sourceVerification: true,
+                    requestStartedAt: started,
+                    deadlineAt: budgetDeadlineAt,
+                    now: deps.retryClock?.now,
+                    sleep: deps.retryClock?.sleep,
+                    signal: activeSignal,
+                    invoke,
+                    onRetry: () => send("stage", {
+                      key: "selecting",
+                      label: "Retrying source verification after a transient AI-service error",
+                    }),
+                  }).then((result) => result.value);
                 },
                 guards: createHybridAdmissionGuards(question, {
                   setting: retrievalSituation?.setting,
@@ -1267,7 +1283,8 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 now: deps.retryClock?.now,
               });
               hybridRetrievalReport = hybrid.report;
-            } catch {
+            } catch (error) {
+              if (error instanceof DOMException && error.name === "AbortError") throw error;
               v517Selection = v517BaseSelection;
               hybridRetrievalReport = null;
             }
@@ -1722,6 +1739,17 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 if (!outcomeState.partial.includes("partial")) outcomeState.partial.push("partial");
               }
             }
+          }
+          // A related pack is not drafted when nothing nominated or recovered a governing witness.
+          // Clearing the pack here uses the existing no-authority fallback and never restores a unit.
+          if (withholdForUnverifiedGoverningAuthority({
+            nominationCount: adjudicationTrace.nominationCount,
+            evidenceRecovery: outcomeState.evidenceRecovery === true,
+            actAttestationUnconfirmed: outcomeState.uncertainty.some((item) => item.facet === "act_attestation_unconfirmed"),
+            authorities: selected.finalAuthorities,
+            verification: hybridRetrievalReport,
+          })) {
+            selected = { ...selected, finalAuthorities: [] };
           }
           const admittedBeforeForumFilter = selected.finalAuthorities.length;
           const forumSetting = plan.situation?.setting ?? "";
