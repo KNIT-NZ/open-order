@@ -1,3 +1,4 @@
+import { P807_ABSTAIN_TEXT } from "../p807cq/abstain-text";
 import {
   FALLBACK_NOTICE,
   OUTAGE_NOTICE_SECTION,
@@ -10,7 +11,7 @@ import {
  * What the answer card may show for the current request.
  * pending: no terminal done event yet, so nothing from the answer stream is shown.
  * served: the answer body and its citations are shown as before.
- * withheld: only the lead notice is shown, with no answer body and no citations.
+ * withheld: the lead notice is shown, or the post-draft abstain sentence, with no answer body and no citations.
  */
 export type AnswerGate = "pending" | "served" | "withheld";
 
@@ -27,12 +28,14 @@ export function answerGateFromDone(data: unknown): AnswerGate {
 }
 
 /**
- * The notices a withheld answer card shows: its own lead notices, with the fallback notice replaced by the
- * withheld card notice and the outage notice by the withheld outage notice, because the card lists no sources;
- * the withheld card notice alone when it has none.
+ * The notices a withheld answer card shows: the post-draft abstain sentence as written; otherwise its own
+ * lead notices, with the fallback notice replaced by the withheld card notice and the outage notice by the
+ * withheld outage notice, because the card lists no sources; the withheld card notice alone when it has none.
  * Served answers never pass through here, so their notices are unchanged.
  */
 export function withheldNotices(answerText: string): string[] {
+  // The post-draft abstain sentence is the whole message. Show it as written.
+  if (answerText.trim() === P807_ABSTAIN_TEXT) return [P807_ABSTAIN_TEXT];
   const { notices } = splitLeadNotices(answerText);
   if (notices.length === 0) return [WITHHELD_CARD_NOTICE];
   return notices.map((notice) => {
