@@ -7,6 +7,7 @@ import { OCCASION_SCOPE_CODE, checkOccasionScope, exclusionUnstated } from "@/li
 import { CONDITION_DROPPED_CODE, conditionalItemDropped } from "@/lib/ai/conditional-item";
 import { splitLeadNotices } from "@/lib/open-order/status-line";
 import { passageIn } from "./quote-only";
+import { unitRules } from "./unit-rules";
 
 type Pack = Array<{ citationLabel: string; sectionContent: string }>;
 
@@ -89,11 +90,12 @@ export function answerCheckWithhold(answer: string, u: { label: string; heading?
 /**
  * The same for a quotation of a quote-only unit. The outside-authority check applies unchanged. The quote
  * check cannot follow a passage joined from separate entries, so exact equality with a passage the unit
- * allows, inside quotation marks and before its citation, stands in for it here.
+ * allows, inside quotation marks and before its citation, stands in for it here. Any other unit is refused.
  */
 export function quoteCheckWithhold(answer: string, u: { label: string; heading?: string | null; text: string }): ReturnType<typeof answerCheckWithhold> {
   let c: AnswerChecks;
   try {
+    if (!unitRules().quoteOnly.has(u.label)) return { fallback: "validation_rejected", code: "validation_rejected" };
     if (passageIn(answer, u) === null) return { fallback: "validation_rejected", code: "unverified_quote" };
     c = checks(answer, u, false);
   } catch { return { fallback: "validation_rejected", code: "validation_rejected" }; }

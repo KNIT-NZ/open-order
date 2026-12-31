@@ -1,11 +1,12 @@
 /**
  * Two lists of units bound to the pinned corpus. 'excluded' units stay in the index and are never offered
- * or served. 'quoteOnly' units are served only as a verbatim quotation. Labels only.
+ * or served. 'quoteOnly' units are served only as a verbatim quotation. 'entryCounts' is the number of entries each
+ * quote-only unit too long to quote whole must cut into.
  */
 import rules from "@/data/v13/unit-rules.json";
 import expected from "@/data/v13/expected.json";
 
-export type UnitRules = { readonly corpusSha256: string; readonly excluded: ReadonlySet<string>; readonly quoteOnly: ReadonlySet<string> };
+export type UnitRules = { readonly corpusSha256: string; readonly excluded: ReadonlySet<string>; readonly quoteOnly: ReadonlySet<string>; readonly entryCounts: ReadonlyMap<string, number> };
 
 /**
  * For replaying recordings made before these lists existed. Only an offline caller can pass it; the answer
@@ -30,11 +31,18 @@ function labels(v: unknown): ReadonlySet<string> {
 /** The lists, when they are well formed and belong to the corpus pinned by 'pin'. */
 export function parseUnitRules(value: unknown, pin: string = expected.corpusSha256): UnitRules {
   const v = value as Record<string, unknown> | null;
-  if (!v || typeof v !== "object" || Array.isArray(v) || Object.keys(v).sort().join() !== "corpusSha256,excluded,quoteOnly") throw refuse("bad_shape");
+  if (!v || typeof v !== "object" || Array.isArray(v) || Object.keys(v).sort().join() !== "corpusSha256,entryCounts,excluded,quoteOnly") throw refuse("bad_shape");
   if (typeof v.corpusSha256 !== "string" || !/^[0-9a-f]{64}$/.test(v.corpusSha256) || v.corpusSha256 !== pin) throw refuse("pin_mismatch");
   const excluded = labels(v.excluded), quoteOnly = labels(v.quoteOnly);
   for (const l of quoteOnly) if (excluded.has(l)) throw refuse("overlap");
-  return Object.freeze({ corpusSha256: v.corpusSha256, excluded, quoteOnly });
+  const counts = v.entryCounts;
+  if (!counts || typeof counts !== "object" || Array.isArray(counts)) throw refuse("bad_shape");
+  const entryCounts = new Map<string, number>();
+  for (const [l, n] of Object.entries(counts)) {
+    if (!quoteOnly.has(l) || typeof n !== "number" || !Number.isInteger(n) || n < 2) throw refuse("bad_shape");
+    entryCounts.set(l, n);
+  }
+  return Object.freeze({ corpusSha256: v.corpusSha256, excluded, quoteOnly, entryCounts });
 }
 
 /** Throws when a listed unit is missing from the corpus. */

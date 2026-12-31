@@ -7,12 +7,14 @@ import { decisionPipelineEnabled } from "../lib/v13/switch";
 
 type Spawn = typeof spawnSync;
 
-export const BUILD_CHECK_CODES = ["ok", "bundled_corpus_off", "bundled_corpus_not_prepared", "corpus_unavailable", "data_invalid", "check_failed"] as const;
+export const BUILD_CHECK_CODES = ["ok", "bundled_corpus_off", "external_descriptions_set", "bundled_corpus_not_prepared", "corpus_unavailable", "data_invalid", "not_configured", "check_failed"] as const;
 type BuildCheckCode = (typeof BUILD_CHECK_CODES)[number];
 
 function checkDecisionPipeline(env: NodeJS.ProcessEnv, spawn: Spawn, report: (line: string) => void): number {
   const say = (code: BuildCheckCode) => { report("decision_pipeline_build_check " + code); return code === "ok" ? 0 : 1; };
   if (env.OPEN_ORDER_BUNDLED_CORPUS !== "1") return say("bundled_corpus_off");
+  // A descriptions file outside the repository is not carried into the deployment.
+  if (env.OPEN_ORDER_V13_DESCRIPTIONS_FILE) return say("external_descriptions_set");
   const run = (script: string) => {
     try { return spawn(process.execPath, ["--import", "tsx", script], { stdio: ["ignore", "pipe", "ignore"], env, encoding: "utf8" }); }
     catch { return null; }
@@ -21,7 +23,7 @@ function checkDecisionPipeline(env: NodeJS.ProcessEnv, spawn: Spawn, report: (li
   const checked = run("scripts/check-decision-pipeline-build.ts");
   const code = String(checked?.stdout ?? "").trim();
   if (checked?.status === 0 && code === "ok") return say("ok");
-  return say(code === "corpus_unavailable" || code === "data_invalid" ? code : "check_failed");
+  return say(code === "corpus_unavailable" || code === "data_invalid" || code === "not_configured" ? code : "check_failed");
 }
 
 export function prepareBeforeNextBuild(env: NodeJS.ProcessEnv = process.env, spawn: Spawn = spawnSync, report: (line: string) => void = (line) => { process.stderr.write(line + "\n"); }): number {

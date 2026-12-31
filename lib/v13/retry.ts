@@ -30,6 +30,7 @@ export function retryableHttp(kind: "decision" | "draft", status: unknown, text:
   if (Array.isArray(j)) j = j[0] ?? null;
   const e = rec(j) && rec(j.error) ? j.error : null;
   if (rec(j) && rec(j.promptFeedback) && j.promptFeedback.blockReason) return false;
+  if (rec(j) && (final(j.code) || (typeof j.error === "string" && final(j.error)))) return false;
   if (e) {
     const reasons = Array.isArray(e.details) ? e.details.map((d) => (rec(d) ? d.reason : null)) : [];
     if ([e.code, e.status, e.reason, e.type, ...reasons].some(final)) return false;
@@ -54,7 +55,7 @@ export function retryableDraft(error: unknown): boolean {
   const chain: Array<Record<string, unknown>> = [];
   for (let c: unknown = error; c && typeof c === "object" && chain.length < 5 && !chain.includes(c as Record<string, unknown>); c = (c as Record<string, unknown>).cause) chain.push(c as Record<string, unknown>);
   if (chain.some((c) => c.name === "SyntaxError" || c.name === "ZodError" || c.name === "AbortError" || c.name === "TimeoutError")) return false;
-  if (chain.some((c) => final(c.code) || (rec(c.error) && (final(c.error.code) || final(c.error.status))))) return false;
+  if (chain.some((c) => final(c.code) || (typeof c.error === "string" && final(c.error)) || (rec(c.error) && (final(c.error.code) || final(c.error.status))))) return false;
   const raw = chain.find((c) => typeof (c.statusCode ?? c.status) === "number" && ((c.statusCode ?? c.status) as number) >= 100);
   if (!raw) return false;
   const text = typeof top.rawMessage === "string" ? top.rawMessage : String((chain[1] ?? top).message ?? "");

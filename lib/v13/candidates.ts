@@ -996,8 +996,8 @@ function descriptionScores(s: State, q: Query): Float64Array {
 }
 
 /**
- * Up to 40 candidate units for a question, best first. Excluded units are scored with the rest of the index
- * but leave the pool before fusion. 'rules' is for replaying older recordings only.
+ * Up to 40 candidate units for a question, best first. Excluded units are scored and fused with the rest, so
+ * that other ranks stay put, and are left out when the list is taken. 'rules' is for replaying older recordings only.
  */
 export function findCandidates(index: CandidateIndex, question: string, rules?: UnitRulesOption): Candidate[] {
   const s = stateOf(index);
@@ -1008,7 +1008,7 @@ export function findCandidates(index: CandidateIndex, question: string, rules?: 
 
   const fused = new Float64Array(s.n);
   for (const v of [lexicalScores(s, q), descriptionScores(s, q)]) {
-    const order = topK(v, pool, FUSION_DEPTH, true);
+    const order = topK(v, s.live, FUSION_DEPTH, true);
     for (let r = 0; r < order.length; r++) fused[order[r]] += 1 / (FUSION_K + 1 + r);
   }
 

@@ -108,8 +108,10 @@ async function build(deps: DecisionPipelineDeps): Promise<PreparedCorpus> {
 }
 
 /** The checks the route makes before its first question. Null when they pass, else a fixed code. */
-export async function startupCheck(deps: Pick<DecisionPipelineDeps, "loadCorpus" | "loadDescriptions" | "ranker"> = {}): Promise<"corpus_unavailable" | "data_invalid" | null> {
-  try { pipelineConfig(selectedBackend().calibration); unitRules(); } catch { return "data_invalid"; }
+export async function startupCheck(deps: Pick<DecisionPipelineDeps, "loadCorpus" | "loadDescriptions" | "ranker" | "config"> = {}): Promise<"corpus_unavailable" | "data_invalid" | "not_configured" | null> {
+  let config: PipelineConfig;
+  try { config = deps.config ?? pipelineConfig(selectedBackend().calibration); unitRules(); } catch { return "data_invalid"; }
+  if (routeDecisions(config.engine) === null) return "not_configured";
   try { await build(deps); return null; }
   catch (e) { return e instanceof Setup ? e.kind : "corpus_unavailable"; }
 }

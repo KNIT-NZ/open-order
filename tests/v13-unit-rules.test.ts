@@ -10,7 +10,10 @@ import { segmentAnswerCitations } from "../lib/open-order/answer-citations";
 import type { AiGenerateJsonRequest } from "../lib/ai/types";
 import committed from "../data/v13/unit-rules.json";
 import { buildIndex, findCandidates } from "../lib/v13/candidates";
-import { pipelineConfig } from "../lib/v13/config";
+import { buildPipelineConfig, pipelineConfig, ROUTE_LIMITS } from "../lib/v13/config";
+import { DECISION_ADMISSION } from "../lib/v13/admission";
+import { estimateDecisionTokens } from "../lib/v13/decision";
+import { retryableDraft, retryableHttp } from "../lib/v13/retry";
 import { corpusFromRows, type CorpusRow } from "../lib/v13/corpus";
 import { CORPUS_PIN, loadDescriptions } from "../lib/v13/descriptions";
 import { runPipeline, type PipelineDeps } from "../lib/v13/pipeline";
@@ -30,18 +33,20 @@ afterEach(() => { for (const k of ENV) delete process.env[k]; });
 const OUT = "13/2";
 const flat = (s: string) => s.replace(/\s+/g, " ").trim();
 const filler = " and the ferry clerk records each crossing in the ledger kept at the north pier beside the old customs house".repeat(4);
+const GAP = " \u2026 ";
 const LEAD = "(1) In these harbour rules, if not inconsistent with the context,\u2014";
 const DEFS = [
   "anchor includes\u2014\n\n(a) a bower anchor:\n\n(b) a kedge anchor",
   "beacon means a light on the north pier" + filler,
   "cable, for the purposes of the harbour bylaws, means a rope that\u2014\n\n(a) holds a ferry, and\n\n(b) is made of hemp",
   "dock has the meaning set out in the harbour bylaws" + filler,
-  "estuary\u2014\n\n(a) means the mouth of the river, and\n\n(b) includes the mud flats" + filler + ".",
+  "estuary\u2014\n\n(a) means the mouth of the river, and\n\n(b) includes the mud flats" + filler,
+  ...Array.from({ length: 31 }, (_, i) => "ferry" + "abcdefghijklmnopqrstuvwxyz"[i % 26] + (i < 26 ? "a" : "b") + " means a boat of class " + (i + 1) + (i === 30 ? "." : "")),
 ];
 const LATER = ["(2) References to the warden include the deputy warden.", "(3) The warden may light the harbour lamps at dusk."];
 const LONG = [LEAD, ...DEFS, ...LATER].join("\n\n");
 const CLEAD = "The harbour committees and their subjects are\u2014";
-const COMS = ["Beacon Committee: lights" + filler, "Cable and Dock Committee: ropes" + filler, "Ferry Committee: crossings" + filler, "Tide Committee: tides" + filler + "."];
+const COMS = ["Beacon Committee: lights" + filler, "Cable and Dock Committee: ropes" + filler, "Ferry Committee: crossings" + filler, "Tide Committee: tides."];
 const COMMITTEES = CLEAD + "\n\n" + COMS[0] + "\n\n" + COMS[1] + "\n" + COMS[2] + "\n\n" + COMS[3];
 
 const world = (...more: CorpusRow[]) => corpusFromRows([row("SO 1", LAMPS, 0), ...more]);
@@ -80,10 +85,11 @@ const real = (label: string) => { const s = pack.find((x) => x.citation_label ==
 // ---------------------------------------------------------------- the lists
 
 test("the committed lists hold labels and the corpus pin only", () => {
-  assert.deepEqual(Object.keys(committed).sort(), ["corpusSha256", "excluded", "quoteOnly"]);
+  assert.deepEqual(Object.keys(committed).sort(), ["corpusSha256", "entryCounts", "excluded", "quoteOnly"]);
   assert.equal(committed.corpusSha256, CORPUS_PIN);
   const r = unitRules();
   assert.equal(r.excluded.size, 21);
+  assert.deepEqual([...r.entryCounts], [["SO 3", 38]]);
   assert.deepEqual([...r.quoteOnly].sort(), ["Appendix C cl 16", "Appendix C cl 5", "SO 109", "SO 189", "SO 266", "SO 3", "SO 370"]);
   const described = loadDescriptions({});
   for (const l of r.quoteOnly) { real(l); assert.ok(Object.hasOwn(described, l), l); }
@@ -94,7 +100,7 @@ test("the committed lists hold labels and the corpus pin only", () => {
 test("lists for another corpus, malformed lists and unknown units are invalid", () => {
   assert.throws(() => parseUnitRules({ ...committed, corpusSha256: "0".repeat(64) }), /pin_mismatch/);
   assert.throws(() => parseUnitRules(committed, "0".repeat(64)), /pin_mismatch/);
-  for (const bad of [null, [], { ...committed, excluded: [] }, { ...committed, excluded: ["1/1", "1/1"] }, { ...committed, excluded: [{ ruling: "1/1" }] }, { ...committed, reasons: {} }, { ...committed, quoteOnly: undefined }]) assert.throws(() => parseUnitRules(bad), /bad_shape/);
+  for (const bad of [null, [], { ...committed, excluded: [] }, { ...committed, excluded: ["1/1", "1/1"] }, { ...committed, excluded: [{ ruling: "1/1" }] }, { ...committed, reasons: {} }, { ...committed, quoteOnly: undefined }, { ...committed, entryCounts: undefined }, { ...committed, entryCounts: { "SO 4": 38 } }, { ...committed, entryCounts: { "SO 3": "38" } }, { ...committed, entryCounts: { "SO 3": 1 } }]) assert.throws(() => parseUnitRules(bad), /bad_shape/);
   assert.throws(() => parseUnitRules({ ...committed, quoteOnly: [OUT] }), /overlap/);
   const all = [...committed.excluded, ...committed.quoteOnly].map((label) => ({ label }));
   checkUnitRulesCover(unitRules(), all);
@@ -104,7 +110,7 @@ test("lists for another corpus, malformed lists and unknown units are invalid", 
 
 // ---------------------------------------------------------------- excluded units
 
-test("excluded units stay in the index and leave the pool before fusion", () => {
+test("excluded units stay in the index and the fusion and leave the list", () => {
   const rows = [
     ...committed.excluded.map((l, i) => row(l, "The warden may light the harbour lamps. Warden light harbour lamps.", i, "speakers_rulings")),
     ...Array.from({ length: 60 }, (_, i) => row("SO " + (400 + i), i % 2 ? "The warden keeps the ferry ledger " + i + "." : "Harbour crossings are recorded " + i + ".", i)),
@@ -117,7 +123,8 @@ test("excluded units stay in the index and leave the pool before fusion", () => 
   assert.ok(before.some((l) => unitRules().excluded.has(l)));
   assert.equal(now.length, 40);
   assert.ok(now.every((l) => !unitRules().excluded.has(l)));
-  assert.deepEqual(now.slice(0, 19), before.filter((l) => !unitRules().excluded.has(l)));
+  const kept = before.filter((l) => !unitRules().excluded.has(l));
+  assert.deepEqual(now.slice(0, kept.length), kept);
   const ready = prepareCorpus(c, {}, ranker);
   assert.ok(ready.units.has(OUT));
   assert.ok(ready.find(QUESTION).every((x) => !unitRules().excluded.has(x.label)));
@@ -183,16 +190,53 @@ test("a long unit is cut into whole entries and copied in source order", async (
   const p = cut("SO 3", LONG);
   assert.equal(p.lead, LEAD);
   assert.deepEqual(p.entries.map((e) => e.text), [...DEFS, ...LATER].map(flat));
-  assert.deepEqual(cut("SO 189", COMMITTEES).entries.map((e) => e.text), COMS);
+  assert.equal(p.entries.length, 38);
 
-  const o = await run("SO 3", { replies: [{ entries: ["E7", "E3", "E1"] }], deps: { lastResort: "on" } });
-  assert.equal(o.r.answer, quotedAnswer([LEAD, flat(DEFS[0]), flat(DEFS[2]), LATER[1]].join(" "), "SO 3"));
+  const o = await run("SO 3", { replies: [{ entries: ["E38", "E3", "E1"] }], deps: { lastResort: "on" } });
+  assert.equal(o.r.answer, quotedAnswer(LEAD + " " + [flat(DEFS[0]), flat(DEFS[2]), LATER[1]].join(GAP), "SO 3"));
+  assert.match(o.drafts[0].systemInstruction, /asks for the whole list, or answering it needs more than 3 entries, return \{"entries": \[\]\}/);
   assert.equal(o.drafts.length, 1);
   assert.equal(o.drafts[0].task, "answer.generate"); assert.equal(o.drafts[0].temperature, 0);
-  assert.equal(JSON.parse(o.drafts[0].prompt).entries.length, 7);
+  assert.equal(JSON.parse(o.drafts[0].prompt).entries.length, 38);
   assert.ok(!o.calls.some((c) => c.tag === "claims"));
-  assert.equal((await run("SO 3", { replies: [{ entries: ["E6"] }] })).r.answer, quotedAnswer(LATER[0], "SO 3"));
-  assert.equal((await run("SO 189", { replies: [{ entries: ["E3", "E2"] }] })).r.answer, quotedAnswer([CLEAD, COMS[1], COMS[2]].join(" "), "SO 189"));
+  assert.equal((await run("SO 3", { replies: [{ entries: ["E37"] }] })).r.answer, quotedAnswer(LATER[0], "SO 3"));
+});
+
+test("shown entries are joined by one rule", () => {
+  const p = cut("SO 3", LONG);
+  const t = (n: number) => p.entries[n - 1].text;
+  assert.equal(passageOf(p, ["E2"]), LEAD + " " + t(2));
+  assert.equal(passageOf(p, ["E1", "E2"]), LEAD + " " + t(1) + ". " + t(2));
+  assert.equal(passageOf(p, ["E1", "E3"]), LEAD + " " + t(1) + GAP + t(3));
+  assert.equal(passageOf(p, ["E36", "E37", "E38"]), LEAD + " " + t(36) + " " + t(37) + " " + t(38));
+  assert.equal(passageOf(p, ["E35", "E36", "E38"]), LEAD + " " + t(35) + ". " + t(36) + GAP + t(38));
+  const u = { label: "SO 3", text: LONG };
+  for (const x of [LEAD + " " + t(1) + " " + t(2), LEAD + " " + t(1) + " " + t(3), LEAD + " " + t(1) + ". " + t(3), LEAD + " " + t(1) + GAP + t(2), LEAD + " " + t(2) + ".", LEAD + GAP + t(2), LEAD + " " + t(2) + " \u2026", t(37) + ". " + t(38)])
+    assert.equal(passageIn(quotedAnswer(x, "SO 3"), u), null, x.slice(-40));
+  for (const end of ["!", "?"]) {
+    const text = LONG.replace(t(6), t(6) + end);
+    const x = passageOf(cut("SO 3", text), ["E6", "E7"])!;
+    assert.equal(x, LEAD + " " + t(6) + end + " " + t(7));
+    assert.equal(passageIn(quotedAnswer(x, "SO 3"), { label: "SO 3", text }), x);
+  }
+});
+
+test("a unit of up to 2,000 characters is quoted whole within the route's limits", async () => {
+  assert.ok(COMMITTEES.length > 1400 && COMMITTEES.length <= 2000);
+  const o = await run("SO 189");
+  assert.equal(o.r.answer, quotedAnswer(flat(COMMITTEES), "SO 189"));
+  assert.equal(o.drafts.length, 0);
+  const text = "The warden may light the harbour lamps at dusk. ".repeat(42).slice(0, 2000);
+  const c = world(row("SO 189", text, 1));
+  const d = stubDecide({ scores: { "SO 189": 0.99 } });
+  let size = 0, sent = "";
+  const out = await runPipeline({ question: "w".repeat(ROUTE_LIMITS.maxQuestionChars), candidates: [{ label: "SO 189", text: "" }], unit: (l) => c.units.find((u) => u.label === l) }, {
+    backend: backendOf(async (input, questions, tag) => { if (tag === "responds") { size = estimateDecisionTokens({ input, questions }); sent = input; } return d.decide(input, questions, tag); }),
+    draft: stubDraft().draft,
+  });
+  assert.equal(out.result.served, true);
+  assert.ok(sent.includes(flat(text)));
+  assert.ok(size > 0 && size < DECISION_ADMISSION.followUpTokens && size < ROUTE_LIMITS.maxDecisionRequestTokens);
 });
 
 test("a bad pick withholds", async () => {
@@ -225,15 +269,18 @@ test("a unit that cannot be cut cleanly is withheld", async () => {
     ["SO 3", LONG + "\n\nThis does not apply in winter."],
     ["SO 3", LONG.replace("(a) holds a ferry, and\n\n(b) is made of hemp", "")],
     ["SO 3", LONG.replace(LEAD, "In these rules")],
-    ["SO 189", COMMITTEES + "\n\nDespite the above, the warden decides."],
-    ["SO 189", COMMITTEES.replace("Ferry Committee", "Beacon Committee")],
+    ["SO 3", LONG + "\n\n(4) The warden decides."],
+    ["SO 3", LONG.replace("\n\n" + LATER[1], "")],
+    ["SO 189", COMMITTEES + filler.repeat(2)],
     ["SO 266", LONG],
   ];
   for (const [label, text] of broken) assert.equal(quotePlan({ label, text }), null, text.slice(0, 40));
   const o = await run("SO 3", { c: world(row("SO 3", broken[0][1], 1)) });
   assert.equal(o.r.served, false); assert.equal(o.failure, null); assert.equal(o.drafts.length, 0);
-  assert.deepEqual(quotePlan({ label: "SO 266", text: "a".repeat(1400) }), { whole: "a".repeat(1400) });
-  assert.equal(quotePlan({ label: "SO 266", text: "a".repeat(1401) }), null);
+  const more = await run("SO 3", { c: world(row("SO 3", LONG + "\n\n(4) The warden decides.", 1)), replies: [{ entries: ["E1"] }] });
+  assert.equal(more.r.reason, "fragment"); assert.equal(more.drafts.length, 0);
+  assert.deepEqual(quotePlan({ label: "SO 266", text: "a".repeat(2000) }), { whole: "a".repeat(2000) });
+  assert.equal(quotePlan({ label: "SO 266", text: "a".repeat(2001) }), null);
 });
 
 test("no generated text is served for a quote-only unit", async () => {
@@ -268,11 +315,12 @@ test("no generated text is served for a quote-only unit", async () => {
 test("only an exact allowed passage passes", () => {
   const u = { label: "SO 3", text: LONG };
   const p = cut("SO 3", LONG);
-  const all = allPassages(p);
-  assert.equal(all.length, 7 + 21 + 35);
+  const every = allPassages(p);
+  assert.equal(every.length, 38 + 703 + 8436);
+  const all = every.filter((_, i) => i % 60 === 0 || i >= every.length - 60);
   for (const x of all) assert.equal(passageIn(quotedAnswer(x, "SO 3"), u), x);
   const good = passageOf(p, ["E1", "E2"])!;
-  for (const x of [good + " Indeed.", "Note: " + good, flat(DEFS[0]), [LEAD, flat(DEFS[1]), flat(DEFS[0])].join(" "), [LEAD, ...DEFS.slice(0, 4).map(flat)].join(" "), LEAD + " " + LATER[0], [LEAD, "anchor includes\u2014 (a) a bower anchor:"].join(" "), good.replace(" ", "  "), LEAD])
+  for (const x of [good + " Indeed.", "Note: " + good, flat(DEFS[0]), LEAD + " " + [flat(DEFS[1]), flat(DEFS[0])].join(GAP), LEAD + " " + DEFS.slice(0, 4).map(flat).join(". "), LEAD + " " + LATER[0], [LEAD, "anchor includes\u2014 (a) a bower anchor:"].join(" "), good.replace(" ", "  "), LEAD])
     assert.equal(passageIn(quotedAnswer(x, "SO 3"), u), null, x.slice(0, 50));
   assert.equal(passageIn(good + " [SO 3]", u), null);
   assert.equal(passageIn(quotedAnswer(good, "SO 4"), u), null);
@@ -287,10 +335,11 @@ test("the route serves quotations and accepts that style only for these units", 
   assert.equal(r.done.authorities[0].citationLabel, "SO 109");
   assert.equal(r.drafts.length, 0);
   assert.ok(!r.tags.includes("claims"));
-  const l = await ask("SO 189", { reply: { entries: ["E1", "E3"] } });
-  assert.equal(l.done.answerText, quotedAnswer([CLEAD, COMS[0], COMS[2]].join(" "), "SO 189"));
+  const l = await ask("SO 3", { reply: { entries: ["E1", "E3"] } });
+  assert.equal(l.done.answerText, quotedAnswer(LEAD + " " + flat(DEFS[0]) + GAP + flat(DEFS[2]), "SO 3"));
   assert.equal(l.drafts[0].task, "answer.generate");
-  const none = await ask("SO 189", { reply: { entries: [] } });
+  assert.equal((await ask("SO 189")).done.answerText, quotedAnswer(flat(COMMITTEES), "SO 189"));
+  const none = await ask("SO 3", { reply: { entries: [] } });
   assert.equal(none.done.answerText, FALLBACK_NOTICE); assert.equal(none.done.fallbackCode, "empty_draft");
 
   const c = mixed();
@@ -314,8 +363,27 @@ test("the outside-authority check still runs on quotations", () => {
   const a = quotedAnswer(u.text, u.label);
   assert.equal(answerChecks(a, u).outsideIgnored, 1);
   assert.equal(quoteCheckWithhold(a, u), null);
-  const gone = { label: "SO 150", heading: "", text: "The warden lights the lamps." };
-  assert.equal(quoteCheckWithhold(quotedAnswer(gone.text, gone.label), gone)?.code, "ungrounded_mentions");
+});
+
+test("the quotation check refuses any unit that is not quote-only", () => {
+  for (const label of ["SO 1", "SO 150", "1/2"]) {
+    const u = { label, heading: "", text: "The warden lights the lamps." };
+    assert.deepEqual(quoteCheckWithhold(quotedAnswer(u.text, label), u), { fallback: "validation_rejected", code: "validation_rejected" });
+  }
+});
+
+test("a final code at the top level or as a string error is not retried", () => {
+  for (const kind of ["decision", "draft"] as const) {
+    const go = (b: object) => retryableHttp(kind, 503, JSON.stringify(b));
+    assert.equal(go({ code: "content_blocked" }), false);
+    assert.equal(go({ code: "safety", error: { code: 503 } }), false);
+    assert.equal(go({ error: "prohibited_content" }), false);
+    assert.equal(go({ code: 503, error: "unavailable" }), true);
+    assert.equal(go({ message: "safety service unavailable" }), true);
+    assert.equal(go({ error: { code: 503, message: "safety service unavailable" } }), true);
+  }
+  assert.equal(retryableDraft(Object.assign(new Error("x"), { statusCode: 503, error: "safety" })), false);
+  assert.equal(retryableDraft(Object.assign(new Error("x"), { statusCode: 503, rawMessage: JSON.stringify({ code: "safety" }) })), false);
 });
 
 test("the committed quote-only units cut as intended and pass the serving checks", () => {
@@ -338,7 +406,7 @@ test("the committed quote-only units cut as intended and pass the serving checks
       assert.ok(segs.some((s) => s.kind !== "text" && s.kind !== "unresolved"), label);
     }
   }
-  assert.deepEqual(counts, { "SO 3": 38, "SO 109": 0, "SO 189": 12, "SO 266": 0, "SO 370": 0, "Appendix C cl 5": 0, "Appendix C cl 16": 0 });
+  assert.deepEqual(counts, { "SO 3": 38, "SO 109": 0, "SO 189": 0, "SO 266": 0, "SO 370": 0, "Appendix C cl 5": 0, "Appendix C cl 16": 0 });
   const defs = cut("SO 3", real("SO 3").text);
   assert.equal(defs.entries.filter((e) => !e.led).length, 3);
   assert.ok(defs.entries.every((e) => !e.led || !/[\u2014:]$/.test(e.text)));
@@ -365,12 +433,14 @@ test("the build checks the snapshot only with the switch on", async () => {
     assert.deepEqual(go({ OPEN_ORDER_DECISION_PIPELINE: v, OPEN_ORDER_BUNDLED_CORPUS: "1" }, [{ status: 0 }]), { status: 0, said: [], calls: [{ script: "scripts/prepare-bundled-corpus.ts", stdio: "inherit" }] });
   }
   assert.deepEqual(go({ OPEN_ORDER_DECISION_PIPELINE: "1" }, []), { status: 1, said: code("bundled_corpus_off"), calls: [] });
+  assert.deepEqual(go({ ...on, OPEN_ORDER_V13_DESCRIPTIONS_FILE: "/elsewhere.json" }, []), { status: 1, said: code("external_descriptions_set"), calls: [] });
+  assert.deepEqual(go({ OPEN_ORDER_V13_DESCRIPTIONS_FILE: "/elsewhere.json" }, []), { status: 0, said: [], calls: [] });
   const prep = go(on, [{ status: 1, stdout: "detail" }]);
   assert.equal(prep.status, 1); assert.deepEqual(prep.said, code("bundled_corpus_not_prepared")); assert.equal(prep.calls.length, 1);
   const ok = go(on, [{ status: 0 }, { status: 0, stdout: "ok\n" }]);
   assert.equal(ok.status, 0); assert.deepEqual(ok.said, code("ok"));
   assert.deepEqual(ok.calls.map((c) => c.script), ["scripts/prepare-bundled-corpus.ts", "scripts/check-decision-pipeline-build.ts"]);
-  for (const [reply, want] of [[{ status: 1, stdout: "data_invalid\n" }, "data_invalid"], [{ status: 1, stdout: "corpus_unavailable" }, "corpus_unavailable"], [{ status: 1, stdout: "ok" }, "check_failed"], [{ status: 0, stdout: "" }, "check_failed"], [{ status: null, stdout: "noise" }, "check_failed"]] as Array<[{ status: number | null; stdout: string }, string]>) {
+  for (const [reply, want] of [[{ status: 1, stdout: "data_invalid\n" }, "data_invalid"], [{ status: 1, stdout: "corpus_unavailable" }, "corpus_unavailable"], [{ status: 1, stdout: "not_configured" }, "not_configured"], [{ status: 1, stdout: "ok" }, "check_failed"], [{ status: 0, stdout: "" }, "check_failed"], [{ status: null, stdout: "noise" }, "check_failed"]] as Array<[{ status: number | null; stdout: string }, string]>) {
     const r = go(on, [{ status: 0 }, reply]);
     assert.equal(r.status, 1); assert.deepEqual(r.said, code(want));
   }
@@ -378,6 +448,8 @@ test("the build checks the snapshot only with the switch on", async () => {
   assert.equal(await startupCheck({ loadCorpus: async () => { throw new Error("down"); } }), "corpus_unavailable");
   assert.equal(await startupCheck({ loadCorpus: async () => mixed(), loadDescriptions: () => ({}) }), "data_invalid");
   assert.equal(await startupCheck({ loadCorpus: async () => mixed(), loadDescriptions: () => ({}), ranker }), null);
+  const config = buildPipelineConfig(calibration(), { engine: { name: "t", redraftModes: ["current", "v13"], lastResort: ["off"], worstCase: { drafts: 3, decisions: 30 } } });
+  assert.equal(await startupCheck({ loadCorpus: async () => mixed(), loadDescriptions: () => ({}), ranker, config }), "not_configured");
 });
 
 test("the build command prints one fixed code", () => {
