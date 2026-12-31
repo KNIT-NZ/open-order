@@ -283,26 +283,28 @@ test("outside authorities and unverified quotations withhold with existing codes
   assert.equal(answerCheckWithhold(ANSWER + " [SO 1]", broken)?.fallback, "validation_rejected");
 });
 
-test("a corpus filter fills the list from that corpus", async () => {
+test("a corpus filter changes nothing", async () => {
   const rows = [
     ...Array.from({ length: 60 }, (_, i) => row("SO " + (i + 1), "The warden may light the harbour lamps. Harbour lamps warden light " + i + ".", i)),
     ...Array.from({ length: 60 }, (_, i) => row("1/" + (i + 1), i < 5 ? "A warden keeps the ferry ledger." : "The ferry clerk records crossings.", i, "speakers_rulings")),
   ];
   const c = corpusFromRows(rows);
-  const index = buildIndex(c.units, {});
-  const all = findCandidates(index, QUESTION);
-  assert.ok(all.filter((x) => x.label.startsWith("1/")).length < 40);
-  assert.deepEqual(findCandidates(index, QUESTION, null), all);
-  const only = findCandidates(index, QUESTION, "speakers_rulings");
-  assert.equal(only.length, 40);
-  assert.ok(only.every((x) => x.label.startsWith("1/")));
-  assert.ok(only.slice(0, 5).every((x) => x.text.includes("warden")));
-  assert.deepEqual(findCandidates(buildIndex(c.units.filter((x) => x.corpus === "standing_orders"), {}), QUESTION, "speakers_rulings"), []);
-
+  const all = findCandidates(buildIndex(c.units, {}), QUESTION).map((x) => x.label);
+  assert.equal(all.length, 40);
+  assert.ok(all.some((x) => x.startsWith("SO ")));
   const deps = { loadCorpus: async () => c, ranker: { buildIndex, findCandidates }, fetch: stubFetch({ scores: {} }).fetch };
-  const r = await ask({ deps, body: { corpus: "speakers_rulings" } });
-  assert.deepEqual(r.seen[0].candidates, only.map((x) => x.label));
-  assert.deepEqual((await ask({ deps })).seen[0].candidates, all.map((x) => x.label));
+  const plain = await ask({ deps });
+  assert.deepEqual(plain.seen[0].candidates, all);
+  for (const corpus of ["speakers_rulings", "standing_orders"]) {
+    const r = await ask({ deps, body: { corpus } });
+    assert.deepEqual(r.seen[0].candidates, all);
+    assert.equal(r.done.corpus ?? null, null);
+    assert.equal(r.done.fallbackCode, plain.done.fallbackCode);
+    const served = await ask({ body: { corpus } });
+    assert.equal(served.done.answerText, ANSWER + " [SO 1]");
+    assert.equal(served.done.corpus, null);
+    assert.deepEqual(served.done.authorities, (await ask()).done.authorities);
+  }
 });
 
 test("outcome fields describe the decision pipeline", async () => {

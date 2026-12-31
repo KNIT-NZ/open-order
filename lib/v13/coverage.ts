@@ -73,6 +73,13 @@ export class Coverage {
     return !!last && last.ok && this.made(body);
   }
 
+  /** The label is the chosen one and the latest responsiveness verdict on exactly this passage passed. */
+  responded(label: unknown, passage: unknown): boolean {
+    if (typeof label !== "string" || label !== this.chosen || typeof passage !== "string" || !passage.trim()) return false;
+    const last = [...this.verdicts].reverse().find((v) => v.answer === passage);
+    return !!last && last.ok;
+  }
+
   private made(body: string): boolean {
     // Exact sentences joined by one space.
     const reach = new Set([0]);

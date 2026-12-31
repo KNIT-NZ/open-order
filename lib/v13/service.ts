@@ -15,21 +15,34 @@ import { CORPUS_PIN, loadDescriptions } from "./descriptions";
 import { pipelineDiagnostics, type PipelineDiagnostics } from "./diagnostics";
 import { engineCandidates, failedOutcome, runPipeline, type PipelineStage } from "./pipeline";
 import { ROUTE_RETRY } from "./retry";
-import { answerCheckWithhold, citationAttached } from "./serve-checks";
+import { answerCheckWithhold, citationAttached, quoteCheckWithhold } from "./serve-checks";
+import { passageIn } from "./quote-only";
+import { checkUnitRulesCover, unitRules, unitRulesOn, type UnitRulesOption } from "./unit-rules";
 import { decisionPipelineEnabled } from "./switch";
-import type { Candidate, CorpusName, CorpusUnit, DecisionBackend, DecisionBackendSpec, Descriptions, DraftRequest, EngineRun, PipelineOutcome } from "./types";
+import type { Candidate, CorpusUnit, DecisionBackend, DecisionBackendSpec, Descriptions, DraftRequest, EngineResult, EngineRun, PipelineOutcome } from "./types";
 
 export type Ranker<I = unknown> = {
   buildIndex(units: CorpusUnit[], descriptions: Descriptions): I;
-  /** With 'only', up to 40 candidates from that corpus. */
-  findCandidates(index: I, question: string, only?: CorpusName): Candidate[];
+  findCandidates(index: I, question: string, rules?: UnitRulesOption): Candidate[];
 };
 
-export type PreparedCorpus = { corpus: LoadedCorpus; units: Map<string, CorpusUnit>; find: (question: string, only?: CorpusName) => Candidate[] };
+export type PreparedCorpus = { corpus: LoadedCorpus; units: Map<string, CorpusUnit>; find: (question: string) => Candidate[] };
 
-export function prepareCorpus<I>(corpus: LoadedCorpus, descriptions: Descriptions, ranker: Ranker<I>): PreparedCorpus {
+/**
+ * 'rules' is for replaying older recordings only. The unit lists must cover the corpus whenever the installed
+ * ranker is used or the corpus is the pinned one.
+ */
+export function prepareCorpus<I>(corpus: LoadedCorpus, descriptions: Descriptions, ranker: Ranker<I>, rules?: UnitRulesOption): PreparedCorpus {
   const index = ranker.buildIndex(corpus.units, descriptions);
-  return { corpus, units: new Map(corpus.units.map((u) => [u.label, u])), find: (q, only) => (only ? ranker.findCandidates(index, q, only) : ranker.findCandidates(index, q)) };
+  const units = new Map(corpus.units.map((u) => [u.label, u]));
+  if (!unitRulesOn(rules)) return { corpus, units, find: (q) => ranker.findCandidates(index, q, rules) };
+  const held = unitRules();
+  if ((ranker as unknown) === installedRanker || corpusDigest(corpus.units) === CORPUS_PIN) checkUnitRulesCover(held, corpus.units);
+  return { corpus, units, find: (q) => {
+    const found = ranker.findCandidates(index, q);
+    // The ranker leaves excluded units out; this keeps them out should another ranker not.
+    return Array.isArray(found) ? found.filter((c) => !held.excluded.has(c?.label)) : found;
+  } };
 }
 
 const filled = (v: unknown) => typeof v === "string" && v.trim() !== "";
@@ -58,7 +71,7 @@ export function pinnedIndex(units: CorpusUnit[], descriptions: Descriptions, pin
   return checkedIndex(units, descriptions);
 }
 
-export const installedRanker: Ranker<CandidateIndex> = { buildIndex: (units, descriptions) => pinnedIndex(units, descriptions), findCandidates };
+export const installedRanker: Ranker<CandidateIndex> = { buildIndex: (units, descriptions) => pinnedIndex(units, descriptions), findCandidates: (index, question, rules) => findCandidates(index, question, rules) };
 
 /** Seams for tests and in-process observers. The app entry passes none. */
 export type DecisionPipelineDeps = {
@@ -92,6 +105,13 @@ async function build(deps: DecisionPipelineDeps): Promise<PreparedCorpus> {
   if (!deps.ranker && corpus.dropped !== 0) throw new Setup("data_invalid");
   try { return prepareCorpus(corpus, (deps.loadDescriptions ?? loadDescriptions)(), deps.ranker ?? installedRanker); }
   catch { throw new Setup("data_invalid"); }
+}
+
+/** The checks the route makes before its first question. Null when they pass, else a fixed code. */
+export async function startupCheck(deps: Pick<DecisionPipelineDeps, "loadCorpus" | "loadDescriptions" | "ranker"> = {}): Promise<"corpus_unavailable" | "data_invalid" | null> {
+  try { pipelineConfig(selectedBackend().calibration); unitRules(); } catch { return "data_invalid"; }
+  try { await build(deps); return null; }
+  catch (e) { return e instanceof Setup ? e.kind : "corpus_unavailable"; }
 }
 
 function prepared(deps: DecisionPipelineDeps): Promise<PreparedCorpus> {
@@ -168,7 +188,6 @@ function fallbackFor(o: PipelineOutcome): { code: string; unavailable: boolean }
 
 export type RouteContext = {
   question: string;
-  corpus: CorpusName | null;
   signal?: AbortSignal;
   deadlineAt: number;
   generate: (request: AiGenerateJsonRequest) => Promise<unknown>;
@@ -176,6 +195,22 @@ export type RouteContext = {
   onAttempt?: (attempt: ProviderAttempt) => void;
   onRetry?: () => void;
 };
+
+type Refusal = { code: NonNullable<Parameters<typeof pipelineDiagnostics>[1]>["code"]; fallback: string } | "style";
+
+/** The route's own checks on a served result, independent of the pipeline. Null when it may be served. */
+export function serveRefusal(r: Pick<EngineResult, "style" | "state" | "chosen" | "answer">, row: CorpusRow | undefined, unit: CorpusUnit | undefined): Refusal | null {
+  const rules = unitRules();
+  const refused: Refusal = { code: "validation_rejected", fallback: "validation_rejected" };
+  if (r.style !== "plain" && r.style !== "quote") return "style";
+  if (r.chosen && rules.excluded.has(r.chosen)) return refused;
+  const quoting = !!r.chosen && rules.quoteOnly.has(r.chosen);
+  if (quoting !== (r.style === "quote")) return refused;
+  if (quoting && (!unit || !row || r.state !== "served" || passageIn(r.answer, { label: r.chosen!, text: row.content ?? "" }) === null)) return refused;
+  if (!row || !r.chosen || !citationAttached(r.answer, r.chosen, row.content ?? "")) return { code: "invalid_citation", fallback: "invalid_citations" };
+  if (!unit) return refused;
+  return quoting ? quoteCheckWithhold(r.answer, unit) : answerCheckWithhold(r.answer, unit);
+}
 
 export async function answerWithDecisionPipeline(ctx: RouteContext, deps: DecisionPipelineDeps = {}): Promise<RouteAnswer> {
   const started = Date.now();
@@ -237,10 +272,8 @@ export async function answerWithDecisionPipeline(ctx: RouteContext, deps: Decisi
 
     let candidates: Candidate[];
     try {
-      candidates = ctx.corpus ? ready.find(ctx.question, ctx.corpus) : ready.find(ctx.question);
+      candidates = ready.find(ctx.question);
       if (!Array.isArray(candidates)) return early("data_invalid");
-      // The ranker filters; this keeps any other unit out should a ranker not.
-      if (ctx.corpus) candidates = candidates.filter((c) => !ready.units.has(c?.label) || ready.units.get(c.label)!.corpus === ctx.corpus);
     } catch { return early("data_invalid"); }
     const estimateOf = spec.estimateTokens ?? estimateDecisionTokens;
     choice = () => choiceSize(config, ctx.question, candidates, ready.units, (body) => admissionCharge(spec, estimateOf(body)));
@@ -260,14 +293,11 @@ export async function answerWithDecisionPipeline(ctx: RouteContext, deps: Decisi
       signal: controller.signal, onStage: ctx.onStage, observe: deps.observe,
     });
     const r = outcome.result;
-    if (outcome.failure || !r.served || r.style !== "plain") return withheld(outcome);
+    if (outcome.failure || !r.served) return withheld(outcome);
     const row = r.chosen ? ready.corpus.rows.get(r.chosen) : undefined;
-    if (!row || !r.chosen || !citationAttached(r.answer, r.chosen, row.content ?? "")) {
-      return withheld(outcome, pipelineDiagnostics(outcome, { code: "invalid_citation" }), "invalid_citations");
-    }
-    const unit = ready.units.get(r.chosen);
-    const stop = unit ? answerCheckWithhold(r.answer, unit) : { fallback: "validation_rejected", code: "validation_rejected" as const };
-    if (stop) return withheld(outcome, pipelineDiagnostics(outcome, { code: stop.code }), stop.fallback);
+    const stop = serveRefusal(r, row, r.chosen ? ready.units.get(r.chosen) : undefined);
+    if (stop === "style") return withheld(outcome);
+    if (stop || !row) return withheld(outcome, pipelineDiagnostics(outcome, { code: stop?.code ?? "invalid_citation" }), stop?.fallback ?? "invalid_citations");
     return { served: true, partial: r.state !== "served", retryable: false, answerText: r.answer, fallbackCode: "none", authorities: [searchResult(row, r.p ?? 0)], diagnostics: pipelineDiagnostics(outcome) };
   } finally {
     controller.abort();

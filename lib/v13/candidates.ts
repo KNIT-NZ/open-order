@@ -7,6 +7,7 @@
 // Pure in-memory code: the caller supplies the units and the descriptions.
 
 import { alnumRanges, combiningRanges, digitRanges, type Range } from "./candidates-unicode";
+import { unitRules, unitRulesOn, type UnitRulesOption } from "./unit-rules";
 
 export type CorpusUnit = {
   label: string;
@@ -717,8 +718,8 @@ type State = {
   long: (LongText | null)[];
   everyone: Int32Array;
   live: Int32Array;
-  /** Live units of each corpus. */
-  liveIn: Map<string, Int32Array>;
+  /** Live units that may be offered: the excluded ones stay in the index and out of this pool. */
+  offered: Int32Array;
   lex: Lexical;
   F: Postings;
   H: Postings;
@@ -939,6 +940,7 @@ export function buildIndex(units: CorpusUnit[], descriptions: Descriptions): Can
       orphanDescriptions,
     }),
   };
+  const excluded = unitRules().excluded;
   const state: State = {
     n,
     labels: kept.map((u) => u.label),
@@ -946,7 +948,7 @@ export function buildIndex(units: CorpusUnit[], descriptions: Descriptions): Can
     long: kept.map((u, i) => (dead[i] ? null : prepareLongText(u.body, cache))),
     everyone: Int32Array.from({ length: n }, (_, i) => i),
     live: Int32Array.from(live),
-    liveIn: new Map(["standing_orders", "speakers_rulings"].map((c) => [c, Int32Array.from(live.filter((i) => kept[i].corpus === c))])),
+    offered: Int32Array.from(live.filter((i) => !excluded.has(kept[i].label))),
     lex,
     F,
     H,
@@ -994,14 +996,14 @@ function descriptionScores(s: State, q: Query): Float64Array {
 }
 
 /**
- * Up to 40 candidate units for a question, best first. With 'corpus', only units of that corpus are ranked
- * and fused; scores are still computed over the whole index.
+ * Up to 40 candidate units for a question, best first. Excluded units are scored with the rest of the index
+ * but leave the pool before fusion. 'rules' is for replaying older recordings only.
  */
-export function findCandidates(index: CandidateIndex, question: string, corpus?: CorpusUnit["corpus"] | null): Candidate[] {
+export function findCandidates(index: CandidateIndex, question: string, rules?: UnitRulesOption): Candidate[] {
   const s = stateOf(index);
   if (!s) throw new TypeError("findCandidates: index was not made by buildIndex");
-  const pool = corpus ? s.liveIn.get(corpus) : s.live;
-  if (!pool || !pool.length) return [];
+  const pool = unitRulesOn(rules) ? s.offered : s.live;
+  if (!pool.length) return [];
   const q = makeQuery(str(question), s.lex);
 
   const fused = new Float64Array(s.n);

@@ -4,7 +4,9 @@
  */
 import { makeAdapter } from "./adapter.mjs";
 import * as hooks from "./hooks.mjs";
-import { runEngine } from "./engine";
+import { runEngine, usableRelation } from "./engine";
+import { passageIn, passageOf, pickRequest, quotePlan, quotedAnswer, readPick } from "./quote-only";
+import { unitRules, unitRulesOn, type UnitRules, type UnitRulesOption } from "./unit-rules";
 import { CHOICE_MODE, MAX_CANDIDATE_CHARS, MAX_CANDIDATES, MAX_DRAFTS, REDRAFT_MODE, ROUTE_LIMITS, pipelineConfig, type PipelineConfig, type PipelineLimits } from "./config";
 import { Coverage } from "./coverage";
 import { estimateDecisionTokens } from "./decision";
@@ -35,6 +37,8 @@ export type PipelineDeps = {
    * A caller that retries by itself, such as the offline runner, leaves this out.
    */
   retry?: PipelineRetry;
+  /** For replaying older recordings only: turns off the excluded and quote-only lists. The answer route never sets it. */
+  unitRules?: UnitRulesOption;
 };
 
 export type PipelineRetry = {
@@ -91,6 +95,9 @@ class Bound extends Error {
   constructor(readonly kind: FailureKind) { super(kind); }
 }
 
+/** Ends the engine's run once a quote-only unit is chosen. */
+class Divert extends Error { readonly halt = "quote_only"; constructor() { super("quote_only"); } }
+
 function draftFailure(e: unknown): { kind: FailureKind; status: number | null } {
   const m = (e ?? {}) as Marked;
   const raw = m.statusCode ?? m.status;
@@ -131,15 +138,19 @@ export async function runPipeline(input: PipelineInput, deps: PipelineDeps): Pro
   let config: PipelineConfig;
   const backend = deps.backend;
   if (!backend || typeof backend.model !== "string" || !backend.model || typeof backend.decide !== "function") return early("not_configured");
-  try { config = deps.config ?? pipelineConfig(backend.calibration); } catch { return early("data_invalid"); }
+  let rules: UnitRules | null;
+  try { config = deps.config ?? pipelineConfig(backend.calibration); rules = unitRulesOn(deps.unitRules) ? unitRules() : null; } catch { return early("data_invalid"); }
   const estimateOf = backend.estimateTokens ?? estimateDecisionTokens;
   const choiceMode = deps.choiceMode ?? CHOICE_MODE;
   const redraftMode = deps.redraftMode ?? REDRAFT_MODE;
   const lastResort = deps.lastResort ?? "off";
   if ((choiceMode !== "full" && choiceMode !== "staged") || !config.engine.redraftModes.includes(redraftMode) || !config.engine.lastResort.includes(lastResort)) return early("not_configured");
   if (typeof input.question !== "string" || !input.question.trim() || input.question.length > limits.maxQuestionChars) return early("invalid_question");
-  const candidates = engineCandidates(input.candidates, input.unit);
-  if (!candidates) return early("data_invalid");
+  const joined = engineCandidates(input.candidates, input.unit);
+  if (!joined) return early("data_invalid");
+  const excluded = (l: unknown) => !!rules && typeof l === "string" && rules.excluded.has(l);
+  const quoteOnly = (l: unknown) => !!rules && typeof l === "string" && rules.quoteOnly.has(l);
+  const candidates = rules ? joined.filter((c, i) => !excluded(c.label) && !excluded(input.candidates[i].label)) : joined;
   const labels = candidates.map((c) => c.label);
 
   let stage: Stage = "choice";
@@ -271,12 +282,33 @@ export async function runPipeline(input: PipelineInput, deps: PipelineDeps): Pro
       catch (e) { t.threw = true; t.error = e; throw e; }
     };
   };
+  // With a quote-only unit on offer, the engine does nothing before the choice and nothing after such a choice.
+  const held = candidates.some((c) => quoteOnly(c.label));
+  let chose = false;
+  let diverted: { unit: EngineUnit; reply: Record<string, unknown>; stop: Divert } | null = null;
+  const chooseHeld: EngineIo["choose"] = async (arg) => {
+    if (diverted) throw diverted.stop;
+    const v = await choose(arg);
+    chose = true;
+    if (v && !v.failed && quoteOnly(v.label)) {
+      const unit = candidates.find((c) => c.label === v.label);
+      if (!unit) return stop("internal");
+      diverted = { unit: copy(unit), reply: copy(v), stop: new Divert() };
+      throw diverted.stop;
+    }
+    return v;
+  };
+  const after = <A extends unknown[], R>(f: (...a: A) => Promise<R>) => !held ? f : async (...a: A): Promise<R> => {
+    if (diverted) throw diverted.stop;
+    if (!chose) stop("internal");
+    return f(...a);
+  };
   const io: EngineIo = {
-    choose: taped("choose", choose),
-    check: taped("check", check),
-    ...(adapter.diagnose ? { diagnose: taped("diagnose", checking(adapter.diagnose)) } : {}),
-    decide: taped("decide", decide),
-    draft: taped("draft", draft),
+    choose: taped("choose", held ? chooseHeld : choose),
+    check: taped("check", after(check)),
+    ...(adapter.diagnose ? { diagnose: taped("diagnose", after(checking(adapter.diagnose))) } : {}),
+    decide: taped("decide", after(decide)),
+    draft: taped("draft", after(draft)),
     policy: { ...adapter.policy, redraftMode, lastResort },
   };
   const engine = deps.engine ?? runEngine;
@@ -286,7 +318,7 @@ export async function runPipeline(input: PipelineInput, deps: PipelineDeps): Pro
    * taken. Null when that run does not follow the same steps or does not end withheld.
    */
   const plainPath = async (): Promise<{ result: EngineResult; at: number } | null> => {
-    if (lastResort === "off" || !config.engine.lastResort.includes("off") || usage.drafts === 0) return null;
+    if (lastResort === "off" || !config.engine.lastResort.includes("off") || usage.drafts === 0 || diverted) return null;
     let at = 0, off = false;
     const again = (kind: string) => async (...a: unknown[]) => {
       const t = tape[at];
@@ -323,11 +355,59 @@ export async function runPipeline(input: PipelineInput, deps: PipelineDeps): Pro
     return finish({ result, candidates: labels, choice, usage, failure });
   };
 
+  /** The whole of what follows the choice of a quote-only unit. */
+  const quote = async ({ unit, reply }: { unit: EngineUnit; reply: Record<string, unknown> }): Promise<EngineResult> => {
+    const res: EngineResult = { ...emptyResult("choice", ""), p: Number.isFinite(reply.p) ? reply.p as number : null };
+    if (reply.modelRelation) res.modelRelation = reply.modelRelation;
+    if (reply.contest && typeof reply.contest === "object") res.contest = reply.contest;
+    if (lastResort !== "off") res.lastResort = { tried: false, passed: false, reason: "not_eligible", answer: "", calls: 0 };
+    const end = (o: Partial<EngineResult>) => Object.assign(res, { calls: usage.drafts, decisions: usage.decisions, tokens: usage.decisionTokens }, o);
+    const noDecision = (at: string, why: unknown) => end({ stage: at, reason: "decision_" + String(why), cls: "INTEGRATION", decisionFailed: true });
+    if (coverage.chosen !== unit.label) return stop("internal");
+    if (!usableRelation(reply.relation)) return noDecision("choice", "unknown_relation");
+    res.chosen = unit.label; res.relation = reply.relation;
+
+    const plan = quotePlan(unit);
+    if (!plan) return end({ stage: "draft", reason: "fragment", cls: "INTEGRATION" });
+    let ids: string[] = [];
+    if ("entries" in plan) {
+      let raw: unknown;
+      try { raw = await draft(pickRequest(input.question, unit, plan)); }
+      catch (e) { if ((e as Marked | null)?.kind !== "parse") throw e; }
+      const pick = readPick(raw, plan);
+      if ("reason" in pick) return end(pick.reason === "empty_draft" ? { stage: "draft", reason: pick.reason, cls: "ANSWER" } : { stage: "draft", reason: pick.reason, cls: "MODEL", bad: 1 });
+      ids = pick.ids;
+    }
+    const passage = passageOf(plan, ids);
+    if (!passage) return stop("internal");
+    res.sentences = Math.max(1, ids.length);
+    const v = await check({ question: input.question, unit: copy(unit), relation: reply.relation, claims: [], answer: passage });
+    if (v.failed) return noDecision("check", v.failed);
+    const verdict = v.responds as { p?: unknown; ok?: unknown } | undefined;
+    if (!verdict || typeof verdict.ok !== "boolean" || !Array.isArray(v.claims) || v.claims.length) return noDecision("check", "missing");
+    res.responds = typeof verdict.p === "number" ? verdict.p : null;
+    if (!verdict.ok) return end({ stage: "check", reason: "not_responsive", cls: "ANSWER" });
+    delete res.cls;
+    if (res.lastResort) res.lastResort.reason = "not_needed";
+    return end({ served: true, state: "served", stage: "done", reason: "served", answer: quotedAnswer(passage, unit.label), style: "quote" });
+  };
+  const own = new Map(candidates.map((c) => [c.label, { label: c.label, text: c.text }]));
+
   let result: EngineResult;
   try {
     guard();
     if (candidates.length) show("selecting");
-    result = await engine({ question: input.question, candidates: lastResort === "off" ? candidates : copy(candidates) }, io);
+    try {
+      result = await engine({ question: input.question, candidates: lastResort === "off" ? candidates : copy(candidates) }, io);
+    } catch (e) {
+      if (!diverted || (isHalt(e) && !(e instanceof Divert))) throw e;
+      result = emptyResult("choice", "");
+    }
+    if (diverted) {
+      if (halted) throw halted;
+      guard();
+      result = await quote(diverted);
+    }
   } catch (e) {
     if (halted) throw halted;
     if (bound) return fail((bound as Bound).kind, null);
@@ -348,6 +428,19 @@ export async function runPipeline(input: PipelineInput, deps: PipelineDeps): Pro
   if (result.decisionFailed || de || inner) {
     const why = de?.error ?? inner?.[1] ?? String(result.reason ?? "").replace(/^decision_/, "");
     return fail(decisionFailureKind(why), de?.status ?? null, { ...result, decisionFailed: true });
+  }
+  // Whatever produced the text: no excluded unit, and for a quote-only unit only an allowed passage.
+  const named = [result.chosen, coverage.chosen];
+  if (named.some(excluded)) return fail("internal", null);
+  const quoting = named.some(quoteOnly);
+  if (quoting || result.style === "quote") {
+    if (result.lastResort?.tried || result.lastResort?.answer) return fail("internal", null, result);
+    if (result.served) {
+      const u = typeof result.chosen === "string" ? own.get(result.chosen) : undefined;
+      const passage = u && quoteOnly(u.label) ? passageIn(result.answer, u) : null;
+      if (!diverted || result.style !== "quote" || result.state !== "served" || passage === null || !coverage.responded(result.chosen, passage)) return fail("internal", null, result);
+      return finish({ result, candidates: labels, choice, usage, failure: null });
+    }
   }
   if (result.served) {
     const close = result.style === "close";

@@ -6,6 +6,7 @@ import { PROHIBITED_ACT_CODE, QUAL_DROPPED_CODE, answerGrantsProhibitedAct, bott
 import { OCCASION_SCOPE_CODE, checkOccasionScope, exclusionUnstated } from "@/lib/ai/occasion-scope";
 import { CONDITION_DROPPED_CODE, conditionalItemDropped } from "@/lib/ai/conditional-item";
 import { splitLeadNotices } from "@/lib/open-order/status-line";
+import { passageIn } from "./quote-only";
 
 type Pack = Array<{ citationLabel: string; sectionContent: string }>;
 
@@ -48,6 +49,10 @@ export type AnswerChecks = { outside: string[]; outsideIgnored: number; quote: b
  * 'quote': a quotation the unit does not contain, one claim a sentence. Throws when a check cannot run.
  */
 export function answerChecks(answer: string, u: { label: string; heading?: string | null; text: string }): AnswerChecks {
+  return checks(answer, u, true);
+}
+
+function checks(answer: string, u: { label: string; heading?: string | null; text: string }, quotes: boolean): AnswerChecks {
   const pack = [{ citationLabel: u.label, sectionContent: u.text, heading: u.heading ?? "" }];
   const cite = (/^\d+\/\d+$/.test(u.label) ? "SR " : "") + u.label;
   const body = answer.endsWith(" [" + cite + "]") ? answer.slice(0, -(cite.length + 3)) : answer;
@@ -66,6 +71,7 @@ export function answerChecks(answer: string, u: { label: string; heading?: strin
     }
     out.outside = [...codes].sort();
   }
+  if (!quotes) return out;
   const claims = body.split(/(?<=[.!?])\s+(?=[A-Z])/).map((s, i) => ({ id: "c" + i, text: s.replace(/[.!?]$/, "") + " [" + cite + "].", citations: [cite] }));
   out.quote = unverifiedQuotedClaimIds({ claims, authorities: pack }).length > 0;
   return out;
@@ -78,4 +84,18 @@ export function answerCheckWithhold(answer: string, u: { label: string; heading?
   if (c.outside.length) return { fallback: "ungrounded_mentions", code: "ungrounded_mentions" };
   if (c.quote) return { fallback: "validation_rejected", code: "unverified_quote" };
   return null;
+}
+
+/**
+ * The same for a quotation of a quote-only unit. The outside-authority check applies unchanged. The quote
+ * check cannot follow a passage joined from separate entries, so exact equality with a passage the unit
+ * allows, inside quotation marks and before its citation, stands in for it here.
+ */
+export function quoteCheckWithhold(answer: string, u: { label: string; heading?: string | null; text: string }): ReturnType<typeof answerCheckWithhold> {
+  let c: AnswerChecks;
+  try {
+    if (passageIn(answer, u) === null) return { fallback: "validation_rejected", code: "unverified_quote" };
+    c = checks(answer, u, false);
+  } catch { return { fallback: "validation_rejected", code: "validation_rejected" }; }
+  return c.outside.length ? { fallback: "ungrounded_mentions", code: "ungrounded_mentions" } : null;
 }

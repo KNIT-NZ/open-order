@@ -16,7 +16,8 @@ export const DRAFT = { limits: [], sentences: [{ parts: ["L1"], text: ANSWER, an
 export function row(label: string, content: string, i = 0, corpus = "standing_orders"): CorpusRow {
   return { section_id: "s" + i, section_key: "k" + i, section_type: "standing_order", citation_label: label, heading: "Lamps " + i, path: ["Chapter 9", "Lamps"], ordinal: i, content, metadata: { chapter: "9" }, source_url: null, source_anchor: null, document_slug: "invented", document_title: "Invented", document_corpus: corpus };
 }
-export const rows = (n = 3): CorpusRow[] => Array.from({ length: n }, (_, i) => row("SO " + (i + 1), i === 0 ? LAMPS : "The ferry clerk records each crossing in the ledger kept at the north pier.", i));
+/** SO 3 is a quote-only label, so these ordinary units skip it. */
+export const rows = (n = 3): CorpusRow[] => Array.from({ length: n }, (_, i) => row("SO " + (i < 2 ? i + 1 : i + 2), i === 0 ? LAMPS : "The ferry clerk records each crossing in the ledger kept at the north pier.", i));
 export const corpus = (n = 3) => corpusFromRows(rows(n));
 export const units = (n = 3) => new Map(corpus(n).units.map((u) => [u.label, u]));
 export const list = (n = 3) => corpus(n).units.map((u) => ({ label: u.label, text: u.text }));

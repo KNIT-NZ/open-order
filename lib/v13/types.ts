@@ -132,7 +132,8 @@ export type EngineResult = {
   responds: number | null;
   trace: Array<Record<string, unknown>>;
   repairs?: Record<string, { tried: number; repaired: number; served: number }>;
-  style?: "plain" | "close" | null;
+  /** "quote" is set only by the pipeline, for a verbatim passage of a quote-only unit. */
+  style?: "plain" | "close" | "quote" | null;
   lastResort?: LastResort;
   [key: string]: unknown;
 };

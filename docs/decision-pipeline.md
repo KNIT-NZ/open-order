@@ -6,14 +6,31 @@ An alternative way of answering a question, behind one switch. It is off by defa
 
 `OPEN_ORDER_DECISION_PIPELINE` turns it on only when set to exactly `1`. Any other value leaves `/api/ai/answer` unchanged. The code is in `lib/v13/` and is loaded only when the switch is on. The pipeline answers only in tester mode (`OPEN_ORDER_INFERENCE_MODE=zero-billed-test`) with the bundled corpus on (`OPEN_ORDER_BUNDLED_CORPUS=1`). Otherwise it withholds.
 
+When the switch is `1` at build time, `npm run build` fails unless the bundled corpus is on and the prepared snapshot passes the checks the route makes before its first question, including the unit lists below (`startupCheck` in `lib/v13/service.ts`). It prints one line, `decision_pipeline_build_check` and a fixed code: `ok`, `bundled_corpus_off`, `bundled_corpus_not_prepared`, `corpus_unavailable`, `data_invalid` or `check_failed`. With the switch off the build is unchanged. If the switch is turned on without a rebuild, this check has not run. The route then makes the same checks on the first question and withholds every question when they fail or the bundled corpus is off.
+
 ## Steps
 
-1. **Candidates.** `lib/v13/candidates.ts` ranks corpus units for the question and returns at most 40. When the question carries a corpus filter, only units of that corpus are ranked, so the list is filled from that corpus. Corpus units are read at runtime from the bundled snapshot. The index is built once per process. It ranks on unit text, headings, paths, order, metadata and the descriptions below. An incomplete index (a skipped unit, a unit without a description, a description without a unit, or missing order or metadata) withholds. So does any corpus whose digest differs from `corpusSha256` in `data/v13/expected.json`. The digest covers each unit's label, heading, path, order, text and the metadata the ranker reads. A mismatch is remembered for ten minutes. After a corpus change, rebuild the descriptions and update both pins.
+1. **Candidates.** `lib/v13/candidates.ts` ranks corpus units for the question and returns at most 40. A corpus filter sent with the question is ignored: the list is drawn from both corpora and the response reports no corpus. Corpus units are read at runtime from the bundled snapshot. The index is built once per process. It ranks on unit text, headings, paths, order, metadata and the descriptions below. An incomplete index (a skipped unit, a unit without a description, a description without a unit, or missing order or metadata) withholds. So does any corpus whose digest differs from `corpusSha256` in `data/v13/expected.json`. The digest covers each unit's label, heading, path, order, text and the metadata the ranker reads. A mismatch is remembered for ten minutes. After a corpus change, rebuild the descriptions, review the unit lists and update the pins.
 2. **Choice.** A decision model scores the candidates and picks at most one. With `CHOICE_MODE` in `lib/v13/config.ts` set to `"full"` (the default), all of them are scored in one request. With `"staged"`, the first 8 are scored and the rest only when no candidate is clearly ahead.
 3. **Draft.** `gemini-3.5-flash-lite` drafts plain sentences tied to parts of the chosen unit, through the existing `generateJson`.
 4. **Check.** The decision model checks each sentence against the unit and checks that the answer responds to the question. At most one redraft follows. With `REDRAFT_MODE` set to `"v13"` (the default), the redraft rebuilds the whole answer from the source, and the rebuilt answer is checked again before it is served. The answer is withheld if the answering sentence fails or comes back unchanged, or if a limit is lost or left unplaced. `"current"` repairs only the refused sentences.
 
 Engine switches and limits are in `lib/v13/config/`. The drafting engine is plain JavaScript in `lib/v13/engine/`, called through `lib/v13/pipeline.ts`.
+
+## Unit lists
+
+`data/v13/unit-rules.json` holds two lists of labels and the `corpusSha256` they belong to. A different pin, or a label the corpus lacks, is invalid data. Both lists apply in `runPipeline`, `prepareCorpus` and `findCandidates` by default. An offline caller replaying older recordings can pass `REPLAY_WITHOUT_RULES` from `lib/v13/unit-rules.ts`; the route cannot. Search is not affected.
+
+**Excluded units** stay in the index, so other scores do not move, and leave the pool before fusion, so a list still holds 40. The pipeline drops them from any list it is given and never serves one. The route checks again before serving.
+
+**Quote-only units** are served only word for word. When one is chosen, in any mode, the pipeline stops the engine and takes over (`lib/v13/quote-only.ts`):
+
+- A unit of up to 1,400 characters is quoted whole, with no draft call.
+- A longer unit is cut in code into whole entries: for SO 3 each definition with its subparagraphs and each later subclause, for SO 189 each committee. One call through the draft path (`answer.generate`) picks at most three entry ids. Code copies those entries in source order, with the lead-in once ahead of the entries it governs. SO 3's later subclauses have no lead-in. No pick withholds as `empty_draft`, too many as `bad_too_many_sentences`, an unknown or repeated id or an unreadable reply as `bad_malformed`, and a unit that cannot be cut cleanly as `fragment`.
+- The passage must pass the usual responsiveness check at its usual threshold. There is no claim check, redraft or last resort.
+- The served text is the passage in quotation marks followed by the usual citation, with each run of whitespace made one space. Its style is `quote`.
+
+Before serving, the pipeline and then the route each require that the text is exactly an allowed passage of that unit. The route accepts `quote` only for these units and nothing else for them. The citation check and the outside-authority check apply. The quote check cannot follow joined entries, so on this path exact equality stands in for it (`quoteCheckWithhold`). The route's backstops apply unchanged. `servedModel` is null when no draft call was made.
 
 ## Decision backend
 
@@ -37,7 +54,7 @@ Before the first decision of a question, one atomic step records the choice requ
 
 The pipeline fails closed. It never falls back to the earlier pipeline and never serves an unchecked draft.
 
-- An answer is served only for the unit the choice step returned, only when every sentence in it was accepted by a check against that unit, and only when the latest responsiveness check on exactly that text passed. A rebuild may keep earlier verdicts for unchanged sentences.
+- An answer is served only for the unit the choice step returned, only when every sentence in it was accepted by a check against that unit, and only when the latest responsiveness check on exactly that text passed. A rebuild may keep earlier verdicts for unchanged sentences. Quotations of quote-only units follow the rules above instead.
 - A decision or draft that fails with HTTP 500, 502, 503 or 504 is retried once (`lib/v13/retry.ts`). The retry is admitted like any attempt and starts only inside the limits for the question. A timeout, a network error, a 429, a billing signal, a safety or blocking code, any 4xx and a malformed reply are never retried. Only the route turns this retry on; a caller of `runPipeline` that retries by itself leaves it off.
 - A failed, malformed, timed-out or rate-limited decision, a missing provider key, missing corpus or invalid data all withhold, using the existing notices.
 - Calls, tokens and time per question are bounded in `ROUTE_LIMITS`. `ROUTE_DECISION_CEILING` is a fixed ceiling that an engine manifest cannot raise. The route's deadline applies to decisions too.

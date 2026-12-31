@@ -928,9 +928,9 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               answering: "Drafting answer",
               validating: "Checking claims against cited sources",
             };
+            // The corpus filter is ignored here, so none is reported as applied.
             const answered = await answerWithDecisionPipeline({
               question,
-              corpus: corpus ?? null,
               signal: activeSignal,
               deadlineAt: budgetDeadlineAt,
               generate: (draftRequest) => generate<unknown>({
@@ -956,7 +956,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 degraded: answered.retryable || releaseDegraded(),
                 ...(answered.retryable ? { retryable: true } : {}),
                 question,
-                corpus,
+                corpus: null,
                 latencyMs: Date.now() - started,
                 answerText: answered.answerText,
                 authorities: [],
@@ -974,7 +974,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               ok: true,
               degraded: releaseDegraded(),
               question,
-              corpus,
+              corpus: null,
               latencyMs: Date.now() - started,
               answerText: answered.answerText,
               authorities: citedAuthorities,

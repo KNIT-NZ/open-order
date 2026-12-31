@@ -75,12 +75,13 @@ test("serves through the existing response shape with the citation", async () =>
   assert.equal(r.seen[0].result.chosen, "SO 1");
 });
 
-test("a ruling is cited in its usual form, and a corpus filter applies", async () => {
+test("a ruling is cited in its usual form, and a corpus filter is ignored", async () => {
   const c = corpusFromRows([...rows(2), row("1/2", LAMPS, 5, "speakers_rulings")]);
-  const r = await ask({ deps: { loadCorpus: async () => c }, stub: { scores: { "1/2": 0.99 } }, body: { corpus: "speakers_rulings" } });
+  const r = await ask({ deps: { loadCorpus: async () => c }, stub: { scores: { "1/2": 0.99 } }, body: { corpus: "standing_orders" } });
   assert.equal(r.done.answerText, ANSWER + " [SR 1/2]");
+  assert.equal(r.done.corpus, null);
   assert.equal(r.done.authorities[0].documentCorpus, "speakers_rulings");
-  assert.equal(Object.keys(JSON.parse(r.calls[0].body.input).candidates).length, 1);
+  assert.equal(Object.keys(JSON.parse(r.calls[0].body.input).candidates).length, 3);
 });
 
 test("withheld answers use the existing notice", async () => {
