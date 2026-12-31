@@ -1,0 +1,217 @@
+/** The decision pipeline as the answer route runs it. Loaded only when the switch is on. */
+import { bundledCorpusEnabled } from "@/lib/corpus/selector";
+import { getAiCandidates } from "@/lib/ai/routes";
+import { reserveTesterModelAttempt } from "@/lib/ai/tester-admission";
+import type { AiGenerateJsonRequest, AiTask, ProviderAttempt } from "@/lib/ai/types";
+import { AI_UNAVAILABLE_NOTICE, FALLBACK_NOTICE } from "@/lib/open-order/status-line";
+import type { ProceduralSearchResult } from "@/lib/procedural-search";
+import { buildIndex, findCandidates, type CandidateIndex } from "./candidates";
+import { DRAFT_PROVIDER, ROUTE_LAST_RESORT, ROUTE_LIMITS, pipelineConfig, type PipelineConfig, type PipelineLimits } from "./config";
+import { readCorpus, type CorpusRow, type LoadedCorpus } from "./corpus";
+import { selectedBackend } from "./backend";
+import { openBackend } from "./decision";
+import { loadDescriptions } from "./descriptions";
+import { pipelineDiagnostics, type PipelineDiagnostics } from "./diagnostics";
+import { failedOutcome, runPipeline, type PipelineStage } from "./pipeline";
+import { citationAttached } from "./serve-checks";
+import { decisionPipelineEnabled } from "./switch";
+import type { Candidate, CorpusName, CorpusUnit, DecisionBackend, DecisionBackendSpec, Descriptions, DraftRequest, EngineRun, PipelineOutcome } from "./types";
+
+export type Ranker<I = unknown> = {
+  buildIndex(units: CorpusUnit[], descriptions: Descriptions): I;
+  findCandidates(index: I, question: string): Candidate[];
+};
+
+export type PreparedCorpus = { corpus: LoadedCorpus; units: Map<string, CorpusUnit>; find: (question: string) => Candidate[] };
+
+export function prepareCorpus<I>(corpus: LoadedCorpus, descriptions: Descriptions, ranker: Ranker<I>): PreparedCorpus {
+  const index = ranker.buildIndex(corpus.units, descriptions);
+  return { corpus, units: new Map(corpus.units.map((u) => [u.label, u])), find: (q) => ranker.findCandidates(index, q) };
+}
+
+const filled = (v: unknown) => typeof v === "string" && v.trim() !== "";
+
+/**
+ * The ranker degrades silently when data is missing, so refuse an incomplete index: any skipped unit,
+ * any live unit without a description, any description without a unit, or units lacking the order and
+ * metadata the ranker relies on.
+ */
+export function checkedIndex(units: CorpusUnit[], descriptions: Descriptions): CandidateIndex {
+  const index = buildIndex(units, descriptions);
+  const s = index.stats;
+  if (s.skipped !== 0 || s.units !== units.length || s.live <= 0) throw new Error("candidates_units_skipped");
+  if (s.undescribed !== 0 || s.described < s.live || s.orphanDescriptions !== 0) throw new Error("candidates_descriptions_mismatch");
+  if (units.some((u) => typeof u.ordinal !== "number" || !Number.isFinite(u.ordinal))) throw new Error("candidates_ordinal_missing");
+  const rulings = units.filter((u) => u.corpus === "speakers_rulings");
+  const orders = units.filter((u) => u.corpus === "standing_orders");
+  if (rulings.some((u) => !filled(u.metadata?.sectionHeading) || !filled(u.metadata?.chapterTitle))
+    || (orders.length > 0 && !orders.some((u) => filled(u.metadata?.partHeading) || filled(u.metadata?.appendix)))) throw new Error("candidates_metadata_missing");
+  return index;
+}
+
+export const installedRanker: Ranker<CandidateIndex> = { buildIndex: checkedIndex, findCandidates };
+
+/** Seams for tests and in-process observers. The app entry passes none. */
+export type DecisionPipelineDeps = {
+  fetch?: typeof fetch;
+  loadCorpus?: () => Promise<LoadedCorpus>;
+  loadDescriptions?: () => Descriptions;
+  ranker?: Ranker;
+  backend?: DecisionBackendSpec;
+  config?: PipelineConfig;
+  engine?: EngineRun;
+  limits?: Partial<PipelineLimits>;
+  retryDelayMs?: number;
+  observe?: (outcome: PipelineOutcome) => void;
+};
+
+let cache: { source: string; ready: Promise<PreparedCorpus> } | null = null;
+export function resetDecisionPipelineCacheForTest(): void { cache = null; }
+
+class Setup extends Error { constructor(readonly kind: "corpus_unavailable" | "data_invalid") { super(kind); } }
+
+async function build(deps: DecisionPipelineDeps): Promise<PreparedCorpus> {
+  let corpus: LoadedCorpus;
+  try { corpus = await (deps.loadCorpus ?? readCorpus)(); if (!corpus?.units?.length) throw new Error("empty"); }
+  catch { throw new Setup("corpus_unavailable"); }
+  if (!deps.ranker && corpus.dropped !== 0) throw new Setup("data_invalid");
+  try { return prepareCorpus(corpus, (deps.loadDescriptions ?? loadDescriptions)(), deps.ranker ?? installedRanker); }
+  catch { throw new Setup("data_invalid"); }
+}
+
+function prepared(deps: DecisionPipelineDeps): Promise<PreparedCorpus> {
+  if (deps.loadCorpus || deps.loadDescriptions || deps.ranker) return build(deps);
+  const source = bundledCorpusEnabled() ? "bundle" : "database";
+  if (cache?.source === source) return cache.ready;
+  const entry = { source, ready: build(deps) };
+  cache = entry;
+  entry.ready.catch(() => { if (cache === entry) cache = null; });
+  return entry.ready;
+}
+
+/** The request the measured pipeline sent. The caller owns retries. */
+export function draftCall(req: DraftRequest): AiGenerateJsonRequest {
+  return { task: req.task as AiTask, systemInstruction: req.systemInstruction, prompt: req.prompt, temperature: req.temperature ?? 0, retryOwned: true };
+}
+
+function searchResult(row: CorpusRow, rank: number): ProceduralSearchResult {
+  const path = Array.isArray(row.path) ? row.path.map(String) : [];
+  return {
+    sectionId: row.section_id, sectionKey: row.section_key, citationLabel: row.citation_label ?? "", heading: row.heading,
+    path, pathText: path.join(" > "), documentSlug: row.document_slug, documentTitle: row.document_title, documentCorpus: row.document_corpus,
+    sourceUrl: row.source_url, sourceAnchor: row.source_anchor, rank, sectionRank: 0, pathRank: 0, bodyRank: 0, chunkRank: null,
+    clusterSupportCount: 0, sectionContent: row.content ?? "",
+    matchSignals: { exactSectionKeyMatch: false, exactCitationMatch: false, exactHeadingMatch: false, headingPhraseMatch: false, bodyPhraseMatch: false, pathPhraseMatch: false },
+  };
+}
+
+export type RouteAnswer = {
+  served: boolean;
+  partial: boolean;
+  retryable: boolean;
+  answerText: string;
+  fallbackCode: string;
+  authorities: ProceduralSearchResult[];
+  diagnostics: PipelineDiagnostics;
+};
+
+function fallbackFor(o: PipelineOutcome): { code: string; unavailable: boolean } {
+  const f = o.failure;
+  if (f) {
+    if (f.kind === "invalid_question") return { code: "no_authority_selected", unavailable: false };
+    if (f.kind === "budget" && f.stage !== "choice") return { code: "validation_rejected", unavailable: false };
+    if (f.kind === "budget") return { code: "no_authority_selected", unavailable: false };
+    return { code: f.stage === "draft" ? "drafting_unavailable" : f.stage === "check" ? "validation_unavailable" : "planning_unavailable", unavailable: true };
+  }
+  const { stage, reason } = o.result;
+  if (stage === "search" || stage === "choice") return { code: "no_authority_selected", unavailable: false };
+  if (reason === "empty_draft") return { code: "empty_draft", unavailable: false };
+  if (reason === "not_responsive") return { code: "not_responsive", unavailable: false };
+  return { code: "validation_rejected", unavailable: false };
+}
+
+export type RouteContext = {
+  question: string;
+  corpus: CorpusName | null;
+  signal?: AbortSignal;
+  deadlineAt: number;
+  generate: (request: AiGenerateJsonRequest) => Promise<unknown>;
+  onStage: (stage: PipelineStage) => void;
+  onAttempt?: (attempt: ProviderAttempt) => void;
+  onRetry?: () => void;
+};
+
+export async function answerWithDecisionPipeline(ctx: RouteContext, deps: DecisionPipelineDeps = {}): Promise<RouteAnswer> {
+  const started = Date.now();
+  const withheld = (o: PipelineOutcome, diagnostics = pipelineDiagnostics(o), code?: string): RouteAnswer => {
+    const f = code ? { code, unavailable: false } : fallbackFor(o);
+    return { served: false, partial: false, retryable: f.unavailable, answerText: f.unavailable ? AI_UNAVAILABLE_NOTICE : FALLBACK_NOTICE, fallbackCode: f.code, authorities: [], diagnostics };
+  };
+  const early = (kind: Parameters<typeof failedOutcome>[0]) => { const o = failedOutcome(kind); deps.observe?.(o); return withheld(o); };
+
+  if (!decisionPipelineEnabled()) return early("disabled");
+  const limits: PipelineLimits = { ...ROUTE_LIMITS, ...deps.limits };
+  limits.totalMs = Math.max(0, Math.min(limits.totalMs, ctx.deadlineAt - started - 5000));
+  if (!ctx.question.trim() || ctx.question.length > limits.maxQuestionChars) return early("invalid_question");
+
+  let config: PipelineConfig;
+  let spec: DecisionBackendSpec;
+  try { spec = deps.backend ?? selectedBackend(); config = deps.config ?? pipelineConfig(spec.calibration); } catch { return early("data_invalid"); }
+
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  if (ctx.signal?.aborted) abort();
+  ctx.signal?.addEventListener("abort", abort, { once: true });
+  try {
+    let backend: DecisionBackend;
+    try {
+      const chain = getAiCandidates("answer.generate");
+      if (chain.length !== 1 || chain[0] !== DRAFT_PROVIDER) return early("not_configured");
+      const model = spec.model;
+      backend = openBackend(spec, {
+        fetchImpl: deps.fetch,
+        timeoutMs: limits.decisionTimeoutMs,
+        maxRequestTokens: limits.maxDecisionRequestTokens,
+        signal: controller.signal,
+        admit: () => reserveTesterModelAttempt(),
+        retryDelayMs: deps.retryDelayMs,
+        onAttempt: (outcome) => ctx.onAttempt?.({ model, outcome }),
+        onRetry: ctx.onRetry,
+      });
+    } catch { return early("not_configured"); }
+
+    ctx.onStage("retrieving");
+    let ready: PreparedCorpus;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      ready = await Promise.race([prepared(deps), new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Setup("corpus_unavailable")), limits.totalMs); })]);
+    } catch (e) { return early(e instanceof Setup ? e.kind : "corpus_unavailable"); }
+    finally { clearTimeout(timer); }
+
+    let candidates: Candidate[];
+    try {
+      candidates = ready.find(ctx.question);
+      if (!Array.isArray(candidates)) return early("data_invalid");
+      if (ctx.corpus) candidates = candidates.filter((c) => !ready.units.has(c?.label) || ready.units.get(c.label)!.corpus === ctx.corpus);
+    } catch { return early("data_invalid"); }
+
+    const perQuestion = deps.limits?.maxDecisions ?? Math.max(limits.maxDecisions, config.engine.worstCase.decisions);
+    const outcome = await runPipeline({ question: ctx.question, candidates, unit: (l) => ready.units.get(l) }, {
+      backend,
+      draft: (req) => ctx.generate({ ...draftCall(req), signal: controller.signal }),
+      config, engine: deps.engine, lastResort: ROUTE_LAST_RESORT,
+      limits: { ...limits, maxDecisions: perQuestion, totalMs: Math.max(0, limits.totalMs - (Date.now() - started)) },
+      signal: controller.signal, onStage: ctx.onStage, observe: deps.observe,
+    });
+    const r = outcome.result;
+    if (outcome.failure || !r.served || r.style !== "plain") return withheld(outcome);
+    const row = r.chosen ? ready.corpus.rows.get(r.chosen) : undefined;
+    if (!row || !r.chosen || !citationAttached(r.answer, r.chosen, row.content ?? "")) {
+      return withheld(outcome, pipelineDiagnostics(outcome, { code: "invalid_citation" }), "invalid_citations");
+    }
+    return { served: true, partial: r.state !== "served", retryable: false, answerText: r.answer, fallbackCode: "none", authorities: [searchResult(row, r.p ?? 0)], diagnostics: pipelineDiagnostics(outcome) };
+  } finally {
+    controller.abort();
+    ctx.signal?.removeEventListener("abort", abort);
+  }
+}

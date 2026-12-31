@@ -108,6 +108,9 @@ import { buildP807Exchange } from "@/lib/p807cq/q04-prompt";
 import { claimSupportRouteLines, verifierUnits } from "@/lib/open-order/claim-support-input";
 import { searchProceduralAuthorities } from "@/lib/procedural-search";
 import { createRequestSearch, mapOrdered } from "@/lib/request-search.js";
+import { decisionPipelineEnabled } from "@/lib/v13/switch";
+import type { DecisionPipelineDeps } from "@/lib/v13/service";
+import type { PipelineDiagnostics } from "@/lib/v13/diagnostics";
 import { canonicalCitationBrackets } from "@/lib/citations/canonical-brackets";
 import { stripNonIdentifierBracketLabels } from "@/lib/citations/bracket-labels";
 import { applyStructuredHedge, assessCitations, isNumberRangeBracket, rewriteByGrammar } from "@/lib/citations/grammar";
@@ -242,6 +245,8 @@ type AnswerRouteDeps = {
   loadHybridCorpusIndex?: typeof loadHybridCorpusIndex;
   loadHeadings?: () => Promise<string[]>;
   loadEditionFacts?: () => Promise<EditionFacts>;
+  /** Seams for the decision pipeline. Read only when its switch is on. */
+  decisionPipeline?: DecisionPipelineDeps;
   /**
    * Claim-support check of the exact text about to be served. Off when absent: no environment variable or
    * setting turns it on, and the app entry passes no dependencies. When present, a failing verdict withholds
@@ -665,6 +670,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
         recoveryRan: boolean;
       } | null = null;
       let hybridRetrievalReport: HybridRetrievalReport | null = null;
+      let decisionPipelineTrace: PipelineDiagnostics | null = null;
       const noteClaimRemovals = (codes: readonly string[]) => {
         for (const code of codes) {
           if (!/^[a-z0-9_]{1,40}$/.test(code)) continue;
@@ -771,6 +777,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               ? { groqTrimmedUnits: groqAdjudicationFit.trimmedUnits, groqRefusalClass: groqAdjudicationFit.refusalClass }
               : {}),
           },
+          ...(decisionPipelineTrace ? { decisionPipeline: { ...decisionPipelineTrace } } : {}),
           ...(citeTargetTrace ? { citeTarget: browserCiteTargetMonitor(citeTargetTrace, event === "done" && answerServed()) } : {}),
           shownAuthorities: {
             count: shown.length,
@@ -901,6 +908,75 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
           });
 
         try {
+          if (decisionPipelineEnabled()) {
+            // The decision pipeline answers alone. Nothing below this block runs, whatever the outcome.
+            const { answerWithDecisionPipeline } = await import("@/lib/v13/service");
+            const stageLabels = {
+              retrieving: "Retrieving authorities",
+              selecting: "Qualifying procedural evidence",
+              answering: "Drafting answer",
+              validating: "Checking claims against cited sources",
+            };
+            const answered = await answerWithDecisionPipeline({
+              question,
+              corpus: corpus ?? null,
+              signal: activeSignal,
+              deadlineAt: budgetDeadlineAt,
+              generate: (draftRequest) => generate<unknown>({
+                ...draftRequest,
+                budgetDeadlineAt,
+                groqQuestionBudget,
+                onProviderRetry: noteRetry,
+                onProviderAttempt: (attempt) => recordAttempt(draftRequest.task, attempt),
+                onProviderAttemptStart: beginAttempt,
+              }),
+              onStage: (key) => send("stage", { key, label: stageLabels[key] }),
+              onAttempt: (attempt) => recordAttempt("decision", attempt),
+              onRetry: noteRetry,
+            }, deps.decisionPipeline);
+            decisionPipelineTrace = answered.diagnostics;
+            editionFacts = await editionFactsPromise;
+            if (!answered.served) {
+              outcomeState.fallbackCode = answered.fallbackCode;
+              outcomeState.abstained = true;
+              send("answer_delta", { text: answered.answerText });
+              send(markOperationalTerminal("done"), {
+                ok: true,
+                degraded: answered.retryable || releaseDegraded(),
+                ...(answered.retryable ? { retryable: true } : {}),
+                question,
+                corpus,
+                latencyMs: Date.now() - started,
+                answerText: answered.answerText,
+                authorities: [],
+                fallbackReason: answered.fallbackCode,
+              });
+              return;
+            }
+            scopeCheckPack = answered.authorities;
+            const citedAuthorities = buildAuthorityPayload(answered.authorities).map((item) => ({ ...item, unconfirmed: false }));
+            citationList = (answerText: string) => authoritiesReferencedByAnswer(answerText, citedAuthorities);
+            outcomeState.settlement = "supported";
+            if (answered.partial) noteCheckedWithholding();
+            send("answer_delta", { text: answered.answerText });
+            send(markOperationalTerminal("done"), {
+              ok: true,
+              degraded: releaseDegraded(),
+              question,
+              corpus,
+              latencyMs: Date.now() - started,
+              answerText: answered.answerText,
+              authorities: citedAuthorities,
+              rewriteNote: null,
+              pruneNote: null,
+              claimValidationNote: null,
+              recoveryAttempts: [],
+              evidenceGaps: [],
+              missingRequiredSlots: [],
+            });
+            return;
+          }
+
           send("stage", {
             key: "planning",
             label: "Planning retrieval",

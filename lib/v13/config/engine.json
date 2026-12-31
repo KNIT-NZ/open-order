@@ -1,0 +1,13 @@
+{
+ "name": "plain-1",
+ "redraftModes": [
+  "current"
+ ],
+ "lastResort": [
+  "off"
+ ],
+ "worstCase": {
+  "drafts": 2,
+  "decisions": 9
+ }
+}

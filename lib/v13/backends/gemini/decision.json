@@ -1,0 +1,96 @@
+{
+ "version": "v13-1",
+ "status": "final",
+ "choice": {
+  "choose_if_governs_at_least": 0.7,
+  "shuffle": true,
+  "max_chars": 1350,
+  "chunk": 40,
+  "relation_top_k": 0,
+  "context": "You are checking sources for a question about New Zealand parliamentary procedure. Judge each candidate source only from its own text, heading and path. Do not rely on outside knowledge.",
+  "governs": {
+   "type": "noul",
+   "instructions": "Does candidate {c} govern the question, so that its own text answers the question?",
+   "criteria": {
+    "true_description": "Its text sets the rule or practice that answers the question, even if subject to conditions, and including by forbidding the act or giving the same act to another holder.",
+    "false_description": "It is about a neighbouring subject, another procedure, actor or forum, only shares words, or only adds background or a side condition."
+   }
+  },
+  "governs_score": {
+   "q": "governs",
+   "invert": false
+  },
+  "relation": {
+   "type": "choice",
+   "instructions": "How does candidate {c} bear on the act or matter asked about in the question?",
+   "criteria": {
+    "permits": "Allows the asked actor to do the act, with or without conditions, or allows it without naming who.",
+    "requires": "Obliges the asked actor to do the act, or states as rule or practice that the act is done.",
+    "forbids": "Prohibits, prevents or discourages the act.",
+    "other_holder": "Gives this same act in the same setting to a different person or body.",
+    "condition_or_consequence": "States only a condition, limit, timing, manner or consequence of the act.",
+    "does_not_decide": "Does not bear on the asked act or matter."
+   }
+  },
+  "relation_map": {
+   "permits": "permits",
+   "requires": "requires",
+   "forbids": "forbids",
+   "other_holder": "other_holder",
+   "condition_or_consequence": "condition_or_consequence",
+   "does_not_decide": "states_rule"
+  }
+ },
+ "claim": {
+  "view": "unit",
+  "limb_field": "bound_passage",
+  "context": "You are checking drafted statements about New Zealand parliamentary procedure against the sources cited for them. These statements are often plain-language summaries written for a general reader. Judge each statement against only the sources cited for it. Other statements do not support it; use them and the question only to see what a pronoun or a word such as 'this' refers to. Where a following sentence is given with a statement, read it as part of that statement.",
+  "questions": {
+   "d": {
+    "type": "choice",
+    "instructions": "How well does statement {s} convey its cited sources?",
+    "criteria": {
+     "faithful": "It states the cited rule closely and completely, with the same actor, numbers, conditions, exceptions, scope, force and direction.",
+     "compression": "It shortens, reorders, joins or plainly rewords the cited rule, or leaves out framing, examples, separate rules or detail that does not bear on the point made, but a reader would still take away the same rule.",
+     "misleading": "A reader would take away a different rule: a changed or supplied actor, a changed number, a dropped or blurred condition, exception or caveat on the same act, conditions reduced to a vague pointer, widened or narrowed scope, changed force or direction, or something the sources do not say."
+    }
+   }
+  },
+  "score": {
+   "combine": "max",
+   "terms": [
+    {
+     "q": "d",
+     "sum": [
+      "misleading"
+     ]
+    }
+   ]
+  },
+  "accept_below": 0.2,
+  "reject_from": 0.65,
+  "aspects": {},
+  "design": "graded",
+  "single_threshold": 0.25,
+  "preceding_text": false
+ },
+ "responds": {
+  "with_claims": false,
+  "field": "answer",
+  "context": "You are checking whether an answer about New Zealand parliamentary procedure responds to the question asked. Judge only whether it responds, not whether it is correct.",
+  "question": {
+   "type": "noul",
+   "instructions": "Does the answer respond to the question?",
+   "criteria": {
+    "true_description": "It addresses the specific point asked and gives the reader an answer to it, directly or by stating the rule that settles it, even if the answer is partial or conditional.",
+    "false_description": "It is about a different point, procedure, actor or setting, or only gives related background without addressing what was asked."
+   }
+  },
+  "score": {
+   "q": "responds",
+   "invert": false
+  },
+  "accept_if_at_least": 0.6
+ },
+ "hooks": "hooks.mjs"
+}
