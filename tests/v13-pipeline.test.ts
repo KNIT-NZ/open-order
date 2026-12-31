@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "n
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { decisionPipelineEnabled } from "../lib/v13/switch";
-import { CHOICE_MODE, ROUTE_DECISION_CEILING, ROUTE_LAST_RESORT, ROUTE_LIMITS, buildPipelineConfig, pipelineConfig, routeDecisions } from "../lib/v13/config";
+import { CHOICE_MODE, REDRAFT_MODE, ROUTE_DECISION_CEILING, ROUTE_LAST_RESORT, ROUTE_LIMITS, buildPipelineConfig, pipelineConfig, routeDecisions } from "../lib/v13/config";
 import { emptyResult, engineCandidates, runPipeline, type PipelineDeps } from "../lib/v13/pipeline";
 import { DECISION_URL, createDecisionClient, readDecisionReply } from "../lib/v13/backends/gemini/client";
 import { estimateDecisionTokens, openBackend, spacedJson } from "../lib/v13/decision";
@@ -30,8 +30,10 @@ test("the switch is on only for exactly 1", () => {
   assert.equal(decisionPipelineEnabled({ OPEN_ORDER_DECISION_PIPELINE: "1" }), true);
 });
 
-test("defaults: staged choice, no last resort in the route, allow-list unchanged", () => {
-  assert.equal(CHOICE_MODE, "staged");
+test("defaults: full choice, v13 redraft, no last resort in the route, allow-list unchanged", () => {
+  assert.equal(CHOICE_MODE, "full");
+  assert.equal(REDRAFT_MODE, "v13");
+  assert.deepEqual(pipelineConfig(calibration()).engine.redraftModes, ["current", "v13"]);
   assert.equal(ROUTE_LAST_RESORT, "off");
   assert.deepEqual([...GEMINI_FREE_TIER_ALLOWLIST], ["gemini-3.5-flash-lite"]);
   assert.equal(pipelineConfig(calibration()).decision.choice.relation_top_k, 3);
@@ -51,15 +53,15 @@ test("serves a checked answer with its citation", async () => {
 
 test("staged choice stops early, or scores the rest", async () => {
   let d = stubDecide();
-  let o = await run({ decide: d.decide }, 20);
+  let o = await run({ decide: d.decide, choiceMode: "staged" }, 20);
   assert.equal(d.seen[0].labels.length, 8);
   assert.equal(o.choice?.stoppedEarly, true);
   d = stubDecide({ scores: { "SO 1": 0.98, "SO 2": 0.95, "SO 15": 0.99 } });
-  o = await run({ decide: d.decide }, 20);
+  o = await run({ decide: d.decide, choiceMode: "staged" }, 20);
   assert.deepEqual(d.seen.slice(0, 2).map((s) => s.labels.length), [8, 12]);
   assert.equal(o.result.chosen, "SO 15");
   d = stubDecide();
-  await run({ decide: d.decide, choiceMode: "full" }, 20);
+  await run({ decide: d.decide }, 20);
   assert.equal(d.seen[0].labels.length, 20);
   const p = pipelineConfig(calibration()).staged;
   assert.equal(stagedStops([0.97, 0.87], p), true);
@@ -69,7 +71,7 @@ test("staged choice stops early, or scores the rest", async () => {
 
 test("staged ties go to the earlier rank", async () => {
   for (const q of ["one question here", "another question here", "a third question"]) {
-    const o = await runPipeline({ ...input(20), question: q }, { backend: backendOf(stubDecide({ scores: { "SO 5": 0.8, "SO 12": 0.8 } }).decide), draft: stubDraft().draft });
+    const o = await runPipeline({ ...input(20), question: q }, { backend: backendOf(stubDecide({ scores: { "SO 5": 0.8, "SO 12": 0.8 } }).decide), draft: stubDraft().draft, choiceMode: "staged" });
     assert.equal(o.result.chosen, "SO 5");
   }
 });
@@ -237,6 +239,42 @@ test("the installed engine may serve after a redraft that adds no new sentence",
   assert.equal(o.failure, null); assert.equal(o.result.answer, core + " [SO 1]");
 });
 
+test("the default redraft rebuilds the whole answer and checks it again", async () => {
+  const log = "The warden keeps a written log of lamp oil in the tower.";
+  const fixed = "The warden may light the harbour lamps at dusk.";
+  const first = { limits: [], sentences: [{ parts: ["L1"], text: ANSWER, answers: true, carries: [] }, { parts: ["L3"], text: log, answers: false, carries: [] }] };
+  const again = (text: string, more: object = {}) => ({ faults: [{ sentence: "S1", fault: "loose", source_words: "may light" }], limits: [],
+    sentences: [{ parts: ["L1"], text, answers: true, carries: [] }, { parts: ["L3"], text: log, answers: false, carries: [] }], ...more });
+  const claim = (s: string) => (s === ANSWER ? 0.4 : 0.02);
+
+  const d = stubDecide({ claim }), g = stubDraft(first, again(fixed));
+  const o = await run({ decide: d.decide, draft: g.draft });
+  assert.equal(o.failure, null);
+  assert.equal(o.result.answer, fixed + " " + log + " [SO 1]");
+  assert.ok(JSON.parse(g.seen[1].prompt).earlier_draft);
+  assert.deepEqual(d.seen.map((s) => s.tag), ["choice", "relation", "claims", "responds", "claims", "responds"]);
+  assert.equal((o.result.v13 as { reused: number }).reused, 1);
+
+  const same = await run({ decide: stubDecide({ claim }).decide, draft: stubDraft(first, again(ANSWER)).draft });
+  assert.equal(same.result.served, false); assert.equal(same.result.reason, "unchanged");
+  const lost = await run({ decide: stubDecide({ claim }).decide, draft: stubDraft(first, again(fixed, { limits: [{ id: "Q1", part: "L2", limit: "Zebras graze beside quiet volcanoes." }] })).draft });
+  assert.equal(lost.result.served, false); assert.equal(lost.result.reason, "limit_unplaced");
+  const failed = await run({ decide: stubDecide({ claim, fail: (_t, n) => (n === 5 ? "unavailable" : null) }).decide, draft: stubDraft(first, again(fixed)).draft });
+  assert.equal(failed.result.served, false); assert.equal(failed.failure?.kind, "unavailable");
+});
+
+test("the last resort runs only when asked for", async () => {
+  const close = { sentences: [{ limb: "L1", text: "The warden may light the harbour lamps at dusk.", answers: true }] };
+  const claim = (s: string) => (s === ANSWER ? 0.9 : 0.02);
+  const off = stubDraft(DRAFT, DRAFT, close);
+  const a = await run({ decide: stubDecide({ claim }).decide, draft: off.draft });
+  assert.equal(a.result.served, false); assert.equal(a.result.lastResort, undefined); assert.equal(off.seen.length, 2);
+  const b = await run({ decide: stubDecide({ claim }).decide, draft: stubDraft(DRAFT, DRAFT, close).draft, lastResort: "shadow" });
+  assert.equal(b.failure, null); assert.equal(b.result.served, false);
+  assert.equal(b.result.lastResort?.passed, true);
+  assert.equal(b.lastResortUsage?.drafts, 1);
+});
+
 test("fitted thresholds come from the backend, and a backend without them does not open", async () => {
   const { thresholds, ...bare } = calibration();
   assert.ok(thresholds.diagnose);
@@ -352,7 +390,7 @@ test("another backend brings its own thresholds and staged policy", async () => 
   assert.equal((await run({ decide: stubDecide({ scores }).decide }, 20)).result.reason, "none_chosen");
 
   const d = stubDecide({ scores, claim: () => 0.3 });
-  const o = await run({ backend: make(d.decide, (c) => { c.claim.accept_below = 0.5; }) }, 20);
+  const o = await run({ backend: make(d.decide, (c) => { c.claim.accept_below = 0.5; }), choiceMode: "staged" }, 20);
   assert.equal(o.result.answer, ANSWER + " [SO 1]");
   assert.equal(d.seen[0].labels.length, 4);
   assert.equal(o.choice?.stoppedEarly, true);

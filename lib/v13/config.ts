@@ -4,9 +4,9 @@ import { validate, validateStaged, withVariant, type ResolvedConfig, type Staged
 import type { AiProviderId } from "@/lib/ai/types";
 import type { ChoiceMode, DecisionCalibration, EngineManifest, LastResortMode, RedraftMode } from "./types";
 
-/** How candidates are scored. Change this one constant to score the whole list at once. */
-export const CHOICE_MODE: ChoiceMode = "staged";
-export const REDRAFT_MODE: RedraftMode = "current";
+/** How candidates are scored. Change this one constant to "staged" to score the list in stages. */
+export const CHOICE_MODE: ChoiceMode = "full";
+export const REDRAFT_MODE: RedraftMode = "v13";
 /** The route never serves or tries a last-resort draft. */
 export const ROUTE_LAST_RESORT: LastResortMode = "off";
 

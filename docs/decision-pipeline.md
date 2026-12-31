@@ -9,9 +9,9 @@ An alternative way of answering a question, behind one switch. It is off by defa
 ## Steps
 
 1. **Candidates.** `lib/v13/candidates.ts` ranks corpus units for the question and returns at most 40. Corpus units are read at runtime from the database, or from the bundled snapshot when that is selected. The index is built once per process. It ranks on unit text, headings, paths, order, metadata and the descriptions below. An incomplete index (a skipped unit, a unit without a description, a description without a unit, or missing order or metadata) withholds. So does any corpus whose digest differs from `corpusSha256` in `data/v13/expected.json`. The digest covers each unit's label, heading, path, order, text and the metadata the ranker reads. A mismatch is remembered for ten minutes. After a corpus change, rebuild the descriptions and update both pins.
-2. **Choice.** A decision model scores the candidates and picks at most one. With `CHOICE_MODE` in `lib/v13/config.ts` set to `"staged"` (the default), the first 8 are scored and the rest only when no candidate is clearly ahead. `"full"` scores all of them in one request.
+2. **Choice.** A decision model scores the candidates and picks at most one. With `CHOICE_MODE` in `lib/v13/config.ts` set to `"full"` (the default), all of them are scored in one request. With `"staged"`, the first 8 are scored and the rest only when no candidate is clearly ahead.
 3. **Draft.** `gemini-3.5-flash-lite` drafts plain sentences tied to parts of the chosen unit, through the existing `generateJson`.
-4. **Check.** The decision model checks each sentence against the unit and checks that the answer responds to the question. At most one redraft follows.
+4. **Check.** The decision model checks each sentence against the unit and checks that the answer responds to the question. At most one redraft follows. With `REDRAFT_MODE` set to `"v13"` (the default), the redraft rebuilds the whole answer from the source, and the rebuilt answer is checked again before it is served. The answer is withheld if the answering sentence fails or comes back unchanged, or if a limit is lost or left unplaced. `"current"` repairs only the refused sentences.
 
 Engine switches and limits are in `lib/v13/config/`. The drafting engine is plain JavaScript in `lib/v13/engine/`, called through `lib/v13/pipeline.ts`.
 
@@ -33,7 +33,7 @@ The pipeline fails closed. It never falls back to the earlier pipeline and never
 - A failed, malformed, timed-out or rate-limited decision, a missing provider key, missing corpus or invalid data all withhold, using the existing notices.
 - Calls, tokens and time per question are bounded in `ROUTE_LIMITS`. `ROUTE_DECISION_CEILING` is a fixed ceiling that an engine manifest cannot raise. The route's deadline and tester admission apply to decisions too.
 - The answer must end with the chosen unit's citation. The route's existing backstops on served text still apply.
-- A close-to-source last resort is never used by the route.
+- The close-to-source last resort in `lib/v13/engine/close.mjs` is never used by the route.
 
 ## Diagnostics
 
