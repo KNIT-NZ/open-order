@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { ADMISSION_KEY, ADMISSION_LUA } from "../lib/ai/admission-store";
 import { DECISION_ADMISSION as L, DECISION_ADMISSION_KEY, DECISION_ADMISSION_LUA, MemoryDecisionAdmissionStore, UpstashDecisionAdmissionStore, defaultDecisionAdmissionStore, questionAdmission, type DecisionAdmissionStore } from "../lib/v13/admission";
 import { selectedBackend } from "../lib/v13/backend";
-import { estimateDecisionTokens, openBackend } from "../lib/v13/decision";
+import { admissionCharge, estimateDecisionTokens, openBackend } from "../lib/v13/decision";
 import { calibration, stubFetch } from "./v13-fixtures";
 
 const ENV = ["OPEN_ORDER_DECISION_PIPELINE", "OPEN_ORDER_INFERENCE_MODE", "OPEN_ORDER_BUNDLED_CORPUS"];
@@ -134,6 +134,43 @@ test("a later decision waits briefly for room, inside the deadline", async () =>
   assert.deepEqual(c.slept, [4_000, 4_000]);
 });
 
+test("the first reservation waits briefly for room, or is refused at once", async () => {
+  const setup = async (left: number, deadline = 150_000) => {
+    const c = clock();
+    const mem = new MemoryDecisionAdmissionStore(c.now);
+    await mem.tryAdmit(1, 40_000);
+    c.t += L.minuteMs - left;
+    return { c, mem, admit: questionAdmission({ store: mem, deadlineAt: c.t + deadline, now: c.now, sleep: c.sleep }) };
+  };
+  const a = await setup(8_000);
+  await a.admit(12_000);
+  assert.deepEqual(a.c.slept, [8_001]);
+  // The held room counts from when it was taken.
+  a.c.t += L.minuteMs - 1_000;
+  await a.admit(1_000);
+  assert.equal(a.mem.usage().dayRequests, 1 + 1 + L.followUpRequests);
+
+  // One wait budget for the whole question.
+  const b = await setup(8_000);
+  await b.admit(12_000);
+  await b.mem.tryAdmit(1, L.minuteTokens - 12_000 - L.followUpTokens);
+  b.c.t += L.minuteMs - 4_000;
+  await assert.rejects(() => b.admit(9_000), no);
+  assert.deepEqual(b.c.slept, [8_001]);
+
+  for (const x of [await setup(L.maxWaitMs + 1), await setup(4_000, 5_000)]) {
+    await assert.rejects(() => x.admit(12_000), no);
+    assert.deepEqual(x.c.slept, []);
+    assert.equal(x.mem.usage().dayRequests, 1);
+  }
+
+  // Room taken by another question during the wait.
+  const c = clock();
+  const busy: DecisionAdmissionStore = { tryAdmit: async () => ({ admitted: false, waitMs: 6_000 }) };
+  await assert.rejects(() => questionAdmission({ store: busy, deadlineAt: c.t + 150_000, now: c.now, sleep: c.sleep })(100), no);
+  assert.deepEqual(c.slept, [6_000]);
+});
+
 test("held room lapses with the minute window", async () => {
   const c = clock();
   const { calls, store } = counted(new MemoryDecisionAdmissionStore(c.now));
@@ -173,9 +210,15 @@ test("openBackend admits every attempt with its estimate when the route owns ret
   const r = await b.decide("{}", qs, "t");
   assert.equal(r.requests, 1); assert.equal(r.transient, true); assert.equal(f.seen.length, 1);
   await Promise.all([b.decide("{}", qs, "t"), b.decide("{}", qs, "t")]);
-  assert.deepEqual(seen, [est, est, est]);
+  const scale = selectedBackend().admissionScale!;
+  assert.ok(scale > 0.8 && scale < 1);
+  const charged = Math.ceil(est * scale);
+  assert.deepEqual(seen, [charged, charged, charged]);
+  assert.equal(admissionCharge({}, 1_000), 1_000);
+  assert.equal(admissionCharge({ admissionScale: 0.5 }, 1_001), 501);
+  for (const bad of [0, -1, 1.5, NaN]) assert.throws(() => openBackend({ ...selectedBackend(), admissionScale: bad }, { apiKey: "k", admit, retryOwned: true }), /not_configured/);
 
-  // A backend that retries inside is charged for each send.
+  // A backend that retries inside is charged for each send, and one without a factor in full.
   seen.length = 0;
   const twice = openBackend({ model: "m", calibration: calibration(), estimateTokens: () => 7, open: (o) => async () => { await o.admit!(); await o.admit!(); return { ok: true, answers: {}, requests: 2 }; } }, { admit, retryOwned: true });
   await twice.decide("{}", qs, "t");

@@ -41,7 +41,7 @@ export type DecisionReply = {
   requests?: number;
   error?: string | null;
   status?: number;
-  /** Set by a backend opened with retryOwned: whether the failure was a passing one that may be retried. */
+  /** Set by a backend opened with retryOwned: whether the failure is a server error that may be retried. */
   transient?: boolean;
 };
 
@@ -65,6 +65,11 @@ type BackendBase = {
   model: string;
   calibration: DecisionCalibration;
   estimateTokens?: (body: { input: string; questions: DecisionQuestions }) => number;
+  /**
+   * Factor on the token estimate for the admission charge only, above 0 and at most 1. Absent means 1.
+   * The limits for one request and one question use the estimate unscaled.
+   */
+  admissionScale?: number;
 };
 
 /** A decision model ready to use, with the calibration that belongs to it. */
@@ -94,8 +99,8 @@ export type DecisionOpenOptions = {
 export type DecisionBackendSpec = BackendBase & { open: (options: DecisionOpenOptions) => Decide };
 
 export type DraftRequest = { task: string; systemInstruction: string; prompt: string; temperature?: number };
-/** Rejects with { kind: "parse" } for an unreadable reply. Any other rejection ends the question. 'signal' is given only when the pipeline owns retries. */
-export type Draft = (request: DraftRequest, signal?: AbortSignal) => Promise<unknown>;
+/** Rejects with { kind: "parse" } for an unreadable reply. Any other rejection ends the question. */
+export type Draft = (request: DraftRequest) => Promise<unknown>;
 
 export type ChoiceInfo = { mode: ChoiceMode; stoppedEarly: boolean; scores: Array<{ label: string; p: number }> };
 

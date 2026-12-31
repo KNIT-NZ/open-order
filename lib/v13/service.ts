@@ -10,7 +10,7 @@ import { buildIndex, findCandidates, type CandidateIndex } from "./candidates";
 import { CHOICE_MODE, DRAFT_PROVIDER, ROUTE_LAST_RESORT, ROUTE_LIMITS, pipelineConfig, routeDecisions, type PipelineConfig, type PipelineLimits } from "./config";
 import { corpusDigest, readCorpus, type CorpusRow, type LoadedCorpus } from "./corpus";
 import { selectedBackend } from "./backend";
-import { estimateDecisionTokens, openBackend } from "./decision";
+import { admissionCharge, estimateDecisionTokens, openBackend } from "./decision";
 import { CORPUS_PIN, loadDescriptions } from "./descriptions";
 import { pipelineDiagnostics, type PipelineDiagnostics } from "./diagnostics";
 import { engineCandidates, failedOutcome, runPipeline, type PipelineStage } from "./pipeline";
@@ -242,11 +242,12 @@ export async function answerWithDecisionPipeline(ctx: RouteContext, deps: Decisi
       // The ranker filters; this keeps any other unit out should a ranker not.
       if (ctx.corpus) candidates = candidates.filter((c) => !ready.units.has(c?.label) || ready.units.get(c.label)!.corpus === ctx.corpus);
     } catch { return early("data_invalid"); }
-    choice = () => choiceSize(config, ctx.question, candidates, ready.units, spec.estimateTokens ?? estimateDecisionTokens);
+    const estimateOf = spec.estimateTokens ?? estimateDecisionTokens;
+    choice = () => choiceSize(config, ctx.question, candidates, ready.units, (body) => admissionCharge(spec, estimateOf(body)));
 
     const outcome = await runPipeline({ question: ctx.question, candidates, unit: (l) => ready.units.get(l) }, {
       backend,
-      draft: (req, signal) => ctx.generate({ ...draftCall(req), signal: signal ?? controller.signal }),
+      draft: (req) => ctx.generate({ ...draftCall(req), signal: controller.signal }),
       retry: {
         decisionDelayMs: deps.retryDelayMs ?? ROUTE_RETRY.decisionDelayMs,
         draftDelayMs: deps.retryDelayMs ?? ROUTE_RETRY.draftDelayMs,

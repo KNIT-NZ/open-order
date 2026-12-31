@@ -71,13 +71,9 @@ export function createDecisionClient(options: DecisionClientOptions): Decide {
       });
       const text = await res.text();
       reply = readDecisionReply(res.status, text, questions);
-      if (options.retryOwned && !reply.ok) {
-        const transient = (reply.error === "unavailable" || res.status === 408) && reply.error !== "rate_limited" && retryableHttp("decision", res.status, text);
-        reply = { ...reply, ...(res.status === 408 && reply.error === "rejected" ? { error: "timeout" } : {}), transient };
-      }
+      if (options.retryOwned && !reply.ok) reply.transient = reply.error === "unavailable" && retryableHttp("decision", res.status, text);
     } catch {
       reply = { ok: false, answers: null, tokens: 0, requests: 1, error: timer.signal.aborted ? "timeout" : "unavailable", status: 0 };
-      if (options.retryOwned) reply.transient = !options.signal?.aborted;
     } finally {
       clearTimeout(t);
       options.signal?.removeEventListener("abort", abort);

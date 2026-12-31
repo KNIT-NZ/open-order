@@ -30,8 +30,8 @@ export type PipelineDeps = {
   /** In-process only. Receives the full outcome. */
   observe?: (outcome: PipelineOutcome) => void;
   /**
-   * Set only by the answer route. The pipeline then owns one retry of each decision and draft after a passing
-   * failure. Each attempt keeps its own time limit, and a retry starts only inside the limits for the question.
+   * Set only by the answer route. The pipeline then owns one retry of each decision and draft after HTTP 500,
+   * 502, 503 or 504. Each attempt keeps its own time limit, and a retry starts only inside the limits for the question.
    * A caller that retries by itself, such as the offline runner, leaves this out.
    */
   retry?: PipelineRetry;
@@ -182,7 +182,7 @@ export async function runPipeline(input: PipelineInput, deps: PipelineDeps): Pro
     try { return await bounded(() => backend.decide(text, questions, tag), limits.decisionTimeoutMs + retry!.admissionMs); }
     catch (e) {
       if (isHalt(e)) { if (!(e instanceof Bound)) halted = e; throw e; }
-      return { ok: false, error: "unavailable", requests: 1, tokens: 0, transient: false };
+      return { ok: false, error: "unavailable", requests: 1, tokens: 0 };
     }
   };
   const decideRetrying = async (text: string, questions: Parameters<Decide>[1], tag: string, estimate: number): Promise<DecisionReply> => {
@@ -218,18 +218,7 @@ export async function runPipeline(input: PipelineInput, deps: PipelineDeps): Pro
     return reply;
   };
 
-  /** One draft attempt under its own timer. A timeout of that attempt alone comes back as a timeout error. */
-  const attemptDraft = (req: Parameters<Draft>[0]): Promise<unknown> => {
-    const own = new AbortController();
-    const abort = () => own.abort();
-    deps.signal?.addEventListener("abort", abort, { once: true });
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const expired = new Promise<never>((_, reject) => {
-      if (Number.isFinite(limits.draftTimeoutMs)) timer = setTimeout(() => { reject(Object.assign(new Error("timeout"), { kind: "timeout" })); own.abort(); }, Math.max(0, limits.draftTimeoutMs));
-    });
-    return bounded(() => Promise.race([Promise.resolve().then(() => deps.draft(req, own.signal)), expired]), Infinity)
-      .finally(() => { clearTimeout(timer); own.abort(); deps.signal?.removeEventListener("abort", abort); });
-  };
+  const attemptDraft = (req: Parameters<Draft>[0]) => bounded(() => deps.draft(req), limits.draftTimeoutMs);
   const draftRetrying = async (req: Parameters<Draft>[0], size: number): Promise<unknown> => {
     try { return await attemptDraft(req); }
     catch (e) {
@@ -248,7 +237,7 @@ export async function runPipeline(input: PipelineInput, deps: PipelineDeps): Pro
     if (usage.draftChars + size > limits.maxDraftChars) stop("budget");
     usage.drafts++; usage.draftChars += size; calls++;
     stage = "draft"; show("answering");
-    try { return await (retry ? draftRetrying(req, size) : bounded(() => deps.draft(req), limits.draftTimeoutMs)); }
+    try { return await (retry ? draftRetrying(req, size) : attemptDraft(req)); }
     catch (e) {
       if (isHalt(e)) { if (!(e instanceof Bound)) halted = e; throw e; }
       const kind = (e as Marked | null)?.kind;

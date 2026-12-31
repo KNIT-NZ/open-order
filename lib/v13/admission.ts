@@ -16,10 +16,10 @@ export const DECISION_ADMISSION = Object.freeze({
   minuteTokens: 45_000,
   minuteRequests: 60,
   dayRequests: 6_000,
-  /** Room held with the choice request for the usual follow-up: the relation, one claim check, one responsiveness check. */
+  /** Room held with the choice request for the usual follow-up: the relation, one claim check, one responsiveness check. In charged tokens. */
   followUpRequests: 3,
-  followUpTokens: 3_500,
-  /** Longest total wait for room in the minute window, over all later decisions of one question. */
+  followUpTokens: 3_200,
+  /** Longest total wait for room in the minute window, over all decisions of one question. */
   maxWaitMs: 10_000,
   /** Time that must remain after a wait. */
   afterWaitMs: 2_000,
@@ -180,10 +180,10 @@ export type QuestionAdmissionOptions = {
 /**
  * Admission for the decisions of one question. Call it once for every attempt.
  *
- * The first attempt records, in one step, the choice request and room for the usual follow-up checks, or is
- * refused at once. Later attempts draw on that room while it lasts and while it is still inside the minute
- * window. After that each attempt is admitted on its own, and may wait briefly for room in the minute window.
- * Unused room is not given back.
+ * The first attempt records, in one step, the choice request and room for the usual follow-up checks. Later
+ * attempts draw on that room while it lasts and while it is still inside the minute window. After that each
+ * attempt is admitted on its own. Any admission may wait briefly for room in the minute window; when room
+ * will not free in that time it is refused at once. Unused room is not given back.
  */
 export function questionAdmission(o: QuestionAdmissionOptions): (tokens?: number) => Promise<void> {
   const now = o.now ?? Date.now;
@@ -205,6 +205,19 @@ export function questionAdmission(o: QuestionAdmissionOptions): (tokens?: number
     throw new NotAdmitted();
   };
 
+  /** Records the charge, waiting briefly for room. Returns the time before the admitted call. */
+  const take = async (requests: number, tokens: number): Promise<number> => {
+    for (;;) {
+      const at = now();
+      const v = await ask(requests, tokens);
+      if (v.admitted) return at;
+      const wait = v.waitMs;
+      if (wait === null || wait > waitLeft || o.deadlineAt - now() - wait < L.afterWaitMs) throw new NotAdmitted();
+      waitLeft -= wait;
+      await sleep(wait, o.signal);
+    }
+  };
+
   const one = async (estimate: number | undefined): Promise<void> => {
     usable();
     if (typeof estimate !== "number" || !Number.isFinite(estimate) || estimate < 0) throw new NotAdmitted();
@@ -212,17 +225,14 @@ export function questionAdmission(o: QuestionAdmissionOptions): (tokens?: number
 
     if (state === "new") {
       let choice = { requests: 1, tokens };
-      let v: AdmissionVerdict;
-      const at = now();
-      let requests = 0, total = 0;
+      let at = 0, requests = 0, total = 0;
       try {
         const c = o.choice?.();
         if (c && Number.isInteger(c.requests) && c.requests >= 1 && Number.isFinite(c.tokens)) choice = { requests: c.requests, tokens: Math.max(tokens, Math.ceil(c.tokens)) };
         requests = choice.requests + L.followUpRequests;
         total = choice.tokens + L.followUpTokens;
-        v = await ask(requests, total);
+        at = await take(requests, total);
       } catch { state = "closed"; throw new NotAdmitted(); }
-      if (!v.admitted) { state = "closed"; throw new NotAdmitted(); }
       held = { requests: requests - 1, tokens: total - tokens, at };
       state = "open";
       usable();
@@ -235,14 +245,8 @@ export function questionAdmission(o: QuestionAdmissionOptions): (tokens?: number
     }
     // Once an attempt goes past the held room, what is left of it is dropped.
     held = { requests: 0, tokens: 0, at: 0 };
-    for (;;) {
-      const v = await ask(1, tokens);
-      if (v.admitted) { usable(); return; }
-      const wait = v.waitMs;
-      if (wait === null || wait > waitLeft || o.deadlineAt - now() - wait < L.afterWaitMs) throw new NotAdmitted();
-      waitLeft -= wait;
-      await sleep(wait, o.signal);
-    }
+    await take(1, tokens);
+    usable();
   };
 
   // One attempt at a time, so two attempts cannot share the same room.

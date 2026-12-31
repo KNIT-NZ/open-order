@@ -46,7 +46,7 @@ export function bindBackend(spec: Omit<DecisionBackendSpec, "open">, decide: Dec
  * backend does itself; a backend that calls admit again for a retry is charged again.
  * 'config' is for a caller that has already built the config from this backend's calibration.
  * With 'retryOwned', as the answer route opens it, the bundled corpus must be on and every attempt, retries
- * included, is admitted with its token estimate.
+ * included, is admitted with its token estimate, scaled by the backend's admissionScale.
  */
 export function openBackend(spec: DecisionBackendSpec, options: DecisionOpenOptions = {}, config?: PipelineConfig): DecisionBackend {
   if (!decisionPipelineEnabled()) throw new DecisionClientError("disabled");
@@ -64,8 +64,16 @@ export function openBackend(spec: DecisionBackendSpec, options: DecisionOpenOpti
   });
 }
 
+/** Tokens charged to admission for a request of 'estimate' tokens. */
+export function admissionCharge(spec: Pick<DecisionBackendSpec, "admissionScale">, estimate: number): number {
+  const scale = spec.admissionScale ?? 1;
+  return scale === 1 ? estimate : Math.ceil(estimate * scale);
+}
+
 function openOwned(spec: DecisionBackendSpec, options: DecisionOpenOptions, admit: (tokens?: number) => Promise<void>): DecisionBackend {
   if (!bundledCorpusEnabled()) throw new DecisionClientError("not_configured");
+  const scale = spec.admissionScale ?? 1;
+  if (typeof scale !== "number" || !(scale > 0 && scale <= 1)) throw new DecisionClientError("not_configured");
   const estimateOf = spec.estimateTokens ?? estimateDecisionTokens;
   const charge = async (tokens: number) => {
     if (!bundledCorpusEnabled() || !testerModeEnabled() || !Number.isFinite(tokens) || tokens < 0) throw new Error("not_admitted");
@@ -82,7 +90,7 @@ function openOwned(spec: DecisionBackendSpec, options: DecisionOpenOptions, admi
   const one: Decide = async (input, questions, tag) => {
     if (options.signal?.aborted) return { ok: false, answers: null, tokens: 0, requests: 0, error: "timeout", status: 0 };
     let tokens: number;
-    try { tokens = estimateOf({ input, questions }); await charge(tokens); }
+    try { tokens = admissionCharge(spec, estimateOf({ input, questions })); await charge(tokens); }
     catch { return { ok: false, answers: null, tokens: 0, requests: 0, error: "not_admitted", status: 0 }; }
     if (options.signal?.aborted) return { ok: false, answers: null, tokens: 0, requests: 0, error: "timeout", status: 0 };
     current = { tokens, prepaid: true };

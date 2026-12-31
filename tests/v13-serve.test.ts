@@ -71,11 +71,12 @@ function flaky(tag: string, times: number, fail: (i: RequestInit) => Response | 
   return { fetch: f, tries: () => n, all: () => all };
 }
 const passing: Array<[string, (i: RequestInit) => Response | Promise<Response>]> = [
-  ...[408, 500, 502, 503, 504].map((s): [string, () => Response] => [String(s), () => httpError(s)]),
-  ["network", () => { throw new TypeError("fetch failed"); }],
-  ["timeout", hang],
+  ...[500, 502, 503, 504].map((s): [string, () => Response] => [String(s), () => httpError(s)]),
 ];
-const lasting: Array<[string, () => Response]> = [
+const lasting: Array<[string, (i: RequestInit) => Response | Promise<Response>]> = [
+  ["408", () => httpError(408)], ["network", () => { throw new TypeError("fetch failed"); }], ["timeout", hang],
+  ["safety in 500", () => httpError(500, "x", "safety")], ["blocked in 503", () => httpError(503, "x", "content_blocked")],
+  ["safety reason in 500", () => json(500, { error: { code: 500, status: "INTERNAL", message: "x", details: [{ reason: "SAFETY" }] } })],
   ["429", () => httpError(429)], ["400", () => httpError(400)], ["402", () => httpError(402)], ["403", () => httpError(403)], ["501", () => httpError(501)],
   ["quota in 503", () => httpError(503, "x", 503, "RESOURCE_EXHAUSTED")], ["billing in 503", () => httpError(503, "Enable billing for this project")],
   ["malformed", () => json(200, "not json")],
@@ -122,11 +123,11 @@ test("no decision is sent without the store or with the bundled corpus off", asy
   assert.equal(f.seen.length, 0);
 });
 
-test("a passing decision failure is retried once and admitted", async () => {
+test("a server error on a decision is retried once and admitted", async () => {
   for (const [name, fail] of passing) {
     const f = flaky("choice", 1, fail);
     let admitted = 0;
-    const r = await ask({ deps: { fetch: f.fetch, admit: async () => { admitted++; }, limits: { decisionTimeoutMs: name === "timeout" ? 30 : 5_000 } } });
+    const r = await ask({ deps: { fetch: f.fetch, admit: async () => { admitted++; } } });
     assert.equal(r.done.answerText, ANSWER + " [SO 1]", name);
     assert.equal(f.tries(), 2, name); assert.equal(admitted, 5, name);
     assert.equal(r.trace.decisions, 5, name); assert.equal(r.done.providerRetries, 1, name);
@@ -141,13 +142,13 @@ test("a passing decision failure is retried once and admitted", async () => {
   const slow = flaky("choice", 9, hang);
   const t = await ask({ deps: { fetch: slow.fetch, limits: { decisionTimeoutMs: 20 } } });
   withheld(t, "planning_unavailable", AI_UNAVAILABLE_NOTICE);
-  assert.equal(t.trace.code, "timeout"); assert.equal(slow.tries(), 2);
+  assert.equal(t.trace.code, "timeout"); assert.equal(slow.tries(), 1);
 });
 
 test("other decision failures are not retried", async () => {
   for (const [name, fail] of [...lasting, ["missing", () => json(200, { answers: {} })] as [string, () => Response]]) {
     const f = flaky("choice", 9, fail);
-    const r = await ask({ deps: { fetch: f.fetch } });
+    const r = await ask({ deps: { fetch: f.fetch, limits: { decisionTimeoutMs: name === "timeout" ? 20 : 5_000 } } });
     withheld(r, "planning_unavailable", AI_UNAVAILABLE_NOTICE);
     assert.equal(f.tries(), 1, name); assert.equal(r.done.providerRetries, 0, name);
   }
@@ -164,6 +165,14 @@ test("a decision retry stays inside the limits for the question", async () => {
   const c = flaky("choice", 9, () => httpError(503));
   withheld(await ask({ deps: { fetch: c.fetch, retryDelayMs: 5_000, limits: { totalMs: 2_000 } } }), "planning_unavailable", AI_UNAVAILABLE_NOTICE);
   assert.equal(c.tries(), 1);
+  // The limits for one question use the unscaled estimate.
+  const d = flaky("choice", 9, () => httpError(503));
+  const scaled = { ...probe, admissionScale: 0.5 };
+  const r = await ask({ deps: { fetch: d.fetch, backend: scaled, limits: { maxDecisionTokens: 900 } } });
+  assert.equal(r.trace.code, "budget"); assert.equal(d.tries(), 0);
+  const store = new MemoryDecisionAdmissionStore();
+  await ask({ deps: { fetch: stubFetch({ scores: {} }).fetch, backend: scaled, admissionStore: store } });
+  assert.equal(store.usage().minuteTokens, 500 + DECISION_ADMISSION.followUpTokens);
 });
 
 /** Drafting through the repository's own client in tester mode, with a stubbed drafting counter. */
@@ -175,10 +184,10 @@ function realDraft(script: (n: number, i: RequestInit) => Response | Promise<Res
 }
 const drafted = () => json(200, { candidates: [{ content: { parts: [{ text: JSON.stringify(DRAFT) }], role: "model" }, finishReason: "STOP" }] });
 
-test("a passing draft failure is retried once", async () => {
+test("a server error on a draft is retried once", async () => {
   for (const [name, fail] of passing) {
     const d = realDraft((n, i) => (n === 1 ? fail(i) : drafted()));
-    const r = await ask({ draft: d.draft, deps: { limits: { draftTimeoutMs: name === "timeout" ? 150 : 5_000 } } });
+    const r = await ask({ draft: d.draft });
     assert.equal(r.done.answerText, ANSWER + " [SO 1]", name);
     assert.equal(d.tries(), 2, name); assert.equal(d.slots(), 2, name); assert.equal(r.done.providerRetries, 1, name);
     assert.equal(r.seen[0].usage.draftChars, 2 * (r.drafts[0].systemInstruction.length + r.drafts[0].prompt.length), name);
@@ -190,15 +199,15 @@ test("a passing draft failure is retried once", async () => {
   const slow = realDraft((_n, i) => hang(i));
   const t = await ask({ draft: slow.draft, deps: { limits: { draftTimeoutMs: 100 } } });
   withheld(t, "drafting_unavailable", AI_UNAVAILABLE_NOTICE);
-  assert.equal(t.trace.code, "timeout"); assert.equal(slow.tries(), 2);
-  assert.ok(t.drafts.every((x) => x.signal?.aborted));
+  assert.equal(t.trace.code, "timeout"); assert.equal(slow.tries(), 1);
 });
 
 test("other draft failures are not retried", async () => {
   for (const [name, fail] of lasting) {
-    const d = realDraft(fail);
-    withheld(await ask({ draft: d.draft }), "drafting_unavailable", AI_UNAVAILABLE_NOTICE);
-    assert.equal(d.tries(), 1, name);
+    const d = realDraft((_n, i) => fail(i));
+    const r = await ask({ draft: d.draft, deps: { limits: { draftTimeoutMs: name === "timeout" ? 100 : 5_000 } } });
+    withheld(r, "drafting_unavailable", AI_UNAVAILABLE_NOTICE);
+    assert.equal(d.tries(), 1, name); assert.equal(r.drafts.length, 1, name);
   }
   const empty = realDraft(() => json(200, { candidates: [] }));
   assert.equal((await ask({ draft: empty.draft })).done.providerRetries, 0);
@@ -218,8 +227,19 @@ test("the retry rules, and no second retry for a caller that owns its own", asyn
   assert.equal(retryableHttp("draft", 500, JSON.stringify({ error: { message: "prepayment credits are depleted" } })), false);
   assert.equal(retryableDecision({ ok: false, error: "unavailable", status: 503, requests: 2 }), false);
   assert.equal(retryableDecision({ ok: false, error: "billing", status: 0 }), false);
-  assert.equal(retryableDecision({ ok: false, error: "timeout", status: 0 }), true);
+  assert.equal(retryableDecision({ ok: false, error: "unavailable", status: 503 }), true);
+  assert.equal(retryableDecision({ ok: false, error: "timeout", status: 0 }), false);
+  assert.equal(retryableDecision({ ok: false, error: "unavailable", status: 0 }), false);
+  assert.equal(retryableDecision({ ok: false, error: "unavailable", status: 408, transient: true }), false);
+  for (const code of ["safety", "prohibited_content", "blocklist", "image_safety", "content_blocked", "RECITATION"]) {
+    assert.equal(retryableHttp("decision", 500, JSON.stringify({ error: { code } })), false, code);
+    assert.equal(retryableHttp("draft", 503, JSON.stringify({ error: { code: 503, status: code } })), false, code);
+  }
+  assert.equal(retryableHttp("draft", 500, JSON.stringify({ promptFeedback: { blockReason: "OTHER" } })), false);
   assert.equal(retryableDraft(new Error("something else")), false);
+  assert.equal(retryableDraft(new TypeError("fetch failed")), false);
+  assert.equal(retryableDraft(Object.assign(new Error("x"), { kind: "timeout" })), false);
+  assert.equal(retryableDraft(Object.assign(new Error("x"), { statusCode: 500, code: "SAFETY" })), false);
   assert.equal(retryableDraft(Object.assign(new TypeError("fetch failed"), { halt: "x" })), false);
   assert.equal(draftCall({ task: "answer.generate", systemInstruction: "s", prompt: "p" }).retryOwned, true);
   const u = units();
