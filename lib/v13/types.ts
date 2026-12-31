@@ -52,8 +52,11 @@ export type DecisionCalibration = {
   decision: unknown;
   /** When staged choice may stop after the first candidates. */
   staged: unknown;
-  /** Keys of config/variant.json that depend on this model, such as diagnosis thresholds. */
-  variant?: Record<string, unknown>;
+  /**
+   * Every other threshold fitted to this model, filling each slot that config/variant.json declares in a
+   * block named for thresholds. "diagnose" holds one value for each diagnosis aspect.
+   */
+  thresholds: Record<string, unknown>;
 };
 
 type BackendBase = {
@@ -72,7 +75,7 @@ export type DecisionOpenOptions = {
   timeoutMs?: number;
   maxRequestTokens?: number;
   signal?: AbortSignal;
-  /** Runs before every send. A rejection sends nothing. */
+  /** Runs before every send. A rejection sends nothing. openBackend requires it and calls it before every decision. */
   admit?: () => Promise<void>;
   /** One retry after a transient failure, this many milliseconds later. */
   retryDelayMs?: number;
@@ -89,7 +92,10 @@ export type Draft = (request: DraftRequest) => Promise<unknown>;
 
 export type ChoiceInfo = { mode: ChoiceMode; stoppedEarly: boolean; scores: Array<{ label: string; p: number }> };
 
-export type LastResort = { tried: boolean; passed: boolean; reason: string; answer: string; calls: number };
+export type PipelineFailure = { kind: FailureKind; stage: "setup" | "choice" | "draft" | "check"; status: number | null };
+
+/** calls, decisions, tokens and after are measured by the pipeline. failure is set when a shadow last resort failed. */
+export type LastResort = { tried: boolean; passed: boolean; reason: string; answer: string; calls: number; decisions?: number; tokens?: number; after?: string; failure?: PipelineFailure };
 
 export type EngineResult = {
   served: boolean;
@@ -142,7 +148,7 @@ export type EngineManifest = {
   name: string;
   redraftModes: RedraftMode[];
   lastResort: LastResortMode[];
-  /** Most draft calls and decision requests one question can make. */
+  /** Most draft calls and decision requests one question can make. The route never goes past ROUTE_DECISION_CEILING. */
   worstCase: { drafts: number; decisions: number };
   /** Further fixed reason codes that may appear in diagnostics. */
   reasons?: string[];
@@ -157,7 +163,9 @@ export type PipelineOutcome = {
   /** Counted at the boundary, whatever the engine reports. */
   usage: { drafts: number; decisions: number; decisionTokens: number; draftChars: number; elapsedMs: number };
   /** Set when a provider failure or a bound ended the question outside the engine. */
-  failure: { kind: FailureKind; stage: "setup" | "choice" | "draft" | "check"; status: number | null } | null;
+  failure: PipelineFailure | null;
+  /** The part of usage spent in the last resort. Present only when the last resort ran. */
+  lastResortUsage?: { drafts: number; decisions: number; decisionTokens: number; draftChars: number; callsBefore: number };
 };
 
 export type FailureKind =

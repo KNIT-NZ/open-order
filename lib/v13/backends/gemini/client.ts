@@ -1,8 +1,8 @@
 /**
- * Client for the Gemini decision model. Reachable only with the decision pipeline switch on.
+ * Client for the Gemini decision model. Opens only with the decision pipeline switch on and in tester mode.
  * It logs nothing and keeps nothing about a request. Error codes are fixed strings.
  */
-import { decisionPipelineEnabled } from "../../switch";
+import { decisionPipelineEnabled, testerModeEnabled } from "../../switch";
 import { DecisionClientError, MAX_DECISION_REQUEST_TOKENS, estimateDecisionTokens, isRecord, spacedJson, validDecisionRequest, type DecisionError } from "../../decision";
 import type { Decide, DecisionOpenOptions, DecisionQuestions, DecisionReply } from "../../types";
 
@@ -42,6 +42,7 @@ export type DecisionClientOptions = DecisionOpenOptions & { apiKey: string };
 
 export function createDecisionClient(options: DecisionClientOptions): Decide {
   if (!decisionPipelineEnabled()) throw new DecisionClientError("disabled");
+  if (!testerModeEnabled()) throw new DecisionClientError("not_configured");
   const apiKey = options.apiKey?.trim();
   if (!apiKey) throw new DecisionClientError("not_configured");
   const send = options.fetchImpl ?? ((...a: Parameters<typeof fetch>) => fetch(...a));

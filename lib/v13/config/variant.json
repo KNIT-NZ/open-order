@@ -44,20 +44,24 @@
   "aspects": {
    "holder": {
     "q": "holder",
-    "invert": true,
-    "at_least": 0.037
+    "invert": true
    },
    "reach": {
     "q": "reach",
-    "invert": true,
-    "at_least": 0.183
+    "invert": true
    },
    "force": {
     "q": "force",
-    "invert": true,
-    "at_least": 0.11
+    "invert": true
    }
   }
  },
- "alone40_relation_top_k": 3
+ "alone40_relation_top_k": 3,
+ "thresholds": {
+  "diagnose": {
+   "holder": null,
+   "reach": null,
+   "force": null
+  }
+ }
 }

@@ -2,7 +2,7 @@
 import { corpusFromRows, type CorpusRow } from "../lib/v13/corpus";
 import { selectedBackend } from "../lib/v13/backend";
 import { bindBackend } from "../lib/v13/decision";
-import type { Decide, DecisionBackend, DecisionQuestions, DraftRequest } from "../lib/v13/types";
+import type { Decide, DecisionBackend, DecisionQuestions, DraftRequest, EngineIo, EngineResult, EngineUnit } from "../lib/v13/types";
 
 export const calibration = () => selectedBackend().calibration;
 /** The selected backend's calibration over a stubbed decide. */
@@ -80,3 +80,13 @@ export function stubFetch(o: Stub & { status?: (tag: string) => number | null } 
   }) as unknown as typeof fetch;
   return { fetch: f, seen };
 }
+
+type ToyInput = { question: string; candidates: EngineUnit[] };
+export const toyResult = (o: Partial<EngineResult> = {}): EngineResult => ({ served: false, state: "withheld", stage: "check", reason: "not_responsive", cls: "ANSWER", chosen: "SO 1", relation: "permits", p: 1, answer: "", calls: 1, bad: 0, decisions: 0, tokens: 0, decisionFailed: false, redrafted: 0, repaired: 0, dropped: 0, sentences: 1, codes: [], responds: null, trace: [], ...o });
+export const toyServe = (answer: string, o: Partial<EngineResult> = {}) => toyResult({ served: true, state: "served", stage: "done", reason: "served", cls: undefined, answer, ...o });
+/** Steps a hand-written engine takes. */
+export const toy = (i: ToyInput, io: EngineIo) => ({
+  choose: () => io.choose({ question: i.question, candidates: i.candidates }),
+  draft: (prompt = "p") => io.draft({ task: "answer.generate", systemInstruction: "s", prompt }),
+  check: (claims: string[], answer = claims.join(" "), label = "SO 1", more: object = {}) => io.check({ question: i.question, unit: i.candidates.find((c) => c.label === label), relation: "permits", claims: claims.map((text) => ({ text, limb: { text }, before: "" })), answer, ...more }),
+});

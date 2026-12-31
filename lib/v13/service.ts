@@ -6,11 +6,11 @@ import type { AiGenerateJsonRequest, AiTask, ProviderAttempt } from "@/lib/ai/ty
 import { AI_UNAVAILABLE_NOTICE, FALLBACK_NOTICE } from "@/lib/open-order/status-line";
 import type { ProceduralSearchResult } from "@/lib/procedural-search";
 import { buildIndex, findCandidates, type CandidateIndex } from "./candidates";
-import { DRAFT_PROVIDER, ROUTE_LAST_RESORT, ROUTE_LIMITS, pipelineConfig, type PipelineConfig, type PipelineLimits } from "./config";
-import { readCorpus, type CorpusRow, type LoadedCorpus } from "./corpus";
+import { DRAFT_PROVIDER, ROUTE_LAST_RESORT, ROUTE_LIMITS, pipelineConfig, routeDecisions, type PipelineConfig, type PipelineLimits } from "./config";
+import { corpusDigest, readCorpus, type CorpusRow, type LoadedCorpus } from "./corpus";
 import { selectedBackend } from "./backend";
 import { openBackend } from "./decision";
-import { loadDescriptions } from "./descriptions";
+import { CORPUS_PIN, loadDescriptions } from "./descriptions";
 import { pipelineDiagnostics, type PipelineDiagnostics } from "./diagnostics";
 import { failedOutcome, runPipeline, type PipelineStage } from "./pipeline";
 import { citationAttached } from "./serve-checks";
@@ -49,7 +49,13 @@ export function checkedIndex(units: CorpusUnit[], descriptions: Descriptions): C
   return index;
 }
 
-export const installedRanker: Ranker<CandidateIndex> = { buildIndex: checkedIndex, findCandidates };
+/** checkedIndex, and only over the exact corpus the descriptions were built on. */
+export function pinnedIndex(units: CorpusUnit[], descriptions: Descriptions, pin: string = CORPUS_PIN): CandidateIndex {
+  if (!/^[0-9a-f]{64}$/.test(pin) || corpusDigest(units) !== pin) throw new Error("corpus_digest_mismatch");
+  return checkedIndex(units, descriptions);
+}
+
+export const installedRanker: Ranker<CandidateIndex> = { buildIndex: (units, descriptions) => pinnedIndex(units, descriptions), findCandidates };
 
 /** Seams for tests and in-process observers. The app entry passes none. */
 export type DecisionPipelineDeps = {
@@ -62,10 +68,13 @@ export type DecisionPipelineDeps = {
   engine?: EngineRun;
   limits?: Partial<PipelineLimits>;
   retryDelayMs?: number;
+  admit?: () => Promise<void>;
   observe?: (outcome: PipelineOutcome) => void;
 };
 
-let cache: { source: string; ready: Promise<PreparedCorpus> } | null = null;
+/** How long a corpus that does not match is remembered before it is read again. */
+export const MISMATCH_HOLD_MS = 10 * 60_000;
+let cache: { source: string; ready: Promise<PreparedCorpus>; until?: number } | null = null;
 export function resetDecisionPipelineCacheForTest(): void { cache = null; }
 
 class Setup extends Error { constructor(readonly kind: "corpus_unavailable" | "data_invalid") { super(kind); } }
@@ -82,10 +91,14 @@ async function build(deps: DecisionPipelineDeps): Promise<PreparedCorpus> {
 function prepared(deps: DecisionPipelineDeps): Promise<PreparedCorpus> {
   if (deps.loadCorpus || deps.loadDescriptions || deps.ranker) return build(deps);
   const source = bundledCorpusEnabled() ? "bundle" : "database";
-  if (cache?.source === source) return cache.ready;
-  const entry = { source, ready: build(deps) };
+  if (cache?.source === source && (cache.until === undefined || Date.now() < cache.until)) return cache.ready;
+  const entry: NonNullable<typeof cache> = { source, ready: build(deps) };
   cache = entry;
-  entry.ready.catch(() => { if (cache === entry) cache = null; });
+  entry.ready.catch((e) => {
+    if (cache !== entry) return;
+    if (e instanceof Setup && e.kind === "data_invalid") entry.until = Date.now() + MISMATCH_HOLD_MS;
+    else cache = null;
+  });
   return entry.ready;
 }
 
@@ -157,6 +170,8 @@ export async function answerWithDecisionPipeline(ctx: RouteContext, deps: Decisi
   let config: PipelineConfig;
   let spec: DecisionBackendSpec;
   try { spec = deps.backend ?? selectedBackend(); config = deps.config ?? pipelineConfig(spec.calibration); } catch { return early("data_invalid"); }
+  const perQuestion = routeDecisions(config.engine, deps.limits?.maxDecisions);
+  if (perQuestion === null) return early("not_configured");
 
   const controller = new AbortController();
   const abort = () => controller.abort();
@@ -173,11 +188,11 @@ export async function answerWithDecisionPipeline(ctx: RouteContext, deps: Decisi
         timeoutMs: limits.decisionTimeoutMs,
         maxRequestTokens: limits.maxDecisionRequestTokens,
         signal: controller.signal,
-        admit: () => reserveTesterModelAttempt(),
+        admit: deps.admit ?? (() => reserveTesterModelAttempt()),
         retryDelayMs: deps.retryDelayMs,
         onAttempt: (outcome) => ctx.onAttempt?.({ model, outcome }),
         onRetry: ctx.onRetry,
-      });
+      }, config);
     } catch { return early("not_configured"); }
 
     ctx.onStage("retrieving");
@@ -195,7 +210,6 @@ export async function answerWithDecisionPipeline(ctx: RouteContext, deps: Decisi
       if (ctx.corpus) candidates = candidates.filter((c) => !ready.units.has(c?.label) || ready.units.get(c.label)!.corpus === ctx.corpus);
     } catch { return early("data_invalid"); }
 
-    const perQuestion = deps.limits?.maxDecisions ?? Math.max(limits.maxDecisions, config.engine.worstCase.decisions);
     const outcome = await runPipeline({ question: ctx.question, candidates, unit: (l) => ready.units.get(l) }, {
       backend,
       draft: (req) => ctx.generate({ ...draftCall(req), signal: controller.signal }),

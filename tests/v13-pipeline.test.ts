@@ -5,21 +5,21 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "n
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { decisionPipelineEnabled } from "../lib/v13/switch";
-import { CHOICE_MODE, ROUTE_LAST_RESORT, buildPipelineConfig, pipelineConfig } from "../lib/v13/config";
+import { CHOICE_MODE, ROUTE_DECISION_CEILING, ROUTE_LAST_RESORT, ROUTE_LIMITS, buildPipelineConfig, pipelineConfig, routeDecisions } from "../lib/v13/config";
 import { emptyResult, engineCandidates, runPipeline, type PipelineDeps } from "../lib/v13/pipeline";
 import { DECISION_URL, createDecisionClient, readDecisionReply } from "../lib/v13/backends/gemini/client";
-import { estimateDecisionTokens, spacedJson } from "../lib/v13/decision";
+import { estimateDecisionTokens, openBackend, spacedJson } from "../lib/v13/decision";
 import { selectedBackend } from "../lib/v13/backend";
 import { corpusFromRows } from "../lib/v13/corpus";
 import { DESCRIPTIONS_PIN, loadDescriptions, readDescriptionsFile, verifyDescriptions } from "../lib/v13/descriptions";
 import { pipelineDiagnostics } from "../lib/v13/diagnostics";
 import { stagedStops } from "../lib/v13/adapter.mjs";
 import { GEMINI_FREE_TIER_ALLOWLIST } from "../lib/ai/gemini";
-import type { Decide, DecisionBackend, EngineRun } from "../lib/v13/types";
-import { ANSWER, DRAFT, backendOf, calibration, QUESTION, list, row, stubDecide, stubDraft, stubFetch, units } from "./v13-fixtures";
+import type { Decide, DecisionBackend, EngineIo, EngineResult, EngineRun } from "../lib/v13/types";
+import { ANSWER, DRAFT, backendOf, calibration, QUESTION, list, row, stubDecide, stubDraft, stubFetch, toy, toyResult, toyServe, units, type Stub } from "./v13-fixtures";
 
-afterEach(() => { delete process.env.OPEN_ORDER_DECISION_PIPELINE; });
-const on = () => { process.env.OPEN_ORDER_DECISION_PIPELINE = "1"; };
+afterEach(() => { delete process.env.OPEN_ORDER_DECISION_PIPELINE; delete process.env.OPEN_ORDER_INFERENCE_MODE; });
+const on = () => { process.env.OPEN_ORDER_DECISION_PIPELINE = "1"; process.env.OPEN_ORDER_INFERENCE_MODE = "zero-billed-test"; };
 const input = (n = 3) => { const u = units(n); return { question: QUESTION, candidates: list(n), unit: (l: string) => u.get(l) }; };
 const run = ({ decide, ...d }: Partial<PipelineDeps> & { decide?: Decide } = {}, n = 3) => runPipeline(input(n), { backend: backendOf(decide ?? stubDecide().decide), draft: stubDraft().draft, ...d });
 const err = (kind: string, statusCode?: number) => Object.assign(new Error(kind), { kind, statusCode });
@@ -135,21 +135,151 @@ test("runner stops pass through; unsupported modes are refused", async () => {
   assert.equal((await run({ config: narrow, lastResort: "shadow" })).failure?.kind, "not_configured");
 });
 
+const wide = () => buildPipelineConfig(calibration(), { engine: { name: "t", redraftModes: ["current", "v13"], lastResort: ["off", "shadow", "on"], worstCase: { drafts: 3, decisions: 12 } } });
+const OTHER = "The warden keeps a written log of lamp oil in the tower.";
+
+/** A hand-written engine whose plain path withholds and whose last resort then drafts and checks. */
+const resorting: EngineRun = async (i, io) => {
+  const s = toy(i, io);
+  await s.choose(); await s.draft("plain");
+  const first = await s.check([ANSWER]);
+  if (first.failed) return toyResult({ decisionFailed: true, reason: "decision_" + first.failed });
+  const r = toyResult();
+  if (io.policy?.lastResort === "off") return r;
+  await s.draft("close");
+  const v = await s.check([OTHER]);
+  if (v.failed) return { ...r, lastResort: { tried: true, passed: false, reason: "decision_" + v.failed, answer: "", calls: 1 } };
+  const answer = OTHER + " [SO 1]", lastResort = { tried: true, passed: true, reason: "served", answer, calls: 1 };
+  return io.policy?.lastResort === "on" ? toyServe(answer, { style: "close", lastResort }) : { ...r, lastResort };
+};
+
 test("a revised engine gets its policy, and a close answer needs last resort on", async () => {
-  const config = buildPipelineConfig(calibration(), { engine: { name: "t", redraftModes: ["current", "v13"], lastResort: ["off", "shadow", "on"], worstCase: { drafts: 3, decisions: 12 } } });
+  const config = wide();
   let seen: unknown;
-  const engine: EngineRun = async (_i, io) => {
-    seen = io.policy;
-    await io.draft({ task: "answer.generate", systemInstruction: "s", prompt: "p" });
-    await io.decide!("{}", { a: { type: "noul", instructions: "i" } }, "extra");
-    return { ...emptyResult("done", "served"), served: true, state: "served", chosen: "SO 1", answer: "x [SO 1]", style: "close", lastResort: { tried: true, passed: true, reason: "r", answer: "x", calls: 1 } };
-  };
+  const engine: EngineRun = async (i, io) => { seen ??= io.policy; return resorting(i, io); };
   const o = await run({ config, engine, redraftMode: "v13", lastResort: "on" });
   assert.equal(o.result.style, "close");
   assert.equal((seen as { redraftMode: string }).redraftMode, "v13");
-  assert.equal((await run({ config, engine, lastResort: "shadow" })).result.served, false);
+  assert.deepEqual(o.lastResortUsage, { drafts: 1, decisions: 2, decisionTokens: 200, draftChars: 6, callsBefore: 5 });
+  assert.equal(o.result.lastResort?.after, "not_responsive");
+  assert.equal(o.result.lastResort?.decisions, 2);
+  const rogue: EngineRun = async (i, io) => { const s = toy(i, io); await s.choose(); await s.draft(); await s.check([ANSWER]); return toyServe(ANSWER + " [SO 1]", { style: "close" }); };
+  assert.equal((await run({ config, engine: rogue, lastResort: "shadow" })).result.served, false);
   const failing = await run({ config, engine, lastResort: "on", decide: stubDecide({ fail: () => "unavailable" }).decide });
   assert.equal(failing.result.served, false); assert.equal(failing.result.lastResort, undefined);
+});
+
+test("a failure in a shadow last resort stays inside it", async () => {
+  const config = wide();
+  const cases: Array<[Partial<PipelineDeps> & { decide?: Decide }, string]> = [
+    [{ decide: stubDecide({ fail: (_t, n) => (n === 5 ? "unavailable" : null) }).decide }, "unavailable"],
+    [{ draft: stubDraft(DRAFT, err("timeout")).draft }, "timeout"],
+    [{ limits: { maxDecisions: 4 } }, "budget"],
+    [{ decide: async (x, q, t) => (t === "claims" && JSON.stringify(JSON.parse(x).statements).includes("lamp oil") ? { ok: true, answers: { d0: { noul: 3 } }, requests: 1, tokens: 0 } : stubDecide().decide(x, q, t)) }, "data_invalid"],
+  ];
+  for (const [d, kind] of cases) {
+    const o = await run({ config, engine: resorting, lastResort: "shadow", ...d });
+    assert.equal(o.failure, null);
+    assert.equal(o.result.reason, "not_responsive");
+    assert.equal(o.result.lastResort?.failure?.kind, kind);
+    assert.equal(o.result.lastResort?.passed, false);
+    assert.equal(o.lastResortUsage?.callsBefore, 5);
+  }
+  const plain = await run({ config, engine: resorting, lastResort: "shadow", decide: stubDecide({ fail: (_t, n) => (n === 3 ? "unavailable" : null) }).decide });
+  assert.equal(plain.failure?.kind, "unavailable"); assert.equal(plain.result.lastResort, undefined);
+  const thrown = await run({ config, engine: resorting, lastResort: "shadow", draft: stubDraft(err("timeout")).draft });
+  assert.equal(thrown.failure?.kind, "timeout"); assert.equal(thrown.result.chosen, "SO 1");
+});
+
+test("nothing is served that the choice and check steps did not approve", async () => {
+  type Steps = ReturnType<typeof toy>;
+  const cite = (t: string, l = "SO 1") => t + " [" + l + "]";
+  const go = (f: (s: Steps, io: EngineIo) => Promise<EngineResult>, stub: Stub = {}) => run({ engine: (i, io) => f(toy(i, io), io), decide: stubDecide(stub).decide });
+  const refused = async (f: (s: Steps, io: EngineIo) => Promise<EngineResult>, stub: Stub = {}) => {
+    const o = await go(f, stub); assert.equal(o.result.served, false); assert.equal(o.failure?.kind, "internal");
+  };
+  const served = async (f: (s: Steps, io: EngineIo) => Promise<EngineResult>, stub: Stub = {}) => {
+    const o = await go(f, stub); assert.equal(o.failure, null); assert.equal(o.result.served, true);
+  };
+  await served(async (s) => { await s.choose(); await s.draft(); await s.check([ANSWER]); return toyServe(cite(ANSWER)); });
+  await refused(async (s) => { await s.draft(); return toyServe(cite(ANSWER)); });
+  await refused(async (s) => { await s.draft(); await s.check([ANSWER]); return toyServe(cite(ANSWER)); });
+  await refused(async (s) => { await s.choose(); await s.draft(); return toyServe(cite(ANSWER)); });
+  await refused(async (s, io) => { await s.choose(); await s.draft(); await io.decide!("{}", { a: { type: "noul", instructions: "i" } }, "extra"); return toyServe(cite(ANSWER)); });
+  await refused(async (s) => { await s.choose(); await s.draft(); await s.check([ANSWER], ANSWER, "SO 2"); return toyServe(cite(ANSWER, "SO 2"), { chosen: "SO 2" }); });
+  await refused(async (s) => { await s.choose(); await s.draft(); await s.check([ANSWER], ANSWER, "SO 2"); return toyServe(cite(ANSWER)); });
+  await refused(async (s) => { await s.choose(); await s.choose(); await s.draft(); await s.check([ANSWER]); return toyServe(cite(ANSWER)); });
+  await refused(async (s) => { await s.choose(); await s.draft(); await s.check([ANSWER]); return toyServe(cite(ANSWER)); }, { claim: () => 0.9 });
+  await refused(async (s) => { await s.choose(); await s.draft(); await s.check([ANSWER]); return toyServe(cite(ANSWER)); }, { responds: 0.1 });
+  await refused(async (s) => { await s.choose(); await s.draft(); await s.check([ANSWER]); return toyServe(cite(ANSWER + " " + OTHER)); });
+  await refused(async (s) => { await s.choose(); await s.draft(); await s.check([ANSWER], ANSWER + " " + OTHER); return toyServe(cite(ANSWER + " " + OTHER)); });
+  await refused(async (s) => { await s.choose(); await s.draft(); await s.check([ANSWER], ANSWER, "SO 1", { noResponds: true }); return toyServe(cite(ANSWER)); });
+  await refused(async (s) => { await s.choose(); await s.draft(); await s.check([], ANSWER); return toyServe(cite(ANSWER)); });
+
+  // Rebuilds that keep earlier verdicts for unchanged sentences.
+  await served(async (s) => { await s.choose(); await s.draft(); await s.check([ANSWER, OTHER]); await s.draft("again"); await s.check([], ANSWER); return toyServe(cite(ANSWER)); });
+  await served(async (s) => { await s.choose(); await s.draft(); await s.check([ANSWER]); await s.draft("again"); return toyServe(cite(ANSWER)); });
+  const loose = "the warden is allowed to light the harbour lamps, at dusk.";
+  await served(async (s) => { await s.choose(); await s.draft(); await s.check([ANSWER]); await s.draft("again"); await s.check([OTHER], loose + " " + OTHER); return toyServe(cite(loose + " " + OTHER)); });
+  let n = 0;
+  await served(async (s) => { await s.choose(); await s.draft(); await s.check([ANSWER]); await s.draft("again"); await s.check([ANSWER, OTHER]); return toyServe(cite(ANSWER + " " + OTHER)); }, { claim: () => (n++ === 1 ? 0.9 : 0.02) });
+});
+
+test("the installed engine may serve after a redraft that adds no new sentence", async () => {
+  const core = "The warden may light the harbour lamps at dusk, but must not light the harbour lamps during a gale warning.";
+  const g = stubDraft(
+    { limits: [{ id: "Q1", part: "L2", limit: "The warden must not light the harbour lamps during a gale warning." }], sentences: [{ parts: ["L1"], text: core, answers: true, carries: [] }, { parts: ["L2"], text: "Lamps stay dark for 47 hours whenever stormy weather is forecast.", carries: ["Q1"] }] },
+    { sentences: [{ id: "R1", parts: ["L2"], text: core }] });
+  const d = stubDecide();
+  const o = await run({ decide: d.decide, draft: g.draft, redraftMode: "current" });
+  assert.equal(g.seen.length, 2);
+  assert.deepEqual(d.seen.map((s) => s.tag), ["choice", "relation", "claims", "responds"]);
+  assert.equal(o.failure, null); assert.equal(o.result.answer, core + " [SO 1]");
+});
+
+test("fitted thresholds come from the backend, and a backend without them does not open", async () => {
+  const { thresholds, ...bare } = calibration();
+  assert.ok(thresholds.diagnose);
+  assert.doesNotMatch(readFileSync("lib/v13/config/variant.json", "utf8"), /at_least/);
+  assert.throws(() => buildPipelineConfig(bare as ReturnType<typeof calibration>), /thresholds/);
+  assert.throws(() => buildPipelineConfig({ ...bare, thresholds: {} }), /thresholds/);
+  assert.throws(() => buildPipelineConfig({ ...bare, thresholds: { diagnose: { holder: 0.1 } } }), /threshold/);
+  const shared = JSON.parse(readFileSync("lib/v13/config/variant.json", "utf8"));
+  const leaky = structuredClone(shared); leaky.diagnose.aspects.holder.at_least = 0.1;
+  assert.throws(() => buildPipelineConfig(calibration(), { variant: leaky }), /shared/);
+  assert.throws(() => buildPipelineConfig(calibration(), { variant: { ...shared, alone40_threshold: 0.7 } }), /shared/);
+  const more = { ...shared, thresholds: { ...shared.thresholds, later: 0.5 } };
+  assert.throws(() => buildPipelineConfig(calibration(), { variant: more }), /threshold/);
+  const filled = buildPipelineConfig({ ...bare, thresholds: { ...thresholds, later: 0.25 } }, { variant: more });
+  assert.deepEqual(filled.decision.variant.extra, { thresholds: { later: 0.25 } });
+
+  let opened = 0, sent = 0, admitted = 0;
+  const spec = { model: "stub-model", calibration: calibration(), open: () => { opened++; return async () => { sent++; return { ok: true, answers: {}, requests: 1 }; }; } };
+  const admit = async () => { admitted++; };
+  on();
+  assert.throws(() => openBackend({ ...spec, calibration: { ...bare, thresholds: {} } }, { admit }), /thresholds/);
+  assert.throws(() => openBackend(spec, {}), /not_configured/);
+  assert.equal(opened, 0);
+  assert.equal((await openBackend(spec, { admit }).decide("{}", {}, "t")).ok, true);
+  assert.equal(admitted, 1); assert.equal(sent, 1);
+  const no = await openBackend(spec, { admit: async () => { throw new Error("no"); } }).decide("{}", {}, "t");
+  assert.equal(no.error, "not_admitted"); assert.equal(sent, 1);
+  admitted = 0;
+  const s503 = stubFetch({ status: () => 503 });
+  await openBackend(selectedBackend(), { apiKey: "k", fetchImpl: s503.fetch, retryDelayMs: 1, admit }).decide("{}", { responds: { type: "noul", instructions: "i" } }, "t");
+  assert.equal(admitted, 2); assert.equal(s503.seen.length, 2);
+  delete process.env.OPEN_ORDER_INFERENCE_MODE;
+  assert.throws(() => openBackend(spec, { admit }), /not_configured/);
+  assert.throws(() => createDecisionClient({ apiKey: "k" }), /not_configured/);
+});
+
+test("the route's decision ceiling is fixed apart from the manifest", () => {
+  const m = (decisions: number) => ({ ...wide().engine, worstCase: { drafts: 3, decisions } });
+  assert.equal(routeDecisions(m(9)), ROUTE_LIMITS.maxDecisions);
+  assert.equal(routeDecisions(m(ROUTE_DECISION_CEILING)), ROUTE_DECISION_CEILING);
+  assert.equal(routeDecisions(m(ROUTE_DECISION_CEILING + 1)), null);
+  assert.equal(routeDecisions(m(9), 40), ROUTE_DECISION_CEILING);
+  assert.equal(routeDecisions(m(9), 3), 3);
 });
 
 test("decision client: gated, wire format, errors", async () => {
@@ -216,7 +346,7 @@ test("another backend brings its own thresholds and staged policy", async () => 
     const decision = structuredClone(calibration().decision) as Cal;
     decision.choice.choose_if_governs_at_least = 0.4;
     change(decision);
-    return { model: "stub-model", decide, calibration: { decision, staged: { first_n: 4, stop_score: 0.6, min_margin: 0.2, max_n: 40, final_threshold: 0.4 } } };
+    return { model: "stub-model", decide, calibration: { decision, thresholds: { diagnose: { holder: 0.2, reach: 0.3, force: 0.4 } }, staged: { first_n: 4, stop_score: 0.6, min_margin: 0.2, max_n: 40, final_threshold: 0.4 } } };
   };
   const scores = { "SO 1": 0.65, "SO 2": 0.3 };
   assert.equal((await run({ decide: stubDecide({ scores }).decide }, 20)).result.reason, "none_chosen");

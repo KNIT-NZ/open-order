@@ -11,7 +11,9 @@ import type { Descriptions } from "./types";
 
 export const DESCRIPTIONS_FILE_ENV = "OPEN_ORDER_V13_DESCRIPTIONS_FILE";
 export type DescriptionsPin = { sha256: string; count: number };
-export const DESCRIPTIONS_PIN: DescriptionsPin = expected;
+export const DESCRIPTIONS_PIN: DescriptionsPin = { sha256: expected.sha256, count: expected.count };
+/** Digest of the corpus the descriptions and the ranker were built on. */
+export const CORPUS_PIN: string = expected.corpusSha256;
 const MAX_BYTES = 16 * 1024 * 1024;
 
 const refuse = (why: string) => new Error("descriptions_" + why);

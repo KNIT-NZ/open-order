@@ -1,4 +1,5 @@
 /** Corpus units for the decision pipeline, read through the same access as the rest of the app. */
+import { createHash } from "node:crypto";
 import { queryBundledCorpus } from "@/lib/corpus/snapshot-db";
 import { bundledCorpusEnabled } from "@/lib/corpus/selector";
 import { db } from "@/lib/db";
@@ -58,6 +59,24 @@ export function corpusFromRows(input: readonly CorpusRow[]): LoadedCorpus {
   }
   if (!units.length) throw new Error("corpus_empty");
   return { units, rows, dropped: known.length - kept.length };
+}
+
+/** Metadata keys the ranker reads. */
+export const RANKED_METADATA = ["sectionHeading", "primaryHeading", "secondaryHeading", "chapterTitle", "partHeading", "appendix"] as const;
+
+/** The fields of one unit that the ranker and the engine read, as the ranker reads them. */
+export function rankedFields(u: CorpusUnit): Record<string, string | number | string[] | null> {
+  const out: Record<string, string | number | string[] | null> = { corpus: u.corpus, label: u.label, heading: u.heading ?? "", path: u.path ?? [], ordinal: u.ordinal ?? null, text: u.text };
+  for (const k of RANKED_METADATA) { const v = u.metadata?.[k]; out[k] = typeof v === "string" ? v : ""; }
+  return out;
+}
+
+/** One digest over every unit's ranked fields, independent of the order given. */
+export function corpusDigest(units: readonly CorpusUnit[]): string {
+  const h = createHash("sha256");
+  const sorted = [...units].sort((a, b) => cmp(a.corpus, b.corpus) || (a.ordinal ?? 0) - (b.ordinal ?? 0) || cmp(a.label, b.label));
+  for (const u of sorted) h.update(JSON.stringify(Object.values(rankedFields(u))) + "\n");
+  return h.digest("hex");
 }
 
 export async function readCorpus(): Promise<LoadedCorpus> {

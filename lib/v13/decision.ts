@@ -1,4 +1,6 @@
 /** Helpers shared by every decision backend. Nothing here knows a provider. */
+import { pipelineConfig, type PipelineConfig } from "./config";
+import { decisionPipelineEnabled, testerModeEnabled } from "./switch";
 import type { Decide, DecisionBackend, DecisionBackendSpec, DecisionOpenOptions, DecisionQuestions } from "./types";
 
 export const MAX_DECISION_REQUEST_TOKENS = 30_000;
@@ -37,6 +39,23 @@ export function bindBackend(spec: Omit<DecisionBackendSpec, "open">, decide: Dec
   return { model: spec.model, calibration: spec.calibration, ...(spec.estimateTokens ? { estimateTokens: spec.estimateTokens } : {}), decide };
 }
 
-export function openBackend(spec: DecisionBackendSpec, options: DecisionOpenOptions = {}): DecisionBackend {
-  return bindBackend(spec, spec.open(options));
+/**
+ * Open a backend for use. It opens only with the switch on, in tester mode, with its own fitted thresholds
+ * and with an admission check. Every decision is admitted here before the backend sees it, whatever the
+ * backend does itself; a backend that calls admit again for a retry is charged again.
+ * 'config' is for a caller that has already built the config from this backend's calibration.
+ */
+export function openBackend(spec: DecisionBackendSpec, options: DecisionOpenOptions = {}, config?: PipelineConfig): DecisionBackend {
+  if (!decisionPipelineEnabled()) throw new DecisionClientError("disabled");
+  const admit = options.admit;
+  if (!testerModeEnabled() || typeof admit !== "function") throw new DecisionClientError("not_configured");
+  if (!config) pipelineConfig(spec.calibration);
+  let prepaid = 0;
+  const inner = spec.open({ ...options, admit: async () => { if (prepaid > 0) { prepaid--; return; } await admit(); } });
+  return bindBackend(spec, async (input, questions, tag) => {
+    if (options.signal?.aborted) return { ok: false, answers: null, tokens: 0, requests: 0, error: "timeout", status: 0 };
+    try { await admit(); } catch { return { ok: false, answers: null, tokens: 0, requests: 0, error: "not_admitted", status: 0 }; }
+    prepaid++;
+    try { return await inner(input, questions, tag); } finally { prepaid = 0; }
+  });
 }

@@ -6,14 +6,16 @@ import { AI_UNAVAILABLE_NOTICE, FALLBACK_NOTICE } from "../lib/open-order/status
 import { AiProviderError } from "../lib/ai/errors";
 import type { AiGenerateJsonRequest } from "../lib/ai/types";
 import { createCorpusDatabase, insertCorpus, setSnapshotDatabaseForTest, setSnapshotQueryForTest } from "../lib/corpus/snapshot-db";
-import { readCorpus, corpusFromRows } from "../lib/v13/corpus";
-import { checkedIndex, resetDecisionPipelineCacheForTest, type DecisionPipelineDeps } from "../lib/v13/service";
+import { readCorpus, corpusDigest, corpusFromRows } from "../lib/v13/corpus";
+import { CORPUS_PIN } from "../lib/v13/descriptions";
+import { buildPipelineConfig } from "../lib/v13/config";
+import { checkedIndex, pinnedIndex, resetDecisionPipelineCacheForTest, type DecisionPipelineDeps } from "../lib/v13/service";
 import type { CorpusUnit, PipelineOutcome } from "../lib/v13/types";
 import { EF_OK, askRoute, eventPayloads, QUOTE } from "./answer-route-harness";
-import { ANSWER, DRAFT, LAMPS, QUESTION, corpus, row, rows, stubFetch, type Stub } from "./v13-fixtures";
+import { ANSWER, DRAFT, LAMPS, QUESTION, calibration, corpus, row, rows, stubFetch, toy, toyServe, type Stub } from "./v13-fixtures";
 
 const ENV = ["OPEN_ORDER_DECISION_PIPELINE", "GEMINI_API_KEY", "OPEN_ORDER_BUNDLED_CORPUS", "OPEN_ORDER_INFERENCE_MODE", "GEMINI_MODEL", "AI_ROUTE_OVERRIDE"];
-beforeEach(() => { process.env.OPEN_ORDER_DECISION_PIPELINE = "1"; process.env.GEMINI_API_KEY = "stub-key"; });
+beforeEach(() => { process.env.OPEN_ORDER_DECISION_PIPELINE = "1"; process.env.GEMINI_API_KEY = "stub-key"; process.env.OPEN_ORDER_INFERENCE_MODE = "zero-billed-test"; process.env.GEMINI_MODEL = "gemini-3.5-flash-lite"; });
 afterEach(() => { for (const k of ENV) delete process.env[k]; setSnapshotQueryForTest(null); setSnapshotDatabaseForTest(null); resetDecisionPipelineCacheForTest(); });
 
 const ranker = { buildIndex: (u: CorpusUnit[]) => u, findCandidates: (u: CorpusUnit[]) => u.map((x) => ({ label: x.label, text: x.text })) };
@@ -35,7 +37,7 @@ async function ask(o: { stub?: Parameters<typeof stubFetch>[0]; deps?: DecisionP
     searchProceduralAuthorities: async () => { old++; throw new Error("old path"); },
     loadHeadings: async () => { old++; return []; },
     loadEditionFacts: async () => EF_OK,
-    decisionPipeline: { fetch: f.fetch, loadCorpus: async () => corpus(), loadDescriptions: () => ({}), ranker, retryDelayMs: 1, observe: (x) => seen.push(x), ...o.deps },
+    decisionPipeline: { fetch: f.fetch, loadCorpus: async () => corpus(), loadDescriptions: () => ({}), ranker, retryDelayMs: 1, admit: async () => {}, observe: (x) => seen.push(x), ...o.deps },
   });
   const text = await res.text();
   const done = eventPayloads(text, "done")[0] as Record<string, unknown> & { trace: { decisionPipeline: Record<string, unknown> }; authorities: Array<Record<string, unknown>> };
@@ -124,16 +126,32 @@ test("missing key, corpus or data withholds before any call", async () => {
 });
 
 test("tester admission applies to decisions", async () => {
-  process.env.OPEN_ORDER_INFERENCE_MODE = "zero-billed-test";
-  process.env.GEMINI_MODEL = "gemini-3.5-flash-lite";
+  let admitted = 0;
+  const ok = await ask({ deps: { admit: async () => { admitted++; } } });
+  assert.equal(admitted, 4); assert.equal(ok.calls.length, 4);
   process.env.OPEN_ORDER_BUNDLED_CORPUS = "1";
-  const r = await ask();
+  const r = await ask({ deps: { admit: undefined } });
   assert.equal(r.calls.length, 0);
   assert.equal(r.done.abstained, true);
 });
 
+test("outside tester mode no decision is sent", async () => {
+  delete process.env.OPEN_ORDER_INFERENCE_MODE;
+  const r = await ask();
+  withheld(r, "planning_unavailable", AI_UNAVAILABLE_NOTICE);
+  assert.equal(r.done.trace.decisionPipeline.code, "not_configured");
+  assert.equal(r.calls.length + r.drafts.length, 0);
+});
+
+test("an engine that may pass the route's decision ceiling is not run", async () => {
+  const config = buildPipelineConfig(calibration(), { engine: { name: "t", redraftModes: ["current", "v13"], lastResort: ["off"], worstCase: { drafts: 3, decisions: 30 } } });
+  const r = await ask({ deps: { config } });
+  withheld(r, "planning_unavailable", AI_UNAVAILABLE_NOTICE);
+  assert.equal(r.calls.length, 0);
+});
+
 test("an answer without its citation is not served", async () => {
-  const r = await ask({ deps: { engine: async (_i, io) => { await io.draft({ task: "answer.generate", systemInstruction: "s", prompt: "{}" }); return { served: true, state: "served", stage: "done", reason: "served", chosen: "SO 1", relation: "permits", p: 1, answer: ANSWER, calls: 1, bad: 0, decisions: 0, tokens: 0, decisionFailed: false, redrafted: 0, repaired: 0, dropped: 0, sentences: 1, codes: [], responds: 1, trace: [] }; } } });
+  const r = await ask({ deps: { engine: async (i, io) => { const s = toy(i, io); await s.choose(); await s.draft(); await s.check([ANSWER]); return toyServe(ANSWER); } } });
   withheld(r, "invalid_citations", FALLBACK_NOTICE);
 });
 
@@ -151,8 +169,15 @@ test("corpus is read through the bundled snapshot and the database", async () =>
     setSnapshotDatabaseForTest(null);
     let reads = 0;
     setSnapshotQueryForTest(async <T,>() => { reads++; return { rows: rows() as unknown as T[] }; });
-    await ask({ deps: { loadCorpus: undefined, loadDescriptions: undefined, ranker: undefined } });
+    const real = { loadCorpus: undefined, loadDescriptions: undefined, ranker: undefined };
+    assert.equal((await ask({ deps: real })).done.trace.decisionPipeline.code, "data_invalid");
     assert.equal(reads, 1);
+    assert.equal((await ask({ deps: real })).done.trace.decisionPipeline.code, "data_invalid");
+    assert.equal(reads, 1, "a mismatch is remembered");
+    resetDecisionPipelineCacheForTest();
+    setSnapshotQueryForTest(async () => { reads++; throw new Error("down"); });
+    await ask({ deps: real }); await ask({ deps: real });
+    assert.equal(reads, 3, "an outage is not remembered");
     delete process.env.OPEN_ORDER_BUNDLED_CORPUS;
     const g = globalThis as { __openOrderPool?: unknown };
     g.__openOrderPool = { query: async () => ({ rows: rows(2) }) };
@@ -174,10 +199,19 @@ test("the installed ranker refuses an incomplete index", () => {
   assert.throws(() => checkedIndex(all.map((u) => ({ ...u, ordinal: undefined })), desc), /ordinal/);
   assert.throws(() => checkedIndex(all.map((u) => ({ ...u, metadata: {} })), desc), /metadata/);
   assert.equal(corpusFromRows([so, row("SO 3", " ", 3)]).dropped, 1);
+  const pin = corpusDigest(all);
+  assert.match(CORPUS_PIN, /^[0-9a-f]{64}$/);
+  assert.equal(corpusDigest([...all].reverse()), pin);
+  assert.equal(corpusDigest(all.map((u) => ({ ...u, metadata: { ...u.metadata, unread: "x" } }))), pin);
+  assert.equal(pinnedIndex(all, desc, pin).stats.units, 3);
+  assert.throws(() => pinnedIndex(all, desc), /digest/);
+  for (const change of [{ text: LAMPS + " " }, { heading: "Other" }, { path: ["Other"] }, { ordinal: 7 }, { metadata: { ...all[0].metadata, primaryHeading: "Other" } }]) {
+    assert.throws(() => pinnedIndex([{ ...all[0], ...change }, ...all.slice(1)], desc, pin), /digest/);
+  }
 });
 
 test("with the switch off the route is unchanged", async () => {
-  delete process.env.OPEN_ORDER_DECISION_PIPELINE;
+  delete process.env.OPEN_ORDER_DECISION_PIPELINE; delete process.env.OPEN_ORDER_INFERENCE_MODE; delete process.env.GEMINI_MODEL;
   const draft = "Bottom line:\n" + QUOTE + " [SO 1]\n\nSettlement: supported";
   const a = await askRoute({ draft });
   process.env.OPEN_ORDER_DECISION_PIPELINE = "true";

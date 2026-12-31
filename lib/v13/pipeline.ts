@@ -6,8 +6,9 @@ import { makeAdapter } from "./adapter.mjs";
 import * as hooks from "./hooks.mjs";
 import { runEngine } from "./engine";
 import { CHOICE_MODE, MAX_CANDIDATE_CHARS, MAX_CANDIDATES, MAX_DRAFTS, REDRAFT_MODE, ROUTE_LIMITS, pipelineConfig, type PipelineConfig, type PipelineLimits } from "./config";
+import { Coverage } from "./coverage";
 import { estimateDecisionTokens } from "./decision";
-import type { Candidate, ChoiceInfo, ChoiceMode, CorpusUnit, Decide, DecisionBackend, DecisionReply, Draft, EngineResult, EngineRun, EngineUnit, FailureKind, LastResortMode, PipelineOutcome, RedraftMode } from "./types";
+import type { Candidate, ChoiceInfo, ChoiceMode, CorpusUnit, Decide, DecisionBackend, DecisionReply, Draft, EngineIo, EngineResult, EngineRun, EngineUnit, FailureKind, LastResortMode, PipelineFailure, PipelineOutcome, RedraftMode } from "./types";
 
 export type PipelineStage = "retrieving" | "selecting" | "answering" | "validating";
 
@@ -35,7 +36,7 @@ export type PipelineInput = {
   unit: (label: string) => CorpusUnit | EngineUnit | undefined;
 };
 
-type Stage = NonNullable<PipelineOutcome["failure"]>["stage"];
+type Stage = PipelineFailure["stage"];
 type Marked = { halt?: unknown; fatal?: unknown; pending?: unknown; kind?: unknown; statusCode?: unknown; status?: unknown };
 
 /** A stop raised by the offline runner. It passes through untouched. */
@@ -92,6 +93,16 @@ export function decisionFailureKind(error: unknown): FailureKind {
   return "unavailable";
 }
 
+type Taped = { kind: string; sig: string; before: NonNullable<PipelineOutcome["lastResortUsage"]>; value?: unknown; threw?: boolean; error?: unknown };
+const copy = <T,>(v: T): T => (v === undefined ? v : structuredClone(v));
+function signature(kind: string, a: unknown[]): string {
+  const x = (a[0] ?? {}) as { question?: unknown; candidates?: EngineUnit[]; unit?: EngineUnit; claims?: Array<{ text?: unknown }>; answer?: unknown; prompt?: unknown; systemInstruction?: unknown };
+  if (kind === "choose") return JSON.stringify([x.question, Array.isArray(x.candidates) ? x.candidates.map((c) => c?.label) : null]);
+  if (kind === "check" || kind === "diagnose") return JSON.stringify([x.question, x.unit?.label, Array.isArray(x.claims) ? x.claims.map((c) => c?.text) : null, x.answer]);
+  if (kind === "draft") return JSON.stringify([x.systemInstruction, x.prompt]);
+  return JSON.stringify(a);
+}
+
 export async function runPipeline(input: PipelineInput, deps: PipelineDeps): Promise<PipelineOutcome> {
   const now = deps.now ?? Date.now;
   const started = now();
@@ -121,6 +132,7 @@ export async function runPipeline(input: PipelineInput, deps: PipelineDeps): Pro
   let draftError: { kind: FailureKind; status: number | null } | null = null;
   let choice: ChoiceInfo | null = null;
   let shown: PipelineStage | null = null;
+  let calls = 0;
   const show = (s: PipelineStage) => { if (shown !== s) { shown = s; deps.onStage?.(s); } };
   const stop = (kind: FailureKind): never => { bound ??= new Bound(kind); throw bound; };
   const guard = () => {
@@ -154,6 +166,7 @@ export async function runPipeline(input: PipelineInput, deps: PipelineDeps): Pro
       if (isHalt(e)) { if (!(e instanceof Bound)) halted = e; throw e; }
       reply = { ok: false, error: "unavailable", requests: 1, tokens: 0 };
     }
+    calls++;
     usage.decisions += Number.isInteger(reply?.requests) ? reply.requests! : 1;
     usage.decisionTokens += Number.isFinite(reply?.tokens) ? reply.tokens! : 0;
     if (!reply?.ok) lastDecisionError = { error: String(reply?.error ?? "unavailable"), status: reply?.status || null };
@@ -165,7 +178,7 @@ export async function runPipeline(input: PipelineInput, deps: PipelineDeps): Pro
     if (usage.drafts >= Math.min(limits.maxDrafts, MAX_DRAFTS)) stop("budget");
     const size = String(req?.systemInstruction ?? "").length + String(req?.prompt ?? "").length;
     if (usage.draftChars + size > limits.maxDraftChars) stop("budget");
-    usage.drafts++; usage.draftChars += size;
+    usage.drafts++; usage.draftChars += size; calls++;
     stage = "draft"; show("answering");
     try { return await bounded(() => deps.draft(req), limits.draftTimeoutMs); }
     catch (e) {
@@ -180,26 +193,84 @@ export async function runPipeline(input: PipelineInput, deps: PipelineDeps): Pro
     staged: choiceMode === "staged" ? config.staged : null,
     observe: (info) => { choice = info; },
   });
-  const checking = (f: typeof adapter.check): typeof adapter.check => (arg) => { guard(); stage = "check"; show("validating"); return f(arg); };
+  const coverage = new Coverage(input.question, candidates.map((c) => ({ ...c })));
+  const checking = (f: EngineIo["check"]): EngineIo["check"] => (arg) => { guard(); stage = "check"; show("validating"); return f(arg); };
+  const choose: EngineIo["choose"] = async (arg) => { const v = await adapter.choose(arg); coverage.choice(arg, v); return v; };
+  const check: EngineIo["check"] = checking(async (arg) => {
+    const seen = { ...arg, claims: Array.isArray(arg?.claims) ? arg.claims.map((c: { text?: unknown }) => ({ text: c?.text })) : arg?.claims };
+    const v = await adapter.check(arg);
+    coverage.check(seen, v);
+    return v;
+  });
 
-  const fail = (kind: FailureKind, status: number | null, base?: EngineResult) => {
-    const result = { ...(base ?? emptyResult(stage, kind)), served: false, state: "withheld", answer: "", style: null };
+  // With a last resort in play, remember each step so the plain path can be told apart from it.
+  const tape: Taped[] = [];
+  const taped = <A extends unknown[], R>(kind: string, f: (...a: A) => Promise<R>) => {
+    if (lastResort === "off") return f;
+    return async (...a: A): Promise<R> => {
+      const t: Taped = { kind, sig: signature(kind, a), before: { drafts: usage.drafts, decisions: usage.decisions, decisionTokens: usage.decisionTokens, draftChars: usage.draftChars, callsBefore: calls } };
+      tape.push(t);
+      try { const v = await f(...a); t.value = copy(v); return v; }
+      catch (e) { t.threw = true; t.error = e; throw e; }
+    };
+  };
+  const io: EngineIo = {
+    choose: taped("choose", choose),
+    check: taped("check", check),
+    ...(adapter.diagnose ? { diagnose: taped("diagnose", checking(adapter.diagnose)) } : {}),
+    decide: taped("decide", decide),
+    draft: taped("draft", draft),
+    policy: { ...adapter.policy, redraftMode, lastResort },
+  };
+  const engine = deps.engine ?? runEngine;
+
+  /**
+   * Where the plain path ended: the engine again with the last resort off, answered from the steps already
+   * taken. Null when that run does not follow the same steps or does not end withheld.
+   */
+  const plainPath = async (): Promise<{ result: EngineResult; at: number } | null> => {
+    if (lastResort === "off" || !config.engine.lastResort.includes("off") || usage.drafts === 0) return null;
+    let at = 0, off = false;
+    const again = (kind: string) => async (...a: unknown[]) => {
+      const t = tape[at];
+      if (off || !t || t.kind !== kind || t.sig !== signature(kind, a)) { off = true; throw new Bound("internal"); }
+      at++;
+      if (t.threw) throw t.error;
+      return copy(t.value);
+    };
+    try {
+      const r = await engine({ question: input.question, candidates: copy(candidates) }, {
+        choose: again("choose"), check: again("check"), ...(adapter.diagnose ? { diagnose: again("diagnose") } : {}),
+        decide: again("decide"), draft: again("draft"), policy: { ...adapter.policy, redraftMode, lastResort: "off" },
+      } as EngineIo);
+      return !off && r && typeof r === "object" && r.served === false && !r.decisionFailed ? { result: r, at } : null;
+    } catch { return null; }
+  };
+  const spentAfter = (at: number): NonNullable<PipelineOutcome["lastResortUsage"]> => {
+    const b = tape[at]?.before ?? { ...usage, callsBefore: calls };
+    return { drafts: usage.drafts - b.drafts, decisions: usage.decisions - b.decisions, decisionTokens: usage.decisionTokens - b.decisionTokens, draftChars: usage.draftChars - b.draftChars, callsBefore: b.callsBefore };
+  };
+
+  const fail = async (kind: FailureKind, status: number | null, base?: EngineResult): Promise<PipelineOutcome> => {
+    const failure = { kind, stage, status };
+    const plain = await plainPath();
+    if (plain && (plain.at < tape.length || base?.lastResort?.tried)) {
+      const spent = spentAfter(plain.at);
+      const lastResortInfo = { tried: true, passed: false, reason: kind, answer: "", calls: spent.drafts, decisions: spent.decisions, tokens: spent.decisionTokens, after: plain.result.reason, failure };
+      // A failure inside a shadow last resort leaves the plain outcome as it was.
+      if (lastResort === "shadow") return finish({ result: { ...plain.result, answer: "", style: null, lastResort: lastResortInfo }, candidates: labels, choice, usage, failure: null, lastResortUsage: spent });
+      return finish({ result: { ...plain.result, served: false, state: "withheld", answer: "", style: null, lastResort: lastResortInfo }, candidates: labels, choice, usage, failure, lastResortUsage: spent });
+    }
+    const result = { ...(base ?? { ...emptyResult(stage, kind), chosen: coverage.chosen }), served: false, state: "withheld", answer: "", style: null };
     delete result.lastResort;
-    return finish({ result, candidates: labels, choice, usage, failure: { kind, stage, status } });
+    return finish({ result, candidates: labels, choice, usage, failure });
   };
 
   let result: EngineResult;
   try {
     guard();
     if (candidates.length) show("selecting");
-    result = await (deps.engine ?? runEngine)({ question: input.question, candidates }, {
-      choose: adapter.choose,
-      check: checking(adapter.check),
-      ...(adapter.diagnose ? { diagnose: checking(adapter.diagnose) } : {}),
-      decide,
-      draft,
-      policy: { ...adapter.policy, redraftMode, lastResort },
-    });
+    result = await engine({ question: input.question, candidates: lastResort === "off" ? candidates : copy(candidates) }, io);
   } catch (e) {
     if (halted) throw halted;
     if (bound) return fail((bound as Bound).kind, null);
@@ -216,17 +287,28 @@ export async function runPipeline(input: PipelineInput, deps: PipelineDeps): Pro
   if (deps.signal?.aborted) return fail("timeout", null, result);
 
   const de = lastDecisionError as { error: string; status: number | null } | null;
-  if (result.decisionFailed || de) {
-    const why = de?.error ?? String(result.reason ?? "").replace(/^decision_/, "");
+  const inner = result.lastResort?.tried && !result.lastResort.passed ? /^decision_(.*)$/.exec(String(result.lastResort.reason ?? "")) : null;
+  if (result.decisionFailed || de || inner) {
+    const why = de?.error ?? inner?.[1] ?? String(result.reason ?? "").replace(/^decision_/, "");
     return fail(decisionFailureKind(why), de?.status ?? null, { ...result, decisionFailed: true });
   }
   if (result.served) {
     const close = result.style === "close";
     if (typeof result.answer !== "string" || !result.answer.trim() || !result.chosen || !labels.includes(result.chosen)
-      || usage.drafts === 0 || (close && lastResort !== "on")) return fail("internal", null, result);
+      || usage.drafts === 0 || (close && lastResort !== "on") || !coverage.covers(result.chosen, result.answer)) return fail("internal", null, result);
   }
   const out: EngineResult = { ...result, style: result.served ? (result.style ?? "plain") : null };
   if (!out.served) out.answer = "";
   if (lastResort === "off") delete out.lastResort;
+  if (out.lastResort?.tried) {
+    const lr = out.lastResort;
+    if (lr.passed && !coverage.covers(out.chosen, lr.answer)) return fail("internal", null, result);
+    const plain = await plainPath();
+    if (plain) {
+      const spent = spentAfter(plain.at);
+      out.lastResort = { ...lr, calls: spent.drafts, decisions: spent.decisions, tokens: spent.decisionTokens, after: plain.result.reason };
+      return finish({ result: out, candidates: labels, choice, usage, failure: null, lastResortUsage: spent });
+    }
+  }
   return finish({ result: out, candidates: labels, choice, usage, failure: null });
 }
