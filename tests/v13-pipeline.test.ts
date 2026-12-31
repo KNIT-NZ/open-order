@@ -124,7 +124,7 @@ test("invalid input withholds without a call", async () => {
   assert.equal((await go({ question: " " })).failure?.kind, "invalid_question");
   assert.equal((await go({ question: "a".repeat(5000) })).failure?.kind, "invalid_question");
   assert.equal((await go({ candidates: [{ label: "SO 99", text: "x" }] })).failure?.kind, "data_invalid");
-  assert.equal((await go({ candidates: [{ label: "SO 1", text: "x".repeat(1351) }] })).failure?.kind, "data_invalid");
+  assert.equal((await go({ candidates: [{ label: "SO 1", text: "x".repeat(2701) }] })).failure?.kind, "data_invalid");
   assert.equal((await go({ candidates: [] })).result.reason, "no_candidates");
   assert.equal(d.seen.length, 0);
   assert.equal(engineCandidates([{ label: "SO 1", text: "not in the unit" }], input().unit)?.[0].excerpt, undefined);

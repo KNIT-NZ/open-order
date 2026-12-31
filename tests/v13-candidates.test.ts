@@ -2,7 +2,8 @@
 // the reference implementation of the ranker on this same invented corpus.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildIndex, findCandidates, MAX_CANDIDATES, MAX_TEXT_CHARS, type CorpusUnit, type Descriptions } from "../lib/v13/candidates";
+import { buildIndex, findCandidates, MAX_CANDIDATES, MAX_TEXT_CHARS, MAX_WIDE_CHARS, type CorpusUnit, type Descriptions } from "../lib/v13/candidates";
+import { REPLAY_WITHOUT_RULES } from "../lib/v13/unit-rules";
 
 const FILLER = Array.from({ length: 30 }, (_, i) => "The gardener waters row " + i + " of the turnip beds before noon.").join(" ");
 const LONG = FILLER + "\n\nThe zeppelin hangar opens only on foggy mornings.\n" + FILLER;
@@ -53,7 +54,7 @@ const DESCRIPTIONS: Descriptions = {
   }
 };
 
-// question, expected labels, start and length of the window into LONG
+// question, expected labels, start and length of the window into LONG before it is widened
 const EXPECTED: [string, string[], number, number][] = [
   ["Who lights the lanterns?",["SO 1","SO 5","1/1","1/2","2/1","SO 2","SO 4","SO 7","SO 3","SO 8","SO 9","3/1","Appendix B cl 1","Appendix B cl 2"],0,1346],
   ["Where are the casks kept?",["SO 5","SO 1","2/1","Appendix B cl 2","1/2","3/1","SO 3","SO 8","SO 4","SO 2","SO 7","Appendix B cl 1","SO 9","1/1"],0,1346],
@@ -72,7 +73,10 @@ test("matches the reference order and window", () => {
   for (const [q, want, start, length] of EXPECTED) {
     const got = findCandidates(index, q);
     assert.deepEqual(labels(got), want, q);
-    assert.equal(got.find((c) => c.label === "SO 7")?.text, LONG.slice(start, start + length), q);
+    assert.equal(got.find((c) => c.label === "SO 7")?.text, LONG.slice(0, 2686), q);
+    const narrow = findCandidates(index, q, REPLAY_WITHOUT_RULES);
+    assert.deepEqual(labels(narrow), want, q);
+    assert.equal(narrow.find((c) => c.label === "SO 7")?.text, LONG.slice(start, start + length), q);
   }
 });
 
@@ -96,7 +100,7 @@ test("returns at most 40 distinct units with exact source text", () => {
   assert.equal(new Set(labels(got)).size, MAX_CANDIDATES);
   const byLabel = new Map(many.map((u) => [u.label, u.text]));
   for (const c of got) {
-    assert.ok(c.text.length <= MAX_TEXT_CHARS);
+    assert.ok(c.text.length <= MAX_WIDE_CHARS);
     assert.ok(byLabel.get(c.label)?.includes(c.text));
   }
 });
@@ -142,10 +146,19 @@ test("an empty corpus gives no candidates", () => {
   assert.deepEqual(findCandidates(buildIndex([], DESCRIPTIONS), "anything"), []);
 });
 
-test("text stays within the limit in UTF-16 units", () => {
+test("narrow text stays within the limit in UTF-16 units", () => {
   const text = "Kites \u{1F388} fly high. ".repeat(120);
-  const got = findCandidates(buildIndex([{ label: "SO 1", corpus: "standing_orders", heading: "", path: [], text }], {}), "kites");
+  const got = findCandidates(buildIndex([{ label: "SO 1", corpus: "standing_orders", heading: "", path: [], text }], {}), "kites", REPLAY_WITHOUT_RULES);
   assert.ok(got[0].text.length <= MAX_TEXT_CHARS);
+  assert.ok(text.includes(got[0].text));
+  assert.ok(!/[\uD800-\uDBFF]$/.test(got[0].text));
+});
+
+test("widened text stays within the limit in code points", () => {
+  const text = "Kites \u{1F388} fly high. ".repeat(300);
+  const got = findCandidates(buildIndex([{ label: "SO 1", corpus: "standing_orders", heading: "", path: [], text }], {}), "kites");
+  const n = Array.from(got[0].text).length;
+  assert.ok(n > MAX_TEXT_CHARS && n <= MAX_WIDE_CHARS);
   assert.ok(text.includes(got[0].text));
   assert.ok(!/[\uD800-\uDBFF]$/.test(got[0].text));
 });

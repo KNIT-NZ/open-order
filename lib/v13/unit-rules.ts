@@ -9,8 +9,8 @@ import expected from "@/data/v13/expected.json";
 export type UnitRules = { readonly corpusSha256: string; readonly excluded: ReadonlySet<string>; readonly quoteOnly: ReadonlySet<string>; readonly entryCounts: ReadonlyMap<string, number> };
 
 /**
- * For replaying recordings made before these lists existed. Only an offline caller can pass it; the answer
- * route never does. Any other value leaves the lists on.
+ * For replaying recordings made before these lists existed. It also keeps the narrower candidate text of that
+ * time. Only an offline caller can pass it; the answer route never does. Any other value leaves both on.
  */
 export const REPLAY_WITHOUT_RULES = "replay-without-unit-rules";
 export type UnitRulesOption = typeof REPLAY_WITHOUT_RULES;

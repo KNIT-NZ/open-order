@@ -14,7 +14,9 @@ export const ROUTE_LAST_RESORT: LastResortMode = "off";
 export const DRAFT_PROVIDER: AiProviderId = "gemini";
 
 export const MAX_CANDIDATES = 40;
-export const MAX_CANDIDATE_CHARS = 1350;
+export const MAX_CANDIDATE_CHARS = 2700;
+/** The limit before long units were shown with more text. The replay opt-out keeps it. */
+export const REPLAY_CANDIDATE_CHARS = 1350;
 /** Contract limit on draft calls for one question. */
 export const MAX_DRAFTS = 3;
 

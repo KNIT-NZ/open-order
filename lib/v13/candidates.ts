@@ -1,9 +1,10 @@
-// Candidate lists for the decision-model pipeline ("desc-lex").
+// Candidate lists for the decision-model pipeline ("desc-lex-wide").
 //
 // Port of the Python reference ranker. Two rankings are fused by reciprocal
 // rank: a lexical ranking over the corpus text (words, headings, word pairs,
 // character n-grams, neighbouring text and cross-references) and a lexical
-// ranking over plain-language descriptions written once for each unit.
+// ranking over plain-language descriptions written once for each unit. Long
+// units in the finished list are then shown with more of their text.
 // Pure in-memory code: the caller supplies the units and the descriptions.
 
 import { alnumRanges, combiningRanges, digitRanges, type Range } from "./candidates-unicode";
@@ -41,7 +42,13 @@ export type CandidateIndexStats = {
 };
 
 export const MAX_CANDIDATES = 40;
+/** Length of the window first chosen in a long unit. */
 export const MAX_TEXT_CHARS = 1350;
+/** Most characters shown for one long unit once that window is widened. */
+export const MAX_WIDE_CHARS = 2700;
+/** Most characters added over one list, spent in rank order. */
+export const WIDEN_BUDGET = 13500;
+const WIDEN_TOP = 40;
 
 const FUSION_K = 20;
 const FUSION_DEPTH = 200;
@@ -568,8 +575,9 @@ function capUtf16(s: string): string {
   return s.slice(0, end);
 }
 
-function windowOf(body: string, long: LongText | null, query: WindowTerm[]): string {
-  if (!long) return capUtf16(body);
+/** The window first chosen, counted in code points. */
+function baseWindow(body: string, long: LongText | null, query: WindowTerm[]): string {
+  if (!long) return body;
   const present: { list: number[]; idf: number }[] = [];
   for (const q of query) {
     const list = long.hits.get(q.term);
@@ -605,7 +613,127 @@ function windowOf(body: string, long: LongText | null, query: WindowTerm[]): str
       if (cutCp > MAX_TEXT_CHARS - 80) w = w.slice(0, cut);
     }
   }
-  return capUtf16(w);
+  return w;
+}
+
+function windowOf(body: string, long: LongText | null, query: WindowTerm[]): string {
+  return capUtf16(baseWindow(body, long, query));
+}
+
+// ---------------------------------------------------------------- Wider text
+
+/** A text indexed by code point, as Python indexes it. */
+type Points = { length: number; slice: (a: number, b: number) => string; find: (w: string) => number; space: (a: number, b: number) => number; lastBreak: (a: number, b: number) => number; cuts: () => number[] };
+
+function cutEnds(body: string, cp: (i: number) => number, length: number): number[] {
+  const out: number[] = [];
+  for (const m of body.matchAll(CUTS)) {
+    const end = cp(m.index + m[0].length);
+    if (end < length) out.push(end);
+  }
+  return out;
+}
+
+function pointsOf(body: string): Points {
+  if (!SURROGATE.test(body)) {
+    return {
+      length: body.length,
+      slice: (a, b) => body.slice(a, b),
+      find: (w) => body.indexOf(w),
+      space: (a, b) => { const k = body.indexOf(" ", a); return k >= 0 && k < b ? k : -1; },
+      lastBreak: (a, b) => {
+        for (let k = b - 1; k >= a; k--) { const c = body.charCodeAt(k); if (c === 32 || c === 10) return k; }
+        return -1;
+      },
+      cuts: () => cutEnds(body, (i) => i, body.length),
+    };
+  }
+  const cps = Array.from(body);
+  const off = new Int32Array(cps.length + 1);
+  const toCp = new Int32Array(body.length + 1);
+  for (let i = 0; i < cps.length; i++) {
+    off[i + 1] = off[i] + cps[i].length;
+    for (let k = off[i]; k < off[i + 1]; k++) toCp[k] = i;
+  }
+  toCp[body.length] = cps.length;
+  return {
+    length: cps.length,
+    slice: (a, b) => body.slice(off[a], off[b]),
+    find: (w) => {
+      // A match must begin and end on code point boundaries.
+      for (let k = body.indexOf(w); k >= 0; k = body.indexOf(w, k + 1)) {
+        const a = toCp[k], e = toCp[k + w.length];
+        if (off[a] === k && off[e] === k + w.length) return a;
+      }
+      return -1;
+    },
+    space: (a, b) => { for (let k = a; k < b; k++) if (cps[k] === " ") return k; return -1; },
+    lastBreak: (a, b) => { for (let k = b - 1; k >= a; k--) if (cps[k] === " " || cps[k] === "\n") return k; return -1; },
+    cuts: () => cutEnds(body, (i) => toCp[i], cps.length),
+  };
+}
+
+const points = (s: string): number => (SURROGATE.test(s) ? Array.from(s).length : s.length);
+
+/**
+ * One substring of at most 'size' characters that contains the window w. The added room is split evenly on
+ * both sides, and room one side cannot use goes to the other.
+ */
+function extend(body: string, p: Points, w: string, wn: number, size: number): string {
+  const n = p.length;
+  if (n <= size) return body;
+  const a = p.find(w);
+  if (a < 0 || size < wn) throw new RangeError("widenCandidates: window is not part of the text");
+  const b = a + wn;
+  const room = size - wn;
+  let s = Math.min(Math.max(0, a - Math.floor(room / 2)), n - size);
+  let e = s + size;
+  const cuts = p.cuts();
+  if (s > 0) {
+    // Start on a sentence or line boundary when one is near.
+    const hi = Math.min(a, s + 150);
+    const near = cuts.find((c) => s <= c && c <= hi);
+    if (near !== undefined) s = near;
+    else {
+      const k = p.space(s, Math.min(a, s + 40));
+      if (k >= 0) s = k + 1;
+    }
+  }
+  if (e < n) {
+    const lo = Math.max(b, e - 150);
+    let last = -1;
+    for (const c of cuts) if (lo <= c && c <= e) last = c;
+    if (last >= 0) e = last;
+    else {
+      const k = p.lastBreak(b, e);
+      if (k > Math.max(b, e - 80)) e = k;
+    }
+  }
+  return p.slice(s, e);
+}
+
+function widen<T extends { text: string }>(list: T[], bodyAt: (c: T, i: number) => string): T[] {
+  let left = WIDEN_BUDGET;
+  return list.map((c, r) => {
+    const body = bodyAt(c, r);
+    if (r >= WIDEN_TOP || body.length <= MAX_TEXT_CHARS) return c;
+    const n = points(body);
+    if (n <= MAX_TEXT_CHARS) return c;
+    const wn = points(c.text);
+    const size = Math.min(MAX_WIDE_CHARS, n, wn + left);
+    if (size <= wn) return c;
+    const text = extend(body, pointsOf(body), c.text, wn, size);
+    left -= points(text) - wn;
+    return { ...c, text };
+  });
+}
+
+/**
+ * The step findCandidates applies to its finished list: long units get more text around their window, in rank
+ * order, within WIDEN_BUDGET. Units and order stay as they are. 'bodyOf' gives the whole text of a unit.
+ */
+export function widenCandidates(list: readonly Candidate[], bodyOf: (label: string) => string): Candidate[] {
+  return widen(list.map((c) => ({ label: c.label, text: c.text })), (c) => bodyOf(c.label));
 }
 
 // ---------------------------------------------------------------- Building
@@ -997,12 +1125,14 @@ function descriptionScores(s: State, q: Query): Float64Array {
 
 /**
  * Up to 40 candidate units for a question, best first. Excluded units are scored and fused with the rest, so
- * that other ranks stay put, and are left out when the list is taken. 'rules' is for replaying older recordings only.
+ * that other ranks stay put, and are left out when the list is taken. Long units in that list then get more text.
+ * 'rules' is for replaying older recordings only: it keeps excluded units and the narrower text.
  */
 export function findCandidates(index: CandidateIndex, question: string, rules?: UnitRulesOption): Candidate[] {
   const s = stateOf(index);
   if (!s) throw new TypeError("findCandidates: index was not made by buildIndex");
-  const pool = unitRulesOn(rules) ? s.offered : s.live;
+  const on = unitRulesOn(rules);
+  const pool = on ? s.offered : s.live;
   if (!pool.length) return [];
   const q = makeQuery(str(question), s.lex);
 
@@ -1013,13 +1143,15 @@ export function findCandidates(index: CandidateIndex, question: string, rules?: 
   }
 
   let terms: WindowTerm[] | null = null;
-  return topK(fused, pool, MAX_CANDIDATES, false).map((i) => {
+  const top = topK(fused, pool, MAX_CANDIDATES, false);
+  const list = top.map((i) => {
     const long = s.long[i];
     if (long && !terms) {
       terms = q.uniq
         .map((term, k) => ({ term, idf: s.F.idfOf(q.ids[k]) }))
         .sort((x, y) => compareCodePoints(x.term, y.term));
     }
-    return { label: s.labels[i], text: windowOf(s.bodies[i], long, terms ?? []) };
+    return { label: s.labels[i], text: (on ? baseWindow : windowOf)(s.bodies[i], long, terms ?? []) };
   });
+  return on ? widen(list, (_, r) => s.bodies[top[r]]) : list;
 }

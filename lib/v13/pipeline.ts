@@ -7,7 +7,7 @@ import * as hooks from "./hooks.mjs";
 import { runEngine, usableRelation } from "./engine";
 import { passageIn, passageOf, pickRequest, quotePlan, quotedAnswer, readPick } from "./quote-only";
 import { unitRules, unitRulesOn, type UnitRules, type UnitRulesOption } from "./unit-rules";
-import { CHOICE_MODE, MAX_CANDIDATE_CHARS, MAX_CANDIDATES, MAX_DRAFTS, REDRAFT_MODE, ROUTE_LIMITS, pipelineConfig, type PipelineConfig, type PipelineLimits } from "./config";
+import { CHOICE_MODE, MAX_CANDIDATE_CHARS, MAX_CANDIDATES, MAX_DRAFTS, REDRAFT_MODE, REPLAY_CANDIDATE_CHARS, ROUTE_LIMITS, pipelineConfig, type PipelineConfig, type PipelineLimits } from "./config";
 import { Coverage } from "./coverage";
 import { estimateDecisionTokens } from "./decision";
 import { retryableDecision, retryableDraft } from "./retry";
@@ -37,7 +37,7 @@ export type PipelineDeps = {
    * A caller that retries by itself, such as the offline runner, leaves this out.
    */
   retry?: PipelineRetry;
-  /** For replaying older recordings only: turns off the excluded and quote-only lists. The answer route never sets it. */
+  /** For replaying older recordings only: turns off the excluded and quote-only lists and keeps the earlier limit on candidate text. The answer route never sets it. */
   unitRules?: UnitRulesOption;
 };
 
@@ -71,15 +71,16 @@ export function failedOutcome(kind: FailureKind, stage: Stage = "setup"): Pipeli
   return { result: emptyResult(stage, kind), candidates: [], choice: null, usage: { drafts: 0, decisions: 0, decisionTokens: 0, draftChars: 0, elapsedMs: 0 }, failure: { kind, stage, status: null } };
 }
 
-const chars = (s: string) => (s.length <= MAX_CANDIDATE_CHARS ? s.length : Array.from(s).length);
+const chars = (s: string, max: number) => (s.length <= max ? s.length : Array.from(s).length);
 
 /** Join a candidate list to its units. Null when the list breaks the contract. */
-export function engineCandidates(candidates: readonly Candidate[], unit: PipelineInput["unit"]): EngineUnit[] | null {
+export function engineCandidates(candidates: readonly Candidate[], unit: PipelineInput["unit"], rules?: UnitRulesOption): EngineUnit[] | null {
+  const max = unitRulesOn(rules) ? MAX_CANDIDATE_CHARS : REPLAY_CANDIDATE_CHARS;
   if (!Array.isArray(candidates) || candidates.length > MAX_CANDIDATES) return null;
   const out: EngineUnit[] = [];
   const seen = new Set<string>();
   for (const c of candidates) {
-    if (!c || typeof c.label !== "string" || typeof c.text !== "string" || chars(c.text) > MAX_CANDIDATE_CHARS || seen.has(c.label)) return null;
+    if (!c || typeof c.label !== "string" || typeof c.text !== "string" || chars(c.text, max) > max || seen.has(c.label)) return null;
     seen.add(c.label);
     const u = unit(c.label);
     if (!u || typeof u.text !== "string") return null;
@@ -146,7 +147,7 @@ export async function runPipeline(input: PipelineInput, deps: PipelineDeps): Pro
   const lastResort = deps.lastResort ?? "off";
   if ((choiceMode !== "full" && choiceMode !== "staged") || !config.engine.redraftModes.includes(redraftMode) || !config.engine.lastResort.includes(lastResort)) return early("not_configured");
   if (typeof input.question !== "string" || !input.question.trim() || input.question.length > limits.maxQuestionChars) return early("invalid_question");
-  const joined = engineCandidates(input.candidates, input.unit);
+  const joined = engineCandidates(input.candidates, input.unit, deps.unitRules);
   if (!joined) return early("data_invalid");
   const excluded = (l: unknown) => !!rules && typeof l === "string" && rules.excluded.has(l);
   const quoteOnly = (l: unknown) => !!rules && typeof l === "string" && rules.quoteOnly.has(l);
