@@ -41,6 +41,8 @@ export type DecisionReply = {
   requests?: number;
   error?: string | null;
   status?: number;
+  /** Set by a backend opened with retryOwned: whether the failure was a passing one that may be retried. */
+  transient?: boolean;
 };
 
 /** Every decision goes through this function. Each answer is { noul } or { probabilities }. */
@@ -76,9 +78,14 @@ export type DecisionOpenOptions = {
   maxRequestTokens?: number;
   signal?: AbortSignal;
   /** Runs before every send. A rejection sends nothing. openBackend requires it and calls it before every decision. */
-  admit?: () => Promise<void>;
+  admit?: (tokens?: number) => Promise<void>;
   /** One retry after a transient failure, this many milliseconds later. */
   retryDelayMs?: number;
+  /**
+   * The caller owns the single retry. The backend makes one attempt, marks a passing failure with 'transient',
+   * and openBackend passes each request's token estimate to admit. Only the answer route sets this.
+   */
+  retryOwned?: boolean;
   onAttempt?: (outcome: "ok" | "429" | "5xx" | "timeout" | "other") => void;
   onRetry?: () => void;
 };
@@ -87,8 +94,8 @@ export type DecisionOpenOptions = {
 export type DecisionBackendSpec = BackendBase & { open: (options: DecisionOpenOptions) => Decide };
 
 export type DraftRequest = { task: string; systemInstruction: string; prompt: string; temperature?: number };
-/** Rejects with { kind: "parse" } for an unreadable reply. Any other rejection ends the question. */
-export type Draft = (request: DraftRequest) => Promise<unknown>;
+/** Rejects with { kind: "parse" } for an unreadable reply. Any other rejection ends the question. 'signal' is given only when the pipeline owns retries. */
+export type Draft = (request: DraftRequest, signal?: AbortSignal) => Promise<unknown>;
 
 export type ChoiceInfo = { mode: ChoiceMode; stoppedEarly: boolean; scores: Array<{ label: string; p: number }> };
 
@@ -150,7 +157,7 @@ export type EngineManifest = {
   lastResort: LastResortMode[];
   /** Most draft calls and decision requests one question can make. The route never goes past ROUTE_DECISION_CEILING. */
   worstCase: { drafts: number; decisions: number };
-  /** Further fixed reason codes that may appear in diagnostics. */
+  /** Further reason codes. One appears in diagnostics only once it is listed as reviewed in diagnostics.ts. */
   reasons?: string[];
 };
 

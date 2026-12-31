@@ -15,7 +15,7 @@ import { EF_OK, askRoute, eventPayloads, QUOTE } from "./answer-route-harness";
 import { ANSWER, DRAFT, LAMPS, QUESTION, calibration, corpus, row, rows, stubFetch, toy, toyServe, type Stub } from "./v13-fixtures";
 
 const ENV = ["OPEN_ORDER_DECISION_PIPELINE", "GEMINI_API_KEY", "OPEN_ORDER_BUNDLED_CORPUS", "OPEN_ORDER_INFERENCE_MODE", "GEMINI_MODEL", "AI_ROUTE_OVERRIDE"];
-beforeEach(() => { process.env.OPEN_ORDER_DECISION_PIPELINE = "1"; process.env.GEMINI_API_KEY = "stub-key"; process.env.OPEN_ORDER_INFERENCE_MODE = "zero-billed-test"; process.env.GEMINI_MODEL = "gemini-3.5-flash-lite"; });
+beforeEach(() => { process.env.OPEN_ORDER_DECISION_PIPELINE = "1"; process.env.GEMINI_API_KEY = "stub-key"; process.env.OPEN_ORDER_INFERENCE_MODE = "zero-billed-test"; process.env.OPEN_ORDER_BUNDLED_CORPUS = "1"; process.env.GEMINI_MODEL = "gemini-3.5-flash-lite"; });
 afterEach(() => { for (const k of ENV) delete process.env[k]; setSnapshotQueryForTest(null); setSnapshotDatabaseForTest(null); resetDecisionPipelineCacheForTest(); });
 
 const ranker = { buildIndex: (u: CorpusUnit[]) => u, findCandidates: (u: CorpusUnit[]) => u.map((x) => ({ label: x.label, text: x.text })) };
@@ -211,7 +211,7 @@ test("the installed ranker refuses an incomplete index", () => {
 });
 
 test("with the switch off the route is unchanged", async () => {
-  delete process.env.OPEN_ORDER_DECISION_PIPELINE; delete process.env.OPEN_ORDER_INFERENCE_MODE; delete process.env.GEMINI_MODEL;
+  delete process.env.OPEN_ORDER_DECISION_PIPELINE; delete process.env.OPEN_ORDER_INFERENCE_MODE; delete process.env.OPEN_ORDER_BUNDLED_CORPUS; delete process.env.GEMINI_MODEL;
   const draft = "Bottom line:\n" + QUOTE + " [SO 1]\n\nSettlement: supported";
   const a = await askRoute({ draft });
   process.env.OPEN_ORDER_DECISION_PIPELINE = "true";

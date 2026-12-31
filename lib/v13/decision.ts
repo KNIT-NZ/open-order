@@ -1,4 +1,5 @@
 /** Helpers shared by every decision backend. Nothing here knows a provider. */
+import { bundledCorpusEnabled } from "@/lib/corpus/selector";
 import { pipelineConfig, type PipelineConfig } from "./config";
 import { decisionPipelineEnabled, testerModeEnabled } from "./switch";
 import type { Decide, DecisionBackend, DecisionBackendSpec, DecisionOpenOptions, DecisionQuestions } from "./types";
@@ -44,12 +45,15 @@ export function bindBackend(spec: Omit<DecisionBackendSpec, "open">, decide: Dec
  * and with an admission check. Every decision is admitted here before the backend sees it, whatever the
  * backend does itself; a backend that calls admit again for a retry is charged again.
  * 'config' is for a caller that has already built the config from this backend's calibration.
+ * With 'retryOwned', as the answer route opens it, the bundled corpus must be on and every attempt, retries
+ * included, is admitted with its token estimate.
  */
 export function openBackend(spec: DecisionBackendSpec, options: DecisionOpenOptions = {}, config?: PipelineConfig): DecisionBackend {
   if (!decisionPipelineEnabled()) throw new DecisionClientError("disabled");
   const admit = options.admit;
   if (!testerModeEnabled() || typeof admit !== "function") throw new DecisionClientError("not_configured");
   if (!config) pipelineConfig(spec.calibration);
+  if (options.retryOwned) return openOwned(spec, options, admit);
   let prepaid = 0;
   const inner = spec.open({ ...options, admit: async () => { if (prepaid > 0) { prepaid--; return; } await admit(); } });
   return bindBackend(spec, async (input, questions, tag) => {
@@ -57,5 +61,36 @@ export function openBackend(spec: DecisionBackendSpec, options: DecisionOpenOpti
     try { await admit(); } catch { return { ok: false, answers: null, tokens: 0, requests: 0, error: "not_admitted", status: 0 }; }
     prepaid++;
     try { return await inner(input, questions, tag); } finally { prepaid = 0; }
+  });
+}
+
+function openOwned(spec: DecisionBackendSpec, options: DecisionOpenOptions, admit: (tokens?: number) => Promise<void>): DecisionBackend {
+  if (!bundledCorpusEnabled()) throw new DecisionClientError("not_configured");
+  const estimateOf = spec.estimateTokens ?? estimateDecisionTokens;
+  const charge = async (tokens: number) => {
+    if (!bundledCorpusEnabled() || !testerModeEnabled() || !Number.isFinite(tokens) || tokens < 0) throw new Error("not_admitted");
+    await admit(tokens);
+  };
+  let current: { tokens: number; prepaid: boolean } | null = null;
+  const inner = spec.open({ ...options, admit: async () => {
+    const c = current;
+    if (!c) throw new Error("not_admitted");
+    if (c.prepaid) { c.prepaid = false; return; }
+    await charge(c.tokens);
+  } });
+  let queue: Promise<unknown> = Promise.resolve();
+  const one: Decide = async (input, questions, tag) => {
+    if (options.signal?.aborted) return { ok: false, answers: null, tokens: 0, requests: 0, error: "timeout", status: 0 };
+    let tokens: number;
+    try { tokens = estimateOf({ input, questions }); await charge(tokens); }
+    catch { return { ok: false, answers: null, tokens: 0, requests: 0, error: "not_admitted", status: 0 }; }
+    if (options.signal?.aborted) return { ok: false, answers: null, tokens: 0, requests: 0, error: "timeout", status: 0 };
+    current = { tokens, prepaid: true };
+    try { return await inner(input, questions, tag); } finally { current = null; }
+  };
+  return bindBackend(spec, (input, questions, tag) => {
+    const turn = queue.then(() => one(input, questions, tag));
+    queue = turn.catch(() => {});
+    return turn;
   });
 }

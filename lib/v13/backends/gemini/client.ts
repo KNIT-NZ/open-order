@@ -4,6 +4,7 @@
  */
 import { decisionPipelineEnabled, testerModeEnabled } from "../../switch";
 import { DecisionClientError, MAX_DECISION_REQUEST_TOKENS, estimateDecisionTokens, isRecord, spacedJson, validDecisionRequest, type DecisionError } from "../../decision";
+import { retryableHttp } from "../../retry";
 import type { Decide, DecisionOpenOptions, DecisionQuestions, DecisionReply } from "../../types";
 
 export const DECISION_MODEL = "gemini-decision-2";
@@ -68,9 +69,15 @@ export function createDecisionClient(options: DecisionClientOptions): Decide {
         body,
         signal: timer.signal,
       });
-      reply = readDecisionReply(res.status, await res.text(), questions);
+      const text = await res.text();
+      reply = readDecisionReply(res.status, text, questions);
+      if (options.retryOwned && !reply.ok) {
+        const transient = (reply.error === "unavailable" || res.status === 408) && reply.error !== "rate_limited" && retryableHttp("decision", res.status, text);
+        reply = { ...reply, ...(res.status === 408 && reply.error === "rejected" ? { error: "timeout" } : {}), transient };
+      }
     } catch {
       reply = { ok: false, answers: null, tokens: 0, requests: 1, error: timer.signal.aborted ? "timeout" : "unavailable", status: 0 };
+      if (options.retryOwned) reply.transient = !options.signal?.aborted;
     } finally {
       clearTimeout(t);
       options.signal?.removeEventListener("abort", abort);
@@ -85,6 +92,7 @@ export function createDecisionClient(options: DecisionClientOptions): Decide {
     if (estimateDecisionTokens(body) > maxTokens) return none("too_large");
     const wire = spacedJson(body);
     const first = await attempt(wire, questions);
+    if (options.retryOwned) return first;
     if (first.ok || first.status !== 503 || first.error !== "unavailable") return first;
     options.onRetry?.();
     await new Promise((r) => setTimeout(r, options.retryDelayMs ?? 1000));

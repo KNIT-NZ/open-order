@@ -717,6 +717,8 @@ type State = {
   long: (LongText | null)[];
   everyone: Int32Array;
   live: Int32Array;
+  /** Live units of each corpus. */
+  liveIn: Map<string, Int32Array>;
   lex: Lexical;
   F: Postings;
   H: Postings;
@@ -944,6 +946,7 @@ export function buildIndex(units: CorpusUnit[], descriptions: Descriptions): Can
     long: kept.map((u, i) => (dead[i] ? null : prepareLongText(u.body, cache))),
     everyone: Int32Array.from({ length: n }, (_, i) => i),
     live: Int32Array.from(live),
+    liveIn: new Map(["standing_orders", "speakers_rulings"].map((c) => [c, Int32Array.from(live.filter((i) => kept[i].corpus === c))])),
     lex,
     F,
     H,
@@ -990,21 +993,25 @@ function descriptionScores(s: State, q: Query): Float64Array {
   return a;
 }
 
-/** Up to 40 candidate units for a question, best first. */
-export function findCandidates(index: CandidateIndex, question: string): Candidate[] {
+/**
+ * Up to 40 candidate units for a question, best first. With 'corpus', only units of that corpus are ranked
+ * and fused; scores are still computed over the whole index.
+ */
+export function findCandidates(index: CandidateIndex, question: string, corpus?: CorpusUnit["corpus"] | null): Candidate[] {
   const s = stateOf(index);
   if (!s) throw new TypeError("findCandidates: index was not made by buildIndex");
-  if (!s.live.length) return [];
+  const pool = corpus ? s.liveIn.get(corpus) : s.live;
+  if (!pool || !pool.length) return [];
   const q = makeQuery(str(question), s.lex);
 
   const fused = new Float64Array(s.n);
   for (const v of [lexicalScores(s, q), descriptionScores(s, q)]) {
-    const order = topK(v, s.live, FUSION_DEPTH, true);
+    const order = topK(v, pool, FUSION_DEPTH, true);
     for (let r = 0; r < order.length; r++) fused[order[r]] += 1 / (FUSION_K + 1 + r);
   }
 
   let terms: WindowTerm[] | null = null;
-  return topK(fused, s.live, MAX_CANDIDATES, false).map((i) => {
+  return topK(fused, pool, MAX_CANDIDATES, false).map((i) => {
     const long = s.long[i];
     if (long && !terms) {
       terms = q.uniq

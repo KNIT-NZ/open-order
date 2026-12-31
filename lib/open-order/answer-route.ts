@@ -671,6 +671,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
       } | null = null;
       let hybridRetrievalReport: HybridRetrievalReport | null = null;
       let decisionPipelineTrace: PipelineDiagnostics | null = null;
+      let decisionPipelineRan = false;
       const noteClaimRemovals = (codes: readonly string[]) => {
         for (const code of codes) {
           if (!/^[a-z0-9_]{1,40}$/.test(code)) continue;
@@ -735,7 +736,13 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
         if (task === "answer.repair" && attempt.outcome === "ok") repairModel = attempt.model;
       };
       // Only models that actually served a stage. A failed attempt does not count.
-      const mixedModels = () => new Set(stageModels.filter((attempt) => attempt.outcome === "ok").map((attempt) => attempt.model)).size > 1;
+      // Decision attempts are listed with the other stages. They do not count as the serving model, and
+      // pairing a decision model with the drafting model is by design, so they do not make models mixed.
+      const recordDecisionAttempt = (attempt: { model: string; outcome: "ok" | "429" | "5xx" | "timeout" | "other" }) => {
+        providerAttempts.push({ model: attempt.model, outcome: attempt.outcome });
+        stageModels.push({ task: "decision", model: attempt.model, outcome: attempt.outcome });
+      };
+      const mixedModels = () => new Set(stageModels.filter((attempt) => attempt.outcome === "ok" && !(decisionPipelineRan && attempt.task === "decision")).map((attempt) => attempt.model)).size > 1;
       // Last model whose attempt started. This does not mean the attempt succeeded;
       // read providerAttempts for each outcome.
       const servedModel = () => resolveServedModel(answerModel, lastAttemptedModel);
@@ -777,7 +784,10 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
               ? { groqTrimmedUnits: groqAdjudicationFit.trimmedUnits, groqRefusalClass: groqAdjudicationFit.refusalClass }
               : {}),
           },
-          ...(decisionPipelineTrace ? { decisionPipeline: { ...decisionPipelineTrace } } : {}),
+          // A backstop may withhold what the pipeline served.
+          ...(decisionPipelineTrace ? { decisionPipeline: decisionPipelineTrace.outcome === "served" && !(event === "done" && answerServed())
+            ? { ...decisionPipelineTrace, outcome: "withheld" as const, code: "validation_rejected" }
+            : { ...decisionPipelineTrace } } : {}),
           ...(citeTargetTrace ? { citeTarget: browserCiteTargetMonitor(citeTargetTrace, event === "done" && answerServed()) } : {}),
           shownAuthorities: {
             count: shown.length,
@@ -820,7 +830,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
             : browserTrace;
           return {
             ...record,
-            route: outcome.route,
+            route: decisionPipelineRan ? "decision_pipeline" : outcome.route,
             providerRetries: outcome.providerRetries,
             adjudicationRecovery: outcome.adjudicationRecovery,
             evidenceRecovery: outcome.evidenceRecovery,
@@ -910,6 +920,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
         try {
           if (decisionPipelineEnabled()) {
             // The decision pipeline answers alone. Nothing below this block runs, whatever the outcome.
+            decisionPipelineRan = true;
             const { answerWithDecisionPipeline } = await import("@/lib/v13/service");
             const stageLabels = {
               retrieving: "Retrieving authorities",
@@ -931,7 +942,7 @@ export async function runAnswerRoute(request: NextRequest, deps: AnswerRouteDeps
                 onProviderAttemptStart: beginAttempt,
               }),
               onStage: (key) => send("stage", { key, label: stageLabels[key] }),
-              onAttempt: (attempt) => recordAttempt("decision", attempt),
+              onAttempt: recordDecisionAttempt,
               onRetry: noteRetry,
             }, deps.decisionPipeline);
             decisionPipelineTrace = answered.diagnostics;

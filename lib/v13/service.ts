@@ -1,32 +1,35 @@
 /** The decision pipeline as the answer route runs it. Loaded only when the switch is on. */
 import { bundledCorpusEnabled } from "@/lib/corpus/selector";
 import { getAiCandidates } from "@/lib/ai/routes";
-import { reserveTesterModelAttempt } from "@/lib/ai/tester-admission";
 import type { AiGenerateJsonRequest, AiTask, ProviderAttempt } from "@/lib/ai/types";
 import { AI_UNAVAILABLE_NOTICE, FALLBACK_NOTICE } from "@/lib/open-order/status-line";
 import type { ProceduralSearchResult } from "@/lib/procedural-search";
+import { sourceRequest } from "./adapter.mjs";
+import { DECISION_ADMISSION, decisionAdmissionAvailable, defaultDecisionAdmissionStore, questionAdmission, type DecisionAdmissionStore } from "./admission";
 import { buildIndex, findCandidates, type CandidateIndex } from "./candidates";
-import { DRAFT_PROVIDER, ROUTE_LAST_RESORT, ROUTE_LIMITS, pipelineConfig, routeDecisions, type PipelineConfig, type PipelineLimits } from "./config";
+import { CHOICE_MODE, DRAFT_PROVIDER, ROUTE_LAST_RESORT, ROUTE_LIMITS, pipelineConfig, routeDecisions, type PipelineConfig, type PipelineLimits } from "./config";
 import { corpusDigest, readCorpus, type CorpusRow, type LoadedCorpus } from "./corpus";
 import { selectedBackend } from "./backend";
-import { openBackend } from "./decision";
+import { estimateDecisionTokens, openBackend } from "./decision";
 import { CORPUS_PIN, loadDescriptions } from "./descriptions";
 import { pipelineDiagnostics, type PipelineDiagnostics } from "./diagnostics";
-import { failedOutcome, runPipeline, type PipelineStage } from "./pipeline";
-import { citationAttached } from "./serve-checks";
+import { engineCandidates, failedOutcome, runPipeline, type PipelineStage } from "./pipeline";
+import { ROUTE_RETRY } from "./retry";
+import { answerCheckWithhold, citationAttached } from "./serve-checks";
 import { decisionPipelineEnabled } from "./switch";
 import type { Candidate, CorpusName, CorpusUnit, DecisionBackend, DecisionBackendSpec, Descriptions, DraftRequest, EngineRun, PipelineOutcome } from "./types";
 
 export type Ranker<I = unknown> = {
   buildIndex(units: CorpusUnit[], descriptions: Descriptions): I;
-  findCandidates(index: I, question: string): Candidate[];
+  /** With 'only', up to 40 candidates from that corpus. */
+  findCandidates(index: I, question: string, only?: CorpusName): Candidate[];
 };
 
-export type PreparedCorpus = { corpus: LoadedCorpus; units: Map<string, CorpusUnit>; find: (question: string) => Candidate[] };
+export type PreparedCorpus = { corpus: LoadedCorpus; units: Map<string, CorpusUnit>; find: (question: string, only?: CorpusName) => Candidate[] };
 
 export function prepareCorpus<I>(corpus: LoadedCorpus, descriptions: Descriptions, ranker: Ranker<I>): PreparedCorpus {
   const index = ranker.buildIndex(corpus.units, descriptions);
-  return { corpus, units: new Map(corpus.units.map((u) => [u.label, u])), find: (q) => ranker.findCandidates(index, q) };
+  return { corpus, units: new Map(corpus.units.map((u) => [u.label, u])), find: (q, only) => (only ? ranker.findCandidates(index, q, only) : ranker.findCandidates(index, q)) };
 }
 
 const filled = (v: unknown) => typeof v === "string" && v.trim() !== "";
@@ -68,7 +71,10 @@ export type DecisionPipelineDeps = {
   engine?: EngineRun;
   limits?: Partial<PipelineLimits>;
   retryDelayMs?: number;
-  admit?: () => Promise<void>;
+  /** Replaces decision admission. */
+  admit?: (tokens?: number) => Promise<void>;
+  /** Replaces the store behind decision admission. */
+  admissionStore?: DecisionAdmissionStore;
   observe?: (outcome: PipelineOutcome) => void;
 };
 
@@ -105,6 +111,23 @@ function prepared(deps: DecisionPipelineDeps): Promise<PreparedCorpus> {
 /** The request the measured pipeline sent. The caller owns retries. */
 export function draftCall(req: DraftRequest): AiGenerateJsonRequest {
   return { task: req.task as AiTask, systemInstruction: req.systemInstruction, prompt: req.prompt, temperature: req.temperature ?? 0, retryOwned: true };
+}
+
+/** Size of the whole choice step when it can take more than one request. */
+function choiceSize(config: PipelineConfig, question: string, candidates: Candidate[], units: Map<string, CorpusUnit>, estimate: typeof estimateDecisionTokens): { requests: number; tokens: number } {
+  const list = engineCandidates(candidates, (l) => units.get(l)) ?? [];
+  const c = config.decision.choice;
+  const parts: Array<typeof list> = [];
+  if (CHOICE_MODE === "staged") {
+    const all = list.slice(0, config.staged.max_n);
+    parts.push(all.slice(0, config.staged.first_n), all.slice(config.staged.first_n));
+  } else if (c.chunk && list.length > c.chunk) {
+    const per = Math.ceil(list.length / Math.ceil(list.length / c.chunk));
+    for (let i = 0; i < list.length; i += per) parts.push(list.slice(i, i + per));
+  }
+  const sent = parts.filter((p) => p.length > 0);
+  if (sent.length < 2) return { requests: 1, tokens: 0 };
+  return { requests: sent.length, tokens: sent.reduce((n, p) => n + estimate(sourceRequest(config.decision, question, p, { governs: true, relation: !((c.relation_top_k ?? 0) > 0) })), 0) };
 }
 
 function searchResult(row: CorpusRow, rank: number): ProceduralSearchResult {
@@ -177,21 +200,30 @@ export async function answerWithDecisionPipeline(ctx: RouteContext, deps: Decisi
   const abort = () => controller.abort();
   if (ctx.signal?.aborted) abort();
   ctx.signal?.addEventListener("abort", abort, { once: true });
+  let choice: (() => { requests: number; tokens: number }) | undefined;
   try {
     let backend: DecisionBackend;
     try {
       const chain = getAiCandidates("answer.generate");
       if (chain.length !== 1 || chain[0] !== DRAFT_PROVIDER) return early("not_configured");
+      // Decisions have their own counter, which exists only with the bundled corpus on.
+      if (!decisionAdmissionAvailable()) return early("not_configured");
       const model = spec.model;
+      const injected = deps.admit;
+      const admit = injected ? () => injected() : questionAdmission({
+        store: deps.admissionStore ?? defaultDecisionAdmissionStore(),
+        deadlineAt: started + limits.totalMs,
+        signal: controller.signal,
+        choice: () => choice?.() ?? { requests: 1, tokens: 0 },
+      });
       backend = openBackend(spec, {
         fetchImpl: deps.fetch,
         timeoutMs: limits.decisionTimeoutMs,
         maxRequestTokens: limits.maxDecisionRequestTokens,
         signal: controller.signal,
-        admit: deps.admit ?? (() => reserveTesterModelAttempt()),
-        retryDelayMs: deps.retryDelayMs,
+        admit,
+        retryOwned: true,
         onAttempt: (outcome) => ctx.onAttempt?.({ model, outcome }),
-        onRetry: ctx.onRetry,
       }, config);
     } catch { return early("not_configured"); }
 
@@ -205,14 +237,23 @@ export async function answerWithDecisionPipeline(ctx: RouteContext, deps: Decisi
 
     let candidates: Candidate[];
     try {
-      candidates = ready.find(ctx.question);
+      candidates = ctx.corpus ? ready.find(ctx.question, ctx.corpus) : ready.find(ctx.question);
       if (!Array.isArray(candidates)) return early("data_invalid");
+      // The ranker filters; this keeps any other unit out should a ranker not.
       if (ctx.corpus) candidates = candidates.filter((c) => !ready.units.has(c?.label) || ready.units.get(c.label)!.corpus === ctx.corpus);
     } catch { return early("data_invalid"); }
+    choice = () => choiceSize(config, ctx.question, candidates, ready.units, spec.estimateTokens ?? estimateDecisionTokens);
 
     const outcome = await runPipeline({ question: ctx.question, candidates, unit: (l) => ready.units.get(l) }, {
       backend,
-      draft: (req) => ctx.generate({ ...draftCall(req), signal: controller.signal }),
+      draft: (req, signal) => ctx.generate({ ...draftCall(req), signal: signal ?? controller.signal }),
+      retry: {
+        decisionDelayMs: deps.retryDelayMs ?? ROUTE_RETRY.decisionDelayMs,
+        draftDelayMs: deps.retryDelayMs ?? ROUTE_RETRY.draftDelayMs,
+        minLeftMs: Math.min(ROUTE_RETRY.minLeftMs, limits.totalMs / 10),
+        admissionMs: DECISION_ADMISSION.maxWaitMs + 3 * DECISION_ADMISSION.storeTimeoutMs,
+        onRetry: ctx.onRetry,
+      },
       config, engine: deps.engine, lastResort: ROUTE_LAST_RESORT,
       limits: { ...limits, maxDecisions: perQuestion, totalMs: Math.max(0, limits.totalMs - (Date.now() - started)) },
       signal: controller.signal, onStage: ctx.onStage, observe: deps.observe,
@@ -223,6 +264,9 @@ export async function answerWithDecisionPipeline(ctx: RouteContext, deps: Decisi
     if (!row || !r.chosen || !citationAttached(r.answer, r.chosen, row.content ?? "")) {
       return withheld(outcome, pipelineDiagnostics(outcome, { code: "invalid_citation" }), "invalid_citations");
     }
+    const unit = ready.units.get(r.chosen);
+    const stop = unit ? answerCheckWithhold(r.answer, unit) : { fallback: "validation_rejected", code: "validation_rejected" as const };
+    if (stop) return withheld(outcome, pipelineDiagnostics(outcome, { code: stop.code }), stop.fallback);
     return { served: true, partial: r.state !== "served", retryable: false, answerText: r.answer, fallbackCode: "none", authorities: [searchResult(row, r.p ?? 0)], diagnostics: pipelineDiagnostics(outcome) };
   } finally {
     controller.abort();

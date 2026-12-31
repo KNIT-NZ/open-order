@@ -1,5 +1,6 @@
 /** Checks on the text about to be served. They can only withhold. */
-import { assessCitations } from "@/lib/citations/grammar";
+import { assessCitations, type GrammarMention } from "@/lib/citations/grammar";
+import { unverifiedQuotedClaimIds } from "@/lib/procedural-reasoning";
 import { authoritiesReferencedByAnswer, granteeClauses } from "@/lib/procedural-mechanisms";
 import { PROHIBITED_ACT_CODE, QUAL_DROPPED_CODE, answerGrantsProhibitedAct, bottomLineGrantsProhibitedAct, limiterDropped } from "@/lib/ai/act-actor";
 import { OCCASION_SCOPE_CODE, checkOccasionScope, exclusionUnstated } from "@/lib/ai/occasion-scope";
@@ -31,5 +32,50 @@ export function routeBackstop(answer: string, label: string, text: string): stri
   if (exclusionUnstated(answer, pack)) return OCCASION_SCOPE_CODE;
   if (limiterDropped(answer, pack)) return QUAL_DROPPED_CODE;
   if (conditionalItemDropped(answer, pack)) return CONDITION_DROPPED_CODE;
+  return null;
+}
+
+const OUTSIDE = new Map<string, string>([["ungrounded-not-held", "not_held"], ["ungrounded-revoked", "revoked"], ["ungrounded-superseded", "superseded"], ["ungrounded-edition", "edition"]]);
+const fold = (s: unknown) => String(s ?? "").toLowerCase().replace(/[‘’]/g, "'").replace(/^(?:the|a|an|this|that|any)\s+/, "").replace(/\s+/g, " ").replace(/s\b/g, "").trim();
+const refId = (m: GrammarMention) => m.code + "|" + (m.cpk ?? fold(m.ref));
+const outsideRefs = (text: string, pack: Array<{ citationLabel: string; sectionContent: string; heading?: string }>) => assessCitations(text, pack).mentions.filter((m) => OUTSIDE.has(m.code));
+
+export type AnswerChecks = { outside: string[]; outsideIgnored: number; quote: boolean };
+
+/**
+ * Two checks of the earlier route, read as the offline runner records them. 'outside': authorities that are
+ * not held, revoked, superseded or of another edition, leaving out references the unit makes itself.
+ * 'quote': a quotation the unit does not contain, one claim a sentence. Throws when a check cannot run.
+ */
+export function answerChecks(answer: string, u: { label: string; heading?: string | null; text: string }): AnswerChecks {
+  const pack = [{ citationLabel: u.label, sectionContent: u.text, heading: u.heading ?? "" }];
+  const cite = (/^\d+\/\d+$/.test(u.label) ? "SR " : "") + u.label;
+  const body = answer.endsWith(" [" + cite + "]") ? answer.slice(0, -(cite.length + 3)) : answer;
+  const out: AnswerChecks = { outside: [], outsideIgnored: 0, quote: false };
+  const found = outsideRefs(answer, pack);
+  if (found.length) {
+    const text = [u.heading ?? "", u.text].join("\n");
+    // Read without the unit as authority, so that its own outside names show.
+    const own = outsideRefs(text, [{ citationLabel: u.label, sectionContent: "" }]);
+    const ids = new Set(own.map(refId)), cpks = new Set(own.map((m) => m.cpk).filter(Boolean)), folded = fold(text);
+    const codes = new Set<string>();
+    for (const m of found) {
+      const code = OUTSIDE.get(m.code)!;
+      if (ids.has(refId(m)) || (m.cpk && cpks.has(m.cpk)) || (code === "not_held" && folded.includes(fold(m.ref)))) out.outsideIgnored++;
+      else codes.add(code);
+    }
+    out.outside = [...codes].sort();
+  }
+  const claims = body.split(/(?<=[.!?])\s+(?=[A-Z])/).map((s, i) => ({ id: "c" + i, text: s.replace(/[.!?]$/, "") + " [" + cite + "].", citations: [cite] }));
+  out.quote = unverifiedQuotedClaimIds({ claims, authorities: pack }).length > 0;
+  return out;
+}
+
+/** The existing codes under which an answer failing those checks is withheld, or null. A check that fails to run withholds. */
+export function answerCheckWithhold(answer: string, u: { label: string; heading?: string | null; text: string }): { fallback: string; code: "ungrounded_mentions" | "unverified_quote" | "validation_rejected" } | null {
+  let c: AnswerChecks;
+  try { c = answerChecks(answer, u); } catch { return { fallback: "validation_rejected", code: "validation_rejected" }; }
+  if (c.outside.length) return { fallback: "ungrounded_mentions", code: "ungrounded_mentions" };
+  if (c.quote) return { fallback: "validation_rejected", code: "unverified_quote" };
   return null;
 }
