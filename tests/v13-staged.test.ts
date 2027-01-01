@@ -224,20 +224,57 @@ const once = () => { const f = { due: false, take: () => { const d = f.due; f.du
 const no = /decision_not_admitted/;
 const door = (t: number): [number, number] => [1 + L.followUpRequests, t + L.followUpTokens];
 
-test("reopening admits the request with fresh follow-up room in one step", async () => {
+test("reopening admits the request alone and keeps untouched follow-up room", async () => {
   on();
   const c = clock(), f = once();
   const { calls, store } = counted(new MemoryDecisionAdmissionStore(c.now));
   const admit = questionAdmission({ store, deadlineAt: c.t + 150_000, now: c.now, sleep: c.sleep, reopen: f.take });
   await admit(2_500);
   f.due = true;
-  // Even a request that would fit the room left is admitted afresh.
+  // Even a request that would fit the room left is admitted on its own.
   await admit(1_000);
-  assert.deepEqual(calls, [door(2_500), door(1_000)]);
+  assert.deepEqual(calls, [door(2_500), [1, 1_000]]);
   for (let i = 0; i < L.followUpRequests; i++) await admit(1_000);
   assert.equal(calls.length, 2);
   await admit(100);
   assert.deepEqual(calls[2], [1, 100]);
+});
+
+test("kept follow-up room still lapses a minute after the first admission", async () => {
+  on();
+  const c = clock(), f = once();
+  const { calls, store } = counted(new MemoryDecisionAdmissionStore(c.now));
+  const admit = questionAdmission({ store, deadlineAt: c.t + 150_000, now: c.now, sleep: c.sleep, reopen: f.take });
+  await admit(2_500);
+  c.t += L.minuteMs - 1_000;
+  f.due = true;
+  await admit(12_000);
+  await admit(500);
+  assert.deepEqual(calls, [door(2_500), [1, 12_000]]);
+  c.t += 1_000;
+  await admit(500);
+  assert.deepEqual(calls[2], [1, 500]);
+});
+
+test("reopening after the room was drawn on or lapsed admits with fresh follow-up room in one step", async () => {
+  on();
+  for (const before of ["drawn", "spent", "lapsed"] as const) {
+    const c = clock(), f = once();
+    const { calls, store } = counted(new MemoryDecisionAdmissionStore(c.now));
+    const admit = questionAdmission({ store, deadlineAt: c.t + 150_000, now: c.now, sleep: c.sleep, reopen: f.take });
+    await admit(2_500);
+    if (before === "drawn") await admit(2_500);
+    else if (before === "spent") await admit(L.followUpTokens + 1);
+    else c.t += L.minuteMs;
+    const n = calls.length;
+    f.due = true;
+    await admit(1_000);
+    assert.deepEqual(calls.slice(n), [door(1_000)], before);
+    for (let i = 0; i < L.followUpRequests; i++) await admit(1_000);
+    assert.equal(calls.length, n + 1, before);
+    await admit(100);
+    assert.deepEqual(calls[n + 1], [1, 100], before);
+  }
 });
 
 test("reopening shares the wait budget and a refusal closes admission", async () => {
@@ -270,7 +307,7 @@ async function serve(deps: DecisionPipelineDeps, n = 40) {
 }
 const charge = (b: { input: string; questions: DecisionQuestions }) => admissionCharge(selectedBackend(), estimateDecisionTokens(b));
 
-test("the route holds the first stage at the door and admits a fallback with fresh room", async () => {
+test("the route holds the first stage at the door and carries its follow-up room into a fallback", async () => {
   const early = stubFetch(), a = counted();
   const e = await serve({ fetch: early.fetch, admissionStore: a.store });
   assert.equal(e.r.served, true); assert.equal(e.r.diagnostics.stoppedEarly, true);
@@ -280,7 +317,7 @@ test("the route holds the first stage at the door and admits a fallback with fre
   const late = stubFetch({ scores: { "SO 1": 0.8 } }), b = counted();
   const l = await serve({ fetch: late.fetch, admissionStore: b.store });
   assert.equal(l.r.served, true); assert.equal(l.r.diagnostics.mode, "staged"); assert.equal(l.r.diagnostics.stoppedEarly, false);
-  assert.deepEqual(b.calls, [door(charge(late.seen[0].body)), door(charge(late.seen[1].body))]);
+  assert.deepEqual(b.calls, [door(charge(late.seen[0].body)), [1, charge(late.seen[1].body)]]);
 
   const whole = stubFetch({ scores: { "SO 1": 0.8 } }), w = counted();
   const f = await serve({ fetch: whole.fetch, admissionStore: w.store, choiceMode: "full" });
@@ -301,6 +338,14 @@ test("a retried first stage does not reopen, and a retried fallback reopens once
   const { r } = await serve({ fetch: f, admissionStore: store });
   assert.equal(r.served, true);
   assert.deepEqual(calls.filter((c) => c[0] > 1), [door(charge(ok.seen[0].body)), door(charge(ok.seen[1].body))]);
+
+  // A retried fallback after an untouched first stage is admitted as any later attempt is.
+  const again = stubFetch({ scores: { "SO 1": 0.8 } }), a = counted();
+  let m = 0;
+  const g = (async (u: string, i: RequestInit) => (++m === 2 ? new Response("{}", { status: 503 }) : again.fetch(u, i))) as unknown as typeof fetch;
+  assert.equal((await serve({ fetch: g, admissionStore: a.store })).r.served, true);
+  assert.deepEqual(a.calls.filter((c) => c[0] > 1), [door(charge(again.seen[0].body))]);
+  assert.deepEqual(a.calls[1], [1, charge(again.seen[1].body)]);
 });
 
 test("a refusal at either admission withholds as a refused choice", async () => {
