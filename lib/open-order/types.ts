@@ -202,6 +202,8 @@ export type AiPipelineTrace = {
   /** Cite-target monitors on an actor-power question: counts, codes and unit labels only. */
   citeTarget?: import("@/lib/open-order/withheld-payload").BrowserCiteTargetMonitor;
   editionWarning?: string;
+  /** Present only when the decision pipeline answered: codes and counts only. */
+  decisionPipeline?: { outcome: string; stage: string; code: string };
 };
 
 export type AiTerminalValidation = {
