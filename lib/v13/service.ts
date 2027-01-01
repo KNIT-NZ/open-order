@@ -89,6 +89,8 @@ export type DecisionPipelineDeps = {
   /** Replaces the store behind decision admission. */
   admissionStore?: DecisionAdmissionStore;
   observe?: (outcome: PipelineOutcome) => void;
+  /** Replaces CHOICE_MODE, for comparing the two ways of scoring. */
+  choiceMode?: "full" | "staged";
 };
 
 /** How long a corpus that does not match is remembered before it is read again. */
@@ -135,15 +137,16 @@ export function draftCall(req: DraftRequest): AiGenerateJsonRequest {
   return { task: req.task as AiTask, systemInstruction: req.systemInstruction, prompt: req.prompt, temperature: req.temperature ?? 0, retryOwned: true };
 }
 
-/** Size of the whole choice step when it can take more than one request. */
-function choiceSize(config: PipelineConfig, question: string, candidates: Candidate[], units: Map<string, CorpusUnit>, estimate: typeof estimateDecisionTokens): { requests: number; tokens: number } {
+/**
+ * Size of the whole choice step when it can take more than one request. The first stage of staged choice is
+ * one request, so only it is held at first; the full choice after it is sized again.
+ */
+function choiceSize(config: PipelineConfig, question: string, candidates: Candidate[], units: Map<string, CorpusUnit>, estimate: typeof estimateDecisionTokens, firstStage = 0): { requests: number; tokens: number } {
   const list = engineCandidates(candidates, (l) => units.get(l)) ?? [];
   const c = config.decision.choice;
   const parts: Array<typeof list> = [];
-  if (CHOICE_MODE === "staged") {
-    const all = list.slice(0, config.staged.max_n);
-    parts.push(all.slice(0, config.staged.first_n), all.slice(config.staged.first_n));
-  } else if (c.chunk && list.length > c.chunk) {
+  if (firstStage > 0 && list.length > firstStage) return { requests: 1, tokens: 0 };
+  if (c.chunk && list.length > c.chunk) {
     const per = Math.ceil(list.length / Math.ceil(list.length / c.chunk));
     for (let i = 0; i < list.length; i += per) parts.push(list.slice(i, i + per));
   }
@@ -238,6 +241,8 @@ export async function answerWithDecisionPipeline(ctx: RouteContext, deps: Decisi
   if (ctx.signal?.aborted) abort();
   ctx.signal?.addEventListener("abort", abort, { once: true });
   let choice: (() => { requests: number; tokens: number }) | undefined;
+  const choiceMode = deps.choiceMode ?? CHOICE_MODE;
+  let fellBack = false, reopen = false;
   try {
     let backend: DecisionBackend;
     try {
@@ -252,6 +257,7 @@ export async function answerWithDecisionPipeline(ctx: RouteContext, deps: Decisi
         deadlineAt: started + limits.totalMs,
         signal: controller.signal,
         choice: () => choice?.() ?? { requests: 1, tokens: 0 },
+        ...(choiceMode === "staged" ? { reopen: () => { const r = reopen; reopen = false; return r; } } : {}),
       });
       backend = openBackend(spec, {
         fetchImpl: deps.fetch,
@@ -278,7 +284,7 @@ export async function answerWithDecisionPipeline(ctx: RouteContext, deps: Decisi
       if (!Array.isArray(candidates)) return early("data_invalid");
     } catch { return early("data_invalid"); }
     const estimateOf = spec.estimateTokens ?? estimateDecisionTokens;
-    choice = () => choiceSize(config, ctx.question, candidates, ready.units, (body) => admissionCharge(spec, estimateOf(body)));
+    choice = () => choiceSize(config, ctx.question, candidates, ready.units, (body) => admissionCharge(spec, estimateOf(body)), choiceMode === "staged" && !fellBack ? config.staged.first_n : 0);
 
     const outcome = await runPipeline({ question: ctx.question, candidates, unit: (l) => ready.units.get(l) }, {
       backend,
@@ -290,7 +296,8 @@ export async function answerWithDecisionPipeline(ctx: RouteContext, deps: Decisi
         admissionMs: DECISION_ADMISSION.maxWaitMs + 3 * DECISION_ADMISSION.storeTimeoutMs,
         onRetry: ctx.onRetry,
       },
-      config, engine: deps.engine, lastResort: ROUTE_LAST_RESORT,
+      config, engine: deps.engine, lastResort: ROUTE_LAST_RESORT, choiceMode,
+      onFallback: () => { fellBack = true; reopen = true; },
       limits: { ...limits, maxDecisions: perQuestion, totalMs: Math.max(0, limits.totalMs - (Date.now() - started)) },
       signal: controller.signal, onStage: ctx.onStage, observe: deps.observe,
     });

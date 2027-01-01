@@ -173,6 +173,11 @@ export type QuestionAdmissionOptions = {
   signal?: AbortSignal;
   /** The whole choice step, when it may take more than the first request. */
   choice?: () => { requests: number; tokens: number };
+  /**
+   * True once, for the attempt that starts the full choice after a first stage. That attempt is admitted as
+   * a first one is, with fresh follow-up room, under the same wait budget.
+   */
+  reopen?: () => boolean;
   now?: () => number;
   sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
 };
@@ -184,6 +189,7 @@ export type QuestionAdmissionOptions = {
  * attempts draw on that room while it lasts and while it is still inside the minute window. After that each
  * attempt is admitted on its own. Any admission may wait briefly for room in the minute window; when room
  * will not free in that time it is refused at once. Unused room is not given back.
+ * 'reopen' starts over for one later attempt: the room left is dropped and that attempt is admitted as a first one.
  */
 export function questionAdmission(o: QuestionAdmissionOptions): (tokens?: number) => Promise<void> {
   const now = o.now ?? Date.now;
@@ -223,6 +229,7 @@ export function questionAdmission(o: QuestionAdmissionOptions): (tokens?: number
     if (typeof estimate !== "number" || !Number.isFinite(estimate) || estimate < 0) throw new NotAdmitted();
     const tokens = Math.ceil(estimate);
 
+    if (state === "open" && o.reopen?.() === true) { state = "new"; held = { requests: 0, tokens: 0, at: 0 }; }
     if (state === "new") {
       let choice = { requests: 1, tokens };
       let at = 0, requests = 0, total = 0;
