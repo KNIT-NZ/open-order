@@ -1,0 +1,20 @@
+{
+ "name": "v13-1",
+ "redraftModes": [
+  "current",
+  "v13"
+ ],
+ "lastResort": [
+  "off",
+  "shadow",
+  "on"
+ ],
+ "worstCase": {
+  "drafts": 3,
+  "decisions": 12
+ },
+ "reasons": [
+  "limit_unplaced",
+  "unchanged"
+ ]
+}

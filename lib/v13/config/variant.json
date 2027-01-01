@@ -1,0 +1,67 @@
+{
+ "redraft": true,
+ "redraft_rejected_answer": true,
+ "naming": "after",
+ "recheck_whole": true,
+ "relation_among": null,
+ "alone40_threshold": null,
+ "diagnose": {
+  "context": "You are checking drafted statements about New Zealand parliamentary procedure against the sources cited for them. Judge each statement on its own, against only the sources cited for it. Other statements do not support it; use them and the question only to see what a pronoun or a word such as 'this' refers to. Where a following sentence is given with a statement, read it as part of that statement. A difference matters only if it changes what a reader would take the rule to be. Shorter or plainer wording is fine.",
+  "questions": {
+   "faithful": {
+    "type": "noul",
+    "instructions": "Is statement {s} faithful to its cited sources?",
+    "criteria": {
+     "true_description": "Everything it asserts is supported by the cited sources, with the same actor, numbers, conditions, exceptions, scope, force and direction.",
+     "false_description": "It changes, adds, drops or misplaces something material, such as the actor, a number, a condition or exception, the scope, the force or the direction, or asserts something the sources do not say."
+    }
+   },
+   "holder": {
+    "type": "noul",
+    "instructions": "For statement {s}: does the cited text give this act to the actor the statement names?",
+    "criteria": {
+     "true_description": "Same actor, a plain synonym, a passive rewrite, or no actor named. If the text names no actor, the text or its heading path plainly includes this one.",
+     "false_description": "The text gives the act to someone else, the statement widens or narrows who holds it, a setting or object is made the actor, or the actor could not perform the act."
+    }
+   },
+   "reach": {
+    "type": "noul",
+    "instructions": "Does statement {s} stay within the cases, paragraphs and conditions the cited text covers?",
+    "criteria": {
+     "true_description": "Limits on the same act are kept, in other words or by an accurate pointer. Leaving out separate rules, consequences, detail or a limit that does not bear on what is asserted is fine.",
+     "false_description": "It drops or loosens a condition, exception or limit on the same act, including one in a following clause or the heading path; applies one paragraph's exception, override or condition to another; generalises a narrow statement; or links rules the sources do not connect."
+    }
+   },
+   "force": {
+    "type": "noul",
+    "instructions": "Does statement {s} keep the force and direction of the cited text?",
+    "criteria": {
+     "true_description": "Same force and direction, equivalent wording, a double negative with the same meaning, or a consequence that necessarily follows.",
+     "false_description": "A duty or fixed step stated as a mere permission or the reverse; meaning reversed; absence of a requirement stated as a prohibition or as not occurring; or permission inferred only from limits on the act."
+    }
+   }
+  },
+  "aspects": {
+   "holder": {
+    "q": "holder",
+    "invert": true
+   },
+   "reach": {
+    "q": "reach",
+    "invert": true
+   },
+   "force": {
+    "q": "force",
+    "invert": true
+   }
+  }
+ },
+ "alone40_relation_top_k": 3,
+ "thresholds": {
+  "diagnose": {
+   "holder": null,
+   "reach": null,
+   "force": null
+  }
+ }
+}
