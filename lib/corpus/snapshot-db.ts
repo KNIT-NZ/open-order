@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { PGlite } from "@electric-sql/pglite";
 import {
@@ -6,7 +6,9 @@ import {
   EXPECTED_SNAPSHOT,
   type CorpusCounts,
 } from "@/lib/corpus/expected-snapshot";
+import { openRecordedReads, recordReads, type RecordedQuery, type RecordedReads } from "@/lib/corpus/recorded-reads";
 import type { PackSection } from "@/lib/corpus/speakers-rulings-pack";
+import { decisionPipelineEnabled } from "@/lib/v13/switch";
 
 const SCHEMA_FILES = [
   "001_extensions.sql",
@@ -16,6 +18,8 @@ const SCHEMA_FILES = [
 ] as const;
 
 export const CORPUS_SNAPSHOT_PATH = resolve(process.cwd(), "data/corpus-snapshot/corpus.pglite.gz");
+/** Written by the decision pipeline's build check, beside the snapshot it was read from. */
+export const RECORDED_READS_PATH = resolve(process.cwd(), "data/corpus-snapshot/recorded-reads.json");
 
 export type CorpusDocument = {
   slug: string;
@@ -30,7 +34,11 @@ export type CorpusDocument = {
   metadata: Record<string, unknown>;
 };
 
-type SnapshotGlobal = typeof globalThis & { __openOrderCorpusSnapshot?: PGlite };
+type SnapshotGlobal = typeof globalThis & {
+  __openOrderCorpusSnapshot?: PGlite;
+  __openOrderCorpusSnapshotOpening?: Promise<PGlite>;
+  __openOrderRecordedReads?: Promise<RecordedReads | null>;
+};
 
 async function postgres17Database(): Promise<PGlite> {
   const { PGlite } = await import("@electric-sql/pglite");
@@ -231,9 +239,21 @@ async function assertLiveSnapshot(db: PGlite): Promise<void> {
   await assertBundledCorpusDocuments(db);
 }
 
-async function openLiveSnapshot(): Promise<PGlite> {
+/**
+ * One database per process. Callers that arrive while it is opening share that opening, checks included.
+ * A failed opening is not kept, so a later call tries again.
+ */
+function openLiveSnapshot(): Promise<PGlite> {
   const holder = globalThis as SnapshotGlobal;
-  if (holder.__openOrderCorpusSnapshot) return holder.__openOrderCorpusSnapshot;
+  if (holder.__openOrderCorpusSnapshot) return Promise.resolve(holder.__openOrderCorpusSnapshot);
+  holder.__openOrderCorpusSnapshotOpening ??= openCheckedSnapshot().finally(() => {
+    holder.__openOrderCorpusSnapshotOpening = undefined;
+  });
+  return holder.__openOrderCorpusSnapshotOpening;
+}
+
+async function openCheckedSnapshot(): Promise<PGlite> {
+  const holder = globalThis as SnapshotGlobal;
   let bytes: Buffer;
   try {
     bytes = readFileSync(CORPUS_SNAPSHOT_PATH);
@@ -249,6 +269,50 @@ async function openLiveSnapshot(): Promise<PGlite> {
   }
   holder.__openOrderCorpusSnapshot = db;
   return db;
+}
+
+const asDatabase = (query: RecordedQuery): PGlite => ({ query }) as unknown as PGlite;
+
+export function removeRecordedReads(): void {
+  rmSync(RECORDED_READS_PATH, { force: true });
+}
+
+/**
+ * Build time. Reads 'queries' from the checked snapshot, with every query the snapshot checks make, and
+ * writes their rows beside it.
+ */
+export async function writeRecordedReads(queries: readonly string[]): Promise<void> {
+  removeRecordedReads();
+  const bytes = readFileSync(CORPUS_SNAPSHOT_PATH);
+  const db = await openLiveSnapshot();
+  const recorder = recordReads((sql, params) => db.query<Record<string, unknown>>(sql, params));
+  const recording = asDatabase(recorder.query);
+  await assertPostgres17(recording);
+  await assertLiveSnapshot(recording);
+  for (const sql of queries) await recorder.query(sql);
+  writeFileSync(RECORDED_READS_PATH, await recorder.seal(bytes), { mode: 0o600 });
+}
+
+/**
+ * The recorded reads once they pass the same checks as the snapshot. Null when there are none, they were
+ * made for another snapshot, or a check fails: the snapshot itself then answers, or refuses.
+ */
+async function loadRecordedReads(): Promise<RecordedReads | null> {
+  try {
+    const text = readFileSync(RECORDED_READS_PATH, "utf8");
+    const reads = openRecordedReads(text, readFileSync(CORPUS_SNAPSHOT_PATH));
+    if (!reads) return null;
+    const db = asDatabase(reads.query);
+    await assertPostgres17(db);
+    await assertLiveSnapshot(db);
+    return reads;
+  } catch {
+    return null;
+  }
+}
+
+export function resetRecordedReadsForTest(): void {
+  (globalThis as SnapshotGlobal).__openOrderRecordedReads = undefined;
 }
 
 let snapshotOverride: PGlite | null = null;
@@ -270,6 +334,11 @@ export async function queryBundledCorpus<T extends Record<string, unknown>>(
   params: unknown[] = [],
 ): Promise<{ rows: T[] }> {
   if (queryOverride) return queryOverride<T>(sql, params);
+  if (!snapshotOverride && params.length === 0 && decisionPipelineEnabled()) {
+    const holder = globalThis as SnapshotGlobal;
+    const reads = await (holder.__openOrderRecordedReads ??= loadRecordedReads());
+    if (reads?.has(sql)) return { rows: (await reads.query(sql)).rows as T[] };
+  }
   const db = snapshotOverride ?? await openLiveSnapshot();
   const result = await db.query<T>(sql, params);
   return { rows: result.rows };

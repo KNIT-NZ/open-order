@@ -14,6 +14,7 @@ type Provenance = {
 export type { EditionFacts };
 
 const CACHE_MS = 60_000;
+export const EDITION_FACTS_SQL = "SELECT edition, source_checksum, metadata, updated_at FROM public.documents WHERE corpus = 'standing_orders'";
 let cached: { at: number; facts: EditionFacts } | null = null;
 
 export function resetEditionFactsCacheForTest(): void {
@@ -100,9 +101,7 @@ export async function loadEditionFacts(opts?: {
   if (!injected && cached && now() - cached.at < CACHE_MS) return cached.facts;
   try {
     const query = opts?.query ?? defaultQuery;
-    const result = await query(
-      "SELECT edition, source_checksum, metadata, updated_at FROM public.documents WHERE corpus = 'standing_orders'",
-    );
+    const result = await query(EDITION_FACTS_SQL);
     const facts = factsFromRows(result.rows ?? [], provenance);
     if (!injected) cached = { at: now(), facts };
     return facts;
