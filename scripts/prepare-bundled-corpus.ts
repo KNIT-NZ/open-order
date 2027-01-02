@@ -14,6 +14,7 @@ import {
   insertCorpus,
   readCorpusCounts,
   recordSpeakersRulingsPackPin,
+  removeRecordedReads,
   type CorpusDocument,
 } from "../lib/corpus/snapshot-db";
 import {
@@ -168,6 +169,7 @@ export async function prepareBundledCorpus(
       throw new Error("Bundled corpus snapshot counts do not match the expected snapshot.");
     }
     const bytes = await dumpCorpusSnapshot(db);
+    removeRecordedReads();
     const snapshotSha256 = sha256(bytes);
     mkdirSync(dirname(CORPUS_SNAPSHOT_PATH), { recursive: true });
     writeFileSync(CORPUS_SNAPSHOT_PATH, bytes, { mode: 0o600 });

@@ -66,7 +66,13 @@ export function AssistantPanel({
   const showAnswerDiagnostics = assistant.answerGate === "served";
   const sourcesOnly = assistant.statusLine?.status === "not_verified";
 
-  const hasAiTrace = Boolean(
+  // The panel body holds only the plan and the retrieval diagnostics. The decision pipeline sends neither,
+  // so its panel is left out when it would be empty. Other routes keep the panel as before.
+  const emptyDecisionPipelineTrace = Boolean(assistant.diagnostics.pipelineTrace?.decisionPipeline)
+    && !assistant.plan
+    && assistant.diagnostics.retrievals.length === 0;
+
+  const hasAiTrace = !emptyDecisionPipelineTrace && Boolean(
     assistant.plan ||
     assistant.diagnostics.retrievals.length > 0 ||
     assistant.diagnostics.inferredConcepts.length > 0 ||

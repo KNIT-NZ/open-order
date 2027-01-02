@@ -173,6 +173,12 @@ export type QuestionAdmissionOptions = {
   signal?: AbortSignal;
   /** The whole choice step, when it may take more than the first request. */
   choice?: () => { requests: number; tokens: number };
+  /**
+   * True once, for the attempt that starts the full choice after a first stage. While the follow-up room held
+   * at the start is untouched, that attempt is admitted alone and the room is kept for what follows. Otherwise
+   * it is admitted as a first one is, with fresh follow-up room. Either way the same wait budget applies.
+   */
+  reopen?: () => boolean;
   now?: () => number;
   sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
 };
@@ -184,6 +190,8 @@ export type QuestionAdmissionOptions = {
  * attempts draw on that room while it lasts and while it is still inside the minute window. After that each
  * attempt is admitted on its own. Any admission may wait briefly for room in the minute window; when room
  * will not free in that time it is refused at once. Unused room is not given back.
+ * 'reopen' marks one later attempt that never draws on the held room. Untouched room is kept for the attempts
+ * after it; room already drawn on or lapsed is dropped and that attempt is admitted as a first one.
  */
 export function questionAdmission(o: QuestionAdmissionOptions): (tokens?: number) => Promise<void> {
   const now = o.now ?? Date.now;
@@ -223,6 +231,14 @@ export function questionAdmission(o: QuestionAdmissionOptions): (tokens?: number
     if (typeof estimate !== "number" || !Number.isFinite(estimate) || estimate < 0) throw new NotAdmitted();
     const tokens = Math.ceil(estimate);
 
+    if (state === "open" && o.reopen?.() === true) {
+      if (held.requests === L.followUpRequests && held.tokens === L.followUpTokens && now() - held.at < L.minuteMs) {
+        try { await take(1, tokens); } catch { state = "closed"; throw new NotAdmitted(); }
+        usable();
+        return;
+      }
+      state = "new"; held = { requests: 0, tokens: 0, at: 0 };
+    }
     if (state === "new") {
       let choice = { requests: 1, tokens };
       let at = 0, requests = 0, total = 0;

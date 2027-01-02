@@ -4,8 +4,11 @@ import { validate, validateStaged, withVariant, type ResolvedConfig, type Staged
 import type { AiProviderId } from "@/lib/ai/types";
 import type { ChoiceMode, DecisionCalibration, EngineManifest, LastResortMode, RedraftMode } from "./types";
 
-/** How candidates are scored. Change this one constant to "staged" to score the list in stages. */
-export const CHOICE_MODE: ChoiceMode = "full";
+/**
+ * How candidates are scored. "staged" scores the first few alone and takes a clear winner; otherwise it drops
+ * those scores and runs the full choice. Change this one constant to "full" to score the whole list at once.
+ */
+export const CHOICE_MODE: ChoiceMode = "staged";
 export const REDRAFT_MODE: RedraftMode = "v13";
 /** The route never serves or tries a last-resort draft. */
 export const ROUTE_LAST_RESORT: LastResortMode = "off";
@@ -51,6 +54,12 @@ export const ROUTE_LIMITS: PipelineLimits = {
  * an engine that may need more is not run there.
  */
 export const ROUTE_DECISION_CEILING = 12;
+
+/**
+ * Decision requests added to one question's limit when staged choice falls back to the full list, so that
+ * what follows the choice keeps the room it has in full choice.
+ */
+export const FALLBACK_DECISIONS = 1;
 
 /** Decision requests the route allows one question. Null when the engine may need more than the ceiling. */
 export function routeDecisions(engine: EngineManifest, asked?: number): number | null {

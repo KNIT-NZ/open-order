@@ -7,7 +7,7 @@ import * as hooks from "./hooks.mjs";
 import { runEngine, usableRelation } from "./engine";
 import { passageIn, passageOf, pickRequest, quotePlan, quotedAnswer, readPick } from "./quote-only";
 import { unitRules, unitRulesOn, type UnitRules, type UnitRulesOption } from "./unit-rules";
-import { CHOICE_MODE, MAX_CANDIDATE_CHARS, MAX_CANDIDATES, MAX_DRAFTS, REDRAFT_MODE, REPLAY_CANDIDATE_CHARS, ROUTE_LIMITS, pipelineConfig, type PipelineConfig, type PipelineLimits } from "./config";
+import { CHOICE_MODE, FALLBACK_DECISIONS, MAX_CANDIDATE_CHARS, MAX_CANDIDATES, MAX_DRAFTS, REDRAFT_MODE, REPLAY_CANDIDATE_CHARS, ROUTE_LIMITS, pipelineConfig, type PipelineConfig, type PipelineLimits } from "./config";
 import { Coverage } from "./coverage";
 import { estimateDecisionTokens } from "./decision";
 import { retryableDecision, retryableDraft } from "./retry";
@@ -29,6 +29,8 @@ export type PipelineDeps = {
   signal?: AbortSignal;
   now?: () => number;
   onStage?: (stage: PipelineStage) => void;
+  /** Called before the full list is scored after a first stage that did not settle the choice. */
+  onFallback?: () => void;
   /** In-process only. Receives the full outcome. */
   observe?: (outcome: PipelineOutcome) => void;
   /**
@@ -160,6 +162,7 @@ export async function runPipeline(input: PipelineInput, deps: PipelineDeps): Pro
   let lastDecisionError: { error: string; status: number | null } | null = null;
   let draftError: { kind: FailureKind; status: number | null } | null = null;
   let choice: ChoiceInfo | null = null;
+  let fellBack = false;
   let shown: PipelineStage | null = null;
   let calls = 0;
   const show = (s: PipelineStage) => { if (shown !== s) { shown = s; deps.onStage?.(s); } };
@@ -261,6 +264,12 @@ export async function runPipeline(input: PipelineInput, deps: PipelineDeps): Pro
   const adapter = makeAdapter(config.decision, decide, config.decision.hooks ? hooks : {}, {
     staged: choiceMode === "staged" ? config.staged : null,
     observe: (info) => { choice = info; },
+    onFallback: () => {
+      if (fellBack) return;
+      fellBack = true;
+      limits.maxDecisions += FALLBACK_DECISIONS;
+      deps.onFallback?.();
+    },
   });
   const coverage = new Coverage(input.question, candidates.map((c) => ({ ...c })));
   const checking = (f: EngineIo["check"]): EngineIo["check"] => (arg) => { guard(); stage = "check"; show("validating"); return f(arg); };

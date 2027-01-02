@@ -30,8 +30,8 @@ test("the switch is on only for exactly 1", () => {
   assert.equal(decisionPipelineEnabled({ OPEN_ORDER_DECISION_PIPELINE: "1" }), true);
 });
 
-test("defaults: full choice, v13 redraft, no last resort in the route, allow-list unchanged", () => {
-  assert.equal(CHOICE_MODE, "full");
+test("defaults: staged choice, v13 redraft, no last resort in the route, allow-list unchanged", () => {
+  assert.equal(CHOICE_MODE, "staged");
   assert.equal(REDRAFT_MODE, "v13");
   assert.deepEqual(pipelineConfig(calibration()).engine.redraftModes, ["current", "v13"]);
   assert.equal(ROUTE_LAST_RESORT, "off");
@@ -51,17 +51,17 @@ test("serves a checked answer with its citation", async () => {
   assert.equal(o.usage.decisionTokens, 400);
 });
 
-test("staged choice stops early, or scores the rest", async () => {
+test("staged choice stops early, or scores the whole list", async () => {
   let d = stubDecide();
   let o = await run({ decide: d.decide, choiceMode: "staged" }, 20);
   assert.equal(d.seen[0].labels.length, 8);
   assert.equal(o.choice?.stoppedEarly, true);
   d = stubDecide({ scores: { "SO 1": 0.98, "SO 2": 0.95, "SO 15": 0.99 } });
   o = await run({ decide: d.decide, choiceMode: "staged" }, 20);
-  assert.deepEqual(d.seen.slice(0, 2).map((s) => s.labels.length), [8, 12]);
+  assert.deepEqual(d.seen.slice(0, 2).map((s) => s.labels.length), [8, 20]);
   assert.equal(o.result.chosen, "SO 15");
   d = stubDecide();
-  await run({ decide: d.decide }, 20);
+  await run({ decide: d.decide, choiceMode: "full" }, 20);
   assert.equal(d.seen[0].labels.length, 20);
   const p = pipelineConfig(calibration()).staged;
   assert.equal(stagedStops([0.97, 0.87], p), true);
@@ -69,10 +69,10 @@ test("staged choice stops early, or scores the rest", async () => {
   assert.equal(stagedStops([0.99, 0.9], p), false);
 });
 
-test("staged ties go to the earlier rank", async () => {
+test("ties after a first stage go as in full choice", async () => {
   for (const q of ["one question here", "another question here", "a third question"]) {
-    const o = await runPipeline({ ...input(20), question: q }, { backend: backendOf(stubDecide({ scores: { "SO 5": 0.8, "SO 12": 0.8 } }).decide), draft: stubDraft().draft, choiceMode: "staged" });
-    assert.equal(o.result.chosen, "SO 5");
+    const pick = async (choiceMode: "full" | "staged") => (await runPipeline({ ...input(20), question: q }, { backend: backendOf(stubDecide({ scores: { "SO 5": 0.8, "SO 12": 0.8 } }).decide), draft: stubDraft().draft, choiceMode })).result.chosen;
+    assert.equal(await pick("staged"), await pick("full"));
   }
 });
 

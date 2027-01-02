@@ -17,4 +17,4 @@ export function withVariant(cfg: unknown, variant: unknown, opts?: { lists?: "al
 export function validateStaged(policy: unknown): StagedPolicy;
 export function stagedStops(scores: number[], policy: StagedPolicy): boolean;
 export function sourceRequest(cfg: ResolvedConfig, question: string, cands: EngineUnit[], opts?: { governs?: boolean; relation?: boolean }): { input: string; questions: DecisionQuestions };
-export function makeAdapter(cfg: ResolvedConfig, decide: Decide, hooks?: object, opts?: { staged?: StagedPolicy | null; observe?: (info: ChoiceInfo) => void }): Adapter;
+export function makeAdapter(cfg: ResolvedConfig, decide: Decide, hooks?: object, opts?: { staged?: StagedPolicy | null; observe?: (info: ChoiceInfo) => void; onFallback?: () => void }): Adapter;
