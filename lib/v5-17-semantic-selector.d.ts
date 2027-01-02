@@ -67,7 +67,15 @@ export type V517SelectionResult = {
   };
 };
 
-export function deriveObligations(question: string, plannerRelations: string[] | undefined, parts?: string[]): Array<{ relations: string[] }>;
+export function deriveObligations(question: string, plannerRelations: string[] | undefined, parts?: string[]): Array<{
+  relations: string[];
+  local: string;
+  contextual: string;
+  referentTerms: string[];
+  subjectTerms: string[];
+  predicateObjects: string[];
+  stateTerms: string[];
+}>;
 export function selectV517AuthorityPack(input: {
   question: string;
   searches: V517SearchExecution[];
@@ -88,6 +96,8 @@ export function selectV517AuthorityPack(input: {
 export const selectorTextFunctionsForTest: Readonly<{
   normalize: (text: unknown) => string;
   canonicalToken: (token: unknown) => string;
+  obligationHasLongNarrative: (text: string) => boolean;
+  v4EvidenceProfile: (obligation: any, fullQuestion: string, candidate: any) => any;
 }>;
 
 export const selectorAdmissionForTest: Readonly<{
